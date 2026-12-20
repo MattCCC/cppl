@@ -1,0 +1,134 @@
+import Mathlib
+
+/- SCHEMA-010,011,023,042,044,050..056. Source characterisations only.
+   No theorem or assumption is imported into the target checker. -/
+set_option autoImplicit false
+namespace CPPLCollections
+universe u
+variable {A : Type u}
+
+section Vectors
+variable {n m : Nat} (v : Vector A n)
+
+theorem length : v.toList.length = n ∧ v.toArray.size = n :=
+  ⟨Vector.length_toList, v.size_toArray⟩
+
+theorem sized (s : List A) (h : s.length = n) : ∃ w : Vector A n, w.toList = s := by
+  refine ⟨⟨s.toArray, by simp [h]⟩, ?_⟩
+  simp
+
+theorem get (i : Fin n) : v.get i = v.toList[i.val]'(by simp) := by
+  rw [Vector.get_eq_getElem, Vector.getElem_toList]
+
+theorem index (i : Nat) (h : i < n) :
+    v[i] = v.toList[i]'(by simpa using h) := (Vector.getElem_toList _).symm
+
+theorem cast (h : n = m) : (Vector.cast h v).toList = v.toList := by
+  subst m
+  rfl
+
+theorem vectorEq (w : Vector A n) : v = w ↔ v.toList = w.toList := Vector.toList_inj.symm
+end Vectors
+
+section Bags
+variable [DecidableEq A] (s t : Multiset A) (a b : A) (n : Nat)
+
+-- A finite map has a finite domain. Reading a missing key does not
+-- evaluate the lookup. Present zeroes are observationally absent.
+theorem encode (x : A) :
+    (if x ∈ s.toFinset then s.count x else 0) = s.count x := by
+  by_cases h : x ∈ s <;> simp [h]
+
+theorem decode (keys : Finset A) (values : A → Nat) :
+    ∃ bag : Multiset A, ∀ x, bag.count x = if x ∈ keys then values x else 0 := by
+  induction keys using Finset.induction_on with
+  | empty => exact ⟨0, by simp⟩
+  | @insert k keys hk ih =>
+    obtain ⟨bag, hb⟩ := ih
+    refine ⟨Multiset.replicate (values k) k + bag, ?_⟩
+    intro x
+    rw [Multiset.count_add, Multiset.count_replicate, hb]
+    by_cases h : k = x
+    · subst x
+      simp [hk]
+    · simp [h, Ne.symm h]
+
+theorem independent (xs ys : List A) (h : xs.Perm ys) (x : A) :
+    (xs : Multiset A).count x = (ys : Multiset A).count x := by
+  simp only [Multiset.coe_count, h.count_eq]
+
+theorem equal : s = t ↔ ∀ x, s.count x = t.count x := Multiset.ext
+theorem included : s ≤ t ↔ ∀ x, s.count x ≤ t.count x := Multiset.le_iff_count
+omit [DecidableEq A] in
+theorem strict : s < t ↔ s ≤ t ∧ ¬ t ≤ s := lt_iff_le_not_ge
+theorem member : a ∈ s ↔ 0 < s.count a := Multiset.count_pos.symm
+theorem distinct : s.Nodup ↔ ∀ x, s.count x ≤ 1 := Multiset.nodup_iff_count_le_one
+theorem zero : (0 : Multiset A).count a = 0 := by simp
+theorem single : ({b} : Multiset A).count a = if a = b then 1 else 0 :=
+  Multiset.count_singleton _ _
+theorem cons : (b ::ₘ s).count a = s.count a + if a = b then 1 else 0 :=
+  Multiset.count_cons _ _ _
+theorem replicate : (Multiset.replicate n b).count a = if b = a then n else 0 :=
+  Multiset.count_replicate _ _ _
+theorem add : (s + t).count a = s.count a + t.count a := Multiset.count_add _ _ _
+theorem sub : (s - t).count a = s.count a - t.count a := Multiset.count_sub _ _ _
+theorem union : (s ∪ t).count a = max (s.count a) (t.count a) := Multiset.count_union _ _ _
+theorem inter : (s ∩ t).count a = min (s.count a) (t.count a) := Multiset.count_inter _ _ _
+theorem dedup : s.dedup.count a = if 0 < s.count a then 1 else 0 := by
+  simp only [Multiset.count_dedup, Multiset.count_pos]
+theorem scale : (n • s).count a = n * s.count a := Multiset.count_nsmul _ _ _
+end Bags
+
+section Dictionaries
+-- Preserve all data fields, including the user-provided power operation.
+structure Fields (T : Type u) where
+  mul : T → T → T
+  one : T
+  npow : Nat → T → T
+
+structure Valid (d : Fields A) : Prop where
+  assoc : ∀ a b c, d.mul (d.mul a b) c = d.mul a (d.mul b c)
+  left : ∀ a, d.mul d.one a = a
+  right : ∀ a, d.mul a d.one = a
+  zero : ∀ a, d.npow 0 a = d.one
+  succ : ∀ n a, d.npow (n+1) a = d.mul (d.npow n a) a
+  comm : ∀ a b, d.mul a b = d.mul b a
+
+def fields (m : CommMonoid A) : Fields A := ⟨m.mul, m.one, m.npow⟩
+theorem valid (m : CommMonoid A) : Valid (fields m) :=
+  ⟨m.mul_assoc, m.one_mul, m.mul_one, m.npow_zero, m.npow_succ, m.mul_comm⟩
+
+def rebuild (d : Fields A) (h : Valid d) : CommMonoid A where
+  mul := d.mul
+  one := d.one
+  npow := d.npow
+  mul_assoc := h.assoc
+  one_mul := h.left
+  mul_one := h.right
+  npow_zero := h.zero
+  npow_succ := h.succ
+  mul_comm := h.comm
+
+theorem fieldsBack (d : Fields A) (h : Valid d) : fields (rebuild d h) = d := rfl
+theorem sourceBack (m : CommMonoid A) : rebuild (fields m) (valid m) = m := rfl
+theorem unit [m : CommMonoid A] : (1 : A) = (fields m).one := rfl
+theorem mul [m : CommMonoid A] (a b : A) : a * b = (fields m).mul a b := rfl
+theorem pow [m : CommMonoid A] (a : A) (n : Nat) : a ^ n = (fields m).npow n a := rfl
+end Dictionaries
+
+open Lean in
+run_cmd do
+  let bridges := [``length, ``sized, ``get, ``index, ``cast, ``vectorEq, ``encode, ``decode,
+    ``independent, ``equal, ``included, ``strict, ``member, ``distinct, ``zero, ``single, ``cons,
+    ``replicate, ``add, ``sub, ``union, ``inter, ``dedup, ``scale, ``valid, ``fieldsBack,
+    ``sourceBack, ``unit, ``mul, ``pow]
+  for name in bridges do
+    let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
+    let axs ← collectAxioms name
+    for ax in axs do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected upstream axiom {ax} in {name}"
+    let deps := (axs.toList.map Name.toString).mergeSort
+    IO.println s!"{name}\t{if deps.isEmpty then "-" else String.intercalate "," deps}"
+
+end CPPLCollections
