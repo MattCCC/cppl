@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNamedSites.
+Print Assumptions NativeKernelNamedSites.local_applicable.
+Print Assumptions NativeKernelNamedSites.local_expression_exact.
+Print Assumptions NativeKernelNamedSites.local_site_exact.
+Print Assumptions NativeKernelNamedSites.named_permutation.
+Print Assumptions NativeKernelNamedSites.named_inventory.
