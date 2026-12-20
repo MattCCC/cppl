@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="90" viewBox="0 0 680 90"
+     role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Estimated progress toward C++L 1.2.0 — 85%</title>
+  <defs>
+    <linearGradient id="progress" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#bcffff"/>
+      <stop offset=".25" stop-color="#44f5ff"/>
+      <stop offset=".65" stop-color="#00b6d6"/>
+      <stop offset="1" stop-color="#006c99"/>
+    </linearGradient>
+    <pattern id="blocks" width="27" height="14" patternUnits="userSpaceOnUse">
+      <rect x="1" width="25" height="14" fill="url(#progress)"/>
+      <path d="M1 14V0H26L24 2H3V12Z" fill="#ceffff"/>
+      <path d="M1 14H26V0L24 2V12H3Z" fill="#005481"/>
+    </pattern>
+  </defs>
+  <rect width="680" height="90" rx="12" fill="#001896"/>
+
+  <g transform="translate(22 17)" fill="none" stroke="#adcbff" stroke-width="1.8" stroke-linejoin="round">
+    <path d="M1 1h8l10 10-8 8L1 9Z"/>
+    <circle cx="6" cy="6" r="1.2"/>
+  </g>
+  <text x="52" y="33" font-size="18" font-weight="bold" fill="#fff">Estimated progress toward C++L 1.2.0</text>
+  <text x="658" y="35" text-anchor="end" font-size="24" font-weight="bold" fill="#7af3e3">85%</text>
+
+  <text x="22" y="68" font-size="16" fill="#d2e0ff">0%</text>
+  <path d="M59 73V51H607V73Z" fill="#c0c0c0"/>
+  <path d="M59 73V51H607L605 53H61V71Z" fill="#808080"/>
+  <path d="M59 73H607V51L605 53V71H61Z" fill="#fff"/>
+  <svg x="63" y="55" width="540" height="14">
+    <rect width="85%" height="14" fill="url(#blocks)"/>
+  </svg>
+  <text x="658" y="68" text-anchor="end" font-size="16" fill="#d2e0ff">100%</text>
+</svg>

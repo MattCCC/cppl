@@ -26,6 +26,13 @@ Write and verify properties of C++ programs, then ship ordinary native C++ that 
 
 The runtime language remains C++.
 
+<p align="center">
+🚨 The project is under active development. The first production ready, security verified version will be upcoming 1.2.0. 🚨
+</p>
+<p align="center">
+  <img src="docs/diagrams/release-1.2.0.svg" alt="Estimated progress toward C++L 1.2.0 — 85%" width="680">
+</p>
+
 ## How it works
 
 > **Make C++ provable without making it stop being C++.**
@@ -44,17 +51,17 @@ The runtime language remains C++. C++L preserves the C++ object model, ABI, temp
 
 C++L connects verified C++ code to the languages and platforms used to build real software. Interoperability uses native interfaces and keeps each foreign-language boundary explicit.
 
-| Language or platform | Interoperability path | Status |
-| --- | --- | --- |
-| C++ | Native C++ code, libraries, and ABI | Implemented |
-| C | C interfaces and ABI | Implemented |
-| Objective-C++ | [Checked C++ regions and native Objective-C](docs/evidence/cpp.md#interoperability) | Implemented on Linux x86-64 with GNU libobjc |
-| Swift | C and Objective-C++ bridges | In progress |
-| Rust | C ABI and standalone verification clients | Implemented |
-| TypeScript | Standalone C ABI and JSON-RPC clients; web integration planned | Client implemented; web planned |
-| Node.js | Native Node-API interface | Planned |
-| Java | JNI | Specified |
-| WebAssembly | Target for browser and server-side JavaScript | Planned |
+| Language or platform | Interoperability path                                                               | Status                                       |
+| -------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------- |
+| C++                  | Native C++ code, libraries, and ABI                                                 | Implemented                                  |
+| C                    | C interfaces and ABI                                                                | Implemented                                  |
+| Objective-C++        | [Checked C++ regions and native Objective-C](docs/evidence/cpp.md#interoperability) | Implemented on Linux x86-64 with GNU libobjc |
+| Swift                | C and Objective-C++ bridges                                                         | In progress                                  |
+| Rust                 | C ABI and standalone verification clients                                           | Implemented                                  |
+| TypeScript           | Standalone C ABI and JSON-RPC clients; web integration planned                      | Client implemented; web planned              |
+| Node.js              | Native Node-API interface                                                           | Planned                                      |
+| Java                 | JNI                                                                                 | Specified                                    |
+| WebAssembly          | Target for browser and server-side JavaScript                                       | Planned                                      |
 
 ## Mathematical assurance. Native performance.
 
@@ -84,8 +91,8 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 ## Built-in math library
 
 | [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**4,427 reusable laws**](tools/math/README.md) |
-| :---: | :---: | :---: |
-| Audited in Lean and Rocq | Awaiting verification | Independently verified in C++L |
+| :-------------------------------------------------------: | :-------------------------------------------------------------------: | :---------------------------------------------: |
+|                 Audited in Lean and Rocq                  |                         Awaiting verification                         |         Independently verified in C++L          |
 
 Use the verified laws in your proofs at zero runtime cost.
 
