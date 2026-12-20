@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSubstitutionPlan.
+Print Assumptions NativeKernelSubstitutionPlan.plans_correct.
+Print Assumptions NativeKernelSubstitutionPlan.continuation_correct.
+Print Assumptions NativeKernelSubstitutionPlan.bounded_height.
+Print Assumptions NativeKernelSubstitutionPlan.bounded_height_exact.
+Print Assumptions NativeKernelSubstitutionPlan.clock_plan_unbounded.
+Print Assumptions NativeKernelSubstitutionPlan.splice_height.
