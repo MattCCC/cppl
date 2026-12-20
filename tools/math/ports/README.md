@@ -253,3 +253,23 @@ bash tools/math/ports/lower.sh tmp/P2 "$run" tmp/P1
 bash tools/math/native.sh scan "$run" tmp/P3 3 tmp/math-input
 bash tools/math/ports/lower.sh tmp/P3 "$run" tmp/P2
 ```
+
+P4 resolves exact scalar operations from the declaration DAG. The natural,
+truncating and Euclidean models keep the zero case and both signs of the
+divisor. The finite-set model checks both the carrier and its membership
+instance. Unrestricted predicates cannot enter this model. Run the tests on
+the selected native declarations and check the correspondences in
+`SchemaBridges.lean` before using the scan. Use a fresh destination each time.
+
+```sh
+bash tools/math/ports/check-models.sh "$run" tmp
+bash tools/math/native.sh scan "$run" tmp/P4 4 tmp/math-input
+bash tools/math/ports/lower.sh tmp/P4 "$run" tmp/P3
+CPPL_MATH_TRACE=1 CPPL_MATH_BATCH_SIZE=16 CPPL_MATH_SECONDS=15 \
+    bash tools/math/parallel.sh tmp/P4 4 > tmp/P4/replay-path
+```
+
+The previous directory can also be the last P4 scan. Use its cumulative
+`all-candidates` to skip earlier replays. A changed or disappearing earlier
+candidate fails the batch. Keep the old scan and use the exact statement
+and evidence there for subsequent work.
