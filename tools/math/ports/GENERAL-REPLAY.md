@@ -52,6 +52,62 @@ binder, model expansion or conclusion forces rescheduling. Skipped rows
 remain explicitly unverified in this run. No status is inherited, even
 when tool binaries match. Omit the fourth argument to retry everything.
 
+## Correspondence with Lean
+
+The [comparison ledger](../backlog/general/correspondence/totals.tsv)
+covers the 1,410 exact target replays. Lean checked 1,010 types by
+conversion and 400 with explicit equality proofs. These are unpublished
+candidates, including possible duplicates. No Lean proof is a C++L proof.
+
+Use the compiled Mathlib checkout at `f897ebcf72cd16f89ab4577d0c826cd14afaafc7`
+with Lean 4.24.0 at `797c613eb9b6d4ec95db23e3e00af9ac6657f24b` on PATH.
+`tmp/math-input/math-public.ir` must match [the D1 pin](../environments.sha256).
+From the repository root, open the snapshot as above. The two independent
+checks can run separately. Use fresh output directories.
+
+```sh
+bash tools/math/ports/general-evidence.sh tmp/general build/dev/bin/cppl-recheck tmp/target-check
+bash tools/math/ports/correspond.sh tmp/general tmp/math-input tmp/mathlib tmp/comparison
+cmp tmp/comparison/comparison.sha256 tools/math/backlog/general/correspondence/comparison.sha256
+```
+
+Append a file of distinct upstream IDs as the fifth argument of
+`correspond.sh` for a smaller Lean run. Unknown or unreplayed IDs fail.
+The subset keeps snapshot order. Its manifest covers only that subset.
+
+1. [The reverse reader](../native/correspond.cpp) binds each replay to its
+   exact declaration digest and the upstream byte range. It parses the
+   original C++L Law and emits a closed prefix language with lexical indices.
+   Levels precede term binders. Construction never reads the proof or
+   the scalar projection to infer missing arguments.
+2. [The Lean pass](Correspond.lean) checks the source module, encoded
+   elaborated type and both direct dependency lists in the pinned environment.
+   It reconstructs the target denotation, retaining the ordered telescope,
+   premises, witnesses, universe parameters and total arithmetic operations.
+   Mismatched binders, holes and unsupported forms cannot earn a certificate.
+3. For `defeq` the kernel checks reflexivity against the equality of
+   both complete propositions. For `transport` it checks the proof built
+   from the [specified model rules](CorrespondModels.lean), including
+   [graph witnesses](GeneralModels.lean). Model identities apply under
+   binders. No global simplifier database or upstream proof search is used.
+   The [total operation identities](SchemaBridges.lean) cover zero divisors
+   and the distinction between Euclidean and truncating division.
+4. The pass replays the upstream roots and all proof dependencies from
+   an empty Lean kernel using [the extraction audit](../Extract.lean).
+   Each equality certificate is then checked separately in that environment.
+   The [Lean axiom list](../backlog/general/correspondence/lean-axioms)
+   belongs only to the source audit. The C++L proof must still replay
+   without trusted premises. Controls reject lost premises, swapped
+   variables, altered quantifiers, type changes and rounding changes.
+
+The columns of `outcomes.tsv.gz` are upstream ID, declaration SHA-256,
+earlier comparison category, C++L evidence SHA-256, D1 record SHA-256,
+Lean result and direct certificate dependencies. The text and record
+digests exclude the newline. Private Lean helper names refer to the
+reproducible pass above. The ledger records results. Regenerate the
+proofs to verify them. Any change to the pinned inputs requires another
+check before using those results.
+
 ## Archived evidence
 
 Use the opened catalog from above. Supply a single upstream ID to replay
