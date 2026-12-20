@@ -176,6 +176,30 @@ BEGIN{
     weak=get
     sub("LT.lt","LE.le",weak)
     mutate("weakBound",weak,"instLTNat","instLENat","bound-proof")
+    pred="p:pred p:_ v:5 c:Bool "
+    extra=", @Set<@Z> q7"
+    any=pred truth "a:3 c:List.any@[u] v:6 v:5 v:0 c:Bool.true"
+    accept("any",any,"(exists (@N j) { ((j < size(s2)) && contains(q7, at(s2, j))) })",extra)
+    mutate("predicateType",any,"p:_ v:5","p:_ v:4","proposition")
+    mutate("predicateArgument",any,"v:5 v:0 c:Bool.true","v:5 v:1 c:Bool.true","variable")
+    accept("all",pred truth "a:3 c:List.all@[u] v:6 v:5 v:0 c:Bool.true",
+           "(forall (@N j) { ((j < size(s2)) -> (contains(q7, at(s2, j)))) })",extra)
+    accept("application",pred truth "a:1 v:0 v:1 c:Bool.true","contains(q7, e6)",extra)
+    searchRule="((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (contains(q7, at(s2, aux1)))) && (forall (@N j) { ((j < aux1) -> (!contains(q7, at(s2, j)))) })))"
+    accept("find",pred natEq "a:3 c:List.findIdx@[u] v:6 v:0 v:5 v:3",
+           "(forall (@N aux1) { (" searchRule " -> (aux1 == n4)) })",extra)
+    predLen=pred natEq "a:2 c:List.length@[u] v:6 "
+    accept("eraseP",predLen "a:3 c:List.eraseP@[u] v:6 v:0 v:5 v:3",
+           "(forall (@N aux1) { (" searchRule " -> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == n4)) })",extra)
+    untilRule="((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (!contains(q7, at(s2, aux1)))) && (forall (@N j) { ((j < aux1) -> (!(!contains(q7, at(s2, j))))) })))"
+    accept("until",predLen "a:3 c:List.takeWhile@[u] v:6 v:0 v:5 v:3",
+           "(forall (@N aux1) { (" untilRule " -> (aux1 == n4)) })",extra)
+    if(!sub(/\(at\(s2, j\) == e6\)/,"contains(q7, at(s2, j))",prefix))exit 2
+    accept("countP",pred natEq "a:3 c:List.countP@[u] v:6 v:0 v:5 v:3",
+           "(forall (@Seq<@N> aux1) { (" prefix " -> (at(aux1, size(s2)) == n4)) })",extra)
+    kept="((size(aux2) == at(aux1, size(s2))) && (forall (@N j) { (((j < size(s2)) && contains(q7, at(s2, j))) -> (at(aux2, at(aux1, j)) == at(s2, j))) }))"
+    accept("filter",predLen "a:3 c:List.filter@[u] v:6 v:0 v:5 v:3",
+           "(forall (@Seq<@N> aux1) { (" prefix " -> (forall (@Seq<@Z> aux2) { (" kept " -> (size(aux2) == n4)) })) })",extra)
     for(i=0;i<24;i++)mem="a:1 c:Not " mem
     reject("depth",mem,"depth")
     reject("size",sprintf("%17000s","x"),"size")
