@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTransferCheck.
+Print Assumptions NativeKernelTransferCheck.can_bind_exact.
+Print Assumptions NativeKernelTransferCheck.test_plan_exact.
+Print Assumptions NativeKernelTransferCheck.test_join.
+Print Assumptions NativeKernelTransferCheck.transferable_exact.
+Print Assumptions NativeKernelTransferCheck.checked_shift.
