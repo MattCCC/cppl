@@ -45,6 +45,7 @@ struct BooleanSearch {
         supposing;
     std::function<std::optional<kernel::ProofTerm>(const kernel::Proposition&)> prove;
     std::function<std::optional<kernel::ProofTerm>(const kernel::Proposition&)> arithmetic;
+    bool split_membership_guards = true;
 };
 
 // What one proof search has spent on such case analyses: those opened, the

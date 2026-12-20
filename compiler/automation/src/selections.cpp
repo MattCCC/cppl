@@ -90,14 +90,14 @@ bool counts_root(const k::Term& term, std::span<const k::Term> counting) {
 // Without `counting`, the counts being taken cases on, a selection among
 // counts is searched like any other.
 void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting, std::optional<k::Term>& found,
-           std::optional<k::Term>& counts) {
+           std::optional<k::Term>& counts, bool split_keys) {
     if (found) {
         return;
     }
     // Keep a membership test intact until the pass that checks whether
     // its guard is decided. Splitting the key eagerly can exhaust the
     // search before specializing a quantified predicate at the boundary.
-    if (is_boolean_lookup(term)) {
+    if (is_boolean_lookup(term) || (!split_keys && std::holds_alternative<k::Element>(term.node))) {
         return;
     }
     if (counting && counts_root(term, *counting)) {
@@ -107,7 +107,7 @@ void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting
         return;
     }
     for (const auto& argument : operands(term)) {
-        visit(argument, counting, found, counts);
+        visit(argument, counting, found, counts, split_keys);
     }
     if (!found && selection_of(term) != nullptr) {
         found = term;
@@ -154,11 +154,12 @@ void decidable_in(const k::Proposition& goal, std::vector<k::Term>& found) {
     }
 }
 
-std::optional<Selection> selection_of_equality(const k::Eq& equality, std::span<const k::Term> counting) {
+std::optional<Selection> selection_of_equality(const k::Eq& equality, std::span<const k::Term> counting,
+                                               bool split_keys) {
     std::optional<k::Term> found;
     std::optional<k::Term> counts;
-    visit(equality.lhs, counting, found, counts);
-    visit(equality.rhs, counting, found, counts);
+    visit(equality.lhs, counting, found, counts, split_keys);
+    visit(equality.rhs, counting, found, counts, split_keys);
     if (found) {
         return Selection{std::move(*found), std::nullopt};
     }
@@ -226,25 +227,25 @@ std::optional<k::Eq> alternative_selection(const k::Context& context, const k::P
     return visit_arm(visit_arm, goal);
 }
 
-std::optional<k::Term> first_selection(const k::Eq& equality) {
+std::optional<k::Term> first_selection(const k::Eq& equality, bool split_keys) {
     std::optional<k::Term> found;
     std::optional<k::Term> counts;
-    visit(equality.lhs, std::nullopt, found, counts);
-    visit(equality.rhs, std::nullopt, found, counts);
+    visit(equality.lhs, std::nullopt, found, counts, split_keys);
+    visit(equality.rhs, std::nullopt, found, counts, split_keys);
     return found;
 }
 
-std::optional<Selection> selection_in(const k::Proposition& goal, std::span<const k::Term> counting) {
+std::optional<Selection> selection_in(const k::Proposition& goal, std::span<const k::Term> counting, bool split_keys) {
     if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
-        return selection_of_equality(*equality, counting);
+        return selection_of_equality(*equality, counting, split_keys);
     }
     if (const auto* both = std::get_if<k::And>(&goal.node)) {
-        auto found = selection_in(*both->left, counting);
-        return found ? found : selection_in(*both->right, counting);
+        auto found = selection_in(*both->left, counting, split_keys);
+        return found ? found : selection_in(*both->right, counting, split_keys);
     }
     if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
-        auto found = selection_in(*disjunction->left, counting);
-        return found ? found : selection_in(*disjunction->right, counting);
+        auto found = selection_in(*disjunction->left, counting, split_keys);
+        return found ? found : selection_in(*disjunction->right, counting, split_keys);
     }
     return std::nullopt;
 }

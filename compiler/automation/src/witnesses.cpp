@@ -432,6 +432,20 @@ std::vector<k::Term> witness_candidates(const k::Context& context, const std::ve
     }
     for (const k::Proposition& premise : premises)
         stated_terms(premise, stated);
+    // SPEC: EXISTS-003, PROOF-002. A literal index can occur both directly
+    // and through a conversion. Deduplicate before building the lookup pool
+    // so the two spellings do not consume separate witness attempts. Only
+    // candidate terms change. Introduction still checks the original body.
+    for (auto& term : stated) {
+        auto* lookup = std::get_if<k::Element>(&term.node);
+        auto& key = lookup && lookup->arguments.size() == 2 ? lookup->arguments[1] : term;
+        const auto* conversion = std::get_if<k::Prim>(&key.node);
+        if (conversion && conversion->op == k::PrimOp::Convert && conversion->arguments.size() == 1 &&
+            std::holds_alternative<k::Literal>(conversion->arguments.front().node)) {
+            if (auto literal = k::normalize(context, key))
+                key = std::move(*literal);
+        }
+    }
     // Offer observations of values already in scope, not only variables of
     // the witness type. This matters for witnesses such as size(s), a field of
     // a record, and a key stored inside a product. These are candidates, never

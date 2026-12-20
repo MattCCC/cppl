@@ -21,13 +21,16 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 #include "selections.hpp"
+#include "witnesses.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using namespace arithmetic_test_detail;
@@ -42,6 +45,7 @@ CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {
     };
     const auto selected = at(select(z, var(2), var(1), var(0)));
     CPPL_CHECK(cppl::automation::selection_in(equal(z, selected, at(var(1))), {}).has_value());
+    CPPL_CHECK(!cppl::automation::selection_in(equal(z, selected, at(var(1))), {}, false));
     const auto claim = [&](bool reverse) {
         const auto value = select(z, var(2), at(var(reverse ? 0 : 1)), at(var(reverse ? 1 : 0)));
         return quantify({lookup, type(k::kBoolean), type(z), type(z)}, equal(z, selected, value));
@@ -398,6 +402,25 @@ CPPL_TEST(not_false_normalizes_to_true) {
     const auto value = normalized_literal(unary(k::PrimOp::Not, k::kBoolean, lit(k::kBoolean, 0)));
     CPPL_CHECK(value.has_value());
     CPPL_CHECK_EQ(*value, 1);
+}
+
+// SPEC: EXISTS-003, CXXTYPE-006. Literal conversions must not crowd a
+// lookup out of the candidate pool or conflate distinct keys.
+CPPL_TEST(lookup_witnesses_share_converted_literal_indices) {
+    const auto z = k::kMathInteger;
+    const auto table = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto converted = k::Term::primitive(k::PrimOp::Convert, z, {lit(kU8, 0)});
+    const auto at = [&](k::Term index) {
+        return k::Term::element(table, var(0), std::move(index));
+    };
+    const auto body = equal(z, var(0), k::Term::element(table, var(1), converted));
+    const auto claim = k::Proposition::exists(type(z), body);
+    const auto candidates = cppl::automation::witness_candidates(k::Context{}, {table}, std::get<k::Exists>(claim.node),
+                                                                 {equal(z, at(lit(z, 0)), at(converted))});
+    CPPL_CHECK(std::ranges::contains(candidates, at(lit(z, 0))));
+    CPPL_CHECK(!std::ranges::contains(candidates, at(converted)));
+    CPPL_CHECK(proven(quantify({table}, claim)));
+    CPPL_CHECK(not_accepted_from_automation(quantify({table}, equal(z, at(converted), at(lit(z, 1))))));
 }
 
 // SPEC: EXISTS-003, EXISTS-004, DEP-007. The outer witness is not a

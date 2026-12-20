@@ -320,7 +320,10 @@ std::optional<k::ProofTerm> comparison_case_split(const k::Proposition& goal, co
         for (k::Term& condition : compared_values(entry.proposition)) {
             conditions.push_back(std::move(condition));
         }
-        if (std::optional<k::Term> premised = premised_comparison(entry.proposition)) {
+        // A map composition can require rewriting the lookup key before
+        // splitting on its presence. Leave that rewrite pass available.
+        if (auto premised = premised_comparison(entry.proposition);
+            premised && (search.split_membership_guards || !is_boolean_lookup(*premised))) {
             conditions.push_back(std::move(*premised));
         }
     }
