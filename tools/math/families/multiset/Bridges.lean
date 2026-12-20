@@ -12,6 +12,28 @@ example : (if a ∈ s then some (s.count a) else none).getD 0 = s.count a := by
   · simp [h]
   · simp [h]
 
+-- Conversely every finite map with natural payloads denotes a bag, even
+-- when some present keys carry zero. The finite key set supplies support.
+example (keys : Finset ℤ) (f : ℤ → ℕ) :
+    ∃ bag : Multiset ℤ, ∀ x, bag.count x = if x ∈ keys then f x else 0 := by
+  induction keys using Finset.induction_on with
+  | empty => exact ⟨0, by simp⟩
+  | @insert k keys hk ih =>
+    obtain ⟨bag, hb⟩ := ih
+    refine ⟨Multiset.replicate (f k) k + bag, ?_⟩
+    intro x
+    rw [Multiset.count_add, Multiset.count_replicate, hb]
+    by_cases h : k = x
+    · subst x
+      simp [hk]
+    · simp [h, Ne.symm h]
+
+example : ∃ xs : List ℤ, ∀ x, xs.count x = s.count x := by
+  refine ⟨s.toList, ?_⟩
+  have h : (s.toList : Multiset ℤ) = s := by simp
+  rw [Multiset.ext] at h
+  simpa only [Multiset.coe_count] using h
+
 example : s = t ↔ ∀ x, s.count x = t.count x := Multiset.ext
 example : s ≤ t ↔ ∀ x, s.count x ≤ t.count x := Multiset.le_iff_count
 example : s < t ↔ s ≤ t ∧ ¬ t ≤ s := lt_iff_le_not_ge
@@ -94,6 +116,13 @@ example : (s.erase a).card = if a ∈ s then s.card - 1 else s.card := by
 example : (s + t).card = s.card + t.card := Multiset.card_add _ _
 example : (a ::ₘ s).card = s.card + 1 := Multiset.card_cons _ _
 example : (n • s).card = n * s.card := Multiset.card_nsmul _ _
+example (p : ℤ → Prop) [DecidablePred p] : (s + t).countP p = s.countP p + t.countP p :=
+  Multiset.countP_add _ _ _
+example (p : ℤ → Prop) [DecidablePred p] :
+    (a ::ₘ s).countP p = s.countP p + if p a then 1 else 0 := by
+  rw [Multiset.countP_cons]
+example (p : ℤ → Prop) [DecidablePred p] : (n • s).countP p = n * s.countP p := by
+  rw [Multiset.countP_nsmul]
 example : (Multiset.replicate n a).card = n := by simp
 
 end CPPLMultiset
