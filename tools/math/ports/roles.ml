@@ -87,7 +87,15 @@ let extract () =
     then (id,c,d)::acc else acc) env [] in
   let file = open_out (Sys.getenv "CPPL_ROLES") in
   List.iter (fun (id,c,d) ->
-    if Sys.getenv_opt "CPPL_DETAILS" = Some "1" then (
+    if Sys.getenv_opt "CPPL_DETAILS" = Some "terms" then (
+      let kind = match d.const_body with
+        | OpaqueDef _ -> "opaque" | Def _ -> "definition" | _ -> "external" in
+      let deps, body, slots = match Global.body_of_constant_body Library.indirect_accessor d with
+        | None -> "-", "-", ""
+        | Some (t,_,_) -> Extract.dependencies t, Extract.syntax t, details t in
+      Printf.fprintf file "T1\trocq\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n"
+        id kind (Extract.syntax d.const_type) (Extract.dependencies d.const_type) deps body slots
+    ) else if Sys.getenv_opt "CPPL_DETAILS" = Some "1" then (
       let row = details d.const_type in
       if row <> "" then Printf.fprintf file "%s\t%s\n" id row
     ) else

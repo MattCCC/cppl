@@ -8,6 +8,12 @@ run=$(mktemp -d "$scratch/lean.XXXXXXXX")
 [[ $(git rev-parse HEAD) == f897ebcf72cd16f89ab4577d0c826cd14afaafc7 ]]
 git diff --quiet HEAD -- Mathlib Mathlib.lean lean-toolchain lake-manifest.json
 [[ $(lean --githash) == 797c613eb9b6d4ec95db23e3e00af9ac6657f24b ]]
+if [[ ${2:-} == --terms ]]; then
+    cp "$here/ports/Proofs.lean" "$run/"
+    lean -R "$run" -c "$run/Proofs.c" "$run/Proofs.lean" >&2
+    leanc -O2 -o "$run/terms" "$run/Proofs.c"
+    exec lake env "$run/terms"
+fi
 cp "$here/Extract.lean" "$run/"
 lean -R "$run" -o "$run/Extract.olean" -c "$run/Extract.c" "$run/Extract.lean"
 leanc -O2 -o "$run/extract" "$run/Extract.c"
