@@ -761,6 +761,35 @@ CPPL_TEST(conditional_index_bounds_support_the_next_read) {
     }
 }
 
+// SPEC: FORALL-001, PROOF-002. For a nonempty half-open interval,
+// the lower endpoint and the predecessor of the excluded upper
+// endpoint both witness membership. Empty intervals need neither.
+CPPL_TEST(conditional_interval_inclusion_checks_both_endpoints) {
+    constexpr auto z = k::kMathInteger;
+    const auto member = [&](std::uint32_t lo, std::uint32_t hi) {
+        const auto after = compare(k::PrimOp::LessEqual, z, var(lo), var(0));
+        const auto before = compare(k::PrimOp::Less, z, var(0), var(hi));
+        const auto inside = select(k::kBoolean, after, before, lit(k::kBoolean, 0));
+        return holds(k::PrimOp::Less, z, lit(z, 0), select(z, inside, lit(z, 1), lit(z, 0)));
+    };
+    const auto inclusion = closed(z, 1, {member(4, 3)}, member(2, 1));
+    const auto claim = [&](k::PrimOp nonempty, k::PrimOp upper) {
+        const auto lower = holds(k::PrimOp::LessEqual, z, var(1), var(3));
+        const auto bounds = k::Proposition::conjunction(lower, holds(upper, z, var(2), var(0)));
+        return closed(z, 4, {holds(nonempty, z, var(3), var(2)), inclusion}, bounds);
+    };
+    const k::Context context;
+    const auto goal = claim(k::PrimOp::Less, k::PrimOp::LessEqual);
+    const auto proof = proposal(context, goal);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal, proof->proof));
+    for (const auto& invalid :
+         {claim(k::PrimOp::LessEqual, k::PrimOp::LessEqual), claim(k::PrimOp::Less, k::PrimOp::Less)}) {
+        CPPL_CHECK(!accepted(context, invalid, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, invalid));
+    }
+}
+
 // SPEC: INDUCT-005, EQ-007. The extent is a field of an unchanged
 // value. A second field of the same type is not the same bound.
 CPPL_TEST(induction_keeps_the_exact_projected_bound) {
