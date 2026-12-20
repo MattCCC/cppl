@@ -5,6 +5,11 @@ For the [whole-corpus port](../ports/README.md), use
 The separate queue includes every original declaration, even when
 the decoder cannot yet produce a complete C++L statement.
 
+For schema diagnostics and the exact failed inputs from P5, use the
+[separate schema queue](schemas/README.md). List a specific gap with
+`bash tools/math/ports/residual.sh list translation rocq-sort`. The output
+is intended for batch tools. Use a count or a bounded sample for review.
+
 ## Retry all proof presentations
 
 [Historical attempts](experiments/README.md) include a complete sweep
