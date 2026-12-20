@@ -75,8 +75,12 @@ std::vector<std::string> base_arguments(const Options& options) {
     for (std::size_t index = 0; index < options.arguments.size();) {
         const std::string& argument = options.arguments[index];
         const std::size_t span = option_span(options, index);
+        // Emitting a module interface is an output action, like -c. Keep
+        // it on the erased compilation only, never on a target probe.
+        const bool emit_interface =
+            argument == "-Xclang" && span == 2 && options.arguments[index + 1] == "-emit-module-interface";
         const bool removed =
-            argument == "-o" || argument == "-c" || argument == "-S" || is_input[index] ||
+            emit_interface || argument == "-o" || argument == "-c" || argument == "-S" || is_input[index] ||
             (!option_value(options, index) && (argument == "-x" || argument == "--language" || argument == "-ObjC" ||
                                                argument == "-ObjC++" || joined_language(argument).has_value()));
         if (!removed) {
