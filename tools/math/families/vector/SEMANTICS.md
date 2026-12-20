@@ -43,6 +43,20 @@ at zero. A binary Boolean relation is a map to finite sets. At a missing
 key the relation is false. Decisions over bounded indices or membership
 are translated only for recognized decision procedures.
 
-See `Bridges.lean` and `Higher.lean` for the correspondence checks.
+Sequence Boolean equality compares the two lengths and then tests
+corresponding positions. A partial equivalence instance adds symmetry
+and transitivity, with no reflexivity assumption. A reflexive instance
+includes the diagonal. Boolean lexicographic comparison requires an
+in-bounds witness, Boolean equality on its prefix and the user relation
+at the witness. Array comparisons require explicit matching sizes.
+
+Function equality quantifies the argument in its own scope, including
+the vector length guard. An `Option.get` payload requires an exact
+presence fact in the premises. Matching on an attached element binds
+its value and proof separately. A `Fin` range stores the zero-based
+index and keeps the bound from the vector type. Only concrete `Id`
+folds and indexing operations eliminate their identity wrappers.
+
+See `Bridges.lean`, `Higher.lean` and `Comparison.lean` for the correspondence checks.
 The Lean proofs do not check the implementation of the decoder. Every
 generated declaration needs independent C++L evidence.

@@ -31,6 +31,8 @@ decode_family() {
         local -a extra=()
         if [[ $ns == Multiset ]]; then
             extra=(-f "$common/divisibility.awk" -f "$common/composition.awk")
+        else
+            extra=(-f "$here/comparison.awk")
         fi
         local skip='function skip_record() { next }' offset=0 resume
         if ! awk "$skip" </dev/null 2>/dev/null; then

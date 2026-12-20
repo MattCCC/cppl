@@ -14,6 +14,8 @@ selection. The second field of `origins.tsv` is the original D1 name.
   Author Kim Morrison.
 * Init.Data.Vector.Lex, Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
   Author Kim Morrison.
+* Init.Data.Vector.FinRange, Copyright (c) 2024 François G. Dorais.
+  All rights reserved. Author François G. Dorais.
 * Init.Data.Vector.MapIdx, Copyright (c) 2025 Lean FRO. All rights reserved.
   Author Kim Morrison.
 * Init.Data.Vector.Perm, Copyright (c) 2024 Lean FRO. All rights reserved.
