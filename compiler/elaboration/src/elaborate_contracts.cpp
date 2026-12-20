@@ -663,7 +663,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         const auto first_request = preconditions.size() - declaration.memory_requests.size();
         if (index >= first_request) {
             const auto& use = declaration.memory_requests[index - first_request];
-            const auto reject = [&](std::string reason) {
+            const auto reject = [&](const std::string& reason) {
                 report(engine, diagnostics::Category::UnsupportedSemantics, use.access.location,
                        "memory request by '" + use.law + "': " + reason);
             };
