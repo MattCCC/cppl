@@ -1,0 +1,9 @@
+From CppL Require NativeKernelExtendedPartition.
+Print Assumptions NativeKernelExtendedPartition.separate_sites.
+Print Assumptions NativeKernelExtendedPartition.split_extended.
+Print Assumptions NativeKernelExtendedPartition.partition_by_function.
+Print Assumptions NativeKernelExtendedPartition.extended_partition.
+Print Assumptions NativeKernelExtendedPartition.extended_counts.
+Print Assumptions NativeKernelExtendedPartition.extended_ready_covers.
+Print Assumptions NativeKernelExtendedPartition.prior_extended.
+Print Assumptions NativeKernelExtendedPartition.extended_result.
