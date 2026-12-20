@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBuilderOperands.
+Print Assumptions NativeKernelBuilderOperands.cache_alias.
+Print Assumptions NativeKernelBuilderOperands.separate_cache_rows.
+Print Assumptions NativeKernelBuilderOperands.builder_operands.
+Print Assumptions NativeKernelBuilderOperands.cached_subtraction.
