@@ -1,0 +1,5 @@
+From CppL Require NativeKernelStackExecution.
+Print Assumptions NativeKernelStackExecution.plan_is_checked.
+Print Assumptions NativeKernelStackExecution.deterministic_plan.
+Print Assumptions NativeKernelStackExecution.execution_from_stack.
+Print Assumptions NativeKernelStackExecution.checked_publication.
