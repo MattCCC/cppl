@@ -7,6 +7,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers
   NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps NativeKernelLinearProductModel
   NativeKernelLinearOperands NativeKernelLinearProduct NativeKernelSizes.
+From CppL Require Import NativeKernelBuilderTargets NativeKernelTruthTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -84,7 +85,7 @@ Qed.
 Local Ltac truth_as_value ds L G c0 r Vok t h Ft :=
   let Wb := fresh "Wb" in
   assert (Wb : fits_width 1) by (unfold fits_width; cbn; lia);
-  read_operand ds L G c0 r Vok t 1 false Ft Wb;
+  read_value ds L G c0 r Vok t 1 false Ft Wb;
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ =>
     destruct H as (_ & rb & kb & eb & -> & Hb & Rfb & Kfb & Vb) end;
   define_run; try solve [raised];
@@ -125,11 +126,29 @@ Definition as_boolean (t : term) : Prop := forall i St h,
   | Some (Sb, eb) => Some (equal Sb eb (enone (if h then 1 else 0)))
   | None => None end.
 
-Lemma truth_literal : forall w s v, truth_at_term (Lit w s v).
+(* The only recursive edge of truth consumes the argument of a unary
+   negation. Require the child contract only for that smaller term. *)
+Definition term_via (call : method) (t : term) : Prop := forall N n c0 r St a h,
+  below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (enc_of_term t) -> apart c0 a -> term_fits t ->
+  wp (call [RLoc (at_cell c0);a;RVal (VBool h)]) (ends_well ds L G N n c0 r RUnit (fun v St' =>
+    v = VUnit /\ eventually (fun l => Linear.truth (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St t h) St'))
+    (ends_badly N n c0 r) (State N n).
+
+Section Step.
+Variables (child values arithmetic inside beyond products : method).
+Hypothesis Reads : forall r, value_via ds L G values r.
+Hypothesis Exact : exact_via ds L G arithmetic.
+Hypothesis Bound : bound_via ds L G inside.
+Hypothesis Outside : outside_via ds L G beyond.
+Hypothesis Product : product_via ds L G products.
+
+Local Notation tested := (term_via (truth_call refuse child values arithmetic inside beyond products)).
+
+Lemma step_literal : forall w s v, tested (Lit w s v).
 Proof.
   intros w s v.
   intros N n c0 r St a h B C0 BA A Ap Ft.
-  rewrite (member_call_ends ds L G refuse). enter. unfold located. cbv beta iota.
+  unfold truth_call, truth_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n a B C0 BA A Ap W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
@@ -143,11 +162,11 @@ Proof.
   member_good. split; [reflexivity|]. exists 1. intros [|l] Ll; [lia|]. cbn [Linear.truth]. rewrite D. reflexivity.
 Qed.
 
-Lemma truth_not : forall w s x, truth_at_term x -> truth_at_term (Prim ONot w s [x]).
+Lemma step_not : forall w s x, term_via child x -> tested (Prim ONot w s [x]).
 Proof.
   intros w s x IH.
   intros N n c0 r St a h B C0 BA A Ap Ft.
-  rewrite (member_call_ends ds L G refuse). enter. unfold located. cbv beta iota.
+  unfold truth_call, truth_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n a B C0 BA A Ap W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
@@ -156,7 +175,7 @@ Proof.
   define_run. all: try solve [raised|cbn [List.length map]; lia|exfalso; cbn [List.length map] in *; lia].
   cbn [root member extend is_dynamic version path] in R.
   assert (Rq : root q <> c0) by congruence.
-  eapply (wp_member ds L G); [eapply (IH _ _ c0 r St _ (negb h));
+  eapply (wp_method ds L G); [eapply (IH _ _ c0 r St _ (negb h));
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Fx] | | |].
   all: called; define_run; try solve [raised|member_failed].
   member_good. split; [reflexivity|].
@@ -164,14 +183,14 @@ Proof.
   exists (S i). intros [|l] Ll; [lia|]. apply (Ev l). lia.
 Qed.
 
-Lemma truth_comparison : forall o w s x y, Linear.is_comparison o = true -> truth_at_term (Prim o w s [x; y]).
-Proof using Vok.
+Lemma step_comparison : forall o w s x y, Linear.is_comparison o = true -> tested (Prim o w s [x; y]).
+Proof using Reads.
   intros o w s x y Comp.
   assert (No : Z.of_nat (op_number o) <> 7%Z) by (destruct o; first [discriminate Comp|discriminate]).
   assert (Cn : comparison_number (op_number o) = true) by (destruct o; first [discriminate Comp|reflexivity]).
   assert (Ofit : fits_byte (op_number o)) by (destruct o; vm_compute; reflexivity).
   intros N n c0 r St a h B C0 BA A Ap Ft.
-  rewrite (member_call_ends ds L G refuse). enter. unfold located. cbv beta iota.
+  unfold truth_call, truth_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n a B C0 BA A Ap W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
@@ -181,11 +200,11 @@ Proof using Vok.
 
   cbn [root member extend is_dynamic version path] in R.
   assert (Rq : root q <> c0) by congruence.
-  read_operand ds L G c0 r Vok x w s Fx Fw.
+  read_value ds L G c0 r Reads x w s Fx Fw.
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & rx & kx & ex & -> & Hx & Rfx & Kfx & Vx) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into Sx, H into BAx end.
   define_run. all: try solve [raised|exfalso; cbn [List.length map] in *; lia].
-  read_operand ds L G c0 r Vok y w s Fy Fw.
+  read_value ds L G c0 r Reads y w s Fy Fw.
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & ry & ky & ey & -> & Hy & Rfy & Kfy & Vy) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into Sy, H into BAy end.
   pose proof (same_equiv _ _ _ Hx) as Ex. pose proof (same_equiv _ _ _ Hy) as Ey.
@@ -201,15 +220,15 @@ Proof using Vok.
   all: exists (S (ix + iy)); intros [|l] Ll; [lia|]; cbn [Linear.truth Linear.is_comparison]; rewrite Vx, Vy by lia; reflexivity.
 Qed.
 
-Lemma truth_representable : forall o w s x y, Linear.is_fits o = true -> truth_at_term (Prim o w s [x; y]).
-Proof using Vok.
+Lemma step_representable : forall o w s x y, Linear.is_fits o = true -> tested (Prim o w s [x; y]).
+Proof using Reads Exact Bound Outside Product.
   intros o w s x y Comp.
   assert (No : Z.of_nat (op_number o) <> 7%Z) by (destruct o; first [discriminate Comp|discriminate]).
   assert (Cn : comparison_number (op_number o) = false) by (destruct o; first [discriminate Comp|reflexivity]).
   assert (Rn : representability_number (op_number o) = true) by (destruct o; first [discriminate Comp|reflexivity]).
   assert (Ofit : fits_byte (op_number o)) by (destruct o; vm_compute; reflexivity).
   intros N n c0 r St a h B C0 BA A Ap Ft.
-  rewrite (member_call_ends ds L G refuse). enter. unfold located. cbv beta iota.
+  unfold truth_call, truth_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n a B C0 BA A Ap W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
@@ -221,7 +240,7 @@ Proof using Vok.
   cbn [root member extend is_dynamic version path] in R.
   assert (Rq : root q <> c0) by congruence.
   assert (Cst : consistent St) by apply (builder_state_fits _ _ _ _ _ _ _ BA0).
-  eapply (wp_member ds L G); [eapply (unbounded_from_width ds L G refuse Vok _ _ c0 r St _ o w s x y);
+  eapply (wp_method ds L G); [eapply (Exact _ _ c0 r St _ o w s x y);
     [below_tac | lia | builder_here | exact Comp | cbn [gives]; own_fetch | part_apart | exact Fw | exact Fx | exact Fy] | | |].
   all: called. all: try solve [raised]. 2: solve [define_run; first [member_failed | raised]].
   match goal with H : int_ty_ok w s = true /\ unbounded_result _ _ _ _ _ _ _ _ _ _ _ |- _ =>
@@ -229,15 +248,15 @@ Proof using Vok.
   all: unfold enc_optional_expression; cbn [option_map fst snd] in *.
   all: define_run. all: try solve [raised].
   1-2: destruct E as (e & Et & Eeq & Rf & Kf); subst h.
-  1-2: eapply (wp_member ds L G);
-    [first [eapply (bound_at ds L G _ _ c0 r _ _ e _ w s) | eapply (outside_at ds L G _ _ c0 r _ _ e _ w s)];
+  1-2: eapply (wp_method ds L G);
+    [first [eapply (Bound _ _ c0 r _ _ e _ w s) | eapply (Outside _ _ c0 r _ _ e _ w s)];
       [below_tac | lia | builder_here | expression_here | gives_tac | part_apart | exact Ok ] | | |].
   1-6: called; define_run; try solve [raised|member_failed].
   1-2: member_good; split; [reflexivity|]; destruct Both as (i & B); exists (S i); intros [|l] Ll; [lia|];
     rewrite (truth_fits_step _ _ _ _ _ _ _ _ _ _ _ _ _ _ Comp (B l ltac:(lia))), Et; reflexivity.
   assert (Op : o = MulFits) by (destruct o; first [discriminate Comp|discriminate E|reflexivity]).
   subst o.
-  eapply (wp_member ds L G); [eapply (product_always_fits_at ds L G refuse Vok _ _ c0 r _ _ MulFits w s x y);
+  eapply (wp_method ds L G); [eapply (Product _ _ c0 r _ _ MulFits w s x y);
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Ok | exact Fx | exact Fy] | | |].
   all: called. all: try solve [raised]. 2: solve [define_run; first [member_failed | raised]].
   (* A nonlinear product is read again by product_always_fits. *)
@@ -255,38 +274,38 @@ Proof using Vok.
   { member_good. split; [reflexivity|]. subst h. destruct Both as (i & B). exists (S i). intros [|l] Ll; [lia|].
     rewrite (truth_fits_step _ _ _ _ _ _ _ _ _ _ _ _ _ _ Comp (B l ltac:(lia))), E, D0. reflexivity. }
   change (fetch N0 p = Some (enc_of_term (Prim MulFits w s [x; y]))) in Fp.
-  all: truth_as_value ds L G c0 r Vok (Prim MulFits w s [x; y]) h Ft.
+  all: truth_as_value ds L G c0 r Reads (Prim MulFits w s [x; y]) h Ft.
 
   all: destruct Both as (i & B), Vb as (ib & Vb); exists (S (i + ib)); intros [|l] Ll; [lia|];
     rewrite (truth_fits_step _ _ _ _ _ _ _ _ _ _ _ _ _ _ Comp (B l ltac:(lia))), E, D0, Vb by lia; reflexivity.
 Qed.
 
-Lemma truth_other : forall t j z, enc_of_term t = VObj C_Term [(F_node,VAlt j z)] ->
-  has_type (RClass C_Literal) z = false -> has_type (RClass C_Prim) z = false -> as_boolean t -> truth_at_term t.
-Proof using Vok.
+Lemma step_other : forall t j z, enc_of_term t = VObj C_Term [(F_node,VAlt j z)] ->
+  has_type (RClass C_Literal) z = false -> has_type (RClass C_Prim) z = false -> as_boolean t -> tested t.
+Proof using Reads.
   intros t j z Ez Nl Np Plain.
   intros N n c0 r St a h B C0 BA A Ap Ft.
-  rewrite (member_call_ends ds L G refuse). enter. unfold located. cbv beta iota.
+  unfold truth_call, truth_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | rewrite Ez; reflexivity | rewrite Ez; reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n a B C0 BA A Ap W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
   rewrite Ez in Fp. define_run. all: try solve [raised].
   rewrite <- Ez in Fp.
-  all: truth_as_value ds L G c0 r Vok t h Ft.
+  all: truth_as_value ds L G c0 r Reads t h Ft.
 
   all: destruct Vb as (ib & Vb); exists (S ib); intros [|l] Ll; [lia|]; rewrite Plain, Vb by lia; reflexivity.
 Qed.
 
-Lemma truth_ordinary_primitive : forall o w s ts,
+Lemma step_ordinary_primitive : forall o w s ts,
   (Z.of_nat (op_number o) = 7%Z -> List.length ts <> 1) ->
   (comparison_number (op_number o) = true -> List.length ts <> 2) ->
   (representability_number (op_number o) = true -> List.length ts <> 2) ->
-  as_boolean (Prim o w s ts) -> truth_at_term (Prim o w s ts).
-Proof using Vok.
+  as_boolean (Prim o w s ts) -> tested (Prim o w s ts).
+Proof using Reads.
   intros o w s ts Not Cmp Fit Plain.
   assert (Ofit : fits_byte (op_number o)) by (destruct o; vm_compute; reflexivity).
   intros N n c0 r St a h B C0 BA A Ap Ft.
-  rewrite (member_call_ends ds L G refuse). enter. unfold located. cbv beta iota.
+  unfold truth_call, truth_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n a B C0 BA A Ap W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
@@ -296,8 +315,64 @@ Proof using Vok.
   define_run. all: try solve [raised|rewrite ?length_map; lia|exfalso; rewrite ?length_map in *; intuition lia].
 
   all: rewrite <- enc_term_prim in Fp.
-  all: truth_as_value ds L G c0 r Vok (Prim o w s ts) h Ft.
+  all: truth_as_value ds L G c0 r Reads (Prim o w s ts) h Ft.
   all: destruct Vb as (ib & Vb); exists (S ib); intros [|l] Ll; [lia|]; rewrite Plain, Vb by lia; reflexivity.
+Qed.
+
+End Step.
+
+Lemma captured_step : forall t, term_via (captured_truth refuse) t -> truth_at_term t.
+Proof.
+  intros t Step N n c0 r St a h B C0 BA A Ap Ft.
+  rewrite (member_call_ends ds L G refuse). apply wp_enter. rewrite <- original_truth.
+  exact (Step N n c0 r St a h B C0 BA A Ap Ft).
+Qed.
+
+Lemma truth_literal : forall w s v, truth_at_term (Lit w s v).
+Proof.
+  intros w s v. apply captured_step. unfold captured_truth.
+  apply step_literal.
+Qed.
+
+Lemma truth_not : forall w s x, truth_at_term x -> truth_at_term (Prim ONot w s [x]).
+Proof.
+  intros w s x IH. apply captured_step. unfold captured_truth.
+  apply step_not. exact IH.
+Qed.
+
+Lemma truth_comparison : forall o w s x y, Linear.is_comparison o = true -> truth_at_term (Prim o w s [x; y]).
+Proof using Vok.
+  intros o w s x y Cmp. apply captured_step. unfold captured_truth.
+  apply step_comparison; assumption.
+Qed.
+
+Lemma truth_representable : forall o w s x y, Linear.is_fits o = true -> truth_at_term (Prim o w s [x; y]).
+Proof using Vok.
+  intros o w s x y Fits. apply captured_step. unfold captured_truth.
+  apply step_representable.
+  - exact Vok.
+  - exact (unbounded_from_width ds L G refuse Vok).
+  - exact (original_bound ds L G refuse).
+  - intros N n c0 r St a e b i sign. exact (outside_at ds L G N n c0 r St a e b i sign refuse).
+  - exact (product_always_fits_at ds L G refuse Vok).
+  - exact Fits.
+Qed.
+
+Lemma truth_other : forall t j z, enc_of_term t = VObj C_Term [(F_node,VAlt j z)] ->
+  has_type (RClass C_Literal) z = false -> has_type (RClass C_Prim) z = false -> as_boolean t -> truth_at_term t.
+Proof using Vok.
+  intros t j z Shape Nl Np Plain. apply captured_step. unfold captured_truth.
+  eapply step_other; eassumption.
+Qed.
+
+Lemma truth_ordinary_primitive : forall o w s ts,
+  (Z.of_nat (op_number o) = 7%Z -> List.length ts <> 1) ->
+  (comparison_number (op_number o) = true -> List.length ts <> 2) ->
+  (representability_number (op_number o) = true -> List.length ts <> 2) ->
+  as_boolean (Prim o w s ts) -> truth_at_term (Prim o w s ts).
+Proof using Vok.
+  intros o w s ts Not Cmp Fit Plain. apply captured_step. unfold captured_truth.
+  apply step_ordinary_primitive; assumption.
 Qed.
 
 Lemma truth_terms : forall j t, NativeKernelSizes.term_size t <= j -> truth_at_term t.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLinearTruth.
+Print Assumptions NativeKernelLinearTruth.step_literal.
+Print Assumptions NativeKernelLinearTruth.step_not.
+Print Assumptions NativeKernelLinearTruth.step_comparison.
+Print Assumptions NativeKernelLinearTruth.step_representable.
+Print Assumptions NativeKernelLinearTruth.step_other.
+Print Assumptions NativeKernelLinearTruth.step_ordinary_primitive.
+Print Assumptions NativeKernelLinearTruth.captured_step.
