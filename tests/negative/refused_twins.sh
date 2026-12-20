@@ -67,20 +67,20 @@ compile() {
         -I"$(dirname "$FIXTURES/$fixture")" -c "$FIXTURES/$source" -o "$output.o" "$@" > "$output.report" 2> "$output.err"
 }
 
-# row <kind> <fixture> <counterpart> <detail> <imports> <flags>: checks one row.
-# Each row compiles into a directory of its own, so the rows run side by side
-# (support/parallel.sh) and are counted where they are started.
+# A pair with imports shares an ordered chain of verification interfaces.
+# Otherwise the two compilations write disjoint files and can run separately.
 row() {
     local kind="$1" fixture="$2" counterpart="$3" detail="$4" imports="$5" flags="$6"
+    local half="${7:-both}"
     case "$kind" in
         twin)
             stem="$run/$(printf '%s' "$fixture" | tr '/.' '__')"
-            mkdir -p "$stem.units"
             arguments=()
             if [ -n "$flags" ] && [ "$flags" != - ]; then
                 read -ra arguments <<< "$flags"
             fi
             if [ -n "$imports" ] && [ "$imports" != - ]; then
+                mkdir -p "$stem.units"
                 IFS=, read -ra units <<< "$imports"
                 for unit in "${units[@]}"; do
                     interface="$stem.units/$(basename "$unit" .cpp).cppli"
@@ -90,9 +90,12 @@ row() {
                     arguments+=("--cppl-import-interface=$interface")
                 done
             fi
-            if ! compile "$stem.accepted" "$fixture" "$fixture" "${arguments[@]}"; then
+            if [ "$half" != refused ] && ! compile "$stem.accepted" "$fixture" "$fixture" "${arguments[@]}"; then
                 cat "$stem.accepted.err" >&2
                 fail "$fixture is refused, so its twin shows nothing"
+            fi
+            if [ "$half" = accepted ]; then
+                return 0
             fi
             if compile "$stem.twin" "$counterpart" "$fixture" "${arguments[@]}"; then
                 fail "$counterpart, the twin of $fixture, is accepted"
@@ -135,7 +138,14 @@ while IFS=$'\t' read -r kind fixture counterpart detail imports flags; do
         twin) twins=$((twins + 1)) ;;
         covered | refused) covered=$((covered + 1)) ;;
     esac
-    case_run row "$kind" "$fixture" "$counterpart" "$detail" "$imports" "$flags"
+    # The runner reports results in submission order, so a failed positive
+    # still takes precedence over any result for its refused counterpart.
+    if [ "$kind" = twin ] && [ "$imports" = - ]; then
+        case_run row "$kind" "$fixture" "$counterpart" "$detail" "$imports" "$flags" accepted
+        case_run row "$kind" "$fixture" "$counterpart" "$detail" "$imports" "$flags" refused
+    else
+        case_run row "$kind" "$fixture" "$counterpart" "$detail" "$imports" "$flags"
+    fi
 done < <(rows)
 cases_end
 

@@ -36,6 +36,8 @@
 #   - the profile's words stay ordinary names.
 # Each in C++17, C++20 and C++23.
 set -euo pipefail
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
 
 CPPL="$1"
 FIXTURES="$2/memory_safety"
@@ -79,7 +81,8 @@ value = eval(sys.argv[2], {"d": document})
 print(json.dumps(value))' "$1" "$2"
 }
 
-for standard in c++17 c++20 c++23; do
+check_standard() {
+    local standard="$1" out
     out="$run/$standard"
     mkdir -p "$out"
 
@@ -398,7 +401,13 @@ for standard in c++17 c++20 c++23; do
     fi
     expect_line "$out/names.err" "contextual_names.cpp:13:5: error \\[unsupported-semantics\\]: memory-safe profile: function 'memory' is not covered"
     expect_line "$out/names.err" '1 of 1 runtime-bearing definitions refused'
+}
+
+cases_begin "$run/cases"
+for standard in c++17 c++20 c++23; do
+    case_run check_standard "$standard"
 done
+cases_end
 
 # Only the two profiles are named, and only with the `--cppl-` spelling.
 for option in --cppl-profile=ordinary --cppl-profile= --cppl-profile=Memory-Safe --cppl-profile; do
