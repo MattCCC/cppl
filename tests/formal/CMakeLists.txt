@@ -22,6 +22,12 @@ add_custom_target(proof-performance
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     DEPENDS kernel_model_oracle_test USES_TERMINAL VERBATIM)
 
+add_test(NAME kernel_proof_history
+    COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/kernel_proof_history"
+            "${CMAKE_COMMAND}" "-Dwork=${CPPL_TEST_WORK}/kernel_proof_history"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/../kernel/proof_history_test.cmake")
+set_tests_properties(kernel_proof_history PROPERTIES LABELS "kernel;unit" TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 add_test(NAME architecture_coq_replay_boundary
     COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_SOURCE_DIR}/tests/architecture/coq_replay_boundary.sh"
             "${CMAKE_SOURCE_DIR}")
