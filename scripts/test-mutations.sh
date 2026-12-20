@@ -2088,7 +2088,8 @@ smt-solver-hook	compiler/automation/src/evidence.cpp	if (auto candidate = smt_ev
 smt-decision-motive	compiler/automation/src/smt.cpp	k::shift(goal, 1), std::move(*yes)	goal, std::move(*yes)	^unit_smt_test$
 smt-input-budget	compiler/automation/src/smt.cpp	proposition_size(goal, max_nodes + 1) > max_nodes	proposition_size(goal, max_nodes + 1) > max_nodes + 1	^unit_smt_test$
 bitvector-solver-width	compiler/automation/src/bitvectors.cpp	bits + width > kInputBits	bits + width >= kInputBits	^unit_arithmetic_test$
-disjunction-split-stated-holding	compiler/automation/src/boolean_cases.cpp	literal == nullptr || literal->value != 1 || primitive == nullptr ||	literal == nullptr || primitive == nullptr ||	^e2e_disjunction$
+disjunction-split-stated-holding	compiler/automation/src/boolean_cases.cpp	literal == nullptr || literal->value != 1)	literal == nullptr)	^e2e_disjunction$
+disjunction-computed-result	compiler/automation/src/boolean_cases.cpp	return &guard->lhs;	return nullptr;	^unit_arithmetic_test$
 nullable-capability-route	clang/src/lowering.cpp	(!stated.nullable || std::ranges::contains(tested_not_null, parameter));	(true || std::ranges::contains(tested_not_null, parameter));	^(e2e|negative)_nullable_capabilities$
 nullable-capability-route-direction	clang/src/control.cpp	if (!tested || tested->second != holds) {	if (!tested || tested->second == holds) {	^(e2e|negative)_nullable_capabilities$
 nullable-capability-strict-callee	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	candidate.place.root.id == passed->parameter &&	^(e2e|negative)_nullable_capabilities$

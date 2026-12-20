@@ -108,17 +108,37 @@ const k::Term* stated_holding(const k::Eq& equality) {
     return comparison || is_boolean_lookup(equality.lhs) ? &equality.lhs : nullptr;
 }
 
+// A negative guard can also select a computed result, as in
+// x != limit || x + 1 == 0. Split on the underlying comparison, so the
+// equal branch has exactly the premise arithmetic needs. Both branches
+// still owe the whole goal. This doesn't enumerate arbitrary disjuncts.
+const k::Term* result_guard(const k::Or& either) {
+    const auto* guard = std::get_if<k::Eq>(&either.left->node);
+    const auto* result = std::get_if<k::Eq>(&either.right->node);
+    if (!guard || !result || guard->type != k::Type{k::kBoolean} || !result->type.is_integer() ||
+        (!std::holds_alternative<k::Prim>(result->lhs.node) && !std::holds_alternative<k::Prim>(result->rhs.node)))
+        return nullptr;
+    const auto* literal = std::get_if<k::Literal>(&guard->rhs.node);
+    const auto* test = std::get_if<k::Prim>(&guard->lhs.node);
+    if (!literal || literal->value != 0 || !test || test->op != k::PrimOp::Equal || test->arguments.size() != 2 ||
+        !k::is_machine(test->type) || result->type != k::Type{test->type})
+        return nullptr;
+    return &guard->lhs;
+}
+
 // The comparisons the sides of a disjunction state to hold, under its
 // conjunctions: which side holds may turn on one, as `(r > 0 && a > M - r) ||
 // (r < 0 && a < m - r)` turns on `r > 0`. One a side states to fail, as
-// `x != 0` states `x == 0` false, is not split on, as arithmetic's own case
-// analysis does not split on one, so `x == 0 || x != 0` is not built from a
+// `x != 0` states `x == 0` false, needs a computed result to guard.
+// Thus `x == 0 || x != 0` is not built from a
 // split the goal itself spells (`tests/e2e/disjunction.sh`).
 void stated_in_sides(const k::Proposition& proposition, std::vector<k::Term>& found, unsigned depth) {
     if (depth > kMaxOpenBooleanSplits * 4) {
         return;
     }
     if (const auto* either = std::get_if<k::Or>(&proposition.node)) {
+        if (const auto* guard = result_guard(*either); guard && !std::ranges::contains(found, *guard))
+            found.push_back(*guard);
         stated_in_sides(*either->left, found, depth + 1);
         stated_in_sides(*either->right, found, depth + 1);
     } else if (const auto* both = std::get_if<k::And>(&proposition.node)) {

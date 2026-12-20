@@ -152,6 +152,26 @@ CPPL_TEST(promoted_boolean_result_decides_a_selection_on_its_comparison) {
                                   equal(kU32, lit(kU32, 0), select(kU32, positive, lit(kU32, 1), lit(kU32, 0))))));
 }
 
+// SPEC: ARITH-014, ARITH-010. The guard selects a wrap only at the
+// matching width. A changed width or increment invalidates the evidence.
+CPPL_TEST(a_negative_guard_selects_a_machine_result_at_its_own_width) {
+    const auto goal = [](k::IntType width, int increment) {
+        const auto guard = holds(k::PrimOp::Equal, width, var(0), lit(width, 4294967295), false);
+        const auto next = add(width, var(0), lit(width, increment));
+        return closed(width, 1, {}, k::Proposition::disjunction(guard, equal(width, next, lit(width, 0))));
+    };
+    const k::Context context;
+    const auto evidence = proposal(context, goal(kU32, 1));
+    CPPL_CHECK(evidence.has_value());
+    if (evidence) {
+        CPPL_CHECK(accepted(context, goal(kU32, 1), evidence->proof));
+        CPPL_CHECK(!accepted(context, goal(kU64, 1), evidence->proof));
+        CPPL_CHECK(!accepted(context, goal(kU32, 2), evidence->proof));
+    }
+    CPPL_CHECK(not_accepted_from_automation(goal(kU64, 1)));
+    CPPL_CHECK(not_accepted_from_automation(goal(kU32, 2)));
+}
+
 CPPL_TEST(a_disjunction_can_select_on_its_right_operand_alone) {
     const auto zero = lit(kU32, 0);
     const auto one = lit(kU32, 1);
