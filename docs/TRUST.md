@@ -6,23 +6,18 @@ Status: Normative trust specification
 
 ## Mathematical schema correspondence
 
-For RFCs 0045–0047, the mapping from schema text and explicit arguments to
-a concrete Law depends on the math elaborator. Inspect the emitted
-statement to audit that mapping. Evidence replay attests only the concrete
-obligation. Neither an uninstantiated schema nor a user-supplied dictionary
-can grant evidence. The kernel's acceptance rules are unchanged by this
-input mode.
-
-[RFC 0048](rfcs/0048-mathematical-correspondence.md) identifies a separate correspondence risk.
-A successful replay cannot detect that an earlier stage selected a
-different operator, omitted a premise or changed the quantified domain
-unless the original obligation is independently bound to that replay.
-The proposed mathematical input kind belongs to this binding. A replay
-for a mixed C++L request cannot stand for a mathematical request on
-identical text. A theorem from an external environment, a translated
-proof fragment or a model bridge cannot confer C++L kernel acceptance.
-Keep upstream assumptions and unresolved correspondence visible even
-after an assumption-free target proof.
+Under [RFC 0049](rfcs/0049-parametric-laws.md) the correspondence
+boundary includes the general Law elaborator. Rigid sort identity must
+be checked before any numerical labeling. For each source valuation
+the observations have to fit the same finite graph at every call to
+a given function. All its keys must be present. The compiler checks
+the resulting universal obligation with the usual kernel and keeps
+each instantiated premise. Independent replay certifies the projected
+claim. It cannot alone detect an incorrect lowering of the source.
+The separate Lean and Rocq checks in `tools/math/ports` concern
+mathematical representation. Compiler correctness remains a separate obligation.
+No acceptance rule, trusted assumption or external theorem is added.
+Offline specialization grants no evidence for a general claim.
 
 This document defines the **Trusted Computing Base (TCB)**, trusted-assumption model, correspondence obligations, runtime trust chain, artifact trust rules, and assurance-reporting requirements of C++L.
 

@@ -2,6 +2,9 @@
 
 ## Status
 
+Superseded by [RFC 0049](0049-parametric-laws.md). The selector
+proposal and grammar measurements below describe the earlier draft.
+
 Draft for 1.2.0. [SPEC §10.7](../SPEC.md#107-mathematical-law-schemas)
 and [FORALL-003](../SPEC.md#82-implication) define the requirements.
 [GRAMMAR §3.1](../GRAMMAR.md#31-mathematical-law-units) and

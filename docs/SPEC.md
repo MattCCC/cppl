@@ -816,20 +816,14 @@ an ordinary C++ subexpression. Parentheses may be used to make that boundary
 explicit. The grammar MUST disambiguate the two without changing runtime C++
 semantics.
 
-[FORALL-003] The input grammar fixes arrow interpretation. In the two
-mathematical entry points of SCHEMA-015 there are no C++ postfix member
-expressions. Every `->` in a proposition is right-associative implication.
-A contiguous `<->` is one equivalence operator. An arm separator `=>`
-cannot stand for implication. The distinction survives elaboration and
-projection, including a Boolean consequent.
-
-In a mixed C++L unit apply [GRAMMAR.md §29](GRAMMAR.md#29-implication)
-before discarding grouping parentheses. A complete parenthesized
-postfix member expression stays a C++ expression. At a proposition
-boundary outside that exception a top-level arrow denotes implication.
-Once an operand is an ordinary C++ subexpression, Clang owns its member
-access, overloads and evaluation. A type error under the selected grammar
-cannot trigger reinterpretation under another grammar.
+[FORALL-003] The canonical ASCII spellings of implication and equivalence
+in a specification expression are `==>` and `<==>`. Implication associates
+to the right, equivalence to the left. Equivalence requires both directed
+implications. The tokens `->` and `<=>` retain their C++ meanings in
+canonical clauses. A match arm uses `=>`. Apply [GRAMMAR.md §29](GRAMMAR.md#29-implication)
+before discarding grouping. Legacy proposition syntax there is a migration
+rule only. An error cannot trigger a second interpretation. Preserve the
+selected operators through elaboration, projection and proof replay.
 
 ---
 
@@ -1064,7 +1058,7 @@ verification interface seen by its users.
 Read this section together with [implication](#82-implication),
 [the two mathematical grammars](GRAMMAR.md#31-mathematical-law-units)
 and [the mixed C++ boundary](GRAMMAR.md#29-implication).
-See [RFC 0048](rfcs/0048-mathematical-correspondence.md) for examples
+See [RFC 0049](rfcs/0049-parametric-laws.md) for examples
 and [STATUS.md](STATUS.md) for implementation coverage.
 
 | Scope | Rules |
@@ -1076,20 +1070,19 @@ and [STATUS.md](STATUS.md) for implementation coverage.
 | [Import, evidence and accounting](#1075-correspondence-for-imported-laws) | SCHEMA-041 through SCHEMA-048 |
 | [Model and proof requirements](#1076-obligations-for-models-and-proof-reconstruction) | SCHEMA-049 through SCHEMA-065 |
 
-[SCHEMA-001] A math unit (RFC 0045) is a separate proof-only input. It
-MUST contain at least one concrete Law application. Each schema MUST be
-instantiated. A schema has no proof status. Each application denotes exactly
-its specialized Law under the supplied arguments. Compilation MUST require
-every such Law to verify through LAW-001. A successful instance establishes
-nothing about other substitutions. There is no trusted schema form.
+[SCHEMA-001] A mathematical Law is an ordinary proof-only `law` under
+LAW-001. Every parameter is universally bound, including types, pure
+functions, propositions and structures. Its declaration requires evidence
+for the whole telescope before use, even with no application sites.
+A failed general proof cannot be replaced by any list of instances.
+There is no public schema declaration or trusted parametric form.
 
 [SCHEMA-002] Resolve declarations in source order. Names are unique in
-each binding list and references obey lexical scope. Schema parameters
-form an ordered telescope. An application supplies one explicit argument
-per static parameter in declaration order. The remaining value parameters
-stay universally quantified in their original order. Substitution MUST
-preserve types, capture avoidance and every hypothesis. Unsupported terms,
-open applications, name ambiguity and resource exhaustion are errors.
+each binding list and references obey lexical scope. Instantiate a
+checked Law in binder order. Each argument must meet its instantiated
+domain and every premise must be discharged. Substitution MUST preserve
+types, capture avoidance and every hypothesis. Unsupported terms, open
+applications, name ambiguity and resource exhaustion are errors.
 
 [SCHEMA-003] A level is a natural numeral. The type of a level i type is
 in level i+1. Concrete value carriers have level zero. A universe argument
@@ -1130,11 +1123,11 @@ A match must cover every constructor exactly once with the right arity and
 one result type. For successor the bound field is the predecessor on that
 branch only. Preserve the tag bound on every universally bound enumeration.
 
-[SCHEMA-008] Math units have no ordinary C++ declarations, preprocessing,
-imports, linking or runtime effects. Static binders, definitions, matches
-and constructor declarations MUST be fully elaborated before the ordinary
-Law pipeline. Only concrete claims enter evidence. Erasure and the native
-ABI remain subject to the same obligations as for handwritten Laws.
+[SCHEMA-008] Mathematical declarations share the ordinary C++L source
+and preprocessing boundary. Their definitions and binders have no
+linkage, storage or runtime behavior. Preserve the same erasure, proof,
+compatibility and ABI obligations as for other Laws. A compiler may
+lower a general claim to a first-order obligation only under SCHEMA-068.
 
 [SCHEMA-009] Closed function arguments MAY be interleaved with value
 parameters. Other static parameters precede value parameters. Check
@@ -1190,15 +1183,12 @@ an unrestricted source predicate without a separate finiteness argument.
 
 ### 10.7.1 Entry points and correspondence
 
-[SCHEMA-015] There are two disjoint mathematical input kinds in
-[GRAMMAR.md §3.1](GRAMMAR.md#31-mathematical-law-units). The schema
-entry point consumes a `unit` under SCHEMA-001. The concrete entry point
-consumes one or more already specialized `concrete-law` declarations.
-It gives each declaration exactly the obligations of LAW-001, with
-no implicit application, default proof, external declaration or trusted
-form. The input kind is part of the compilation request. Inferring it
-from the filename, presence of a Law, an identifier, a parse failure or
-proof success is forbidden. A file cannot change its own input kind.
+[SCHEMA-015] [GRAMMAR.md §3.1](GRAMMAR.md#31-mathematical-law-units)
+defines the mathematical forms of ordinary Law parameters. No flag,
+extension, inferred proof outcome or file-wide selector chooses a
+different theorem. The offline importer can still expand old explicit
+applications to candidate statements. Such an expansion has no proof
+status and cannot be submitted as evidence for the source declaration.
 
 [SCHEMA-016] A grammar derivation determines the operator at each source
 span before elaboration. Parsing, diagnostic rendering, specialization,
@@ -1211,14 +1201,10 @@ proposition up to renaming of bound variables and the explicit reductions
 in this section. If correspondence cannot be established, reject the
 translation. Never attempt a second parse based on a proof result.
 
-[SCHEMA-017] A concrete declaration can be transported without rewriting its source
-bytes by retaining the mathematical input kind. If a separate rendering
-for mixed C++L is requested, emit each implication with a delimited
-consequent, as in `(P -> (Q))`, and preserve its antecedent subtree.
-The opening parenthesis after the arrow cannot name a C++ member.
-A rendering is a separate artifact. It cannot replace the original
-declaration, its digest, an earlier rejection or a replay input.
-Reject export if the target grammar cannot represent the same tree.
+[SCHEMA-017] A newly rendered implication uses `==>` and an equivalence
+uses `<==>`. Preserve the source tree, original bytes and diagnostic of
+any earlier rejection. Reject an export which cannot express the same
+typed proposition. Never change a Boolean consequent to force a parse.
 
 ### 10.7.2 Formation and specialization
 
@@ -1234,18 +1220,16 @@ reused in disjoint scopes. Each free occurrence must resolve to one
 earlier declaration, a binding in scope or a specified intrinsic.
 Reject a reference to an undeclared name, a forward reference, an
 ambiguous intrinsic or an unused auxiliary declaration. An auxiliary
-declaration is used if reachable from an application through its schema,
-explicit arguments, types, bodies or required side obligations. Constructor
-coverage is checked per match, including unreachable arms. Each schema
-requires an explicit application even when the static argument list is
-empty. A concrete Law is a root and needs no application.
+declaration is used when reachable from a Law through its signature,
+premises, definition, proof or required side obligations. Constructor
+coverage is checked per match, including unreachable arms.
 
 [SCHEMA-019] The following table classifies binders after substituting
-earlier arguments. A static argument has no concrete parameter slot.
+earlier arguments. A static argument has no runtime slot.
 A value parameter retains every value permitted by its domain. No
 successful instance changes the quantifier over a remaining parameter.
 
-| Binder class | Input at application | Concrete contribution |
+| Binder class | Argument at specialization | Specialized contribution |
 | --- | --- | --- |
 | `@Level` | A closed level numeral | A level assignment |
 | `@Type<i>` | A type inhabiting level i | A type substitution |
@@ -1292,7 +1276,7 @@ fixed point is available. A call to an earlier definition supplies
 all parameters, including its value parameters. A definition returns
 an ordinary value, proposition or function. Its result type is checked
 in the scope of all its formals. The omission of value arguments in
-SCHEMA-019 applies only to schema instantiation.
+SCHEMA-019 describes partial specialization of a checked Law.
 
 [SCHEMA-023] A structure has one level-zero carrier parameter and a
 nonempty ordered list of value or function fields. Field names are
@@ -1319,7 +1303,7 @@ of a coercion is insufficient. SCHEMA-011 specifies explicit transport.
 
 [SCHEMA-025] Write G for the ordered list of binder domain conditions,
 H for the ordered explicit premises after substitution, and Q for the
-conclusion. A concrete application with carrier list V denotes
+conclusion. A Law over the remaining carrier list V denotes
 
 ```text
 ∀ V. (G₁ ∧ … ∧ Gₘ ∧ H₁ ∧ … ∧ Hₙ) → Q
@@ -1352,7 +1336,7 @@ There is no implicit Boolean, integer, natural or proof coercion.
 | `x + y`, `x * y` | Both operands of S | S |
 | `x < y`, `x <= y`, `x > y`, `x >= y` | Both operands of S | `@Prop` |
 | `x == y`, `x != y` | T has equality under SCHEMA-029 | `@Prop` |
-| `true`, `false`, `!P`, `P && Q`, `P \|\| Q`, `P -> Q`, `P <-> Q` | All logical operands are propositions | `@Prop` |
+| `true`, `false`, `!P`, `P && Q`, `P \|\| Q`, `P ==> Q`, `P <==> Q` | All logical operands are propositions | `@Prop` |
 | `P ? x : y` | Decidable P and both arms of T | Selected value of T |
 | `toInt(n)` | n of `@N` | Its exact embedding in `@Z` |
 | `decide(P)` | Decidable quantifier-free scalar condition | `bool` true exactly when P |
@@ -1382,7 +1366,7 @@ observed through its projections, a finite index or subtype through
 `value`. Equality of their underlying components does not grant automatic
 transport, predicate equivalence or a cast. `heq(x,y)` requires identical
 substituted value types and denotes their equality. An inequality is
-negation of that equality. Proposition equivalence uses `<->`.
+negation of that equality. Proposition equivalence uses `<==>`.
 Evidence, universe expressions, lifted handles, functions, families
 and dictionaries do not acquire a general equality operation.
 Compare finite indices and subtypes through their projected values and
@@ -1446,9 +1430,9 @@ observation under a false guard cannot produce a value outside that arm.
 An erased formal argument, unused definition argument or simplification
 cannot remove a required check.
 
-[SCHEMA-033] In these two inputs, form the left operand in the incoming context.
-In `P && Q` and `P -> Q`, check definedness of Q assuming P. In
-`P || Q` check it assuming the negation of P. For `P <-> Q` check
+[SCHEMA-033] In mathematical declarations, form the left operand in the incoming context.
+In `P && Q` and `P ==> Q`, check definedness of Q assuming P. In
+`P || Q` check it assuming the negation of P. For `P <==> Q` check
 both implications independently, so each antecedent must be well
 defined in the incoming context. Negation contributes no assumption.
 Strict operations require all operands in the incoming context. Check
@@ -1464,7 +1448,7 @@ conversions under CXXTYPE-011 and CXXTYPE-012. A negative natural result
 or a zero divisor on an executed path is a verification failure.
 No such operation gains the total semantics of a similarly named model.
 
-[SCHEMA-035] The concrete entry point retains the scalar and logical signatures in
+[SCHEMA-035] A concrete Law retains the scalar and logical signatures in
 SCHEMA-027 for the operators present in its grammar, with these precise
 differences. Numeric binary operands must agree in domain, including for
 `-`, `/` and `%`. Unary minus still requires an integer. A numeral
@@ -1825,6 +1809,45 @@ declaration independently. Full coverage requires correspondence over
 every source parameter and the whole statement. It cannot be inferred
 from any number of closed specializations without a checked exhaustive
 argument.
+
+### 10.7.7 Parametric proof and reuse
+
+[SCHEMA-066] A type binder introduces a fresh rigid sort, distinct
+from every other such sort and every concrete type during checking.
+An uninterpreted function is pure and total at its declared signature.
+Neither its result nor an arbitrary structure field has an implicit
+algebraic property. An arbitrary proposition does not carry evidence
+or a decision. A general proof must be independent of all choices
+allowed by these binders.
+
+[SCHEMA-067] Store a checked general theorem once per typed identity
+and dependency closure. Instantiate only on demand. Check arity,
+kind, substitution, instantiated domains, premises and exact result
+at every use. No use may mutate the stored proof. Sharing a proof does
+not share an application-local hypothesis, branch witness or discharge.
+An unresolved parameter or unsupported proof rule requires refusal.
+
+[SCHEMA-068] A first-order representation must cover every source
+valuation. For every such valuation construct a target valuation
+satisfying all representation guards, preserving each operation and
+reflecting the stated proposition including definedness. Prove the
+target universally under those guards. No finite sample, particular
+choice of function, or use of the numeric behavior of an abstract
+type's encoding is permitted. Evidence replay attests the projected
+obligation. Keep correspondence to the source as a separate requirement.
+
+[SCHEMA-069] In a quantifier-free body using only equality on abstract
+sorts with decidable equality, assign a distinct mathematical integer
+label to each distinct observed value within its sort. For each unary
+function retain the graph on every observed argument. A call requires
+membership of that key and projects its unique value. Repeated inputs
+must use the same graph. Evaluate inner calls before enclosing calls.
+The finite observations exist for each valuation by listing subterms
+and merging equal inputs. Thus the membership guards are satisfied
+for every original valuation. Functions themselves remain unrestricted.
+Reject function comparison, incomplete graphs, hidden quantification,
+sort confusion and undefined observations. This rule does not provide
+a representation of the whole function domain by finite maps.
 
 ---
 
