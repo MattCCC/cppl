@@ -1,0 +1,292 @@
+#include "continuation.hpp"
+#include "cppl/clang/ast.hpp"
+#include "cppl/source/representation.hpp"
+#include "lowering.hpp"
+#include "places.hpp"
+#include "refinements.hpp"
+#include "types.hpp"
+
+#include <algorithm>
+#include <clang-c/CXSourceLocation.h>
+#include <clang-c/Index.h>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+// SPEC: EXPR-026 through EXPR-028, CONSTRUCT-075 through CONSTRUCT-077.
+// RFC 0041. Decide confinement before introducing any allocation place.
+namespace cppl::clangbridge::detail {
+namespace {
+using bridge::children_of;
+using bridge::strip_parens;
+using bridge::take;
+
+bool integer(CXType type) {
+    return type.kind >= CXType_Bool && type.kind <= CXType_Int128 && !clang_isVolatileQualifiedType(type);
+}
+
+// libclang exposes both array and scalar forms under one cursor kind.
+// Accept an explicit scalar declarator only. No array bounds or placement
+// arguments can be inferred from a pointer result type.
+bool scalar_syntax(CXCursor cursor, bool placement) {
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(cursor);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(cursor), &tokens, &count);
+    struct TokenOwner {
+        CXTranslationUnit unit;
+        CXToken* tokens;
+        unsigned count;
+        ~TokenOwner() {
+            clang_disposeTokens(unit, tokens, count);
+        }
+    } owner{unit, tokens, count};
+    const auto at = [&](unsigned index) {
+        return index < count ? take(clang_getTokenSpelling(unit, tokens[index])) : std::string{};
+    };
+    const auto matches = [&] {
+        unsigned i = 0;
+        const bool global = at(i) == "::";
+        if (global)
+            ++i;
+        if (clang_getCursorKind(cursor) == CXCursor_CXXDeleteExpr)
+            return count == i + 2 && at(i) == "delete" && clang_getTokenKind(tokens[i + 1]) == CXToken_Identifier;
+        if (at(i++) != "new")
+            return false;
+        if (placement) {
+            if (!global || at(i++) != "(" || at(i++) != "&" || i >= count ||
+                clang_getTokenKind(tokens[i++]) != CXToken_Identifier || at(i++) != ")")
+                return false;
+        }
+        const unsigned first = i;
+        while (i < count && i - first < 4 && clang_getTokenKind(tokens[i]) == CXToken_Keyword)
+            ++i;
+        return i > first && at(i) == "(" && at(count - 1) == ")";
+    };
+    return matches();
+}
+
+// Require the reserved, non-allocating global overload to be visible.
+// Without it a variadic user overload could accept the same arguments.
+bool standard_placement(CXCursor creation) {
+    struct Search {
+        std::size_t before;
+        bool found;
+    } search{physical_offset(creation), false};
+    clang_visitChildren(
+        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(creation)),
+        [](CXCursor item, CXCursor, CXClientData data) {
+            if (clang_getCursorKind(item) == CXCursor_LinkageSpec)
+                return CXChildVisit_Recurse;
+            auto& state = *static_cast<Search*>(data);
+            if (clang_getCursorKind(item) == CXCursor_FunctionDecl && clang_Cursor_getNumArguments(item) == 2 &&
+                !clang_Cursor_isVariadic(item) && clang_Location_isInSystemHeader(clang_getCursorLocation(item)) &&
+                physical_offset(item) < state.before && take(clang_getCursorSpelling(item)) == "operator new") {
+                const auto type = clang_getCursorType(clang_Cursor_getArgument(item, 1));
+                const auto pointed = clang_getPointeeType(type);
+                if (type.kind == CXType_Pointer && pointed.kind == CXType_Void &&
+                    !clang_isConstQualifiedType(pointed) && !clang_isVolatileQualifiedType(pointed)) {
+                    state.found = true;
+                    return CXChildVisit_Break;
+                }
+            }
+            return CXChildVisit_Continue;
+        },
+        &search);
+    return search.found;
+}
+
+// Only direct dereferences of the current handle can read its storage.
+// In particular no expression can store, copy, return or pass the address.
+bool scalar_expression(CXCursor cursor, CXCursor live, CXCursor expired, unsigned depth = 0) {
+    if (depth >= kMaxExpressionDepth)
+        return false;
+    const auto kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_DeclRefExpr) {
+        const auto named = clang_getCursorReferenced(cursor);
+        return !clang_equalCursors(named, expired) && integer(clang_getCursorType(named)) &&
+               (clang_getCursorKind(named) == CXCursor_ParmDecl ||
+                (clang_getCursorKind(named) == CXCursor_VarDecl && !clang_Cursor_hasVarDeclGlobalStorage(named)));
+    }
+    if (kind == CXCursor_IntegerLiteral || kind == CXCursor_CXXBoolLiteralExpr || kind == CXCursor_CharacterLiteral)
+        return true;
+    if (kind != CXCursor_UnaryOperator && kind != CXCursor_BinaryOperator && kind != CXCursor_ParenExpr &&
+        kind != CXCursor_UnexposedExpr)
+        return false;
+    const auto parts = children_of(cursor);
+    if (kind == CXCursor_UnaryOperator) {
+        switch (clang_getCursorUnaryOperatorKind(cursor)) {
+            case CXUnaryOperator_Deref:
+                return !clang_Cursor_isNull(live) && parts.size() == 1 &&
+                       clang_getCursorKind(strip_parens(parts.front())) == CXCursor_DeclRefExpr &&
+                       clang_equalCursors(clang_getCursorReferenced(strip_parens(parts.front())), live);
+            case CXUnaryOperator_Plus:
+            case CXUnaryOperator_Minus:
+            case CXUnaryOperator_Not:
+            case CXUnaryOperator_LNot:
+                break;
+            default:
+                return false;
+        }
+    }
+    if (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign)
+        return false;
+    return !parts.empty() &&
+           std::ranges::all_of(parts, [&](CXCursor part) { return scalar_expression(part, live, expired, depth + 1); });
+}
+
+// A scalar initializer must explicitly supply the stored type. No default
+// initialization, constructor, array extent or refinement can be hidden.
+std::optional<CXCursor> scalar_initializer(CXCursor creation, CXCursor expired) {
+    const bool placement = !clang_Cursor_isNull(expired);
+    if (clang_getCursorKind(creation) != CXCursor_CXXNewExpr || !scalar_syntax(creation, placement))
+        return std::nullopt;
+    const auto parts = children_of(creation);
+    const auto element = clang_getPointeeType(clang_getCursorType(creation));
+    if (parts.size() != (placement ? 2u : 1u) || !integer(element) || clang_isConstQualifiedType(element) ||
+        !clang_equalTypes(element, clang_getCursorType(parts.back())) ||
+        !scalar_expression(parts.back(), clang_getNullCursor(), expired))
+        return std::nullopt;
+    return parts.back();
+}
+
+std::optional<CXCursor> replacement(CXCursor creation) {
+    const auto parts = children_of(creation);
+    if (parts.size() != 2 || clang_getPointeeType(clang_getCursorType(parts.front())).kind != CXType_Void)
+        return std::nullopt;
+    const auto address = strip_parens(parts.front());
+    const auto operands = children_of(address);
+    if (clang_getCursorKind(address) != CXCursor_UnaryOperator ||
+        clang_getCursorUnaryOperatorKind(address) != CXUnaryOperator_AddrOf || operands.size() != 1 ||
+        clang_getCursorKind(operands.front()) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const auto object = clang_getCursorReferenced(operands.front());
+    const auto type = clang_getCursorType(object);
+    if (clang_getCursorKind(object) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(object) ||
+        !integer(type) || clang_isConstQualifiedType(type) ||
+        !clang_equalTypes(type, clang_getPointeeType(clang_getCursorType(creation))))
+        return std::nullopt;
+    return object;
+}
+
+CXCursor deleted_handle(CXCursor statement) {
+    const auto parts = children_of(statement);
+    if (parts.size() != 1 || clang_getCursorKind(strip_parens(parts.front())) != CXCursor_DeclRefExpr ||
+        !scalar_syntax(statement, false))
+        return clang_getNullCursor();
+    return clang_getCursorReferenced(strip_parens(parts.front()));
+}
+} // namespace
+
+bool BodyLowering::closed_scalar_lifetimes(const std::vector<CXCursor>& statements) const {
+    if (statements.empty() || statements.size() > kMaxTrackedLeaves ||
+        !std::ranges::all_of(parameters, [](CXCursor p) { return integer(clang_getCursorType(p)); }))
+        return false;
+    const auto none = clang_getNullCursor();
+    CXCursor live = none;
+    bool found = false;
+    for (const auto statement : statements) {
+        const auto kind = clang_getCursorKind(statement);
+        if (kind == CXCursor_DeclStmt) {
+            const auto group = children_of(statement);
+            if (group.size() != 1 || clang_getCursorKind(group.front()) != CXCursor_VarDecl)
+                return false;
+            const auto variable = group.front();
+            if (clang_Cursor_hasVarDeclGlobalStorage(variable) || clang_Cursor_hasAttrs(variable))
+                return false;
+            const auto type = clang_getCursorType(variable);
+            const auto init = clang_Cursor_getVarDeclInitializer(variable);
+            if (type.kind == CXType_Pointer) {
+                if (!clang_Cursor_isNull(live) || clang_isVolatileQualifiedType(type) ||
+                    !clang_equalTypes(clang_getUnqualifiedType(type), clang_getCursorType(init)) ||
+                    !scalar_initializer(init, none))
+                    return false;
+                live = variable;
+                found = true;
+            } else if (!integer(type) || !scalar_expression(init, live, none)) {
+                return false;
+            }
+        } else if (kind == CXCursor_CXXDeleteExpr) {
+            if (clang_Cursor_isNull(live) || !clang_equalCursors(deleted_handle(statement), live))
+                return false;
+            live = none;
+        } else if (kind == CXCursor_CXXNewExpr) {
+            const auto target = replacement(statement);
+            if (!target || !scalar_initializer(statement, *target) || !standard_placement(statement))
+                return false;
+            found = true;
+        } else if (kind == CXCursor_BinaryOperator &&
+                   clang_getCursorBinaryOperatorKind(statement) == CXBinaryOperator_Assign) {
+            const auto parts = children_of(statement);
+            if (parts.size() != 2 || !scalar_expression(parts.front(), live, none) ||
+                !scalar_expression(parts.back(), live, none))
+                return false;
+        } else if (kind == CXCursor_ReturnStmt && clang_equalCursors(statement, statements.back())) {
+            const auto parts = children_of(statement);
+            if (parts.size() != 1 || !scalar_expression(parts.front(), live, none))
+                return false;
+        } else {
+            return false;
+        }
+    }
+    return found && clang_Cursor_isNull(live);
+}
+
+std::optional<std::size_t> bridge::owned_scalar(const Locals& state, CXCursor declaration) {
+    for (std::size_t index = 0; index < state.size(); ++index) {
+        const auto& owner = state[index].owner;
+        if (owner && owner->family == source::RepresentationKind::Pointer && owner->allocation == index &&
+            clang_equalCursors(owner->handle, declaration))
+            return index;
+    }
+    return std::nullopt;
+}
+
+std::optional<Expr> BodyLowering::allocate_scalar(CXCursor declaration, const Locals& locals, const Branch& rest) {
+    const auto creation = clang_Cursor_getVarDeclInitializer(declaration);
+    const auto initializer = scalar_initializer(creation, clang_getNullCursor());
+    if (!initializer)
+        return reject("scalar allocation requires a checked initializer (SPEC.md EXPR-026)");
+    const auto element = convert_type(clang_getPointeeType(clang_getCursorType(creation)));
+    Locals state = locals;
+    std::vector<std::size_t> invalidated;
+    auto given = evaluate(*initializer, state, invalidated);
+    if (!given || !invalidated.empty() || !bridge::same_modeled_value(element, given->type))
+        return reject("the allocation initializer does not establish a scalar value (SPEC.md EXPR-026)");
+    const auto version = next_version++;
+    const auto allocation = state.size();
+    state.push_back(Local{.declaration = creation,
+                          .version = version,
+                          .type = element,
+                          .owner = Local::Owner{declaration, source::RepresentationKind::Pointer, allocation},
+                          .spelling = "allocation of " + take(clang_getCursorSpelling(declaration))});
+    auto body = rest(state);
+    if (!body)
+        return std::nullopt;
+    return bind(version, bridge::place_of(state, allocation), std::move(*given), std::move(*body), creation, element);
+}
+
+std::optional<Expr> BodyLowering::lifetime_statement(CXCursor statement, const Continuation& next, const Locals& locals,
+                                                     unsigned depth) {
+    if (clang_getCursorKind(statement) == CXCursor_CXXDeleteExpr) {
+        const auto allocation = bridge::owned_scalar(locals, deleted_handle(statement));
+        if (!allocation)
+            return reject("delete requires the live scalar owner (SPEC.md DEFINEDBEHAVIOR-015)");
+        Locals state = locals;
+        state[*allocation].owner.reset();
+        return lower_statements(next, state, depth + 1);
+    }
+    const auto object = replacement(statement);
+    if (!object)
+        return reject("placement requires a complete automatic object (SPEC.md CONSTRUCT-077)");
+    const auto target = bridge::find_binding(locals, *object);
+    const auto initializer = scalar_initializer(statement, *object);
+    if (!target || !initializer || !locals[*target].type.refinements.empty())
+        return reject("placement requires a fresh value independent of the expired object (SPEC.md EXPR-026)");
+    return assignment_operand(*initializer, locals, [&](const Locals& state, Expr value) {
+        return write(*target, std::move(value), statement, next, state, depth);
+    });
+}
+} // namespace cppl::clangbridge::detail

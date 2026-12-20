@@ -64,6 +64,8 @@ std::optional<std::string> shared_storage_refusal(CXCursor variable) {
 }
 
 std::optional<std::string> hidden_effect_in(CXCursor body, unsigned depth) {
+    if (clang_getCursorKind(body) == CXCursor_CXXNewExpr || clang_getCursorKind(body) == CXCursor_CXXDeleteExpr)
+        return "it changes an object lifetime through new or delete (SPEC.md PURE-002)";
     if (clang_getCursorKind(body) == CXCursor_GCCAsmStmt)
         return "it executes inline assembly (SPEC.md PURE-002, CONSTRUCT-104)";
     if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {

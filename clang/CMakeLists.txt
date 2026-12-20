@@ -66,6 +66,8 @@ add_library(cppl_clang STATIC
     src/library_functions.cpp
     src/library_predicates.cpp
     src/smart_pointers.cpp
+    src/scalar_lifetimes.cpp
+    src/coroutines.cpp
     src/numeric_functions.cpp
     src/loops.cpp
     src/lowering.cpp

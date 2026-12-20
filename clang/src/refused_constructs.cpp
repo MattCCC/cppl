@@ -140,15 +140,15 @@ std::optional<std::string> refused_construct(CXCursor cursor) {
         case CXCursor_CXXNewExpr:
             if (has_placement(cursor)) {
                 return "a placement new expression" + at +
-                       ", which begins an object's lifetime in storage its arguments designate, and that is not "
-                       "modeled (SPEC.md CONSTRUCT-077, EXPR-026)";
+                       ", outside the model for replacement of a complete automatic scalar "
+                       "(SPEC.md CONSTRUCT-077, EXPR-026)";
             }
             return "a new expression" + at +
-                   ", which allocates the object it creates, and dynamic allocation is not modeled (SPEC.md "
+                   ", outside the model for a confined scalar owner with a matching delete (SPEC.md "
                    "CONSTRUCT-075, EXPR-026)";
         case CXCursor_CXXDeleteExpr:
             return "a delete expression" + at +
-                   ", which destroys and deallocates an object, and dynamic allocation is not modeled (SPEC.md "
+                   ", outside the model for destruction of a live confined scalar (SPEC.md "
                    "CONSTRUCT-076, EXPR-027)";
         case CXCursor_GCCAsmStmt:
         case CXCursor_MSAsmStmt:

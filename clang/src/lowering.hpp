@@ -210,6 +210,7 @@ struct BodyLowering {
     // The standard-library models this body's lowering used (RFC 0020 §10).
     std::set<source::RepresentationKind> library_models;
     bool closed_owners = false;
+    bool scalar_lifetimes = false;
 
     // The storage an argument hands a callee without passing the container:
     // the root of the tracked container a span or a data pointer is over, or
@@ -517,6 +518,10 @@ struct BodyLowering {
 
     // Local declarations, aggregate ones included (declarations.cpp).
     std::optional<Expr> lower_owner(CXCursor declaration, const Locals& locals, const Branch& rest);
+    bool closed_scalar_lifetimes(const std::vector<CXCursor>& statements) const;
+    std::optional<Expr> allocate_scalar(CXCursor declaration, const Locals& locals, const Branch& rest);
+    std::optional<Expr> lifetime_statement(CXCursor statement, const Continuation& next, const Locals& locals,
+                                           unsigned depth);
     std::optional<std::string> collect_leaves(const Type& type, CXCursor initializer, const std::string& written,
                                               const std::vector<PlaceStep>& prefix, std::vector<AggregateLeaf>& leaves,
                                               CXType object = CXType{CXType_Invalid, {nullptr, nullptr}});
