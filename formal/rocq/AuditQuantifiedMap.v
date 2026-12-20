@@ -1,0 +1,6 @@
+From CppL Require NativeKernelQuantifiedMap.
+Print Assumptions NativeKernelQuantifiedMap.has_traversal_map.
+Print Assumptions NativeKernelQuantifiedMap.recursive_run.
+Print Assumptions NativeKernelQuantifiedMap.nested_checked.
+Print Assumptions NativeKernelQuantifiedMap.under_checked.
+Print Assumptions NativeKernelQuantifiedMap.under_permuted.
