@@ -1,0 +1,9 @@
+From CppL Require NativeKernelAdaptiveLogic.
+Print Assumptions NativeKernelAdaptiveLogic.common_adaptive.
+Print Assumptions NativeKernelAdaptiveLogic.adaptive_common.
+Print Assumptions NativeKernelAdaptiveLogic.adaptive_wp.
+Print Assumptions NativeKernelAdaptiveLogic.scripts_suffice.
+Print Assumptions NativeKernelAdaptiveLogic.adaptive_equivalent.
+Print Assumptions NativeKernelAdaptiveLogic.adaptive_exit_iff.
+Print Assumptions NativeKernelAdaptiveLogic.adaptive_finite_iff.
+Print Assumptions NativeKernelAdaptiveLogic.adaptive_arguments.

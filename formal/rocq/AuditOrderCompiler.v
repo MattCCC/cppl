@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOrderCompiler.
+Print Assumptions NativeKernelOrderCompiler.compiled_arrangement.
+Print Assumptions NativeKernelOrderCompiler.plan_permutation.
+Print Assumptions NativeKernelOrderCompiler.positions_run.
+Print Assumptions NativeKernelOrderCompiler.compiled_replay.
+Print Assumptions NativeKernelOrderCompiler.compiled_surjection.
+Print Assumptions NativeKernelOrderCompiler.ballot_covers_order.
+Print Assumptions NativeKernelOrderCompiler.adaptive_ballot.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelOrderUniform.
+Print Assumptions NativeKernelOrderUniform.common_tail.
+Print Assumptions NativeKernelOrderUniform.finished_wp.
+Print Assumptions NativeKernelOrderUniform.finished_after.
+Print Assumptions NativeKernelOrderUniform.finished_same.
+Print Assumptions NativeKernelOrderUniform.ballot_finish.
+Print Assumptions NativeKernelOrderUniform.orders_common_finish.
+Print Assumptions NativeKernelOrderUniform.ballot_wp.
+Print Assumptions NativeKernelOrderUniform.adaptive_finish_point.
+Print Assumptions NativeKernelOrderUniform.adaptive_uniform.

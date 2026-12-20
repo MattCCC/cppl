@@ -1,0 +1,10 @@
+From CppL Require NativeKernelOrderTrace.
+Print Assumptions NativeKernelOrderTrace.step_empty.
+Print Assumptions NativeKernelOrderTrace.step_cons.
+Print Assumptions NativeKernelOrderTrace.extend_positions.
+Print Assumptions NativeKernelOrderTrace.positions_prefix.
+Print Assumptions NativeKernelOrderTrace.partial_iff.
+Print Assumptions NativeKernelOrderTrace.attempts_bounded.
+Print Assumptions NativeKernelOrderTrace.itinerary_prefix.
+Print Assumptions NativeKernelOrderTrace.attempts_budget.
+Print Assumptions NativeKernelOrderTrace.attempts_length.

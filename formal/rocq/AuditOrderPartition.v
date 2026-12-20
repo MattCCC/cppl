@@ -1,0 +1,12 @@
+From CppL Require NativeKernelOrderPartition.
+Print Assumptions NativeKernelOrderPartition.plan_partition.
+Print Assumptions NativeKernelOrderPartition.argument_partition.
+Print Assumptions NativeKernelOrderPartition.touched_count.
+Print Assumptions NativeKernelOrderPartition.pending_count.
+Print Assumptions NativeKernelOrderPartition.touched_app.
+Print Assumptions NativeKernelOrderPartition.pending_app.
+Print Assumptions NativeKernelOrderPartition.read_extension.
+Print Assumptions NativeKernelOrderPartition.complete_partition.
+Print Assumptions NativeKernelOrderPartition.touched_grow.
+Print Assumptions NativeKernelOrderPartition.touched_exact.
+Print Assumptions NativeKernelOrderPartition.pending_exact.

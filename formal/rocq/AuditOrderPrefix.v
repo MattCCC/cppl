@@ -1,0 +1,11 @@
+From CppL Require NativeKernelOrderPrefix.
+Print Assumptions NativeKernelOrderPrefix.computed_length.
+Print Assumptions NativeKernelOrderPrefix.computed_unique.
+Print Assumptions NativeKernelOrderPrefix.computed_append.
+Print Assumptions NativeKernelOrderPrefix.computed_split.
+Print Assumptions NativeKernelOrderPrefix.computed_deeper.
+Print Assumptions NativeKernelOrderPrefix.computed_depth_unique.
+Print Assumptions NativeKernelOrderPrefix.interrupted_injective.
+Print Assumptions NativeKernelOrderPrefix.interrupted_chain.
+Print Assumptions NativeKernelOrderPrefix.stop_unique.
+Print Assumptions NativeKernelOrderPrefix.stopped_not_computed.

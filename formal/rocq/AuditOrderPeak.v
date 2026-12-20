@@ -1,0 +1,9 @@
+From CppL Require NativeKernelOrderPeak.
+Print Assumptions NativeKernelOrderPeak.policy_stability.
+Print Assumptions NativeKernelOrderPeak.profile_script.
+Print Assumptions NativeKernelOrderPeak.profile_cutoff.
+Print Assumptions NativeKernelOrderPeak.all_cutoffs.
+Print Assumptions NativeKernelOrderPeak.scan_upper.
+Print Assumptions NativeKernelOrderPeak.scan_attained.
+Print Assumptions NativeKernelOrderPeak.scan_script.
+Print Assumptions NativeKernelOrderPeak.scan_sharp.

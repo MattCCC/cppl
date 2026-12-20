@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAdaptiveReplay.
+Print Assumptions NativeKernelAdaptiveReplay.replay_post.
+Print Assumptions NativeKernelAdaptiveReplay.replay_wp.
+Print Assumptions NativeKernelAdaptiveReplay.replay_orders_wp.
+Print Assumptions NativeKernelAdaptiveReplay.replay_policies.
+Print Assumptions NativeKernelAdaptiveReplay.replay_bound.
+Print Assumptions NativeKernelAdaptiveReplay.replay_tests.

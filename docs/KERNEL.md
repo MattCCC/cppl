@@ -2573,6 +2573,32 @@ including 63 child occurrences in 52 parents. For all 950 sites,
 `finite_selection` under the same site, freshness, environment and
 source return premises.
 
+`adaptive_order` selects from the remaining operands after each
+successful action. The policy sees the intermediate state and the
+earlier values in reverse visit order. Its index is capped at the
+last remaining position. It cannot inspect the interpreter depth.
+`ballot_membership`, `ballot_count` and `ballot_distinct` enumerate
+exactly the positional choices, including separate positions for
+identical operands. With stable operand actions, `adaptive_equivalent`
+relates correctness for all these policies to `all_orders`.
+
+`probe_factor` separates evaluating arguments from invoking the body.
+`probe_parameters` recovers the visited values from the actual
+parameter vector. `throw_position` identifies the evaluated prefix,
+the state at the throwing action and the remaining operands.
+`itinerary_replay` reconstructs a completed choice trace at every
+depth, including earlier cutoffs, for any final continuation.
+
+Under the same freshness, recorded site, valid environment and
+successful source premises as `finite_permutation`, `recorded_profile`
+gives one script per policy and starting state for all depths.
+`recorded_peak` exhibits a script attaining the least common depth
+bound. `recorded_origin` locates an allocation exception in the
+arguments or the body. An early throw fixes the cutoff before the
+body runs. When the body runs, the cutoff is the maximum of the
+argument and body cutoffs. This covers the outer argument actions.
+Nested calls inside an action retain their own evaluator.
+
 Simple reads cover 20 child occurrences in 18 parents without
 requiring any previous success. `probe_unconditional` also permits
 a test on expressions already proved constant or permanently invalid.

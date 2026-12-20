@@ -1,0 +1,8 @@
+From CppL Require NativeKernelTraceReplay.
+Print Assumptions NativeKernelTraceReplay.persistent_unique.
+Print Assumptions NativeKernelTraceReplay.advance_seen.
+Print Assumptions NativeKernelTraceReplay.attempts_grow.
+Print Assumptions NativeKernelTraceReplay.attempts_final.
+Print Assumptions NativeKernelTraceReplay.attempts_replay.
+Print Assumptions NativeKernelTraceReplay.itinerary_replay.
+Print Assumptions NativeKernelTraceReplay.completed_arrangement.

@@ -1,0 +1,12 @@
+From CppL Require NativeKernelOrderBallots.
+Print Assumptions NativeKernelOrderBallots.plan_zero.
+Print Assumptions NativeKernelOrderBallots.plan_step.
+Print Assumptions NativeKernelOrderBallots.ballot_membership.
+Print Assumptions NativeKernelOrderBallots.plan_suffix.
+Print Assumptions NativeKernelOrderBallots.plan_prefix.
+Print Assumptions NativeKernelOrderBallots.ballot_group_length.
+Print Assumptions NativeKernelOrderBallots.ballot_count.
+Print Assumptions NativeKernelOrderBallots.prepend_distinct.
+Print Assumptions NativeKernelOrderBallots.disjoint_plans.
+Print Assumptions NativeKernelOrderBallots.group_distinct.
+Print Assumptions NativeKernelOrderBallots.ballot_distinct.

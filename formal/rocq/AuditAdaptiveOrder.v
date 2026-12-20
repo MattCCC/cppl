@@ -1,0 +1,4 @@
+From CppL Require NativeKernelAdaptiveOrder.
+Print Assumptions NativeKernelAdaptiveOrder.advance_arranged.
+Print Assumptions NativeKernelAdaptiveOrder.remaining_arranged.
+Print Assumptions NativeKernelAdaptiveOrder.adaptive_arranged.

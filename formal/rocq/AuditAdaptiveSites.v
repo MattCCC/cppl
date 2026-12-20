@@ -1,0 +1,10 @@
+From CppL Require NativeKernelAdaptiveSites.
+Print Assumptions NativeKernelAdaptiveSites.recorded_replays.
+Print Assumptions NativeKernelAdaptiveSites.recorded_adaptive.
+Print Assumptions NativeKernelAdaptiveSites.recorded_uniform.
+Print Assumptions NativeKernelAdaptiveSites.recorded_cutoffs.
+Print Assumptions NativeKernelAdaptiveSites.adaptive_defined.
+Print Assumptions NativeKernelAdaptiveSites.adaptive_success.
+Print Assumptions NativeKernelAdaptiveSites.adaptive_refusal.
+Print Assumptions NativeKernelAdaptiveSites.adaptive_agreement.
+Print Assumptions NativeKernelAdaptiveSites.adaptive_uninterrupted.

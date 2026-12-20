@@ -1,0 +1,11 @@
+From CppL Require NativeKernelProbeDepth.
+Print Assumptions NativeKernelProbeDepth.chain_persistent.
+Print Assumptions NativeKernelProbeDepth.run_persistent.
+Print Assumptions NativeKernelProbeDepth.probe_persistent.
+Print Assumptions NativeKernelProbeDepth.stop_deeper.
+Print Assumptions NativeKernelProbeDepth.stop_depth_unique.
+Print Assumptions NativeKernelProbeDepth.probe_arguments_unique.
+Print Assumptions NativeKernelProbeDepth.itinerary_unique.
+Print Assumptions NativeKernelProbeDepth.probe_cutoff_split.
+Print Assumptions NativeKernelProbeDepth.completion_requires_probe.
+Print Assumptions NativeKernelProbeDepth.completion_itinerary.

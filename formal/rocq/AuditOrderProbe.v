@@ -1,0 +1,9 @@
+From CppL Require NativeKernelOrderProbe.
+Print Assumptions NativeKernelOrderProbe.probe_interrupted.
+Print Assumptions NativeKernelOrderProbe.probe_gathered.
+Print Assumptions NativeKernelOrderProbe.probe_parameters.
+Print Assumptions NativeKernelOrderProbe.probe_continue.
+Print Assumptions NativeKernelOrderProbe.probe_factor.
+Print Assumptions NativeKernelOrderProbe.probe_success.
+Print Assumptions NativeKernelOrderProbe.probe_exception.
+Print Assumptions NativeKernelOrderProbe.probe_failure_exclusive.
