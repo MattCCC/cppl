@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIndexBindings.
+Print Assumptions NativeKernelIndexBindings.bindings_cover.
+Print Assumptions NativeKernelIndexBindings.effect_relevant.
+Print Assumptions NativeKernelIndexBindings.indexed_site_replay.
+Print Assumptions NativeKernelIndexBindings.indexed_completion.
