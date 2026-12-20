@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundingSubtract.
+Print Assumptions NativeKernelRoundingSubtract.round_sub_hook_member_spec.
+Print Assumptions NativeKernelRoundingSubtract.captured_round_sub.
+Print Assumptions NativeKernelRoundingSubtract.scheduled_round_sub.
