@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFinishOrders.
+Print Assumptions NativeKernelFinishOrders.original_finish.
+Print Assumptions NativeKernelFinishOrders.scheduled_finish.
+Print Assumptions NativeKernelFinishOrders.finish_orders_agree.
