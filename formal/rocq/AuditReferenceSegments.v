@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReferenceSegments.
+Print Assumptions NativeKernelReferenceSegments.plan_one_exact.
+Print Assumptions NativeKernelReferenceSegments.plan_one_declare.
+Print Assumptions NativeKernelReferenceSegments.flush_exact.
+Print Assumptions NativeKernelReferenceSegments.segments_exact.
+Print Assumptions NativeKernelReferenceSegments.grouped_params_exact.
