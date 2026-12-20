@@ -722,6 +722,45 @@ CPPL_TEST(count_comparison_checks_the_observed_witness_and_the_function) {
     CPPL_CHECK(!accepted(context, image(5), mapped->proof));
 }
 
+// SPEC: PROOF-002, FORALL-001. A rectangular lookup needs the
+// quotient bound before specializing the length of the row. The
+// remainder then has to be in range for that very row.
+CPPL_TEST(conditional_index_bounds_support_the_next_read) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto widths = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto position = var(0);
+    const auto rows = var(1);
+    const auto width = var(2);
+    const auto empty = compare(k::PrimOp::Equal, z, width, zero);
+    const auto row = select(z, empty, zero, binary(k::PrimOp::Quotient, z, position, width));
+    const auto column = select(z, empty, position, binary(k::PrimOp::Remainder, z, position, width));
+    const auto natural = [&](const k::Term& x) {
+        return holds(k::PrimOp::LessEqual, z, zero, x);
+    };
+    const auto range = [&](const k::Term& x, const k::Term& n) {
+        return k::Proposition::conjunction(natural(x), holds(k::PrimOp::Less, z, x, n));
+    };
+    const auto observed = k::Term::element(widths, var(3), row);
+    const auto goal = k::Proposition::conjunction(range(row, rows), range(column, observed));
+    const auto claim = [&](bool strict, const k::Term& length) {
+        const auto bound = holds(strict ? k::PrimOp::Less : k::PrimOp::LessEqual, z, position, mul(z, rows, width));
+        const auto lengths =
+            closed(z, 1, {range(var(0), var(2))}, equal(z, k::Term::element(widths, var(4), var(0)), length));
+        return quantify({widths, type(z), type(z), type(z)},
+                        imply_all({natural(position), natural(rows), natural(width), bound, lengths}, goal));
+    };
+    const k::Context context;
+    const auto rectangle = claim(true, var(3));
+    const auto proof = proposal(context, rectangle);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, rectangle, proof->proof));
+    for (const auto& changed : {claim(false, var(3)), claim(true, zero)}) {
+        CPPL_CHECK(!accepted(context, changed, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, changed));
+    }
+}
+
 // SPEC: INDUCT-005, EQ-007. The extent is a field of an unchanged
 // value. A second field of the same type is not the same bound.
 CPPL_TEST(induction_keeps_the_exact_projected_bound) {
