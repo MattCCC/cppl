@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFloatFactoryStrategy.
+Print Assumptions NativeKernelFloatFactoryStrategy.source_strategy_ok.
+Print Assumptions NativeKernelFloatFactoryStrategy.children_scheduled.
+Print Assumptions NativeKernelFloatFactoryStrategy.row_scheduled.
