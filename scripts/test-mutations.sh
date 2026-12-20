@@ -1881,7 +1881,7 @@ candidate-stuck-only-unequal	compiler/obligations/src/status.cpp	shaping.stuck =
 projection-strongest-row-kept	compiler/refutation/src/elimination.cpp	distinct[same].constant = std::max(distinct[same].constant, row.constant);	static_cast<void>(row.constant);	^unit_refutation_test$
 refutation-solution-checked	compiler/refutation/src/assignment.cpp	if (!holds(state)) {	if (false) {	^unit_refutation_test$
 boolean-values-settle	compiler/automation/src/arithmetic.cpp	if (auto settled = by_boolean_values(goal)) {	if (auto settled = std::optional<k::ProofTerm>{}) {	^(e2e_bool_integers|unit_arithmetic_test)$
-boolean-promoted-guard	compiler/automation/src/arithmetic.cpp	k::is_comparison(operation->op)	false	^unit_arithmetic_test$
+boolean-promoted-guard	compiler/automation/src/arithmetic.cpp	k::is_comparison(operation->op)	false	^(unit_arithmetic_test|e2e_math_library)$
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
 decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	return split_on(selection, *motive, search, std::pair{excluded, std::move(*refuted)});	return split_on(selection, *motive, search, std::pair{!excluded, std::move(*refuted)});	^e2e_decided_selections$
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$
