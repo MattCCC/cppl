@@ -1,0 +1,12 @@
+From CppL Require NativeKernelSignedMath.
+Print Assumptions NativeKernelSignedMath.expression_arith.
+Print Assumptions NativeKernelSignedMath.expression_repr.
+Print Assumptions NativeKernelSignedMath.signed_repr_none.
+Print Assumptions NativeKernelSignedMath.signed_repr_exact.
+Print Assumptions NativeKernelSignedMath.expression_exact.
+Print Assumptions NativeKernelSignedMath.expression_failure.
+Print Assumptions NativeKernelSignedMath.expression_checked.
+Print Assumptions NativeKernelSignedMath.sum_checked.
+Print Assumptions NativeKernelSignedMath.difference_checked.
+Print Assumptions NativeKernelSignedMath.product_checked.
+Print Assumptions NativeKernelSignedMath.square_checked.
