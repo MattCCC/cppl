@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReferenceCensus.
+Print Assumptions NativeKernelReferenceCensus.plan_exists.
+Print Assumptions NativeKernelReferenceCensus.reordered_plan.
+Print Assumptions NativeKernelReferenceCensus.reference_inventory.
