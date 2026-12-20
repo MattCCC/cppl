@@ -10,16 +10,19 @@
 # names it for. What a proof derives from one is reported as resting on it;
 # `e2e/trust_closure.sh` covers that.
 set -euo pipefail
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
 CPPL="$1"
 WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/trusted.XXXXXX")
+cases_begin "$run/cases"
 
 # A program this implementation must accept, with its trust report.
 accept() {
     local name="$1"
     cat > "$run/$name.cpp"
-    echo 'int main() { return 0; }' >> "$run/$name.cpp"
+    printf 'int main() { %s }\n' "${2:-return 0;}" >> "$run/$name.cpp"
     if ! "$CPPL" -std=c++20 --cppl-trust-report "$run/$name.cpp" -o "$run/$name" \
         > "$run/$name.log" 2>&1; then
         echo "a valid trusted declaration was refused: $name" >&2
@@ -28,18 +31,25 @@ accept() {
     fi
 }
 
-# A program this implementation must refuse, and the reason it must give.
+# Read the input here. Each independent refusal has its own files and
+# the parallel runner supplies no standard input to its workers.
 refuse() {
-    local name="$1" pattern="$2"
+    local name="$1"
     cat > "$run/$name.cpp"
     echo 'int main() { return 0; }' >> "$run/$name.cpp"
-    if "$CPPL" -std=c++20 --cppl-trust-report "$run/$name.cpp" -o "$run/$name" \
-        > "$run/$name.log" 2>&1; then
-        echo "an invalid trusted declaration was accepted: $name" >&2
+    case_run check_refusal "$name" "$2"
+}
+
+check_refusal() {
+    local name="$1" pattern="$2" status=0
+    "$CPPL" -std=c++20 --cppl-trust-report "--cppl-emit-trust-report=$run/$name.json" \
+        "$run/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 || status=$?
+    if [ "$status" -ne 1 ] || [ -e "$run/$name" ] || [ -e "$run/$name.json" ] ||
+        grep -Eq 'PROVEN|C\+\+L Trust Report|\[internal\]' "$run/$name.log"; then
+        echo "$name did not fail cleanly (exit $status)" >&2
         cat "$run/$name.log" >&2
         exit 1
     fi
-    test ! -e "$run/$name"
     if ! grep -Eq "$pattern" "$run/$name.log"; then
         echo "$name was refused for an unexpected reason:" >&2
         cat "$run/$name.log" >&2
@@ -170,7 +180,9 @@ reports an_assumption_may_be_false 'Laws proven: +0'
 
 # --- Assuming and proving the same law is a contradiction --------------------
 
-refuse an_assumption_with_a_written_proof 'nothing to discharge' <<'CPP'
+# SPEC: TRUSTED-001, TRUSTED-005. Point to the conflicting proof and
+# the declaration that made the Law an assumption.
+refuse an_assumption_with_a_written_proof ":2:7: error \[unsupported-semantics\]: proof 'assumed_proof' targets trusted law 'assumed' and has nothing to discharge" <<'CPP'
 trusted law assumed(unsigned x) proves (x + 0u == x);
 proof assumed_proof(unsigned x) proves (assumed(x)) { refl; }
 CPP
@@ -371,4 +383,96 @@ verified void f(unsigned* p) ensures (true) {
 }
 CPP
 
+# SPEC: TRUSTED-002, TRUSTED-010, VERIFIED-038, VERIFIED-047, MEM-003
+# A prefix may have several requests. Even a zero-length application of
+# the same Law on another parameter must be recorded at its own site.
+accept prefixes 'unsigned a[3] = {3, 5, 7}; return update(a, a + 1) != 6u || a[1] != 6u;' <<'CPP'
+trusted law source(unsigned* p) proves (readable(p, 2u));
+trusted law sink(unsigned* p) proves (writable(p, 3u));
+verified unsigned update(unsigned* a, unsigned* other) ensures (result == 6u) {
+    readable(a, 2ull) by source(a);
+    readable(other, 0) by source(other);
+    writable(a, 2) by sink(a);
+    *(a + 1) = 6u;
+    return *(1 + a);
+}
+CPP
+"$run/prefixes"
+reports prefixes '^Laws trusted: +2$'
+reports prefixes '^Unused trusted laws: +0$'
+reports prefixes '^Trust-dependent claims: +1$'
+reports prefixes 'by source\(a\).*named directly'
+reports prefixes 'by source\(other\).*named directly'
+reports prefixes 'by sink\(a\).*named directly'
+
+# The supplied extent is not the requested extent. A wider read of the
+# same place cannot authorize a one-past write.
+refuse shorter_write 'update element index' <<'CPP'
+trusted law sink(unsigned* p) proves (writable(p, 3u));
+verified void update(unsigned* a) expects (readable(a, 3u)) {
+    writable(a, 2u) by sink(a);
+    const unsigned before = a[2];
+    *(2 + a) = before;
+}
+CPP
+refuse wide_prefix 'by window extent' <<'CPP'
+trusted law window(unsigned* p) proves (readable(p, 2u));
+verified void f(unsigned* p) ensures (true) {
+    readable(p, 4294967297ull) by window(p);
+}
+CPP
+refuse undefined_prefix 'to prove: d != 0$' <<'CPP'
+trusted law window(unsigned* p) proves (readable(p, 2u));
+verified void f(unsigned* p, unsigned d) ensures (true) {
+    readable(p, 2u / d) by window(p);
+}
+CPP
+
+# SPEC: TRUSTED-009, TRUSTED-010. Evidence is resolved at entry, even
+# when no statement goes on to read the requested storage.
+refuse wrong_namespace 'the trusted Law must be in the same namespace' <<'CPP'
+namespace device {
+trusted law window(unsigned* p) proves (readable(p));
+}
+verified void f(unsigned* p) ensures (true) {
+    readable(p) by window(p);
+}
+CPP
+refuse ambiguous_request 'unambiguous earlier trusted memory Law' <<'CPP'
+trusted law window(unsigned* p) proves (readable(p));
+trusted law window(int* p) proves (readable(p));
+verified void f(unsigned* p) ensures (true) {
+    readable(p) by window(p);
+}
+CPP
+refuse expression_argument 'must name a function parameter' <<'CPP'
+trusted law window(unsigned* p, unsigned n) proves (readable(p, n));
+verified void f(unsigned* p, unsigned n) ensures (true) {
+    readable(p, n) by window(p, n + 0u);
+}
+CPP
+refuse reference_argument 'identical by-value type' <<'CPP'
+trusted law window(unsigned* p, unsigned n) proves (readable(p, n));
+verified void f(unsigned* p, const unsigned& n) ensures (true) {
+    readable(p) by window(p, n);
+}
+CPP
+
+# SPEC: VERIFIED-043, TRUSTED-010. A verified call transmits the
+# dependency on the Law, never its body-local access rights.
+refuse caller_read "requires 'readable\(p\)', which was not established" <<'CPP'
+trusted law window(unsigned* p) proves (readable(p));
+verified unsigned read_once(unsigned* p) ensures (result <= 255u) {
+    readable(p) by window(p);
+    return *p & 255u;
+}
+verified unsigned caller(unsigned* p) ensures (result <= 255u) {
+    const unsigned first = read_once(p);
+    return first & *p;
+}
+CPP
+
+cases_end
+reports an_assumption_with_a_written_proof ":1:13: note: remove 'trusted' to prove it, or remove the proof to assume it"
+reports undefined_prefix "by window' is not shown to have defined behavior"
 echo 'trusted assumptions: recorded, never proven'

@@ -428,6 +428,7 @@ call-capability-kind	compiler/obligations/src/contracts_evaluation.cpp	return ca
 call-capability-pointer	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	(true || candidate.place.root.id == passed->parameter) && (!candidate.nullable || required.nullable) &&	^negative_memory_capabilities$
 call-capability-extent	compiler/obligations/src/contracts_evaluation.cpp	if (!required.extent.empty()) {	if (false && !required.extent.empty()) {	^negative_memory_capabilities$
 memory-assumption-trusted-only	compiler/elaboration/src/elaborate_contracts.cpp	    if (!declaration.trusted) {	    if (false && !declaration.trusted) {	^negative_trusted_dependencies$
+trusted-proof-conflict	compiler/obligations/src/generate_written_proofs.cpp	if (obligation.trusted) {	if (false) {	^e2e_trusted_assumptions$
 memory-use-kind	compiler/obligations/src/contracts_conditions.cpp	grant.kind != supplied.kind || grant.nullable	grant.nullable	^e2e_trusted_assumptions$
 memory-use-subject	compiler/obligations/src/contracts_conditions.cpp	use.arguments[position] != grant.place.root.id ||	false ||	^e2e_trusted_assumptions$
 memory-use-premise	compiler/obligations/src/contracts_conditions.cpp	if (law->premise) {	if (false && law->premise) {	^e2e_trusted_assumptions$

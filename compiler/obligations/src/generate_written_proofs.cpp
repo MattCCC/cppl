@@ -122,6 +122,23 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                 progress = true;
             };
 
+            // TRUSTED-005. Reject the conflicting proof before it can enter
+            // the evidence graph. The declaration itself is still an explicit
+            // assumption and must retain that status in the trust closure.
+            if (obligation.trusted) {
+                diagnostics::Diagnostic diagnostic;
+                diagnostic.severity = diagnostics::Severity::Error;
+                diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+                diagnostic.location = proof.range.begin;
+                diagnostic.message = "proof '" + proof.name + "' targets trusted law '" + obligation.subject +
+                                     "' and has nothing to discharge";
+                diagnostic.notes.push_back(
+                    {"remove 'trusted' to prove it, or remove the proof to assume it", obligation.range.begin});
+                engine.report(std::move(diagnostic));
+                refuse();
+                continue;
+            }
+
             // Evidence is built in dependency order: a statement's proof must
             // already have a term before this body can be lowered at all, which
             // is what keeps circular evidence from ever producing one.
