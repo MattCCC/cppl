@@ -485,6 +485,24 @@ std::optional<std::string> refused_cast(CXCursor body, const std::string& prefix
     return scan.refusal;
 }
 
+std::optional<CXCursor> named_reference_source(CXCursor cast) {
+    if (clang_getCursorKind(cast) != CXCursor_CXXStaticCastExpr)
+        return std::nullopt;
+    std::optional<CXCursor> source;
+    for (const CXCursor child : bridge::children_of(cast)) {
+        if (!clang_isExpression(clang_getCursorKind(child)))
+            continue;
+        const auto operand = bridge::strip_parens(child);
+        if (source || clang_getCursorKind(operand) != CXCursor_DeclRefExpr ||
+            written_type(cast, child) != Written::Reference ||
+            !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(cast)),
+                              clang_getCanonicalType(clang_getCursorType(operand))))
+            return std::nullopt;
+        source = operand;
+    }
+    return source;
+}
+
 bool casts_to_value(CXCursor cast) {
     for (const CXCursor child : bridge::children_of(cast)) {
         if (clang_isExpression(clang_getCursorKind(child)) != 0) {

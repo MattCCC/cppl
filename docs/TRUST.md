@@ -2777,6 +2777,14 @@ establishes no independent capability. Local handles cannot escape, and
 aliasing constructors, raw adoption, user deleters, concurrency and
 untracked observers are outside this model.
 
+For a direct `static_cast` to a reference to the same handle type,
+the bridge checks the written reference type and Clang's canonical types
+before following the named source. This extends trusted correspondence
+for MEM-004 and MEM-005. Binding a weak observer to an rvalue shared
+handle leaves the source live, while a consuming assignment empties it
+and drops the destination's previous ownership. The library assumption
+remains visible. No new kernel rule or axiom is involved.
+
 **[TCB-LIB-022]** The public operation summaries assume a conforming
 implementation. For libc++, the driver binds that assumption to the
 major release and stable ABI reported by the unit's own headers. It uses

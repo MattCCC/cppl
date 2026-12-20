@@ -2029,6 +2029,7 @@ stdlib-unordered	compiler/obligations/src/computed_library.cpp	return compare(Fl
 stdlib-range-identity	clang/src/library_predicates.cpp	if (!last || clang_equalCursors(clang_getCursorReferenced(*first), clang_getCursorReferenced(*last)) == 0)	if (!last)	^negative_standard_library$
 stdlib-range-length	clang/src/library_predicates.cpp	node.arguments[0].type.projections.size() > node.arguments[1].type.projections.size())	node.arguments[0].type.projections.size() < node.arguments[1].type.projections.size())	^negative_standard_library$
 stdlib-lex-prefix	compiler/obligations/src/computed_library.cpp	Term before = boolean(left < right);	Term before = boolean(left > right);	^e2e_standard_library$
+owner-cast-consumption	clang/src/smart_pointers.cpp	from.allocation.reset();	if (!named_reference_source(strip_parens(argument))) from.allocation.reset();	^negative_standard_library$
 stdlib-owner-move	clang/src/smart_pointers.cpp	if (consumes)	if (false && consumes)	^negative_standard_library$
 stdlib-owner-reset	clang/src/smart_pointers.cpp	owner.allocation.reset();	(void)owner;	^negative_standard_library$
 stdlib-owner-lock	clang/src/smart_pointers.cpp	if (strong_count(state, *weak) > 0)	if (strong_count(state, *weak) == 0)	^e2e_standard_library$

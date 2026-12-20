@@ -60,6 +60,21 @@ verified bool reassigned()
     return a.get() == nullptr && w.use_count() == 2 && *d == 9;
 }
 
+// SPEC: MEM-004, MEM-005, MEM-006, STDOBL-025, STDOBL-026
+verified bool cast_transfer(unsigned x)
+    ensures (result)
+{
+    Shared source = std::make_shared<unsigned>(x);
+    Shared target = std::make_shared<unsigned>(0u);
+    std::weak_ptr<unsigned> previous = target;
+    std::weak_ptr<unsigned> observer = static_cast<Shared&&>(source);
+    target = static_cast<Shared&&>(source);
+    auto alias = observer.lock();
+    return previous.expired() && source.get() == nullptr && target.use_count() == 2 && *alias == x;
+}
+
 int main() {
+    if (!cast_transfer(37u))
+        return 2;
     return moved(21) == 21 && shared_write(23) == 23 && observed() && swapped(19) == 19 && reassigned() ? 0 : 1;
 }
