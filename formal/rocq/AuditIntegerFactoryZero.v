@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIntegerFactoryZero.
+Print Assumptions NativeKernelIntegerFactoryZero.unguarded_name.
+Print Assumptions NativeKernelIntegerFactoryZero.guarded_atom_valid.
+Print Assumptions NativeKernelIntegerFactoryZero.zero_owners.
+Print Assumptions NativeKernelIntegerFactoryZero.zero_counts.
