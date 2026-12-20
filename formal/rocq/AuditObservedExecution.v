@@ -1,0 +1,5 @@
+From CppL Require NativeKernelObservedExecution.
+Print Assumptions NativeKernelObservedExecution.observed_execution.
+Print Assumptions NativeKernelObservedExecution.observed_success.
+Print Assumptions NativeKernelObservedExecution.observed_retries.
+Print Assumptions NativeKernelObservedExecution.observed_retries_after.

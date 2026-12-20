@@ -1,0 +1,9 @@
+From CppL Require NativeKernelGrantSections.
+Print Assumptions NativeKernelGrantSections.grant_partition.
+Print Assumptions NativeKernelGrantSections.grant_members.
+Print Assumptions NativeKernelGrantSections.section_keys.
+Print Assumptions NativeKernelGrantSections.section_blocks.
+Print Assumptions NativeKernelGrantSections.outside_blocks.
+Print Assumptions NativeKernelGrantSections.section_inventory.
+Print Assumptions NativeKernelGrantSections.section_reselect.
+Print Assumptions NativeKernelGrantSections.section_disjoint.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelNestedAccount.
+Print Assumptions NativeKernelNestedAccount.observed_donor.
+Print Assumptions NativeKernelNestedAccount.observed_inventory.
+Print Assumptions NativeKernelNestedAccount.observed_copy.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCloneLimit.
+Print Assumptions NativeKernelCloneLimit.service_at_limit.
+Print Assumptions NativeKernelCloneLimit.other_service.
+Print Assumptions NativeKernelCloneLimit.previous_service.
+Print Assumptions NativeKernelCloneLimit.all_services.
+Print Assumptions NativeKernelCloneLimit.paid_before_limit.
+Print Assumptions NativeKernelCloneLimit.limited_refusal.

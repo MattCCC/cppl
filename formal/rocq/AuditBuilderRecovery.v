@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBuilderRecovery.
+Print Assumptions NativeKernelBuilderRecovery.observed_retry_choice.
+Print Assumptions NativeKernelBuilderRecovery.observed_saturation.
+Print Assumptions NativeKernelBuilderRecovery.builder_after_retries.

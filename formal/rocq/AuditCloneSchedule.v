@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCloneSchedule.
+Print Assumptions NativeKernelCloneSchedule.schedule_length.
+Print Assumptions NativeKernelCloneSchedule.finish_duration.
+Print Assumptions NativeKernelCloneSchedule.schedule_interval.
+Print Assumptions NativeKernelCloneSchedule.reject_head.
+Print Assumptions NativeKernelCloneSchedule.reject_suffix.
+Print Assumptions NativeKernelCloneSchedule.reject_prefix.
+Print Assumptions NativeKernelCloneSchedule.reject_later.
+Print Assumptions NativeKernelCloneSchedule.reject_excludes_success.

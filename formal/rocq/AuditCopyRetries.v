@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCopyRetries.
+Print Assumptions NativeKernelCopyRetries.restored_plan.
+Print Assumptions NativeKernelCopyRetries.retry_equiv.
+Print Assumptions NativeKernelCopyRetries.retry_step.
+Print Assumptions NativeKernelCopyRetries.retry_outcomes.

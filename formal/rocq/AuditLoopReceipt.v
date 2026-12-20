@@ -1,0 +1,5 @@
+From CppL Require NativeKernelLoopReceipt.
+Print Assumptions NativeKernelLoopReceipt.witnessed_receipt.
+Print Assumptions NativeKernelLoopReceipt.receipt_delivery.
+Print Assumptions NativeKernelLoopReceipt.receipt_scope.
+Print Assumptions NativeKernelLoopReceipt.receipt_count.

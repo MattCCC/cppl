@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPlannedCopy.
+Print Assumptions NativeKernelPlannedCopy.stopped_unwind.
+Print Assumptions NativeKernelPlannedCopy.planned_copy_local.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRetryProgress.
+Print Assumptions NativeKernelRetryProgress.ready_after.
+Print Assumptions NativeKernelRetryProgress.retry_choice.
+Print Assumptions NativeKernelRetryProgress.retry_eventual.
+Print Assumptions NativeKernelRetryProgress.no_capacity_return.
+Print Assumptions NativeKernelRetryProgress.retry_exhausted.

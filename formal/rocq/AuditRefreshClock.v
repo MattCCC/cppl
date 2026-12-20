@@ -1,0 +1,2 @@
+From CppL Require NativeKernelRefreshClock.
+Print Assumptions NativeKernelRefreshClock.refresh_clock.

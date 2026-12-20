@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWitnessedRuns.
+Print Assumptions NativeKernelWitnessedRuns.fitting_account.
+Print Assumptions NativeKernelWitnessedRuns.witnessed_comparison.

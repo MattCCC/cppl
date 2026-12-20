@@ -1,0 +1,3 @@
+From CppL Require NativeKernelObservedAttempt.
+Print Assumptions NativeKernelObservedAttempt.observed_attempt.
+Print Assumptions NativeKernelObservedAttempt.observed_launch.

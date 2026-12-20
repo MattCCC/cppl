@@ -1,0 +1,6 @@
+From CppL Require NativeKernelScopedReservations.
+Print Assumptions NativeKernelScopedReservations.reservations_order.
+Print Assumptions NativeKernelScopedReservations.reservations_length.
+Print Assumptions NativeKernelScopedReservations.reservations_equal.
+Print Assumptions NativeKernelScopedReservations.reservations_at_cut.
+Print Assumptions NativeKernelScopedReservations.reservations_interval.

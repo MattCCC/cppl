@@ -1,0 +1,6 @@
+From CppL Require NativeKernelObservedConstructor.
+Print Assumptions NativeKernelObservedConstructor.observed_constructor.
+Print Assumptions NativeKernelObservedConstructor.observed_constructor_at.
+Print Assumptions NativeKernelObservedConstructor.observed_constructor_time.
+Print Assumptions NativeKernelObservedConstructor.observed_constructor_refusal.
+Print Assumptions NativeKernelObservedConstructor.observed_constructor_agreement.

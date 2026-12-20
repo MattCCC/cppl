@@ -1,0 +1,7 @@
+From CppL Require NativeKernelBorrowedTickets.
+Print Assumptions NativeKernelBorrowedTickets.nested_addresses.
+Print Assumptions NativeKernelBorrowedTickets.section_table.
+Print Assumptions NativeKernelBorrowedTickets.snapshot_exact.
+Print Assumptions NativeKernelBorrowedTickets.snapshot_blocks.
+Print Assumptions NativeKernelBorrowedTickets.snapshot_ids.
+Print Assumptions NativeKernelBorrowedTickets.snapshot_live.

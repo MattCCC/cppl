@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPeakLimit.
+Print Assumptions NativeKernelPeakLimit.cut_join.
+Print Assumptions NativeKernelPeakLimit.closed_append.
+Print Assumptions NativeKernelPeakLimit.peak_append.
+Print Assumptions NativeKernelPeakLimit.settled_size.

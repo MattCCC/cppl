@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSelectionFrame.
+Print Assumptions NativeKernelSelectionFrame.take_below.
+Print Assumptions NativeKernelSelectionFrame.gather_below.
+Print Assumptions NativeKernelSelectionFrame.selection_subset.
+Print Assumptions NativeKernelSelectionFrame.gather_under_allocations.
+Print Assumptions NativeKernelSelectionFrame.active_selection.
+Print Assumptions NativeKernelSelectionFrame.selection_cancellation.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCloneSlots.
+Print Assumptions NativeKernelCloneSlots.slots_bound.
+Print Assumptions NativeKernelCloneSlots.slots_iff.
+Print Assumptions NativeKernelCloneSlots.slots_sufficient.
+Print Assumptions NativeKernelCloneSlots.slots_full.
+Print Assumptions NativeKernelCloneSlots.clone_unchanged.
+Print Assumptions NativeKernelCloneSlots.clone_permitted.
+Print Assumptions NativeKernelCloneSlots.slot_layout.

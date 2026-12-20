@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSettledSeries.
+Print Assumptions NativeKernelSettledSeries.series_scope.
+Print Assumptions NativeKernelSettledSeries.series_cost.
+Print Assumptions NativeKernelSettledSeries.series_fresh.

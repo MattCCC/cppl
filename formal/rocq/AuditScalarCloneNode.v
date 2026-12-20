@@ -1,0 +1,6 @@
+From CppL Require NativeKernelScalarCloneNode.
+Print Assumptions NativeKernelScalarCloneNode.shallow_terms.
+Print Assumptions NativeKernelScalarCloneNode.shallow_branch.
+Print Assumptions NativeKernelScalarCloneNode.shallow_into.
+Print Assumptions NativeKernelScalarCloneNode.read_shallow.
+Print Assumptions NativeKernelScalarCloneNode.shallow_node.

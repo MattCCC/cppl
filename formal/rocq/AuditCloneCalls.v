@@ -1,0 +1,11 @@
+From CppL Require NativeKernelCloneCalls.
+Print Assumptions NativeKernelCloneCalls.clone_window.
+Print Assumptions NativeKernelCloneCalls.extend_calls.
+Print Assumptions NativeKernelCloneCalls.join_calls.
+Print Assumptions NativeKernelCloneCalls.denied_class.
+Print Assumptions NativeKernelCloneCalls.denied_here.
+Print Assumptions NativeKernelCloneCalls.denied_after.
+Print Assumptions NativeKernelCloneCalls.denial_range.
+Print Assumptions NativeKernelCloneCalls.first_grant.
+Print Assumptions NativeKernelCloneCalls.denial_left.
+Print Assumptions NativeKernelCloneCalls.denial_right.
