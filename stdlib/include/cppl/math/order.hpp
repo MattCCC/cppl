@@ -93,9 +93,6 @@ law math_Nat_max_comm(@N n, @N m)
 law math_Nat_max_eq_zero_iff(@N m, @N n)
     proves ((((((m >= n) ? m : n) == 0) -> ((m == 0) && (n == 0))) && (((m == 0) && (n == 0)) -> (((m >= n) ? m : n) == 0))));
 
-law math_Nat_max_id(@N n)
-    proves ((((n >= n) ? n : n) == n));
-
 law math_Nat_max_l_iff(@N n, @N m)
     proves ((((((n >= m) ? n : m) == n) -> (m <= n)) && ((m <= n) -> (((n >= m) ? n : m) == n))));
 
@@ -148,9 +145,6 @@ law math_Nat_min_glb_iff(@N n, @N m, @N p)
 
 law math_Nat_min_glb_lt_iff(@N n, @N m, @N p)
     proves ((((p < ((n <= m) ? n : m)) -> ((p < n) && (p < m))) && (((p < n) && (p < m)) -> (p < ((n <= m) ? n : m)))));
-
-law math_Nat_min_id(@N n)
-    proves ((((n <= n) ? n : n) == n));
 
 law math_Nat_min_l_iff(@N n, @N m)
     proves ((((((n <= m) ? n : m) == n) -> (n <= m)) && ((n <= m) -> (((n <= m) ? n : m) == n))));
@@ -232,9 +226,6 @@ law math_Z_abs_or_opp_abs(@Z n)
 
 law math_Z_abs_pos(@Z n)
     proves ((((0 < ((n < 0) ? (0 - n) : n)) -> (!(n == 0))) && ((!(n == 0)) -> (0 < ((n < 0) ? (0 - n) : n)))));
-
-law math_Z_abs_sgn(@Z n)
-    proves (((((n < 0) ? (0 - n) : n) * ((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1)))) == n));
 
 law math_Z_abs_sign_of_ne_zero(@Z z)
     expects ((!(z == 0)))
@@ -409,9 +400,6 @@ law math_Z_max_assoc(@Z m, @Z n, @Z p)
 law math_Z_max_comm(@Z n, @Z m)
     proves ((((n >= m) ? n : m) == ((m >= n) ? m : n)));
 
-law math_Z_max_id(@Z n)
-    proves ((((n >= n) ? n : n) == n));
-
 law math_Z_max_l_iff(@Z n, @Z m)
     proves ((((((n >= m) ? n : m) == n) -> (m <= n)) && ((m <= n) -> (((n >= m) ? n : m) == n))));
 
@@ -461,9 +449,6 @@ law math_Z_min_glb_iff(@Z n, @Z m, @Z p)
 
 law math_Z_min_glb_lt_iff(@Z n, @Z m, @Z p)
     proves ((((p < ((n <= m) ? n : m)) -> ((p < n) && (p < m))) && (((p < n) && (p < m)) -> (p < ((n <= m) ? n : m)))));
-
-law math_Z_min_id(@Z n)
-    proves ((((n <= n) ? n : n) == n));
 
 law math_Z_min_l_iff(@Z n, @Z m)
     proves ((((((n <= m) ? n : m) == n) -> (n <= m)) && ((n <= m) -> (((n <= m) ? n : m) == n))));
@@ -584,9 +569,6 @@ law math_Z_rem_sign(@Z a, @Z b)
 law math_Z_self_le_ediv_of_nonpos_of_nonneg(@Z x, @Z y)
     expects ((x <= 0) && (0 <= y))
     proves ((x <= ((y == 0) ? @Z(0) : (((x % y) < 0) ? ((y < 0) ? ((x / y) + 1) : ((x / y) - 1)) : (x / y)))));
-
-law math_Z_sgn_abs(@Z n)
-    proves (((n * ((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1)))) == ((n < 0) ? (0 - n) : n)));
 
 law math_Z_sgn_neg_iff(@Z n)
     proves ((((((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1))) == (0 - @Z(1))) -> (n < 0)) && ((n < 0) -> (((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1))) == (0 - @Z(1))))));

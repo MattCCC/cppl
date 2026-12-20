@@ -29,9 +29,6 @@ law math_MC_ltn_subrL(@N m, @N n)
 law math_MC_maxnE(@N m, @N n)
     proves ((((m >= n) ? m : n) == (m + ((n < m) ? @N(0) : (n - m)))));
 
-law math_MC_minnE(@N m, @N n)
-    proves ((((m <= n) ? m : n) == ((m < ((m < n) ? @N(0) : (m - n))) ? @N(0) : (m - ((m < n) ? @N(0) : (m - n))))));
-
 law math_MC_oddN(@N i, @N m)
     expects ((((m % 2) != 0) == false) && (i <= m))
     proves ((((((m < i) ? @N(0) : (m - i)) % 2) != 0) == ((i % 2) != 0)));
@@ -39,10 +36,6 @@ law math_MC_oddN(@N i, @N m)
 law math_MC_subDnCAC(@N m, @N n, @N p)
     expects ((m <= p))
     proves (((((m + n) < p) ? @N(0) : ((m + n) - p)) == ((n < ((p < m) ? @N(0) : (p - m))) ? @N(0) : (n - ((p < m) ? @N(0) : (p - m))))));
-
-law math_MC_subnBA(@N m, @N n, @N p)
-    expects ((p <= n))
-    proves ((((m < ((n < p) ? @N(0) : (n - p))) ? @N(0) : (m - ((n < p) ? @N(0) : (n - p)))) == (((m + p) < n) ? @N(0) : ((m + p) - n))));
 
 law math_MC_subnDr(@N p, @N m, @N n)
     proves (((((m + p) < (n + p)) ? @N(0) : ((m + p) - (n + p))) == ((m < n) ? @N(0) : (m - n))));
@@ -143,10 +136,6 @@ law math_Nat_add_sub_sub_add_right(@N n, @N m, @N k, @N l)
 law math_Nat_add_sub_sub_cancel(@N a, @N b, @N c)
     expects ((c <= a))
     proves ((((a + b) - (a - c)) == (b + c)));
-
-law math_Nat_add_sub_swap(@N n, @N m, @N p)
-    expects ((p <= n))
-    proves ((((n + m) - p) == ((n - p) + m)));
 
 law math_Nat_add_succ_comm(@N n, @N m)
     proves ((((n + 1) + m) == (n + (m + 1))));
@@ -489,9 +478,6 @@ law math_Nat_mod_def(@N m, @N k)
 law math_Nat_mod_two_add_succ_mod_two(@N m)
     proves ((((m % 2) + ((m + 1) % 2)) == 1));
 
-law math_Nat_mod_two_eq_zero_or_one(@N n)
-    proves ((((n % 2) == 0) || ((n % 2) == 1)));
-
 law math_Nat_mod_upper_bound(@N a, @N b)
     expects ((!(b == 0)))
     proves (((a % b) < b));
@@ -528,9 +514,6 @@ law math_Nat_mul_ne_zero(@N n, @N m)
 law math_Nat_mul_pos_pos(@N n, @N m)
     expects ((0 < n) && (0 < m))
     proves ((0 < (n * m)));
-
-law math_Nat_mul_pred_r(@N n, @N m)
-    proves (((n * ((m == 0) ? @N(0) : (m - 1))) == (((n * m) < n) ? @N(0) : ((n * m) - n))));
 
 law math_Nat_mul_shuffle1(@N n, @N m, @N p, @N q)
     proves ((((n * m) * (p * q)) == ((n * p) * (m * q))));

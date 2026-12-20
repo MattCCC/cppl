@@ -113,6 +113,9 @@ law math_GenericInt_abs_sub_nonpos(@Z a, @Z b)
 law math_GenericInt_abs_sub_pos(@Z a, @Z b)
     proves ((((0 < (((a - b) < 0) ? (0 - (a - b)) : (a - b))) -> (!(a == b))) && ((!(a == b)) -> (0 < (((a - b) < 0) ? (0 - (a - b)) : (a - b))))));
 
+law math_GenericInt_abs_sub_sq(@Z a, @Z b)
+    proves ((((((a - b) < 0) ? (0 - (a - b)) : (a - b)) * (((a - b) < 0) ? (0 - (a - b)) : (a - b))) == (((a * a) + (b * b)) - (((@Z(1) + 1) * a) * b))));
+
 law math_GenericInt_add_abs_nonneg(@Z a)
     proves ((0 <= (a + ((a < 0) ? (0 - a) : a))));
 

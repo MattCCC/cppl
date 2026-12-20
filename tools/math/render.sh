@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Materialize restricted C++L text in a fresh directory. No proof status.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+library=$(realpath -e "${1:?library.ir}")
+run=$(cd "${2:?fresh scratch directory}" && pwd)
+cd "$run"
+mkdir "$run/math"
+fail() { echo "$*" >&2; exit 1; }
+sort -cu "$library"
+awk -f "$here/dependencies.awk" "$library" > dependency-order
+awk -F '\t' '
+    $3~/^(Finset|Set|GenericSet)\./ {print > "finset.ir"; next}
+    $3~/^Fin\./ {print > "fin.ir"; next}
+    $3~/^List\./ {print > "list.ir"; next}
+    $3~/^IntervalInt\./ {print > "interval.ir"; next}
+    $3~/^BitVec\./ {print > "bitvec.ir"; next}
+    {print}' "$library" > arithmetic.ir
+awk -v rejected="$run/domain.err" -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
+awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
+for source in finset bitvec list fin interval; do
+    awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> translated
+done
+for err in "$run"/*.err; do
+    if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi
+done
+[[ $(wc -l < translated) -eq $(wc -l < "$library") ]]
+cut -f2 translated > "$run/laws"
+cat "$here/local.txt" >> "$run/laws"
+sort "$run/laws" | awk -v dir="$run/math" -f "$here/header.awk"
+awk -F'[ (]' '{print $2}' "$run/laws" | sort > "$run/names"
+sort -cu names
