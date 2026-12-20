@@ -1,0 +1,9 @@
+From CppL Require NativeKernelClockEffects.
+Print Assumptions NativeKernelClockEffects.blind_return.
+Print Assumptions NativeKernelClockEffects.blind_raise.
+Print Assumptions NativeKernelClockEffects.blind_bad.
+Print Assumptions NativeKernelClockEffects.blind_optional.
+Print Assumptions NativeKernelClockEffects.blind_acquire.
+Print Assumptions NativeKernelClockEffects.blind_chain.
+Print Assumptions NativeKernelClockEffects.blind_quiet.
+Print Assumptions NativeKernelClockEffects.blind_frame.
