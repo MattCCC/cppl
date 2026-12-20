@@ -12,6 +12,7 @@ normative_sources:
   rfc:
     - "docs/rfcs/0045-mathematical-law-schemas.md"
     - "docs/rfcs/0046-dependent-schema-specialization.md"
+    - "docs/rfcs/0047-mathematical-arithmetic-models.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -31,6 +32,8 @@ rules:
   - SCHEMA-010
   - SCHEMA-011
   - SCHEMA-012
+  - SCHEMA-013
+  - SCHEMA-014
 
 depends_on:
   - mathematical-integers

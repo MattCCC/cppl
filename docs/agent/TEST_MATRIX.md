@@ -261,7 +261,8 @@ See `features/counterexamples.yaml`.
 
 ### math-schemas
 
-SCHEMA-001 through SCHEMA-012 require checked quotient lifts, branch
+SCHEMA-001 through SCHEMA-014 require total arithmetic, map membership,
+checked quotient lifts, branch
 scope, indexed transport, dependent applications, positive specializations, capture
 and wrong-kind refusals, exhaustive matches, evidence replay, projection
 and C++ compatibility. See `features/math-schemas.yaml`.

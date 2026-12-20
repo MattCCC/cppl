@@ -142,6 +142,12 @@ is a fresh name scoped separately in the two arms. The quotient takes two
 scalar parameters. A lift takes one quotient parameter, named as its
 representative in the lift body, and returns a scalar.
 
+The math-unit type grammar also accepts `@Set<T>` and `@Map<K,V>` for
+unrestricted scalar element, key and value types. Use `contains(s,k)`
+for membership and `at(m,k,h)` for map lookup. The two-argument arithmetic
+operations `natSub`, `natDiv`, `natMod` take naturals. `truncDiv`,
+`truncMod`, `euclidDiv` and `euclidMod` take integers. See RFC 0047.
+
 ## 4. Proof declaration
 
 ```ebnf
