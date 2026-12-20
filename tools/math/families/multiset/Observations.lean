@@ -23,6 +23,14 @@ example : (xs : Multiset ℤ) ∩ ↑ys = ↑(xs.bagInter ys) := coe_inter _ _
 example : (xs : Multiset ℤ) - ↑ys = ↑(xs.diff ys) := coe_sub _ _
 example : (xs : Multiset ℤ).dedup = ↑xs.dedup := coe_dedup _
 example : (xs : Multiset ℤ).erase a = ↑(xs.erase a) := coe_erase _ _
+example (b : ℤ) : ((s.erase a).map f).count b =
+    if 0 < s.count a ∧ b = f a then (s.map f).count b - 1 else (s.map f).count b := by
+  simp only [count_pos]
+  by_cases ha : a ∈ s
+  · have he := congrArg (fun t : Multiset ℤ => (t.map f).count b) (cons_erase ha)
+    simp only [map_cons, count_cons] at he
+    by_cases hb : b = f a <;> simp [ha, hb] at he ⊢ <;> omega
+  · simp [ha]
 example : (s.toList : Multiset ℤ) = s := coe_toList s
 example : (xs.reverse : Multiset ℤ) = ↑xs := coe_reverse xs
 example : s.toFinset.card = s.dedup.card := card_toFinset s
@@ -48,6 +56,33 @@ example (l : List ℕᵒᵈ) : (l : Multiset ℕᵒᵈ).inf = l.foldr (fun x y =
 -- Prefix equations and independence of the representative, including
 -- maps that are not injective.
 variable (i : ℕ) (h : i < xs.length)
+include h in
+example : (xs.take (i+1)).count a =
+    (xs.take i).count a + if xs[i] = a then 1 else 0 := by
+  rw [List.take_succ_eq_append_getElem h, List.count_append, List.count_cons]
+  simp
+include h in
+private theorem erasePrefix : (xs.take (i+1)).erase a =
+    (xs.take i).erase a ++ (if xs[i] = a ∧ a ∉ xs.take i then [] else [xs[i]]) := by
+  rw [List.take_succ_eq_append_getElem h]
+  by_cases ha : a ∈ xs.take i
+  · rw [List.erase_append_left _ ha, if_neg (fun p => p.2 ha)]
+  · rw [List.erase_append_right _ ha, List.erase_of_not_mem ha]
+    by_cases he : xs[i] = a
+    · simp [ha, he]
+    · rw [if_neg (fun p => he p.1), List.erase_of_not_mem (by simpa using Ne.symm he)]
+include h in
+example : (((xs.take (i+1)).erase a).map f).sum =
+    (((xs.take i).erase a).map f).sum + if xs[i] = a ∧ (xs.take i).count a = 0 then 0 else f xs[i] := by
+  rw [erasePrefix xs a i h, List.map_append, List.sum_append]
+  simp only [List.count_eq_zero]
+  split <;> simp
+include h in
+example : (((xs.take (i+1)).erase a).map f).prod =
+    (((xs.take i).erase a).map f).prod * if xs[i] = a ∧ (xs.take i).count a = 0 then 1 else f xs[i] := by
+  rw [erasePrefix xs a i h, List.map_append, List.prod_append]
+  simp only [List.count_eq_zero]
+  split <;> simp
 include h in
 example : ((xs.take (i+1)).map f).count a =
     ((xs.take i).map f).count a + if f xs[i] = a then 1 else 0 := by
