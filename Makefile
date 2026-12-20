@@ -6,8 +6,8 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: agent-build agent-test agent-lint agent-check agent-preflight
-agent-build agent-test agent-lint:
+.PHONY: agent-build agent-test agent-lint agent-check agent-preflight agent-iterate iterate
+agent-build agent-test agent-lint agent-iterate:
 	+@sh scripts/agent-log.sh $@ $(MAKE) $(patsubst agent-%,%,$@)
 
 agent-check:
@@ -140,6 +140,7 @@ help:
 		'  build             Build the selected preset' \
 		'  rebuild           Clean and rebuild the selected preset' \
 		'  test              Run the full test suite, or TESTS=regex / TEST_LABEL=label' \
+		'  agent-iterate     Build and run kernel arithmetic or one compiled suite (TEST=name_test)' \
 		'  test-failed       Rerun only the tests that failed in the last run' \
 		'  check             Fast local verification (incremental)' \
 		'  check-full        As check, with whole-repository static analysis' \
@@ -237,6 +238,20 @@ rebuild: clean build
 # CTest itself runs under the same resource limits as every test it starts, so
 # the log it keeps of their output is capped as well (tests/support/bounded.sh).
 BOUNDED := bash tests/support/bounded.sh
+
+# Fast feedback only. Build the exact compiled test before running its
+# registered CTest command, preserving the timeout, environment and limits.
+iterate: export TEST := $(TEST)
+iterate: configure
+	@case "$$TEST" in \
+	  '') target=cppl_arithmetic_tests; set -- -L '^arithmetic$$' ;; \
+	  *[!a-zA-Z0-9_]*) echo 'Expected a compiled test name' >&2; exit 2 ;; \
+	  *_test) target="$$TEST"; set -- -R "^$${TEST}$$" ;; \
+	  *) echo 'Expected a compiled test name ending in _test' >&2; exit 2 ;; \
+	esac; \
+	$(CMAKE) --build "$(BUILD_DIR)" $(BUILD_JOBS) --target "$$target" && \
+	$(BOUNDED) $(CTEST) --test-dir "$(BUILD_DIR)" --no-tests=error --output-on-failure \
+		--resource-spec-file "$(abspath $(BUILD_DIR))/test-resources.json" $(BUILD_JOBS) "$$@"
 
 ## test: Build and run all tests, or those TESTS (a ctest -R regex) or TEST_LABEL selects
 test: build

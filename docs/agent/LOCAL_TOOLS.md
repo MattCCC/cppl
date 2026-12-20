@@ -1,6 +1,6 @@
 # Local agent tools
 
-Run from the checkout with Bash. These commands aid navigation only. Always
+Run from the checkout with Bash. Always
 apply the mandatory rules and run the project's required CI checks.
 
 ```sh
@@ -69,6 +69,59 @@ Use `make agent-build`, `make agent-test` and `make agent-lint` for abbreviated
 reports from the existing targets. Each invocation prints a unique full log
 under tmp/agent. The wrapper preserves the child status. Make itself returns
 its usual failure status. These targets do not replace check or full CI.
+
+## Fast iterations
+
+For each edit, run the smallest relevant compiled suite in the current
+development build. For an arithmetic change that crosses suites, run the
+group. Both commands rebuild only the selected targets and dependencies
+and run the complete registered tests under CTest. They require no GPU.
+
+```sh
+make agent-iterate TEST=kernel_float_differential_test
+make agent-iterate
+```
+
+`TEST` takes one exact compiled target ending in `_test` whose CTest name
+matches. The default group covers integer and floating arithmetic, definedness,
+substitution, normalization and translation. Select another configured preset
+with `PRESET=name`. Use the printed log to inspect failures.
+
+For changes spanning components or script tests, use `make ci-fast SCOPE=cxx`
+in a configured tree. Run the required broader checks before completion.
+`make agent-test` retains its full build even when `TESTS` filters CTest.
+Reserve GPU stress for additional coverage when it benefits the task.
+
+## GPU test selection
+
+When adding differential stress coverage, choose the workload that matches
+the change. Use `wide` for signed 128-bit division and remainder, `binary32`
+or `binary64` for floating arithmetic and conversions. Run the combined
+profile in one process when all six workloads are relevant.
+
+Keep the normal CPU workflow for short runs. For GPU stress, follow the
+[build instructions](../../tests/gpu/README.md#build-and-run) once, then
+refresh the target and confirm the physical device index. For example,
+when the selected GPU is device 0, run the following for wide division.
+
+```sh
+cmake --build --preset gpu
+bash tests/support/bounded.sh build/gpu/bin/cppl_gpu_tests devices
+CPPL_TEST_JOBS=8 bash tests/support/bounded.sh build/gpu/bin/cppl_gpu_tests stress --workload wide --device 0 --batch 65536
+```
+
+Change `wide` to the selected workload or omit `--workload wide` for the
+combined profile. Before first use or after changes to the device or
+workload, replace `stress` with `bench --profile stress` for the
+same selection. Use the GPU for subsequent runs when repeated successful
+comparisons show `coverage=matched` and `cold_speedup` consistently above
+1. A benchmark already checks those cases. Avoid repeating it on every edit.
+
+If GPU support is unavailable, continue with CPU tests and report any
+requested GPU coverage that could not run. Report failed or incomplete
+runs and use the printed CPU replay command for discrepancies. GPU models
+are supplementary. Only `validate` also runs the matching production CPU
+operations over the corpus. Preserve every required test and release gate.
 
 ## Rocq navigation
 

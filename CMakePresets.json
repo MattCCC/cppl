@@ -7,6 +7,12 @@
   },
   "configurePresets": [
     {
+      "name": "gpu",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build/gpu",
+      "cacheVariables": { "CPPL_BUILD_GPU_TESTS": "ON" }
+    },
+    {
       "name": "vir-standalone",
       "inherits": "release",
       "binaryDir": "${sourceDir}/build/vir-standalone",
@@ -412,6 +418,11 @@
   ],
   "buildPresets": [
     {
+      "name": "gpu",
+      "configurePreset": "gpu",
+      "targets": ["cppl_gpu_tests"]
+    },
+    {
       "name": "vir-standalone",
       "configurePreset": "vir-standalone",
       "targets": ["cppl-vir", "cppl-vir-api", "cppl-recheck"],
@@ -507,6 +518,12 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "gpu",
+      "inherits": "test-base",
+      "configurePreset": "gpu",
+      "filter": { "include": { "label": "^gpu$" } }
+    },
     {
       "name": "vir-standalone",
       "configurePreset": "vir-standalone",

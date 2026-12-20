@@ -173,6 +173,11 @@ function(cppl_label_threaded test)
     endforeach()
 endfunction()
 
+option(CPPL_BUILD_GPU_TESTS "Build supplementary developer GPU differential tests" OFF)
+if(CPPL_BUILD_GPU_TESTS)
+    add_subdirectory(gpu)
+endif()
+
 function(cppl_add_unit_test name)
     add_executable(${name} ${ARGN})
     target_link_libraries(${name} PRIVATE cppl_testing cppl_project_options)
@@ -237,7 +242,10 @@ target_link_libraries(kernel_float_edges_test PRIVATE cppl_kernel)
 target_compile_definitions(kernel_float_edges_test PRIVATE
     CPPL_FLOAT_EDGES="${CMAKE_CURRENT_SOURCE_DIR}/kernel/float_edges.tsv")
 cppl_add_unit_test(kernel_float_differential_test kernel/float_differential_test.cpp)
-target_link_libraries(kernel_float_differential_test PRIVATE cppl_kernel cppl_kernel_testing)
+# host_float.hpp is self-contained. Linking the generator here would rebuild
+# the automation, elaboration and Clang libraries for this kernel-only test.
+target_include_directories(kernel_float_differential_test PRIVATE support/kernel/include)
+target_link_libraries(kernel_float_differential_test PRIVATE cppl_kernel)
 cppl_add_unit_test(kernel_float_test kernel/float_test.cpp)
 target_link_libraries(kernel_float_test PRIVATE cppl_kernel)
 cppl_add_unit_test(kernel_int_facts_test kernel/int_facts_test.cpp)
@@ -245,6 +253,16 @@ target_link_libraries(kernel_int_facts_test PRIVATE cppl_kernel)
 
 cppl_add_unit_test(kernel_definedness_test kernel/definedness_test.cpp)
 target_link_libraries(kernel_definedness_test PRIVATE cppl_kernel)
+
+# One selection drives both the incremental build and CTest. Retain the
+# original registrations, labels and full case counts in every tier.
+set(arithmetic_tests
+    kernel_arithmetic_test kernel_definedness_test kernel_int_facts_test
+    kernel_float_test kernel_float_edges_test kernel_float_differential_test
+    kernel_normalization_edges_test kernel_translation_edges_test
+    kernel_substitution_property_test)
+add_custom_target(cppl_arithmetic_tests DEPENDS ${arithmetic_tests})
+set_property(TEST ${arithmetic_tests} APPEND PROPERTY LABELS arithmetic)
 
 cppl_add_unit_test(kernel_adversarial_test kernel/adversarial_kernel_test.cpp kernel/adversarial_kernel_test_structure.cpp
                    kernel/adversarial_kernel_test_falsity.cpp)
