@@ -544,13 +544,14 @@ the goal. This includes repeated product reads, `unbounded` and
 `normal_publication` extends the result to normalization in reflexivity.
 It supports choices for floating operations and literal folding, and
 an optional schedule for binary integer comparisons, division,
-remainder and representability. Counts by caller reach 37 of 39
-sites along the covered paths. The `round_cell` and `compare_lists`
-choices have local caller proofs through floating finalization and
-nested comparisons. The public theorem still uses captured execution
-there. Other routes to normalization, parameter initialization
-outside the public guards and unrestricted exceptional interleavings
-still need proofs.
+remainder and representability. `joint_publication` also follows
+`round_cell` through six floating operations and `compare_lists`
+through binary integer equality and inequality. This brings the
+count by caller to 39 of 39 standalone sites on the covered paths.
+The proof starts with a checked caller image. Agreement requires
+two publications. Other routes to normalization, parameter
+initialization outside the public guards and unrestricted exceptional
+interleavings still need proofs.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives

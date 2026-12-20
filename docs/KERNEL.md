@@ -2191,14 +2191,25 @@ identifies the replay and the entire Acceptance when two runs publish.
 
 `float_inventory` counts ten more direct sites by caller.
 `arithmetic_inventory` adds seven, for a total of 37 on these paths.
-The two others are inside `round_cell` and `compare_lists`.
-`finish_orders_agree` covers the first through floating finalization.
-`nested_terms_agree` and `nested_factors_agree` cover the second
-through a finite sequence of nested term and factor comparisons.
-These last results are local to those callers. The counts concern
-source occurrences. They do not imply that every way to reach those
-occurrences uses selected orders. The general normal-return count
-stays at 749 of 950.
+The two remaining sites are in `round_cell` and `compare_lists`.
+`rounding_partition`, `rounding_inventory` and `unique_comparison_site`
+identify those callers in the captured inventory.
+
+`joint_execution` follows both sites from the public entry through
+normalization in reflexivity. Each normalization depth has a rounding
+policy for addition, subtraction, multiplication, division, conversion
+between formats and conversion from integers. The policy is independent
+of the choices in the outer normalizer and literal fold. For binary
+integer equality and inequality, each depth also has a sequence of
+choices for nested term and factor comparisons. Other integer cases use
+the previous dispatcher. `joint_publication` proves replay and agreement
+when both runs publish. `joint_original_agreement` compares a publication
+with one from the original checked interpreter.
+
+Together these paths cover all 39 standalone source occurrences by
+caller. Other paths to the same functions still need separate proofs.
+Changing the order can change whether an allocation succeeds. The
+general normal-return count stays at 749 of 950.
 
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
