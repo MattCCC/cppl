@@ -266,11 +266,34 @@ function scalarPredicate(f,arity,depth,    ty,x,y,isNat,rel) {
     rel=f=="c:Associated@[0]"?"@eq nat":"coprime"
     return "(" rel " " x " " y ")"
 }
+function divisorOp(ty,token,f,    prefix){
+    if(token!="a:2")return ""
+    if(lean){
+        if(ty!="c:Nat" || f!~/^c:(Nat|Int)\.(gcd|lcm)$/)return ""
+        return substr(f,7)
+    }
+    if(ty!=nat && ty!=ztype)return ""
+    prefix="c:" (ty==nat?nn:zn)
+    if(f==prefix "gcd")return "gcd"
+    if(f==prefix "lcm")return "lcm"
+    return ""
+}
+function divisorArgs(depth,    f,l,r){
+    f=tokens[cursor+1];cursor+=2
+    if(f~/^c:Nat\./){
+        l=natural(depth+1);r=natural(depth+1)
+    }else{
+        l=expr(depth+1);r=expr(depth+1)
+        if(f~/^c:Int\./){l="(natAbs " l ")";r="(natAbs " r ")"}
+    }
+    return l " " r
+}
 function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (error || depth>32 || cursor>total) return reject("depth")
     token=tokens[cursor++]
     if(token in ordering)return ordering[token]
-    if (token~/^p:/ || (lean && token~/^h:/)) {
+    if (token~/^p:/ || (lean && token~/^[hs]:/)) {
+        if(token~/^s:/)predicateView=1
         if(scalarSort(tokens[cursor]))return quantifiedScalar(depth,"all")
         # A nondependent nested implication. An actual use of the bound
         # proof is rejected by the variable case below.
@@ -324,16 +347,22 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         if(f=="c:CovBy@[0]")return op
         return "(or (@eq " type " " l " " r ") " op ")"
     }
-    # GCD and LCM are eliminated only at an equality with a natural
-    # expression on the other side. Neither becomes an oracle.
-    if(lean && f=="c:Eq@[1]" && arity==3 && tokens[cursor]=="c:Nat" &&
-       tokens[cursor+1]=="a:2" && tokens[cursor+2]~/^c:Nat\.(gcd|lcm)$/){
-        op=tokens[cursor+2]=="c:Nat.gcd"?"gcdEq":"lcmEq"
+    # Eliminate at equality, using the defining divisibility properties.
+    # Lean Int returns a natural. Rocq Z returns a nonnegative integer.
+    if(arity==3 && f==(lean?"c:Eq@[1]":"i:Corelib.Init.Logic.eq:0") &&
+       (op=divisorOp(tokens[cursor],tokens[cursor+1],tokens[cursor+2]))!=""){
         predicateView=1
-        cursor+=3
-        l=natural(depth+1);r=natural(depth+1);n=natural(depth+1)
-        if(op=="gcdEq" && n=="(S O)")return "(coprime " l " " r ")"
-        return "(" op " " l " " r " " n ")"
+        ty=tokens[cursor++]
+        l=divisorArgs(depth)
+        if(divisorOp(ty,tokens[cursor],tokens[cursor+1])==op){
+            r=divisorArgs(depth)
+            return "(" op "Pair" (ty==ztype?"Z":"") " " l " " r ")"
+        }
+        if(lean && tokens[cursor]=="a:1" && tokens[cursor+1]=="c:Int.natAbs"){
+            cursor+=2;n="(natAbs " expr(depth+2) ")"
+        }else n=lean?natural(depth+1):expr(depth+1)
+        if(op=="gcd" && n=="(S O)")return "(coprime " l ")"
+        return "(" op "Eq" (ty==ztype?"Z":"") " " l " " n ")"
     }
     if(arity==2 && f==(lean?"c:Exists@[1]":"i:Corelib.Init.Logic.ex:0")){
         ty=tokens[cursor++]

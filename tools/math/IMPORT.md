@@ -115,8 +115,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 581 Stdlib records,
-51 MathComp records, 611 Lean Init records, 8 Lean Std records, 8 Batteries records and 1607 Mathlib module records.
+is required for translation. The selected set has 583 Stdlib records,
+53 MathComp records, 624 Lean Init records, 8 Lean Std records, 8 Batteries records and 1659 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -241,9 +241,29 @@ bounds or witness membership. Intake retains such cases for review.
 The broader similarity check also folds some constants and Boolean
 expressions. For natural parameters it compares successor inequalities,
 Boolean equality versus converse implications, and truncated subtraction
-where an explicit bound rules out underflow. Run
+where an explicit bound rules out underflow. For a uniform integer or
+natural domain it also compares negated order relations, converse
+implications, and zero branches excluded by a literal or explicit guard.
+All these transformations operate only on temporary comparison keys. Run
 `bash tools/math/check-shortlist.sh DISCOVERY_DIRECTORY` to exercise these
 comparisons on real translations, including different hypotheses.
+The intake also tries to prove false from each distinct new candidate's
+premises. `contradicted.tsv` lists the excluded IDs. Selection repeats
+the probe for manually requested IDs. A failed probe leaves satisfiability
+unknown. Probe evidence is diagnostic only and stays separate from the
+actual law. To run the same check over any review table or over the
+published library, use a fresh scratch directory and run
+
+```sh
+CPPL_MATH_JOBS=6 bash tools/math/premises.sh tmp/math-input REPLAY/review
+CPPL_MATH_JOBS=6 bash tools/math/premises.sh tmp/math-input --published
+```
+
+The output directory contains the ID lists `contradicted` and `unknown`,
+plus the probe evidence and diagnostics. Published mode exits with an
+error on a contradiction. Each alpha-equivalent group of premises is
+checked once and the result is propagated to all of its source IDs.
+
 Similarity matches require manual inspection. Neither check grants
 proof status. `render.sh` only regenerates candidate text in a fresh
 directory. `check.sh` independently reconstructs and checks every selected
@@ -302,10 +322,15 @@ law at a second element type cannot increase this count.
 
 `ScalarBridges.lean` checks the Nat semiring instance for odd numbers
 and equivalences for associates, irreducibility, relative primality and
-divisibility. The gcd and lcm equality adapters require a natural expression
-on the right. They encode both divisibility conditions and quantify over
-every common divisor or multiple. Divisibility by zero means equality
-with zero. These expansions have no privileged proof status.
+divisibility. The gcd and lcm adapters encode both divisibility conditions
+and quantify over every common divisor or multiple. Equality between two
+gcds compares the sets of common divisors. Equality between two lcms
+compares the common multiples. Lean Int uses natural absolute values
+and a natural result. The Rocq Z result must be nonnegative and its
+divisor quantifier ranges over integers. The corresponding Rocq
+specifications include `Z.gcd_unique`, `Z.lcm_unique`,
+`Z.gcd_divide_iff` and `Z.lcm_divide_iff`. Divisibility by zero means
+equality with zero. These expansions have no privileged proof status.
 
 Nested products and existential predicates over full natural or integer
 carriers keep their original scope. The decoder counts proof binders in
@@ -531,7 +556,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 6,969 of 10,153 |
+| Candidate translations that passed independent kernel replay | 7,275 of 10,768 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -551,7 +576,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 6,969 entries in `review` and 3,184 in `rejected`. They include
+yielded 7,275 entries in `review` and 3,493 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

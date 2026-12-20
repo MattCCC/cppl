@@ -272,6 +272,9 @@ law math_Z_negSucc_inj(@N m, @N n)
 law math_Z_negSucc_sub_one(@N n)
     proves ((((0 - (@Z(n) + 1)) - 1) == (0 - (@Z((n + 1)) + 1))));
 
+law math_Z_neg_lcm(@Z a, @Z b)
+    proves ((forall (@N divisor) { (((((@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == 0) ? (divisor == 0) : ((divisor % @N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a))) == 0)) && ((@N((b < 0) ? (0 - b) : b) == 0) ? (divisor == 0) : ((divisor % @N((b < 0) ? (0 - b) : b)) == 0))) -> (((@N((a < 0) ? (0 - a) : a) == 0) ? (divisor == 0) : ((divisor % @N((a < 0) ? (0 - a) : a)) == 0)) && ((@N((b < 0) ? (0 - b) : b) == 0) ? (divisor == 0) : ((divisor % @N((b < 0) ? (0 - b) : b)) == 0)))) && ((((@N((a < 0) ? (0 - a) : a) == 0) ? (divisor == 0) : ((divisor % @N((a < 0) ? (0 - a) : a)) == 0)) && ((@N((b < 0) ? (0 - b) : b) == 0) ? (divisor == 0) : ((divisor % @N((b < 0) ? (0 - b) : b)) == 0))) -> (((@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == 0) ? (divisor == 0) : ((divisor % @N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a))) == 0)) && ((@N((b < 0) ? (0 - b) : b) == 0) ? (divisor == 0) : ((divisor % @N((b < 0) ? (0 - b) : b)) == 0))))) }));
+
 law math_Z_neg_natCast_le_natCast(@N n, @N m)
     proves (((0 - @Z(n)) <= @Z(m)));
 

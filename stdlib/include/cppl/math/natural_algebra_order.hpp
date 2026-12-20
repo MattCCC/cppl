@@ -336,9 +336,28 @@ law math_GenericNat_unfold_Order_dpred_ule_uiff_ueq_uor_ule(@N a, @N b)
 law math_GenericNat_unfold_Order_dpred_ule_ule_uiff(@N a, @N b)
     proves (((((((a == 0) ? @N(0) : (a - 1)) <= b) && (b <= a)) -> ((b == a) || (b == ((a == 0) ? @N(0) : (a - 1))))) && (((b == a) || (b == ((a == 0) ? @N(0) : (a - 1)))) -> ((((a == 0) ? @N(0) : (a - 1)) <= b) && (b <= a)))));
 
+law math_GenericNat_unfold_Order_dsub_uone_uwcovBy(@N x)
+    proves ((!((!(((x < 1) ? @N(0) : (x - 1)) <= x)) || (!(forall (@N witness1) { (!((!(!(((x < 1) ? @N(0) : (x - 1)) < witness1))) && (!(!(witness1 < x))))) })))));
+
+law math_GenericNat_unfold_WCovBy_dinf_ueq(@N a, @N b, @N c)
+    expects (((c <= a) && (forall (@N witness1) { ((!(c < witness1)) || (!(witness1 < a))) })) && ((c <= b) && (forall (@N witness2) { ((!(c < witness2)) || (!(witness2 < b))) })) && (!(a == b)))
+    proves ((((a <= b) ? a : b) == c));
+
+law math_GenericNat_unfold_WCovBy_dsup_ueq(@N a, @N b, @N c)
+    expects (((a <= c) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < c))) })) && ((b <= c) && (forall (@N witness2) { ((!(b < witness2)) || (!(witness2 < c))) })) && (!(a == b)))
+    proves ((((a >= b) ? a : b) == c));
+
 law math_GenericNat_unfold_add_usub_uone_unsmul(@N n, @N a)
     expects ((!(n == 0)))
     proves ((((((n < 1) ? @N(0) : (n - 1)) * a) + a) == (n * a)));
+
+law math_GenericNat_unfold_covBy_usup_uof_uinf_ucovBy_uleft(@N a, @N b)
+    expects (((((a <= b) ? a : b) < a) && (forall (@N witness1) { ((!(((a <= b) ? a : b) < witness1)) || (!(witness1 < a))) })))
+    proves (((b < ((a >= b) ? a : b)) && (!(exists (@N witness2) { (!((!(b < witness2)) || (!(witness2 < ((a >= b) ? a : b))))) }))));
+
+law math_GenericNat_unfold_inf_ucovBy_uof_ucovBy_usup_uleft(@N a, @N b)
+    expects (((a < ((a >= b) ? a : b)) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < ((a >= b) ? a : b)))) })))
+    proves (((((a <= b) ? a : b) < b) && (!(exists (@N witness2) { (!((!(((a <= b) ? a : b) < witness2)) || (!(witness2 < b)))) }))));
 
 law math_GenericNat_unfold_isRelPrime_uof_uno_unonunits_ufactors(@N x, @N y, @N d)
     expects ((!((x == 0) && (y == 0))) && (forall (@N witness1) { ((!(!(witness1 == 1))) || ((!(!(witness1 == 0))) || ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || (!((witness1 == 0) ? (y == 0) : ((y % witness1) == 0)))))) }) && ((d == 0) ? (x == 0) : ((x % d) == 0)) && ((d == 0) ? (y == 0) : ((y % d) == 0)))

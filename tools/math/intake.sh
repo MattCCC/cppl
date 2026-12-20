@@ -37,7 +37,11 @@ comm -23 "$work/before" "$work/after" > "$work/removed.tsv"
 node "$here/shortlist.mjs" "$work/original" "$work/new.tsv" "$here/local.txt" --audit \
     > "$work/original.ids" 2> "$work/original.audit"
 awk -F '\t' 'FILENAME==ARGV[1]{keep[$1,$2]=1;next} ($1,$2) in keep' \
-    "$work/original.ids" "$work/new.tsv" > "$work/filtered.tsv"
+    "$work/original.ids" "$work/new.tsv" > "$work/distinct.tsv"
+probe=$(bash "$here/premises.sh" "$work" "$work/distinct.tsv")
+cp "$probe/contradicted" "$work/contradicted.tsv"
+awk -F '\t' 'FILENAME==ARGV[1]{skip[$1,$2]=1;next} !(($1,$2) in skip)' \
+    "$work/contradicted.tsv" "$work/distinct.tsv" > "$work/filtered.tsv"
 node "$here/shortlist.mjs" "$work/translated" "$work/filtered.tsv" "$here/local.txt" --audit \
     > "$work/shortlist.tsv" 2> "$work/audit"
 awk -F '\t' '$1=="same-form"{print > "/dev/stderr";failed=1} END{exit failed+0}' \
@@ -52,7 +56,7 @@ awk -F '\t' '
     END{if(length(requested))exit 2}' "$work/shortlist.tsv" "$work/new.tsv" |
     sort | uniq -c | sort -rn > "$work/groups"
 fingerprint | cmp - "$work/inputs.sha256"
-wc -l "$work/new.tsv" "$work/removed.tsv" "$work/shortlist.tsv" >&2
+wc -l "$work/new.tsv" "$work/removed.tsv" "$work/contradicted.tsv" "$work/shortlist.tsv" >&2
 sed -n '1,12p' "$work/groups" >&2
 echo "$replay" > "$work/replay"
 echo "$work"

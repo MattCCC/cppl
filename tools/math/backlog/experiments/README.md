@@ -4,6 +4,17 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Order and divisibility
+
+`ordered-sets.tsv.gz` records 164 rejected translations at d13ea9b1.
+Sixteen had a successful presentation, ten timed out without a success
+and the other 138 failed. `divisibility.tsv.gz` adds 343 rejections
+after strict implicit quantifiers and signed gcd and lcm expansion.
+Forty-six had a passing presentation, 37 had no applicable change, six
+timed out without a success and 254 failed. The probes used a five-second
+batch limit with recursive splitting. Rerun without a limit to investigate
+the resource cases.
+
 ## Indices and intervals
 
 `indices.tsv.gz` covers 65 additional rejections at 6dc75d93. One

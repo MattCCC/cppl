@@ -3,6 +3,12 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Int.Gcd
+
+> Copyright (c) 2022 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Markus Himmel
+
 ### Mathlib.Data.Set.Lattice
 
 > Copyright (c) 2014 Jeremy Avigad. All rights reserved.

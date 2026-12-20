@@ -32,5 +32,6 @@ Set.compl_diff
 Set.diff_singleton_eq_self
 Set.ite_eq_of_subset_left
 Set.ite_inter_of_inter_eq
+Set.sdiff_singleton_covBy
 Z.mul_lt_mono_pos_l
 Z.neq_mul_0

@@ -44,11 +44,11 @@ function signedDivision(f,l,r,    q,m,test,adjust,base) {
     return "((" r " == 0) ? " (base==q?"@Z(0)":l) " : (" test " ? " adjust " : " base "))"
 }
 function divides(x,y) {
-    if(x=="0" || x=="@N(0)")return "(" y " == 0)"
+    if(x=="0" || x=="@N(0)" || x=="@Z(0)")return "(" y " == 0)"
     return "((" x " == 0) ? (" y " == 0) : ((" y " % " x ") == 0))"
 }
 function boundDivisor(f,x,y) {
-    return f=="gcdEq"?divides(x,y):divides(y,x)
+    return f~/^gcd/?divides(x,y):divides(y,x)
 }
 function term(depth,    f,l,r,a,z,first,second,optimal) {
     if (bad || depth>32 || pos>count) return fail("syntax")
@@ -107,13 +107,20 @@ function term(depth,    f,l,r,a,z,first,second,optimal) {
         if (length(l)+length(r)>256) return fail("size")
         return "((" l " < " r ") ? (" r " - " l ") : (" l " - " r "))"
     }
-    if(f=="gcdEq" || f=="lcmEq"){
-        l=numeral(term(depth+1),0);r=numeral(term(depth+1),0);a=numeral(term(depth+1),0)
+    if(f~/^(gcd|lcm)(Eq|Pair)Z?$/){
+        z=f~/Z$/
+        l=numeral(term(depth+1),z);r=numeral(term(depth+1),z);a=numeral(term(depth+1),z)
         if(length(l)+length(r)+length(a)>160)return fail("size")
+        if(f~/Pair/){
+            first="(" boundDivisor(f,"divisor",l) " && " boundDivisor(f,"divisor",r) ")"
+            second="(" boundDivisor(f,"divisor",a) " && " boundDivisor(f,"divisor",numeral(term(depth+1),z)) ")"
+            if(first==second || length(first)+length(second)>740)return fail("divisor-pair")
+            return "(forall (@" (z?"Z":"N") " divisor) { ((" first " -> " second ") && (" second " -> " first ")) })"
+        }
         first=boundDivisor(f,a,l)
         second=boundDivisor(f,a,r)
         optimal="((" boundDivisor(f,"divisor",l) " && " boundDivisor(f,"divisor",r) ") -> " boundDivisor(f,"divisor",a) ")"
-        return "((" first " && " second ") && (forall (@N divisor) { " optimal " }))"
+        return "((" (z?"(" a " >= 0) && ":"") first " && " second ") && (forall (@" (z?"Z":"N") " divisor) { " optimal " }))"
     }
     if (f=="dvd") {
         l=term(depth+1); r=term(depth+1)

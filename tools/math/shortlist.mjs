@@ -176,7 +176,66 @@ function naturalOrder(statement, goal) {
   return visit(statement);
 }
 
+// This pass can only withhold candidates from the optional review list.
+// Keep published declarations, translated statements and evidence intact.
+function scalarShape(statement, goal, domain) {
+  const nonzero = new Set();
+  const key = t => JSON.stringify(t);
+  const literal = t => Array.isArray(t) && t[0] === domain ? t[1] : t;
+  function collect(t) {
+    if (!Array.isArray(t)) return;
+    const [op,l,r] = t;
+    if (op === '&&') { collect(l); collect(r); }
+    if ((op === '!=' || op === '<') && literal(l) === '0') nonzero.add(key(r));
+    if ((op === '!=' || op === '>') && literal(r) === '0') nonzero.add(key(l));
+  }
+  if (statement !== goal && statement[0] === '->') collect(statement[1]);
+  function negate(t) {
+    if (t === 'true') return 'false';
+    if (t === 'false') return 'true';
+    const [op,l,r] = t;
+    if (op === '!') return l;
+    if (op === '==') return ['!=',l,r];
+    if (op === '!=') return ['==',l,r];
+    if (op === '<') return ['<=',r,l];
+    if (op === '<=') return ['<',r,l];
+    return ['!',t];
+  }
+  function visit(t) {
+    if (!Array.isArray(t)) return t;
+    const [op,...parts] = t;
+    if (op === '?' && ['==','!='].includes(parts[0][0])) {
+      const [cmp,x,y] = parts[0];
+      const v = literal(y) === '0' ? x : literal(x) === '0' ? y : undefined;
+      if (v !== undefined && (nonzero.has(key(v)) || /^[1-9][0-9]*$/.test(literal(v))))
+        return visit(parts[cmp === '==' ? 2 : 1]);
+    }
+    const a = parts.map(visit);
+    const [l,r] = a;
+    if (op === '>') return ['<',r,l];
+    if (op === '>=') return ['<=',r,l];
+    if (op === '!') return negate(l);
+    if ((op === '==' || op === '!=') && (a.includes('true') || a.includes('false'))) {
+      const i = a.findIndex(x => x === 'true' || x === 'false');
+      return (a[i] === 'true') === (op === '==') ? a[1-i] : negate(a[1-i]);
+    }
+    if (op === '&&' && l[0] === '->' && r[0] === '->' &&
+        key(l.slice(1)) === key([r[2],r[1]])) return ['==',l[1],l[2]];
+    if (op === '||' && (key(l) === key(negate(r)) || key(r) === key(negate(l))))
+      return 'true';
+    return [op,...a];
+  }
+  return visit(statement);
+}
+
 function signature({types, statement, goal}, strict = false) {
+  const carrier = types.values().next().value;
+  if (!strict && (carrier === '@N' || carrier === '@Z') && [...types.values()].every(t => t === carrier)) {
+    const unconditional = statement === goal;
+    statement = scalarShape(statement, goal, carrier);
+    if (unconditional) goal = statement;
+    if (statement === 'true') return {best:'true', trivial:true};
+  }
   if (types.size > 12) throw Error('arity');
   if (!strict && [...types.values()].every(t => t === '@N'))
     statement = naturalOrder(statement, goal);
