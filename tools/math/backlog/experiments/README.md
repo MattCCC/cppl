@@ -4,6 +4,13 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Finite intervals
+
+The interval decoder sweep after f34df8bb retried 36 additional rejections
+with a five-second split batch limit. In `finite-intervals.tsv.gz`, 19
+had a passing presentation, two had no applicable change and 15 failed.
+Only three passed the subsequent presentation and duplicate filters.
+
 ## Operators, images and optional values
 
 These incremental sweeps use a five-second limit per split batch.

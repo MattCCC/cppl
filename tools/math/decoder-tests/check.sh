@@ -425,6 +425,31 @@ grep -Fq 'math_List_branch(' options.out
 grep -Fxq 'List.wrongDecision type-or-instance' options.err
 grep -Fxq 'List.wrongLookup type-or-instance' options.err
 
+# Specialized interval domains. Positive Nat and Int instances must
+# agree on strict endpoints, but subtraction differs at the lower bound.
+awk 'BEGIN {
+    OFS="\t"
+    bind="p:a c:Nat p:b c:Nat "
+    set="a:1 c:Finset@[0] c:Nat "
+    interval="a:5 c:Finset.Ico@[0] c:Nat c:Nat.instPreorder c:Nat.instLocallyFiniteOrder "
+    subtr="a:6 c:HSub.hSub@[0%2C%200%2C%200] c:Nat c:Nat c:Nat a:2 c:instHSub@[0] c:Nat c:instSubNat v:1 v:0 "
+    mem="a:5 c:Membership.mem@[0%2C%200] c:Nat " set "a:1 c:Finset.instMembership@[0] c:Nat "
+    row=bind mem interval subtr "v:1 v:0"
+    print "D1","lean","NestedNat.Finset.cut","Test",row,"-","Finset.cut"
+    wrong=row;sub("c:instSubNat","c:Int.instSub",wrong)
+    print "D1","lean","NestedNat.Finset.cast","Test",wrong,"-","Finset.cast"
+    wrong=row;sub("Nat.instLocallyFiniteOrder","Int.instLocallyFiniteOrder",wrong)
+    print "D1","lean","NestedNat.Finset.order","Test",wrong,"-","Finset.order"
+    wrong=row;sub("Finset.Ico","Set.Ico",wrong)
+    print "D1","lean","NestedNat.Finset.mix","Test",wrong,"-","Finset.mix"
+}' > intervals.ir
+awk -v rejected=intervals.err -f "$here/direct.awk" -f "$here/interval.awk" intervals.ir > intervals.out
+[[ $(wc -l < intervals.out) == 1 && $(wc -l < intervals.err) == 3 ]]
+grep -Fq '(((a1 < a2) ? @N(0) : (a1 - a2)) <= a2) && (a2 < a1)' intervals.out
+grep -Fxq 'GenericNat.ext_Finset_dcast type-or-instance' intervals.err
+grep -Fxq 'GenericNat.ext_Finset_dorder type-or-instance' intervals.err
+grep -Fxq 'GenericNat.ext_Finset_dmix set-operation' intervals.err
+
 awk 'BEGIN {
     OFS="\t"
     bind="p:n c:Nat p:x c:Int "

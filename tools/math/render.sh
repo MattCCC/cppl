@@ -15,6 +15,7 @@ awk -F '\t' '
     $3~/^Fin\./ {print > "fin.ir"; next}
     $3~/^(Array|List|NestedNat\.(Array|List)|Stdlib\.Lists\.List|mathcomp\.boot\.seq)\./ {print > "list.ir"; next}
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
+    $3~/^Nested(Nat\.Set|(Nat|Int)\.Finset)\./ && $5~/c:(Set|Finset)\.u?I[coi][coi]@/ {print > "interval.ir"; next}
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$library" > arithmetic.ir
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
