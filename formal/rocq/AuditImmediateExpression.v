@@ -1,0 +1,5 @@
+From CppL Require NativeKernelImmediateExpression.
+Print Assumptions NativeKernelImmediateExpression.expression_operands.
+Print Assumptions NativeKernelImmediateExpression.paired_exact.
+Print Assumptions NativeKernelImmediateExpression.immediate_expression_exact.
+Print Assumptions NativeKernelImmediateExpression.immediate_expression_ends.
