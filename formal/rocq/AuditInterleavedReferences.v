@@ -1,0 +1,5 @@
+From CppL Require NativeKernelInterleavedReferences.
+Print Assumptions NativeKernelInterleavedReferences.late_check.
+Print Assumptions NativeKernelInterleavedReferences.interleaved_source.
+Print Assumptions NativeKernelInterleavedReferences.interleaved_permutation.
+Print Assumptions NativeKernelInterleavedReferences.interleaved_exact.
