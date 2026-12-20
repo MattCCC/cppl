@@ -1,0 +1,12 @@
+From CppL Require NativeKernelSignedShift.
+Print Assumptions NativeKernelSignedShift.centered_32_range.
+Print Assumptions NativeKernelSignedShift.signed_conversion_range.
+Print Assumptions NativeKernelSignedShift.signed_right_range.
+Print Assumptions NativeKernelSignedShift.signed_count.
+Print Assumptions NativeKernelSignedShift.shift_behavior.
+Print Assumptions NativeKernelSignedShift.shift_range.
+Print Assumptions NativeKernelSignedShift.shift_fault.
+Print Assumptions NativeKernelSignedShift.shift_exact.
+Print Assumptions NativeKernelSignedShift.arithmetic_shift.
+Print Assumptions NativeKernelSignedShift.left_shift.
+Print Assumptions NativeKernelSignedShift.shift_without_wrap.
