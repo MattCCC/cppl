@@ -1,5 +1,4 @@
 Finset.insert_sdiff_self_of_mem
-Finset.sdiff_insert_of_notMem
 Finset.subset_insert
 Finset.subset_union_left
 Finset.symmDiff_subset_sdiff
@@ -7,9 +6,6 @@ GenericSet.inf_left_le_sup_left
 GenericSet.inf_sup_self
 GenericSet.le_himp
 GenericSet.sup_inf_self
-GenericSet.sup_le_of_le_sdiff_right
-GenericSet.sup_sdiff_cancel_right
-GenericSet.sup_sdiff_right
 List.dropLast_reverse
 List.dropSlice_eq
 List.drop_cons
@@ -24,11 +20,8 @@ List.reverse_drop
 List.tail_modifyHead
 List.tail_reverse
 List.tail_suffix
-List.take_append_getElem
 List.take_reverse
-Set.diff_inter
 Set.insert_diff_self_of_notMem
 Set.inter_subset_ite
 Set.ite_eq_of_subset_right
 Set.ite_mono
-Set.subset_inter_union_compl_right

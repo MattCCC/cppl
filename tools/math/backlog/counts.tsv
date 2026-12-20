@@ -1,4 +1,4 @@
-alias	duplicate	3004
+alias	duplicate	3007
 alias	name-collision	23
 decode	arity	3982
 decode	binder	262
@@ -40,10 +40,10 @@ decode	type-or-instance	4380
 decode	variable	125
 decode	word-operation	59
 deferred	namespace	267427
-proof	kernel-rejection	2030
+proof	kernel-rejection	2076
 published	duplicate	26
-published	replayed	2203
-review	replayed	2954
+published	replayed	2162
+review	replayed	2946
 translate	balanced-size	25
 translate	comparison	4
 translate	exponent	344

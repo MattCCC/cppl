@@ -18,12 +18,11 @@ awk -F '\t' '
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$library" > arithmetic.ir
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
-awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees |
-    awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" > unguarded
+awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > original
 for source in finset bitvec list fin interval; do
-    awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" |
-        awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" >> unguarded
+    awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> original
 done
+awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" original > unguarded
 awk -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
     -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" unguarded > translated
 for err in "$run"/*.err; do
@@ -32,6 +31,7 @@ done
 [[ $(wc -l < translated) -eq $(wc -l < "$library") ]]
 cut -f2 translated > "$run/laws"
 cat "$here/local.txt" >> "$run/laws"
-sort "$run/laws" | awk -v dir="$run/math" -f "$here/header.awk"
+sort -cu "$here/sealed-headers.tsv"
+sort "$run/laws" | awk -v dir="$run/math" -v sealed="$here/sealed-headers.tsv" -f "$here/header.awk"
 awk -F'[ (]' '{print $2}' "$run/laws" | sort > "$run/names"
 sort -cu names

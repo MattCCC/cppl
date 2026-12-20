@@ -144,6 +144,14 @@ if awk -v dir="$run/negative" -f "$here/header.awk" "$run/dup" 2> "$run/dup.log"
 grep -q '^duplicate' "$run/dup.log"
 printf '%s\n' 'trusted law math_bad(@Z a) proves (a < a);' > trust
 if awk -v dir=negative -f "$here/header.awk" trust 2> trust.log; then fail "trust expansion"; fi
+head -1 "$here/sealed-headers.tsv" > reserved
+cat reserved reserved > repeated
+for bad in reserved repeated; do
+    if awk -v dir=negative -v sealed="$bad" -f "$here/header.awk" /dev/null 2> reservation.log; then
+        fail "invalid header reservation"
+    fi
+done
+grep -q 'invalid header reservation' reservation.log
 grep -q '^unexpected declaration' trust.log
 printf '%s\n' 'Z.bad: forall n : Z, @eq Z (Z.div n n) n' > floor
 awk -v rejected=floor.err -f "$here/translate.awk" floor > floor.out

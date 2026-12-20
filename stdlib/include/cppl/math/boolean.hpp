@@ -226,9 +226,6 @@ law math_GenericBool_add_eq_left(bool a, bool b)
 law math_GenericBool_add_neg_cancel_comm(bool a, bool b)
     proves ((((a != b) != a) == b));
 
-law math_GenericBool_add_neg_eq_add_neg_iff_add_eq_add(bool a, bool b, bool c, bool d)
-    proves (((((a != b) == (c != d)) ? ((a != d) == (c != b)) : true) && (((a != d) == (c != b)) ? ((a != b) == (c != d)) : true)));
-
 law math_GenericBool_add_neg_eq_iff_eq_add(bool a, bool b, bool c)
     proves (((((a != b) == c) -> (a == (c != b))) && ((a == (c != b)) -> ((a != b) == c))));
 

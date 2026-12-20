@@ -194,10 +194,6 @@ law math_GenericInt_le_max_of_le_left(@Z a, @Z b, @Z c)
     expects ((a <= b))
     proves ((a <= ((b >= c) ? b : c)));
 
-law math_GenericInt_le_mul_iff_one_le_right(@Z a, @Z b)
-    expects ((0 < a))
-    proves ((((a <= (a * b)) ? (1 <= b) : true) && ((1 <= b) ? (a <= (a * b)) : true)));
-
 law math_GenericInt_le_of_abs_le(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) <= b))
     proves ((a <= b));
@@ -303,16 +299,9 @@ law math_GenericInt_min_lt_min(@Z a, @Z b, @Z c, @Z d)
 law math_GenericInt_min_lt_min_left_iff(@Z a, @Z b, @Z c)
     proves ((((((a <= c) ? a : c) < ((b <= c) ? b : c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> (((a <= c) ? a : c) < ((b <= c) ? b : c)))));
 
-law math_GenericInt_mul_lt_iff_lt_one_left(@Z a, @Z b)
-    expects ((0 < b))
-    proves (((((a * b) < b) ? (a < 1) : true) && ((a < 1) ? ((a * b) < b) : true)));
-
 law math_GenericInt_mul_ne_zero_iff_left(@Z a, @Z b)
     expects ((!(a == 0)))
     proves ((((!((a * b) == 0)) ? (!(b == 0)) : true) && ((!(b == 0)) ? (!((a * b) == 0)) : true)));
-
-law math_GenericInt_mul_neg_iff(@Z a, @Z b)
-    proves ((((a * b) < 0) == (((0 < a) ? (b < 0) : false) ? true : ((a < 0) ? (0 < b) : false))));
 
 law math_GenericInt_mul_nonneg_iff_neg_imp_nonpos(@Z a, @Z b)
     proves (((0 <= (a * b)) == (((!(a < 0)) ? true : (b <= 0)) ? ((!(b < 0)) ? true : (a <= 0)) : false)));
@@ -320,14 +309,8 @@ law math_GenericInt_mul_nonneg_iff_neg_imp_nonpos(@Z a, @Z b)
 law math_GenericInt_mul_nonneg_iff_pos_imp_nonneg(@Z a, @Z b)
     proves ((((0 <= (a * b)) ? (((!(0 < a)) || (0 <= b)) && ((!(0 < b)) || (0 <= a))) : true) && ((((!(0 < a)) || (0 <= b)) && ((!(0 < b)) || (0 <= a))) ? (0 <= (a * b)) : true)));
 
-law math_GenericInt_mul_nonpos_iff_neg_imp_nonneg(@Z a, @Z b)
-    proves (((((a * b) <= 0) ? (((!(a < 0)) || (0 <= b)) && ((!(0 < b)) || (a <= 0))) : true) && ((((!(a < 0)) || (0 <= b)) && ((!(0 < b)) || (a <= 0))) ? ((a * b) <= 0) : true)));
-
 law math_GenericInt_mul_nonpos_iff_pos_imp_nonpos(@Z a, @Z b)
     proves ((((a * b) <= 0) == (((!(0 < a)) ? true : (b <= 0)) ? ((!(b < 0)) ? true : (0 <= a)) : false)));
-
-law math_GenericInt_mul_pos_iff(@Z a, @Z b)
-    proves (((0 < (a * b)) == (((0 < a) ? (0 < b) : false) ? true : ((a < 0) ? (b < 0) : false))));
 
 law math_GenericInt_neg_abs_le(@Z a)
     proves (((0 - ((a < 0) ? (0 - a) : a)) <= a));
@@ -354,13 +337,6 @@ law math_GenericInt_one_le_sq_iff_one_le_abs(@Z a)
 
 law math_GenericInt_one_lt_sq_iff_one_lt_abs(@Z a)
     proves (((1 < (a * a)) == (1 < ((a < 0) ? (0 - a) : a))));
-
-law math_GenericInt_pos_iff_neg_of_mul_neg(@Z a, @Z b)
-    expects (((a * b) < 0))
-    proves ((((0 < a) ? (b < 0) : true) && ((b < 0) ? (0 < a) : true)));
-
-law math_GenericInt_sq_le_one_iff_abs_le_one(@Z a)
-    proves (((((a * a) <= 1) ? (((a < 0) ? (0 - a) : a) <= 1) : true) && ((((a < 0) ? (0 - a) : a) <= 1) ? ((a * a) <= 1) : true)));
 
 law math_GenericInt_sub_le_of_abs_sub_le_left(@Z a, @Z b, @Z c)
     expects (((((a - b) < 0) ? (0 - (a - b)) : (a - b)) <= c))

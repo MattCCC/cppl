@@ -187,10 +187,6 @@ law math_Nat_min_unicity(@N n, @N m, @N p)
     expects ((((n < m) && (p == n)) || ((m <= n) && (p == m))))
     proves ((p == ((n <= m) ? n : m)));
 
-law math_Nat_mul_le_mono_pos_l(@N n, @N m, @N p)
-    expects ((0 < p))
-    proves ((((n <= m) ? ((p * n) <= (p * m)) : true) && (((p * n) <= (p * m)) ? (n <= m) : true)));
-
 law math_Nat_mul_lt_mono_pos_l(@N p, @N n, @N m)
     expects ((0 < p))
     proves ((((n < m) ? ((p * n) < (p * m)) : true) && (((p * n) < (p * m)) ? (n < m) : true)));
@@ -201,15 +197,8 @@ law math_Nat_mul_max_distr_r(@N n, @N m, @N p)
 law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n <= m) ? n : m) * p)));
 
-law math_Nat_mul_pos_cancel_r(@N n, @N m)
-    expects ((0 < m))
-    proves ((((0 < (n * m)) ? (0 < n) : true) && ((0 < n) ? (0 < (n * m)) : true)));
-
 law math_Nat_one_lt_mul_iff(@N m, @N n)
     proves (((1 < (m * n)) == ((0 < m) ? ((0 < n) ? ((1 < m) ? true : (1 < n)) : false) : false)));
-
-law math_Nat_zero_eq_mul(@N m, @N n)
-    proves (((0 == (m * n)) == ((m == 0) ? true : (n == 0))));
 
 law math_Z_abs_0_iff(@Z n)
     proves ((((((n < 0) ? (0 - n) : n) == 0) -> (n == 0)) && ((n == 0) -> (((n < 0) ? (0 - n) : n) == 0))));
@@ -562,18 +551,6 @@ law math_Z_mul_ediv_add_emod(@Z a, @Z b)
 law math_Z_mul_ediv_self(@Z a, @Z b)
     proves (((b * ((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b)))) == (a - ((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b))))));
 
-law math_Z_mul_le_mono_neg_r(@Z n, @Z m, @Z p)
-    expects ((p < 0))
-    proves ((((n <= m) ? ((m * p) <= (n * p)) : true) && (((m * p) <= (n * p)) ? (n <= m) : true)));
-
-law math_Z_mul_le_mono_pos_r(@Z n, @Z m, @Z p)
-    expects ((0 < p))
-    proves ((((n <= m) ? ((n * p) <= (m * p)) : true) && (((n * p) <= (m * p)) ? (n <= m) : true)));
-
-law math_Z_mul_lt_mono_neg_r(@Z p, @Z n, @Z m)
-    expects ((p < 0))
-    proves ((((n < m) ? ((m * p) < (n * p)) : true) && (((m * p) < (n * p)) ? (n < m) : true)));
-
 law math_Z_mul_lt_mono_pos_l(@Z p, @Z n, @Z m)
     expects ((0 < p))
     proves ((((n < m) ? ((p * n) < (p * m)) : true) && (((p * n) < (p * m)) ? (n < m) : true)));
@@ -593,14 +570,6 @@ law math_Z_mul_min_distr_nonneg_r(@Z n, @Z m, @Z p)
 law math_Z_mul_min_distr_nonpos_r(@Z n, @Z m, @Z p)
     expects ((p <= 0))
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n >= m) ? n : m) * p)));
-
-law math_Z_mul_nonneg_cancel_r(@Z n, @Z m)
-    expects ((0 < m))
-    proves ((((0 <= (n * m)) ? (0 <= n) : true) && ((0 <= n) ? (0 <= (n * m)) : true)));
-
-law math_Z_mul_pos_cancel_l(@Z n, @Z m)
-    expects ((0 < n))
-    proves ((((0 < (n * m)) ? (0 < m) : true) && ((0 < m) ? (0 < (n * m)) : true)));
 
 law math_Z_mul_succ_div_gt(@Z a, @Z b)
     expects ((0 < b))

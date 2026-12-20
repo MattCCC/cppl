@@ -545,10 +545,6 @@ law math_Nat_mul_le_mono_r(@N n, @N m, @N p)
     expects ((n <= m))
     proves (((n * p) <= (m * p)));
 
-law math_Nat_mul_lt_mul_right(@N a, @N b, @N c)
-    expects ((0 < a))
-    proves ((((b * a) < (c * a)) == (b < c)));
-
 law math_Nat_mul_ne_zero(@N n, @N m)
     expects ((!(n == 0)) && (!(m == 0)))
     proves ((!((n * m) == 0)));
