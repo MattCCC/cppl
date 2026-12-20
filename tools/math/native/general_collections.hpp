@@ -1,0 +1,55 @@
+#pragma once
+#include "general.hpp"
+#include "io.hpp"
+#include "law.hpp"
+
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace math::general {
+struct Bound {
+    string name, role;
+    string model{};
+    std::optional<size_t> domain{};
+};
+
+// D1 nodes are interned across binder contexts. Compare the resolved slots,
+// never a de Bruijn offset from two different contexts.
+class Collections {
+    const Law& law;
+    const std::vector<Bound>& scope;
+    using Render = std::function<string(size_t)>;
+    struct Carrier {
+        string type, level;
+        bool operator==(const Carrier&) const = default;
+        string up() const;
+        string at(string_view name) const;
+        string many(string_view name, size_t count) const;
+    };
+    struct Unsupported {};
+    static void need(bool condition);
+    size_t position(size_t ref, size_t depth) const;
+    Carrier carrier(size_t type, size_t depth) const;
+    string value(size_t ref, const Carrier& expected) const;
+    string natural(size_t i, size_t depth) const;
+    bool app(size_t i, const string& head, size_t arity) const;
+    bool instance(size_t i, const Carrier& a, string_view head) const;
+    void decision(size_t i, const Carrier& a) const;
+    string field(size_t i, const Carrier& a, string_view member) const;
+    string projection(const Node& n) const;
+    string vector(size_t i, Strings* bounds) const;
+    string vectorValue(size_t i, const Carrier& a, const string& length, size_t depth) const;
+    string bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget) const;
+    string observe(size_t i) const;
+
+  public:
+    Collections(const Law& l, const std::vector<Bound>& s) : law(l), scope(s) {}
+    // Only the declaration pass can assign a representation to a binder.
+    string domain(const Binder& b, const Render& dependency, Strings& conditions, string& model) const;
+    string expression(size_t i, Set& features, const Render& term, Strings* bounds) const;
+};
+} // namespace math::general

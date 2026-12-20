@@ -23,11 +23,18 @@ theorem get (i : Fin n) : v.get i = v.toList[i.val]'(by simp) := by
 theorem index (i : Nat) (h : i < n) :
     v[i] = v.toList[i]'(by simpa using h) := (Vector.getElem_toList _).symm
 
+theorem bound (i : Nat) : i < v.toList.length ↔ i < n := by simp
+theorem finBound (i : Fin n) : i.val < v.toList.length := by simp
+
 theorem cast (h : n = m) : (Vector.cast h v).toList = v.toList := by
   subst m
   rfl
 
 theorem vectorEq (w : Vector A n) : v = w ↔ v.toList = w.toList := Vector.toList_inj.symm
+theorem arrayEq (w : Vector A n) : v = w ↔ v.toArray = w.toArray := by
+  cases v
+  cases w
+  simp
 end Vectors
 
 section Bags
@@ -62,8 +69,18 @@ theorem included : s ≤ t ↔ ∀ x, s.count x ≤ t.count x := Multiset.le_iff
 omit [DecidableEq A] in
 theorem strict : s < t ↔ s ≤ t ∧ ¬ t ≤ s := lt_iff_le_not_ge
 theorem member : a ∈ s ↔ 0 < s.count a := Multiset.count_pos.symm
+theorem subset : s ⊆ t ↔ ∀ x, 0 < s.count x → 0 < t.count x := by
+  simp only [Multiset.subset_iff, Multiset.count_pos]
+theorem disjoint : Disjoint s t ↔ ∀ x, 0 < s.count x → ¬ 0 < t.count x := by
+  simp only [Multiset.disjoint_left, Multiset.count_pos]
 theorem distinct : s.Nodup ↔ ∀ x, s.count x ≤ 1 := Multiset.nodup_iff_count_le_one
 theorem zero : (0 : Multiset A).count a = 0 := by simp
+theorem empty : (∅ : Multiset A).count a = 0 := by simp
+theorem erase : (s.erase b).count a = s.count a - (if a = b then 1 else 0) := by
+  by_cases h : a = b
+  · subst b
+    simp [Multiset.count_erase_self]
+  · simp [h, Multiset.count_erase_of_ne h]
 theorem single : ({b} : Multiset A).count a = if a = b then 1 else 0 :=
   Multiset.count_singleton _ _
 theorem cons : (b ::ₘ s).count a = s.count a + if a = b then 1 else 0 :=
@@ -118,8 +135,9 @@ end Dictionaries
 
 open Lean in
 run_cmd do
-  let bridges := [``length, ``sized, ``get, ``index, ``cast, ``vectorEq, ``encode, ``decode,
-    ``independent, ``equal, ``included, ``strict, ``member, ``distinct, ``zero, ``single, ``cons,
+  let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
+    ``arrayEq, ``independent, ``equal, ``included, ``strict, ``member, ``subset, ``disjoint,
+    ``distinct, ``zero, ``empty, ``erase, ``single, ``cons,
     ``replicate, ``add, ``sub, ``union, ``inter, ``dedup, ``scale, ``valid, ``fieldsBack,
     ``sourceBack, ``unit, ``mul, ``pow]
   for name in bridges do
