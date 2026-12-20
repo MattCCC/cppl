@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatLiteralClock.
+Print Assumptions NativeKernelFloatLiteralClock.float_zero_clock.
+Print Assumptions NativeKernelFloatLiteralClock.float_negative_zero_clock.
+Print Assumptions NativeKernelFloatLiteralClock.float_one_clock.
+Print Assumptions NativeKernelFloatLiteralClock.float_precision_clock.
