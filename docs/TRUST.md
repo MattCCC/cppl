@@ -1601,6 +1601,15 @@ the bound of the current grant still applies, even after a wider access.
 An inner array keeps its own extent. The null test selects a route and
 supplies no grant of its own. No kernel rule or axiom is added.
 
+The trusted access resolver also recognizes built-in `*(p + i)` and
+`*(i + p)` as the element selected by `p[i]` (MEM-003, DEFINEDBEHAVIOR-007).
+It checks the canonical pointer type or the array element type and keeps
+the named root, index and extent. A pointer still needs the applicable
+grant. The strict element bound excludes a one-past dereference. The
+correspondence depends on preserving the index and the original storage
+version in both operand orders. No independent pointer value, kernel rule
+or assumption is introduced.
+
 **[TCB-CAP-007]** Bounds proofs that are represented as formal arithmetic propositions MUST still be checked by the formal proof machinery; capability tracking MUST NOT silently decide arithmetic facts it is not specified to decide.
 
 **[TCB-CAP-008]** A `trusted law` that admits a memory proposition expands the trusted-assumption closure; it does not change runtime memory or create a runtime validation.
