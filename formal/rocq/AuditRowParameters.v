@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRowParameters.
+Print Assumptions NativeKernelRowParameters.row_env_clear.
+Print Assumptions NativeKernelRowParameters.row_state_below.
+Print Assumptions NativeKernelRowParameters.row_format_read.
+Print Assumptions NativeKernelRowParameters.row_index_read.
+Print Assumptions NativeKernelRowParameters.format_survives.
+Print Assumptions NativeKernelRowParameters.format_local.
+Print Assumptions NativeKernelRowParameters.row_fresh_run.
