@@ -55,6 +55,34 @@ BEGIN{
              "at(s2, ((item < n4) ? item : (item + n5)))")
     sequence("reverseAcc","a:3 c:List.reverseAux@[u] v:5 v:4 v:3","(size(s2) + size(s3))",
              "((item < size(s2)) ? at(s2, ((size(s2) - 1) - item)) : at(s3, (item - size(s2))))")
+    sequence("tailFallback","a:3 c:List.tailD@[u] v:5 v:4 v:3",
+             "((size(s2) == @N(0)) ? size(s3) : (size(s2) - @N(1)))",
+             "((size(s2) == @N(0)) ? at(s3, item) : at(s2, (@N(1) + item)))")
+    sequence("rotate","a:3 c:List.rotate@[u] v:5 v:4 v:2","size(s2)",
+             "at(s2, ((size(s2) == @N(0)) ? (item + n4) : ((item + n4) % size(s2))))")
+    mod="a:6 c:HMod.hMod@[0%2C%200%2C%200] c:Nat c:Nat c:Nat a:2 c:instHMod@[0] c:Nat c:Nat.instMod "
+    natEq="a:3 c:Eq@[1] c:Nat "
+    accept("mod",natEq mod "v:2 v:1 v:2","(((n5 == @N(0)) ? n4 : (n4 % n5)) == n4)")
+    mutate("modInstance",natEq mod "v:2 v:1 v:2","Nat.instMod","Int.instMod","type-or-instance")
+    minNat="a:4 c:Min.min@[0] c:Nat c:instMinNat v:2 v:1 "
+    accept("minimum",natEq minNat "v:2","(((n4 < n5) ? n4 : n5) == n4)")
+    mutate("minimumInstance",natEq minNat "v:2","instMinNat","instMaxNat","type-or-instance")
+    accept("infix","a:3 c:List.IsInfix@[u] v:5 v:4 v:3",
+           "(exists (@N offset) { (((offset + size(s2)) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, (offset + j)))) })) })")
+    rotated="at(s2, ((size(s2) == @N(0)) ? (j + offset) : ((j + offset) % size(s2))))"
+    accept("rotation","a:3 c:List.IsRotated@[u] v:5 v:4 v:3",
+           "(exists (@N offset) { ((size(s2) == size(s3)) && (forall (@N j) { (((j < size(s2)) && (j < size(s3))) -> (" rotated " == at(s3, j))) })) })")
+    mapping="(forall (@N i) { ((i < size(s2)) -> ((at(positions, i) < size(s3)) && (at(s2, i) == at(s3, at(positions, i))))) })"
+    sizes="(size(positions) == size(s2))"
+    for(i=1;i<=3;i++){
+        name=i==1?"Sublist":(i==2?"Subperm":"Perm")
+        order=i==1?"<":"!="
+        indices="(forall (@N i, @N j) { (((i < j) && (j < size(s2))) -> (at(positions, i) " order " at(positions, j))) })"
+        count=i==3?"(" sizes " && (size(s2) == size(s3)))":sizes
+        relation="a:3 c:List." name "@[u] v:5 v:4 v:3"
+        accept(name,relation,"(exists (@Seq<@N> positions) { (" count " && (" mapping " && " indices ")) })")
+        mutate(name "_type",relation,"v:5","v:3","type-or-instance")
+    }
 
     mem="a:5 c:Membership.mem@[u%2C%20u] v:5 " list "v:5 a:1 c:List.instMembership@[u] v:5 v:4 v:0"
     accept("mem",mem,"(exists (@N j) { ((j < size(s2)) && (at(s2, j) == e6)) })")
