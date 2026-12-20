@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRowGrant.
+Print Assumptions NativeKernelRowGrant.row_grant_legal.
+Print Assumptions NativeKernelRowGrant.row_grant_refusal.
+Print Assumptions NativeKernelRowGrant.legal_row_image.
+Print Assumptions NativeKernelRowGrant.row_grant_insert.
+Print Assumptions NativeKernelRowGrant.row_grant_replace.
+Print Assumptions NativeKernelRowGrant.compatible_row_test.
+Print Assumptions NativeKernelRowGrant.compatible_exhaustion.
