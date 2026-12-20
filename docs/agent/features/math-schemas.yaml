@@ -18,7 +18,9 @@ normative_sources:
     - "docs/rfcs/0047-mathematical-arithmetic-models.md"
     - "docs/rfcs/0049-parametric-laws.md"
     - "docs/rfcs/0050-typed-law-replay.md"
+    - "docs/rfcs/0051-family-and-structure-telescopes.md"
     - "docs/rfcs/0052-finite-index-domains.md"
+    - "docs/rfcs/0053-parametric-collections.md"
   trust:
     - "Mathematical schema correspondence"
 

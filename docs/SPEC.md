@@ -1087,8 +1087,9 @@ applications, name ambiguity and resource exhaustion are errors.
 [SCHEMA-003] A level is a natural numeral. The type of a level i type is
 in level i+1. Concrete value carriers have level zero. A universe argument
 must have precisely the required successor level. Levels and types have no
-value representation. A family maps a declared index to a type. Apply it
-only at that index type. An exact-length sequence indexed by n denotes
+value representation. A family maps an ordered telescope of indices
+to a type. Apply it only at the declared types after substitution.
+An exact-length sequence indexed by n denotes
 the refinement of @Seq with size equal to n. Retain its bound as a premise
 on its binder. Indices must satisfy DEP-002.
 
@@ -1129,8 +1130,8 @@ linkage, storage or runtime behavior. Preserve the same erasure, proof,
 compatibility and ABI obligations as for other Laws. A compiler may
 lower a general claim to a first-order obligation only under SCHEMA-068.
 
-[SCHEMA-009] Closed function arguments MAY be interleaved with value
-parameters. Other static parameters precede value parameters. Check
+[SCHEMA-009] Type and closed function arguments MAY be interleaved with
+value parameters. Other static parameters precede value parameters. Check
 all arguments in source order. A dependent function parameter
 takes a closed lambda. After every argument, substitute the actual value
 into later parameter types and the result type. Domain and result types
@@ -1243,7 +1244,8 @@ successful instance changes the quantifier over a remaining parameter.
 | `@Prop` | A closed proposition | The proposition, with no evidence of its truth |
 | `@Fn<A,…,B>` | A closed typed lambda | Calls reduced with their actual arguments |
 | `@Family<I>` | A closed one-binder family | Type substitution at the actual index |
-| `@Instance<S<T>>` | An application of S to its fields | Checked projections on T |
+| `@Family(Δ){@Type<u>}` | A family at the complete telescope Δ | Type substitution at all actual indices in order |
+| `@Instance<S<a₁,…,aₙ>>` | An application of S to its fields | Checked projections after substituting every parameter |
 | `@Pi` | A closed lambda with the stated telescope | Substitution at each dependent call |
 | Scalar, collection, inductive, quotient | No argument | One universally quantified carrier and its guards |
 | `@Fin`, `@Subtype`, `@Sized` | No argument | One carrier plus its domain condition |
@@ -1254,17 +1256,25 @@ It cannot capture a universally quantified value of the application.
 Its expected type may depend on earlier binders as SCHEMA-009 specifies.
 A function passed between definitions may capture already bound lexical
 values. Substitute its defining scope, never the caller's spelling.
-All static binders precede the first value binder except `@Fn` and
-`@Pi`. Check the exact number and order of arguments. There is no
+All static binders precede the first value binder except `@Type<i>`,
+`@Fn` and `@Pi`. Keep the original order. A later type variable is fresh
+and cannot occur in an earlier binder. Check the exact number and
+order of arguments. There is no
 implicit proof search for an omitted field, instance, level or premise.
 
 [SCHEMA-021] `@Type` abbreviates `@Type<0>`. Levels use exact natural
 addition and equality. A reference in a level expression must name an
 earlier level parameter. A concrete carrier inhabits level zero.
 `@Type<i>` inhabits level i+1. There is no self-typing universe and no
-implicit change of universe. A family index is either `@N` or a universe.
-Check its argument against that exact index type. Reduce a family
-application to its body at that argument and require a value type.
+implicit change of universe. The unary spelling `@Family<I>` takes
+`@N` or a universe as I. An explicit family or structure telescope
+takes level, type, earlier instance and ordinary value parameters.
+Each domain sees only earlier binders and declarations. Check the
+complete argument list in order, substituting each checked argument
+into all later domains and the result. A family literal returns a
+value type at the declared level. Reduce only saturated applications.
+Preserve the head, argument order, types, levels and dictionary
+identities of an application of a rigid family.
 Checking at a sample index cannot justify another index. No level,
 universe, family, dictionary, function object or proposition variable
 can escape as a concrete carrier. These static forms add no mathematical
@@ -1285,13 +1295,16 @@ an ordinary value, proposition or function. Its result type is checked
 in the scope of all its formals. The omission of value arguments in
 SCHEMA-019 describes partial specialization of a checked Law.
 
-[SCHEMA-023] A structure has one level-zero carrier parameter and a
-nonempty ordered list of value or function fields. Field names are
+[SCHEMA-023] A structure has a nonempty parameter telescope under
+SCHEMA-021 and a nonempty ordered list of value or function fields.
+The unary declaration `S(@Type T)` still requires a level-zero carrier.
+The declaration `S(@Level u,@Type<u> T)` takes the level explicitly
+in `@Instance<S<u,T>>` and checks T at that exact level. Field names are
 unique within a structure. Field types are checked in the scope of
-the carrier parameter and earlier declarations. A field cannot assume
+the entire parameter list and earlier declarations. A field cannot assume
 another field or its algebraic properties. Check each supplied field
-after carrier substitution. An application `S(a₁,…,aₙ)` in a position
-of type `@Instance<S<T>>` forms the dictionary. For that dictionary d,
+after parameter substitution. An application `S(f₁,…,fₘ)` in a position
+of type `@Instance<S<a₁,…,aₙ>>` forms the dictionary. For that dictionary d,
 `d.f` selects its field f and `d.f(args)` applies a function field to
 all its arguments. Other member access is unavailable. Constructor
 arguments, function arguments, dictionary fields and type indices cannot
@@ -1365,6 +1378,22 @@ a named expression must include its dependencies. The general Boolean
 lifting rule BOOL-001 remains available in concrete Laws. The schema
 boundary makes the distinction explicit with `holds` and `decide`.
 
+Equality on a rigid T can also be decided by an explicit
+`@Fn<T,T,bool> d` with an earlier unconditional checked premise
+`forall(T a,T b){holds(d(a,b)) <==> (a==b)}`. Preserve the exact sort,
+function, argument order and both directions under specialization.
+The function signature alone supplies no decision.
+
+In comparisons of multiplicities only, `(x==y) ? n : @N(0)` for x and y
+of the same rigid type and n of type `@N` denotes a guarded count.
+It reaches positive threshold k exactly when `x==y && k<=n`.
+An ordinary natural m reaches k when `k<=m`. Adding literal natural
+zero on either side preserves all thresholds. Order `<=` is inclusion
+of thresholds and equality is mutual inclusion. A test `@N(0)<c`
+requires threshold one. This notation gives no decision, general
+conditional value or conversion to a natural. Check every operand.
+For decidable equality the interpretation agrees with ordinary counts.
+
 [SCHEMA-029] Equality of scalar values has its ordinary mathematical
 meaning. Inductive equality compares inhabitants of one nominal type.
 Collections use CXXTYPE-016. The equality of quotient arguments is the
@@ -1404,8 +1433,13 @@ a condition with a different value, domain, key, index or orientation.
 | `branch(P,h,x,y)` | Decidable P and a fresh name h | A common value type under h proving P in x and h proving `!P` in y |
 
 [SCHEMA-031] An unrestricted scalar is `bool`, `@N` or `@Z`. A sequence
-element is an unrestricted scalar or another such sequence. Set elements,
-map keys and map values are unrestricted scalars. A sized sequence has an
+element is an unrestricted scalar, a rigid type T or another such sequence.
+An ordinary or sized sequence retains the exact element type and its
+universe level, including at length zero. Set elements, map keys and map
+values are unrestricted scalars with one additional map form. A finite
+`@Map<T,@N>` over a rigid key type requires the explicit equality
+decision of SCHEMA-028 before any key observation. It retains the key
+level and SCHEMA-014 membership requirement. A sized sequence has an
 unrestricted sequence carrier and a fixed natural length index. The
 subtype binder is scalar. Call an unrestricted scalar, such a collection,
 a sized sequence, a finite index `@Fin<n>` or a declared inductive type an ordinary value type
@@ -1828,6 +1862,8 @@ Neither its result nor an arbitrary structure field has an implicit
 algebraic property. An arbitrary proposition does not carry evidence
 or a decision. A general proof must be independent of all choices
 allowed by these binders.
+In particular there is no ambient decision of rigid equality. The
+threshold interpretation of SCHEMA-028 supplies propositions only.
 
 [SCHEMA-067] Store a checked general theorem once per typed identity
 and dependency closure. Instantiate only on demand. Check arity,
