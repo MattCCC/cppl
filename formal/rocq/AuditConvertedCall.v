@@ -1,0 +1,9 @@
+From CppL Require NativeKernelConvertedCall.
+Print Assumptions NativeKernelConvertedCall.converted_integer.
+Print Assumptions NativeKernelConvertedCall.converted_init.
+Print Assumptions NativeKernelConvertedCall.narrowing_init.
+Print Assumptions NativeKernelConvertedCall.ready_integer.
+Print Assumptions NativeKernelConvertedCall.converted_execution.
+Print Assumptions NativeKernelConvertedCall.list_execution.
+Print Assumptions NativeKernelConvertedCall.signed_pair.
+Print Assumptions NativeKernelConvertedCall.signed_call.
