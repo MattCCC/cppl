@@ -1,0 +1,7 @@
+From CppL Require NativeKernelComparatorRecursion.
+Print Assumptions NativeKernelComparatorRecursion.original_list_loop.
+Print Assumptions NativeKernelComparatorRecursion.list_order_step.
+Print Assumptions NativeKernelComparatorRecursion.nested_terms_ok.
+Print Assumptions NativeKernelComparatorRecursion.nested_factors_ok.
+Print Assumptions NativeKernelComparatorRecursion.nested_terms_agree.
+Print Assumptions NativeKernelComparatorRecursion.nested_factors_agree.
