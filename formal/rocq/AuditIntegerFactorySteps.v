@@ -1,0 +1,3 @@
+From CppL Require NativeKernelIntegerFactorySteps.
+Print Assumptions NativeKernelIntegerFactorySteps.integer_atom_valid.
+Print Assumptions NativeKernelIntegerFactorySteps.numeric_step_valid.
