@@ -12,6 +12,7 @@
 
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -202,6 +203,70 @@ CPPL_TEST(the_model_evaluates_keyed_observations_under_binders) {
     };
     CPPL_CHECK(observations(k::Type::value("cppl:math:lookup", {key, value})) == Truth::True);
     CPPL_CHECK(observations(k::Type::value("unrelated", {key, value})) == Truth::Unknown);
+}
+
+CPPL_TEST(proof_minimization_rechecks_the_whole_tree_and_respects_the_trial_cap) {
+    using E = k::ProofTerm;
+    using P = k::Proposition;
+    const k::Type bit{u(1)};
+    const auto atom = P::equality(bit, var(0), var(0));
+    const auto pair = P::conjunction(atom, atom);
+    const auto goal = P::for_all(bit, pair);
+    const auto refl = E::reflexivity();
+    const auto redundant = E::conjunction_elimination(pair, E::conjunction_introduction(refl, refl), false);
+    const auto original = E::forall_introduction(bit, E::conjunction_introduction(redundant, redundant));
+    const auto minimal = E::forall_introduction(bit, E::conjunction_introduction(refl, refl));
+    const auto accepted = [&](const E& p) {
+        return k::check({}, goal, p, {}).has_value();
+    };
+    CPPL_CHECK(accepted(original));
+    CPPL_CHECK(oracle::minimize_proof(original, accepted) == minimal);
+    CPPL_CHECK(oracle::minimize_proof(minimal, accepted) == minimal);
+    std::size_t attempts = 0;
+    const auto never = [&](const E&) {
+        ++attempts;
+        return false;
+    };
+    CPPL_CHECK(oracle::minimize_proof(original, never, 0) == original);
+    CPPL_CHECK(attempts == 0);
+    CPPL_CHECK(oracle::minimize_proof(original, never, 3) == original);
+    CPPL_CHECK(attempts == 3);
+    const auto bad = E::hypothesis({99});
+    const auto corrupt = E::forall_introduction(bit, E::conjunction_introduction(redundant, bad));
+    const auto error = k::check({}, goal, corrupt, {});
+    CPPL_CHECK(!error);
+    const auto same_failure = [&](const E& candidate) {
+        const auto result = k::check({}, goal, candidate, {});
+        return !result && result.error().kind == error.error().kind && result.error().detail == error.error().detail;
+    };
+    const auto reduced = oracle::minimize_proof(corrupt, same_failure);
+    CPPL_CHECK(reduced != corrupt);
+    CPPL_CHECK(same_failure(reduced));
+}
+
+CPPL_TEST(quantifier_work_stays_within_the_recorded_enumeration_baseline) {
+    // 1.2.0 baseline. Keep these upper bounds stable across machines.
+    // The logical charge is exact even when the unused binders cost less.
+    const k::Context context;
+    using P = k::Proposition;
+    const k::Type word{u(4)};
+    const auto sample = [&](const char* name, const P& input, Truth expected, std::uint64_t domains,
+                            std::uint64_t visits, std::uint64_t budget) {
+        model::Evaluator evaluator(context, model::Model{.budget = budget});
+        CPPL_CHECK(evaluator.truth(input) == expected);
+        const auto work = evaluator.work();
+        std::cout << "quantifier-work " << name << " domains=" << work.domains << " assignments=" << work.assignments
+                  << " charged=" << work.charged << '\n';
+        CPPL_CHECK(work.domains <= domains);
+        CPPL_CHECK(work.assignments <= visits);
+        CPPL_CHECK(work.charged == budget);
+    };
+    auto closed = P::equality(word, lit(u(4), 0), lit(u(4), 0));
+    for (unsigned n = 0; n < 4; ++n)
+        closed = P::for_all(word, std::move(closed));
+    sample("independent", closed, Truth::True, 4, 4, 131072);
+    sample("last-incomplete", closed, Truth::Unknown, 4, 14, 131071);
+    sample("dependent", P::for_all(word, P::exists(word, P::equality(word, var(0), var(1)))), Truth::True, 2, 152, 272);
 }
 
 CPPL_TEST(quantifier_frames_refresh_outer_values_and_keep_the_same_evaluation_budget) {

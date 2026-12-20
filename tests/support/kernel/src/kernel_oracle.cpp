@@ -95,6 +95,72 @@ void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) 
     children(proof, [&](const auto& child) { count_rules(*child, seen); });
 }
 
+// A pass tries replacing a non-leaf with a leaf or promoting a premise,
+// then recurses into individual premises. Test every change on the whole
+// tree. Rechecking a detached subtree would lose its binder context.
+std::optional<k::ProofTerm> shrink_once(const k::ProofTerm& proof, const Reproduces& reproduces, std::size_t& trials) {
+    bool leaf = true;
+    children(proof, [&](const auto&) { leaf = false; });
+    if (leaf || trials == 0)
+        return std::nullopt;
+    std::optional<k::ProofTerm> result;
+    const auto attempt = [&](const k::ProofTerm& candidate) {
+        if (result || trials == 0)
+            return;
+        --trials;
+        if (reproduces(candidate))
+            result = candidate;
+    };
+    attempt(k::ProofTerm::reflexivity());
+    attempt(k::ProofTerm::hypothesis({0}));
+    children(proof, [&](const auto& child) { attempt(*child); });
+    if (result || trials == 0)
+        return result;
+    auto parent = proof;
+    children(parent, [&](k::Box<k::ProofTerm>& child) {
+        if (result || trials == 0)
+            return;
+        const auto original = *child;
+        const auto nested = shrink_once(
+            original,
+            [&](const auto& candidate) {
+                child = k::Box<k::ProofTerm>{candidate};
+                return reproduces(parent);
+            },
+            trials);
+        if (nested) {
+            child = k::Box<k::ProofTerm>{*nested};
+            result = parent;
+        } else {
+            child = k::Box<k::ProofTerm>{original};
+        }
+    });
+    return result;
+}
+
+bool has_damage(const k::ProofTerm& proof) {
+    constexpr auto invalid = std::numeric_limits<std::uint32_t>::max();
+    if (const auto* h = std::get_if<k::Hypothesis>(&proof.node))
+        return h->index.value == invalid;
+    if (const auto* f = std::get_if<k::FloatFact>(&proof.node))
+        return f->row == invalid;
+    if (const auto* i = std::get_if<k::IntFact>(&proof.node))
+        return i->row == invalid;
+    if (const auto* a = std::get_if<k::LinearArithmetic>(&proof.node))
+        if (const auto* sum = std::get_if<k::FarkasSum>(&a->certificate.node); sum && sum->multipliers.empty())
+            return true;
+    bool found = false;
+    children(proof, [&](const auto& child) { found = found || has_damage(*child); });
+    return found;
+}
+
+std::string smaller(const k::ProofTerm& proof, const Reproduces& reproduces) {
+    const auto reduced = minimize_proof(proof, reproduces);
+    if (reduced == proof)
+        return {};
+    return "\n  smaller reproducing proof: " + k::describe(reduced);
+}
+
 // SPEC: PROOF-002, SOUND-001. Follow one path of the generated tree.
 // Every premise must be checked, even under a contradictory hypothesis.
 // A Box is immutable through its view, so rebuild only the selected branch.
@@ -201,36 +267,61 @@ std::string rule_name(std::size_t index) {
     return index < names.size() ? names[index] : "invalid";
 }
 
+k::ProofTerm minimize_proof(k::ProofTerm proof, const Reproduces& reproduces, std::size_t trials) {
+    while (auto reduced = shrink_once(proof, reproduces, trials))
+        proof = std::move(*reduced);
+    return proof;
+}
+
 std::optional<std::string> examine(const Sample& sample, Statistics& statistics, kernel_generator::Choices* mutations) {
     const auto mode = static_cast<std::size_t>(sample.mode);
     ++statistics.generated[mode];
 
     const k::CoreLimits limits;
+    const auto check_candidate = [&](const k::ProofTerm& candidate) {
+        return k::check(sample.context, sample.goal, candidate, limits);
+    };
     const k::CheckResult first = k::check(sample.context, sample.goal, sample.proof, limits);
     const k::CheckResult second = k::check(sample.context, sample.goal, sample.proof, limits);
     if (first.has_value() != second.has_value()) {
-        return "the kernel's verdict is not deterministic" + show(sample);
+        return "the kernel's verdict is not deterministic" + show(sample) + smaller(sample.proof, [&](const auto& p) {
+                   const auto accepted = check_candidate(p).has_value();
+                   return accepted != check_candidate(p).has_value();
+               });
     }
     if (!first) {
         ++statistics.rejected_roots.at(sample.proof.node.index());
         if (second.error().kind != first.error().kind || second.error().detail != first.error().detail) {
-            return "the kernel's rejection is not deterministic" + show(sample);
+            return "the kernel's rejection is not deterministic" + show(sample) +
+                   smaller(sample.proof, [&](const auto& p) {
+                       const auto a = check_candidate(p);
+                       const auto b = check_candidate(p);
+                       return !a && !b && (a.error().kind != b.error().kind || a.error().detail != b.error().detail);
+                   });
         }
         if (first.error().detail.empty()) {
-            return "a rejection does not say why" + show(sample);
+            return "a rejection does not say why" + show(sample) + smaller(sample.proof, [&](const auto& p) {
+                       const auto result = check_candidate(p);
+                       return !result && result.error().detail.empty();
+                   });
         }
         return std::nullopt;
     }
 
     ++statistics.accepted[mode];
     if (!(first->proposition() == sample.goal)) {
-        return "the acceptance carries a proposition other than the goal" + show(sample);
+        return "the acceptance carries a proposition other than the goal" + show(sample) +
+               smaller(sample.proof, [&](const auto& p) {
+                   const auto result = check_candidate(p);
+                   return result && result->proposition() != sample.goal;
+               });
     }
     if (mutations) {
         auto damaged = sample.proof;
         const auto rule = corrupt(damaged, *mutations);
         if (k::check(sample.context, sample.goal, damaged, limits))
-            return "accepted corrupted " + rule_name(rule) + show(sample) + "\n  damaged: " + k::describe(damaged);
+            return "accepted corrupted " + rule_name(rule) + show(sample) + "\n  damaged: " + k::describe(damaged) +
+                   smaller(damaged, [&](const auto& p) { return has_damage(p) && check_candidate(p).has_value(); });
         ++statistics.corruptions_refused.at(rule);
     }
 
@@ -243,7 +334,7 @@ std::optional<std::string> examine(const Sample& sample, Statistics& statistics,
         if (truth == Truth::False) {
             return "SOUNDNESS: the kernel accepted a goal that is false in the model (seed " +
                    std::to_string(model.seed) + ", carrier " + std::to_string(model.abstract_carrier) + ")" +
-                   show(sample);
+                   show(sample) + smaller(sample.proof, [&](const auto& p) { return check_candidate(p).has_value(); });
         }
         decided = decided || truth == Truth::True;
     }
