@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedInteger.
+Print Assumptions NativeKernelRoundedInteger.captured_rounded_integer.
+Print Assumptions NativeKernelRoundedInteger.scheduled_rounded_integer.
