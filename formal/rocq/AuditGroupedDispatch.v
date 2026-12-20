@@ -1,0 +1,6 @@
+From CppL Require NativeKernelGroupedDispatch.
+Print Assumptions NativeKernelGroupedDispatch.grouped_body_exact.
+Print Assumptions NativeKernelGroupedDispatch.grouped_depth.
+Print Assumptions NativeKernelGroupedDispatch.grouped_exact.
+Print Assumptions NativeKernelGroupedDispatch.grouped_ends.
+Print Assumptions NativeKernelGroupedDispatch.grouped_reschedule.
