@@ -112,6 +112,7 @@ awk -F '\t' '
             print $0 > "list.ir"
             next
         }
+        if ($2=="lean" && $3~/^U?Int(8|16|32|64)\./) {print > "bitvec.ir"; next}
         if ($2=="lean" && $3~/^(Finset|BitVec|List|Fin|Set)\./) {
             if ($3~/^[A-Za-z0-9]+\.qualified_[a-zA-Z0-9_]*$/)exit 10
             split($3,path,".")

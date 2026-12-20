@@ -17,6 +17,7 @@ for source in finset bitvec list fin set maps; do
     if [[ $source == set ]]; then decoder=finset; fi
     extra=()
     if [[ $source == finset ]]; then extra=(-v postpone=finset.later); fi
+    if [[ $source == bitvec ]]; then extra+=(-f "$here/word.awk"); fi
     if [[ $source == list ]]; then extra=(-v postpone=list.later -f "$here/rocq-list.awk"); fi
     awk -v rejected="$source.unsupported" -v routeCollections=1 -f "$here/direct.awk" "${extra[@]}" -f "$here/$decoder.awk" "$source.ir" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
