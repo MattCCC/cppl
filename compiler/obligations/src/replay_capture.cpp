@@ -8,7 +8,6 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/replay_observation.hpp"
-#include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
 #include "wire.hpp"
 
@@ -17,6 +16,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <random>
 #include <span>
 #include <stdexcept>
@@ -30,6 +30,8 @@ namespace {
 namespace fs = std::filesystem;
 
 void write(const fs::path& path, std::string_view text) {
+    if (!std::in_range<std::streamsize>(text.size()))
+        throw std::runtime_error("M5 capture exceeds the stream size limit");
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out || !out.write(text.data(), static_cast<std::streamsize>(text.size())))
         throw std::runtime_error("M5 capture cannot write " + path.string());
@@ -56,10 +58,17 @@ void premises_of(artifact::EvidenceObligation& entry, const std::vector<obligati
 
 ReplayCapture::ReplayCapture(const kernel::Context& context, std::span<const Obligation> obligations)
     : obligations_(obligations) {
-    const char* root = std::getenv("CPPL_REPLAY_CAPTURE_DIR");
-    if (root == nullptr)
+    // The test runner sets the directory before launching the process.
+    // Copy it once under the static initializer guard, before sharing it.
+    static const fs::path base = [] {
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): no code in the compiler mutates the environment.
+        const char* root = std::getenv("CPPL_REPLAY_CAPTURE_DIR");
+        if (root != nullptr && *root == '\0')
+            throw std::runtime_error("M5 capture needs a private absolute directory");
+        return root == nullptr ? fs::path{} : fs::path{root};
+    }();
+    if (base.empty())
         return;
-    const fs::path base(root);
     if (!base.is_absolute() || !fs::is_directory(base) || fs::is_symlink(fs::symlink_status(base)))
         throw std::runtime_error("M5 capture needs a private absolute directory");
     std::random_device random;
