@@ -199,7 +199,10 @@ std::string LanguageMode::name() const {
 }
 
 std::string LanguageMode::identity() const {
-    return objective_c.empty() ? name() : "objective-c++ " + name() + " " + objective_c;
+    std::string mode = objective_c.empty() ? name() : "objective-c++ " + name() + " " + objective_c;
+    if (!rtti)
+        mode += " -fno-rtti";
+    return mode;
 }
 
 std::expected<std::string, std::string> objective_c_semantics(const std::string& clang,
@@ -288,6 +291,7 @@ std::optional<LanguageMode> language_of(std::string_view dump) {
     LanguageMode mode;
     mode.standard = standard;
     mode.gnu = !defined_value(dump, "__STRICT_ANSI__").has_value();
+    mode.rtti = defined_value(dump, "__cppl_probe_rtti") == "1";
     return mode;
 }
 
@@ -312,7 +316,14 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
                                                           Language language) {
     const ScratchDirectory scratch;
     const std::filesystem::path probe = scratch.path() / "mode.cpp";
-    if (scratch.path().empty() || !write_scratch_file(probe, "")) {
+    // Ask the frontend itself. __GXX_RTTI can be defined or removed by
+    // callers and is not portable across ABIs. Reset the probe after all
+    // forced includes and command-line definitions (TUBOUND-005).
+    constexpr auto feature = "#undef __cppl_probe_rtti\n"
+                             "#if __has_feature(cxx_rtti)\n"
+                             "#define __cppl_probe_rtti 1\n"
+                             "#else\n#define __cppl_probe_rtti 0\n#endif\n";
+    if (scratch.path().empty() || !write_scratch_file(probe, feature)) {
         return std::unexpected("could not create a file to ask the Clang driver for its language mode");
     }
     std::vector<std::string> asked = asking_only(arguments);
@@ -326,6 +337,9 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which C++ language mode it compiles the program in");
     }
+    const auto rtti = defined_value(*dump, "__cppl_probe_rtti");
+    if (rtti != "0" && rtti != "1")
+        return std::unexpected("could not establish the Clang driver's RTTI mode");
     return std::move(*dump);
 }
 

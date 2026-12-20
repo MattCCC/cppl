@@ -400,6 +400,11 @@ coroutine-suspend	clang/src/coroutines.cpp	!returns_false(method_body(suspend, r
 coroutine-completion	clang/src/coroutines.cpp	!children_of(*body).empty() ||	false ||	^negative_subset_boundaries$
 module-bmi-evidence	clang/src/bridge.cpp	local ? definition : cursor	(local || !clang_Cursor_isNull(definition)) ? definition : cursor	^negative_subset_boundaries$
 rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
+rtti-effective-mode	compiler/driver/src/target.cpp	if (!rtti)	if (false)	^negative_objective_cpp_interfaces$
+rtti-public-bases	clang/src/base_subobjects.cpp	|| !walk.public_bases)	|| false)	^e2e_rtti$
+rtti-result	clang/src/base_subobjects.cpp	return contains(target);	return !contains(target);	^e2e_rtti$
+rtti-typed-null	clang/src/base_subobjects.cpp	if (clang_getCursorKind(*address) == CXCursor_CXXNullPtrLiteralExpr)	if (false)	^e2e_rtti$
+rtti-named-class	clang/src/base_subobjects.cpp	count == 4 && clang_getTokenKind(tokens[2])	count >= 4 && clang_getTokenKind(tokens[2])	^e2e_rtti$
 contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
 contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
 contract-loop-clause-order	compiler/frontend/src/recognizer_statements.cpp	ordered.push_back(decreases);	(void)decreases;	^unit_recognizer_test$

@@ -102,6 +102,19 @@ standard_case() {
         *) fail "twice_mm.cppli records the language mode '$mm', with no Objective-C++ runtime" ;;
     esac
     accept mm_client -std="$std" -c client.mm -o mm_client.o --cppl-import-interface=twice_mm.cppli
+
+    # SPEC: TUBOUND-005, FFI-009. The effective RTTI mode participates in
+    # both identities, even if a command-line definition mimics the probe.
+    for ext in cpp mm; do
+        accept "off_$ext" -std="$std" -frtti -fno-rtti -D__cppl_probe_rtti=1 -c "twice.$ext" \
+            -o "off_$ext.o" "--cppl-emit-interface=off_$ext.cppli"
+        accept "same_$ext" -std="$std" -fno-rtti -c "client.$ext" -o "same_$ext.o" \
+            "--cppl-import-interface=off_$ext.cppli"
+        refuse "on_off_$ext" 'another C\+\+ language mode.*-fno-rtti' -std="$std" -fno-rtti \
+            -c "client.$ext" "--cppl-import-interface=twice_$ext.cppli"
+        refuse "off_on_$ext" 'another C\+\+ language mode.*-fno-rtti' -std="$std" -fno-rtti -frtti \
+            -c "client.$ext" "--cppl-import-interface=off_$ext.cppli"
+    done
     accept typed_client -std="$std" -c -x objective-c++ client.cpp -o typed_client.o \
         --cppl-import-interface=twice_mm.cppli
 
