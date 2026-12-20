@@ -13,10 +13,32 @@ function directScalar(name,ty,    a,dom) {
     gsub(/@/,"_a",name)
     return dom ".ext_" name
 }
+function directStdlib(name,ty,    a,dom) {
+    if(name !~ /^Stdlib\.[A-Za-z0-9_.]+$/ || name ~ /\.Private/ ||
+       name ~ /^Stdlib\.(omega\.OmegaLemmas|NArith\.BinNat\.N|PArith\.BinPos\.Pos|Bool\.Bool|Arith\.PeanoNat\.Nat|ZArith\.Znat\.(Z2Nat|Zabs2Nat|Nat2Z)|ZArith\.BinInt\.Z)\.[a-zA-Z0-9_]+$/ ||
+       ty !~ /^[phs]:[^ ]+ i:Corelib\./)return ""
+    split(substr(ty,1,160),a," ")
+    if(a[2]=="i:Corelib.Init.Datatypes.nat:0")dom="Nat"
+    else if(a[2]=="i:Corelib.Numbers.BinNums.Z:0")dom="Z"
+    else if(a[2]=="i:Corelib.Init.Datatypes.bool:0")dom="Bool"
+    else return ""
+    gsub(/_/,"_u",name)
+    gsub(/\./,"_d",name)
+    return dom ".ext_" name
+}
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
+    if($1=="D1" && $2=="rocq")directID=directStdlib($3,$5)
     if(dispatch){
-        if(directID!="")print $0 >> "lean.ir"
-        else print "lean",$3,"namespace" >> "other"
+        originSource=$2=="lean"?"lean":"stdlib"
+        if(directID!="")print $0 >> (originSource ".ir")
+        else print originSource,$3,"namespace" >> "other"
+    }
+    # Only the in-memory decoder view uses a scalar namespace prefix.
+    if(routeStdlib && $2=="rocq" && directID!=""){
+        $3=directID
+        sub(/^Nat\./,nn,$3)
+        sub(/^Z\./,zn,$3)
+        sub(/^Bool\./,rb,$3)
     }
 }

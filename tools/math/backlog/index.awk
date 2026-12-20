@@ -50,7 +50,15 @@ path~/\.(unsupported|refused)$/ {
     n=split($0,a," ")
     src=family=="mathcomp" || family=="stdlib"?family:"lean"
     if(family=="binary")src="stdlib"
-    if(n==3 && (a[1]=="lean" || a[1]=="rocq")) name=a[2]
+    if(n==3 && (a[1]=="lean" || a[1]=="rocq")) {
+        name=a[2]
+        if(src=="stdlib" && name~/\.ext_Stdlib_d/){
+            sub(/^Stdlib\.Arith\.PeanoNat\.Nat\./,"Nat.",name)
+            sub(/^Stdlib\.ZArith\.BinInt\.Z\./,"Z.",name)
+            sub(/^Stdlib\.Bool\.Bool\./,"Bool.",name)
+            name=id(src,name)
+        }
+    }
     else if(n==2) name=id(src,a[1])
     else stop("bad diagnostic")
     mark(src,name,path~/unsupported$/?"decode":"translate",a[n])

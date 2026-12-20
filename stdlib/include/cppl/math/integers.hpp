@@ -216,6 +216,30 @@ law math_Z_even_succ(@Z n)
 law math_Z_even_succ_succ(@Z n)
     proves ((((((n + 1) + 1) % 2) == 0) == ((n % 2) == 0)));
 
+law math_Z_ext_Stdlib_dZArith_dBinInt_dZpred_usucc(@Z n)
+    proves ((n == ((n + 1) - 1)));
+
+law math_Z_ext_Stdlib_dZArith_dBinInt_dZsucc_upred(@Z n)
+    proves ((n == ((n - 1) + 1)));
+
+law math_Z_ext_Stdlib_dZArith_dZnumtheory_dZ_u0_u1_umore(@Z x)
+    expects ((0 <= x))
+    proves (((x == 0) || ((x == 1) || (1 < x))));
+
+law math_Z_ext_Stdlib_dZArith_dZorder_dZle_usucc_ule(@Z n, @Z m)
+    expects (((n + 1) <= m))
+    proves ((n <= m));
+
+law math_Z_ext_Stdlib_dZArith_dZorder_dZlt_usucc_upred(@Z n, @Z m)
+    expects (((n + 1) < m))
+    proves ((n < (m - 1)));
+
+law math_Z_ext_Stdlib_dmicromega_dZMicromega_deq_ule_uiff(@Z x)
+    proves ((((0 == x) -> ((0 <= x) && (x <= 0))) && (((0 <= x) && (x <= 0)) -> (0 == x))));
+
+law math_Z_ext_Stdlib_dmicromega_dZMicromega_dlt_ule_uiff(@Z x)
+    proves ((((0 < x) -> (0 <= (x - 1))) && ((0 <= (x - 1)) -> (0 < x))));
+
 law math_Z_isUnit_add_isUnit_eq_isUnit_add_isUnit(@Z a, @Z b, @Z c, @Z d)
     expects (((a == 1) || (a == (0 - @Z(1)))) && ((b == 1) || (b == (0 - @Z(1)))) && ((c == 1) || (c == (0 - @Z(1)))) && ((d == 1) || (d == (0 - @Z(1)))))
     proves (((((a + b) == (c + d)) -> (((a == c) && (b == d)) || ((a == d) && (b == c)))) && ((((a == c) && (b == d)) || ((a == d) && (b == c))) -> ((a + b) == (c + d)))));

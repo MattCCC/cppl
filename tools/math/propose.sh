@@ -5,7 +5,7 @@ export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 [[ ! -e proposals && ! -e candidates ]] || exit 2
 for source in stdlib mathcomp lean; do
-    awk -v rejected="$source.unsupported" -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
+    awk -v rejected="$source.unsupported" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
     awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" "$source.trees" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
         awk -v source="$source" '{print source "\t" $0}' >> proposals
@@ -30,4 +30,7 @@ awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
 awk -v rejected=lattice.unsupported -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
-awk -v queue=aliases -f "$here/header.awk" proposals > candidates
+# Prefer established names when a newly routed Stdlib module restates a law.
+awk -F '\t' '$1=="stdlib" && $2~/\.ext_Stdlib_d/ {later[++n]=$0;next}
+    {print} END {for(i=1;i<=n;i++)print later[i]}' proposals |
+    awk -v queue=aliases -f "$here/header.awk" > candidates

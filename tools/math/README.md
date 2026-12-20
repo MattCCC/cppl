@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The eighteen headers contain 2,124 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,124
+The eighteen headers contain 2,141 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,141
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -10,11 +10,11 @@ obligations without trusted premises. Proof evidence is generated locally.
 | algebra_order.hpp | 110 | Integer lattice laws and absolute differences |
 | natural_algebra.hpp | 23 | Natural arithmetic and order |
 | natural_algebra_order.hpp | 61 | Natural subtraction and extrema |
-| integers.hpp | 235 | Exact identities, order, parity, signed quotient and remainder |
+| integers.hpp | 242 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 30 | Positive binary arithmetic, predecessor and subtraction |
-| naturals.hpp | 239 | Cancellation, bounded and saturating subtraction, division and parity |
-| order.hpp | 205 | Extrema, sign, distance and signed division bounds |
-| conversions.hpp | 101 | Casts, round trips, bounds and absolute differences |
+| naturals.hpp | 240 | Cancellation, bounded and saturating subtraction, division and parity |
+| order.hpp | 213 | Extrema, sign, distance and signed division bounds |
+| conversions.hpp | 102 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 195 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
