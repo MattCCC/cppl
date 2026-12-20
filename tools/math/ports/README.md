@@ -230,7 +230,7 @@ lake env lean ../../tools/math/ports/ObservationBridges.lean
 All three printed declarations must report no axioms. The `Observations`
 module of [the Rocq audit](rocq-bridges.sh) additionally checks transfer
 of equality through a unary function. Run that audit in the pinned
-MathComp environment. The script checks closure of all 15 results under
+MathComp environment. The script checks closure of all 31 results under
 the global context. The decidable equality argument is explicit. No
 result supplies a C++L assumption, verifies the C++ elaborator itself,
 or replaces independent replay of the actual generated obligation.
@@ -307,7 +307,7 @@ have different rounding rules and remain separate. The MathComp
 `leq` and `dvdn` results are Booleans. A proposition about either
 uses `is_true`. Division and remainder retain the zero case.
 
-Run the correspondence proofs and check that all eleven close without
+Run the correspondence proofs and check that all 31 close without
 assumptions in the same environment as the original declarations.
 
 ```sh
@@ -315,3 +315,31 @@ podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
   docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09 \
   bash -lc 'eval "$(opam env)" && bash /math/ports/rocq-bridges.sh /tmp'
 ```
+
+### P5 scalar declarations
+
+The next pass recognizes Rocq comparison constructors, reversed comparisons,
+Boolean order tests, extrema, casts, parity, halves and positive divisibility.
+For a negative divisor `b`, the floor quotient is the Euclidean quotient
+of `-a` by `-b`. The remainder is the negation of the corresponding Euclidean
+remainder. At zero the quotient is zero and the remainder is the dividend.
+`Z.quot` and `Z.rem` keep their truncating semantics. Positive arguments
+retain the strict bound on their carriers when a decision uses `value`.
+Only the operations checked by the alias lemma can use the two positive
+ordered-type modules. Lean universe names can carry subscript digits in
+metadata. Names emitted in C++L are ASCII.
+
+```sh
+bash tools/math/ports/check-models.sh "$run" tmp
+bash tools/math/native.sh scan "$run" tmp/P5 5 tmp/math-input
+bash tools/math/ports/lower.sh tmp/P5 "$run" tmp/P4 --ascii
+CPPL_MATH_TRACE=1 CPPL_MATH_BATCH_SIZE=20 CPPL_MATH_SECONDS=25 \
+    bash tools/math/parallel.sh tmp/P5 6 > tmp/P5/replay-path
+```
+
+Use the P4 cumulative candidates for this transition. The discovery
+comparison maps historical implication and equivalence tokens to `==>`
+and `<==>` in a temporary copy. It requires the complete remaining text
+to match. It never transfers proof status. Reproduce earlier failures
+against the original bytes before testing the current spelling. Later
+passes can compare against the cumulative P5 directory directly.

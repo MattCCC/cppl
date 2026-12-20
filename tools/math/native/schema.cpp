@@ -104,6 +104,42 @@ bool identifier(const string& s) {
 [[noreturn]] void model(const string& reason, size_t id) {
     throw Translation{"model", reason, to_string(id)};
 }
+// D1 preserves Lean level parameter spellings. Accept subscript digits and
+// primes as part of a name only, never a compound max/imax or arithmetic
+// expression. Level names are metadata and never emitted as C++L identifiers.
+bool level_name(string_view text) {
+    if (text.empty())
+        return false;
+    bool initial = true;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' ||
+            (!initial && ((c >= '0' && c <= '9') || c == '\''))) {
+            initial = false;
+            continue;
+        }
+        if (initial || i + 2 >= text.size() || c != 0xe2 || static_cast<unsigned char>(text[i + 1]) != 0x82)
+            return false;
+        const auto digit = static_cast<unsigned char>(text[i + 2]);
+        if (digit < 0x80 || digit > 0x89)
+            return false;
+        i += 2;
+    }
+    return true;
+}
+string positive_alias(const string& head) {
+    for (const string_view prefix :
+         {"c:Stdlib.PArith.POrderedType.Positive_as_OT.", "c:Stdlib.PArith.POrderedType.Positive_as_DT."}) {
+        if (head.starts_with(prefix)) {
+            const auto operation = head.substr(prefix.size());
+            static const Set aliases{"le",  "lt",   "min",     "max", "succ", "add", "mul",
+                                     "sub", "pred", "compare", "leb", "ltb",  "eqb", "divide"};
+            if (aliases.contains(operation))
+                return pos + operation;
+        }
+    }
+    return head;
+}
 struct Binding {
     string role{}, id{}, ty{}, index{}, projection{}, field{}, carrier{}, output{};
     Strings inputs{};
@@ -170,7 +206,7 @@ class Schema {
         bool succ = level.ends_with("+1");
         if (succ)
             level.resize(level.size() - 2);
-        if (law[i].kind != "sort" || !identifier(level))
+        if (law[i].kind != "sort" || !(phase >= 5 ? level_name(level) : identifier(level)))
             block("level-expression", i);
         assign(level, succ ? 0 : 1, i);
     }
@@ -217,6 +253,11 @@ class Schema {
                 auto text = local({{}, "component", ty}, [&] { return subtype ? render(body, prop) : type(body); });
                 return (subtype ? "@Subtype(" : "@Sigma(") + ty + " component){" + text + "}";
             }
+        }
+        if (phase >= 5 && n.token == "i:Corelib.Init.Datatypes.comparison:0") {
+            features.insert("comparison");
+            add(enumDecl);
+            return ordering;
         }
         if (phase >= 1 && n.token == "c:Ordering") {
             features.insert("enum");
@@ -320,7 +361,10 @@ class Schema {
             return constants.at(n.token).second == prop;
         if (n.kind != "apply")
             return false;
-        const auto op = base(n[0]);
+        const auto op = phase >= 5 ? positive_alias(base(n[0])) : base(n[0]);
+        if (phase >= 5 && (op == pos + "divide" || op == bin + "Even" || op == bin + "Odd" || op == zed + "Even" ||
+                           op == zed + "Odd" || op == coreNat + "Even" || op == coreNat + "Odd"))
+            return true;
         if (phase >= 4 && divides.contains(op))
             return true;
         if (phase >= 4 && ((operations.contains(op) && operations.at(op).relation) || op == "c:Membership.mem" ||
@@ -328,6 +372,122 @@ class Schema {
             return true;
         return logic.contains(op) || eq.contains(op) || op == "c:Not" ||
                (law[n[0]].kind == "ref" && resolve(n[0]).output == prop);
+    }
+    // SCHEMA-029, SCHEMA-037, SCHEMA-044. Match fully qualified native
+    // constants and exact arities. No name suffix or inferred instance
+    // selects a model. See ScalarModels in ports/rocq-bridges.sh.
+    string scalar(size_t i, const string& op, const string& wanted) {
+        const auto& n = law[i];
+        const auto count = n.args.size() - 1;
+        const auto emit = [&](string text, const string& ty, const string& feature) {
+            if (wanted != ty)
+                block("type-mismatch", i);
+            if (text.size() > 65536)
+                throw Translation{"limit", "schema-size", to_string(i)};
+            features.insert(feature);
+            return text;
+        };
+        if (count == 1 && op == "c:Corelib.Init.Datatypes.CompOpp") {
+            add(enumDecl);
+            add("@def reverseOrder(MathOrdering x) : MathOrdering = match (x){ Smaller => Greater, Same => Same, "
+                "Greater => Smaller };");
+            return emit("reverseOrder(" + render(n[1], ordering) + ")", ordering, "comparison");
+        }
+        if (count == 1 && op == zed + "of_N")
+            return emit("toInt(" + render(n[1], nat) + ")", integer, "binary-cast");
+        if (count == 1 && (op == pos + "of_nat" || op == pos + "of_succ_nat")) {
+            const auto v = render(n[1], nat);
+            return emit(op == pos + "of_nat" ? "((" + v + " == @N(0)) ? @N(1) : " + v + ")" : "(" + v + " + @N(1))",
+                        positive, "positive-cast");
+        }
+        if (count == 1 && op == pos + "pred_N")
+            return emit("natSub(" + render(n[1], positive) + ", @N(1))", nat, "positive-cast");
+        if (count == 2 && (op == zed + "div" || op == zed + "modulo")) {
+            const auto a = render(n[1], integer), b = render(n[2], integer);
+            const bool div = op == zed + "div";
+            const string fn = div ? "euclidDiv" : "euclidMod";
+            const auto normal = fn + "(" + a + ", " + b + ")";
+            auto negative = fn + "((-" + a + "), (-" + b + "))";
+            if (!div)
+                negative = "(-" + negative + ")";
+            return emit("((" + b + " < @Z(0)) ? " + negative + " : " + normal + ")", integer, "floor-division");
+        }
+        const string ssr = "c:mathcomp.boot.ssrnat.";
+        if (count == 1 && op == ssr + "uphalf")
+            return emit("natDiv((" + render(n[1], nat) + " + @N(1)), @N(2))", nat, "ssr-half");
+        static const std::map<string, string> domains{{bin, nat},
+                                                      {pos, positive},
+                                                      {coreNat, nat},
+                                                      {zed, integer},
+                                                      {"c:Corelib.Init.Nat.", nat},
+                                                      {"c:mathcomp.boot.ssrnat.", nat}};
+        const auto dot = op.rfind('.');
+        if (dot == string::npos)
+            return {};
+        const auto prefix = op.substr(0, dot + 1);
+        auto it = domains.find(prefix);
+        if (it == domains.end())
+            return {};
+        const auto& ty = it->second;
+        const auto name = op.substr(dot + 1);
+        if (prefix == ssr && name != "odd" && name != "double" && name != "half")
+            return {};
+        const string num = ty == integer ? integer : nat;
+        if (count == 1) {
+            if (name == "Even" || name == "Odd" || name == "even" || name == "odd") {
+                if (ty == positive)
+                    return {};
+                const bool odd = name == "Odd" || name == "odd", boolean = name == "even" || name == "odd";
+                const string fn = ty == integer ? "euclidMod" : "natMod";
+                const auto test =
+                    "(" + fn + "(" + render(n[1], ty) + ", " + num + "(2)) == " + num + (odd ? "(1))" : "(0))");
+                return emit(boolean ? "decide(" + test + ")" : test, boolean ? "bool" : prop, "parity");
+            }
+            if ((name == "div2" && ty != positive) || (prefix == ssr && name == "half"))
+                return emit((ty == integer ? "euclidDiv(" : "natDiv(") + render(n[1], ty) + ", " + num + "(2))", ty,
+                            "half");
+            if (name == "succ")
+                return emit("(" + render(n[1], ty) + " + " + num + "(1))", ty, "successor");
+            if (name == "pred" && ty == positive) {
+                const auto v = render(n[1], ty);
+                return emit("((" + v + " <= @N(1)) ? @N(1) : natSub(" + v + ", @N(1)))", ty, "positive-pred");
+            }
+            if (name == "pred" && ty == integer)
+                return emit("(" + render(n[1], ty) + " - @Z(1))", ty, "predecessor");
+            if (name == "double" || name == "succ_double") {
+                auto twice = "(" + num + "(2) * " + render(n[1], ty) + ")";
+                return emit(name == "double" ? twice : "(" + twice + " + " + num + "(1))", ty, "double");
+            }
+            if (name == "square") {
+                const auto a = render(n[1], ty);
+                return emit("(" + a + " * " + a + ")", ty, "square");
+            }
+            if (op == zed + "abs") {
+                const auto a = render(n[1], ty);
+                return emit("((" + a + " < @Z(0)) ? (-" + a + ") : " + a + ")", ty, "integer-abs");
+            }
+        }
+        if (count != 2)
+            return {};
+        static const std::map<string, string> comparisons{
+            {"eqb", "=="}, {"ltb", "<"}, {"leb", "<="}, {"gtb", ">"}, {"geb", ">="}};
+        if (name == "compare" || name == "max" || name == "min" || comparisons.contains(name)) {
+            const auto a = render(n[1], ty), b = render(n[2], ty);
+            if (name == "compare") {
+                add(enumDecl);
+                return emit("((" + a + " < " + b + ") ? Smaller : ((" + a + " == " + b + ") ? Same : Greater))",
+                            ordering, "comparison");
+            }
+            if (name == "min" || name == "max")
+                return emit("((" + a + (name == "min" ? " <= " : " >= ") + b + ") ? " + a + " : " + b + ")", ty,
+                            "extrema");
+            return emit("decide((" + a + " " + comparisons.at(name) + " " + b + "))", "bool", "boolean-order");
+        }
+        if (op == pos + "divide") {
+            auto divisor = render(n[1], positive), dividend = render(n[2], positive);
+            return emit("(natMod(" + dividend + ", " + divisor + ") == @N(0))", prop, "positive-divide");
+        }
+        return {};
     }
     string render(size_t i, const string& wanted) {
         Frame frame(*this, i);
@@ -369,6 +529,16 @@ class Schema {
             return demand(it->second.first, it->second.second);
         if (phase >= 3 && (n.token == "c:Bool.true" || n.token == "c:Bool.false"))
             return demand("decide(" + n.token.substr(7) + ")", "bool");
+        if (phase >= 5 && n.token.starts_with("k:Corelib.Init.Datatypes.comparison:0:")) {
+            static const std::map<string, string> comparison{{"k:Corelib.Init.Datatypes.comparison:0:1", "Same"},
+                                                             {"k:Corelib.Init.Datatypes.comparison:0:2", "Smaller"},
+                                                             {"k:Corelib.Init.Datatypes.comparison:0:3", "Greater"}};
+            if (!comparison.contains(n.token))
+                model("comparison-tag", i);
+            add(enumDecl);
+            features.insert("comparison");
+            return demand(comparison.at(n.token), ordering);
+        }
         if (phase >= 1 && tags.contains(n.token)) {
             add(enumDecl);
             features.insert("enum");
@@ -385,7 +555,8 @@ class Schema {
                 block("unsaturated-product", i);
             if (premise(n[0])) {
                 const auto p = render(n[0], prop);
-                return "(" + p + " -> " + local({"expects"}, [&] { return render(n[1], prop); }) + ")";
+                return "(" + p + (phase >= 5 ? " ==> " : " -> ") +
+                       local({"expects"}, [&] { return render(n[1], prop); }) + ")";
             }
             auto ty = type(n[0]);
             return "(forall (" + ty + " " + id + ") { " + local({{}, id, ty}, [&] { return render(n[1], prop); }) +
@@ -403,7 +574,12 @@ class Schema {
                 args.push_back(render(n[j + 1], v.inputs[j]));
             return demand(v.id + "(" + join(args, ", ") + ")", v.output);
         }
-        const auto op = base(n[0]);
+        const auto op = phase >= 5 ? positive_alias(base(n[0])) : base(n[0]);
+        if (phase >= 5 && op.starts_with("c:")) {
+            auto result = scalar(i, op, wanted);
+            if (!result.empty())
+                return result;
+        }
         if (phase >= 4) {
             auto invoke = [&](const string& fn, const string& domain, size_t l, size_t r) {
                 features.insert("total-arithmetic");
@@ -589,7 +765,7 @@ class Schema {
             return binary(n[2], sign, n[3], ty);
         }
         if (logic.contains(op) && count == 2)
-            return binary(n[1], logic.at(op), n[2], prop);
+            return binary(n[1], phase >= 5 && logic.at(op) == "<->" ? "<==>" : logic.at(op), n[2], prop);
         if ((op == "c:Not" || op == "c:Corelib.Init.Logic.not") && count == 1)
             return demand("(!" + render(n[1], prop) + ")", prop);
         if ((op == "c:Exists" || op == "i:Corelib.Init.Logic.ex:0") && count == 2 && law[n[2]].kind == "lambda" &&
@@ -653,15 +829,15 @@ Translation schema(const Record& r, size_t phase) {
 // Exercise real, isolated D1 records. Never submit the mutations for proof.
 void check_models(const Strings& args) {
     check(args.size() == 1, "check-models DIR");
-    auto read = [&](const string& name) {
+    auto read = [&](const string& name, string_view origin = "lean") {
         auto path = Path(args.front()) / name;
         auto r = parse_record(contents(path / "records"));
-        check(r.name == name && r.source == "lean" && r.original() + "\n" == contents(path / "original"),
+        check(r.name == name && r.source == origin && r.original() + "\n" == contents(path / "original"),
               "wrong test input " + name);
         return r;
     };
     auto expect = [](const Record& r, const string& part) {
-        auto t = schema(r, 4);
+        auto t = schema(r, 5);
         check(t.complete() && t.text.find(part) != string::npos,
               r.name + " " + t.stage + " " + t.reason + " missing " + part);
     };
@@ -672,7 +848,7 @@ void check_models(const Strings& args) {
                 n.token = to;
                 changed = true;
             }
-        auto t = schema(r, 4);
+        auto t = schema(r, 5);
         check(changed && !t.complete() && t.stage != "open", "accepted model mutation " + r.name);
     };
     auto natural = read("Nat.mod_zero");
@@ -687,5 +863,24 @@ void check_models(const Strings& args) {
     expect(finset, "contains(x1, ");
     corrupt(finset, "c:Finset.instMembership", "c:Set.instMembership");
     corrupt(finset, "c:Finset", "c:Set");
+    auto parity = read("Stdlib.Arith.PeanoNat.Nat.Odd_succ_succ", "stdlib");
+    expect(parity, " <==> (natMod(x0, @N(2)) == @N(1))");
+    corrupt(parity, coreNat + "Odd", zed + "Odd");
+    corrupt(parity, coreNat + "Odd", coreNat + "compare");
+    auto positive_max = read("Stdlib.PArith.POrderedType.Positive_as_DT.max_le_iff", "stdlib");
+    expect(positive_max, positive);
+    expect(positive_max, "((value(x0) >= value(x1)) ? value(x0) : value(x1))");
+    corrupt(positive_max, "c:Stdlib.PArith.POrderedType.Positive_as_DT.max", "c:Other.Positive_as_DT.max");
+    auto floor = read("Stdlib.ZArith.BinInt.Z.div2_div", "stdlib");
+    expect(floor, "euclidDiv(x0, @Z(2))");
+    expect(floor, "< @Z(0)) ? euclidDiv((-x0), (-");
+    corrupt(floor, zed + "div", bin + "div");
+    auto half = read("mathcomp.boot.ssrnat.odd_uphalfK", "mathcomp");
+    expect(half, "holds(decide((natMod(x0, @N(2)) == @N(1))))");
+    expect(half, "natDiv((x0 + @N(1)), @N(2))");
+    corrupt(half, "c:mathcomp.boot.ssrnat.uphalf", "c:Other.uphalf");
+    check(level_name("u'") && level_name("u\xe2\x82\x80") && !level_name("u+1") && !level_name("max(u,v)") &&
+              !level_name("\xe2\x82\x80"),
+          "invalid level recognition");
 }
 } // namespace math
