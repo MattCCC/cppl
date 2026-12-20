@@ -4,6 +4,15 @@
 
 Status: Normative trust specification
 
+## Mathematical schema correspondence
+
+For RFC 0045, the mapping from schema text and explicit arguments to
+a concrete Law depends on the math elaborator. Inspect the emitted
+statement to audit that mapping. Evidence replay attests only the concrete
+obligation. Neither an uninstantiated schema nor a user-supplied dictionary
+can grant evidence. The kernel's acceptance rules are unchanged by this
+input mode.
+
 This document defines the **Trusted Computing Base (TCB)**, trusted-assumption model, correspondence obligations, runtime trust chain, artifact trust rules, and assurance-reporting requirements of C++L.
 
 It answers one question:

@@ -259,6 +259,12 @@ See `features/counterexamples.yaml`.
 | Search and re-evaluation | unit, negative, adversarial, mutation | covered — both sides of products and truncated quotients, impossible residues, zero divisors, signed limits, maximum unsigned values and exhausted normalization (`unit/counterexample_test.cpp`, CEX-001, CEX-002). |
 | Feedback and verdict | positive, negative, interaction, erasure | covered — run proven inputs, retain the refusal for false and unresolved claims, check source names and values across diagnostics, explanations and JSON (`e2e/counterexamples.sh`, `negative/counterexamples.sh`, CEX-001, CEX-002). |
 
+### math-schemas
+
+SCHEMA-001 through SCHEMA-008 require positive specializations, capture
+and wrong-kind refusals, exhaustive matches, evidence replay, projection
+and C++ compatibility. See `features/math-schemas.yaml`.
+
 ### written-proofs
 
 See `features/written-proofs.yaml`.

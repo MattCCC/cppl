@@ -200,7 +200,7 @@ induction
 let
 ```
 
-[WORD-003] C++L does not define `data` or `match`. It introduces no algebraic data types and no runtime pattern matching (§19).
+[WORD-003] C++L does not define `data`. Only a separate proof-only math unit (§10.7) gives `match` special meaning. C++ source has no added algebraic data types or runtime pattern matching (§19).
 
 [WORD-004] The mathematical-domain spellings `@N`, `@Z`, `@Seq`, `@Set` and `@Map` are C++L tokens (§19.1). No valid C++ program contains them outside literals and comments.
 
@@ -1041,6 +1041,68 @@ over every implicit object state required by the Law's C++ member context.
 [LAW-007] A Law declared in an unnamed namespace has translation-unit-local formal identity.
 A Law intended for use across translation units must be available through the
 verification interface seen by its users.
+
+---
+
+## 10.7 Mathematical Law schemas
+
+[SCHEMA-001] A math unit (RFC 0045) is a separate proof-only input. It
+MUST contain at least one concrete Law application. Each schema MUST be
+instantiated. A schema has no proof status. Each application denotes exactly
+its specialized Law under the supplied arguments. Compilation MUST require
+every such Law to verify through LAW-001. A successful instance establishes
+nothing about other substitutions. There is no trusted schema form.
+
+[SCHEMA-002] Resolve declarations in source order. Names are unique in
+each binding list and references obey lexical scope. Schema parameters
+form an ordered telescope. An application supplies one explicit argument
+per static parameter in declaration order. The remaining value parameters
+stay universally quantified in their original order. Substitution MUST
+preserve types, capture avoidance and every hypothesis. Unsupported terms,
+open applications, name ambiguity and resource exhaustion are errors.
+
+[SCHEMA-003] A level is a natural numeral. The type of a level i type is
+in level i+1. Concrete value carriers have level zero. A universe argument
+must have precisely the required successor level. Levels and types have no
+value representation. A family maps a declared index to a type. Apply it
+only at that index type. An exact-length sequence indexed by n denotes
+the refinement of @Seq with size equal to n. Retain its bound as a premise
+on its binder. Indices must satisfy DEP-002.
+
+[SCHEMA-004] A proposition argument is a formal proposition. A function
+argument is a typed, lexically scoped lambda. Reduce fully applied calls
+by simultaneous capture-free substitution. A dictionary contains exactly
+the fields of the indicated structure in declaration order and at the
+specified types. It provides no implicit facts. A required algebraic
+property must be an explicit premise or a separately proved goal.
+
+[SCHEMA-005] Named premises bind evidence in subsequent premises and
+the conclusion. A proof index into a sequence requires a preceding named
+premise with precisely the instantiated strict bound on that sequence
+and index. Lowering may erase the evidence argument only while retaining
+the premise and the ordinary CXXTYPE-006 obligation. Proofs cannot be
+compared as values or used to select runtime control flow.
+
+[SCHEMA-006] A mathematical definition expands a typed expression over
+its arguments and earlier declarations only. Its result type must agree.
+Check both arms of conditionals and all branches of matches. A definition
+cannot introduce an axiom, a runtime call, mutation or general recursion.
+Substitution is defined for pure expressions only. It must not discard a
+required definedness condition.
+
+[SCHEMA-007] Each inductive declaration has a distinct nominal identity.
+A finite enumeration denotes exactly its constructors in declaration order,
+represented by a natural tag strictly below the constructor count. The
+nullary base and unary self-successor form denotes the free natural chain.
+A match must cover every constructor exactly once with the right arity and
+one result type. For successor the bound field is the predecessor on that
+branch only. Preserve the tag bound on every universally bound enumeration.
+
+[SCHEMA-008] Math units have no ordinary C++ declarations, preprocessing,
+imports, linking or runtime effects. Static binders, definitions, matches
+and constructor declarations MUST be fully elaborated before the ordinary
+Law pipeline. Only concrete claims enter evidence. Erasure and the native
+ABI remain subject to the same obligations as for handwritten Laws.
 
 ---
 

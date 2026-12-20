@@ -228,6 +228,12 @@ See `features/counterexamples.yaml` for the rules and tests.
 
 ---
 
+## math-schemas
+
+See `features/math-schemas.yaml`. SCHEMA-001 through SCHEMA-008 cover
+the separate unit parser, typed substitutions and driver entry point in
+`compiler/driver/src/math_*.cpp`. The output follows the written Law path.
+
 ## written-proofs
 
 See `features/written-proofs.yaml` for the rules and tests.

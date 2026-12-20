@@ -1,0 +1,45 @@
+feature: math-schemas
+
+summary: >
+  A separate mathematical unit specializes higher-order schemas into
+  ordinary concrete Laws. No declaration or specialization grants evidence.
+
+normative_sources:
+  spec:
+    - "§10.7 Mathematical Law schemas"
+  grammar:
+    - "§3.1 Mathematical Law units"
+  rfc:
+    - "docs/rfcs/0045-mathematical-law-schemas.md"
+  trust:
+    - "Mathematical schema correspondence"
+
+rule_families:
+  - SCHEMA
+
+rules:
+  - SCHEMA-001
+  - SCHEMA-002
+  - SCHEMA-003
+  - SCHEMA-004
+  - SCHEMA-005
+  - SCHEMA-006
+  - SCHEMA-007
+  - SCHEMA-008
+
+depends_on:
+  - mathematical-integers
+  - written-proofs
+  - erasure
+
+implementation:
+  - compiler/driver/src/main.cpp
+
+tests:
+  end_to_end:
+    - tests/e2e/math_schemas.sh
+
+completion_requires:
+  - Concrete Laws retain all domains and proof obligations.
+  - Unsupported and false applications fail closed.
+  - No schema can change native execution or confer an assumption.
