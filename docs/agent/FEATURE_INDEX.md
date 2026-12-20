@@ -36,7 +36,7 @@ section numbers move and rule IDs do not.
 | Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CLASS-021`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |
 | Constructors and construction | `CONTRACT-011`, `CLASS-004`, `CLASS-015`, `CLASS-019`, `REFINEOBL-007`, `DEFINEDBEHAVIOR-010`, `COVERAGE-055` | §11.10, Annex F.6, I.9, N.55 | §38 | Storage, capabilities and framing | §21 |
 | Destructors and scope-exit destruction | `CONTRACT-012`, `CLASS-005`, `CLASS-015`, `CLASS-016`, `CLASS-020`, `STMT-008`, `DEFINEDBEHAVIOR-010`, `DEFINEDBEHAVIOR-026`, `COVERAGE-056` | §11.10, Annex C.10, F.7, N.56, T.26 | §38 | Storage, capabilities and framing | §21, §23 |
-| Derived-to-base conversion, multiple and virtual inheritance, downcasts | `CLASS-015`, `CONSTRUCT-148`–`CONSTRUCT-151`, `CONSTRUCT-065`, `CONSTRUCT-074`, `DEFINEDBEHAVIOR-017`, `EXPR-025`, `COVERAGE-053` | Annex F.5.1, N.53, T.17, X.65, X.74, X.148–X.151 | — | Storage, capabilities and framing | §21 |
+| Derived-to-base conversion, multiple and virtual inheritance, downcasts and RTTI | `CLASS-015`, `CONSTRUCT-148`–`CONSTRUCT-151`, `CONSTRUCT-065`, `CONSTRUCT-074`, `DEFINEDBEHAVIOR-017`, `EXPR-023`–`EXPR-025`, `COVERAGE-029`, `COVERAGE-053`, `TUBOUND-005`, `TUBOUND-013` | Annex F.5.1, N.29, N.53, T.17, X.65, X.74, X.148–X.151 | — | Storage, capabilities and framing | §21 |
 | `pure` and verified pure definitions | `PURE-*`, `SPECEXPR-003`, `ARITH-010`, `ARITH-011` | §13, §14.3, §29.6 | §9 | Termination and consistency | §13 |
 | Specification expressions | `SPECEXPR-*`, `ADMISSIBLE-*` | §14, Annex U | §6 | — | — |
 | Proof declarations | `PROOF-*`, `PROOFSRC-*` | §15, Annex H | §4, §5 | Curry–Howard | §4, §13 |
@@ -89,7 +89,7 @@ section numbers move and rule IDs do not.
 | `trusted` and explicit memory requests | `TRUSTED-*`, `VERIFIED-044`, `VERIFIED-047` | §27, §12.10 | §24 | — | §25, §35, §36 |
 | Trust propagation and assumption closure | `TRUSTED-*`, `PROOFSRC-005`, `STATUS-002` | §27.1, §27.4, §38, Annex H.12 | §5, §24 | §7.3, §98, §130 | §3.2, §25, §35, §36 |
 | Runtime validation | `RUNTIMECHECK-*` | §28 | — | — | §22 |
-| FFI and foreign code | `FFI-*` | §35 | — | — | §19, §20 |
+| [Native entry points, Objective-C++, JNI, Node-API and WebAssembly](features/cpp-integration.yaml) | `FFI-*`, `ABI-001`, `ABI-002`, `ARITH-014`, `TUBOUND-005`, `TUBOUND-013` | §35, §35.1, §37 | — | — | §26, §27, §30 |
 | Verification statuses | `STATUS-*`, `STATUSPROMO-*` | §38, §39 | — | — | §27 |
 | Fail-closed conformance | `FAILCLOSED-*`, `PROOFFAIL-*`, `SPECFAIL-*` | §52–54 | — | — | §28 |
 | Soundness requirement | `SOUND-*`, `LANGVERIFY-*` | §58, §59 | — | Trusted proof kernel | §2, §4 |

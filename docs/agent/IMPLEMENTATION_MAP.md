@@ -421,6 +421,19 @@ Not built: carrying a closure across translation units through proof artifacts.
 
 ---
 
+## cpp-integration
+
+Manifest: `features/cpp-integration.yaml`
+
+| Component | Responsibility |
+| --------- | -------------- |
+| Driver | `compiler/driver/src/target.cpp` asks Clang for the effective target and language, binds RTTI mode to interface identity and checks the WebAssembly data model before verification. |
+| Clang bridge | `clang/src/runtime_domain.cpp` records possible native entry points separately from outgoing calls and Objective-C messages. Clang owns linkage, layout, calling conventions and foreign declarations. |
+| Proof automation | `compiler/automation/src/boolean_cases.cpp` can split a negated equality guarding a computed machine value of the same type. Each branch still needs kernel evidence. |
+| Runtime | `tests/fixtures/interop` uses installed JNI and Node-API headers or freestanding Wasm function imports and exports. Foreign handles stay in the unchecked glue. |
+
+---
+
 ## unsafe-boundary
 
 Manifest: `features/unsafe-boundary.yaml`
@@ -1085,7 +1098,11 @@ a conversion to const B&     the base's value assembled from the components
 a downcast to D&             modeled where the object beneath its upcasts is
                              of D or derives from it; refused by name where
                              its dynamic type is not known, is not D (its
-                             behavior undefined), or is tested by dynamic_cast
+                             behavior undefined), or the cast may throw
+typeid equality              single class names, by-value parameters and
+                             their direct polymorphic base views
+dynamic_cast null test       typed null or the address of a complete parameter
+                             through unique public bases, including cross-casts
 an aggregate initializer     gives each base its own braced element, and
                              value-initializes a base it leaves out
 T{} and T()                  value-initialize a class without a constructor
@@ -1096,8 +1113,8 @@ a base handed by reference   the places of its members, which the call may
 a copy of a base             its members' values, never the object's first
                              ones
 a base member call           runs on the places of the base subobject
-other bases, pointer         a repeated base, a polymorphic class with a
-upcasts and downcasts        virtual base and typeid are refused
+other uses                   unknown dynamic classes, repeated subobjects
+                             and escaping cast results are refused
 ```
 
 ### Existing surface
@@ -1115,14 +1132,16 @@ tests/fixtures/object_references.cpp    reference locals to objects, resolved by
 tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23
 tests/e2e/multiple_inheritance.sh       counts, output, erasure in c++17/20/23
 tests/e2e/downcasts.sh                  counts, output, erasure in c++17/20/23
+tests/e2e/rtti.sh                       typeid, pointer cast results, native caller and refusals
+tests/negative/objective_cpp_interfaces.sh   incompatible RTTI modes in C++ and Objective-C++
 tests/negative/base_conversion.sh       every refusal, tests/fixtures/negative/base_conversion_*.cpp
 tests/negative/multiple_inheritance.sh  wrong claims and refusals, multiple_inheritance_*.cpp
 tests/negative/downcasts.sh             wrong claims and refusals, downcasts_*.cpp
 tests/fixtures/subset/x148..x151        Annex X rows with their refused twins
 ```
 
-Not built: a `dynamic_cast` that tests a dynamic type, `typeid`, a polymorphic
-class with a virtual base, a repeated base, and pointer upcasts and downcasts.
+The checked RTTI subset excludes general `std::type_info` values,
+arbitrary pointer origins and throwing reference downcasts.
 
 ---
 

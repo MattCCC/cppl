@@ -290,6 +290,63 @@ verified constructor makes. `e2e_operator_calls` proves the accepted forms at C+
 C++20 and C++23 and runs the program and its erased text against each other,
 and `negative_operator_calls` refuses each false claim and each unmodeled form.
 
+## Runtime type information
+
+The verified subset supports direct comparisons of `typeid` for named
+classes, aliases, by-value parameters and their direct polymorphic base
+views. A pointer `dynamic_cast` compared with `nullptr` can observe a
+typed null or a known complete parameter through unique public bases.
+The bridge checks Clang's canonical declarations, the built-in address
+operation and the base hierarchy. A failed cast gives a null result.
+Neither outcome grants permission to access memory (TCB-OBJ-015).
+
+In C++17, C++20 and C++23, `e2e_rtti` links a separately compiled native
+caller with the checked code and with an optimized build of the erased
+projection. It tests success, failure, cross-casts, casts to `void*`,
+typed nulls and type identity. The caller also exercises `std::bad_cast`,
+`std::bad_typeid` and an unevaluated operand in ordinary C++. The checked
+tests reject wrong contracts, inaccessible bases, unknown origins, a
+pointer type-id mistaken for a class name and RTTI disabled by Clang.
+`negative_objective_cpp_interfaces` rejects reuse across different RTTI
+modes in both directions for C++ and Objective-C++.
+
+General `std::type_info` values, throwing reference downcasts and arbitrary
+dynamic lifetimes remain outside this subset. The complete language goal
+in COVERAGE-029 remains open.
+
+## JNI, Node-API and WebAssembly
+
+These are ordinary runtime boundaries (FFI-001 to FFI-003). An
+`UNVERIFIED native_entry` records a possible caller through a plain
+external symbol. The entry and the function's obligations have separate
+statuses. No fact about a caller, a VM handle or an imported function
+follows from the symbol. The [examples](../../tests/fixtures/interop)
+run with C++17, C++20 and C++23.
+
+* `e2e_jni` generates a JNI header with `javac -h`, checks the dynamic
+  symbol and loads both shared libraries under `-Xcheck:jni`. The bridge
+  handles null and empty arrays, copies one integer and calls a checked
+  clamp. The JVM exercises both integer limits.
+* `e2e_napi` loads both Node-API v8 modules in Node. The callback rejects
+  wrong arity, non-number values, non-finite numbers, fractions and values
+  outside the checked helper's precondition. Both host tests check the
+  trust report and compare the C++L build and optimized erased build
+  against the same expected results. `e2e_native_interop` separately
+  rejects a missing precondition and an unjustified foreign bound.
+* `e2e_wasm` compares wasm32 objects byte for byte and checks opposite
+  proof outcomes for wasm32 and wasm64. Inconsistent width macros, a
+  direct foreign call and an unguarded imported result are rejected.
+  `e2e_wasm_runtime` instantiates both freestanding wasm32 builds in Node,
+  checks the exact function imports and exports, and exercises a missing
+  import, a throwing host call, clamping and unsigned wraparound. Only
+  the clamp depends on an unsafe call. The arithmetic proof is independent
+  of the host.
+
+The [compatibility profiles](../COMPATIBILITY.md#58-jni) describe the
+required SDKs and target. Missing runtime dependencies produce explicit
+skips. These checks cover Linux x86-64 native libraries and freestanding
+wasm32 modules. Wasm64 has compile-time coverage only.
+
 ## Interoperability
 
 The C boundary uses ordinary C linkage (FFI-001 to FFI-003).
@@ -324,6 +381,8 @@ and `.h`. The driver and editor tests check that choice. On Linux,
 `e2e_objective_cpp` checks erasure against Clang and the reported scope.
 `negative_objective_cpp` checks the same false contract and counterexample
 under all three suffixes in each supported standard mode.
+`e2e_objective_cpp_programs` checks the same C export as both a verified
+definition and an unchecked entry point for Objective-C callers.
 
 Linux runs the portable fixtures and, where the GNU Objective-C runtime is
 installed, the programs. Apple ABI and runtime compatibility is validated only

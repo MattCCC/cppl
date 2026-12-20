@@ -20,7 +20,9 @@ summary: >
   cast to or derives from it, and refused by name where its dynamic type is not
   known or is not that class. A field accessed through a pointer upcast or
   a static downcast back to its parameter class retains its place. Resolved
-  typeid comparisons observe the classes of by-value parameters. A base's member
+  typeid comparisons observe named classes and the classes of by-value
+  parameters. A dynamic pointer cast compared with nullptr tests a typed
+  null or a public, unique subobject of a known complete parameter. A base's member
   function runs on the places of the base subobject, a call handed a base writes
   them and no others, and a copy of a derived object into a base's class takes
   them.
@@ -29,6 +31,7 @@ normative_sources:
   spec:
     - "Annex F.5.1 Verified member functions"
     - "Annex N.53 inheritance"
+    - "Annex N.29 RTTI"
     - "Annex X.148 base class conversion"
     - "Annex X.149 downcast"
     - "Annex X.150 multiple inheritance"
@@ -58,14 +61,23 @@ rules:
   - CONSTRUCT-065
   - CONSTRUCT-074
   - DEFINEDBEHAVIOR-017
+  - EXPR-023
+  - EXPR-024
   - EXPR-025
+  - COVERAGE-029
   - COVERAGE-053
+  - TUBOUND-005
+  - TUBOUND-013
 
 depends_on:
   - verified-methods
   - erasure
 
 implementation:
+  driver:
+    - compiler/driver/src/target.cpp
+    - compiler/driver/src/target.hpp
+    - compiler/obligations/include/cppl/obligations/interface.hpp
   clang:
     - clang/src/base_subobjects.cpp
     - clang/src/places.hpp
@@ -114,6 +126,7 @@ tests:
     - tests/negative/multiple_inheritance.sh
     - tests/negative/base_objects.sh
     - tests/negative/downcasts.sh
+    - tests/negative/objective_cpp_interfaces.sh
     - tests/fixtures/negative/base_conversion_bases.cpp
     - tests/fixtures/negative/base_conversion_uses.cpp
     - tests/fixtures/negative/multiple_inheritance_claims.cpp
@@ -131,6 +144,7 @@ tests:
     - tests/e2e/multiple_inheritance.sh
     - tests/e2e/base_objects.sh
     - tests/e2e/downcasts.sh
+    - tests/e2e/rtti.sh
     - tests/e2e/safety_subset.sh
 
 required_test_categories:

@@ -519,9 +519,10 @@ downcast of an object whose dynamic
 type is not known to be the class cast to -- one reached through a reference
 or `this` that is of the base's class, one of a pointer of unknown origin, and one of a
 most-derived object of the base, whose behavior is undefined, refused wherever
-it is written --; every `dynamic_cast` that tests a dynamic type, of a pointer,
-of an object whose dynamic type is not known or is known and not the class cast
-to, which throws. General `std::type_info` values are unsupported.
+it is written -- and a dynamic reference cast that can throw. The
+[RTTI checks](cpp.md#runtime-type-information) cover pointer casts compared
+with null when the operand's origin is established. General `std::type_info`
+values are unsupported.
 `fixtures/base_conversion.cpp`, `fixtures/multiple_inheritance.cpp` and
 `fixtures/downcasts.cpp` (`e2e_base_conversion`, `e2e_multiple_inheritance`,
 `e2e_downcasts`, in every supported standard) and `negative_base_conversion`,
