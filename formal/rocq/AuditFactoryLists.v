@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFactoryLists.
+Print Assumptions NativeKernelFactoryLists.ordered_list_values.
+Print Assumptions NativeKernelFactoryLists.initializer_values.
+Print Assumptions NativeKernelFactoryLists.list_inputs.
+Print Assumptions NativeKernelFactoryLists.list_supply.
