@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexOperands.
+Print Assumptions NativeKernelIndexOperands.index_function.
+Print Assumptions NativeKernelIndexOperands.offset_operands.
+Print Assumptions NativeKernelIndexOperands.binder_operands.
+Print Assumptions NativeKernelIndexOperands.operator_pointer.
+Print Assumptions NativeKernelIndexOperands.index_read.
+Print Assumptions NativeKernelIndexOperands.literal_one.
