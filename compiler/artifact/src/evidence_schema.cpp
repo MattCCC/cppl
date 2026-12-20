@@ -241,6 +241,12 @@ N infer(const N& term, const std::vector<N>& context) {
         return detail::match_type(term, context);
     if (shape(term, "decide", 1))
         return detail::decision_type(term.parts[0], context);
+    if (const auto domain = detail::model_domain(term.tag); !domain.empty()) {
+        require(!term.slot && term.parts.size() == 2, "model operation arity mismatch");
+        const auto operand = infer(term.parts[0], context);
+        require(operand.tag == domain && operand == infer(term.parts[1], context), "wrong model operand type");
+        return operand;
+    }
     if (shape(term, "add", 2) || shape(term, "sub", 2) || shape(term, "mul", 2)) {
         const auto operand = infer(term.parts[0], context);
         require((operand.tag == "integer" || (operand.tag == "natural" && term.tag != "sub")) &&
@@ -887,6 +893,9 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
         }
         const bool numeric = law.tag == "numeric";
+        const bool mixed = numeric && law.slot == 1;
+        if (mixed)
+            law.slot = 0;
         if (numeric)
             law.tag = "law";
         require(shape(law, "law", 4) || shape(law, "law", 5));
@@ -955,7 +964,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         identity.update_field(kernel::kFormalCoreVersion);
         identity.update_field(certificate);
         if (numeric) {
-            auto goal = detail::observed_goal(context, guards, hypotheses, body);
+            auto goal = detail::observed_goal(context, guards, hypotheses, body, mixed);
             return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
         }
         for (const auto& assumption : guards)

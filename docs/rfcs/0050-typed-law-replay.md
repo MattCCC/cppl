@@ -141,6 +141,16 @@ They introduce no surface language rules.
   introduced. The resulting stronger core obligation may fail to prove
   a true statement. Its proof must hold for all assignments satisfying
   the reconstructed guards. Limit both observations and pair comparisons.
+* In a mixed sequent, first assume the original ordered domains and
+  premises, after checking every witness at its point of use. An opaque
+  proposition or equation may reduce to truth only with a derivation
+  from those facts. Use only top-level conjuncts, never the contents of
+  an implication or one arm of a disjunction. Compare applications of
+  the same function at mixed tuples only when each opaque coordinate is
+  identical or joined by checked equality facts. Keep the scalar
+  coordinates as explicit conditions. The source valuation then
+  satisfies the added congruence implications. Rebuild total arithmetic
+  models on observed values by the same equations as on scalar variables.
 * SCHEMA-029 and CXXTYPE-016 give a sufficient proof of a positive
   observation from equality of its collection and key, provided both
   observations have already passed their own witness checks. A path

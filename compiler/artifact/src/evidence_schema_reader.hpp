@@ -34,11 +34,12 @@ class Relations {
 };
 
 bool identifier(const SchemaNode& n);
+std::string_view model_domain(std::string_view operation);
 SchemaNode read_schema(std::string_view certificate);
 void check_nominals(const SchemaNode& law);
 void check_inductive(const SchemaNode& type);
 kernel::Proposition scalar_goal(const SchemaNode& law, const std::vector<SchemaClaim>& prefix);
 kernel::Proposition observed_goal(const std::vector<SchemaNode>& context, const std::vector<SchemaNode>& guards,
-                                  const std::vector<SchemaNode>& hypotheses, const SchemaNode& body);
+                                  const std::vector<SchemaNode>& hypotheses, const SchemaNode& body, bool mixed);
 void complete_group(const std::vector<SchemaClaim>& prefix, const SchemaNode* next);
 } // namespace cppl::artifact::detail

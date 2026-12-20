@@ -148,7 +148,23 @@ bool structural(const Node& n) {
 }
 
 bool numeric(const N& n) {
-    return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "le" || std::ranges::any_of(n.parts, numeric);
+    return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "le" ||
+           (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
+}
+
+bool mixed_signature(const N& binder) {
+    if (binder.tag != "fn")
+        return false;
+    bool has_scalar = false;
+    bool has_opaque = false;
+    for (std::size_t i = 0; i + 1 < binder.parts.size(); ++i) {
+        const auto& tag = binder.parts[i].tag;
+        if (tag == "integer" || tag == "natural" || tag == "boolean")
+            has_scalar = true;
+        else
+            has_opaque = true;
+    }
+    return has_scalar && has_opaque;
 }
 
 bool collection_goal(const N& goal, const N& context) {
@@ -438,9 +454,9 @@ struct Encode {
         if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z"))
             return {n.text == "@N" ? "nat_lit" : "int_lit", number(n[0])};
         if (n.form == Form::Apply &&
-            (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" || n.text == "contains" ||
-             n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" || n.text == "down" ||
-             n.text == "holds" || n.text == "decide" || n.text == "toInt")) {
+            (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" ||
+             detail::model_operation(n.text) || n.text == "heq" || n.text == "fst" || n.text == "snd" ||
+             n.text == "up" || n.text == "down" || n.text == "holds" || n.text == "decide" || n.text == "toInt")) {
             check(!slots.contains(n.text) && !parameters.contains(n.text), n, "ambiguous intrinsic");
             N node{n.text};
             for (const auto& arg : n[0].parts) {
@@ -623,8 +639,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     N statement{"law", 0, {context, given, goal, edge}};
     if (!helpers.declarations.parts.empty())
         statement.parts.push_back(std::move(helpers.declarations));
-    if (numeric(statement) && !collection_goal(goal, context))
+    if (numeric(statement) && !collection_goal(goal, context)) {
         statement.tag = "numeric";
+        statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
+    }
     result.local_schema =
         local(source_syntax, span.offset) || (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
     auto prepare = [&] {

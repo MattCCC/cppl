@@ -890,6 +890,70 @@ refuse 'expected a scalar proposition' <<'CPP'
 law bad(@Prop P,@N n) proves((n<=n) && (P || !P));
 CPP
 
+# SCHEMA-027, SCHEMA-029, SCHEMA-038, SCHEMA-068. No numeric coding of
+# an opaque coordinate, and no Boolean decision for a proposition.
+cat > mixed.cpp <<'CPP'
+@def cut(@N n) : @N = natMod(n,@N(0));
+law total(@Type A,@Fn<A,@N> f,A x) proves(natMod(f(x),@N(0))==f(x));
+law viaHelper(@Type A,@Fn<A,@N> f,A x) proves(cut(f(x))==f(x));
+law zeroDiv(@Type A,@Fn<A,@N> f,A x) proves(natDiv(f(x),@N(0))==@N(0));
+law trunc(@Type A,@Fn<A,@Z> f,A x) proves(truncMod(f(x),@Z(0))==f(x));
+law euclidean(@Type A,@Fn<A,@Z> f,A x) proves(euclidDiv(f(x),@Z(0))==@Z(0));
+law mixed(@Type A,@Fn<A,@N> f,A x,A y) expects(x==y) proves(f(x)<=f(y));
+law path(@Type A,@Fn<A,@N> f,A x,A y,A z) expects(x==y && z==y)
+    proves(f(x)<=f(z)) { exact mixed(f,x,z); }
+law same(@Type A,@Fn<A,@N> f,A x,A y,A z) expects(x==y && z==y) proves(f(x)<=f(z));
+law shadow(@Prop P,@N n) expects(P) proves(P && n<=n);
+law present(@Type A,@Fn<A,@Prop> p,A x,A y,@N i) expects(x==y && p(x)) proves(p(y) && i<=i);
+law both(@Type A,@Fn<A,@Z,@Z> f,A x,A y,@Z i,@Z j) expects(x==y && i==j) proves(f(x,i)<=f(y,j));
+law reverse(@Type A,@Fn<@Z,A,@Z> f,A x,A y,@Z i,@Z j) expects(x==y && i==j) proves(f(i,x)<=f(j,y));
+law constant(@Type A,@Fn<A,@Z,@Z> f,A x,@Z i,@Z j) expects(i==j) proves(f(x,i)<=f(x,j));
+law neg(@Type A,@Fn<A,@Z> f,A x) proves(truncDiv(f(x),@Z(0))==@Z(0));
+law mod(@Type A,@Fn<A,@Z> f,A x) proves(euclidMod(f(x),@Z(0))==f(x));
+law closed(@Type A,@Fn<A,@N> f,A x) proves(natSub(f(x),f(x))==@N(0));
+CPP
+"$cppl" -std=c++20 -fsyntax-only mixed.cpp --cppl-emit-evidence=mixed.ev
+"$recheck" mixed.ev > mixed.log
+grep -Fq '16 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 16 obligations' mixed.log
+test "$(grep -c '^PROVEN obligation typed:scalar:' mixed.log)" = 16
+test "$(grep -c '(numeric 1 ' mixed.ev)" = 3
+test "$(grep -c '(forall_elim 5 (d' mixed.ev)" = 1
+for edit in 's/(numeric 1 /(numeric 2 /' 's/(numeric 1 /(numeric 0 /' 's/(natMod 0 /(natDiv 0 /' \
+            '11s/(eq 0 (ref 2) (ref 3))/(eq 0 (ref 2) (ref 2))/'; do
+    sed "$edit" mixed.ev > bad-mixed.ev
+    reject_artifact mixed.ev bad-mixed.ev bad-mixed.log
+done
+refuse 'kernel-rejection' <<'CPP'
+law wrong(@Type A,@Fn<A,@N> f,A x,A y) proves(f(x)<=f(y));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrong(@Type A,@Fn<A,@N,@N> f,A x,A y,@N i,@N j) expects(x==y) proves(f(x,i)<=f(y,j));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrong(@Type A,@Fn<A,@N,@N> f,A x,A y,@N i,@N j) expects(i==j) proves(f(x,i)<=f(y,j));
+CPP
+refuse 'unproved non-scalar observation equality' <<'CPP'
+law wrong(@Type A,A x,A y,@N i) proves(x==y && i<=i);
+CPP
+refuse 'unproved non-scalar observation equality' <<'CPP'
+law wrong(@Type A,@Fn<A,@N> f,A x,A y) expects(x==y || true) proves(f(x)<=f(y));
+CPP
+refuse 'expected a scalar proposition' <<'CPP'
+law wrong(@Prop P,@Prop Q,@N i) expects(P) proves(Q && i<=i);
+CPP
+refuse 'expected a scalar proposition' <<'CPP'
+law wrong(@Prop P,@N i) expects(false ==> P) proves(P && i<=i);
+CPP
+refuse 'wrong model operand type' <<'CPP'
+law wrong(@Type A,@Fn<A,@Z> f,A x) proves(natMod(f(x),@Z(0))==f(x));
+CPP
+refuse 'model operation arity mismatch' <<'CPP'
+law wrong(@Type A,@Fn<A,@Z> f,A x) proves(euclidDiv(f(x))==f(x));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrong(@Type A,@Fn<A,@Z> f,A x) proves(truncMod(f(x),@Z(0))==@Z(0));
+CPP
+
 # CXXTYPE-016. Equal observations never justify the reverse implication.
 cat > relations.cpp <<'CPP'
 law sequence(@Seq<@Z> xs,@Seq<@Z> ys) expects(xs==ys) proves(size(xs)==size(ys));

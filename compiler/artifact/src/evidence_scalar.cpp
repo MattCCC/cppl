@@ -19,6 +19,14 @@
 #include <vector>
 
 namespace cppl::artifact::detail {
+std::string_view model_domain(std::string_view operation) {
+    if (operation == "natSub" || operation == "natDiv" || operation == "natMod")
+        return "natural";
+    if (operation == "truncDiv" || operation == "truncMod" || operation == "euclidDiv" || operation == "euclidMod")
+        return "integer";
+    return {};
+}
+
 namespace {
 namespace k = kernel;
 using N = SchemaNode;
@@ -141,11 +149,10 @@ struct Concrete {
     }
 
     Value model(const N& n, const Value& a, const Value& b) {
-        const bool natural = n.tag == "natSub" || n.tag == "natDiv" || n.tag == "natMod";
+        const auto domain = model_domain(n.tag);
         const bool euclidean = n.tag == "euclidDiv" || n.tag == "euclidMod";
-        require(natural || euclidean || n.tag == "truncDiv" || n.tag == "truncMod",
-                "unsupported or partial scalar operation");
-        require(a.type == b.type && a.type.tag == (natural ? "natural" : "integer"), "wrong model operand type");
+        require(!domain.empty(), "unsupported or partial scalar operation");
+        require(a.type == b.type && a.type.tag == domain, "wrong model operand type");
         const auto& x = a.term;
         const auto& y = b.term;
         const auto z = number(0);
@@ -346,6 +353,8 @@ struct Concrete {
 // Its source valuation is the value of the *whole* observed expression.
 struct Observations {
     const Telescope& context;
+    bool mixed;
+    Relations facts{};
     std::map<std::string, std::size_t> slots{};
     N types{"context"};
     N given{"given"};
@@ -368,20 +377,42 @@ struct Observations {
         for (const auto& prior : calls) {
             if (prior.function != point.function)
                 continue;
-            require(given.parts.size() < kSlots, "observation pair limit");
             N equal{"top"};
+            bool comparable = true;
             for (std::size_t j = 0; j < point.arguments.size(); ++j) {
                 const auto& left = prior.arguments.at(j);
                 const auto& right = point.arguments[j];
                 if (left == right)
                     continue;
+                if (!scalar(context[point.function].parts.at(j))) {
+                    if (!facts.path(left, right)) {
+                        comparable = false;
+                        break;
+                    }
+                    continue;
+                }
                 charge(left);
                 charge(right);
                 N pair{"eq", 0, {left, right}};
                 equal = equal.tag == "top" ? std::move(pair) : N{"and", 0, {std::move(equal), std::move(pair)}};
             }
-            given.parts.push_back({"imp", 0, {std::move(equal), N{"eq", 0, {prior.result, point.result}}}});
+            if (comparable) {
+                require(given.parts.size() < kSlots, "observation pair limit");
+                given.parts.push_back({"imp", 0, {std::move(equal), N{"eq", 0, {prior.result, point.result}}}});
+            }
         }
+    }
+
+    // Variant zero never allocated argument slots for a tuple with
+    // both opaque and scalar positions. Preserve that exact sequent.
+    bool track(const N& signature) const {
+        if (mixed)
+            return true;
+        const bool first = scalar(signature.parts.front());
+        for (std::size_t j = 1; j + 1 < signature.parts.size(); ++j)
+            if (scalar(signature.parts[j]) != first)
+                return false;
+        return true;
     }
 
     N observe(const N& n, const N& type) {
@@ -391,14 +422,16 @@ struct Observations {
         if (const auto it = slots.find(key); it != slots.end())
             return {"ref", it->second};
         std::vector<N> args;
-        if (n.tag == "call" && context.at(n.slot).tag == "fn") {
+        if (n.tag == "call" && context.at(n.slot).tag == "fn" && track(context.at(n.slot))) {
             const auto& signature = context.at(n.slot).parts;
-            bool comparable = true;
-            for (std::size_t j = 0; j < n.parts.size(); ++j)
-                comparable &= scalar(signature.at(j));
-            if (comparable)
-                for (const auto& arg : n.parts)
-                    args.push_back(value(arg));
+            for (std::size_t j = 0; j < n.parts.size(); ++j) {
+                if (scalar(signature.at(j)))
+                    args.push_back(value(n.parts[j]));
+                else {
+                    charge(n.parts[j]);
+                    args.push_back(n.parts[j]);
+                }
+            }
         }
         require(types.parts.size() < kSlots, "scalar observation limit");
         N result{"ref", types.parts.size()};
@@ -419,7 +452,7 @@ struct Observations {
             return {"toInt", 0, {value(n.parts[0])}};
         if (n.tag == "decide")
             return {"decide", 0, {formula(n.parts[0])}};
-        if (n.tag == "add" || n.tag == "sub" || n.tag == "mul")
+        if (n.tag == "add" || n.tag == "sub" || n.tag == "mul" || !model_domain(n.tag).empty())
             return {n.tag, 0, {value(n.parts[0]), value(n.parts[1])}};
         // In particular do not hoist either arm of a choice, which
         // might have a definedness witness only in its own branch.
@@ -435,6 +468,15 @@ struct Observations {
             return {"holds", 0, {value(n.parts[0])}};
         if (n.tag == "imp" || n.tag == "iff" || n.tag == "and" || n.tag == "or")
             return {n.tag, 0, {formula(n.parts[0]), formula(n.parts[1])}};
+        // The source implication assumes all original facts. Only a
+        // consequence of those facts may become true here. Never model
+        // an unknown proposition or abstract equality as a Boolean.
+        if ((n.tag == "ref" || n.tag == "call" || n.tag == "invoke") && facts.predicate(n))
+            return {"top"};
+        if ((n.tag == "eq" || n.tag == "heq") && !scalar(infer_type(n.parts.front(), context))) {
+            require(facts.path(n.parts[0], n.parts[1]).has_value(), "unproved non-scalar observation equality");
+            return {"top"};
+        }
         require(n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le",
                 "expected a scalar proposition under observation");
         return {n.tag == "heq" ? "eq" : n.tag, 0, {value(n.parts[0]), value(n.parts[1])}};
@@ -443,8 +485,12 @@ struct Observations {
 } // namespace
 
 kernel::Proposition observed_goal(const Telescope& context, const Telescope& guards, const Telescope& hypotheses,
-                                  const SchemaNode& body) {
-    Observations replay{context};
+                                  const SchemaNode& body, bool mixed) {
+    Observations replay{context, mixed};
+    for (const auto& domain : guards)
+        replay.facts.collect(domain);
+    for (const auto& premise : hypotheses)
+        replay.facts.collect(premise);
     for (const auto& guard : guards) {
         auto condition = replay.formula(guard);
         replay.given.parts.push_back(std::move(condition));
