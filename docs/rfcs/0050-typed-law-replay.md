@@ -36,6 +36,16 @@ They introduce no surface language rules.
   Substitution acts simultaneously. Under a binder map the fresh position
   to the fresh position of D, without reinterpreting a substituted slot.
   Conversion compares normalized typed trees, never integer encodings.
+* For SCHEMA-005 and SCHEMA-009–011, restrict a value by its finite
+  bound, scalar predicate or length equation before the explicit premises.
+  At a pair, open the second type with the actual first projection. A
+  universally quantified restricted value supplies its domain condition.
+  A natural below zero eliminates by absurdity. This supplies no witness.
+  Sequence lookup, map lookup and transport must point to a strictly
+  earlier named proof of the exact bound, membership or directed index
+  equation. Substitute the retained condition along with the observation.
+  Transport preserves elements. Lowering a lifted value requires the
+  original level pair. No rule reflects sequence equality from length.
 * For every valuation of G, interpret a proposition slot by any proposition,
   a sort by a carrier and an operation by any total operation of its type.
   For G |- H entails C, a sufficient obligation can recursively replace a
