@@ -4,8 +4,42 @@ import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { addition, authenticated, batch, compatibility, model, type Profile, type Provider } from "./typescript/vir.ts";
 import { algebra, billing } from "./typescript/libraries.ts";
+import { isCase, make, match, when, type Law, type StructuredLoop } from "./typescript/vir.ts";
 
 const [tool, c, rust] = process.argv.slice(2);
+const tagged: Law = {
+  kind: "law", name: "payload", params: [["item", "Maybe"]], at: ["maybe.rs","1","1"],
+  requires: null, by: null, claim: when("item", ["some", "v", ["eq", "v", "v"]]),
+};
+const source = model("choices", "rust", [tagged]);
+source.capabilities.push("sums", "machine");
+source.types.Maybe = { kind: "optional", value: "u32" };
+const [choices] = batch(tool, [{ method: "pack", params: { document: source, imports: [] } }]) as [Provider];
+assert.equal(choices.format, "cppl-vir-package-1", JSON.stringify(choices));
+const body: StructuredLoop = {
+  kind: "loop", at: ["client.ts","3","1"], state: [["i","u32","n"]],
+  invariants: [["le","i","n"]], decreases: "i", while: ["gt","i",["literal","u32","0"]],
+  body: { kind: "continue", at: ["client.ts","4","1"], values: [["sub","i",["literal","u32","1"]]] },
+  after: { kind: "return", at: ["client.ts","5","1"], value: make("Option", "some", "i") },
+};
+const client = model("consumer", "typescript", [
+  { ...tagged, kind: "obligation", params: [["item", "Option"]], by: "choices/payload" },
+  { kind: "function", name: "count", params: [["n","u32"]], returns: "Option", at: ["client.ts","2","1"],
+    requires: [], ensures: isCase("result","some"), body },
+  { kind: "function", name: "read", params: [["x","Option"]], returns: "u32", at: ["client.ts","6","1"],
+    requires: [], ensures: when("x", ["some","v",["eq","result","v"]]),
+    body: match("x", [["some","v","v"],["none",null,["literal","u32","0"]]]) },
+], { choices: choices.digest });
+client.capabilities.push("sums", "machine", "branches", "loops", "loopControl");
+client.types.Option = { kind: "optional", value: "u32" };
+const consume = { method: "verify", params: { document: client, imports: [choices] } };
+const [accepted] = batch(tool, [consume]) as [{success: boolean}];
+assert.equal(accepted.success, true, JSON.stringify(accepted));
+client.types.Option = { kind: "optional", value: "i32" };
+const [mismatch] = batch(tool, [consume]) as [{success: boolean; diagnostics: {message: string}[]}];
+assert.equal(mismatch.success, false);
+assert.match(mismatch.diagnostics[0].message, /incompatible signature/);
+
 const [profile, provider] = batch(tool, [
   { method: "capabilities", params: {} },
   { method: "pack", params: { document: algebra(), imports: [] } },
