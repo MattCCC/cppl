@@ -115,8 +115,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 559 Stdlib records,
-36 MathComp records, 590 Lean Init records, 8 Lean Std records, 7 Batteries records and 1463 Mathlib module records.
+is required for translation. The selected set has 565 Stdlib records,
+49 MathComp records, 590 Lean Init records, 8 Lean Std records, 7 Batteries records and 1463 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -417,6 +417,15 @@ absence. Nested membership implications preserve the scope of each binder.
 Symmetric difference uses unequal membership bits and Boolean equivalence
 uses equal bits. Lean checks the corresponding set and Boolean operations
 in Specialize.lean.
+The native sequence adapter reads Stdlib.Lists.List and mathcomp.boot.seq
+products directly. It specializes one element type to Z, rechecks that
+application in Rocq and keeps preceding natural indices universally bound.
+The two nth operations put the default in different argument positions.
+MathComp rot concatenates drop and take even when the offset exceeds the
+length. It uses no reduction modulo the length. The public prefixes are
+List.rocq_std_ and List.rocq_mc_. Both adapters share the same sequence
+representation and the same duplicate checks as the Lean list adapter.
+
 List terms become a length and a function of an index. Extensional equality
 requires equal lengths and equal values at each index within both lengths.
 Only a top-level conclusion can introduce an arbitrary index parameter.
@@ -459,7 +468,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 6,380 of 8,846 |
+| Candidate translations that passed independent kernel replay | 6,440 of 8,934 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -479,7 +488,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 6,380 entries in `review` and 2,466 in `rejected`. They include
+yielded 6,440 entries in `review` and 2,494 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

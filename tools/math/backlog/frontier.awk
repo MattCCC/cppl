@@ -28,6 +28,11 @@ FILENAME==ARGV[2] {
     if(!(($2,$3) in stage) || original[$2,$3]++)stop("unexpected original")
     if(stage[$2,$3]!="deferred"){
         # Retain the original survey cohort as production support grows.
+        if($3~/^mathcomp\.boot\.seq\.[A-Za-z0-9_]+$/ &&
+           $5~/^[phs]:[^ ]+ i:Corelib\.(Init\.Datatypes\.(nat|bool)|Numbers\.BinNums\.Z):0 /){
+            print $0 > "scalar.ir"
+            next
+        }
         if(directID!="" && directID!~/^(BN|Pos)\.ext_/ && (directID!~/\.qualified_/ ||
            $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /))print $0 > "scalar.ir"
         next

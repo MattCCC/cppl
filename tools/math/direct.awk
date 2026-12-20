@@ -15,6 +15,11 @@ function collectionName(name,    dot,key,i,c){
     }
     return key
 }
+function rocqList(name){
+    if(sub(/^Stdlib\.Lists\.List\./,"",name))return "List.rocq_std_" name
+    if(sub(/^mathcomp\.boot\.seq\./,"",name))return "List.rocq_mc_" name
+    return ""
+}
 function directScalar(name,ty,    a,dom) {
     if(name !~ /^(Nat|Int|Bool|Lean\.Grind|Lean\.Omega|Std\.Tactic\.BVDecide|Mathlib\.Tactic\.Ring)\.[A-Za-z0-9_.'@]+$/ ||
        name ~ /^(Nat|Int|Bool)\.[a-zA-Z0-9_]+$/ ||

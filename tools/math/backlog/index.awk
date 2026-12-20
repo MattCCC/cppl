@@ -42,6 +42,7 @@ path~/\.ir$/ {
         sub(/^Stdlib\.Bool\.Bool\./,"Bool.",shortname)
     }
     if(directID!="")shortname=directID
+    if(family=="list" && src!="lean")shortname=rocqList($3)
     if ((src,shortname) in full)stop("ambiguous short name")
     full[src,shortname]=$3
     next
@@ -50,6 +51,7 @@ path~/\.(unsupported|refused)$/ {
     n=split($0,a," ")
     src=family=="mathcomp" || family=="stdlib"?family:"lean"
     if(family=="binary")src="stdlib"
+    if(family=="list" && a[1]~/^List\.rocq_/)src=a[1]~/^List\.rocq_mc_/?"mathcomp":"stdlib"
     if(n==3 && (a[1]=="lean" || a[1]=="rocq")) {
         name=a[2]
         if(src=="stdlib" && name~/\.ext_Stdlib_d/){

@@ -88,6 +88,11 @@ awk -F '\t' '
             print $0 > "binary.ir"
             next
         }
+        if ($2=="rocq" && $3~/^(Stdlib\.Lists\.List|mathcomp\.boot\.seq)\.[a-zA-Z0-9_]+$/) {
+            print $0 > "list.ir"
+            next
+        }
+        if ($2=="lean" && $3~/^List\.rocq_/)exit 13
         if ($2=="lean" && $3~/^(Finset|BitVec|List|Fin|Set)\./) {
             if ($3~/^[A-Za-z0-9]+\.qualified_[a-zA-Z0-9_]*$/)exit 10
             split($3,path,".")

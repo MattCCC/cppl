@@ -14,9 +14,11 @@ done
 for source in finset bitvec list fin set; do
     decoder=$source
     if [[ $source == set ]]; then decoder=finset; fi
-    awk -v rejected="$source.unsupported" -v routeCollections=1 -f "$here/direct.awk" -f "$here/$decoder.awk" "$source.ir" |
+    extra=()
+    if [[ $source == list ]]; then extra=(-f "$here/rocq-list.awk"); fi
+    awk -v rejected="$source.unsupported" -v routeCollections=1 -f "$here/direct.awk" "${extra[@]}" -f "$here/$decoder.awk" "$source.ir" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
-        awk '{print "lean\t" $0}' >> proposals
+        awk '{print ($1~/^List\.rocq_std_/?"stdlib":($1~/^List\.rocq_mc_/?"mathcomp":"lean")) "\t" $0}' >> proposals
 done
 awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
 awk -v rejected=binary.refused -f "$here/translate.awk" binary.trees |
@@ -31,7 +33,8 @@ awk -v rejected=lattice.unsupported -v routeSet=1 -f "$here/direct.awk" -f "$her
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
 # Prefer established names when a newly routed Stdlib module restates a law.
-awk -F '\t' '$1=="lean" && $2~/^GenericBool\.logic_/ {logic[++l]=$0;next}
+awk -F '\t' '$2~/^List\.rocq_/ {native[++u]=$0;next}
+    $1=="lean" && $2~/^GenericBool\.logic_/ {logic[++l]=$0;next}
     $1=="lean" && $2~/^Generic(Int|Nat|Bool)\.unfold_/ {exposed[++e]=$0;next}
     $1=="lean" && $2~/^Generic(Int|Nat|Bool)\.rewrite_/ {rewritten[++r]=$0;next}
     $1=="lean" && $2~/\.qualified_/ {qualified[++q]=$0;next}
@@ -39,7 +42,7 @@ awk -F '\t' '$1=="lean" && $2~/^GenericBool\.logic_/ {logic[++l]=$0;next}
     $1=="stdlib" && $2~/\.ext_Stdlib_d/ {later[++n]=$0;next}
     {print} END {for(i=1;i<=n;i++)print later[i];for(i=1;i<=m;i++)print nested[i]
         for(i=1;i<=q;i++)print qualified[i];for(i=1;i<=l;i++)print logic[i]
-        for(i=1;i<=e;i++)print exposed[i];for(i=1;i<=r;i++)print rewritten[i]}' proposals |
+        for(i=1;i<=e;i++)print exposed[i];for(i=1;i<=r;i++)print rewritten[i];for(i=1;i<=u;i++)print native[i]}' proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
         -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |
