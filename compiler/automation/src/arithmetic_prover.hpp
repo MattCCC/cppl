@@ -156,6 +156,10 @@ class Prover {
 
     std::optional<k::ProofTerm> by_zero_factor(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> by_prefix_induction(const k::Proposition& goal);
+
+    std::optional<k::ProofTerm> prove_prefix(const k::Proposition& goal, const k::Term& end);
+
     using Branch = std::function<std::optional<k::ProofTerm>()>;
     std::optional<k::ProofTerm> branches(const k::Proposition& goal, const k::Term& condition, const Branch& yes,
                                          const Branch& no);
