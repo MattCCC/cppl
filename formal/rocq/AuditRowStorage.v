@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRowStorage.
+Print Assumptions NativeKernelRowStorage.stored_row.
+Print Assumptions NativeKernelRowStorage.row_prefix.
+Print Assumptions NativeKernelRowStorage.row_partition.
+Print Assumptions NativeKernelRowStorage.rows_accounted.
+Print Assumptions NativeKernelRowStorage.row_layout.
