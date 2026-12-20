@@ -87,6 +87,9 @@ bool refuses(std::string_view input) {
     return false;
 }
 } // namespace
+// SPEC: SCHEMA-019, SCHEMA-021, SCHEMA-022, SCHEMA-023, SCHEMA-052, SCHEMA-053
+// Match the exact instance field, its level, the expanded operation and
+// the ordered result of substitution beneath a binder with the same name.
 CPPL_TEST(math_preserves_dictionary_and_lexical_parameters) {
     const auto law = lower(R"(
 @structure Ops(@Type T) { @Fn<T,T,T> add; T zero; }
@@ -104,6 +107,7 @@ law p(@Fn<@N,@Prop> pred, @N x) proves (pred(x));
 )");
     CPPL_CHECK(nested.find("(schemaV2 == schemaV3)") != std::string::npos);
 }
+// SPEC: SCHEMA-025, SCHEMA-026, SCHEMA-042, SCHEMA-050
 CPPL_TEST(math_keeps_refinements_and_evidence) {
     const auto law = lower(R"(
 law read(@Family<@N> F, @N n, F(n) xs, @N i)
@@ -130,6 +134,7 @@ law roundtrip(Color c, Count n) proves
     CPPL_CHECK(law.find("expects ((schemaV0 < @N(2)))") != std::string::npos);
     CPPL_CHECK(law.find("(schemaV1 - @N(1))") != std::string::npos);
 }
+// SPEC: SCHEMA-020, SCHEMA-024
 CPPL_TEST(math_rejects_bad_specializations) {
     for (std::string_view input :
          {"law x() proves (false);", "law f(@Type T,T x) proves (x==x); @instantiate f(@Type) as bad;",
@@ -150,6 +155,7 @@ CPPL_TEST(math_rejects_bad_specializations) {
         CPPL_CHECK(refuses(input));
 }
 // SPEC: SCHEMA-009, SCHEMA-010, SCHEMA-011, SCHEMA-012
+// SPEC: SCHEMA-031
 CPPL_TEST(math_checks_dependent_domains_at_each_application) {
     const auto result = lower(R"(
 law paired(@Sigma(@N n){@Sized<@Z,n>} p, @Pi(@N k, @Sized<@Z,k> s){@N} f)
@@ -213,6 +219,7 @@ law read(@Map<@N,@Z> m,@N k,@Set<@Z> s)
     CPPL_CHECK(lookup.find("expects ((contains(schemaV0, schemaV1)))") != std::string::npos);
     CPPL_CHECK(lookup.find("contains(schemaV2, at(schemaV0, schemaV1))") != std::string::npos);
 }
+// SPEC: SCHEMA-028
 CPPL_TEST(math_decisions_include_only_scalar_models) {
     auto law = lower(R"(
 law divides(@N d,@N n) proves(holds(decide(natMod(n,d)==@N(0))));

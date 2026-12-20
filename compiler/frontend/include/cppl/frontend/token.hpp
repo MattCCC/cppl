@@ -154,6 +154,17 @@ class TokenStream {
 // SPEC: CXXTYPE-008. The same recognizer is used on either side of preprocessing.
 [[nodiscard]] bool domain_name(std::string_view name);
 
+// SCHEMA-001. Match whole names immediately following the sigil. These
+// spellings need the same preprocessing protection as mathematical domains.
+[[nodiscard]] constexpr bool mathematical_binder(std::string_view name) {
+    return name == "Type" || name == "Fn" || name == "Level" || name == "Prop" || name == "Family" ||
+           name == "Instance" || name == "Sized" || name == "Fin" || name == "Subtype" || name == "Sigma" ||
+           name == "Pi";
+}
+[[nodiscard]] constexpr bool mathematical_declaration(std::string_view name) {
+    return name == "def" || name == "inductive" || name == "structure" || name == "quotient" || name == "lift";
+}
+
 // A directive the lexer recorded in written source, after its # or %:
 // and with continued physical lines joined before scanning its tokens.
 [[nodiscard]] std::string directive_body(std::string_view directive);

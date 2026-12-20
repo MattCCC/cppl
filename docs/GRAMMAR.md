@@ -76,8 +76,10 @@ declaration. No file selector, `schema law` or source `@instantiate`
 exists. The productions below specify the pure mathematical fragment
 and its first-order projection. They do not select a compiler mode.
 A declaration using a mathematical type parameter or function binder
-is checked generally even if it is never referenced. §5 governs
-written proofs. See [implementation status](STATUS.md).
+is checked generally even if it is never referenced. The nonterminal
+`proof-body` comes from §4 and its statements from §5. A named premise
+remains in scope in subsequent premises and the conclusion. See
+[implementation status](STATUS.md).
 
 ### Tokens and grouping
 
@@ -110,7 +112,7 @@ call two interpretations. C++ expressions outside this fragment keep their ordin
 
 ```text
 unit         = declaration { declaration }
-declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" ";"
+declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" (";" | proof-body)
              | "@def" id params ":" type "=" expr ";"
              | "@structure" id "(" "@Type" id ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
@@ -220,9 +222,12 @@ scalar       = "@N" | "@Z" | "bool"
 
 `formula` uses the expression precedence above with the following closed
 substitutions, recursively at every depth. Replace `product` and `atom`
-with the productions below. In the concrete input alone `size`, `contains`
-and `at` are keywords excluded from `id`. No schema declarations, proof
-bodies or C++ expressions are admitted by this first-order representation.
+with the productions below. In the concrete input alone `size`, `contains`,
+`at` and `Eq` are keywords excluded from `id`. Use the formal equality
+of §31 for collection comparisons under SCHEMA-029. A collection
+inequality negates that proposition. This projection does not add a C++
+operator to any collection. No schema declarations, proof bodies or C++
+expressions are admitted by this first-order representation.
 
 ```text
 product      = unary { ( "*" | "/" | "%" ) unary }
@@ -230,6 +235,7 @@ atom         = "true" | "false" | id | "(" expr ")"
              | ( "@N" | "@Z" ) "(" ( numeral | expr ) ")"
              | "size" "(" expr ")" | "contains" "(" expr "," expr ")"
              | "at" "(" expr "," expr ")"
+             | "Eq" "<" carrier ">" "(" expr "," expr ")"
              | ( "forall" | "exists" ) "(" concrete-binder
                { "," concrete-binder } ")" "{" expr "}"
 ```
@@ -268,9 +274,10 @@ evidence-reference ::= qualified-id ["(" [argument-expression-list] ")"]
 ```
 
 In a proof body, an evidence reference names a premise bound by `assume` or
-`let`, a proof declaration, or a trusted law (SPEC.md TRUSTED-006). A premise bound in the body
-is the more local binding; a name that denotes more than one proof or trusted law
-is refused (TRUSTED-009). In a verified function's body, the evidence of a
+`let`, a proof declaration, an established Law (SPEC.md PROOFSRC-005) or a
+trusted Law (TRUSTED-006). A premise bound in the body is the more local
+binding. Ambiguous references are refused (TRUSTED-009).
+In a verified function's body, the evidence of a
 `contradiction` statement names a proof declaration only (§5.6).
 
 ### 5.1 `refl`
@@ -281,6 +288,14 @@ is refused (TRUSTED-009). In a verified function's body, the evidence of a
 
 `exact evidence;` closes the goal with existing evidence of the required type.
 Instantiation is written `exact evidence(x);`, never `exact(evidence);`.
+
+For §3.1 the arguments of `exact earlier(op, u, v);` supply the function
+and value parameters of an earlier Law in declaration order. Infer its
+type parameters by matching their occurrences in those parameter types.
+Each occurrence of a type parameter must agree. With `exact earlier;`
+the enclosing Law can supply the corresponding parameters in order.
+Reject unresolved arguments. The instantiated hypotheses and result still
+require checking under SCHEMA-002 and SCHEMA-067.
 
 ### 5.3 `apply`
 

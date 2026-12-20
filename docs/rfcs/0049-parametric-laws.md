@@ -34,6 +34,21 @@ substituting arguments simultaneously and retaining the instantiated
 premises. No source selector, filename convention or public specialization
 directive is required. A failed general proof fails the declaration.
 
+For example, the following Law uses `equality_preserved` above. The
+arguments select the order of the two operands and determine both
+abstract types. The earlier theorem's equality premise is required.
+
+```cpp
+law reverse_binders(@Type A, @Type B, @Fn<A,B> op, A v, A u)
+    expects (u == v) proves (op(u) == op(v))
+{ exact equality_preserved(op, u, v); }
+```
+
+With matching binder order, `exact equality_preserved;` suffices.
+The offline import notation `@instantiate` can still describe a concrete
+candidate for independent checking. Success for that candidate provides
+no evidence for an unproved universal declaration.
+
 The ASCII tokens `==>` and `<==>` keep the established implication and
 equivalence semantics. In a clause using them, `p->field` remains a
 C++ member expression, including in a consequent. Keep `<=>` and

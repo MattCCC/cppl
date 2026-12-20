@@ -67,6 +67,7 @@ bool model_operation(const std::string& name);
 void bind_name(Scope& scope, const Node& name, Ptr value);
 Ptr term(Type type, std::string text);
 Ptr require_type(Ptr value, const Type& type, const Node& node);
+Ptr value_equality(const Value& left, const Value& right, const Node& node, bool negated);
 std::string combine(const std::vector<std::string>& values, const std::string& separator);
 
 class Elaborator {
@@ -89,6 +90,11 @@ class Elaborator {
 
     std::string fresh();
     void reserve(const Node& node);
+    void general_parameters(const Node& decl, Scope& scope, std::vector<std::string>& parameters,
+                            std::vector<std::string>& domains);
+    void check_definition(const Node& decl);
+    void general_value(const Node& binder, Type type, Scope& scope, std::vector<std::string>& parameters,
+                       std::vector<std::string>& domains);
     Type resolve(const Node& node, const Scope& scope);
     Ptr supplied(const Node& node, const Type& type, const Scope& scope);
     Ptr evaluate(const Node& node, const Scope& scope);
@@ -113,7 +119,9 @@ class Elaborator {
                    std::vector<std::string>& guards);
 
   public:
-    std::string run(const Node& unit);
+    // A non-null projection receives one fragment per source declaration.
+    // The offline expander instead emits only requested concrete instances.
+    std::string run(const Node& unit, std::vector<std::string>* projection = nullptr);
     std::string general(const Node& law);
 };
 

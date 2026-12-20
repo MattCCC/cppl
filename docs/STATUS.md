@@ -105,7 +105,7 @@ Documentation of a feature is not evidence that the feature has been implemented
 | C++L language mission         | `IMPLEMENTED` |
 | Genuine C++ superset model    | `IMPLEMENTED` |
 | `law` declarations            | `IMPLEMENTED` |
-| Mathematical Law schemas | `PARTIAL`. [RFC 0049](rfcs/0049-parametric-laws.md) uses ordinary `law` declarations, ASCII `==>` and `<==>`, level-zero abstract sorts, unary functions, bounded value parameters and restricted `exact` reuse. The offline importer retains explicit candidate expansion. General higher-order and dependent elimination, cross-interface sharing and independent correspondence checking remain open. |
+| Mathematical Law schemas | `PARTIAL`. [RFC 0049](rfcs/0049-parametric-laws.md) uses ordinary `law` declarations, ASCII `==>` and `<==>`, level-zero abstract sorts, unary functions, bounded value parameters and restricted `exact` reuse. File-scope helpers include typed definitions, structures with scalar and unary fields, inductive matches and quotient lifts with separate proof obligations. The offline importer retains explicit candidate expansion. General higher-order and dependent elimination, cross-interface sharing and independent correspondence checking remain open. |
 | rejection of Law `ensures`    | `IMPLEMENTED` |
 | `proves` clauses              | `IMPLEMENTED` |
 | proof declarations            | `IMPLEMENTED` |
@@ -178,11 +178,11 @@ See [contextual names](evidence/cpp.md#contextual-words-and-names) and
 | Rule citations in the suites linked to each production | `IMPLEMENTED` | `architecture_grammar_coverage` |
 | Registered regression citations for core rules | `IMPLEMENTED` | `architecture_grammar_coverage` |
 
-The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 48 productions
-to 95 registered suites, including eight productions for the memory profile.
+The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 49 productions
+to 97 registered suites, including eight productions for the memory profile.
 Each linked suite must cite a rule for that production, and every listed
 rule needs a citation in a linked suite. The core audit checks regression
-citations for all 276 rules in sections 5–24 of the draft specification.
+citations for all 346 rules in sections 5–24 of the draft specification.
 These checks establish traceability. Semantic completeness remains open.
 
 # Proof system status

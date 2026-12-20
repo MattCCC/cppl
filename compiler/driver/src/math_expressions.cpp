@@ -8,6 +8,17 @@
 #include <vector>
 
 namespace cppl::driver::math::detail {
+// SCHEMA-029, CXXTYPE-016. Equality of collection carriers is extensional.
+// Only the formal Eq proposition has that meaning in the projected Law.
+Ptr value_equality(const Value& left, const Value& right, const Node& node, bool negated) {
+    check(left.type == right.type && left.type.dynamic(), node, "equality requires values of one type");
+    const auto kind = left.type.kind;
+    if (kind == Kind::Sequence || kind == Kind::Sized || kind == Kind::Set || kind == Kind::Map) {
+        auto eq = "Eq<" + left.type.carrier() + ">(" + left.text + ", " + right.text + ")";
+        return term({Kind::Proposition}, negated ? "(!" + eq + ")" : eq);
+    }
+    return term({Kind::Proposition}, "(" + left.text + (negated ? " != " : " == ") + right.text + ")");
+}
 namespace {
 bool number(const Type& type) {
     return type.kind == Kind::Natural || type.kind == Kind::Integer;
@@ -24,7 +35,7 @@ Ptr binary(const Node& node, const Value& left, const Value& right) {
               "arithmetic requires a total numeric operation");
         result = left.type;
     } else if (op == "==" || op == "!=") {
-        check(left.type.dynamic(), node, "equality requires values");
+        return value_equality(left, right, node, op == "!=");
     } else if (op == "<" || op == ">" || op == "<=" || op == ">=") {
         check(number(left.type), node, "order requires numeric operands");
     } else {
