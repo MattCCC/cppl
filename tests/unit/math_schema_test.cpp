@@ -163,3 +163,36 @@ CPPL_TEST(math_forbids_stale_proofs_and_projection_confusion) {
           "@quotient Q(@Z a,@Z b)=true; @lift f(Q x):@Z=x; law t(@Z x) proves(f(x)==x); @instantiate t() as y;"})
         CPPL_CHECK(refuses(input));
 }
+// SPEC: SCHEMA-013 SCHEMA-014
+CPPL_TEST(math_total_models_preserve_conditions) {
+    auto law = lower(R"(
+law residue(@Z a, @Z b) proves(euclidMod(a,b) == truncMod(a,b));
+@instantiate residue() as model;
+)");
+    CPPL_CHECK(law.find("((schemaV1 == @Z(0)) ? schemaV0 : ") != std::string::npos);
+    CPPL_CHECK(law.find("((schemaV0 < @Z(0)) && ((schemaV0 % schemaV1) != @Z(0)))") != std::string::npos);
+    CPPL_CHECK(law.find("((schemaV1 > @Z(0)) ? schemaV1 : (-schemaV1))") != std::string::npos);
+    CPPL_CHECK(law.find("expects") == std::string::npos);
+    auto lookup = lower(R"(
+law read(@Map<@N,@Z> m,@N k,@Set<@Z> s)
+ expects(h:contains(m,k)) proves(contains(s,at(m,k,h)));
+@instantiate read() as mapped;
+)");
+    CPPL_CHECK(lookup.find("expects ((contains(schemaV0, schemaV1)))") != std::string::npos);
+    CPPL_CHECK(lookup.find("contains(schemaV2, at(schemaV0, schemaV1))") != std::string::npos);
+}
+CPPL_TEST(math_rejects_mismatched_models) {
+    for (auto input :
+         {"law f(@N a) proves(truncDiv(a,a)==a); @instantiate f() as x;",
+          "law f(@Z a) proves(natSub(a,a)==a); @instantiate f() as x;",
+          "law f(@Z a) proves(euclidDiv(a)==a); @instantiate f() as x;",
+          "law f(@Map<@Z,@Z> m,@Z a) proves(at(m,a,h)==a); @instantiate f() as x;",
+          "law f(@Map<@Z,@Z> m,@Map<@Z,@Z> n,@Z a) expects(h:contains(n,a)) proves(at(m,a,h)==a); @instantiate f() as "
+          "x;",
+          "law f(@Map<@Z,@N> m,@Z a,@Z b) expects(h:contains(m,b)) proves(at(m,a,h)==@N(0)); @instantiate f() as x;",
+          "law f(@Set<@N> s,@Z a) proves(contains(s,a)); @instantiate f() as x;",
+          "law f(@Map<@N,@N> m) proves(size(m)==@N(1)); @instantiate f() as x;",
+          "law f(@Set<@Seq<@N>> s) proves(s==s); @instantiate f() as x;",
+          "law f(@Set<@Z> s,@Z a) expects(h:contains(s,a)) proves(at(s,a,h)==a); @instantiate f() as x;"})
+        CPPL_CHECK(refuses(input));
+}

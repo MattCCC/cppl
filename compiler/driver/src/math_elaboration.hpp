@@ -16,6 +16,8 @@ enum class Kind {
     Integer,
     Boolean,
     Sequence,
+    Set,
+    Map,
     Sized,
     Finite,
     Chain,
@@ -59,6 +61,7 @@ struct Value {
 [[noreturn]] void reject(const Node& node, const std::string& reason);
 void check(bool valid, const Node& node, const std::string& reason);
 bool intrinsic_name(const std::string& name);
+bool model_operation(const std::string& name);
 void bind_name(Scope& scope, const Node& name, Ptr value);
 Ptr term(Type type, std::string text);
 Ptr require_type(Ptr value, const Type& type, const Node& node);

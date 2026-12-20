@@ -36,8 +36,25 @@ Ptr binary(const Node& node, const Value& left, const Value& right) {
 
 Ptr Elaborator::observation(const Node& node, const Scope& scope) {
     const Node& args = node[0];
-    check(args.parts.size() == (node.text == "size" ? 1U : 3U), node, "sequence observation arity");
+    // SCHEMA-014. A lookup discharges only the membership of this
+    // exact map and this exact key. The guard stays in the emitted Law.
+    const bool membership = node.text == "contains";
+    check(args.parts.size() == (membership ? 2U : node.text == "size" ? 1U : 3U), node, "collection observation arity");
     auto seq = evaluate(args[0], scope);
+    if (membership || seq->type.kind == Kind::Map) {
+        check((membership && (seq->type.kind == Kind::Set || seq->type.kind == Kind::Map)) ||
+                  (node.text == "at" && seq->type.kind == Kind::Map),
+              node, "expected set or map membership or map lookup");
+        const auto key = require_type(evaluate(args[1], scope), seq->type.parts[0], args[1]);
+        const auto pair = "(" + seq->text + ", " + key->text + ")";
+        if (membership)
+            return term({Kind::Proposition}, "contains" + pair);
+        const auto proof = scope.find(args[2].text);
+        check(args[2].form == Form::Name && proof != scope.end() && proof->second->type.kind == Kind::Evidence &&
+                  proof->second->text == "contains" + pair,
+              args[2], "missing or mismatched membership proof");
+        return term(seq->type.parts[1], "at" + pair);
+    }
     check(sequence(seq->type), node, "expected sequence");
     const std::string length = "size(" + seq->text + ")";
     if (node.text == "size")
@@ -117,7 +134,7 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
         }
         return apply(value, node[0], scope);
     }
-    if (node.form == Form::Apply && (node.text == "size" || node.text == "at"))
+    if (node.form == Form::Apply && (node.text == "size" || node.text == "at" || node.text == "contains"))
         return observation(node, scope);
     if (node.form == Form::Apply && intrinsic_name(node.text))
         return intrinsic(node, scope);
