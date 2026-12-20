@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexDepth.
+Print Assumptions NativeKernelIndexDepth.persist_by_follow.
+Print Assumptions NativeKernelIndexDepth.index_finish_follows.
+Print Assumptions NativeKernelIndexDepth.bind_two_persistent.
+Print Assumptions NativeKernelIndexDepth.ordered_body_persistent.
+Print Assumptions NativeKernelIndexDepth.ordered_call_persistent.
+Print Assumptions NativeKernelIndexDepth.persistent_ends.
