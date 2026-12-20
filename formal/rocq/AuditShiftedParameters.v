@@ -1,0 +1,6 @@
+From CppL Require NativeKernelShiftedParameters.
+Print Assumptions NativeKernelShiftedParameters.split_parameters.
+Print Assumptions NativeKernelShiftedParameters.split_planned.
+Print Assumptions NativeKernelShiftedParameters.plain_parameter.
+Print Assumptions NativeKernelShiftedParameters.ordinary_parameters.
+Print Assumptions NativeKernelShiftedParameters.shifted_parameters.
