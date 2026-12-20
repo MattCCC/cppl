@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRowAccess.
+Print Assumptions NativeKernelRowAccess.row_service_once.
+Print Assumptions NativeKernelRowAccess.row_obtain_success.
+Print Assumptions NativeKernelRowAccess.row_obtain_failure.
+Print Assumptions NativeKernelRowAccess.row_binding_failure.
+Print Assumptions NativeKernelRowAccess.granted_row_return.
+Print Assumptions NativeKernelRowAccess.granted_row_unwind.
