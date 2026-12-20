@@ -9,6 +9,7 @@
 #include "arithmetic_test_support.hpp"
 #include "boolean_cases.hpp"
 #include "cppl/automation/evidence.hpp"
+#include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -21,6 +22,36 @@
 #include <vector>
 
 using namespace arithmetic_test_detail;
+
+// SPEC: EQ-007, PROOF-002. Opposite observations exclude equality
+// of the two indices only when both the domain and values match.
+CPPL_TEST(opposite_guarded_reads_exclude_a_shared_key) {
+    constexpr auto z = k::kMathInteger;
+    const auto flags = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto values = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto zero = lit(z, 0);
+    const auto positive = [&](k::Term domain, k::Term counts, const k::Term& index, bool expected) {
+        const auto active = k::Term::element(flags, std::move(domain), index);
+        const auto count = k::Term::element(values, std::move(counts), index);
+        return holds(k::PrimOp::Less, z, zero, select(z, active, count, zero), expected);
+    };
+    const auto indicator = select(z, compare(k::PrimOp::Equal, z, var(0), var(1)), lit(z, 1), zero);
+    const auto claim = [&](k::Term domain, k::Term counts) {
+        const auto first = positive(var(3), var(2), var(0), true);
+        const auto second = positive(std::move(domain), std::move(counts), var(1), false);
+        return quantify({flags, values, flags, values, type(z), type(z)},
+                        imply_all({first, second}, holds(k::PrimOp::Less, z, zero, indicator, false)));
+    };
+    const k::Context context;
+    const auto goal = claim(var(3), var(2));
+    const auto proof = proposal(context, goal);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal, proof->proof));
+    for (const auto& invalid : {claim(var(5), var(2)), claim(var(3), var(4))}) {
+        CPPL_CHECK(!accepted(context, invalid, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, invalid));
+    }
+}
 
 namespace {
 

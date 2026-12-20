@@ -233,6 +233,7 @@ class Prover {
     std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal, bool latest_only = false,
                                                      const k::Term* shared = nullptr);
     static bool reads_at(const k::Term& term, const k::Term& index);
+    std::optional<k::ProofTerm> by_opposed_reads(const k::Term& left, const k::Term& right);
     std::optional<k::ProofTerm> by_index_equality(const k::Proposition& goal);
     std::optional<k::ProofTerm> guard_conflict(const k::Term& condition);
     std::optional<k::ProofTerm> by_equal_guard(const k::Term& condition);
