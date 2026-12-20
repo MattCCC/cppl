@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSignedBits.
+Print Assumptions NativeKernelSignedBits.sign_extension.
+Print Assumptions NativeKernelSignedBits.signed_land_range.
+Print Assumptions NativeKernelSignedBits.signed_lor_range.
+Print Assumptions NativeKernelSignedBits.signed_lxor_range.
+Print Assumptions NativeKernelSignedBits.signed_and.
+Print Assumptions NativeKernelSignedBits.signed_or.
+Print Assumptions NativeKernelSignedBits.signed_xor.
