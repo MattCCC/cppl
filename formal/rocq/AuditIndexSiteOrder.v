@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexSiteOrder.
+Print Assumptions NativeKernelIndexSiteOrder.index_combined.
+Print Assumptions NativeKernelIndexSiteOrder.offset_permutations.
+Print Assumptions NativeKernelIndexSiteOrder.binder_permutations.
+Print Assumptions NativeKernelIndexSiteOrder.every_checked_site.
+Print Assumptions NativeKernelIndexSiteOrder.index_orders_uniform.
