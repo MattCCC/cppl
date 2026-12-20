@@ -119,14 +119,23 @@ the published library or the baseline queue.
 
 `bash tools/math/backlog.sh gaps` prints twelve groups ranked by count.
 Pass a decoder partition such as `list` to restrict the ranking. Each
-group contains failed decodes whose formal type has exactly one dependency
-absent from all decoded types in the same partition. The columns give the
-count, partition and missing symbol. A missing symbol is a clue. Instance
+group contains failed decodes with the same dependencies absent from all
+decoded types in that partition. The optional third argument selects the
+exact number of missing dependencies from one (default) to four. For
+example, `bash tools/math/backlog.sh gaps list 2` ranks missing pairs.
+The columns give the count, partition and comma-separated dependency
+names in D1 order. A missing symbol is a clue. Instance
 arguments, binder structure or other restrictions can still block a row.
 
 Use the partition and exact symbol to rerun just that group. For example,
 `bash tools/math/backlog.sh symbol lean Int.gcd 16 0` retries the first
 16 matching declarations. The limit and offset work like `retry`.
+Pass an entire group unchanged to retry multiple dependencies together.
+
+```sh
+bash tools/math/backlog.sh symbol list Inter.inter,List.instInterOfBEq_batteries 2 0
+```
+
 Both commands check the pinned snapshot before reading type dependencies.
 
 ## Batch plan

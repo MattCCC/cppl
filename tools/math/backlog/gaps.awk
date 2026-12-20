@@ -1,6 +1,11 @@
 # Rank type dependencies absent from successfully decoded declarations in
 # the same partition. This is a prioritization heuristic, never evidence.
-BEGIN {FS=OFS="\t"}
+BEGIN {
+    FS=OFS="\t"
+    if(symbol!="")width=split(symbol,requested,",")
+    if(width=="")width=1
+    if(width!~/^[1-4]$/)exit 2
+}
 NR==FNR {
     if(NF!=6)exit 2
     src=$3=="lean"?"lean":"rocq"
@@ -28,10 +33,10 @@ END {
         n=split(deps[key],refs,",")
         missing=0
         for(i=1;i<=n;i++)if(!((f,refs[i]) in known)){
-            last=refs[i]
-            if(++missing>1)break
+            if(++missing>width)break
+            last=missing==1?refs[i]:last "," refs[i]
         }
-        if(missing!=1)continue
+        if(missing!=width)continue
         if(symbol!=""){
             if(last==symbol)print row[key]
         }else counts[f,last]++

@@ -32,9 +32,10 @@ load_snapshot() {
     fi
     [[ $(gzip -dc "$cache/$hash.ir.gz" | sha256sum | cut -d' ' -f1) == "$hash" ]] || fail 'corrupt snapshot'
 }
-single_gaps() {
+dependency_gaps() {
     gzip -dc "$cache/$hash.ir.gz" |
-        awk -v partition="$1" -v symbol="$2" -f "$db/gaps.awk" <(gzip -dc "$db/records.tsv.gz") -
+        awk -v partition="$1" -v symbol="$2" -v width="${3:-1}" \
+            -f "$db/gaps.awk" <(gzip -dc "$db/records.tsv.gz") -
 }
 case ${1:-summary} in
     verify)
@@ -179,9 +180,10 @@ case ${1:-summary} in
         sha256sum frontier.tsv scalar.ir groups > index.sha256
         ;;
     gaps)
+        [[ ${3:-1} =~ ^[1-4]$ ]] || exit 2
         verify
         load_snapshot
-        single_gaps "${2:-}" "" | sort -k1,1nr -k2,3 | sed -n '1,12p' ;;
+        dependency_gaps "${2:-}" "" "${3:-1}" | sort -k1,1nr -k2,3 | sed -n '1,12p' ;;
     retry|symbol)
         verify
         stage=${2:?stage or partition}
@@ -195,7 +197,7 @@ case ${1:-summary} in
         cd "$run"
         echo "$run" >&2
         if [[ $1 == symbol ]]; then
-            single_gaps "$stage" "$reason" | sort
+            dependency_gaps "$stage" "$reason" | sort
         else
             gzip -dc "$db/records.tsv.gz" |
                 awk -F '\t' -v stage="$stage" -v why="$reason" -v term="${6:-}" -v partition="${7:-}" '
