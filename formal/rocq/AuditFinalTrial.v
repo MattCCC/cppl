@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFinalTrial.
+Print Assumptions NativeKernelFinalTrial.prefix_reads.
+Print Assumptions NativeKernelFinalTrial.try_last.
+Print Assumptions NativeKernelFinalTrial.final_trial_source.
+Print Assumptions NativeKernelFinalTrial.final_trial_orders.
