@@ -339,6 +339,10 @@ law math_GenericInt_forall_ge_iff_le(@Z a, @Z b)
 law math_GenericInt_forall_gt_iff_le(@Z a, @Z b)
     proves ((((forall (@Z witness1) { ((!(a < witness1)) || (b < witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (@Z witness1) { ((!(a < witness1)) || (b < witness1)) }))));
 
+law math_GenericInt_isLeftRegular_of_non_zero_divisor(@Z k)
+    expects ((forall (@Z witness1) { ((!((k * witness1) == 0)) || (witness1 == 0)) }))
+    proves ((!(k == 0)));
+
 law math_GenericInt_le_add_iff_nonneg_left(@Z a, @Z b)
     proves ((((a <= (b + a)) -> (0 <= b)) && ((0 <= b) -> (a <= (b + a)))));
 
@@ -541,6 +545,10 @@ law math_GenericInt_neg_sub_neg(@Z a, @Z b)
 
 law math_GenericInt_nonneg_add_self_iff(@Z a)
     proves ((((0 <= (a + a)) -> (0 <= a)) && ((0 <= a) -> (0 <= (a + a)))));
+
+law math_GenericInt_not_isSquare_of_neg(@Z x)
+    expects ((x < 0))
+    proves ((!(exists (@Z witness1) { (x == (witness1 * witness1)) })));
 
 law math_GenericInt_not_lt_iff_eq_or_lt(@Z a, @Z b)
     proves ((((!(a < b)) -> ((a == b) || (b < a))) && (((a == b) || (b < a)) -> (!(a < b)))));

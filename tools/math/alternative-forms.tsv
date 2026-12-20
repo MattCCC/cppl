@@ -91,11 +91,13 @@ List.eraseIdx_of_length_le	disjunction
 List.exists_mem_of_ne_nil	dual
 List.idxOf_cons_eq	quantified
 List.idxOf_eq_length	quantified
+List.infix_antisymm	offset
 List.left_eq_take_iff	dual
 List.natural_mem_uof_umem_ucons_uof_umem	quantified
 List.not_mem_cons_of_ne_of_not_mem	quantified
 List.prefix_iff_eq_take	dual
 List.prefix_take_iff	dual
+List.qualified_IsInfix_2eeq_5fof_5flength_5fle	offset
 List.qualified_IsInfix_2emem	quantified
 List.qualified_IsInfix_2esubset	quantified
 List.qualified_IsSuffix_2emem	quantified

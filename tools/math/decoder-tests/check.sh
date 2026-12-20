@@ -521,6 +521,42 @@ grep -Fq '(exists (bool witness1)' scale.out
 
 awk 'BEGIN {
     OFS="\t"
+    for(i=1;i<=2;++i){
+        ty=i==1?"Nat":"Int"
+        mul=i==1?"instMulNat":"Int.instMul"
+        for(j=1;j<=split("IsSquare IsIdempotentElem IsRegular IsLeftRegular IsRightRegular",f," ");j++){
+            a="p:x c:" ty " a:3 c:" f[j] "@[0] c:" ty " c:"
+            print "D1","lean",ty "." f[j],"Test",a mul " v:0","-","-"
+            print "D1","lean",ty ".bad" f[j],"Test",a "Wrong.mul v:0","-","-"
+        }
+    }
+}' > regular.ir
+awk -v rejected=regular.err -f "$here/decode.awk" regular.ir > regular.trees
+[[ $(grep -c ' instance$' regular.err) == 10 ]]
+awk -v rejected=regular.refused -f "$here/translate.awk" regular.trees > regular.out
+[[ ! -s regular.refused && $(wc -l < regular.out) == 10 ]]
+grep -Fq '(exists (@N witness1) { (x == (witness1 * witness1)) })' regular.out
+grep -Fq '(exists (@Z witness1) { (x == (witness1 * witness1)) })' regular.out
+[[ $(grep -Fc '((x * x) == x)' regular.out) == 2 ]]
+[[ $(grep -Fc '(!(x == 0))' regular.out) == 6 ]]
+
+# Only open the first positive existential. The second offset stays local.
+awk 'BEGIN {
+    p="(exists (@N offset) { (offset < size(s)) })"
+    a="List.test\tlaw math_List_test(@Seq<@Z> s) expects ("
+    b=") proves ((size(s) > 0));"
+    print a "(" p " && " p ")" b
+    print a "(" p " || " p ")" b
+    print a "(" p " -> " p ")" b
+    print a "(!" p ")" b
+    print a "(exists (@N offset) { " p " })" b
+    print a p ") proves ((startIndex == 1));"
+}' | awk -v trial=1 -v exposeOffset=1 -f "$here/guard-form.awk" > offsets.out
+[[ $(wc -l < offsets.out) == 1 ]]
+grep -Fq '@N startIndex) expects (((startIndex < size(s)) && (exists (@N offset) { (offset < size(s)) }))) proves ((size(s) > 0));' offsets.out
+
+awk 'BEGIN {
+    OFS="\t"
     nat="i:Corelib.Init.Datatypes.nat:0 "
     mc="mathcomp.boot.ssrnat."
     op="a:4 c:Corelib.ssr.ssrfun.left_distributive " nat nat "c:" mc "subn c:" mc "maxn"

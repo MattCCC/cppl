@@ -4,6 +4,29 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Quantifier positions and scalar predicates
+
+The probes in `quantifier-probes.tsv.gz` started from rejections at
+7df3b9e0. The columns give the trial, source, ID, original law digest,
+trial law digest and outcome. Each digest is SHA-256 of the UTF-8 law
+without a trailing newline. Join on source, ID and the original digest
+before retrying a current rejection. Each split batch had five seconds.
+
+| Parameter exposed | Tried | Passed | Resource limit | Kernel rejection |
+| --- | ---: | ---: | ---: | ---: |
+| Universal variable in the goal | 311 | 0 | 28 | 283 |
+| Existential witness in a leading premise | 85 | 3 | 13 | 69 |
+
+Two of the three passing statements had the same conclusion under
+different length bounds. Only the more general bound was selected.
+The supported offset transformation and its negative tests cover the
+retained cases. The diagnostic probes also tried other binder types.
+
+`regularity.tsv.gz` records the seven standard retry modes on 17 new
+scalar rejections. One candidate passed with an alternative proof form,
+one had no applicable change and 15 failed. The passing statement
+repeats a nonzero product condition with its factors exchanged.
+
 ## Partial lookups and composition
 
 The first two sweeps used different presentations of lookup results.

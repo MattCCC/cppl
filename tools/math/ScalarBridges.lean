@@ -102,4 +102,47 @@ example (a : Nat) : (Nat.cast a : Nat) = a := rfl
 example (a : Int) : (Int.cast a : Int) = a := rfl
 example (m a b : Int) : Int.ModEq m a b ↔ m ∣ b - a := Int.modEq_iff_dvd
 
+example (n : Nat) : IsSquare n ↔ ∃ k : Nat, n = k * k := Iff.rfl
+example (n : Int) : IsSquare n ↔ ∃ k : Int, n = k * k := Iff.rfl
+example (n : Nat) : IsIdempotentElem n ↔ n * n = n := Iff.rfl
+example (n : Int) : IsIdempotentElem n ↔ n * n = n := Iff.rfl
+example (n : Nat) : IsRegular n ↔ n ≠ 0 := isRegular_iff_ne_zero
+example (n : Nat) : IsLeftRegular n ↔ n ≠ 0 := by
+  constructor
+  · intro h eq
+    subst n
+    exact zero_ne_one (h (by simp))
+  · intro h
+    exact (isRegular_iff_ne_zero.mpr h).1
+example (n : Nat) : IsRightRegular n ↔ n ≠ 0 := by
+  constructor
+  · intro h eq
+    subst n
+    exact zero_ne_one (h (by simp))
+  · intro h
+    exact (isRegular_iff_ne_zero.mpr h).2
+example (n : Int) : IsRegular n ↔ n ≠ 0 := isRegular_iff_ne_zero
+example (n : Int) : IsLeftRegular n ↔ n ≠ 0 := by
+  constructor
+  · intro h eq
+    subst n
+    exact zero_ne_one (h (by simp))
+  · intro h
+    exact (isRegular_iff_ne_zero.mpr h).1
+example (n : Int) : IsRightRegular n ↔ n ≠ 0 := by
+  constructor
+  · intro h eq
+    subst n
+    exact zero_ne_one (h (by simp))
+  · intro h
+    exact (isRegular_iff_ne_zero.mpr h).2
+
+-- Opening the leading offset witness leaves every other premise in place.
+example (P : Nat → Prop) (H Q : Prop) :
+    ((∃ n, P n) ∧ H → Q) ↔ (∀ n, P n ∧ H → Q) := by
+  constructor
+  · exact fun f n h => f ⟨⟨n, h.1⟩, h.2⟩
+  · rintro f ⟨⟨n, hn⟩, h⟩
+    exact f n ⟨hn, h⟩
+
 end CPPLScalar
