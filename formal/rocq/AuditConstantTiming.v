@@ -1,0 +1,4 @@
+From CppL Require NativeKernelConstantTiming.
+Print Assumptions NativeKernelConstantTiming.constant_clock.
+Print Assumptions NativeKernelConstantTiming.format_operand.
+Print Assumptions NativeKernelConstantTiming.timed_constant.
