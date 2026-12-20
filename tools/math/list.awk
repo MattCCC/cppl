@@ -3,11 +3,20 @@
 BEGIN { FS="\t" }
 function fail(r){ if (!bad) bad=r;return "" }
 function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
-function carrier(){ need("v:" (bound-1)) }
+function typeAt(x,depth,   k){
+    if(x!~/^v:(0|[1-9][0-9]*)$/)return 0
+    k=bound+depth-substr(x,3)
+    return k>=1 && k<=bound && role[k]=="T"?k:0
+}
+function useType(k){
+    domain=k;u=universe[k];lo="@[" u "]";hi="@[" u "+1]"
+}
+function carrier(){ need("v:" (bound-domain)) }
 function listtype(){need("a:1");need("c:List" lo);carrier()}
 function reference(kind,x,   k){
     k=bound-substr(x,3)
     if(x!~/^v:(0|[1-9][0-9]*)$/ || k<2 || k>bound || role[k]!=kind)return fail("variable")
+    if(kind~/^[esqmBDL]$/ && resultType[k]!=domain)return fail("variable-type")
     return kind k
 }
 function value(kind){return reference(kind,t[pos++])}
@@ -32,6 +41,7 @@ function instanceBinder(   k,f){
         if(value("B")!=beq)return fail("equality-instance")
         role[++bound]="L";lawful="L" bound
     }else return fail("instance")
+    resultType[bound]=domain
 }
 function bin(a,s,b){
     if(length(a)+length(b)>820)return fail("size")
@@ -90,12 +100,15 @@ function filtered(a,p,   ranks,size,point,result){
     result=localValue("@Seq<@Z>",bin(size,"&&","(forall (@N j) { " point " })"))
     return make("size(" result ")","at(" result ", INDEX)")
 }
-function nat(d,    a,b,f,k,n){
+function nat(d,    a,b,f,k,n,outer,ty){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/)return value("n")
     k=t[pos++];f=t[pos++]
-    if(k=="a:2" && f=="c:List.length" lo){
+    ty=typeAt(t[pos])
+    if(k=="a:2" && ty && f=="c:List.length@[" universe[ty] "]"){
+        outer=domain;useType(ty)
         carrier(); a=seq(d+1)
+        useType(outer)
         return len[a]
     }
     if(k=="a:3" && f=="c:OfNat.ofNat@[0]"){
@@ -166,13 +179,27 @@ function getInstance(){
     listtype()
     if(t[pos++]!~/^l:/)fail("type-or-instance")
     need("c:Nat");need("a:4");need("c:LT.lt@[0]");need("c:Nat");need("c:instLTNat")
-    need("v:0");need("a:2");need("c:List.length" lo);need("v:" (bound+1));need("v:1")
+    need("v:0");need("a:2");need("c:List.length" lo);need("v:" (bound+2-domain));need("v:1")
     need("a:1");need("c:List.instGetElemNatLtLength" lo);carrier()
 }
-function element(d,   k,f,a,i,v){
+# Function parameters can only be applied at finitely many input values.
+# A map containing these pairs realizes the same observations. Conversely
+# every map extends to a total function by using zero at missing keys.
+function applyMap(m,x){
+    return cond("contains(" m ", " x ")","at(" m ", " x ")","@Z(0)")
+}
+function element(d,   k,f,a,i,v,outer){
     if(t[pos]~/^v:/)return value("e")
     if(d>22 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
+    if(k=="a:1" && f~/^v:/){
+        v=reference("m",f)
+        if(bad)return ""
+        outer=domain;useType(inputType[substr(v,2)])
+        a=element(d+1)
+        useType(outer)
+        return applyMap(v,a)
+    }
     if(k=="a:8" && f=="c:GetElem.getElem@[" u "%2C%200%2C%20" u "]"){
         getInstance()
         a=value("s");i=value("n")
@@ -194,13 +221,23 @@ function element(d,   k,f,a,i,v){
     }
     return fail("element-operation")
 }
-function seq(d,   k,f,a,b,v,l,i){
+function seq(d,   k,f,a,b,v,l,i,outer,ty){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/){
         v=value("s")
         return make("size(" v ")","at(" v ", INDEX)")
     }
     k=t[pos++];f=t[pos++]
+    if(k=="a:4" && f~/^c:List\.map@/){
+        ty=typeAt(t[pos])
+        if(!ty || f!="c:List.map@[" universe[ty] "%2C%20" u "]")return fail("map-type")
+        pos++;carrier();v=value("m")
+        if(bad || inputType[substr(v,2)]!=ty)return fail("map-type")
+        outer=domain;useType(ty)
+        a=seq(d+1)
+        useType(outer)
+        return make(len[a],applyMap(v,body[a]))
+    }
     if(k=="a:6" && f=="c:HAppend.hAppend@[" u "%2C%20" u "%2C%20" u "]"){
         listtype();listtype();listtype()
         need("a:2");need("c:instHAppendOfAppend" lo);listtype()
@@ -392,9 +429,15 @@ function boolean(d,    k,f,a,b){
     }
     return fail("boolean-operation")
 }
-function prop(d,top,   start,result,rule,name){
+function prop(d,top,   start,result,rule,name,outer,ty){
     start=locals
+    outer=domain
+    # Read the declared type, even if its universe coincides with another.
+    ty=typeAt(t[pos+2])
+    if(t[pos+2]=="a:1" && t[pos+3]~/^c:List@/)ty=typeAt(t[pos+4])
+    if(ty)useType(ty)
     result=readProp(d,top)
+    useType(outer)
     while(!bad && locals>start){
         name="aux" locals;rule=defs[locals]
         gsub(/RESULT/,name,rule)
@@ -492,29 +535,43 @@ function compareLists(a,b,sign,top,   c,idx,x,y){
     x=len[a]==len[b]?y:bin(c,"&&",y)
     return sign=="!="?"(!" x ")":x
 }
-function decode(  hyp,k,a,goal){
+function decode(  hyp,k,a,goal,ty,target){
     if(length($5)>16384)return fail("size")
     total=split($5,t," ")
     if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
-    u=substr(t[2],3,length(t[2])-4)
-    lo="@[" u "]";hi="@[" u "+1]"
+    role[1]="T";universe[1]=substr(t[2],3,length(t[2])-4);useType(1)
     pos=3;bound=1;num=0;args="";locals=0;beq=lawful=decision=""
     while(!bad && t[pos]~/^[phsj]:/){
+        useType(1)
         if(t[pos]~/^j:/){
             if(hyp)return fail("instance")
+            ty=typeAt(t[pos+3])
+            if(ty)useType(ty)
             pos++;instanceBinder();continue
         }
         pos++
+        if(!hyp && t[pos]~/^u:[a-zA-Z0-9_]+\+1$/){
+            role[++bound]="T";universe[bound]=substr(t[pos],3,length(t[pos])-4)
+            pos++;continue
+        }
+        ty=typeAt(t[pos])
+        if(t[pos]=="a:1" && t[pos+1]~/^c:List@/)ty=typeAt(t[pos+2])
+        if(ty)useType(ty)
         # A predicate is only observed at finitely many element values
         # from the inputs. Its true set on those values is finite. Every
         # such set extends to a predicate by returning false elsewhere.
-        if(!hyp && t[pos]~/^p:/ && t[pos+1]=="v:" (bound-1) && t[pos+2]=="c:Bool"){
-            pos+=3;role[++bound]="q"
-            args=args (args?", ":"") "@Set<@Z> q" bound
-            continue
+        if(!hyp && t[pos]~/^p:/ && typeAt(t[pos+1])){
+            target=typeAt(t[pos+2],1)
+            if(target || t[pos+2]=="c:Bool"){
+                inputType[bound+1]=typeAt(t[pos+1])
+                resultType[bound+1]=target?target:inputType[bound+1]
+                pos+=3;role[++bound]=target?"m":"q"
+                args=args (args?", ":"") (target?"@Map<@Z,@Z> m":"@Set<@Z> q") bound
+                continue
+            }
         }
         if(!hyp && t[pos]=="c:Nat"){pos++;k="n"}
-        else if(!hyp && t[pos]=="v:" (bound-1)){carrier();k="e"}
+        else if(!hyp && t[pos]=="v:" (bound-domain)){carrier();k="e"}
         else if(!hyp && t[pos]=="a:1" && t[pos+1]=="c:List" lo){listtype();k="s"}
         else{
             proof["P" (bound+1)]=""
@@ -523,6 +580,7 @@ function decode(  hyp,k,a,goal){
             role[++bound]="P";continue
         }
         role[++bound]=k
+        resultType[bound]=domain
         args=args (args?", ":"") (k=="e"?"@Z ":(k=="n"?"@N ":"@Seq<@Z> ")) k bound
     }
     if(!args)return fail("binder")

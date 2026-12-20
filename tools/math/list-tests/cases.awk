@@ -200,6 +200,27 @@ BEGIN{
     kept="((size(aux2) == at(aux1, size(s2))) && (forall (@N j) { (((j < size(s2)) && contains(q7, at(s2, j))) -> (at(aux2, at(aux1, j)) == at(s2, j))) }))"
     accept("filter",predLen "a:3 c:List.filter@[u] v:6 v:0 v:5 v:3",
            "(forall (@Seq<@N> aux1) { (" prefix " -> (forall (@Seq<@Z> aux2) { (" kept " -> (size(aux2) == n4)) })) })",extra)
+    mapArgs="h:B u:v+1 p:f p:_ v:6 v:1 p:t a:1 c:List@[v] v:1 "
+    mapped=mapArgs "a:3 c:Eq@[v+1] a:1 c:List@[v] v:2 a:4 c:List.map@[u%2C%20v] v:8 v:2 v:1 v:7 v:0"
+    extra=", @Map<@Z,@Z> m8, @Seq<@Z> s9, @N item"
+    mappedEq="((size(s2) == size(s9)) && (((item < size(s2)) && (item < size(s9))) -> " \
+             "((contains(m8, at(s2, item)) ? at(m8, at(s2, item)) : @Z(0)) == at(s9, item))))"
+    accept("map",mapped,mappedEq,extra)
+    mutate("mapUniverse",mapped,"%20v","%20u","map-type")
+    mutate("mapDomain",mapped,"p:_ v:6","p:_ v:0","map-type")
+    mutate("mapCodomain",mapped,"v:6 v:1","v:6 v:7","variable-type")
+    mutate("mapBinder",mapped,"v:6 v:1","v:6 v:0","proposition")
+    mutate("mapSource",mapped,"v:7 v:0$","v:0 v:0","variable-type")
+    mutate("mapFunction",mapped,"v:1 v:7","v:3 v:7","variable")
+    # Distinct carriers need not have distinct universe levels.
+    same=mapped
+    sub(/u:v/,"u:u",same);gsub(/@\[v/,"@[u",same);sub(/%20v/,"%20u",same)
+    accept("sameUniverse",same,mappedEq,extra)
+    mutate("sameUniverseInput",same,"v:7 v:0$","v:0 v:0","variable-type")
+    mutate("sameUniverseOutput",same,"v:7 v:0$","v:7 v:7","variable-type")
+    accept("applyMap",mapArgs "a:3 c:Eq@[v+1] v:2 a:1 v:1 v:3 a:1 v:1 v:3",
+           "((contains(m8, e6) ? at(m8, e6) : @Z(0)) == (contains(m8, e6) ? at(m8, e6) : @Z(0)))",
+           ", @Map<@Z,@Z> m8, @Seq<@Z> s9")
     for(i=0;i<24;i++)mem="a:1 c:Not " mem
     reject("depth",mem,"depth")
     reject("size",sprintf("%17000s","x"),"size")
