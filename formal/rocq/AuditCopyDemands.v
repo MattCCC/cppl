@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCopyDemands.
+Print Assumptions NativeKernelCopyDemands.sequence_demands.
+Print Assumptions NativeKernelCopyDemands.object_demands.
+Print Assumptions NativeKernelCopyDemands.map_demands.
+Print Assumptions NativeKernelCopyDemands.vector_demands.
+Print Assumptions NativeKernelCopyDemands.unique_demands.
+Print Assumptions NativeKernelCopyDemands.successful_demands.
+Print Assumptions NativeKernelCopyDemands.successful_needs.
+Print Assumptions NativeKernelCopyDemands.copy_served_blocks.
