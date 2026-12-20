@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFloatAllOrders.
+Print Assumptions NativeKernelFloatAllOrders.floating_orders.
+Print Assumptions NativeKernelFloatAllOrders.dispatch_contract.
+Print Assumptions NativeKernelFloatAllOrders.dispatch_other.
