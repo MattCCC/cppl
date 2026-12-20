@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRowRemainder.
+Print Assumptions NativeKernelRowRemainder.target_membership.
+Print Assumptions NativeKernelRowRemainder.mono_in_remainder.
+Print Assumptions NativeKernelRowRemainder.remainder_counts.
+Print Assumptions NativeKernelRowRemainder.resolved_remainder.
