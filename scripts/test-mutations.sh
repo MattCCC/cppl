@@ -1341,6 +1341,15 @@ typed-law-fiber-parameter	compiler/artifact/src/evidence_definitions.cpp	t.tag =
 typed-law-fiber-dictionary	compiler/artifact/src/evidence_schema.cpp	carrier.tag == "boolean" || carrier.tag == "fin"	carrier.tag == "boolean"	^e2e_typed_laws$
 typed-law-fiber-compound	compiler/driver/src/math_typed.cpp	if (arithmetic && !finite)	if (arithmetic)	^e2e_typed_laws$
 typed-law-fiber-telescope	compiler/driver/src/math_typed.cpp	goal.tag == "all" || goal.tag == "imp"	goal.tag == "imp"	^e2e_typed_laws$
+typed-law-selector-kind	compiler/artifact/src/evidence_quantifiers.cpp	premise.tag == "all" && premise.parts[0] == goal.parts[0]	premise.tag == "all"	^unit_evidence_test$
+typed-law-selector-fact	compiler/artifact/src/evidence_quantifiers.cpp	if (property == fact) {	if (property.tag == fact.tag) {	^unit_evidence_test$
+typed-law-selector-scope	compiler/artifact/src/evidence_quantifiers.cpp	if (premise.tag == "and") {	if (premise.tag == "and" || premise.tag == "or") {	^unit_evidence_test$
+typed-law-selector-replay	compiler/artifact/src/evidence_quantifiers.cpp	discharge_conjunct(goal.parts[1], premise.parts[1])	discharge_conjunct(goal.parts[1], premise.parts[0])	^unit_evidence_test$
+typed-law-selector-values	compiler/automation/src/witnesses.cpp	if (!std::ranges::contains(excluded, value))	if (excluded.size() < 3 && !std::ranges::contains(excluded, value))	^unit_arithmetic_test$
+typed-law-selector-shift	compiler/automation/src/witnesses.cpp	auto value = k::instantiate(other, index);	auto value = other;	^unit_arithmetic_test$
+typed-law-selector-side	compiler/automation/src/arithmetic_premises.cpp	return self(self, full ? middle : start, keep);	return self(self, full ? start : middle, keep);	^unit_arithmetic_test$
+typed-law-selector-leaf	compiler/automation/src/arithmetic_premises.cpp	auto witness = k::Term::literal(z, start);	auto witness = k::Term::literal(z, start+1);	^unit_arithmetic_test$
+typed-law-selector-branch	compiler/automation/src/arithmetic_premises.cpp	return branches(goal, test, [&] { return follow(low); }, [&] { return follow(high); });	return branches(goal, test, [&] { return follow(high); }, [&] { return follow(low); });	^unit_arithmetic_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

@@ -571,6 +571,88 @@ std::optional<k::ProofTerm> Prover::by_alternative_witness(const k::Proposition&
     return std::nullopt;
 }
 
+// EXISTS-003. Among k+1 consecutive candidates, at least one avoids k
+// values. Split the interval and classify values only until one side
+// fills. Recurse on the other side with every unclassified value still
+// present. This guides the search only. Each leaf proves the entire
+// original instance, including all excluded values and both bounds.
+std::optional<k::ProofTerm> Prover::by_distinct_witness(const k::Exists& existential) {
+    constexpr auto z = k::kMathInteger;
+    if (existential.binder != k::Type{z} || proposition_size(*existential.body, 513) > 512)
+        return std::nullopt;
+    using Terms = std::vector<k::Term>;
+    using Proof = std::optional<k::ProofTerm>;
+    const auto excluded = excluded_witness_values(*existential.body);
+    if (excluded.size() < 3)
+        return std::nullopt;
+    const auto goal = k::Proposition::exists(existential.binder, *existential.body);
+    // One deterministic selector, without recursive witness search.
+    // Charge interval decisions to the shared operand split budget.
+    if (++witness_attempts_ > kMaxWitnessAttempts)
+        return std::nullopt;
+    EvidenceBudget kept{kMaxKeptEvidence};
+    const auto discharge = [&](const auto& self, const k::Proposition& p) -> Proof {
+        if (const auto* both = std::get_if<k::And>(&p.node)) {
+            auto left = self(self, *both->left);
+            auto right = left ? self(self, *both->right) : std::nullopt;
+            if (!right)
+                return std::nullopt;
+            return k::ProofTerm::conjunction_introduction(std::move(*left), std::move(*right));
+        }
+        if (const auto* neg = std::get_if<k::Implies>(&p.node);
+            neg && std::holds_alternative<k::Falsity>(neg->conclusion->node))
+            return under_premise(*neg->premise, [&] {
+                if (*neg->premise == *neg->conclusion)
+                    return by_assumption(*neg->conclusion);
+                return by_arithmetic(*neg->conclusion);
+            });
+        return by_arithmetic(p);
+    };
+    const auto interval = [&](const auto& self, std::size_t start, const Terms& possible) -> Proof {
+        if (refuter_.given_up())
+            return std::nullopt;
+        if (possible.empty()) {
+            auto witness = k::Term::literal(z, start);
+            if (!can_instantiate(*existential.body, witness))
+                return std::nullopt;
+            auto proof = discharge(discharge, k::instantiate(*existential.body, witness));
+            if (!proof)
+                return std::nullopt;
+            auto leaf = k::ProofTerm::existential_introduction(existential.binder, witness, *existential.body,
+                                                               std::move(*proof));
+            if (!kept.take(evidence_size(leaf, kMaxKeptEvidence + 1)))
+                return std::nullopt;
+            return leaf;
+        }
+        const auto width = possible.size() + 1;
+        const auto middle = start + width / 2;
+        Terms low, high;
+        const auto classify = [&](const auto& next, std::size_t i) -> Proof {
+            const bool full = low.size() == width / 2;
+            if (full || high.size() == width - width / 2) {
+                auto keep = full ? high : low;
+                for (auto j = i; j < possible.size(); ++j)
+                    keep.push_back(possible[j]);
+                return self(self, full ? middle : start, keep);
+            }
+            if (i >= possible.size() || ++operand_branches_ > kMaxOperandBranches)
+                return std::nullopt;
+            const auto follow = [&](Terms& side) {
+                side.push_back(possible[i]);
+                auto result = next(next, i + 1);
+                side.pop_back();
+                return result;
+            };
+            if (const auto* literal = std::get_if<k::Literal>(&possible[i].node))
+                return follow(literal->value < middle ? low : high);
+            auto test = k::Term::primitive(k::PrimOp::Less, z, {possible[i], k::Term::literal(z, middle)});
+            return branches(goal, test, [&] { return follow(low); }, [&] { return follow(high); });
+        };
+        return classify(classify, 0);
+    };
+    return interval(interval, 0, excluded);
+}
+
 // Evidence for an existential goal by a concrete witness (SPEC.md
 // EXISTS-003): each candidate is tried by proving the goal's body at it,
 // and the first that is proven is introduced with that evidence, which the
@@ -632,7 +714,7 @@ std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
         }
         splits_ = spent;
     }
-    return std::nullopt;
+    return by_distinct_witness(existential);
 }
 
 // SPEC: EQ-007, PROOF-002. A guarded read at the other index may

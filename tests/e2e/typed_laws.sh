@@ -681,6 +681,46 @@ refuse 'expected scalar natural witness property' <<'CPP'
 law hiddenNatural(@N n,@Fn<@N,@Prop> p) expects(@N(0)<n) proves(exists(@N i){i<n && p(i)});
 CPP
 
+# A fact at every index supplies the predicate, never the witness or its range.
+cat > selector.cpp <<'CPP'
+law allFit(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(0)<n, forall(@Fin<n> i){p(i)})
+    proves(exists(@Fin<n> j){p(j)});
+law bothFit(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x,@Fin<n> y)
+    expects(@N(2)<n, forall(@Fin<n> i){p(i)})
+    proves(exists(@Fin<n> j){p(j) && value(j)!=value(x) && value(j)!=value(y)});
+law allNatural(@N n,@Fn<@N,@Prop> p) expects(@N(0)<n && (forall(@N i){p(i)}))
+    proves(exists(@N j){j==n+@N(1) && p(j)});
+law nestedFit(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(1)<n, forall(@Fin<n> i){p(i)})
+    proves(forall(@Fin<n> x){exists(@Fin<n> j){p(j) && value(x)!=value(j)}});
+law allFive(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> a,@Fin<n> b,@Fin<n> c,@Fin<n> d,@Fin<n> e)
+    expects(@N(5)<n,forall(@Fin<n> i){p(i)})
+    proves(exists(@Fin<n> j){p(j) && value(j)!=value(a) && value(j)!=value(b) && value(j)!=value(c) && value(j)!=value(d) && value(j)!=value(e)});
+CPP
+"$cppl" -std=c++20 -c selector.cpp -o selector.o --cppl-emit-interface=selector.cppli
+cp selector.cpp selected.cpp
+cat >> selected.cpp <<'CPP'
+law selected(@N n,@Fn<@Fin<n>,@Prop> q) expects(@N(0)<n, forall(@Fin<n> x){q(x)})
+    proves(exists(@Fin<n> i){q(i)}) { exact allFit(n,q); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only selected.cpp --cppl-import-interface=selector.cppli \
+    --cppl-emit-evidence=selected.ev --cppl-emit-projection=selected.ii
+"$recheck" selected.ev > selected.log
+grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' selected.log
+test "$(grep -c 'typed Law imported from .*selector.cppli' selected.ev)" = 5
+grep -Fq '(exists_intro (int 0 s) (lit 0 s 5)' selected.ev
+if grep -Eq 'allFit|allFive|nestedFit|@Fin' selected.ii; then exit 1; fi
+sed '10s/(exists_intro (int 0 s) (lit 0 s 5)/(exists_intro (int 0 s) (lit 0 s 6)/' selected.ev > forged-selector.ev
+reject_artifact selected.ev forged-selector.ev forged-selector.log
+refuse kernel-rejection <<'CPP'
+law noElement(@N n,@Fn<@Fin<n>,@Prop> p) expects(forall(@Fin<n> i){p(i)})
+    proves(exists(@Fin<n> j){p(j)});
+CPP
+refuse kernel-rejection <<'CPP'
+law insufficient(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x,@Fin<n> y,@Fin<n> z)
+    expects(@N(2)<n, forall(@Fin<n> i){p(i)})
+    proves(exists(@Fin<n> j){p(j) && value(j)!=value(x) && value(j)!=value(y) && value(j)!=value(z)});
+CPP
+
 # RFC 0052. Every ordinary position retains the bound after substitution.
 cat > fibers.cpp <<'CPP'
 @structure IndexOps(@Type T) { T start; @Fn<T,T> next; }

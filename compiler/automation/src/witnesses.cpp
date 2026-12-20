@@ -413,17 +413,17 @@ void solved_terms(const k::Proposition& proposition, const k::Type& binder, std:
     }
 }
 
-// EXISTS-003. Offer a small natural avoiding explicitly excluded values.
-// Only inspect conjuncts. This candidate earns no range or distinctness
-// facts until the whole original instance passes the kernel.
-std::optional<k::Term> avoiding_witness(const k::Proposition& body) {
+} // namespace
+
+// EXISTS-003. Inspect only conjuncts. The traversal budget bounds the
+// search independently of the size of the mathematical index domain.
+std::vector<kernel::Term> excluded_witness_values(const kernel::Proposition& body) {
     using T = k::Term;
-    using Op = k::PrimOp;
     const auto index = T::variable({0});
     std::vector<T> excluded;
     std::size_t budget = 32;
     const auto collect = [&](const auto& self, const k::Proposition& p) -> void {
-        if (!budget || excluded.size() == 3)
+        if (!budget)
             return;
         --budget;
         if (const auto* both = std::get_if<k::And>(&p.node)) {
@@ -446,7 +446,17 @@ std::optional<k::Term> avoiding_witness(const k::Proposition& body) {
             excluded.push_back(std::move(value));
     };
     collect(collect, body);
-    if (excluded.empty())
+    return excluded;
+}
+
+namespace {
+std::optional<k::Term> avoiding_witness(const k::Proposition& body) {
+    using T = k::Term;
+    using Op = k::PrimOp;
+    const auto excluded = excluded_witness_values(body);
+    // The direct selector contains one equality per value and position.
+    // Larger goals use interval splitting with literal witnesses at leaves.
+    if (excluded.empty() || excluded.size() > kMaxWitnessCandidates / excluded.size())
         return {};
     auto result = T::literal(k::kMathInteger, excluded.size());
     for (auto i = excluded.size(); i > 0; --i) {

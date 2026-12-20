@@ -523,6 +523,29 @@ CPPL_TEST(typed_finite_quantifiers_require_the_original_domain_and_a_checked_bod
     CPPL_CHECK(!reduce(empty, N{"fin"}, N{"top"}, true));
 }
 
+CPPL_TEST(typed_selector_specialization_requires_an_unconditional_fact_at_the_same_domain) {
+    const N one{"fin", 0, {N{"nat_lit", 1}}};
+    const N two{"fin", 0, {N{"nat_lit", 2}}};
+    const N signature{"fn", 0, {N{"natural"}, N{"prop"}}};
+    const N context{"context", 0, {signature, signature}};
+    const N index{"value", 0, {N{"ref", 2}}};
+    const N call{"call", 0, {index}};
+    const N fact{"all", 0, {one, call}};
+    const auto reduce = [&](const N& premise, const N& domain, const N& property) {
+        const N goal{"some", 0, {domain, property}};
+        return well_formed({"numeric", 0, {context, N{"given", 0, {premise}}, goal, N{"direct"}}});
+    };
+    CPPL_CHECK(reduce(fact, one, call));
+    CPPL_CHECK(reduce(N{"and", 0, {N{"top"}, fact}}, one, N{"and", 0, {call, call}}));
+    CPPL_CHECK(!reduce(fact, two, call));
+    CPPL_CHECK(!reduce(fact, one, N{"call", 1, {index}}));
+    CPPL_CHECK(!reduce(fact, one, N{"call", 0, {N{"nat_lit", 1}}}));
+    CPPL_CHECK(!reduce(N{"or", 0, {N{"top"}, fact}}, one, call));
+    CPPL_CHECK(!reduce(N{"imp", 0, {N{"bottom"}, fact}}, one, call));
+    CPPL_CHECK(!reduce(N{"all", 0, {one, N{"imp", 0, {N{"bottom"}, call}}}}, one, call));
+    CPPL_CHECK(!reduce(N{"all", 0, {one, N{"call", 0, {N{"ref", 3}}}}}, one, call));
+}
+
 CPPL_TEST(typed_finite_witness_preserves_the_strict_bound_and_shifts_outer_variables) {
     namespace k = cppl::kernel;
     using P = k::Proposition;
