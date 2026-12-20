@@ -48,6 +48,10 @@ For math laws start with `bash scripts/cppl-context math TOPIC`. Use
 candidate names. Avoid dumping library.ir, environment dumps, generated
 headers, replay tables or their raw diffs. Compare batches with counts,
 IDs and bounded samples. Always validate full inputs.
+For quick library iterations use `bash tools/math/iterate.sh [LIBRARY.IR]`.
+Start from a checked render with `--against RENDER_DIR` on the first run.
+Use `--plan` to see counts before scheduling. For candidate discovery pass
+the previous replay to intake.sh. Keep the full check.sh gate for release.
 For failed imports use `bash scripts/cppl-context math --backlog` for
 counts or `math TOPIC --backlog` for up to 12 IDs. For decoder work use
 `bash tools/math/backlog.sh gaps PARTITION` to rank missing symbols and
