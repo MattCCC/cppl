@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPreflightMemory.
+Print Assumptions NativeKernelPreflightMemory.plan_clock.
+Print Assumptions NativeKernelPreflightMemory.store_clock.
+Print Assumptions NativeKernelPreflightMemory.preflight_memory.
+Print Assumptions NativeKernelPreflightMemory.preflight_reuse.
+Print Assumptions NativeKernelPreflightMemory.refusal_reuse.
