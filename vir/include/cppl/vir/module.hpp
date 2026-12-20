@@ -190,8 +190,7 @@ struct Law {
 // it off that list is what makes it impossible to lower a placeholder in its
 // place. It is an explicit assumption with its own identity and location, and
 // the trust report names it. A trusted law supplies what it states only to the
-// statements that name it (TRUSTED-008), and no statement names evidence for a
-// capability, so nothing rests on one.
+// statements that name it (TRUSTED-008). MemoryUse records those sites.
 struct MemoryAssumption {
     std::string name;
     std::vector<Parameter> parameters;

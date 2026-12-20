@@ -15,6 +15,7 @@
 #include "exact_counts.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
+#include "math_collections.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -57,8 +58,7 @@ bool memory_requests(const vir::Module& module, const vir::Function& function, c
                 return false;
             const auto& actual = function.parameters[slot];
             const auto& formal = law->parameters[domains.size()];
-            if (!(formal.type == actual.type) || formal.type.refinements != actual.type.refinements ||
-                formal.passing != actual.passing)
+            if (!math_collections::same_verification_type(formal.type, actual.type) || formal.passing != actual.passing)
                 return false;
             text += (values.empty() ? "" : ", ") + actual.name;
             domains.push_back(plan.parameters[slot]);

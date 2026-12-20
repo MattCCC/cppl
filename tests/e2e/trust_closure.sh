@@ -236,4 +236,47 @@ grep -Eq '^Laws proven: +1$' "$units"
 laws=$(grep -A3 '^Laws proven:' "$units")
 grep -Eq '^ +assumption-free: +1$' <<< "$laws"
 
+# SPEC: TRUSTED-010, TEMPLATE-001, DEP-006. The entry proof must use
+# instantiated parameters, including the domain of an indexed count.
+cat > "$run/requests.cpp" <<'CPP'
+type AtLeast(int n) = int where (n <= self);
+trusted law indexed_window(int lo, AtLeast<lo> count, unsigned* p)
+    expects (lo >= 0)
+    proves (readable(p, count));
+verified unsigned f(const int lo, const AtLeast<lo> count, unsigned* p)
+    expects (lo >= 1)
+    ensures (result <= 255u)
+{
+    readable(p, count) by indexed_window(lo, count, p);
+    return *p & 255u;
+}
+namespace driver {
+trusted law window(const unsigned* p, unsigned n)
+    expects (n > 0u)
+    proves (readable(p, n));
+template<typename T>
+verified unsigned view(const T* p, unsigned n)
+    expects (n > 0u)
+    ensures (result <= 255u)
+{
+    readable(p) by window(p, n);
+    return *p & 255u;
+}
+}
+int main() {
+    unsigned x = 1u;
+    return driver::view(&x, 1u) != 1u;
+}
+CPP
+"$CPPL" -std=c++20 "$run/requests.cpp" -o "$run/requests" --cppl-trust-report > "$run/requests.report"
+"$run/requests"
+grep -Eq '^Trust-dependent claims: +2$' "$run/requests.report"
+grep -Eq '^Unused trusted laws: +0$' "$run/requests.report"
+if "$CPPL" -std=c++20 -c "$run/requests.cpp" -o "$run/refused.o" \
+    "--cppl-emit-evidence=$run/requests.evidence" > "$run/replay.log" 2>&1; then
+    exit 1
+fi
+grep -q 'standalone proof artifacts cannot preserve trusted memory requests' "$run/replay.log"
+test ! -e "$run/requests.evidence"
+
 echo 'every proven claim names the trusted laws it rests on, and nothing more is assumed'

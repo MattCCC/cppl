@@ -82,7 +82,7 @@ std::expected<void, Failure> Conditions::check_memory_use(const vir::MemoryUse& 
             return fail(subject + " has an invalid argument", grant.location);
         const auto& parameter = function_.parameters[actual];
         if (parameter.passing != source::ParameterPassing::Value || formal.passing != parameter.passing ||
-            !(formal.type == parameter.type) || formal.type.refinements != parameter.type.refinements)
+            !math_collections::same_verification_type(formal.type, parameter.type))
             return fail(subject + " requires an identical by-value type for " + parameter.name, grant.location);
         types.push_back(plan_.parameters[actual]);
         written += (arguments.empty() ? "" : ", ") + parameter.name;

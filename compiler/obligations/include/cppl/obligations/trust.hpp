@@ -232,8 +232,7 @@ struct TrustClosure {
     std::vector<TrustedPremise> assumptions;
 
     // Every trusted law admitting a memory proposition, in declaration order.
-    // No claim can rest on one (SPEC.md TRUSTED-003, TRUSTED-008), so each is
-    // also unused; it is listed so that the assumption stays visible.
+    // A named memory request marks the declaration used (TRUSTED-010).
     std::vector<TrustedMemoryAssumption> memory_assumptions;
 
     // Every contract of another unit this unit established from an interface,
