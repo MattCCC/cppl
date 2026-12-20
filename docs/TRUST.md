@@ -879,8 +879,12 @@ uses the captured comparator for both searches, including the two
 directions of comparison in the tree. Each search preserves its store
 on a comparison exception. The proof gives the same row if both return.
 Their sequences of allocation requests and their failures may differ.
-Relating those requests and deriving the source receiver's node layout
-from the enclosing object across insertion, copying and erasure remain open.
+The proof of `builder_storage_search` uses a supplied caller image
+and a rooted, balanced tree with matching rows. It identifies each
+hit by its allocation index after accounting for the storage of the
+keys and values. The proof requires the node members to fit those
+blocks. The history of allocation requests and preservation of the
+enclosing layout through insertion, copying and erasure remain open.
 
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object

@@ -2831,6 +2831,10 @@ each allocation against those rows as subtraction modifies a copy.
 a return. `nested_replay_at` uses the actual entry clock of a
 successful attempt, including a retry after an earlier failure.
 All proofs start with the supplied stack and temporary objects.
+`guarded_replay` uses the full input allocation list for each grant,
+including an aliased donor. When the live donor occupies exactly its
+original blocks, `nested_grant` shows that checking those blocks again
+preserves the grant decision. The selected address may change.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
@@ -2842,6 +2846,20 @@ on an allocation exception. On success the iterator addresses the same
 row as the tree search, or the end on a miss. `builder_lookups_at` uses
 the actual member paths in the checker. The tree side requires a live
 balanced receiver with the same rows.
+
+`builder_storage_at` derives the three map views from a single
+represented Builder and a checked image. `row_partition` separates
+node allocations from those owned by keys and mapped objects.
+The count of earlier rows alone does not determine the position of
+a node in the original allocation list. `row_index` counts the
+storage of each earlier key and value too. `builder_storage_search`
+connects the lookup position to the exact block on a hit and to the
+end iterator on a miss. This requires enough space for the source
+node members. For distinct keys in `values_`, `builder_operands`
+recovers separate row intervals even if the cached expressions are
+equal. `cached_subtraction` uses these fields as operands under the
+checked capacity and tree conditions. Preserving these layouts
+through mutations of the enclosing Builder remains open.
 
 `NativeKernelOrderedTableTraversal.v` follows both comparison directions
 in the captured `find` loop and removes its local cursor on unwinding.
