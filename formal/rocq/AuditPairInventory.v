@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPairInventory.
+Print Assumptions NativeKernelPairInventory.pair_kinds.
+Print Assumptions NativeKernelPairInventory.mixed_neighbour.
+Print Assumptions NativeKernelPairInventory.previous_pair.
+Print Assumptions NativeKernelPairInventory.partition_candidates.
+Print Assumptions NativeKernelPairInventory.pair_inventory.
+Print Assumptions NativeKernelPairInventory.pair_gain.
