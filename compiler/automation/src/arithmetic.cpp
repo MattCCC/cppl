@@ -774,7 +774,12 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
         if (!equal)
             return std::nullopt;
         auto different = under_premise(k::predicate(condition, !same), [&] {
-            return prove(k::instantiate(*motive, operation.arguments[same ? 2 : 1]));
+            auto other = k::instantiate(*motive, operation.arguments[same ? 2 : 1]);
+            // The same update may also occur in a premise. Eliminate
+            // it there while the key comparison is still in scope.
+            if (auto conditional = by_premise_selection(other, false, &selection))
+                return conditional;
+            return prove(other);
         });
         if (!different)
             return std::nullopt;
@@ -794,10 +799,10 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
 // and the premise with that branch's value in place of the selection,
 // and the kernel derives `premise -> goal` from the motive itself.
 //
-// Attempted only where nothing else closed the goal, so a proof that needs
-// no such split is found exactly as before. A failed attempt gives back
-// the case splits its branches spent.
-std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& goal, bool latest_only) {
+// A caller that just split on a shared selection can request the
+// identical term. A failed attempt gives back the case splits it spent.
+std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& goal, bool latest_only,
+                                                         const k::Term* shared) {
     const std::size_t stop = latest_only && !premises_.empty() ? premises_.size() - 1 : 0;
     for (std::size_t index = premises_.size(); index > stop; --index) {
         if (premises_[index - 1].selected || premises_[index - 1].restated) {
@@ -810,7 +815,9 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
             continue;
         auto selection =
             observations_ ? outermost_selection(premise) : first_selection(*equality, rewriting_ || decided_first_);
-        if (selection && observations_ && decided_first_ && instance_rounds_ != 0) {
+        if (shared) {
+            selection = *shared;
+        } else if (selection && observations_ && decided_first_ && instance_rounds_ != 0) {
             // Decide inner comparisons first, but keep a compound
             // equality intact when its operands contain table reads.
             auto choices = decidable_selections(premise);

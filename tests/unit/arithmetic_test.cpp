@@ -790,6 +790,44 @@ CPPL_TEST(conditional_interval_inclusion_checks_both_endpoints) {
     }
 }
 
+// SPEC: EQ-007, FORALL-001. Adding a unit at the same key preserves
+// inclusion of supports. At other keys the original implication
+// must still be applied to a positive count at that very key.
+CPPL_TEST(conditional_updates_require_matching_keys_and_positive_counts) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto present = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto values = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto count = [&](std::uint32_t slot, std::uint32_t key) {
+        return select(z, k::Term::element(present, var(slot + 1), var(key)),
+                      k::Term::element(values, var(slot), var(key)), zero);
+    };
+    const auto positive = [&](k::Term x) {
+        return holds(k::PrimOp::Less, z, zero, std::move(x));
+    };
+    const auto delta = [&](k::Term key) {
+        return select(z, compare(k::PrimOp::Equal, z, var(0), std::move(key)), lit(z, 1), zero);
+    };
+    const auto inclusion = closed(z, 1, {positive(count(4, 0))}, positive(count(2, 0)));
+    const auto nonnegative = closed(z, 1, {k::predicate(k::Term::element(present, var(3), var(0)), true)},
+                                    holds(k::PrimOp::LessEqual, z, zero, k::Term::element(values, var(2), var(0))));
+    const auto claim = [&](k::Term right, const k::Proposition& constraint) {
+        const auto left = positive(add(z, count(3, 0), delta(var(5))));
+        const auto result = positive(add(z, count(1, 0), delta(std::move(right))));
+        return quantify({type(z), present, values, present, values, type(z)},
+                        imply_all({nonnegative, constraint, left}, result));
+    };
+    const k::Context context;
+    const auto goal = claim(var(5), inclusion);
+    const auto proof = proposal(context, goal);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal, proof->proof));
+    for (const auto& invalid : {claim(zero, inclusion), claim(var(5), nonnegative)}) {
+        CPPL_CHECK(!accepted(context, invalid, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, invalid));
+    }
+}
+
 // SPEC: INDUCT-005, EQ-007. The extent is a field of an unchanged
 // value. A second field of the same type is not the same bound.
 CPPL_TEST(induction_keeps_the_exact_projected_bound) {
