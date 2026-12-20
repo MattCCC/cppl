@@ -1,0 +1,116 @@
+From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
+From CppL Require Import IntFacts FloatFacts NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
+  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
+  NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
+  NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
+  NativeKernelSparseCalls Syntax NativeKernelObjects NativeKernelEncoding NativeKernelLogic
+  NativeKernelFloatFactTerms NativeKernelIntFactTerms NativeKernelVariableOrder NativeKernelFactOrder NativeCxxSparseFailure
+  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
+  NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
+  NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes NativeKernelMoveReadOnly NativeKernelMovedPartition NativeKernelFloatLiteralClock NativeKernelConstantTiming NativeKernelExtendedTiming NativeKernelConstantSites NativeKernelExtendedPartition NativeKernelFactorySupply NativeKernelFactorySchedules NativeKernelFactoryLeaves NativeKernelFactoryOutcomes NativeKernelFloatFactoryTypes NativeKernelFloatFactoryCheck NativeKernelFloatFactoryNames NativeKernelFloatFactoryLeaves NativeKernelFloatFactoryTree NativeKernelValues NativeKernelTrees NativeKernelTypes NativeKernelFactSteps.
+From CppL Require Import NativeKernelFloatFactoryStrategy NativeKernelFactoryRoutes NativeKernelFloatFactoryResults NativeKernelIntegerFactoryParts NativeKernelPremiseHeap NativeKernelPremisePlaces NativeKernelPredicateLiteral.
+From CppL Require Import NativeKernelDynamicSchedule.
+From CppL Require Import NativeKernelDynamicParts.
+From CppL Require Import NativeKernelNanLocals NativeKernelScaleSites NativeKernelRowOwners.
+From CppL Require Import NativeKernelNanSites.
+From CppL Require Import NativeKernelNanTests.
+From CppL Require Import NativeKernelNanPlans NativeKernelNestedRowResults.
+From CppL Require Import NativeKernelNanCases.
+From CppL Require Import NativeKernelPredicatePartition NativeKernelScalePartition NativeKernelPredicateSelection NativeKernelCheckPartition.
+From CppL Require Import NativeKernelNanPartition NativeKernelPairReplay NativeKernelTwoEvaluations NativeKernelBracedInteger NativeKernelRecursiveExits NativeKernelQuantifierMove.
+From CppL Require Import NativeKernelQuantifierSites NativeKernelMaskedOperand.
+From CppL Require Import NativeKernelQuantifierReads.
+From CppL Require Import NativeKernelQuantifierTail NativeKernelFactoryTypeCalls.
+From CppL Require Import NativeKernelQuantifierAction NativeKernelSpendingOrders NativeKernelSpendingTrials.
+From CppL Require Import NativeKernelQuantifierReplay.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope exec_scope.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+
+Definition quant_bindings env N :=
+  exists M a i g w s P, N = quant_heap M i g P /\
+    quant_local env M a i w s /\ fits_width w /\ prop_fits P.
+
+Lemma quant_below : forall j M i g P,
+  below j (quant_heap M i g P) -> i < j /\ below j M.
+Proof.
+  intros * B.
+  assert (L : i < j).
+  { apply (B i (Cell g (enc_of_prop P))). unfold quant_heap. cbn [lookup]. now rewrite Nat.eqb_refl. }
+  split;[exact L|]. intros k c H.
+  destruct (Nat.eq_dec k i) as [->|Other];[exact L|].
+  apply (B k c). unfold quant_heap. cbn [lookup]. now rewrite (proj2 (Nat.eqb_neq k i) Other).
+Qed.
+
+Theorem quant_at_site : forall id f k es,
+  In (id,f) kernel_functions -> In (k,es) (quant_sites id f) ->
+  forall E env N j, below j N -> quant_bindings env N ->
+    @same_depth_orders rv E (entry_roles E (kernel E) f env es) (State N j).
+Proof.
+  intros * Owner Site E env N j B (M & a & i & g & w & s & P & -> & Local & W & Fit).
+  destruct (quant_shape id f k es Owner Site) as [_ [[triple ->] Resolve]].
+  destruct (quant_below _ _ _ _ _ B) as [L Fresh].
+  exact (quant_agreement E _ _ _ _ _ _ _ _ _ _ triple Fresh L W Fit Resolve Local).
+Qed.
+
+Theorem quant_exact : forall id f k es,
+  In (id,f) kernel_functions -> In (k,es) (quant_sites id f) ->
+  forall E env N j, below j N -> quant_bindings env N ->
+    forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
+    forall o, ends (recursive_source E (scope_of f) env k es) (State N j) o <->
+    ends (run (kernel E k)) (State N j) o.
+Proof.
+  intros * Owner Site E env N j B Local order run Plan o.
+  unfold recursive_source. rewrite eval_function.
+  exact (same_depth_exits _ _ _ _ (quant_at_site id f k es Owner Site E env N j B Local)
+    order run Plan (kernel E k) o).
+Qed.
+
+Definition quant_body id f := scale_body id f ++ quant_sites id f.
+
+Lemma quant_split : forall id f, Permutation (body_sites f)
+  (quant_body id f ++ nan_class id f ++ after_quant_moves id f).
+Proof.
+  intros id f. transitivity (scale_body id f ++ nan_class id f ++ after_nan id f).
+  - exact (nan_split id f).
+  - unfold quant_body. rewrite <- app_assoc. apply Permutation_app_head.
+    transitivity (nan_class id f ++ quant_sites id f ++ after_quant_moves id f).
+    + apply Permutation_app_head. exact (quant_split_sites id f).
+    + apply Permutation_app_swap_app.
+Qed.
+
+Theorem quant_partition : Permutation direct_calls
+    (by_function (fun id f => quant_body id f ++ nan_class id f) ++ by_function after_quant_moves).
+Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (quant_split id f). Qed.
+
+Theorem quant_totals :
+  (length direct_calls,length (by_function quant_body),length (by_function nan_class),
+    length (by_function after_quant_moves)) = (950,843,98,9).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition quant_ready id f p env st :=
+  scale_ready id f p env st \/ (In p (quant_sites id f) /\ quant_bindings env (memory st)).
+
+Lemma quant_member : forall id f p env st, quant_ready id f p env st -> In p (quant_body id f).
+Proof.
+  intros * [R|[R _]];apply in_or_app;[left;exact (scale_member _ _ _ _ _ R)|now right].
+Qed.
+
+Theorem quant_result : forall id f i es,
+  In (id,f) kernel_functions ->
+  forall E env M j t v, below j M -> quant_ready id f (i,es) env (State M j) ->
+  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  let us := entry_roles E (kernel E) f env es in
+  forall order, Permutation order us ->
+    (exists run, arranged rv us order run) /\
+    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) (Returned t v).
+Proof.
+  intros * Owner E env M j t v B [X|[Site Bind]] Src.
+  - exact (scale_result id f i es Owner E env M j t v B X Src).
+  - intros us order Perm. split;[now apply every_order|].
+    intros run Plan. exact (proj1 (quant_exact id f i es Owner Site E env M j B Bind order run Plan
+      (Returned t v)) Src).
+Qed.

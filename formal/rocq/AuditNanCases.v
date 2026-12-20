@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNanCases.
+Print Assumptions NativeKernelNanCases.nan_schedule.
+Print Assumptions NativeKernelNanCases.nan_frame_sufficient.
+Print Assumptions NativeKernelNanCases.nan_routes.
+Print Assumptions NativeKernelNanCases.nan_results.

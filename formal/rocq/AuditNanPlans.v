@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNanPlans.
+Print Assumptions NativeKernelNanPlans.tested_binary.
+Print Assumptions NativeKernelNanPlans.finite_variable.
+Print Assumptions NativeKernelNanPlans.propagation_plan.
+Print Assumptions NativeKernelNanPlans.consequent_plan.
+Print Assumptions NativeKernelNanPlans.finiteness_plan.

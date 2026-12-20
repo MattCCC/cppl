@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCheckedExits.
+Print Assumptions NativeKernelCheckedExits.checked_exits.
+Print Assumptions NativeKernelCheckedExits.checked_defined.
+Print Assumptions NativeKernelCheckedExits.checked_heap.
+Print Assumptions NativeKernelCheckedExits.checked_continuation.

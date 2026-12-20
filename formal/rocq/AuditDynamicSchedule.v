@@ -1,0 +1,7 @@
+From CppL Require NativeKernelDynamicSchedule.
+Print Assumptions NativeKernelDynamicSchedule.planned_name.
+Print Assumptions NativeKernelDynamicSchedule.planned_cell.
+Print Assumptions NativeKernelDynamicSchedule.planned_children.
+Print Assumptions NativeKernelDynamicSchedule.planned_call.
+Print Assumptions NativeKernelDynamicSchedule.planned_supply.
+Print Assumptions NativeKernelDynamicSchedule.planned_runs.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNanRows.
+Print Assumptions NativeKernelNanRows.nan_row_range.
+Print Assumptions NativeKernelNanRows.nan_row_unique.
+Print Assumptions NativeKernelNanRows.nan_row_meaning.
+Print Assumptions NativeKernelNanRows.nan_return_code.

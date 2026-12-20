@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNanPartition.
+Print Assumptions NativeKernelNanPartition.nan_split.
+Print Assumptions NativeKernelNanPartition.nan_partition.
+Print Assumptions NativeKernelNanPartition.nan_totals.
+Print Assumptions NativeKernelNanPartition.nan_class_checked.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSpendingTrials.
+Print Assumptions NativeKernelSpendingTrials.two_trials.
+Print Assumptions NativeKernelSpendingTrials.watched_spend.
+Print Assumptions NativeKernelSpendingTrials.watched_failure.
+Print Assumptions NativeKernelSpendingTrials.tried_spend.
+Print Assumptions NativeKernelSpendingTrials.tried_failure.
+Print Assumptions NativeKernelSpendingTrials.spending_return.
+Print Assumptions NativeKernelSpendingTrials.spending_failure.

@@ -2434,6 +2434,34 @@ product value under every assignment. The segment restores the
 caller heap, including on allocation exceptions. It ends before
 conversion of either branch to the enclosing function's return type.
 
+Three calls of `implies` in `nan_operand` and `finite_not_nan`
+use a local operator and, in the first function, an operand index.
+`nan_row_runs` connects the parsed return expressions, including
+`all2`, to rows 2 through 9 of `FloatFacts.float_row`. Source
+evaluation and the nested choices produce the specified proposition
+or a storage exception. The theorem needs the corresponding frame,
+unshadowed operator names and a fitting index where used. It
+permits different counters and different occurrences of failure.
+
+`checked_exits` gives a shared postcondition for each of 106
+occurrences under the corresponding input and selection premises.
+These include the 102 previously classified occurrences, the
+predicate comparison with a temporary and the three implications.
+The postcondition preserves the caller heap on success and exception.
+Eight occurrences overlap the conditional return group.
+
+For the integer helpers `all2` and `all3`, `quant_exact` compares
+completed outcomes under each argument order, including a failed
+allocation after moving the proposition. The first operand can still
+read the type in the trial that masks the proposition. The second
+operand leaves the proposition cell moved from. `nested_quant_frame`
+allows independent choices at the outer call and its immediate
+nested call. From a live type reference and fitting proposition, it
+gives the same outcome at every sufficiently large depth and restores
+the caller heap on release of the modeled parameter. `quant_totals`
+gives 843 conditional returns, 98 other occurrences and 9 outside
+the two groups.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

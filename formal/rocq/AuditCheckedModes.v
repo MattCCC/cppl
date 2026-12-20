@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCheckedModes.
+Print Assumptions NativeKernelCheckedModes.coverage_complete.
+Print Assumptions NativeKernelCheckedModes.checked_membership.
+Print Assumptions NativeKernelCheckedModes.checked_ready_iff.

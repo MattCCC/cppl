@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCheckedPosts.
+Print Assumptions NativeKernelCheckedPosts.copied_plans.
+Print Assumptions NativeKernelCheckedPosts.parameter_plans.
+Print Assumptions NativeKernelCheckedPosts.checked_posts.

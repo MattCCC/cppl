@@ -1,0 +1,3 @@
+From CppL Require NativeKernelQuantifierInner.
+Print Assumptions NativeKernelQuantifierInner.quant_inner_exact.
+Print Assumptions NativeKernelQuantifierInner.nested_available.

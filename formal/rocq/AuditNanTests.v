@@ -1,0 +1,7 @@
+From CppL Require NativeKernelNanTests.
+Print Assumptions NativeKernelNanTests.planned_unary.
+Print Assumptions NativeKernelNanTests.planned_test.
+Print Assumptions NativeKernelNanTests.planned_implication.
+Print Assumptions NativeKernelNanTests.planned_all2.
+Print Assumptions NativeKernelNanTests.nan_site_form.
+Print Assumptions NativeKernelNanTests.nan_site_scope.

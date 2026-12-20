@@ -595,9 +595,15 @@ comparisons need live branch bindings. The modeled walk over
 negations and the fresh local cells do not establish correspondence
 of the full loop. The scale segment starts with two live successful
 operands and requires fitting rows with increasing keys for its
-arithmetic result. Establishing the premises for reachable callers,
-safe signed conversion, the remaining 14 sites and correspondence
-for deeper argument choices and host execution remains open.
+arithmetic result. The floating implication proofs assume live
+operator and format bindings, unshadowed operator constants and a
+valid operand index when required. For the two integer helpers the
+reference to the type must survive moving the proposition. A fresh
+proposition cell suffices in the modeled parameter frame. The
+nested choices cover the outer call and its immediate argument
+call. Establishing the premises for reachable callers, safe signed
+conversion, the remaining 9 sites and correspondence for deeper
+argument choices and host execution remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at
