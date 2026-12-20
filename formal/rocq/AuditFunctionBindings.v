@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFunctionBindings.
+Print Assumptions NativeKernelFunctionBindings.complete_pointwise.
+Print Assumptions NativeKernelFunctionBindings.receiver_pointwise.
+Print Assumptions NativeKernelFunctionBindings.original_binder.
+Print Assumptions NativeKernelFunctionBindings.ordered_function_exact.
