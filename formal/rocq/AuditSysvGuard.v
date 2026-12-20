@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvGuard.
+Print Assumptions NativeKernelSysvGuard.helper_guard_changed.
+Print Assumptions NativeKernelSysvGuard.helper_guard_match.
+Print Assumptions NativeKernelSysvGuard.helper_guard_back_iff.
+Print Assumptions NativeKernelSysvGuard.builder_guard_changed.
+Print Assumptions NativeKernelSysvGuard.builder_guard_back_iff.

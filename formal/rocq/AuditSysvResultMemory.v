@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvResultMemory.
+Print Assumptions NativeKernelSysvResultMemory.byte_flag_write.
+Print Assumptions NativeKernelSysvResultMemory.stored_byte_memory.
+Print Assumptions NativeKernelSysvResultMemory.invocation_memory.
+Print Assumptions NativeKernelSysvResultMemory.stop_memory.
+Print Assumptions NativeKernelSysvResultMemory.byte_replay_memory.

@@ -470,13 +470,19 @@ integer storage and no concurrent access. On the direct path the stack
 destination is separate from the right operand and the zero root represents
 an empty table. The success path uses the output address in RBX, the
 64-byte `expected` layout and its discriminator at offset 48. The trace
-checks the copied root bits. The empty-table invocation uses one
-representative System V AMD64 layout and interprets the relocated call
+checks the copied root bits. The System V AMD64 replay checks
+alignment, address bounds and frame separation for variable placements.
+It interprets the relocated call
 as a transfer to the captured `clone` symbol. PCs inside each symbol are
 relative offsets. This depends on symbol resolution, an accessible stack,
 a stable thread guard and valid return targets. Actual loader behavior,
 faults and control-flow protection are outside the instruction model.
 The proof does not derive the ABI conditions from an invocation of `check`.
+The replay counts a stop before a nonempty clone or table loop as
+pending. A taken overflow records the temporary stack bytes before the
+handler. The caller supplies usable entry states on repeated calls.
+The observation test establishes existence of a modeled history and
+cannot authenticate a trace or establish pointer provenance.
 Nonempty trees and their correspondence to source rows, insertion,
 erasure and error construction remain open. The checker and its
 acceptance rule do not consume the object-code comparison.

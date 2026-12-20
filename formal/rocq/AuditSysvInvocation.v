@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSysvInvocation.
+Print Assumptions NativeKernelSysvInvocation.placed_invocation.
+Print Assumptions NativeKernelSysvInvocation.reference_placement.
+Print Assumptions NativeKernelSysvInvocation.invocation_specializes.

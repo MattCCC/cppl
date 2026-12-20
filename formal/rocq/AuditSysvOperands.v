@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSysvOperands.
+Print Assumptions NativeKernelSysvOperands.stored_operand.
+Print Assumptions NativeKernelSysvOperands.stored_data.
+Print Assumptions NativeKernelSysvOperands.stored_other.
+Print Assumptions NativeKernelSysvOperands.operand_footprint.
+Print Assumptions NativeKernelSysvOperands.operand_preserved.
+Print Assumptions NativeKernelSysvOperands.separate_operands.
+Print Assumptions NativeKernelSysvOperands.install_operand.
+Print Assumptions NativeKernelSysvOperands.operand_pair.

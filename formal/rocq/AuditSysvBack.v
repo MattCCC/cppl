@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSysvBack.
+Print Assumptions NativeKernelSysvBack.exit_helper_at.
+Print Assumptions NativeKernelSysvBack.helper_returns_at.
+Print Assumptions NativeKernelSysvBack.empty_clone_at.

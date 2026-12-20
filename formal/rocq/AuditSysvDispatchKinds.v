@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvDispatchKinds.
+Print Assumptions NativeKernelSysvDispatchKinds.dispatch_left_cut.
+Print Assumptions NativeKernelSysvDispatchKinds.dispatch_table.
+Print Assumptions NativeKernelSysvDispatchKinds.dispatch_cannot_fail.
+Print Assumptions NativeKernelSysvDispatchKinds.dispatch_target_test.
+Print Assumptions NativeKernelSysvDispatchKinds.dispatch_cuts_exact.

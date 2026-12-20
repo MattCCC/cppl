@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvSeriesExact.
+Print Assumptions NativeKernelSysvSeriesExact.sites_complete.
+Print Assumptions NativeKernelSysvSeriesExact.sites_readout.
+Print Assumptions NativeKernelSysvSeriesExact.sites_length.
+Print Assumptions NativeKernelSysvSeriesExact.sites_all_fields.
+Print Assumptions NativeKernelSysvSeriesExact.sites_short_iff.

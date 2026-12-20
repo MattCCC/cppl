@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvShape.
+Print Assumptions NativeKernelSysvShape.stored_shape.
+Print Assumptions NativeKernelSysvShape.error_shape.
+Print Assumptions NativeKernelSysvShape.valid_shape.
+Print Assumptions NativeKernelSysvShape.snapshot_shape_exact.

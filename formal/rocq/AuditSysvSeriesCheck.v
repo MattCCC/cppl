@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvSeriesCheck.
+Print Assumptions NativeKernelSysvSeriesCheck.expected_head.
+Print Assumptions NativeKernelSysvSeriesCheck.expected_possible.
+Print Assumptions NativeKernelSysvSeriesCheck.observations_decoded.
+Print Assumptions NativeKernelSysvSeriesCheck.observations_complete.
+Print Assumptions NativeKernelSysvSeriesCheck.observations_sound.
+Print Assumptions NativeKernelSysvSeriesCheck.site_independent.
+Print Assumptions NativeKernelSysvSeriesCheck.observations_exact.

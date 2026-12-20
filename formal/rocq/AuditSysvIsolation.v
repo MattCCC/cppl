@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvIsolation.
+Print Assumptions NativeKernelSysvIsolation.last_bytes_frame.
+Print Assumptions NativeKernelSysvIsolation.destination_padding.
+Print Assumptions NativeKernelSysvIsolation.expression_footprint.
+Print Assumptions NativeKernelSysvIsolation.preserved_expression.
+Print Assumptions NativeKernelSysvIsolation.preserved_inputs.

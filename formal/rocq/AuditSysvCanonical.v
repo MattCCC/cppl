@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvCanonical.
+Print Assumptions NativeKernelSysvCanonical.centered_convert.
+Print Assumptions NativeKernelSysvCanonical.packed_difference.
+Print Assumptions NativeKernelSysvCanonical.packed_root.
+Print Assumptions NativeKernelSysvCanonical.packed_flag.
+Print Assumptions NativeKernelSysvCanonical.snapshot_exact.

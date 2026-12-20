@@ -1,0 +1,2 @@
+From CppL Require NativeKernelSysvByteIsolation.
+Print Assumptions NativeKernelSysvByteIsolation.replay_error_frame.

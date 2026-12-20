@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvByteFields.
+Print Assumptions NativeKernelSysvByteFields.stop_fields_unique.
+Print Assumptions NativeKernelSysvByteFields.fields_from_stop.
+Print Assumptions NativeKernelSysvByteFields.machine_fields.
+Print Assumptions NativeKernelSysvByteFields.raw_fields.
+Print Assumptions NativeKernelSysvByteFields.raw_answer.

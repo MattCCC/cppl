@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvVacancy.
+Print Assumptions NativeKernelSysvVacancy.pair_vacancy.
+Print Assumptions NativeKernelSysvVacancy.independent_from_pair.
+Print Assumptions NativeKernelSysvVacancy.site_has_layout.
+Print Assumptions NativeKernelSysvVacancy.placed_site.
+Print Assumptions NativeKernelSysvVacancy.setup_site.
+Print Assumptions NativeKernelSysvVacancy.site_layout_exact.

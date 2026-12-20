@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvReadout.
+Print Assumptions NativeKernelSysvReadout.stop_readout.
+Print Assumptions NativeKernelSysvReadout.placed_stop.
+Print Assumptions NativeKernelSysvReadout.machine_readout.
+Print Assumptions NativeKernelSysvReadout.machine_success.
+Print Assumptions NativeKernelSysvReadout.machine_overflow.

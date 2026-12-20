@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvObservation.
+Print Assumptions NativeKernelSysvObservation.unique_machine_stop.
+Print Assumptions NativeKernelSysvObservation.observed_stop.
+Print Assumptions NativeKernelSysvObservation.same_wide_value.
+Print Assumptions NativeKernelSysvObservation.stop_unique_value.
+Print Assumptions NativeKernelSysvObservation.invocation_deterministic.
+Print Assumptions NativeKernelSysvObservation.invocation_exact.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvFrameProof.
+Print Assumptions NativeKernelSysvFrameProof.trace_initial.
+Print Assumptions NativeKernelSysvFrameProof.trace_copy_ready.
+Print Assumptions NativeKernelSysvFrameProof.normal_machine_frame.
+Print Assumptions NativeKernelSysvFrameProof.overflow_machine_frame.

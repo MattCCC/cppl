@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvEndpoints.
+Print Assumptions NativeKernelSysvEndpoints.endpoints_fit.
+Print Assumptions NativeKernelSysvEndpoints.endpoints_exact.
+Print Assumptions NativeKernelSysvEndpoints.possible_difference.
+Print Assumptions NativeKernelSysvEndpoints.independent_setup.
+Print Assumptions NativeKernelSysvEndpoints.endpoints_valid.

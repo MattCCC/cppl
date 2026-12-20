@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvExact.
+Print Assumptions NativeKernelSysvExact.placed_constant_method.
+Print Assumptions NativeKernelSysvExact.operand_avoids_stack.
+Print Assumptions NativeKernelSysvExact.prepare_placed.
+Print Assumptions NativeKernelSysvExact.every_placed_invocation.

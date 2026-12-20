@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvInverse.
+Print Assumptions NativeKernelSysvInverse.snapshot_test.
+Print Assumptions NativeKernelSysvInverse.snapshot_roundtrip.
+Print Assumptions NativeKernelSysvInverse.snapshot_valid_encoded.
+Print Assumptions NativeKernelSysvInverse.snapshot_valid_observed.
+Print Assumptions NativeKernelSysvInverse.snapshot_inverse.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvReplayEntry.
+Print Assumptions NativeKernelSysvReplayEntry.start_clone_exact.
+Print Assumptions NativeKernelSysvReplayEntry.replay_clone_entry.
+Print Assumptions NativeKernelSysvReplayEntry.replay_clone_nonempty.
+Print Assumptions NativeKernelSysvReplayEntry.replay_clone_empty.
+Print Assumptions NativeKernelSysvReplayEntry.replay_call_trace.

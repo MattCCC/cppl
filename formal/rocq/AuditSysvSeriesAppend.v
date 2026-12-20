@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvSeriesAppend.
+Print Assumptions NativeKernelSysvSeriesAppend.sites_append.
+Print Assumptions NativeKernelSysvSeriesAppend.sites_error_absorbs.
+Print Assumptions NativeKernelSysvSeriesAppend.sites_split.
+Print Assumptions NativeKernelSysvSeriesAppend.sites_first.

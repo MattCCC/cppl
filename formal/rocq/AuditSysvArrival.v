@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSysvArrival.
+Print Assumptions NativeKernelSysvArrival.dispatch_keeps_saved.
+Print Assumptions NativeKernelSysvArrival.placed_dispatch.

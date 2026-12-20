@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvSeriesAlias.
+Print Assumptions NativeKernelSysvSeriesAlias.zero_bank_bytes.
+Print Assumptions NativeKernelSysvSeriesAlias.zero_bank_arguments.
+Print Assumptions NativeKernelSysvSeriesAlias.zero_replay.
+Print Assumptions NativeKernelSysvSeriesAlias.alias_series_exact.
+Print Assumptions NativeKernelSysvSeriesAlias.check_series_alias.
+Print Assumptions NativeKernelSysvSeriesAlias.check_series_empty.
+Print Assumptions NativeKernelSysvSeriesAlias.check_series_exact.

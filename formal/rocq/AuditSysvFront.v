@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSysvFront.
+Print Assumptions NativeKernelSysvFront.resume_branch_back.
+Print Assumptions NativeKernelSysvFront.resume_clone_table.
+Print Assumptions NativeKernelSysvFront.replay_dispatch_exact.

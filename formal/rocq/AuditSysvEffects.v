@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvEffects.
+Print Assumptions NativeKernelSysvEffects.trace_to_success.
+Print Assumptions NativeKernelSysvEffects.trace_to_overflow.
+Print Assumptions NativeKernelSysvEffects.overflow_frame.
+Print Assumptions NativeKernelSysvEffects.result_outside.
+Print Assumptions NativeKernelSysvEffects.result_padding.
+Print Assumptions NativeKernelSysvEffects.result_write_set.
