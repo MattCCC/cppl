@@ -1,5 +1,32 @@
 # Mathematical import queue
 
+## Retry all proof presentations
+
+Use the replay path from intake. This sweep reruns only kernel rejections
+and writes diagnostics under the replay directory. It does not update
+published laws, admission manifests or the main queue.
+
+```sh
+out=$(CPPL_MATH_JOBS=4 CPPL_MATH_SECONDS=25 bash tools/math/retry-all.sh "$replay")
+cat "$out/counts.tsv"
+gzip -dc "$out/outcomes.tsv.gz" | awk -F '\t' '$4=="passed"{print $1,$2}' | head
+```
+
+Each row contains the source, short ID, SHA-256 of the original C++L
+statement and the outcomes for guard, conditional, disjunction, dual
+and logic, in that order. The collector checks that every mode saw the
+same complete input and that every changed statement has exactly one
+outcome. `unchanged` means the form did not produce an alternative.
+Duplicate and name collision rows never enter the checker. A resource
+limit is inconclusive. Keep the tool revision, compiler build and time
+limit with archived results. Recompute after changes to the proof forms.
+
+A pass records a successful exploratory replay. Use the individual
+mode's `shortlist.tsv` for duplicate filtering and the normal intake and
+library checks for publication. The first line of `$out/guard`, for
+example, points to that mode's directory. Keep these paths outside
+version control.
+
 ## Decoder handoff across namespaces
 
 The scalar survey covers 11,964 declarations in the original deferred queue. Start
