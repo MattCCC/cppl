@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexSiteSafety.
+Print Assumptions NativeKernelIndexSiteSafety.index_guaranteed.
+Print Assumptions NativeKernelIndexSiteSafety.binders_guaranteed.
+Print Assumptions NativeKernelIndexSiteSafety.variable_guaranteed.
+Print Assumptions NativeKernelIndexSiteSafety.index_by_checked.
+Print Assumptions NativeKernelIndexSiteSafety.shift_at_cutoff.
