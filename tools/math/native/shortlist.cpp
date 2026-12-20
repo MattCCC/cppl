@@ -10,6 +10,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -162,6 +163,11 @@ struct Review {
             }
             copy.conditional = mask != 0;
             copy.statement = mask ? Expr{"->", {premise, p.goal}} : p.goal;
+            // A dropped guard can be the only occurrence of a variable.
+            // Compare just the free parameters of this diagnostic view.
+            // Never mutate the original statement or its binders.
+            copy.types = p.types;
+            std::erase_if(copy.types, [&](const auto& binding) { return !copy.statement.uses(binding.first); });
             auto match = seen.find(signature(copy).key);
             if (match != seen.end())
                 return match->second;
@@ -248,6 +254,17 @@ struct Review {
                 if (!eligible(p, id, law, v.first))
                     return record("premise-only");
         }
+        // Compute all derived keys before registering any of them. A
+        // bounded comparison can fail even when the full key was cheap.
+        Strings consequences;
+        if (p.goal.is("&&") && p.goal[0].is("->") && p.goal[1].is("->")) {
+            for (const auto& part : p.goal.args) {
+                auto copy = p;
+                copy.statement = p.conditional ? Expr{"->", {p.statement[0], part}} : part;
+                copy.conditional = true;
+                consequences.push_back(signature(copy).key);
+            }
+        }
         if (!view.empty())
             projected.insert(view);
         names.insert(p.name);
@@ -256,14 +273,8 @@ struct Review {
         if (!from.empty())
             sources.insert(from);
         seen[key] = id;
-        if (p.goal.is("&&") && p.goal[0].is("->") && p.goal[1].is("->")) {
-            for (auto& part : p.goal.args) {
-                auto copy = p;
-                copy.statement = p.conditional ? Expr{"->", {p.statement[0], part}} : part;
-                copy.conditional = true;
-                seen[signature(copy).key] = id;
-            }
-        }
+        for (const auto& consequence : consequences)
+            seen[consequence] = id;
         if (!published) {
             record("review");
             if (mode != "--decisions" && mode != "--recover")
@@ -285,7 +296,16 @@ void shortlist(const Strings& args) {
         rows(args[i], [&](auto& line) {
             auto row = split(line);
             check(row.size() == 2 + i, "review row");
-            r.inspect(i ? row[0] : "", row[i], row[i + 1], !i);
+            try {
+                r.inspect(i ? row[0] : "", row[i], row[i + 1], !i);
+            } catch (const std::runtime_error& error) {
+                if (!i || string_view(error.what()) != "arity")
+                    throw;
+                if (++r.counts["arity"] == 1)
+                    r.order.emplace_back("arity");
+                if (r.mode == "--decisions" || r.mode == "--recover")
+                    std::cout << row[0] << '\t' << row[1] << "\tarity\t-\n";
+            }
         });
     Strings items;
     for (auto& key : r.order)

@@ -46,7 +46,7 @@ awk -F '\t' 'NR==FNR{want[$1];next}
 # The formal source, original C++L and comparison views must agree by ID.
 # Include both accepted and withheld rows in the historical review order.
 for view in original translated; do
-    awk -f "$here/release-view.awk" "$here/recovered.tsv" "$out/render/$view" > "$out/$view.base"
+    awk -f "$here/release-view.awk" "$here"/{recovered,accepted}.tsv "$out/render/$view" > "$out/$view.base"
     bash "$math/native.sh" shortlist "$out/$view.base" "$out/eligible" "$math/local.txt" --decisions \
         > "$out/$view.decisions" 2> "$out/$view.log"
     cut -f1,2 "$out/$view.decisions" | cmp - <(cut -f1,2 "$out/eligible")

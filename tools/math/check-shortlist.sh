@@ -63,3 +63,25 @@ awk -F '\t' '
 bash "$here/native.sh" shortlist integer natural > result 2> counts
 printf 'lean\tGenericNat.ext_Finset_dIoc_upred_uright_ueq_uIoo\n' | cmp - result
 grep -q '"interval-variant":1' counts
+# A comparison-only guard drop must not spend the signature budget on
+# permutations of parameters absent from the reduced statement.
+awk -F '\t' 'BEGIN{OFS=FS}
+    $2=="Nat.lt_of_add_one_le"{print $2,$3 > "before"}
+    $2=="Option.std_HashSet_2econtains_5fof_5fisEmpty"{print $2,$3 > "after"}
+    $2=="List.rocq_std_prefix_eq"{print > "prefix"}
+    $2=="Nat.le_succ_l" || $2=="Nat.exists_eq_add_one" ||
+    $2=="Finset.eq_empty_of_forall_notMem"{print > "pool"}
+' "$input/candidates"
+bash "$here/native.sh" shortlist before prefix /dev/null --recover > decision 2> counts
+printf 'stdlib\tList.rocq_std_prefix_eq\treview\t-\n' | cmp - decision
+# A new equivalence contains a published implication. A second result
+# matches the translated view after folding constants. Keep the control.
+bash "$here/native.sh" curate before after /dev/null pool > comparison
+awk -F '\t' '
+    NF!=5 || seen[$1,$2]++ || length($5)!=64 {exit 2}
+    $2=="Nat.le_succ_l" && $3=="covered-direction" && $4=="Nat.lt_of_add_one_le"{next}
+    $2=="Nat.exists_eq_add_one" && $3=="candidate" && $4=="-"{next}
+    $2=="Finset.eq_empty_of_forall_notMem" && $3=="reduced-match" &&
+        $4=="Option.std_HashSet_2econtains_5fof_5fisEmpty"{next}
+    {exit 2}
+    END{if(NR!=3)exit 2}' comparison

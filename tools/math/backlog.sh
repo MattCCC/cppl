@@ -25,7 +25,7 @@ install_snapshot() {
 # exact original library. A later selection must not erase a refusal.
 discovery_library() {
     local manifest
-    for manifest in release typed-release recovered; do
+    for manifest in release typed-release recovered accepted; do
         {
             awk -F '\t' 'NR==FNR{if(seen[$1]++)exit 2;next}
                 $3 in seen {print;delete seen[$3]} END{if(length(seen))exit 2}' \
@@ -33,9 +33,8 @@ discovery_library() {
             cat "$here/ports/$manifest.tsv"
         } | sha256sum | cmp - "$here/ports/$manifest.sha256"
     done
-    awk -F '\t' 'FILENAME!=ARGV[4]{if(added[$1]++)exit 2;next}
-        !($3 in added)' "$here/ports/release.tsv" "$here/ports/typed-release.tsv" \
-        "$here/ports/recovered.tsv" "$here/library.ir"
+    awk -F '\t' 'FILENAME!=ARGV[ARGC-1]{if(added[$1]++)exit 2;next}
+        !($3 in added)' "$here/ports"/{release,typed-release,recovered,accepted}.tsv "$here/library.ir"
 }
 verify() {
     (cd "$db" && awk '$2!="../library.ir"' inputs.sha256 | sha256sum --quiet -c -)
@@ -72,6 +71,19 @@ materialize_selection() {
     bash "$here/propose.sh"
 }
 case ${1:-summary} in
+    batch)
+        (cd "$db/batches" && sha256sum --quiet -c manifest)
+        if [[ $# == 1 ]]; then
+            cat "$db/batches/counts.tsv"
+            exit 0
+        fi
+        [[ $# == 4 && $3 =~ ^[1-9][0-9]{0,4}$ && $4 =~ ^(0|[1-9][0-9]{0,6})$ ]] ||
+            fail 'batch [RESULT LIMIT OFFSET]'
+        gzip -dc "$db/batches/journal.tsv.gz" |
+            awk -F '\t' -v reason="$2" -v limit="$3" -v offset="$4" '
+                $9==reason && ++n>offset && n<=offset+limit{print $1 FS $2 FS $3 FS $4}
+                END{if(n<=offset)exit 2}'
+        ;;
     recovery)
         bash "$db/check-recovery.sh"
         if [[ $# == 1 ]]; then

@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The 45 headers contain 5,796 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 5,796
+The 45 headers contain 6,232 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 6,232
 obligations without trusted premises. Proof evidence is generated locally.
 
 For rapid local checks of proposed changes, see
@@ -12,42 +12,42 @@ supports both CPU and OpenCL GPU execution.
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
 | algebra.hpp | 269 | Integer cancellation, inequalities and sign rules |
-| algebra_2.hpp | 54 | Products, factors and cancellation over integers |
-| algebra_order.hpp | 195 | Integer lattice laws and absolute differences |
-| natural_algebra.hpp | 163 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 132 | Natural subtraction and extrema |
+| algebra_2.hpp | 74 | Products, factors and cancellation over integers |
+| algebra_order.hpp | 213 | Integer lattice laws and absolute differences |
+| natural_algebra.hpp | 207 | Natural arithmetic and order |
+| natural_algebra_order.hpp | 166 | Natural subtraction and extrema |
 | integers.hpp | 287 | Exact identities, order, parity, signed quotient and remainder |
-| integers_2.hpp | 46 | Natural and signed products, inequalities and squares |
+| integers_2.hpp | 75 | Natural and signed products, inequalities and squares |
 | fixed_integers.hpp | 192 | Bounded signed and unsigned arithmetic, division and conversions |
-| binary.hpp | 45 | Positive binary arithmetic, predecessor and subtraction |
+| binary.hpp | 51 | Positive binary arithmetic, predecessor and subtraction |
 | positive_arithmetic.hpp | 94 | Strictly positive magnitudes, comparisons and extrema |
 | natural_arithmetic.hpp | 155 | Parity, halves, divisibility and remainder bounds |
 | signed_arithmetic.hpp | 129 | Integer parity, signed quotients and conversions |
 | naturals.hpp | 280 | Cancellation, bounded and saturating subtraction, division and parity |
-| naturals_2.hpp | 101 | Predecessors, doubling and strict inequalities after subtraction |
+| naturals_2.hpp | 117 | Predecessors, doubling and strict inequalities after subtraction |
 | order.hpp | 283 | Extrema, sign, distance and signed division bounds |
-| order_2.hpp | 113 | Divisibility, quotient bounds and signed order |
-| conversions.hpp | 152 | Casts, round trips, bounds and absolute differences |
+| order_2.hpp | 138 | Divisibility, quotient bounds and signed order |
+| conversions.hpp | 161 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 293 | Boolean algebra, disjointness, quantifiers and ordering |
-| boolean_2.hpp | 59 | Complements, disjointness and symmetric difference |
+| boolean_2.hpp | 72 | Complements, disjointness and symmetric difference |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
 | finite_sets.hpp | 268 | Membership, disjointness, strict inclusion and symmetric difference |
-| finite_sets_2.hpp | 254 | Images, preimages, maps on sets, insertion and complements |
-| maps.hpp | 70 | Lookup, fallback, insertion, erasure, filtering and composition |
-| indices.hpp | 107 | Bounds, reversal and index shifts after insertion or deletion |
+| finite_sets_2.hpp | 278 | Images, preimages, maps on sets, insertion and complements |
+| maps.hpp | 76 | Lookup, fallback, insertion, erasure, filtering and composition |
+| indices.hpp | 147 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 211 | Integer interval endpoints, intersections, splits and translations |
-| intervals_2.hpp | 90 | Natural bounds, finite intervals, predecessor, union and disjointness |
+| intervals_2.hpp | 107 | Natural bounds, finite intervals, predecessor, union and disjointness |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
-| sequences_3.hpp | 97 | Appending, slicing, membership and pairwise relations |
+| sequences_3.hpp | 154 | Appending, slicing, membership and pairwise relations |
 | sequences_2.hpp | 161 | Pairwise relations, search, array slices and swaps |
 | multisets.hpp | 175 | Multiplicity, erasure, union, intersection and integer intervals |
 | multisets_2.hpp | 44 | Disjointness, addition, counts and erasure |
 | multisets_3.hpp | 32 | Erasure, intersection, multiplicities and sums |
-| multisets_4.hpp | 16 | Duplicate-free multisets, folds and unions |
+| multisets_4.hpp | 68 | Duplicate-free multisets, folds and unions |
 | vectors.hpp | 156 | Fixed lengths, indexing, extraction and updates |
 | vectors_2.hpp | 39 | Counting, array views, append and extraction |
-| vectors_3.hpp | 44 | Finite indices, indexing, search and zip |
+| vectors_3.hpp | 70 | Finite indices, indexing, search and zip |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 | bounded_indices.hpp | 14 | Comparisons and order of finite indices |

@@ -1,5 +1,11 @@
 # Mathematical import queue
 
+The [latest batch](../batches/README.md) records a decision for each of
+14,830 candidates. Run `bash tools/math/backlog.sh batch` for counts or
+`bash tools/math/backlog.sh batch kernel-rejection 12 0` for specific IDs.
+The [input keys](batches/keys.gz) let subsequent runs skip unchanged rows.
+The historical queues below overlap with this batch.
+
 For the pinned Lean corpus, start with the [general translation queue](general/README.md).
 It contains the parsed declarations and the first missing model or syntax
 case for the other inputs. Use `general.sh take` to select by symbol or ID.

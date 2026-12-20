@@ -55,6 +55,13 @@ includes 348 Mathlib records, 310 Lean Init records, one Lean Std record
 and one Batteries record. See the [original module notices](third_party/Lean-recovery-notices.txt).
 The revisions and licenses above also apply to this selection.
 
+The [next batch](../../../../tools/math/ports/accepted.tsv) identifies 69
+Stdlib, nine Mathematical Components and 358 Lean declarations translated
+by C++L contributors. The Lean selection includes 255 Mathlib records,
+99 Lean Init records, two Lean Std records and two Batteries records.
+See the [original module notices](third_party/Lean-batch-notices.txt).
+The revisions and licenses above apply to these declarations.
+
 See [additional module notices](LEAN-NOTICES.md) for algebra, order,
 natural divisibility, finite sets, lists, maps, multisets, fixed-length vectors,
 indices, bit vectors and intervals. GenericInt, GenericNat, GenericBool, GenericSet and IntervalInt

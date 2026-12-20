@@ -4,14 +4,33 @@
 law math_Bool_and_self_left(bool a, bool b)
     proves (((a && (a && b)) == (a && b)));
 
+law math_Bool_beq_self_left(bool a, bool b)
+    proves (((a == (a == b)) == b));
+
 law math_Bool_cond_else_not_self(bool c, bool b)
     proves (((c ? b : (!c)) == ((!c) || b)));
 
 law math_Bool_cond_then_not_self(bool c, bool b)
     proves (((c ? (!c) : b) == ((!c) && b)));
 
+law math_Bool_eq_false_of_le_false(bool x)
+    expects ((x <= false))
+    proves ((x == false));
+
 law math_Bool_eq_self_or(bool a, bool b)
     proves ((((a == (a || b)) -> ((!(b == true)) || (a == true))) && (((!(b == true)) || (a == true)) -> (a == (a || b)))));
+
+law math_Bool_eq_true_of_true_le(bool x)
+    expects ((true <= x))
+    proves ((x == true));
+
+law math_Bool_ext_Lean_dGrind_dBool_dand_ueq_uof_ueq_utrue_uleft(bool a, bool b)
+    expects ((a == true))
+    proves (((a && b) == b));
+
+law math_Bool_ext_Lean_dGrind_dBool_dor_ueq_uof_ueq_ufalse_uleft(bool a, bool b)
+    expects ((a == false))
+    proves (((a || b) == b));
 
 law math_Bool_ext_Std_dTactic_dBVDecide_dFrontend_dNormalize_dBool_dbif_ueq_ubif_p(bool d, bool a, bool b, bool c)
     proves ((((d ? a : c) == (d ? b : c)) == ((!d) || (a == b))));
@@ -37,11 +56,42 @@ law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dite_uthen_unot_uite_p_
 law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dor_uelim(bool a, bool b)
     proves (((a || b) == (!((!a) && (!b)))));
 
+law math_Bool_implb_orb_distrib_r(bool b1, bool b2, bool b3)
+    proves ((((!b1) || (b2 || b3)) == (((!b1) || b2) || ((!b1) || b3))));
+
+law math_Bool_le_of_lt(bool x, bool y)
+    expects ((x < y))
+    proves ((x <= y));
+
+law math_Bool_lt_asymm(bool x, bool y)
+    expects ((x < y))
+    proves ((!(y < x)));
+
 law math_Bool_lt_iff_le_not_le(bool x, bool y)
     proves ((((x < y) -> ((x <= y) && (!(y <= x)))) && (((x <= y) && (!(y <= x))) -> (x < y))));
 
+law math_Bool_lt_of_le_of_lt(bool x, bool y, bool z)
+    expects ((x <= y) && (y < z))
+    proves ((x < z));
+
+law math_Bool_lt_of_lt_of_le(bool x, bool y, bool z)
+    expects ((x < y) && (y <= z))
+    proves ((x < z));
+
+law math_Bool_ne_of_lt(bool x, bool y)
+    expects ((x < y))
+    proves ((!(x == y)));
+
+law math_Bool_or_inl(bool a, bool b)
+    expects ((a == true))
+    proves (((a || b) == true));
+
 law math_Bool_or_self_left(bool a, bool b)
     proves (((a || (a || b)) == (a || b)));
+
+law math_Bool_xorb_eq(bool b, bool x1)
+    expects (((b != x1) == false))
+    proves ((b == x1));
 
 law math_GenericBool_bihimp_def(bool a, bool b)
     proves (((a == b) == (((!b) || a) && ((!a) || b))));

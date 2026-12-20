@@ -1,7 +1,7 @@
 # Rebuild the comparison view which existed when the earlier release
 # was selected. The recovery manifest lists exact short IDs, not prefixes.
 BEGIN { FS=OFS="\t" }
-FILENAME==ARGV[1] {
+FILENAME!=ARGV[ARGC-1] {
     if (NF!=4 || $2 in added) exit 2
     added[$2]
     next
