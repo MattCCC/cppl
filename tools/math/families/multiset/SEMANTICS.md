@@ -30,7 +30,12 @@ Commutative associative folds specialize the operation to
 folds specialize the action to adding an integer weight for the element.
 The accumulator is the initial value plus the sum of those increments.
 The Lean checks prove the class laws and the resulting fold formula
-independently of the chosen representative. No order-dependent list
+independently of the chosen representative. Swapping the arguments
+requires the opposite commutativity instance of the same operation.
+The monoid fold checks the operation, its neutral element and both
+superclass paths for associativity and commutativity. Extrema of lists
+use natural-valued histograms, including for the dual order.
+No order-dependent list
 extraction or general noncommutative operation is inferred.
 
 Bounded integer intervals use the exact open or closed endpoint tests.
