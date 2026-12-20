@@ -676,3 +676,52 @@ refuse 'scalar application result mismatch' <<'CPP'
 law original(Q a,Q b) expects(a==b) proves(a==b);
 law bad(Q a,Q b) expects(a==b) proves(a==b) { exact original(b,a); }
 CPP
+
+# SCHEMA-027, SCHEMA-028, SCHEMA-037, SCHEMA-038.
+cat > models.cpp <<'CPP'
+law natCut(@N a) proves(natSub(a,a)==@N(0));
+law reuse(@N b) proves(natSub(b,b)==@N(0)) { exact natCut; }
+law natZero(@N a) proves(natDiv(a,@N(0))==@N(0) && natMod(a,@N(0))==a);
+law intZero(@Z a) proves(euclidDiv(a,@Z(0))==@Z(0) && euclidMod(a,@Z(0))==a &&
+    truncDiv(a,@Z(0))==@Z(0) && truncMod(a,@Z(0))==a);
+law nonnegative(@N n) proves(toInt(n)>=@Z(0));
+law decision(@N n) proves(holds(decide(n>=@N(0))));
+law decisionChoice(@Z n) proves((holds(decide(true))?n:@Z(9))==n);
+law naturalPair(@N z) proves(natDiv(@N(7),@N(3))==@N(2) && natMod(@N(7),@N(3))==@N(1));
+law signs0(@Z z) proves(euclidDiv(@Z(7),@Z(3))==@Z(2) && euclidMod(@Z(7),@Z(3))==@Z(1) &&
+    truncDiv(@Z(7),@Z(3))==@Z(2) && truncMod(@Z(7),@Z(3))==@Z(1));
+law signs1(@Z z) proves(euclidDiv(@Z(7),-@Z(3))==-@Z(2) && euclidMod(@Z(7),-@Z(3))==@Z(1) &&
+    truncDiv(@Z(7),-@Z(3))==-@Z(2) && truncMod(@Z(7),-@Z(3))==@Z(1));
+law signs2(@Z z) proves(euclidDiv(-@Z(7),@Z(3))==-@Z(3) && euclidMod(-@Z(7),@Z(3))==@Z(2) &&
+    truncDiv(-@Z(7),@Z(3))==-@Z(2) && truncMod(-@Z(7),@Z(3))==-@Z(1));
+law signs3(@Z z) proves(euclidDiv(-@Z(7),-@Z(3))==@Z(3) && euclidMod(-@Z(7),-@Z(3))==@Z(2) &&
+    truncDiv(-@Z(7),-@Z(3))==@Z(2) && truncMod(-@Z(7),-@Z(3))==-@Z(1));
+law signs4(@Z z) proves(euclidDiv(-@Z(6),-@Z(3))==@Z(2) && euclidMod(-@Z(6),-@Z(3))==@Z(0) &&
+    truncDiv(-@Z(6),-@Z(3))==@Z(2) && truncMod(-@Z(6),-@Z(3))==@Z(0));
+law signs5(@Z z) proves(euclidDiv(@Z(0),@Z(0))==@Z(0) && euclidMod(@Z(0),@Z(0))==@Z(0) &&
+    truncDiv(@Z(0),@Z(0))==@Z(0) && truncMod(@Z(0),@Z(0))==@Z(0));
+CPP
+"$cppl" -std=c++20 -fsyntax-only models.cpp --cppl-emit-evidence=models.ev
+"$recheck" models.ev > models.log
+grep -Fq '14 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 14 obligations' models.log
+test "$(grep -c '^PROVEN obligation typed:scalar:' models.log)" = 14
+test "$(grep -c '(specialize ' models.ev)" = 1
+grep -Fq '(euclidMod 0' models.ev
+sed 's/(euclidDiv 0/(euclidMod 0/' models.ev > wrong-model.ev
+if cmp -s models.ev wrong-model.ev || "$recheck" wrong-model.ev > wrong-model.log 2>&1; then exit 1; fi
+grep -Fq 'scalar Law goal, proof or identity mismatch' wrong-model.log
+refuse 'wrong model operand type' <<'CPP'
+law bad(@N n) proves(truncDiv(n,n)==n);
+CPP
+refuse 'expected a Boolean value' <<'CPP'
+law bad(@N n) proves(holds(n));
+CPP
+refuse 'expected natural' <<'CPP'
+law bad(@Z z) proves(toInt(z)==z);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law bad(@Z n) proves(euclidDiv(-@Z(6),@Z(3))==-@Z(3));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law bad(@N n) proves(natMod(n,@N(0))==@N(0));
+CPP
