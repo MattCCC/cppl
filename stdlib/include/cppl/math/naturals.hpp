@@ -287,6 +287,10 @@ law math_Nat_ext_Nat_dSimproc_dadd_ule_uadd_ule(@N a, @N c, @N b, @N d)
     expects ((b <= d))
     proves (((((a + b) <= (c + d)) -> (a <= (c + ((d < b) ? @N(0) : (d - b))))) && ((a <= (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) <= (c + d)))));
 
+law math_Nat_ext_Stdlib_dArith_dArith_ubase_dmult_uS_ult_ucompat_ul_ustt(@N n, @N m, @N p)
+    expects ((m < p))
+    proves ((((n + 1) * m) < ((n + 1) * p)));
+
 law math_Nat_le_0_r(@N n)
     proves ((((n <= 0) -> (n == 0)) && ((n == 0) -> (n <= 0))));
 

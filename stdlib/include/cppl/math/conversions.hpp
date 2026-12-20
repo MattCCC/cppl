@@ -127,6 +127,10 @@ law math_Z_ext_Int_dtoNat_usub_p_p(@Z a, @Z b)
 law math_Z_ext_Lean_dOmega_dInt_dnatAbs_udichotomy(@Z a)
     proves ((((0 <= a) && (@Z(@N((a < 0) ? (0 - a) : a)) == a)) || ((a < 0) && (@Z(@N((a < 0) ? (0 - a) : a)) == (0 - a)))));
 
+law math_Z_ext_Stdlib_dZArith_dZabs_dZabs_unat_ule(@Z n, @Z m)
+    expects (((0 <= n) && (n <= m)))
+    proves ((@N((n < 0) ? (0 - n) : n) <= @N((m < 0) ? (0 - m) : m)));
+
 law math_Z_le_bmod(@Z x, @N m)
     expects ((0 < m))
     proves (((0 - ((2 == 0) ? @Z(0) : (((@Z(m) % 2) < 0) ? ((2 < 0) ? ((@Z(m) / 2) + 1) : ((@Z(m) / 2) - 1)) : (@Z(m) / 2)))) <= ((@Z(m) == 0) ? x : (((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) < ((@Z(m) + 1) / 2)) ? (((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) : ((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) - @Z(m))))));

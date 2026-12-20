@@ -183,6 +183,17 @@ grep -q 'bound-proof' pred-proof.err
 grep -F 'math_Z_fdiv_eq_ediv_of_dvd(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 bash "$here/list-tests/check.sh"
 bash "$here/decoder-tests/check.sh"
+# A namespace alone cannot establish the domain. Reject a lookalike
+# inductive and retain the established route for primary modules.
+awk -F '\t' -f "$here/direct.awk" -f - /dev/null <<'AWK'
+BEGIN {
+    name="Stdlib.ZArith.Zabs.Zabs_nat_le"
+    ty="p:n i:Corelib.Numbers.BinNums.Z:0 x"
+    if(directStdlib(name,ty)!="Z.ext_Stdlib_dZArith_dZabs_dZabs_unat_ule")exit 1
+    if(directStdlib("Stdlib.ZArith.BinInt.Z.add",ty)!="")exit 1
+    if(directStdlib(name,"p:n i:Corelib.Numbers.BinNums.Z:1 x")!="")exit 1
+}
+AWK
 grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 grep -F 'math_Z_emod_lt_of_pos(' laws | grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))'
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$6="-"; print; exit}' "$here/library.ir" > missing.ir

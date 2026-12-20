@@ -69,7 +69,7 @@ awk -F '\t' '
         }
         if ($3~/^(Nat|Int|Bool|Stdlib\.Bool\.Bool|Stdlib\.Arith\.PeanoNat\.Nat|Stdlib\.ZArith\.Znat\.(Z2Nat|Zabs2Nat|Nat2Z)|Stdlib\.ZArith\.BinInt\.Z|mathcomp\.boot\.ssrnat)\.[a-zA-Z0-9_]+$/)
             print $0 > (source ".ir")
-        else if(source=="lean" && $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /)
+        else if((source=="lean" && $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /) || source=="stdlib")
             print $0 > "scalars.d1"
         else print source, $3, "namespace" > "other"
     }
