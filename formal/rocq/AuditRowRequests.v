@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRowRequests.
+Print Assumptions NativeKernelRowRequests.housed_row_request.
+Print Assumptions NativeKernelRowRequests.row_request_children.
+Print Assumptions NativeKernelRowRequests.row_requests_exact.
+Print Assumptions NativeKernelRowRequests.built_requests.
+Print Assumptions NativeKernelRowRequests.no_child_requests.
