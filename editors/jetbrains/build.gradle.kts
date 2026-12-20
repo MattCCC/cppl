@@ -26,7 +26,10 @@ tasks {
     // src/main/bundle, and the grammar from editors/shared, the one definition
     // of C++L coloring, rather than a copy kept here.
     prepareSandbox {
-        from("src/main/bundle") {
+        from("../../LICENSE.md", "../../NOTICE.md") {
+            into(intellij.pluginName.get())
+        }
+        from("src/main/bundle/package.json") {
             into("${intellij.pluginName.get()}/bundles/cppl")
         }
         from("../shared/cppl.tmLanguage.json") {
