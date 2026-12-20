@@ -20,6 +20,80 @@ grep -Fq ' -> (contains(s2, item)))' set.out
 grep -Fxq 'Set.other type-or-instance' set.err
 [[ $(wc -l < set.out) == 1 ]]
 
+# Pass the actual nonmembership or disjointness proof to constructors.
+# Mutations retain the number of binders and change the observed operand.
+awk '
+function ty(i){return "a:1 c:" fam "@[u] v:" i " "}
+function member(i){return "a:5 c:Membership.mem@[u%2C%20u] v:" i " " ty(i) "a:1 c:" fam ".instMembership@[u] v:" i " "}
+function emit(id,tree){print "D1","lean",fam "." id,"Test",tree,"-","-"}
+BEGIN {
+    OFS="\t"
+    fam="Finset"
+    base="h:A u:u+1 p:s " ty(0)
+    ph=base "p:x v:1 p:y v:2 p:h a:1 c:Not " member(3) "v:2 v:1 "
+    cons=member(4) "a:4 c:Finset.cons@[u] v:4 "
+    emit("cons_ok",ph cons "v:2 v:3 v:0 v:2")
+    emit("other_key",ph cons "v:1 v:3 v:0 v:1")
+    emit("not_proof",ph cons "v:2 v:3 v:1 v:2")
+    pair=base "p:t " ty(1) "p:h a:5 c:Disjoint@[u] " ty(2) "a:1 c:Finset.partialOrder@[u] v:2 a:1 c:Finset.instOrderBot@[u] v:2 v:1 v:0 "
+    subSet="a:4 c:HasSubset.Subset@[u] " ty(3) "a:1 c:Finset.instHasSubset@[u] v:3 v:2 a:4 c:Finset.disjUnion@[u] v:3 "
+    emit("union_ok",pair subSet "v:2 v:1 v:0")
+    emit("wrong_pair",pair subSet "v:2 v:2 v:0")
+    late=base "j:d a:1 c:DecidableEq@[u+1] v:1 a:3 c:Eq@[u+1] " ty(2) "a:4 c:Union.union@[u] " ty(2) "a:2 c:Finset.instUnion@[u] v:2 "
+    emit("late",late "v:0 v:1 v:1 v:1")
+    emit("wrong_dec",late "v:1 v:1 v:1 v:1")
+    fam="Set"
+    base="h:A u:u+1 p:s " ty(0)
+    ex=base "p:h a:2 c:Set.Nonempty@[u] v:1 v:0 a:2 c:Exists@[u+1] v:2 l:x "
+    emit("witness",ex "v:2 " member(3) "v:2 v:0")
+    emit("wrong_lambda",ex "v:1 " member(3) "v:2 v:0")
+    emit("choice",base "p:t " ty(1) "a:3 c:Eq@[u+1] " ty(2) "a:4 c:Set.ite@[u] v:2 v:1 v:0 v:0 v:0")
+    emit("distinct",base "a:2 c:Iff a:2 c:Set.Nontrivial@[u] v:1 v:0 a:1 c:Not a:2 c:Set.Subsingleton@[u] v:1 v:0")
+}' > scoped.ir
+awk -v rejected=scoped.err -f "$here/finset.awk" scoped.ir > scoped.out
+[[ $(wc -l < scoped.out) == 6 && $(wc -l < scoped.err) == 5 ]]
+for name in other_key not_proof wrong_pair; do
+    grep -Fxq "Finset.$name proof" scoped.err
+done
+grep -Fxq 'Finset.wrong_dec type-or-instance' scoped.err
+grep -Fxq 'Set.wrong_lambda type-or-instance' scoped.err
+grep -Fq 'expects ((!contains(s2, e3))) proves (((e3 == e3) || contains(s2, e3)))' scoped.out
+grep -Fq '(exists (@Z e4) { contains(s2, e4) })' scoped.out
+grep -Fq '((contains(s3, item) && contains(s2, item)) || (contains(s3, item) && (!contains(s2, item))))' scoped.out
+grep -Fq '(exists (@Z i) { (exists (@Z j)' scoped.out
+grep -Fq '(forall (@Z i) { (forall (@Z j)' scoped.out
+
+awk '
+function projection(name){return "a:2 c:" name level " " ty}
+BEGIN {
+    OFS="\t"
+    level="@[u]"
+    ty="a:1 c:Finset@[u] v:2 "
+    base="h:A u:u+1 p:s a:1 c:Finset@[u] v:0 j:d a:1 c:DecidableEq@[u+1] v:1 "
+    sym="a:5 c:symmDiff@[u] " ty projection("SemilatticeSup.toMax") projection("Lattice.toSemilatticeSup")
+    sym=sym "a:2 c:Finset.instLattice@[u] v:2 v:0 a:2 c:Finset.instSDiff@[u] v:2 v:0 v:1 v:1 "
+    empty="a:2 c:EmptyCollection.emptyCollection@[u] " ty "a:1 c:Finset.instEmptyCollection@[u] v:2"
+    tree=base "a:3 c:Eq@[u+1] " ty sym empty
+    print "D1","lean","Finset.cancel","Test",tree,"-","-"
+    sub(/instSDiff/,"instUnion",tree)
+    print "D1","lean","Finset.wrong_diff","Test",tree,"-","-"
+    level="@[0]"
+    ty="a:1 c:Set@[0] c:Int "
+    hn="a:3 c:HNot.hnot@[0] " ty projection("BiheytingAlgebra.toHNot")
+    hn=hn projection("CompletelyDistribLattice.toBiheytingAlgebra") projection("CompleteAtomicBooleanAlgebra.toCompletelyDistribLattice")
+    hn=hn "a:1 c:Set.instCompleteAtomicBooleanAlgebra@[0] c:Int "
+    tree="p:s " ty "a:3 c:Eq@[1] " ty hn hn "v:0 v:0"
+    print "D1","lean","GenericSet.double","Test",tree,"-","double"
+    sub(/toHNot/,"toHImp",tree)
+    print "D1","lean","GenericSet.other","Test",tree,"-","other"
+}' > algebra.ir
+awk -v rejected=algebra.err -f "$here/finset.awk" algebra.ir > algebra.out
+[[ $(wc -l < algebra.out) == 2 && $(wc -l < algebra.err) == 2 ]]
+grep -Fq '(contains(s2, item) != contains(s2, item))' algebra.out
+grep -Fq '(!(!contains(s1, item)))' algebra.out
+grep -Fxq 'Finset.wrong_diff type-or-instance' algebra.err
+grep -Fxq 'GenericSet.other type-or-instance' algebra.err
+
 awk 'BEGIN {
     OFS="\t"
     n="a:1 c:Nat.succ v:0 "
