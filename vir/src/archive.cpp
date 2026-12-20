@@ -12,6 +12,7 @@
 #include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <charconv>
@@ -34,6 +35,11 @@ namespace cppl::vir {
 namespace {
 
 constexpr std::string_view magic = "cppl-vir-archive-1 ";
+constexpr std::string_view memory_magic = "cppl-vir-archive-2 memory ";
+
+bool has_requests(const Module& module) {
+    return std::ranges::any_of(module.functions, [](const auto& function) { return !function.memory_uses.empty(); });
+}
 constexpr std::size_t trailer = 65; // lowercase SHA-256 and LF
 constexpr std::string_view hex = "0123456789abcdef";
 constexpr std::size_t max_elements = 65536;
@@ -157,6 +163,7 @@ template <class Stream> class Codec {
     std::size_t remaining_ = max_storage;
     std::size_t depth_ = 0;
     Stream& stream_;
+    bool with_requests_;
 
     // All recursive paths cross one of these four records. Count them
     // before visiting children, including proof arms and bound indices.
@@ -215,7 +222,7 @@ template <class Stream> class Codec {
     }
 
   public:
-    explicit Codec(Stream& stream) : stream_(stream) {}
+    Codec(Stream& stream, bool with_requests) : stream_(stream), with_requests_(with_requests) {}
 
     template <class T> void operator()(T& value) {
         using U = std::remove_const_t<T>;
@@ -240,6 +247,11 @@ template <class Stream> class Codec {
                 stream_.number(byte);
         } else if constexpr (std::is_same_v<U, source::RefinementIndex>) {
             refinement_index(value);
+        } else if constexpr (std::is_same_v<U, std::vector<MemoryUse>>) {
+            if (with_requests_)
+                sequence(value);
+            else
+                require(value.empty(), "archive version 1 cannot carry memory requests");
         } else if constexpr (is_container<U, std::vector>) {
             sequence(value);
         } else if constexpr (is_container<U, std::optional>) {
@@ -276,10 +288,9 @@ void validate(const Module& module) {
 
 std::expected<Archive, std::string> serialize(const Module& module) {
     try {
-        for (const auto& function : module.functions)
-            require(function.memory_uses.empty(), "VIR archive v1 cannot preserve trusted memory uses");
-        Writer writer;
-        Codec codec(writer);
+        const bool memory = has_requests(module);
+        Writer writer{std::string(memory ? memory_magic : magic)};
+        Codec codec(writer, memory);
         codec(module);
         validate(module);
         const auto digest = source::hash_bytes(writer.bytes);
@@ -295,16 +306,19 @@ std::expected<Archive, std::string> serialize(const Module& module) {
 
 std::expected<Module, std::string> deserialize(std::string_view archive) {
     try {
-        require(archive.size() <= kMaxArchiveBytes && archive.size() >= magic.size() + trailer &&
-                    archive.starts_with(magic) && archive.ends_with('\n'),
+        const bool memory = archive.starts_with(memory_magic);
+        const auto header = memory ? memory_magic : magic;
+        require(archive.size() <= kMaxArchiveBytes && archive.size() >= header.size() + trailer &&
+                    archive.starts_with(header) && archive.ends_with('\n'),
                 "invalid VIR archive version, size or framing");
         const auto payload = archive.substr(0, archive.size() - trailer);
         require(source::hash_bytes(payload).to_hex() == archive.substr(payload.size(), 64),
                 "VIR archive digest mismatch");
-        Reader reader{payload.substr(magic.size())};
+        Reader reader{payload.substr(header.size())};
         Module module;
-        Codec codec(reader);
+        Codec codec(reader, memory);
         codec(module);
+        require(has_requests(module) == memory, "noncanonical VIR archive version");
         require(reader.input.empty(), "trailing VIR archive data");
         validate(module);
         return module;

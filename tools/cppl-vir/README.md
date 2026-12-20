@@ -492,6 +492,11 @@ Inspection grants no authority to any embedded assumption or symbol.
 
 Archive version 1 starts with the ASCII bytes `cppl-vir-archive-1` and a
 space, followed by the fields in [schema order](../../vir/src/archive_fields.hpp).
+Modules with explicit trusted memory requests use version 2, starting with
+`cppl-vir-archive-2 memory` and a space. Each function includes its ordered
+requests before its source range. A request records the capability and
+the argument parameter indices. Version 1 omits that vector. A version 2
+archive without a request is noncanonical.
 Integers are canonical decimal tokens with one trailing ASCII space.
 Booleans are 0 or 1. Strings are byte counts followed by exactly two
 lowercase hexadecimal digits per byte. Vectors are counts followed by

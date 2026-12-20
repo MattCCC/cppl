@@ -5,6 +5,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 
 #include <algorithm>
@@ -173,9 +174,13 @@ class Check {
             for (const auto& use : function.memory_uses) {
                 const auto& grant = use.requested;
                 if (!function.contract || !function.returned_value || function.definition ||
-                    function.defined_elsewhere || grant.origin != CapabilityOrigin::TrustedLaw ||
-                    grant.trusted_law.empty() || grant.nullable || grant.place.root.id >= function.parameters.size() ||
-                    grant.extent.size() > 1 || !expressions(grant.extent) ||
+                    function.defined_elsewhere || function.purity == Purity::Pure || use.arguments.empty() ||
+                    grant.place.root.kind != PlaceRoot::Kind::Parameter || !grant.place.path.empty() ||
+                    grant.place.root.version != 0 || !grant.location.is_valid() ||
+                    (grant.kind != CapabilityKind::Readable && grant.kind != CapabilityKind::Writable) ||
+                    grant.origin != CapabilityOrigin::TrustedLaw || grant.trusted_law.empty() || grant.nullable ||
+                    grant.place.root.id >= function.parameters.size() || grant.extent.size() > 1 ||
+                    !expressions(grant.extent) ||
                     std::ranges::any_of(use.arguments, [&](auto index) { return index >= function.parameters.size(); }))
                     return error("invalid trusted memory request");
             }

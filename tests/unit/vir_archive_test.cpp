@@ -245,6 +245,30 @@ CPPL_TEST(vir_archive_covers_nested_proof_steps_and_reference_kinds) {
     CPPL_CHECK_EQ(std::get<v::InductionStep>(steps.at(8).node).predecessor, "k");
 }
 
+// SPEC: TRUSTED-010. Structural inspection does not authorize the request.
+CPPL_TEST(vir_archive_preserves_memory_request_binding_and_order) {
+    auto module = specimen();
+    auto& fn = module.functions.front();
+    fn.definition.reset();
+    fn.purity = v::Purity::Unknown;
+    v::Capability grant;
+    grant.origin = v::CapabilityOrigin::TrustedLaw;
+    grant.trusted_law = "permission";
+    grant.place.root = {v::PlaceRoot::Kind::Parameter, 0, 0};
+    grant.location = {"input.cpp", 8, 5};
+    fn.memory_uses.push_back({grant, {0}});
+    const auto first = encode(module);
+    CPPL_CHECK(first.bytes.starts_with("cppl-vir-archive-2 memory "));
+    const auto restored = round_trip(module);
+    CPPL_CHECK_EQ(restored.functions.front().memory_uses.at(0).requested, grant);
+    CPPL_CHECK_EQ(restored.functions.front().memory_uses.at(0).arguments.at(0), 0U);
+    fn.memory_uses.front().requested.kind = v::CapabilityKind::Writable;
+    CPPL_CHECK(encode(module).bytes != first.bytes);
+    fn.memory_uses.front().arguments.front() = 1;
+    CPPL_CHECK(!v::serialize(module));
+    CPPL_CHECK(!v::deserialize(frame("cppl-vir-archive-2 memory 0 0 0 0 0 ")));
+}
+
 CPPL_TEST(vir_archive_rejects_malformed_and_rehashed_input) {
     const std::string prefix = "cppl-vir-archive-1 ";
     const auto bytes = encode({}).bytes;

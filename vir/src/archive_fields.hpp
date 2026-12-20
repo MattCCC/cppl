@@ -16,7 +16,7 @@
 
 namespace cppl::vir::archive_detail {
 
-// The archive-1 schema. An alternative's position is its tag. Refuse a
+// Archive schemas 1 and 2. An alternative's position is its tag. Refuse a
 // changed variant at compile time, including reordering of existing tags.
 static_assert(std::is_same_v<decltype(Type::node),
                              std::variant<IntType, BoolType, PropositionType, ValueType, VoidType, FloatType>>);
@@ -146,12 +146,14 @@ template <class T, class Visitor> void visit_fields(T& x, Visitor& visitor) {
         fields(x.name, x.type, x.passing);
     else if constexpr (std::is_same_v<U, Contract>)
         fields(x.preconditions, x.capabilities, x.postcondition, x.range, x.measures, x.measure_range);
+    else if constexpr (std::is_same_v<U, MemoryUse>)
+        fields(x.requested, x.arguments);
     else if constexpr (std::is_same_v<U, Function::Dispatch>)
         fields(x.abstract, x.overridden, x.receiver, x.receiver_maps);
     else if constexpr (std::is_same_v<U, Function>)
         fields(x.id, x.symbol, x.qualified_name, x.parameters, x.result, x.purity, x.contract, x.redeclared_contracts,
                x.returned_value, x.definition, x.dispatch, x.constructed, x.object_premises, x.defined_elsewhere,
-               x.external_linkage, x.linkage_name, x.interface_type, x.library_models, x.range);
+               x.external_linkage, x.linkage_name, x.interface_type, x.library_models, x.memory_uses, x.range);
     else if constexpr (std::is_same_v<U, Law>)
         fields(x.id, x.name, x.parameters, x.proposition, x.premise, x.range, x.proposition_range, x.premise_range,
                x.trusted, x.dependent_parameters);
