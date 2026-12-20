@@ -35,6 +35,8 @@ function instanceBinder(   k,f){
 }
 function bin(a,s,b){
     if(length(a)+length(b)>820)return fail("size")
+    # Keep an implication to a call distinct from C++ member access.
+    if(s=="->" && b~/^contains\(/)b="(" b ")"
     return "(" a " " s " " b ")"
 }
 function cond(a,b,c){
@@ -56,20 +58,37 @@ function localValue(type,definition,    i,name){
     defs[locals]=definition;sorts[locals]=type
     return name
 }
-function firstIndex(a,v,    range,earlier,found){
+function testAt(a,v,i,operation,   x){
+    x=get(a,i)
+    if(operation=="predicate")return "contains(" v ", " x ")"
+    if(operation=="until")return "(!contains(" v ", " x "))"
+    return bin(x,"==",v)
+}
+function firstIndex(a,v,operation,    range,earlier,found){
     range=bin("RESULT","<=",len[a])
-    earlier=bin(bin("j","<","RESULT"),"->",bin(get(a,"j"),"!=",v))
-    found=bin(bin("RESULT","<",len[a]),"->",bin(get(a,"RESULT"),"==",v))
+    earlier=operation?"(!" testAt(a,v,"j",operation) ")":bin(get(a,"j"),"!=",v)
+    earlier=bin(bin("j","<","RESULT"),"->",earlier)
+    found=bin(bin("RESULT","<",len[a]),"->",testAt(a,v,"RESULT",operation))
     return localValue("@N",bin(range,"&&",bin(found,"&&","(forall (@N j) { " earlier " })")))
 }
-function countOf(a,v,   sizes,initial,step,counts){
+function prefixCounts(a,v,operation,   sizes,initial,step){
     sizes=bin("size(RESULT)","==",plus(len[a],"@N(1)"))
     initial=bin("at(RESULT, @N(0))","==","@N(0)")
-    step=cond(bin(get(a,"j"),"==",v),"@N(1)","@N(0)")
+    step=cond(testAt(a,v,"j",operation),"@N(1)","@N(0)")
     step=bin("at(RESULT, (j + @N(1)))","==",plus("at(RESULT, j)",step))
     step=bin(bin("j","<",len[a]),"->",step)
-    counts=localValue("@Seq<@N>",bin(sizes,"&&",bin(initial,"&&","(forall (@N j) { " step " })")))
-    return "at(" counts ", " len[a] ")"
+    return localValue("@Seq<@N>",bin(sizes,"&&",bin(initial,"&&","(forall (@N j) { " step " })")))
+}
+# The rank of a retained element is the number of earlier matches.
+# The rank increases by exactly one on each match, so all result
+# positions are determined, including the empty result.
+function filtered(a,p,   ranks,size,point,result){
+    ranks=prefixCounts(a,p,"predicate")
+    size=bin("size(RESULT)","==","at(" ranks ", " len[a] ")")
+    point=bin("at(RESULT, at(" ranks ", j))","==",get(a,"j"))
+    point=bin(bin(bin("j","<",len[a]),"&&",testAt(a,p,"j","predicate")),"->",point)
+    result=localValue("@Seq<@Z>",bin(size,"&&","(forall (@N j) { " point " })"))
+    return make("size(" result ")","at(" result ", INDEX)")
 }
 function nat(d,    a,b,f,k,n){
     if(d>22 || bad)return fail("depth")
@@ -88,7 +107,13 @@ function nat(d,    a,b,f,k,n){
     if(k=="a:4" && (f=="c:List.idxOf" lo || f=="c:List.count" lo)){
         carrier();equalityInstance()
         b=element(d+1);a=seq(d+1)
-        return f=="c:List.idxOf" lo?firstIndex(a,b):countOf(a,b)
+        if(f=="c:List.idxOf" lo)return firstIndex(a,b)
+        return "at(" prefixCounts(a,b) ", " len[a] ")"
+    }
+    if(k=="a:3" && (f=="c:List.findIdx" lo || f=="c:List.countP" lo)){
+        carrier();b=value("q");a=seq(d+1)
+        if(f=="c:List.findIdx" lo)return firstIndex(a,b,"predicate")
+        return "at(" prefixCounts(a,b,"predicate") ", " len[a] ")"
     }
     if(k=="a:4" && f=="c:Min.min@[0]"){
         need("c:Nat");need("c:instMinNat")
@@ -130,6 +155,9 @@ function append(a,b,   i){
 function rotate(a,i){
     if(len[a]=="@N(0)")return a
     return make(len[a],get(a,remainder(plus("INDEX",i),len[a])))
+}
+function reversed(a){
+    return make(len[a],get(a,bin(bin(len[a],"-","1"),"-","INDEX")))
 }
 function getInstance(){
     listtype();need("c:Nat");carrier()
@@ -202,7 +230,7 @@ function seq(d,   k,f,a,b,v,l,i){
     }
     if((k=="a:2" && f=="c:List.reverse" lo) || (k=="a:3" && f=="c:List.reverseAux" lo)){
         a=seq(d+1)
-        b=make(len[a],get(a,bin(bin(len[a],"-","1"),"-","INDEX")))
+        b=reversed(a)
         return k=="a:2"?b:append(b,seq(d+1))
     }
     if(k=="a:3" && f=="c:List.replicate" lo){
@@ -215,12 +243,31 @@ function seq(d,   k,f,a,b,v,l,i){
     }
     # INDEX is below the result length. Off the end, set and eraseIdx
     # leave the list alone. insertIdx also accepts the end itself.
-    if((k=="a:3" && f=="c:List.eraseIdx" lo) || (k=="a:4" && f=="c:List.erase" lo)){
-        if(k=="a:4")equalityInstance()
-        a=seq(d+1)
-        i=k=="a:4"?firstIndex(a,element(d+1)):nat(d+1)
+    if((k=="a:3" && (f=="c:List.eraseIdx" lo || f=="c:List.eraseP" lo)) ||
+       (k=="a:4" && f=="c:List.erase" lo)){
+        if(f=="c:List.eraseP" lo){
+            v=value("q");a=seq(d+1);i=firstIndex(a,v,"predicate")
+        }else{
+            if(k=="a:4")equalityInstance()
+            a=seq(d+1)
+            i=k=="a:4"?firstIndex(a,element(d+1)):nat(d+1)
+        }
         l=cond(bin(i,"<",len[a]),bin(len[a],"-","@N(1)"),len[a])
         return make(l,get(a,cond(bin("INDEX","<",i),"INDEX",plus("INDEX","@N(1)"))))
+    }
+    if(k=="a:3" && f=="c:List.filter" lo){
+        v=value("q");a=seq(d+1)
+        return filtered(a,v)
+    }
+    if(k=="a:3" && (f=="c:List.takeWhile" lo || f=="c:List.dropWhile" lo ||
+                    f=="c:List.rtakeWhile" lo || f=="c:List.rdropWhile" lo)){
+        v=value("q");a=seq(d+1)
+        l=f=="c:List.rtakeWhile" lo || f=="c:List.rdropWhile" lo
+        if(l)a=reversed(a)
+        i=firstIndex(a,v,"until")
+        if(f=="c:List.takeWhile" lo || f=="c:List.rtakeWhile" lo)b=make(i,body[a])
+        else b=make(minus(len[a],i),get(a,plus(i,"INDEX")))
+        return l?reversed(b):b
     }
     if(k=="a:5" && f=="c:List.replace" lo){
         equalityInstance();a=seq(d+1);i=firstIndex(a,element(d+1));v=element(d+1)
@@ -308,6 +355,16 @@ function boolean(d,    k,f,a,b){
     k=t[pos++]
     if(k=="c:Bool.true" || k=="c:Bool.false")return substr(k,8)
     f=t[pos++]
+    if(k=="a:1" && f~/^v:/){
+        a=reference("q",f);b=element(d+1)
+        return "contains(" a ", " b ")"
+    }
+    if(k=="a:3" && (f=="c:List.all" lo || f=="c:List.any" lo)){
+        carrier();a=seq(d+1);b=value("q")
+        if(f=="c:List.all" lo)
+            return "(forall (@N j) { " bin(bin("j","<",len[a]),"->",testAt(a,b,"j","predicate")) " })"
+        return "(exists (@N j) { " bin(bin("j","<",len[a]),"&&",testAt(a,b,"j","predicate")) " })"
+    }
     if(k=="a:1" && f=="c:Bool.not")return "(!" boolean(d+1) ")"
     if(k=="a:2" && (f=="c:Bool.or" || f=="c:Bool.and")){
         a=boolean(d+1);b=boolean(d+1)
@@ -448,6 +505,14 @@ function decode(  hyp,k,a,goal){
             pos++;instanceBinder();continue
         }
         pos++
+        # A predicate is only observed at finitely many element values
+        # from the inputs. Its true set on those values is finite. Every
+        # such set extends to a predicate by returning false elsewhere.
+        if(!hyp && t[pos]~/^p:/ && t[pos+1]=="v:" (bound-1) && t[pos+2]=="c:Bool"){
+            pos+=3;role[++bound]="q"
+            args=args (args?", ":"") "@Set<@Z> q" bound
+            continue
+        }
         if(!hyp && t[pos]=="c:Nat"){pos++;k="n"}
         else if(!hyp && t[pos]=="v:" (bound-1)){carrier();k="e"}
         else if(!hyp && t[pos]=="a:1" && t[pos+1]=="c:List" lo){listtype();k="s"}
