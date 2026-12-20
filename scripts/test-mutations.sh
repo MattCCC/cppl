@@ -2436,6 +2436,7 @@ replay-capture-record-count	tools/formal/check-capture.sh	(( ${#current[@]} == $
 replay-capture-record-identity	tools/formal/check-capture.sh	[[ ${current[index]} == "${records[index]}" ]]	true	^formal_coq_closure_protocol$
 replay-capture-partition	tools/formal/check-capture.sh	index+=jobs	index+=jobs+1	^formal_coq_closure_protocol$
 replay-obligation	tools/formal/replay_driver.ml	try replay_execution_one admitted entry	try ReplayProven	^formal_coq_known_rules$
+replay-typed-dependency	tools/formal/replay_driver.ml	Stdlib.List.for_all2 typed_proven obligations results	Stdlib.List.for_all2 typed_proven obligations results || results <> []	^formal_coq_typed_laws$
 replay-definitions	tools/formal/replay_driver.ml	(bytes c) (list definition ds)	(bytes c) []	^formal_coq_known_rules$
 replay-kernel-version	tools/formal/replay_driver.ml	replay_execution_prepare (bytes k)	replay_execution_prepare replay_kernel_version	^formal_coq_wire_boundary$
 replay-literal	tools/formal/replay_limits.ml	check_magnitude width x;	();	^formal_coq_resource_limits$

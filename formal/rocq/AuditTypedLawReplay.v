@@ -1,5 +1,6 @@
 From CppL Require TypedLawReplay.
 Print Assumptions TypedLawReplay.structural_substitution.
+Print Assumptions TypedLawReplay.typed_checked.
 Print Assumptions TypedLawReplay.typed_replay_sound.
 Print Assumptions TypedLawReplay.binary_congruence.
 Print Assumptions TypedLawReplay.instantiate_checked.

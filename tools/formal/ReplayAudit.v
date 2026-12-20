@@ -1,4 +1,19 @@
 From CppL Require Import EvidenceReplay ReplayLimits ReplayNormalization ReplayExecution.
+From CppL Require TypedLawReplay KernelFuel Semantics Linear.
+
+Theorem typed_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e, TypedLawReplay.uniform p e = true ->
+    replay_execution_check C p e = true ->
+    Semantics.holds (Linear.m_carrier C M) (Linear.m_interp C M) nil p /\
+    TypedLawReplay.body atom p.
+Proof.
+  intros C M atom p e U R. split.
+  - exact (replay_execution_check_sound C M p e R).
+  - apply replay_execution_check_exact in R.
+    unfold KernelFuel.kernel_check_at_normal, KernelFuel.kernel_check_with_fuels in R.
+    eapply (TypedLawReplay.typed_checked atom C); eauto.
+Qed.
+Print Assumptions typed_execution_sound.
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.

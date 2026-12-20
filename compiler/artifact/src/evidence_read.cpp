@@ -92,7 +92,7 @@ std::optional<EvidenceDocument> Reader::document() {
     }
     if (*version == kTypedEvidenceVersion &&
         std::ranges::none_of(read.obligations, [](const auto& entry) { return !entry.schema.empty(); })) {
-        fail("evidence format version 2 requires typed Laws");
+        fail("evidence format version 2 is not version 1 required for documents without typed Laws");
         return std::nullopt;
     }
     if (!close() || !close()) {

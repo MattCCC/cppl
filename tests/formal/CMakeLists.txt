@@ -60,6 +60,14 @@ if(CPPL_BUILD_COQ_REPLAY)
         LABELS "formal;kernel;differential" TIMEOUT ${CPPL_TEST_TIMEOUT})
     set_tests_properties(formal_coq_evidence PROPERTIES PROCESSORS ${CPPL_TEST_JOBS}
         ENVIRONMENT "CPPL_TEST_JOBS=${CPPL_TEST_JOBS}")
+    add_test(NAME formal_coq_typed_laws
+        COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_typed_laws"
+                bash "${CMAKE_SOURCE_DIR}/tests/e2e/typed_laws.sh" $<TARGET_FILE:cppl>
+                "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_typed_laws"
+                "${CPPL_DEFAULT_CLANG}" "${CMAKE_CURRENT_SOURCE_DIR}/compare-evidence.sh")
+    set_tests_properties(formal_coq_typed_laws PROPERTIES
+        LABELS "formal;kernel;differential" TIMEOUT ${CPPL_TEST_TIMEOUT}
+        ENVIRONMENT "CPPL_NATIVE_RECHECK=$<TARGET_FILE:cppl-recheck>;CPPL_REPLAY_EMITTER=$<TARGET_FILE:cppl-coq-replay>;CPPL_REFERENCE_CHECKER=${CPPL_REPLAY_CHECKER}")
 endif()
 
 if(CPPL_BUILD_COQ_REPLAY)

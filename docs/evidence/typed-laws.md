@@ -25,7 +25,7 @@ not close a row. A dash means no independently verified result recorded.
 | D3 SCHEMA-068,069 | Structural reduction for pure congruence | Reduction::formula | typed_replay_sound | nested | injective | typed-law-polarity | more.ev | Legacy graphs open |
 | E1 SCHEMA-067 | Typed S-expression version 2 | evidence_read.cpp, evidence_write.cpp | canonical decoding | typed_replay_checks_the_telescope_and_the_actual_structural_proof | length and version | typed-law-missing | one.ev | Structural fragment |
 | E2 SCHEMA-067 | Rebuild the instantiated goal | validate_reductions | typed_replay_sound | binary_reordered | removed entry | typed-law-dependency | one.ev | Structural fragment |
-| E3 SCHEMA-068 | Uniform interpretation of the checked logical proof | TypedLawReplay.v | typed_replay_sound | accepted_identity | refused_refl | typed-law-structural | AuditTypedLawReplay | Partial |
+| E3 SCHEMA-068 | Uniform interpretation of the checked structural proof | TypedLawReplay.v, replay_driver.ml | typed_checked, typed_execution_sound | formal_coq_typed_laws | invalid hypothesis in a prerequisite | typed-law-structural, replay-typed-dependency | AuditTypedLawReplay, ReplayAudit | Structural fragment, native correspondence open |
 | E4 SCHEMA-008 | Erased proof-only declarations | pipeline.cpp | native execution | claims.cpp | stale.ev after refusal | typed-law-head | one.ev | Structural fragment |
 | D4 SCHEMA-067 | Reuse, including a changed dependency | tools/cppl-bench/typed-laws.sh | edge count | 1/100/1000 | stale identity | typed-law-identity | claims.ev | Measured |
 
