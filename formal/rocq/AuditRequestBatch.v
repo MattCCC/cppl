@@ -1,0 +1,11 @@
+From CppL Require NativeKernelRequestBatch.
+Print Assumptions NativeKernelRequestBatch.batch_exact.
+Print Assumptions NativeKernelRequestBatch.ready_at_store.
+Print Assumptions NativeKernelRequestBatch.batch_later.
+Print Assumptions NativeKernelRequestBatch.unique_batch.
+Print Assumptions NativeKernelRequestBatch.batch_app.
+Print Assumptions NativeKernelRequestBatch.batch_join.
+Print Assumptions NativeKernelRequestBatch.batch_count.
+Print Assumptions NativeKernelRequestBatch.invalid_batch.
+Print Assumptions NativeKernelRequestBatch.checked_batch_exact.
+Print Assumptions NativeKernelRequestBatch.repeated_batch.
