@@ -1,0 +1,7 @@
+From CppL Require NativeKernelArgumentStore.
+Print Assumptions NativeKernelArgumentStore.loaded_store.
+Print Assumptions NativeKernelArgumentStore.obtained_store.
+Print Assumptions NativeKernelArgumentStore.converted_store.
+Print Assumptions NativeKernelArgumentStore.after_bound.
+Print Assumptions NativeKernelArgumentStore.assign_other_root.
+Print Assumptions NativeKernelArgumentStore.after_disjoint.
