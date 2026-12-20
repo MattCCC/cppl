@@ -4,6 +4,11 @@ BEGIN {
     FS="\t"
     nat="i:Corelib.Init.Datatypes.nat:0"
     ztype="i:Corelib.Numbers.BinNums.Z:0"
+    numbers="Corelib.Numbers.BinNums."
+    posType="i:" numbers "positive:0"
+    binType="i:" numbers "N:0"
+    pn="Stdlib.PArith.BinPos.Pos."
+    bn="Stdlib.NArith.BinNat.N."
     core="Corelib.Init."
     mc="mathcomp.boot.ssrnat."
     rb="Stdlib.Bool.Bool."
@@ -16,6 +21,26 @@ BEGIN {
         binary["c:" zn f]="Z." f
         if (f!="le" && f!="lt") binary["c:" nn f]="Nat." f
     }
+    for (i in both) {
+        f=both[i]
+        binary["c:" bn f]="Nat." f
+        binary["c:" pn f]=(f=="sub"?"psub":"Nat." f)
+    }
+    unary["c:" pn "pred"]="ppred"
+    unary["c:" bn "pred"]="Nat.pred"
+    unary["c:" pn "succ"]=unary["c:" bn "succ"]="S"
+    unary["c:" bn "double"]="twice"
+    unary["c:" pn "pred_double"]="predDouble"
+    unary["c:" bn "div2"]="half"
+    unary["c:" pn "div2"]="positiveHalf"
+    unary["c:" pn "div2_up"]="ceilhalf"
+    unary["c:" bn "even"]="even"
+    unary["c:" bn "odd"]="odd"
+    unary["c:" bn "of_nat"]="identity"
+    unary["c:" bn "to_nat"]="identity"
+    unary["c:" pn "to_nat"]="identity"
+    binary["c:" bn "div"]="Nat.tdiv"
+    binary["c:" bn "modulo"]="Nat.tmod"
     binary["c:" nn "div"]="Nat.div"
     binary["c:" nn "modulo"]="Nat.modulo"
     binary["c:" zn "quot"]="Z.quot"
@@ -116,6 +141,17 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         if (idx<1 || !symbol[idx]) return reject("dependent-proof")
         return symbol[idx]
     }
+    if (id~/^(BN|Pos)\./) {
+        if(token=="k:" numbers "N:0:1")return "O"
+        if(token=="k:" numbers "positive:0:3")return "(S O)"
+        if(token=="a:1" && tokens[cursor]=="k:" numbers "N:0:2"){
+            cursor++;return expr(depth+1)
+        }
+        if(token=="a:1" && (tokens[cursor]=="k:" numbers "positive:0:1" || tokens[cursor]=="k:" numbers "positive:0:2")){
+            f=tokens[cursor++]; l=expr(depth+1)
+            return f=="k:" numbers "positive:0:1"?"(S (twice " l "))":"(twice " l ")"
+        }
+    }
     if (token=="k:Corelib.Init.Datatypes.nat:0:1") return "O"
     if (token=="k:Corelib.Numbers.BinNums.Z:0:1") return "Z0"
     if (token=="c:Bool.true" || token=="k:Corelib.Init.Datatypes.bool:0:1") return "true"
@@ -177,7 +213,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (arity==1 && f in unary) return "(" unary[f] " " expr(depth+1) ")"
     if (arity==3 && (f=="i:Corelib.Init.Logic.eq:0" || f=="c:Eq@[1]" || f=="c:Ne@[1]")) {
         ty=tokens[cursor++]
-        if (ty==nat || ty=="c:Nat") op="@eq nat"
+        if (ty==nat || ty=="c:Nat" || ty==posType || ty==binType) op="@eq nat"
         else if (ty==ztype || ty=="c:Int") op="@eq Z"
         else if (ty==booltype || ty=="c:Bool") op="@eq bool"
         else return reject("equality-type")
@@ -195,13 +231,16 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     boolean=domain==(lean?"c:Bool":booltype)
     z=domain==ztype || domain=="c:Int"
     if (boolean!=(id~/^Bool\./)) return reject("domain")
-    if (!boolean && domain!=(lean?(z?"c:Int":"c:Nat"):(z?ztype:nat))) return reject("domain")
+    if (id~/^BN\./ && domain!=binType) return reject("domain")
+    if (id~/^Pos\./ && domain!=posType) return reject("domain")
+    if (id!~/^(BN|Pos)\./ && !boolean && domain!=(lean?(z?"c:Int":"c:Nat"):(z?ztype:nat))) return reject("domain")
     type=boolean?"bool":(z?"Z":"nat")
     for (v in used) delete used[v]
     while (!error && tokens[cursor]~/^[phs]:/) {
         v=substr(tokens[cursor++],3)
         if (!hyp && (tokens[cursor]==domain || (!boolean && (tokens[cursor]==nat ||
             tokens[cursor]==ztype || tokens[cursor]=="c:Int" || tokens[cursor]=="c:Nat")))) {
+            if(id~/^(BN|Pos)\./ && tokens[cursor]!=domain) return reject("mixed-domain")
             ty=(tokens[cursor]==ztype || tokens[cursor]=="c:Int")?"Z":"nat"
             cursor++
             if (v!~/^[a-z][0-9]?$/ || used[v]++) {
@@ -225,7 +264,10 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     if ($1!="D1" || NF!=7 || ($2!="lean" && $2!="rocq")) exit 2
     lean=$2=="lean"
     id=$3
-    if (!lean && index(id,nn)==1) id="Nat." substr(id,length(nn)+1)
+    if (!lean && index(id,bn)==1) id="BN." substr(id,length(bn)+1)
+    else if (!lean && sub(/^Stdlib\.omega\.OmegaLemmas\./,"Omega.",id)) {}
+    else if (!lean && index(id,pn)==1) id="Pos." substr(id,length(pn)+1)
+    else if (!lean && index(id,nn)==1) id="Nat." substr(id,length(nn)+1)
     else if (!lean && index(id,zn)==1) id="Z." substr(id,length(zn)+1)
     else if (!lean && index(id,mc)==1) id="MC." substr(id,length(mc)+1)
     else if (!lean && index(id,rb)==1) id="Bool." substr(id,length(rb)+1)
@@ -244,7 +286,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     else if (lean && id~/^(Nat|Int|Bool)\./) sub(/^Int\./,"Z.",id)
     else { print $2,$3,"namespace" > rejected; next }
     error=""
-    if (length($5)>8192 || id!~/^(GenericNat|GenericInt|Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
+    if (length($5)>8192 || id!~/^(Omega|BN|Pos|GenericNat|GenericInt|Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
         error="signature"
     if (!error) {
         total=split($5,tokens," ")

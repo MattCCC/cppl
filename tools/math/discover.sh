@@ -37,6 +37,10 @@ awk -F '\t' '
         if (source=="lean" && index($4,"Mathlib.")==1) mathlib++
         if ($6!="-") types+=split($6,refs,",")
         if ($7!="-") bodies+=split($7,refs,",")
+        if ($2=="rocq" && $3~/^Stdlib\.(omega\.OmegaLemmas|NArith\.BinNat\.N|PArith\.BinPos\.Pos)\.[a-zA-Z0-9_]+$/) {
+            print $0 > "binary.ir"
+            next
+        }
         if ($2=="lean" && $3~/^(Finset|BitVec|List|Fin|Set)\.[a-zA-Z0-9_]+$/) {
             split($3,path,".")
             print $0 > (tolower(path[1]) ".ir")

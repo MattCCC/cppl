@@ -11,8 +11,8 @@ C++L reconstructs the evidence independently.
 [Stdlib V9.2.0](https://github.com/rocq-prover/stdlib/tree/8dd155bc10529814202f8f4c643e5ae6c2c88fa6)
 is copyright INRIA, CNRS and contributors. See the [GNU Lesser General
 Public License version 2.1](third_party/LGPL-2.1.txt). The selected
-signatures are from Arith.PeanoNat.Nat, Bool.Bool, ZArith.BinInt.Z
-and ZArith.Znat.
+signatures are from Arith.PeanoNat.Nat, Bool.Bool, ZArith.BinInt.Z,
+ZArith.Znat, PArith.BinPos.Pos and omega.OmegaLemmas.
 
 ## Mathematical Components
 

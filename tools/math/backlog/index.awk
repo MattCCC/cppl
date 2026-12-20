@@ -33,6 +33,9 @@ path~/\.ir$/ {
     if(src=="lean")sub(/^Int\./,"Z.",shortname)
     if(src=="mathcomp")sub(/^mathcomp\.boot\.ssrnat\./,"MC.",shortname)
     if(src=="stdlib"){
+        sub(/^Stdlib\.NArith\.BinNat\.N\./,"BN.",shortname)
+        sub(/^Stdlib\.PArith\.BinPos\.Pos\./,"Pos.",shortname)
+        sub(/^Stdlib\.omega\.OmegaLemmas\./,"Omega.",shortname)
         sub(/^Stdlib\.Arith\.PeanoNat\.Nat\./,"Nat.",shortname)
         sub(/^Stdlib\.ZArith\.BinInt\.Z\./,"Z.",shortname)
         sub(/^Stdlib\.ZArith\.Znat\./,"",shortname)
@@ -45,6 +48,7 @@ path~/\.ir$/ {
 path~/\.(unsupported|refused)$/ {
     n=split($0,a," ")
     src=family=="mathcomp" || family=="stdlib"?family:"lean"
+    if(family=="binary")src="stdlib"
     if(n==3 && (a[1]=="lean" || a[1]=="rocq")) name=a[2]
     else if(n==2) name=id(src,a[1])
     else stop("bad diagnostic")

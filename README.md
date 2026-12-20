@@ -4,28 +4,26 @@
 
 # C++L - Provable C++ for the AI Era
 
-<p align="center">
-  <strong>Provable C++, without replacing C++.</strong><br>
-  State what must be true. Prove it. Erase the proof layer. Ship ordinary native C++.
-</p>
-
-<p align="center">
-  <strong>C++ ⊂ C++L</strong><br>
-  <strong>C++L = C++ + formal specification + proof</strong><br>
-  <strong>Laws → Obligations → Evidence</strong>
-</p>
-
 C++L is a source-compatible superset of supported C++ that adds a formal compile-time language for **Laws, contracts, proofs, refinements, quantified propositions, invariants, termination, mathematical models, and explicit trust boundaries**.
+
+Write and verify properties of C++ programs, then ship ordinary native C++ that works with the code and libraries you already use.
 
 The runtime language remains C++.
 
-C++L does not replace the C++ object model, ABI, templates, overload resolution, machine arithmetic, or native toolchain with a new execution model. Instead, it adds a proof layer that can reason about real C++ semantics and then erase proof-only information before ordinary C++ compilation.
+## How it works
 
-The goal is simple:
+<p align="center">
+  <strong>Make C++ provable without making it stop being C++.</strong><br>
+  State what must be true. Prove it. Erase the proof layer. Ship ordinary native C++.
+</p>
 
-> **Make C++ provable without making it stop being C++.**
+<strong>C++ ⊂ C++L</strong><br>
+<strong>C++L = C++ + formal specification + proof</strong><br>
+<strong>Laws → Obligations → Evidence</strong>
 
-A C++L program can say not only **what to execute**, but also **what must be true**, **why it is true**, **which assumptions it depends on**, and **where guarantees stop**.
+C++L adds a formal compile-time language for stating properties of C++ programs and checking them against a supported subset of C++ semantics. A program can say not only **what to execute**, but also **what must be true**, **why it is true**, **which assumptions it depends on**, and **where guarantees stop**.
+
+The runtime language remains C++, with native interoperability across existing C++ code and libraries. C++L preserves the C++ object model, ABI, templates, overload resolution, machine arithmetic, and native toolchain. Proof-only information is erased before ordinary C++ compilation.
 
 ## Mathematical assurance. Native performance.
 
@@ -33,6 +31,7 @@ C++L brings machine-checked mathematical reasoning to the world's established sy
 
 <!-- After make ci-native-kernel, run bash scripts/m7-readme-stats.sh --update. -->
 <!-- Check the formal test count in the pinned image with ctest --test-dir build/ci/formal -R '^formal_' --no-tests=error. -->
+
 - _7,686 theorems_ in the last [full Rocq audit](docs/evidence/1.2.0.md#native-kernel-checks).
 - _19 fundamental proof rules_, with mechanized mathematical soundness and no kernel-added axioms.
 - _771 formal specification definitions._
@@ -53,7 +52,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-C++L ships with [**1,209 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
+C++L ships with [**1,242 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
 
 [296,619 upstream declarations indexed →](tools/math/IMPORT.md#corpus-and-verification-results)
 

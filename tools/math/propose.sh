@@ -15,4 +15,7 @@ for source in finset bitvec list fin set; do
     awk -v rejected="$source.unsupported" -f "$here/$decoder.awk" "$source.ir" |
         awk '{print "lean\t" $0}' >> proposals
 done
+awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
+awk -v rejected=binary.refused -f "$here/translate.awk" binary.trees |
+    awk '{print "stdlib\t" $0}' >> proposals
 awk -v queue=aliases -f "$here/header.awk" proposals > candidates
