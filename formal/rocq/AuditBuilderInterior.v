@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBuilderInterior.
+Print Assumptions NativeKernelBuilderInterior.values_fetch.
+Print Assumptions NativeKernelBuilderInterior.values_read.
+Print Assumptions NativeKernelBuilderInterior.values_complete.
+Print Assumptions NativeKernelBuilderInterior.values_image.
