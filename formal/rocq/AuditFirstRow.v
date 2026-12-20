@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFirstRow.
+Print Assumptions NativeKernelFirstRow.first_row_exact.
+Print Assumptions NativeKernelFirstRow.first_row_iff.
+Print Assumptions NativeKernelFirstRow.first_row_none.
+Print Assumptions NativeKernelFirstRow.row_permutation.
+Print Assumptions NativeKernelFirstRow.first_row_order.
+Print Assumptions NativeKernelFirstRow.first_row_monotone.
