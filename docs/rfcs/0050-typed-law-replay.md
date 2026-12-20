@@ -64,6 +64,13 @@ They introduce no surface language rules.
   their respective types. An abstract domain has no implicit witness.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
+* A helper table contains the reachable declarations in dependency order.
+  Check each body over the full telescope before publishing its ordinal.
+  Each call supplies every formal, including unused parameters. Recheck
+  the result type after simultaneous substitution. Check the guard and
+  both value arms of a choice before selecting a constant arm. The body
+  and every arm enter the identity even when conversion discards them.
+  Missing, cyclic or unreferenced entries invalidate the certificate.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

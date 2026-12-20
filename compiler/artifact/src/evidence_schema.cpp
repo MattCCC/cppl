@@ -9,6 +9,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/source/digest.hpp"
+#include "evidence_definitions.hpp"
 #include "evidence_quantifiers.hpp"
 
 #include <algorithm>
@@ -182,7 +183,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
             else if (index.tag == "sort") {
                 require(index.slot < 255, "family universe successor overflow");
                 level = index;
-                ++level.slot;
+                level.slot = index.slot + 1;
             } else
                 require(ordinary(index), "invalid family type argument");
             require(domain == level, "different family universe");
@@ -277,6 +278,8 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
 }
 
 N infer(const N& term, const std::vector<N>& context) {
+    if (shape(term, "choice", 3))
+        return detail::choice_type(term, context);
     const auto& args = term.parts;
     if (args.empty() && (term.tag == "nat_lit" || term.tag == "int_lit"))
         return {term.tag == "nat_lit" ? "natural" : "integer"};
@@ -596,18 +599,11 @@ struct Substitution {
     }
 };
 
-N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefix) {
-    require(edge.tag == "forall_elim" && edge.slot < prefix.size() && !edge.parts.empty(),
-            "missing or cyclic typed Law dependency");
-    const auto& earlier = prefix[edge.slot];
-    require(shape(earlier.statement, "law", 4) && earlier.identity.size() == 64);
-    require(shape(edge.parts[0], "d" + earlier.identity, 0), "typed Law dependency identity mismatch");
-    const auto& prior = earlier.statement.parts;
-    const auto& formals = prior[0].parts;
-    const auto& actuals = law.parts[0].parts;
+Substitution arguments(const std::vector<N>& formals, const std::vector<N>& actuals, const N& edge,
+                       std::size_t argument) {
     Substitution substitution{formals, actuals, {}, {}, {}};
-    const bool explicit_types = edge.parts.size() == formals.size() + 1;
-    std::size_t argument = 1;
+    const bool explicit_types = edge.parts.size() == formals.size() + argument;
+    require(argument || explicit_types, "definition arity mismatch");
     for (std::size_t i = 0; i < formals.size(); ++i) {
         if (formals[i].tag == "sort" && !explicit_types)
             continue;
@@ -648,6 +644,12 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
                 for (std::size_t j = 2; j < dict.size(); ++j)
                     substitution.match(field_type(dict[j].parts[1], dict[1]), infer(arg.parts[j - 1], actuals));
             }
+        } else if (formals[i].tag == "fn" && edge.tag == "use") {
+            try {
+                substitution.match(formals[i], infer(arg, actuals));
+            } catch (const Invalid&) {
+                throw Invalid{"incompatible function argument"};
+            }
         } else
             substitution.match(formals[i], infer(arg, actuals));
         substitution.values.emplace(i, arg);
@@ -655,6 +657,19 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     require(argument == edge.parts.size() &&
                 substitution.sorts.size() + substitution.levels.size() + substitution.values.size() == formals.size(),
             "incompatible parametric Law application");
+    return substitution;
+}
+
+N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefix) {
+    require(edge.tag == "forall_elim" && edge.slot < prefix.size() && !edge.parts.empty(),
+            "missing or cyclic typed Law dependency");
+    const auto& earlier = prefix[edge.slot];
+    require(shape(earlier.statement, "law", 4) && earlier.identity.size() == 64);
+    require(shape(edge.parts[0], "d" + earlier.identity, 0), "typed Law dependency identity mismatch");
+    const auto& prior = earlier.statement.parts;
+    const auto& formals = prior[0].parts;
+    const auto& actuals = law.parts[0].parts;
+    auto substitution = arguments(formals, actuals, edge, 1);
     require(substitution.apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
     N result{"top"};
     auto context = actuals;
@@ -819,6 +834,21 @@ bool structural(const kernel::ProofTerm& proof, std::size_t depth) {
 }
 } // namespace
 
+void detail::check_type(const SchemaNode& t, const Telescope& context, bool binder) {
+    type(t, context, binder);
+}
+SchemaNode detail::infer_type(const SchemaNode& n, const Telescope& context) {
+    return infer(n, context);
+}
+SchemaNode detail::apply_definition(const SchemaNode& d, const SchemaNode& call, const Telescope& context) {
+    auto substitution = arguments(d.parts[1].parts, context, call, 0);
+    const auto expected = substitution.apply(d.parts[2]);
+    type(expected, context, false);
+    auto result = substitution.apply(d.parts[3]);
+    require(infer(result, context) == expected, "instantiated definition type mismatch");
+    return result;
+}
+
 SchemaNode detail::rebase(const SchemaNode& expression, std::size_t prefix, std::size_t target,
                           const SchemaNode* argument) {
     const std::vector<N> empty;
@@ -846,7 +876,16 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                 "typed Law version or size");
         Cursor cursor{certificate.substr(7)};
         auto law = cursor.read(0);
-        require(cursor.text.empty() && shape(law, "law", 4) && encode_schema(law) == certificate);
+        require(cursor.text.empty() && (shape(law, "law", 4) || shape(law, "law", 5)) &&
+                encode_schema(law) == certificate);
+        detail::TypedDefinitions definitions;
+        if (law.parts.size() == 5) {
+            Witnesses{}.resolve(law.parts.back());
+            for (const auto& decl : law.parts.back().parts)
+                require(!decl.parts.empty() && name(decl.parts[0]), "invalid definition name");
+            definitions.read(law.parts.back());
+            law.parts.pop_back();
+        }
         auto& ctx = law.parts[0];
         auto& given = law.parts[1];
         require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
@@ -869,6 +908,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         for (std::size_t i = 0; i < given.parts.size(); ++i) {
             auto& premise = given.parts[i];
             witnesses.resolve(premise);
+            definitions.expand(premise, context);
             const bool named = shape(premise, "named", 1);
             if (named) {
                 auto body = std::move(premise.parts.front());
@@ -880,6 +920,10 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         }
         witnesses.resolve(law.parts[2]);
         witnesses.resolve(law.parts[3]);
+        definitions.expand(law.parts[2], context);
+        for (auto& argument : law.parts[3].parts)
+            definitions.expand(argument, context);
+        definitions.finish();
         proposition(law.parts[2], context);
         const auto& edge = law.parts[3];
         auto body = shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);

@@ -25,3 +25,6 @@ Print Assumptions TypedLawReplay.universal_instances.
 Print Assumptions TypedLawReplay.existential_instances.
 Print Assumptions TypedLawReplay.eliminate_fresh.
 Print Assumptions TypedLawReplay.quantify_right.
+Print Assumptions TypedLawReplay.expand_definition.
+Print Assumptions TypedLawReplay.choose_defined.
+Print Assumptions TypedLawReplay.choose_substitution.

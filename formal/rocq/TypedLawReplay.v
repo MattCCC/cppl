@@ -342,3 +342,32 @@ Proof.
   - intros H x d p. exact (H p x d).
   - intros H p x d. exact (H x d p).
 Qed.
+
+(* A helper is checked pointwise over its own telescope. In particular
+   an application cannot replace the premise for a discarded argument. *)
+Theorem expand_definition : forall (G D : Type) (B : G -> Type)
+    (admissible : G -> Prop) (body : forall g, B g)
+    (meaning : forall g, B g -> Prop),
+    (forall g, admissible g -> meaning g (body g)) ->
+    forall (arguments : D -> G) d, admissible (arguments d) ->
+    meaning (arguments d) (body (arguments d)).
+Proof. intros G D B A b M H f d. exact (H (f d)). Qed.
+
+Definition choose_value {G T : Type} (guard : G -> bool) (x y : G -> T) (g : G) :=
+  if guard g then x g else y g.
+
+Theorem choose_defined : forall (G T : Type) (P : G -> T -> Prop)
+    (guard : G -> bool) (x y : G -> T),
+    (forall g, guard g = true -> P g (x g)) ->
+    (forall g, guard g = false -> P g (y g)) ->
+    forall g, P g (choose_value guard x y g).
+Proof.
+  intros G T P b x y L R g. unfold choose_value.
+  destruct (b g) eqn:E; [apply L|apply R]; assumption.
+Qed.
+
+Theorem choose_substitution : forall (G D T : Type) (b : G -> bool)
+    (x y : G -> T) (s : D -> G) d,
+    choose_value b x y (s d) =
+    choose_value (fun i => b (s i)) (fun i => x (s i)) (fun i => y (s i)) d.
+Proof. reflexivity. Qed.

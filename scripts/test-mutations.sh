@@ -1188,6 +1188,12 @@ typed-law-witness-fresh	compiler/artifact/src/evidence_quantifiers.cpp	scopes[i]
 typed-law-quantifier-side	compiler/artifact/src/evidence_quantifiers.cpp	n.tag != (positive ? "some" : "all")	n.tag != (positive ? "all" : "some")	^e2e_typed_laws$
 typed-law-intro-kind	compiler/artifact/src/evidence_quantifiers.cpp	goal.tag == "all" || goal.tag == "imp"	goal.tag == "some" || goal.tag == "imp"	^e2e_typed_laws$
 typed-law-quantifier-or	compiler/artifact/src/evidence_quantifiers.cpp	N pair{positive ? "or" : "and"};	N pair{positive ? "and" : "or"};	^unit_evidence_test$
+typed-law-helper-arm	compiler/artifact/src/evidence_definitions.cpp	result != infer_type(parts[2], context)	result.tag.empty()	^unit_evidence_test$
+typed-law-helper-result	compiler/artifact/src/evidence_definitions.cpp	infer_type(d.parts[3], context) != d.parts[2]	infer_type(d.parts[3], context).tag.empty()	^unit_evidence_test$
+typed-law-helper-guard	compiler/artifact/src/evidence_definitions.cpp	!decidable(parts[0], context)	(false && !decidable(parts[0], context))	^e2e_typed_laws$
+typed-law-helper-order	compiler/artifact/src/evidence_definitions.cpp	n.slot >= checked_.size()	n.slot >= checked_.size() || n.slot != 0	^e2e_typed_laws$
+typed-law-helper-closure	compiler/artifact/src/evidence_definitions.cpp	checked_.size() != used_.size()	checked_.size() < used_.size()	^unit_evidence_test$
+typed-law-helper-branch	compiler/artifact/src/evidence_definitions.cpp	n.parts[0].tag == "top" ? 1 : 2	n.parts[0].tag == "top" ? 2 : 1	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

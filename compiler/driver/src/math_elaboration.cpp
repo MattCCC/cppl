@@ -330,8 +330,14 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
             continue;
         }
         reserve(node);
-        if (projection && node.form == Form::Definition)
-            check_definition(node);
+        if (projection && node.form == Form::Definition) {
+            // Typed declarations were checked over their complete telescope
+            // in the certificate, including every referenced definition.
+            if (typed.contains(projection->size() - 1))
+                used_.insert(node.text);
+            else
+                check_definition(node);
+        }
         if (node.form == Form::Inductive) {
             check(node.parts.size() <= 128, node, "inductive constructor limit");
             for (const auto& ctor : node.parts) {

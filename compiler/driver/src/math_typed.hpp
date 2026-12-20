@@ -9,8 +9,10 @@
 
 #include <cstddef>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace cppl::driver::math {
@@ -22,6 +24,9 @@ struct TypedLaws {
     const frontend::Syntax& source_syntax;
     std::map<std::string, const obligations::ImportedLaw*> candidates;
     std::map<std::string, const Node*> structures;
+    std::map<std::string, std::pair<std::size_t, const Node*>> definitions;
+    std::set<std::size_t> used_definitions;
+    void remember_definition(std::size_t index, const Node& definition);
     std::map<std::string, std::size_t> positions;
     std::vector<artifact::SchemaClaim> claims;
     std::size_t available{16 * 1024 * 1024};

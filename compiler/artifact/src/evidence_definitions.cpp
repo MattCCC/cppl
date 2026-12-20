@@ -1,0 +1,128 @@
+// SPEC: SCHEMA-006, SCHEMA-018, SCHEMA-022, SCHEMA-028, SCHEMA-032.
+#include "evidence_definitions.hpp"
+
+#include "cppl/artifact/evidence.hpp"
+#include "evidence_quantifiers.hpp"
+
+#include <cstddef>
+#include <set>
+#include <string>
+#include <utility>
+
+namespace cppl::artifact::detail {
+namespace {
+using N = SchemaNode;
+
+bool scalar(const N& type) {
+    return type.tag == "natural" || type.tag == "integer" || type.tag == "boolean";
+}
+
+bool decidable(const N& n, const Telescope& context) {
+    if (n.tag == "top" || n.tag == "bottom" || n.tag == "lt")
+        return true;
+    if (n.tag == "eq" || n.tag == "heq")
+        return scalar(infer_type(n.parts.front(), context));
+    if (n.tag == "contains")
+        return true;
+    if (n.tag == "and" || n.tag == "or" || n.tag == "imp" || n.tag == "iff")
+        return decidable(n.parts.front(), context) && decidable(n.parts.back(), context);
+    return false;
+}
+
+bool value(const N& t) {
+    return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
+           t.tag == "sized";
+}
+} // namespace
+
+SchemaNode choice_type(const SchemaNode& choice, const Telescope& context) {
+    const auto& parts = choice.parts;
+    if (infer_type(parts[0], context).tag != "prop" || !decidable(parts[0], context))
+        throw Invalid{"expected a decidable guard"};
+    const auto result = infer_type(parts[1], context);
+    if (!value(result) || result != infer_type(parts[2], context))
+        throw Invalid{"different choice arm types"};
+    return result;
+}
+
+void TypedDefinitions::charge(const SchemaNode& n, std::size_t depth) {
+    if (!budget_ || depth > 32)
+        throw Invalid{"definition expansion limit"};
+    --budget_;
+    for (const auto& child : n.parts)
+        charge(child, depth + 1);
+}
+
+// Check every helper before making it available, even when a caller
+// later discards the result. Edges address a strictly earlier definition.
+void TypedDefinitions::read(SchemaNode& declarations) {
+    if (declarations.tag != "definitions" || declarations.slot || declarations.parts.empty())
+        throw Invalid{"invalid typed definitions"};
+    std::set<std::string> names;
+    for (auto& d : declarations.parts) {
+        if (d.tag != "definition" || d.slot || d.parts.size() != 4 || !d.parts[0].tag.starts_with("name_") ||
+            d.parts[0].tag.size() == 5 || d.parts[0].slot || !d.parts[0].parts.empty() ||
+            !names.insert(d.parts[0].tag).second || d.parts[1].tag != "context" || d.parts[1].slot)
+            throw Invalid{"invalid definition identity"};
+        Telescope context;
+        bool seen_value = false;
+        for (const auto& formal : d.parts[1].parts) {
+            check_type(formal, context, true);
+            const bool fixed = formal.tag == "sort" || formal.tag == "level" || formal.tag == "family" ||
+                               formal.tag == "dict" || formal.tag == "prop";
+            if (fixed && seen_value)
+                throw Invalid{"static binder after definition value"};
+            seen_value |= !fixed && formal.tag != "fn" && formal.tag != "pi";
+            context.push_back(formal);
+        }
+        check_type(d.parts[2], context, false);
+        expand(d.parts[3], context);
+        if (infer_type(d.parts[3], context) != d.parts[2])
+            throw Invalid{"definition result type mismatch"};
+        charge(d.parts[3], 0);
+        checked_.push_back(std::move(d));
+    }
+}
+
+void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
+    if (checked_.empty() && n.tag != "use" && n.tag != "choice" && n.parts.empty())
+        return;
+    if (!n.slot && n.parts.size() == 2 && (n.tag == "all" || n.tag == "some" || n.tag == "lambda")) {
+        auto inner = context;
+        const auto bind = [&](const N& t) {
+            if (inner.size() >= kSlots)
+                throw Invalid{"definition binder limit"};
+            check_type(t, inner, false);
+            inner.push_back(t);
+        };
+        if (n.tag == "lambda") {
+            for (const auto& param : n.parts[0].parts)
+                bind(param);
+        } else
+            bind(n.parts[0]);
+        expand(n.parts[1], inner);
+        return;
+    }
+    for (auto& part : n.parts)
+        expand(part, context);
+    if (n.tag == "use") {
+        if (n.slot >= checked_.size())
+            throw Invalid{"missing or recursive definition"};
+        used_.insert(n.slot);
+        n = apply_definition(checked_[n.slot], n, context);
+        charge(n, 0);
+    }
+    if (n.tag == "choice" && !n.slot && n.parts.size() == 3) {
+        (void)choice_type(n, context);
+        if (n.parts[0].tag == "top" || n.parts[0].tag == "bottom") {
+            auto result = std::move(n.parts[n.parts[0].tag == "top" ? 1 : 2]);
+            n = std::move(result);
+        }
+    }
+}
+
+void TypedDefinitions::finish() const {
+    if (checked_.size() != used_.size())
+        throw Invalid{"unused typed definition"};
+}
+} // namespace cppl::artifact::detail

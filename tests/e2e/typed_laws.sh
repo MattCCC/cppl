@@ -478,3 +478,52 @@ CPP
 refuse 'typed Law is not proven' <<'CPP'
 law wrong(@Type A,@Fn<A,@Prop> p) expects(exists(A x){p(x)}) proves(forall(A x){p(x)});
 CPP
+
+# SCHEMA-006, SCHEMA-018, SCHEMA-022, SCHEMA-028, SCHEMA-032.
+cat > definitions.cpp <<'CPP'
+@def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);
+@def doubleOp(@Type A,@Fn<A,A> g) : @Fn<A,A> = lambda(A y){applyOp(A,g,g(y))};
+@def first(@Type T,T x,T y) : T = true ? x : y;
+@def second(@Type T,T x,T y) : T = false ? x : y;
+@def isSame(@Type T,T x,T y) : @Prop = x==y;
+law nestedHelper(@Type X,@Fn<X,X> h,X x)
+    proves(applyOp(X,doubleOp(X,h),x)==h(h(x)));
+law forwarded(@Type A,@Fn<A,A> f,A x) proves(f(f(x))==f(f(x))) { exact nestedHelper(f,x); }
+law picksFirst(@Type A,A x,A y) proves(first(A,x,y)==x);
+law picksSecond(@Type A,A x,A y) proves(second(A,x,y)==y);
+law helperPremise(@Type T,T x,T y) expects(isSame(T,x,y)) proves(y==x);
+law underBinder(@Type A,@Fn<A,A> f) proves(forall (A z){applyOp(A,f,z)==f(z)});
+CPP
+"$cppl" -std=c++20 -fsyntax-only definitions.cpp --cppl-emit-evidence=definitions.ev
+"$recheck" definitions.ev > definitions.log
+grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' definitions.log
+test "$(grep -c '(forall_elim ' definitions.ev)" = 1
+test "$(grep -c '(definitions 0' definitions.ev)" = 5
+grep -Fq '(definition 0 (name_doubleOp 0)' definitions.ev
+sed 's/(use 0 /(use 9 /' definitions.ev > missing-def.ev
+if cmp -s definitions.ev missing-def.ev || "$recheck" missing-def.ev > missing-def.log 2>&1; then exit 1; fi
+grep -Fq 'missing or recursive definition' missing-def.log
+refuse 'different choice arm types' <<'CPP'
+@def wrong(@Type T,T x) : T = true ? x : @N(0);
+law bad(@N x) proves(wrong(@N,x)==x);
+CPP
+refuse 'definition result type mismatch' <<'CPP'
+@def wrong(@Type T,T x) : T = @N(0);
+law bad(@N x) proves(wrong(@N,x)==@N(0));
+CPP
+refuse 'expected a decidable guard' <<'CPP'
+@def wrong(@Prop p,@N n) : @N = p ? n : n;
+law bad(@Prop q,@N i) proves(wrong(q,i)==i);
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+@def project(@Type A,A x,A y) : A = x;
+law bad(@Type A,@Type B,A x,B y) proves(project(A,x,y)==x);
+CPP
+refuse 'forward or recursive reference' <<'CPP'
+@def cycle(@N n) : @N = cycle(n);
+law bad(@N n) proves(cycle(n)==n);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@def project(@Type A,A x,A y) : A = x;
+law bad(@Type A,A x,A y) proves(project(A,x,y)==y);
+CPP
