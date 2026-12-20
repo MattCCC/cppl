@@ -107,7 +107,7 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 549 Stdlib records,
+is required for translation. The selected set has 553 Stdlib records,
 35 MathComp records, 538 Lean Init records, 8 Lean Std records, 5 Batteries records and 1187 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
@@ -219,7 +219,9 @@ The scalar dispatcher also accepts concrete Lean Nat, Int and Bool
 binders in nested namespaces, including arithmetic lemmas from Omega
 and Boolean simplifications from Lean Std. It also routes Rocq Stdlib
 declarations outside the primary modules by the concrete inductive type
-of the first binder (nat, Z or bool). Existing partitions take priority
+of the first binder (nat, Z, bool, N or positive). The N and positive
+routes use the binary decoder, including its positive input bounds and
+subtraction with lower bound one. Existing partitions take priority
 when two candidates have the same normalized statement. It keeps the original module,
 qualified name, type and dependency edges. For these laws the name after
 `ext_` encodes underscore, dot, apostrophe and at sign as `_u`, `_d`,
@@ -399,7 +401,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,654 of 8,027 |
+| Candidate translations that passed independent kernel replay | 5,672 of 8,051 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -419,7 +421,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,654 entries in `review` and 2,373 in `rejected`. They include
+yielded 5,672 entries in `review` and 2,379 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

@@ -215,6 +215,9 @@ BEGIN {
     if(directStdlib(name,ty)!="Z.ext_Stdlib_dZArith_dZabs_dZabs_unat_ule")exit 1
     if(directStdlib("Stdlib.ZArith.BinInt.Z.add",ty)!="")exit 1
     if(directStdlib(name,"p:n i:Corelib.Numbers.BinNums.Z:1 x")!="")exit 1
+    if(directStdlib(name,"p:n i:Corelib.Numbers.BinNums.N:0 x")!~/^BN\.ext_/)exit 1
+    if(directStdlib(name,"p:n i:Corelib.Numbers.BinNums.positive:0 x")!~/^Pos\.ext_/)exit 1
+    if(directStdlib(name,"p:n i:Corelib.Numbers.BinNums.positive:1 x")!="")exit 1
     if(collectionName("List.Perm.reverse")!="List.qualified_Perm_2ereverse")exit 1
     if(collectionName("List.Perm_2e.reverse")!="List.qualified_Perm_5f2e_2ereverse")exit 1
     if(collectionName("List.reverse")!="")exit 1

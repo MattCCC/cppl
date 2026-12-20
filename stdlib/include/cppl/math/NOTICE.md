@@ -12,7 +12,8 @@ C++L reconstructs the evidence independently.
 is copyright INRIA, CNRS and contributors. See the [GNU Lesser General
 Public License version 2.1](third_party/LGPL-2.1.txt). The selected
 signatures are from Arith.Arith_base, Arith.PeanoNat, Bool.Bool,
-PArith.BinPos, ZArith.BinInt, ZArith.Zabs, ZArith.Zcompare, ZArith.Zdiv,
+NArith.BinNat, PArith.BinPos, PArith.Pnat, ZArith.BinInt, ZArith.Zabs,
+ZArith.Zcompare, ZArith.Zdiv,
 ZArith.Zdivisibility, ZArith.Znat, ZArith.Znumtheory, ZArith.Zorder,
 micromega.ZMicromega and omega.OmegaLemmas. The exact declaration names
 and dependency edges are recorded in tools/math/library.ir.

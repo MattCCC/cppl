@@ -21,7 +21,7 @@ awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
                 sub(/^Generic/,"Nested",id);sub(/\.ext_/,".",id)
                 gsub(/_d/,".",id);gsub(/_p/,"\047",id)
                 gsub(/_a/,"@",id);gsub(/_u/,"_",id)
-            } else if (($1=="lean" || $1=="stdlib") && sub(/^(Nat|Bool|Z)\.ext_/,"",id)) {
+            } else if (($1=="lean" || $1=="stdlib") && sub(/^(Nat|Bool|Z|Pos|BN)\.ext_/,"",id)) {
                 gsub(/_d/,".",id);gsub(/_p/,"\047",id)
                 gsub(/_a/,"@",id);gsub(/_u/,"_",id)
             } else if ($1=="lean") sub(/^Z\./,"Int.",id)
