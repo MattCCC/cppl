@@ -96,10 +96,9 @@ reject pointer_subscript "requires 'readable" <<'CPP'
 verified int f(int* p) expects (p != nullptr) ensures (result == 0) { return p[0]; }
 CPP
 # SPEC: DEFINEDBEHAVIOR-007, COVERAGE-013, EDGECASE-019
-# A pointer computed by arithmetic names storage this implementation cannot
-# identify, so it is refused whatever capability is in scope: the capability
-# names a place, and there is no place here to name.
-reject pointer_arithmetic_write 'only a local variable is assigned|capability|cannot identify' <<'CPP'
+# The single-object grant ends at offset one. Forming that pointer cannot
+# authorize a write there. Require the failed bound on the original grant.
+reject pointer_arithmetic_write "law 'f element index' is not proven" <<'CPP'
 verified void f(int* p) expects (writable(p)) ensures (true) { *(p + 1) = 0; }
 CPP
 
