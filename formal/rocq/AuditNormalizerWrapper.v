@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNormalizerWrapper.
+Print Assumptions NativeKernelNormalizerWrapper.normalize_wrapper_source.
+Print Assumptions NativeKernelNormalizerWrapper.original_normalization_api.
+Print Assumptions NativeKernelNormalizerWrapper.normalize_using.
+Print Assumptions NativeKernelNormalizerWrapper.normalize_with_depth.
