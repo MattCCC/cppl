@@ -1,15 +1,16 @@
 # List at mathematical integer elements. A term has a length and an
-# index function. The index function is used only below both lengths.
+# index function. Use the latter only below the corresponding length.
 BEGIN { FS="\t" }
 function fail(r){ if (!bad) bad=r;return "" }
 function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
 function carrier(){ need("v:" (bound-1)) }
 function listtype(){need("a:1");need("c:List" lo);carrier()}
-function value(kind,  x,k){
-    x=t[pos++];k=bound-substr(x,3)
-    if(x!~/^v:[0-9]+$/ || k<2 || k>bound || role[k]!=kind)return fail("variable")
+function reference(kind,x,   k){
+    k=bound-substr(x,3)
+    if(x!~/^v:(0|[1-9][0-9]*)$/ || k<2 || k>bound || role[k]!=kind)return fail("variable")
     return kind k
 }
+function value(kind){return reference(kind,t[pos++])}
 function bin(a,s,b){
     if(length(a)+length(b)>820)return fail("size")
     return "(" a " " s " " b ")"
@@ -60,6 +61,41 @@ function append(a,b,   i){
     i=bin("INDEX","-",len[a])
     return make(plus(len[a],len[b]),cond(bin("INDEX","<",len[a]),body[a],get(b,i)))
 }
+function getInstance(){
+    listtype();need("c:Nat");carrier()
+    # fun (xs : List α) (i : Nat) => i < xs.length
+    if(t[pos++]!~/^l:/)fail("type-or-instance")
+    listtype()
+    if(t[pos++]!~/^l:/)fail("type-or-instance")
+    need("c:Nat");need("a:4");need("c:LT.lt@[0]");need("c:Nat");need("c:instLTNat")
+    need("v:0");need("a:2");need("c:List.length" lo);need("v:" (bound+1));need("v:1")
+    need("a:1");need("c:List.instGetElemNatLtLength" lo);carrier()
+}
+function element(d,   k,f,a,i,v){
+    if(t[pos]~/^v:/)return value("e")
+    if(d>22 || bad)return fail("depth")
+    k=t[pos++];f=t[pos++]
+    if(k=="a:8" && f=="c:GetElem.getElem@[" u "%2C%200%2C%20" u "]"){
+        getInstance()
+        a=value("s");i=value("n")
+        if(proof[value("P")]!=a " " i)return fail("bound-proof")
+        return "at(" a ", " i ")"
+    }
+    if(k=="a:3" && (f=="c:List.head" lo || f=="c:List.getLast" lo)){
+        carrier();a=value("s")
+        if(proof[value("P")]!=a)return fail("nonempty-proof")
+        i=f=="c:List.head" lo?"@N(0)":bin("size(" a ")","-","@N(1)")
+        return "at(" a ", " i ")"
+    }
+    if((k=="a:4" && f=="c:List.getD" lo) ||
+       (k=="a:3" && (f=="c:List.headD" lo || f=="c:List.getLastD" lo))){
+        carrier();a=seq(d+1)
+        i=k=="a:4"?nat(d+1):"@N(0)"
+        v=element(d+1)
+        return cond(bin(i,"<",len[a]),get(a,f=="c:List.getLastD" lo?bin(len[a],"-","@N(1)"):i),v)
+    }
+    return fail("element-operation")
+}
 function seq(d,   k,f,a,b,v,l,i){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/){
@@ -77,16 +113,54 @@ function seq(d,   k,f,a,b,v,l,i){
     carrier()
     if(k=="a:1" && f=="c:List.nil" lo)return make("@N(0)","@Z(0)")
     if(k=="a:3" && f=="c:List.cons" lo){
-        v=value("e");b=seq(d+1)
+        v=element(d+1);b=seq(d+1)
         return append(make("@N(1)",v),b)
     }
-    if(k=="a:2" && f=="c:List.reverse" lo){
+    if(k=="a:3" && f=="c:List.concat" lo){
+        a=seq(d+1);v=element(d+1)
+        return make(plus(len[a],"@N(1)"),cond(bin("INDEX","==",len[a]),v,body[a]))
+    }
+    if((k=="a:2" && f=="c:List.reverse" lo) || (k=="a:3" && f=="c:List.reverseAux" lo)){
         a=seq(d+1)
-        return make(len[a],get(a,bin(bin(len[a],"-","1"),"-","INDEX")))
+        b=make(len[a],get(a,bin(bin(len[a],"-","1"),"-","INDEX")))
+        return k=="a:2"?b:append(b,seq(d+1))
     }
     if(k=="a:3" && f=="c:List.replicate" lo){
-        l=nat(d+1);v=value("e")
+        l=nat(d+1);v=element(d+1)
         return make(l,v)
+    }
+    if(k=="a:2" && (f=="c:List.tail" lo || f=="c:List.dropLast" lo)){
+        a=seq(d+1)
+        return make(minus(len[a],"@N(1)"),f=="c:List.tail" lo?get(a,plus("@N(1)","INDEX")):body[a])
+    }
+    # INDEX is below the result length. Off the end, set and eraseIdx
+    # leave the list alone. insertIdx also accepts the end itself.
+    if(k=="a:3" && f=="c:List.eraseIdx" lo){
+        a=seq(d+1);i=nat(d+1)
+        l=cond(bin(i,"<",len[a]),bin(len[a],"-","@N(1)"),len[a])
+        return make(l,get(a,cond(bin("INDEX","<",i),"INDEX",plus("INDEX","@N(1)"))))
+    }
+    if(k=="a:4" && (f=="c:List.set" lo || f=="c:List.insertIdx" lo)){
+        a=seq(d+1);i=nat(d+1);v=element(d+1)
+        if(f=="c:List.set" lo)return make(len[a],cond(bin("INDEX","==",i),v,body[a]))
+        l=cond(bin(i,"<=",len[a]),plus(len[a],"@N(1)"),len[a])
+        b=cond(bin("INDEX","==",i),v,get(a,bin("INDEX","-","@N(1)")))
+        return make(l,cond(bin("INDEX","<",i),body[a],b))
+    }
+    if(k=="a:4" && f=="c:List.takeD" lo){
+        i=nat(d+1);a=seq(d+1);v=element(d+1)
+        return make(i,cond(bin("INDEX","<",len[a]),body[a],v))
+    }
+    if(k=="a:3" && (f=="c:List.rdrop" lo || f=="c:List.rtake" lo)){
+        a=seq(d+1);i=nat(d+1)
+        l=minus(len[a],i)
+        if(f=="c:List.rdrop" lo)return make(l,body[a])
+        return make(cond(bin(i,"<",len[a]),i,len[a]),get(a,plus(l,"INDEX")))
+    }
+    if(k=="a:4" && f=="c:List.dropSlice" lo){
+        i=nat(d+1);v=nat(d+1);a=seq(d+1)
+        l=plus(cond(bin(i,"<",len[a]),i,len[a]),minus(len[a],plus(i,v)))
+        return make(l,get(a,cond(bin("INDEX","<",i),"INDEX",plus("INDEX",v))))
     }
     if(k=="a:3" && (f=="c:List.take" lo || f=="c:List.drop" lo)){
         i=nat(d+1);a=seq(d+1)
@@ -94,6 +168,28 @@ function seq(d,   k,f,a,b,v,l,i){
         return make(minus(len[a],i),get(a,plus(i,"INDEX")))
     }
     return fail("sequence-operation")
+}
+function member(a,v){
+    return "(exists (@N j) { " bin(bin("j","<",len[a]),"&&",bin(get(a,"j"),"==",v)) " })"
+}
+function segment(a,b,suffix,top,   c,idx,i,x,y){
+    c=bin(len[a],"<=",len[b])
+    if(len[a]=="@N(0)")return c
+    idx=top?"item":"j"
+    i=suffix?plus(bin(len[b],"-",len[a]),idx):idx
+    x=bin(idx,"<",len[a])
+    y=bin(x,"->",bin(get(a,idx),"==",get(b,i)))
+    if(top)args=args ", @N item"
+    else y="(forall (@N j) { " y " })"
+    return bin(c,"&&",y)
+}
+function distinct(a,top,   i,j,x,y){
+    i=top?"first":"i";j=top?"second":"j"
+    x=bin(bin(i,"<",j),"&&",bin(j,"<",len[a]))
+    y=bin(x,"->",bin(get(a,i),"!=",get(a,j)))
+    if(!top)return "(forall (@N i, @N j) { " y " })"
+    args=args ", @N first, @N second"
+    return y
 }
 function prop(d,top,  k,f,a,b,c,x,y,idx,sign){
     if(d>20 || bad)return fail("depth")
@@ -106,30 +202,67 @@ function prop(d,top,  k,f,a,b,c,x,y,idx,sign){
     }
     if(k=="a:4" && (f=="c:LT.lt@[0]" || f=="c:LE.le@[0]")){
         need("c:Nat");need(f=="c:LT.lt@[0]"?"c:instLTNat":"c:instLENat")
-        a=nat(d+1);b=nat(d+1)
+        # Capture only a direct premise i < xs.length with two variables.
+        x=t[pos]~/^v:/
+        a=nat(d+1)
+        if(!d && !top && x && f=="c:LT.lt@[0]" && t[pos]=="a:2" &&
+           t[pos+1]=="c:List.length" lo && t[pos+3]~/^v:/)
+            proof["P" (bound+1)]=reference("s",t[pos+3]) " " a
+        b=nat(d+1)
         return bin(a,(f=="c:LT.lt@[0]"?"<":"<="),b)
     }
+    if(k=="a:2" && f=="c:List.Nodup" lo){
+        carrier()
+        return distinct(seq(d+1),top)
+    }
+    if(k=="a:5" && f=="c:Membership.mem@[" u "%2C%20" u "]"){
+        carrier();listtype();need("a:1");need("c:List.instMembership" lo);carrier()
+        a=seq(d+1);x=element(d+1)
+        return member(a,x)
+    }
+    if((k=="a:4" && f=="c:HasSubset.Subset" lo) || (k=="a:3" && f=="c:List.Disjoint" lo)){
+        if(k=="a:4"){listtype();need("a:1");need("c:List.instHasSubset" lo)}
+        carrier()
+        a=seq(d+1);b=seq(d+1)
+        y=member(b,"z")
+        x=bin(member(a,"z"),"->",k=="a:4"?y:"(!" y ")")
+        if(!top)return "(forall (@Z z) { " x " })"
+        args=args ", @Z z"
+        return x
+    }
     if(k!="a:3")return fail("proposition")
-    if(f=="c:Eq@[1]" && t[pos]=="c:Nat"){
+    if(f=="c:List.IsPrefix" lo || f=="c:List.IsSuffix" lo){
+        carrier();a=seq(d+1);b=seq(d+1)
+        return segment(a,b,f=="c:List.IsSuffix" lo,top)
+    }
+    if((f=="c:Eq@[1]" || f=="c:Ne@[1]") && t[pos]=="c:Nat"){
         pos++;a=nat(d+1);b=nat(d+1)
         if(a==b)return fail("reflexive")
-        return bin(a,"==",b)
+        return bin(a,f=="c:Eq@[1]"?"==":"!=",b)
     }
-    if(f!="c:Eq" hi)return fail("equality")
-    if(t[pos]~/^v:/){carrier();a=value("e");b=value("e");return bin(a,"==",b)}
-    listtype();a=seq(d+1);b=seq(d+1)
+    if(f!="c:Eq" hi && f!="c:Ne" hi)return fail("equality")
+    sign=f=="c:Eq" hi?"==":"!="
+    if(t[pos]~/^v:/){carrier();a=element(d+1);b=element(d+1);return bin(a,sign,b)}
+    listtype();x=t[pos];a=seq(d+1)
+    if(!d && !top && x~/^v:/ && sign=="!=" && t[pos]=="a:1" && t[pos+1]=="c:List.nil" lo)
+        proof["P" (bound+1)]=reference("s",x)
+    b=seq(d+1)
     if(len[a]==len[b] && body[a]==body[b])return fail("reflexive")
+    if(len[a]=="@N(0)" || len[b]=="@N(0)" || body[a]==body[b])return bin(len[a],sign,len[b])
+    # A universal index must stay inside the negated equality.
+    if(sign=="!=")top=0
     c=bin(len[a],"==",len[b])
-    if(len[a]=="@N(0)" || len[b]=="@N(0)" || body[a]==body[b])return c
     idx=top?"item":"j"
     x=bin(idx,"<",len[a])
     if(len[a]!=len[b])x=bin(x,"&&",bin(idx,"<",len[b]))
     y=bin(x,"->",bin(get(a,idx),"==",get(b,idx)))
     if(top)args=args ", @N item"
     else y="(forall (@N j) { " y " })"
-    return len[a]==len[b]?y:bin(c,"&&",y)
+    x=len[a]==len[b]?y:bin(c,"&&",y)
+    return sign=="!="?"(!" x ")":x
 }
 function decode(  hyp,k,a,goal){
+    if(length($5)>16384)return fail("size")
     total=split($5,t," ")
     if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
     u=substr(t[2],3,length(t[2])-4)
@@ -141,6 +274,7 @@ function decode(  hyp,k,a,goal){
         else if(!hyp && t[pos]=="v:" (bound-1)){carrier();k="e"}
         else if(!hyp && t[pos]=="a:1" && t[pos+1]=="c:List" lo){listtype();k="s"}
         else{
+            proof["P" (bound+1)]=""
             a=prop(0,0)
             hyp=hyp?bin(hyp,"&&",a):a
             role[++bound]="P";continue

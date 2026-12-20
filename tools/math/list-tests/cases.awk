@@ -1,0 +1,124 @@
+# Synthetic D1 terms test translation only. No upstream proof is imported.
+# SPEC: CXXTYPE-006 CXXTYPE-012 CXXTYPE-015 CXXTYPE-016 FORALL-001 EXISTS-001
+function record(id,tree){
+    print "D1","lean","List." id,"Test",env tree,"-","-"
+}
+function accept(id,tree,goal,extra,hyp){
+    record(id,tree)
+    print "List." id,"law math_List_" id "(" args extra ")" \
+        (hyp?" expects (" hyp ")":"") " proves (" goal ");" > expected
+}
+function reject(id,tree,reason){
+    record(id,tree)
+    print "List." id " " reason > refusals
+}
+function mutate(id,tree,pattern,replacement,reason){
+    if(!sub(pattern,replacement,tree))exit 2
+    reject(id,tree,reason)
+}
+# Compare to a second sequence so both the length and the index are observable.
+function sequence(id,term,len,body,   guard){
+    guard="((item < " len ") && (item < size(s3)))"
+    accept(id,eq term " v:3","((" len " == size(s3)) && (" guard \
+           " -> (" body " == at(s3, item))))",", @N item")
+    if(!sub("v:5","v:4",term))exit 2
+    reject(id "_carrier",eq term " v:3","type-or-instance")
+}
+BEGIN{
+    OFS="\t";expected=dir "/expected";refusals=dir "/refusals"
+    list="a:1 c:List@[u] "
+    env="h:A u:u+1 p:s " list "v:0 p:t " list "v:1 p:i c:Nat p:k c:Nat p:x v:4 "
+    args="@Seq<@Z> s2, @Seq<@Z> s3, @N n4, @N n5, @Z e6"
+    eq="a:3 c:Eq@[u+1] " list "v:5 "
+    elem="a:3 c:Eq@[u+1] v:5 "
+    one="((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))"
+    rem="((size(s2) < n4) ? @N(0) : (size(s2) - n4))"
+    sequence("tail","a:2 c:List.tail@[u] v:5 v:4",one,"at(s2, (@N(1) + item))")
+    sequence("init","a:2 c:List.dropLast@[u] v:5 v:4",one,"at(s2, item)")
+    sequence("snoc","a:3 c:List.concat@[u] v:5 v:4 v:0","(size(s2) + @N(1))",
+             "((item == size(s2)) ? e6 : at(s2, item))")
+    sequence("replace","a:4 c:List.set@[u] v:5 v:4 v:2 v:0","size(s2)",
+             "((item == n4) ? e6 : at(s2, item))")
+    sequence("erase","a:3 c:List.eraseIdx@[u] v:5 v:4 v:2",
+             "((n4 < size(s2)) ? (size(s2) - @N(1)) : size(s2))",
+             "at(s2, ((item < n4) ? item : (item + @N(1))))")
+    sequence("insert","a:4 c:List.insertIdx@[u] v:5 v:4 v:2 v:0",
+             "((n4 <= size(s2)) ? (size(s2) + @N(1)) : size(s2))",
+             "((item < n4) ? at(s2, item) : ((item == n4) ? e6 : at(s2, (item - @N(1)))))")
+    sequence("rightDrop","a:3 c:List.rdrop@[u] v:5 v:4 v:2",rem,"at(s2, item)")
+    sequence("rightTake","a:3 c:List.rtake@[u] v:5 v:4 v:2",
+             "((n4 < size(s2)) ? n4 : size(s2))","at(s2, (" rem " + item))")
+    sequence("padded","a:4 c:List.takeD@[u] v:5 v:2 v:4 v:0","n4",
+             "((item < size(s2)) ? at(s2, item) : e6)")
+    sequence("slice","a:4 c:List.dropSlice@[u] v:5 v:2 v:1 v:4",
+             "(((n4 < size(s2)) ? n4 : size(s2)) + ((size(s2) < (n4 + n5)) ? @N(0) : (size(s2) - (n4 + n5))))",
+             "at(s2, ((item < n4) ? item : (item + n5)))")
+    sequence("reverseAcc","a:3 c:List.reverseAux@[u] v:5 v:4 v:3","(size(s2) + size(s3))",
+             "((item < size(s2)) ? at(s2, ((size(s2) - 1) - item)) : at(s3, (item - size(s2))))")
+
+    mem="a:5 c:Membership.mem@[u%2C%20u] v:5 " list "v:5 a:1 c:List.instMembership@[u] v:5 v:4 v:0"
+    accept("mem",mem,"(exists (@N j) { ((j < size(s2)) && (at(s2, j) == e6)) })")
+    mutate("instance",mem,"List.instMembership","Other.instMembership","type-or-instance")
+    mutate("universe",mem,"20u","20v","proposition")
+    mutate("order",mem,"v:4 v:0$","v:0 v:4","variable")
+    mutate("overflow",mem,"v:0$","v:99999999999999999999999","variable")
+    mutate("leadingZero",mem,"v:0$","v:00","variable")
+    reject("trailing",mem " v:0","trailing")
+    reject("truncated",substr(mem,1,length(mem)-4),"element-operation")
+    reject("instanceBinder","j:eq a:1 c:BEq@[u] v:5 " mem,"proposition")
+    subset="a:4 c:HasSubset.Subset@[u] " list "v:5 a:1 c:List.instHasSubset@[u] v:5 v:4 v:3"
+    left="(exists (@N j) { ((j < size(s2)) && (at(s2, j) == z)) })"
+    right="(exists (@N j) { ((j < size(s3)) && (at(s3, j) == z)) })"
+    accept("subset",subset,"(" left " -> " right ")",", @Z z")
+    mutate("subsetInst",subset,"instHasSubset","instMembership","type-or-instance")
+    accept("disjoint","a:1 c:Not a:3 c:List.Disjoint@[u] v:5 v:4 v:3",
+           "(!(forall (@Z z) { (" left " -> (!" right ")) }))")
+    accept("unique","a:2 c:List.Nodup@[u] v:5 v:4",
+           "(((first < second) && (second < size(s2))) -> (at(s2, first) != at(s2, second)))",
+           ", @N first, @N second")
+    accept("repeat","a:1 c:Not a:2 c:List.Nodup@[u] v:5 v:4",
+           "(!(forall (@N i, @N j) { (((i < j) && (j < size(s2))) -> (at(s2, i) != at(s2, j))) }))")
+    accept("prefix","a:3 c:List.IsPrefix@[u] v:5 v:4 v:3",
+           "((size(s2) <= size(s3)) && ((item < size(s2)) -> (at(s2, item) == at(s3, item))))",", @N item")
+    accept("suffix","a:1 c:Not a:3 c:List.IsSuffix@[u] v:5 v:4 v:3",
+           "(!((size(s2) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, ((size(s3) - size(s2)) + j)))) })))")
+    ne="a:3 c:Ne@[u+1] " list "v:5 v:4 "
+    accept("ne",ne "v:3",
+           "(!((size(s2) == size(s3)) && (forall (@N j) { (((j < size(s2)) && (j < size(s3))) -> (at(s2, j) == at(s3, j))) })))")
+    accept("neIndex","a:3 c:Ne@[1] c:Nat v:2 v:1","(n4 != n5)")
+    accept("neElement","a:3 c:Ne@[u+1] v:5 v:0 v:0","(e6 != e6)")
+
+    accept("default",elem "a:4 c:List.getD@[u] v:5 v:4 v:2 v:0 v:0",
+           "(((n4 < size(s2)) ? at(s2, n4) : e6) == e6)")
+    accept("headDefault",elem "a:3 c:List.headD@[u] v:5 v:4 v:0 v:0",
+           "(((@N(0) < size(s2)) ? at(s2, @N(0)) : e6) == e6)")
+    accept("lastDefault",elem "a:3 c:List.getLastD@[u] v:5 v:4 v:0 v:0",
+           "(((@N(0) < size(s2)) ? at(s2, (size(s2) - @N(1))) : e6) == e6)")
+    nonempty="p:h " ne "a:1 c:List.nil@[u] v:5 a:3 c:Eq@[u+1] v:6 "
+    head=nonempty "a:3 c:List.head@[u] v:6 v:5 v:0 v:1"
+    accept("head",head,"(at(s2, @N(0)) == e6)","","(size(s2) != @N(0))")
+    accept("last",nonempty "a:3 c:List.getLast@[u] v:6 v:5 v:0 v:1",
+           "(at(s2, (size(s2) - @N(1))) == e6)","","(size(s2) != @N(0))")
+    mutate("wrongList",head,"v:5 v:0 v:1$","v:4 v:0 v:1","nonempty-proof")
+    mutate("staleProof",head,"c:Ne","c:Eq","nonempty-proof")
+
+    lt="a:4 c:LT.lt@[0] c:Nat c:instLTNat "
+    bound="p:h " lt "v:2 a:2 c:List.length@[u] v:5 v:4 "
+    get=bound "a:3 c:Eq@[u+1] v:6 a:8 c:GetElem.getElem@[u%2C%200%2C%20u] " list "v:6 c:Nat v:6 " \
+        "l:s " list "v:6 l:i c:Nat " lt "v:0 a:2 c:List.length@[u] v:8 v:1 " \
+        "a:1 c:List.instGetElemNatLtLength@[u] v:6 v:5 v:3 v:0 v:1"
+    accept("get",get,"(at(s2, n4) == e6)","","(n4 < size(s2))")
+    mutate("indexProof",get,"v:3 v:0 v:1$","v:2 v:0 v:1","bound-proof")
+    mutate("listProof",get,"v:5 v:3 v:0 v:1$","v:4 v:3 v:0 v:1","bound-proof")
+    mutate("proofRole",get,"v:0 v:1$","v:1 v:1","variable")
+    mutate("lambdaIndex",get,"v:0 a:2","v:1 a:2","type-or-instance")
+    mutate("lambdaCarrier",get,"v:8","v:7","type-or-instance")
+    mutate("getInstance",get,"instGetElemNatLtLength","instGetElem","type-or-instance")
+    mutate("getArity",get,"a:8","a:7","element-operation")
+    weak=get
+    sub("LT.lt","LE.le",weak)
+    mutate("weakBound",weak,"instLTNat","instLENat","bound-proof")
+    for(i=0;i<24;i++)mem="a:1 c:Not " mem
+    reject("depth",mem,"depth")
+    reject("size",sprintf("%17000s","x"),"size")
+}
