@@ -1,0 +1,10 @@
+From CppL Require NativeKernelRowFrame.
+Print Assumptions NativeKernelRowFrame.map_two_parts.
+Print Assumptions NativeKernelRowFrame.map_three_parts.
+Print Assumptions NativeKernelRowFrame.rows_at_index.
+Print Assumptions NativeKernelRowFrame.map_cursor.
+Print Assumptions NativeKernelRowFrame.map_hit.
+Print Assumptions NativeKernelRowFrame.row_read_at.
+Print Assumptions NativeKernelRowFrame.erase_row_at.
+Print Assumptions NativeKernelRowFrame.insert_row_at.
+Print Assumptions NativeKernelRowFrame.replace_row_at.
