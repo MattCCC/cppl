@@ -133,6 +133,14 @@ def wrappers : List Name :=
    ``IsSquare, ``IsIdempotentElem, ``IsLeftRegular, ``IsRightRegular, ``IsRegular,
    ``IsCoprime, ``IsCompl, ``Disjoint, ``Codisjoint]
 
+def scalarWrappers : List Name :=
+  [``Order.succ, ``Order.pred, ``Bot.bot, ``Top.top, ``Int.cast,
+   ``HSMul.hSMul, ``SMul.smul, ``Nat.cast]
+
+example (n a : Nat) : n • a = n * a := rfl
+example (n a : Int) : n • a = n * a := rfl
+example (n : Nat) (a : Int) : n • a = Int.ofNat n * a := rfl
+
 def expose (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
   let mut proof := mkConst info.name (info.levelParams.map fun _ => .zero)
   let mut ty ← inferType proof
@@ -148,8 +156,38 @@ def expose (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
       ty := ty.bindingBody!.instantiate1 inst
     else break
     fuels := fuels + 1
+  -- Keep the earlier predicate applications byte-stable, including any
+  -- top and bottom values that appear while unfolding disjointness.
+  let expandScalars := !info.type.getUsedConstants.any (fun k => wrappers.contains k)
   let unfolded ← Meta.transform ty (pre := fun e => do
     if e.isHeadBetaTarget then return .visit e.headBeta
+    if expandScalars && e.isApp && scalarWrappers.contains e.getAppFn.constName then
+      let f := e.getAppFn.constName
+      if f == ``HSMul.hSMul || f == ``SMul.smul then
+        unless e.getAppNumArgs == (if f == ``HSMul.hSMul then 6 else 5) do return .continue
+        let mut a := e.appFn!.appArg!
+        let b := e.appArg!
+        let ta ← inferType a
+        let tb ← inferType b
+        if ta == mkConst ``Nat && tb == mkConst ``Int then
+          a := mkApp (mkConst ``Int.ofNat) a
+        if tb == mkConst ``Int || tb == mkConst ``Nat then
+          let p ← mkAppM ``HMul.hMul #[a,b]
+          unless ← isDefEq e p do throwError "scalar action"
+          return .visit p
+      if f == ``Nat.cast && (← isDefEq (← inferType e) (mkConst ``Nat)) then
+        return .visit e.appArg!
+      if f == ``Order.succ || f == ``Order.pred then
+        let op := if f == ``Order.succ then ``Nat.succ else ``Nat.pred
+        if ← isDefEq (← inferType e) (mkConst ``Nat) then
+          return .visit (mkApp (mkConst op) e.appArg!)
+      if f == ``Bot.bot || f == ``Top.top then
+        if ← isDefEq (← inferType e) (mkConst ``Nat) then
+          return .visit (mkNatLit 0)
+        if ← isDefEq (← inferType e) (mkConst ``Bool) then
+          return .visit (mkConst (if f == ``Bot.bot then ``Bool.false else ``Bool.true))
+      if f == ``Int.cast && (← isDefEq (← inferType e) (mkConst ``Int)) then
+        return .visit e.appArg!
     if wrappers.contains e.getAppFn.constName then
       if let some v ← unfoldDefinition? e then return .visit v
     return .continue)
@@ -167,7 +205,8 @@ def emitExposed (env : Environment) (out : IO.FS.Handle) : MetaM Unit := do
     if n.isInternalOrNum then continue
     let .thmInfo info := ci | continue
     if !n.toString.toList.all (fun c => c.isAlphanum || "_.'@".toList.contains c) then continue
-    if info.type.getUsedConstants.any (fun k => wrappers.contains k) then names := names.push n
+    if info.type.getUsedConstants.any (fun k => wrappers.contains k || scalarWrappers.contains k) then
+      names := names.push n
   for n in names.qsort Name.lt do
     let some (.thmInfo info) := env.find? n | throwError "missing"
     let some idx := env.getModuleIdxFor? n | continue

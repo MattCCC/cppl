@@ -361,6 +361,9 @@ law math_Set_qualified_union_5fdiff_5fcancel_27(@Set<@Z> s2, @Set<@Z> s3, @Set<@
 law math_Set_ssubset_union_left_iff(@Set<@Z> s2, @Set<@Z> s3)
     proves (((((!(exists (@Z k) { (!((!contains(s2, k)) || (contains(s2, k) || contains(s3, k)))) })) && (!(!(exists (@Z k) { (!((!(contains(s2, k) || contains(s3, k))) || contains(s2, k))) })))) -> (!(!(exists (@Z k) { (!((!contains(s3, k)) || contains(s2, k))) })))) && ((!(!(exists (@Z k) { (!((!contains(s3, k)) || contains(s2, k))) }))) -> ((!(exists (@Z k) { (!((!contains(s2, k)) || (contains(s2, k) || contains(s3, k)))) })) && (!(!(exists (@Z k) { (!((!(contains(s2, k) || contains(s3, k))) || contains(s2, k))) })))))));
 
+law math_Set_subset_compl_singleton_iff(@Set<@Z> s2, @Z e3)
+    proves ((((!(exists (@Z k) { (!((!contains(s2, k)) || (!(k == e3)))) })) -> (!contains(s2, e3))) && ((!contains(s2, e3)) -> (!(exists (@Z k) { (!((!contains(s2, k)) || (!(k == e3)))) })))));
+
 law math_Set_subsingleton_of_subsingleton_inter_left(@Set<@Z> s2, @Set<@Z> s3)
     expects ((forall (@Z i) { (forall (@Z j) { (((contains(s2, i) || contains(s3, i)) && (contains(s2, j) || contains(s3, j))) -> (i == j)) }) }))
     proves ((forall (@Z i) { (forall (@Z j) { ((contains(s2, i) && contains(s2, j)) -> (i == j)) }) }));

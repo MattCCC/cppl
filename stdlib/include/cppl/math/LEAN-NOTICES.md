@@ -3,6 +3,36 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Module.Defs
+
+> Copyright (c) 2015 Nathaniel Thomas. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Nathaniel Thomas, Jeremy Avigad, Johannes Hölzl, Mario Carneiro
+
+### Mathlib.Algebra.Order.Monoid.Unbundled.Pow
+
+> Copyright (c) 2015 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Robert Y. Lewis, Yury Kudryashov
+
+### Mathlib.Algebra.Order.Ring.Cast
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Order.SuccPred.Basic
+
+> Copyright (c) 2021 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
+### Mathlib.Tactic.Group
+
+> Copyright (c) 2020. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Thomas Browning, Patrick Massot
+
 ### Mathlib.Algebra.Order.Ring.Canonical
 
 > Copyright (c) 2016 Jeremy Avigad. All rights reserved.

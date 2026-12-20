@@ -61,6 +61,7 @@ List.qualified_Perm_2esubset	quantified
 List.qualified_Sublist_2egetLast_5fmem	quantified
 List.qualified_Sublist_2esubset	quantified
 List.qualified_Subperm_2esubset	quantified
+List.qualified_replicate_5fright_5finj_27	dual
 List.rdropWhile_prefix	disjunction
 List.reverse_take	dual
 List.take_subset_take_left	quantified
@@ -70,6 +71,7 @@ Set.inter_ssubset_left_iff	quantified
 Set.pair_subset_iff	quantified
 Set.qualified_Nontrivial_2eexists_5fne	quantified
 Set.ssubset_union_left_iff	quantified
+Set.subset_compl_singleton_iff	quantified
 Z.div_le_compat_l	ordered
 Z.eq_mul_0	ordered
 Z.mul_fdiv_cancel_of_fmod_eq_zero	ordered

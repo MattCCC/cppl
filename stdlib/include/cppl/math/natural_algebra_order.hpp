@@ -265,3 +265,40 @@ law math_GenericNat_tsub_tsub_tsub_cancel_left(@N a, @N b, @N c)
 
 law math_GenericNat_tsub_tsub_tsub_le_tsub(@N a, @N b, @N c)
     proves ((((((c < a) ? @N(0) : (c - a)) < ((c < b) ? @N(0) : (c - b))) ? @N(0) : (((c < a) ? @N(0) : (c - a)) - ((c < b) ? @N(0) : (c - b)))) <= ((b < a) ? @N(0) : (b - a))));
+
+law math_GenericNat_unfold_Order_dle_uiff_ueq_uor_ule_upred(@N a, @N b)
+    proves ((((a <= b) -> ((a == b) || (a <= ((b == 0) ? @N(0) : (b - 1))))) && (((a == b) || (a <= ((b == 0) ? @N(0) : (b - 1)))) -> (a <= b))));
+
+law math_GenericNat_unfold_Order_dpred_ule_uiff_ueq_uor_ule(@N a, @N b)
+    proves ((((((a == 0) ? @N(0) : (a - 1)) <= b) -> ((b == ((a == 0) ? @N(0) : (a - 1))) || (a <= b))) && (((b == ((a == 0) ? @N(0) : (a - 1))) || (a <= b)) -> (((a == 0) ? @N(0) : (a - 1)) <= b))));
+
+law math_GenericNat_unfold_Order_dpred_ule_ule_uiff(@N a, @N b)
+    proves (((((((a == 0) ? @N(0) : (a - 1)) <= b) && (b <= a)) -> ((b == a) || (b == ((a == 0) ? @N(0) : (a - 1))))) && (((b == a) || (b == ((a == 0) ? @N(0) : (a - 1)))) -> ((((a == 0) ? @N(0) : (a - 1)) <= b) && (b <= a)))));
+
+law math_GenericNat_unfold_add_usub_uone_unsmul(@N n, @N a)
+    expects ((!(n == 0)))
+    proves ((((((n < 1) ? @N(0) : (n - 1)) * a) + a) == (n * a)));
+
+law math_GenericNat_unfold_le_umax_uof_utwo_unsmul_ule_uadd(@N a, @N b, @N c)
+    expects (((2 * a) <= (b + c)))
+    proves ((a <= ((b >= c) ? b : c)));
+
+law math_GenericNat_unfold_lt_umax_uof_utwo_unsmul_ult_uadd(@N a, @N b, @N c)
+    expects (((2 * a) < (b + c)))
+    proves ((a < ((b >= c) ? b : c)));
+
+law math_GenericNat_unfold_min_ule_uof_uadd_ule_utwo_unsmul(@N a, @N b, @N c)
+    expects (((a + b) <= (2 * c)))
+    proves ((((a <= b) ? a : b) <= c));
+
+law math_GenericNat_unfold_min_ult_uof_uadd_ult_utwo_unsmul(@N a, @N b, @N c)
+    expects (((a + b) < (2 * c)))
+    proves ((((a <= b) ? a : b) < c));
+
+law math_GenericNat_unfold_nsmul_uadd_usub_unsmul(@N m, @N n, @N a)
+    expects ((m <= n))
+    proves ((((m * a) + (((n < m) ? @N(0) : (n - m)) * a)) == (n * a)));
+
+law math_GenericNat_unfold_nsmul_ule_unsmul_uadd_uof_usq_ule_uadd(@N a, @N b, @N n)
+    expects (((2 * a) <= (b + a)) && (!(n == 0)))
+    proves (((n * a) <= ((((n < 1) ? @N(0) : (n - 1)) * b) + a)));

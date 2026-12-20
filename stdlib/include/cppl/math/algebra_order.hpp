@@ -434,3 +434,28 @@ law math_GenericInt_sup_lt_sup_of_lt_of_inf_le_inf(@Z x, @Z y, @Z z)
 
 law math_GenericInt_sup_sup_distrib_left(@Z a, @Z b, @Z c)
     proves ((((a >= ((b >= c) ? b : c)) ? a : ((b >= c) ? b : c)) == ((((a >= b) ? a : b) >= ((a >= c) ? a : c)) ? ((a >= b) ? a : b) : ((a >= c) ? a : c))));
+
+law math_GenericInt_unfold_abs_uzsmul_ueq_uzero(@Z a, @Z n)
+    proves (((((((n < 0) ? (0 - n) : n) * a) == 0) -> ((n * a) == 0)) && (((n * a) == 0) -> ((((n < 0) ? (0 - n) : n) * a) == 0))));
+
+law math_GenericInt_unfold_le_umax_uof_utwo_unsmul_ule_uadd(@Z a, @Z b, @Z c)
+    expects (((@Z(2) * a) <= (b + c)))
+    proves ((a <= ((b >= c) ? b : c)));
+
+law math_GenericInt_unfold_lt_umax_uof_utwo_unsmul_ult_uadd(@Z a, @Z b, @Z c)
+    expects (((@Z(2) * a) < (b + c)))
+    proves ((a < ((b >= c) ? b : c)));
+
+law math_GenericInt_unfold_min_ule_uof_uadd_ule_utwo_unsmul(@Z a, @Z b, @Z c)
+    expects (((a + b) <= (@Z(2) * c)))
+    proves ((((a <= b) ? a : b) <= c));
+
+law math_GenericInt_unfold_min_ult_uof_uadd_ult_utwo_unsmul(@Z a, @Z b, @Z c)
+    expects (((a + b) < (@Z(2) * c)))
+    proves ((((a <= b) ? a : b) < c));
+
+law math_GenericInt_unfold_two_unsmul_uinf_ueq_uadd_usub_uabs_usub(@Z a, @Z b)
+    proves (((@Z(2) * ((a <= b) ? a : b)) == ((a + b) - (((b - a) < 0) ? (0 - (b - a)) : (b - a)))));
+
+law math_GenericInt_unfold_two_unsmul_usup_ueq_uadd_uadd_uabs_usub(@Z a, @Z b)
+    proves (((@Z(2) * ((a >= b) ? a : b)) == ((a + b) + (((b - a) < 0) ? (0 - (b - a)) : (b - a)))));
