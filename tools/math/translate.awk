@@ -21,7 +21,14 @@ function term(depth,    f,l,r,a,z) {
         return l
     }
     if (f in vars) return f
-    if (boolean && (f=="true" || f=="false")) return f
+    if (f=="true" || f=="false") return f
+    if (f=="even" || f=="odd")
+        return "((" term(depth+1) " % 2) " (f=="even"?"==":"!=") " 0)"
+    if (f=="distance") {
+        l=term(depth+1); r=term(depth+1)
+        if (length(l)+length(r)>256) return fail("size")
+        return "((" l " < " r ") ? (" r " - " l ") : (" l " - " r "))"
+    }
     if (boolean && f=="cond") {
         a=term(depth+1); l=term(depth+1); r=term(depth+1)
         return "(" a " ? " l " : " r ")"

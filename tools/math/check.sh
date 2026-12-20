@@ -85,6 +85,8 @@ grep -Fq 'math_Nat_sub_0_le(@N n, @N m) proves ((((((n < m) ? @N(0) : (n - m)) =
 grep -Fq 'math_Z_lt_toNat(@N m, @Z n) proves ((((m < @N((n < 0) ? @Z(0) : n))' laws
 grep -Fq 'math_Bool_xorb_comm(bool b, bool x1) proves (((b != x1) == (x1 != b)))' laws
 grep -Fq 'math_Nat_div_le_self(@N n, @N k) proves ((((k == 0) ? @N(0) : (n / k)) <= n))' laws
+grep -Fq 'math_Nat_dist_comm(@N n, @N m) proves ((((n < m) ? (m - n) : (n - m))' laws
+grep -Fq 'math_Z_even_opp(@Z n) proves (((((0 - n) % 2) == 0) == ((n % 2) == 0)))' laws
 
 case $mode in
     generate) mkdir -p "$out"; cp "$run/math/"*.hpp "$out/" ;;

@@ -54,6 +54,19 @@ BEGIN {
     binary["c:Bool.xor"]=binary["c:" core "Datatypes.xorb"]="xor"
     binary["c:" core "Datatypes.implb"]="implies"
     binary["c:" rb "eqb"]="beq"
+    unary["c:Int.sign"]="sgn"
+    unary["c:Int.ofNat"]="toZ"
+    binary["c:Nat.dist"]="distance"
+    unary["c:" mc "odd"]="odd"
+    binary["c:Corelib.ssr.ssrbool.addb"]="xor"
+    for (i=1;i<=2;i++) {
+        prefix="c:" (i==1?nn:zn)
+        unary[prefix "even"]="even"
+        unary[prefix "odd"]="odd"
+        binary[prefix "eqb"]="beq"
+        binary[prefix "leb"]="le"
+        binary[prefix "ltb"]="lt"
+    }
 }
 function reject(reason) { if (!error) error=reason; return "" }
 function take(x) { if (tokens[cursor++]!=x) reject("instance") }
@@ -94,11 +107,22 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     }
     if (token=="k:Corelib.Init.Datatypes.nat:0:1") return "O"
     if (token=="k:Corelib.Numbers.BinNums.Z:0:1") return "Z0"
-    if (boolean && (token=="c:Bool.true" || token=="k:Corelib.Init.Datatypes.bool:0:1")) return "true"
-    if (boolean && (token=="c:Bool.false" || token=="k:Corelib.Init.Datatypes.bool:0:2")) return "false"
+    if (token=="c:Bool.true" || token=="k:Corelib.Init.Datatypes.bool:0:1") return "true"
+    if (token=="c:Bool.false" || token=="k:Corelib.Init.Datatypes.bool:0:2") return "false"
     if (token!~/^a:[1-6]$/) return reject("term")
     arity=substr(token,3)+0
     f=tokens[cursor++]
+    if (arity==4 && f=="c:abs@[0]") {
+        take("c:Int"); take("c:instLatticeInt"); take("c:Int.instAddGroup")
+        return "(Z.abs " expr(depth+1) ")"
+    }
+    if (arity==3 && (f=="c:Even@[0]" || f=="c:Odd@[0]")) {
+        ty=tokens[cursor++]
+        if (ty!="c:Nat" && ty!="c:Int") return reject("parity-domain")
+        if (f=="c:Even@[0]") take(ty=="c:Nat"?"c:instAddNat":"c:Int.instAdd")
+        else take(ty=="c:Nat"?"c:instSemiringNat":"c:Int.instSemiring")
+        return (f=="c:Even@[0]"?"(even ":"(odd ") expr(depth+1) ")"
+    }
     if (boolean && arity==4 && f=="c:cond@[1]") {
         take(domain)
         b=expr(depth+1); l=expr(depth+1); r=expr(depth+1)
@@ -144,7 +168,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         ty=tokens[cursor++]
         if (ty==nat || ty=="c:Nat") op="@eq nat"
         else if (ty==ztype || ty=="c:Int") op="@eq Z"
-        else if (boolean && ty==domain) op="@eq bool"
+        else if (ty==booltype || ty=="c:Bool") op="@eq bool"
         else return reject("equality-type")
     } else if (arity==2 && f in binary) op=binary[f]
     else if (lean) op=leanOp(f,arity)
