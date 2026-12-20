@@ -573,6 +573,15 @@ the host's live objects, including storage owned outside the arguments.
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.
 
+`revised_from_completion` reschedules a batch of checked invocations
+with independent choices for comparison and rounding. Each request
+retains its input and validation image. The theorem preserves the final
+caller memory and compares publications at matching positions. It does
+not require the same clock, the same storage failures or two successful
+returns. `obtain_trace_exact` concerns replacement of the refusal policy
+with the rest of the platform fixed. It leaves the relation between
+modeled requests and an actual host allocator to be established.
+
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
 the four substitution overloads. `traversal_inventory` counts all
