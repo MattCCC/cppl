@@ -83,11 +83,26 @@ law math_Z_abs_sub_lt_of_lt_lt(@N m, @N a, @N b)
     expects ((a < m) && (b < m))
     proves (((((@Z(b) - @Z(a)) < 0) ? (0 - (@Z(b) - @Z(a))) : (@Z(b) - @Z(a))) < @Z(m)));
 
+law math_Z_bmod_eq_emod_of_lt(@Z x, @N m)
+    expects ((((@Z(m) == 0) ? x : (((x % @Z(m)) < 0) ? ((@Z(m) < 0) ? ((x % @Z(m)) - @Z(m)) : ((x % @Z(m)) + @Z(m))) : (x % @Z(m)))) < ((2 == 0) ? @Z(0) : ((((@Z(m) + 1) % 2) < 0) ? ((2 < 0) ? (((@Z(m) + 1) / 2) + 1) : (((@Z(m) + 1) / 2) - 1)) : ((@Z(m) + 1) / 2)))))
+    proves ((((@Z(m) == 0) ? x : (((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) < ((@Z(m) + 1) / 2)) ? (((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) : ((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) - @Z(m)))) == ((@Z(m) == 0) ? x : (((x % @Z(m)) < 0) ? ((@Z(m) < 0) ? ((x % @Z(m)) - @Z(m)) : ((x % @Z(m)) + @Z(m))) : (x % @Z(m))))));
+
+law math_Z_bmod_lt(@Z x, @N m)
+    expects ((0 < m))
+    proves ((((@Z(m) == 0) ? x : (((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) < ((@Z(m) + 1) / 2)) ? (((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) : ((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) - @Z(m)))) < ((2 == 0) ? @Z(0) : ((((@Z(m) + 1) % 2) < 0) ? ((2 < 0) ? (((@Z(m) + 1) / 2) + 1) : (((@Z(m) + 1) / 2) - 1)) : ((@Z(m) + 1) / 2)))));
+
+law math_Z_dvd_iff_bmod_eq_zero(@N a, @Z b)
+    proves (((((@Z(a) == 0) ? (b == 0) : ((b % @Z(a)) == 0)) -> (((@Z(a) == 0) ? b : (((((b % @Z(a)) < 0) ? ((b % @Z(a)) + @Z(a)) : (b % @Z(a))) < ((@Z(a) + 1) / 2)) ? (((b % @Z(a)) < 0) ? ((b % @Z(a)) + @Z(a)) : (b % @Z(a))) : ((((b % @Z(a)) < 0) ? ((b % @Z(a)) + @Z(a)) : (b % @Z(a))) - @Z(a)))) == 0)) && ((((@Z(a) == 0) ? b : (((((b % @Z(a)) < 0) ? ((b % @Z(a)) + @Z(a)) : (b % @Z(a))) < ((@Z(a) + 1) / 2)) ? (((b % @Z(a)) < 0) ? ((b % @Z(a)) + @Z(a)) : (b % @Z(a))) : ((((b % @Z(a)) < 0) ? ((b % @Z(a)) + @Z(a)) : (b % @Z(a))) - @Z(a)))) == 0) -> ((@Z(a) == 0) ? (b == 0) : ((b % @Z(a)) == 0)))));
+
 law math_Z_eq_natCast_toNat(@Z a)
     proves ((((a == @Z(@N((a < 0) ? @Z(0) : a))) -> (0 <= a)) && ((0 <= a) -> (a == @Z(@N((a < 0) ? @Z(0) : a))))));
 
 law math_Z_even_coe_nat(@N n)
     proves (((((@Z(n) % 2) == 0) -> ((n % 2) == 0)) && (((n % 2) == 0) -> ((@Z(n) % 2) == 0))));
+
+law math_Z_le_bmod(@Z x, @N m)
+    expects ((0 < m))
+    proves (((0 - ((2 == 0) ? @Z(0) : (((@Z(m) % 2) < 0) ? ((2 < 0) ? ((@Z(m) / 2) + 1) : ((@Z(m) / 2) - 1)) : (@Z(m) / 2)))) <= ((@Z(m) == 0) ? x : (((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) < ((@Z(m) + 1) / 2)) ? (((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) : ((((x % @Z(m)) < 0) ? ((x % @Z(m)) + @Z(m)) : (x % @Z(m))) - @Z(m))))));
 
 law math_Z_le_natAbs(@Z a)
     proves ((a <= @Z(@N((a < 0) ? (0 - a) : a))));
@@ -177,6 +192,9 @@ law math_Z_natCast_tdiv_eq_ediv(@N a, @Z b)
 
 law math_Z_neg_natCast_le_natCast(@N n, @N m)
     proves (((0 - @Z(n)) <= @Z(m)));
+
+law math_Z_ofNat_isUnit(@N n)
+    proves (((((@Z(n) == 1) || (@Z(n) == (0 - @Z(1)))) -> (n == 1)) && ((n == 1) -> ((@Z(n) == 1) || (@Z(n) == (0 - @Z(1)))))));
 
 law math_Z_pos_iff_toNat_pos(@Z n)
     proves ((((0 < n) -> (0 < @N((n < 0) ? @Z(0) : n))) && ((0 < @N((n < 0) ? @Z(0) : n)) -> (0 < n))));

@@ -12,6 +12,14 @@ BEGIN {
 }
 function fail(s) { if (!bad) bad=s; return "" }
 function need(s) { if (t[pos++]!=s) fail("syntax") }
+function balanced(l,r,    m,t,e,h) {
+    if(length(l)+length(r)>120 || r=="0")return fail("balanced-size")
+    m="@Z(" r ")"
+    t="(" l " % " m ")"
+    e="((" t " < 0) ? (" t " + " m ") : " t ")"
+    h="((" m " + 1) / 2)"
+    return "((" m " == 0) ? " l " : ((" e " < " h ") ? " e " : (" e " - " m ")))"
+}
 function signedDivision(f,l,r,    q,m,test,adjust,base) {
     if (length(l)+length(r)>180 || r=="0") return fail("total-division")
     q="(" l " / " r ")"; m="(" l " % " r ")"
@@ -64,6 +72,15 @@ function term(depth,    f,l,r,a,z) {
     if (f=="@eq" && t[pos++]!~/^(Z|bool|nat)$/) return fail("type")
     z=sub(/^Z\./,"",f)
     if (!z) sub(/^Nat\./,"",f)
+    if (f=="unit") {
+        l=term(depth+1)
+        if(length(l)>240)return fail("size")
+        return z?"((" l " == 1) || (" l " == (0 - @Z(1))))":"(" l " == 1)"
+    }
+    if (boolean && f=="sdiff") {
+        l=term(depth+1);r=term(depth+1)
+        return "(" l " && (!" r "))"
+    }
     if (f=="toZ") return "@Z(" term(depth+1) ")"
     if (f=="toNat" || f=="natAbs") {
         l=term(depth+1)
@@ -119,6 +136,10 @@ function term(depth,    f,l,r,a,z) {
         return l=="0" ? "1" : l=="1" ? "2" : "(" l " + 1)"
     }
     if (z && f=="pred") return "(" term(depth+1) " - 1)"
+    if (z && f=="bmod") {
+        l=term(depth+1); r=term(depth+1)
+        return balanced(l,r)
+    }
     if (z && f~/^[ef](div|mod)$/) {
         l=term(depth+1); r=term(depth+1)
         return signedDivision(f,l,r)

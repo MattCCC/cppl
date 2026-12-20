@@ -132,6 +132,14 @@ awk -F '\t' '$3=="GenericBool.bihimp_triangle" {sub(/c:BooleanAlgebra.toHImp/,"c
 awk -v rejected=wrong-imp.err -f "$here/decode.awk" wrong-imp.ir > wrong-imp.out
 grep -q 'instance' wrong-imp.err
 [[ ! -s wrong-imp.out ]]
+awk -F '\t' '$3=="GenericBool.sdiff_triangle" {sub(/c:BooleanAlgebra.toSDiff/,"c:Wrong.operation");print}' arithmetic.ir > wrong-diff.ir
+awk -v rejected=wrong-diff.err -f "$here/decode.awk" wrong-diff.ir > wrong-diff.out
+grep -q 'instance' wrong-diff.err
+[[ ! -s wrong-diff.out ]]
+awk -F '\t' '$3=="Int.isUnit_mul_self" {sub(/c:Int.instMonoid/,"c:Wrong.monoid");print}' arithmetic.ir > wrong-unit.ir
+awk -v rejected=wrong-unit.err -f "$here/decode.awk" wrong-unit.ir > wrong-unit.out
+grep -q 'instance' wrong-unit.err
+[[ ! -s wrong-unit.out ]]
 # A value binder cannot replace the proof required by Fin.pred.
 awk -F '\t' '$3=="Fin.succAbove_pred_of_le" {
     sub(/c:Fin.pred v:4 v:2 v:0/,"c:Fin.pred v:4 v:2 v:2");print

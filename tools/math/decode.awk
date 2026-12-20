@@ -44,10 +44,13 @@ BEGIN {
     binary["c:" nn "div"]="Nat.div"
     binary["c:" nn "modulo"]="Nat.modulo"
     binary["c:" zn "quot"]="Z.quot"
+    binary["c:" nn "divide"]=binary["c:" zn "divide"]="dvd"
+    binary["c:" nn "pow"]=binary["c:" zn "pow"]="power"
     binary["c:" zn "rem"]="Z.rem"
     binary["c:Int.tdiv"]="Z.tdiv"
     binary["c:Int.fdiv"]="Z.fdiv"
     binary["c:Int.fmod"]="Z.fmod"
+    binary["c:Int.bmod"]="Z.bmod"
     binary["c:Int.tmod"]="Z.tmod"
     for (i in both) if (both[i]!="le" && both[i]!="lt")
         binary["c:" core "Nat." both[i]]="Nat." both[i]
@@ -101,6 +104,11 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     domain=tokens[cursor]
     z=domain=="c:Int"
     boolean=domain=="c:Bool"
+    if(id~/^GenericBool[.]/ && boolean && arity==4 && f=="c:SDiff.sdiff@[0]"){
+        take(domain);take("a:2");take("c:BooleanAlgebra.toSDiff@[0]")
+        take(domain);take("c:Bool.instBooleanAlgebra")
+        return "sdiff"
+    }
     if(id~/^GenericBool[.]/ && boolean && arity==5 && (f=="c:bihimp@[0]" || f=="c:symmDiff@[0]")){
         cls=f=="c:bihimp@[0]"?"Min":"Max"
         take(domain);take("c:Bool.inst" cls);take("a:2")
@@ -231,6 +239,10 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         take(domain); take("c:instDecidableEqBool")
         l=expr(depth+1); r=expr(depth+1)
         return "(" (f=="c:bne@[0]"?"xor":"beq") " " l " " r ")"
+    }
+    if(arity==3 && f=="c:IsUnit@[0]" && tokens[cursor]~/^c:(Nat|Int)$/){
+        ty=tokens[cursor++];take(ty ".instMonoid")
+        return "(" (ty=="c:Nat"?"Nat":"Z") ".unit " expr(depth+1) ")"
     }
     if (arity==3 && f=="c:Nat.cast@[0]") {
         take("c:Int"); take("c:instNatCastInt")

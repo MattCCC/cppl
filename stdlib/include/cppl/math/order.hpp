@@ -231,6 +231,9 @@ law math_Z_add_max_distr_r(@Z n, @Z m, @Z p)
 law math_Z_add_min_distr_r(@Z n, @Z m, @Z p)
     proves (((((n + p) <= (m + p)) ? (n + p) : (m + p)) == (((n <= m) ? n : m) + p)));
 
+law math_Z_bmod_two_eq(@Z x)
+    proves (((((@Z(2) == 0) ? x : (((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) < ((@Z(2) + 1) / 2)) ? (((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) : ((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) - @Z(2)))) == (0 - @Z(1))) || (((@Z(2) == 0) ? x : (((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) < ((@Z(2) + 1) / 2)) ? (((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) : ((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) - @Z(2)))) == 0)));
+
 law math_Z_div_exact(@Z a, @Z b)
     expects ((!(b == 0)))
     proves ((((a == (b * ((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))))) -> (((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0)) && ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0) -> (a == (b * ((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))))))));
@@ -322,6 +325,9 @@ law math_Z_fmod_nonneg(@Z a, @Z b)
 
 law math_Z_fmod_two_eq(@Z x)
     proves (((((2 == 0) ? x : ((((x % 2) != 0) && (((x % 2) < 0) != (2 < 0))) ? ((x % 2) + 2) : (x % 2))) == 0) || (((2 == 0) ? x : ((((x % 2) != 0) && (((x % 2) < 0) != (2 < 0))) ? ((x % 2) + 2) : (x % 2))) == 1)));
+
+law math_Z_isUnit_iff_abs_eq(@Z x)
+    proves (((((x == 1) || (x == (0 - @Z(1)))) -> (((x < 0) ? (0 - x) : x) == 1)) && ((((x < 0) ? (0 - x) : x) == 1) -> ((x == 1) || (x == (0 - @Z(1)))))));
 
 law math_Z_lt_ediv_mul(@Z a, @Z b)
     expects ((0 < b))
@@ -504,6 +510,10 @@ law math_Z_pred_max_distr(@Z n, @Z m)
 
 law math_Z_pred_min_distr(@Z n, @Z m)
     proves (((((n <= m) ? n : m) - 1) == (((n - 1) <= (m - 1)) ? (n - 1) : (m - 1))));
+
+law math_Z_quot_div_exact(@Z a, @Z b)
+    expects ((!(b == 0)) && ((b == 0) ? (a == 0) : ((a % b) == 0)))
+    proves (((a / b) == ((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b)))));
 
 law math_Z_quot_div_nonneg(@Z a, @Z b)
     expects ((0 <= a) && (0 < b))
