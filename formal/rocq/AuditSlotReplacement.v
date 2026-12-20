@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSlotReplacement.
+Print Assumptions NativeKernelSlotReplacement.list_replacement.
+Print Assumptions NativeKernelSlotReplacement.list_replacement_exists.
+Print Assumptions NativeKernelSlotReplacement.list_replacement_identity.
+Print Assumptions NativeKernelSlotReplacement.field_replacement.
+Print Assumptions NativeKernelSlotReplacement.field_names_preserved.
+Print Assumptions NativeKernelSlotReplacement.field_replacement_identity.
+Print Assumptions NativeKernelSlotReplacement.pair_shape_preserved.

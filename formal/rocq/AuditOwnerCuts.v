@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOwnerCuts.
+Print Assumptions NativeKernelOwnerCuts.inspect_past_path.
+Print Assumptions NativeKernelOwnerCuts.inspect_clamped.
+Print Assumptions NativeKernelOwnerCuts.owner_cut_exact.
+Print Assumptions NativeKernelOwnerCuts.bounded_location.
+Print Assumptions NativeKernelOwnerCuts.locate_exact.
+Print Assumptions NativeKernelOwnerCuts.locate_miss.
+Print Assumptions NativeKernelOwnerCuts.expired_location.

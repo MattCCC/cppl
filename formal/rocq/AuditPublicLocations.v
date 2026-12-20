@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPublicLocations.
+Print Assumptions NativeKernelPublicLocations.role_listed.
+Print Assumptions NativeKernelPublicLocations.roles_exact.
+Print Assumptions NativeKernelPublicLocations.locate_role_exact.
+Print Assumptions NativeKernelPublicLocations.locate_inputs_exact.
+Print Assumptions NativeKernelPublicLocations.missing_role_sound.
+Print Assumptions NativeKernelPublicLocations.missing_role_exact.
+Print Assumptions NativeKernelPublicLocations.input_candidates.
+Print Assumptions NativeKernelPublicLocations.input_expired.
+Print Assumptions NativeKernelPublicLocations.owner_enlargement.

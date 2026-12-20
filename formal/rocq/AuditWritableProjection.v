@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWritableProjection.
+Print Assumptions NativeKernelWritableProjection.row_payload_required.
+Print Assumptions NativeKernelWritableProjection.row_payload_sufficient.
+Print Assumptions NativeKernelWritableProjection.leaf_payload_sufficient.
+Print Assumptions NativeKernelWritableProjection.path_payload_required.
+Print Assumptions NativeKernelWritableProjection.path_payload_sufficient.
+Print Assumptions NativeKernelWritableProjection.path_writable.
+Print Assumptions NativeKernelWritableProjection.sibling_writable.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAssignProjection.
+Print Assumptions NativeKernelAssignProjection.change_parts.
+Print Assumptions NativeKernelAssignProjection.change_refresh.
+Print Assumptions NativeKernelAssignProjection.change_invalidates_self.
+Print Assumptions NativeKernelAssignProjection.change_readback.
+Print Assumptions NativeKernelAssignProjection.change_sibling.
+Print Assumptions NativeKernelAssignProjection.change_misses.
+Print Assumptions NativeKernelAssignProjection.changed_read_cause.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPathExchange.
+Print Assumptions NativeKernelPathExchange.disjoint_selectors.
+Print Assumptions NativeKernelPathExchange.common_selector.
+Print Assumptions NativeKernelPathExchange.path_diamond.
+Print Assumptions NativeKernelPathExchange.path_exchange.
+Print Assumptions NativeKernelPathExchange.two_paths_hit.
+Print Assumptions NativeKernelPathExchange.two_paths_commute.

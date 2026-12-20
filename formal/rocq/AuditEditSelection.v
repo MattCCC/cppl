@@ -1,0 +1,6 @@
+From CppL Require NativeKernelEditSelection.
+Print Assumptions NativeKernelEditSelection.select_edit_exact.
+Print Assumptions NativeKernelEditSelection.select_edit_index.
+Print Assumptions NativeKernelEditSelection.selection_size.
+Print Assumptions NativeKernelEditSelection.selection_enabled.
+Print Assumptions NativeKernelEditSelection.selection_blocked.

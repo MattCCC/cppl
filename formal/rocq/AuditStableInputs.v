@@ -1,0 +1,10 @@
+From CppL Require NativeKernelStableInputs.
+Print Assumptions NativeKernelStableInputs.cut_frame_append.
+Print Assumptions NativeKernelStableInputs.stable_inputs_exact.
+Print Assumptions NativeKernelStableInputs.stable_empty.
+Print Assumptions NativeKernelStableInputs.stable_inputs_split.
+Print Assumptions NativeKernelStableInputs.stable_inputs_at_end.
+Print Assumptions NativeKernelStableInputs.stable_inputs_window.
+Print Assumptions NativeKernelStableInputs.stable_role_witness.
+Print Assumptions NativeKernelStableInputs.stable_observation.
+Print Assumptions NativeKernelStableInputs.stable_supply.

@@ -483,6 +483,9 @@ The registry reached 12,692 names.
 Another 308 results identify each release by the position of its grant,
 characterize live owners and residual allocations, and preserve those
 origins across packed replays. The registry reached 13,000 names.
+The next 312 results check caller histories, reference expiry and the
+owner slots of all four input roles. They cover every order obtained by
+swapping adjacent independent writes. The registry reached 13,312 names.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

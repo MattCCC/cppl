@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerPermutation.
+Print Assumptions NativeKernelCallerPermutation.independent_swap.
+Print Assumptions NativeKernelCallerPermutation.independent_swap_exact.
+Print Assumptions NativeKernelCallerPermutation.reorderable_edits_cons.
+Print Assumptions NativeKernelCallerPermutation.reorderable_edits_permutation.
+Print Assumptions NativeKernelCallerPermutation.replay_permutation.
+Print Assumptions NativeKernelCallerPermutation.caller_permutation.
+Print Assumptions NativeKernelCallerPermutation.same_history_check.
+Print Assumptions NativeKernelCallerPermutation.reorderable_edits_cut.

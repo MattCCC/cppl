@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOwnerAmbiguity.
+Print Assumptions NativeKernelOwnerAmbiguity.candidate_row.
+Print Assumptions NativeKernelOwnerAmbiguity.candidate_matrix.
+Print Assumptions NativeKernelOwnerAmbiguity.candidates_distinct.
+Print Assumptions NativeKernelOwnerAmbiguity.candidates_bound.
+Print Assumptions NativeKernelOwnerAmbiguity.sole_candidate_exact.
+Print Assumptions NativeKernelOwnerAmbiguity.different_slots_ambiguous.
+Print Assumptions NativeKernelOwnerAmbiguity.equal_slots_ambiguous.

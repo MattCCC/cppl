@@ -1,0 +1,7 @@
+From CppL Require NativeKernelEditFront.
+Print Assumptions NativeKernelEditFront.front_script_size.
+Print Assumptions NativeKernelEditFront.front_script_bounds.
+Print Assumptions NativeKernelEditFront.compile_selection.
+Print Assumptions NativeKernelEditFront.front_script_reflects.
+Print Assumptions NativeKernelEditFront.selection_permutation.
+Print Assumptions NativeKernelEditFront.selection_replay.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelEditPlan.
+Print Assumptions NativeKernelEditPlan.plan_step.
+Print Assumptions NativeKernelEditPlan.plan_compiled.
+Print Assumptions NativeKernelEditPlan.plan_permutation.
+Print Assumptions NativeKernelEditPlan.plan_well_formed.
+Print Assumptions NativeKernelEditPlan.plan_replay.
+Print Assumptions NativeKernelEditPlan.plan_history.
+Print Assumptions NativeKernelEditPlan.identity_edit_plan.
+Print Assumptions NativeKernelEditPlan.plan_cost.
+Print Assumptions NativeKernelEditPlan.plan_cost_bound.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSelectorExchange.
+Print Assumptions NativeKernelSelectorExchange.selector_swap.
+Print Assumptions NativeKernelSelectorExchange.row_overwrite.
+Print Assumptions NativeKernelSelectorExchange.selector_overwrite.
+Print Assumptions NativeKernelSelectorExchange.selector_writable.
+Print Assumptions NativeKernelSelectorExchange.ancestor_writable.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelCallerStackEffect.
+Print Assumptions NativeKernelCallerStackEffect.update_roots.
+Print Assumptions NativeKernelCallerStackEffect.assign_roots.
+Print Assumptions NativeKernelCallerStackEffect.shape_step_exact.
+Print Assumptions NativeKernelCallerStackEffect.replay_shape_sound.
+Print Assumptions NativeKernelCallerStackEffect.shape_mismatch.
+Print Assumptions NativeKernelCallerStackEffect.shape_totals.
+Print Assumptions NativeKernelCallerStackEffect.caller_totals.
+Print Assumptions NativeKernelCallerStackEffect.caller_same_shape.
+Print Assumptions NativeKernelCallerStackEffect.released_root_absent.

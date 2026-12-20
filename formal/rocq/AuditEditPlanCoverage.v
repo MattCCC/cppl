@@ -1,0 +1,8 @@
+From CppL Require NativeKernelEditPlanCoverage.
+Print Assumptions NativeKernelEditPlanCoverage.selection_across.
+Print Assumptions NativeKernelEditPlanCoverage.selection_total.
+Print Assumptions NativeKernelEditPlanCoverage.selection_remaining.
+Print Assumptions NativeKernelEditPlanCoverage.independent_plan_total.
+Print Assumptions NativeKernelEditPlanCoverage.independent_plan_iff.
+Print Assumptions NativeKernelEditPlanCoverage.independent_plan_complete.
+Print Assumptions NativeKernelEditPlanCoverage.independent_plan_orders.

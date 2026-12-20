@@ -1,0 +1,10 @@
+From CppL Require NativeKernelBorrowFrame.
+Print Assumptions NativeKernelBorrowFrame.place_frame_join.
+Print Assumptions NativeKernelBorrowFrame.place_frame_prefix.
+Print Assumptions NativeKernelBorrowFrame.preserves_validity.
+Print Assumptions NativeKernelBorrowFrame.place_frame_retained.
+Print Assumptions NativeKernelBorrowFrame.preserves_read.
+Print Assumptions NativeKernelBorrowFrame.framed_replay.
+Print Assumptions NativeKernelBorrowFrame.framed_prefixes.
+Print Assumptions NativeKernelBorrowFrame.changed_read_instruction.
+Print Assumptions NativeKernelBorrowFrame.intervening_write.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerInstruction.
+Print Assumptions NativeKernelCallerInstruction.same_reply_exact.
+Print Assumptions NativeKernelCallerInstruction.same_caller_exact.
+Print Assumptions NativeKernelCallerInstruction.change_exact.
+Print Assumptions NativeKernelCallerInstruction.request_exact.
+Print Assumptions NativeKernelCallerInstruction.request_acquired.
+Print Assumptions NativeKernelCallerInstruction.request_refused.
+Print Assumptions NativeKernelCallerInstruction.step_is_edit.
+Print Assumptions NativeKernelCallerInstruction.encode_edit.

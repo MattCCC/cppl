@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerResponse.
+Print Assumptions NativeKernelCallerResponse.observation_exact.
+Print Assumptions NativeKernelCallerResponse.usable_exact.
+Print Assumptions NativeKernelCallerResponse.compare_response_exact.
+Print Assumptions NativeKernelCallerResponse.compare_response_unique.
+Print Assumptions NativeKernelCallerResponse.compare_response_false.
+Print Assumptions NativeKernelCallerResponse.compare_execution.
+Print Assumptions NativeKernelCallerResponse.compare_eventually.
+Print Assumptions NativeKernelCallerResponse.compare_depth_agreement.

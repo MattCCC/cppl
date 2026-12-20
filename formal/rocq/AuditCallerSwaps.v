@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerSwaps.
+Print Assumptions NativeKernelCallerSwaps.swap_edit_exact.
+Print Assumptions NativeKernelCallerSwaps.swap_edit_inverse.
+Print Assumptions NativeKernelCallerSwaps.swap_edit_permutation.
+Print Assumptions NativeKernelCallerSwaps.swap_edit_bound.
+Print Assumptions NativeKernelCallerSwaps.swap_edit_replay.
+Print Assumptions NativeKernelCallerSwaps.edit_swaps_join.
+Print Assumptions NativeKernelCallerSwaps.edit_swaps_reverse.
+Print Assumptions NativeKernelCallerSwaps.edit_swaps_sound.

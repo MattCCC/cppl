@@ -1,0 +1,11 @@
+From CppL Require NativeKernelCallerReplay.
+Print Assumptions NativeKernelCallerReplay.check_history_exact.
+Print Assumptions NativeKernelCallerReplay.replay_caller_split.
+Print Assumptions NativeKernelCallerReplay.replay_caller_one.
+Print Assumptions NativeKernelCallerReplay.replay_caller_follow.
+Print Assumptions NativeKernelCallerReplay.replay_caller_exact.
+Print Assumptions NativeKernelCallerReplay.checked_history_iff.
+Print Assumptions NativeKernelCallerReplay.replay_history_unique.
+Print Assumptions NativeKernelCallerReplay.replay_caller_progress.
+Print Assumptions NativeKernelCallerReplay.replay_caller_expired.
+Print Assumptions NativeKernelCallerReplay.replay_caller_cut.
