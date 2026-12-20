@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMonoSchedules.
+Print Assumptions NativeKernelMonoSchedules.scheduled_terms.
+Print Assumptions NativeKernelMonoSchedules.mono_contracts.
+Print Assumptions NativeKernelMonoSchedules.mono_both.
+Print Assumptions NativeKernelMonoSchedules.mono_results.
