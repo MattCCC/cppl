@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedInput.
+Print Assumptions NativeKernelRoundedInput.invalid_arity_rounded.
+Print Assumptions NativeKernelRoundedInput.from_integer_rounded.
