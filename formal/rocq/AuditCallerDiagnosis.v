@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCallerDiagnosis.
+Print Assumptions NativeKernelCallerDiagnosis.issue_rejects.
+Print Assumptions NativeKernelCallerDiagnosis.diagnose_clean.
+Print Assumptions NativeKernelCallerDiagnosis.diagnose_sound.
+Print Assumptions NativeKernelCallerDiagnosis.diagnose_prefix.
+Print Assumptions NativeKernelCallerDiagnosis.diagnose_exact.
+Print Assumptions NativeKernelCallerDiagnosis.diagnose_position.
+Print Assumptions NativeKernelCallerDiagnosis.diagnosed_cutoff.

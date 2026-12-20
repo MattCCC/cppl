@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSwapCoverage.
+Print Assumptions NativeKernelSwapCoverage.swap_in_context.
+Print Assumptions NativeKernelSwapCoverage.swaps_in_context.
+Print Assumptions NativeKernelSwapCoverage.swaps_skip.
+Print Assumptions NativeKernelSwapCoverage.swaps_complete.
+Print Assumptions NativeKernelSwapCoverage.swaps_characterize.
+Print Assumptions NativeKernelSwapCoverage.swap_history.
+Print Assumptions NativeKernelSwapCoverage.split_schedule.
+Print Assumptions NativeKernelSwapCoverage.swap_preserves_cuts.

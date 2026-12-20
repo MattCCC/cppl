@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCallerExchange.
+Print Assumptions NativeKernelCallerExchange.modified_current.
+Print Assumptions NativeKernelCallerExchange.overwrite_exchange.
+Print Assumptions NativeKernelCallerExchange.exchange_different_roots.
+Print Assumptions NativeKernelCallerExchange.exchange_same_root.
+Print Assumptions NativeKernelCallerExchange.independent_symmetry.
+Print Assumptions NativeKernelCallerExchange.exchange_edits.

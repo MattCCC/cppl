@@ -1,0 +1,9 @@
+From CppL Require NativeKernelEditStability.
+Print Assumptions NativeKernelEditStability.plan_same_exit.
+Print Assumptions NativeKernelEditStability.plan_retains_borrow.
+Print Assumptions NativeKernelEditStability.plan_cut_frame.
+Print Assumptions NativeKernelEditStability.plan_location.
+Print Assumptions NativeKernelEditStability.plan_input_frame.
+Print Assumptions NativeKernelEditStability.universal_slot.
+Print Assumptions NativeKernelEditStability.planned_inputs.
+Print Assumptions NativeKernelEditStability.planned_supply.

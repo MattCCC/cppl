@@ -1,0 +1,8 @@
+From CppL Require NativeKernelProjectionExchange.
+Print Assumptions NativeKernelProjectionExchange.list_overwrite.
+Print Assumptions NativeKernelProjectionExchange.list_slot_swap.
+Print Assumptions NativeKernelProjectionExchange.list_slot_exists.
+Print Assumptions NativeKernelProjectionExchange.field_overwrite.
+Print Assumptions NativeKernelProjectionExchange.field_slot_swap.
+Print Assumptions NativeKernelProjectionExchange.field_slot_exists.
+Print Assumptions NativeKernelProjectionExchange.row_slot_swap.

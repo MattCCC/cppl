@@ -799,6 +799,15 @@ recorded live grants. This does not establish that the host recorded
 every grant or supplied the true origin of a pointer. Address equality
 alone cannot supply this information after reuse.
 
+The caller replay checks recorded edits, including the structural
+flag of each write and the reply to each storage request. Its
+reordering proof applies to adjacent independent writes. Generation
+changes that can invalidate either reference block the exchange.
+`stable_inputs` checks a sufficient condition for keeping each owner
+observation throughout the replay. Matching several equal values does
+not identify a particular native object. The replay still relies on
+the correct classification of writes and their coverage in the log.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelEditMinimum.
+Print Assumptions NativeKernelEditMinimum.independent_irreflexive.
+Print Assumptions NativeKernelEditMinimum.selection_unique.
+Print Assumptions NativeKernelEditMinimum.edit_plan_unique.
+Print Assumptions NativeKernelEditMinimum.edit_order_compression.
+Print Assumptions NativeKernelEditMinimum.edit_plan_minimum.
+Print Assumptions NativeKernelEditMinimum.optimal_edit_length.
+Print Assumptions NativeKernelEditMinimum.zero_edit_distance.
+Print Assumptions NativeKernelEditMinimum.reverse_edit_distance.

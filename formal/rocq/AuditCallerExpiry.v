@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerExpiry.
+Print Assumptions NativeKernelCallerExpiry.revisions_positive.
+Print Assumptions NativeKernelCallerExpiry.invalidation_event.
+Print Assumptions NativeKernelCallerExpiry.loses_exact.
+Print Assumptions NativeKernelCallerExpiry.expiry_exact.
+Print Assumptions NativeKernelCallerExpiry.current_after_replay.
+Print Assumptions NativeKernelCallerExpiry.invalidated_access.
+Print Assumptions NativeKernelCallerExpiry.expiry_persistent.
+Print Assumptions NativeKernelCallerExpiry.unversioned_loss.

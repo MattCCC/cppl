@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerGenerations.
+Print Assumptions NativeKernelCallerGenerations.caller_step_live.
+Print Assumptions NativeKernelCallerGenerations.release_elsewhere.
+Print Assumptions NativeKernelCallerGenerations.change_elsewhere.
+Print Assumptions NativeKernelCallerGenerations.root_after_step.
+Print Assumptions NativeKernelCallerGenerations.root_survives.
+Print Assumptions NativeKernelCallerGenerations.root_gone.
+Print Assumptions NativeKernelCallerGenerations.root_gone_exact.
+Print Assumptions NativeKernelCallerGenerations.root_generation_exact.

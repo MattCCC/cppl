@@ -1,0 +1,11 @@
+From CppL Require NativeKernelEditScheduleCases.
+Print Assumptions NativeKernelEditScheduleCases.reverse_three_edits.
+Print Assumptions NativeKernelEditScheduleCases.reverse_cost_tight.
+Print Assumptions NativeKernelEditScheduleCases.reverse_in_context.
+Print Assumptions NativeKernelEditScheduleCases.incomplete_plan.
+Print Assumptions NativeKernelEditScheduleCases.write_alias_rejected.
+Print Assumptions NativeKernelEditScheduleCases.version_order_matters.
+Print Assumptions NativeKernelEditScheduleCases.mixed_repeated_edits.
+Print Assumptions NativeKernelEditScheduleCases.fixed_tick_between_writes.
+Print Assumptions NativeKernelEditScheduleCases.nested_row_exchange.
+Print Assumptions NativeKernelEditScheduleCases.absent_second_write.

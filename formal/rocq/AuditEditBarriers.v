@@ -1,0 +1,10 @@
+From CppL Require NativeKernelEditBarriers.
+Print Assumptions NativeKernelEditBarriers.independent_writes.
+Print Assumptions NativeKernelEditBarriers.swap_fixed.
+Print Assumptions NativeKernelEditBarriers.swaps_fixed.
+Print Assumptions NativeKernelEditBarriers.fixed_edit_index.
+Print Assumptions NativeKernelEditBarriers.fixed_clock_effect.
+Print Assumptions NativeKernelEditBarriers.same_clock_cost.
+Print Assumptions NativeKernelEditBarriers.edit_clock_fixed.
+Print Assumptions NativeKernelEditBarriers.edit_prefix_clock.
+Print Assumptions NativeKernelEditBarriers.request_clock_fixed.

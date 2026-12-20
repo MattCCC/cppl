@@ -1,0 +1,9 @@
+From CppL Require NativeKernelOwnerCandidates.
+Print Assumptions NativeKernelOwnerCandidates.slot_test_exact.
+Print Assumptions NativeKernelOwnerCandidates.matching_slots_exact.
+Print Assumptions NativeKernelOwnerCandidates.matching_slots_distinct.
+Print Assumptions NativeKernelOwnerCandidates.matching_slots_empty.
+Print Assumptions NativeKernelOwnerCandidates.candidate_cuts_exact.
+Print Assumptions NativeKernelOwnerCandidates.owner_candidates_exact.
+Print Assumptions NativeKernelOwnerCandidates.candidates_iff.
+Print Assumptions NativeKernelOwnerCandidates.candidates_empty.

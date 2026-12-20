@@ -1,0 +1,8 @@
+From CppL Require NativeKernelResidualSwap.
+Print Assumptions NativeKernelResidualSwap.select_successor.
+Print Assumptions NativeKernelResidualSwap.selection_cross_pair.
+Print Assumptions NativeKernelResidualSwap.selection_before_swap.
+Print Assumptions NativeKernelResidualSwap.selection_before_swaps.
+Print Assumptions NativeKernelResidualSwap.head_residual.
+Print Assumptions NativeKernelResidualSwap.swaps_as_plan.
+Print Assumptions NativeKernelResidualSwap.mixed_order_coverage.

@@ -2960,6 +2960,35 @@ when assigning a minimum pool to covered subtraction replays.
 calls and obtains semantic validity for each published proposition.
 The host must supply faithful references, inputs and call executions.
 
+The caller history can be checked from a finite program of scope
+changes, writes and storage responses. `checked_history_iff` proves
+both directions. `diagnose_exact` identifies the first failing
+instruction, the preceding state and the cause. The comparison
+includes exception payloads. `borrow_window` determines the first
+point where a current reference expires. A current generation alone
+does not ensure that a subobject still exists. `current_cell_lost_path`
+exhibits a successful replacement that removes the path.
+
+`locate_inputs_exact` checks the four roles by searching all cuts
+of the argument paths and all matching owner slots. Equal-valued
+objects can have separate slots. `sole_candidate_exact` characterizes
+uniqueness. `universal_slot` preserves one witness per role across
+every successful prefix of a permitted ordering when the program
+leaves the selected owners intact. In particular, a sibling write
+can preserve the leaf while changing an enclosing owner.
+
+`exchange_edits` commutes two writes to different cells or to
+divergent paths that preserve each other's expected generations.
+It accounts for canonical pair labels when a write replaces a map
+row. `mixed_order_coverage` proves that selecting pending instructions
+by rank realizes exactly the orders obtainable by these adjacent
+exchanges. `edit_plan_minimum` proves that the resulting script
+uses a minimum number of exchanges. `plan_replay` preserves the
+final store or failure in any surrounding program. `request_clock_fixed`
+preserves each request position and its service response.
+These results concern replay of caller instructions, separate from
+the evaluation of operands inside the kernel.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

@@ -1,0 +1,11 @@
+From CppL Require NativeKernelSlotFrame.
+Print Assumptions NativeKernelSlotFrame.inspect_by_prefix.
+Print Assumptions NativeKernelSlotFrame.inspect_before_clock.
+Print Assumptions NativeKernelSlotFrame.place_cut_preserved.
+Print Assumptions NativeKernelSlotFrame.framed_argument.
+Print Assumptions NativeKernelSlotFrame.frame_preserves_slot.
+Print Assumptions NativeKernelSlotFrame.frame_preserves_candidate.
+Print Assumptions NativeKernelSlotFrame.cut_frame_firstn.
+Print Assumptions NativeKernelSlotFrame.persistent_candidate.
+Print Assumptions NativeKernelSlotFrame.stable_location_exact.
+Print Assumptions NativeKernelSlotFrame.preserved_location.

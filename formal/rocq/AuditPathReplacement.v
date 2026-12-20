@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPathReplacement.
+Print Assumptions NativeKernelPathReplacement.path_write_parts.
+Print Assumptions NativeKernelPathReplacement.updated_pair.
+Print Assumptions NativeKernelPathReplacement.ancestor_write.
+Print Assumptions NativeKernelPathReplacement.written_child.
+Print Assumptions NativeKernelPathReplacement.path_readback.
+Print Assumptions NativeKernelPathReplacement.leaf_written.
+Print Assumptions NativeKernelPathReplacement.path_write_last.
+Print Assumptions NativeKernelPathReplacement.canonical_path_write.
+Print Assumptions NativeKernelPathReplacement.pair_path_readback.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerFault.
+Print Assumptions NativeKernelCallerFault.caller_issue_exact.
+Print Assumptions NativeKernelCallerFault.step_failed_iff.
+Print Assumptions NativeKernelCallerFault.leave_fault.
+Print Assumptions NativeKernelCallerFault.refused_is_consistent.
+Print Assumptions NativeKernelCallerFault.reply_disagreement.
+Print Assumptions NativeKernelCallerFault.absent_root_exact.
+Print Assumptions NativeKernelCallerFault.wrong_generation_exact.
+Print Assumptions NativeKernelCallerFault.invalid_subobject_exact.

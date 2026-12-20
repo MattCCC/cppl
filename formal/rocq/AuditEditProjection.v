@@ -1,0 +1,8 @@
+From CppL Require NativeKernelEditProjection.
+Print Assumptions NativeKernelEditProjection.above_path_exact.
+Print Assumptions NativeKernelEditProjection.common_descendant.
+Print Assumptions NativeKernelEditProjection.ancestor_ordered.
+Print Assumptions NativeKernelEditProjection.projection_swap.
+Print Assumptions NativeKernelEditProjection.projection_script.
+Print Assumptions NativeKernelEditProjection.edit_projection.
+Print Assumptions NativeKernelEditProjection.projection_obstruction.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelBorrowWindow.
+Print Assumptions NativeKernelBorrowWindow.first_loss_none.
+Print Assumptions NativeKernelBorrowWindow.first_loss_exact.
+Print Assumptions NativeKernelBorrowWindow.first_loss_at.
+Print Assumptions NativeKernelBorrowWindow.first_loss_cut.
+Print Assumptions NativeKernelBorrowWindow.replay_prefix_state.
+Print Assumptions NativeKernelBorrowWindow.borrow_window.
+Print Assumptions NativeKernelBorrowWindow.borrow_retained.
+Print Assumptions NativeKernelBorrowWindow.stale_write_stops.

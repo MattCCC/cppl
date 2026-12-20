@@ -1,0 +1,9 @@
+From CppL Require NativeKernelProjectionApart.
+Print Assumptions NativeKernelProjectionApart.divergent_exact.
+Print Assumptions NativeKernelProjectionApart.divergent_symmetry.
+Print Assumptions NativeKernelProjectionApart.divergent_extension.
+Print Assumptions NativeKernelProjectionApart.divergent_prefix.
+Print Assumptions NativeKernelProjectionApart.path_write_frame.
+Print Assumptions NativeKernelProjectionApart.apart_write_frame.
+Print Assumptions NativeKernelProjectionApart.different_observation.
+Print Assumptions NativeKernelProjectionApart.descendant_observation.

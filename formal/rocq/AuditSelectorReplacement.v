@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSelectorReplacement.
+Print Assumptions NativeKernelSelectorReplacement.row_replacement.
+Print Assumptions NativeKernelSelectorReplacement.selector_replacement.
+Print Assumptions NativeKernelSelectorReplacement.selector_readback.
+Print Assumptions NativeKernelSelectorReplacement.selector_sibling.
+Print Assumptions NativeKernelSelectorReplacement.selector_stable_pair.
+Print Assumptions NativeKernelSelectorReplacement.selector_row_shape.
+Print Assumptions NativeKernelSelectorReplacement.unlabeled_row.
