@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifiedConstruction.
+Print Assumptions NativeKernelQuantifiedConstruction.quantify_direct.
+Print Assumptions NativeKernelQuantifiedConstruction.construct_checked.
+Print Assumptions NativeKernelQuantifiedConstruction.quantify_checked.
+Print Assumptions NativeKernelQuantifiedConstruction.quantify_permuted.
