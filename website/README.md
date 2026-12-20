@@ -37,9 +37,11 @@ The site intentionally does not label development-only features as released.
 The production generator follows the checked-out commit, not a hardcoded
 list or version.
 
-Production builds resolve the parent C++L Git checkout and read all tracked,
-non-hidden Markdown files outside `website/` from **committed HEAD** (including
-all RFCs under `docs/rfcs/`). The dirty working tree is deliberately ignored.
+Production builds read the documents listed in `scripts/public-files.mjs`
+from **committed HEAD** of the parent C++L checkout. Add new documents,
+including RFCs, to that list after review. Local page templates and public
+assets also require explicit entries. Build in a clean checkout and deploy
+only the fresh `dist/` produced by a successful build.
 `CPPL_SOURCE_DIR=/path/to/cppl` selects another checkout;
 `CPPL_REF=<commit-or-ref>` selects a different revision. Standalone builds
 fetch the public upstream `dev` ref by default. Missing mandatory documents, corrupt content,
@@ -50,7 +52,7 @@ The original license/notice is copied alongside the generated documentation.
 
 For local preview of a new RFC, commit it to your development branch first.
 Do not publish private or draft material into the public source checkout:
-all eligible Markdown is imported for provenance. Only explicitly curated public guides, technical language references and RFCs are indexed; other documents remain in GitHub and have noindex source-link pages.
+only listed Markdown is imported for provenance. Only explicitly curated public guides, technical language references and RFCs are indexed; other documents remain in GitHub and have noindex source-link pages.
 Hidden directories and the website's own Markdown are excluded. Raw HTML is
 escaped, document images are source links rather than external embeds, and
 relative Markdown links resolve to generated docs or commit-pinned GitHub
@@ -131,9 +133,9 @@ Run `npm test` and `npm run test:integration` after editing a topic, then build 
 
 ## Public editorial documentation
 
-`content/docs/*.md` contains the 14 human-readable pages in Get started and Project. Edit these Markdown files rather than changing the upstream compiler documentation for presentation. Each page keeps its existing URL and links to the exact upstream document at the imported revision. The compiler Git snapshot remains complete and its hashes remain unchanged. `lib/human-docs.mjs` lists the editorial routes and their last reviewed source revision. When the language or release changes, review the guides against the new source, then update that revision. Do not silently interpret an accepted RFC as implemented.
+`content/docs/*.md` contains the 14 human-readable pages in Get started and Project. Edit these Markdown files rather than changing the upstream compiler documentation for presentation. Each page keeps its existing URL and links to the exact upstream document at the imported revision. The approved document snapshot remains complete and its hashes remain unchanged. `lib/human-docs.mjs` lists the editorial routes and their last reviewed source revision. When the language or release changes, review the guides against the new source, then update that revision. Do not silently interpret an accepted RFC as implemented.
 
-Formal language references and RFCs retain their original text. Other repository documents (including `docs/agent/`, agent rules and engineering/tool internals) are not copied as prose into public pages or the public search index. Existing source-only routes show a link to GitHub and are marked noindex. `/docs/repository-sources/` provides a complete, noindex source inventory. Technical links to rewritten documents go directly to the original source so section anchors remain meaningful. Legal and security summaries are expressly subordinate to their authoritative source.
+Formal language references and RFCs retain their original text. Other repository documents (including `docs/agent/`, agent rules and engineering/tool internals) are not copied as prose into public pages or the public search index. Existing source-only routes show a link to GitHub and are marked noindex. `/docs/repository-sources/` provides a noindex inventory of approved sources. Technical links to rewritten documents go directly to the original source so section anchors remain meaningful. Legal and security summaries are expressly subordinate to their authoritative source.
 
 ### Guided learning and quick reference
 

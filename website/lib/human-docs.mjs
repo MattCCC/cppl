@@ -1,4 +1,5 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
+import { readSiteFile as readFile } from './inputs.mjs';
 
 // Public editorial content is deliberately separate from the immutable Git
 // snapshot. Only these explicitly curated pages can replace a source document.

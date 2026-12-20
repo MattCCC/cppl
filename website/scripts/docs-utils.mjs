@@ -1,8 +1,9 @@
+import { documents } from './public-files.mjs';
 import { createHash } from 'node:crypto';
 export const REPO = 'https://github.com/MattCCC/cppl';
 export const REQUIRED = ['README.md','LICENSE.md','CHANGELOG.md','SECURITY.md','CONTRIBUTING.md','CODE_OF_CONDUCT.md','ACKNOWLEDGEMENTS.md','AGENTS.md', ...['INSTALL','SPEC','GRAMMAR','DEVELOPER_GUIDE','ARCHITECTURE','DESIGN','FOUNDATIONS','TRUST','COMPATIBILITY','STATUS','ROADMAP','CI','KERNEL'].map(x=>`docs/${x}.md`)];
 export const sha = value => createHash('sha256').update(value).digest('hex');
-export const selected = path => /\.(?:md|markdown)$/i.test(path) && !path.split('/').some(s=>s.startsWith('.')) && !path.startsWith('website/');
+export const selected = path => documents.has(path);
 export const slugFor = path => (path==='docs/README.md'?'docs-index.md':path.startsWith('docs/')?path.slice(5):path.includes('/')?'repository/'+path:path).replace(/\.(?:md|markdown)$/i,'').toLowerCase().split('/').map(s=>s.replace(/[^a-z0-9._-]+/g,'-')).join('/');
 export function makeDoc(path, text) {
   const slug = slugFor(path);

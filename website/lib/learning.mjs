@@ -1,4 +1,5 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
+import { readSiteFile as readFile } from './inputs.mjs';
 import { esc } from './site.mjs';
 import { languageUrl, lessonUrl, EXAMPLE_REVISION } from './language.mjs';
 const root=new URL('../content/learning/',import.meta.url);
