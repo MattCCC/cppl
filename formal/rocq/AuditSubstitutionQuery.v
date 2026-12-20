@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSubstitutionQuery.
+Print Assumptions NativeKernelSubstitutionQuery.encode_computation.
+Print Assumptions NativeKernelSubstitutionQuery.invoke_correct.
+Print Assumptions NativeKernelSubstitutionQuery.planned_request.
