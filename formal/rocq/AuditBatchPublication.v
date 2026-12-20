@@ -1,0 +1,7 @@
+From CppL Require NativeKernelBatchPublication.
+Print Assumptions NativeKernelBatchPublication.recorded_publication.
+Print Assumptions NativeKernelBatchPublication.returned_request.
+Print Assumptions NativeKernelBatchPublication.published_position.
+Print Assumptions NativeKernelBatchPublication.acceptance_identity.
+Print Assumptions NativeKernelBatchPublication.batch_revision_agreement.
+Print Assumptions NativeKernelBatchPublication.batch_same_goal.
