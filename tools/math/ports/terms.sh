@@ -13,6 +13,6 @@ for assistant in lean rocq; do
     grep -Fxq "$hash  $assistant.t1" "$here/terms.sha256" || { echo "wrong $assistant T1" >&2; exit 1; }
 done
 out=$(mktemp -d "$archive/audit.XXXXXXXX")
-node --max-old-space-size=6144 "$here/terms.mjs" "$input" "$archive" "$out/terms.tsv"
+bash "$here/../native.sh" terms "$input" "$archive" "$out/terms.tsv"
 (cd "$out" && tail -1 "$here/terms.sha256" | sha256sum --quiet -c -)
 echo "$out/terms.tsv"

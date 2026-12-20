@@ -1,6 +1,6 @@
 # Whole-corpus import
 
-Build the pinned [environment exports](../IMPORT.md) first. Use Node 22+
+Build the pinned [environment exports](../IMPORT.md) first. Use C++20, CMake, Ninja, zlib, flock
 and Bash from the repository root. Run `bash tools/math/ports.sh locate`
 to reuse an existing local run matching the tracked queue. The bulk pass
 calls no theorem prover.
@@ -13,7 +13,7 @@ bash tools/math/ports.sh counts
 bash tools/math/ports.sh symbols 12
 bash tools/math/ports.sh find Nat.add_le_add
 bash tools/math/ports.sh take "$run" "$run/example" source=lean name=Nat.add_le_add
-node tools/math/ports/check.mjs "$run/example"
+bash tools/math/native.sh check "$run/example"
 ```
 
 Use a fresh destination for each slice. The filters are conjunctive.
@@ -66,7 +66,7 @@ None of these files establishes a theorem.
 
 ## Language coverage
 
-`node tools/math/ports/profile.mjs "$run" "$run/proof-references.tsv"`
+`bash tools/math/native.sh profile "$run" "$run/proof-references.tsv"`
 counts source features and lists declarations that refer to an outer
 proof binder. The pinned sample contains 322,460 hypotheses. Of 290,827
 propositions, 231,050 have a type parameter, 76,948 have a function
@@ -214,11 +214,11 @@ a type parameter fix the carrier to Int and retain the level assignment.
 A concrete statement can still fail verification.
 
 ```sh
-node tools/math/ports/scan.mjs "$run" tmp/P0 0
-CXX=clang++ bash tools/math/ports/lower.sh tmp/P0 "$run"
+bash tools/math/native.sh scan "$run" tmp/P0 0
+bash tools/math/ports/lower.sh tmp/P0 "$run"
 CPPL_MATH_TRACE=1 bash tools/math/reconstruct.sh tmp/P0
-node tools/math/ports/scan.mjs "$run" tmp/P1 1
-CXX=clang++ bash tools/math/ports/lower.sh tmp/P1 "$run" tmp/P0
+bash tools/math/native.sh scan "$run" tmp/P1 1
+bash tools/math/ports/lower.sh tmp/P1 "$run" tmp/P0
 CPPL_MATH_TRACE=1 bash tools/math/reconstruct.sh tmp/P1
 ```
 
@@ -234,3 +234,22 @@ from the next replay. To recheck a compiler fix, select the original
 candidate separately. Proof traces contain the complete input, source IDs,
 compiler version, hashes, command, status, diagnostics and successful
 evidence for each attempt. A recheck failure remains fatal.
+
+P2 recognizes scalar subtype and finite index projections, some
+dependent pairs, homogeneous HEq, level-checked lift round trips and
+explicit natural casts. P3 adds a join with the pinned native
+`math-special.ir`, `math-nested.ir` and `math-logic.ir` applications. The
+first recorded carrier is chosen before translation. The pass never
+searches alternative instances after a failed proof. Existing published,
+reviewed, rejected or duplicate applications are excluded from scheduling.
+`views.tsv` links the source key, concrete view, status, reason and node.
+A successful view remains a specialization even if it has no static
+parameters left. A declaration using a recursor without a lowering rule
+remains in the model queue.
+
+```sh
+bash tools/math/native.sh scan "$run" tmp/P2 2
+bash tools/math/ports/lower.sh tmp/P2 "$run" tmp/P1
+bash tools/math/native.sh scan "$run" tmp/P3 3 tmp/math-input
+bash tools/math/ports/lower.sh tmp/P3 "$run" tmp/P2
+```

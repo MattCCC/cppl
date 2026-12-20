@@ -1,25 +1,18 @@
 #!/usr/bin/env bash
-# Single discovery slice. Use a fresh directory from scan.mjs. Duplicates
+# Single discovery slice. Use a fresh directory from the native scan. Duplicates
 # are compared with the entire earlier queue before scheduling any proof.
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../../.." && pwd)
 prior=/dev/null
 if [[ -n ${3:-} ]]; then prior=$(realpath -e "$3/all-candidates"); fi
-cd "${1:?directory from scan.mjs}"
+run=$(realpath -e "${2:-$(cat "${1:?directory from the native scan}/originals")}")
+cd "$1"
 test ! -e candidates
 test -s counts.tsv
-run=${2:-$(cat originals)}
-src=$root/compiler/driver/src
-"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -O2 "$here/lower.cpp" \
-    "$src"/math_{parser,elaboration,expressions,inductive,dependent,quotient}.cpp -o lower
-./lower elaboration.tsv < units.tsv > lowered.tsv
-touch aliases.tsv
-awk -v queue=aliases.tsv -f "$here/../header.awk" "$run/ready.tsv" lowered.tsv > joined
-head -n "$(wc -l < "$run/ready.tsv")" joined | cmp - "$run/ready.tsv"
-tail -n "+$((1+$(wc -l < "$run/ready.tsv")))" joined > all-candidates
-touch unchanged.tsv
+bash "$here/../native.sh" lower elaboration.tsv < units.tsv > lowered.tsv
+touch aliases.tsv unchanged.tsv
+# Previous winners come first, even when a new alias sorts earlier.
 awk -F '\t' '
     FILENAME==ARGV[1] {previous[$1,$2]=$0;next}
     ($1,$2) in previous {
@@ -30,7 +23,12 @@ awk -F '\t' '
     }
     {print}
     END{if(length(previous))exit 2}
-' "$prior" all-candidates > candidates
+' "$prior" lowered.tsv > delta
+cat "$run/ready.tsv" "$prior" > reserved
+awk -v queue=aliases.tsv -f "$here/../header.awk" reserved delta > joined
+head -n "$(wc -l < reserved)" joined | cmp - reserved
+tail -n "+$((1+$(wc -l < reserved)))" joined > candidates
+cat "$prior" candidates > all-candidates
 { cut -f1,2 aliases.tsv elaboration.tsv candidates unchanged.tsv | sort; } > accounted
 cut -f1,2 units.tsv | sort | cmp - accounted
 wc -l units.tsv elaboration.tsv aliases.tsv unchanged.tsv candidates

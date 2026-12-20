@@ -22,4 +22,13 @@ example (x y : Ordering) : tag x = tag y ↔ x = y := by cases x <;> cases y <;>
 example (x : Ordering) : tag x.swap = exchange (tag x) := by cases x <;> decide
 example {α : Sort u} (x : α) : id x = x := rfl
 
+example (i j : Fin n) : i ≤ j ↔ i.val ≤ j.val := Iff.rfl
+example (i j : Fin n) : i < j ↔ i.val < j.val := Iff.rfl
+example (i j : Fin n) : i = j ↔ i.val = j.val := Fin.ext_iff
+example (n i : Nat) (h : i < n) : (Fin.mk i h).val = i := rfl
+example {α : Type u} {p : α → Prop} (x y : Subtype p) : x = y ↔ x.val = y.val := Subtype.ext_iff
+example {α : Type u} (x : α) : (ULift.up.{v} x).down = x := rfl
+example {α : Sort u} (x y : α) : HEq x y ↔ x = y := heq_iff_eq
+example (i : Nat) : (i : Int) = Int.ofNat i := rfl
+
 end CPPLSchema
