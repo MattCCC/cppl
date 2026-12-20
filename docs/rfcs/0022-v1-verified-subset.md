@@ -83,14 +83,17 @@ so a construct the specification adds is refused until it is classified.
 
 ## The subset
 
-At acceptance 84 constructs were verified and 67 refused. The manifest is the normative list, and this table follows it: 126 verified and 25 refused.
+At acceptance 84 constructs were verified and 67 refused. The manifest
+records the current outcomes. A verified row covers the modeled forms of
+that construct. The companion `boundaries.tsv` retains unsupported forms
+and their required diagnostics as the subset grows.
 
 | Construct | Name | V1 | Refused with |
 | --- | --- | --- | --- |
 | CONSTRUCT-001 | integer literal | verified | -- |
 | CONSTRUCT-002 | floating literal | verified | -- |
 | CONSTRUCT-003 | character literal | verified | -- |
-| CONSTRUCT-004 | string literal | refused | local 'text' has type 'const char *', which is not modeled |
+| CONSTRUCT-004 | string literal | verified | -- |
 | CONSTRUCT-005 | boolean literal | verified | -- |
 | CONSTRUCT-006 | nullptr literal | verified | -- |
 | CONSTRUCT-007 | identifier expression | verified | -- |
@@ -98,8 +101,8 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-009 | `this` expression | verified | -- |
 | CONSTRUCT-010 | parenthesized expression | verified | -- |
 | CONSTRUCT-011 | lvalue-to-rvalue conversion | verified | -- |
-| CONSTRUCT-012 | array-to-pointer conversion | refused | local 'first' has type 'const unsigned int *', which is not modeled |
-| CONSTRUCT-013 | function-to-pointer conversion | refused | local 'function' has type 'unsigned int (*)(unsigned int)', which is not modeled |
+| CONSTRUCT-012 | array-to-pointer conversion | verified | -- |
+| CONSTRUCT-013 | function-to-pointer conversion | verified | -- |
 | CONSTRUCT-014 | integral promotion | verified | -- |
 | CONSTRUCT-015 | usual arithmetic conversion | verified | -- |
 | CONSTRUCT-016 | qualification conversion | verified | -- |
@@ -108,7 +111,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-019 | unary minus | verified | -- |
 | CONSTRUCT-020 | logical not | verified | -- |
 | CONSTRUCT-021 | bitwise complement | verified | -- |
-| CONSTRUCT-022 | address-of | refused | local 'where' has type 'unsigned int *', which is not modeled |
+| CONSTRUCT-022 | address-of | verified | -- |
 | CONSTRUCT-023 | dereference | verified | -- |
 | CONSTRUCT-024 | prefix increment | verified | -- |
 | CONSTRUCT-025 | postfix increment | verified | -- |
@@ -146,31 +149,31 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-057 | direct function call | verified | -- |
 | CONSTRUCT-058 | member function call | verified | -- |
 | CONSTRUCT-059 | virtual call | verified | -- |
-| CONSTRUCT-060 | function pointer call | refused | call does not resolve to an ordinary function |
+| CONSTRUCT-060 | function pointer call | verified | -- |
 | CONSTRUCT-061 | callable object invocation | verified | -- |
 | CONSTRUCT-062 | constructor call | verified | -- |
 | CONSTRUCT-063 | conversion function call | verified | -- |
 | CONSTRUCT-064 | static_cast | verified | -- |
-| CONSTRUCT-065 | dynamic_cast | refused | a dynamic_cast at line 13 converts a pointer, whose result is null where the dyn |
-| CONSTRUCT-066 | const_cast | refused | a const_cast at line 9: removing const grants no permission to write the object |
-| CONSTRUCT-067 | reinterpret_cast | refused | a reinterpret_cast at line 9: the pointer or reference it forms proves no alignm |
+| CONSTRUCT-065 | dynamic_cast | verified | -- |
+| CONSTRUCT-066 | const_cast | verified | -- |
+| CONSTRUCT-067 | reinterpret_cast | verified | -- |
 | CONSTRUCT-068 | C-style cast | verified | -- |
 | CONSTRUCT-069 | functional cast | verified | -- |
 | CONSTRUCT-070 | sizeof | verified | -- |
 | CONSTRUCT-071 | alignof | verified | -- |
 | CONSTRUCT-072 | decltype | verified | -- |
 | CONSTRUCT-073 | noexcept expression | verified | -- |
-| CONSTRUCT-074 | typeid | refused | a typeid at line 10: the std::type_info object it yields, which identifies a typ |
-| CONSTRUCT-075 | new expression | refused | local 'cell' has type 'unsigned int *', which is not modeled |
-| CONSTRUCT-076 | delete expression | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
-| CONSTRUCT-077 | placement construction | refused | local 'cell' has type 'unsigned int *', which is not modeled |
+| CONSTRUCT-074 | typeid | verified | -- |
+| CONSTRUCT-075 | new expression | refused | allocation and construction |
+| CONSTRUCT-076 | delete expression | refused | destruction and deallocation |
+| CONSTRUCT-077 | placement construction | refused | lifetime change in existing storage |
 | CONSTRUCT-078 | lambda expression | verified | -- |
 | CONSTRUCT-079 | fold expression | verified | -- |
 | CONSTRUCT-080 | requires expression | verified | -- |
 | CONSTRUCT-081 | pack expansion | verified | -- |
-| CONSTRUCT-082 | co_await | refused | error [verification-interface]: verified function 'probe' is declared but not defined in this translation unit |
-| CONSTRUCT-083 | co_yield | refused | error [verification-interface]: verified function 'probe' is declared but not defined in this translation unit |
-| CONSTRUCT-084 | co_return | refused | error [verification-interface]: verified function 'probe' is declared but not defined in this translation unit |
+| CONSTRUCT-082 | co_await | refused | coroutine suspension and resumption |
+| CONSTRUCT-083 | co_yield | refused | yielding through the promise |
+| CONSTRUCT-084 | co_return | refused | completion through the promise |
 | CONSTRUCT-085 | expression statement | verified | -- |
 | CONSTRUCT-086 | null statement | verified | -- |
 | CONSTRUCT-087 | compound statement | verified | -- |
@@ -187,16 +190,16 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-098 | return statement | verified | -- |
 | CONSTRUCT-099 | goto statement | verified | -- |
 | CONSTRUCT-100 | label statement | verified | -- |
-| CONSTRUCT-101 | try block | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
-| CONSTRUCT-102 | catch handler | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
+| CONSTRUCT-101 | try block | verified | -- |
+| CONSTRUCT-102 | catch handler | verified | -- |
 | CONSTRUCT-103 | throw expression | verified | -- |
-| CONSTRUCT-104 | inline asm | refused | only if/else, while and for loops, blocks, local declarations, assignments, and  |
+| CONSTRUCT-104 | inline asm | verified | -- |
 | CONSTRUCT-105 | local variable declaration | verified | -- |
-| CONSTRUCT-106 | static local declaration | refused | local 'calls' has static storage and is not a constant |
+| CONSTRUCT-106 | static local declaration | verified | -- |
 | CONSTRUCT-107 | thread_local declaration | verified | -- |
-| CONSTRUCT-108 | global variable declaration | refused | 'configured' has static storage and is not a constant |
+| CONSTRUCT-108 | global variable declaration | verified | -- |
 | CONSTRUCT-109 | reference declaration | verified | -- |
-| CONSTRUCT-110 | pointer variable declaration | refused | local 'none' has type 'const unsigned int *', which is not modeled |
+| CONSTRUCT-110 | pointer variable declaration | verified | -- |
 | CONSTRUCT-111 | array declaration | verified | -- |
 | CONSTRUCT-112 | structured binding | verified | -- |
 | CONSTRUCT-113 | namespace declaration | verified | -- |
@@ -207,7 +210,7 @@ At acceptance 84 constructs were verified and 67 refused. The manifest is the no
 | CONSTRUCT-118 | using type alias | verified | -- |
 | CONSTRUCT-119 | enum declaration | verified | -- |
 | CONSTRUCT-120 | class declaration | verified | -- |
-| CONSTRUCT-121 | union declaration | refused | error [unsupported-semantics]: verified member function 'Word::get' is not verified by this implementation: it |
+| CONSTRUCT-121 | union declaration | verified | -- |
 | CONSTRUCT-122 | bit-field declaration | verified | -- |
 | CONSTRUCT-123 | function declaration | verified | -- |
 | CONSTRUCT-124 | function definition | verified | -- |
@@ -346,8 +349,8 @@ operator, the local's type, the statement kind. Three are weaker than they
 should be, and are recorded as they are so that improving one is a visible
 change:
 
-- a coroutine (`co_await`, `co_yield`, `co_return`) is reported as a verified
-  function declared but not defined, because its body is not read as one;
+- a coroutine is refused at the keyword that requires suspension or
+  completion through its promise (`co_await`, `co_yield`, `co_return`);
 - `extern "C"` around a verified function, and `export` in a module, are
   reported as `verified` applied outside namespace scope;
 - a module declaration or import fails in Clang, before C++L sees the unit,

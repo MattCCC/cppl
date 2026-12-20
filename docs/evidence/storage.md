@@ -541,23 +541,27 @@ The exact formal memory calculus is not yet frozen.
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
 `e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 128 are verified: each has a fixture that is proven with nothing
-unresolved and runs, and a refused twin, the same program with one thing
-changed, that shows the construct is modeled rather than passed over. The other
-23 are refused wherever a verified body uses them, each with the diagnostic its
-row pins, and never written to an object: among them pointers
-other than parameters read under `readable`, dynamic allocation,
-unresolved `typeid` observations and `dynamic_cast` tests, casts between class types
-other than a conversion to a reference to a base whose members the class holds
-and a downcast of an object known to be of the class cast to or of one deriving
-from it, unions,
-static storage and globals other than constants, thread-local storage other
-than the `thread_local` [locals](control-flow.md#locals-and-assignments),
-coroutines and modules. The manifest
-must name each construct of Annex X exactly once, so a construct the
-specification adds is refused until it is classified. `PARTIAL` in the [status table](../STATUS.md#verified-c-subset-status) denotes the
-share of Annex X verified, not a weakness of the matrix: widening it is a later
-RFC.
+constructs, 142 have verified forms. Each positive fixture must prove its
+contract with zero unresolved obligations, link and run. Its twin must fail
+with the specified diagnostic and leave no object file.
+
+Coverage includes string literal lengths, array decay at a subscript,
+constant static storage, known reference casts and type identities.
+An immutable local pointer initialized by function decay or address-of can
+call an internal function with integer arguments and result. Its call owes
+the target's precondition and any recursive descent. A const reference cast
+can read the same nonvolatile integer object. An immediate read from a
+temporary POD union can select its positionally initialized first field.
+An empty volatile assembly template with a single integer register input
+still requires the input expression to have defined behavior. The negative
+twin leaves a divisor unconstrained.
+
+The [additional refusals](../../tests/fixtures/subset/boundaries.tsv) keep
+the original negative cases for these rows and check further limits such
+as an inactive union field, a mutable function pointer and a cast between
+integer types. Both `negative_subset_boundaries` and `e2e_safety_subset`
+check those diagnostics and the absence of an output object. The latter
+also checks that the manifest names every Annex X construct exactly once.
 
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
