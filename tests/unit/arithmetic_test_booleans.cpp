@@ -7,8 +7,10 @@
 // arithmetic_test.cpp states the trust invariant under test.
 
 #include "arithmetic_test_support.hpp"
+#include "boolean_cases.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -215,6 +217,40 @@ CPPL_TEST(equivalent_boolean_result_false_at_loop_exit_gives_the_bound) {
     CPPL_CHECK(
         proven(over_result({holds(k::PrimOp::LessEqual, kU32, kX, lit(kU32, 10)), equivalence, is(kResult, false)},
                            equal(kU32, kX, lit(kU32, 10)))));
+}
+
+// The comparison occurs only in implication guards. Exercise the split
+// directly so a fallback table search cannot mask its disappearance.
+CPPL_TEST(an_implication_guard_supplies_both_cases_of_a_comparison) {
+    const auto condition = compare(k::PrimOp::Less, kU32, kX, lit(kU32, 10));
+    const auto goal = is(kResult, true);
+    const auto yes = k::Proposition::implication(is(condition, true), goal);
+    const auto no = k::Proposition::implication(is(condition, false), goal);
+    cppl::automation::BooleanSearch search;
+    search.premises = [&] {
+        return std::vector{yes, no};
+    };
+    search.supposing = [&](const k::Proposition& branch, const auto&) {
+        // Under the branch hypothesis (#0), the two implications are
+        // #2 and #1. Apply the one that matches this branch.
+        const bool positive = branch == is(condition, true);
+        const auto rule = k::ProofTerm::hypothesis(k::HypothesisIndex{positive ? 2U : 1U});
+        return k::ProofTerm::implication_introduction(
+            branch, k::ProofTerm::implication_elimination(positive ? yes : no, rule,
+                                                          k::ProofTerm::hypothesis(k::HypothesisIndex{0})));
+    };
+    cppl::automation::BooleanBudget budget;
+    budget.tabling = true;
+    budget.connecting = true;
+    auto split = cppl::automation::boolean_case_split(goal, search, budget);
+    CPPL_CHECK(split.has_value());
+    auto body = k::ProofTerm::implication_introduction(yes, k::ProofTerm::implication_introduction(no, *split));
+    auto proof =
+        k::ProofTerm::forall_introduction(type(kU32), k::ProofTerm::forall_introduction(type(k::kBoolean), body));
+    const k::Context context;
+    CPPL_CHECK(accepted(context, over_result({yes, no}, goal), proof));
+    CPPL_CHECK(!accepted(context, over_result({yes, yes}, goal), proof));
+    CPPL_CHECK(not_accepted_from_automation(over_result({yes}, goal)));
 }
 
 CPPL_TEST(promoted_boolean_result_gives_no_more_than_its_comparison) {
