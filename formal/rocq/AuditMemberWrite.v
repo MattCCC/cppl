@@ -1,0 +1,8 @@
+From CppL Require NativeKernelMemberWrite.
+Print Assumptions NativeKernelMemberWrite.split_fields.
+Print Assumptions NativeKernelMemberWrite.write_fields.
+Print Assumptions NativeKernelMemberWrite.write_cells.
+Print Assumptions NativeKernelMemberWrite.object_fields.
+Print Assumptions NativeKernelMemberWrite.read_object.
+Print Assumptions NativeKernelMemberWrite.member_image.
+Print Assumptions NativeKernelMemberWrite.structural_write.
