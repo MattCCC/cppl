@@ -1,0 +1,6 @@
+From CppL Require NativeKernelEnabledCrossing.
+Print Assumptions NativeKernelEnabledCrossing.cut_enabled.
+Print Assumptions NativeKernelEnabledCrossing.plan_parameters.
+Print Assumptions NativeKernelEnabledCrossing.enabled_offset.
+Print Assumptions NativeKernelEnabledCrossing.enabled_unique.
+Print Assumptions NativeKernelEnabledCrossing.enabled_choice.
