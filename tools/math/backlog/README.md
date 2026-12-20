@@ -27,6 +27,22 @@ library checks for publication. The first line of `$out/guard`, for
 example, points to that mode's directory. Keep these paths outside
 version control.
 
+Compare an archived sweep with the current replay in bounded pages.
+
+```sh
+node tools/math/retry-report.mjs "$out/outcomes.tsv.gz" "$replay"
+node tools/math/retry-report.mjs "$out/outcomes.tsv.gz" "$replay" review 32 0
+```
+
+The report groups current kernel rejections by source, ID and statement
+digest. It separates `new` and `changed` inputs from identical statements.
+For identical statements, `review` lists previously successful modes and
+`timeout` lists inconclusive modes when none succeeded. `no-form` means
+all six transformations left the statement unchanged. The remaining
+`failed` rows need a different approach. The optional arguments select
+the group, limit and zero-based offset. Results are historical hints
+only. Reconstruct proofs with the current tools before selecting laws.
+
 ## Decoder handoff across namespaces
 
 The scalar survey covers 11,964 declarations in the original deferred queue. Start
