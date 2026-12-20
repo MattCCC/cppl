@@ -47,6 +47,17 @@ class Translator {
     std::map<string, string> parameters;
     std::vector<Bound> scope;
     Target result;
+    Observations* active{};
+    string proposition(size_t index) {
+        Observations graph{scope.size()};
+        auto* prior = active;
+        active = &graph;
+        auto body = term(index);
+        active = prior;
+        if (!graph.prefixes.empty())
+            mark("natural-graph");
+        return graph.wrap(std::move(body), index);
+    }
     std::map<size_t, char> products;
     // The D1 DAG interns equal syntax. Do not lose a difference in sort
     // between uses of that syntax in two different binder contexts.
@@ -316,6 +327,14 @@ class Translator {
             mark("scalar");
             return expression;
         }
+        // Never hoist an observation across a dependent binder or a
+        // lambda. Its operands must remain in their originating scope.
+        auto* local = active && active->scope == scope.size() ? active : nullptr;
+        if (auto expression = additional(law, n, scope.size(), local, [this](size_t k) { return term(k); });
+            !expression.empty()) {
+            mark("general-model");
+            return expression;
+        }
         if (count == 3 && (op == "c:Prod.fst" || op == "c:Prod.snd")) {
             mark("product-projection");
             return string(op == "c:Prod.fst" ? "fst(" : "snd(") + term(n[3]) + ")";
@@ -378,7 +397,9 @@ class Translator {
         const auto domain = type(n[0]);
         const auto id = fresh();
         scope.push_back({id, "parameter"});
-        auto body = prefix == "family" ? type(n[1]) : term(n[1]);
+        auto body = prefix == "family"                         ? type(n[1])
+                    : prefix == "exists" || prefix == "forall" ? proposition(n[1])
+                                                               : term(n[1]);
         scope.pop_back();
         return prefix + " (" + domain + " " + id + "){" + body + "}";
     }
@@ -446,7 +467,7 @@ class Translator {
     string binder(size_t index) {
         const auto& b = law.binders.at(index);
         const auto name = fresh();
-        const auto domain = b.role == "expects" ? term(b.domain) : type(b.domain, b.role == "instance");
+        const auto domain = b.role == "expects" ? proposition(b.domain) : type(b.domain, b.role == "instance");
         scope.push_back({name, b.role});
         result.telescope.push_back(name + ":" + b.role + ":" + to_string(b.domain));
         if (b.role == "expects")
@@ -482,7 +503,7 @@ class Translator {
                 throw Gap{"higher-rank-telescope", b.domain};
             tail.push_back(binder(k));
         }
-        string goal = term(law.result);
+        string goal = proposition(law.result);
         if (goal == "true")
             throw Gap{"reflexive", law.result};
         while (!tail.empty()) {

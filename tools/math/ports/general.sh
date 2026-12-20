@@ -36,7 +36,7 @@ case ${1:-} in
             $2=="native-syntax" || $2=="requires-model" {
                 if ($6<1 || ($2=="native-syntax")!=($3==0))exit 2
                 if ((getline line < "laws.tsv")!=1 || length(line)+1!=$6 ||
-                    split(line,a,"\t")!=2 || a[1]!=$1 || a[2]!~/^law math_Lean_[[:alnum:]_]+\(/ ||
+                    split(line,a,"\t")!=2 || a[1]!=$1 || a[2]!~/^law math_Lean(Esc)?_[[:alnum:]_]+\(/ ||
                     a[2]!~/\);$/ || a[2]~/;.|[[:cntrl:]#]/)exit 2
                 print $1
                 offset+=$6

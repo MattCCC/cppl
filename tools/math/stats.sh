@@ -35,7 +35,7 @@ archive=$root/tools/math/backlog/general
 drafts=$(xz -dc "$archive/catalog.tsv.xz" | awk -F '\t' '
     NF!=14 {exit 2}
     $5=="native-syntax" || $5=="requires-model" {
-        if ($13!~/^law math_Lean_/) exit 2
+        if ($13!~/^law math_Lean(Esc)?_/) exit 2
         n++
     }
     END {if(NR!=279034 || !n)exit 2; print n}')
