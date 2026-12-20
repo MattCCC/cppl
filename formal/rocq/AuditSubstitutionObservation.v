@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSubstitutionObservation.
+Print Assumptions NativeKernelSubstitutionObservation.observation_exists.
+Print Assumptions NativeKernelSubstitutionObservation.observation_post.
+Print Assumptions NativeKernelSubstitutionObservation.request_heap.
+Print Assumptions NativeKernelSubstitutionObservation.request_outcome.
+Print Assumptions NativeKernelSubstitutionObservation.request_faults.
+Print Assumptions NativeKernelSubstitutionObservation.request_agreement.
+Print Assumptions NativeKernelSubstitutionObservation.plan_source_agreement.
