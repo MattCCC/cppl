@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFloatFactoryResults.
+Print Assumptions NativeKernelFloatFactoryResults.row_runs.
+Print Assumptions NativeKernelFloatFactoryResults.row_termination.
+Print Assumptions NativeKernelFloatFactoryResults.row_source_agreement.
+Print Assumptions NativeKernelFloatFactoryResults.row_two_routes.
+Print Assumptions NativeKernelFloatFactoryResults.row_no_undefined.
