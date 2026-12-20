@@ -66,7 +66,13 @@ function key(line,    n,i,w,a,b,k,ty,id,values,used,serial) {
     }
     if (names[fields[2]]++ || statements[signature]++) stop("duplicate")
     file="integers"
-    if ($0 ~ /^law math_Rocq_(PosDT|PosOT|Pos|Pnat|Stdlib_PArith)_/) file="positive_arithmetic"
+    if ($0 ~ /^law math_Lean(Esc)?_/) {
+        if ($0 ~ /@Prop/) file="propositional"
+        else if ($0 ~ /@Fin</) file="bounded_indices"
+        else if ($0 ~ /@Z/) file=($0 ~ /(euclid|trunc)(Mod|Div)\(/ ? "integer_division" : "integer_identities")
+        else file=($0 ~ /nat(Mod|Div)\(/ ? "natural_division" : "natural_identities")
+    }
+    else if ($0 ~ /^law math_Rocq_(PosDT|PosOT|Pos|Pnat|Stdlib_PArith)_/) file="positive_arithmetic"
     else if ($0 ~ /^law math_Rocq_/ && $0 ~ /@Z/) file="signed_arithmetic"
     else if ($0 ~ /^law math_Rocq_/) file="natural_arithmetic"
     else if ($0 ~ /^law math_U?Int(8|16|32|64)_/) file="fixed_integers"

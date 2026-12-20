@@ -62,8 +62,8 @@ when tool binaries match. Omit the fourth argument to retry everything.
 
 The [comparison ledger](../backlog/general/correspondence/totals.tsv)
 covers the 1,515 exact target replays. Lean checked 1,099 types by
-conversion and 416 with explicit equality proofs. These are unpublished
-candidates, including possible duplicates. No Lean proof is a C++L proof.
+conversion and 416 with explicit equality proofs. These include possible
+duplicates and the later release selection. No Lean proof is a C++L proof.
 
 Use the compiled Mathlib checkout at `f897ebcf72cd16f89ab4577d0c826cd14afaafc7`
 with Lean 4.24.0 at `797c613eb9b6d4ec95db23e3e00af9ac6657f24b` on PATH.
@@ -122,7 +122,7 @@ check before using those results.
 
 Screen only the exact declarations with a correspondence certificate.
 The screen uses the existing scalar projection and compares it against
-both rendered forms of all 4,360 imported laws and the 67 local laws.
+both rendered forms of the previous 4,360 imports and the 67 local laws.
 Projection is for triage only. Every proof remains bound to its own
 original declaration.
 
@@ -143,6 +143,46 @@ The `premise-only` filter checks parameter use in the conclusion. The
 `parameter` and `no-projection` queues require a richer comparison.
 `review` is a shortlist. No decision establishes novelty, transfers
 another Law's proof, approves a public name or changes the library.
+
+## Typed release
+
+[The manifest](typed-release.tsv) records the source ID, unchanged
+declaration and comparison view. Only the second field goes to the
+compiler. [The digest](typed-release.sha256) binds the manifest to the
+selected D1 records from `library.ir` in byte order. The reverse reader
+requires the original declaration, including every hypothesis, to match
+the target receipt. The [module notices](../../../stdlib/include/cppl/math/third_party/Lean-typed-notices.txt)
+cover the source files of this selection.
+
+We selected 554 arithmetic and finite-index Laws from the 625 shortlisted
+statements. The subsequent compiler trial rejected 37. We held back 20
+generated equations and 14 specialized tactic and tree-balancing helpers.
+The propositional comparison pass selected another 23 Laws. It uses
+Boolean observations to detect potential overlap with earlier statements.
+It never uses that projection to prove a proposition. All 577 originals
+passed the combined client and both independent per-header runs.
+Of these, 385 matched their sources by conversion and 192 required model
+identities. The release includes 509 Lean Init, 64 Mathlib and four
+Batteries declarations. The trial and selection tables are keyed by ID
+and exact declaration digest.
+
+The [generalization list](typed-generalizations.tsv) records 30 older Rocq
+Laws whose conclusions can now be obtained with fewer premises. Both
+original public names and their full proofs remain available. The release
+check reruns the original selection, then checks the exact pairs against
+both views of the current library. Any new overlap requires review.
+
+```sh
+bash tools/math/ports/check-typed-release.sh tmp/general tmp/math-input tmp/typed-audit
+bash tools/math/backlog.sh admission
+bash tools/math/backlog.sh admission review 12 0
+bash tools/math/check.sh
+```
+
+The first command regenerates the source join, scalar and propositional
+views, duplicate decisions and selection. The final command verifies the
+actual C++L library independently. The [historical trial](../backlog/general/admission/trial.tsv.gz)
+is a record of attempts only.
 
 ## Archived evidence
 

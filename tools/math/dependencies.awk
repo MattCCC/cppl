@@ -21,7 +21,9 @@ function visit(key,    n,i,refs,dep) {
     keys[NR]=key
     proof[key]=$7
     lang[key]=$2
-    n=split($6,refs,",")
+    # A pure proposition over variables may reference no constants at all.
+    if (!$6) fail("missing dependency field")
+    n=($6=="-" ? 0 : split($6,refs,","))
     for (i=1;i<=n;i++) {
         if ($2=="lean" && index(refs[i],"_private.Specialize.")==1)
             fail("temporary simplifier dependency")

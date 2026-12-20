@@ -1,6 +1,6 @@
 # Lean translation queue
 
-**Unpublished candidates.** This archive records the disposition of every
+**Translation snapshot.** This archive records the disposition of every
 declaration in the pinned Lean export. Opening it does not install a law,
 link a model, load a proof or change a trust decision.
 The [published library](../../README.md) has a separate manifest.
@@ -55,7 +55,9 @@ The compiler attempted all 2,833 declarations whose referenced operations
 had target models. The independent kernel replayed proofs of **1,515**
 exact C++L statements without trusted premises. In a separate check,
 Lean confirmed **1,099** by definitional equality and **416** by proofs
-of model equivalence. All 1,515 remain unpublished.
+of model equivalence. The [typed release](../../ports/GENERAL-REPLAY.md#typed-release)
+includes 577 of these Laws in the public library. The 92,097 translations
+above include those 577. These counts must not be added together.
 
 | Disposition | Targets |
 | --- | ---: |
@@ -66,7 +68,7 @@ of model equivalence. All 1,515 remain unpublished.
 | C++L syntax diagnostics | 337 |
 | Unsupported semantics | 2 |
 
-Comparison with 4,427 published Laws found 184 matching statement shapes
+Comparison with the previous 4,427 Laws found 184 matching statement shapes
 and 187 additional matches to earlier drafts. Another 230 proofs fall
 outside the comparison grammar. The remaining 914 passed this first
 screen. All 914 have [correspondence certificates](correspondence/totals.tsv).
@@ -80,6 +82,15 @@ certificates the screen flagged 551 possible duplicates, 85 reflexive
 cases and 24 parameter-use cases. It could not compare 207 expressions
 without a projection and 23 with unsupported parameters. See the
 [review totals](correspondence/review-totals.tsv).
+
+The final pass selected 554 of those 625 and 23 propositional Laws
+from outside the original comparison grammar. Use
+`bash tools/math/backlog.sh admission` for current decisions and
+`bash tools/math/backlog.sh admission kernel-rejection 5 0` for a
+bounded retry list. [Trial results](admission/trial.tsv.gz) retain all
+855 inputs to the last compiler trial, including overlaps with the
+duplicate screen. The trial uses a later compiler than the original
+snapshot. A previous proof does not override a fresh refusal.
 
 The [verification records](checks/results.tsv.gz) and [proof batches](checks/proofs.tar.xz)
 can be [checked or retried by ID](../../ports/GENERAL-REPLAY.md#archived-evidence).

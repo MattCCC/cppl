@@ -56,10 +56,19 @@ if (( $# != 4 )); then
         {print ($1~/^Stdlib[.]/?"stdlib":"mathcomp"),$1,$3}
     ' "$work/release.tsv" > "$work/candidates"
     for form in original translated; do
-        awk -F '\t' '$2!~/^law math_Rocq_/' "$work/render/$form" > "$work/base"
+        # Reproduce the original review before later typed imports.
+        awk -F '\t' '$2!~/^law math_(Rocq|Lean|LeanEsc)_/' "$work/render/$form" > "$work/base"
         bash "$math/native.sh" shortlist "$work/base" "$work/candidates" "$math/local.txt" \
             > "$work/$form.accepted"
         cut -f2 "$work/$form.accepted" | cmp - "$work/ids"
+        # Also compare with the current library. Reject duplicate statements,
+        # missing rows and any change to the reviewed strict-premise matches.
+        awk -F '\t' '$2!~/^law math_Rocq_/' "$work/render/$form" > "$work/current"
+        bash "$math/native.sh" shortlist "$work/current" "$work/candidates" "$math/local.txt" \
+            --decisions > "$work/$form.decisions"
+        cut -f2 "$work/$form.decisions" | cmp - "$work/ids"
+        awk -F '\t' '$3=="restricted"{print $2 FS $4; next} $3!="review"{exit 2}' \
+            "$work/$form.decisions" | cmp - "$here/typed-generalizations.tsv"
     done
 fi
 # Never publish output from a failed conversion.
