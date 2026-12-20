@@ -1,0 +1,3 @@
+From CppL Require NativeKernelIntegerFactoryShape.
+Print Assumptions NativeKernelIntegerFactoryShape.int_shape_idempotent.
+Print Assumptions NativeKernelIntegerFactoryShape.numeric_shape.
