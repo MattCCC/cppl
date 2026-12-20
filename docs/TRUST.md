@@ -566,9 +566,13 @@ The format must be live, operator names unshadowed and the local type
 available at ten sites. The proof constructs suitable modeled frames.
 A further 16 integer sites require a live integer type of representable
 width and unshadowed operator names. Five also require the local zero.
-`nested_row_exits` covers the combined group of 68. Reachable host
-bindings, the internals of callees and 80 other sites remain outside
-this guarantee.
+`nested_row_exits` covers the combined group of 68. The 14 further
+monotonicity sites bring the nested classification to 82. The three
+recursive premise sites increase the conditional normal return group
+to 805. At these three sites, the modeled calls agree on every exit
+under `check_setup` and a bound on the heap. This still permits a
+shared undefined outcome. Reachable host bindings, the internals of
+callees and 63 other sites remain outside these guarantees.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at
