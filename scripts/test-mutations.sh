@@ -1944,6 +1944,7 @@ thread-local-checked-initializer	clang/src/thread_locals.cpp	        !initialize
 thread-local-no-initializer	clang/src/thread_locals.cpp	if (clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(declaration)) == 0 &&	if (true &&	^e2e_static_storage$
 thread-local-reentry	clang/src/thread_locals.cpp	if (const std::optional<std::string> reentry = reentry_in(body, 0)) {	if (const std::optional<std::string> reentry = false ? reentry_in(body, 0) : std::optional<std::string>{}) {	^negative_static_storage$
 thread-local-call	clang/src/thread_locals.cpp	            return "makes a call";	            break;	^negative_static_storage$
+thread-local-array-reentry	clang/src/thread_locals.cpp	return "declares a local array";	return std::nullopt;	^negative_concurrency$
 thread-local-class-value	clang/src/thread_locals.cpp	if ((clang_isExpression(kind) != 0 || kind == CXCursor_VarDecl) && type == CXType_Record) {	if (false) {	^negative_static_storage$
 thread-local-escape	clang/src/thread_locals.cpp	if (escapes(body, around, declaration, 0)) {	if (false && escapes(body, around, declaration, 0)) {	^negative_static_storage$
 thread-local-load-unqualified	clang/src/thread_locals.cpp	clang_equalTypes(clang_getCanonicalType(clang_getCursorType(wrapper)), own)	clang_equalTypes(clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(wrapper))), own)	^negative_static_storage$

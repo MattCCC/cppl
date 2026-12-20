@@ -236,4 +236,33 @@ done
 errors=$(grep -c 'error \[' "$log")
 [ "$errors" -eq "${#expected[@]}" ] || { cat "$log" >&2; fail "$errors errors for ${#expected[@]} refused cases"; }
 
+# SPEC: CONCUR-002, MEM-006. Check calls, implicit destruction and escape.
+cat > "$run/confinement.cpp" <<'CPP'
+unsigned again();
+struct Guard { ~Guard(); };
+verified unsigned initializer() {
+    thread_local unsigned value = 0u;
+    unsigned pair[2] = {value, again()};
+    return pair[0];
+}
+verified unsigned cleanup() {
+    thread_local unsigned value = 0u;
+    Guard guards[2];
+    return value;
+}
+verified unsigned exposed() {
+    thread_local unsigned value = 0u;
+    unsigned pair[2] = {value, 1u};
+    unsigned& alias = value;
+    return alias;
+}
+CPP
+if "$CPPL" -std=c++20 -c "$run/confinement.cpp" -o "$run/confinement.o" > "$run/errors" 2>&1 ||
+    [ -e "$run/confinement.o" ]; then
+    fail "unconfined thread storage was accepted"
+fi
+for reason in "initializer.*makes a call" "cleanup.*declares a local array" "exposed.*could reach another thread"; do
+    grep -Eq "$reason" "$run/errors" || { cat "$run/errors" >&2; fail "$reason"; }
+done
+
 echo "${#expected[@]} verified bodies using a thread, an atomic, a lock or a condition were refused by name"

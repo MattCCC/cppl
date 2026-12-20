@@ -134,7 +134,8 @@ citing `SPEC.md` E.19 or E.20 and CONCUR-002 (`negative_static_storage`). A
 `thread_local` local of an integer, floating, `bool` or enumeration type, with no
 initializer or one that passes the same check, in a body that makes no call,
 has no lambda, `new`, `delete` or `throw`, uses no value or local of class
-type and declares no class or local array, and named only to read, assign or
+type and declares no class or local array except fixed arrays of nonvolatile
+integers without declaration attributes, and named only to read, assign or
 update it, is this thread's own instance, which nothing else
 reaches while the body runs: where it is declared it holds an arbitrary value
 of its type, since what an earlier call left is not followed (`SPEC.md` E.20,

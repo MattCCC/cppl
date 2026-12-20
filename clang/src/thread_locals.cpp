@@ -39,7 +39,7 @@ namespace {
 // What in the body could run code other than the body's own before it
 // returns, the function itself again among it: a call of any kind, a lambda,
 // `new` or `delete`, a `throw`, a value or local of class type, whose
-// construction, copy and destruction are calls, a local array, or a class
+// construction, copy and destruction are calls, an unmodeled array, or a class
 // declared in the body, whose member functions could name the variable.
 std::optional<std::string> reentry_in(CXCursor cursor, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
@@ -64,13 +64,20 @@ std::optional<std::string> reentry_in(CXCursor cursor, unsigned depth) {
         default:
             break;
     }
-    const CXTypeKind type = clang_getCanonicalType(clang_getCursorType(cursor)).kind;
+    const CXType canonical = clang_getCanonicalType(clang_getCursorType(cursor));
+    const CXTypeKind type = canonical.kind;
     if ((clang_isExpression(kind) != 0 || kind == CXCursor_VarDecl) && type == CXType_Record) {
         return "uses a value of class type";
     }
     if (kind == CXCursor_VarDecl && (type == CXType_ConstantArray || type == CXType_IncompleteArray ||
                                      type == CXType_VariableArray || type == CXType_DependentSizedArray)) {
-        return "declares a local array";
+        // SPEC: CONCUR-002, MEM-006. Fixed arrays of integers have no
+        // implicit constructor or destructor calls. Still visit every
+        // initializer and apply the independent escape check to the body.
+        const CXType element = clang_getArrayElementType(canonical);
+        if (type != CXType_ConstantArray || element.kind < CXType_Bool || element.kind > CXType_Int128 ||
+            clang_isVolatileQualifiedType(element) || clang_Cursor_hasAttrs(cursor))
+            return "declares a local array";
     }
     for (const CXCursor child : children_of(cursor)) {
         if (std::optional<std::string> found = reentry_in(child, depth + 1)) {
@@ -112,6 +119,13 @@ bool kept(const std::vector<Around>& around, CXCursor variable) {
         }
         if (is_wrapper(node, children_of(node))) {
             return loads(node, variable);
+        }
+        // Clang's syntactic initializer list can omit the implicit load.
+        // A built-in integer array stores values, never references.
+        if (kind == CXCursor_InitListExpr) {
+            const auto array = clang_getCanonicalType(clang_getCursorType(node));
+            const auto element = clang_getArrayElementType(array);
+            return array.kind == CXType_ConstantArray && element.kind >= CXType_Bool && element.kind <= CXType_Int128;
         }
         if ((kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(node) == CXBinaryOperator_Assign) ||
             kind == CXCursor_CompoundAssignOperator) {
