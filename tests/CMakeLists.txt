@@ -1688,6 +1688,14 @@ set_tests_properties(architecture_formal_model PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+add_test(NAME architecture_m7_readme_stats
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_m7_readme_stats"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/m7_readme_stats.sh"
+                 "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/architecture_m7_readme_stats")
+set_tests_properties(architecture_m7_readme_stats PROPERTIES
+    LABELS "architecture;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 add_test(NAME formal_replay_build_snapshot
          COMMAND bash "${CPPL_BOUNDED}" bash
                  "${CMAKE_CURRENT_SOURCE_DIR}/formal/replay_build_snapshot.sh")
