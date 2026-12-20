@@ -288,6 +288,15 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
     throw Unsupported{};
 }
 
+string Collections::unary(size_t i, const Carrier& from, const Carrier& to) const {
+    const auto p = position(i, scope.size());
+    const auto& fn = scope[p];
+    need(fn.role == "function" && fn.domain);
+    const auto& sig = law[*fn.domain];
+    need(sig.product() && carrier(sig[0], p) == from && law.raw(sig[1]) != "v:0" && carrier(sig[1], p + 1) == to);
+    return fn.name;
+}
+
 string Collections::observe(size_t i) const {
     const auto& n = law[i];
     const auto& raw = law.raw(n[0]);
@@ -309,18 +318,13 @@ string Collections::observe(size_t i) const {
         if (image.token == "a:4" && bare(law.raw(image[0])) == "c:Multiset.map") {
             const auto from = carrier(image[1], depth);
             need(image[2] == n[1] && law.raw(image[0]) == "c:Multiset.map@[" + a.level + "%2C%20" + from.level + "]");
-            const auto p = position(image[3], depth);
-            const auto& fn = scope[p];
-            need(fn.role == "function" && fn.domain);
-            const auto& sig = law[*fn.domain];
-            need(sig.product() && carrier(sig[0], p) == from && law.raw(sig[1]) != "v:0" &&
-                 carrier(sig[1], p + 1) == a);
+            const auto fn = unary(image[3], from, a);
             const auto& y = law[n[5]];
             const auto target =
-                y.token == "a:1" && y[0] == image[3] ? fn.name + "(" + value(y[1], from) + ")" : value(n[5], a);
+                y.token == "a:1" && y[0] == image[3] ? fn + "(" + value(y[1], from) + ")" : value(n[5], a);
             const auto x = "preimageKey" + to_string(depth);
             const auto multiplicity = bag(image[4], from, x, 0, budget);
-            return "exists (" + from.type + " " + x + "){((@N(0) < " + multiplicity + ") && (" + fn.name + "(" + x +
+            return "exists (" + from.type + " " + x + "){((@N(0) < " + multiplicity + ") && (" + fn + "(" + x +
                    ") == " + target + "))}";
         }
         return "(@N(0) < " + bag(n[4], a, value(n[5], a), 0, budget) + ")";
@@ -389,11 +393,62 @@ string Collections::vectorValue(size_t i, const Carrier& a, const string& length
     return "transport(" + vectorValue(n[5], a, from, depth + 1) + ", " + length + ", " + witness.name + ")";
 }
 
+// SCHEMA-030,032. Membership has an index witness local to the observation.
+// The bound is required even if the value in the inaccessible arm equals
+// the target. In particular no position can witness membership at size zero.
+string Collections::vectorMember(const Node& n) const {
+    const auto depth = scope.size();
+    const auto a = carrier(n[1], depth);
+    need(law.raw(n[0]) == a.many("Membership.mem", 2));
+    const auto& t = law[n[2]];
+    const auto& dict = law[n[3]];
+    size_t input = n[4];
+    size_t length{};
+    if (app(n[2], a.at("Vector"), 2)) {
+        need(t[1] == n[1] && app(n[3], a.at("Vector.instMembership"), 2) && dict[1] == n[1] && dict[2] == t[2]);
+        length = t[2];
+    } else {
+        const bool list = app(n[2], a.at("List"), 1);
+        if (!list && !app(n[2], a.at("Array"), 1))
+            return {};
+        const auto& view = law[input];
+        need(t[1] == n[1] && instance(n[3], a, list ? "List.instMembership" : "Array.instMembership") &&
+             app(input, a.at(list ? "Vector.toList" : "Vector.toArray"), 3) && view[1] == n[1]);
+        length = view[2];
+        input = view[3];
+    }
+    const auto& xs = law[input];
+    auto from = a;
+    string map;
+    auto target = n[5];
+    if (xs.token == "a:5" && bare(law.raw(xs[0])) == "c:Vector.map") {
+        from = carrier(xs[1], depth);
+        need(xs[2] == n[1] && xs[3] == length &&
+             law.raw(xs[0]) == "c:Vector.map@[" + from.level + "%2C%20" + a.level + "]");
+        map = unary(xs[4], from, a);
+        input = xs[5];
+    }
+    const auto& item = law[target];
+    const auto y = !map.empty() && item.token == "a:1" && item[0] == xs[4] ? map + "(" + value(item[1], from) + ")"
+                                                                           : value(target, a);
+    const auto source = vectorValue(input, from, natural(length, depth), 0);
+    const auto j = "position" + to_string(depth);
+    const auto h = "inRange" + to_string(depth);
+    const auto valid = "(" + j + " < size(" + source + "))";
+    auto read = "at(" + source + ", " + j + ", " + h + ")";
+    if (!map.empty())
+        read = map + "(" + read + ")";
+    return "exists (@N " + j + "){(" + valid + " && (branch(" + valid + ", " + h + ", " + read + ", " + y +
+           ") == " + y + "))}";
+}
+
 string Collections::vector(size_t i, Strings* bounds) const {
     const auto& n = law[i];
     const auto& raw = law.raw(n[0]);
     const auto head = bare(raw);
     const auto depth = scope.size();
+    if (head == "c:Membership.mem" && n.args.size() == 6)
+        return vectorMember(n);
     if (head == "c:Vector.cast" && n.args.size() == 6)
         return vectorValue(i, carrier(n[3], depth), natural(n[2], depth), 0);
     if ((head == "c:Eq" || head == "c:Ne") && n.args.size() == 4) {
@@ -492,7 +547,7 @@ string Collections::expression(size_t i, Set& features, const Render& term, Stri
             return {};
         }
         if (op == "c:Vector.cast" || op == "c:Vector.get" || op == "c:GetElem.getElem" || op == "c:Array.size" ||
-            op == "c:List.length" || op == "c:Eq" || op == "c:Ne") {
+            op == "c:List.length" || op == "c:Eq" || op == "c:Ne" || op == "c:Membership.mem") {
             auto text = vector(i, bounds);
             if (!text.empty()) {
                 features.insert("vector-observation");

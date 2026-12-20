@@ -43,6 +43,8 @@ class Collections {
     string projection(const Node& n) const;
     string vector(size_t i, Strings* bounds) const;
     string vectorValue(size_t i, const Carrier& a, const string& length, size_t depth) const;
+    string vectorMember(const Node& n) const;
+    string unary(size_t i, const Carrier& from, const Carrier& to) const;
     string bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget) const;
     string observe(size_t i) const;
 

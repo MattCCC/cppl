@@ -21,6 +21,16 @@ this consequence. The importer introduces it only at the direct goal
 with no inner or trailing binders. A proof under a different binder
 cannot be moved to that scope.
 
+Membership uses an existential index with a strict bound and a local
+`branch` witness for the read. The bound also occurs outside the branch,
+so the inactive arm cannot witness membership, including at length zero.
+Array and list views retain the same vector and index. For a mapped vector
+the importer checks both universe arguments, the full function signature
+and the unchanged length before applying the function to the read.
+`positionMember`, `arrayMember`, `listMember` and `mappedMember` establish
+these observations in Lean. SCHEMA-031 still restricts the sequence
+carrier. A translated open element type can fail C++L elaboration.
+
 ## Multisets
 
 A finite map to natural counts represents a multiset. The lookup is
