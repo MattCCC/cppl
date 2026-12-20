@@ -190,3 +190,44 @@ CPPL_TEST(typed_scalar_models_preserve_domains_decisions_and_expansion_limits) {
     const auto failed = model(expanded);
     CPPL_CHECK(!failed && failed.error() == "scalar substitution limit");
 }
+
+CPPL_TEST(typed_branch_witness_is_bound_only_in_its_own_arm) {
+    const N i{"ref", 0}, s{"ref", 1}, duty{"lt", 0, {i, N{"size", 0, {s}}}};
+    const N context{"context", 0, {N{"natural"}, N{"seq", 0, {N{"integer"}}}}};
+    const N zero_value{"int_lit"};
+    const N read{"at", 0, {s, i, N{"case_witness", 0}}};
+    const auto branch = [&](const N& yes, const N& no) {
+        return N{"branch", 0, {duty, yes, no}};
+    };
+    const auto check = [&](const N& l, const N& r) {
+        return well_formed({"law", 0, {context, N{"given"}, N{"eq", 0, {l, r}}, N{"direct"}}});
+    };
+    const N valid = branch(read, zero_value);
+    CPPL_CHECK(check(valid, valid));
+    const N named{"given", 0, {N{"named", 0, {duty}}}};
+    const auto under_premise = [&](const N& lhs) {
+        return cppl::artifact::reduce_schema(
+            cppl::artifact::encode_schema({"law", 0, {context, named, N{"eq", 0, {lhs, zero_value}}, N{"direct"}}}),
+            {});
+    };
+    // A premise with ordinal zero never discharges a missing case binder.
+    CPPL_CHECK(!under_premise(read));
+    CPPL_CHECK(under_premise(N{"at", 0, {s, i, N{"witness", 0}}}));
+    CPPL_CHECK(!check(valid, read));
+    CPPL_CHECK(!check(branch(zero_value, read), zero_value));
+    auto bad = read;
+    bad.parts.back().slot = 1;
+    CPPL_CHECK(!check(branch(bad, zero_value), zero_value));
+    bad.parts.back() = N{"witness", 0};
+    CPPL_CHECK(!check(branch(bad, zero_value), zero_value));
+    bad.parts.back() = N{"case_witness", 0, {i}};
+    CPPL_CHECK(!check(branch(bad, zero_value), zero_value));
+    auto malformed = valid;
+    malformed.slot = 1;
+    CPPL_CHECK(!check(malformed, zero_value));
+    const auto wrong_ordinal = under_premise(malformed);
+    CPPL_CHECK(!wrong_ordinal && wrong_ordinal.error() == "malformed branch");
+    malformed.parts.pop_back();
+    CPPL_CHECK(!check(malformed, zero_value));
+    CPPL_CHECK(!check(N{"choice", 0, {duty, read, zero_value}}, zero_value));
+}

@@ -101,6 +101,13 @@ They introduce no surface language rules.
   absolute divisor and subtracts its sign from the quotient. Count the
   expanded terms, including repeated subtrees, against the work limit.
   Partial operations in concrete C++L retain the usual definedness checks.
+* A `branch` witness has its own ordinal space. Resolve its guard
+  before introducing the witness. Resolve the first arm under the
+  guard and the second under its negation. Pop the binding before
+  continuing. Only after resolving observations may the reader treat
+  the branch as a choice. Membership can guard a branch but cannot
+  enter a scalar decision. `holds(decide(P))` reduces to P only after
+  checking P in the restricted decidable fragment.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

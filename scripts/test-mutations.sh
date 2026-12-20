@@ -1171,7 +1171,7 @@ typed-law-index	compiler/artifact/src/evidence_schema.cpp	apply(from) == to	appl
 typed-law-transport	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"eq", 0, {t.parts[1], args[1]}}	args[2].tag == "eq"	^unit_evidence_test$
 typed-law-lift	compiler/artifact/src/evidence_schema.cpp	t.slot == args[2].slot	t.slot != 0	^unit_evidence_test$
 typed-law-local-domain	compiler/artifact/src/evidence_schema.cpp	n.slot < scope	n.slot <= scope	^unit_evidence_test$
-typed-law-witness	compiler/artifact/src/evidence_schema.cpp	slot(n.parts[2], "witness", kDepth)	n.parts[2].slot < kDepth	^unit_evidence_test$
+typed-law-witness	compiler/artifact/src/evidence_definitions.cpp	witness.tag == "witness" && index < kDepth	index < kDepth	^unit_evidence_test$
 typed-law-sequence	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"lt", 0, {args[1], N{"size", 0, {args[0]}}}}	args[2].tag == "lt"	^unit_evidence_test$
 typed-law-map	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"contains", 0, {args[0], args[1]}}	args[2].tag == "contains"	^e2e_typed_laws$
 typed-law-finite	compiler/artifact/src/evidence_schema.cpp	shape(n.parts[1], "nat_lit", 0)	n.parts.size() == 2	^e2e_typed_laws$
@@ -1190,7 +1190,7 @@ typed-law-intro-kind	compiler/artifact/src/evidence_quantifiers.cpp	goal.tag == 
 typed-law-quantifier-or	compiler/artifact/src/evidence_quantifiers.cpp	N pair{positive ? "or" : "and"};	N pair{positive ? "and" : "or"};	^unit_evidence_test$
 typed-law-helper-arm	compiler/artifact/src/evidence_definitions.cpp	result != infer_type(parts[2], context)	result.tag.empty()	^unit_evidence_test$
 typed-law-helper-result	compiler/artifact/src/evidence_definitions.cpp	infer_type(d.parts[3], context) != d.parts[2]	infer_type(d.parts[3], context).tag.empty()	^unit_evidence_test$
-typed-law-helper-guard	compiler/artifact/src/evidence_definitions.cpp	!decidable(parts[0], context)	(false && !decidable(parts[0], context))	^e2e_typed_laws$
+typed-law-helper-guard	compiler/artifact/src/evidence_definitions.cpp	!decidable(parts[0], context, true)	(false && !decidable(parts[0], context, true))	^e2e_typed_laws$
 typed-law-helper-order	compiler/artifact/src/evidence_definitions.cpp	n.slot >= checked_.size()	n.slot >= checked_.size() || n.slot != 0	^e2e_typed_laws$
 typed-law-helper-closure	compiler/artifact/src/evidence_definitions.cpp	checked_.size() != used_.size()	checked_.size() < used_.size()	^unit_evidence_test$
 typed-law-helper-branch	compiler/artifact/src/evidence_definitions.cpp	n.parts[0].tag == "top" ? 1 : 2	n.parts[0].tag == "top" ? 2 : 1	^e2e_typed_laws$
@@ -1226,6 +1226,12 @@ typed-law-model-zero	compiler/artifact/src/evidence_scalar.cpp	div ? z : x	div ?
 typed-law-model-sign	compiler/artifact/src/evidence_scalar.cpp	select(numeric(Op::Less, z, y), amount	select(numeric(Op::Less, y, z), amount	^e2e_typed_laws$
 typed-law-model-exact	compiler/artifact/src/evidence_scalar.cpp	numeric(Op::Less, numeric(Op::Remainder, x, y), z)	numeric(Op::LessEqual, numeric(Op::Remainder, x, y), z)	^e2e_typed_laws$
 typed-law-model-adjustment	compiler/artifact/src/evidence_scalar.cpp	div ? Op::SubWrap : Op::AddWrap	div ? Op::AddWrap : Op::SubWrap	^e2e_typed_laws$
+typed-law-branch-direction	compiler/artifact/src/evidence_definitions.cpp	path.back() = N{"imp", 0, {n.parts[0], N{"bottom"}}};	path.back() = n.parts[0];	^unit_evidence_test$
+typed-law-branch-pop	compiler/artifact/src/evidence_definitions.cpp	path.pop_back();	(void)path.back();	^unit_evidence_test$
+typed-law-branch-scope	compiler/artifact/src/evidence_definitions.cpp	witness.tag == "case_witness" && index < path.size()	index < path.size()	^unit_evidence_test$
+typed-law-branch-shape	compiler/artifact/src/evidence_definitions.cpp	n.slot || n.parts.size() != 3 || path.size() >= kDepth	n.parts.size() != 3 || path.size() >= kDepth	^unit_evidence_test$
+typed-law-branch-decision	compiler/artifact/src/evidence_definitions.cpp	!decidable(condition, context, false)	!decidable(condition, context, true)	^e2e_typed_laws$
+typed-law-branch-holds	compiler/artifact/src/evidence_schema.cpp	infer(p.parts[0], context).tag == "boolean"	!infer(p.parts[0], context).tag.empty()	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
