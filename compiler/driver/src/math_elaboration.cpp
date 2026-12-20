@@ -1,7 +1,8 @@
 // SPEC: SCHEMA-001, SCHEMA-002, SCHEMA-003, SCHEMA-004, SCHEMA-008
 #include "math_elaboration.hpp"
 
-#include <algorithm>
+#include "math_schema.hpp"
+
 #include <charconv>
 #include <cstddef>
 #include <memory>
@@ -302,7 +303,7 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
             for (const auto& ctor : node.parts)
                 later.insert(ctor.text);
     }
-    std::size_t remaining = 16 * 1024 * 1024;
+    std::size_t remaining = std::size_t{16} * 1024 * 1024;
     for (const auto& node : unit.parts) {
         auto& fragment = projection ? projection->emplace_back() : output;
         if (node.form == Form::Instantiate) {

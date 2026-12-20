@@ -13,11 +13,11 @@
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <map>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -318,7 +318,7 @@ N infer(const N& term, const std::vector<N>& context) {
                     slot(term.parts.front(), "field_at", dict.parts.size() - 2),
                 "invalid dictionary projection");
         const auto i = term.parts.front().slot;
-        const auto signature = field_type(dict.parts[2 + i].parts[1], dict.parts[1]);
+        auto signature = field_type(dict.parts[2 + i].parts[1], dict.parts[1]);
         if (term.tag == "member") {
             require(term.parts.size() == 1, "unexpected field arguments");
             return signature;
@@ -940,10 +940,10 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         for (const auto& assumption : hypotheses)
             reduction.relations.collect(assumption);
         auto goal = reduction.formula(body, true);
-        for (auto it = hypotheses.rbegin(); it != hypotheses.rend(); ++it)
-            goal = P::implication(reduction.formula(*it, false), std::move(goal));
-        for (auto it = guards.rbegin(); it != guards.rend(); ++it)
-            goal = P::implication(reduction.formula(*it, false), std::move(goal));
+        for (const auto& hypothesis : std::views::reverse(hypotheses))
+            goal = P::implication(reduction.formula(hypothesis, false), std::move(goal));
+        for (const auto& guard : std::views::reverse(guards))
+            goal = P::implication(reduction.formula(guard, false), std::move(goal));
         for (std::size_t i = 0; !reduction.atoms.empty() && i <= reduction.atoms.size(); ++i)
             goal = P::for_all(Reduction::token(), std::move(goal));
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
@@ -966,7 +966,7 @@ bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTe
 }
 std::expected<void, std::string> validate_reductions(const EvidenceDocument& document) {
     std::vector<SchemaClaim> schemas;
-    std::size_t remaining = 16 * 1024 * 1024;
+    std::size_t remaining = std::size_t{16} * 1024 * 1024;
     for (const auto& entry : document.obligations) {
         if (entry.schema.empty()) {
             if (entry.id.starts_with("typed:"))

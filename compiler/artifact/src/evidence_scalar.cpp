@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -81,7 +82,7 @@ struct Concrete {
         return r;
     }
 
-    const N& underlying(const N& type) const {
+    N underlying(const N& type) const {
         if (type.tag == "quot")
             return quotient(type).parts[1];
         require(scalar(type), "invalid scalar domain");
@@ -99,15 +100,15 @@ struct Concrete {
     }
 
     P close(const Scope& scope, P body) const {
-        for (auto it = scope.rbegin(); it != scope.rend(); ++it) {
-            const auto& t = underlying(it->type);
+        for (const auto& entry : std::views::reverse(scope)) {
+            const auto t = underlying(entry.type);
             if (t.tag == "natural") {
-                auto guard = T::primitive(Op::LessEqual, k::kMathInteger, {T::literal(k::kMathInteger, 0), it->term});
+                auto guard = T::primitive(Op::LessEqual, k::kMathInteger, {T::literal(k::kMathInteger, 0), entry.term});
                 body = P::implication(k::predicate(guard, true), std::move(body));
             }
         }
-        for (auto it = scope.rbegin(); it != scope.rend(); ++it)
-            body = P::for_all(k::Type{carrier(underlying(it->type))}, std::move(body));
+        for (const auto& entry : std::views::reverse(scope))
+            body = P::for_all(k::Type{carrier(underlying(entry.type))}, std::move(body));
         return body;
     }
 
@@ -232,14 +233,12 @@ struct Concrete {
         auto b = value(args[1], scope);
         require(a.type == b.type && (a.type.tag == "integer" || a.type.tag == "natural"),
                 "expected equal numeric domains");
-        Op op;
-        if (n.tag == "add")
-            op = Op::AddWrap;
-        else if (n.tag == "mul")
+        auto op = Op::AddWrap;
+        if (n.tag == "mul")
             op = Op::MulWrap;
         else if (n.tag == "sub" && a.type.tag == "integer")
             op = Op::SubWrap;
-        else
+        else if (n.tag != "add")
             return model(n, a, b);
         return {a.type, T::primitive(op, k::kMathInteger, {std::move(a.term), std::move(b.term)})};
     }
@@ -337,8 +336,8 @@ struct Concrete {
             for (const auto& premise : prior[1].parts)
                 goal = P::conjunction(std::move(goal), formula(substitute(premise, edge), scope));
         }
-        for (auto it = d[1].parts.rbegin(); it != d[1].parts.rend(); ++it)
-            goal = P::implication(formula(*it, scope), std::move(goal));
+        for (const auto& premise : std::views::reverse(d[1].parts))
+            goal = P::implication(formula(premise, scope), std::move(goal));
         return close(scope, std::move(goal));
     }
 };

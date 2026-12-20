@@ -41,7 +41,7 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     if (type == "source::BoundIndex") members = members auxiliary("callee", "std::string")
     if (type == "obligations::Obligation") {
         members = members auxiliary("schema", "std::string")
-        members = members auxiliary("local_schema", "bool")
+        sub(/m_trusted,/, "m_trusted" auxiliary("local_schema", "bool") ",", members)
         members = members auxiliary("schema_origin", "std::string")
         members = members auxiliary("written_in", "std::optional<vir::ProofId>")
     }

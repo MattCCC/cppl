@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -12,7 +13,7 @@ struct Error final : std::runtime_error {
     std::size_t line;
     Error(std::size_t at, const std::string& message) : std::runtime_error(message), line(at) {}
 };
-enum class Form {
+enum class Form : std::uint8_t {
     Name,
     Number,
     Type,

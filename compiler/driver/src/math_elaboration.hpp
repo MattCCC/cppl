@@ -3,6 +3,7 @@
 #include "math_schema.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <set>
@@ -11,7 +12,7 @@
 
 namespace cppl::driver::math::detail {
 
-enum class Kind {
+enum class Kind : std::uint8_t {
     Natural,
     Integer,
     Boolean,

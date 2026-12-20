@@ -21,6 +21,7 @@
 #include <deque>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -407,8 +408,8 @@ struct Encode {
             *this = prior;
             if (n.form == Form::Lambda)
                 return {"lambda", 0, {N{"params", 0, std::move(types)}, std::move(body)}};
-            for (auto it = types.rbegin(); it != types.rend(); ++it)
-                body = N{n.form == Form::Forall ? "all" : "some", 0, {*it, std::move(body)}};
+            for (auto& type : std::views::reverse(types))
+                body = N{n.form == Form::Forall ? "all" : "some", 0, {std::move(type), std::move(body)}};
             return body;
         }
         if (n.form == Form::Name) {
@@ -482,8 +483,12 @@ struct Encode {
             return {n.text == "<" ? "lt" : "le", 0, {a, b}};
         if (n.text == ">" || n.text == ">=")
             return {n.text == ">" ? "lt" : "le", 0, {b, a}};
-        if (n.text == "+" || n.text == "-" || n.text == "*")
-            return {n.text == "+" ? "add" : n.text == "-" ? "sub" : "mul", 0, {a, b}};
+        if (n.text == "+")
+            return {"add", 0, {a, b}};
+        if (n.text == "-")
+            return {"sub", 0, {a, b}};
+        if (n.text == "*")
+            return {"mul", 0, {a, b}};
         if (n.text == "<==>")
             return {"iff", 0, {a, b}};
         if (n.text == "&&")

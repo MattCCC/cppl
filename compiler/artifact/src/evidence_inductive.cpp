@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <map>
+#include <ranges>
 #include <set>
 #include <string>
 #include <utility>
@@ -85,7 +86,8 @@ void check_inductive(const SchemaNode& t) {
         const auto& v = t.parts[i];
         if (v.tag != "variant" || v.parts.size() != 1 || !identifier(v.parts[0]))
             throw Invalid{"malformed constructor"};
-        if (v.slot && !(v.slot == 1 && i == 2 && t.parts.size() == 3))
+        const bool successor = v.slot == 1 && i == 2 && t.parts.size() == 3;
+        if (v.slot && !successor)
             throw Invalid{"expected a nullary base and unary self successor"};
     }
 }
@@ -249,9 +251,9 @@ bool split_requested(const SchemaNode& edge, bool numeric) {
 void constructor_cases(const Telescope& context, Telescope& hypotheses, N& goal) {
     // Split the complete implication. Leaving H(c) in scope while proving
     // H(Succ(c)) -> P(Succ(c)) would give the step an unrelated assumption.
-    for (auto it = hypotheses.rbegin(); it != hypotheses.rend(); ++it) {
+    for (auto& hypothesis : std::views::reverse(hypotheses)) {
         N implication{"imp"};
-        implication.parts.push_back(std::move(*it));
+        implication.parts.push_back(std::move(hypothesis));
         implication.parts.push_back(std::move(goal));
         goal = std::move(implication);
     }

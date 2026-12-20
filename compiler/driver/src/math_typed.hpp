@@ -37,7 +37,7 @@ struct TypedLaws {
                     const frontend::ProofDeclaration* proof, const source::SourceLocation& location,
                     source::ByteSpan& span, std::vector<obligations::Obligation>& obligations);
     std::vector<artifact::SchemaClaim> claims;
-    std::size_t available{16 * 1024 * 1024};
+    std::size_t available{std::size_t{16} * 1024 * 1024};
     bool accepts(const Node& law, const frontend::ProofDeclaration* proof) const;
     void add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
              const source::SourceLocation& location, source::ByteSpan& span,
