@@ -4,9 +4,10 @@
 
 ## Safety obligations
 
-Run `ctest --test-dir build/dev -L '^cpp_safety$' --output-on-failure`
+Run `ctest --test-dir build/dev -L '^cpp_safety$' --no-tests=error --output-on-failure`
 after a development build. The label includes both accepted and rejected
-programs, the Annex X matrix and the refused twins.
+programs, the Annex X matrix, the refused twins and the entry requests
+described under [trusted memory propositions](boundaries.md#trusted-memory-propositions).
 
 The verifier generates obligations at the operation in a verified body.
 They cover signed overflow, division by zero, the least signed value divided
@@ -50,12 +51,17 @@ the resulting value and bounds propositions.
 
 | Safety property | What the verifier checks | Regression coverage |
 | --- | --- | --- |
-| Lifetime and reference validity | An object reference follows its original storage. A returned reference must have a supported source. A view cannot survive invalidation. | `object_references`, `reference_results`, `sequence_generations` |
+| Signed arithmetic and division | Signed results must fit the promoted type. Division and remainder exclude a zero divisor and the signed minimum paired with `-1`. | `signed_arithmetic`, `compound_integer_types`, `quotient_bounds`, `unsigned_quotients` |
+| Shifts | The count must be nonnegative and below the width of the promoted left operand. Signed shifts follow the selected C++ mode. | `e2e_shift_modes`, `bit_operations`, `bit_operations_adversarial`, `bit_bounds` |
+| Bounds and nullability | Each access needs its own permission and bound. A guard selects the path where a conditional grant applies. Calls must satisfy the callee's count. | `nullable_capabilities`, `memory_capabilities`, `verified_calls`, `containers`, `e2e_trusted_assumptions` |
+| Initialization | A read needs an assignment on every incoming path. A verified output parameter must be assigned before use and on every return. | `uninitialized_locals`, `out_parameters` |
+| Lifetime and reference validity | An object reference follows its original storage. A returned reference must have a supported source. A view cannot survive invalidation. | `object_references`, `refined_references`, `reference_results`, `sequence_generations` |
 | Pointer arithmetic and provenance | A direct offset uses its original array or pointer grant and version. A read or write at the end of the range fails. A grant on another pointer cannot authorize access. | `pointer_updates`, `memory_capabilities` |
-| Aliasing | A possible alias loses its old observations on a write. Two spellings of the same element share a version. | `verified_storage`, `pointer_updates` |
+| Aliasing | A possible alias loses its old observations on a write. Two spellings of the same element share a version. | `verified_storage`, `member_storage`, `pointer_updates` |
 | Moves and destruction | The selected overload determines ownership transfer. Replacing the last strong owner expires observers. A destructor sees the state left by writes through references on each exit. | `standard_library`, `destructors`, `object_lifetimes` |
 | Cast validity | Clang resolves the conversion. The bridge checks object identity and the dynamic type evidence required for supported downcasts. Removing qualifiers grants no write permission. | `downcasts`, `negative_casts`, `negative_subset_boundaries` |
 | Data races | A function-local thread instance must stay confined. Calls in array initializers, implicit class destruction and escaping references prevent the confinement argument. | `static_storage`, `concurrency` |
+| Unsupported operations | Each Annex X construct has a verified form and a refused twin. Additional boundary cases check the diagnostic and absence of native output. | `e2e_safety_subset`, `negative_subset_boundaries`, `negative_refused_twins` |
 
 These checks do not establish synchronization between threads, provenance
 after an integer round trip, or validity after arbitrary placement
@@ -67,11 +73,13 @@ TCB-AGGREGATE-007, TCB-LIB-021 and TCB-CONCUR-002.
 Pointer dereference resolves to a place and reads and writes through the common
 machinery. `*p`, `*p = e`, `p->m` and `p[i]` all form a `Deref` place rooted in
 the pointer and the version whose value they dereference, so `*p` before and
-after a write to `p` are different places. Forming one requires a capability,
-which the contract states as `readable(p)` or `writable(p, n)` and nothing else
-supplies: `p != nullptr` establishes neither, and a failed capability is a
-diagnostic rather than a silent assumption (`SPEC.md` 12.10 VERIFIED-037,
-VERIFIED-043). Under a capability with a count `n`, `*p` and `p->m` owe `0 < n` as
+after a write to `p` are different places. A pointer parameter can have
+a capability from its contract or from an explicit
+[entry request](boundaries.md#trusted-memory-propositions) (TRUSTED-010).
+The latter authorizes only the requested prefix in that body. A null test
+alone supplies neither read nor write permission. Missing access rights
+cause a diagnostic (VERIFIED-037, VERIFIED-043).
+Under a capability with a count `n`, `*p` and `p->m` owe `0 < n` as
 `p[i]` owes `i < n`. Built-in `*(p + i)` and `*(i + p)` select the same place
 as `p[i]` for a named pointer or fixed array. The index must designate an
 element even if forming the one-past pointer alone would be legal. Chained
@@ -84,10 +92,11 @@ different counts, the later access owes the bound of its own.
 
 A verified call owes the capabilities its callee's contract states, as it owes
 the callee's precondition (`SPEC.md` VERIFIED-013, VERIFIED-043, `TRUST.md`
-TCB-CAP-009). The caller must pass one of its own pointer parameters and hold a
-capability of the same kind on it; a pointer it holds nothing for, a capability
-held for another pointer, and `readable` where `writable` is required are each
-refused by name. Where either side states an element count, the callee's count
+TCB-CAP-009). When forwarding a pointer parameter, the caller must hold
+the requested kind of access on that parameter. A grant on a different
+pointer cannot satisfy the call. A callee's local request propagates a
+trust dependency to its callers and gives them no access of their own.
+Where either side states an element count, the callee's count
 instantiated at the call's arguments must be proved no larger than the caller's,
 an ordinary obligation the kernel decides; an unstated count is one object, so a
 caller holding `writable(q, m)` passes `writable(q)` on only where `1 <= m` is

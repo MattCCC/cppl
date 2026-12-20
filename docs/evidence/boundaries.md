@@ -72,15 +72,27 @@ RUNTIMECHECK-014), and cross units in their own interface category.
 
 ## Trusted memory propositions
 
+Run `ctest --test-dir build/dev -L '^trusted_memory$' --no-tests=error --output-on-failure`
+after a development build. To include all [C++ safety checks](storage.md#safety-obligations)
+in the same run, use `-L '^(cpp_safety|trusted_memory)$'`.
+
 A trusted Law can admit `readable` or `writable`. Its declaration is
 `TRUSTED` and grants nothing by itself. A verified function can begin
 with a request such as `readable(data, count) by source(data, count);`.
 The [fixture](../../tests/fixtures/trusted_memory_use.cpp) exercises
 reads, writes and verified calls. `e2e_trusted_assumptions` checks the
 premise, argument binding, access direction, prefix, zero length,
-invalidation, profile refusal, erasure and transitive reporting.
-`negative_trusted_dependencies` keeps memory assumptions out of logical
-proofs. See TRUSTED-010 and [RFC 0038](../rfcs/0038-trusted-memory-use.md)
+invalidation, profile refusal, erasure and transitive reporting. It also
+checks separate read and write extents on the same storage, repeated
+applications of one Law and the absence of a caller permission.
+`unit_trust_report_test` checks the declaration identity, original request
+location and direct or inherited use in JSON. `e2e_trust_closure` checks
+indexed counts, template instantiation and refusal of standalone evidence.
+`negative_trusted_dependencies` rejects malformed argument lists and keeps
+memory assumptions out of logical proofs. `unit_memory_safety_test` checks
+that strict mode rejects even an unused memory declaration.
+`unit_interface_safety_test` checks the same policy on imported records.
+See TRUSTED-010 and [RFC 0038](../rfcs/0038-trusted-memory-use.md)
 for the distinction between entry requests and proposed nested uses.
 
 An indexed parameter restricts the declaration's domain. Its index must

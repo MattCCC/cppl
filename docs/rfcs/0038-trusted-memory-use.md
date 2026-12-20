@@ -78,19 +78,19 @@ assumption it declares.
 | What crosses a call or translation unit? | VERIFIED-014 through VERIFIED-018, TUBOUND-002, TUBOUND-006, TUBOUND-010, TUBOUND-014 | Export the dependency with the contract. The local permission does not escape. |
 | Can a foreign call or an unsafe block supply evidence? | FFI-001 through FFI-003, ORTHOTRUST-001, INTERACT-020 through INTERACT-023 | Preserve the boundary and its effects. A runtime check has its own status. |
 
-The gap is the **use site**. VERIFIED-044 permits a declaration.
-[GRAMMAR §24](../GRAMMAR.md#24-trusted-declarations) currently permits only
-a proof statement to use a trusted Law. The memory channel in [RFC 0014](0014-memory-validity-obligations.md)
+VERIFIED-044 permits a declaration. Before TRUSTED-010, only a proof
+statement could use a trusted Law. The memory channel in [RFC 0014](0014-memory-validity-obligations.md)
 has no logical proof goal for a permission. TRUSTED-008 rules out consulting
 all declared Laws when a dereference fails. Even `contradiction` in a verified
 body requires a proof of impossibility and ends the path (VERIFIED-045).
-There is no way to name a memory Law and continue with the authorized access.
+[GRAMMAR §24](../GRAMMAR.md#24-trusted-declarations) now permits requests
+at function entry. This RFC also considers requests later in the body.
 
 | What the author writes | Who supplies the permission? |
 | --- | --- |
 | `expects (readable(p, n))` | Each verified caller must establish it at the call. |
 | `trusted law L(...) proves (readable(p, n));` | The author declares an external assumption. Its declaration alone grants no access in a body. |
-| `readable(p, n) by L(p, n);` (proposed) | The body explicitly relies on that assumption after discharging its premises. |
+| `readable(p, n) by L(p, n);` | The body explicitly relies on that assumption after discharging its premises. Only the entry form is adopted. |
 
 ## Proposed grammar and lookup
 
