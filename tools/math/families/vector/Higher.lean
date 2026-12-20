@@ -100,6 +100,12 @@ example : s.foldr f a = s.toList.foldr f a := by
   rfl
 
 variable {m : ℕ} (u : Vector (Vector ℤ m) n) (g : ℤ → Vector ℤ m)
+example : (u.toArray.map Vector.toArray).flatten = u.flatten.toArray := by
+  rw [Vector.flatten.eq_1]
+example : s.toArray.flatMap (fun x => (g x).toArray) = (s.flatMap g).toArray :=
+  Vector.flatMap_toArray
+example : (Vector.mk [s].toArray rfl).flatten.toArray = s.toArray := by
+  simp [Vector.flatten.eq_1]
 example (hi : i < n*m) (hr : i/m < n) (hc : i%m < m) :
     u.flatten[i] = u[i/m][i%m] := Vector.getElem_flatten hi
 example (hi : i < n*m) (hr : i/m < n) (hc : i%m < m) :

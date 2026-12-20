@@ -16,7 +16,7 @@ function resetFamily(){
     fresh=serial=0
     delete lengthAt;delete lawful;delete comparisons;delete body;delete len;delete pushed
     delete totals;delete hits;delete folds;delete localValue;delete width
-    delete reflexive;delete partialEq
+    delete reflexive;delete partialEq;delete decisionPredicate
     effects=($6~/(^|,)Vector\.(allM|anyM|find(Some)?(Rev)?M[?])(,|$)/)
     effectType=effectInstance=0
     natMode=($5!~/ u:(1|[^ ]+\+1) /)
@@ -31,6 +31,11 @@ function relation(n,d,negative,    t){
     if(token[arg(t,3)]!="v:1" || token[arg(t,4)]!="v:0")reject("relation")
 }
 function instance(n,d,   i,t){
+    if(op[n]=="DecidablePred" && ar[n]==2){
+        ref(arg(n,1),d,"T")
+        decisionPredicate[d+1]=ref(arg(n,2),d,"p")
+        return "decPred"
+    }
     if(effects && (op[n]=="Monad" || op[n]=="LawfulMonad"))return effectClass(n,d)
     if(op[n]~/^(Zero|Neg|Add|Mul|SMul|HMul)$/){
         for(i=1;i<=ar[n];i++)ref(arg(n,i),d,"T")
@@ -668,6 +673,12 @@ function row(n,d,i,    f,t,l,a,b,x){
         return make(width[slot(n,d)],"at(at(" t ", " i "), ~)")
     }
     if(f=="Vector.mk")return row(arg(n,3),d,i)
+    if(f=="List.toArray"){
+        t=arg(n,2);check(t,"List.cons");check(arg(t,3),"List.nil")
+        check(arg(n,1),"Vector")
+        if(!identicalTerm(arg(n,1),arg(t,1)))reject("singleton-row")
+        return sequence(arg(t,2),d)
+    }
     if(f=="Vector.map"){
         t=arg(n,4)
         if(op[arg(n,1)]!="Vector")return block(t,d,readAt(sequence(arg(n,5),d),i))
@@ -784,10 +795,43 @@ function samePair(t,a,b,d,top,    x,y){
     }
     return bin(x,"&&",y)
 }
+# Array projections here have a statically known common row width.
+# A generic ragged array cannot be indexed using quotient and remainder.
+function arrayRows(n,d,    t,v,s,a,l,m,i,x){
+    if(op[n]=="Array.flatten"){
+        t=arg(n,2);check(t,"Array.map")
+        check(arg(t,1),"Vector");check(arg(t,2),"Array")
+        v=arg(t,3);check(v,"Vector.toArray")
+        if(ar[v]!=2 || !identicalTerm(arg(v,2),arg(arg(t,1),2)))reject("row-width")
+        if(!identicalTerm(arg(v,1),arg(n,1)) || !identicalTerm(arg(v,1),arg(arg(t,1),1)) ||
+           !identicalTerm(arg(v,1),arg(arg(t,2),1)))reject("row-type")
+        carrier(arg(v,1),d)
+        m=natural(arg(v,2),d)
+        s=arg(t,4)
+        if(op[s]=="Vector.toArray")s=arg(s,3)
+        ref(s,d,"rows");l=lengthAt[slot(s,d)]
+        a=row(s,d,divmod("ROW",m,1))
+    }else{
+        t=arg(n,3);check(t,"lambda")
+        if(ref(arg(t,1),d,"T")!=ref(arg(n,1),d,"T"))reject("flat-input")
+        v=arg(t,2);check(v,"Vector.toArray")
+        if(ref(arg(v,1),d+1,"T")!=ref(arg(n,2),d,"T"))reject("flat-output")
+        m=natural(arg(v,2),d+1)
+        s=arg(v,3)
+        if(op[s]!="var" || ar[s]!=1 || token[arg(s,1)]!="v:0")reject("flat-function")
+        ref(arg(s,0),d+1,"blocks")
+        i=sequence(arg(n,4),d);l=len[i]
+        a=block(arg(s,0),d+1,readAt(i,divmod("ROW",m,1)))
+    }
+    if(len[a]!=m)reject("row-width")
+    x=readAt(a,divmod("~",m,0));gsub(/ROW/,"~",x)
+    return make(bin(l,"*",m),x)
+}
 function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
     f=op[n]
     if(f~/^(OfNat\.ofNat|Neg\.neg|HAdd\.hAdd|HMul\.hMul|HSMul\.hSMul)$/)return arithmetic(n,d,1)
     if(f=="Prod.fst" || f=="Prod.snd")return project(arg(n,3),d,f=="Prod.snd")
+    if(f=="Array.flatten" || f=="Array.flatMap")return arrayRows(n,d)
     if(f=="Vector.flatMap" || f=="Vector.flatten"){
         v=f=="Vector.flatMap"
         l=natural(arg(n,v?2:3),d);m=natural(arg(n,v?4:2),d)
@@ -1053,14 +1097,30 @@ function sameOption(a,b,   x,y,e){
     if(x=="true" || y=="true")return bin(x=="true"?y:x,"&&",e)
     return bin(iff(x,y),"&&",bin(bin(x,"&&",y),"->",e))
 }
-function decidedBool(n,d,    f){
+function decisionFor(n,p,d){
+    ref(n,d,"decPred")
+    if(decisionPredicate[slot(n,d)]!=ref(p,d,"p"))reject("decision-predicate")
+}
+function decidedBool(n,d,goal,    f){
     f=op[n]
+    if(f=="var" && ar[n]==1){
+        if(op[goal]!="var" || ar[goal]!=1 || !identicalTerm(arg(n,1),arg(goal,1)))reject("decision-input")
+        decisionFor(arg(n,0),arg(goal,0),d)
+        return
+    }
     if(f=="instDecidableEqBool")return
-    if(f=="instDecidableNot"){decidedBool(last(n,0),d);return}
+    if(f=="instDecidableNot"){decidedBool(last(n,0),d,arg(n,1));return}
     if(f=="Vector.instDecidableMemOfLawfulBEq"){equality(arg(n,3),d);ref(arg(n,4),d,"L");return}
     if(f=="Nat.decidableBallLT" || f=="Nat.decidableExistsLT'" ||
        f=="Vector.instDecidableForallForallMemOfDecidablePred" ||
        f=="Vector.instDecidableExistsAndMemOfDecidablePred"){
+        if(f~/^Vector\./ && ar[n]==5 && op[arg(n,5)]=="var"){
+            if(op[goal]!=(f~/Forall/?"pi":"Exists"))reject("decision-goal")
+            carrier(arg(n,1),d)
+            if(len[sequence(arg(n,3),d)]!=natural(arg(n,2),d))reject("decision-length")
+            decisionFor(arg(n,5),arg(n,4),d)
+            return
+        }
         n=last(n,0)
         while(op[n]=="lambda")n=arg(n,2)
         requireOp(n,"instDecidableEqBool");return
@@ -1125,7 +1185,15 @@ function boolean(n,d,    f,s,i,b,m,t){
     }
     if(f~/^Vector\.(attach_push|attachWith_map|find[?]_pmap)\.match_1$/)return unpack(n,d,1)
     if(f~/^(Vector|Array|List)\.lex$/)return lexBool(n,d)
-    if(f=="Decidable.decide"){decidedBool(arg(n,2),d);return prop(arg(n,1),d,0)}
+    if(f=="Decidable.decide"){decidedBool(arg(n,2),d,arg(n,1));return prop(arg(n,1),d,0)}
+    if(f=="Vector.isPrefixOf" || f=="Array.isPrefixOf"){
+        carrier(arg(n,1),d)
+        m=comparison(last(n,2),d)
+        s=sequence(last(n,1),d);t=sequence(last(n,0),d)
+        i="pos" ++fresh
+        b=compareAt(m,readAt(s,i),readAt(t,i))
+        return bin(bin(len[s],"<=",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"->",b)))
+    }
     if(f=="var" && ar[n]==2)
         return related(ref(arg(n,0),d,"rel"),element(arg(n,1),d),element(arg(n,2),d))
     if(f=="Vector.isEqv" || f=="Array.isEqv"){
