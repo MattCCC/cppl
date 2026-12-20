@@ -1,0 +1,4 @@
+From CppL Require NativeKernelAboveLimit.
+Print Assumptions NativeKernelAboveLimit.above_fits.
+Print Assumptions NativeKernelAboveLimit.above_add.
+Print Assumptions NativeKernelAboveLimit.above_read.

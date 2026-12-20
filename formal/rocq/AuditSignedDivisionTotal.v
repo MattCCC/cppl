@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSignedDivisionTotal.
+Print Assumptions NativeKernelSignedDivisionTotal.divide_total.
+Print Assumptions NativeKernelSignedDivisionTotal.remainder_total.

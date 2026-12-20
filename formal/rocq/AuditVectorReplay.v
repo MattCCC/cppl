@@ -1,0 +1,5 @@
+From CppL Require NativeKernelVectorReplay.
+Print Assumptions NativeKernelVectorReplay.vector_replay.
+Print Assumptions NativeKernelVectorReplay.vector_in_body.
+Print Assumptions NativeKernelVectorReplay.vector_result.
+Print Assumptions NativeKernelVectorReplay.vector_split.

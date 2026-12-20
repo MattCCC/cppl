@@ -1,0 +1,6 @@
+From CppL Require NativeKernelOutsideCall.
+Print Assumptions NativeKernelOutsideCall.split_outside.
+Print Assumptions NativeKernelOutsideCall.outside_calls_exact.
+Print Assumptions NativeKernelOutsideCall.outside_owners.
+Print Assumptions NativeKernelOutsideCall.outside_args_exact.
+Print Assumptions NativeKernelOutsideCall.named_expected.

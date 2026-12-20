@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRoundingArguments.
+Print Assumptions NativeKernelRoundingArguments.split_rounding.
+Print Assumptions NativeKernelRoundingArguments.rounding_owner.
+Print Assumptions NativeKernelRoundingArguments.rounding_code.
+Print Assumptions NativeKernelRoundingArguments.rounding_match.

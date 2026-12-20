@@ -1,0 +1,5 @@
+From CppL Require NativeKernelLimitReads.
+Print Assumptions NativeKernelLimitReads.limit_normal.
+Print Assumptions NativeKernelLimitReads.lower_normal.
+Print Assumptions NativeKernelLimitReads.upper_normal.
+Print Assumptions NativeKernelLimitReads.target_normal.

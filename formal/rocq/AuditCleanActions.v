@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCleanActions.
+Print Assumptions NativeKernelCleanActions.try_second.
+Print Assumptions NativeKernelCleanActions.clean_source.
+Print Assumptions NativeKernelCleanActions.clean_orders.

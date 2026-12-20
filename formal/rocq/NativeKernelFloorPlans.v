@@ -1,0 +1,84 @@
+From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
+  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
+  NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
+  NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
+  NativeKernelSparseCalls Syntax NativeKernelObjects NativeKernelEncoding NativeKernelLogic
+  NativeKernelFloatFactTerms NativeKernelIntFactTerms NativeKernelVariableOrder NativeKernelFactOrder NativeCxxSparseFailure
+  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
+  NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
+  NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface.
+From CppL Require Import NativeKernelGuardOrder NativeKernelOrderScope.
+From CppL Require Import NativeKernelIndexedRead.
+From CppL Require Import Semantics NativeKernelConditionalReturn NativeKernelRowOwners
+  NativeKernelExtendedPartition NativeKernelMagnitudeSites NativeKernelMagnitudePartition
+  NativeKernelStaticMovePartition NativeKernelIntegerFactoryParts NativeKernelPremisePlaces.
+From CppL Require Import NativeKernelVectorCalls.
+From CppL Require Import NativeKernelBoundReader NativeKernelVectorReaders.
+From CppL Require Import NativeKernelRnePartition NativeKernelRoundingArguments NativeKernelModulusClock NativeKernelLinear NativeKernelLinearWrap NativeKernelConversionBounds NativeKernelConversionWitness NativeKernelValues NativeKernelTypes NativeKernelRecursiveExits.
+From CppL Require Import NativeKernelConversionSites NativeKernelTwoEvaluations.
+From CppL Require Import NativeKernelLimitClocks.
+From CppL Require Import NativeKernelLimitReads NativeKernelSpanArithmetic NativeKernelCleanActions.
+From CppL Require Import NativeKernelSpanOrders NativeKernelFloorTotal NativeKernelSubscriptOperands.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope exec_scope.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+
+Definition floor_rv w s t u d :=
+  RVal (V_wide (limit_span w s t u / modulus d)%Z).
+
+Definition floor_operands E sc env m :=
+  [Operand Action m []; fact_arg E sc env (limit_call mod_id "target")].
+
+Definition floor_plan E sc env x y p :=
+  exists m, span_choice E sc env x y m /\
+    (p = NativeCxxOperands.operands E false (floor_operands E sc env m) (kernel E floor_id) \/
+     exists order run, arranged rv (floor_operands E sc env m) order run /\
+       p = run (kernel E floor_id)).
+
+Lemma original_floor : forall E sc env x y,
+  floor_plan E sc env x y (recursive_source E sc env floor_id (floor_args x y)).
+Proof.
+  intros. exists (act (fact_arg E sc env (span_expr x y))). split;[now left|].
+  left. reflexivity.
+Qed.
+
+Lemma permuted_floor : forall E sc env x y order run,
+  arranged rv (fact_args E sc env (floor_args x y)) order run ->
+  floor_plan E sc env x y (run (kernel E floor_id)).
+Proof.
+  intros * Plan. exists (act (fact_arg E sc env (span_expr x y))). split;[now left|].
+  right. exists order,run. now split.
+Qed.
+
+Lemma floor_machine : forall E M j w s t u d,
+  below j M -> machine_width w -> machine_width t -> machine_width d ->
+  exists h, j <= h /\
+    ends (kernel E floor_id [RVal (V_wide (limit_span w s t u)); RVal (V_wide (modulus d))])
+      (State M j) (Returned (State M h) (floor_rv w s t u d)).
+Proof.
+  intros * B W T D. pose proof (span_bounds w s t u W T).
+  pose proof (conversion_modulus d D). apply floor_normal;[exact B|unfold fits_wide;lia|unfold fits_wide;lia|lia].
+Qed.
+
+Theorem floor_exact : forall E sc env M j x y w s t u d b,
+  below j M -> x <> "std::is_same_v" -> y <> "std::is_same_v" ->
+  limit_at env M x w s -> limit_at env M y t u -> limit_at env M "target" d b ->
+  exists h, j <= h /\ forall p, floor_plan E sc env x y p ->
+    ends p (State M j) (Returned (State M h) (floor_rv w s t u d)).
+Proof.
+  intros * B X Y High Low Target.
+  destruct (floor_machine E M j w s t u d B (proj1 High) (proj1 Low) (proj1 Target))
+    as [h [Le Done]].
+  exists h. split;[exact Le|]. intros p (m & Choice & Plan).
+  pose proof (span_choice_exact E sc env M j x y w s t u B X Y High Low m Choice) as Span.
+  pose proof (target_normal E sc env M j d b B Target) as Modulus.
+  destruct (clean_orders rv E (Operand Action m []) (fact_arg E sc env (limit_call mod_id "target"))
+    (State M j) (RVal (V_wide (limit_span w s t u))) (RVal (V_wide (modulus d)))
+    (conj eq_refl eq_refl) (conj eq_refl eq_refl) Span Modulus (kernel E floor_id)
+    (Returned (State M h) (floor_rv w s t u d)) Done) as [Source Orders].
+  destruct Plan as [-> | (order & run & Run & ->)];[exact Source|exact (Orders _ _ Run)].
+Qed.

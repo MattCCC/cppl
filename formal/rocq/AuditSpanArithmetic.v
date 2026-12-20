@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSpanArithmetic.
+Print Assumptions NativeKernelSpanArithmetic.span_bounds.
+Print Assumptions NativeKernelSpanArithmetic.span_subtract.
+Print Assumptions NativeKernelSpanArithmetic.span_calculated.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRneExact.
+Print Assumptions NativeKernelRneExact.rne_replay.
+Print Assumptions NativeKernelRneExact.rne_exact.
+Print Assumptions NativeKernelRneExact.rne_no_other_exit.

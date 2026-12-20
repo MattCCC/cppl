@@ -1,0 +1,5 @@
+From CppL Require NativeKernelVectorCalls.
+Print Assumptions NativeKernelVectorCalls.split_vector_calls.
+Print Assumptions NativeKernelVectorCalls.vector_owners.
+Print Assumptions NativeKernelVectorCalls.vector_code.
+Print Assumptions NativeKernelVectorCalls.vector_alternatives.

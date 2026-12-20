@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStickyBit.
+Print Assumptions NativeKernelStickyBit.sticky_pure.
+Print Assumptions NativeKernelStickyBit.sticky_bypass.
+Print Assumptions NativeKernelStickyBit.sticky_return.

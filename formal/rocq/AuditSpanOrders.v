@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSpanOrders.
+Print Assumptions NativeKernelSpanOrders.span_source.
+Print Assumptions NativeKernelSpanOrders.span_orders.
+Print Assumptions NativeKernelSpanOrders.span_choice_exact.

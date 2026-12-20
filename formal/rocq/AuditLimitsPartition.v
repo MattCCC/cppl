@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLimitsPartition.
+Print Assumptions NativeKernelLimitsPartition.limit_split.
+Print Assumptions NativeKernelLimitsPartition.limits_split.
+Print Assumptions NativeKernelLimitsPartition.limits_partition.
+Print Assumptions NativeKernelLimitsPartition.limits_totals.
+Print Assumptions NativeKernelLimitsPartition.limits_member.
+Print Assumptions NativeKernelLimitsPartition.limits_result.

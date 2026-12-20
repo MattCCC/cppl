@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBoundReader.
+Print Assumptions NativeKernelBoundReader.bound_tail.
+Print Assumptions NativeKernelBoundReader.replay_sparse.
+Print Assumptions NativeKernelBoundReader.bound_replay.
+Print Assumptions NativeKernelBoundReader.replay_exits.

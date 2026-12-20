@@ -1,0 +1,3 @@
+From CppL Require NativeKernelAboveFinish.
+Print Assumptions NativeKernelAboveFinish.above_callee.
+Print Assumptions NativeKernelAboveFinish.above_finish.

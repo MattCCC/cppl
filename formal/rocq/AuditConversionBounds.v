@@ -1,0 +1,7 @@
+From CppL Require NativeKernelConversionBounds.
+Print Assumptions NativeKernelConversionBounds.floor_meets.
+Print Assumptions NativeKernelConversionBounds.wrap_crossings.
+Print Assumptions NativeKernelConversionBounds.wrap_necessary.
+Print Assumptions NativeKernelConversionBounds.wrap_witness.
+Print Assumptions NativeKernelConversionBounds.wrap_complete.
+Print Assumptions NativeKernelConversionBounds.realized_unique.

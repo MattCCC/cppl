@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCountExecutions.
+Print Assumptions NativeKernelCountExecutions.least_source.
+Print Assumptions NativeKernelCountExecutions.negate_result.
+Print Assumptions NativeKernelCountExecutions.count_executions.
+Print Assumptions NativeKernelCountExecutions.counts_exact.

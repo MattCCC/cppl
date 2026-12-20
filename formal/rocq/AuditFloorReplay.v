@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFloorReplay.
+Print Assumptions NativeKernelFloorReplay.floor_agreement.
+Print Assumptions NativeKernelFloorReplay.floor_site_returns.
