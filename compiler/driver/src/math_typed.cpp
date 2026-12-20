@@ -125,6 +125,15 @@ struct Encode {
         return it->second;
     }
 
+    static std::size_t numeral(const Node& n) {
+        std::size_t value{};
+        const auto* end = n.text.data() + n.text.size();
+        const auto parsed = std::from_chars(n.text.data(), end, value);
+        check(n.form == Form::Number && parsed.ptr == end && parsed.ec == std::errc{} && value <= 255, n,
+              "invalid universe level");
+        return value;
+    }
+
     N type(const Node& n) const {
         if (n.text == "@Fn") {
             N fn{"fn"};
@@ -132,18 +141,20 @@ struct Encode {
                 fn.parts.push_back(type(part));
             return fn;
         }
+        if (n.text == "@Level")
+            return {"level"};
         if (n.text == "@Type") {
-            std::size_t level = 0;
+            N level{"sort"};
             for (const auto& part : n.parts) {
-                std::size_t delta{};
-                const auto* end = part.text.data() + part.text.size();
-                const auto parsed = std::from_chars(part.text.data(), end, delta);
-                check(part.form == Form::Number && parsed.ptr == end && parsed.ec == std::errc{} &&
-                          delta <= 255 - level,
-                      n, "invalid universe level");
-                level += delta;
+                if (part.form == Form::Name)
+                    level.parts.push_back({"base", index(part)});
+                else {
+                    const auto delta = numeral(part);
+                    check(delta <= 255 - level.slot, n, "universe level overflow");
+                    level.slot += delta;
+                }
             }
-            return {"sort", level};
+            return level;
         }
         if (n.text == "@Prop")
             return {"prop"};
@@ -243,7 +254,7 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
     if (proof && proof->statements.size() == 1 && positions.contains(proof->statements.front().reference))
         return true;
     return structural(law) && std::ranges::any_of(law[0].parts, [](const Node& n) {
-               return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop";
+               return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" || n[0].text == "@Level";
            });
 }
 
@@ -279,9 +290,16 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                     edge.parts.push_back({"ref", i});
         } else {
             for (const auto& arg : step.arguments) {
-                const auto ref = encoder.slots.find(std::string(stream.spelling(arg.span)));
-                check(ref != encoder.slots.end(), law, "expected a bound parametric argument");
-                edge.parts.push_back({"ref", ref->second});
+                const auto actual = parse_argument(stream.spelling(arg.span));
+                if (actual.form == Form::Number)
+                    edge.parts.push_back({"numeral", Encode::numeral(actual)});
+                else if (actual.form == Form::Type || actual.text == "bool")
+                    edge.parts.push_back(encoder.type(actual));
+                else {
+                    check(actual.form == Form::Name && encoder.slots.contains(actual.text), actual,
+                          "expected a bound parametric argument");
+                    edge.parts.push_back({"ref", encoder.index(actual)});
+                }
             }
         }
         check(proof->body.offset == span.end() && proof->body.end() <= stream.text().size(), law,

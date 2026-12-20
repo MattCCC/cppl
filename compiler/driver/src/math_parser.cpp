@@ -367,6 +367,12 @@ class Parser {
 
   public:
     explicit Parser(std::string_view input) : tokens_(lex(input)) {}
+    Node argument() {
+        auto term = expression();
+        if (!is(""))
+            error("trailing tokens in mathematical argument");
+        return term;
+    }
     Node unit() {
         Node unit{Form::List, "", 1};
         while (!is(""))
@@ -377,5 +383,8 @@ class Parser {
 } // namespace
 Node parse(std::string_view input) {
     return Parser(input).unit();
+}
+Node parse_argument(std::string_view input) {
+    return Parser(input).argument();
 }
 } // namespace cppl::driver::math

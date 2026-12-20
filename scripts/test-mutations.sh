@@ -1154,7 +1154,10 @@ recheck-assumption-stays-trusted	compiler/artifact/src/evidence_recheck.cpp	chec
 recheck-bounded-list	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.size() >= kMaxEvidenceDepth) {	if (obligation.premises.size() > kMaxEvidenceDepth) {	^unit_evidence_test$
 typed-law-dependency	compiler/artifact/src/evidence_schema.cpp	shape(edge.parts[0], "d" + earlier.identity, 0)	!edge.parts.empty()	^unit_evidence_test$
 typed-law-result	compiler/artifact/src/evidence_schema.cpp	substitution.apply(prior[2]) == law.parts[2]	substitution.apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
-typed-law-level	compiler/artifact/src/evidence_schema.cpp	lookup(formal, from.slot).slot == level	lookup(formal, from.slot).slot + level <= 510	^unit_evidence_test$
+typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal, index)) == level	universe(lookup(formal, index)).tag == level.tag	^unit_evidence_test$
+typed-law-base	compiler/artifact/src/evidence_schema.cpp	context[base.slot].tag == "level"	context[base.slot].tag != "level"	^unit_evidence_test$
+typed-law-successor	compiler/artifact/src/evidence_schema.cpp	++level.slot;	++level.slot; ++level.slot;	^unit_evidence_test$
+typed-law-offset	compiler/artifact/src/evidence_schema.cpp	level.slot += sort.slot;	level.slot = sort.slot;	^unit_evidence_test$
 typed-law-depth	compiler/artifact/src/evidence_schema.cpp	out.slot = actual.size() + (n.slot - formal.size());	out.slot = n.slot;	^unit_evidence_test$
 typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), substitution.apply(premise)}};	(void)substitution.apply(premise);	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$

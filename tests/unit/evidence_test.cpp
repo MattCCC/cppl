@@ -794,6 +794,25 @@ CPPL_TEST(typed_replay_checks_the_telescope_and_the_actual_structural_proof) {
     CPPL_CHECK(!artifact::recheck(document).passed());
 }
 
+CPPL_TEST(typed_levels_are_scoped_and_substitute_checked_natural_offsets) {
+    const std::string statement =
+        "schema1 (law 0 (context 0 (level 0) (sort 1 (base 0))) (given 0) (top 0) (direct 0))";
+    const auto first = artifact::reduce_schema(statement, {});
+    CPPL_CHECK(first.has_value());
+    for (const auto& invalid : {"(base 1)", "(base 2)", "(ref 0)", "(base 0) (base 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(statement, "(base 0)", invalid), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(statement, "(level 0)", "(prop 0)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(statement, "sort 1", "sort 256"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(statement, "(top 0)", "(eq 0 (ref 0) (ref 0))"), {}));
+    const auto use =
+        replaced(statement, "(direct 0)", "(forall_elim 0 (d" + first->identity + " 0) (numeral 254) (sort 254))");
+    CPPL_CHECK(artifact::reduce_schema(use, {*first}));
+    for (const auto& bad : {"(sort 253)", "(sort 255)", "(sort 254 (base 0))", "(ref 0)", "(natural 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(sort 254)", bad), {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "numeral 254", "numeral 255"), {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "numeral 254", "numeral 256"), {*first}));
+}
+
 CPPL_TEST(typed_application_reconstructs_a_simultaneous_substitution_without_capture) {
     const auto first = artifact::reduce_schema(
         "schema1 (law 0 (context 0 (sort 0) (rigid 0)) (given 0) (all 0 (rigid 0) (eq 0 (ref 1) (ref 2))) (direct 0))",
