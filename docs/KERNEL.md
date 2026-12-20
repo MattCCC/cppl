@@ -2175,9 +2175,30 @@ identifies successful results across schedules. It permits different
 allocation failures. `translation_inventory` adds one site in `bound`
 and three in `define_conversion` to the 14 counted by `sites_with_typing`.
 `condition_inventory` adds one site each in `unbounded` and `outside`.
-The composition now covers 20 of the 39 sites. The remaining 14 helper
-sites include nine in `fold`. Five sites belong to the two normalizers.
-The normal-return count stays at 749 of 950.
+This accounts for 20 of the 39 sites in `system_check`.
+
+`normal_check` also follows normalization in the reflexivity rule.
+The checker reads the evidence tag from the current arguments.
+`available_frames` uses the live depth and limit, including the frame
+for the final depth test. The recursive normalizer can choose separate
+orders for floating operations and literal folding at each depth.
+The optional integer schedule checks the operation, width, signedness
+and operand count before moving the vector. It covers comparison,
+division, remainder and representability tests. Other cases still
+use the captured primitive. `normal_execution` gives a unique outcome
+at completion from a checked caller image. `normal_publication`
+identifies the replay and the entire Acceptance when two runs publish.
+
+`float_inventory` counts ten more direct sites by caller.
+`arithmetic_inventory` adds seven, for a total of 37 on these paths.
+The two others are inside `round_cell` and `compare_lists`.
+`finish_orders_agree` covers the first through floating finalization.
+`nested_terms_agree` and `nested_factors_agree` cover the second
+through a finite sequence of nested term and factor comparisons.
+These last results are local to those callers. The counts concern
+source occurrences. They do not imply that every way to reach those
+occurrences uses selected orders. The general normal-return count
+stays at 749 of 950.
 
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual

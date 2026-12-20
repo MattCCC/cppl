@@ -539,8 +539,18 @@ observed inputs. Successful publications agree even when the schedules
 differ. The proof allows one schedule to fail to allocate while another
 succeeds. `ConditionOrder` handles `truth` separately in facts and
 the goal. This includes repeated product reads, `unbounded` and
-`outside`. Fourteen helper sites, five normalizer sites and parameter
-initialization outside the public guards still need composition.
+`outside`. This schedule reaches 20 of 39 standalone sites.
+
+`normal_publication` extends the result to normalization in reflexivity.
+It supports choices for floating operations and literal folding, and
+an optional schedule for binary integer comparisons, division,
+remainder and representability. Counts by caller reach 37 of 39
+sites along the covered paths. The `round_cell` and `compare_lists`
+choices have local caller proofs through floating finalization and
+nested comparisons. The public theorem still uses captured execution
+there. Other routes to normalization, parameter initialization
+outside the public guards and unrestricted exceptional interleavings
+still need proofs.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
