@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAllocationPacking.
+Print Assumptions NativeKernelAllocationPacking.recorded_inventory.
+Print Assumptions NativeKernelAllocationPacking.donor_preserves_inventory.
+Print Assumptions NativeKernelAllocationPacking.capacity_exact.
+Print Assumptions NativeKernelAllocationPacking.unchanged_search.
