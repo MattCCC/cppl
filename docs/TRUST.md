@@ -883,8 +883,15 @@ The proof of `builder_storage_search` uses a supplied caller image
 and a rooted, balanced tree with matching rows. It identifies each
 hit by its allocation index after accounting for the storage of the
 keys and values. The proof requires the node members to fit those
-blocks. The history of allocation requests and preservation of the
-enclosing layout through insertion, copying and erasure remain open.
+blocks. At a direct map field, the machine proofs preserve the
+enclosing owner image through insertion and erasure. Insertion requires
+a checked payload, a row grant and a successful platform request.
+The post-comparison heap must still contain the target rows and satisfy
+the image check, including after any value construction. The physical
+layout proof for replacement permits reuse after release. It does not
+establish an in-place assignment by the host. Preservation of the tree
+representation through these changes, copying, the history of requests
+and exclusion of stale uses on all reachable paths remain open.
 
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object

@@ -2858,8 +2858,31 @@ end iterator on a miss. This requires enough space for the source
 node members. For distinct keys in `values_`, `builder_operands`
 recovers separate row intervals even if the cached expressions are
 equal. `cached_subtraction` uses these fields as operands under the
-checked capacity and tree conditions. Preserving these layouts
-through mutations of the enclosing Builder remains open.
+checked capacity and tree conditions.
+
+For a map field directly inside a live object, `member_image` splits
+the actual owner image at that field. `row_image_cut` counts both
+integer fields and allocations, including the contents of keys and
+values. `insertion_clearance` checks a new row against all live blocks.
+`replacement_clearance` permits reuse of blocks removed with the old
+row. The inverse operations recover the original bytes and allocation
+order. Restoring those bytes does not revive expired iterators.
+
+`seek_row_exhausted` accounts for the alignment of the source node
+and of the modeled entry using their least common multiple. The search
+checks zero and the ends of live blocks, rounded up to this alignment.
+`row_grant_refusal` characterizes failure for the supplied child image
+and live blocks. This address check is separate from the machine's
+`serve` decision for a row request.
+
+`member_emplace` follows a successful comparison and construction
+through the request, structural write, refreshed iterator and row image.
+The lookup and image premises apply to the heap at the point of the
+write. `member_subscript_insert` follows the reference to the second
+member of the pair. `member_iterator_erase` proves that using the same
+iterator again gives `Undefined` in the machine. Excluding that use on
+every reachable path and maintaining the balanced source tree and
+allocation history across all checker calls remain open.
 
 `NativeKernelOrderedTableTraversal.v` follows both comparison directions
 in the captured `find` loop and removes its local cursor on unwinding.
