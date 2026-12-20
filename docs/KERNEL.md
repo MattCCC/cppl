@@ -1217,8 +1217,8 @@ to rest on nothing but Coq's kernel: no axiom and no admitted proof
 | M2 term operations | done | `Semantics.v` (`eval_shift`, `eval_inst`, `holds_pshift`, `holds_pinst`), `Typing.v` (typing preserved by both), `Normalize.v` (`nf_sound`: normalization keeps the type and the meaning of every typed term; `nfprim_sound` for the float folds, which compute with `FloatKernel.v`) |
 | M3 arithmetic | done | `Linear.v` (`lin_sound_model`: the translation of section 12), `Certificate.v` (`check_certificate_sound`: certificate checking, section 13) |
 | M4 the rules | done, with no premise about normalization or arithmetic left | `Checker.v` (`check_sound`, `check_consistent`), `FloatFacts.v` (`float_row_sound`, rule 18, on `FloatOrder.v`), `IntFacts.v` (`int_row_sound`, rule 19), `Consistency.v`, `Normalize.v` (`check_sound_normalized`), `Linear.v` (`check_sound_closed`, `check_consistent_closed`, `kernel_sound`, `kernel_consistent`); `Derived.v` (the compositions proof statements and automation build, each accepted exactly when its parts are, and the well-founded order termination measures descend in) |
-| M5 reference checker | partial | `tools/formal/ExtractReplay.v` extracts the checker for differential tests against the native kernel |
-| M6 re-checkable evidence | partial | `EvidenceReplay.v` checks the definitions and obligations of a translated evidence document |
+| M5 reference checker | implemented | `tools/formal/ExtractReplay.v` extracts the checker for [differential tests and observed judgments](evidence/m5-m6.md#model-and-reference-checker) |
+| M6 re-checkable evidence | implemented | `EvidenceReplay.v` checks definitions and obligations in [independently replayed units and builds](evidence/m5-m6.md#independent-build-replay) |
 
 `check_sound` is the soundness theorem of M4: if `check` accepts evidence `e`
 for `P`, `P` holds in every interpretation and every environment. It takes the

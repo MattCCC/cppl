@@ -617,6 +617,13 @@ bash tools/formal/replay-suite.sh build/replay build/replay-capture 8 &&
 bash scripts/test-mutations.sh --coq-replay --jobs 8
 ```
 
+The [implementation run](evidence/m5-m6.md) partitioned the replay mutations
+across isolated build directories. To reproduce a partitioned run, compare
+the union of the `--only` groups with `--coq-replay --list` on the tested
+revision. Check for duplicate or missing names and retain the control,
+per-mutation test and restoration logs for each group. A failure to compile
+a mutation leaves its behavior untested.
+
 The jobs argument to `replay-suite.sh` also controls replay of independent
 verification calls, up to the number of online processors. Each worker
 checks the batches of a call in order. The capture summary requires every

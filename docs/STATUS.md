@@ -59,7 +59,7 @@ identify the builds used for individual checks.
 | --- | --- |
 | Production readiness | Release candidate selection and maintainer review of the kernel are open. |
 | Semantic completeness | The [grammar inventory](#grammar-coverage) is checked. Review against all mandatory specification rules remains open. |
-| M5 and M6 | `PARTIAL`. [Replay and evidence](#mathematical-foundation-status) require integrated accounting and mutation results. |
+| M5 and M6 | `IMPLEMENTED`. Repeat the [integrated replay checks](evidence/m5-m6.md) on the release commit. |
 | M7 | `PARTIAL`. [Native refinement](#native-kernel-refinement-m7) still requires universal correspondence and release validation. |
 | Mechanical verification in Rocq | `PARTIAL`. The [model proofs](evidence/kernel.md#mathematical-model) require a release audit. |
 | Regression and adversarial tests | A full mutation run reported survivors and build errors. A clean full run is outstanding. |
@@ -288,21 +288,22 @@ Correspondence with native execution remains open.
 | M6 typed evidence and indexed collection snapshots | `IMPLEMENTED` | `formal_coq_evidence`, `formal_coq_refinement` |
 | M6 anchored multi-unit replay and tamper rejection | `IMPLEMENTED` | `formal_coq_build_replay`, `formal_replay_build_snapshot` |
 
-**M5 remains `PARTIAL`.** The [reference checker](evidence/kernel.md#reference-checker)
-replays recorded judgments. A call with no candidate has no checker verdict.
-The integrated revision still needs complete observation of the ordinary
-suite, path coverage review and resolution of any native/reference
-disagreements, including resource refusals.
+**M5 is `IMPLEMENTED`.** The [reference checker](evidence/kernel.md#reference-checker)
+agreed with the native kernel on 260,110 differential samples and all
+recorded judgments from 17,242 calls. The [observation record](evidence/m5-m6.md#observed-suite)
+accounts for explicit assumptions and obligations without a candidate
+separately. An obligation without a candidate has no checker verdict.
 
-**M6 remains `PARTIAL`.** [Independent replay](evidence/kernel.md#evidence-publication-and-erasure)
+**M6 is `IMPLEMENTED`.** [Independent replay](evidence/kernel.md#evidence-publication-and-erasure)
 covers individual units and explicitly listed builds with a separately
 retained manifest digest. The trusted build plan determines which units
 are included. The manifest cannot establish completeness of source
 obligations or authenticate an untrusted producer.
 
-Both milestones require the [formal CI gates](CI.md#m5-and-m6-exit-evidence),
-including closed audits, successful extraction, stress tests, anchored
-multi-unit tests and a clean replay mutation run on the integrated revision.
+The [implementation run](evidence/m5-m6.md) passed both assumption audits,
+all 28 formal tests and the anchored three-unit replay. Tests caught all
+70 replay mutations. The [formal CI gates](CI.md#m5-and-m6-exit-evidence)
+apply again to the release commit.
 See [TRUST.md](TRUST.md) for TCB-META-002, TCB-META-003 and TCB-RECHECK-004.
 
 ## Native kernel refinement (M7)

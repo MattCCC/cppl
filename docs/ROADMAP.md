@@ -110,6 +110,9 @@ named command, job or document shows it. The mechanics of each command are in
 
 **M5, M6 and M7**
 
+The [M5 and M6 implementation record](evidence/m5-m6.md) covers a development
+revision. The checks below apply to the release commit.
+
 - [ ] **M5, an executable reference checker** ([KERNEL.md](KERNEL.md) 17): the closure
   record of [CI.md](CI.md#m5-and-m6-exit-evidence) exists for the release commit, with
   no unexplained disagreement between the native and the extracted checker
