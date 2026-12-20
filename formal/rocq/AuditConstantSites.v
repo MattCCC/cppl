@@ -1,0 +1,5 @@
+From CppL Require NativeKernelConstantSites.
+Print Assumptions NativeKernelConstantSites.constant_exact.
+Print Assumptions NativeKernelConstantSites.constant_cases.
+Print Assumptions NativeKernelConstantSites.constant_return.
+Print Assumptions NativeKernelConstantSites.constant_site_counts.
