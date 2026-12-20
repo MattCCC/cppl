@@ -25,6 +25,26 @@ case ${1:-} in
         (cd "$input" && sha256sum --quiet -c "$here/environments.sha256")
         bash "$here/ports/assemble.sh" "$run" >&2
         ;;
+    locate)
+        # Match the tracked queue rather than selecting a run by timestamp.
+        for run in "${2:-$here/../../tmp/math-ports}"/ports.*; do
+            [[ -f $run/shards.sha256 && -s $run/content.sha256 && -s $run/queue.tsv.gz ]] || continue
+            if cmp -s "$db/queue.tsv.gz" "$run/queue.tsv.gz"; then
+                realpath -e "$run"
+                exit 0
+            fi
+        done
+        echo 'No local run matches the tracked port queue' >&2
+        exit 1
+        ;;
+    enrich)
+        run=$(realpath -e "${2:?complete run}")
+        details=$(realpath -e "${3:?directory with both supplementary exports}")
+        input=$(realpath -e "${4:?environment directory}")
+        (cd "$input" && head -3 "$here/environments.sha256" | sha256sum --quiet -c -)
+        (cd "$run" && sha256sum --quiet -c content.sha256)
+        node "$here/ports/details.mjs" "$run" "$details" "$input"
+        ;;
     snapshot|compare)
         run=$(realpath -e "${2:?complete port run}")
         (cd "$run" && sha256sum --quiet -c content.sha256 && sha256sum --quiet -c shards.sha256)
@@ -62,5 +82,5 @@ case ${1:-} in
         shift
         node "$here/ports/take.mjs" "$@"
         ;;
-    *) echo "usage: ports.sh build|snapshot|compare|counts|symbols|families|find|take" >&2; exit 2 ;;
+    *) echo "usage: ports.sh build|locate|enrich|snapshot|compare|counts|symbols|families|find|take" >&2; exit 2 ;;
 esac

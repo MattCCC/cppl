@@ -1,11 +1,12 @@
 // Random access to the relevant compressed members (128 declarations each).
 // No proof state is written, restored, or inferred here.
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {display} from './slots.mjs';
 import {surface} from './surface.mjs';
+import {metadata,bindDetails} from './details.mjs';
 
 const [run,out,...filters]=process.argv.slice(2);
 if(!out)throw Error('take RUN NEW_DIRECTORY [key=value ...]');
@@ -60,6 +61,8 @@ for(const row of split(checked('queue.tsv').toString())){
   const key=source+'\t'+name;
   if(!previous.has(targets.get(key)))wanted.set(key,row);
 }
+const detailPath=join(run,'details');
+const extras=existsSync(detailPath)?metadata(detailPath):null;
 let skipped=0, selected=0;
 const output={queue:[],surface:[],records:[],templates:[],candidates:[],original:[]};
 for(const line of split(checked('dag/shards').toString())){
@@ -86,13 +89,18 @@ for(const line of split(checked('dag/shards').toString())){
     const raw=block[Number(index)], obj=JSON.parse(raw);
     if(obj.source!==src||obj.name!==name||obj.schema!=='port-1')throw Error('mismatched index');
     output.queue.push(wanted.get(key));
-    output.records.push(raw);
+
     const {law,draft}=obj, syntax=[], stack=[law.root];
     while(stack.length){
       const node=law.nodes[stack.pop()];
       syntax.push(node[1]);
       for(let j=node.length-1;j>=3;j--)stack.push(node[j]);
     }
+    if(extras && law.gaps.some(k=>['unsupported','polymorphic','sort'].includes(k))){
+      if(!extras.has(key))throw Error('missing source details');
+      obj.extra=bindDetails(syntax.join(' '),extras.get(key));
+      output.records.push(JSON.stringify(obj));
+    }else output.records.push(raw);
     output.original.push(['D1',src==='lean'?'lean':'rocq',name,obj.origin,
       syntax.join(' '),obj.types,obj.bodies].join('\t'));
     if(draft.text!==null){
