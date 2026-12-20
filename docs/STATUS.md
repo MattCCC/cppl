@@ -409,6 +409,10 @@ arithmetic guards for the modeled two-parameter `int` function. Another
 substitution plans. The checked value or substitution exception agrees
 with the source interpreter when neither side has a storage failure.
 The registry reached 9,460 entries at `cf6a99d0`.
+Another 111 results cover allocation lifetimes, temporary node placement,
+recorded public calls and the five parsed calls to `checked_index_add`.
+The registry reached 9,571 entries at `1bd0f6c7`. The host must still
+supply a complete log and the correspondence with recorded inputs.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

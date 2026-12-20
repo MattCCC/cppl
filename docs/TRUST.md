@@ -616,6 +616,21 @@ and observed inputs. The check includes unused neighbors and by-value
 temporaries. `checked_view` recovers the integer bytes and reservations
 at the path of each argument. The supplied image still has to describe
 the host's live objects, including storage owned outside the arguments.
+The allocation log is checked from an empty arena. Its lifetime
+numbers identify individual grants, including multiple empty blocks.
+`recorded_coverage` accounts for every surviving grant in either the
+selected image or its external reservations. The owner-to-lifetime
+assignment and the log still come from observations. A host allocation
+omitted from both is outside the check.
+
+`allocation_acceptance` connects this image to publication.
+`recorded_publications` permits changes between calls and requires
+the selected lifetimes to survive each call. The proof checks a
+common log for the sequence. It does not derive the log from the host
+or equate the modeled allocator's choices with the linked allocator.
+The separate temporary node replay counts successful reservations
+before interruption. Its cleanup theorem assumes reverse-order release.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.
