@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFloatUnaryOrders.
+Print Assumptions NativeKernelFloatUnaryOrders.nan_with_orders.
+Print Assumptions NativeKernelFloatUnaryOrders.inf_with_orders.
+Print Assumptions NativeKernelFloatUnaryOrders.finite_with_orders.
+Print Assumptions NativeKernelFloatUnaryOrders.signbit_with_orders.
+Print Assumptions NativeKernelFloatUnaryOrders.truncation_with_orders.
+Print Assumptions NativeKernelFloatUnaryOrders.convert_with_orders.
