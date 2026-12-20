@@ -1,0 +1,7 @@
+From CppL Require NativeKernelTypedFloatSites.
+Print Assumptions NativeKernelTypedFloatSites.typed_checked.
+Print Assumptions NativeKernelTypedFloatSites.typed_runs.
+Print Assumptions NativeKernelTypedFloatSites.split_typed.
+Print Assumptions NativeKernelTypedFloatSites.typed_partition.
+Print Assumptions NativeKernelTypedFloatSites.typed_counts.
+Print Assumptions NativeKernelTypedFloatSites.typed_owner_counts.
