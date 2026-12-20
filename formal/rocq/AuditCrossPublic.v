@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCrossPublic.
+Print Assumptions NativeKernelCrossPublic.crossed_public_depth.
+Print Assumptions NativeKernelCrossPublic.crossed_all_groups.
+Print Assumptions NativeKernelCrossPublic.crossed_total.
+Print Assumptions NativeKernelCrossPublic.crossed_publication.
+Print Assumptions NativeKernelCrossPublic.crossed_uniform.
+Print Assumptions NativeKernelCrossPublic.crossed_vs_groups.
