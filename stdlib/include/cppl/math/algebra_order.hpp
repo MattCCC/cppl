@@ -287,6 +287,12 @@ law math_GenericInt_min_lt_min(@Z a, @Z b, @Z c, @Z d)
 law math_GenericInt_min_lt_min_left_iff(@Z a, @Z b, @Z c)
     proves ((((((a <= c) ? a : c) < ((b <= c) ? b : c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> (((a <= c) ? a : c) < ((b <= c) ? b : c)))));
 
+law math_GenericInt_mul_nonneg_iff_neg_imp_nonpos(@Z a, @Z b)
+    proves (((0 <= (a * b)) == (((!(a < 0)) ? true : (b <= 0)) ? ((!(b < 0)) ? true : (a <= 0)) : false)));
+
+law math_GenericInt_mul_nonpos_iff_pos_imp_nonpos(@Z a, @Z b)
+    proves ((((a * b) <= 0) == (((!(0 < a)) ? true : (b <= 0)) ? ((!(b < 0)) ? true : (0 <= a)) : false)));
+
 law math_GenericInt_neg_abs_le(@Z a)
     proves (((0 - ((a < 0) ? (0 - a) : a)) <= a));
 

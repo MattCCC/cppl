@@ -16,6 +16,9 @@ law math_Nat_add_eq_max_iff(@N m, @N n)
 law math_Nat_add_eq_min_iff(@N m, @N n)
     proves (((((m + n) == ((m <= n) ? m : n)) -> ((m == 0) && (n == 0))) && (((m == 0) && (n == 0)) -> ((m + n) == ((m <= n) ? m : n)))));
 
+law math_Nat_add_eq_two_iff(@N m, @N n)
+    proves ((((m + n) == 2) == (((m == 0) ? (n == 2) : false) ? true : (((m == 1) ? (n == 1) : false) ? true : ((m == 2) ? (n == 0) : false)))));
+
 law math_Nat_add_max_distr_r(@N n, @N m, @N p)
     proves (((((n + p) >= (m + p)) ? (n + p) : (m + p)) == (((n >= m) ? n : m) + p)));
 
@@ -83,6 +86,9 @@ law math_Nat_ext_Lean_dOmega_dInt_demod_uofNat_unonneg(@N x, @Z y)
 
 law math_Nat_ext_Nat_ddist_dtriangle_uinequality(@N n, @N m, @N k)
     proves ((((n < k) ? (k - n) : (n - k)) <= (((n < m) ? (m - n) : (n - m)) + ((m < k) ? (k - m) : (m - k)))));
+
+law math_Nat_le_and_le_add_one_iff(@N n, @N m)
+    proves ((((n <= m) ? (m <= (n + 1)) : false) == ((m == n) ? true : (m == (n + 1)))));
 
 law math_Nat_max_assoc(@N m, @N n, @N p)
     proves ((((m >= ((n >= p) ? n : p)) ? m : ((n >= p) ? n : p)) == ((((m >= n) ? m : n) >= p) ? ((m >= n) ? m : n) : p)));
@@ -180,6 +186,12 @@ law math_Nat_mul_max_distr_r(@N n, @N m, @N p)
 
 law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n <= m) ? n : m) * p)));
+
+law math_Nat_one_lt_mul_iff(@N m, @N n)
+    proves (((1 < (m * n)) == ((0 < m) ? ((0 < n) ? ((1 < m) ? true : (1 < n)) : false) : false)));
+
+law math_Nat_zero_eq_mul(@N m, @N n)
+    proves (((0 == (m * n)) == ((m == 0) ? true : (n == 0))));
 
 law math_Z_abs_0_iff(@Z n)
     proves ((((((n < 0) ? (0 - n) : n) == 0) -> (n == 0)) && ((n == 0) -> (((n < 0) ? (0 - n) : n) == 0))));
@@ -374,9 +386,15 @@ law math_Z_fmod_two_eq(@Z x)
 law math_Z_isUnit_iff_abs_eq(@Z x)
     proves (((((x == 1) || (x == (0 - @Z(1)))) -> (((x < 0) ? (0 - x) : x) == 1)) && ((((x < 0) ? (0 - x) : x) == 1) -> ((x == 1) || (x == (0 - @Z(1)))))));
 
+law math_Z_lt_0_mul(@Z n, @Z m)
+    proves (((0 < (n * m)) == (((0 < n) ? (0 < m) : false) ? true : ((m < 0) ? (n < 0) : false))));
+
 law math_Z_lt_ediv_mul(@Z a, @Z b)
     expects ((0 < b))
     proves (((a - b) < (((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b))) * b)));
+
+law math_Z_lt_mul_0(@Z n, @Z m)
+    proves ((((n * m) < 0) == (((n < 0) ? (0 < m) : false) ? true : ((0 < n) ? (m < 0) : false))));
 
 law math_Z_lt_mul_ediv_self_add(@Z x, @Z k)
     expects ((0 < k))
@@ -643,6 +661,9 @@ law math_Z_tmod_lt_of_pos(@Z a, @Z b)
 law math_Z_tmod_nonneg(@Z a, @Z b)
     expects ((0 <= a))
     proves ((0 <= ((b == 0) ? a : (a % b))));
+
+law math_Z_tmod_two_eq(@Z x)
+    proves ((((x % 2) == (0 - @Z(1))) ? true : (((x % 2) == 0) ? true : ((x % 2) == 1))));
 
 law math_Z_two_dvd_ne_zero(@Z n)
     proves ((((!((2 == 0) ? (n == 0) : ((n % 2) == 0))) -> (((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1)) && ((((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1) -> (!((2 == 0) ? (n == 0) : ((n % 2) == 0))))));

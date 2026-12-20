@@ -65,8 +65,17 @@ law math_GenericNat_mul_lt_one_of_lt_of_le(@N a, @N b)
     expects ((a < 1) && (b <= 1))
     proves (((a * b) < 1));
 
+law math_GenericNat_mul_self_le_one_iff(@N a)
+    proves ((((a * a) <= 1) == (a <= 1)));
+
+law math_GenericNat_mul_self_lt_one_iff(@N a)
+    proves ((((a * a) < 1) == (a < 1)));
+
 law math_GenericNat_mul_self_pos(@N a)
     proves ((((0 < (a * a)) -> (!(a == 0))) && ((!(a == 0)) -> (0 < (a * a)))));
+
+law math_GenericNat_one_lt_mul_self_iff(@N a)
+    proves (((1 < (a * a)) == (1 < a)));
 
 law math_GenericNat_sq_pos_of_pos(@N a)
     expects ((0 < a))

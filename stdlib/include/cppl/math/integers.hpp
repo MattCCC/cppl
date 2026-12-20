@@ -201,6 +201,9 @@ law math_Z_add_two_le_iff_lt_of_even_sub(@Z m, @Z n)
 law math_Z_eq_iff_le_and_ge(@Z x, @Z y)
     proves ((((x == y) -> ((x <= y) && (y <= x))) && (((x <= y) && (y <= x)) -> (x == y))));
 
+law math_Z_eq_square_0(@Z n)
+    proves ((((n * n) == 0) == (n == 0)));
+
 law math_Z_even_opp(@Z n)
     proves (((((0 - n) % 2) == 0) == ((n % 2) == 0)));
 
@@ -270,6 +273,14 @@ law math_Z_le_lt_trans(@Z n, @Z m, @Z p)
 law math_Z_le_mul_0(@Z n, @Z m)
     expects (((n * m) <= 0))
     proves ((((0 <= n) && (m <= 0)) || ((n <= 0) && (0 <= m))));
+
+law math_Z_le_mul_diag_l(@Z n, @Z m)
+    expects ((n < 0))
+    proves (((1 <= m) == ((n * m) <= n)));
+
+law math_Z_le_mul_diag_r(@Z n, @Z m)
+    expects ((0 < n))
+    proves (((1 <= m) == (n <= (n * m))));
 
 law math_Z_le_neq(@Z n, @Z m)
     proves ((((n < m) -> ((n <= m) && (!(n == m)))) && (((n <= m) && (!(n == m))) -> (n < m))));
@@ -419,6 +430,10 @@ law math_Z_mul_assoc(@Z n, @Z m, @Z p)
 law math_Z_mul_comm(@Z n, @Z m)
     proves (((n * m) == (m * n)));
 
+law math_Z_mul_le_mono_neg_l(@Z n, @Z m, @Z p)
+    expects ((p < 0))
+    proves (((n <= m) == ((p * m) <= (p * n))));
+
 law math_Z_mul_le_mono_nonneg_r(@Z n, @Z m, @Z p)
     expects ((0 <= p) && (n <= m))
     proves (((n * p) <= (m * p)));
@@ -426,6 +441,14 @@ law math_Z_mul_le_mono_nonneg_r(@Z n, @Z m, @Z p)
 law math_Z_mul_le_mono_nonpos_r(@Z n, @Z m, @Z p)
     expects ((p <= 0) && (n <= m))
     proves (((m * p) <= (n * p)));
+
+law math_Z_mul_le_mono_pos_l(@Z n, @Z m, @Z p)
+    expects ((0 < p))
+    proves (((n <= m) == ((p * n) <= (p * m))));
+
+law math_Z_mul_lt_mono_neg_l(@Z p, @Z n, @Z m)
+    expects ((p < 0))
+    proves (((n < m) == ((p * m) < (p * n))));
 
 law math_Z_mul_lt_mul_of_neg_right(@Z a, @Z b, @Z c)
     expects ((b < a) && (c < 0))
@@ -435,6 +458,10 @@ law math_Z_mul_lt_mul_of_pos_right(@Z a, @Z b, @Z c)
     expects ((a < b) && (0 < c))
     proves (((a * c) < (b * c)));
 
+law math_Z_mul_lt_mul_right(@Z a, @Z b, @Z c)
+    expects ((0 < a))
+    proves ((((b * a) < (c * a)) == (b < c)));
+
 law math_Z_mul_ne_zero(@Z a, @Z b)
     expects ((!(a == 0)) && (!(b == 0)))
     proves ((!((a * b) == 0)));
@@ -442,6 +469,10 @@ law math_Z_mul_ne_zero(@Z a, @Z b)
 law math_Z_mul_neg_neg(@Z n, @Z m)
     expects ((n < 0) && (m < 0))
     proves ((0 < (n * m)));
+
+law math_Z_mul_nonneg_cancel_l(@Z n, @Z m)
+    expects ((0 < n))
+    proves (((0 <= (n * m)) == (0 <= m)));
 
 law math_Z_mul_nonneg_iff(@Z a, @Z b)
     proves ((((0 <= (a * b)) -> (((0 <= a) && (0 <= b)) || ((a <= 0) && (b <= 0)))) && ((((0 <= a) && (0 <= b)) || ((a <= 0) && (b <= 0))) -> (0 <= (a * b)))));
@@ -464,6 +495,10 @@ law math_Z_mul_nonpos_nonpos(@Z n, @Z m)
 
 law math_Z_mul_opp_opp(@Z n, @Z m)
     proves ((((0 - n) * (0 - m)) == (n * m)));
+
+law math_Z_mul_pos_cancel_r(@Z n, @Z m)
+    expects ((0 < m))
+    proves (((0 < (n * m)) == (0 < n)));
 
 law math_Z_mul_pos_neg(@Z n, @Z m)
     expects ((0 < n) && (m < 0))

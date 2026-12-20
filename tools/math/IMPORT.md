@@ -91,8 +91,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 506 Stdlib records,
-31 MathComp records, 432 Lean Init records, 8 Lean Std records, 2 Batteries records and 960 Mathlib module records.
+is required for translation. The selected set has 518 Stdlib records,
+31 MathComp records, 448 Lean Init records, 8 Lean Std records, 2 Batteries records and 996 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -177,10 +177,20 @@ ordering instance. Equality of propositions lowers to equivalence.
 Both native NatPow and monoid powers must match the concrete carrier
 and the supported exponent.
 
+Run `lake env lean ../../tools/math/ScalarBridges.lean` inside the pinned
+Mathlib checkout to check the arithmetic identities behind the encodings
+of primality, coprimality, natural congruence and negative successors.
+The divisor `k + 2` ranges over all nontrivial positive divisors. No
+division by zero occurs in these tests. The Lean checks supplement
+the independent C++L proofs and are outside the kernel evidence path.
+
 For the IDs in `proof-forms.txt`, a second presentation of the same
-pointwise set proposition enables additional kernel proofs. The input
-grammar accepts membership tests on integer sets, equality and inequality
-of integer variables, truth values and logical connectives. The parameters
+proposition enables additional kernel proofs. The input grammar accepts
+membership tests on integer sets, Boolean variables, arithmetic comparisons
+and logical connectives. Comparisons are indivisible atoms. Their operands
+may use addition, multiplication, signed subtraction or division and
+remainder by two. Variable divisors, natural subtraction, quantified goals
+and partial lookups are outside this presentation. The parameters
 and premises are copied unchanged. Two converse implications can use
 Boolean equality. A conjunction evaluates its second operand when the
 first is true and otherwise returns false. A disjunction returns true
@@ -188,7 +198,8 @@ when the first operand is true and otherwise evaluates the second.
 
 `proof-form.awk` parses the emitted text again and compares the two truth
 tables for every assignment to up to eight distinct atomic propositions.
-Treating the atoms independently covers all actual set memberships.
+Treating the atoms independently covers all actual memberships and
+arithmetic comparisons, including assignments where the atoms coincide.
 Partial operations and unknown shapes fail closed. Negative tests change
 one branch and substitute a partial lookup. The standalone checker still
 replays the resulting obligations. To probe a two-column translation TSV
@@ -279,7 +290,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 4,769 of 6,703 |
+| Candidate translations that passed independent kernel replay | 4,862 of 6,902 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -299,7 +310,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 4,769 entries in `review` and 1,934 in `rejected`. They include
+yielded 4,862 entries in `review` and 2,040 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

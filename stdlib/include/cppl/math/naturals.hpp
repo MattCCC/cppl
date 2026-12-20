@@ -271,6 +271,14 @@ law math_Nat_even_succ_succ(@N n)
 law math_Nat_ext_Lean_dOmega_dInt_dofNat_usub_udichotomy(@N a, @N b)
     proves ((((b <= a) && (@Z(((a < b) ? @N(0) : (a - b))) == (@Z(a) - @Z(b)))) || ((a < b) && (@Z(((a < b) ? @N(0) : (a - b))) == 0))));
 
+law math_Nat_ext_Nat_dPrime_deven_uiff(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves (((((p % 2) == 0) -> (p == 2)) && ((p == 2) -> ((p % 2) == 0))));
+
+law math_Nat_ext_Nat_dPrime_deven_usub_uone(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (!(p == 2)))
+    proves (((((p < 1) ? @N(0) : (p - 1)) % 2) == 0));
+
 law math_Nat_ext_Nat_dSimproc_dadd_ueq_uadd_ule(@N a, @N c, @N b, @N d)
     expects ((b <= d))
     proves (((((a + b) == (c + d)) -> (a == (c + ((d < b) ? @N(0) : (d - b))))) && ((a == (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) == (c + d)))));
@@ -465,6 +473,9 @@ law math_Nat_lt_trans(@N n, @N m, @N p)
 law math_Nat_lt_trichotomy(@N n, @N m)
     proves (((n < m) || ((n == m) || (m < n))));
 
+law math_Nat_modEq_zero_iff_dvd(@N n, @N a)
+    proves (((((n == 0) ? (a == @N(0)) : ((a % n) == (@N(0) % n))) -> ((n == 0) ? (a == 0) : ((a % n) == 0))) && (((n == 0) ? (a == 0) : ((a % n) == 0)) -> ((n == 0) ? (a == @N(0)) : ((a % n) == (@N(0) % n))))));
+
 law math_Nat_mod_1_r(@N a)
     proves (((a % 1) == 0));
 
@@ -503,13 +514,25 @@ law math_Nat_mul_div_lt_iff_not_dvd(@N n, @N d)
 law math_Nat_mul_le_add_right(@N m, @N k, @N n)
     proves (((((k * m) <= (m + n)) -> ((((k < 1) ? @N(0) : (k - 1)) * m) <= n)) && (((((k < 1) ? @N(0) : (k - 1)) * m) <= n) -> ((k * m) <= (m + n)))));
 
+law math_Nat_mul_le_mono_pos_r(@N n, @N m, @N p)
+    expects ((0 < p))
+    proves (((n <= m) == ((n * p) <= (m * p))));
+
 law math_Nat_mul_le_mono_r(@N n, @N m, @N p)
     expects ((n <= m))
     proves (((n * p) <= (m * p)));
 
+law math_Nat_mul_lt_mul_right(@N a, @N b, @N c)
+    expects ((0 < a))
+    proves ((((b * a) < (c * a)) == (b < c)));
+
 law math_Nat_mul_ne_zero(@N n, @N m)
     expects ((!(n == 0)) && (!(m == 0)))
     proves ((!((n * m) == 0)));
+
+law math_Nat_mul_pos_cancel_l(@N n, @N m)
+    expects ((0 < n))
+    proves (((0 < (n * m)) == (0 < m)));
 
 law math_Nat_mul_pos_pos(@N n, @N m)
     expects ((0 < n) && (0 < m))

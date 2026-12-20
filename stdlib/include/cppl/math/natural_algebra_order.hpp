@@ -124,6 +124,9 @@ law math_GenericNat_min_lt_min(@N a, @N b, @N c, @N d)
 law math_GenericNat_min_lt_min_left_iff(@N a, @N b, @N c)
     proves ((((((a <= c) ? a : c) < ((b <= c) ? b : c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> (((a <= c) ? a : c) < ((b <= c) ? b : c)))));
 
+law math_GenericNat_mul_self_add_mul_self_eq_zero(@N a, @N b)
+    proves (((((a * a) + (b * b)) == 0) == ((a == 0) ? (b == 0) : false)));
+
 law math_GenericNat_sup_eq_sup_iff_left(@N a, @N b, @N c)
     proves ((((((a >= b) ? a : b) == ((a >= c) ? a : c)) -> ((b <= ((a >= c) ? a : c)) && (c <= ((a >= b) ? a : b)))) && (((b <= ((a >= c) ? a : c)) && (c <= ((a >= b) ? a : b))) -> (((a >= b) ? a : b) == ((a >= c) ? a : c)))));
 

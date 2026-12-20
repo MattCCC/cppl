@@ -1,24 +1,24 @@
 # C++L mathematical laws
 
-The eighteen headers contain 2,006 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,006
+The eighteen headers contain 2,070 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,070
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
-| algebra.hpp | 127 | Integer cancellation, inequalities and sign rules |
-| algebra_order.hpp | 101 | Integer lattice laws and absolute differences |
-| natural_algebra.hpp | 18 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 60 | Natural subtraction and extrema |
-| integers.hpp | 226 | Exact identities, order, parity, signed quotient and remainder |
+| algebra.hpp | 132 | Integer cancellation, inequalities and sign rules |
+| algebra_order.hpp | 103 | Integer lattice laws and absolute differences |
+| natural_algebra.hpp | 21 | Natural arithmetic and order |
+| natural_algebra_order.hpp | 61 | Natural subtraction and extrema |
+| integers.hpp | 235 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 30 | Positive binary arithmetic, predecessor and subtraction |
-| naturals.hpp | 233 | Cancellation, bounded and saturating subtraction, division and parity |
-| order.hpp | 197 | Extrema, sign, distance and signed division bounds |
-| conversions.hpp | 87 | Casts, round trips, bounds and absolute differences |
+| naturals.hpp | 239 | Cancellation, bounded and saturating subtraction, division and parity |
+| order.hpp | 204 | Extrema, sign, distance and signed division bounds |
+| conversions.hpp | 97 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 194 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
-| finite_sets.hpp | 194 | Membership, disjointness, strict inclusion and symmetric difference |
+| finite_sets.hpp | 215 | Membership, disjointness, strict inclusion and symmetric difference |
 | indices.hpp | 54 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 181 | Integer interval endpoints, intersections, splits and translations |
 | sequences.hpp | 181 | Slicing, membership, indexing, subsequences and updates |
