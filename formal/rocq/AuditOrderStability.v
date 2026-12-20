@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOrderStability.
+Print Assumptions NativeKernelOrderStability.split_steady.
+Print Assumptions NativeKernelOrderStability.take_steady.
+Print Assumptions NativeKernelOrderStability.advance_agrees.
+Print Assumptions NativeKernelOrderStability.remaining_agrees.
+Print Assumptions NativeKernelOrderStability.adaptive_agrees.
+Print Assumptions NativeKernelOrderStability.adaptive_stable_plan.
+Print Assumptions NativeKernelOrderStability.adaptive_persistent.

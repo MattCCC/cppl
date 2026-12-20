@@ -1,0 +1,6 @@
+From CppL Require NativeKernelOperandChoice.
+Print Assumptions NativeKernelOperandChoice.take_operand_split.
+Print Assumptions NativeKernelOperandChoice.take_operand_length.
+Print Assumptions NativeKernelOperandChoice.take_at_position.
+Print Assumptions NativeKernelOperandChoice.position_unique.
+Print Assumptions NativeKernelOperandChoice.operand_members.

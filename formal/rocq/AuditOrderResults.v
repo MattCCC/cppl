@@ -1,0 +1,12 @@
+From CppL Require NativeKernelOrderResults.
+Print Assumptions NativeKernelOrderResults.insert_permutation.
+Print Assumptions NativeKernelOrderResults.insert_length.
+Print Assumptions NativeKernelOrderResults.select_inserted.
+Print Assumptions NativeKernelOrderResults.reinsert_selected.
+Print Assumptions NativeKernelOrderResults.erase_length.
+Print Assumptions NativeKernelOrderResults.restore_permutation.
+Print Assumptions NativeKernelOrderResults.restore_length.
+Print Assumptions NativeKernelOrderResults.fetch_restore.
+Print Assumptions NativeKernelOrderResults.restore_fetch.
+Print Assumptions NativeKernelOrderResults.fetch_permutation.
+Print Assumptions NativeKernelOrderResults.restore_injective.

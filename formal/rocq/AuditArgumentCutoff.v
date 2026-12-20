@@ -1,0 +1,9 @@
+From CppL Require NativeKernelArgumentCutoff.
+Print Assumptions NativeKernelArgumentCutoff.argument_threshold.
+Print Assumptions NativeKernelArgumentCutoff.argument_start.
+Print Assumptions NativeKernelArgumentCutoff.argument_unique.
+Print Assumptions NativeKernelArgumentCutoff.argument_lower.
+Print Assumptions NativeKernelArgumentCutoff.early_cutoff.
+Print Assumptions NativeKernelArgumentCutoff.invoked_cutoff.
+Print Assumptions NativeKernelArgumentCutoff.invoked_exact.
+Print Assumptions NativeKernelArgumentCutoff.invoked_threshold.

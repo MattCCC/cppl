@@ -1,0 +1,11 @@
+From CppL Require NativeKernelOrderInterrupt.
+Print Assumptions NativeKernelOrderInterrupt.body_position.
+Print Assumptions NativeKernelOrderInterrupt.throw_position.
+Print Assumptions NativeKernelOrderInterrupt.throwing_operand.
+Print Assumptions NativeKernelOrderInterrupt.throw_exclusive.
+Print Assumptions NativeKernelOrderInterrupt.throw_classification.
+Print Assumptions NativeKernelOrderInterrupt.early_persistent.
+Print Assumptions NativeKernelOrderInterrupt.throw_exclusive_depth.
+Print Assumptions NativeKernelOrderInterrupt.early_skips_body.
+Print Assumptions NativeKernelOrderInterrupt.late_args.
+Print Assumptions NativeKernelOrderInterrupt.late_persistent.

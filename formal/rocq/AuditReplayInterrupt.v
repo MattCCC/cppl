@@ -1,0 +1,9 @@
+From CppL Require NativeKernelReplayInterrupt.
+Print Assumptions NativeKernelReplayInterrupt.probe_total.
+Print Assumptions NativeKernelReplayInterrupt.stopped_defined.
+Print Assumptions NativeKernelReplayInterrupt.probe_early_refusal.
+Print Assumptions NativeKernelReplayInterrupt.probe_late_refusal.
+Print Assumptions NativeKernelReplayInterrupt.probe_stop_cases.
+Print Assumptions NativeKernelReplayInterrupt.probe_no_missing.
+Print Assumptions NativeKernelReplayInterrupt.operand_exit.
+Print Assumptions NativeKernelReplayInterrupt.granted_probe.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelOrderExecution.
+Print Assumptions NativeKernelOrderExecution.stop_first.
+Print Assumptions NativeKernelOrderExecution.stop_prepend.
+Print Assumptions NativeKernelOrderExecution.halted_head.
+Print Assumptions NativeKernelOrderExecution.halted_tail.
+Print Assumptions NativeKernelOrderExecution.gathered_tail.
+Print Assumptions NativeKernelOrderExecution.execution_split.
+Print Assumptions NativeKernelOrderExecution.execution_exclusive.
+Print Assumptions NativeKernelOrderExecution.execution_interruption_unique.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelAdaptiveDepths.
+Print Assumptions NativeKernelAdaptiveDepths.valid_persistent.
+Print Assumptions NativeKernelAdaptiveDepths.valid_steady.
+Print Assumptions NativeKernelAdaptiveDepths.adaptive_valid.
+Print Assumptions NativeKernelAdaptiveDepths.roles_steady.
+Print Assumptions NativeKernelAdaptiveDepths.adaptive_call_valid.
+Print Assumptions NativeKernelAdaptiveDepths.call_stable_plan.
+Print Assumptions NativeKernelAdaptiveDepths.call_policy_exit.
+Print Assumptions NativeKernelAdaptiveDepths.call_policy_denial.

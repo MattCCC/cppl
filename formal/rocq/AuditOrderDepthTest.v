@@ -1,0 +1,12 @@
+From CppL Require NativeKernelOrderDepthTest.
+Print Assumptions NativeKernelOrderDepthTest.missing_sound.
+Print Assumptions NativeKernelOrderDepthTest.missing_complete.
+Print Assumptions NativeKernelOrderDepthTest.check_counterexample.
+Print Assumptions NativeKernelOrderDepthTest.check_depth_iff.
+Print Assumptions NativeKernelOrderDepthTest.check_failure_iff.
+Print Assumptions NativeKernelOrderDepthTest.scan_bound.
+Print Assumptions NativeKernelOrderDepthTest.scan_success.
+Print Assumptions NativeKernelOrderDepthTest.scan_predecessor.
+Print Assumptions NativeKernelOrderDepthTest.ready_above.
+Print Assumptions NativeKernelOrderDepthTest.scan_optimal.
+Print Assumptions NativeKernelOrderDepthTest.scan_unique.

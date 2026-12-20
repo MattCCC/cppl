@@ -461,7 +461,12 @@ The next 212 results identify the first overflowing coefficient and
 both exact Builder diagnostics. The executable replay check covers
 mixed returns and exceptions, relates each constructor prefix to its
 unchanged modeled service, and locates the first unplaceable request.
-The registry reached 11,740 names. The host must still supply a complete log and the correspondence with recorded inputs.
+The registry reached 11,740 names.
+The next 212 results cover outer argument choices based on the
+intermediate state and earlier results. Under the recorded call
+premises they identify a plan attaining the common depth bound
+and distinguish exceptions in arguments from those in the body.
+The registry reached 11,952 names. The host must still supply a complete log and the correspondence with recorded inputs.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

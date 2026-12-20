@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRecordedPeak.
+Print Assumptions NativeKernelRecordedPeak.recorded_ready.
+Print Assumptions NativeKernelRecordedPeak.call_scan_exact.
+Print Assumptions NativeKernelRecordedPeak.call_scan_independent.
+Print Assumptions NativeKernelRecordedPeak.recorded_peak.
+Print Assumptions NativeKernelRecordedPeak.recorded_depth_witness.
+Print Assumptions NativeKernelRecordedPeak.recorded_profile.

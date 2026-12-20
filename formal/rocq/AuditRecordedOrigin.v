@@ -1,0 +1,9 @@
+From CppL Require NativeKernelRecordedOrigin.
+Print Assumptions NativeKernelRecordedOrigin.locate_argument_failure.
+Print Assumptions NativeKernelRecordedOrigin.locate_body_exit.
+Print Assumptions NativeKernelRecordedOrigin.exit_exclusive.
+Print Assumptions NativeKernelRecordedOrigin.body_outcome_unique.
+Print Assumptions NativeKernelRecordedOrigin.located_exit.
+Print Assumptions NativeKernelRecordedOrigin.recorded_origin.
+Print Assumptions NativeKernelRecordedOrigin.recorded_return_origin.
+Print Assumptions NativeKernelRecordedOrigin.recorded_granted_body.

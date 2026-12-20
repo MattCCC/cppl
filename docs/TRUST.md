@@ -622,7 +622,14 @@ same result and heap or a storage failure for every modeled outer
 permutation under `recorded_site` and freshness. A depth-stable
 environment is also required for the finite-depth result and the
 storage service witness. This witness describes a model service
-decision and does not identify a host allocator event. The 110
+decision and does not identify a host allocator event.
+With the same premises, `recorded_origin` covers an outer policy
+that chooses the next operand using the intermediate state and
+the values already obtained. The policy is independent of depth.
+The proof preserves the exact state at a throwing action and
+requires a modeled service witness for the exception.
+`recorded_profile` fixes a script for each starting state and policy.
+It leaves argument and parameter binding interleavings open. The 110
 checked sites have an exit prediction independent of source success.
 The nested schedules follow chains of direct calls in argument
 positions. At each selected child, `replayable` needs a successful

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelScriptedOrder.
+Print Assumptions NativeKernelScriptedOrder.script_follows.
+Print Assumptions NativeKernelScriptedOrder.follows_next.
+Print Assumptions NativeKernelScriptedOrder.follows_first.
+Print Assumptions NativeKernelScriptedOrder.positions_complete.
+Print Assumptions NativeKernelScriptedOrder.scripted_order.
+Print Assumptions NativeKernelScriptedOrder.realizes_permutation.
