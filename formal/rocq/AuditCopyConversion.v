@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCopyConversion.
+Print Assumptions NativeKernelCopyConversion.still_list_copy.
+Print Assumptions NativeKernelCopyConversion.still_initialize.
+Print Assumptions NativeKernelCopyConversion.still_obtain_value.
+Print Assumptions NativeKernelCopyConversion.still_obtain_copy.
+Print Assumptions NativeKernelCopyConversion.still_into_value.
+Print Assumptions NativeKernelCopyConversion.still_into_copy.
