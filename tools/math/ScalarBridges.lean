@@ -95,4 +95,11 @@ example (a b c d : Nat) :
   · intro h
     exact Nat.dvd_antisymm ((h _).mpr (dvd_refl _)) ((h _).mp (dvd_refl _))
 
+example (a b : Nat) : a • b = a * b := nsmul_eq_mul a b
+example (a b : Int) : a • b = a * b := zsmul_eq_mul b a
+example (a : Nat) (b : Int) : a • b = (a : Int) * b := nsmul_eq_mul a b
+example (a : Nat) : (Nat.cast a : Nat) = a := rfl
+example (a : Int) : (Int.cast a : Int) = a := rfl
+example (m a b : Int) : Int.ModEq m a b ↔ m ∣ b - a := Int.modEq_iff_dvd
+
 end CPPLScalar

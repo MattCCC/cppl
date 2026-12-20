@@ -340,6 +340,10 @@ law math_GenericNat_unfold_AddSemiconjBy_dfunction_usemiconj_uadd_uleft(@N a, @N
     expects (((a + b) == (c + a)))
     proves (((a + (b + x)) == (c + (a + x))));
 
+law math_GenericNat_unfold_AddSemiconjBy_dnsmul_uright(@N a, @N x, @N y, @N n)
+    expects (((a + x) == (y + a)))
+    proves (((a + (n * x)) == ((n * y) + a)));
+
 law math_GenericNat_unfold_CovBy_dle_uiff_ult_uleft(@N x, @N y, @N z)
     expects (((x < y) && (forall (@N witness1) { ((!(x < witness1)) || (!(witness1 < y))) })))
     proves ((((z <= x) -> (z < y)) && ((z < y) -> (z <= x))));
@@ -374,6 +378,10 @@ law math_GenericNat_unfold_SemiconjBy_dadd_uright(@N a, @N x, @N y, @N x3, @N x4
 law math_GenericNat_unfold_SemiconjBy_dfunction_usemiconj_umul_uleft(@N a, @N b, @N c, @N x)
     expects (((a * b) == (c * a)))
     proves (((a * (b * x)) == (c * (a * x))));
+
+law math_GenericNat_unfold_SemiconjBy_dnatCast_umul_uleft(@N a, @N x, @N y, @N n)
+    expects (((a * x) == (y * a)))
+    proves ((((n * a) * x) == (y * (n * a))));
 
 law math_GenericNat_unfold_WCovBy_dge_uof_ugt(@N a, @N b, @N c)
     expects (((a <= b) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) && (a < c))

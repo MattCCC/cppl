@@ -13,7 +13,7 @@ awk -f "$here/dependencies.awk" "$library" > dependency-order
 awk -F '\t' '
     $3~/^(Finset|Set|GenericSet|NestedSet)\./ {print > "finset.ir"; next}
     $3~/^Fin\./ {print > "fin.ir"; next}
-    $3~/^(List|NestedNat\.List|Stdlib\.Lists\.List|mathcomp\.boot\.seq)\./ {print > "list.ir"; next}
+    $3~/^(Array|List|NestedNat\.List|Stdlib\.Lists\.List|mathcomp\.boot\.seq)\./ {print > "list.ir"; next}
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$library" > arithmetic.ir

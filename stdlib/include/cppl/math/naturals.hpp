@@ -389,6 +389,10 @@ law math_Nat_ext_Nat_deven_usub_p(@N m, @N n)
     expects ((n <= m))
     proves (((((((m < n) ? @N(0) : (m - n)) % 2) == 0) -> ((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0)))) && (((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0))) -> ((((m < n) ? @N(0) : (m - n)) % 2) == 0))));
 
+law math_Nat_ext_Odd_dtsub_uodd(@N m, @N n)
+    expects (((m % 2) != 0) && ((n % 2) != 0))
+    proves (((((m < n) ? @N(0) : (m - n)) % 2) == 0));
+
 law math_Nat_ext_Stdlib_dArith_dArith_ubase_dmult_uS_ult_ucompat_ul_ustt(@N n, @N m, @N p)
     expects ((m < p))
     proves ((((n + 1) * m) < ((n + 1) * p)));

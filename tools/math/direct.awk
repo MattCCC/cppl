@@ -5,9 +5,9 @@ BEGIN {
 }
 # LC_ALL=C makes each non-alphanumeric byte an unambiguous ASCII escape.
 function collectionName(name,    dot,key,i,c){
-    if(name!~/^(List|Fin|BitVec|Finset|Set)\./ || name~/^[A-Za-z0-9]+\.[A-Za-z0-9_]+$/)return ""
+    if(name!~/^Array\./ && (name!~/^(List|Fin|BitVec|Finset|Set)\./ || name~/^[A-Za-z0-9]+\.[A-Za-z0-9_]+$/))return ""
     dot=index(name,".")
-    key=substr(name,1,dot) "qualified_"
+    key=name~/^Array\./?"List.array_":substr(name,1,dot) "qualified_"
     for(i=dot+1;i<=length(name);i++){
         c=substr(name,i,1)
         if(!(c in escapeByte))exit 2
@@ -21,7 +21,7 @@ function rocqList(name){
     return ""
 }
 function directScalar(name,ty,    a,dom) {
-    if(name !~ /^(Nat|Int|Bool|Lean\.Grind|Lean\.Omega|Std\.Tactic\.BVDecide|Mathlib\.Tactic\.Ring)\.[A-Za-z0-9_.'@]+$/ ||
+    if(name !~ /^(Nat|Int|Bool|Lean\.Grind|Lean\.Omega|Std\.Tactic\.BVDecide|Mathlib\.Tactic\.Ring|Odd|Even|IsCoprime|Prime|Dvd\.dvd|Pell|Tactic\.NormNum)\.[A-Za-z0-9_.'@]+$/ ||
        name ~ /^(Nat|Int|Bool)\.[a-zA-Z0-9_]+$/ ||
        ty !~ /^[phs]:[^ ]+ c:(Nat|Int|Bool) /)return ""
     split(substr(ty,1,160),a," ")
@@ -63,7 +63,7 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
-    if($1=="D1" && $2=="lean" && $3~/^(List|Fin|BitVec|Finset|Set)\./){
+    if($1=="D1" && $2=="lean" && $3~/^(Array|List|Fin|BitVec|Finset|Set)\./){
         directID=collectionName($3)
         if(routeCollections && directID!="")$3=directID
     }

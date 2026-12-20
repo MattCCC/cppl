@@ -60,14 +60,14 @@ function term(depth,    f,l,r,a,z,first,second,optimal) {
     }
     if (f in vars) return f
     if(f~/^lit[NZ][1-9][0-9]{0,5}$/)return "@" substr(f,4,1) "(" substr(f,5) ")"
-    if (f~/^(all|some)[NZ]$/) {
+    if (f~/^(all|some)[NZB]$/) {
         a=t[pos++]
         if(a!~/^witness([1-9]|1[012])$/ || a in vars)return fail("quantifier-binder")
         vars[a]=1
         l=term(depth+1)
         delete vars[a]
         if(length(l)>980)return fail("size")
-        return "(" (f~/^all/?"forall":"exists") " (@" substr(f,length(f)) " " a ") { " l " })"
+        return "(" (f~/^all/?"forall":"exists") " (" (f~/B$/?"bool":"@" substr(f,length(f))) " " a ") { " l " })"
     }
     if (f=="true" || f=="false") return f
     if (f=="cmpEq")return "@Z(0)"
