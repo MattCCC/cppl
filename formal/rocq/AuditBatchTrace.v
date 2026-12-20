@@ -1,0 +1,8 @@
+From CppL Require NativeKernelBatchTrace.
+Print Assumptions NativeKernelBatchTrace.record_end.
+Print Assumptions NativeKernelBatchTrace.batch_memory.
+Print Assumptions NativeKernelBatchTrace.batch_event.
+Print Assumptions NativeKernelBatchTrace.batch_expired.
+Print Assumptions NativeKernelBatchTrace.batch_total.
+Print Assumptions NativeKernelBatchTrace.checked_completion.
+Print Assumptions NativeKernelBatchTrace.batch_reconstruct.
