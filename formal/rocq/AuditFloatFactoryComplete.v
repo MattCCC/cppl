@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFloatFactoryComplete.
+Print Assumptions NativeKernelFloatFactoryComplete.partial_row_identity.
+Print Assumptions NativeKernelFloatFactoryComplete.branch_shape.
+Print Assumptions NativeKernelFloatFactoryComplete.disjunction_shape.
+Print Assumptions NativeKernelFloatFactoryComplete.partial_scheduled.
+Print Assumptions NativeKernelFloatFactoryComplete.all_rows_scheduled.
