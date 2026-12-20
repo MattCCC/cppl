@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRoundedComparison.
+Print Assumptions NativeKernelRoundedComparison.eq_rounded.
+Print Assumptions NativeKernelRoundedComparison.lt_rounded.
+Print Assumptions NativeKernelRoundedComparison.le_rounded.
+Print Assumptions NativeKernelRoundedComparison.unord_rounded.
