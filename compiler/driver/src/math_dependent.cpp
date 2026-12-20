@@ -25,6 +25,18 @@ unsigned level_literal(const Node& n) {
 // Keep decisions in the scalar fragment. Even a quantified formula
 // nested inside a call to a definition cannot be reflected implicitly.
 bool decidable(const Node& n, const Scope& scope) {
+    // SCHEMA-028. The already type-checked projection observes only the
+    // scalar carrier. The binder's refinement stays in the Law's domain.
+    if (n.form == Form::Apply && (n.text == "value" || n.text == "size") && n.parts.size() == 1 &&
+        n[0].parts.size() == 1 && n[0][0].form == Form::Name) {
+        const auto binding = scope.find(n[0][0].text);
+        if (binding == scope.end())
+            return false;
+        const auto& type = binding->second->type;
+        if (n.text == "size")
+            return type.kind == Kind::Sequence || type.kind == Kind::Sized;
+        return type.kind == Kind::Subtype && type.parts.size() == 1 && scalar(type.parts.front());
+    }
     if (n.form == Form::Name && n.text != "true" && n.text != "false") {
         const auto binding = scope.find(n.text);
         return binding != scope.end() && scalar(binding->second->type);
