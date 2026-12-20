@@ -30,6 +30,18 @@ struct Lock {
     verified ~Lock() expects (held == 0u) {}
 };
 
+// SPEC: MEM-004, MEM-006
+verified unsigned release_alias()
+    ensures (result == 0u)
+{
+    Lock lock{1u};
+    {
+        Lock& alias = static_cast<Lock&>(lock);
+        alias.held = 0u;
+    }
+    return lock.held;
+}
+
 verified unsigned choose(bool take)
     ensures (result == 0u)
 {
@@ -58,7 +70,7 @@ verified unsigned stop(unsigned n)
 }
 
 int main() {
-    return choose(true) || choose(false) || stop(0u) != 0u || stop(3u) != 2u;
+    return release_alias() || choose(true) || choose(false) || stop(0u) != 0u || stop(3u) != 2u;
 }
 CPP
 

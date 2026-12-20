@@ -59,6 +59,8 @@ owed() {
 
 body="has a body this implementation cannot state as a value"
 
+refuse destructor_cast_alias "call-site precondition for 'leave_held -> Lock::~Lock' is not proven"
+
 # SPEC: CONTRACT-012, CLASS-005, STMT-008
 # The destructor's precondition is owed where each local ends: at a return
 # after its value is computed, at a break, a continue and a goto that leave its
