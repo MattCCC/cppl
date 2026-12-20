@@ -88,6 +88,35 @@ CPPL_TEST(guarded_disjunction_checks_both_arms) {
     CPPL_CHECK(not_accepted_from_automation(claim(other)));
 }
 
+// SPEC: FORALL-001, EQ-007. Specialize at a key in each branch.
+// The pointwise equality determines where one was added. Adding
+// zero at two keys gives no information about their equality.
+CPPL_TEST(quantified_conditional_increments_identify_the_key) {
+    const auto z = k::kMathInteger;
+    const auto t = type(z);
+    const auto present = k::Type::value("cppl:math:lookup", {t, type(k::kBoolean)});
+    const auto values = k::Type::value("cppl:math:lookup", {t, t});
+    const auto zero = lit(z, 0);
+    const auto original =
+        select(z, k::Term::element(present, var(2), var(0)), k::Term::element(values, var(1), var(0)), zero);
+    const auto claim = [&](const k::Term& amount) {
+        const auto incremented = [&](const k::Term& key) {
+            const auto test = k::Term::primitive(k::PrimOp::Equal, z, {var(0), key});
+            return add(z, original, select(z, test, amount, zero));
+        };
+        const auto pointwise = k::Proposition::for_all(t, equal(z, incremented(var(4)), incremented(var(3))));
+        const auto same_key = equal(z, var(3), var(2));
+        return quantify({t, t, present, values}, k::Proposition::implication(pointwise, same_key));
+    };
+    const k::Context context;
+    const auto goal = claim(lit(z, 1));
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    CPPL_CHECK(!accepted(context, claim(zero), evidence->proof));
+    CPPL_CHECK(not_accepted_from_automation(claim(zero)));
+}
+
 // SPEC: CXXTYPE-006, EQ-007. A conditional key needs both branches,
 // including when no conditional is visible above the lookup.
 CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {

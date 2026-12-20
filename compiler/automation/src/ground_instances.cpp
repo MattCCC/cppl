@@ -271,6 +271,12 @@ std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& go
                                        product_splits_,   operand_branches_,    substitution_nodes_left_,
                                        boolean_budget_};
         auto searched = prove(goal);
+        // SPEC: FORALL-001, PROOF-002. Successful branches keep their
+        // own checked instances. Reserve the failed-search budget for
+        // the next branch, which may have different guards. The global
+        // instance and proof search limits are still charged.
+        if (observations_ && searched)
+            --instanced_goals_;
         instance_rounds_ = rounds;
         // A failed search gives back what it spent, so the strategies after
         // this one search within the same bounds as without it.
