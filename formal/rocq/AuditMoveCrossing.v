@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMoveCrossing.
+Print Assumptions NativeKernelMoveCrossing.move_safe_exact.
+Print Assumptions NativeKernelMoveCrossing.prior_transfer.
+Print Assumptions NativeKernelMoveCrossing.move_shift.
+Print Assumptions NativeKernelMoveCrossing.move_parameters.
