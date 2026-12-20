@@ -6,20 +6,15 @@ Status: Target implementation architecture
 
 ## Mathematical Law input
 
-The explicit math mode of RFCs 0045–0047 elaborates a proof-only unit before
-entering the ordinary driver. A closed set of tokens and lexical bindings
-produces concrete Laws in a private scratch file. The driver applies its
-normal verification, evidence and projection pipeline. No math unit can
-contribute an object file or intercept a C++ source file.
-
-[RFC 0048](rfcs/0048-mathematical-correspondence.md) describes a proposed second input for already
-specialized Laws. The current text handoff can lose the distinction
-between a mathematical implication and a C++ member expression.
-The target design passes the input kind with the resolved operators,
-source spans and binder identities through projection and verification.
-Replay checks the binding to the same obligation. The importer keeps
-the separate mapping from upstream declarations to those obligations.
-This design does not add a kernel acceptance path.
+[RFC 0049](rfcs/0049-parametric-laws.md) gives mathematical Laws
+the ordinary driver and C++L recognition path. Recognition identifies
+a mathematical binder in an actual Law. The elaborator checks the
+typed telescope before lowering its universally quantified claim to
+the core fragment. The compiler retains the expanded buffer while its
+tokens are borrowed. An explicit reference to an earlier Law reuses
+the ordinary checked evidence mechanism. Source to proof correspondence
+remains an elaboration obligation. Offline import candidate expansion
+is a separate operation and gives no declaration proof status.
 
 This document defines the implementation architecture of C++L.
 

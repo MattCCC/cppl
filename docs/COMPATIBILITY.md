@@ -28,13 +28,12 @@ It specifies:
 This document is normative for compatibility classification and supported
 compatibility profiles.
 
-The proof-only inputs described by [RFC 0048](rfcs/0048-mathematical-correspondence.md) are explicitly
-selected. Their tokens and grouping rules cannot change an ordinary
-C++ translation unit or the meaning of an existing mixed C++L member
-expression. No input extension or file contents select a profile.
-The proposed concrete entry point is tracked in [STATUS.md](STATUS.md).
-Proof artifacts for different input grammars are not interchangeable
-on the basis of source bytes alone.
+[RFC 0049](rfcs/0049-parametric-laws.md) uses the ordinary C++L
+command and preserves C++ operators outside formal expressions. The
+canonical logical arrows are ASCII `==>` and `<==>`. See the
+[existing source migration rule](GRAMMAR.md#29-implication).
+The former experimental schema driver is retired. Offline candidate
+expansion has no role in selecting compilation semantics.
 
 It does **not** define:
 

@@ -70,12 +70,14 @@ law given_zero(unsigned x)
 
 ## 3.1 Mathematical Law units
 
-This grammar has two explicit entry points. `unit` is the input of
-`--cppl-math`. `concrete-unit` is the proof-only interchange form
-specified for `--cppl-math-laws` in [RFC 0048](rfcs/0048-mathematical-correspondence.md).
-See [implementation status](STATUS.md) before relying on an entry point.
-Ordinary translation units start in the C++ grammar, even if a file
-contains only Laws. See SPEC.md SCHEMA-001, SCHEMA-015 and FORALL-003.
+[RFC 0049](rfcs/0049-parametric-laws.md) extends §3 in ordinary
+C++L files. Mathematical parameters are part of the ordinary `law`
+declaration. No file selector, `schema law` or source `@instantiate`
+exists. The productions below specify the pure mathematical fragment
+and its first-order projection. They do not select a compiler mode.
+A declaration using a mathematical type parameter or function binder
+is checked generally even if it is never referenced. §5 governs
+written proofs. See [implementation status](STATUS.md).
 
 ### Tokens and grouping
 
@@ -84,10 +86,10 @@ be ASCII digits and underscores. A numeral is `0` or a nonzero decimal
 digit followed by zero or more decimal digits. Signs are operators.
 An at-sign and its immediately following word form one token. Only the
 at-words below are available. Spaces, tabs, CR, LF and `//` through the
-end of the line separate tokens. No preprocessor, escaped newline, string
+end of the line separate tokens. After ordinary preprocessing no directive, escaped newline, string
 literal, block comment or user-defined operator participates.
 
-Scan contiguous punctuation longest first among `<->`, `->`, `=>`, `<=`,
+Scan contiguous punctuation longest first among `<==>`, `==>`, `=>`, `<=`,
 `>=`, `==`, `!=`, `&&`, `||` and the single-character tokens in the
 productions. Two adjacent `>` characters close nested arguments separately.
 Separate a closing `>` from a following `=` when they must be different
@@ -98,19 +100,17 @@ The lexical variables `id` and `numeral` stand for one identifier and
 one numeral respectively. Take the longest word before testing for a
 keyword. The words `law`, `as`, `expects`, `proves`, `bool`, `true`,
 `false`, `lambda`, `family`, `forall`, `exists` and `match` are keywords
-in these grammars and excluded from `id`. Other ordinary words have no
+in these productions and excluded from `id`. Other ordinary words have no
 special lexical class. For example, an intrinsic call is recognized
 by its unqualified name followed by an argument list. A value named
 `value` on its own is a reference. Reject bindings that would give a
-call two interpretations. C++ keyword and macro rules do not participate
-in these two inputs. A mixed export remains subject to those rules.
+call two interpretations. C++ expressions outside this fragment keep their ordinary lexical rules.
 
 ### Declarations and types
 
 ```text
 unit         = declaration { declaration }
 declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" ";"
-             | "@instantiate" id arguments "as" id ";"
              | "@def" id params ":" type "=" expr ";"
              | "@structure" id "(" "@Type" id ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
@@ -166,8 +166,8 @@ name fails resolution without affecting the parse of later arguments.
 
 ```text
 expr         = equivalence [ "?" expr ":" expr ]
-equivalence  = implication { "<->" implication }
-implication  = disjunction [ "->" implication ]
+equivalence  = implication { "<==>" implication }
+implication  = disjunction [ "==>" implication ]
 disjunction  = conjunction { "||" conjunction }
 conjunction  = equality { "&&" equality }
 equality     = comparison { ( "==" | "!=" ) comparison }
@@ -190,8 +190,8 @@ Implication and choice associate to the right. Choice binds more loosely
 than equivalence. There is no implicit chaining of mathematical relations.
 For example `a < b < c` tries to compare the proposition `a < b` to `c`
 and fails typing. `=>` occurs only after a match pattern. In particular
-`P -> Q -> R` has the tree `P -> (Q -> R)`, and `P -> Q ? x : y`
-has the tree `(P -> Q) ? x : y`.
+`P ==> Q ==> R` has the tree `P ==> (Q ==> R)`, and `P ==> Q ? x : y`
+has the tree `(P ==> Q) ? x : y`.
 
 The call production includes `size`, `at`, `contains`, `fst`, `snd`,
 `value`, `toInt`, `decide`, `holds`, `branch`, `transport`, `heq`,
@@ -222,7 +222,7 @@ scalar       = "@N" | "@Z" | "bool"
 substitutions, recursively at every depth. Replace `product` and `atom`
 with the productions below. In the concrete input alone `size`, `contains`
 and `at` are keywords excluded from `id`. No schema declarations, proof
-bodies or C++ expressions are admitted by this interchange entry point.
+bodies or C++ expressions are admitted by this first-order representation.
 
 ```text
 product      = unary { ( "*" | "/" | "%" ) unary }
@@ -238,7 +238,7 @@ Names in expressions resolve only to bound values. The numeral alternative
 is distinct because a bare numeral is never an expression in this grammar.
 The two-argument `at` is the checked concrete observation of CXXTYPE-006.
 The math-unit source operation with three arguments has already consumed
-its evidence name. In both mathematical entry points `->` always means
+its evidence name. In both mathematical forms `==>` always means
 implication, including inside any number of parentheses. See §29 for the
 separate C++ boundary.
 
@@ -684,8 +684,33 @@ A later binder may name an earlier one in a symbolic index:
 
 ## 29. Implication
 
-`P -> Q` is right-associative formal implication in specification context.
-Parenthesize C++ pointer member access there so it retains its C++ meaning.
+The canonical ASCII connective is `P ==> Q`. It associates to the
+right. A contiguous `<==>` denotes equivalence. Recognize the longer
+token first. No whitespace or comment can divide either spelling.
+`=>` occurs only as a match separator. There are no Unicode aliases.
+Recognize connectives only at formal proposition boundaries. An
+operator-function-id such as `operator==` followed by a closing template
+angle is C++. Ordinary translation units retain C++ tokenization.
+
+Within a clause using canonical logical arrows, `->` is C++ member
+access, including inside either operand. `<=>` remains a C++ comparison.
+Strip enclosing grouping only after determining the applicable syntax.
+The choice cannot depend on type resolution or proof success.
+
+| Expression | Structure |
+| --- | --- |
+| `a ==> b ==> c` | `a ==> (b ==> c)` |
+| `a <==> b ==> c` | `a <==> (b ==> c)` |
+| `((x <= y) ==> flag)` | Implication with Boolean consequent |
+| `p != nullptr ==> p->ready` | Implication with C++ member access |
+| `(p->ready) ==> (q->ready)` | Two C++ member operands |
+
+### Migration of old expressions
+
+Existing clauses without canonical logical arrows can still use the
+legacy formal tokens `->` and `<->` under the following compatibility
+rule. New declarations and renderers use the canonical spellings.
+Interpret older examples in this manual under the migration rule.
 
 In a mixed unit the following token test applies to a whole explicitly
 grouped operand of a proposition. Remove successive pairs of parentheses
@@ -715,40 +740,15 @@ access. For an implication between names write `(a -> (b))`.
 This spelling avoids a C++ member designator after the arrow without
 introducing a Boolean comparison or changing the logical connective.
 
-Apply the following decision in order at each proposition boundary.
-
-1. In either mathematical entry point of §3.1 use the implication
-   production there. No postfix member alternative exists.
-2. In a mixed unit consume the delimiters required by the enclosing
-   clause or binder. Treat contiguous `<->` as equivalence. Inspect
-   grouping parentheses before stripping them. A complete grouped
-   member expression as defined above keeps its C++ meaning. A member
-   designator requires a C++ member name. Neither `true`, `false` nor
-   an opening parenthesis can name that member.
-3. Otherwise parse top-level formal connectives by §33. The first
-   top-level implication at that precedence splits the two operands.
-   Recurse on the right. Bracketed C++ argument or subscript contents
-   are not top-level. Never retry a rejected C++ member as implication.
-
-| Fragment inside a proposition | Mixed C++L unit | Mathematical unit |
-| --- | --- | --- |
-| `(p->ready)` | C++ member | Implication subject to proposition typing |
-| `((x <= y) -> flag)` | C++ member on the grouped operand | Implication |
-| `(a -> (b))` | Implication | Implication |
-| `(a -> false)` | Implication | Implication |
-| `(p->get(i)[k])` | C++ postfix expression | No subscript production |
-| `P -> Q -> R` | Right-associated implications | Right-associated implications |
-| `(P -> Q -> R)` | A chain of two member accesses | Right-associated implications |
-| `(P -> (Q -> (R)))` | Right-associated implications | Right-associated implications |
-| `P <-> Q` | Equivalence | Equivalence |
-
-In this table parentheses are part of the fragment, in addition to
-any delimiters required by `proves` or `expects`. The table gives
-syntactic interpretations. Typing and proof remain separate requirements.
+Consume clause delimiters first. Treat contiguous `<->` as one
+equivalence. Within a proposition a complete grouped member expression
+stays C++. Otherwise split at the outermost connective under §33.
+A failure never selects another grammar.
 
 ## 30. Equivalence
 
-`P <-> Q` means `(P -> Q) && (Q -> P)` in specification context.
+`P <==> Q` means `(P ==> Q) && (Q ==> P)`. Check both directions
+and both definedness contexts independently.
 
 ## 31. Formal equality
 
@@ -796,11 +796,11 @@ only in `ensures`, and a guarded capability only in `expects`.
 ## 33. Precedence
 
 For a mixed unit, from tightest to loosest, use ordinary C++ operators
-above `&&`, then `&&`, `||`, `->`, `<->`. Implication associates to the
+above `&&`, then `&&`, `||`, `==>`, `<==>`. Implication associates to the
 right and the other formal connectives associate to the left. A C++
 conditional used as a single operand of a formal connective needs
 grouping to keep its operators within that C++ operand. Ordinary C++
-expressions follow C++ precedence. Both mathematical input kinds use
+expressions follow C++ precedence. Mathematical expressions use
 the complete expression grammar in §3.1, including its choice operator.
 
 ## 34. Evidence references

@@ -92,6 +92,97 @@ Proof.
     + intro H. exists 0%Z. lia.
   - symmetry. exact (Z.rem_divide _ _ H).
 Qed.
+(* SCHEMA-068 and SCHEMA-069. A finite list of observations is available
+   for each valuation, even for an infinite carrier. Equality is a local
+   hypothesis about the admitted sort, never a global choice principle. *)
+From Stdlib Require Import List.
+Module Observations.
+Section Sort.
+Context {A : Type} (eqA : forall x y : A, {x = y} + {x <> y}).
+Fixpoint index (x : A) (xs : list A) : nat :=
+  match xs with
+  | nil => 0
+  | y :: ys => if eqA x y then 0 else S (index x ys)
+  end.
+
+Definition label (xs : list A) (x : A) : Z := Z.of_nat (index x xs).
+
+Lemma hit (xs : list A) x : In x xs -> nth_error xs (index x xs) = Some x.
+Proof.
+  induction xs as [|y ys IH]; simpl; [contradiction|].
+  destruct (eqA x y) as [->|Hneq].
+  - reflexivity.
+  - intros [Heq|Hin]; [congruence|exact (IH Hin)].
+Qed.
+
+Lemma faithful xs x y : In x xs -> In y xs ->
+  (label xs x = label xs y <-> x = y).
+Proof.
+  intros hx hy. split; [|intros ->; reflexivity].
+  unfold label. intro E. apply Nat2Z.inj in E.
+  pose proof (hit xs x hx) as H. rewrite E, (hit xs y hy) in H. congruence.
+Qed.
+
+Context {B : Type}.
+Definition graph (xs : list A) (f : A -> B) (encode : B -> Z)
+    (key : Z) : option Z :=
+  if Z.ltb key 0 then None
+  else option_map (fun x => encode (f x)) (nth_error xs (Z.to_nat key)).
+
+Lemma lookup xs (f : A -> B) encode x : In x xs ->
+  graph xs f encode (label xs x) = Some (encode (f x)).
+Proof.
+  intro H. unfold graph, label.
+  destruct (Z.ltb_spec (Z.of_nat (index x xs)) 0); [lia|].
+  rewrite Nat2Z.id, (hit xs x H). reflexivity.
+Qed.
+
+Lemma outside xs (f : A -> B) encode key :
+  (key < 0 \/ Z.of_nat (length xs) <= key)%Z ->
+  graph xs f encode key = None.
+Proof.
+  unfold graph. destruct (Z.ltb_spec key 0); [reflexivity|].
+  intro Hbound. rewrite (proj2 (nth_error_None xs (Z.to_nat key))) by lia.
+  reflexivity.
+Qed.
+
+Lemma transfer xs (f : A -> B) encode (P : Prop) :
+  (forall g : Z -> option Z,
+    (forall key, (key < 0 \/ Z.of_nat (length xs) <= key)%Z -> g key = None) ->
+    (forall x, In x xs -> g (label xs x) = Some (encode (f x))) -> P) -> P.
+Proof.
+  intro checked. exact (checked _ (outside xs f encode) (lookup xs f encode)).
+Qed.
+End Sort.
+
+(* Reflect equality after application using independent labels for the
+   domain and codomain. A graph restricted to a single sample cannot
+   discharge the hypothesis quantified over every graph. *)
+Lemma equality_transfer {A B : Type} (eqA : forall x y : A, {x=y}+{x<>y})
+    (eqB : forall x y : B, {x=y}+{x<>y}) (f : A -> B) (x y : A)
+    (checked : forall (g : Z -> option Z) i j a b,
+        g i = Some a -> g j = Some b -> i = j -> a = b) :
+    x = y -> f x = f y.
+Proof.
+  pose (xs := x :: y :: nil).
+  pose (ys := f x :: f y :: nil).
+  assert (hx : In x xs) by (unfold xs; simpl; auto).
+  assert (hy : In y xs) by (unfold xs; simpl; auto).
+  assert (ha : In (f x) ys) by (unfold ys; simpl; auto).
+  assert (hb : In (f y) ys) by (unfold ys; simpl; auto).
+  intro H.
+  apply (proj1 (faithful eqB ys _ _ ha hb)).
+  apply (transfer eqA xs f (label eqB ys)).
+  intros g _ observe.
+  exact (checked g _ _ _ _ (observe x hx) (observe y hy)
+    (proj2 (faithful eqA xs _ _ hx hy) H)).
+Qed.
+End Observations.
+Print Assumptions Observations.faithful.
+Print Assumptions Observations.lookup.
+Print Assumptions Observations.transfer.
+Print Assumptions Observations.equality_transfer.
+
 From mathcomp Require Import all_boot.
 Lemma ssr_operations :
   addn = Init.Nat.add /\ muln = Init.Nat.mul /\ subn = Init.Nat.sub /\
@@ -129,9 +220,9 @@ Print Assumptions ssr_operations.
 Print Assumptions ssr_division.
 ROCQ
 if grep -q 'Error:\|Axioms:' "$work/log" ||
-    [[ $(grep -c 'Closed under the global context' "$work/log") != 11 ]]; then
+    [[ $(grep -c 'Closed under the global context' "$work/log") != 15 ]]; then
     grep -B2 -A4 -m3 'Error:\|Axioms:' "$work/log" >&2 || true
     echo "Bridge check failed, see $work/log" >&2
     exit 1
 fi
-echo '11 Rocq bridges closed under the global context'
+echo '15 Rocq bridges closed under the global context'

@@ -213,6 +213,28 @@ pinned checkout. Open schemas have no proof status. Specializations with
 a type parameter fix the carrier to Int and retain the level assignment.
 A concrete statement can still fail verification.
 
+The archive can contain `@instantiate` requests. The offline expander
+uses them to recover concrete candidates, including earlier refusals.
+An expansion supplies no proof of the open statement. In ordinary C++L,
+[parameterized Laws](../../../docs/rfcs/0049-parametric-laws.md) are
+verified at declaration time.
+
+Two independent source-side checks cover the finite observations used
+for first-order function parameters. Run the following in the pinned
+Mathlib checkout.
+
+```sh
+lake env lean ../../tools/math/ports/ObservationBridges.lean
+```
+
+All three printed declarations must report no axioms. The `Observations`
+module of [the Rocq audit](rocq-bridges.sh) additionally checks transfer
+of equality through a unary function. Run that audit in the pinned
+MathComp environment. The script checks closure of all 15 results under
+the global context. The decidable equality argument is explicit. No
+result supplies a C++L assumption, verifies the C++ elaborator itself,
+or replaces independent replay of the actual generated obligation.
+
 ```sh
 bash tools/math/native.sh scan "$run" tmp/P0 0
 bash tools/math/ports/lower.sh tmp/P0 "$run"

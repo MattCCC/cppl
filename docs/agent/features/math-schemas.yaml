@@ -1,8 +1,8 @@
 feature: math-schemas
 
 summary: >
-  Separate mathematical inputs preserve the claim through specialization
-  and replay. No declaration, model or specialization grants evidence.
+  Parametric Laws preserve the general claim through application and
+  replay. No declaration, model or specialization grants evidence.
 
 normative_sources:
   spec:
@@ -16,7 +16,7 @@ normative_sources:
     - "docs/rfcs/0045-mathematical-law-schemas.md"
     - "docs/rfcs/0046-dependent-schema-specialization.md"
     - "docs/rfcs/0047-mathematical-arithmetic-models.md"
-    - "docs/rfcs/0048-mathematical-correspondence.md"
+    - "docs/rfcs/0049-parametric-laws.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -89,6 +89,10 @@ rules:
   - SCHEMA-063
   - SCHEMA-064
   - SCHEMA-065
+  - SCHEMA-066
+  - SCHEMA-067
+  - SCHEMA-068
+  - SCHEMA-069
 
 depends_on:
   - mathematical-integers
@@ -98,6 +102,8 @@ depends_on:
 implementation:
   - compiler/driver/src/main.cpp
   - compiler/driver/src/math_mode.cpp
+  - compiler/driver/src/math_general.cpp
+  - compiler/driver/src/pipeline.cpp
   - compiler/driver/src/math_parser.cpp
   - compiler/driver/src/math_elaboration.cpp
   - compiler/driver/src/math_expressions.cpp
@@ -122,6 +128,6 @@ completion_requires:
   - Concrete Laws retain all domains and proof obligations.
   - Unsupported and false applications fail closed.
   - No schema can change native execution or confer an assumption.
-  - Input selection and typed operator identity survive projection and replay.
+  - Typed operators and the general claim survive projection and replay.
   - Source coverage requires checked correspondence and independent evidence.
   - Preserve original refusals, aliases and assumption closure across retries.

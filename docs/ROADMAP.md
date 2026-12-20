@@ -75,15 +75,10 @@ profile is in this release only as far as its reports claim coverage; its full s
 1.3.0. The explicit checked, wrapping and saturating integer types use
 the existing checked builtins and pure definitions within this subset.
 
-[RFC 0045](rfcs/0045-mathematical-law-schemas.md) targets this release
-for mathematical schemas, their explicit specializations and erasure.
-[RFC 0046](rfcs/0046-dependent-schema-specialization.md) adds dependent
-specialization and checked quotient operations.
-[RFC 0047](rfcs/0047-mathematical-arithmetic-models.md) covers total
-arithmetic and finite collections in math units.
-[RFC 0048](rfcs/0048-mathematical-correspondence.md) proposes preserving the input grammar and checking
-source correspondence separately from concrete proof replay.
-Generic proof coverage must be reported separately from instance coverage.
+[RFC 0049](rfcs/0049-parametric-laws.md) targets universally checked
+Laws and on-demand applications. It replaces the driver selectors
+proposed by RFCs 0045–0048. Report model and general proof coverage
+separately from offline specialization counts.
 
 ## Release criteria
 
