@@ -19,6 +19,12 @@ namespace math {
 namespace {
 using std::to_string;
 const string prop = "@Prop", nat = "@N", integer = "@Z";
+// Positive values are represented by their strictly positive magnitude.
+// Restrict the projection to first-order parameters and constructor trees.
+const string positive = "@Subtype(@N magnitude){@N(0)<magnitude}";
+const string bin = "c:Stdlib.NArith.BinNat.N.", pos = "c:Stdlib.PArith.BinPos.Pos.", zed = "c:Stdlib.ZArith.BinInt.Z.";
+const string nums = "k:Corelib.Numbers.BinNums.", coreNat = "c:Stdlib.Arith.PeanoNat.Nat.";
+const Set divides{bin + "divide", coreNat + "divide", zed + "divide"};
 const std::map<string, string> carriers{{"c:Int", integer},
                                         {"c:Nat", nat},
                                         {"c:Bool", "bool"},
@@ -57,7 +63,11 @@ const std::map<string, ScalarOp> operations = [] {
         for (const auto& [suffix, symbol] : operators)
             table.emplace(prefix + suffix, ScalarOp{symbol, domain});
     };
-    const string z = "c:Stdlib.ZArith.BinInt.Z.";
+    const string z = zed;
+    register_ops(bin, nat, {{"add", "+"}, {"mul", "*"}, {"sub", "natSub"}, {"div", "natDiv"}, {"modulo", "natMod"}});
+    register_ops(pos, positive, {{"add", "+"}, {"mul", "*"}});
+    register_ops("c:mathcomp.boot.ssrnat.", nat, {{"addn", "+"}, {"muln", "*"}, {"subn", "natSub"}});
+    register_ops("c:mathcomp.boot.div.", nat, {{"divn", "natDiv"}, {"modn", "natMod"}});
     for (const string prefix : {"c:Nat.", "c:Corelib.Init.Nat.", "c:Stdlib.Arith.PeanoNat.Nat."})
         register_ops(prefix, nat,
                      {{"add", "+"},
@@ -76,6 +86,8 @@ const std::map<string, ScalarOp> operations = [] {
                   {"emod", "euclidMod"}});
     for (auto& [name, symbol] : std::map<string, string>{{"le", "<="}, {"lt", "<"}, {"ge", ">="}, {"gt", ">"}}) {
         table.emplace(z + name, ScalarOp{symbol, integer, true});
+        table.emplace(bin + name, ScalarOp{symbol, nat, true});
+        table.emplace(pos + name, ScalarOp{symbol, positive, true});
         table.emplace(name == "le" ? "i:Corelib.Init.Peano.le:0" : "c:Corelib.Init.Peano." + name,
                       ScalarOp{symbol, nat, true});
     }
@@ -170,6 +182,14 @@ class Schema {
             if (ref.role == "type")
                 return ref.id;
             block("dependent-type", i);
+        }
+        if (phase >= 4 && n.token == "i:Corelib.Numbers.BinNums.N:0") {
+            features.insert("binary-natural");
+            return nat;
+        }
+        if (phase >= 4 && n.token == "i:Corelib.Numbers.BinNums.positive:0") {
+            features.insert("positive");
+            return positive;
         }
         if (carriers.contains(n.token))
             return carriers.at(n.token);
@@ -301,6 +321,8 @@ class Schema {
         if (n.kind != "apply")
             return false;
         const auto op = base(n[0]);
+        if (phase >= 4 && divides.contains(op))
+            return true;
         if (phase >= 4 && ((operations.contains(op) && operations.at(op).relation) || op == "c:Membership.mem" ||
                            op == "c:Corelib.Init.Datatypes.is_true" || op == "c:Corelib.Init.Logic.not"))
             return true;
@@ -326,7 +348,22 @@ class Schema {
             const auto v = resolve(i);
             if (v.role == "expects")
                 block("evidence-use", i);
+            if (v.ty == positive) {
+                if (v.role != "parameter")
+                    model("positive-scope", i);
+                return demand("value(" + v.id + ")", v.ty);
+            }
             return demand(v.id, v.ty);
+        }
+        if (phase >= 4) {
+            if (n.token == nums + "N:0:1")
+                return demand("@N(0)", nat);
+            if (n.token == nums + "positive:0:3")
+                return demand("@N(1)", positive);
+            if (n.token == "k:Corelib.Init.Datatypes.bool:0:1")
+                return demand("decide(true)", "bool");
+            if (n.token == "k:Corelib.Init.Datatypes.bool:0:2")
+                return demand("decide(false)", "bool");
         }
         if (auto it = constants.find(n.token); it != constants.end())
             return demand(it->second.first, it->second.second);
@@ -373,6 +410,41 @@ class Schema {
                 auto left = render(l, domain);
                 return demand(fn + "(" + left + ", " + render(r, domain) + ")", domain);
             };
+            if (count == 1) {
+                if (op == nums + "positive:0:1" || op == nums + "positive:0:2") {
+                    auto twice = "(@N(2) * " + render(n[1], positive) + ")";
+                    return demand(op.ends_with(":1") ? "(" + twice + " + @N(1))" : twice, positive);
+                }
+                if (op == nums + "N:0:2" || op == pos + "to_nat")
+                    return demand(render(n[1], positive), nat);
+                if (op == nums + "Z:0:2" || op == nums + "Z:0:3") {
+                    auto value = "toInt(" + render(n[1], positive) + ")";
+                    return demand(op.ends_with(":2") ? value : "(-" + value + ")", integer);
+                }
+                if (op == bin + "of_nat" || op == bin + "to_nat")
+                    return demand(render(n[1], nat), nat);
+                if (op == bin + "succ" || op == pos + "succ") {
+                    auto domain = op == bin + "succ" ? nat : positive;
+                    return demand("(" + render(n[1], domain) + " + @N(1))", domain);
+                }
+                if (op == bin + "pred" || op == coreNat + "pred")
+                    return demand("natSub(" + render(n[1], nat) + ", @N(1))", nat);
+            }
+            if (count == 2 && op == pos + "sub") {
+                auto x = render(n[1], positive), y = render(n[2], positive);
+                return demand("((" + x + " <= " + y + ") ? @N(1) : natSub(" + x + ", " + y + "))", positive);
+            }
+            if (count == 2 && (divides.contains(op) || op == "c:mathcomp.boot.div.dvdn")) {
+                const bool signed_value = op == zed + "divide";
+                const auto domain = signed_value ? integer : nat;
+                const auto divisor = render(n[1], domain), dividend = render(n[2], domain);
+                const string fn = signed_value ? "truncMod" : "natMod";
+                const auto test = "(" + fn + "(" + dividend + ", " + divisor + ") == " + domain + "(0))";
+                features.insert("divisibility");
+                if (op == "c:mathcomp.boot.div.dvdn")
+                    return demand("decide(" + test + ")", "bool");
+                return demand(test, prop);
+            }
             if (count == 2 && operations.contains(op)) {
                 const auto& spec = operations.at(op);
                 if (spec.symbol.starts_with("nat") || spec.symbol.starts_with("trunc") ||
@@ -508,6 +580,8 @@ class Schema {
             if (ty == prop || ty.starts_with("@Fn<"))
                 block("extensional-equality", i);
             const string sign = op == "c:Ne" ? "!=" : "==";
+            if (ty == positive)
+                return binary(n[2], sign, n[3], ty);
             if (ty.starts_with("@Fin<") || ty.starts_with("@Subtype(")) {
                 auto x = render(n[2], ty);
                 return demand("(value(" + x + ") " + sign + " value(" + render(n[3], ty) + "))", prop);

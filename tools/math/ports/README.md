@@ -273,3 +273,23 @@ The previous directory can also be the last P4 scan. Use its cumulative
 `all-candidates` to skip earlier replays. A changed or disappearing earlier
 candidate fails the batch. Keep the old scan and use the exact statement
 and evidence there for subsequent work.
+
+### Binary naturals and MathComp
+
+The P4 scan maps Rocq `N` through the bijection with `nat` and
+`positive` through the strictly positive naturals. It preserves the
+lower bound on every positive parameter. Subtraction on positives
+stops at one. Signed constructors use the exact integer embedding.
+`Z.quot` and `Z.rem` use the truncating model. `Z.div` and `Z.modulo`
+have different rounding rules and remain separate. The MathComp
+`leq` and `dvdn` results are Booleans. A proposition about either
+uses `is_true`. Division and remainder retain the zero case.
+
+Run the correspondence proofs and check that all eleven close without
+assumptions in the same environment as the original declarations.
+
+```sh
+podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
+  docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09 \
+  bash -lc 'eval "$(opam env)" && bash /math/ports/rocq-bridges.sh /tmp'
+```

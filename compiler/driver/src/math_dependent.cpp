@@ -29,7 +29,8 @@ bool decidable(const Node& n, const Scope& scope) {
         const auto binding = scope.find(n.text);
         return binding != scope.end() && scalar(binding->second->type);
     }
-    if (n.form == Form::Apply && n.text != "@N" && n.text != "@Z")
+    if (n.form == Form::Apply && n.text != "@N" && n.text != "@Z" && n.text != "toInt" &&
+        !(model_operation(n.text) && n.text != "contains"))
         return false;
     if (n.form == Form::Forall || n.form == Form::Exists || n.form == Form::Member || n.form == Form::Match)
         return false;
