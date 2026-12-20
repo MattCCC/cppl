@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundingFold.
+Print Assumptions NativeKernelRoundingFold.original_rounding_fold.
+Print Assumptions NativeKernelRoundingFold.fold_with_rounding.
