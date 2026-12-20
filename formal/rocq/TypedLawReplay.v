@@ -724,6 +724,93 @@ Proof.
     cbn. now rewrite Z2Nat.id.
 Qed.
 
+(* SCHEMA-010,026,031. All finite fibers carry the bound in the
+   environment of the application, including under substitution. *)
+Definition finite_fiber (n : nat) := {i : nat | (i < n)%nat}.
+
+Theorem finite_replay_substitution : forall (G D : Type) (n : G -> nat)
+    (s : D -> G) d, specialize_family (fun g => finite_fiber (n g)) s d =
+      finite_fiber ((fun x => n (s x)) d).
+Proof. reflexivity. Qed.
+
+Theorem finite_replay_pi : forall (G D : Type) (n : G -> nat)
+    (m : forall g, finite_fiber (n g) -> nat)
+    (f : forall g i, finite_fiber (m g i)) (s : D -> G)
+    (a : forall d, finite_fiber (n (s d))) d,
+    (proj1_sig (f (s d) (a d)) < m (s d) (a d))%nat.
+Proof. intros. apply proj2_sig. Qed.
+
+Theorem finite_replay_sigma : forall (A : Type) (n : A -> nat)
+    (p : {x : A & finite_fiber (n x)}),
+    (proj1_sig (projT2 p) < n (projT1 p))%nat.
+Proof. intros. apply proj2_sig. Qed.
+
+Theorem finite_replay_empty : forall (n : nat) (P : finite_fiber n -> Prop),
+    n = 0%nat -> ((forall i, P i) <-> True) /\ ((exists i, P i) <-> False).
+Proof. intros n P E. subst n. apply finite_empty_quantifiers. Qed.
+
+(* This is the emitted core proposition. Its upper term is in the outer
+   scope. Both comparisons and the property refer to the very same Var 0. *)
+Definition finite_exists (upper : term) (property : prop) :=
+  PEx (TInt 0 true)
+    (PAnd (PAnd
+      (PEq (TInt 1 false) (Prim OLe 0 true [Lit 0 true 0; Var 0]) (Lit 1 false 1))
+      (PEq (TInt 1 false) (Prim OLt 0 true [Var 0; Syntax.shift 1 0 upper]) (Lit 1 false 1)))
+      property).
+
+Section FiniteReplay.
+  Context (A : Type) (I : interp A).
+  Theorem finite_replay_guard : forall rho upper n property,
+      eval A I rho upper = VZ (Z.of_nat n) ->
+      (holds A I rho (finite_exists upper property) <->
+       exists i : finite_fiber n, holds A I (VZ (Z.of_nat (proj1_sig i)) :: rho) property).
+  Proof.
+    intros rho upper n property H.
+    unfold finite_fiber.
+    rewrite (finite_index_projection n (fun z => holds A I (VZ z :: rho) property)).
+    assert (bounds : forall z : Z,
+        (b2v A (0 <=? z)%Z = VZ 1 /\
+         b2v A (z <? zv A (eval A I (VZ z :: rho) (Syntax.shift 1 0 upper)))%Z = VZ 1)
+        <-> (0 <= z < Z.of_nat n)%Z).
+    { intro z. rewrite eval_shift by lia. cbn [firstn skipn app Nat.add].
+      rewrite H. cbn [zv]. unfold b2v.
+      destruct (Z.leb_spec 0 z), (Z.ltb_spec z (Z.of_nat n));
+        split; intros [L R]; split; try reflexivity; try discriminate; lia. }
+    split.
+    - intros [v [[z [-> _]] [B P]]]. exists z. split; [apply bounds | ]; assumption.
+    - intros [z [B P]]. exists (VZ z). split.
+      + exists z. split; [reflexivity | exact Logic.I].
+      + split; [apply bounds | ]; assumption.
+  Qed.
+
+  (* Only universal specialization and discharge of actual premises can
+     expose a witness obligation below the top-level telescope. *)
+  Inductive finite_prefix : list (val A) -> prop -> list (val A) -> prop -> Prop :=
+  | fp_here : forall rho p, finite_prefix rho p rho p
+  | fp_all : forall rho t p v env q,
+      dom A I t v -> finite_prefix (v :: rho) p env q ->
+      finite_prefix rho (PAll t p) env q
+  | fp_imp : forall rho h p env q,
+      holds A I rho h -> finite_prefix rho p env q ->
+      finite_prefix rho (PImp h p) env q.
+
+  Theorem finite_replay_prefix : forall rho p env q,
+      finite_prefix rho p env q -> holds A I rho p -> holds A I env q.
+  Proof. intros rho p env q F. induction F; simpl; auto. Qed.
+End FiniteReplay.
+
+Theorem finite_replay_checked : forall C (M : model C) p e rho upper n property,
+    bounded_kernel_check C p e = true ->
+    finite_prefix (m_carrier C M) (m_interp C M) [] p rho (finite_exists upper property) ->
+    eval (m_carrier C M) (m_interp C M) rho upper = VZ (Z.of_nat n) ->
+    exists i : finite_fiber n,
+      holds (m_carrier C M) (m_interp C M) (VZ (Z.of_nat (proj1_sig i)) :: rho) property.
+Proof.
+  intros C M p e rho upper n property E F B.
+  apply (proj1 (finite_replay_guard _ _ _ _ _ property B)).
+  exact (finite_replay_prefix _ _ _ _ _ _ F (bounded_kernel_sound C M p e E)).
+Qed.
+
 Section QuotientReplay.
   Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).
   Definition same_class (x y : A) := forall z, R z x <-> R z y.

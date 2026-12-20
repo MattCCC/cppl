@@ -30,11 +30,19 @@ bool decidable(const N& n, const Telescope& context, bool membership) {
     return false;
 }
 
-bool value(const N& t) {
-    return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
-           t.tag == "sized" || t.tag == "data";
-}
 } // namespace
+
+bool ordinary(const SchemaNode& t) {
+    return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
+           t.tag == "sized" || t.tag == "data" || t.tag == "fin";
+}
+
+bool finite_bound(const SchemaNode& condition, const Telescope& context) {
+    if (condition.tag != "lt" || condition.parts[0].tag != "value" || condition.parts[0].parts[0].tag == "ref")
+        return false;
+    const auto type = infer_type(condition.parts[0].parts[0], context);
+    return type.tag == "fin" && type.parts.front() == condition.parts[1];
+}
 
 void Witnesses::charge(const SchemaNode& n, std::size_t depth) {
     if (!remaining || depth > kDepth)
@@ -89,7 +97,7 @@ SchemaNode choice_type(const SchemaNode& choice, const Telescope& context) {
     if (infer_type(parts[0], context).tag != "prop" || !decidable(parts[0], context, true))
         throw Invalid{"expected a decidable guard"};
     const auto result = infer_type(parts[1], context);
-    if (!value(result) || result != infer_type(parts[2], context))
+    if (!ordinary(result) || result != infer_type(parts[2], context))
         throw Invalid{"different choice arm types"};
     return result;
 }

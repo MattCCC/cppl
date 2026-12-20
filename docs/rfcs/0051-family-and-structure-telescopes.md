@@ -20,11 +20,9 @@ instance search, implicit arguments, new built-in models and direct
 comparison of propositions, functions and dictionaries out of scope.
 A signature alone supplies no algebraic Law.
 
-SCHEMA-031 independently restricts finite indices to direct schema
-parameters. For example, a predicate of type `@Fn<@Fin<@N(0)>,@Prop>`
-and an existential with a `@Fin<n>` binder remain outside this proposal.
-Adding arguments to a family would not admit either form. An importer
-would still need a separately checked representation of that domain.
+[RFC 0052](0052-finite-index-domains.md) already permits finite indices
+in ordinary value positions. Preserve their bound after each substitution
+in a longer telescope, including when a later argument depends on it.
 
 ## Proposed syntax
 

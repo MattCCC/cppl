@@ -1296,13 +1296,13 @@ typed-law-bool-binder	compiler/driver/src/math_scalar.cpp	!names.contains(n.text
 typed-law-bool-truth	compiler/driver/src/math_scalar.cpp	proposition && (tag == "ref" ||	proposition && (tag == "rigid" ||	^e2e_typed_laws$
 typed-law-bool-value	compiler/driver/src/math_scalar.cpp	!proposition && (tag == "top" ||	!proposition && (tag == "prop" ||	^e2e_typed_laws$
 typed-law-local-premise	compiler/driver/src/math_typed.cpp	pending ? lookup(*arrow->premise, depth + 1, false) : prove(	pending ? std::optional<E>{} : prove(	^e2e_typed_laws$
-typed-law-finite-zero	compiler/artifact/src/evidence_schema.cpp	require(binder, "finite index requires	require(binder && t.parts.front() != N{"nat_lit"}, "finite index requires	^unit_evidence_test$
+typed-law-finite-zero	compiler/artifact/src/evidence_quantifiers.cpp	domain.parts.front() == N{"nat_lit"}	domain.parts.front().tag == "nat_lit"	^unit_evidence_test$
 typed-law-finite-kind	compiler/artifact/src/evidence_schema.cpp	if (shape(t, "fin", 1))	if (t.tag == "fin" && t.parts.size() == 1)	^unit_evidence_test$
-typed-law-finite-input	compiler/artifact/src/evidence_schema.cpp	require(binder, "finite index requires a direct schema parameter")	require(true, "finite index requires a direct schema parameter")	^unit_evidence_test$
+typed-law-finite-input	compiler/artifact/src/evidence_quantifiers.cpp	formula.tag == "all" ? "top" : "bottom"	formula.tag == "all" ? "bottom" : "top"	^unit_evidence_test$
 typed-law-finite-type	compiler/artifact/src/evidence_schema.cpp	infer(t.parts.front(), context).tag == "natural", "expected natural finite bound"	true, "expected natural finite bound"	^unit_evidence_test$
-typed-law-finite-quantified	compiler/artifact/src/evidence_schema.cpp	ordinary(p.parts[0]), "expected ordinary quantified value"	ordinary(p.parts[0]) && p.parts[0].tag != "natural", "expected ordinary quantified value"	^unit_evidence_test$
-typed-law-finite-pair	compiler/artifact/src/evidence_schema.cpp	type(t.parts.front(), context, false);	type(t.parts.front(), context, true);	^e2e_typed_laws$
-typed-law-finite-pi	compiler/artifact/src/evidence_schema.cpp	type(opened, inner, false);	type(opened, inner, true);	^e2e_typed_laws$
+typed-law-finite-quantified	compiler/artifact/src/evidence_schema.cpp	ordinary(p.parts[0]), "expected ordinary quantified value"	ordinary(p.parts[0]) && p.parts[0].tag != "fin", "expected ordinary quantified value"	^unit_evidence_test$
+typed-law-finite-pair	compiler/artifact/src/evidence_schema.cpp	ordinary(t.parts.front()) && ordinary(body)	ordinary(t.parts.front()) && ordinary(body) && body.tag != "fin"	^unit_evidence_test$
+typed-law-finite-pi	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) ||	(ordinary(opened) && opened.tag != "fin") ||	^unit_evidence_test$
 typed-law-index-lower	compiler/artifact/src/evidence_scalar.cpp	const auto low = Concrete::numeric(Op::LessEqual,	const auto low = Concrete::numeric(Op::Less,	^unit_evidence_test$
 typed-law-index-upper	compiler/artifact/src/evidence_scalar.cpp	N out{n.tag == "heq" ? "eq" : n.tag};	N out{n.tag == "lt" ? "le" : n.tag};	^unit_evidence_test$
 typed-law-index-shift	compiler/artifact/src/evidence_scalar.cpp	n.tag == "ref" && n.slot == context.size()	n.tag == "ref" && n.slot <= context.size()	^unit_evidence_test$
@@ -1310,7 +1310,7 @@ typed-law-index-outer	compiler/artifact/src/evidence_scalar.cpp	k::shift(entry.t
 typed-law-index-local	compiler/artifact/src/evidence_scalar.cpp	return {"ref", outer.slot + 1};	return {"ref", outer.slot};	^unit_evidence_test$
 typed-law-index-property	compiler/artifact/src/evidence_scalar.cpp	scalar_goal.formula(property, inner)	scalar_goal.formula(property, outer)	^unit_evidence_test$
 typed-law-index-existential	compiler/artifact/src/evidence_scalar.cpp	P::exists(k::Type{k::kMathInteger}	P::for_all(k::Type{k::kMathInteger}	^unit_evidence_test$
-typed-law-index-quantify	compiler/artifact/src/evidence_schema.cpp	if (!(numeric && shape(body, "some", 2) && body.parts.front().tag == "natural"))	if (numeric || !shape(body, "some", 2) || body.parts.front().tag == "natural")	^unit_evidence_test$
+typed-law-index-quantify	compiler/artifact/src/evidence_quantifiers.cpp	if (!(numeric && goal.tag == "some"))	if (!numeric || goal.tag == "some")	^unit_evidence_test$
 typed-law-index-candidate	compiler/automation/src/witnesses.cpp	if (auto candidate = avoiding_witness(*goal.body))	if (auto candidate = avoiding_witness(*goal.body); candidate && stated.empty())	^e2e_typed_laws$
 typed-law-index-select	compiler/automation/src/witnesses.cpp	Op::Select, k::kMathInteger, {taken, result, choice}	Op::Select, k::kMathInteger, {taken, choice, result}	^e2e_typed_laws$
 typed-law-index-source	compiler/driver/src/math_mode.cpp	&& next.is_identifier("Fin"))	&& next.is_identifier("Other"))	^e2e_typed_laws$
@@ -1329,6 +1329,18 @@ typed-law-whole-proof	compiler/artifact/src/evidence_relations.cpp	result = both
 typed-law-whole-length	compiler/artifact/src/evidence_relations.cpp	if (type.tag == "sized")	if (type.tag == "sized" || type.tag == "seq")	^e2e_typed_laws$
 typed-law-whole-bounds	compiler/artifact/src/evidence_relations.cpp	auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}})	auto length = path(N{"size", 0, {a}}, N{"size", 0, {a}})	^e2e_typed_laws$
 typed-law-whole-guard	compiler/artifact/src/evidence_relations.cpp	return {"lt", 0, {index, N{"size", 0, {collection}}}}	return {"le", 0, {index, N{"size", 0, {collection}}}}	^e2e_typed_laws$
+typed-law-fiber-strict	compiler/artifact/src/evidence_scalar.cpp	const auto high = Concrete::numeric(Op::Less,	const auto high = Concrete::numeric(Op::LessEqual,	^unit_evidence_test$
+typed-law-fiber-binder	compiler/artifact/src/evidence_scalar.cpp	k::shift(upper.term, 1)	upper.term	^unit_evidence_test$
+typed-law-fiber-conjunction	compiler/artifact/src/evidence_scalar.cpp	range = P::conjunction(std::move(range),	range = P::disjunction(std::move(range),	^unit_evidence_test$
+typed-law-fiber-fresh	compiler/artifact/src/evidence_scalar.cpp	finite && n.tag == "value" && n.parts.front().slot == context.size()	finite && n.tag == "value" && n.parts.front().slot != context.size()	^unit_evidence_test$
+typed-law-fiber-observation	compiler/artifact/src/evidence_scalar.cpp	if (domain.tag == "fin")	if (domain.tag == "sized")	^e2e_typed_laws$
+typed-law-fiber-empty-body	compiler/artifact/src/evidence_schema.cpp	proposition(p.parts[1], context);	if (p.parts[0].tag != "fin") proposition(p.parts[1], context);	^unit_evidence_test$
+typed-law-fiber-equality	compiler/artifact/src/evidence_schema.cpp	ordinary(left) && left.tag != "fin"	ordinary(left)	^e2e_typed_laws$
+typed-law-fiber-result	compiler/artifact/src/evidence_definitions.cpp	type.parts.front() == condition.parts[1]	condition.parts.size() == 2	^e2e_typed_laws$
+typed-law-fiber-parameter	compiler/artifact/src/evidence_definitions.cpp	t.tag == "data" || t.tag == "fin"	t.tag == "data"	^unit_evidence_test$
+typed-law-fiber-dictionary	compiler/artifact/src/evidence_schema.cpp	carrier.tag == "boolean" || carrier.tag == "fin"	carrier.tag == "boolean"	^e2e_typed_laws$
+typed-law-fiber-compound	compiler/driver/src/math_typed.cpp	if (arithmetic && !finite)	if (arithmetic)	^e2e_typed_laws$
+typed-law-fiber-telescope	compiler/driver/src/math_typed.cpp	goal.tag == "all" || goal.tag == "imp"	goal.tag == "imp"	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

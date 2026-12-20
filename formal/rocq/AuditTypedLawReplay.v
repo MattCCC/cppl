@@ -16,6 +16,13 @@ Print Assumptions TypedLawReplay.domain_introduction.
 Print Assumptions TypedLawReplay.finite_empty.
 Print Assumptions TypedLawReplay.finite_empty_quantifiers.
 Print Assumptions TypedLawReplay.finite_index_projection.
+Print Assumptions TypedLawReplay.finite_replay_substitution.
+Print Assumptions TypedLawReplay.finite_replay_pi.
+Print Assumptions TypedLawReplay.finite_replay_sigma.
+Print Assumptions TypedLawReplay.finite_replay_empty.
+Print Assumptions TypedLawReplay.finite_replay_guard.
+Print Assumptions TypedLawReplay.finite_replay_prefix.
+Print Assumptions TypedLawReplay.finite_replay_checked.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.
 Print Assumptions TypedLawReplay.second_sized.

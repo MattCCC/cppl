@@ -69,10 +69,6 @@ N scrutinee(const N& n, const Telescope& context) {
     return type;
 }
 
-bool ordinary_result(const N& t) {
-    return t.tag == "natural" || t.tag == "integer" || t.tag == "boolean" || t.tag == "data" || t.tag == "sized" ||
-           t.tag == "seq" || t.tag == "map" || t.tag == "set" || t.tag == "rigid" || t.tag == "fiber";
-}
 } // namespace
 
 void check_nominals(const SchemaNode& law) {
@@ -116,7 +112,7 @@ SchemaNode match_type(const SchemaNode& n, const Telescope& context) {
         if (!seen.insert(arm.slot).second)
             throw Invalid{"duplicate match arm"};
         auto branch = infer_type(arm.parts.back(), scope);
-        if (!ordinary_result(branch))
+        if (!ordinary(branch))
             throw Invalid{"match must return an ordinary value"};
         // Rechecking outside the field's scope rules out an escaping
         // predecessor even inside a dependent result type.

@@ -495,8 +495,62 @@ CPPL_TEST(typed_quantified_candidates_use_only_closed_applications_of_the_exact_
     CPPL_CHECK(!observe(fx, gx, fx));
 }
 
+CPPL_TEST(typed_finite_quantifiers_require_the_original_domain_and_a_checked_body) {
+    using cppl::artifact::encode_schema;
+    using cppl::artifact::reduce_schema;
+    using P = cppl::kernel::Proposition;
+    const N empty{"fin", 0, {N{"nat_lit"}}};
+    const N one{"fin", 0, {N{"nat_lit", 1}}};
+    const N call{"call", 0, {N{"ref", 1}}};
+    const auto reduce = [](const N& input, const N& domain, const N& body, bool universal) {
+        const N context{"context", 0, {N{"fn", 0, {input, N{"prop"}}}}};
+        const N quantified{universal ? "all" : "some", 0, {domain, body}};
+        return reduce_schema(encode_schema({"law", 0, {context, N{"given"}, quantified, N{"direct"}}}), {});
+    };
+    const auto all = reduce(empty, empty, call, true);
+    const auto none = reduce(empty, empty, call, false);
+    CPPL_CHECK(all && all->goal == P::implication(P::falsity(), P::falsity()));
+    CPPL_CHECK(none && none->goal == P::falsity());
+    const auto universal = reduce(one, one, call, true);
+    const auto existential = reduce(one, one, call, false);
+    CPPL_CHECK(universal && universal->goal != all->goal);
+    CPPL_CHECK(existential && existential->goal != none->goal);
+    CPPL_CHECK(!reduce(one, empty, call, true));
+    CPPL_CHECK(!reduce(empty, empty, N{"call", 0, {N{"ref", 2}}}, false));
+    CPPL_CHECK(!reduce(empty, empty, N{"ref", 1}, true));
+    CPPL_CHECK(!reduce(empty, N{"fin", 0, {N{"int_lit"}}}, N{"top"}, true));
+    CPPL_CHECK(!reduce(empty, N{"fin", 0, {N{"ref", 1}}}, N{"top"}, true));
+    CPPL_CHECK(!reduce(empty, N{"fin"}, N{"top"}, true));
+}
+
+CPPL_TEST(typed_finite_witness_preserves_the_strict_bound_and_shifts_outer_variables) {
+    namespace k = cppl::kernel;
+    using P = k::Proposition;
+    using T = k::Term;
+    const N upper{"ref", 0}, local{"ref", 1}, index{"value", 0, {local}};
+    const N bound{"fin", 0, {upper}};
+    const auto project = [&](const N& test) {
+        const N goal{"some", 0, {bound, test}};
+        const N context{"context", 0, {N{"natural"}}};
+        return cppl::artifact::reduce_schema(
+            cppl::artifact::encode_schema({"numeric", 0, {context, N{"given"}, goal, N{"direct"}}}), {});
+    };
+    const auto claim = project(N{"eq", 0, {index, upper}});
+    const auto z = k::kMathInteger;
+    const auto v = T::variable({0}), n = T::variable({1});
+    const auto nonnegative = k::predicate(T::primitive(k::PrimOp::LessEqual, z, {T::literal(z, 0), v}), true);
+    const auto below = k::predicate(T::primitive(k::PrimOp::Less, z, {v, n}), true);
+    const auto property = P::equality(k::Type{z}, v, n);
+    const auto body = P::conjunction(P::conjunction(nonnegative, below), property);
+    const auto goal = P::for_all(k::Type{z}, P::implication(nonnegative, P::exists(k::Type{z}, body)));
+    CPPL_CHECK(claim && claim->goal == goal);
+    CPPL_CHECK(!project(N{"eq", 0, {index, local}}));
+    CPPL_CHECK(!project(N{"lt", 0, {N{"value", 0, {upper}}, upper}}));
+    CPPL_CHECK(!project(N{"some", 0, {N{"natural"}, N{"eq", 0, {index, N{"ref", 2}}}}}));
+}
+
 // SCHEMA-031. Even a vacuous or unused nested domain must be admissible.
-CPPL_TEST(typed_restricted_domains_are_direct_schema_parameters_only) {
+CPPL_TEST(typed_finite_components_retain_the_bound_and_other_restrictions) {
     const N empty{"fin", 0, {N{"nat_lit"}}};
     const N one{"fin", 0, {N{"nat_lit", 1}}};
     const N nat{"natural"}, top{"top"};
@@ -508,7 +562,13 @@ CPPL_TEST(typed_restricted_domains_are_direct_schema_parameters_only) {
     CPPL_CHECK(!direct(N{"fin", 0, {N{"int_lit"}}}));
     CPPL_CHECK(!direct(N{"fin", 0, {N{"ref", 0}}}));
     CPPL_CHECK(!direct(N{"fin"}));
-    for (const auto& restricted : {empty, one, N{"subtype", 0, {nat, top}}, N{"sigma", 0, {nat, nat}}}) {
+    for (const auto& valid : {empty, one}) {
+        CPPL_CHECK(direct(N{"fn", 0, {valid, N{"prop"}}}));
+        CPPL_CHECK(direct(N{"fn", 0, {nat, valid}}));
+        CPPL_CHECK(direct(N{"pi", 0, {valid, nat}}));
+        CPPL_CHECK(direct(N{"sigma", 0, {nat, valid}}));
+    }
+    for (const auto& restricted : {N{"subtype", 0, {nat, top}}, N{"sigma", 0, {nat, nat}}}) {
         CPPL_CHECK(!direct(N{"fn", 0, {restricted, N{"prop"}}}));
         CPPL_CHECK(!direct(N{"fn", 0, {nat, restricted}}));
         CPPL_CHECK(!direct(N{"pi", 0, {restricted, nat}}));
@@ -519,6 +579,51 @@ CPPL_TEST(typed_restricted_domains_are_direct_schema_parameters_only) {
             CPPL_CHECK(!well_formed({"numeric", 0, {N{"context"}, N{"given"}, goal, N{"direct"}}}));
         }
     }
+}
+
+CPPL_TEST(typed_finite_replay_checks_the_guard_after_resealing_a_changed_statement) {
+    namespace k = cppl::kernel;
+    namespace a = cppl::artifact;
+    using P = k::Proposition;
+    using T = k::Term;
+    using E = k::ProofTerm;
+    const auto z = k::kMathInteger;
+    const auto v = T::variable({0});
+    const auto lower = k::predicate(T::primitive(k::PrimOp::LessEqual, z, {T::literal(z, 0), v}), true);
+    const auto upper = k::predicate(T::primitive(k::PrimOp::Less, z, {v, T::literal(z, 2)}), true);
+    const auto property = P::equality(k::Type{z}, v, v);
+    const auto body = P::conjunction(P::conjunction(lower, upper), property);
+    const auto check = [&](std::size_t n, int witness, const P& supplied) {
+        const N domain{"fin", 0, {N{"nat_lit", n}}};
+        const N index{"value", 0, {N{"ref", 0}}};
+        const N goal{"some", 0, {domain, N{"eq", 0, {index, index}}}};
+        const auto text = a::encode_schema({"numeric", 0, {N{"context"}, N{"given"}, goal, N{"direct"}}});
+        const auto claim = a::reduce_schema(text, {});
+        CPPL_CHECK(claim);
+        const auto pair = E::conjunction_introduction(E::reflexivity(), E::reflexivity());
+        const auto proof = E::existential_introduction(k::Type{z}, T::literal(z, witness), supplied,
+                                                       E::conjunction_introduction(pair, E::reflexivity()));
+        a::EvidenceDocument doc;
+        doc.kernel = k::kKernelVersion;
+        doc.core = k::kFormalCoreVersion;
+        doc.obligations.push_back({a::schema_id(text, claim->identity),
+                                   "law proposition",
+                                   "bounded",
+                                   {},
+                                   {},
+                                   P::exists(k::Type{z}, supplied),
+                                   {},
+                                   proof,
+                                   text});
+        return a::recheck(doc).passed();
+    };
+    CPPL_CHECK(check(2, 0, body));
+    CPPL_CHECK(check(2, 1, body));
+    CPPL_CHECK(!check(2, -1, body));
+    CPPL_CHECK(!check(2, 2, body));
+    CPPL_CHECK(!check(1, 1, body));
+    CPPL_CHECK(!check(0, 0, body));
+    CPPL_CHECK(!check(2, 2, P::conjunction(P::conjunction(lower, lower), property)));
 }
 
 CPPL_TEST(typed_natural_witness_preserves_the_explicit_bound_and_shifts_outer_variables) {

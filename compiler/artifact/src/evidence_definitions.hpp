@@ -11,6 +11,8 @@
 namespace cppl::artifact::detail {
 using Telescope = std::vector<SchemaNode>;
 
+bool ordinary(const SchemaNode& type);
+bool finite_bound(const SchemaNode& condition, const Telescope& context);
 void check_type(const SchemaNode& t, const Telescope& context, bool binder);
 SchemaNode infer_type(const SchemaNode& n, const Telescope& context);
 SchemaNode choice_type(const SchemaNode& choice, const Telescope& context);

@@ -1,4 +1,4 @@
-// SPEC: FORALL-001, EXISTS-001, SCHEMA-025, SCHEMA-026, SCHEMA-066.
+// SPEC: FORALL-001, EXISTS-001, SCHEMA-010, SCHEMA-025, SCHEMA-026, SCHEMA-066.
 // Only introduction on the right and elimination on the left may extend
 // the common telescope. Every other binder stays inside its own expression.
 #include "evidence_quantifiers.hpp"
@@ -14,6 +14,22 @@
 namespace cppl::artifact::detail {
 namespace {
 using N = SchemaNode;
+
+// The original body has already been checked under its binder. This
+// equivalence applies in both polarities without creating a witness.
+void reduce_empty(N& formula) {
+    if (formula.tag == "all" || formula.tag == "some") {
+        const auto& domain = formula.parts[0];
+        if (domain.tag == "fin" && domain.parts.front() == N{"nat_lit"}) {
+            formula = N{formula.tag == "all" ? "top" : "bottom"};
+            return;
+        }
+        reduce_empty(formula.parts[1]);
+    } else if (formula.tag == "and" || formula.tag == "or" || formula.tag == "imp" || formula.tag == "iff") {
+        for (auto& child : formula.parts)
+            reduce_empty(child);
+    }
+}
 
 struct Instances {
     const std::vector<N>& context;
@@ -106,7 +122,10 @@ void weaken(N& n, std::size_t before, std::size_t after) {
 }
 } // namespace
 
-void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal) {
+void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric) {
+    reduce_empty(goal);
+    for (auto& premise : premises)
+        reduce_empty(premise);
     std::vector<std::size_t> scopes(premises.size(), context.size());
     while (goal.tag == "all" || goal.tag == "imp") {
         if (goal.tag == "all") {
@@ -146,7 +165,10 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         for (const auto& premise : premises)
             instances.collect(premise);
     }
-    goal = instances.expand(goal, true);
+    // Keep the witness binder intact for reconstruction of the integer
+    // existential, including when outer binders were just introduced.
+    if (!(numeric && goal.tag == "some"))
+        goal = instances.expand(goal, true);
     for (auto& premise : premises)
         premise = instances.expand(premise, false);
 }

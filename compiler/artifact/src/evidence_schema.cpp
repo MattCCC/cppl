@@ -33,6 +33,7 @@ using detail::Invalid;
 using detail::kDepth;
 using detail::kNodes;
 using detail::kSlots;
+using detail::ordinary;
 using detail::Witnesses;
 
 void require(bool ok, const char* message = "invalid typed Law certificate") {
@@ -74,10 +75,6 @@ N field_type(const N& t, const N& carrier) {
 
 bool scalar(const N& t) {
     return shape(t, "integer", 0) || shape(t, "natural", 0) || shape(t, "boolean", 0);
-}
-bool ordinary(const N& t) {
-    return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
-           t.tag == "sized" || t.tag == "data";
 }
 
 void charge_domain(const N& n, std::size_t& remaining, std::size_t depth) {
@@ -171,7 +168,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         const auto& carrier = t.parts[1];
         type(carrier, context, false);
         require((carrier.tag == "rigid" && shape(context[carrier.slot], "sort", 0)) || carrier.tag == "natural" ||
-                    carrier.tag == "integer" || carrier.tag == "boolean",
+                    carrier.tag == "integer" || carrier.tag == "boolean" || carrier.tag == "fin",
                 "expected a level-zero structure carrier");
         std::set<std::string> fields;
         for (std::size_t i = 2; i < t.parts.size(); ++i) {
@@ -211,7 +208,6 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         return;
     }
     if (shape(t, "fin", 1)) {
-        require(binder, "finite index requires a direct schema parameter");
         require(infer(t.parts.front(), context).tag == "natural", "expected natural finite bound");
         return;
     }
@@ -401,7 +397,7 @@ void proposition(const N& p, std::vector<N>& context) {
         const auto& left = infer(p.parts[0], context);
         require(left == infer(p.parts[1], context), "equality operands have different types");
         require(left.tag != "fn" && left.tag != "prop", "function or proposition comparison");
-        require(ordinary(left), "compare projected values only");
+        require(ordinary(left) && left.tag != "fin", "compare projected values only");
         return;
     }
     require((p.tag == "ref" || p.tag == "call" || p.tag == "invoke") && infer(p, context).tag == "prop",
@@ -805,6 +801,8 @@ struct Reduction {
                 return formula(*facts, false);
         if (n.tag == "eq" || n.tag == "heq")
             return equality(n.parts[0], n.parts[1], positive);
+        if (positive && detail::finite_bound(n, context))
+            return truth();
         if (n.tag == "lt" && shape(n.parts[1], "nat_lit", 0))
             return P::falsity();
         if (n.tag == "iff") {
@@ -950,8 +948,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         const bool split = detail::split_requested(edge, numeric);
         auto body = split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
         auto hypotheses = given.parts;
-        if (!(numeric && shape(body, "some", 2) && body.parts.front().tag == "natural"))
-            detail::quantify(context, hypotheses, body);
+        detail::quantify(context, hypotheses, body, numeric);
         if (split)
             detail::constructor_cases(context, hypotheses, body);
         for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)
