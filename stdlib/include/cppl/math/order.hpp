@@ -49,6 +49,10 @@ law math_Nat_dist_tri_left(@N n, @N m)
 law math_Nat_dist_zero_left(@N n)
     proves ((((0 < n) ? (n - 0) : (0 - n)) == n));
 
+law math_Nat_emod_pos_of_not_dvd(@N a, @N b)
+    expects ((!((a == 0) ? (b == 0) : ((b % a) == 0))))
+    proves ((0 < ((a == 0) ? b : (b % a))));
+
 law math_Nat_eq_of_dist_eq_zero(@N n, @N m)
     expects ((((n < m) ? (m - n) : (n - m)) == 0))
     proves ((n == m));
@@ -166,6 +170,9 @@ law math_Z_abs_eq_cases(@Z n, @Z m)
 law math_Z_abs_eq_iff(@Z n)
     proves ((((((n < 0) ? (0 - n) : n) == n) -> (0 <= n)) && ((0 <= n) -> (((n < 0) ? (0 - n) : n) == n))));
 
+law math_Z_abs_eq_or_opp(@Z n)
+    proves (((((n < 0) ? (0 - n) : n) == n) || (((n < 0) ? (0 - n) : n) == (0 - n))));
+
 law math_Z_abs_idemp(@Z n)
     proves ((((((n < 0) ? (0 - n) : n) < 0) ? (0 - ((n < 0) ? (0 - n) : n)) : ((n < 0) ? (0 - n) : n)) == ((n < 0) ? (0 - n) : n)));
 
@@ -192,6 +199,9 @@ law math_Z_abs_nonneg(@Z n)
 
 law math_Z_abs_opp(@Z n)
     proves (((((0 - n) < 0) ? (0 - (0 - n)) : (0 - n)) == ((n < 0) ? (0 - n) : n)));
+
+law math_Z_abs_or_opp_abs(@Z n)
+    proves (((n == ((n < 0) ? (0 - n) : n)) || (n == (0 - ((n < 0) ? (0 - n) : n)))));
 
 law math_Z_abs_pos(@Z n)
     proves ((((0 < ((n < 0) ? (0 - n) : n)) -> (!(n == 0))) && ((!(n == 0)) -> (0 < ((n < 0) ? (0 - n) : n)))));
@@ -223,6 +233,10 @@ law math_Z_add_min_distr_r(@Z n, @Z m, @Z p)
 
 law math_Z_even_sign_iff(@Z z)
     proves (((((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) == 0) -> (z == 0)) && ((z == 0) -> ((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) == 0))));
+
+law math_Z_lt_mul_tdiv_self_add(@Z x, @Z k)
+    expects ((0 < k))
+    proves ((x < ((k * ((k == 0) ? @Z(0) : (x / k))) + k)));
 
 law math_Z_lt_tmod_of_pos(@Z a, @Z b)
     expects ((0 < b))
@@ -338,6 +352,10 @@ law math_Z_mul_min_distr_nonpos_r(@Z n, @Z m, @Z p)
 law math_Z_mul_tdiv_add_tmod(@Z a, @Z b)
     proves ((((b * ((b == 0) ? @Z(0) : (a / b))) + ((b == 0) ? a : (a % b))) == a));
 
+law math_Z_mul_tdiv_cancel_of_dvd(@Z a, @Z b)
+    expects (((b == 0) ? (a == 0) : ((a % b) == 0)))
+    proves (((b * ((b == 0) ? @Z(0) : (a / b))) == a));
+
 law math_Z_mul_tdiv_cancel_of_tmod_eq_zero(@Z a, @Z b)
     expects ((((b == 0) ? a : (a % b)) == 0))
     proves (((b * ((b == 0) ? @Z(0) : (a / b))) == a));
@@ -430,3 +448,6 @@ law math_Z_tmod_lt_of_pos(@Z a, @Z b)
 law math_Z_tmod_nonneg(@Z a, @Z b)
     expects ((0 <= a))
     proves ((0 <= ((b == 0) ? a : (a % b))));
+
+law math_Z_two_not_dvd_two_mul_add_one(@Z n)
+    proves ((!((2 == 0) ? (((2 * n) + 1) == 0) : ((((2 * n) + 1) % 2) == 0))));

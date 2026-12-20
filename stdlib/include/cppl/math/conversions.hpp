@@ -120,6 +120,10 @@ law math_Z_natAbs_coe_sub_coe_le_of_le(@N a, @N b, @N n)
     expects ((a <= n) && (b <= n))
     proves ((@N(((@Z(a) - @Z(b)) < 0) ? (0 - (@Z(a) - @Z(b))) : (@Z(a) - @Z(b))) <= n));
 
+law math_Z_natAbs_coe_sub_coe_lt_of_lt(@N a, @N b, @N n)
+    expects ((a < n) && (b < n))
+    proves ((@N(((@Z(a) - @Z(b)) < 0) ? (0 - (@Z(a) - @Z(b))) : (@Z(a) - @Z(b))) < n));
+
 law math_Z_natAbs_eq(@Z a)
     proves (((a == @Z(@N((a < 0) ? (0 - a) : a))) || (a == (0 - @Z(@N((a < 0) ? (0 - a) : a))))));
 
@@ -134,6 +138,10 @@ law math_Z_natAbs_eq_zero(@Z a)
 
 law math_Z_natAbs_even(@Z n)
     proves (((((@N((n < 0) ? (0 - n) : n) % 2) == 0) -> ((n % 2) == 0)) && (((n % 2) == 0) -> ((@N((n < 0) ? (0 - n) : n) % 2) == 0))));
+
+law math_Z_natAbs_inj_of_nonneg_of_nonpos(@Z a, @Z b)
+    expects ((0 <= a) && (b <= 0))
+    proves ((((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) -> (a == (0 - b))) && ((a == (0 - b)) -> (@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)))));
 
 law math_Z_natAbs_lt_natAbs_of_nonneg_of_lt(@Z a, @Z b)
     expects ((0 <= a) && (a < b))

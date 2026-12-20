@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run from a compiled, pinned Mathlib checkout. Output is a separate D1 stream.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+scratch=$(cd "${1:?scratch directory}" && pwd)
+run=$(mktemp -d "$scratch/specialize.XXXXXXXX")
+[[ $(git rev-parse HEAD) == f897ebcf72cd16f89ab4577d0c826cd14afaafc7 ]]
+git diff --quiet HEAD -- Mathlib Mathlib.lean lean-toolchain lake-manifest.json
+[[ $(lean --githash) == 797c613eb9b6d4ec95db23e3e00af9ac6657f24b ]]
+cp "$here/Extract.lean" "$here/Specialize.lean" "$run/"
+lean -R "$run" -o "$run/Extract.olean" "$run/Extract.lean"
+export LEAN_PATH="$run:$(lake env printenv LEAN_PATH)"
+CPPL_OUTPUT="$run/records" lean -R "$run" "$run/Specialize.lean" >&2
+cat "$run/records"

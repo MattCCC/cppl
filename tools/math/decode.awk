@@ -75,6 +75,17 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     z=domain=="c:Int"
     boolean=domain=="c:Bool"
     if (!z && !boolean && domain!="c:Nat") return reject("instance")
+    if (!boolean && arity==4 && f=="c:Dvd.dvd@[0]") {
+        take(domain); take(z?"c:Int.instDvd":"c:Nat.instDvd")
+        return "dvd"
+    }
+    if (!boolean && arity==6 && f=="c:HPow.hPow@[0%2C%200%2C%200]") {
+        take(domain); take("c:Nat"); take(domain)
+        take("a:3"); take("c:instHPow@[0%2C%200]"); take(domain); take("c:Nat")
+        take("a:2"); take("c:Monoid.toNatPow@[0]"); take(domain)
+        take(z?"c:Int.instMonoid":"c:Nat.instMonoid")
+        return "power"
+    }
     if (arity==4 && (f=="c:Min.min@[0]" || f=="c:Max.max@[0]")) {
         cls=substr(f,3,3)
         take(domain)
@@ -221,10 +232,19 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     else if (!lean && sub(/^Stdlib\.ZArith\.Znat\./,"",id)) {
         if (id!~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) {print $2,$3,"namespace" > rejected; next}
     }
+    else if (lean && id~/^Generic(Int|Nat)\./) {
+        origin=id
+        sub(/^[^.]+\./,"",origin)
+        if ($7!=origin || $5!~ /^[phs]:[^ ]+ c:(Nat|Int) / ||
+            (id~/^GenericNat\./)!=($5~/^[phs]:[^ ]+ c:Nat /)) {
+            print $2,$3,"specialization" > rejected
+            next
+        }
+    }
     else if (lean && id~/^(Nat|Int|Bool)\./) sub(/^Int\./,"Z.",id)
     else { print $2,$3,"namespace" > rejected; next }
     error=""
-    if (length($5)>8192 || id!~/^(Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
+    if (length($5)>8192 || id!~/^(GenericNat|GenericInt|Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
         error="signature"
     if (!error) {
         total=split($5,tokens," ")

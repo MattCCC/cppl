@@ -1,0 +1,197 @@
+# Additional Lean and Mathlib notices
+
+These modules contribute declarations to the C++L headers. The versions,
+licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
+
+### Init.Data.Nat.Dvd
+
+> Copyright (c) 2016 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
+
+### Mathlib.Algebra.Group.Basic
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Simon Hudon, Mario Carneiro
+
+### Mathlib.Algebra.Group.Defs
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Simon Hudon, Mario Carneiro
+
+### Mathlib.Algebra.GroupWithZero.Defs
+
+> Copyright (c) 2020 Johan Commelin. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johan Commelin
+
+### Mathlib.Algebra.Order.Group.Abs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Group.Defs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Group.Lattice
+
+> Copyright (c) 2021 Christopher Hoskin. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Christopher Hoskin, Yaël Dillies
+
+### Mathlib.Algebra.Order.Group.MinMax
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Group.OrderIso
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Group.Unbundled.Abs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Group.Unbundled.Basic
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Monoid.Canonical.Defs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl, Yuyang Zhao
+
+### Mathlib.Algebra.Order.Monoid.Defs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl, Yuyang Zhao
+
+### Mathlib.Algebra.Order.Monoid.Unbundled.Basic
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl, Damiano Testa,
+> Yuyang Zhao
+
+### Mathlib.Algebra.Order.Monoid.Unbundled.MinMax
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Johannes Hölzl
+
+### Mathlib.Algebra.Order.Ring.Abs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro
+
+### Mathlib.Algebra.Order.Ring.Basic
+
+> Copyright (c) 2015 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Robert Y. Lewis
+
+### Mathlib.Algebra.Order.Ring.Defs
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Yaël Dillies, Yuyang Zhao
+
+### Mathlib.Algebra.Order.Ring.Unbundled.Basic
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro, Yaël Dillies
+
+### Mathlib.Algebra.Order.Sub.Basic
+
+> Copyright (c) 2021 Floris van Doorn. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Floris van Doorn
+
+### Mathlib.Algebra.Order.Sub.Defs
+
+> Copyright (c) 2021 Floris van Doorn. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Floris van Doorn
+
+### Mathlib.Algebra.Order.Sub.Unbundled.Basic
+
+> Copyright (c) 2021 Floris van Doorn. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Floris van Doorn
+
+### Mathlib.Algebra.Order.Sub.Unbundled.Hom
+
+> Copyright (c) 2021 Floris van Doorn. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Floris van Doorn
+
+### Mathlib.Algebra.Ring.CharZero
+
+> Copyright (c) 2014 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Algebra.Ring.Commute
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Yury Kudryashov, Neil Strickland
+
+### Mathlib.Algebra.Ring.Defs
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Yury Kudryashov, Neil Strickland
+
+### Mathlib.Algebra.Ring.Identities
+
+> Copyright (c) 2020 Bryan Gin-ge Chen. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Bryan Gin-ge Chen, Kevin Lacker
+
+### Mathlib.Order.Basic
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Mario Carneiro
+
+### Mathlib.Order.Defs.LinearOrder
+
+> Copyright (c) 2016 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+
+### Mathlib.Order.Lattice
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl
+
+### Mathlib.Order.MinMax
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Order.ModularLattice
+
+> Copyright (c) 2020 Aaron Anderson. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Aaron Anderson, Yaël Dillies

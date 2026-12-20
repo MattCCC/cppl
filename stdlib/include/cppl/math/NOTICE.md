@@ -25,6 +25,9 @@ See the [CeCILL-B license](third_party/CeCILL-B.txt).
 The [Lean 4.24.0](https://github.com/leanprover/lean4/tree/797c613eb9b6d4ec95db23e3e00af9ac6657f24b)
 and [Mathlib v4.24.0](https://github.com/leanprover-community/mathlib4/tree/f897ebcf72cd16f89ab4577d0c826cd14afaafc7)
 selections are under the [Apache License 2.0](third_party/Apache-2.0.txt).
+See [additional module notices](LEAN-NOTICES.md) for the specialized
+algebra and order laws and natural divisibility. GenericInt and GenericNat
+identify applications of generic upstream declarations to concrete types.
 The following notices cover the selected modules. All rights reserved.
 
 * Init.Data.Nat.Basic is copyright (c) 2014 Microsoft Corporation.
