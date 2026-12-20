@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRoundingPrimitives.
+Print Assumptions NativeKernelRoundingPrimitives.add_with_rounding_spec.
+Print Assumptions NativeKernelRoundingPrimitives.sub_with_rounding_spec.
+Print Assumptions NativeKernelRoundingPrimitives.mul_with_rounding_spec.
+Print Assumptions NativeKernelRoundingPrimitives.div_with_rounding_spec.
+Print Assumptions NativeKernelRoundingPrimitives.cast_with_rounding_spec.
+Print Assumptions NativeKernelRoundingPrimitives.int_with_rounding_spec.
