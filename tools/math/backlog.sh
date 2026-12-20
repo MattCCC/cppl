@@ -20,12 +20,12 @@ install_snapshot() {
     [[ $(gzip -dc "$staging" | sha256sum | cut -d' ' -f1) == "$path" ]] || fail 'snapshot mismatch'
     mv "$staging" "$cache/$path.ir.gz"
 }
-# The historical discovery predates both schema releases. Check both
-# additions against their release receipts before reconstructing its
+# The historical discovery predates the schema and recovery releases.
+# Check additions against their release receipts before reconstructing its
 # exact original library. A later selection must not erase a refusal.
 discovery_library() {
     local manifest
-    for manifest in release typed-release; do
+    for manifest in release typed-release recovered; do
         {
             awk -F '\t' 'NR==FNR{if(seen[$1]++)exit 2;next}
                 $3 in seen {print;delete seen[$3]} END{if(length(seen))exit 2}' \
@@ -33,8 +33,9 @@ discovery_library() {
             cat "$here/ports/$manifest.tsv"
         } | sha256sum | cmp - "$here/ports/$manifest.sha256"
     done
-    awk -F '\t' 'FILENAME!=ARGV[3]{if(added[$1]++)exit 2;next}
-        !($3 in added)' "$here/ports/release.tsv" "$here/ports/typed-release.tsv" "$here/library.ir"
+    awk -F '\t' 'FILENAME!=ARGV[4]{if(added[$1]++)exit 2;next}
+        !($3 in added)' "$here/ports/release.tsv" "$here/ports/typed-release.tsv" \
+        "$here/ports/recovered.tsv" "$here/library.ir"
 }
 verify() {
     (cd "$db" && awk '$2!="../library.ir"' inputs.sha256 | sha256sum --quiet -c -)
@@ -71,6 +72,19 @@ materialize_selection() {
     bash "$here/propose.sh"
 }
 case ${1:-summary} in
+    recovery)
+        bash "$db/check-recovery.sh"
+        if [[ $# == 1 ]]; then
+            cat "$db/recovery/counts.tsv"
+            exit 0
+        fi
+        [[ $# == 4 && $3 =~ ^[1-9][0-9]{0,4}$ && $4 =~ ^(0|[1-9][0-9]{0,6})$ ]] ||
+            fail 'recovery [RESULT LIMIT OFFSET]'
+        gzip -dc "$db/recovery/outcomes.tsv.gz" |
+            awk -F '\t' -v reason="$2" -v limit="$3" -v offset="$4" '
+                $7==reason && ++n>offset && n<=offset+limit{print $1 FS $3 FS $4}
+                END{if(n<=offset)exit 2}'
+        ;;
     proof-input)
         [[ $# == 2 ]] || fail 'proof-input NEW_DIRECTORY'
         verify
@@ -141,6 +155,7 @@ case ${1:-summary} in
         ;;
     verify)
         verify
+        bash "$db/check-recovery.sh"
         bash "$here/handoff.sh" coverage > /dev/null
         gzip -dc "$db/records.tsv.gz" "$db/deferred.tsv.gz" |
             awk -F '\t' 'NF!=6 || seen[$3,$4]++ {exit 2} {print $1 "\t" $2}' |

@@ -13,6 +13,9 @@ law math_GenericInt_abs_add_eq_add_abs_iff(@Z a, @Z b)
 law math_GenericInt_abs_add_three(@Z a, @Z b, @Z c)
     proves ((((((a + b) + c) < 0) ? (0 - ((a + b) + c)) : ((a + b) + c)) <= ((((a < 0) ? (0 - a) : a) + ((b < 0) ? (0 - b) : b)) + ((c < 0) ? (0 - c) : c))));
 
+law math_GenericInt_abs_dvd_self(@Z a)
+    proves (((((a < 0) ? (0 - a) : a) == 0) ? (a == 0) : ((a % ((a < 0) ? (0 - a) : a)) == 0)));
+
 law math_GenericInt_abs_eq(@Z a, @Z b)
     expects ((0 <= b))
     proves ((((((a < 0) ? (0 - a) : a) == b) -> ((a == b) || (a == (0 - b)))) && (((a == b) || (a == (0 - b))) -> (((a < 0) ? (0 - a) : a) == b))));
@@ -122,8 +125,14 @@ law math_GenericInt_abs_sub_pos(@Z a, @Z b)
 law math_GenericInt_abs_sub_sq(@Z a, @Z b)
     proves ((((((a - b) < 0) ? (0 - (a - b)) : (a - b)) * (((a - b) < 0) ? (0 - (a - b)) : (a - b))) == (((a * a) + (b * b)) - (((@Z(1) + 1) * a) * b))));
 
+law math_GenericInt_abs_sub_sup_add_abs_sub_inf(@Z a, @Z b, @Z c)
+    proves ((((((((a >= c) ? a : c) - ((b >= c) ? b : c)) < 0) ? (0 - (((a >= c) ? a : c) - ((b >= c) ? b : c))) : (((a >= c) ? a : c) - ((b >= c) ? b : c))) + (((((a <= c) ? a : c) - ((b <= c) ? b : c)) < 0) ? (0 - (((a <= c) ? a : c) - ((b <= c) ? b : c))) : (((a <= c) ? a : c) - ((b <= c) ? b : c)))) == (((a - b) < 0) ? (0 - (a - b)) : (a - b))));
+
 law math_GenericInt_add_abs_nonneg(@Z a)
     proves ((0 <= (a + ((a < 0) ? (0 - a) : a))));
+
+law math_GenericInt_dvd_sub_comm(@Z a, @Z b, @Z c)
+    proves (((((a == 0) ? ((b - c) == 0) : (((b - c) % a) == 0)) -> ((a == 0) ? ((c - b) == 0) : (((c - b) % a) == 0))) && (((a == 0) ? ((c - b) == 0) : (((c - b) % a) == 0)) -> ((a == 0) ? ((b - c) == 0) : (((b - c) % a) == 0)))));
 
 law math_GenericInt_eq_max(@Z a, @Z b, @Z c)
     expects ((a <= c) && (b <= c) && (forall (@Z witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (c <= witness1))) }))
@@ -153,13 +162,32 @@ law math_GenericInt_eq_or_eq_neg_of_abs_eq(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) == b))
     proves (((a == b) || (a == (0 - b))));
 
+law math_GenericInt_ext_EuclideanDomain_dmod_ueq_uzero(@Z a, @Z b)
+    proves ((((((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b))) == 0) -> ((b == 0) ? (a == 0) : ((a % b) == 0))) && (((b == 0) ? (a == 0) : ((a % b) == 0)) -> (((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b))) == 0))));
+
 law math_GenericInt_ext_EuclideanDomain_dmul_udiv_ucancel_p(@Z a, @Z b)
     expects ((!(b == 0)) && ((b == 0) ? (a == 0) : ((a % b) == 0)))
     proves (((b * ((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b)))) == a));
 
+law math_GenericInt_ext_Irreducible_dne_uone(@Z p)
+    expects (((2 <= @N((p < 0) ? (0 - p) : p)) && (forall (@N factor) { ((@N((p < 0) ? (0 - p) : p) <= (factor + 2)) || ((@N((p < 0) ? (0 - p) : p) % (factor + 2)) != 0)) })))
+    proves ((!(p == 1)));
+
+law math_GenericInt_ext_Irreducible_dne_uzero(@Z p)
+    expects (((2 <= @N((p < 0) ? (0 - p) : p)) && (forall (@N factor) { ((@N((p < 0) ? (0 - p) : p) <= (factor + 2)) || ((@N((p < 0) ? (0 - p) : p) % (factor + 2)) != 0)) })))
+    proves ((!(p == 0)));
+
+law math_GenericInt_ext_Irreducible_dnot_uisUnit(@Z p)
+    expects (((2 <= @N((p < 0) ? (0 - p) : p)) && (forall (@N factor) { ((@N((p < 0) ? (0 - p) : p) <= (factor + 2)) || ((@N((p < 0) ? (0 - p) : p) % (factor + 2)) != 0)) })))
+    proves ((!((p == 1) || (p == (0 - @Z(1))))));
+
 law math_GenericInt_ext_IsUnit_ddvd(@Z a, @Z u)
     expects (((u == 1) || (u == (0 - @Z(1)))))
     proves (((u == 0) ? (a == 0) : ((a % u) == 0)));
+
+law math_GenericInt_ext_IsUnit_disRelPrime_uleft(@Z x, @Z y)
+    expects (((x == 1) || (x == (0 - @Z(1)))))
+    proves ((forall (@N factor) { (((@N((x < 0) ? (0 - x) : x) % (factor + 2)) != 0) || ((@N((y < 0) ? (0 - y) : y) % (factor + 2)) != 0)) }));
 
 law math_GenericInt_ext_IsUnit_dmul_ueq_uleft(@Z a, @Z b)
     expects (((a == 1) || (a == (0 - @Z(1)))))
@@ -206,6 +234,9 @@ law math_GenericInt_inf_eq_sup(@Z a, @Z b)
 
 law math_GenericInt_inf_inf_distrib_left(@Z a, @Z b, @Z c)
     proves ((((a <= ((b <= c) ? b : c)) ? a : ((b <= c) ? b : c)) == ((((a <= b) ? a : b) <= ((a <= c) ? a : c)) ? ((a <= b) ? a : b) : ((a <= c) ? a : c))));
+
+law math_GenericInt_inf_inf_inf_comm(@Z a, @Z b, @Z c, @Z d)
+    proves ((((((a <= b) ? a : b) <= ((c <= d) ? c : d)) ? ((a <= b) ? a : b) : ((c <= d) ? c : d)) == ((((a <= c) ? a : c) <= ((b <= d) ? b : d)) ? ((a <= c) ? a : c) : ((b <= d) ? b : d))));
 
 law math_GenericInt_inf_le_of_left_le(@Z a, @Z b, @Z c)
     expects ((a <= c))
@@ -311,6 +342,10 @@ law math_GenericInt_max_max_max_comm(@Z a, @Z b, @Z c, @Z d)
 law math_GenericInt_max_mul_min(@Z a, @Z b)
     proves (((((a >= b) ? a : b) * ((a <= b) ? a : b)) == (a * b)));
 
+law math_GenericInt_max_mul_mul_le_max_mul_max(@Z a, @Z d, @Z b, @Z c)
+    expects ((0 <= a) && (0 <= d))
+    proves (((((a * b) >= (d * c)) ? (a * b) : (d * c)) <= (((a >= c) ? a : c) * ((d >= b) ? d : b))));
+
 law math_GenericInt_max_neg_zero(@Z a)
     proves (((((0 - a) >= @Z(0)) ? (0 - a) : @Z(0)) == ((0 - a) + ((a >= @Z(0)) ? a : @Z(0)))));
 
@@ -415,6 +450,30 @@ law math_GenericInt_rewrite_AddCommGroup_dModEq_dadd_uleft_ucancel_p(@Z p, @Z a,
     expects (((p == 0) ? (((c + b) - (c + a)) == 0) : ((((c + b) - (c + a)) % p) == 0)))
     proves (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)));
 
+law math_GenericInt_rewrite_AddCommGroup_dModEq_dneg(@Z p, @Z a, @Z b)
+    expects (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)))
+    proves (((p == 0) ? (((0 - b) - (0 - a)) == 0) : ((((0 - b) - (0 - a)) % p) == 0)));
+
+law math_GenericInt_rewrite_AddCommGroup_dModEq_dneg_p(@Z p, @Z a, @Z b)
+    expects (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)))
+    proves ((((0 - p) == 0) ? ((b - a) == 0) : (((b - a) % (0 - p)) == 0)));
+
+law math_GenericInt_rewrite_AddCommGroup_dModEq_dof_uneg(@Z p, @Z a, @Z b)
+    expects (((p == 0) ? (((0 - b) - (0 - a)) == 0) : ((((0 - b) - (0 - a)) % p) == 0)))
+    proves (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)));
+
+law math_GenericInt_rewrite_AddCommGroup_dModEq_dof_uneg_p(@Z p, @Z a, @Z b)
+    expects ((((0 - p) == 0) ? ((b - a) == 0) : (((b - a) % (0 - p)) == 0)))
+    proves (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)));
+
+law math_GenericInt_rewrite_AddCommGroup_dModEq_dsub_uleft(@Z p, @Z a, @Z b, @Z c)
+    expects (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)))
+    proves (((p == 0) ? (((c - b) - (c - a)) == 0) : ((((c - b) - (c - a)) % p) == 0)));
+
+law math_GenericInt_rewrite_AddCommGroup_dModEq_dsub_uleft_ucancel_p(@Z p, @Z a, @Z b, @Z c)
+    expects (((p == 0) ? (((c - b) - (c - a)) == 0) : ((((c - b) - (c - a)) % p) == 0)))
+    proves (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)));
+
 law math_GenericInt_rewrite_AddCommGroup_dModEq_dsub_uright(@Z p, @Z a, @Z b, @Z c)
     expects (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)))
     proves (((p == 0) ? (((b - c) - (a - c)) == 0) : ((((b - c) - (a - c)) % p) == 0)));
@@ -423,11 +482,21 @@ law math_GenericInt_rewrite_AddCommGroup_dModEq_dsub_uright_ucancel_p(@Z p, @Z a
     expects (((p == 0) ? (((b - c) - (a - c)) == 0) : ((((b - c) - (a - c)) % p) == 0)))
     proves (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)));
 
+law math_GenericInt_rewrite_AddCommGroup_dmodEq_uneg(@Z p, @Z a, @Z b)
+    proves ((((((0 - p) == 0) ? ((b - a) == 0) : (((b - a) % (0 - p)) == 0)) -> ((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0))) && (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)) -> (((0 - p) == 0) ? ((b - a) == 0) : (((b - a) % (0 - p)) == 0)))));
+
 law math_GenericInt_rewrite_AddCommGroup_dmodEq_usub_uiff_uadd_umodEq(@Z p, @Z a, @Z b, @Z c)
     proves (((((p == 0) ? (((b - c) - a) == 0) : ((((b - c) - a) % p) == 0)) -> ((p == 0) ? ((b - (a + c)) == 0) : (((b - (a + c)) % p) == 0))) && (((p == 0) ? ((b - (a + c)) == 0) : (((b - (a + c)) % p) == 0)) -> ((p == 0) ? (((b - c) - a) == 0) : ((((b - c) - a) % p) == 0)))));
 
+law math_GenericInt_rewrite_AddCommGroup_dneg_umodEq_uneg(@Z p, @Z a, @Z b)
+    proves (((((p == 0) ? (((0 - b) - (0 - a)) == 0) : ((((0 - b) - (0 - a)) % p) == 0)) -> ((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0))) && (((p == 0) ? ((b - a) == 0) : (((b - a) % p) == 0)) -> ((p == 0) ? (((0 - b) - (0 - a)) == 0) : ((((0 - b) - (0 - a)) % p) == 0)))));
+
 law math_GenericInt_rewrite_AddCommGroup_dsub_umodEq_uiff_umodEq_uadd(@Z p, @Z a, @Z b, @Z c)
     proves (((((p == 0) ? ((c - (a - b)) == 0) : (((c - (a - b)) % p) == 0)) -> ((p == 0) ? (((c + b) - a) == 0) : ((((c + b) - a) % p) == 0))) && (((p == 0) ? (((c + b) - a) == 0) : ((((c + b) - a) % p) == 0)) -> ((p == 0) ? ((c - (a - b)) == 0) : (((c - (a - b)) % p) == 0)))));
+
+law math_GenericInt_rewrite_Associated_disUnit(@Z a, @Z b)
+    expects ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) && ((a == 1) || (a == (0 - @Z(1)))))
+    proves (((b == 1) || (b == (0 - @Z(1)))));
 
 law math_GenericInt_rewrite_Associated_disUnit_uiff(@Z a, @Z b)
     expects ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)))
@@ -435,6 +504,10 @@ law math_GenericInt_rewrite_Associated_disUnit_uiff(@Z a, @Z b)
 
 law math_GenericInt_rewrite_Associated_dneg_uleft_uiff(@Z a, @Z b)
     proves ((((@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == @N((b < 0) ? (0 - b) : b)) -> (@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b))) && ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) -> (@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == @N((b < 0) ? (0 - b) : b)))));
+
+law math_GenericInt_rewrite_Associated_dneg_uneg(@Z a, @Z b)
+    expects ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)))
+    proves ((@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == @N(((0 - b) < 0) ? (0 - (0 - b)) : (0 - b))));
 
 law math_GenericInt_rewrite_Associated_dtrans(@Z x, @Z y, @Z z)
     expects ((@N((x < 0) ? (0 - x) : x) == @N((y < 0) ? (0 - y) : y)) && (@N((y < 0) ? (0 - y) : y) == @N((z < 0) ? (0 - z) : z)))
@@ -530,6 +603,10 @@ law math_GenericInt_sup_lt_sup_of_lt_of_inf_le_inf(@Z x, @Z y, @Z z)
 law math_GenericInt_sup_sup_distrib_left(@Z a, @Z b, @Z c)
     proves ((((a >= ((b >= c) ? b : c)) ? a : ((b >= c) ? b : c)) == ((((a >= b) ? a : b) >= ((a >= c) ? a : c)) ? ((a >= b) ? a : b) : ((a >= c) ? a : c))));
 
+law math_GenericInt_unfold_Int_dnneg_umul_uadd_usq_uof_uabs_ule_uone(@Z x, @Z n)
+    expects ((((x < 0) ? (0 - x) : x) <= 1))
+    proves ((0 <= ((n * x) + (n * n))));
+
 law math_GenericInt_unfold_Lean_dGrind_dOrderedAdd_dzsmul_ult_uzsmul_uiff(@Z k, @Z a, @Z b)
     expects ((a < b))
     proves ((((!((k * a) < (k * b))) || (0 < k)) ? ((!(0 < k)) || ((k * a) < (k * b))) : false));
@@ -576,6 +653,10 @@ law math_GenericInt_unfold_min_ule_uof_uadd_ule_utwo_unsmul(@Z a, @Z b, @Z c)
 law math_GenericInt_unfold_min_ult_uof_uadd_ult_utwo_unsmul(@Z a, @Z b, @Z c)
     expects (((a + b) < (@Z(2) * c)))
     proves ((((a <= b) ? a : b) < c));
+
+law math_GenericInt_unfold_nsmul_ueq_umod_unsmul(@Z a, @N n, @N m)
+    expects (((@Z(n) * a) == 0))
+    proves (((@Z(m) * a) == (@Z(((n == 0) ? m : (m % n))) * a)));
 
 law math_GenericInt_unfold_nsmul_ule_unsmul_uiff_uleft(@Z a, @N m, @N n)
     expects ((0 < a))

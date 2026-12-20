@@ -48,6 +48,13 @@ translated the types and premises into ASCII declarations and proved
 the resulting statements in C++L. See the [typed module notices](third_party/Lean-typed-notices.txt)
 and the source links in `tools/math/ports/typed-release.tsv`.
 
+The [recovery manifest](../../../../tools/math/ports/recovered.tsv)
+identifies another 125 Stdlib, seven Mathematical Components and 660
+Lean declarations translated by C++L contributors. The Lean selection
+includes 348 Mathlib records, 310 Lean Init records, one Lean Std record
+and one Batteries record. See the [original module notices](third_party/Lean-recovery-notices.txt).
+The revisions and licenses above also apply to this selection.
+
 See [additional module notices](LEAN-NOTICES.md) for algebra, order,
 natural divisibility, finite sets, lists, maps, multisets, fixed-length vectors,
 indices, bit vectors and intervals. GenericInt, GenericNat, GenericBool, GenericSet and IntervalInt

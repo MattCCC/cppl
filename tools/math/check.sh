@@ -21,6 +21,7 @@ fail() { echo "$*" >&2; exit 1; }
 
 bash "$here/ports/check-admission.sh"
 bash "$here/render.sh" "$here/library.ir" "$run"
+bash "$here/ports/check-recovery.sh" "$run"
 bash "$here/families/check.sh"
 bash "$here/word-tests/check.sh"
 cut -f1 translated | sort > selected.ids

@@ -57,7 +57,7 @@ if (( $# != 4 )); then
     ' "$work/release.tsv" > "$work/candidates"
     for form in original translated; do
         # Reproduce the original review before later typed imports.
-        awk -F '\t' '$2!~/^law math_(Rocq|Lean|LeanEsc)_/' "$work/render/$form" > "$work/base"
+        awk -v schema=1 -f "$here/release-view.awk" "$here/recovered.tsv" "$work/render/$form" > "$work/base"
         bash "$math/native.sh" shortlist "$work/base" "$work/candidates" "$math/local.txt" \
             > "$work/$form.accepted"
         cut -f2 "$work/$form.accepted" | cmp - "$work/ids"

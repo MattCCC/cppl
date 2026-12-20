@@ -31,6 +31,13 @@ law math_GenericNat_add_tsub_tsub_cancel(@N a, @N b, @N c)
     expects ((c <= a))
     proves (((((a + b) < ((a < c) ? @N(0) : (a - c))) ? @N(0) : ((a + b) - ((a < c) ? @N(0) : (a - c)))) == (b + c)));
 
+law math_GenericNat_dvd_dvd_iff_associated(@N a, @N b)
+    proves ((((((a == 0) ? (b == 0) : ((b % a) == 0)) && ((b == 0) ? (a == 0) : ((a % b) == 0))) -> (a == b)) && ((a == b) -> (((a == 0) ? (b == 0) : ((b % a) == 0)) && ((b == 0) ? (a == 0) : ((a % b) == 0))))));
+
+law math_GenericNat_dvd_of_eq(@N a, @N b)
+    expects ((a == b))
+    proves (((a == 0) ? (b == 0) : ((b % a) == 0)));
+
 law math_GenericNat_eq_max(@N a, @N b, @N c)
     expects ((a <= c) && (b <= c) && (forall (@N witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (c <= witness1))) }))
     proves ((c == ((a >= b) ? a : b)));
@@ -58,6 +65,10 @@ law math_GenericNat_ext_Even_dtsub(@N m, @N n)
     expects (((m % 2) == 0) && ((n % 2) == 0))
     proves (((((m < n) ? @N(0) : (m - n)) % 2) == 0));
 
+law math_GenericNat_ext_Irreducible_dnot_udvd_uisUnit(@N p, @N u)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (u == 1))
+    proves ((!((p == 0) ? (u == 0) : ((u % p) == 0))));
+
 law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_deq_udiv_uof_usubst(@N l, @N x1, @N x2, @N n, @N d)
     expects ((l == ((x2 == 0) ? @N(0) : (x1 / x2))) && (x1 == n) && (x2 == d))
     proves ((l == ((d == 0) ? @N(0) : (n / d))));
@@ -79,6 +90,9 @@ law math_GenericNat_inf_eq_inf_iff_left(@N a, @N b, @N c)
 law math_GenericNat_inf_eq_sup(@N a, @N b)
     proves ((((((a <= b) ? a : b) == ((a >= b) ? a : b)) -> (a == b)) && ((a == b) -> (((a <= b) ? a : b) == ((a >= b) ? a : b)))));
 
+law math_GenericNat_inf_inf_inf_comm(@N a, @N b, @N c, @N d)
+    proves ((((((a <= b) ? a : b) <= ((c <= d) ? c : d)) ? ((a <= b) ? a : b) : ((c <= d) ? c : d)) == ((((a <= c) ? a : c) <= ((b <= d) ? b : d)) ? ((a <= c) ? a : c) : ((b <= d) ? b : d))));
+
 law math_GenericNat_inf_lt_inf_of_lt_of_sup_le_sup(@N x, @N y, @N z)
     expects ((x < y) && (((y >= z) ? y : z) <= ((x >= z) ? x : z)))
     proves ((((x <= z) ? x : z) < ((y <= z) ? y : z)));
@@ -94,6 +108,16 @@ law math_GenericNat_inf_sup_assoc_of_le(@N x, @N y, @N z)
     expects ((z <= x))
     proves ((((((x <= y) ? x : y) >= z) ? ((x <= y) ? x : y) : z) == ((x <= ((y >= z) ? y : z)) ? x : ((y >= z) ? y : z))));
 
+law math_GenericNat_isUnit_iff_dvd_one(@N x)
+    proves ((((x == 1) -> ((x == 0) ? (1 == 0) : ((1 % x) == 0))) && (((x == 0) ? (1 == 0) : ((1 % x) == 0)) -> (x == 1))));
+
+law math_GenericNat_isUnit_iff_forall_dvd(@N x)
+    proves ((((x == 1) -> (forall (@N witness1) { ((x == 0) ? (witness1 == 0) : ((witness1 % x) == 0)) })) && ((forall (@N witness1) { ((x == 0) ? (witness1 == 0) : ((witness1 % x) == 0)) }) -> (x == 1))));
+
+law math_GenericNat_isUnit_of_dvd_unit(@N x, @N y)
+    expects (((x == 0) ? (y == 0) : ((y % x) == 0)) && (y == 1))
+    proves ((x == 1));
+
 law math_GenericNat_le_add_tsub_swap(@N a, @N b)
     proves ((a <= (((b + a) < b) ? @N(0) : ((b + a) - b))));
 
@@ -107,6 +131,10 @@ law math_GenericNat_le_of_inf_le_sup_le(@N x, @N y, @N z)
 law math_GenericNat_left_or_right_lt_sup(@N a, @N b)
     expects ((!(a == b)))
     proves (((a < ((a >= b) ? a : b)) || (b < ((a >= b) ? a : b))));
+
+law math_GenericNat_lt_max_of_sq_lt_mul(@N a, @N b, @N c)
+    expects (((a * a) < (b * c)))
+    proves ((a < ((b >= c) ? b : c)));
 
 law math_GenericNat_lt_of_tsub_lt_tsub_left(@N a, @N b, @N c)
     expects ((((a < b) ? @N(0) : (a - b)) < ((a < c) ? @N(0) : (a - c))))
@@ -167,12 +195,20 @@ law math_GenericNat_min_lt_max_of_add_lt_add(@N a, @N b, @N c, @N d)
     expects (((a + b) < (c + d)))
     proves ((((a <= b) ? a : b) < ((c >= d) ? c : d)));
 
+law math_GenericNat_min_lt_max_of_mul_lt_mul(@N a, @N b, @N c, @N d)
+    expects (((a * b) < (c * d)))
+    proves ((((a <= b) ? a : b) < ((c >= d) ? c : d)));
+
 law math_GenericNat_min_lt_min(@N a, @N b, @N c, @N d)
     expects ((a < c) && (b < d))
     proves ((((a <= b) ? a : b) < ((c <= d) ? c : d)));
 
 law math_GenericNat_min_lt_min_left_iff(@N a, @N b, @N c)
     proves ((((((a <= c) ? a : c) < ((b <= c) ? b : c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> (((a <= c) ? a : c) < ((b <= c) ? b : c)))));
+
+law math_GenericNat_min_lt_of_mul_lt_sq(@N a, @N b, @N c)
+    expects (((a * b) < (c * c)))
+    proves ((((a <= b) ? a : b) < c));
 
 law math_GenericNat_mul_ne_zero_iff_right(@N a, @N b)
     expects ((!(b == 0)))
@@ -188,11 +224,34 @@ law math_GenericNat_ne_zero_of_dvd_ne_zero(@N p, @N q)
     expects ((!(q == 0)) && ((p == 0) ? (q == 0) : ((q % p) == 0)))
     proves ((!(p == 0)));
 
+law math_GenericNat_not_isUnit_of_not_isUnit_dvd(@N a, @N b)
+    expects ((!(a == 1)) && ((a == 0) ? (b == 0) : ((b % a) == 0)))
+    proves ((!(b == 1)));
+
 law math_GenericNat_one_le_mul_self_iff(@N a)
     proves ((((1 <= (a * a)) ? (1 <= a) : true) && ((1 <= a) ? (1 <= (a * a)) : true)));
 
+law math_GenericNat_rewrite_IsCoprime_disUnit_uof_udvd(@N x, @N y)
+    expects (((x == 1) || (y == 1)) && ((x == 0) ? (y == 0) : ((y % x) == 0)))
+    proves ((x == 1));
+
+law math_GenericNat_rewrite_IsCoprime_disUnit_uof_udvd_p(@N a, @N b, @N x)
+    expects (((a == 1) || (b == 1)) && ((x == 0) ? (a == 0) : ((a % x) == 0)) && ((x == 0) ? (b == 0) : ((b % x) == 0)))
+    proves ((x == 1));
+
+law math_GenericNat_rewrite_IsCoprime_dmono(@N x, @N y, @N z, @N w)
+    expects (((x == 0) ? (y == 0) : ((y % x) == 0)) && ((z == 0) ? (w == 0) : ((w % z) == 0)) && ((y == 1) || (w == 1)))
+    proves (((x == 1) || (z == 1)));
+
+law math_GenericNat_rewrite_IsCoprime_dof_uisCoprime_uof_udvd_uleft(@N x, @N y, @N z)
+    expects (((y == 1) || (z == 1)) && ((x == 0) ? (y == 0) : ((y % x) == 0)))
+    proves (((x == 1) || (z == 1)));
+
 law math_GenericNat_rewrite_Order_dle_upred_uiff_uisMin(@N a)
     proves ((((a <= ((a == 0) ? @N(0) : (a - 1))) -> (a == 0)) && ((a == 0) -> (a <= ((a == 0) ? @N(0) : (a - 1))))));
+
+law math_GenericNat_rewrite_Order_dnot_uisMax_upred(@N a)
+    proves ((!(forall (@N witness1) { ((!(((a == 0) ? @N(0) : (a - 1)) <= witness1)) || (witness1 <= ((a == 0) ? @N(0) : (a - 1)))) })));
 
 law math_GenericNat_rewrite_Order_dpred_ueq_upred_uiff_uof_unot_uisMin(@N a, @N b)
     expects ((!(a == 0)) && (!(b == 0)))
@@ -216,6 +275,10 @@ law math_GenericNat_rewrite_Order_dpred_ult_upred_uiff_uof_unot_uisMin(@N a, @N 
 
 law math_GenericNat_rewrite_Order_dpred_uwcovBy(@N a)
     proves (((((a == 0) ? @N(0) : (a - 1)) == a) || ((((a == 0) ? @N(0) : (a - 1)) + 1) == a)));
+
+law math_GenericNat_rewrite_Tactic_dNormNum_dnat_ugcd_uhelper_udvd_uleft(@N x, @N y)
+    expects ((((x == 0) ? y : (y % x)) == 0))
+    proves (((((x == 0) ? (x == 0) : ((x % x) == 0)) && ((x == 0) ? (y == 0) : ((y % x) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (x == 0) : ((x % divisor) == 0)) && ((divisor == 0) ? (y == 0) : ((y % divisor) == 0))) -> ((divisor == 0) ? (x == 0) : ((x % divisor) == 0))) })));
 
 law math_GenericNat_rewrite_WCovBy_dle_uand_ule_uiff(@N a, @N b, @N c)
     expects (((a == b) || ((a + 1) == b)))
@@ -334,6 +397,10 @@ law math_GenericNat_tsub_tsub_tsub_le_tsub(@N a, @N b, @N c)
 law math_GenericNat_unfold_Int_dnatAbs_usurjective(@N b)
     proves ((exists (@Z witness1) { (@N((witness1 < 0) ? (0 - witness1) : witness1) == b) }));
 
+law math_GenericNat_unfold_IsRelPrime_disUnit_uof_udvd(@N x, @N y)
+    expects ((forall (@N witness1) { ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || ((!((witness1 == 0) ? (y == 0) : ((y % witness1) == 0))) || (witness1 == 1))) }) && ((x == 0) ? (y == 0) : ((y % x) == 0)))
+    proves ((x == 1));
+
 law math_GenericNat_unfold_Lean_dGrind_dOrderedAdd_dnsmul_ult_unsmul_uiff(@N k, @N a, @N b)
     expects ((a < b))
     proves ((((!((k * a) < (k * b))) || (0 < k)) ? ((!(0 < k)) || ((k * a) < (k * b))) : false));
@@ -374,6 +441,9 @@ law math_GenericNat_unfold_isRelPrime_uof_uno_unonunits_ufactors(@N x, @N y, @N 
     expects ((!((x == 0) && (y == 0))) && (forall (@N witness1) { ((!(!(witness1 == 1))) || ((!(!(witness1 == 0))) || ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || (!((witness1 == 0) ? (y == 0) : ((y % witness1) == 0)))))) }) && ((d == 0) ? (x == 0) : ((x % d) == 0)) && ((d == 0) ? (y == 0) : ((y % d) == 0)))
     proves ((d == 1));
 
+law math_GenericNat_unfold_isRelPrime_uself(@N x)
+    proves ((((forall (@N witness1) { ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || (witness1 == 1))) }) -> (x == 1)) && ((x == 1) -> (forall (@N witness1) { ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || (witness1 == 1))) }))));
+
 law math_GenericNat_unfold_le_umax_uof_utwo_unsmul_ule_uadd(@N a, @N b, @N c)
     expects (((2 * a) <= (b + c)))
     proves ((a <= ((b >= c) ? b : c)));
@@ -393,6 +463,10 @@ law math_GenericNat_unfold_min_ult_uof_uadd_ult_utwo_unsmul(@N a, @N b, @N c)
 law math_GenericNat_unfold_nsmul_uadd_usub_unsmul(@N m, @N n, @N a)
     expects ((m <= n))
     proves ((((m * a) + (((n < m) ? @N(0) : (n - m)) * a)) == (n * a)));
+
+law math_GenericNat_unfold_nsmul_ueq_umod_unsmul(@N a, @N n, @N m)
+    expects (((n * a) == 0))
+    proves (((m * a) == (((n == 0) ? m : (m % n)) * a)));
 
 law math_GenericNat_unfold_nsmul_ule_unsmul_uadd_uof_usq_ule_uadd(@N a, @N b, @N n)
     expects (((2 * a) <= (b + a)) && (!(n == 0)))

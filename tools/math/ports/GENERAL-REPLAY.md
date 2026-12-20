@@ -166,7 +166,7 @@ identities. The release includes 509 Lean Init, 64 Mathlib and four
 Batteries declarations. The trial and selection tables are keyed by ID
 and exact declaration digest.
 
-The [generalization list](typed-generalizations.tsv) records 30 older Rocq
+The [generalization list](typed-generalizations.tsv) records 32 older Rocq
 Laws whose conclusions can now be obtained with fewer premises. Both
 original public names and their full proofs remain available. The release
 check reruns the original selection, then checks the exact pairs against

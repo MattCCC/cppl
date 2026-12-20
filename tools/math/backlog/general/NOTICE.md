@@ -1,4 +1,4 @@
-# Attribution for the unpublished Lean translation queue
+# Attribution for the Lean translation queue
 
 C++L contributors converted declarations from the environments below into
 ASCII C++L candidate text, assigned local names, translated supported
