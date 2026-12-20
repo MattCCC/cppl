@@ -1158,6 +1158,32 @@ refuse kernel-rejection <<'CPP'
 law bad(@Prop P,@Prop Q) expects(P ==> Q,Q ==> P) proves(P);
 CPP
 
+# A nested assumption may justify a second elimination of the same arrow.
+cat > nested-proof.cpp <<'CPP'
+law noFixedPoint(@Prop P) proves(!(P <==> !P));
+law reversed(@Prop P) proves(!(!P <==> P));
+law impossible(@Prop P) expects(P ==> !P,!P ==> P) proves(false);
+CPP
+"$cppl" -std=c++20 -c nested-proof.cpp -o nested-proof.o --cppl-emit-interface=nested-proof.cppli
+cp nested-proof.cpp nested-use.cpp
+cat >> nested-use.cpp <<'CPP'
+law used(@Prop P,@Prop Q) proves(!((P && Q) <==> !(P && Q))) { exact noFixedPoint(P && Q); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only nested-use.cpp --cppl-import-interface=nested-proof.cppli \
+    --cppl-emit-evidence=nested-proof.ev
+"$recheck" nested-proof.ev > nested-proof.log
+grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations' nested-proof.log
+test "$(grep -c 'typed Law imported from .*nested-proof.cppli' nested-proof.ev)" = 3
+grep -Fq '(forall_elim 0 (d' nested-proof.ev
+sed '6s/(hyp 1)/(hyp 0)/' nested-proof.ev > captured.ev
+reject_artifact nested-proof.ev captured.ev captured.log
+refuse kernel-rejection <<'CPP'
+law cycle(@Prop P,@Prop Q) expects(P ==> Q,Q ==> P,Q ==> !P) proves(false);
+CPP
+refuse kernel-rejection <<'CPP'
+law classical(@Prop P,@Prop Q) expects(P ==> Q,!P ==> Q) proves(Q);
+CPP
+
 # SCHEMA-007. Enumerate the declared constructors, never a set of examples.
 cat > split.cpp <<'CPP'
 @inductive Color { Red; Blue; }
