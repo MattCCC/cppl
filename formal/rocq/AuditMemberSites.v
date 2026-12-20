@@ -1,0 +1,9 @@
+From CppL Require NativeKernelMemberSites.
+Print Assumptions NativeKernelMemberSites.checked_paths.
+Print Assumptions NativeKernelMemberSites.paired_direct.
+Print Assumptions NativeKernelMemberSites.field_applicable.
+Print Assumptions NativeKernelMemberSites.field_permutation.
+Print Assumptions NativeKernelMemberSites.name_is_field_path.
+Print Assumptions NativeKernelMemberSites.path_partition.
+Print Assumptions NativeKernelMemberSites.field_inventory.
+Print Assumptions NativeKernelMemberSites.additional_inventory.
