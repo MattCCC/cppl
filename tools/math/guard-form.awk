@@ -12,8 +12,8 @@ function readForms(path,mode,    key,n,status,fields,kind){
     while((status=getline key < path)>0){
         kind=mode
         if(!kind){
-            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual)$/)exit 2
-            kind=fields[2]=="disjunction"?3:4
+            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual|quantified)$/)exit 2
+            kind=fields[2]=="disjunction"?3:(fields[2]=="dual"?4:5)
             key=fields[1]
         }
         if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Fin|IntervalInt|Finset|Set|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
@@ -50,6 +50,13 @@ function convert(s,d,    p,a,b,i){
     if(d>40)return s
     if(s~/^\((forall|exists) \([^)]+\) \{ .* \}\)$/){
         i=index(s," { ")+3
+        if(quantified){
+            # Negate the complete body. Keep guards, domains and binder
+            # order intact even when the body includes partial lookups.
+            a=substr(s,1,i-1)
+            if(!sub(/^\(forall /,"(exists ",a))sub(/^\(exists /,"(forall ",a)
+            return "(!" a "(!" convert(substr(s,i,length(s)-i-2),d+1) ") }))"
+        }
         return substr(s,1,i-1) convert(substr(s,i,length(s)-i-2),d+1) " })"
     }
     if(!splitProp(s,p)){
@@ -58,6 +65,7 @@ function convert(s,d,    p,a,b,i){
         return s
     }
     a=convert(p[1],d+1);b=convert(p[3],d+1)
+    if(quantified)return "(" a " " p[2] " " b ")"
     if(dual){
         if(p[2]=="->")return "(!(" a " && (!" b ")))"
         if(p[2]=="&&")return "(!((!" a ") || (!" b ")))"
@@ -80,6 +88,7 @@ function convert(s,d,    p,a,b,i){
         conditional=enabled[id]==2
         disjunction=enabled[id]==3
         dual=enabled[id]==4
+        quantified=enabled[id]==5
     }
     if(!match($NF,/ proves \(/) || substr($NF,length($NF)-1)!=");")exit 2
     pos=RSTART+RLENGTH

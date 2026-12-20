@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const [prior, ...dirs] = process.argv.slice(2);
-const modes = ['guard', 'conditional', 'disjunction', 'dual', 'logic'];
+const modes = ['guard', 'conditional', 'disjunction', 'dual', 'logic', 'quantified'];
 const hash = text => createHash('sha256').update(text).digest('hex');
 function rows(dir, name) {
   const text = readFileSync(join(dir, name), 'utf8');

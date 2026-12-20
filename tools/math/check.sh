@@ -123,6 +123,10 @@ printf 'List.test\tlaw math_List_test(@N i, @N j) proves (((i == 0) -> (j == 0))
 printf 'List.test\tlaw math_List_test(@N i, @N j) proves ((!((i == 0) && (!(j == 0)))));\n' > dual.tsv
 awk -v trial=1 -v dual=1 -f "$here/guard-form.awk" implication.tsv | cmp - dual.tsv
 printf 'List.test\tdual\n' > conflict.tsv
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((forall (@N i) { ((i < size(s)) -> (exists (@Z e) { (at(s, i) == e) })) }));\n' |
+    awk -v trial=1 -v quantified=1 -f "$here/guard-form.awk" > quantified.tsv
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((!(exists (@N i) { (!((i < size(s)) -> (!(forall (@Z e) { (!(at(s, i) == e)) })))) })));\n' |
+    cmp - quantified.tsv
 if awk -v manifest=guard.ids -v alternatives=conflict.tsv -f "$here/guard-form.awk" guard.tsv > changed.tsv; then
     fail "conflicting proof presentation"
 fi

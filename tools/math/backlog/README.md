@@ -14,7 +14,7 @@ gzip -dc "$out/outcomes.tsv.gz" | awk -F '\t' '$4=="passed"{print $1,$2}' | head
 
 Each row contains the source, short ID, SHA-256 of the original C++L
 statement and the outcomes for guard, conditional, disjunction, dual
-and logic, in that order. The collector checks that every mode saw the
+logic and quantified, in that order. The collector checks that every mode saw the
 same complete input and that every changed statement has exactly one
 outcome. `unchanged` means the form did not produce an alternative.
 Duplicate and name collision rows never enter the checker. A resource
