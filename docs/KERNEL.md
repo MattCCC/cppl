@@ -2211,6 +2211,32 @@ caller. Other paths to the same functions still need separate proofs.
 Changing the order can change whether an allocation succeeds. The
 general normal-return count stays at 749 of 950.
 
+`conditional_return` covers another 20 direct sites under a condition
+on the caller's bindings. The 769 sites comprise the 749 above and
+four in integer normalization, one in floating normalization, five
+in `type_of_impl`, one in `compare_lists` and nine in folding.
+The heap must stay below its allocation counter at entry. Given an
+original normal return, every arrangement returns the same state and
+value. The extra sites require `index_bindings` for the relevant
+caller. In particular, an indexed place must exclude a map. In
+`mismatched_tag_insert`, a reference tagged as a vector actually
+designates a map and the subscript inserts a missing entry. The tag
+alone cannot justify treating the subscript as a read.
+
+`grouped_params_exact` permits arbitrary permutations within each
+consecutive group of resolved references bound to locations or xvalues.
+A value parameter or a temporary ends the group. The interpreter retains
+the original order of evaluation of argument expressions and defaults.
+`grouped_depth` allows a fresh selection at each recursive call and
+preserves the interpreter's result at every depth, including exhaustion.
+Among 308 non-heap bodies with resolved return kinds, 47 have adjacent
+resolved reference parameters. Of these, 28 take only references and 19
+have mixed signatures. `pair_witness` checks the actual parameters and
+arguments in matching positions. This inventory does not imply that
+every invocation supplies two adjacent locations. For a batch with a
+successful preflight, `grouped_uniform` gives one depth threshold and
+one trace, including the final state, for all such choices.
+
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
 storage blocks in ownership order. Blocks need not occur in address
