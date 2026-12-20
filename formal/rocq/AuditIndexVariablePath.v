@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexVariablePath.
+Print Assumptions NativeKernelIndexVariablePath.read_variable_node.
+Print Assumptions NativeKernelIndexVariablePath.read_variable_index.
+Print Assumptions NativeKernelIndexVariablePath.inspect_variable_success.
+Print Assumptions NativeKernelIndexVariablePath.variable_site_ready.
+Print Assumptions NativeKernelIndexVariablePath.binder_site_ready.
