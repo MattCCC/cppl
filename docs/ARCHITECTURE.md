@@ -3241,6 +3241,17 @@ The checker reconstructs each instance independently and checks every
 proof once per document. The token goals alone are insufficient for reuse.
 Units with only ordinary kernel entries continue to use format 1.
 
+Embedded helper declarations retain their telescope, result and body.
+A match names its nominal constructors and carries each predecessor
+binder in its own arm. The reader checks all arms before substitution.
+For scalar quotients, `math_scalar.cpp` emits a consecutive triple of
+equivalence sequents. The `typed:scalar:` identifier is reserved for
+the concrete `scalar` variant. `evidence_scalar.cpp` reconstructs each
+obligation from typed operands. A quotient type refers to the first
+ordinal and all three identities. A lift application also refers to
+the earlier independence proof. The interface can supply a candidate
+for a dependent theorem, while all auxiliary obligations stay local.
+
 Verification interfaces can carry one typed proof candidate per statement.
 The consuming unit reconstructs the certificate and dependency prefix from
 its own declarations. A matching candidate supplies only the proof term.

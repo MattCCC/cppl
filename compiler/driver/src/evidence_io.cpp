@@ -171,7 +171,7 @@ std::expected<std::string, std::string> record_replay_inventory(
             !same_premises(*authority->premises, result.verdict.premises()))
             return std::unexpected("the inventory verdict differs from the generated proof authority");
         artifact::EvidenceObligation entry;
-        entry.id = goal.schema.empty() ? goal.id.text() : "typed:" + goal.id.digest.to_hex();
+        entry.id = goal.schema.empty() ? goal.id.text() : artifact::schema_id(goal.schema, goal.id.digest.to_hex());
         entry.origin = obligations::describe(goal.origin);
         entry.subject = goal.subject;
         entry.location = {goal.range.begin.file, goal.range.begin.line, goal.range.begin.column};
@@ -247,7 +247,8 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
                                    obligations::describe(result.verdict.status()) +
                                    " and has no evidence the kernel accepted");
         }
-        recorded.id = obligation.schema.empty() ? obligation.id.text() : "typed:" + obligation.id.digest.to_hex();
+        recorded.id = obligation.schema.empty() ? obligation.id.text()
+                                                : artifact::schema_id(obligation.schema, obligation.id.digest.to_hex());
         recorded.origin = obligations::describe(obligation.origin);
         recorded.subject = obligation.subject;
         recorded.location = artifact::EvidenceLocation{obligation.range.begin.file, obligation.range.begin.line,

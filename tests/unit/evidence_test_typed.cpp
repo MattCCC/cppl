@@ -6,6 +6,7 @@
 #include <expected>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -81,4 +82,75 @@ CPPL_TEST(typed_nominals_reject_competing_declarations_and_non_free_chains) {
     CPPL_CHECK(valid(altered));
     altered.parts.push_back({"variant", 0, {N{"name_Excess"}}});
     CPPL_CHECK(!valid(altered));
+}
+
+// SPEC: SCHEMA-012, SCHEMA-039, SCHEMA-040. Build the prefix directly
+// so a corrupt dependency is tested independently of the source encoder.
+CPPL_TEST(typed_quotient_requires_an_ordered_closed_equivalence_group) {
+    namespace a = cppl::artifact;
+    std::vector<a::SchemaClaim> prefix;
+    const auto read = [&](const N& node) {
+        return a::reduce_schema(a::encode_schema(node), prefix);
+    };
+    const N relation{"eq", 0, {N{"ref", 0}, N{"ref", 1}}};
+    const auto side = [&](const std::string& tag, const std::string& suffix) {
+        return N{"scalar", 0, {N{"name_Q" + suffix}, N{tag, 0, {N{"name_Q"}, N{"integer"}, relation}}}};
+    };
+    const auto r = side("reflexive", "Reflexive");
+    const auto s = side("symmetric", "Symmetric");
+    const auto t = side("transitive", "Transitive");
+    CPPL_CHECK(!read(s));
+    CPPL_CHECK(!read(t));
+    CPPL_CHECK(!read(side("reflexive", "Symmetric")));
+    const auto add = [&](const N& node) {
+        auto claim = read(node);
+        CPPL_CHECK(claim.has_value());
+        prefix.push_back(std::move(claim.value()));
+    };
+    add(r);
+    CPPL_CHECK(!read(r));
+    CPPL_CHECK(!read(t));
+    auto changed = s;
+    changed.parts[1].parts[2] = N{"top"};
+    CPPL_CHECK(!read(changed));
+    add(s);
+    CPPL_CHECK(!read(statement(zero)));
+    add(t);
+    const auto digest = [&](std::size_t i) {
+        return N{"d" + prefix.at(i).identity};
+    };
+    const N q{"quot", 0, {digest(0), digest(1), digest(2)}};
+    const auto lift = [&](const N& domain, const N& body) {
+        return N{"scalar", 0, {N{"name_fIndependent"}, N{"independent", 0, {N{"name_f"}, domain, N{"integer"}, body}}}};
+    };
+    const N x{"ref", 0};
+    for (std::size_t i = 0; i != 3; ++i) {
+        auto other = q;
+        other.parts[i] = digest((i + 1) % 3);
+        CPPL_CHECK(!read(lift(other, x)));
+        other.parts.pop_back();
+        CPPL_CHECK(!read(lift(other, x)));
+    }
+    auto recursive = q;
+    auto excess = q;
+    excess.parts.push_back(digest(0));
+    CPPL_CHECK(!read(lift(excess, x)));
+    recursive.slot = prefix.size();
+    CPPL_CHECK(!read(lift(recursive, x)));
+    CPPL_CHECK(!read(lift(q, N{"ref", 1})));
+    CPPL_CHECK(!read(lift(q, N{"nat_lit"})));
+    CPPL_CHECK(!read(lift(q, N{"project", 3, {digest(0), x}})));
+    add(lift(q, x));
+    const auto project = [&](const N& fn) {
+        return N{
+            "scalar",
+            0,
+            {N{"name_use"}, N{"theorem", 0, {N{"context", 0, {q}}, N{"given"}, N{"eq", 0, {fn, fn}}, N{"direct"}}}}};
+    };
+    CPPL_CHECK(read(project(N{"project", 3, {digest(3), x}})));
+    CPPL_CHECK(!read(project(N{"project", 3, {digest(1), x}})));
+    CPPL_CHECK(!read(project(N{"project", 2, {digest(2), x}})));
+    CPPL_CHECK(!read(project(N{"project", 3, {digest(3), N{"int_lit"}}})));
+    CPPL_CHECK(!read(project(N{"project", 4, {digest(3), x}})));
+    CPPL_CHECK(!read(project(N{"add", 0, {x, x}})));
 }

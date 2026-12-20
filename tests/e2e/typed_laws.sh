@@ -587,3 +587,92 @@ refuse 'typed Law is not proven' <<'CPP'
 @inductive Count { Zero; Succ(Count); }
 law bad(Count x,Count y) proves(match(Succ(x)){Zero=>Zero,Succ(p)=>p}==y);
 CPP
+
+# SCHEMA-012, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
+cat > quotients.cpp <<'CPP'
+@quotient Q(@Z x,@Z y) = x == y;
+@lift successor(Q x) : @Z = x + @Z(1);
+law congruent(Q x,Q y) expects(x==y) proves(successor(x)==successor(y));
+law flipped(Q a,Q b) expects(b==a) proves(successor(b)==successor(a)) { exact congruent(b,a); }
+@quotient All(@N a,@N b) = true;
+@lift constant(All a) : @N = @N(0);
+law unique(All a,All b) proves(constant(a)==constant(b));
+@quotient Flag(bool x,bool y) = x == y;
+@lift inspect(Flag f) : bool = f;
+law boolean(Flag x,Flag y) expects(x==y) proves(inspect(x)==inspect(y));
+CPP
+"$cppl" -std=c++20 -c quotients.cpp -o quotients.o --cppl-emit-interface=quotients.cppli \
+    --cppl-emit-evidence=quotients.ev
+"$recheck" quotients.ev > quotients.log
+grep -Fq '16 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 16 obligations' quotients.log
+test "$(grep -c '^PROVEN obligation typed:scalar:' quotients.log)" = 16
+grep -Fq '(specialize 4 (d' quotients.ev
+grep -Fq '(project 3 (d' quotients.ev
+grep -Fq '(quot 6 (d' quotients.ev
+for role in QReflexive QSymmetric QTransitive successorIndependent congruent flipped; do
+    grep -Fq "law proposition '$role'" quotients.log
+done
+cp quotients.cpp consumer-q.cpp
+if grep -E '^law .*([Rr]eflexive|Symmetric|Transitive|Independent)' quotients.cppli; then exit 1; fi
+"$cppl" -std=c++20 -c consumer-q.cpp -o consumer-q.o --cppl-import-interface=quotients.cppli \
+    --cppl-emit-evidence=consumer-q.ev
+"$recheck" consumer-q.ev > consumer-q.log
+grep -Fq '16 proven assumption-free' consumer-q.log
+grep -Fq 'typed Law imported from' consumer-q.ev
+if sed -n '6,9p' consumer-q.ev | grep -q 'typed Law imported from'; then exit 1; fi
+sed 's/x + @Z(1)/x + @Z(2)/' quotients.cpp > changed-q.cpp
+"$cppl" -std=c++20 -fsyntax-only changed-q.cpp --cppl-import-interface=quotients.cppli \
+    --cppl-emit-evidence=changed-q.ev
+"$recheck" changed-q.ev > changed-q.log
+grep -Fq '16 proven assumption-free' changed-q.log
+if sed -n '9,11p' changed-q.ev | grep -q 'typed Law imported from'; then exit 1; fi
+
+reject_quotient() {
+    local status=0
+    sed "$1" quotients.ev > broken-q.ev
+    "$recheck" broken-q.ev > broken-q.log 2>&1 || status=$?
+    if cmp -s quotients.ev broken-q.ev || test "$status" != 1 || grep -q '^PROVEN ' broken-q.log ||
+        ! grep -Fq "$2" broken-q.log; then
+        cat broken-q.log >&2
+        echo "wrong quotient replay for $1" >&2
+        exit 1
+    fi
+}
+reject_quotient '6d' 'orphan quotient proof'
+reject_quotient '7d' 'missing or reordered quotient proof'
+reject_quotient '8d' 'missing or reordered quotient proof'
+reject_quotient '9d' 'missing or cyclic scalar dependency'
+reject_quotient '6h;6d;7G' 'orphan quotient proof'
+reject_quotient '9s/(quot 0 /(quot 3 /' 'missing or cyclic scalar dependency'
+reject_quotient '10s/(project 3 /(project 4 /' 'missing or cyclic scalar dependency'
+reject_quotient '10s/(project 3 /(project 2 /' 'scalar dependency identity mismatch'
+reject_quotient '11s/(specialize 4 /(specialize 5 /' 'missing or cyclic scalar dependency'
+reject_quotient '7s/(ref 1)/(ref 0)/' 'different quotient relations'
+reject_quotient '9s/(hyp 0)/(hyp 9)/' 'kernel rejected a typed Law proof'
+refuse 'different quotient argument' <<'CPP'
+@quotient A(@Z x,@Z y) = x == y;
+@quotient B(@Z x,@Z y) = x == y;
+@lift observe(A a) : @Z = a;
+law bad(B b) proves(observe(b)==observe(b));
+CPP
+refuse 'lift result type mismatch' <<'CPP'
+@quotient Q(@Z x,@Z y) = x == y;
+@lift wrong(Q x) : @N = x;
+law bad(Q a) proves(wrong(a)==wrong(a));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+@quotient Q(@Z x,@Z y) = true;
+@lift expose(Q x) : @Z = x;
+law bad(Q a) proves(expose(a)==expose(a));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+@quotient Q(@Z x,@Z y) = x == y;
+@lift observe(Q x) : @Z = x;
+law original(Q a,Q b) expects(a==b) proves(observe(a)==observe(b));
+law bad(Q a,Q b) proves(observe(a)==observe(b)) { exact original(a,b); }
+CPP
+refuse 'scalar application result mismatch' <<'CPP'
+@quotient Q(@Z x,@Z y) = x == y;
+law original(Q a,Q b) expects(a==b) proves(a==b);
+law bad(Q a,Q b) expects(a==b) proves(a==b) { exact original(b,a); }
+CPP

@@ -105,7 +105,13 @@ implementation:
   - compiler/driver/src/math_mode.cpp
   - compiler/driver/src/math_general.cpp
   - compiler/driver/src/math_typed.cpp
+  - compiler/driver/src/math_scalar.cpp
   - compiler/artifact/src/evidence_schema.cpp
+  - compiler/artifact/src/evidence_schema_io.cpp
+  - compiler/artifact/src/evidence_definitions.cpp
+  - compiler/artifact/src/evidence_inductive.cpp
+  - compiler/artifact/src/evidence_quantifiers.cpp
+  - compiler/artifact/src/evidence_scalar.cpp
   - formal/rocq/TypedLawReplay.v
   - compiler/driver/src/pipeline.cpp
   - compiler/driver/src/math_parser.cpp
@@ -123,6 +129,7 @@ tests:
   unit:
     - tests/unit/math_schema_test.cpp
     - tests/unit/evidence_test.cpp
+    - tests/unit/evidence_test_typed.cpp
     - tests/unit/projection_test.cpp
   end_to_end:
     - tests/e2e/math_schemas.sh

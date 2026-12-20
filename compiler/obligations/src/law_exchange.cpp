@@ -32,12 +32,15 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
         if (!law.schema.empty()) {
             // A candidate for the identical local declaration. Edges must
             // resolve against the consumer's independently checked prefix.
-            if (result.verdict.premises().empty() && law.assumptions.empty() &&
-                artifact::uniform_schema_proof(law.goal, *proof)) {
+            // SCHEMA-012. The consumer must prove all four side conditions locally.
+            const bool candidate_ready = law.schema.starts_with("schema1 (scalar ")
+                                             ? artifact::scalar_theorem(law.schema)
+                                             : artifact::uniform_schema_proof(law.goal, *proof);
+            if (result.verdict.premises().empty() && law.assumptions.empty() && candidate_ready) {
                 artifact::EvidenceDocument candidate;
                 candidate.kernel = kernel::kKernelVersion;
                 candidate.core = kernel::kFormalCoreVersion;
-                candidate.obligations.push_back({"typed:" + law.id.digest.to_hex(),
+                candidate.obligations.push_back({artifact::schema_id(law.schema, law.id.digest.to_hex()),
                                                  "law proposition",
                                                  law.subject,
                                                  {},

@@ -352,7 +352,16 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
             }
         }
         if (node.form == Form::Quotient || node.form == Form::Lift) {
-            fragment += quotient_obligations(node);
+            if (projection && typed.contains(projection->size() - 1)) {
+                used_.insert(node.text);
+                if (node.form == Form::Quotient) {
+                    reserve({Form::Name, node.text + "Reflexive", node.line});
+                    reserve({Form::Name, node.text + "Symmetric", node.line});
+                    reserve({Form::Name, node.text + "Transitive", node.line});
+                } else
+                    reserve({Form::Name, node.text + "Independent", node.line});
+            } else
+                fragment += quotient_obligations(node);
             if (projection) {
                 check(fragment.size() <= remaining, node, "expanded unit exceeds 16 MiB");
                 remaining -= fragment.size();

@@ -409,3 +409,65 @@ Section InductiveReplay.
   Theorem chain_constructor_equality : forall i j, S i = S j <-> i = j.
   Proof. split; congruence. Qed.
 End InductiveReplay.
+
+(* SCHEMA-012, SCHEMA-039, SCHEMA-040. Concrete goals never contain
+   abstract tokens, uninterpreted functions or machine arithmetic. *)
+Definition scalar_sort (t : ty) : bool :=
+  match t with TInt 0 true | TInt 1 false => true | _ => false end.
+
+Fixpoint scalar_term (t : term) : bool :=
+  match t with
+  | Var _ => true
+  | Lit w s _ => scalar_sort (TInt w s)
+  | Prim _ w s xs => scalar_sort (TInt w s) &&
+      (fix args (ts : list term) : bool :=
+         match ts with [] => true | x :: tail => scalar_term x && args tail end) xs
+  | _ => false
+  end.
+
+Fixpoint scalar_goal (p : prop) : bool :=
+  match p with
+  | PEq t x y => scalar_sort t && scalar_term x && scalar_term y
+  | PAll t q => scalar_sort t && scalar_goal q
+  | PImp a b | PAnd a b | POr a b => scalar_goal a && scalar_goal b
+  | PFalse => true
+  | PEx _ _ => false
+  end.
+
+Theorem scalar_excludes_tokens : forall id fields p,
+    scalar_goal (PAll (TValue id fields) p) = false.
+Proof. reflexivity. Qed.
+
+Section QuotientReplay.
+  Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).
+  Definition same_class (x y : A) := forall z, R z x <-> R z y.
+
+  Theorem quotient_equality :
+    (forall x, R x x) ->
+    (forall x y, R x y -> R y x) ->
+    (forall x y z, R x y /\ R y z -> R x z) ->
+    forall x y, R x y <-> same_class x y.
+  Proof.
+    intros refl sym trans x y. split.
+    - intros H z. split.
+      + intro Z. apply (trans z x y). auto.
+      + intro Z. apply (trans z y x). auto.
+    - intro C. exact (proj1 (C x) (refl x)).
+  Qed.
+
+  Theorem quotient_lift :
+    (forall x, R x x) ->
+    (forall x y, R x y -> R y x) ->
+    (forall x y z, R x y /\ R y z -> R x z) ->
+    (forall x y, R x y -> F x = F y) ->
+    forall x y, same_class x y -> F x = F y.
+  Proof.
+    intros H S T I x y E.
+    exact (I x y (proj2 (quotient_equality H S T x y) E)).
+  Qed.
+
+  Theorem quotient_substitution : forall (G : Type) (x y : G -> A),
+    (forall a b, R a b -> F a = F b) ->
+    forall g, R (x g) (y g) -> F (x g) = F (y g).
+  Proof. intros G x y H g. apply H. Qed.
+End QuotientReplay.

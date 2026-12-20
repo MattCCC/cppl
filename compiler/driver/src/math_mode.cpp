@@ -289,6 +289,14 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         std::set<std::size_t> indices;
         for (std::size_t i = 0; i < sources.size(); ++i) {
             auto& current = sources[i];
+            if (checked.scalar_declaration(unit[i], current.proof)) {
+                location = current.location;
+                subject = unit[i].text;
+                checked.add_scalar(i, stream, unit[i], current.proof, location, current.span, typed);
+                if (unit[i].form == Form::Schema)
+                    indices.insert(i);
+                continue;
+            }
             if (unit[i].form == Form::Structure)
                 checked.structures.emplace(unit[i].text, &unit[i]);
             if (unit[i].form == Form::Inductive) {

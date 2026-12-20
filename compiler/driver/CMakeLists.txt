@@ -69,6 +69,7 @@ add_library(cppl_driver STATIC
     src/math_general.cpp
     src/math_inductive.cpp
     src/math_mode.cpp
+    src/math_scalar.cpp
     src/math_typed.cpp
     src/math_parser.cpp
     src/math_quotient.cpp

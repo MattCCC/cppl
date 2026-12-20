@@ -81,6 +81,19 @@ They introduce no surface language rules.
   returns the scrutinee. Disjointness and successor injectivity hold in
   both polarities. These eliminations give no induction hypothesis.
   INDUCT-001–005 keep the existing checked natural and unsigned motives.
+* SCHEMA-012, SCHEMA-036 and SCHEMA-039–040 use a separate, concrete
+  sequent. Rebuild the three universally quantified goals for R in
+  order over one scalar carrier. A quotient binder refers to those
+  three exact earlier proofs. A lift declaration refers to that group
+  and gives its result type and representative body. Reconstruct the
+  independence sequent from R and both substitutions into the body.
+  At a use, require that exact earlier declaration, substitute the
+  representative and interpret quotient equality through R. No term
+  can otherwise inspect a representative. Every natural ranges over
+  nonnegative mathematical integers. This construction emits a concrete
+  core proposition without abstract tokens. Check an ordinary core proof
+  of that proposition and every prerequisite before releasing any result.
+  The concrete variant cannot accept a structural theorem or its tokens.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

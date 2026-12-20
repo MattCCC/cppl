@@ -8,10 +8,16 @@ Status: Normative trust specification
 
 [RFC 0050](rfcs/0050-typed-law-replay.md) adds the typed certificate
 decoder, scope, signature, substitution and sufficient-condition checks
-in `compiler/artifact/src/evidence_schema.cpp` to this boundary.
+in `compiler/artifact/src/evidence_schema.cpp` and the private schema
+reader, definition, inductive, quantifier and scalar checks to this boundary.
 Native and extracted replay use the same correspondence checks. A typed
 entry must be assumption-free. The reader reconstructs the obligation
-and checks the structural restriction before submitting the proof.
+and checks the structural restriction for abstract tokens. For concrete
+scalar sequents it reconstructs the entire first-order goal, including
+nonnegative domains, quotient relations and lift bodies. It checks all
+three equivalence entries and every referenced independence proof in
+order. The extracted checker also requires `scalar_goal` for this variant.
+No token or uninterpreted call is available in that fragment.
 The Rocq theorem uses the actual kernel proof judgment with arbitrary
 atom interpretations. It does not prove that the native decoder implements
 this judgment or that every source token was translated correctly.

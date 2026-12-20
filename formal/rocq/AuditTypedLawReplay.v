@@ -33,3 +33,7 @@ Print Assumptions TypedLawReplay.enumeration_identity.
 Print Assumptions TypedLawReplay.chain_elimination.
 Print Assumptions TypedLawReplay.chain_substitution.
 Print Assumptions TypedLawReplay.chain_constructor_equality.
+Print Assumptions TypedLawReplay.scalar_excludes_tokens.
+Print Assumptions TypedLawReplay.quotient_equality.
+Print Assumptions TypedLawReplay.quotient_lift.
+Print Assumptions TypedLawReplay.quotient_substitution.

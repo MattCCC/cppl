@@ -14,6 +14,14 @@ Proof.
     eapply (TypedLawReplay.typed_checked atom C); eauto.
 Qed.
 Print Assumptions typed_execution_sound.
+Theorem scalar_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    p e, TypedLawReplay.scalar_goal p = true ->
+    replay_execution_check C p e = true ->
+    Semantics.holds (Linear.m_carrier C M) (Linear.m_interp C M) nil p.
+Proof.
+  intros C M p e _ E. exact (replay_execution_check_sound C M p e E).
+Qed.
+Print Assumptions scalar_execution_sound.
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.

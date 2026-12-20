@@ -1099,6 +1099,13 @@ an atomic proposition can be any proposition. The structural restriction
 on the actual derivation ensures this even when its encoding uses a
 first-order equality. See `formal/rocq/TypedLawReplay.v`.
 
+For SCHEMA-012, representatives x and y denote the same class when
+R(z,x) and R(z,y) are equivalent for every z. Reflexivity, symmetry
+and transitivity suffice to show this is equivalent to R(x,y). The
+separate independence proof then transports a lift's result across
+that equality. See `quotient_equality` and `quotient_lift` in the same
+module. These arguments require no canonical representative.
+
 A Law with parameters:
 
 ```cpp

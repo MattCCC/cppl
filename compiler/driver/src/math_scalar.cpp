@@ -1,0 +1,213 @@
+// SPEC: SCHEMA-012, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
+#include "cppl/kernel/version.hpp"
+#include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp"
+#include "math_elaboration.hpp"
+#include "math_schema.hpp"
+#include "math_typed.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
+#include <map>
+#include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace cppl::driver::math {
+namespace {
+using N = artifact::SchemaNode;
+using detail::check;
+
+struct Scalar {
+    TypedLaws& unit;
+    const std::vector<obligations::Obligation>& previous;
+    bool local_dependency{};
+    detail::Scope names{};
+    std::map<std::string, std::size_t> slots{};
+
+    N digest(std::size_t index) {
+        local_dependency |= previous.at(index).local_schema;
+        return {"d" + unit.claims.at(index).identity};
+    }
+
+    N type(const Node& n) {
+        if (n.text == "@N")
+            return {"natural"};
+        if (n.text == "@Z")
+            return {"integer"};
+        if (n.text == "bool")
+            return {"boolean"};
+        check(n.form == Form::Name && unit.quotients.contains(n.text), n, "expected earlier quotient");
+        const auto [position, first] = unit.quotients.at(n.text);
+        unit.used_definitions.insert(position);
+        return {"quot", first, {digest(first), digest(first + 1), digest(first + 2)}};
+    }
+
+    N binder(const Node& formal) {
+        auto domain = type(formal[0]);
+        detail::bind_name(names, formal, {});
+        slots.emplace(formal.text, slots.size());
+        return domain;
+    }
+
+    N expr(const Node& n) {
+        if (n.form == Form::Name) {
+            if (n.text == "true" || n.text == "false")
+                return {n.text == "true" ? "top" : "bottom"};
+            check(slots.contains(n.text), n, "unknown scalar variable");
+            return {"ref", slots.at(n.text)};
+        }
+        if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z")) {
+            std::size_t value{};
+            const auto* end = n[0].text.data() + n[0].text.size();
+            const auto parsed = std::from_chars(n[0].text.data(), end, value);
+            check(n[0].form == Form::Number && parsed.ptr == end && parsed.ec == std::errc{}, n,
+                  "invalid scalar literal");
+            return {n.text == "@N" ? "nat_lit" : "int_lit", value};
+        }
+        if (n.form == Form::Apply && n[0].parts.size() == 1) {
+            if (n.text == "holds")
+                return {"holds", 0, {expr(n[0][0])}};
+            check(unit.lifts.contains(n.text), n, "unknown quotient lift");
+            const auto [position, at] = unit.lifts.at(n.text);
+            unit.used_definitions.insert(position);
+            return {"project", at, {digest(at), expr(n[0][0])}};
+        }
+        if (n.form == Form::Unary && n.text == "!")
+            return {"imp", 0, {expr(n[0]), N{"bottom"}}};
+        if (n.form == Form::Unary && n.text == "-")
+            return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
+        check(n.form == Form::Binary, n, "expected scalar expression");
+        auto a = expr(n[0]);
+        auto b = expr(n[1]);
+        if (n.text == "!=")
+            return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
+        if (n.text == ">" || n.text == ">=")
+            return {n.text == ">" ? "lt" : "le", 0, {b, a}};
+        static const std::map<std::string, std::string> ops{{"==", "eq"},  {"&&", "and"}, {"||", "or"}, {"==>", "imp"},
+                                                            {"->", "imp"}, {"<", "lt"},   {"<=", "le"}, {"+", "add"},
+                                                            {"-", "sub"},  {"*", "mul"}};
+        check(ops.contains(n.text), n, "unsupported scalar operation");
+        return {ops.at(n.text), 0, {std::move(a), std::move(b)}};
+    }
+};
+
+bool local(const frontend::Syntax& syntax, std::size_t offset) {
+    for (const auto& scope : syntax.namespaces)
+        if (scope.body.offset <= offset && offset < scope.body.end() &&
+            std::ranges::any_of(scope.path, [](const auto& step) { return step.name.empty(); }))
+            return true;
+    return false;
+}
+} // namespace
+
+bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclaration* proof) const {
+    if (n.form == Form::Quotient || n.form == Form::Lift)
+        return true;
+    if (n.form != Form::Schema)
+        return false;
+    if (proof && proof->statements.size() == 1 && scalar_laws.contains(proof->statements.front().reference))
+        return true;
+    return std::ranges::any_of(n[0].parts, [&](const auto& binder) { return quotients.contains(binder[0].text); });
+}
+
+void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& stream, const Node& n,
+                           const frontend::ProofDeclaration* proof, const source::SourceLocation& location,
+                           source::ByteSpan& span, std::vector<obligations::Obligation>& obligations) {
+    Scalar encoder{*this, obligations};
+    const auto publish = [&](const std::string& name, N role) {
+        obligations::Obligation law;
+        law.subject = name;
+        law.range = {location, span};
+        law.schema = artifact::encode_schema({"scalar", 0, {N{"name_" + name}, std::move(role)}});
+        check(!law.schema.empty() && law.schema.size() <= available, n, "scalar Law reduction limit");
+        available -= law.schema.size();
+        auto claim = artifact::reduce_schema(law.schema, claims);
+        if (!claim)
+            detail::reject(n, claim.error());
+        law.goal = claim->goal;
+        source::Hasher identity;
+        identity.update_field(kernel::kKernelVersion);
+        identity.update_field(kernel::kFormalCoreVersion);
+        identity.update_field(law.schema);
+        law.id = {identity.finish()};
+        law.local_schema = encoder.local_dependency || local(source_syntax, span.offset);
+        const auto candidate = candidates.find(claim->identity);
+        if (n.form == Form::Schema && !law.local_schema && candidate != candidates.end()) {
+            const auto& imported = *candidate->second;
+            auto doc = artifact::read_evidence(imported.record.evidence);
+            if (!doc || doc->kernel != kernel::kKernelVersion || doc->core != kernel::kFormalCoreVersion ||
+                !doc->definitions.empty() || doc->obligations.size() != 1)
+                throw ProofFailure("invalid scalar Law interface evidence");
+            auto& e = doc->obligations.front();
+            if (e.schema != law.schema || e.id != artifact::schema_id(law.schema, claim->identity) ||
+                e.origin != "law proposition" || e.subject != name || imported.record.name != name ||
+                e.goal != law.goal || !e.proof || !e.premises.empty())
+                throw ProofFailure("scalar Law interface mismatch");
+            law.schema_origin = imported.origin;
+            law.evidence = std::move(e.proof);
+        }
+        claims.push_back(std::move(*claim));
+        obligations.push_back(std::move(law));
+    };
+    if (n.form == Form::Quotient) {
+        check(n[0].parts.size() == 2, n, "quotient arity");
+        const auto left = encoder.binder(n[0][0]);
+        const auto right = encoder.binder(n[0][1]);
+        check(left == right, n, "quotient requires one scalar carrier");
+        const std::vector<N> relation{N{"name_" + n.text}, left, encoder.expr(n[1])};
+        check(quotients.emplace(n.text, std::pair{index, claims.size()}).second, n, "duplicate quotient");
+        publish(n.text + "Reflexive", N{"reflexive", 0, relation});
+        publish(n.text + "Symmetric", N{"symmetric", 0, relation});
+        publish(n.text + "Transitive", N{"transitive", 0, relation});
+        return;
+    }
+    if (n.form == Form::Lift) {
+        check(n[0].parts.size() == 1, n, "lift arity");
+        auto domain = encoder.binder(n[0][0]);
+        check(domain.tag == "quot", n, "expected earlier quotient");
+        auto result = encoder.type(n[1]);
+        auto body = encoder.expr(n[2]);
+        check(lifts.emplace(n.text, std::pair{index, claims.size()}).second, n, "duplicate quotient lift");
+        publish(n.text + "Independent", N{"independent", 0, {N{"name_" + n.text}, domain, result, body}});
+        return;
+    }
+    N context{"context"}, given{"given"}, edge{"direct"};
+    for (const auto& formal : n[0].parts)
+        context.parts.push_back(encoder.binder(formal));
+    for (const auto& condition : n[1].parts) {
+        given.parts.push_back(encoder.expr(condition[0]));
+        if (!condition.text.empty())
+            detail::bind_name(encoder.names, condition, {});
+    }
+    auto goal = encoder.expr(n[2]);
+    if (proof) {
+        check(proof->statements.size() == 1, n, "expected one scalar Law application");
+        const auto& step = proof->statements.front();
+        check(step.kind == frontend::ProofStatementKind::Exact && step.evidence_scope.empty() &&
+                  scalar_laws.contains(step.reference),
+              n, "expected an earlier scalar Law");
+        const auto at = scalar_laws.at(step.reference);
+        edge = N{"specialize", at, {encoder.digest(at)}};
+        if (step.arguments.empty()) {
+            for (std::size_t i = 0; i < context.parts.size(); ++i)
+                edge.parts.push_back({"ref", i});
+        } else
+            for (const auto& arg : step.arguments)
+                edge.parts.push_back(encoder.expr(parse_argument(stream.spelling(arg.span))));
+        check(proof->body.offset == span.end() && proof->body.end() <= stream.text().size(), n,
+              "scalar proof span mismatch");
+        span.length += proof->body.length;
+        check(!stream.spelling(span).contains('#'), n, "directive inside a scalar proof");
+    }
+    check(scalar_laws.emplace(n.text, claims.size()).second, n, "duplicate scalar Law");
+    publish(n.text, N{"theorem", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}});
+}
+} // namespace cppl::driver::math

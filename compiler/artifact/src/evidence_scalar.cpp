@@ -1,0 +1,284 @@
+// SPEC: SCHEMA-012, SCHEMA-031, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
+// Rebuild first-order goals without a producer-supplied list of side conditions.
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "evidence_quantifiers.hpp"
+#include "evidence_schema_reader.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace cppl::artifact::detail {
+namespace {
+namespace k = kernel;
+using N = SchemaNode;
+using T = kernel::Term;
+using P = kernel::Proposition;
+using Op = kernel::PrimOp;
+
+void require(bool ok, const char* message = "invalid scalar Law") {
+    if (!ok)
+        throw Invalid{message};
+}
+
+bool shape(const N& n, std::string_view tag, std::size_t arity = 0) {
+    return n.tag == tag && !n.slot && n.parts.size() == arity;
+}
+bool scalar(const N& n) {
+    return shape(n, "integer") || shape(n, "boolean") || shape(n, "natural");
+}
+k::IntType carrier(const N& type) {
+    require(scalar(type), "expected an unrestricted scalar");
+    return type.tag == "boolean" ? k::kBoolean : k::kMathInteger;
+}
+
+const N& role(const N& law) {
+    require(shape(law, "scalar", 2) && identifier(law.parts[0]) && !law.parts[1].slot, "invalid scalar declaration");
+    return law.parts[1];
+}
+
+struct Value {
+    N type;
+    T term;
+};
+using Scope = std::vector<Value>;
+
+struct Concrete {
+    const std::vector<SchemaClaim>& prefix;
+    std::size_t fuel{kNodes * 4};
+
+    void charge() {
+        require(fuel != 0, "scalar substitution limit");
+        --fuel;
+    }
+
+    const N& dependency(std::size_t ordinal, const N& digest, std::string_view expected) const {
+        require(ordinal < prefix.size(), "missing or cyclic scalar dependency");
+        const auto& claim = prefix[ordinal];
+        require(claim.identity.size() == 64 && shape(digest, "d" + claim.identity),
+                "scalar dependency identity mismatch");
+        const auto& r = role(claim.statement);
+        require(r.tag == expected, "wrong scalar proof role");
+        return r;
+    }
+
+    const N& quotient(const N& q) const {
+        require(q.tag == "quot" && q.parts.size() == 3, "missing quotient proof group");
+        const auto& r = dependency(q.slot, q.parts[0], "reflexive");
+        const auto& s = dependency(q.slot + 1, q.parts[1], "symmetric");
+        const auto& t = dependency(q.slot + 2, q.parts[2], "transitive");
+        require(r.parts.size() == 3 && scalar(r.parts[1]) && r.parts == s.parts && r.parts == t.parts,
+                "different quotient relations");
+        return r;
+    }
+
+    const N& underlying(const N& type) const {
+        if (type.tag == "quot")
+            return quotient(type).parts[1];
+        require(scalar(type), "invalid scalar domain");
+        return type;
+    }
+
+    Scope variables(const std::vector<N>& types) const {
+        Scope scope;
+        for (const auto& type : types) {
+            (void)underlying(type);
+            const auto index = static_cast<std::uint32_t>(types.size() - scope.size() - 1);
+            scope.push_back({type, T::variable({index})});
+        }
+        return scope;
+    }
+
+    P close(const Scope& scope, P body) const {
+        for (auto it = scope.rbegin(); it != scope.rend(); ++it) {
+            const auto& t = underlying(it->type);
+            if (t.tag == "natural") {
+                auto guard = T::primitive(Op::LessEqual, k::kMathInteger, {T::literal(k::kMathInteger, 0), it->term});
+                body = P::implication(k::predicate(guard, true), std::move(body));
+            }
+        }
+        for (auto it = scope.rbegin(); it != scope.rend(); ++it)
+            body = P::for_all(k::Type{carrier(underlying(it->type))}, std::move(body));
+        return body;
+    }
+
+    Value apply_lift(const N& decl, Value arg) {
+        require(decl.parts.size() == 4 && decl.parts[1] == arg.type, "different quotient argument");
+        const auto& q = quotient(arg.type);
+        arg.type = q.parts[1];
+        auto out = value(decl.parts[3], {std::move(arg)});
+        require(scalar(decl.parts[2]) && out.type == decl.parts[2], "lift result type mismatch");
+        return out;
+    }
+
+    Value value(const N& n, const Scope& scope) {
+        charge();
+        const auto& args = n.parts;
+        if (n.tag == "ref" && args.empty()) {
+            require(n.slot < scope.size(), "escaped scalar variable");
+            return scope[n.slot];
+        }
+        if (args.empty() && (n.tag == "nat_lit" || n.tag == "int_lit"))
+            return {N{n.tag == "nat_lit" ? "natural" : "integer"}, T::literal(k::kMathInteger, n.slot)};
+        if (n.tag == "project" && args.size() == 2) {
+            const auto& decl = dependency(n.slot, args.front(), "independent");
+            return apply_lift(decl, value(args.back(), scope));
+        }
+        require(!n.slot && args.size() == 2, "invalid scalar operation");
+        auto a = value(args[0], scope);
+        auto b = value(args[1], scope);
+        require(a.type == b.type && (a.type.tag == "integer" || a.type.tag == "natural"),
+                "expected equal numeric domains");
+        Op op;
+        if (n.tag == "add")
+            op = Op::AddWrap;
+        else if (n.tag == "mul")
+            op = Op::MulWrap;
+        else if (n.tag == "sub" && a.type.tag == "integer")
+            op = Op::SubWrap;
+        else
+            throw Invalid{"unsupported or partial scalar operation"};
+        return {a.type, T::primitive(op, k::kMathInteger, {std::move(a.term), std::move(b.term)})};
+    }
+
+    P equal(const Value& a, const Value& b) {
+        require(a.type == b.type, "different scalar or quotient types");
+        if (a.type.tag == "quot") {
+            const auto& q = quotient(a.type);
+            const auto& t = q.parts[1];
+            return formula(q.parts[2], {{t, a.term}, {t, b.term}});
+        }
+        return P::equality(k::Type{carrier(a.type)}, a.term, b.term);
+    }
+
+    P formula(const N& n, const Scope& scope) {
+        charge();
+        if (shape(n, "top"))
+            return P::implication(P::falsity(), P::falsity());
+        if (shape(n, "bottom"))
+            return P::falsity();
+        if (shape(n, "holds", 1)) {
+            auto decision = value(n.parts[0], scope);
+            require(shape(decision.type, "boolean"), "expected a Boolean value");
+            return k::predicate(decision.term, true);
+        }
+        require(n.parts.size() == 2 && !n.slot, "expected scalar proposition");
+        const auto& a = n.parts[0];
+        const auto& b = n.parts[1];
+        if (n.tag == "and" || n.tag == "or" || n.tag == "imp") {
+            auto left = formula(a, scope);
+            auto right = formula(b, scope);
+            if (n.tag == "imp")
+                return P::implication(std::move(left), std::move(right));
+            return n.tag == "and" ? P::conjunction(std::move(left), std::move(right))
+                                  : P::disjunction(std::move(left), std::move(right));
+        }
+        auto x = value(a, scope);
+        auto y = value(b, scope);
+        if (n.tag == "eq")
+            return equal(x, y);
+        require(x.type == y.type && (x.type.tag == "integer" || x.type.tag == "natural"),
+                "expected equal numeric domains");
+        require(n.tag == "lt" || n.tag == "le", "invalid scalar comparison");
+        return k::predicate(T::primitive(n.tag == "lt" ? Op::Less : Op::LessEqual, k::kMathInteger,
+                                         {std::move(x.term), std::move(y.term)}),
+                            true);
+    }
+
+    P equivalence(const N& decl) {
+        const auto& d = decl.parts;
+        require(d.size() == 3 && identifier(d[0]) && scalar(d[1]), "invalid quotient declaration");
+        const auto& t = d[1];
+        const auto scope = variables(std::vector<N>(decl.tag == "reflexive" ? 1 : decl.tag == "symmetric" ? 2 : 3, t));
+        const auto related = [&](std::size_t x, std::size_t y) {
+            return formula(d[2], {scope.at(x), scope.at(y)});
+        };
+        if (decl.tag == "reflexive")
+            return close(scope, related(0, 0));
+        if (decl.tag == "symmetric")
+            return close(scope, P::implication(related(0, 1), related(1, 0)));
+        return close(scope, P::implication(P::conjunction(related(0, 1), related(1, 2)), related(0, 2)));
+    }
+
+    N substitute(const N& n, const N& edge) {
+        charge();
+        if (n.tag == "ref") {
+            require(n.parts.empty() && n.slot < edge.parts.size() - 1, "invalid scalar substitution slot");
+            return edge.parts.at(n.slot + 1);
+        }
+        N out{n.tag, n.slot};
+        for (const auto& part : n.parts)
+            out.parts.push_back(substitute(part, edge));
+        return out;
+    }
+
+    P theorem(const N& decl) {
+        const auto& d = decl.parts;
+        require(d.size() == 4 && d[0].tag == "context" && !d[0].slot && d[1].tag == "given" && !d[1].slot,
+                "invalid scalar sequent");
+        const auto scope = variables(d[0].parts);
+        auto goal = formula(d[2], scope);
+        const auto& edge = d[3];
+        if (!shape(edge, "direct")) {
+            require(edge.tag == "specialize" && !edge.parts.empty(), "invalid scalar application");
+            const auto& prior = dependency(edge.slot, edge.parts[0], "theorem").parts;
+            require(prior.size() == 4 && prior[0].parts.size() + 1 == edge.parts.size(), "scalar application arity");
+            for (std::size_t i = 0; i < prior[0].parts.size(); ++i)
+                require(value(edge.parts[i + 1], scope).type == prior[0].parts[i],
+                        "different scalar application domain");
+            require(substitute(prior[2], edge) == d[2], "scalar application result mismatch");
+            goal = P::implication(P::falsity(), P::falsity());
+            for (const auto& premise : prior[1].parts)
+                goal = P::conjunction(std::move(goal), formula(substitute(premise, edge), scope));
+        }
+        for (auto it = d[1].parts.rbegin(); it != d[1].parts.rend(); ++it)
+            goal = P::implication(formula(*it, scope), std::move(goal));
+        return close(scope, std::move(goal));
+    }
+};
+} // namespace
+
+// Equivalence evidence is a contiguous group in the typed prefix. No
+// theorem or end of document may appear in the middle of a group.
+void complete_group(const std::vector<SchemaClaim>& prefix, const SchemaNode* next) {
+    const auto* r = next && next->tag == "scalar" ? &role(*next) : nullptr;
+    const auto* before =
+        !prefix.empty() && prefix.back().statement.tag == "scalar" ? &role(prefix.back().statement) : nullptr;
+    if (before && (before->tag == "reflexive" || before->tag == "symmetric")) {
+        require(r && r->tag == (before->tag == "reflexive" ? "symmetric" : "transitive"),
+                "missing or reordered quotient proof");
+        require(before->parts == r->parts, "different quotient relations");
+    } else
+        require(!r || (r->tag != "symmetric" && r->tag != "transitive"), "orphan quotient proof");
+}
+
+kernel::Proposition scalar_goal(const SchemaNode& law, const std::vector<SchemaClaim>& prefix) {
+    const auto& r = role(law);
+    const auto& d = r.parts;
+    Concrete replay{prefix};
+    if (r.tag == "theorem")
+        return replay.theorem(r);
+    require(!d.empty() && identifier(d[0]), "invalid side declaration");
+    const auto named = [&](std::string_view suffix) {
+        require(law.parts.front().tag == d[0].tag + std::string(suffix), "different scalar proof subject");
+    };
+    if (r.tag == "independent") {
+        named("Independent");
+        require(d.size() == 4, "invalid lift declaration");
+        const auto scope = replay.variables({d[1], d[1]});
+        const auto premise = replay.equal(scope[0], scope[1]);
+        auto left = replay.apply_lift(r, scope[0]);
+        auto right = replay.apply_lift(r, scope[1]);
+        return replay.close(scope, P::implication(premise, replay.equal(left, right)));
+    }
+    require(r.tag == "reflexive" || r.tag == "symmetric" || r.tag == "transitive", "unknown scalar proof role");
+    named(r.tag == "reflexive" ? "Reflexive" : r.tag == "symmetric" ? "Symmetric" : "Transitive");
+    return replay.equivalence(r);
+}
+} // namespace cppl::artifact::detail

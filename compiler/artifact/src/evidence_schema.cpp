@@ -831,10 +831,23 @@ SchemaNode detail::rebase(const SchemaNode& expression, std::size_t prefix, std:
     return substitution.rewrite(expression, {prefix, prefix + binding.size(), target, &binding}, 0, 0);
 }
 
+std::string schema_id(std::string_view certificate, const std::string& digest) {
+    return (certificate.starts_with("schema1 (scalar ") ? "typed:scalar:" : "typed:") + digest;
+}
+
 std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
                                                       const std::vector<SchemaClaim>& prefix) {
     try {
         auto law = detail::read_schema(certificate);
+        detail::complete_group(prefix, &law);
+        if (law.tag == "scalar") {
+            auto goal = detail::scalar_goal(law, prefix);
+            source::Hasher identity;
+            identity.update_field(kernel::kKernelVersion);
+            identity.update_field(kernel::kFormalCoreVersion);
+            identity.update_field(certificate);
+            return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
+        }
         require(shape(law, "law", 4) || shape(law, "law", 5));
         detail::check_nominals(law);
         detail::TypedDefinitions definitions;
@@ -938,11 +951,21 @@ std::expected<void, std::string> validate_reductions(const EvidenceDocument& doc
         auto claim = reduce_schema(entry.schema, schemas);
         if (!claim)
             return std::unexpected(claim.error());
-        if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" || entry.subject.empty() ||
-            entry.id != "typed:" + claim->identity || claim->goal != entry.goal ||
-            !uniform_schema_proof(claim->goal, *entry.proof))
+        if (claim->statement.tag == "scalar") {
+            if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" ||
+                claim->statement.parts[0].tag != "name_" + entry.subject ||
+                entry.id != schema_id(entry.schema, claim->identity) || claim->goal != entry.goal)
+                return std::unexpected("scalar Law goal, proof or identity mismatch");
+        } else if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" ||
+                   entry.subject.empty() || entry.id != "typed:" + claim->identity || claim->goal != entry.goal ||
+                   !uniform_schema_proof(claim->goal, *entry.proof))
             return std::unexpected("typed Law goal, proof or identity mismatch");
         schemas.push_back(std::move(*claim));
+    }
+    try {
+        detail::complete_group(schemas, nullptr);
+    } catch (const Invalid& error) {
+        return std::unexpected(error.message);
     }
     return {};
 }
