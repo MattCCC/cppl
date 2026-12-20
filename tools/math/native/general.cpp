@@ -574,6 +574,9 @@ class Translator {
                 throw Gap{"higher-rank-telescope", b.domain};
             tail.push_back(binder(k));
         }
+        // All instance binders occur before the first source premise.
+        // Include maps in the tail as well when auditing their domains.
+        Collections(law, scope).requireKeys([this](size_t i) { return reference(i); });
         direct_goal = tail.empty();
         string goal = proposition(law.result);
         if (goal == "true")
