@@ -5,7 +5,7 @@ BEGIN {
     for (i=1;i<256;i++) byte[sprintf("%c",i)]=sprintf("_%02x",i)
     zero="@N(0)"; one="@N(1)"
 }
-function key(name,   i,c,s){
+function family_key(name,   i,c,s){
     s="List." tolower(ns) "_"
     for(i=length(ns)+2;i<=length(name);i++){
         c=substr(name,i,1)
@@ -194,7 +194,7 @@ NR==FNR { pinned[$3]=$0; next }
     if(NF!=7 || $1!="D1" || $2!="lean" || index($3,ns ".")!=1 || length($0)>16384)
         reject("record")
     if(!($3 in pinned) || $0!=pinned[$3])reject("unpinned")
-    id=key($3)
+    id=family_key($3)
     delete child;delete ar;delete op
     total=split($5,token," ");pos=0
     root=parse(0)
