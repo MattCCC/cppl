@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMaskedExact.
+Print Assumptions NativeKernelMaskedExact.masked_pair_exact.
+Print Assumptions NativeKernelMaskedExact.simple_pair_exact.

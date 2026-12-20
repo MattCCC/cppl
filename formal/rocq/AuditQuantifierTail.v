@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifierTail.
+Print Assumptions NativeKernelQuantifierTail.local_reads.
+Print Assumptions NativeKernelQuantifierTail.quant_mask.
+Print Assumptions NativeKernelQuantifierTail.quant_roles.
+Print Assumptions NativeKernelQuantifierTail.quant_tail_step.

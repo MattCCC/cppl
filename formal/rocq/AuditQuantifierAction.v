@@ -1,0 +1,3 @@
+From CppL Require NativeKernelQuantifierAction.
+Print Assumptions NativeKernelQuantifierAction.quant_callee.
+Print Assumptions NativeKernelQuantifierAction.quant_action_spec.

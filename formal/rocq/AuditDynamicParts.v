@@ -1,0 +1,6 @@
+From CppL Require NativeKernelDynamicParts.
+Print Assumptions NativeKernelDynamicParts.dynamic_inputs.
+Print Assumptions NativeKernelDynamicParts.dynamic_build.
+Print Assumptions NativeKernelDynamicParts.dynamic_format.
+Print Assumptions NativeKernelDynamicParts.dynamic_operator.
+Print Assumptions NativeKernelDynamicParts.dynamic_index.

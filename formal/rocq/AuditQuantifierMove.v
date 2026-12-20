@@ -1,0 +1,3 @@
+From CppL Require NativeKernelQuantifierMove.
+Print Assumptions NativeKernelQuantifierMove.forall_moved.
+Print Assumptions NativeKernelQuantifierMove.all2_moved.

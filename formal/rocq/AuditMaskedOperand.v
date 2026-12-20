@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMaskedOperand.
+Print Assumptions NativeKernelMaskedOperand.watched_read.
+Print Assumptions NativeKernelMaskedOperand.masked_read.
+Print Assumptions NativeKernelMaskedOperand.mask_pair.
+Print Assumptions NativeKernelMaskedOperand.masked_pair.

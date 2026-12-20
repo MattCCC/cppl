@@ -1,0 +1,3 @@
+From CppL Require NativeKernelQuantifierNested.
+Print Assumptions NativeKernelQuantifierNested.nested_quant_orders.
+Print Assumptions NativeKernelQuantifierNested.nested_quant_frame.

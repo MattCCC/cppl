@@ -1,0 +1,4 @@
+From CppL Require NativeKernelInnerReplay.
+Print Assumptions NativeKernelInnerReplay.inner_replay.
+Print Assumptions NativeKernelInnerReplay.nested_replay.
+Print Assumptions NativeKernelInnerReplay.nested_post.

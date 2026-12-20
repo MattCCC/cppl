@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifierFrame.
+Print Assumptions NativeKernelQuantifierFrame.quant_parsed.
+Print Assumptions NativeKernelQuantifierFrame.quant_source.
+Print Assumptions NativeKernelQuantifierFrame.quant_parameter.
+Print Assumptions NativeKernelQuantifierFrame.release_moved.

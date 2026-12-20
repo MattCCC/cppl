@@ -1,0 +1,9 @@
+From CppL Require NativeKernelQuantifierPartition.
+Print Assumptions NativeKernelQuantifierPartition.quant_below.
+Print Assumptions NativeKernelQuantifierPartition.quant_at_site.
+Print Assumptions NativeKernelQuantifierPartition.quant_exact.
+Print Assumptions NativeKernelQuantifierPartition.quant_split.
+Print Assumptions NativeKernelQuantifierPartition.quant_partition.
+Print Assumptions NativeKernelQuantifierPartition.quant_totals.
+Print Assumptions NativeKernelQuantifierPartition.quant_member.
+Print Assumptions NativeKernelQuantifierPartition.quant_result.

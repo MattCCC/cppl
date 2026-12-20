@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSpendingOrders.
+Print Assumptions NativeKernelSpendingOrders.spending_agreement.
+Print Assumptions NativeKernelSpendingOrders.same_depth_exits.
+Print Assumptions NativeKernelSpendingOrders.same_depth_posts.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNanLocals.
+Print Assumptions NativeKernelNanLocals.variable_at.
+Print Assumptions NativeKernelNanLocals.dynamic_operand.
+Print Assumptions NativeKernelNanLocals.binary_at.
+Print Assumptions NativeKernelNanLocals.dynamic_binary.

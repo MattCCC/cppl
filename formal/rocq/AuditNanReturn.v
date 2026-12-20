@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNanReturn.
+Print Assumptions NativeKernelNanReturn.helper_signatures.
+Print Assumptions NativeKernelNanReturn.helper_syntax.
+Print Assumptions NativeKernelNanReturn.planned_helper.
+Print Assumptions NativeKernelNanReturn.nan_row_runs.
