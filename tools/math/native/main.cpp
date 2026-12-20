@@ -16,6 +16,8 @@ void dispatch(const string& task, const Strings& args) {
         return take(args);
     if (task == "proof-pages")
         return proof_pages(args);
+    if (task == "proof-ledger")
+        return proof_ledger(args);
     if (task == "typed-review")
         return typed_review(args);
     if (task == "correspond")

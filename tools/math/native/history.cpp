@@ -69,7 +69,7 @@ Index rejected(const Path& dir) {
             out.emplace_back(row.begin() + 1, row.end());
     return keyed(out);
 }
-Index replay(const Path& path, const Index& candidates, bool all = false, bool retry = false) {
+Index replay(const Path& path, const Index& candidates, bool all = false, bool retry = false, bool ledger = false) {
     Rows checked;
     for (auto f : read(path / "review", 3)) {
         f.push_back(retry ? "passed" : "replayed");
@@ -77,7 +77,7 @@ Index replay(const Path& path, const Index& candidates, bool all = false, bool r
     }
     for (const auto& f : read(path / "rejected", 4)) {
         check(!all && (f[0] == "kernel-rejection" || f[0] == "resource-limit" ||
-                       (retry && f[0] == "unsupported-semantics")),
+                       (retry && f[0] == "unsupported-semantics") || (ledger && f[0] == "cpp-semantic")),
               "unexpected replay status " + key(f, 1));
         checked.push_back({f[1], f[2], f[3], f[0]});
     }
@@ -289,5 +289,65 @@ void retry_report(const Strings& args) {
     if (group.empty())
         for (auto& [kind, n] : counts)
             std::cout << kind << '\t' << n << '\n';
+}
+// Historical refusals can have different full and surface names. Join
+// on both keys and exact text. This index never authorizes proof reuse.
+void proof_ledger(const Strings& args) {
+    check(args.size() == 3, "proof-ledger INPUT RUN OUT");
+    const Path input = args[0], run = args[1], out = args[2];
+    const auto source = keyed(read(input / "candidates", 3));
+    const auto candidates = keyed(read(out / "candidates", 3));
+    const auto results = replay(run, candidates, false, true, true);
+    Index requests, origins;
+    for (const auto& row : read(input / "selected", 6)) {
+        check(row[0] == "proof" && requests.emplace(key(row, 2), Strings{row[1], row[4]}).second,
+              "duplicate or invalid proof request");
+    }
+    for (const auto& row : read(input / "origins", 6)) {
+        const auto id = key(row, 2);
+        const auto law = row[2] + "\t" + row[5];
+        check(row[0] == "candidate" && row[1] == "unverified" && source.contains(law) && requests.at(id)[1] == row[4] &&
+                  origins.emplace(law, Strings{row[3], row[4], requests.at(id)[0]}).second,
+              "invalid candidate mapping " + id);
+        requests.erase(id);
+    }
+    check(requests.empty() && origins.size() == source.size(), "incomplete candidate mapping");
+
+    // An evidence identifier names the exact batch independently checked
+    // by reconstruct.sh. Reject stale or misassociated batch material.
+    std::map<string, string> batches;
+    for (const auto& item : std::filesystem::directory_iterator(run)) {
+        if (!item.path().filename().string().starts_with("group-") || item.path().extension() != ".work")
+            continue;
+        const auto rows = read(item.path() / "pending", 3);
+        if (rows.empty())
+            continue;
+        const auto evidence = contents(item.path() / "batch.ev");
+        check(!evidence.empty(), "empty proof batch");
+        const auto id = digest(evidence);
+        string text;
+        for (const auto& row : rows) {
+            const auto law = key(row);
+            check(results.at(law)[1] == "passed" && row[2] == results.at(law)[0] && batches.emplace(law, id).second,
+                  "proof batch mismatch " + law);
+            text += row[2] + "\n";
+        }
+        check(contents(item.path() / "batch.cpp") == text, "proof batch source changed");
+    }
+    const auto original = keyed(read(out / "original.decisions", 4));
+    const auto translated = keyed(read(out / "translated.decisions", 4));
+    check(original.size() == batches.size() && translated.size() == batches.size(), "incomplete duplicate review");
+    for (const auto& [law, row] : results) {
+        const auto& origin = origins.at(law);
+        check(source.at(law)[0] == row[0], "statement drift " + law);
+        const bool passed = row[1] == "passed";
+        const Strings missing{"-", "-"};
+        const auto& first = passed ? original.at(law) : missing;
+        const auto& second = passed ? translated.at(law) : missing;
+        const auto status = !passed ? row[1] : first[0] != "review" ? first[0] : second[0];
+        std::cout << law << '\t' << join(origin, "\t") << '\t' << digest(row[0]) << '\t' << status << '\t'
+                  << join(first, "\t") << '\t' << join(second, "\t") << '\t' << (passed ? batches.at(law) : "-")
+                  << '\n';
+    }
 }
 } // namespace math

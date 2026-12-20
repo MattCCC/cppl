@@ -25,12 +25,14 @@ awk -F '\t' 'BEGIN{OFS=FS}
 awk -v queue=aliases -f "$here/header.awk" probes > candidates
 if [[ -s candidates ]]; then
     jobs=${CPPL_MATH_JOBS:-2}
+    bin=$(realpath -e "${CPPL_MATH_BIN:-$here/../../build/dev/bin}")
     [[ $jobs =~ ^[1-8]$ ]] || exit 2
     if [[ $jobs == 1 || $(wc -l < candidates) -lt $jobs ]]; then
-        bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" "$run" > log
+        bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" "$run" \
+            "$bin/cppl" "$bin/cppl-recheck" > log
         evidence=$(head -1 log)
     else
-        evidence=$(bash "$here/parallel.sh" "$run" "$jobs")
+        evidence=$(bash "$here/parallel.sh" "$run" "$jobs" "$bin")
     fi
     sort candidates | cmp - "$evidence/accounted"
     awk -F '\t' 'BEGIN{OFS=FS}

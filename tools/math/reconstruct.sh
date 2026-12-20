@@ -56,7 +56,11 @@ replay_batch() {
                 else
                     # Preserve input order and retry every undiagnosed row.
                     # Never use partial evidence from an interrupted run.
-                    split -d -a 1 -l "$(((count+1)/2))" pending "../$batch-"
+                    if [[ ${CPPL_MATH_ISOLATE:-0} == 1 ]]; then
+                        split -d -a 3 -l 1 pending "../$batch-"
+                    else
+                        split -d -a 1 -l "$(((count+1)/2))" pending "../$batch-"
+                    fi
                 fi
                 : > pending
                 break
@@ -99,7 +103,12 @@ replay_batch() {
             mv remaining pending
         done
     )
-    if [[ -f $batch-0 ]]; then
+    if [[ -f $batch-000 ]]; then
+        local single
+        for single in "$batch"-[0-9][0-9][0-9]; do
+            replay_batch "$single"
+        done
+    elif [[ -f $batch-0 ]]; then
         replay_batch "$batch-0"
         replay_batch "$batch-1"
     fi
