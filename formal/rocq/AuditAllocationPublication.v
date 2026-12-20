@@ -1,0 +1,4 @@
+From CppL Require NativeKernelAllocationPublication.
+Print Assumptions NativeKernelAllocationPublication.recorded_entry.
+Print Assumptions NativeKernelAllocationPublication.allocation_execution.
+Print Assumptions NativeKernelAllocationPublication.allocation_acceptance.
