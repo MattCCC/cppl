@@ -1,0 +1,4 @@
+From CppL Require NativeKernelConfiguredBoundary.
+Print Assumptions NativeKernelConfiguredBoundary.valid_append.
+Print Assumptions NativeKernelConfiguredBoundary.dispatch_join.
+Print Assumptions NativeKernelConfiguredBoundary.dispatch_cut.
