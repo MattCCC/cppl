@@ -1,4 +1,5 @@
 #include "arithmetic_prover.hpp"
+#include "boolean_cases.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -609,6 +610,55 @@ std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
                                                           std::move(*proof));
         }
         splits_ = spent;
+    }
+    return std::nullopt;
+}
+
+// SPEC: EQ-007, PROOF-002. A guarded read at the other index may
+// contradict the value at this one. Prove the guard before transporting
+// its conclusion back. In particular, keep the bound even when the
+// second index may be a past-the-end sentinel.
+std::optional<k::ProofTerm> Prover::by_guarded_read(const k::Proposition& goal, const k::Term& source,
+                                                    const k::Term& target, const k::ProofTerm& equality) {
+    const auto found = scope();
+    const auto& available = *found.available;
+    std::size_t attempts = 0;
+    for (std::size_t i = 0; i < available.size() && attempts < 4; ++i) {
+        const auto& proposition = available[i].proposition;
+        const auto* implication = std::get_if<k::Implies>(&proposition.node);
+        if (!implication || proposition_size(proposition, 513) > 512)
+            continue;
+        const auto& conclusion = *implication->conclusion;
+        Scope sides;
+        offer_sides(InScope{conclusion}, sides);
+        if (!std::ranges::any_of(sides, [&](const InScope& side) {
+                const auto* fact = std::get_if<k::Eq>(&side.proposition.node);
+                return fact && (reads_at(fact->lhs, target) || reads_at(fact->rhs, target));
+            }))
+            continue;
+        ++attempts;
+        auto replace = obligations::rewrite_context(conclusion, target);
+        if (!replace || !can_instantiate(*replace, source))
+            continue;
+        auto premise = bounded_evidence_of(available, i);
+        if (!premise)
+            continue;
+        auto guard = by_arithmetic_alone(*implication->premise, *found.facts);
+        if (!guard)
+            continue;
+        auto value = k::instantiate(*replace, source);
+        auto closed = under_premise(value, [&] {
+            if (auto direct = by_arithmetic(goal))
+                return direct;
+            return by_derived_selection(goal, &source);
+        });
+        if (!closed)
+            continue;
+        auto evidence = k::ProofTerm::implication_elimination(proposition, std::move(*premise), std::move(*guard));
+        auto moved = k::ProofTerm::equality_elimination(k::Type{k::kMathInteger}, source, target, std::move(*replace),
+                                                        equality, std::move(evidence));
+        return k::ProofTerm::implication_elimination(k::Proposition::implication(std::move(value), goal),
+                                                     std::move(*closed), std::move(moved));
     }
     return std::nullopt;
 }

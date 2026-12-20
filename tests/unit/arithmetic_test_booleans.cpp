@@ -84,6 +84,46 @@ CPPL_TEST(conditional_insertion_transports_the_key_and_preserves_the_other_count
     }
 }
 
+// SPEC: EQ-007, PROOF-002. The chosen index is allowed to equal the
+// length. Only a strictly smaller index carries the promised value.
+CPPL_TEST(guarded_read_needs_the_bound_and_the_same_table) {
+    constexpr auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto at = [&](const k::Term& table, const k::Term& index) {
+        return k::Term::element(lookup, table, index);
+    };
+    const auto index = var(0);
+    const auto chosen = var(1);
+    const auto length = var(2);
+    const auto read = at(var(3), index);
+    const auto test = compare(k::PrimOp::Equal, z, chosen, index);
+    const auto result = select(z, test, lit(z, 1), read);
+    const auto present = compare(k::PrimOp::Less, z, index, length);
+    const auto zero = lit(z, 0);
+    const auto matches = compare(k::PrimOp::Equal, z, read, zero);
+    const k::Context context;
+    for (const bool optional : {false, true}) {
+        const auto seen = optional ? select(k::kBoolean, present, matches, lit(k::kBoolean, 0)) : matches;
+        const auto claim = [&](bool strict, const k::Term& table) {
+            const auto inside = holds(strict ? k::PrimOp::Less : k::PrimOp::LessEqual, z, index, length);
+            const auto bound = holds(k::PrimOp::Less, z, chosen, length);
+            const auto value = equal(z, at(table, chosen), zero);
+            const auto promised = k::Proposition::implication(bound, k::Proposition::conjunction(bound, value));
+            const auto valid = holds(k::PrimOp::LessEqual, z, chosen, length);
+            return quantify({lookup, lookup, type(z), type(z), type(z)},
+                            imply_all({valid, promised, is(seen, false), inside}, equal(z, result, read)));
+        };
+        const auto goal = claim(true, var(3));
+        const auto proof = proposal(context, goal);
+        CPPL_CHECK(proof.has_value());
+        CPPL_CHECK(accepted(context, goal, proof->proof));
+        for (const auto& changed : {claim(false, var(3)), claim(true, var(4))}) {
+            CPPL_CHECK(!accepted(context, changed, proof->proof));
+            CPPL_CHECK(not_accepted_from_automation(changed));
+        }
+    }
+}
+
 // SPEC: ARITH-015, EQ-007. The guard can be reached through a pure
 // definition and the promoted value of a verified call's return flag.
 CPPL_TEST(checked_call_flag_replays_only_with_the_same_definition_and_guard) {
