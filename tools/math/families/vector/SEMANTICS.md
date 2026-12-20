@@ -77,6 +77,16 @@ Payload comparison requires success on both sides and two hits. The
 specialization makes no claim about other monads or effectful callbacks
 outside the represented domain.
 
+The same `Option` specialization applies to monadic folds. A nested
+finite map supplies a partial binary transition. A state map records the
+accumulator after each prefix. A missing transition or a missing prior
+state makes the next state absent. A bind starts its continuation with
+the preceding result, including failure. Right folds process indices
+in descending order with the element as the first argument. The range
+guard precedes index subtraction. Attached elements retain the premise
+that every member satisfies the predicate. The prefix proofs in
+`Effects.lean` cover both possible initial states.
+
 The input bound of a `Fin` variable is checked before computing
 `succ`, `castSucc` or `rev`. The last index of a vector of length
 `n + 1` is `n`. Shrinking takes a prefix of length `min i n`.

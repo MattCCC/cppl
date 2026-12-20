@@ -8,6 +8,14 @@ function effectBinder(n,d,    a,b,t,u){
         effectType=d+1
         return "effect"
     }
+    if(effectFolds && op[b]=="pi" && op[arg(b,2)]=="var" && ar[arg(b,2)]==1){
+        t=arg(b,2)
+        if(slot(arg(t,0),d+2)!=effectType)return ""
+        if(d!=outerDepth)reject("nested-effect-function")
+        ref(arg(t,0),d+2,"effect");ref(arg(t,1),d+2,"T")
+        carrier(a,d);carrier(arg(b,1),d+1)
+        return "transition"
+    }
     if(op[b]!="var" || ar[b]!=1 || token[a]!~/^v:/)return ""
     t=arg(b,0)
     if(slot(t,d+1)!=effectType)return ""
@@ -42,6 +50,11 @@ function effectAdapter(n,d,pure,    i,b){
 }
 function effectEq(n,d,    typ,a,b,t,p,q){
     typ=arg(n,1);ref(arg(typ,0),d,"effect");t=arg(typ,1)
+    if(effectFolds){
+        ref(t,d,"T")
+        a=foldValue(arg(n,2),d,0);b=foldValue(arg(n,3),d,0)
+        return sameOption(a,b)
+    }
     if(op[t]=="Option")ref(arg(t,1),d,"T")
     else check(t,"Bool")
     a=effectValue(arg(n,2),d,op[t]);b=effectValue(arg(n,3),d,op[t])
@@ -49,6 +62,95 @@ function effectEq(n,d,    typ,a,b,t,p,q){
     t=op[t]=="Option"?sameOption(a,b):iff(val[a],val[b])
     if(p=="true" && q=="true")return t
     return bin(iff(p,q),"&&",bin(bin(p,"&&",q),"->",t))
+}
+# A finite map represents the values of an Option computation at each
+# prefix. Missing intermediate states propagate failure through bind.
+function transitionAt(k,f,d,x,y,    v,t,u,h){
+    if(op[f]=="lambda"){
+        v=arg(f,2);check(v,"lambda")
+        carrier(arg(f,1),d);carrier(arg(v,1),d+1)
+        role[d+1]=role[d+2]="local";localValue[d+1]=x;localValue[d+2]=y
+        t=arg(v,2);d+=2
+        if(op[t]=="Pure.pure"){
+            effectAdapter(t,d,1);ref(arg(t,3),d,"T")
+            has[k]="true";val[k]=element(arg(t,4),d);return
+        }
+        if(op[t]=="Vector.foldlM_attachWith.match_1"){
+            if(token[last(t,1)]!="v:0")reject("subtype-scrutinee")
+            t=last(t,0);check(t,"lambda");t=arg(t,2);check(t,"lambda")
+            check(arg(t,1),"Membership.mem")
+            role[d+1]="local";localValue[d+1]=y;role[d+2]="proof";d+=2
+            t=arg(t,2)
+        }
+        if(op[t]!="var" || ar[t]!=2)reject("transition-function")
+        for(v=1;v<=2;v++){
+            u=arg(t,v)
+            if(op[u]=="Subtype.mk"){
+                h=arg(u,4)
+                if(op[h]!="var" || ar[h]!=2 || !identicalTerm(arg(u,3),arg(h,1)))reject("transition-proof")
+                ref(arg(h,0),d,"proof")
+                if(op[arg(h,2)]=="Subtype.property"){
+                    check(arg(u,3),"Subtype.val")
+                    if(!identicalTerm(arg(arg(u,3),3),arg(arg(h,2),3)))reject("transition-proof")
+                }else ref(arg(h,2),d,"proof")
+            }
+        }
+        x=element(arg(t,1),d);y=element(arg(t,2),d);f=arg(t,0)
+    }
+    v=ref(f,d,"transition")
+    t="at(" v ", " x ")"
+    has[k]=bin("contains(" v ", " x ")","&&","contains(" t ", " y ")")
+    val[k]="at(" t ", " y ")"
+}
+function stateAt(s,j,p,x,    h,y){
+    h="contains(" s ", " j ")"
+    y=bin(h,"&&",bin("at(" s ", " j ")","==",x))
+    return p=="true"?y:cond(p,y,neg(h))
+}
+function foldValue(n,d,prior,    f,k,b,t,a,s,r,l,c,x,z,p,h){
+    f=op[n];k=++fresh
+    if(d!=outerDepth+(prior?1:0))reject("nested-effect-fold")
+    if(f=="Bind.bind" && !prior){
+        ref(arg(n,1),d,"effect")
+        b=arg(n,2);requireOp(b,"Monad.toBind")
+        ref(arg(b,1),d,"effect");ref(arg(b,2),d,"monad")
+        t=ref(arg(n,4),d,"T")
+        b=arg(n,6);check(b,"lambda")
+        if(ref(arg(n,3),d,"T")!=t || ref(arg(b,1),d,"T")!=t)reject("bind-type")
+        a=foldValue(arg(n,5),d,0)
+        role[d+1]="local";localValue[d+1]=val[a]
+        return foldValue(arg(b,2),d+1,a)
+    }
+    if(f=="var" && ar[n]==2){
+        transitionAt(k,arg(n,0),d,element(arg(n,1),d),element(arg(n,2),d))
+        if(prior)has[k]=bin(has[prior],"&&",has[k])
+        return k
+    }
+    if(f=="Pure.pure" && !prior){
+        effectAdapter(n,d,1);ref(arg(n,3),d,"T")
+        has[k]="true";val[k]=element(arg(n,4),d)
+        return k
+    }
+    if(f!~/^(Array|Vector)\.fold[lr]M$/)reject("fold-effect")
+    r=f~/foldrM$/;a=f~/^Vector/?6:5
+    ref(arg(n,a==6?1:3),d,"effect");ref(arg(n,a-1),d,"monad")
+    s=sequence(arg(n,a+2),d);l=len[s]
+    if(a==6){
+        if(natural(arg(n,4),d)!=l)reject("fold-length")
+    }else if(natural(arg(n,r?9:8),d)!=zero || natural(arg(n,r?8:9),d)!=l)reject("array-range")
+    if(prior && token[arg(n,a+1)]!="v:0")reject("bind-accumulator")
+    z=element(arg(n,a+1),d)
+    c="state" k;parameter("@Map<@N,@Z>",c)
+    premise(stateAt(c,zero,prior?has[prior]:"true",z))
+    x=readAt(s,r?bin(l,"-",bin("j","+",one)):"j")
+    z="at(" c ", j)"
+    transitionAt(k,arg(n,a),d,r?x:z,r?z:x)
+    p="contains(" c ", j)"
+    if(has[k]!="true")p=bin(p,"&&",has[k])
+    h=stateAt(c,bin("j","+",one),p,val[k])
+    premise(quant("forall","@N","j",bin(bin("j","<",l),"->",h)))
+    has[k]="contains(" c ", " l ")";val[k]="at(" c ", " l ")"
+    return k
 }
 function effectValue(n,d,t,    k,f,a,b,s,i,p,m,h,v,j,z,all,some,pure,flip,start,stop){
     k=++fresh;f=op[n]

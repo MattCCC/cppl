@@ -5,6 +5,7 @@ BEGIN {
     sortOf["f"]="@Map<@Z,@Z>";sortOf["p"]="@Set<@Z>"
     sortOf["idx"]=sortOf["dep"]="@Map<@N,@Map<@Z,@Z>>"
     sortOf["pair"]="@Map<@Z,@Map<@Z,@Z>>"
+    sortOf["transition"]=sortOf["pair"]
     sortOf["partial"]=sortOf["pf"]=sortOf["f"]
     sortOf["rows"]="@Seq<@Seq<@Z>>";sortOf["blocks"]="@Map<@Z,@Seq<@Z>>"
     sortOf["tuple"]="@Z";sortOf["pairs"]="@Seq<@Z>"
@@ -17,7 +18,8 @@ function resetFamily(){
     delete lengthAt;delete lawful;delete comparisons;delete body;delete len;delete pushed
     delete totals;delete hits;delete folds;delete localValue;delete width
     delete reflexive;delete partialEq;delete decisionPredicate
-    effects=($6~/(^|,)Vector\.(allM|anyM|find(Some)?(Rev)?M[?])(,|$)/)
+    effectFolds=($6~/(^|,)Vector\.fold[lr]M(,|$)/ && $6~/(^|,)Monad(,|$)/)
+    effects=effectFolds || ($6~/(^|,)Vector\.(allM|anyM|find(Some)?(Rev)?M[?])(,|$)/)
     effectType=effectInstance=0
     natMode=($5!~/ u:(1|[^ ]+\+1) /)
     sortOf["s"]=natMode?"@Seq<@N>":"@Seq<@Z>"
