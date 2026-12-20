@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBoxedField.
+Print Assumptions NativeKernelBoxedField.named_arrow_cell.
+Print Assumptions NativeKernelBoxedField.boxed_place.
+Print Assumptions NativeKernelBoxedField.stable_boxed_place.
