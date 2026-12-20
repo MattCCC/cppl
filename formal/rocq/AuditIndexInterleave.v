@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexInterleave.
+Print Assumptions NativeKernelIndexInterleave.index_ordered_cells.
+Print Assumptions NativeKernelIndexInterleave.index_reversed_cells.
+Print Assumptions NativeKernelIndexInterleave.index_conversion.
+Print Assumptions NativeKernelIndexInterleave.parameter_extends.
+Print Assumptions NativeKernelIndexInterleave.group_conversion.
