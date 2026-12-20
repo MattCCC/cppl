@@ -1,0 +1,17 @@
+From CppL Require NativeKernelTextCopyCases.
+Print Assumptions NativeKernelTextCopyCases.text_source_read.
+Print Assumptions NativeKernelTextCopyCases.string_request_order.
+Print Assumptions NativeKernelTextCopyCases.string_grown.
+Print Assumptions NativeKernelTextCopyCases.string_stays_inline.
+Print Assumptions NativeKernelTextCopyCases.minimal_storage_fits.
+Print Assumptions NativeKernelTextCopyCases.growth_needs_more.
+Print Assumptions NativeKernelTextCopyCases.no_growth_inline.
+Print Assumptions NativeKernelTextCopyCases.growth_exact_capacity.
+Print Assumptions NativeKernelTextCopyCases.missing_terminator.
+Print Assumptions NativeKernelTextCopyCases.inline_zero_extent.
+Print Assumptions NativeKernelTextCopyCases.child_overlaps_source.
+Print Assumptions NativeKernelTextCopyCases.child_forces_alignment.
+Print Assumptions NativeKernelTextCopyCases.string_live_budget.
+Print Assumptions NativeKernelTextCopyCases.inline_live_budget.
+Print Assumptions NativeKernelTextCopyCases.string_denied_second.
+Print Assumptions NativeKernelTextCopyCases.inline_skips_denied.
