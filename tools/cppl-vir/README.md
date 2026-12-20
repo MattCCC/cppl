@@ -165,8 +165,9 @@ coordinates. Diagnostic prose and strategy names are explanatory.
 2. Emit `format` equal to `cppl-vir-1`, a unique `module` namespace, a
    `frontend` identifier and the exact `semantics` object. Declare the
    capabilities used. List unsupported source features separately in
-   `unsupported`. The two sets must be disjoint. Aliases in `types` map
-   directly to scalar names. They add no refinements or currency guarantees.
+   `unsupported`. The two sets must be disjoint. Each entry in `types`
+   names a scalar alias or a sum description. Aliases add no refinements
+   or currency guarantees.
 3. Preserve declaration order, provide `params` as ordered name/type pairs
    and use `at` triples such as `["account.rs","8","3"]`. Coordinates are
    positive uint32 decimal strings. Wrap an expression as
@@ -205,6 +206,44 @@ values, references, lifetime effects, resource tokens, exceptional exits,
 concurrency, recursion or unknown calls. Never omit those effects
 to make a program fit.
 
+### Sum values
+
+Declare `sums` and the capabilities of the payload types. The
+[sum example](examples/sums.json) exercises these three models.
+
+| Declaration in `types` | Complete case set |
+| --- | --- |
+| `"Maybe":{"kind":"optional","value":"u32"}` | `some` with a payload, `none` without one |
+| `"Reply":{"kind":"expected","value":"u32","error":"i32"}` | `value` and `error`, each with a payload |
+| `"Choice":{"kind":"variant","alternatives":["u32","u32"]}` | `alternative<0>`, `alternative<1>` and the payload-free `valueless` |
+
+Use built-in scalar names in descriptions. A variant has one to eight
+ordered alternatives. Equal payload types still have distinct indices.
+The portable type identity covers the kind and ordered payload signature.
+It survives renaming the type in another frontend. Public operations are
+on abstract values. No storage layout or native library identity is implied.
+
+~~~json
+["make","Maybe","some","amount"]
+~~~
+
+`make` constructs a value in a function body. Pass null for a payload-free
+case. Use `["is","item","some"]` to test a named value. In a clause,
+`["when","item","some","v",["eq","result","v"]]` requires the equality
+only in that state. Add an explicit state assertion when presence matters.
+An inactive payload cannot be extracted.
+
+~~~json
+["match","item",[["some","v","v"],["none",null,"fallback"]]]
+~~~
+
+Declare `branches` to use `match` in function result position. The
+subject is a bound name. Every case needs exactly one arm. The binder
+is a fresh name scoped to that arm or null for a payload-free case.
+The existing case engine checks the continuation for every state.
+The verifier rejects raw sum literals, numeric operations on sums,
+implicit default arms and comparison of inactive observations.
+
 ### Loop bodies
 
 With `loops` and `branches`, a function body can be one
@@ -222,6 +261,30 @@ checks each invariant initially and after a step. An unsigned integer or
 `claims[].total` for the status including callees. Place identities, versions
 and back edges are internal. No tuple member denotes a pointer or a
 caller-owned location.
+
+Add `loopControl` for [structured loops](examples/nested.json).
+Each state entry is now `[name,type,initializer]`. Use `body` and
+`after` instead of an implicit update and `return` expression.
+Every control node has its own `at` coordinate. A control node can be
+another loop, an `if` with `condition`, `then` and `else`, a `return`
+with `value`, a `break` or a `continue`.
+
+~~~json
+{"kind":"continue","at":["counter.rs","7","5"],"values":[["sub","i",["literal","u32","1"]]]}
+~~~
+
+Jumps target the innermost active loop. An optional `values` tuple
+replaces its whole state simultaneously. Omitting it preserves the state.
+A continuing path rechecks membership, invariant preservation and any
+requested descent. A break runs `after` with the actual exit values and
+the facts on the break path. Only the ordinary false edge implies a false
+guard. The inner `after` can read its final local values and pass them
+to a jump targeting the outer loop. Inner names cannot escape into the
+outer loop's own `after`. A return exits the function directly.
+
+The decoder bounds active loops to four and expanded control nodes to 64.
+Each loop guard and control branch consumes the function's branch budget.
+The ordinary expression and archive limits also apply.
 
 ### Declarations and trust
 
