@@ -401,6 +401,7 @@ coroutine-completion	clang/src/coroutines.cpp	!children_of(*body).empty() ||	fal
 module-bmi-evidence	clang/src/bridge.cpp	local ? definition : cursor	(local || !clang_Cursor_isNull(definition)) ? definition : cursor	^negative_subset_boundaries$
 rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
 rtti-effective-mode	compiler/driver/src/target.cpp	if (!rtti)	if (false)	^negative_objective_cpp_interfaces$
+exceptions-effective-mode	compiler/driver/src/target.cpp	if (!exceptions)	if (false)	^negative_objective_cpp_interfaces$
 rtti-public-bases	clang/src/base_subobjects.cpp	|| !walk.public_bases)	|| false)	^e2e_rtti$
 rtti-result	clang/src/base_subobjects.cpp	return contains(target);	return !contains(target);	^e2e_rtti$
 rtti-typed-null	clang/src/base_subobjects.cpp	if (clang_getCursorKind(*address) == CXCursor_CXXNullPtrLiteralExpr)	if (false)	^e2e_rtti$
@@ -554,6 +555,8 @@ trust-boundary-scan	compiler/driver/src/profile_domain.cpp	request.observe_bound
 trust-native-entry	clang/src/runtime_domain.cpp	boundary = BoundaryKind::NativeEntry;	boundary = BoundaryKind::IndirectCall;	^e2e_native_interop$
 wasm-pointer-width	compiler/driver/src/target.cpp	defined_value(*macros, "__POINTER_WIDTH__") != width	false	^e2e_wasm$
 wasm-size-width	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZE_WIDTH__") != width	false	^e2e_wasm$
+wasm-size-bytes	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZEOF_SIZE_T__") != bytes	false	^e2e_wasm$
+wasm-difference-width	compiler/driver/src/target.cpp	defined_value(*macros, "__PTRDIFF_WIDTH__") != width	false	^e2e_wasm$
 trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-escaped	compiler/driver/src/report_json.hpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
 trust-json-displayed	compiler/driver/src/report_json.hpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$

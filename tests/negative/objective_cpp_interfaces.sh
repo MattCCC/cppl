@@ -81,7 +81,7 @@ standard_case() {
     local gnustep=(-fobjc-runtime=gnustep-2.0)
     local arc=(-fobjc-runtime=gnustep-2.0 -fobjc-arc)
 
-    # A C++ unit's interface records its mode as it always has: the standard
+    # With RTTI and exceptions enabled, a C++ unit records the standard
     # alone, byte for byte, with nothing of Objective-C in it.
     accept twice_cpp -std="$std" -c twice.cpp -o twice_cpp.o --cppl-emit-interface=twice_cpp.cppli
     [ "$(grep -c '^language ' twice_cpp.cppli)" = 1 ] || fail "twice_cpp.cppli records no single language mode"
@@ -114,7 +114,21 @@ standard_case() {
             -c "client.$ext" "--cppl-import-interface=twice_$ext.cppli"
         refuse "off_on_$ext" 'another C\+\+ language mode.*-fno-rtti' -std="$std" -fno-rtti -frtti \
             -c "client.$ext" "--cppl-import-interface=off_$ext.cppli"
+
+        # SPEC: TUBOUND-005, FFI-009. COMPAT-EXC-001 applies even to
+        # a contract whose implementation never explicitly throws.
+        accept "noeh_$ext" -std="$std" -fexceptions -fno-exceptions -D__cppl_probe_exceptions=1 \
+            -c "twice.$ext" -o "noeh_$ext.o" "--cppl-emit-interface=noeh_$ext.cppli"
+        accept "same_noeh_$ext" -std="$std" -fno-exceptions -c "client.$ext" -o "same_noeh_$ext.o" \
+            "--cppl-import-interface=noeh_$ext.cppli"
+        refuse "eh_off_$ext" 'another C\+\+ language mode.*-fno-exceptions' -std="$std" -fno-exceptions \
+            -c "client.$ext" -o "eh_off_$ext.o" "--cppl-import-interface=twice_$ext.cppli"
+        refuse "eh_on_$ext" 'another C\+\+ language mode.*-fno-exceptions' -std="$std" -fno-exceptions -fexceptions \
+            -c "client.$ext" -o "eh_on_$ext.o" "--cppl-import-interface=noeh_$ext.cppli"
     done
+    [ "$(language noeh_cpp.cppli)" = "$std -fno-exceptions" ] || fail "wrong C++ exception mode"
+    refuse eh_vs_rtti 'another C\+\+ language mode.*-fno-exceptions.*-fno-rtti' -std="$std" -fno-rtti \
+        -c client.cpp -o eh_vs_rtti.o --cppl-import-interface=noeh_cpp.cppli
     accept typed_client -std="$std" -c -x objective-c++ client.cpp -o typed_client.o \
         --cppl-import-interface=twice_mm.cppli
 

@@ -1210,6 +1210,10 @@ distinct compatibility profile.
 reuse proof artifacts from exceptions-disabled semantics without validated
 compatibility.
 
+The interface language field appends `-fno-exceptions` when Clang reports
+C++ exceptions disabled, after `-fno-rtti` if both features are disabled.
+The same convention applies to C++ and Objective-C++ trust reports.
+
 ---
 
 # 41. `noexcept`
