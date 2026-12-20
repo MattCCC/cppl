@@ -16,13 +16,20 @@ function var(    idx,s){
     if(s!~/^v:[0-9]+$/ || idx<1 || idx>bound || role[idx]=="proof")return fail("role")
     return role[idx] idx
 }
-function decision(d,   k,f,a){
+function decision(d,n,   k,f,a,b){
     if(d>22 || bad)return fail("depth")
-    if(t[pos]~/^v:/){need("v:" (bound-dec));if(!dec)fail("decision");return}
+    if(t[pos]~/^v:/){
+        need("v:" (bound-dec))
+        if(!dec || premise[dec]!=bin(n,"!=","0"))fail("decision")
+        return
+    }
     k=t[pos++];f=t[pos++]
-    if(k=="a:1" && f=="c:Nat.instNeZeroSucc")a=term(d+1)
-    else if(k=="a:3" && f=="c:instNeZeroNatHAdd_1"){
-        a=term(d+1);a=term(d+1);decision(d+1)
+    if(k=="a:1" && f=="c:Nat.instNeZeroSucc"){
+        a=term(d+1)
+        if(n!=bin(a,"+","1") && !(a~/^[01]$/ && n==a+1))fail("decision")
+    }else if(k=="a:3" && f=="c:instNeZeroNatHAdd_1"){
+        a=term(d+1);b=term(d+1);decision(d+1,b)
+        if(n!=bin(a,"+",b))fail("decision")
     }else fail("decision")
 }
 function proof(expected,   token,k){
@@ -36,6 +43,29 @@ function term(d,  k,f,a,b,ty,c,n,inst,cls,op,x){
     k=t[pos++];f=t[pos++]
     if(k=="a:1" && f=="c:Nat.succ")return bin(term(d+1),"+","1")
     if(k=="a:1" && f=="c:Fin.last")return term(d+1)
+    if(k=="a:4" && f=="c:Fin.cast"){
+        a=term(d+1);b=term(d+1)
+        proof(bin(a,"==",b))
+        return term(d+1)
+    }
+    if(k=="a:3" && f=="c:Fin.ofNat"){
+        n=term(d+1);decision(d+1,n)
+        return bin(term(d+1),"%",n)
+    }
+    if(k=="a:3" && (f=="c:Nat.cast@[0]" || f=="c:Neg.neg@[0]")){
+        n=sorttype(d+1)
+        if(n=="Nat")return fail("domain")
+        if(f=="c:Nat.cast@[0]"){
+            need("a:2");need("c:Fin.NatCast.instNatCast")
+            if(term(d+1)!=n)return fail("bound")
+            decision(d+1,n)
+            return bin(term(d+1),"%",n)
+        }
+        need("a:1");need("c:Fin.neg")
+        if(term(d+1)!=n)return fail("bound")
+        a=term(d+1)
+        return "(" bin(a,"==","0") " ? @N(0) : " bin(n,"-",a) ")"
+    }
     if(k=="a:3" && f~/^c:Fin\.(succAbove|predAbove|natAdd|addNat)$/){
         n=term(d+1);a=term(d+1);b=term(d+1)
         if(f=="c:Fin.succAbove")
@@ -67,9 +97,8 @@ function term(d,  k,f,a,b,ty,c,n,inst,cls,op,x){
         if(ty=="Nat"){need("a:1");need("c:instOfNatNat");need(n);return substr(n,3)}
         need("a:3");need("c:Fin.instOfNat")
         if(term(d+1)!=ty) return fail("bound")
-        decision(d+1);need(n)
-        if(n!="n:0")return fail("finite-literal")
-        return "0"
+        decision(d+1,ty);need(n)
+        return n=="n:0"?"0":bin("@N(" substr(n,3) ")","%",ty)
     }
     if(k!="a:6")return fail("term")
     cls=substr(f,4,3)
@@ -93,9 +122,28 @@ function term(d,  k,f,a,b,ty,c,n,inst,cls,op,x){
     if(cls=="Mod")return "(" bin(b,"==","0") " ? " a " : " x ")"
     return x
 }
-function prop(d,    k,f,a,b,ty,op,cls){
+function prop(d,    k,f,a,b,ty,op,cls,x,ex){
     if(d>22 || bad)return fail("depth")
-    k=t[pos++];f=t[pos++]
+    k=t[pos++]
+    ex=(k=="a:2" && t[pos]=="c:Exists@[1]")
+    if(ex || k~/^[phs]:/){
+        if(ex)pos++
+        if(t[pos]=="c:Nat" || (t[pos]=="a:1" && t[pos+1]=="c:Fin")){
+            ty=sorttype(d+1)
+            if(ex){
+                if(t[pos++]!~/^l:/ || sorttype(d+1)!=ty)return fail("quantifier")
+            }
+            role[++bound]="w";x="w" bound
+            a=prop(d+1);bound--
+            if(ty!="Nat")a=bin(bin(x,"<",ty),ex?"&&":"->",a)
+            return "(" (ex?"exists":"forall") " (@N " x ") { " a " })"
+        }
+        if(ex)return fail("quantifier")
+        a=prop(d+1);role[++bound]="proof";premise[bound]=a
+        b=prop(d+1);bound--
+        return bin(a,"->",b)
+    }
+    f=t[pos++]
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1) ")"
     if(k=="a:3" && f=="c:Eq@[1]" && t[pos]=="u:0"){
         pos++; k="a:2"; f="c:Iff"
