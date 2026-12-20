@@ -538,6 +538,12 @@ law math_GenericBool_logic_and_uiff_uleft_uiff_uimp(bool a, bool b)
 law math_GenericBool_logic_and_uimp(bool a, bool b, bool c)
     proves (((((!((a == true) && (b == true))) || (c == true)) -> ((!(a == true)) || ((!(b == true)) || (c == true)))) && (((!(a == true)) || ((!(b == true)) || (c == true))) -> ((!((a == true) && (b == true))) || (c == true)))));
 
+law math_GenericBool_logic_and_uor_uimp(bool a, bool b, bool c)
+    proves ((((!(((a == true) ? (b == true) : false) ? true : ((!(a == true)) ? true : (c == true)))) || ((!(a == true)) ? true : ((b == true) ? true : (c == true)))) ? ((!((!(a == true)) ? true : ((b == true) ? true : (c == true)))) || (((a == true) ? (b == true) : false) ? true : ((!(a == true)) ? true : (c == true)))) : false));
+
+law math_GenericBool_logic_iff_uassoc(bool a, bool b, bool c)
+    proves ((((!(((!(((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) || (c == true)) ? ((!(c == true)) || (((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) : false)) || (((!(a == true)) || (((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) ? ((!(((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) || (a == true)) : false)) ? ((!(((!(a == true)) || (((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) ? ((!(((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) || (a == true)) : false)) || (((!(((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) || (c == true)) ? ((!(c == true)) || (((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) : false)) : false));
+
 law math_GenericBool_logic_iff_ucongr(bool a, bool b, bool c, bool d)
     expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
     proves ((((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((b == true) -> (d == true)) && ((d == true) -> (b == true)))) && ((((b == true) -> (d == true)) && ((d == true) -> (b == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true))))));

@@ -53,21 +53,65 @@ law math_Finset_ssubset_cons(@Set<@Z> s2, @Z e3)
     expects ((!contains(s2, e3)))
     proves ((!((!(forall (@Z k) { (!((!(!contains(s2, k))) && (!(!((!(k == e3)) && (!contains(s2, k))))))) })) || (!(!(forall (@Z k) { (!((!(!(!((!(k == e3)) && (!contains(s2, k)))))) && (!contains(s2, k)))) }))))));
 
+law math_Finset_subset_cons(@Set<@Z> s2, @Z e3, @Z item)
+    expects ((!contains(s2, e3)))
+    proves (((!contains(s2, item)) ? true : ((item == e3) ? true : contains(s2, item))));
+
+law math_GenericSet_eq_of_le_of_inf_le_of_le_sup(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (forall (@Z k) { ((!(contains(s2, k) && contains(s3, k))) || contains(s1, k)) })) && (forall (@Z k) { ((!contains(s2, k)) || (contains(s1, k) || contains(s3, k))) })))
+    proves ((((!contains(s1, item)) ? true : contains(s2, item)) ? ((!contains(s2, item)) ? true : contains(s1, item)) : false));
+
 law math_GenericSet_ext_Codisjoint_dbihimp_ueq_uinf(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     expects ((forall (@Z k) { (contains(s1, k) || contains(s2, k)) }))
     proves ((((contains(s1, item) == contains(s2, item)) -> (contains(s1, item) && contains(s2, item))) && ((contains(s1, item) && contains(s2, item)) -> (contains(s1, item) == contains(s2, item)))));
+
+law math_GenericSet_ext_Codisjoint_dbihimp_uinf_ubihimp_ule_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((forall (@Z k) { (contains(s1, k) || contains(s2, k)) }))
+    proves (((!((contains(s1, item) == contains(s3, item)) ? (contains(s2, item) == contains(s3, item)) : false)) ? true : contains(s3, item)));
+
+law math_GenericSet_ext_Codisjoint_dbihimp_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { (contains(s1, k) || contains(s3, k)) }) && (forall (@Z k) { (contains(s2, k) || contains(s3, k)) })))
+    proves (((contains(s1, item) == contains(s2, item)) ? true : contains(s3, item)));
 
 law math_GenericSet_ext_Codisjoint_deq_utop_uof_uself(@Set<@Z> s1, @Z item)
     expects ((forall (@Z k) { (contains(s1, k) || contains(s1, k)) }))
     proves ((((!contains(s1, item)) || true) && ((!true) || contains(s1, item))));
 
+law math_GenericSet_ext_Codisjoint_dhimp_ueq_uleft(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    expects ((forall (@Z k) { (contains(s1, k) || contains(s2, k)) }))
+    proves ((((!((!contains(s1, item)) ? true : contains(s2, item))) ? true : contains(s2, item)) ? ((!contains(s2, item)) ? true : ((!contains(s1, item)) ? true : contains(s2, item))) : false));
+
+law math_GenericSet_ext_Codisjoint_dhimp_uinf_ucancel_uleft(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    expects ((forall (@Z k) { (contains(s1, k) || contains(s2, k)) }))
+    proves ((((!((!contains(s2, item)) ? true : (contains(s1, item) ? contains(s2, item) : false))) ? true : contains(s1, item)) ? ((!contains(s1, item)) ? true : ((!contains(s2, item)) ? true : (contains(s1, item) ? contains(s2, item) : false))) : false));
+
+law math_GenericSet_ext_Codisjoint_dhimp_ule_uof_uright_ule(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { (contains(s1, k) || contains(s3, k)) }) && (forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) })))
+    proves (((!((!contains(s3, item)) ? true : contains(s2, item))) ? true : contains(s1, item)));
+
 law math_GenericSet_ext_Codisjoint_dhnot_ule_uleft(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     expects ((forall (@Z k) { (contains(s2, k) || contains(s1, k)) }))
     proves (((!(!contains(s1, item))) || contains(s2, item)));
 
+law math_GenericSet_ext_Codisjoint_dinf_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { (contains(s1, k) || contains(s3, k)) }) && (forall (@Z k) { (contains(s2, k) || contains(s3, k)) })))
+    proves (((contains(s1, item) ? contains(s2, item) : false) ? true : contains(s3, item)));
+
+law math_GenericSet_ext_Codisjoint_dleft_ule_uof_ule_uinf_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { ((!(contains(s2, k) && contains(s1, k))) || contains(s3, k)) }) && (forall (@Z k) { (contains(s2, k) || contains(s3, k)) })))
+    proves (((!contains(s1, item)) ? true : contains(s3, item)));
+
+law math_GenericSet_ext_Codisjoint_dmono(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    expects ((((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) })) && (forall (@Z k) { (contains(s1, k) || contains(s3, k)) })))
+    proves ((contains(s2, item) ? true : contains(s4, item)));
+
 law math_GenericSet_ext_Codisjoint_dmono_uright(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }) && (forall (@Z k) { (contains(s1, k) || contains(s2, k)) })))
     proves ((contains(s1, item) || contains(s3, item)));
+
+law math_GenericSet_ext_Codisjoint_dof_ucodisjoint_usup_uof_ule(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { ((contains(s1, k) || contains(s2, k)) || contains(s3, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s1, k)) })))
+    proves ((contains(s1, item) ? true : contains(s2, item)));
 
 law math_GenericSet_ext_Codisjoint_dsup_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects ((forall (@Z k) { (contains(s1, k) || contains(s2, k)) }))
@@ -92,6 +136,22 @@ law math_GenericSet_ext_Disjoint_dinf_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s
 law math_GenericSet_ext_Disjoint_dle_ucompl_uleft(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     expects ((forall (@Z k) { (!(contains(s2, k) && contains(s1, k))) }))
     proves (((!contains(s1, item)) || (!contains(s2, item))));
+
+law math_GenericSet_ext_Disjoint_dle_uof_ucodisjoint(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { (!(contains(s1, k) && contains(s2, k))) }) && (forall (@Z k) { (contains(s2, k) || contains(s3, k)) })))
+    proves (((!contains(s1, item)) ? true : contains(s3, item)));
+
+law math_GenericSet_ext_Disjoint_dle_usdiff_uof_ule_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { (!(contains(s1, k) && contains(s3, k))) }) && (forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) })))
+    proves (((!contains(s1, item)) ? true : (contains(s2, item) ? (!contains(s3, item)) : false)));
+
+law math_GenericSet_ext_Disjoint_dle_usymmDiff_usup_usymmDiff_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((forall (@Z k) { (!(contains(s1, k) && contains(s2, k))) }))
+    proves (((!contains(s3, item)) ? true : ((contains(s1, item) != contains(s3, item)) ? true : (contains(s2, item) != contains(s3, item)))));
+
+law math_GenericSet_ext_Disjoint_dleft_ule_uof_ule_usup_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { ((!contains(s1, k)) || (contains(s3, k) || contains(s2, k))) }) && (forall (@Z k) { (!(contains(s1, k) && contains(s3, k))) })))
+    proves (((!contains(s1, item)) ? true : contains(s2, item)));
 
 law math_GenericSet_ext_Disjoint_dsup_uleft(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects (((forall (@Z k) { (!(contains(s1, k) && contains(s3, k))) }) && (forall (@Z k) { (!(contains(s2, k) && contains(s3, k))) })))
@@ -151,6 +211,9 @@ law math_Set_disjoint_of_subset(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Set<@Z> 
 law math_Set_eq_univ_of_subset(@Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }) && (forall (@Z k) { ((contains(s2, k) -> (true)) && (true -> (contains(s2, k)))) })))
     proves (((contains(s3, item) -> (true)) && (true -> (contains(s3, item)))));
+
+law math_Set_ite_left(@Set<@Z> s2, @Set<@Z> s3, @Z item)
+    proves ((((!((contains(s2, item) ? contains(s2, item) : false) ? true : (contains(s3, item) ? (!contains(s2, item)) : false))) || (contains(s2, item) ? true : contains(s3, item))) ? ((!(contains(s2, item) ? true : contains(s3, item))) || ((contains(s2, item) ? contains(s2, item) : false) ? true : (contains(s3, item) ? (!contains(s2, item)) : false))) : false));
 
 law math_Set_nontrivial_of_exists_ne(@Set<@Z> s2, @Z e3)
     expects ((contains(s2, e3) && (exists (@Z e5) { (contains(s2, e5) && (e5 != e3)) })))

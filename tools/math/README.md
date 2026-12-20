@@ -1,28 +1,28 @@
 # C++L mathematical laws
 
-The nineteen headers contain 2,507 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,507
+The nineteen headers contain 2,545 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,545
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
 | algebra.hpp | 180 | Integer cancellation, inequalities and sign rules |
-| algebra_order.hpp | 118 | Integer lattice laws and absolute differences |
+| algebra_order.hpp | 124 | Integer lattice laws and absolute differences |
 | natural_algebra.hpp | 53 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 66 | Natural subtraction and extrema |
+| natural_algebra_order.hpp | 69 | Natural subtraction and extrema |
 | integers.hpp | 243 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 36 | Positive binary arithmetic, predecessor and subtraction |
-| naturals.hpp | 254 | Cancellation, bounded and saturating subtraction, division and parity |
+| naturals.hpp | 255 | Cancellation, bounded and saturating subtraction, division and parity |
 | order.hpp | 224 | Extrema, sign, distance and signed division bounds |
 | conversions.hpp | 113 | Casts, round trips, bounds and absolute differences |
-| boolean.hpp | 240 | Boolean algebra, exclusive or, conditionals and ordering |
+| boolean.hpp | 242 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
 | finite_sets.hpp | 268 | Membership, disjointness, strict inclusion and symmetric difference |
-| finite_sets_2.hpp | 55 | Singleton inclusion, insertion, complements and disjoint differences |
+| finite_sets_2.hpp | 71 | Singleton inclusion, insertion, complements and disjoint differences |
 | indices.hpp | 62 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 192 | Integer interval endpoints, intersections, splits and translations |
-| sequences.hpp | 277 | Slicing, membership, indexing, subsequences and updates |
+| sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 

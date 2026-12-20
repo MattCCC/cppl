@@ -146,9 +146,29 @@ law math_GenericInt_ext_IsUnit_ddvd(@Z a, @Z u)
     expects (((u == 1) || (u == (0 - @Z(1)))))
     proves (((u == 0) ? (a == 0) : ((a % u) == 0)));
 
+law math_GenericInt_ext_IsUnit_dmul_ueq_uleft(@Z a, @Z b)
+    expects (((a == 1) || (a == (0 - @Z(1)))))
+    proves ((((!((a * b) == a)) || (b == 1)) ? ((!(b == 1)) || ((a * b) == a)) : false));
+
+law math_GenericInt_ext_IsUnit_dmul_uleft_ueq_uzero(@Z a, @Z b)
+    expects (((b == 1) || (b == (0 - @Z(1)))))
+    proves ((((!((a * b) == 0)) || (a == 0)) ? ((!(a == 0)) || ((a * b) == 0)) : false));
+
+law math_GenericInt_ext_IsUnit_dmul_uleft_uinj(@Z a, @Z b, @Z c)
+    expects (((a == 1) || (a == (0 - @Z(1)))))
+    proves ((((!((b * a) == (c * a))) || (b == c)) ? ((!(b == c)) || ((b * a) == (c * a))) : false));
+
 law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_deq_udiv_uof_usubst(@Z l, @Z x1, @Z x2, @Z n, @Z d)
     expects ((l == ((x2 == 0) ? @Z(0) : (((x1 % x2) < 0) ? ((x2 < 0) ? ((x1 / x2) + 1) : ((x1 / x2) - 1)) : (x1 / x2)))) && (x1 == n) && (x2 == d))
     proves ((l == ((d == 0) ? @Z(0) : (((n % d) < 0) ? ((d < 0) ? ((n / d) + 1) : ((n / d) - 1)) : (n / d)))));
+
+law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_dle_ueq_ucancel_ule(@Z x0, @Z x1, @Z x2, @Z x3, @Z x4)
+    expects ((x0 == (x4 * x2)) && (x1 == (x4 * x3)) && (0 < x4))
+    proves ((((!(x0 <= x1)) || (x2 <= x3)) ? ((!(x2 <= x3)) || (x0 <= x1)) : false));
+
+law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_dlt_ueq_ucancel_ult(@Z x0, @Z x1, @Z x2, @Z x3, @Z x4)
+    expects ((x0 == (x4 * x2)) && (x1 == (x4 * x3)) && (0 < x4))
+    proves ((((!(x0 < x1)) || (x2 < x3)) ? ((!(x2 < x3)) || (x0 < x1)) : false));
 
 law math_GenericInt_inf_add_sup(@Z a, @Z b)
     proves (((((a <= b) ? a : b) + ((a >= b) ? a : b)) == (a + b)));
@@ -365,6 +385,9 @@ law math_GenericInt_one_le_sq_iff_one_le_abs(@Z a)
 
 law math_GenericInt_one_lt_sq_iff_one_lt_abs(@Z a)
     proves (((1 < (a * a)) == (1 < ((a < 0) ? (0 - a) : a))));
+
+law math_GenericInt_sq_lt_one_iff_abs_lt_one(@Z a)
+    proves ((((!((a * a) < 1)) || (((a < 0) ? (0 - a) : a) < 1)) ? ((!(((a < 0) ? (0 - a) : a) < 1)) || ((a * a) < 1)) : false));
 
 law math_GenericInt_sub_le_of_abs_sub_le_left(@Z a, @Z b, @Z c)
     expects (((((a - b) < 0) ? (0 - (a - b)) : (a - b)) <= c))

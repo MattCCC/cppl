@@ -3,6 +3,18 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Group.Units.Basic
+
+> Copyright (c) 2017 Kenny Lau. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kenny Lau, Mario Carneiro, Johannes Hölzl, Chris Hughes, Jens Wagemaker, Jon Eugster
+
+### Mathlib.Logic.Lemmas
+
+> Copyright (c) 2022 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
 ### Init.Data.List.Pairwise
 
 > Copyright (c) 2014 Parikshit Khanna. All rights reserved.
