@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatingClock.
+Print Assumptions NativeKernelFloatingClock.floating_clock.
+Print Assumptions NativeKernelFloatingClock.floating_type_time.
+Print Assumptions NativeKernelFloatingClock.operator_name_inert.
+Print Assumptions NativeKernelFloatingClock.moving_name.

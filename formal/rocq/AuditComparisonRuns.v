@@ -1,0 +1,8 @@
+From CppL Require NativeKernelComparisonRuns.
+Print Assumptions NativeKernelComparisonRuns.comparison_schedule.
+Print Assumptions NativeKernelComparisonRuns.comparison_runs.
+Print Assumptions NativeKernelComparisonRuns.comparison_agreement.
+Print Assumptions NativeKernelComparisonRuns.conversion_expression_plan.
+Print Assumptions NativeKernelComparisonRuns.conversion_meaning.
+Print Assumptions NativeKernelComparisonRuns.fact_schedule.
+Print Assumptions NativeKernelComparisonRuns.fact_returned.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelObservedMoves.
+Print Assumptions NativeKernelObservedMoves.without_other_lookup.
+Print Assumptions NativeKernelObservedMoves.without_other_fetch.
+Print Assumptions NativeKernelObservedMoves.watched_effect.
+Print Assumptions NativeKernelObservedMoves.watched_other.
+Print Assumptions NativeKernelObservedMoves.observed_pair.
+Print Assumptions NativeKernelObservedMoves.observed_exits.

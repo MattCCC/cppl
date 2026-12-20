@@ -1,0 +1,5 @@
+From CppL Require NativeKernelConversionSupply.
+Print Assumptions NativeKernelConversionSupply.planned_initializer.
+Print Assumptions NativeKernelConversionSupply.less_factory.
+Print Assumptions NativeKernelConversionSupply.trunc_factory.
+Print Assumptions NativeKernelConversionSupply.indices_supply.

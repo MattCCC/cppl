@@ -1,0 +1,10 @@
+From CppL Require NativeKernelManyMoves.
+Print Assumptions NativeKernelManyMoves.two_addresses.
+Print Assumptions NativeKernelManyMoves.joined_empty.
+Print Assumptions NativeKernelManyMoves.moves_trials.
+Print Assumptions NativeKernelManyMoves.watched_changes.
+Print Assumptions NativeKernelManyMoves.masked_changes.
+Print Assumptions NativeKernelManyMoves.try_changes.
+Print Assumptions NativeKernelManyMoves.try_abrupt.
+Print Assumptions NativeKernelManyMoves.changes_return.
+Print Assumptions NativeKernelManyMoves.changes_failure.

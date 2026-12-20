@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAllSiteCases.
+Print Assumptions NativeKernelAllSiteCases.checked_unique.
+Print Assumptions NativeKernelAllSiteCases.checked_defined.
+Print Assumptions NativeKernelAllSiteCases.checked_memory.
+Print Assumptions NativeKernelAllSiteCases.checked_family_source.
+Print Assumptions NativeKernelAllSiteCases.checked_family_runs.
+Print Assumptions NativeKernelAllSiteCases.ordered_result_unique.
+Print Assumptions NativeKernelAllSiteCases.all_site_cases.

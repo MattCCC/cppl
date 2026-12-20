@@ -1,0 +1,5 @@
+From CppL Require NativeKernelComparisonExits.
+Print Assumptions NativeKernelComparisonExits.comparison_ready_member.
+Print Assumptions NativeKernelComparisonExits.row_comparison_plan.
+Print Assumptions NativeKernelComparisonExits.comparison_exits.
+Print Assumptions NativeKernelComparisonExits.comparison_return_pair.

@@ -1,0 +1,12 @@
+From CppL Require NativeKernelComparisonSites.
+Print Assumptions NativeKernelComparisonSites.compare_divide.
+Print Assumptions NativeKernelComparisonSites.compare_code.
+Print Assumptions NativeKernelComparisonSites.compare_owners.
+Print Assumptions NativeKernelComparisonSites.compare_shape.
+Print Assumptions NativeKernelComparisonSites.comparison_lookup.
+Print Assumptions NativeKernelComparisonSites.comparison_resolves.
+Print Assumptions NativeKernelComparisonSites.comparison_split.
+Print Assumptions NativeKernelComparisonSites.comparison_partition.
+Print Assumptions NativeKernelComparisonSites.comparison_totals.
+Print Assumptions NativeKernelComparisonSites.comparison_class_checked.
+Print Assumptions NativeKernelComparisonSites.after_comparisons_code.

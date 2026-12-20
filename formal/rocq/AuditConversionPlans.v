@@ -1,0 +1,5 @@
+From CppL Require NativeKernelConversionPlans.
+Print Assumptions NativeKernelConversionPlans.cast_plan.
+Print Assumptions NativeKernelConversionPlans.compare_plan.
+Print Assumptions NativeKernelConversionPlans.less_plan.
+Print Assumptions NativeKernelConversionPlans.trunc_plan.

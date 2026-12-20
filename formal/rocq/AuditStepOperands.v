@@ -1,0 +1,14 @@
+From CppL Require NativeKernelStepOperands.
+Print Assumptions NativeKernelStepOperands.step_divide.
+Print Assumptions NativeKernelStepOperands.step_code.
+Print Assumptions NativeKernelStepOperands.step_owners.
+Print Assumptions NativeKernelStepOperands.step_resolutions.
+Print Assumptions NativeKernelStepOperands.step_shape.
+Print Assumptions NativeKernelStepOperands.after_step_code.
+Print Assumptions NativeKernelStepOperands.after_step_owners.
+Print Assumptions NativeKernelStepOperands.root_object_read.
+Print Assumptions NativeKernelStepOperands.step_operands.
+Print Assumptions NativeKernelStepOperands.step_consumes.
+Print Assumptions NativeKernelStepOperands.step_addresses.
+Print Assumptions NativeKernelStepOperands.step_reads_binder.
+Print Assumptions NativeKernelStepOperands.step_order.

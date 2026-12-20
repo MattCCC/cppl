@@ -1,0 +1,8 @@
+From CppL Require NativeKernelMovingEffects.
+Print Assumptions NativeKernelMovingEffects.term_object.
+Print Assumptions NativeKernelMovingEffects.pull_term.
+Print Assumptions NativeKernelMovingEffects.pull_at_head.
+Print Assumptions NativeKernelMovingEffects.pull_under_head.
+Print Assumptions NativeKernelMovingEffects.helper_pulls.
+Print Assumptions NativeKernelMovingEffects.helper_transfer.
+Print Assumptions NativeKernelMovingEffects.helper_arranged.

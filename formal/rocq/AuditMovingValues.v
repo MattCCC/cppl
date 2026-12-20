@@ -1,0 +1,9 @@
+From CppL Require NativeKernelMovingValues.
+Print Assumptions NativeKernelMovingValues.loaded_at.
+Print Assumptions NativeKernelMovingValues.pull_effect.
+Print Assumptions NativeKernelMovingValues.pull_facts.
+Print Assumptions NativeKernelMovingValues.pull_fresh.
+Print Assumptions NativeKernelMovingValues.pull_frame.
+Print Assumptions NativeKernelMovingValues.pulls_fresh.
+Print Assumptions NativeKernelMovingValues.pulls_preserve.
+Print Assumptions NativeKernelMovingValues.pulls_deterministic.

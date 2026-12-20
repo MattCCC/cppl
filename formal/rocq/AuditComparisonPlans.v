@@ -1,0 +1,4 @@
+From CppL Require NativeKernelComparisonPlans.
+Print Assumptions NativeKernelComparisonPlans.comparison_operations.
+Print Assumptions NativeKernelComparisonPlans.monotone_schedule.
+Print Assumptions NativeKernelComparisonPlans.round_trip_schedule.

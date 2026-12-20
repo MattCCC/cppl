@@ -1,0 +1,9 @@
+From CppL Require NativeKernelComparisonRows.
+Print Assumptions NativeKernelComparisonRows.conversion_returns.
+Print Assumptions NativeKernelComparisonRows.monotone_row.
+Print Assumptions NativeKernelComparisonRows.trunc_row.
+Print Assumptions NativeKernelComparisonRows.monotone_statement_holds.
+Print Assumptions NativeKernelComparisonRows.trunc_statement_holds.
+Print Assumptions NativeKernelComparisonRows.quantify_plan.
+Print Assumptions NativeKernelComparisonRows.monotone_whole_plan.
+Print Assumptions NativeKernelComparisonRows.trunc_whole_plan.
