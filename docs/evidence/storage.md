@@ -604,10 +604,13 @@ run the two interfaces. A verified importer proves a call against an
 object-bound contract. The report must record the dependency, and omitting
 the verification interface while retaining the Clang module must fail.
 
-The [additional refusals](../../tests/fixtures/subset/boundaries.tsv) keep
+The [additional boundaries](../../tests/fixtures/subset/boundaries.tsv) keep
 the original negative cases for these rows and check further limits such
 as an inactive union field, a mutable function pointer and a cast between
-integer types. Both `negative_subset_boundaries` and `e2e_safety_subset`
+integer types. Two original module inputs now verify their exported
+definitions directly. The harness requires an object-bound proven entry
+and checks that an incorrect return in a separate copy fails the contract.
+Both `negative_subset_boundaries` and `e2e_safety_subset`
 check those diagnostics and the absence of an output object. The latter
 also checks that the manifest names every Annex X construct exactly once.
 

@@ -448,7 +448,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 diagnostic.notes.push_back(diagnostics::Note{"counterexample: " + counterexample, location});
             }
             diagnostic.notes.push_back(
-                diagnostics::Note{"the kernel did not accept the evidence: " + verdict.reason(), location});
+                diagnostics::Note{"the kernel did not accept the evidence: " + detail.reason, location});
             diagnostic.notes.push_back(diagnostics::Note{"obligation " + obligation.id.text() + ", status " +
                                                              obligations::describe(verdict.status()),
                                                          location});

@@ -37,8 +37,8 @@ diagnostics::ProofFailure rejected_goal(const Program& program, const Obligation
     failure.origin = std::move(origin);
     failure.subject = subject;
     failure.status = describe(Status::Unresolved);
-    failure.goal = kernel::describe(goal);
-    failure.reason = reason;
+    failure.goal = display_collections(kernel::describe(goal));
+    failure.reason = display_collections(reason);
     for (const auto& premise : premises)
         failure.offered_trusted_laws.push_back(premise.name);
     auto stated = readable(program.context, goal, names, program.observations);

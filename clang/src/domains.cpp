@@ -650,10 +650,11 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
         } else {
             auto constant = constant_value(argument);
             if (!constant) {
-                // The selected constexpr path must agree with Clang and owe no guard.
                 refinement_indices::Budget budget{.scope = &scope.refinements};
                 constant = refinement_indices::evaluate(argument, {}, budget);
-                if (budget.guarded_call || constant != refinement_indices::constant(argument))
+                if (budget.guarded_call)
+                    constant.reset(); // Rebuild it as a checked application below (PURE-008).
+                else if (constant != refinement_indices::constant(argument))
                     return std::nullopt;
             }
             if (constant) {
@@ -790,7 +791,7 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const Refin
                     "a collection index must resolve to a representable constant, a defined integer "
                     "expression over earlier binders, or an earlier integral binder with a "
                     "value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015). A call must owe no precondition "
-                    "and a symbolic call needs a total pure scalar definition (SPEC.md DEP-009, PURE-008)");
+                    "unless its guard is checked at the application (SPEC.md DEP-009, PURE-008)");
             applications = applications.subspan(1);
             Type resolved = convert_type(clang_getCanonicalType(argument), depth + 1, ReferenceModel::Opaque, known);
             if ((resolved.kind != TypeKind::Int && resolved.kind != TypeKind::Bool &&

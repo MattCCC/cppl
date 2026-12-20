@@ -2552,7 +2552,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-26",
+    "verification_semantics": "cppl-verification-27",
     "kernel": "cppl-kernel-0.17.0",
     "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",
@@ -5035,6 +5035,11 @@ to be shown (`to prove:`), in the words of your source. `kernel goal:` is the
 same goal as the kernel was given it. There, and in the kernel's reason
 (`why:`), a variable is written by its position, `#0` for the innermost; `for
 all:` gives the position of each name.
+
+For a mathematical collection, text and JSON label its projected carrier
+with `@Seq`, `@Set` or `@Map` and an abbreviated digest of its identity.
+The component types remain visible. Verification and replay use the full
+identity.
 
 ```text
 obligation 3062e81f3036206c: UNRESOLVED

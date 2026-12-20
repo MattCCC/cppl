@@ -30,6 +30,10 @@ void Writer::write(const source::LibraryCall& x) {
 }
 
 void Writer::write(const source::BoundIndex& x) {
+    if (x.operation == source::IndexOperation::GuardedCall) {
+        record("GuardedIndexCall", x.slot, x.width, x.is_signed, x.boolean, x.callee, x.operands);
+        return;
+    }
     record("BoundIndex", x.slot, x.parameter, x.width, x.is_signed, x.boolean, x.operation, x.literal, x.operands);
 }
 

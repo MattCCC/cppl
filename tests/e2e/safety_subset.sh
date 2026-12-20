@@ -142,6 +142,22 @@ row() {
                 fail "$id ($construct): subset/$fixture does not link"
             "$run/$stem" || fail "$id ($construct): subset/$fixture does not run as its main expects"
             ;;
+        exported)
+            # Keep the original module sources intact. Verify each export
+            # and require rejection when its actual result violates the Law.
+            local original="$FIXTURES/negative/subset/$fixture"
+            compile "$original" "$stem" "--cppl-emit-interface=$run/$diagnostic.cppli" ||
+                { cat "$run/$stem.err" >&2; fail "unverified export in $fixture"; }
+            grep -Eq '^Function contracts proven: +1$' "$run/$stem.report" || fail "missing export proof"
+            grep -Fxq 'status proven' "$run/$diagnostic.cppli" || fail "missing exported contract"
+            sed 's/return x;/return x + 1u;/' "$original" > "$run/$stem.false.cpp"
+            if compile "$run/$stem.false.cpp" "$stem.false" || [[ -e "$run/$stem.false.o" ]] ||
+                ! grep -Fq "verified function 'probe' does not satisfy its contract" "$run/$stem.false.err"; then
+                cat "$run/$stem.false.err" >&2
+                fail "$id ($construct): incorrect handling of a false exported contract"
+            fi
+            return
+            ;;
         refused)
             # Only its refused twin, below.
             ;;
@@ -173,7 +189,7 @@ if [[ "${4:-}" != --boundaries-only ]]; then
 fi
 additional=0
 while IFS=$'\t' read -r id construct verdict fixture diagnostic options; do
-    [[ "$verdict" == refused && -n "$diagnostic" ]] || fail "invalid boundary for $id"
+    [[ ( "$verdict" == refused || "$verdict" == exported ) && -n "$diagnostic" ]] || fail "invalid boundary for $id"
     grep -Eq "^$id[[:space:]].*[[:space:]]verified[[:space:]]" "$MANIFEST" ||
         fail "boundary for unverified construct $id"
     additional=$((additional + 1))

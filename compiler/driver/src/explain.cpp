@@ -241,6 +241,8 @@ void describe_goal(const obligations::Program& program, const obligations::Oblig
     record.search = result.search;
     record.explanation = obligation.explanation;
     record.counterexample = result.counterexample;
+    record.goal = obligations::display_collections(std::move(record.goal));
+    record.reason = obligations::display_collections(std::move(record.reason));
 
     std::vector<const kernel::Type*> binders;
     const kernel::Proposition* body = &obligation.goal;
@@ -252,14 +254,14 @@ void describe_goal(const obligations::Program& program, const obligations::Oblig
     // them refer to it by, since that is how the goal is described.
     for (std::size_t index = 0; index < binders.size(); ++index) {
         const std::string name = obligations::binder_name(obligation.binder_names, index);
-        record.binders.push_back(name + ": " + kernel::describe(*binders[index]) + " (#" +
-                                 std::to_string(binders.size() - 1 - index) + ")");
+        record.binders.push_back(name + ": " + obligations::display_collections(kernel::describe(*binders[index])) +
+                                 " (#" + std::to_string(binders.size() - 1 - index) + ")");
     }
     while (const auto* implication = std::get_if<kernel::Implies>(&body->node)) {
-        record.hypotheses.push_back(kernel::describe(*implication->premise));
+        record.hypotheses.push_back(obligations::display_collections(kernel::describe(*implication->premise)));
         body = &*implication->conclusion;
     }
-    record.conclusion = kernel::describe(*body);
+    record.conclusion = obligations::display_collections(kernel::describe(*body));
 
     obligations::ReadableGoal stated =
         obligations::readable(program.context, obligation.goal, obligation.binder_names, program.observations);

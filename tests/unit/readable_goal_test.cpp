@@ -22,6 +22,22 @@ namespace o = cppl::obligations;
 
 constexpr k::IntType kI32{32, k::Signedness::Signed};
 
+// SPEC: CXXTYPE-015, DEP-009. Only the identity field belongs to the
+// projector. Leave short headers, unrelated records and operands alone.
+CPPL_TEST(collection_display_preserves_components_and_distinguishes_identities) {
+    const std::string name = "cppl:math:seq:c:@N@$math@S@$Seq>#i";
+    const auto header = "value[" + std::to_string(name.size()) + ":";
+    const auto seq = header + name + "]{z;u32;}";
+    const auto label = o::display_collections(seq);
+    CPPL_CHECK(label.starts_with("@Seq["));
+    CPPL_CHECK(label.ends_with("]{z;u32;}"));
+    CPPL_CHECK_EQ(o::display_collections(seq + " = " + seq), label + " = " + label);
+    CPPL_CHECK(label != o::display_collections(header + name.substr(0, name.size() - 1) + "b]{z;u32;}"));
+    CPPL_CHECK_EQ(o::display_collections(header + name), header + name);
+    const std::string user = "value[13:cppl:math:foo]";
+    CPPL_CHECK_EQ(o::display_collections(user), user);
+}
+
 k::Term var(std::uint32_t index) {
     return k::Term::variable(k::VarIndex{index});
 }

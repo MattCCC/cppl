@@ -415,7 +415,12 @@ exceptions-effective-mode	compiler/driver/src/target.cpp	if (!exceptions)	if (fa
 rtti-public-bases	clang/src/base_subobjects.cpp	|| !walk.public_bases)	|| false)	^e2e_rtti$
 rtti-result	clang/src/base_subobjects.cpp	return contains(target);	return !contains(target);	^e2e_rtti$
 rtti-typed-null	clang/src/base_subobjects.cpp	if (clang_getCursorKind(*address) == CXCursor_CXXNullPtrLiteralExpr)	if (false)	^e2e_rtti$
-rtti-named-class	clang/src/base_subobjects.cpp	count == 4 && clang_getTokenKind(tokens[2])	count >= 4 && clang_getTokenKind(tokens[2])	^e2e_rtti$
+rtti-named-class	clang/src/base_subobjects.cpp	token != "const" && token != "volatile"	token != "*" && token != "const" && token != "volatile"	^e2e_rtti$
+rtti-null-dereference	clang/src/base_subobjects.cpp	if (object && !clang_Cursor_isNull(*object))	if (object && clang_Cursor_isNull(*object))	^e2e_verified_observations$
+module-export-discovery	clang/src/collect.cpp	current.exports = true;	current.exports = false;	^e2e_named_modules$
+index-guarded-domain	compiler/obligations/src/generate.cpp	std::optional<kernel::Proposition> guard = std::move(domain);	std::optional<kernel::Proposition> guard;	^e2e_dependent_applications$
+clause-result-capture	compiler/obligations/src/generate_propositions.cpp	relocate_quantifiers(relocated, parameter_count - extra, extra)	relocate_quantifiers(relocated, parameter_count - extra, 0)	^unit_quantified_propositions_test$
+clause-index-domain	compiler/obligations/src/contracts_membership.cpp	const auto& guards = applications ? *applications->guards : program.guarded;	const auto& guards = program.guarded;	^e2e_dependent_applications$
 contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
 contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
 contract-loop-clause-order	compiler/frontend/src/recognizer_statements.cpp	ordered.push_back(decreases);	(void)decreases;	^unit_recognizer_test$
@@ -1804,7 +1809,8 @@ typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	
 lambda-closure-local	clang/src/declarations.cpp	if (closure_lambda(declaration).has_value()) {	if (false) {	^e2e_lambdas$
 lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<ClosureCall> call = closure_call(cursor)) {	if (const std::optional<ClosureCall> call = std::optional<ClosureCall>{}) {	^e2e_lambdas$
 lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
-lambda-static-operator	clang/src/closures.cpp	if (clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee)) {	if (clang_CXXMethod_isStatic(callee) != 0) {	^(e2e|negative)_lambdas$
+lambda-static-operator	clang/src/closures.cpp	!named && clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee)	!named && clang_CXXMethod_isStatic(callee) != 0	^(e2e|negative)_lambdas$
+lambda-alias-owner	clang/src/closures.cpp	found.closure = closure_owner(declaration);	found.closure = declaration;	^e2e_verified_observations$
 lambda-mutable-ordered	clang/src/nested_calls.cpp	touch(call.closure, id);	(void)id;	^(negative_lambdas|negative_operator_calls)$
 lambda-mutable-loop-copy	clang/src/write_scan.cpp	mark_storage(copy.copy, {}, scan);	(void)copy;	^negative_lambdas$
 lambda-mutable-parameter	clang/src/write_scan.cpp	mark_storage(copy.name, {}, scan);	(void)copy;	^e2e_lambdas$

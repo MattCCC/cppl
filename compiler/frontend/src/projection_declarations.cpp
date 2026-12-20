@@ -435,6 +435,13 @@ std::string Projector::forced_probes(const VerifiedFunction& verified, const std
 }
 
 void Projector::project_contracts() {
+    // Export blocks have namespace scope, but a namespace-scope function
+    // with internal linkage cannot be exported. Only the analysis projection
+    // contains probes. Keep member probes under their ordinary class rules.
+    const auto& tokens = stream.tokens();
+    std::size_t scanned = 0;
+    std::size_t nesting = 0;
+    std::size_t exporting = 0;
     // A contract is not C++, so it leaves both texts. What Clang is given
     // instead is an ordinary function per clause, emitted after the body so
     // that everything the contract can name is already declared. The
@@ -442,6 +449,19 @@ void Projector::project_contracts() {
     // of the declared return type.
     for (std::size_t index = 0; index < syntax.verified_functions.size(); ++index) {
         const VerifiedFunction& verified = syntax.verified_functions[index];
+        while (scanned < tokens.size() && tokens[scanned].span.offset < verified.keyword.offset) {
+            if (tokens[scanned].is_punctuator("{")) {
+                ++nesting;
+                if (scanned && tokens[scanned - 1].is_identifier("export"))
+                    exporting = nesting;
+            } else if (tokens[scanned].is_punctuator("}") && nesting) {
+                if (exporting == nesting)
+                    exporting = 0;
+                --nesting;
+            }
+            ++scanned;
+        }
+        exported_probe = exporting && !verified.member;
         blank(projection.runtime, verified.keyword, stream);
         blank(projection.runtime, verified.clause_region, stream);
         for (const auto& request : verified.memory_requests) {
@@ -810,6 +830,7 @@ void Projector::project_contracts() {
     placeholders.clear();
     implicit_object = false;
     static_probe = false;
+    exported_probe = false;
 }
 
 } // namespace cppl::frontend

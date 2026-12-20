@@ -198,7 +198,7 @@ namespace cppl::obligations {
 // Version 25 binds verification interfaces to Clang's C++ exception mode.
 // Version 26 refuses unmodeled assembly jumps and changes to untracked
 // parameters across unsafe boundaries (CONSTRUCT-104, UNSAFE-005).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-26";
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-27";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

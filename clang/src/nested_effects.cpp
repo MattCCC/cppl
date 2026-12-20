@@ -268,8 +268,9 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         return;
     }
     const CXCursorKind kind = clang_getCursorKind(cursor);
-    // `sizeof` and `alignof` do not evaluate their operand.
-    if (kind == CXCursor_UnaryExpr) {
+    // sizeof and alignof do not evaluate their operand. A classified
+    // type observation has no evaluated effects either (COVERAGE-029).
+    if (kind == CXCursor_UnaryExpr || bridge::type_identity_comparison(cursor)) {
         return;
     }
     if (kind == CXCursor_LambdaExpr || kind == CXCursor_StmtExpr || kind == CXCursor_BlockExpr) {

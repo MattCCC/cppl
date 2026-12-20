@@ -10,6 +10,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
@@ -37,6 +38,16 @@ using DefinitionMap = std::map<std::string, kernel::DefId>;
 // apply one.
 using Guarded = const std::vector<GuardedDefinition>*;
 using CallBindings = std::map<std::uint32_t, std::size_t>;
+
+// SPECEXPR-006. Index trees have no VIR expression IDs. Number their
+// characterized applications privately, in postorder, and match the
+// entire resolved tree before reading its clause binder. Zero is reserved
+// for ordinary definitions. None of these positions comes from an archive.
+struct IndexApplications {
+    std::vector<const source::BoundIndex*> terms;
+    CallBindings calls;
+    Guarded guards = nullptr;
+};
 // The value each logical version of a local denotes, for the versions a path
 // has established before the expression being lowered.
 using VersionBindings = std::map<std::uint32_t, const vir::Expr*>;

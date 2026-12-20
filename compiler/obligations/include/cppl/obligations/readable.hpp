@@ -18,6 +18,10 @@
 
 namespace cppl::obligations {
 
+// Renderer only. Keep the structure of a core description, labelling
+// projected collection carriers by source family and identity digest.
+[[nodiscard]] std::string display_collections(std::string text);
+
 // What C++ writes before and after a value to observe one part of it: nothing
 // and `.x` for a member, `std::get<0>(` and `)` for a tuple's element.
 struct Observation {

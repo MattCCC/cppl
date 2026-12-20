@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::clangbridge::detail {
@@ -32,6 +33,7 @@ struct IndexDefinitions {
     TranslationUnit& unit;
     RefinementScope scope;
     std::unordered_map<std::string, std::size_t> definitions;
+    std::unordered_set<std::size_t> verified;
 
     IndexDefinitions(const Collector& collector, TranslationUnit& resolved)
         : unit(resolved),
@@ -41,8 +43,7 @@ struct IndexDefinitions {
             return;
         // Check every redeclaration before admitting a definition. A
         // precondition may be written on a different declaration entirely.
-        const std::unordered_set<std::size_t> verified(selection.verified_offsets.begin(),
-                                                       selection.verified_offsets.end());
+        verified.insert(selection.verified_offsets.begin(), selection.verified_offsets.end());
         std::unordered_set<std::size_t> requirements;
         for (const auto& clause : selection.clause_owners)
             requirements.insert(clause.function_offset);
@@ -67,8 +68,20 @@ struct IndexDefinitions {
                 clang_isCursorDefinition(cursor) && std::ranges::contains(selection.pure_offsets, offset))
                 definitions.emplace(bridge::take(clang_getCursorUSR(cursor)), offset);
         }
-        for (const auto& usr : scope.guarded)
-            definitions.erase(usr);
+    }
+
+    // A verified path cannot be expanded like a total scalar expression.
+    // Keep the application until the contract builder decides whether it
+    // has an established characterization (SPECEXPR-006).
+    bool deferred(const Function& function) const {
+        if (scope.guarded.contains(function.usr))
+            return true;
+        if (!verified.contains(definitions.at(function.usr)) || !function.returned_value)
+            return false;
+        const auto& node = function.returned_value->node;
+        return std::holds_alternative<PlaceVersion>(node) || std::holds_alternative<Loop>(node) ||
+               std::holds_alternative<Conditional>(node) || std::holds_alternative<CaseSplit>(node) ||
+               std::holds_alternative<ReturnState>(node);
     }
 
     const Function* resolve(const Call& call) const {
@@ -85,7 +98,8 @@ struct IndexDefinitions {
             return nullptr;
         // A pure marker selects a candidate only. The definition builder
         // checks purity, acyclicity and unconditional definedness separately.
-        unit.required_index_definitions.try_emplace(function->usr, function->location);
+        if (!deferred(*function))
+            unit.required_index_definitions.try_emplace(function->usr, function->location);
         return function;
     }
 };
@@ -110,8 +124,9 @@ struct IndexExpansion {
         return std::ranges::all_of(term.operands, [&](const Term& child) { return charge(child, depth + 1); });
     }
 
-    static bool matches(const Type& type, const Term& term) {
-        if (!type.refinements.empty() || !type.representation.rejection.empty() || type.bit_width != 0)
+    static bool matches(const Type& type, const Term& term, bool allow_refined = false) {
+        if ((!allow_refined && !type.refinements.empty()) || !type.representation.rejection.empty() ||
+            type.bit_width != 0)
             return false;
         if (type.kind == TypeKind::Bool)
             return term.boolean;
@@ -130,7 +145,12 @@ struct IndexExpansion {
                               std::optional<std::uint32_t> self, const Arguments* outer, unsigned depth,
                               const auto& read) {
         const auto* function = scope.index_definitions ? scope.index_definitions->resolve(call) : nullptr;
-        if (!function || !function->returned_value || !matches(function->result, target) || remaining == 0)
+        // A refined result has the scalar carrier checked here. Its
+        // predicate remains an obligation of the verified definition.
+        if (!function || !function->returned_value || remaining == 0)
+            return std::nullopt;
+        const bool guarded = scope.index_definitions->deferred(*function);
+        if (!matches(function->result, target, guarded))
             return std::nullopt;
         --remaining;
         Arguments actuals;
@@ -139,9 +159,19 @@ struct IndexExpansion {
             if (parameter.passing != source::ParameterPassing::Value)
                 return std::nullopt;
             auto actual = read(call.arguments[i], scope, target.slot, self, *this, outer, depth + 1);
-            if (!actual || !matches(parameter.type, *actual))
+            if (!actual || !matches(parameter.type, *actual, guarded))
                 return std::nullopt;
             actuals.push_back(std::move(*actual));
+        }
+        // A guarded call must survive until its application can be checked
+        // in the actual telescope. In particular do not replace it with a
+        // body which might ignore an argument or have no definedness sites.
+        if (guarded) {
+            Term applied = target;
+            applied.operation = Op::GuardedCall;
+            applied.callee = function->usr;
+            applied.operands = std::move(actuals);
+            return applied;
         }
         auto body = read(*function->returned_value, scope, target.slot, self, *this, &actuals, depth + 1);
         if (!body || !matches(function->result, *body))

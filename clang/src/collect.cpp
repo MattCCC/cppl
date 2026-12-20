@@ -12,12 +12,14 @@
 #include <cctype>
 #include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
+#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <limits>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -249,6 +251,88 @@ std::string refined_template_argument_refusal(const RefinedTemplateArgument& ref
     return "refinement '" + refined.refinement + "' is written as a template argument of '" + refined.template_name +
            "', whose instantiation holds it as its base type, where nothing charges its predicate; a refinement is a "
            "template argument only where the sequence model states its elements (SPEC.md STDMODEL-020)";
+}
+
+// MODULE-001, MODULE-002. In libclang 22 ExportDecl is an unexposed
+// declaration without cursor children. Its declarations are available
+// through Clang's indexer. Use the same collector, including the checks
+// for unverified storage, and never select declarations from a BMI.
+static bool export_block(CXCursor cursor) {
+    if (clang_getCursorKind(cursor) != CXCursor_UnexposedDecl)
+        return false;
+    const auto at = clang_getRangeStart(clang_getCursorExtent(cursor));
+    if (!clang_Location_isFromMainFile(at))
+        return false;
+    const auto unit = clang_Cursor_getTranslationUnit(cursor);
+    auto* token = clang_getToken(unit, at);
+    if (!token)
+        return false;
+    const auto spelling = clang_getTokenSpelling(unit, *token);
+    clang_disposeTokens(unit, token, 1);
+    const auto* name = clang_getCString(spelling);
+    const bool exported = name && std::string_view(name) == "export";
+    clang_disposeString(spelling);
+    return exported;
+}
+
+bool visit_declarations(CXIndex index, CXTranslationUnit unit, CXCursorVisitor visit, CXClientData context) {
+    struct Walk {
+        CXCursorVisitor visit = nullptr;
+        CXClientData context = nullptr;
+        bool exports = false;
+    } walk{visit, context};
+    const auto stopped = clang_visitChildren(
+        clang_getTranslationUnitCursor(unit),
+        [](CXCursor cursor, CXCursor parent, CXClientData data) {
+            auto& current = *static_cast<Walk*>(data);
+            if (export_block(cursor)) {
+                current.exports = true;
+                return CXChildVisit_Continue;
+            }
+            return current.visit(cursor, parent, current.context);
+        },
+        &walk);
+    if (stopped || !walk.exports)
+        return true;
+    struct ExportIndex {
+        std::vector<CXCursor> roots;
+        bool failed = false;
+    } exports;
+    IndexerCallbacks callbacks{};
+    callbacks.indexDeclaration = [](CXClientData data, const CXIdxDeclInfo* declaration) {
+        auto& found = *static_cast<ExportIndex*>(data);
+        if (found.failed || !declaration || declaration->isImplicit ||
+            !clang_Location_isFromMainFile(clang_getCursorLocation(declaration->cursor)))
+            return;
+        auto parent = clang_getCursorLexicalParent(declaration->cursor);
+        // The indexer reports the function but not the intervening
+        // language linkage declaration in export extern "C++" ...
+        while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)
+            parent = clang_getCursorLexicalParent(parent);
+        if (clang_getCursorKind(parent) != CXCursor_UnexposedDecl)
+            return;
+        try {
+            if (export_block(parent))
+                found.roots.push_back(declaration->cursor);
+        } catch (...) {
+            found.failed = true;
+        }
+    };
+    const auto action = clang_IndexAction_create(index);
+    if (!action)
+        return false;
+    const auto status =
+        clang_indexTranslationUnit(action, &exports, &callbacks, sizeof(callbacks), CXIndexOpt_None, unit);
+    clang_IndexAction_dispose(action);
+    if (status != 0 || exports.failed)
+        return false;
+    for (const auto root : exports.roots) {
+        const auto result = visit(root, clang_getCursorLexicalParent(root), context);
+        if (result == CXChildVisit_Break ||
+            (result == CXChildVisit_Recurse && clang_visitChildren(root, visit, context)))
+            break;
+    }
+    return true;
 }
 
 CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {

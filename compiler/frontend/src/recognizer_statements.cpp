@@ -64,6 +64,9 @@ namespace detail::recognizer {
 // implementation; elsewhere they are diagnosed rather than half-handled
 // (GRAMMAR.md 36).
 ScopeKind scope_kind_before(const std::vector<Token>& tokens, std::size_t brace) {
+    // MODULE-001. An export block introduces no scope (C++ [module.interface]).
+    if (brace && tokens[brace - 1].is_identifier("export"))
+        return ScopeKind::Namespace;
     // A linkage specification, `extern "C" { ... }`, gives what it encloses a
     // language linkage and opens no scope: a declaration in it stands at the
     // namespace scope around it (C++ [dcl.link]).

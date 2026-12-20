@@ -54,7 +54,7 @@ void require(bool ok, const char* message) {
 // Every enum in the schema has contiguous tags starting at zero except
 // IndexOperation, where 23 is reserved. No generic fallback for new enums.
 bool known(source::IndexOperation op) {
-    return op <= source::IndexOperation::ShiftRightCxx20 && static_cast<std::uint8_t>(op) != 23;
+    return op <= source::IndexOperation::GuardedCall && static_cast<std::uint8_t>(op) != 23;
 }
 bool known(source::LibraryOperation op) {
     return op <= source::LibraryOperation::ComputeValue;
@@ -176,6 +176,9 @@ template <class Stream> class Codec {
             ++depth_;
         }
         archive_detail::visit_fields(value, *this);
+        if constexpr (std::is_same_v<U, source::BoundIndex>)
+            require((value.operation == source::IndexOperation::GuardedCall) == !value.callee.empty(),
+                    "invalid dependent call identity");
         if constexpr (nested)
             --depth_;
     }

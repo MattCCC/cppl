@@ -103,9 +103,16 @@ callbacks in C++17/20/23/26, constrained overloads from C++20 and both arms
 of `if consteval` in C++23 and C++26. `conformance_words_as_cpp` imports a native
 module declaring C++L words and concepts in C++20, C++23 and C++26.
 See also `conformance_target_standard_isolation` and `e2e_abi_equivalence`.
-The tests cover ordinary module imports only. Transport of verification
-metadata across named modules remains open (MODULE-002). Other targets,
-standard libraries and ABI guarantees have separate status.
+In C++20, C++23 and C++26, `e2e_named_modules` imports a module-owned
+function into its implementation unit and an exported `extern "C++"`
+function into a different named module. Both consumers state a matching
+contract. The latter also restates two Laws and the three trusted
+assumptions of their proofs. Evidence is rechecked and the report names
+the local assumptions, including the transitive dependency through a
+proof. A missing assumption, changed precondition, false caller or missing
+verification record prevents object emission. A native importer runs the
+linked program (MODULE-002, TUBOUND-004). Other targets, standard libraries
+and ABI guarantees have separate status.
 
 ## Templates and constraints
 
@@ -238,6 +245,12 @@ have distinct state. A loop carries the places a call can change.
 `lambda_state.cpp` and its negative twin check these cases, orders of
 evaluation, overflow and the distinction between the source and its copy.
 
+Direct nonvolatile lvalue references to local closures share the owner's
+captures through alias chains. Named calls of `operator()` use the resolved
+receiver and explicit arguments. `e2e_verified_observations` distinguishes
+writes through an alias from writes to a copied closure, checks a generic
+specialization, and rejects an escaping alias and a stale result.
+
 Direct local closure copying is `IMPLEMENTED` for references, scalars and
 objects copied memberwise with tracked scalar leaves (EXPR-029,
 CONSTRUCT-078). Each copy starts with the current values of the source
@@ -312,6 +325,12 @@ typed null or a known complete parameter through unique public bases.
 The bridge checks Clang's canonical declarations, the built-in address
 operation and the base hierarchy. A failed cast gives a null result.
 Neither outcome grants permission to access memory (TCB-OBJ-015).
+
+`e2e_verified_observations` follows a chain of public cast views to a live
+complete parameter. It checks successful reference and pointer casts,
+Boolean tests of a pointer result, cv-qualified reference type-ids and
+unevaluated nonpolymorphic dereferences. It rejects a null polymorphic
+operand, an unknown dynamic type and a throwing reference cast.
 
 In C++17, C++20, C++23 and C++26, `e2e_rtti` links a separately compiled native
 caller with the checked code and with an optimized build of the erased

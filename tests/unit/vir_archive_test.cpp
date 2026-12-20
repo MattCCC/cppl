@@ -148,6 +148,18 @@ CPPL_TEST(vir_archive_preserves_provenance_resource_and_boundary_fields) {
     changed([](auto& m) { m.refinements.front().predicate.provenance.range.span.length++; });
 }
 
+CPPL_TEST(vir_archive_preserves_guarded_index_identity_and_rejects_missing_callee) {
+    auto module = specimen();
+    auto& binding = module.functions.front().result.refinements.front().bindings.front();
+    binding.operation = s::IndexOperation::GuardedCall;
+    CPPL_CHECK(!v::serialize(module));
+    binding.callee = "c:@F@checked#i#";
+    const auto restored = round_trip(module);
+    CPPL_CHECK_EQ(restored.functions.front().result.refinements, module.functions.front().result.refinements);
+    binding.operation = s::IndexOperation::ShiftRightCxx20;
+    CPPL_CHECK(!v::serialize(module));
+}
+
 CPPL_TEST(vir_archive_covers_all_expression_alternatives) {
     v::Module module;
     auto& fn = module.functions.emplace_back();

@@ -494,7 +494,9 @@ scope in its row. [Release approval](#120-release-criteria) remains open.
 | C++ template interoperability | `IMPLEMENTED` | [Per-specialization contracts](evidence/cpp.md#templates-and-constraints) | `e2e_verified_templates` |
 | C++ `constexpr` interoperability | `IMPLEMENTED` | Clang constant evaluation in the selected standard | `conformance_ordinary_cpp` |
 | C++ exceptions model | `IMPLEMENTED` | [Normal and exceptional paths](evidence/contracts.md#exceptions), handlers and cleanup | `e2e_exception_handlers` |
-| C++ RTTI model | `IMPLEMENTED` | [Known complete objects](evidence/cpp.md#runtime-type-information), class identity and pointer cast outcomes | `e2e_rtti` |
+| C++ RTTI model | `IMPLEMENTED` | [Known complete objects](evidence/cpp.md#runtime-type-information), cast chains, class identity and null tests | `e2e_rtti`, `e2e_verified_observations` |
+| Local closure aliases and named calls | `IMPLEMENTED` | Shared mutable captures, direct copies and generic specializations | `e2e_verified_observations`, `negative_lambdas` |
+| Named module verification interfaces | `IMPLEMENTED` | [Exported contracts, Law replay and trust dependencies](evidence/cpp.md#c-language-modes) with a matching consumer declaration | `e2e_named_modules`, `e2e_safety_subset`, `e2e_law_exchange` |
 | C++ ABI preservation | `IMPLEMENTED` | Native calls, signatures and layouts after erasure | `e2e_abi_equivalence` |
 | libc++ interoperability | `IMPLEMENTED` | Matching library on both sides of the link | `e2e_native_interop` |
 | Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive | `e2e_native_interop` |
@@ -524,8 +526,9 @@ and callers](#ffi-status) have separate trust boundaries.
 on Linux x86-64 with Clang 22. Each mode also checks a scalar contract,
 proof erasure and interface isolation. The [verification feature matrix](COMPATIBILITY.md#115-standard-mode-conformance-matrix)
 and [memory profile library models](rfcs/0044-cxx26-model-configuration.md)
-cover C++17 through Clang 22 C++26. Verification metadata
-across named modules remains open (MODULE-002).
+cover C++17 through Clang 22 C++26. In module modes the consumer supplies
+the BMI and the object-bound verification interface separately. Its own
+declaration must be legal under C++ module ownership (MODULE-002, TUBOUND-004).
 
 # Verification IR status
 
@@ -687,13 +690,17 @@ and conditional expressions use the ordinary VIR definedness checks.
 Explicit narrowing preserves the intermediate value. Implicit loss at the
 index boundary is refused. Replay checks operation tags, operands, widths
 and binder positions. An earlier total `pure` definition may be a free
-function or a static member. Proving preconditions at calls in collection
-bounds and using contract-only results there remain open.
+function or a static member. Guarded definitions require proofs at the
+selected calls. A verified caller can use a callee's postcondition to
+establish its dependent result. Functions characterized solely by their
+contracts remain restricted to the clauses specified in SPECEXPR-006.
 
 | Collection index operation | Status | Regression |
 | --- | --- | --- |
 | Explicit integral conversions, promotions and shifts | `IMPLEMENTED` | `e2e_integer_domains`, `negative_integer_domains_adversarial` |
 | Pure scalar expressions, including unguarded verified calls | `IMPLEMENTED` | `collection_bound_calls.cpp`, `negative_integer_domains_adversarial` |
+| Selected guarded scalar calls, refined arguments and dependent results | `IMPLEMENTED` | `e2e_dependent_applications`, `negative_integer_domains_adversarial`, `unit_vir_archive_test` |
+| Contract-characterized bounds at fixed clause arguments | `IMPLEMENTED` | `e2e_dependent_applications`, `unit_quantified_propositions_test`, `negative_characterized_applications` |
 | Guard checks before folding constant indices and alias defaults | `IMPLEMENTED` | `negative_integer_domains_adversarial`, `e2e_refinement_index_resolution` |
 | Quantifier positions in postconditions, function invariants and entry snapshots | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
 | Predecessor and zero-arm positions in induction | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
@@ -1147,7 +1154,7 @@ versioning requirements of `KERNEL.md` 18.
 
 The current calculus versions are `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`. The compiler reads interface format 5 and checks
-`cppl-verification-26` (TUBOUND-005, TUBOUND-013).
+`cppl-verification-27` (TUBOUND-005, TUBOUND-013).
 The [release checks](CI.md) require the specification and grammar
 digests here when a version is frozen.
 

@@ -26,6 +26,7 @@
 #include "exact_counts.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
+#include "math_collections.hpp"
 #include "value_names.hpp"
 #include "walks.hpp"
 
@@ -66,7 +67,7 @@ using detail::Failure;
 // Every function `expression` calls, at any depth: under a quantifier or a
 // connective too, as a precondition may.
 void every_callee(const vir::Expr& expression, std::set<std::string>& callees) {
-    if (const auto* call = std::get_if<vir::Call>(&expression.node)) {
+    if (const auto* call = std::get_if<vir::Call>(&expression.node); call && !call->formal_membership) {
         callees.insert(call->callee.usr);
     }
     std::visit(
@@ -176,6 +177,127 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         }
     }
 
+    // Why a definition a law reaches for is not available to the core.
+    const auto explain = [&inputs, &deferred, &program](const Failure& failure) {
+        std::string note;
+        if (failure.missing_symbol.empty()) {
+            return note;
+        }
+        if (const auto rejection = std::ranges::find_if(
+                inputs.rejected_functions,
+                [&](const DefinitionRefusal& entry) { return entry.symbol.usr == failure.missing_symbol; });
+            rejection != inputs.rejected_functions.end()) {
+            note = "'" + rejection->name + "' was not admitted because " + rejection->reason;
+        } else if (const auto deferral = deferred.find(failure.missing_symbol); deferral != deferred.end()) {
+            note = deferral->second.reason;
+        } else if (const GuardedDefinition* guarded = program.guarded_definition(failure.missing_symbol)) {
+            note = "'" + guarded->name +
+                   "' states preconditions, so the formal core unfolds it only where a specification that applies "
+                   "it owes them: a contract clause, a law, a proof's proposition, a refinement's predicate or a "
+                   "loop invariant (SPEC.md PURE-008)";
+        } else {
+            note = "it is not marked pure, so it is not a definition the formal core may unfold";
+        }
+        return note;
+    };
+
+    // A refinement type's predicate, stated once so every site a value enters
+    // that type can ask for it (SPEC.md 17.2). It is a proposition over the
+    // declaration's indices and the value, and it becomes an obligation only
+    // where a value actually enters the type - a declaration asserts nothing.
+    std::size_t next_refinement = 0;
+    const auto state_refinements = [&](bool final) {
+        for (; next_refinement < module.refinements.size(); ++next_refinement) {
+            const auto& refinement = module.refinements[next_refinement];
+            RefinementPredicate stated;
+            stated.name = refinement.name;
+            stated.identity = refinement.identity;
+            stated.statement = vir::describe(refinement.predicate);
+            bool modeled = true;
+            for (const auto& index : refinement.indices) {
+                const std::optional<kernel::Type> type = detail::core_type(index.type);
+                if (!type.has_value()) {
+                    report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
+                           "refinement type '" + refinement.name + "' has an index of type '" +
+                               vir::describe(index.type) + "', which the formal core does not represent");
+                    modeled = false;
+                    break;
+                }
+                stated.parameters.push_back(*type);
+            }
+            if (!modeled) {
+                continue;
+            }
+            const std::optional<kernel::Type> base = detail::core_type(refinement.base);
+            if (!base.has_value()) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
+                       "refinement type '" + refinement.name + "' refines '" + vir::describe(refinement.base) +
+                           "', which the formal core does not represent");
+                continue;
+            }
+            stated.parameters.push_back(*base);
+
+            auto predicate = lower_proposition(refinement.predicate, program, definitions, stated.parameters.size());
+            if (!predicate) {
+                if (!final)
+                    break;
+                report(engine, diagnostics::Category::UnsupportedSemantics, predicate.error().location,
+                       "refinement type '" + refinement.name +
+                           "' cannot be stated to the formal core: " + predicate.error().reason,
+                       explain(predicate.error()));
+                continue;
+            }
+            stated.predicate = std::move(*predicate);
+            stated.verification_carrier = refinement.base;
+            // The indices and carrier have their own verification types. Build
+            // their exact membership from earlier resolved declarations. No
+            // self-reference or not-yet-defined family can become a premise.
+            for (std::size_t i = 0; i < refinement.indices.size(); ++i) {
+                const auto term = kernel::Term::variable(kernel::parameter_reference(stated.parameters.size(), i));
+                auto required = detail::contracts::membership(program, refinement.indices[i].type, term);
+                if (!required) {
+                    report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
+                           "refinement type '" + refinement.name +
+                               "' has an unresolved index domain: " + required.error().reason);
+                    modeled = false;
+                    break;
+                }
+                stated.index_requirements =
+                    detail::conjoined(std::move(stated.index_requirements), std::move(*required));
+            }
+            if (!modeled)
+                continue;
+            auto carrier =
+                detail::contracts::membership(program, refinement.base, kernel::Term::variable(kernel::VarIndex{0}));
+            if (!carrier) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
+                       "refinement type '" + refinement.name +
+                           "' has an unresolved carrier domain: " + carrier.error().reason);
+                continue;
+            }
+            if (*carrier)
+                stated.predicate = kernel::Proposition::conjunction(std::move(**carrier), std::move(stated.predicate));
+            // A validation runs the predicate on whatever value it is given, so an
+            // operation C++ defines only under a condition on its operands would
+            // make the test itself undefined for some value (SPEC.md
+            // RUNTIMECHECK-020, ARITH-010).
+            if (const auto site = detail::first_definedness_site(refinement.predicate, &program.guarded)) {
+                stated.unvalidatable = site->kind == detail::Definedness::Precondition
+                                           ? "its predicate applies '" + site->applied->name +
+                                                 "', whose preconditions testing some value would not meet"
+                                           : "its predicate evaluates an operation C++ defines only under a condition "
+                                             "on its operands, so testing some value would have undefined behavior";
+            }
+            // A validation tests the predicate this declaration states, which is
+            // membership only where the base type adds none of its own.
+            if (!refinement.base.refinements.empty()) {
+                stated.unvalidatable = "its base type is itself a refinement type, whose predicate a validation of '" +
+                                       refinement.name + "' would not test";
+            }
+            program.refinements.push_back(std::move(stated));
+        }
+    };
+
     std::uint32_t next_definition = 0;
     bool progress = true;
     while (progress) {
@@ -197,6 +319,28 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
                 return definitions.contains(callee) || program.guarded_definition(callee) != nullptr;
             });
             if (!ready) {
+                ++candidate;
+                continue;
+            }
+
+            // DEP-009, REFINE-007. The implicit domain of a refined
+            // parameter is a call requirement too. Wait for its predicate,
+            // including predicates that use earlier pure definitions.
+            std::optional<kernel::Proposition> domain;
+            bool available = true;
+            for (std::size_t i = 0; i < function.parameters.size(); ++i) {
+                const auto& type = function.parameters[i].type;
+                if (!detail::math_collections::requires_membership(type))
+                    continue;
+                auto member = detail::contracts::membership(
+                    program, type, kernel::Term::variable(kernel::parameter_reference(function.parameters.size(), i)));
+                if (!member) {
+                    available = false;
+                    break;
+                }
+                domain = detail::conjoined(std::move(domain), std::move(*member));
+            }
+            if (!available) {
                 ++candidate;
                 continue;
             }
@@ -256,12 +400,16 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
             // states it, so one applying another guarded definition owes that
             // one's too. The function is not yet a definition, so a
             // precondition applying it is refused rather than owed forever.
-            std::optional<kernel::Proposition> guard;
-            std::string statement;
+            std::optional<kernel::Proposition> guard = std::move(domain);
+            std::string statement = guard ? "its parameters' refinements" : "";
             bool stated = true;
             for (const vir::Expr& precondition : preconditions) {
                 auto lowered = lower_proposition(precondition, program, definitions, function.parameters.size());
                 if (!lowered) {
+                    if (next_refinement < module.refinements.size()) {
+                        available = false;
+                        break;
+                    }
                     deferred.emplace(
                         function.symbol.usr,
                         Failure{"its precondition cannot be stated to the formal core: " + lowered.error().reason,
@@ -273,6 +421,10 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
                 guard = guard ? kernel::Proposition::conjunction(std::move(*guard), std::move(*lowered))
                               : std::move(*lowered);
                 statement += (statement.empty() ? "" : " && ") + vir::describe(precondition);
+            }
+            if (!available) {
+                ++candidate;
+                continue;
             }
             if (!stated) {
                 candidate = pending.erase(candidate);
@@ -329,6 +481,14 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
             candidate = pending.erase(candidate);
             progress = true;
         }
+        // The two kinds of declaration share one dependency order.
+        // Each successful pass consumes at least one declaration. Never
+        // supply an unfinished predicate to break a cycle.
+        if (!progress && next_refinement < module.refinements.size()) {
+            const auto before = next_refinement;
+            state_refinements(false);
+            progress = next_refinement != before;
+        }
     }
 
     for (const vir::Function* function : pending) {
@@ -338,33 +498,9 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
                                                        {}});
     }
 
-    // Why a definition a law reaches for is not available to the core.
-    const auto explain = [&inputs, &deferred, &program](const Failure& failure) {
-        std::string note;
-        if (failure.missing_symbol.empty()) {
-            return note;
-        }
-        if (const auto rejection = std::ranges::find_if(
-                inputs.rejected_functions,
-                [&](const DefinitionRefusal& entry) { return entry.symbol.usr == failure.missing_symbol; });
-            rejection != inputs.rejected_functions.end()) {
-            note = "'" + rejection->name + "' was not admitted because " + rejection->reason;
-        } else if (const auto deferral = deferred.find(failure.missing_symbol); deferral != deferred.end()) {
-            note = deferral->second.reason;
-        } else if (const GuardedDefinition* guarded = program.guarded_definition(failure.missing_symbol)) {
-            note = "'" + guarded->name +
-                   "' states preconditions, so the formal core unfolds it only where a specification that applies "
-                   "it owes them: a contract clause, a law, a proof's proposition, a refinement's predicate or a "
-                   "loop invariant (SPEC.md PURE-008)";
-        } else {
-            note = "it is not marked pure, so it is not a definition the formal core may unfold";
-        }
-        return note;
-    };
-
-    // PURE-005, PURE-007, PURE-008, ARITH-011. The expression in an index
-    // is already expanded, so no later call site will demand the original
-    // definition. Require its USR in the unguarded table before any claim.
+    // PURE-005, PURE-007, PURE-008, ARITH-011. Only unconditional calls
+    // can disappear in the bridge. Guarded calls remain in the index
+    // and must resolve independently at every membership application.
     if (inputs.required_index_definitions) {
         for (const auto& [usr, location] : *inputs.required_index_definitions) {
             if (!definitions.contains(usr)) {
@@ -376,95 +512,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         }
     }
 
-    // A refinement type's predicate, stated once so every site a value enters
-    // that type can ask for it (SPEC.md 17.2). It is a proposition over the
-    // declaration's indices and the value, and it becomes an obligation only
-    // where a value actually enters the type - a declaration asserts nothing.
-    for (const auto& refinement : module.refinements) {
-        RefinementPredicate stated;
-        stated.name = refinement.name;
-        stated.identity = refinement.identity;
-        stated.statement = vir::describe(refinement.predicate);
-        bool modeled = true;
-        for (const auto& index : refinement.indices) {
-            const std::optional<kernel::Type> type = detail::core_type(index.type);
-            if (!type.has_value()) {
-                report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
-                       "refinement type '" + refinement.name + "' has an index of type '" + vir::describe(index.type) +
-                           "', which the formal core does not represent");
-                modeled = false;
-                break;
-            }
-            stated.parameters.push_back(*type);
-        }
-        if (!modeled) {
-            continue;
-        }
-        const std::optional<kernel::Type> base = detail::core_type(refinement.base);
-        if (!base.has_value()) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
-                   "refinement type '" + refinement.name + "' refines '" + vir::describe(refinement.base) +
-                       "', which the formal core does not represent");
-            continue;
-        }
-        stated.parameters.push_back(*base);
-
-        auto predicate = lower_proposition(refinement.predicate, program, definitions, stated.parameters.size());
-        if (!predicate) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, predicate.error().location,
-                   "refinement type '" + refinement.name +
-                       "' cannot be stated to the formal core: " + predicate.error().reason,
-                   explain(predicate.error()));
-            continue;
-        }
-        stated.predicate = std::move(*predicate);
-        stated.verification_carrier = refinement.base;
-        // The indices and carrier have their own verification types. Build
-        // their exact membership from earlier resolved declarations. No
-        // self-reference or not-yet-defined family can become a premise.
-        for (std::size_t i = 0; i < refinement.indices.size(); ++i) {
-            const auto term = kernel::Term::variable(kernel::parameter_reference(stated.parameters.size(), i));
-            auto required = detail::contracts::membership(program, refinement.indices[i].type, term);
-            if (!required) {
-                report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
-                       "refinement type '" + refinement.name +
-                           "' has an unresolved index domain: " + required.error().reason);
-                modeled = false;
-                break;
-            }
-            stated.index_requirements = detail::conjoined(std::move(stated.index_requirements), std::move(*required));
-        }
-        if (!modeled)
-            continue;
-        auto carrier =
-            detail::contracts::membership(program, refinement.base, kernel::Term::variable(kernel::VarIndex{0}));
-        if (!carrier) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, refinement.range.begin,
-                   "refinement type '" + refinement.name +
-                       "' has an unresolved carrier domain: " + carrier.error().reason);
-            continue;
-        }
-        if (*carrier)
-            stated.predicate = kernel::Proposition::conjunction(std::move(**carrier), std::move(stated.predicate));
-        // A validation runs the predicate on whatever value it is given, so an
-        // operation C++ defines only under a condition on its operands would
-        // make the test itself undefined for some value (SPEC.md
-        // RUNTIMECHECK-020, ARITH-010).
-        if (const auto site = detail::first_definedness_site(refinement.predicate, &program.guarded)) {
-            stated.unvalidatable = site->kind == detail::Definedness::Precondition
-                                       ? "its predicate applies '" + site->applied->name +
-                                             "', whose preconditions testing some value would not meet"
-                                       : "its predicate evaluates an operation C++ defines only under a condition "
-                                         "on its operands, so testing some value would have undefined behavior";
-        }
-        // A validation tests the predicate this declaration states, which is
-        // membership only where the base type adds none of its own.
-        if (!refinement.base.refinements.empty()) {
-            stated.unvalidatable = "its base type is itself a refinement type, whose predicate a validation of '" +
-                                   refinement.name + "' would not test";
-        }
-        program.refinements.push_back(std::move(stated));
-    }
+    state_refinements(true);
 
     // A proposition may apply any law stated before it (SPEC.md LAW-003). Each
     // is known by name from here on, and by what it states once that is set.
@@ -541,21 +589,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         obligation.trusted = law.trusted;
         obligation.id = identify(program.context, law.name, goal);
         obligation.goal = std::move(goal);
-        // EXISTS-003. The domain can be represented even where there is
-        // no introduction from its individual fields. Explain that limit
-        // only if evidence for the existential cannot be constructed.
-        if (const auto* some = std::get_if<vir::Existential>(&law.proposition.node)) {
-            for (const auto& binder : some->binders) {
-                if (binder.representation.kind == source::RepresentationKind::Record)
-                    obligation.explanation.push_back(
-                        "quantifier binder type '" + binder.representation.name +
-                        "' is not modeled by a record constructor in the formal core. Supply a whole value, "
-                        "a projection or evidence for the existential (SPEC.md EXISTS-003)");
-            }
-        }
-        for (const vir::Parameter& parameter : law.parameters) {
-            obligation.binder_names.push_back(parameter.name);
-        }
+        detail::generation::explain_binders(law, obligation);
         program.obligations.push_back(std::move(obligation));
     }
 
@@ -614,6 +648,8 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
                         hasher.update_field(binding.is_signed ? "signed" : "unsigned");
                         hasher.update_field(binding.boolean ? "boolean" : "integer");
                         hasher.update_field(std::to_string(static_cast<unsigned>(binding.operation)));
+                        if (binding.operation == source::IndexOperation::GuardedCall)
+                            hasher.update_field(binding.callee);
                         hasher.update_field(std::to_string(binding.literal));
                         hasher.update_field(std::to_string(binding.operands.size()));
                         for (const auto& operand : binding.operands)

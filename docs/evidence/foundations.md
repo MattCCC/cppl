@@ -60,6 +60,36 @@ The proofs concern the specified models. The [native correspondence
 work](../STATUS.md#native-kernel-refinement-m7) and release audit cover
 additional claims.
 
+## Source audit for 1.2.0
+
+The earlier SPEC §§5–24 contain 276 numbered rules outside the separate
+schema work. Each has a test citation in `cppl-spec-rules report --all`.
+That inventory establishes traceability only. The table identifies the
+semantic boundaries exercised by the corresponding tests. Status is scoped
+to the supported forms in [STATUS.md](../STATUS.md).
+
+| Sections and rule families | Count | What verification must preserve | Regression checks |
+| --- | ---: | --- | --- |
+| 5–7 PROP, BOOL, EQ | 15 | Proposition formation, Boolean definedness, typed equality and substitution under binders | `e2e_logical_composition`, `negative_formal_equality`, `e2e_foundation_judgments` |
+| 8–9 FORALL, EXISTS | 7 | Universal membership as a premise, existential membership as a witness obligation, no capture in nested indices | `e2e_refined_quantifiers`, `negative_quantified_propositions`, `negative_existential` |
+| 10 LAW | 8 | Law identity, kernel acceptance of evidence in the receiving context, explicit transitive assumptions | `e2e_law_exchange`, `e2e_named_modules` |
+| 11–12 CONTRACT, VERIFIED | 71 | Call preconditions precede post-state facts. Every path owes the return contract and defined operations, including discarded computations. | `e2e_contract_boundaries`, `negative_signed_arithmetic`, `e2e_dependent_applications` |
+| 13–14 PURE, SPECEXPR | 17 | Unconditional total definitions, selected application guards and separately characterized results | `negative_verified_pure_applications`, `e2e_characterized_applications`, `negative_characterized_applications` |
+| 15–16 PROOF, REFL | 17 | Scope of local facts, instantiation, transport and definitional equality | `e2e_written_proof`, `negative_written_proofs`, `e2e_formal_equality` |
+| 17–18 REFINE, DEP | 74 | A fixed carrier, stable earlier binders, guard discharge before membership and re-establishment at each result | `e2e_refinement_flow`, `negative_dependent_signatures`, `e2e_dependent_applications` |
+| 19–20 CXXTYPE, CASE | 39 | Machine wrap versus mathematical arithmetic, finite collection membership, distinct keys, complete case splits | `e2e_integer_domains`, `negative_integer_domains_adversarial`, `negative_structural_cases` |
+| 21–22 INDUCT, TERMINATION | 13 | Base and successor of one motive, well-defined descent in the selected order, no inference of termination from partial correctness | `negative_induction`, `e2e_termination`, `negative_termination_definedness` |
+| 23–24 CORRECT, LOOP | 15 | Entry, preservation, exit and measure obligations, separate totality of dependencies | `e2e_verified_loops`, `negative_verified_loops`, `negative_termination` |
+
+The guarded application cases exercise two independent failure modes.
+An ignored actual still requires its refined input predicate. A collection
+index must be defined before a later guard can mention that collection.
+In both cases a tautological conclusion could otherwise conceal an
+undefined application. No premise from a later binder is available at
+the application. A result proven by a preceding call is available on its
+normal continuation. The negative caller checks that the postcondition
+cannot justify a stronger bound.
+
 ## Reproducing the checks
 
 Run `make rocq-module MODULE=AuditFoundations` with the pinned Rocq

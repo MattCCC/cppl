@@ -2,11 +2,13 @@
 // parameters and result carry, and the calls each path makes.
 
 #include "contracts_conditions.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/derived.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/math_domain.hpp"
 #include "cppl/source/refinement_index.hpp"
@@ -39,11 +41,13 @@ namespace contracts {
 // Reconstruct the resolved operations in VIR. The ordinary lowering and
 // definedness passes then see exactly the same conversions, guards and
 // arithmetic as in a proposition. Index arguments introduce no runtime code.
-static std::optional<vir::Expr> index_expression(const source::BoundIndex& term, std::size_t& remaining,
-                                                 unsigned depth = 0) {
+std::optional<vir::Expr> index_expression(const Program& program, const source::BoundIndex& term,
+                                          std::size_t& remaining, const IndexApplications* applications,
+                                          unsigned depth) {
     using Op = source::IndexOperation;
     if (depth >= 128 || remaining == 0 || !term.width || term.width > 64 ||
         (term.boolean && (term.is_signed || term.width != 1)) ||
+        ((term.operation == Op::GuardedCall) != !term.callee.empty()) ||
         (term.operation != Op::Parameter && term.parameter != 0) ||
         (term.operation != Op::Literal && term.literal != 0))
         return std::nullopt;
@@ -54,13 +58,45 @@ static std::optional<vir::Expr> index_expression(const source::BoundIndex& term,
     for (const auto& operand : term.operands) {
         if (operand.slot != term.slot)
             return std::nullopt;
-        auto inner = index_expression(operand, remaining, depth + 1);
+        auto inner = index_expression(program, operand, remaining, applications, depth + 1);
         if (!inner)
             return std::nullopt;
         operands.push_back(std::move(*inner));
     }
     vir::BinaryOp binary{};
     switch (term.operation) {
+        case Op::GuardedCall: {
+            expression.id.value = 0;
+            if (const auto* characterized = program.characterization(term.callee)) {
+                if (!applications || characterized->contract >= program.contracts.size())
+                    return std::nullopt;
+                const auto& contract = program.contracts[characterized->contract];
+                if (core_type(expression.type) != contract.result || operands.size() != contract.parameters.size())
+                    return std::nullopt;
+                for (std::size_t i = 0; i < operands.size(); ++i)
+                    if (core_type(operands[i].type) != contract.parameters[i])
+                        return std::nullopt;
+                for (std::size_t i = 0; i < applications->terms.size(); ++i) {
+                    if (*applications->terms[i] == term) {
+                        expression.id.value = static_cast<std::uint32_t>(i + 1);
+                        expression.node = vir::Call{{term.callee}, contract.name, std::move(operands)};
+                        return expression;
+                    }
+                }
+                return std::nullopt;
+            }
+            const auto* applied = program.guarded_definition(term.callee);
+            if (!applied || applied->characterized || applied->parameters.size() != operands.size())
+                return std::nullopt;
+            for (std::size_t i = 0; i < operands.size(); ++i)
+                if (core_type(operands[i].type) != applied->parameters[i])
+                    return std::nullopt;
+            const auto* definition = program.context.lookup(applied->definition);
+            if (!definition || core_type(expression.type) != definition->result)
+                return std::nullopt;
+            expression.node = vir::Call{{term.callee}, applied->name, std::move(operands)};
+            return expression;
+        }
         case Op::Parameter:
             if (!operands.empty())
                 return std::nullopt;
@@ -158,11 +194,17 @@ static std::optional<vir::Expr> index_expression(const source::BoundIndex& term,
     return expression;
 }
 
-static std::expected<kernel::Term, Failure> bound_argument(const source::BoundIndex& binding,
-                                                           const kernel::Type& target, const IndexLowerer* lower,
+struct IndexScope {
+    const IndexLowerer* parameters;
+    const IndexApplications* applications;
+    std::size_t binders;
+};
+
+static std::expected<kernel::Term, Failure> bound_argument(const Program& program, const source::BoundIndex& binding,
+                                                           const kernel::Type& target, const IndexScope& lower,
                                                            unsigned keys, std::size_t& remaining,
                                                            std::optional<kernel::Proposition>& domains) {
-    if (!lower || !target.is_integer() || !kernel::is_machine(target.integer_type()) || binding.width == 0 ||
+    if (!lower.parameters || !target.is_integer() || !kernel::is_machine(target.integer_type()) || binding.width == 0 ||
         binding.width > 64 || (binding.boolean && (binding.width != 1 || binding.is_signed)))
         return std::unexpected(Failure{"unresolved collection index (SPEC.md DEP-006)", {}, {}});
     const auto to = target.integer_type();
@@ -170,17 +212,21 @@ static std::expected<kernel::Term, Failure> bound_argument(const source::BoundIn
     if (binding.width > to.width || (binding.is_signed && !signed_to) ||
         (!binding.is_signed && signed_to && binding.width == to.width))
         return std::unexpected(Failure{"lossy collection index conversion (SPEC.md DEP-006)", {}, {}});
-    auto expression = index_expression(binding, remaining);
+    const auto* applications = lower.applications;
+    if (applications && !applications->guards)
+        return std::unexpected(Failure{"missing clause application guards (SPEC.md SPECEXPR-006)", {}, {}});
+    auto expression = index_expression(program, binding, remaining, applications);
     if (!expression)
         return std::unexpected(Failure{"malformed collection index expression (SPEC.md DEP-006)", {}, {}});
     const DefinitionMap definitions;
+    const auto& guards = applications ? *applications->guards : program.guarded;
     const TermLowerer read = [&](const vir::Expr& expr) {
-        generation::TermLowering lowering(definitions, 0);
-        return lowering.reading_indices(*lower).lower(expr);
+        generation::TermLowering lowering(definitions, lower.binders, applications ? &applications->calls : nullptr);
+        return lowering.reading_indices(*lower.parameters).applying(guards).lower(expr);
     };
     auto parameter = read(*expression);
     if (parameter) {
-        auto required = definedness_of(*expression, read);
+        auto required = definedness_of(*expression, read, &guards, &program);
         if (!required)
             return std::unexpected(required.error());
         domains = conjoined(std::move(domains), std::move(*required));
@@ -197,7 +243,7 @@ static std::expected<kernel::Term, Failure> bound_argument(const source::BoundIn
 
 static std::expected<std::optional<kernel::Proposition>, Failure> membership_impl(
     const Program& program, const vir::Type& type, const kernel::Term& value, std::size_t& remaining, unsigned depth,
-    const IndexLowerer* lower, unsigned keys, std::optional<kernel::Proposition>& domains) {
+    const IndexScope& lower, unsigned keys, std::optional<kernel::Proposition>& domains) {
     // One shared budget bounds nested collection/aggregate membership. Do not
     // silently discard any predicate once the budget is exhausted.
     if (depth > 32 || remaining == 0)
@@ -343,8 +389,8 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
         std::size_t bound = 0;
         for (std::size_t index = 0; index + 1 < stated->parameters.size(); ++index) {
             if (bound < refinement.bindings.size() && refinement.bindings[bound].slot == index) {
-                auto term = bound_argument(refinement.bindings[bound++], stated->parameters[index], lower, keys,
-                                           remaining, domains);
+                auto term = bound_argument(program, refinement.bindings[bound++], stated->parameters[index], lower,
+                                           keys, remaining, domains);
                 if (!term)
                     return std::unexpected(term.error());
                 arguments.push_back(std::move(*term));
@@ -408,13 +454,12 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
     return required;
 }
 
-std::expected<std::optional<kernel::Proposition>, Failure> membership(const Program& program, const vir::Type& type,
-                                                                      const kernel::Term& value,
-                                                                      const IndexLowerer* lower,
-                                                                      std::optional<kernel::Proposition>* domains) {
+std::expected<std::optional<kernel::Proposition>, Failure> membership(
+    const Program& program, const vir::Type& type, const kernel::Term& value, const IndexLowerer* lower,
+    std::optional<kernel::Proposition>* domains, const IndexApplications* applications, std::size_t binders) {
     std::size_t remaining = 4096;
     std::optional<kernel::Proposition> required;
-    auto member = membership_impl(program, type, value, remaining, 0, lower, 0, required);
+    auto member = membership_impl(program, type, value, remaining, 0, {lower, applications, binders}, 0, required);
     if (!member)
         return member;
     if (domains) {

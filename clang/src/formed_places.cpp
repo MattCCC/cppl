@@ -816,6 +816,11 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     if (depth > kMaxExpressionDepth) {
         return true;
     }
+    // COVERAGE-029. A classified query either does not evaluate the
+    // operand or proves its whole path to a live complete parameter.
+    // In particular typeid(*p) for a nonpolymorphic type reads no *p.
+    if (bridge::type_identity_comparison(cursor))
+        return true;
     // A selection the route being lowered evaluates one arm of forms what that
     // arm reads, and nothing the other arm or its condition reads: the
     // condition was split on before the statement was lowered on this route.

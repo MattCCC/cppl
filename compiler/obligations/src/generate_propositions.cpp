@@ -11,6 +11,9 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/math_domain.hpp"
+#include "cppl/source/refinement_index.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
@@ -95,6 +98,7 @@ struct Reach {
     const std::vector<GuardedDefinition>* guarded = nullptr;
     const detail::VersionBindings* versions = nullptr;
     const detail::OpaqueBindings* opaque = nullptr;
+    const detail::IndexApplications* indices = nullptr;
 };
 
 // Move only references to source quantifier binders past additional logical
@@ -157,15 +161,16 @@ detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::s
 
 std::expected<std::optional<kernel::Proposition>, Failure> binder_membership(
     const Program& program, const vir::Type& binder, std::size_t count, std::size_t position,
-    std::optional<kernel::Proposition>& domains) {
+    std::optional<kernel::Proposition>& domains, const detail::IndexApplications* indices) {
     const detail::contracts::IndexLowerer lower = [=](const vir::Expr& term) -> std::expected<kernel::Term, Failure> {
         const auto* ref = std::get_if<vir::ParameterRef>(&term.node);
         if (!ref || ref->parameter >= position)
             return fail("a collection index must precede its binder (SPEC.md DEP-006)", {});
         return kernel::Term::variable(kernel::parameter_reference(count, ref->parameter));
     };
-    return detail::contracts::membership(
-        program, binder, kernel::Term::variable(kernel::parameter_reference(count, position)), &lower, &domains);
+    return detail::contracts::membership(program, binder,
+                                         kernel::Term::variable(kernel::parameter_reference(count, position)), &lower,
+                                         &domains, indices, count);
 }
 
 // Supposes of each binder of a group, outermost first, that it is a value of its
@@ -178,16 +183,15 @@ std::expected<std::optional<kernel::Proposition>, Failure> binder_membership(
 // so a proposition over such binders is the one stated without this.
 // On failure `unstated`, when given, names the binder whose membership could
 // not be stated.
-std::expected<kernel::Proposition, Failure> suppose_membership(const Program& program,
-                                                               const std::vector<vir::Type>& binders,
-                                                               kernel::Proposition body,
-                                                               const source::SourceLocation& location,
-                                                               std::size_t outer, const vir::Type** unstated = nullptr,
-                                                               bool* needs_domain = nullptr) {
+std::expected<kernel::Proposition, Failure> suppose_membership(
+    const Program& program, const std::vector<vir::Type>& binders, kernel::Proposition body,
+    const source::SourceLocation& location, std::size_t outer, const vir::Type** unstated = nullptr,
+    bool* needs_domain = nullptr, const detail::IndexApplications* indices = nullptr) {
     for (std::size_t index = binders.size(); index > 0; --index) {
         const vir::Type& binder = binders[index - 1];
         std::optional<kernel::Proposition> domains;
-        const auto member = binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains);
+        const auto member =
+            binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains, indices);
         if (!member) {
             if (unstated != nullptr)
                 *unstated = &binder;
@@ -215,11 +219,13 @@ std::expected<kernel::Proposition, Failure> state_membership(const Program& prog
                                                              const std::vector<vir::Type>& binders,
                                                              kernel::Proposition body,
                                                              const source::SourceLocation& location, std::size_t outer,
-                                                             bool& needs_domain) {
+                                                             bool& needs_domain,
+                                                             const detail::IndexApplications* indices) {
     for (std::size_t index = binders.size(); index > 0; --index) {
         const vir::Type& binder = binders[index - 1];
         std::optional<kernel::Proposition> domains;
-        const auto member = binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains);
+        const auto member =
+            binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains, indices);
         if (!member)
             return fail("a binder of type '" + vir::describe(binder) +
                             "' has no stated range of values: " + member.error().reason,
@@ -237,6 +243,63 @@ std::expected<kernel::Proposition, Failure> state_membership(const Program& prog
 } // namespace
 
 namespace detail::generation {
+
+static bool uses_guarded_call(const source::BoundIndex& binding) {
+    return binding.operation == source::IndexOperation::GuardedCall ||
+           std::ranges::any_of(binding.operands, uses_guarded_call);
+}
+
+// A domain condition belongs to formation of the binder. In particular
+// a later premise of the law cannot justify forming its earlier types.
+static bool uses_guarded_index(const vir::Type& type) {
+    for (const auto& refinement : type.refinements)
+        if (std::ranges::any_of(refinement.bindings, uses_guarded_call))
+            return true;
+    const auto* value = std::get_if<vir::ValueType>(&type.node);
+    return value && std::ranges::any_of(value->projections, uses_guarded_index);
+}
+
+void explain_binders(const vir::Law& law, Obligation& obligation) {
+    const auto explain_domain = [&](const auto& quantifier) {
+        for (const auto& binder : quantifier.binders) {
+            if (!uses_guarded_index(binder))
+                continue;
+            const auto domain = source::math_domain(binder.representation.identity);
+            const std::string name = domain == source::MathDomain::Map        ? "@Map<...>"
+                                     : domain == source::MathDomain::Set      ? "@Set<...>"
+                                     : domain == source::MathDomain::Sequence ? "@Seq<...>"
+                                                                              : vir::describe(binder);
+            obligation.explanation.push_back(
+                "quantifier binder type '" + name +
+                "' requires a defined index before testing membership (SPEC.md FORALL-001, EXISTS-001). "
+                "Prove the call preconditions using earlier binders (SPEC.md DEP-009, PURE-008)");
+        }
+    };
+    if (const auto* all = std::get_if<vir::Universal>(&law.proposition.node))
+        explain_domain(*all);
+    if (const auto* exists = std::get_if<vir::Existential>(&law.proposition.node))
+        explain_domain(*exists);
+    // EXISTS-003. The domain can be represented even where there is
+    // no introduction from its individual fields. Explain that limit
+    // only if evidence for the existential cannot be constructed.
+    if (const auto* some = std::get_if<vir::Existential>(&law.proposition.node)) {
+        for (const auto& binder : some->binders) {
+            if (binder.representation.kind == source::RepresentationKind::Record)
+                obligation.explanation.push_back(
+                    "quantifier binder type '" + binder.representation.name +
+                    "' is not modeled by a record constructor in the formal core. Supply a whole value, "
+                    "a projection or evidence for the existential (SPEC.md EXISTS-003)");
+        }
+    }
+    for (const vir::Parameter& parameter : law.parameters) {
+        obligation.binder_names.push_back(parameter.name);
+        if (uses_guarded_index(parameter.type))
+            obligation.explanation.push_back(
+                "in the type of '" + parameter.name +
+                "', a collection index must resolve to a representable constant or a defined expression. "
+                "A call must owe no precondition left unproved by the earlier binders (SPEC.md DEP-009, PURE-008)");
+    }
+}
 
 namespace {
 
@@ -308,7 +371,8 @@ std::expected<Specification, Failure> applied_law(const vir::Expr& expression, c
         auto term = lower(argument);
         if (!term)
             return std::unexpected(term.error());
-        auto defined = detail::definedness_of(argument, lower, reach.guarded, &program);
+        auto defined =
+            detail::definedness_of(argument, lower, reach.guarded, &program, {reach.indices, parameter_count});
         if (!defined)
             return std::unexpected(defined.error());
         required = detail::conjoined(std::move(required), std::move(*defined));
@@ -375,7 +439,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             auto term = lower(argument);
             if (!term)
                 return std::unexpected(term.error());
-            auto defined = detail::definedness_of(argument, lower, reach.guarded, &program);
+            auto defined =
+                detail::definedness_of(argument, lower, reach.guarded, &program, {reach.indices, parameter_count});
             if (!defined)
                 return std::unexpected(defined.error());
             if (*defined)
@@ -459,7 +524,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         bool needs_domain = false;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
             auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location,
-                                               parameter_count, nullptr, &needs_domain);
+                                               parameter_count, nullptr, &needs_domain, reach.indices);
             if (!supposed)
                 return supposed;
             for (const auto& binder : std::views::reverse(quantified->binders)) {
@@ -510,7 +575,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         bool needs_domain = false;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
             auto witnessed = state_membership(program, existential->binders, std::move(stated), location,
-                                              parameter_count, needs_domain);
+                                              parameter_count, needs_domain, reach.indices);
             if (!witnessed)
                 return witnessed;
             for (const auto& binder : std::views::reverse(existential->binders)) {
@@ -601,7 +666,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         if (!rhs)
             return std::unexpected(rhs.error());
         auto required = detail::definedness_of(expression, specification_terms(definitions, parameter_count, reach),
-                                               reach.guarded, &program);
+                                               reach.guarded, &program, {reach.indices, parameter_count});
         if (!required)
             return std::unexpected(required.error());
         auto truth = math_collections::equivalent(equality->operand_type, *lhs, *rhs);
@@ -618,7 +683,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     if (!expression.type.is_boolean())
         return fail("it does not state a comparison", location);
     return detail::specification(expression, specification_terms(definitions, parameter_count, reach), reach.guarded,
-                                 &program);
+                                 &program, {reach.indices, parameter_count});
 }
 
 } // namespace
@@ -775,12 +840,22 @@ std::expected<kernel::Proposition, Failure> range_dependent_parameters(const Pro
 std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expression, const Program& program,
                                                            const DefinitionMap& definitions,
                                                            std::size_t parameter_count, const CallBindings& calls,
-                                                           const std::vector<GuardedDefinition>& guarded) {
+                                                           const std::vector<GuardedDefinition>& guarded,
+                                                           const IndexApplications& indices) {
     std::size_t expansion_budget = 16384;
     if (!fits_proposition(expression, 1, expansion_budget))
         return fail("logical proposition expansion exceeds the supported limit", expression.provenance.range.begin);
-    const Reach reach{&calls, &guarded};
-    auto proposition = lowered(expression, program, definitions, parameter_count, reach);
+    // SPECEXPR-006. Each characterized value binds between the original
+    // parameters and any quantifiers in this clause. Move their bound
+    // occurrences, including dependent indices, past the whole group.
+    // Calls have distinct IDs and already carry their logical positions.
+    vir::Expr relocated = expression;
+    const auto extra = calls.size() + indices.terms.size();
+    if (extra > parameter_count || !relocate_quantifiers(relocated, parameter_count - extra, extra))
+        return fail("a contract clause reads outside its source binder scope (SPEC.md SPECEXPR-006)",
+                    expression.provenance.range.begin);
+    const Reach reach{&calls, &guarded, nullptr, nullptr, indices.terms.empty() ? nullptr : &indices};
+    auto proposition = lowered(relocated, program, definitions, parameter_count, reach);
     if (!proposition)
         return std::unexpected(proposition.error());
     return std::move(proposition->stated);

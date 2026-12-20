@@ -124,7 +124,7 @@ std::size_t specifiers_start(const std::vector<Token>& tokens, std::size_t index
         if (tokens[index - 1].is_identifier("static") || tokens[index - 1].is_identifier("inline") ||
             tokens[index - 1].is_identifier("constexpr") || tokens[index - 1].is_identifier("consteval") ||
             tokens[index - 1].is_identifier("virtual") || tokens[index - 1].is_identifier("extern") ||
-            tokens[index - 1].is_identifier("explicit")) {
+            tokens[index - 1].is_identifier("explicit") || tokens[index - 1].is_identifier("export")) {
             --index;
             continue;
         }
@@ -246,6 +246,10 @@ bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index, D
     while (const std::optional<std::size_t> header = template_header_start(tokens, index)) {
         index = *header;
     }
+    // MODULE-001. In an exported function template the export keyword
+    // precedes the template head and stays on the native declaration.
+    if (index && tokens[index - 1].is_identifier("export"))
+        --index;
     if (index == 0) {
         return true;
     }

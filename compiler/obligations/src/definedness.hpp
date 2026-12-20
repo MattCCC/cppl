@@ -7,6 +7,7 @@
 #include "cppl/vir/expr.hpp"
 #include "lowering.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -124,6 +125,13 @@ struct DefinednessSite {
 
 using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir::Expr&)>;
 
+// The same clause applications must be visible when proving the
+// membership of a lookup result as when stating its collection binder.
+struct IndexContext {
+    const IndexApplications* applications = nullptr;
+    std::size_t binders = 0;
+};
+
 // Defined in float_definedness.cpp (SPEC.md FLOAT-003): whether a kind is a
 // floating operation's, the kinds a floating operation owes, the condition
 // one owes unguarded, and what a failed one says.
@@ -136,7 +144,8 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 // The condition a site owes, supposing each of its guards: `g1 -> ... -> c`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> definedness_condition(const DefinednessSite& site,
                                                                                 const TermLowerer& lower,
-                                                                                const Program* program = nullptr);
+                                                                                const Program* program = nullptr,
+                                                                                IndexContext indices = {});
 
 // What a failed obligation for the site says: the operation, the condition
 // and the types, then the rule it rests on.
@@ -145,7 +154,8 @@ using TermLowerer = std::function<std::expected<kernel::Term, Failure>(const vir
 // The conjunction of the conditions of every operation `expression` would
 // evaluate, or nothing when it evaluates none (SPEC.md ARITH-010).
 [[nodiscard]] std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(
-    const vir::Expr& expression, const TermLowerer& lower, Guarded guarded = nullptr, const Program* program = nullptr);
+    const vir::Expr& expression, const TermLowerer& lower, Guarded guarded = nullptr, const Program* program = nullptr,
+    IndexContext indices = {});
 
 // What the operations `expression` evaluates owe where the condition is an
 // obligation of its own rather than part of what a specification states: as
@@ -212,7 +222,8 @@ inline constexpr std::uint64_t kMaxSpecificationNodes = std::uint64_t{1} << 20U;
 // `specified`, with its requirement beside it.
 [[nodiscard]] std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,
                                                                   Guarded guarded = nullptr,
-                                                                  const Program* program = nullptr);
+                                                                  const Program* program = nullptr,
+                                                                  IndexContext indices = {});
 
 // The same, for a proposition already lowered from `expression`.
 [[nodiscard]] std::expected<kernel::Proposition, Failure> specified(const vir::Expr& expression,

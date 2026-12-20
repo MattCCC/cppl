@@ -57,9 +57,21 @@ template <class T, class Visitor> void visit_fields(T& x, Visitor& visitor) {
         fields(x.container, x.operation, x.projection);
     else if constexpr (std::is_same_v<U, source::Component>)
         fields(x.name, x.declaration, x.accessible);
-    else if constexpr (std::is_same_v<U, source::BoundIndex>)
-        fields(x.slot, x.parameter, x.width, x.is_signed, x.boolean, x.operation, x.literal, x.operands);
-    else if constexpr (std::is_same_v<U, source::Digest>)
+    else if constexpr (std::is_same_v<U, source::BoundIndex>) {
+        // Keep the existing tags byte-identical. Only the new operation
+        // has a USR. Structured binding enforces exhaustive field review.
+        auto& [slot, parameter, width, sign, boolean, op, literal, operands, callee] = x;
+        visitor(slot);
+        visitor(parameter);
+        visitor(width);
+        visitor(sign);
+        visitor(boolean);
+        visitor(op);
+        visitor(literal);
+        visitor(operands);
+        if (op == source::IndexOperation::GuardedCall)
+            visitor(callee);
+    } else if constexpr (std::is_same_v<U, source::Digest>)
         fields(x.bytes);
     else if constexpr (std::is_same_v<U, FunctionId> || std::is_same_v<U, LawId> || std::is_same_v<U, ProofId> ||
                        std::is_same_v<U, ExprId> || std::is_same_v<U, IntLiteral>)

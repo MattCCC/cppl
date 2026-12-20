@@ -2386,6 +2386,32 @@ the standard library's resolved equality operator and canonical classes of
 by-value parameters, including polymorphic base views. A reference parameter
 or a pointer alone never establishes the dynamic class.
 
+Verification semantics `cppl-verification-27` follow built-in address
+formation, upcasts, live dereferences and successful dynamic casts back
+to the same by-value parameter. A pointer miss yields null. A failed
+reference cast or null polymorphic dereference cannot establish a normal
+result. Classification of an unevaluated class operand depends on checking
+virtual methods, conversion functions and destructors throughout its bases.
+Direct local closure aliases preserve the original capture storage. A named
+call operator must resolve to that closure class (EXPR-029, COVERAGE-029).
+
+For the same verification version the trusted correspondence includes
+the selection of guarded scalar definitions by Clang USR, checks on the
+carrier and arity, and the substitution of all arguments into the guard.
+Refined input domains are mandatory even when a body ignores the input.
+An imported declaration still requires the consumer's matching statement
+and complete dependency checks. The indexer contributes only local export
+cursors, including for comparison of erased linkage and ABI. A BMI
+contributes no evidence (DEP-009, PURE-008, MODULE-002, TUBOUND-004).
+
+Each characterized result inserted into a clause moves all later source
+binders, including references in index terms. The compiler must check the
+original scope first. It must keep application IDs distinct, reconstruct
+the same guarded obligations at collection formation and access, and use
+only the verified normal postcondition and congruence at equal arguments.
+The kernel checks the resulting statement. Correct binding to the source
+is a correspondence obligation (SPECEXPR-006, FORALL-001, EXISTS-001).
+
 Verification semantics `cppl-verification-24` extend this correspondence
 to single-name class type-ids and pointer casts compared to `nullptr`.
 The bridge checks the shape of the type-id before taking the canonical

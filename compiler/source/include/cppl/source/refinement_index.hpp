@@ -39,7 +39,8 @@ enum class IndexOperation : std::uint8_t {
     ShiftLeft = 24,
     ShiftRight = 25,
     ShiftLeftCxx20 = 26,
-    ShiftRightCxx20 = 27
+    ShiftRightCxx20 = 27,
+    GuardedCall = 28
 };
 
 struct BoundIndex {
@@ -51,6 +52,9 @@ struct BoundIndex {
     IndexOperation operation = IndexOperation::Parameter;
     std::int64_t literal = 0;
     std::vector<BoundIndex> operands = {};
+    // PURE-008. Only a GuardedCall carries a Clang USR. Its operands
+    // are the actual arguments in parameter order, before substitution.
+    std::string callee = {};
 
     friend bool operator==(const BoundIndex&, const BoundIndex&) = default;
 };

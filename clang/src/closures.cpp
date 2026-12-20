@@ -408,6 +408,56 @@ CXCursor capture_initializer(CXCursor capture, CXCursor lambda) {
                : clang_getNullCursor();
 }
 
+namespace {
+
+// EXPR-029. Only a direct binding of a local lvalue to the identical
+// closure type is transparent. There is no conversion, temporary or
+// expression to evaluate at the binding site.
+std::optional<CXCursor> alias_operand(CXCursor declaration) {
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0)
+        return std::nullopt;
+    const auto type = clang_getCanonicalType(clang_getCursorType(declaration));
+    if (type.kind != CXType_LValueReference)
+        return std::nullopt;
+    const auto referred = clang_getCanonicalType(clang_getPointeeType(type));
+    if (referred.kind != CXType_Record || clang_isVolatileQualifiedType(referred))
+        return std::nullopt;
+    const auto operand = strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
+    const auto source = clang_getCursorReferenced(operand);
+    if (clang_getCursorKind(operand) != CXCursor_DeclRefExpr || clang_getCursorKind(source) != CXCursor_VarDecl ||
+        clang_Cursor_hasVarDeclGlobalStorage(source) != 0 || same_declaration(source, declaration))
+        return std::nullopt;
+    const auto value = clang_getCanonicalType(clang_getCursorType(operand));
+    if (clang_isVolatileQualifiedType(value) ||
+        !clang_equalTypes(clang_getUnqualifiedType(referred), clang_getUnqualifiedType(value)))
+        return std::nullopt;
+    return operand;
+}
+
+// Clang passes the closure as argument zero for f(args), and exposes
+// the same receiver on a member access for f.operator()(args).
+std::optional<CXCursor> named_receiver(CXCursor call, CXCursor callee) {
+    if (take(clang_getCursorSpelling(callee)) != "operator()")
+        return std::nullopt;
+    const auto children = children_of(call);
+    if (children.empty() || clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||
+        !same_declaration(clang_getCursorReferenced(children.front()), callee))
+        return std::nullopt;
+    return accessed_object(children.front());
+}
+
+} // namespace
+
+CXCursor closure_owner(CXCursor declaration) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const auto operand = alias_operand(declaration);
+        if (!operand)
+            return declaration;
+        declaration = clang_getCursorReferenced(*operand);
+    }
+    return clang_getNullCursor();
+}
+
 std::optional<CXCursor> local_copy_operand(CXCursor declaration) {
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
         clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0) {
@@ -427,7 +477,7 @@ std::optional<CXCursor> local_copy_operand(CXCursor declaration) {
     };
     if (clang_getCursorKind(operand) != CXCursor_DeclRefExpr || clang_getCursorKind(source) != CXCursor_VarDecl ||
         clang_Cursor_hasVarDeclGlobalStorage(source) != 0 || type(declaration).kind != CXType_Record ||
-        clang_equalTypes(type(declaration), type(source)) == 0) {
+        clang_equalTypes(type(declaration), type(closure_owner(source))) == 0) {
         return std::nullopt;
     }
     return operand;
@@ -437,6 +487,10 @@ std::optional<CXCursor> closure_lambda(CXCursor declaration) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
             break;
+        }
+        if (const auto alias = alias_operand(declaration)) {
+            declaration = clang_getCursorReferenced(*alias);
+            continue;
         }
         const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(declaration)));
         if (type.kind != CXType_Record) {
@@ -475,20 +529,23 @@ std::optional<ClosureCall> closure_call(CXCursor call) {
     // In operator notation Clang passes the object first even for a
     // static operator() (C++23). The object must still resolve to the
     // captureless lambda below. A named static call has no such operand.
-    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || count < 1) {
+    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || count < 0 ||
+        take(clang_getCursorSpelling(callee)) != "operator()") {
         return std::nullopt;
     }
-    if (clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee)) {
+    const auto named = named_receiver(call, callee);
+    const int first = named ? 0 : 1;
+    if (count < first || (!named && clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee))) {
         return std::nullopt;
     }
     const int parameters = clang_Cursor_getNumArguments(callee);
-    if (count != parameters + 1 && (clang_Cursor_isVariadic(callee) == 0 || count < parameters + 1)) {
+    if (count != parameters + first && (clang_Cursor_isVariadic(callee) == 0 || count < parameters + first)) {
         return std::nullopt;
     }
     ClosureCall found;
     found.call = call;
     found.call_operator = callee;
-    const CXCursor object = strip_parens(clang_Cursor_getArgument(call, 0));
+    const CXCursor object = strip_parens(named ? *named : clang_Cursor_getArgument(call, 0));
     if (clang_getCursorKind(object) == CXCursor_LambdaExpr) {
         found.lambda = object;
     } else if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
@@ -498,14 +555,14 @@ std::optional<ClosureCall> closure_call(CXCursor call) {
             return std::nullopt;
         }
         found.lambda = *lambda;
-        found.closure = declaration;
+        found.closure = closure_owner(declaration);
     } else {
         return std::nullopt;
     }
     if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {
         return std::nullopt;
     }
-    for (int index = 1; index < count; ++index) {
+    for (int index = first; index < count; ++index) {
         found.arguments.push_back(clang_Cursor_getArgument(call, static_cast<unsigned>(index)));
     }
     return found;
@@ -816,12 +873,20 @@ std::optional<std::string> closure_escape(CXCursor scope, CXCursor closure) {
                 operand && names_closure(*operand) && closure_lambda(cursor).has_value()) {
                 state.calls.push_back(*operand);
             }
+            if (const auto alias = alias_operand(cursor); alias && names_closure(*alias) && closure_lambda(cursor))
+                state.calls.push_back(*alias);
             if (clang_getCursorKind(cursor) == CXCursor_CallExpr) {
                 const CXCursor callee = clang_getCursorReferenced(cursor);
                 const std::vector<CXCursor> children = children_of(cursor);
-                if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_Cursor_getNumArguments(cursor) >= 1 &&
-                    same_declaration(clang_getCursorSemanticParent(callee), state.record) &&
-                    names_closure(clang_Cursor_getArgument(cursor, 0))) {
+                if (const auto object = named_receiver(cursor, callee);
+                    object && names_closure(*object) &&
+                    same_declaration(clang_getCursorSemanticParent(callee), state.record)) {
+                    state.calls.push_back(strip_parens(*object));
+                } else if (!object && clang_getCursorKind(callee) == CXCursor_CXXMethod &&
+                           take(clang_getCursorSpelling(callee)) == "operator()" &&
+                           clang_Cursor_getNumArguments(cursor) >= 1 &&
+                           same_declaration(clang_getCursorSemanticParent(callee), state.record) &&
+                           names_closure(clang_Cursor_getArgument(cursor, 0))) {
                     state.calls.push_back(strip_parens(clang_Cursor_getArgument(cursor, 0)));
                 } else if (clang_Cursor_isNull(callee) != 0 && !children.empty() && names_closure(children.front())) {
                     state.calls.push_back(strip_parens(children.front()));

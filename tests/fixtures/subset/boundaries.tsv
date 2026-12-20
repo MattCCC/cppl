@@ -1,4 +1,5 @@
-# Additional refusals for verified rows. Same fields as manifest.tsv.
+# Additional boundaries for verified rows. For an exported definition
+# the last field names the module whose verification record must be proven.
 CONSTRUCT-104	inline asm	refused	x104_inline_asm.cpp	found inline assembly at line [0-9]+, .*\(SPEC\.md CONSTRUCT-104\)
 CONSTRUCT-104	memory clobber	refused	x104_memory.cpp	found inline assembly at line 5, .*CONSTRUCT-104
 CONSTRUCT-104	assembly instructions	refused	x104_template.cpp	found inline assembly at line 5, .*CONSTRUCT-104
@@ -29,9 +30,9 @@ CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	it 
 CONSTRUCT-082	co_await	refused	x082_co_await.cpp	it is a coroutine: the 'co_await' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-082, EXPR-030\)
 CONSTRUCT-083	co_yield	refused	x083_co_yield.cpp	it is a coroutine: the 'co_yield' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-083, EXPR-030\)
 CONSTRUCT-084	co_return	refused	x084_co_return.cpp	it is a coroutine: the 'co_return' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-084, EXPR-030\)
-CONSTRUCT-137	module declaration	refused	x137_module_declaration.cpp	error: unknown type name 'verified'
+CONSTRUCT-137	module declaration	exported	x137_module_declaration.cpp	probe_module
 CONSTRUCT-138	module import	refused	x138_module_import.cpp	fatal error: module 'probe_module' not found
-CONSTRUCT-139	module export	refused	x139_module_export.cpp	error \[unsupported-semantics\]: 'verified' is applied outside namespace scope
+CONSTRUCT-139	module export	exported	x139_module_export.cpp	probe_exports
 CONSTRUCT-076	after_delete	refused	x076_after_delete.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
 CONSTRUCT-076	double_delete	refused	x076_double_delete.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
 CONSTRUCT-076	array_delete	refused	x076_array_delete.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)

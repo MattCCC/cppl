@@ -1676,6 +1676,24 @@ the definition table and before checking any claim, the generator requires
 each of those symbols to have an admitted unconditional definition
 (DEP-009, PURE-005, ARITH-011).
 
+A guarded scalar call retains its resolved USR and all its actuals in
+`BoundIndex`. VIR deserialization requires that identity exactly for a
+guarded call. The membership builder checks its arity and carrier types
+against the admitted definition, then lowers both its value and the
+conditions for evaluating it. The guard includes implicit parameter
+membership. The generator resolves predicates and definitions in dependency
+order. A missing predicate cannot turn a guarded function into a total one.
+The call owes its domain before any lookup quantifier or later premise.
+
+In a contract clause, a characterized result has a logical binder after
+the original parameters and before source quantifiers. Quantifier
+references in the body and in dependent types move together. Index calls
+are numbered separately from VIR expression IDs. The clause collects them
+in dependency order, matches typed argument trees, and uses the ordinary
+application premises and congruence checks. Membership and lookup both
+use those same bindings. Only calls independent of quantified variables
+can introduce a clause-level result (SPECEXPR-006).
+
 ---
 
 # 32. `old` and snapshots
@@ -3023,6 +3041,14 @@ compared through the same statement identity (`SPEC.md` TU-003).
 ---
 
 # 65. Headers and modules
+
+The bridge visits ordinary declarations directly. If Clang hides an export
+declaration, the indexer supplies its lexical roots in the physical main
+file. Analysis, the erased ABI check and runtime boundary reporting use
+this same traversal. The import path checks the consumer's declaration
+against the producer's object-bound interface. The BMI supplies C++
+visibility and ownership. Proof replay still uses the consumer's context
+and checks its stated assumptions (MODULE-002, TUBOUND-004).
 
 Headers and C++ module interfaces are first-class formal interface locations.
 

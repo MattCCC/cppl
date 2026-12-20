@@ -39,6 +39,9 @@ struct ClosureCall {
 // The lambda expression a local is initialized with, if it is a closure local.
 [[nodiscard]] std::optional<CXCursor> closure_lambda(CXCursor declaration);
 
+// Direct lvalue aliases share all capture versions with their owner.
+[[nodiscard]] CXCursor closure_owner(CXCursor declaration);
+
 // The expression naming a local copied by a same-type local declaration.
 // The caller still checks that this type is a lambda's closure class.
 [[nodiscard]] std::optional<CXCursor> local_copy_operand(CXCursor declaration);
