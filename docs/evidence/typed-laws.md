@@ -21,7 +21,7 @@ not close a row. A dash means no independently verified result recorded.
 | C3 SCHEMA-012 | quotient proofs siblings | bind auxiliary obligations | equivalence and respect | congruent lift | missing proof | cycle | — | Open |
 | C4 SCHEMA-013,014, CXXTYPE-016 | projected domain witnesses | checked arithmetic and observations | definedness | present key | wrong key | drop witness | — | Open |
 | D1 SCHEMA-001,067 | One earlier proof and a typed substitution | instantiate | instantiate_checked | binary_reordered | missing, swapped | typed-law-result, typed-law-guard | one.ev | Structural fragment |
-| D2 SCHEMA-067, TU-004 | interface only transports projection | typed interface and cache | closure | two units | stale dependency | replace target | — | Open |
+| D2 SCHEMA-067, TU-004, LAW-007 | Recheck a matching record against the consumer's declaration and prefix | law_exchange.cpp, math_typed.cpp, portable.cpp | instantiate_checked | provider.cpp and consumer.cpp | resealed dependency, wrong proof, local namespace | typed-law-interface, typed-law-local, typed-law-portable | consumer.ev | Structural fragment |
 | D3 SCHEMA-068,069 | Structural reduction for pure congruence | Reduction::formula | typed_replay_sound | nested | injective | typed-law-polarity | more.ev | Legacy graphs open |
 | E1 SCHEMA-067 | Typed S-expression version 2 | evidence_read.cpp, evidence_write.cpp | canonical decoding | typed_replay_checks_the_telescope_and_the_actual_structural_proof | length and version | typed-law-missing | one.ev | Structural fragment |
 | E2 SCHEMA-067 | Rebuild the instantiated goal | validate_reductions | typed_replay_sound | binary_reordered | removed entry | typed-law-dependency | one.ev | Structural fragment |

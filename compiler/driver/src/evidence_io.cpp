@@ -146,7 +146,8 @@ static bool same_generated_obligation(const obligations::Obligation& a, const ob
     return a.id == b.id && a.goal == b.goal && a.origin == b.origin && a.subject == b.subject && a.range == b.range &&
            a.law == b.law && a.proof == b.proof && a.trusted == b.trusted && a.evidence == b.evidence &&
            same_premises(a.assumptions, b.assumptions) && same_uses(a.uses, b.uses) && a.refusal == b.refusal &&
-           a.explanation == b.explanation && a.binder_names == b.binder_names && a.schema == b.schema;
+           a.explanation == b.explanation && a.binder_names == b.binder_names && a.schema == b.schema &&
+           a.local_schema == b.local_schema && a.schema_origin == b.schema_origin;
 }
 
 std::expected<std::string, std::string> record_replay_inventory(

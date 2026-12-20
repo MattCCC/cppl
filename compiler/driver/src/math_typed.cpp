@@ -7,6 +7,7 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/version.hpp"
+#include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
@@ -205,7 +206,36 @@ struct Encode {
         return {"imp", 0, {a, b}};
     }
 };
+bool local(const frontend::Syntax& syntax, std::size_t offset) {
+    for (const auto& scope : syntax.namespaces)
+        if (scope.body.offset <= offset && offset < scope.body.end() &&
+            std::ranges::any_of(scope.path, [](const auto& step) { return step.name.empty(); }))
+            return true;
+    return false;
+}
+
+void import_candidate(obligations::Obligation& law, const obligations::ImportedLaw& candidate) {
+    auto doc = artifact::read_evidence(candidate.record.evidence);
+    if (!doc || doc->kernel != kernel::kKernelVersion || doc->core != kernel::kFormalCoreVersion ||
+        !doc->definitions.empty() || doc->obligations.size() != 1)
+        throw ProofFailure("invalid typed Law interface evidence");
+    auto& entry = doc->obligations.front();
+    // reduce_schema has already reconstructed the typed declaration
+    // against this unit's prefix. The kernel still checks the candidate.
+    if (entry.schema != law.schema || entry.id != "typed:" + law.id.digest.to_hex() ||
+        entry.subject != candidate.record.name || entry.origin != "law proposition" || !entry.premises.empty() ||
+        entry.goal != law.goal || !entry.proof || !artifact::uniform_schema_proof(law.goal, *entry.proof))
+        throw ProofFailure("typed Law interface does not match local declaration");
+    law.schema_origin = candidate.origin;
+    law.evidence = std::move(entry.proof);
+}
 } // namespace
+
+TypedLaws::TypedLaws(const frontend::Syntax& syntax, const obligations::Imports* imports) : source_syntax(syntax) {
+    if (imports)
+        for (const auto& candidate : imports->laws)
+            candidates.emplace(candidate.record.statement.to_hex(), &candidate);
+}
 
 bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof) const {
     if (law.form != Form::Schema)
@@ -274,7 +304,13 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     identity.update_field(kernel::kFormalCoreVersion);
     identity.update_field(result.schema);
     result.id = {identity.finish()};
-    result.evidence = Search{}.prove(result.goal);
+    result.local_schema =
+        local(source_syntax, span.offset) || (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
+    const auto candidate = candidates.find(claim->identity);
+    if (!result.local_schema && candidate != candidates.end())
+        import_candidate(result, *candidate->second);
+    else
+        result.evidence = Search{}.prove(result.goal);
     if (!result.evidence) {
         auto reason = std::string("typed Law is not proven");
         if (goal.tag == "all" || goal.tag == "some")

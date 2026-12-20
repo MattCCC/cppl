@@ -258,6 +258,10 @@ std::optional<EvidenceIdentity> evidence_identity(const kernel::Context& context
     source::Hasher digest;
     detail::Writer writer;
     writer.digest = &digest;
+    if (!entry.schema.empty()) {
+        digest.update_field("typed-law");
+        digest.update_field(entry.schema);
+    }
     digest.update(detail::portable_document(
         writer, reached->order(), reached->numbers(),
         {{}, entry.origin, entry.subject, {}, {}, entry.goal, entry.premises, &*entry.proof}));

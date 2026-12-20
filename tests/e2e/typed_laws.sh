@@ -35,6 +35,57 @@ test "${#first}" = 64
 grep -Fq "(forall_elim 0 (d$first 0) (ref 2) (ref 4) (ref 5) (ref 3))" one.ev
 test "$(grep -c '(forall_elim ' one.ev)" = 1
 
+# TU-004, LAW-007. The consuming unit re-states both typed claims and
+# supplies its own application. Interface text is never proof authority.
+sed '/^law prop_compose/,$d' claims.cpp > provider.cpp
+"$cppl" -std=c++20 -c provider.cpp -o provider.o --cppl-emit-interface=provider.cppli
+test "$(grep -c '^law ' provider.cppli)" = 2
+sed 's/binary_congruence/earlier/g' provider.cpp > consumer.cpp
+cat >> consumer.cpp <<'CPP'
+law consumer(@Type A, @Type B, @Fn<A,A,B> f, A x, A y, A z)
+    expects (x==y) proves (f(x,z)==f(y,z))
+{ exact binary_reordered(f,z,x,y); }
+CPP
+"$cppl" -std=c++20 -c consumer.cpp -o consumer.o --cppl-import-interface=provider.cppli \
+    --cppl-emit-evidence=consumer.ev
+"$recheck" consumer.ev > consumer.log
+grep -Fq '3 proven assumption-free' consumer.log
+test "$(grep -c 'typed Law imported from .*provider.cppli' consumer.ev)" = 2
+second=$(sed -n '2s/^PROVEN obligation typed:\([0-9a-f]*\):.*/\1/p' consumer.log)
+test "${#second}" = 64
+grep -Fq "(forall_elim 1 (d$second 0)" consumer.ev
+sed 's/== y/== x/g; s/(y,z)/(x,z)/g' provider.cpp > changed.cpp
+"$cppl" -std=c++20 -c changed.cpp -o changed.o --cppl-import-interface=provider.cppli \
+    --cppl-emit-evidence=changed.ev
+"$recheck" changed.ev | grep -F '2 proven assumption-free'
+if grep -Fq 'typed Law imported from' changed.ev; then exit 1; fi
+{ echo 'namespace {'; cat provider.cpp; echo '}'; } > hidden.cpp
+"$cppl" -std=c++20 -c hidden.cpp -o hidden.o --cppl-emit-interface=hidden.cppli \
+    --cppl-import-interface=provider.cppli --cppl-emit-evidence=hidden.ev
+if grep -q '^law ' hidden.cppli || grep -Fq 'typed Law imported from' hidden.ev; then exit 1; fi
+
+# Recompute the public checksum after editing a well-formed record.
+bad_interface() {
+    sed '$d' provider.cppli > original
+    sed "/^evidence /$1" original > body
+    if cmp -s original body; then exit 1; fi
+    if command -v sha256sum >/dev/null; then
+        hash=$(sha256sum < body)
+    else
+        hash=$(shasum -a 256 < body)
+    fi
+    { cat body; echo "checksum ${hash%% *}"; } > damaged.cppli
+    if "$cppl" -std=c++20 -c consumer.cpp -o damaged.o --cppl-import-interface=damaged.cppli \
+        --cppl-emit-evidence=damaged.ev > error 2>&1 || test -e damaged.o || test -s damaged.ev ||
+        ! grep -Fq "$2" error; then
+        cat error >&2
+        exit 1
+    fi
+}
+bad_interface 's/(rigid%201)/(rigid%200)/' 'typed Law interface does not match local declaration'
+bad_interface 's/(forall_elim%200/(forall_elim%201/' 'typed Law interface does not match local declaration'
+bad_interface 's/(hyp%200)/(hyp%201)/' 'kernel-rejection'
+
 mutate() {
     sed "$1" one.ev > bad.ev
     if cmp -s one.ev bad.ev || "$recheck" bad.ev > bad.log 2>&1; then

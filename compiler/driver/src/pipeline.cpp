@@ -100,7 +100,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     });
     frontend::Syntax syntax = frontend::recognize(stream, engine);
     if (!objective_c && !engine.has_errors() && !syntax.laws.empty()) {
-        outcome.mathematical_text = math::lower_general(stream, syntax, engine, typed);
+        outcome.mathematical_text = math::lower_general(stream, syntax, engine, typed, request.imports);
         if (outcome.mathematical_text) {
             stream = frontend::lex(*outcome.mathematical_text, request.original_path);
             syntax = frontend::recognize(stream, engine);

@@ -290,8 +290,10 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             // it is and never replaced by a strategy: an impossibility is only
             // ever what the author's contradiction establishes (SPEC.md CASE-005,
             // CASE-015).
-            evidence = Evidence{*obligation.evidence,
-                                obligation.schema.empty() ? "written contradiction" : "typed Law reduction"};
+            std::string source = obligation.schema.empty() ? "written contradiction" : "typed Law reduction";
+            if (!obligation.schema_origin.empty())
+                source = "typed Law imported from " + obligation.schema_origin;
+            evidence = Evidence{*obligation.evidence, std::move(source)};
         } else if (written != nullptr) {
             evidence = Evidence{written->term, "written proof '" + written->name + "'"};
         } else if (recorded_law != nullptr) {
