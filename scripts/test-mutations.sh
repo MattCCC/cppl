@@ -1158,7 +1158,9 @@ typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal
 typed-law-base	compiler/artifact/src/evidence_schema.cpp	context[base.slot].tag == "level"	context[base.slot].tag != "level"	^unit_evidence_test$
 typed-law-successor	compiler/artifact/src/evidence_schema.cpp	++level.slot;	++level.slot; ++level.slot;	^unit_evidence_test$
 typed-law-offset	compiler/artifact/src/evidence_schema.cpp	level.slot += sort.slot;	level.slot = sort.slot;	^unit_evidence_test$
-typed-law-depth	compiler/artifact/src/evidence_schema.cpp	out.slot = actual.size() + (n.slot - formal.size());	out.slot = n.slot;	^unit_evidence_test$
+typed-law-depth	compiler/artifact/src/evidence_schema.cpp	out.slot = frame.target + (n.slot - frame.source);	out.slot = n.slot;	^unit_evidence_test$
+typed-law-beta	compiler/artifact/src/evidence_schema.cpp	arguments.emplace(here + i, std::move(out.parts[i]));	arguments.emplace(here + i, std::move(out.parts[out.parts.size() - 1 - i]));	^unit_evidence_test$
+typed-law-capture	compiler/artifact/src/evidence_schema.cpp	n.slot < frame.keep	n.slot <= frame.keep	^unit_evidence_test$
 typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), substitution.apply(premise)}};	(void)substitution.apply(premise);	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$

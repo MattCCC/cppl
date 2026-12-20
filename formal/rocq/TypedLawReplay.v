@@ -1,6 +1,6 @@
 (* RFC 0050. Arbitrary substitution for atoms in the actual kernel
    derivation. No assumption about decidability or the carrier of a token. *)
-From Stdlib Require Import List Bool PeanoNat.
+From Stdlib Require Import List Bool PeanoNat Lia.
 From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate
   Linear NativeArithmeticCertificate BoundedKernel.
 Import ListNotations.
@@ -156,3 +156,42 @@ Qed.
 
 Example refused_level_overflow : level_add 255 1 = None.
 Proof. reflexivity. Qed.
+
+(* Positions start at the outermost slot. Weakening an actual beneath a
+   quantifier leaves its captured prefix alone and moves its own binders. *)
+Definition weaken_slot (prefix extra i : nat) :=
+  if Nat.ltb i prefix then i else prefix + extra + (i - prefix).
+
+Theorem weaken_lookup : forall (A : Type) (captured extra local : list A) i,
+  nth_error (captured ++ extra ++ local)
+    (weaken_slot (length captured) (length extra) i) =
+  nth_error (captured ++ local) i.
+Proof.
+  intros A captured extra local i. unfold weaken_slot.
+  destruct (Nat.ltb i (length captured)) eqn:H.
+  - apply Nat.ltb_lt in H. now rewrite !nth_error_app1 by assumption.
+  - apply Nat.ltb_ge in H.
+    rewrite !nth_error_app2 by lia.
+    f_equal. lia.
+Qed.
+
+(* In a saturated call the ordered vector is computed entirely in the
+   caller. It enters the body in a single step after its lexical prefix. *)
+Definition beta_environment {A B} (captured : list A) (rho : B)
+    (args : list (B -> A)) := captured ++ map (fun f => f rho) args.
+
+Theorem beta_actual : forall (A B : Type) (captured : list A) (rho : B)
+    (args : list (B -> A)) i f,
+  nth_error args i = Some f ->
+  nth_error (beta_environment captured rho args) (length captured + i) = Some (f rho).
+Proof.
+  intros A B captured rho args i f H. unfold beta_environment.
+  rewrite nth_error_app2 by lia.
+  replace (length captured + i - length captured) with i by lia.
+  now rewrite nth_error_map, H.
+Qed.
+
+Theorem beta_captured : forall (A B : Type) (captured : list A) (rho : B)
+    (args : list (B -> A)) i, i < length captured ->
+  nth_error (beta_environment captured rho args) i = nth_error captured i.
+Proof. intros. unfold beta_environment. now apply nth_error_app1. Qed.

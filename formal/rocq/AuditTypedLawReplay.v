@@ -5,3 +5,6 @@ Print Assumptions TypedLawReplay.binary_congruence.
 Print Assumptions TypedLawReplay.instantiate_checked.
 Print Assumptions TypedLawReplay.level_substitution.
 Print Assumptions TypedLawReplay.universe_successor.
+Print Assumptions TypedLawReplay.weaken_lookup.
+Print Assumptions TypedLawReplay.beta_actual.
+Print Assumptions TypedLawReplay.beta_captured.

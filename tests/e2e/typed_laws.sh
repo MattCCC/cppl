@@ -206,3 +206,45 @@ refuse 'universe successor overflow' <<'CPP'
 law ground(@Type U) proves (true);
 law bad(@Level i) proves (true) { exact ground(@Type<255>); }
 CPP
+
+# SCHEMA-004, SCHEMA-022, SCHEMA-067
+cat > closures.cpp <<'CPP'
+law prior(@Type T,@Fn<T,T> f,T x,T y) expects(x==y) proves(f(x)==f(y));
+law composed(@Type T,@Fn<T,T> f,@Fn<T,T> g,T x,T y)
+    expects(x==y) proves(g(f(x))==g(f(y))) { exact prior(lambda(T z){g(f(z))},x,y); }
+law under(@Type T,@Fn<T,T> f) proves(forall (T k) { f(k)==f(k) });
+law capture(@Type T,@Fn<T,T,T> g,T x) proves(forall (T k) { g(x,k)==g(x,k) })
+    { exact under(lambda(T k){g(x,k)}); }
+law higher(@Type T,@Fn<@Fn<T,T>,T> g,T x) proves(g(lambda(T y){x}) == g(lambda(T z){x}));
+law take(@Type T,@Fn<T,@Prop> p,T x) expects(p(x)) proves(p(x));
+law closed(@Type T,@Fn<T,@Prop> p,T x) expects(p(x)) proves(p(x))
+    { exact take(lambda(T y){p(y)},x); }
+law identity(@Prop P) proves(P ==> P);
+law composite(@Prop P,@Prop Q) proves((P && Q) ==> (P && Q)) { exact identity(P && Q); }
+law curry(@Type T,@Fn<T,@Fn<T,T>> f,@Fn<@Fn<T,T>,T> h,T x) proves(h(f(x)) == h(f(x)));
+CPP
+"$cppl" -std=c++20 -fsyntax-only closures.cpp --cppl-emit-evidence=closures.ev
+"$recheck" closures.ev > closures.log
+grep -Fq '10 proven assumption-free' closures.log
+test "$(grep -c '(forall_elim ' closures.ev)" = 4
+test "$(grep -c '(lambda ' closures.ev)" = 4
+refuse 'instantiated result' <<'CPP'
+law under(@Type T,@Fn<T,T> f) proves(forall (T k) { f(k)==f(k) });
+law capture(@Type T,@Fn<T,T,T> g,T x) proves(forall (T k) { g(k,k)==g(k,k) })
+    { exact under(lambda(T k){g(x,k)}); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law prior(@Type T,@Fn<T,T> f,T x) proves(f(x)==f(x));
+law wrong(@Type T,T x) proves(x==x) { exact prior(lambda(T a,T b){a},x); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law prior(@Type T,@Fn<T,T> f,T x) proves(f(x)==f(x));
+law wrong(@Type A,@Type B,A x,B y) proves(y==y) { exact prior(lambda(A a){y},x); }
+CPP
+refuse 'function or proposition comparison' <<'CPP'
+law eta(@Type T,@Fn<T,T> f) proves(f == lambda(T x){f(x)});
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law prior(@Prop P) expects(P) proves(P);
+law missing(@Prop P, @Prop Q) expects(P) proves(P && Q) { exact prior(P && Q); }
+CPP

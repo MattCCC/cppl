@@ -107,7 +107,28 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         type(child, context, false);
 }
 
-const N& infer(const N& term, const std::vector<N>& context) {
+void proposition(const N& p, std::vector<N>& context);
+
+N infer(const N& term, const std::vector<N>& context) {
+    if (shape(term, "lambda", 2)) {
+        const auto& params = term.parts.front();
+        require(params.tag == "params" && params.slot == 0 && !params.parts.empty() && params.parts.size() < kSlots &&
+                    params.parts.size() + context.size() <= kSlots,
+                "invalid lambda parameters");
+        auto inner = context;
+        for (const auto& param : params.parts) {
+            type(param, inner, false);
+            inner.push_back(param);
+        }
+        N signature{"fn", 0, params.parts};
+        signature.parts.push_back(infer(term.parts.back(), inner));
+        return signature;
+    }
+    if (term.tag != "ref" && term.tag != "call") {
+        auto local = context;
+        proposition(term, local);
+        return {"prop"};
+    }
     const auto& t = lookup(context, term.slot);
     if (slot(term, "ref", context.size())) {
         require(t.tag != "sort" && t.tag != "level", "static parameter used as a term");
@@ -142,7 +163,7 @@ void proposition(const N& p, std::vector<N>& context) {
         require(left.tag != "fn" && left.tag != "prop", "function or proposition comparison");
         return;
     }
-    require(infer(p, context).tag == "prop", "expected a formal proposition");
+    require((p.tag == "ref" || p.tag == "call") && infer(p, context).tag == "prop", "expected a formal proposition");
 }
 
 // Uniform matching accumulates substitutions only from checked occurrences
@@ -151,7 +172,7 @@ struct Substitution {
     const std::vector<N>& formal;
     const std::vector<N>& actual;
     std::map<std::size_t, N> sorts;
-    std::map<std::size_t, std::size_t> values;
+    std::map<std::size_t, N> values;
     std::map<std::size_t, N> levels;
     std::size_t fuel{kNodes * 4};
 
@@ -196,26 +217,57 @@ struct Substitution {
             match(from.parts[i], to.parts[i]);
     }
 
-    N apply(const N& n, std::size_t bound = 0) {
-        require(fuel != 0, "typed substitution budget");
+    // Replace slots [keep, source) simultaneously. Slots before keep
+    // are the captured lexical environment. Those after source are
+    // bound inside the expression and move by target - source.
+    struct Frame {
+        std::size_t keep, source, target;
+        const std::map<std::size_t, N>* terms;
+    };
+
+    N rewrite(const N& n, Frame frame, std::size_t bound, std::size_t depth) {
+        require(fuel != 0 && depth <= 2 * kDepth && frame.target + bound <= kSlots, "typed substitution budget");
         --fuel;
-        if (n.tag == "rigid") {
+        if (n.tag == "rigid" && frame.terms == &values) {
             require(sorts.contains(n.slot), "unresolved type parameter");
             return sorts.at(n.slot);
         }
         N out{n.tag, n.slot};
-        if (n.tag == "ref" || n.tag == "call") {
-            if (n.slot < formal.size()) {
-                require(values.contains(n.slot), "unresolved value parameter");
-                out.slot = values.at(n.slot);
-            } else {
-                require(n.slot - formal.size() < bound && actual.size() + bound <= kSlots, "escaped binder");
-                out.slot = actual.size() + (n.slot - formal.size());
-            }
+        for (std::size_t i = 0; i < n.parts.size(); ++i) {
+            auto inner = bound;
+            if (i == 1 && (n.tag == "all" || n.tag == "some"))
+                ++inner;
+            if (i == 1 && n.tag == "lambda")
+                inner += n.parts.front().parts.size();
+            out.parts.push_back(rewrite(n.parts[i], frame, inner, depth + 1));
         }
-        for (std::size_t i = 0; i < n.parts.size(); ++i)
-            out.parts.push_back(apply(n.parts[i], bound + ((n.tag == "all" || n.tag == "some") && i == 1 ? 1U : 0U)));
-        return out;
+        if ((n.tag != "ref" && n.tag != "call") || n.slot < frame.keep)
+            return out;
+        if (n.slot >= frame.source) {
+            require(n.slot - frame.source < bound, "escaped binder");
+            out.slot = frame.target + (n.slot - frame.source);
+            return out;
+        }
+        require(frame.terms && frame.terms->contains(n.slot), "unresolved value parameter");
+        const auto here = frame.target + bound;
+        auto v = rewrite(frame.terms->at(n.slot), {frame.target, frame.target, here, nullptr}, 0, depth + 1);
+        if (n.tag == "ref")
+            return v;
+        if (v.tag == "ref") {
+            out.slot = v.slot;
+            return out;
+        }
+        require(shape(v, "lambda", 2) && v.parts.front().parts.size() == out.parts.size() &&
+                    here + out.parts.size() <= kSlots,
+                "lambda application arity mismatch");
+        std::map<std::size_t, N> arguments;
+        for (std::size_t i = 0; i < out.parts.size(); ++i)
+            arguments.emplace(here + i, std::move(out.parts[i]));
+        return rewrite(v.parts.back(), {here, here + out.parts.size(), here, &arguments}, 0, depth + 1);
+    }
+
+    N apply(const N& n) {
+        return rewrite(n, {0, formal.size(), actual.size(), &values}, 0, 0);
     }
 };
 
@@ -254,9 +306,8 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
                 substitution.bind_sort(i, arg);
             continue;
         }
-        require(slot(arg, "ref", actuals.size()), "incompatible parametric Law application");
-        substitution.match(formals[i], actuals[position]);
-        substitution.values.emplace(i, position);
+        substitution.match(formals[i], infer(arg, actuals));
+        substitution.values.emplace(i, arg);
     }
     require(argument == edge.parts.size() &&
                 substitution.sorts.size() + substitution.levels.size() + substitution.values.size() == formals.size(),
