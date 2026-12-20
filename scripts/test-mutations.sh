@@ -1218,6 +1218,14 @@ typed-law-quotient-goal	compiler/artifact/src/evidence_scalar.cpp	substitute(pri
 typed-law-quotient-premise	compiler/artifact/src/evidence_scalar.cpp	goal = P::conjunction(std::move(goal), formula(substitute(premise, edge), scope));	(void)formula(substitute(premise, edge), scope);	^e2e_typed_laws$
 typed-law-quotient-independence	compiler/artifact/src/evidence_scalar.cpp	replay.equal(left, right)	replay.equal(left, left)	^e2e_typed_laws$
 typed-law-quotient-export	compiler/obligations/src/law_exchange.cpp	? artifact::scalar_theorem(law.schema)	? true	^e2e_typed_laws$
+typed-law-model-kind	compiler/artifact/src/evidence_scalar.cpp	a.type.tag == (natural ? "natural" : "integer")	scalar(a.type)	^unit_evidence_test$
+typed-law-model-coercion	compiler/artifact/src/evidence_scalar.cpp	input.type.tag == "natural"	scalar(input.type)	^unit_evidence_test$
+typed-law-model-choice	compiler/artifact/src/evidence_scalar.cpp	yes.type == no.type && scalar(yes.type)	scalar(no.type) && scalar(yes.type)	^unit_evidence_test$
+typed-law-model-decision	compiler/artifact/src/evidence_scalar.cpp	scalar(x.type) && x.type == y.type	scalar(x.type) && scalar(y.type)	^unit_evidence_test$
+typed-law-model-zero	compiler/artifact/src/evidence_scalar.cpp	div ? z : x	div ? x : z	^e2e_typed_laws$
+typed-law-model-sign	compiler/artifact/src/evidence_scalar.cpp	select(numeric(Op::Less, z, y), amount	select(numeric(Op::Less, y, z), amount	^e2e_typed_laws$
+typed-law-model-exact	compiler/artifact/src/evidence_scalar.cpp	numeric(Op::Less, numeric(Op::Remainder, x, y), z)	numeric(Op::LessEqual, numeric(Op::Remainder, x, y), z)	^e2e_typed_laws$
+typed-law-model-adjustment	compiler/artifact/src/evidence_scalar.cpp	div ? Op::SubWrap : Op::AddWrap	div ? Op::AddWrap : Op::SubWrap	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

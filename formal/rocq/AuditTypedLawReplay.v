@@ -37,3 +37,7 @@ Print Assumptions TypedLawReplay.scalar_excludes_tokens.
 Print Assumptions TypedLawReplay.quotient_equality.
 Print Assumptions TypedLawReplay.quotient_lift.
 Print Assumptions TypedLawReplay.quotient_substitution.
+Print Assumptions TypedLawReplay.models_at_zero.
+Print Assumptions TypedLawReplay.corrected_pair_exact.
+Print Assumptions TypedLawReplay.natural_cut.
+Print Assumptions TypedLawReplay.decide_holds.

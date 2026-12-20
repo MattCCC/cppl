@@ -72,9 +72,15 @@ struct Scalar {
                   "invalid scalar literal");
             return {n.text == "@N" ? "nat_lit" : "int_lit", value};
         }
+        if (n.form == Form::Conditional)
+            return {"choice", 0, {expr(n[0]), expr(n[1]), expr(n[2])}};
+        if (n.form == Form::Apply && detail::model_operation(n.text) && n.text != "contains") {
+            check(n[0].parts.size() == 2, n, "binary model operation arity");
+            return {n.text, 0, {expr(n[0][0]), expr(n[0][1])}};
+        }
         if (n.form == Form::Apply && n[0].parts.size() == 1) {
-            if (n.text == "holds")
-                return {"holds", 0, {expr(n[0][0])}};
+            if (n.text == "holds" || n.text == "decide" || n.text == "toInt")
+                return {n.text, 0, {expr(n[0][0])}};
             check(unit.lifts.contains(n.text), n, "unknown quotient lift");
             const auto [position, at] = unit.lifts.at(n.text);
             unit.used_definitions.insert(position);
@@ -89,6 +95,8 @@ struct Scalar {
         auto b = expr(n[1]);
         if (n.text == "!=")
             return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
+        if (n.text == "<==>")
+            return {"iff", 0, {a, b}};
         if (n.text == ">" || n.text == ">=")
             return {n.text == ">" ? "lt" : "le", 0, {b, a}};
         static const std::map<std::string, std::string> ops{{"==", "eq"},  {"&&", "and"}, {"||", "or"}, {"==>", "imp"},
@@ -115,7 +123,24 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
         return false;
     if (proof && proof->statements.size() == 1 && scalar_laws.contains(proof->statements.front().reference))
         return true;
-    return std::ranges::any_of(n[0].parts, [&](const auto& binder) { return quotients.contains(binder[0].text); });
+    if (std::ranges::any_of(n[0].parts, [&](const auto& binder) { return quotients.contains(binder[0].text); }))
+        return true;
+    if (proof || std::ranges::any_of(n[0].parts, [](const auto& b) {
+            return b[0].text != "@N" && b[0].text != "@Z" && b[0].text != "bool";
+        }))
+        return false;
+    bool model = false;
+    const auto supported = [&](const auto& self, const Node& a) -> bool {
+        if (a.form == Form::Apply && a.text != "@N" && a.text != "@Z") {
+            if (!(detail::model_operation(a.text) && a.text != "contains") && a.text != "holds" && a.text != "decide" &&
+                a.text != "toInt")
+                return false;
+            model = true;
+        }
+        return a.form != Form::Forall && a.form != Form::Exists && a.form != Form::Match &&
+               std::ranges::all_of(a.parts, [&](const auto& child) { return self(self, child); });
+    };
+    return supported(supported, n) && model;
 }
 
 void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& stream, const Node& n,

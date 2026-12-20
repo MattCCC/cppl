@@ -1,5 +1,6 @@
 // SPEC: SCHEMA-007, SCHEMA-031, SCHEMA-032, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
@@ -153,4 +154,39 @@ CPPL_TEST(typed_quotient_requires_an_ordered_closed_equivalence_group) {
     CPPL_CHECK(!read(project(N{"project", 3, {digest(3), N{"int_lit"}}})));
     CPPL_CHECK(!read(project(N{"project", 4, {digest(3), x}})));
     CPPL_CHECK(!read(project(N{"add", 0, {x, x}})));
+}
+
+// SPEC: SCHEMA-027, SCHEMA-028, SCHEMA-037, SCHEMA-038.
+CPPL_TEST(typed_scalar_models_preserve_domains_decisions_and_expansion_limits) {
+    namespace a = cppl::artifact;
+    const auto model = [](const N& expr) {
+        N claim{"theorem", 0, {N{"context", 0, {N{"natural"}}}, N{"given"}, N{"eq", 0, {expr, expr}}, N{"direct"}}};
+        const auto text = a::encode_schema({"scalar", 0, {N{"name_model"}, claim}});
+        CPPL_CHECK(!text.empty());
+        return a::reduce_schema(text, {});
+    };
+    const N n{"ref", 0}, z{"int_lit", 1}, k{"nat_lit", 2};
+    const auto cut = model(N{"natSub", 0, {n, k}});
+    CPPL_CHECK(cut);
+    CPPL_CHECK(model(N{"toInt", 0, {n}}));
+    CPPL_CHECK(!model(N{"toInt", 0, {z}}));
+    CPPL_CHECK(!model(N{"sub", 0, {n, k}}));
+    CPPL_CHECK(!model(N{"natSub", 0, {z, z}}));
+    CPPL_CHECK(!model(N{"truncMod", 0, {n, k}}));
+    CPPL_CHECK(!model(N{"euclidMod", 0, {n, z}}));
+    CPPL_CHECK(!model(N{"natDiv", 0, {z, z}}));
+    CPPL_CHECK(!model(N{"divide", 0, {n, k}}));
+    CPPL_CHECK(!model(N{"decide", 0, {n}}));
+    CPPL_CHECK(!model(N{"decide", 0, {N{"eq", 0, {n, z}}}}));
+    CPPL_CHECK(!model(N{"choice", 0, {N{"top"}, n, z}}));
+    CPPL_CHECK(!model(N{"choice", 0, {N{"bottom"}, z, n}}));
+    CPPL_CHECK(model(N{"decide", 0, {N{"lt", 0, {n, k}}}}));
+    const auto truncated = model(N{"truncDiv", 0, {z, z}});
+    const auto euclidean = model(N{"euclidDiv", 0, {z, z}});
+    CPPL_CHECK(truncated && euclidean && truncated->goal != euclidean->goal);
+    N expanded{"int_lit", 2};
+    for (std::size_t i = 0; i != 10; ++i)
+        expanded = N{"euclidMod", 0, {z, expanded}};
+    const auto failed = model(expanded);
+    CPPL_CHECK(!failed && failed.error() == "scalar substitution limit");
 }

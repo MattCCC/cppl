@@ -471,3 +471,41 @@ Section QuotientReplay.
     forall g, R (x g) (y g) -> F (x g) = F (y g).
   Proof. intros G x y H g. apply H. Qed.
 End QuotientReplay.
+
+(* SCHEMA-027, SCHEMA-028, SCHEMA-037 and SCHEMA-038. *)
+From Stdlib Require Import ZArith.
+Section ExactModels.
+  Local Open Scope Z_scope.
+  Definition truncating_pair (a b : Z) :=
+    if b =? 0 then (0,a) else (Z.quot a b, Z.rem a b).
+  Definition corrected_pair (a b : Z) :=
+    let '(q,r) := truncating_pair a b in
+    if b =? 0 then (q,r) else
+    if r <? 0 then
+      (q - (if 0 <? b then 1 else -1), r + (if 0 <? b then b else -b))
+    else (q,r).
+
+  Theorem models_at_zero : forall a,
+      truncating_pair a 0 = (0,a) /\ corrected_pair a 0 = (0,a).
+  Proof. split; reflexivity. Qed.
+
+  Theorem corrected_pair_exact : forall a b, b <> 0 ->
+      let '(q,r) := corrected_pair a b in a = b * q + r /\ 0 <= r < Z.abs b.
+  Proof.
+    intros a b H.
+    pose proof (Z.quot_rem a b H) as E.
+    pose proof (Z.rem_bound_abs a b H) as B.
+    unfold corrected_pair, truncating_pair.
+    rewrite (proj2 (Z.eqb_neq b 0) H).
+    destruct (Z.ltb_spec (Z.rem a b) 0);
+      destruct (Z.ltb_spec 0 b); split; try nia; lia.
+  Qed.
+
+  Theorem natural_cut : forall a b : Z, 0 <= a -> 0 <= b ->
+      (if a <? b then 0 else a - b) = Z.max 0 (a - b).
+  Proof. intros. destruct (Z.ltb_spec a b); lia. Qed.
+
+  Theorem decide_holds : forall (P : Prop) (b : bool),
+      (b = true <-> P) -> (if b then True else False) <-> P.
+  Proof. intros P [] H; simpl in *; intuition discriminate. Qed.
+End ExactModels.

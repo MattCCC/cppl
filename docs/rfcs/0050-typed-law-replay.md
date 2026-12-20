@@ -94,6 +94,13 @@ They introduce no surface language rules.
   core proposition without abstract tokens. Check an ordinary core proof
   of that proposition and every prerequisite before releasing any result.
   The concrete variant cannot accept a structural theorem or its tokens.
+* For SCHEMA-027–028 and SCHEMA-037–038, distinguish decisions from
+  propositions and require a checked Boolean at `holds`. Rebuild total
+  models only at the declared scalar domains. Use the zero-divisor rule
+  before the nonzero case. A negative truncating remainder adds the
+  absolute divisor and subtracts its sign from the quotient. Count the
+  expanded terms, including repeated subtrees, against the work limit.
+  Partial operations in concrete C++L retain the usual definedness checks.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

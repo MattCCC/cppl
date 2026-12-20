@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::artifact::detail {
@@ -117,6 +118,86 @@ struct Concrete {
         return out;
     }
 
+    // Every duplicated subtree counts against the same budget as source
+    // nodes. A nested Euclidean correction must not amplify work unboundedly.
+    void charge_tree(const T& t) {
+        charge();
+        if (const auto* op = std::get_if<k::Prim>(&t.node))
+            for (const auto& arg : op->arguments)
+                charge_tree(arg);
+    }
+
+    static T number(k::Wide value) {
+        return T::literal(k::kMathInteger, value);
+    }
+    static T numeric(Op op, const T& a, const T& b) {
+        return T::primitive(op, k::kMathInteger, {a, b});
+    }
+    static T select(const T& guard, const T& yes, const T& no, k::IntType t = k::kMathInteger) {
+        return T::primitive(Op::Select, t, {guard, yes, no});
+    }
+
+    Value model(const N& n, const Value& a, const Value& b) {
+        const bool natural = n.tag == "natSub" || n.tag == "natDiv" || n.tag == "natMod";
+        const bool euclidean = n.tag == "euclidDiv" || n.tag == "euclidMod";
+        require(natural || euclidean || n.tag == "truncDiv" || n.tag == "truncMod",
+                "unsupported or partial scalar operation");
+        require(a.type == b.type && a.type.tag == (natural ? "natural" : "integer"), "wrong model operand type");
+        const auto& x = a.term;
+        const auto& y = b.term;
+        const auto z = number(0);
+        const auto result = [&](T term) {
+            charge_tree(term);
+            return Value{a.type, std::move(term)};
+        };
+        if (n.tag == "natSub")
+            return result(select(numeric(Op::Less, x, y), z, numeric(Op::SubWrap, x, y)));
+        const bool div = n.tag.ends_with("Div");
+        const auto& zero_result = div ? z : x;
+        if (y == z)
+            return result(zero_result);
+        T normal = numeric(div ? Op::Quotient : Op::Remainder, x, y);
+        if (euclidean) {
+            const auto negative = numeric(Op::Less, numeric(Op::Remainder, x, y), z);
+            const auto amount = div ? number(1) : y;
+            const auto adjustment = select(numeric(Op::Less, z, y), amount, numeric(Op::SubWrap, z, amount));
+            normal = select(negative, numeric(div ? Op::SubWrap : Op::AddWrap, normal, adjustment), normal);
+        }
+        return result(select(numeric(Op::Equal, y, z), zero_result, normal));
+    }
+
+    T decide(const N& n, const Scope& scope) {
+        charge();
+        if (shape(n, "top") || shape(n, "bottom"))
+            return T::literal(k::kBoolean, n.tag == "top" ? 1 : 0);
+        if (shape(n, "holds", 1)) {
+            auto arg = value(n.parts[0], scope);
+            require(shape(arg.type, "boolean"), "expected a Boolean value");
+            return std::move(arg.term);
+        }
+        require(n.slot == 0 && n.parts.size() == 2, "expected decidable scalar condition");
+        const auto& a = n.parts[0];
+        const auto& b = n.parts[1];
+        if (n.tag == "and" || n.tag == "or" || n.tag == "imp" || n.tag == "iff") {
+            const auto p = decide(a, scope);
+            const auto q = decide(b, scope);
+            if (n.tag == "iff")
+                return T::primitive(Op::Equal, k::kBoolean, {p, q});
+            const auto yes = T::literal(k::kBoolean, 1);
+            const auto no = T::literal(k::kBoolean, 0);
+            if (n.tag == "and")
+                return select(p, q, no, k::kBoolean);
+            return n.tag == "or" ? select(p, yes, q, k::kBoolean) : select(p, q, yes, k::kBoolean);
+        }
+        auto x = value(a, scope);
+        auto y = value(b, scope);
+        require(scalar(x.type) && x.type == y.type, "invalid decision operands");
+        if (n.tag == "eq")
+            return T::primitive(Op::Equal, carrier(x.type), {x.term, y.term});
+        require(x.type.tag != "boolean" && (n.tag == "lt" || n.tag == "le"), "expected numeric order");
+        return numeric(n.tag == "lt" ? Op::Less : Op::LessEqual, x.term, y.term);
+    }
+
     Value value(const N& n, const Scope& scope) {
         charge();
         const auto& args = n.parts;
@@ -129,6 +210,20 @@ struct Concrete {
         if (n.tag == "project" && args.size() == 2) {
             const auto& decl = dependency(n.slot, args.front(), "independent");
             return apply_lift(decl, value(args.back(), scope));
+        }
+        if (shape(n, "decide", 1))
+            return {N{"boolean"}, decide(args[0], scope)};
+        if (shape(n, "toInt", 1)) {
+            auto input = value(args[0], scope);
+            require(input.type.tag == "natural", "expected natural");
+            return {N{"integer"}, std::move(input.term)};
+        }
+        if (shape(n, "choice", 3)) {
+            const auto guard = decide(args[0], scope);
+            auto yes = value(args[1], scope);
+            auto no = value(args[2], scope);
+            require(yes.type == no.type && scalar(yes.type), "different choice arm types");
+            return {yes.type, select(guard, yes.term, no.term, carrier(yes.type))};
         }
         require(!n.slot && args.size() == 2, "invalid scalar operation");
         auto a = value(args[0], scope);
@@ -143,7 +238,7 @@ struct Concrete {
         else if (n.tag == "sub" && a.type.tag == "integer")
             op = Op::SubWrap;
         else
-            throw Invalid{"unsupported or partial scalar operation"};
+            return model(n, a, b);
         return {a.type, T::primitive(op, k::kMathInteger, {std::move(a.term), std::move(b.term)})};
     }
 
@@ -171,6 +266,9 @@ struct Concrete {
         require(n.parts.size() == 2 && !n.slot, "expected scalar proposition");
         const auto& a = n.parts[0];
         const auto& b = n.parts[1];
+        if (n.tag == "iff")
+            return P::conjunction(P::implication(formula(a, scope), formula(b, scope)),
+                                  P::implication(formula(b, scope), formula(a, scope)));
         if (n.tag == "and" || n.tag == "or" || n.tag == "imp") {
             auto left = formula(a, scope);
             auto right = formula(b, scope);
