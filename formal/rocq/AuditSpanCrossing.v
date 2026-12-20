@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSpanCrossing.
+Print Assumptions NativeKernelSpanCrossing.span_exchange.
+Print Assumptions NativeKernelSpanCrossing.span_parameters.
+Print Assumptions NativeKernelSpanCrossing.shifted_span.
