@@ -30,6 +30,31 @@ namespace cppl::clangbridge::detail {
 using bridge::presumed_location;
 using bridge::take;
 
+// SPEC: EXPR-024, CONSTRUCT-066, CONSTRUCT-067. Clang reports the referred
+// type of a glvalue. A const reference to exactly the same integer object
+// reads its current version. Never expose an address or a write capability.
+std::optional<CXCursor> integer_reference_source(CXCursor cast) {
+    const auto kind = clang_getCursorKind(cast);
+    if (kind != CXCursor_CXXConstCastExpr && kind != CXCursor_CXXReinterpretCastExpr)
+        return std::nullopt;
+    const CXType target = clang_getCanonicalType(clang_getCursorType(cast));
+    if (!clang_isConstQualifiedType(target) || clang_isVolatileQualifiedType(target) ||
+        target.kind < CXType_Bool || target.kind > CXType_Int128)
+        return std::nullopt;
+    std::optional<CXCursor> named;
+    for (const CXCursor child : bridge::children_of(cast)) {
+        if (!clang_isExpression(clang_getCursorKind(child)))
+            continue;
+        const CXCursor operand = bridge::strip_parens(child);
+        const CXType origin = clang_getCanonicalType(clang_getCursorType(operand));
+        if (named || clang_getCursorKind(operand) != CXCursor_DeclRefExpr || clang_isVolatileQualifiedType(origin) ||
+            !clang_equalTypes(clang_getUnqualifiedType(origin), clang_getUnqualifiedType(target)))
+            return std::nullopt;
+        named = operand;
+    }
+    return named;
+}
+
 namespace {
 
 // The functions that copy, compare or set an object's bytes or reinterpret
@@ -435,6 +460,8 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {
         return CXChildVisit_Continue;
     }
+    if (integer_reference_source(cursor))
+        return CXChildVisit_Recurse;
     if (bridge::type_identity_comparison(cursor).has_value())
         return CXChildVisit_Continue;
     if (clang_getCursorKind(cursor) == CXCursor_MemberRefExpr &&

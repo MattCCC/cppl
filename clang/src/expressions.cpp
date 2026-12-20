@@ -26,6 +26,7 @@
 #include "product_comparison.hpp"
 #include "product_types.hpp"
 #include "refinements.hpp"
+#include "refused_casts.hpp"
 #include "refused_constructs.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -324,13 +325,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         return result;
     }
 
-    // An explicit cast is modeled where it converts an enumeration's value to
-    // an integer type or an integer to an enumeration, as C++ defines each
-    // (enumerations.cpp), or is a conversion between two modeled integer types,
-    // which denotes exactly what the implicit conversion between them would
-    // (SPEC.md ARITH-008). Clang resolves both types; every other cast still
-    // fails closed. A cast between a class and its base, either way, is the
-    // conversion it names (TRUST.md TCB-OBJ-013).
+    if (const auto original = integer_reference_source(cursor))
+        return build_expression(*original, signature, locals, depth + 1);
+    // Class conversions use the resolved bases (TCB-OBJ-013). Integer and
+    // enumeration casts use the ordinary conversion rules (ARITH-008).
     if (std::optional<Expr> converted = class_cast_value(cursor, signature, locals, depth)) {
         return std::move(*converted);
     }
