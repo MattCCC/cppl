@@ -1,0 +1,7 @@
+From CppL Require NativeKernelScheduleTree.
+Print Assumptions NativeKernelScheduleTree.children_retain.
+Print Assumptions NativeKernelScheduleTree.source_keeps_order.
+Print Assumptions NativeKernelScheduleTree.children_compose.
+Print Assumptions NativeKernelScheduleTree.nested_retains.
+Print Assumptions NativeKernelScheduleTree.nested_ends.
+Print Assumptions NativeKernelScheduleTree.pickers_agree.

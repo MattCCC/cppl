@@ -1,0 +1,8 @@
+From CppL Require NativeKernelScheduleSites.
+Print Assumptions NativeKernelScheduleSites.by_gate.
+Print Assumptions NativeKernelScheduleSites.tree_inventory.
+Print Assumptions NativeKernelScheduleSites.by_parent.
+Print Assumptions NativeKernelScheduleSites.nested_occurs.
+Print Assumptions NativeKernelScheduleSites.linked_call.
+Print Assumptions NativeKernelScheduleSites.paired_call.
+Print Assumptions NativeKernelScheduleSites.enabled_parent.

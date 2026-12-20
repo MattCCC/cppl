@@ -1,0 +1,12 @@
+From CppL Require NativeKernelScheduledPrediction.
+Print Assumptions NativeKernelScheduledPrediction.test_reads.
+Print Assumptions NativeKernelScheduledPrediction.test_probes.
+Print Assumptions NativeKernelScheduledPrediction.test_return.
+Print Assumptions NativeKernelScheduledPrediction.tested_projection.
+Print Assumptions NativeKernelScheduledPrediction.tested_choice.
+Print Assumptions NativeKernelScheduledPrediction.transfer_delivery.
+Print Assumptions NativeKernelScheduledPrediction.checked_trees.
+Print Assumptions NativeKernelScheduledPrediction.checked_permutations.
+Print Assumptions NativeKernelScheduledPrediction.nested_response.
+Print Assumptions NativeKernelScheduledPrediction.mixed_trees_agree.
+Print Assumptions NativeKernelScheduledPrediction.nested_all_sites.

@@ -2546,6 +2546,44 @@ outcome, including the counter. `orders_deliver` derives a threshold
 and an outcome for each outer choice at the 110 sites under
 `comparison_ready`, even when the predicted outcome is exceptional.
 
+The tree schedules follow direct calls that are themselves arguments
+of direct calls. A picker can use both the current state and the
+argument indices along its path. Two occurrences of the same expression
+can therefore take different orders. The traversal limit controls
+how far down the tree to change the order. The interpreter retains
+its own depth limit. Other expression forms use the source evaluator.
+
+`tree_inventory` counts 219 direct parent and child pairs with at
+least two explicit arguments on both sides. Of the 950 occurrences,
+596 pass `tree_gate`. Across 56 parents, 67 child occurrences pass
+that test, including 14 whose parent also passes it. The successful
+return theorem for these choices omits trial checks at parents
+evaluated left to right. At the 848 sites covered by `returning_ready`,
+`chosen_return` combines these child choices with an arbitrary outer
+order. It preserves the exact state and value after source success.
+
+For exceptional exits, `exact_tree` retains the source trial checks
+at unselected nodes. Under `replayable`, a successful observation
+of the original expression gives pointwise agreement at every
+state and depth. The nontrivial case has no move checks and at most
+one operand that can vary. Success rules out permanently invalid
+constant operands. `exact_inventory` counts 560 eligible occurrences,
+including 63 child occurrences in 52 parents. For all 950 sites,
+`nested_finite` gives the same return or storage failure guarantee as
+`finite_selection` under the same site, freshness, environment and
+source return premises.
+
+Simple reads cover 20 child occurrences in 18 parents without
+requiring any previous success. `probe_unconditional` also permits
+a test on expressions already proved constant or permanently invalid.
+`probe_gate_independent` proves that its verdict is independent of
+the test state and interpreter limit. Under the conditions of
+`orders_deliver`, `checked_trees` predicts the result for all such
+child orders. The wider `replayable` test also works there given a
+successful witness for each evaluated argument. The witnesses can
+come from different states. These counts describe the syntax and
+do not establish reachability or arbitrary interleavings.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

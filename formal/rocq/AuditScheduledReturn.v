@@ -1,0 +1,10 @@
+From CppL Require NativeKernelScheduledReturn.
+Print Assumptions NativeKernelScheduledReturn.inner_simulation.
+Print Assumptions NativeKernelScheduledReturn.inner_depth.
+Print Assumptions NativeKernelScheduledReturn.chosen_depth.
+Print Assumptions NativeKernelScheduledReturn.inner_projection.
+Print Assumptions NativeKernelScheduledReturn.chosen_projection.
+Print Assumptions NativeKernelScheduledReturn.inner_return.
+Print Assumptions NativeKernelScheduledReturn.inner_permutation.
+Print Assumptions NativeKernelScheduledReturn.chosen_return.
+Print Assumptions NativeKernelScheduledReturn.chosen_threshold.

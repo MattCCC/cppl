@@ -1,0 +1,17 @@
+From CppL Require NativeKernelTrialTransport.
+Print Assumptions NativeKernelTrialTransport.aligned_slots.
+Print Assumptions NativeKernelTrialTransport.aligned_spent.
+Print Assumptions NativeKernelTrialTransport.aligned_concern.
+Print Assumptions NativeKernelTrialTransport.aligned_change.
+Print Assumptions NativeKernelTrialTransport.aligned_interference.
+Print Assumptions NativeKernelTrialTransport.aligned_watch.
+Print Assumptions NativeKernelTrialTransport.aligned_alone.
+Print Assumptions NativeKernelTrialTransport.aligned_attempt.
+Print Assumptions NativeKernelTrialTransport.align_trials_after.
+Print Assumptions NativeKernelTrialTransport.align_trials.
+Print Assumptions NativeKernelTrialTransport.trial_at.
+Print Assumptions NativeKernelTrialTransport.tried_interchangeable.
+Print Assumptions NativeKernelTrialTransport.aligned_checked.
+Print Assumptions NativeKernelTrialTransport.aligned_turn.
+Print Assumptions NativeKernelTrialTransport.aligned_spread.
+Print Assumptions NativeKernelTrialTransport.aligned_operands.
