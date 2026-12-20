@@ -181,6 +181,16 @@ law read(@Map<@N,@Z> m,@N k,@Set<@Z> s)
     CPPL_CHECK(lookup.find("expects ((contains(schemaV0, schemaV1)))") != std::string::npos);
     CPPL_CHECK(lookup.find("contains(schemaV2, at(schemaV0, schemaV1))") != std::string::npos);
 }
+CPPL_TEST(math_decisions_include_only_scalar_models) {
+    auto law = lower(R"(
+law divides(@N d,@N n) proves(holds(decide(natMod(n,d)==@N(0))));
+@instantiate divides() as dividesCase;
+)");
+    CPPL_CHECK(law.find("schemaV1 % schemaV0") != std::string::npos);
+    CPPL_CHECK(refuses("law f(@Set<@N> s, @N x) proves(holds(decide(contains(s,x)))); @instantiate f() as y;"));
+    CPPL_CHECK(refuses("law f(@N x) proves(holds(decide(natSub(x,(forall (@N y){y==x} ? @N(1) : @N(0)))==x))); "
+                       "@instantiate f() as y;"));
+}
 CPPL_TEST(math_rejects_mismatched_models) {
     for (auto input :
          {"law f(@N a) proves(truncDiv(a,a)==a); @instantiate f() as x;",
