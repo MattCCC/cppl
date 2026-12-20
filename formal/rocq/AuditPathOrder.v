@@ -1,0 +1,8 @@
+From CppL Require NativeKernelPathOrder.
+Print Assumptions NativeKernelPathOrder.apart_tail.
+Print Assumptions NativeKernelPathOrder.path_bound.
+Print Assumptions NativeKernelPathOrder.path_order.
+Print Assumptions NativeKernelPathOrder.owner_cons.
+Print Assumptions NativeKernelPathOrder.root_order.
+Print Assumptions NativeKernelPathOrder.field_position.
+Print Assumptions NativeKernelPathOrder.borrowed_order.
