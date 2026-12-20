@@ -376,14 +376,14 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
             return valued(holds);
         }
     }
-    // SPEC: ARITH-002, EQ-007. After splitting one comparison, its value
-    // and the branch guards may decide the last promoted comparison.
-    // Prove the bit in that scope before transporting the result. The
-    // opposite bit need not satisfy the goal on an impossible path.
+    // SPEC: ARITH-002, EQ-007. In the retry for conditional goals, a
+    // branch can determine the last promoted comparison. Leave the first
+    // passes their full arithmetic budget for existing proofs, including
+    // parity with remainders. Always try to establish checked flags.
     if (const auto* operation = std::get_if<k::Prim>(&unknown.node);
         operation &&
-        (k::is_representability(operation->op) || (unknowns.size() == 1 && equality->type != boolean &&
-                                                   !premises_.empty() && k::is_comparison(operation->op)))) {
+        (k::is_representability(operation->op) ||
+         (decided_first_ && unknowns.size() == 1 && equality->type != boolean && k::is_comparison(operation->op)))) {
         for (const bool holds : {true, false}) {
             const auto test = k::predicate(unknown, holds);
             auto stated = by_arithmetic(test);

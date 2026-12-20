@@ -119,6 +119,19 @@ CPPL_TEST(promoted_comparisons_share_only_the_guards_in_scope) {
     CPPL_CHECK(not_accepted_from_automation(missing));
 }
 
+// SPEC: ARITH-007, EQ-007. Promoted equalities over signed remainders
+// still need the ordinary proof search before a conditional retry.
+CPPL_TEST(promoted_remainder_comparisons_keep_their_arithmetic_search) {
+    const auto z = k::kMathInteger;
+    const auto even = [&](k::Term n) {
+        return compare(k::PrimOp::Equal, z, binary(k::PrimOp::Remainder, z, std::move(n), lit(z, 2)), lit(z, 0));
+    };
+    const auto next = add(z, var(0), lit(z, 1));
+    const auto same = result_is(even(add(z, next, lit(z, 1))), even(var(0)));
+    CPPL_CHECK(proven(closed(z, 1, {}, same)));
+    CPPL_CHECK(not_accepted_from_automation(closed(z, 1, {}, result_is(even(next), even(var(0))))));
+}
+
 CPPL_TEST(promoted_boolean_result_true_gives_its_comparison) {
     CPPL_CHECK(
         proven(over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0))), is(kResult, true)},
