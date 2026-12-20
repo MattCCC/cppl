@@ -1,0 +1,10 @@
+From CppL Require NativeKernelImageClearance.
+Print Assumptions NativeKernelImageClearance.clears_app.
+Print Assumptions NativeKernelImageClearance.scan_append.
+Print Assumptions NativeKernelImageClearance.cleared_join.
+Print Assumptions NativeKernelImageClearance.permute_scan.
+Print Assumptions NativeKernelImageClearance.splice_allocations.
+Print Assumptions NativeKernelImageClearance.empty_release.
+Print Assumptions NativeKernelImageClearance.splice_clearance.
+Print Assumptions NativeKernelImageClearance.insertion_clearance.
+Print Assumptions NativeKernelImageClearance.replacement_clearance.
