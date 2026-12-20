@@ -23,7 +23,7 @@ function listSource(id) {
     return name.slice(10).replace(/_([0-9a-f]{2})/g, (_, n) => String.fromCharCode(parseInt(n, 16)));
   return name;
 }
-const record = reason => counts.set(reason, (counts.get(reason) ?? 0) + 1);
+
 const precedence = new Map([
   ['->'], ['||'], ['&&'], ['|'], ['^'], ['&'], ['==','!='],
   ['<','>','<=','>='], ['<<','>>'], ['+','-'], ['*','/','%']
@@ -341,6 +341,12 @@ function trivialCountGoal(goal) {
 }
 
 function inspect(source, id, law, published) {
+  // --decisions is a review report. A signature hit may also be one
+  // direction of a biconditional. Never substitute it for proof replay.
+  function record(reason, target = '-') {
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    if (audit === '--decisions') console.log([source,id,reason,target].join('\t'));
+  }
   const origin = listSource(id);
   if (published && origin) {
     if (listSources.has(origin)) throw Error('repeated List declaration ' + origin);
@@ -367,13 +373,13 @@ function inspect(source, id, law, published) {
     structural.set(shape,parsed.name);
   }
   if (!published) {
-    if (names.has(parsed.name)) return record('published');
+    if (names.has(parsed.name)) return record('published',id);
     if (origin && listSources.has(origin)) return record('same-source');
     if (interval && intervalShapes.has(interval)) return record('interval-variant');
     if (key.trivial) return record('reflexive');
     if (id.startsWith('List.multiset_') && trivialCountGoal(parsed.goal))
       return record('constant-count');
-    if (seen.has(key.best)) return record('equivalent');
+    if (seen.has(key.best)) return record('equivalent',seen.get(key.best));
     if (/^List\.(multiset|vector)_/.test(id)) {
       const projection = collectionShape(parsed);
       if (!projection) return record('projection');
@@ -427,7 +433,7 @@ function inspect(source, id, law, published) {
   }
   if (!published) {
     record('review');
-    console.log(source+'\t'+id);
+    if (audit !== '--decisions') console.log(source+'\t'+id);
   }
 }
 

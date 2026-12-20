@@ -1,8 +1,11 @@
 # C++L mathematical laws
 
-The twenty-six headers contain 3,611 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 3,611
+The twenty-six headers contain 3,680 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 3,680
 obligations without trusted premises. Proof evidence is generated locally.
+
+For rapid local checks of proposed changes, see
+[checking only changed laws](IMPORT.md#checking-only-changed-laws).
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
@@ -11,23 +14,23 @@ obligations without trusted premises. Proof evidence is generated locally.
 | natural_algebra.hpp | 113 | Natural arithmetic and order |
 | natural_algebra_order.hpp | 111 | Natural subtraction and extrema |
 | integers.hpp | 256 | Exact identities, order, parity, signed quotient and remainder |
-| binary.hpp | 38 | Positive binary arithmetic, predecessor and subtraction |
+| binary.hpp | 41 | Positive binary arithmetic, predecessor and subtraction |
 | naturals.hpp | 280 | Cancellation, bounded and saturating subtraction, division and parity |
-| naturals_2.hpp | 8 | Predecessors, doubling and strict inequalities after subtraction |
-| order.hpp | 248 | Extrema, sign, distance and signed division bounds |
-| conversions.hpp | 120 | Casts, round trips, bounds and absolute differences |
+| naturals_2.hpp | 17 | Predecessors, doubling and strict inequalities after subtraction |
+| order.hpp | 252 | Extrema, sign, distance and signed division bounds |
+| conversions.hpp | 127 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 293 | Boolean algebra, disjointness, quantifiers and ordering |
 | boolean_2.hpp | 10 | Complements, disjointness and symmetric difference |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
 | finite_sets.hpp | 268 | Membership, disjointness, strict inclusion and symmetric difference |
-| finite_sets_2.hpp | 172 | Images, preimages, maps on sets, insertion and complements |
+| finite_sets_2.hpp | 199 | Images, preimages, maps on sets, insertion and complements |
 | maps.hpp | 58 | Lookup, fallback, insertion, erasure, filtering and composition |
 | indices.hpp | 65 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 211 | Integer interval endpoints, intersections, splits and translations |
 | intervals_2.hpp | 86 | Natural bounds, finite intervals, predecessor, union and disjointness |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
-| sequences_2.hpp | 132 | Pairwise relations, search, array slices and swaps |
+| sequences_2.hpp | 151 | Pairwise relations, search, array slices and swaps |
 | multisets.hpp | 156 | Multiplicity, erasure, union, intersection and integer intervals |
 | vectors.hpp | 144 | Fixed lengths, indexing, extraction and updates |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |

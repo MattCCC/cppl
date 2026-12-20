@@ -4,8 +4,16 @@
 law math_MC_double_pred(@N n)
     proves (((2 * ((n == 0) ? @N(0) : (n - 1))) == (((((2 * n) == 0) ? @N(0) : ((2 * n) - 1)) == 0) ? @N(0) : ((((2 * n) == 0) ? @N(0) : ((2 * n) - 1)) - 1))));
 
+law math_MC_leq_psubCr(@N m, @N n, @N p)
+    expects ((1 <= p) && (1 <= n))
+    proves (((p <= ((m < n) ? @N(0) : (m - n))) == (n <= ((m < p) ? @N(0) : (m - p)))));
+
 law math_MC_ltn_predL(@N n)
     proves ((((((n == 0) ? @N(0) : (n - 1)) + 1) <= n) == (1 <= n)));
+
+law math_MC_ltn_psubCl(@N m, @N n, @N p)
+    expects ((1 <= p) && (1 <= n))
+    proves ((((((m < n) ? @N(0) : (m - n)) + 1) <= p) == ((((m < p) ? @N(0) : (m - p)) + 1) <= n)));
 
 law math_MC_ltn_sub2r(@N p, @N m, @N n)
     expects (((p + 1) <= n) && ((m + 1) <= n))
@@ -24,6 +32,30 @@ law math_MC_subSKn(@N m, @N n)
 law math_MC_subn2(@N n)
     proves ((((n < 2) ? @N(0) : (n - 2)) == ((((n == 0) ? @N(0) : (n - 1)) == 0) ? @N(0) : (((n == 0) ? @N(0) : (n - 1)) - 1))));
 
+law math_Nat_ext_Int_dnegSucc_ucoe_p(@N n)
+    proves (((0 - (@Z(n) + 1)) == ((0 - @Z(n)) - 1)));
+
+law math_Nat_ext_Nat_dPrime_dmod_utwo_ueq_uone_uiff_une_utwo(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves (((((p % 2) == 1) -> (!(p == 2))) && ((!(p == 2)) -> ((p % 2) == 1))));
+
+law math_Nat_ext_Nat_dPrime_dpred_upos(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves ((0 < ((p == 0) ? @N(0) : (p - 1))));
+
+law math_Nat_max_0_l(@N n)
+    proves ((((@N(0) >= n) ? @N(0) : n) == n));
+
+law math_Nat_min_0_r(@N n)
+    proves ((((n <= @N(0)) ? n : @N(0)) == 0));
+
 law math_Nat_mul_ne_mul_left(@N a, @N b, @N c)
     expects ((!(a == 0)))
     proves ((((!(((b * a) <= (c * a)) && ((c * a) <= (b * a)))) -> (!((b <= c) && (c <= b)))) && ((!((b <= c) && (c <= b))) -> (!(((b * a) <= (c * a)) && ((c * a) <= (b * a)))))));
+
+law math_Nat_succ_pred_prime(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves (((((p == 0) ? @N(0) : (p - 1)) + 1) == p));
+
+law math_Nat_zero_mod(@N b)
+    proves ((((b == 0) ? @N(0) : (@N(0) % b)) == 0));

@@ -41,6 +41,7 @@ dependency_gaps() {
 case ${1:-summary} in
     verify)
         verify
+        bash "$here/handoff.sh" coverage > /dev/null
         gzip -dc "$db/records.tsv.gz" "$db/deferred.tsv.gz" |
             awk -F '\t' 'NF!=6 || seen[$3,$4]++ {exit 2} {print $1 "\t" $2}' |
             sort | uniq -c | awk 'BEGIN{OFS="\t"} {print $2,$3,$1}' | cmp - "$db/counts.tsv"

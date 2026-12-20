@@ -115,8 +115,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 592 Stdlib records,
-60 MathComp records, 859 Lean Init records, 43 Lean Std records, 9 Batteries records and 1981 Mathlib module records.
+is required for translation. The selected set has 597 Stdlib records,
+62 MathComp records, 885 Lean Init records, 43 Lean Std records, 9 Batteries records and 2017 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -709,6 +709,39 @@ upstream operation whose partial C++L version would exclude an input,
 including division by zero or truncated subtraction in a premise.
 A C++L proof alone does not establish cross-language equivalence.
 
+## Checking only changed laws
+
+Use a separate working directory per concurrent editor. For a first
+comparison, point `--against` at a checked render containing `laws`.
+Use the same compiler and checker for that baseline. For example,
+after running the full check on a stable library, keep the render of
+that version as `$BASE`. A selection may use its proposed `library.ir`
+before installing any header.
+
+```sh
+export CPPL_MATH_ITERATIONS="$PWD/tmp/math-iterations"
+bash tools/math/iterate.sh --against "$BASE" "$SELECTION/library.ir"
+bash tools/math/iterate.sh --plan "$SELECTION/library.ir"
+bash tools/math/iterate.sh "$SELECTION/library.ir"
+```
+
+Omit the library path to work on the tracked library. Without a baseline
+or saved state the first run schedules every goal. Each run renders and
+validates the inputs, checks the dependency graph and compares exact
+C++L declarations including names, types, premises and proof forms.
+The restricted fragment admits only standalone goals. No goal can import
+a proof of another law. Reordering or deleting a goal costs no proof run.
+The planner keys its last work list on the compiler, independent checker,
+platform and batch scripts. A changed toolchain forces a fresh pass.
+A corrupt list fails closed. Choose a new work directory to start clean.
+A failed proof leaves the previous list in place. `--plan` prints a
+candidate path without running the prover or advancing the list.
+
+This state only schedules local work. No consumer may use it as evidence.
+The release path always runs the combined client, both independent passes
+per header, erasure checks and mutation controls. Run
+`bash tools/math/check-iterate.sh tmp` to test invalidation and rejection.
+
 ## Corpus and verification results
 
 The [native audit](NATIVE.md) covers every original declaration below.
@@ -720,7 +753,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 9,078 of 13,254 |
+| Candidate translations that passed independent kernel replay | 9,253 of 13,456 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -740,7 +773,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 9,078 entries in `review` and 4,176 in `rejected`. They include
+yielded 9,253 entries in `review` and 4,203 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
@@ -752,7 +785,13 @@ For independent workers, `bash tools/math/parallel.sh DIR 3` distributes
 the candidate TSV round-robin and checks the combined multiset. The
 worker count ranges from two to eight. Each worker keeps its own log.
 `bash tools/math/incremental.sh DIR PREVIOUS_REPLAY` can reuse complete
-groups from a previous run with the same toolchain. Removed or changed
+groups from a previous run with the same toolchain. An optional third
+argument is a two-column TSV of previously rejected source and short ID
+pairs to retry. Unknown, duplicate or absent pairs stop the run. Review
+both renderings with `shortlist.mjs BASE REVIEW LOCAL --decisions` to see
+a reason and a matching ID where available. A signature hit is a review
+hint only. See the [List v2 report](backlog/experiments/README.md#list-expansion-v2)
+for an example of complete handoff accounting. Removed or changed
 successes invalidate the whole group. Unchanged failures carry forward
 as diagnostics. Use a fresh replay after changing the prover. Both tools
 are for discovery. The library check always generates fresh evidence.
