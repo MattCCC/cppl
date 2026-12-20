@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedNormal.
+Print Assumptions NativeKernelRoundedNormal.rounded_normal_source.
+Print Assumptions NativeKernelRoundedNormal.negate_rounded.
