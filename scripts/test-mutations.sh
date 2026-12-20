@@ -345,6 +345,10 @@ header-erasure-erased-reading-checked	compiler/driver/src/header_erasure.cpp	if 
 header-erasure-native-acceptance	compiler/driver/src/header_erasure.cpp	if (accepted.exit_code != 0) {	if (false && accepted.exit_code != 0) {	^negative_erased_headers$
 header-erasure-header-itself	compiler/driver/src/header_erasure.cpp	if (std::filesystem::equivalent(header, options.emit_erased_header, same_error) && !same_error) {	if (false && std::filesystem::equivalent(header, options.emit_erased_header, same_error) && !same_error) {	^negative_erased_headers$
 header-erasure-reading-dialect	compiler/erasure/src/header.cpp	frontend::lex(given.preprocessed, path, given.dialect)	frontend::lex(given.preprocessed, path)	^unit_header_erasure_test$
+c-header-standard	compiler/driver/src/header_erasure.cpp	return is_c_standard(argument.substr(argument.find('=') + 1)) == mode.cxx;	return !mode.cxx;	^negative_c_interop$
+c-native-driver	compiler/driver/src/driver.cpp	arguments.insert(arguments.begin(), "--driver-mode=gcc");	(void)arguments;	^e2e_c_interop$
+c-only-interface	compiler/driver/src/driver.cpp	if (native_only && uses_verification) {	if (false && native_only && uses_verification) {	^negative_c_interop$
+c-language-selection	src/lsp/src/compile_commands.cpp	if (file.extension() == ".c" && driver::is_c_standard(options.standard)) {	if (false && file.extension() == ".c" && driver::is_c_standard(options.standard)) {	^lsp_compile_commands_test$
 header-erasure-objective-cpp-dialect	compiler/driver/src/header_erasure.cpp	{"Objective-C++", "objective-c++-header", true, frontend::Dialect::ObjectiveCpp},	{"Objective-C++", "objective-c++-header", true, frontend::Dialect::Cpp},	^e2e_erased_headers$
 objective-cpp-native-suffix	compiler/driver/src/options.cpp	&& !named_header && !forced_source	&& !named_header && (!forced_source || objective_cpp)	^unit_driver_languages_test$|^negative_objective_cpp$
 objective-cpp-header-mode	compiler/driver/src/options.cpp	input.is_header = named_header && !objective_c && !objective_cpp;	input.is_header = named_header;	^unit_driver_languages_test$|^e2e_objective_cpp$

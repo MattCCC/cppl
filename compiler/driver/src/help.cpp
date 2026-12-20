@@ -14,6 +14,9 @@ constexpr std::string_view kOverview =
 The C++L compiler: C++ with contracts, laws and proofs checked at compile time.
 It takes the arguments clang++ takes, and those below.
 
+Use -x c for native C, or select a C standard such as -std=c17 on a .c build.
+For shared header erasure, select both dialects with e.g. -std=c++20 -std=c17.
+
 Commands:
   build      Verify and compile. The default when no command is given.
   check      Verify, and write nothing.

@@ -3880,6 +3880,14 @@ a unit with C++L is refused when an argument names a response file (`@file`) or
 `CCC_OVERRIDE_OPTIONS` is set, and a unit without C++L is compiled as the driver
 compiles it.
 
+On a native C build with a C standard and implicit `.c` or `.i` inputs,
+the final invocation selects Clang's C driver mode before any explicit
+driver options. An explicit `-x` still selects the language per input.
+An unsupported input inspected for C++L constructs cannot supply a
+verification language for an interface or report. Shared header erasure
+retains the selected C standards for C and Objective-C readings and C++
+standards for C++ and Objective-C++ readings (TU-008).
+
 ---
 
 # 81. Ordinary C++ fast path

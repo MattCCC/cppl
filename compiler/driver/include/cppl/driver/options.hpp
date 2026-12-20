@@ -186,6 +186,10 @@ struct Options {
 // language mode it was verified in (SPEC.md TUBOUND-005).
 [[nodiscard]] std::string selected_standard(const std::vector<std::string>& arguments);
 
+// Clang's C dialect names, without the -std= prefix. C++ standards must
+// never select the C reading of a shared header or a native source.
+[[nodiscard]] bool is_c_standard(std::string_view standard);
+
 // The compiler and editor select the same language for an in-memory document.
 // An empty type leaves native inputs to Clang.
 [[nodiscard]] Input buffer_language(const std::string& path, const std::vector<std::string>& arguments);

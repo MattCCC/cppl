@@ -427,6 +427,7 @@ Manifest: `features/cpp-integration.yaml`
 
 | Component | Responsibility |
 | --------- | -------------- |
+| C clients | `options.cpp` classifies C standards for the driver, header erasure and compile database. `driver.cpp` keeps native C inputs outside C++L evidence. `header_erasure.cpp` reads each language with its own standard. |
 | Driver | `compiler/driver/src/target.cpp` asks Clang for the effective target and language, binds RTTI and C++ exception modes to interface identity and checks the WebAssembly data model before verification. |
 | Objective-C++ | `target.cpp` reads the Apple deployment triple from Clang's compile job. `interface_io.cpp` binds it to evidence. `driver.cpp` records the effective Objective-C++ inputs for `trust_report.cpp` and `trust_report_text.cpp`. |
 | Clang bridge | `clang/src/runtime_domain.cpp` records possible native entry points separately from outgoing calls and Objective-C messages. Clang owns linkage, layout, calling conventions and foreign declarations. |

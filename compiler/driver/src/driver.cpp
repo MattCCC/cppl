@@ -293,6 +293,17 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     return outcome;
 }
 
+bool has_implicit_c_source(const Options& options) {
+    for (std::size_t slot = 0; slot < options.positional.size(); ++slot) {
+        const auto& type = options.positional_type[slot];
+        const auto& path = options.arguments[options.positional[slot]];
+        if (type.empty() && (path.ends_with(".c") || path.ends_with(".i"))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // `-w` silences C++L's warnings as it silences Clang's (SPEC.md WORD-018). An
 // error is never silenced.
 void print_diagnostics(const diagnostics::Engine& engine, const Options& options) {
@@ -358,6 +369,28 @@ int run_driver(int argc, const char* const* argv) {
     // write nothing.
     if (const std::optional<std::string> refused = detail::restrict_to_verification(options)) {
         std::cerr << "cppl: error: " << *refused << "\n";
+        return 1;
+    }
+
+    // SPEC: FFI-001, FFI-003, TUBOUND-002. A .cpp input selected as C
+    // is read only to reject C++L constructs. It cannot confer a C++
+    // configuration on a native object. A pure link still binds imports.
+    const bool implicit_c = has_implicit_c_source(options);
+    const bool explicit_c = std::ranges::any_of(options.positional_type, [](const std::string& type) {
+        return type == "c" || type == "c-header" || type == "cpp-output";
+    });
+    const bool native_only =
+        options.inputs.empty() ? implicit_c || explicit_c : std::ranges::all_of(options.inputs, [](const Input& input) {
+            return input.language == Language::Unsupported;
+        });
+    const bool uses_verification =
+        !options.emit_interface.empty() || !options.emit_trust_report.empty() || !options.emit_evidence.empty() ||
+        !options.emit_projection.empty() || !options.import_interfaces.empty() ||
+        (options.trust_report && options.inputs.empty()) || options.command != Command::Build;
+    if (native_only && uses_verification) {
+        detail::withdraw_artifacts(options);
+        std::cerr << "cppl: error: native inputs alone cannot import C++L contracts or produce verification "
+                     "artifacts; compile a C++ or Objective-C++ unit, or link the native objects separately\n";
         return 1;
     }
 
@@ -427,8 +460,18 @@ int run_driver(int argc, const char* const* argv) {
         return detail::run_bound_link(options, library);
     }
 
+    // clang++ treats untyped .c and .i as C++. A native build may
+    // also contain a .cpp selected as C that we must first inspect.
+    // Add the mode only to the final invocation, before any explicit
+    // driver option, without moving input positions in Options.
+    const auto run_compiler = [&](std::vector<std::string> arguments) {
+        if (native_only && implicit_c && is_c_standard(options.standard)) {
+            arguments.insert(arguments.begin(), "--driver-mode=gcc");
+        }
+        return run(options.clang, arguments);
+    };
     if (options.passthrough || options.inputs.empty()) {
-        const ProcessResult result = run(options.clang, options.arguments);
+        const ProcessResult result = run_compiler(options.arguments);
         if (!result.started || result.signaled) {
             std::cerr << "cppl: error: " << result.error << "\n";
             return 1;
@@ -482,6 +525,10 @@ int run_driver(int argc, const char* const* argv) {
                 languages.insert(input.language);
             }
         }
+        if (languages.empty()) {
+            std::cerr << "cppl: error: no C++ or Objective-C++ language mode for verification\n";
+            return fail_with(1);
+        }
         if (languages.size() > 1) {
             std::cerr << "cppl: error: "
                       << (!options.import_interfaces.empty()   ? "'--cppl-import-interface'"
@@ -499,7 +546,7 @@ int run_driver(int argc, const char* const* argv) {
                                    : detail::current_configuration;
         std::expected<artifact::Configuration, std::string> current =
             configure(options.clang, options.command == Command::TrustReport ? given : base_arguments(options),
-                      languages.empty() ? Language::Cpp : *languages.begin());
+                      *languages.begin());
         if (!current) {
             std::cerr << "cppl: error: " << current.error() << "\n";
             return fail_with(1);
@@ -623,6 +670,11 @@ int run_driver(int argc, const char* const* argv) {
     if (!selected) {
         return 1;
     }
+    // Let an unsupported language diagnose any C++L constructs first.
+    if (native_only && options.trust_report) {
+        std::cerr << "cppl: error: a native input alone cannot produce a C++L trust report\n";
+        return fail_with(1);
+    }
 
     // Where the command's own link is validated, the report is printed once it
     // was, and says so.
@@ -649,7 +701,7 @@ int run_driver(int argc, const char* const* argv) {
             return fail_with(status);
         }
     } else {
-        const ProcessResult result = run(options.clang, compile_arguments(options, replacements, overlay_file));
+        const ProcessResult result = run_compiler(compile_arguments(options, replacements, overlay_file));
         // A signalled compiler is reported, not impersonated. Returning its
         // `128 + signal` as this process's own status is indistinguishable from
         // `cppl` itself crashing, so the crash report never runs and a build

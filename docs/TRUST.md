@@ -2718,6 +2718,16 @@ another independently validated proof artifact
 
 **[TCB-FFI-004]** ABI, calling convention, ownership, lifetime, thread-safety, callback and error/exception behavior required by a foreign interface are part of the correspondence/runtime trust chain.
 
+Native C compilation supplies no C++L verification interface, proof
+evidence or trust report. Erasing a header checks the declarations in
+the language modes that read it. Its use by a native caller establishes
+no precondition. In the [C interoperability tests](evidence/cpp.md#interoperability)
+the caller owns the buffer and callback context for the duration of the
+call. The callback may inspect the supplied sample only while it runs.
+These lifetime rules, the absence of exceptions across the boundary
+and the native implementations remain unchecked. A contract on a checked
+definition and an `UNVERIFIED` native entry can coexist.
+
 The Objective-C++ profile adds no axiom, kernel rule or model for
 message dispatch, ARC or native callers. Text and JSON reports derive the
 unit list from the driver's effective input languages. Even with an empty

@@ -25,6 +25,13 @@ The [Linux integration tests](docs/evidence/cpp.md#jni-node-api-and-webassembly)
 exercise JNI, Node-API v8 and freestanding WebAssembly. Trust reports list
 native entry points separately from the contracts checked on their bodies.
 
+Native C builds accept a C standard on `.c` and `.i` inputs. Shared
+header erasure accepts separate C and C++ standards. A native C input
+alone can no longer produce C++ verification metadata through a `.cpp`
+filename or silently ignore a contract import during compilation. The
+[C ABI suite](docs/evidence/cpp.md#interoperability) runs Clang and GCC
+clients against static and shared libraries on Linux x86-64.
+
 The [supported Objective-C++ profile](docs/evidence/cpp.md#interoperability)
 uses Clang 22 and GNU libobjc on Linux x86-64 in C++17, C++20 and C++23.
 Text and JSON reports identify the units and restrict checking to verified

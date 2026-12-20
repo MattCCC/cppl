@@ -396,6 +396,25 @@ unsafe dependency on both contracts. The suite rejects an unwrapped
 foreign call, a bound claimed without the branch and an unguarded index.
 The foreign implementation and the C caller remain unchecked.
 
+On Linux x86-64, [`e2e_c_interop`](../../tests/e2e/c_interop.sh) builds the
+[bridge](../../tests/fixtures/c_interop/bridge.cpp) in C++17, C++20 and
+C++23. For each build, Clang compiles a native client in C90, C99, C11,
+C17 and C23. GCC builds a second client in each mode, using C2x when
+the installed GCC lacks `-std=c23`. Each runs against a static archive
+and a shared ELF library. Checks cover struct layout and return by value,
+callbacks with context, null and nonempty buffers, unsigned limits and
+boolean results from C99 onwards. The suite compares native and driver
+objects byte for byte with the same Clang, then checks the conditional
+contract import and final link binding for a C++L consumer. A shared
+library retains a runtime loader assumption.
+
+[`negative_c_interop`](../../tests/negative/c_interop.sh) exercises a
+declaration invalid only in C23, conflicting language flags, stale
+reports and requests for C++L artifacts on native inputs. A file named
+`.cpp` explicitly selected as C cannot acquire C++ proof metadata.
+`integration_driver_inputs` checks the default `clang++` behavior in a
+mixed build. Use `-x c` or an explicit C standard for native C.
+
 The supported Objective-C++ profile uses Linux x86-64, Clang 22 and GNU
 libobjc (RFC 0032, `SPEC.md` 35.1, FFI-004 to FFI-013). It checks C++
 regions only. No claim covers Objective-C or whole-program memory safety.

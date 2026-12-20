@@ -477,7 +477,7 @@ scope in its row. [Release approval](#120-release-criteria) remains open.
 | C++ ABI preservation | `IMPLEMENTED` | Native calls, signatures and layouts after erasure | `e2e_abi_equivalence` |
 | libc++ interoperability | `IMPLEMENTED` | Matching library on both sides of the link | `e2e_native_interop` |
 | Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive | `e2e_native_interop` |
-| C interoperability | `IMPLEMENTED` | C linkage and native clients of erased headers | `e2e_erased_headers` |
+| C interoperability | `IMPLEMENTED` | C linkage, dialect selection and native clients of erased headers | `e2e_c_interop`, `negative_c_interop`, `e2e_erased_headers` |
 | Objective-C++ interoperability | `IMPLEMENTED` | [Checked C++ regions](evidence/cpp.md#interoperability) and native Objective-C with GNU libobjc | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries` |
 | JNI interoperability | `IMPLEMENTED` | Generated JNI headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
 | N-API interoperability | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments | `e2e_napi` |
@@ -829,7 +829,7 @@ checks each boundary within the scope shown here.
 
 | Boundary | Status | Tested scope | Sample checks |
 | --- | --- | --- | --- |
-| C | `IMPLEMENTED` | Native C callers, C linkage and erased headers | `e2e_native_interop`, `e2e_erased_headers` |
+| C | `IMPLEMENTED` | [C90 through C23](evidence/cpp.md#interoperability), static and shared ELF libraries, structs, buffers and callbacks | `e2e_c_interop`, `negative_c_interop`, `e2e_native_interop`, `e2e_erased_headers` |
 | Objective-C++ | `IMPLEMENTED` | Checked C++ regions, native programs and ELF libraries with GNU libobjc | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries`, `negative_objective_c_in_checked_code` |
 | Objective-C++ file selection | `IMPLEMENTED` | Clang suffixes, language flags and interface modes | `unit_driver_languages_test`, `negative_objective_cpp_interfaces` |
 | Objective-C++ region erasure | `IMPLEMENTED` | Native messages, ARC and C linkage | `e2e_objective_cpp`, `e2e_objective_cpp_arc`, `e2e_objective_cpp_c_linkage` |

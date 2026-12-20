@@ -112,13 +112,20 @@ bool dependency_option(std::string_view argument) {
            argument.starts_with("-MF") || argument.starts_with("-MT") || argument.starts_with("-MQ");
 }
 
-bool standard_option(std::string_view argument) {
-    return argument.starts_with("-std=") || argument.starts_with("--std=") || argument == "--std";
+// SPEC: TU-008. The standard for each pair of languages is independent.
+// Leave unknown values for Clang to diagnose in the required C++ reading.
+bool other_standard(const Options& options, std::size_t index, const Mode& mode) {
+    const std::string_view argument = options.arguments[index];
+    if (argument == "--std" && index + 1 < options.arguments.size())
+        return is_c_standard(options.arguments[index + 1]) == mode.cxx;
+    if (argument.starts_with("-std=") || argument.starts_with("--std="))
+        return is_c_standard(argument.substr(argument.find('=') + 1)) == mode.cxx;
+    return false;
 }
 
 // The command's options as a reading in `mode` preprocesses the header with:
 // the build's own, without its inputs, its outputs and its dependency file, and
-// for a C mode without the C++ standard it selects. Each option goes with all
+// without standards for the other language. Each option goes with all
 // of its values or none of them (SPEC.md ARITH-014).
 std::vector<std::string> reading_arguments(const Options& options, const Mode& mode) {
     std::vector<bool> input(options.arguments.size(), false);
@@ -133,7 +140,7 @@ std::vector<std::string> reading_arguments(const Options& options, const Mode& m
         const std::size_t span = option_span(options, index);
         const bool removed = input[index] || argument == "-o" || argument == "-c" || argument == "-S" ||
                              argument == "-fsyntax-only" || dependency_option(argument) ||
-                             (!mode.cxx && standard_option(argument));
+                             other_standard(options, index, mode);
         if (!removed) {
             for (std::size_t value = index; value < index + span; ++value) {
                 kept.push_back(options.arguments[value]);
