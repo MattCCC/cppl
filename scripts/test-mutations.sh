@@ -1232,6 +1232,15 @@ typed-law-branch-scope	compiler/artifact/src/evidence_definitions.cpp	witness.ta
 typed-law-branch-shape	compiler/artifact/src/evidence_definitions.cpp	n.slot || n.parts.size() != 3 || path.size() >= kDepth	n.parts.size() != 3 || path.size() >= kDepth	^unit_evidence_test$
 typed-law-branch-decision	compiler/artifact/src/evidence_definitions.cpp	!decidable(condition, context, false)	!decidable(condition, context, true)	^e2e_typed_laws$
 typed-law-branch-holds	compiler/artifact/src/evidence_schema.cpp	infer(p.parts[0], context).tag == "boolean"	!infer(p.parts[0], context).tag.empty()	^e2e_typed_laws$
+typed-law-observe-head	compiler/artifact/src/evidence_scalar.cpp	prior.function != point.function	prior.function > point.function	^e2e_typed_laws$
+typed-law-observe-coordinate	compiler/artifact/src/evidence_scalar.cpp	j < point.arguments.size()	j + 1 < point.arguments.size()	^unit_evidence_test$
+typed-law-observe-guard	compiler/artifact/src/evidence_scalar.cpp	{prior.result, point.result}	{prior.result, prior.result}	^unit_evidence_test$
+typed-law-observe-key	compiler/artifact/src/evidence_scalar.cpp	const auto key = encode_schema(n);	const auto key = n.tag;	^unit_evidence_test$
+typed-law-observe-limit	compiler/artifact/src/evidence_scalar.cpp	given.parts.size() < kSlots	given.parts.size() < kNodes	^unit_evidence_test$
+typed-law-observe-args	compiler/artifact/src/evidence_scalar.cpp	comparable &= scalar(signature.at(j));	comparable &= !signature.at(j).tag.empty();	^e2e_typed_laws$
+typed-law-observe-premise	compiler/artifact/src/evidence_scalar.cpp	for (const auto& guard : guards)	for (const auto& guard : (guards.empty() ? guards : hypotheses))	^e2e_typed_laws$
+typed-law-observe-domain	compiler/artifact/src/evidence_schema.cpp	operand.tag == "natural" && term.tag != "sub"	operand.tag == "natural" && !term.tag.empty()	^e2e_typed_laws$
+typed-law-observe-export	compiler/obligations/src/law_exchange.cpp	law.schema.empty() && result.strategy	!law.local_schema && result.strategy	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

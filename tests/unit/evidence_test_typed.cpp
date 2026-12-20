@@ -231,3 +231,40 @@ CPPL_TEST(typed_branch_witness_is_bound_only_in_its_own_arm) {
     CPPL_CHECK(!check(malformed, zero_value));
     CPPL_CHECK(!check(N{"choice", 0, {duty, read, zero_value}}, zero_value));
 }
+
+CPPL_TEST(typed_observations_reconstruct_every_scalar_coordinate_and_guard) {
+    const N z{"integer"};
+    const N fn{"fn", 0, {z, z, z}};
+    const N x{"ref", 1}, y{"ref", 2};
+    const N context{"context", 0, {fn, z, z}};
+    const N left{"call", 0, {x, x}}, right{"call", 0, {x, y}};
+    const auto observe = [&](N goal) {
+        return cppl::artifact::reduce_schema(
+            cppl::artifact::encode_schema({"numeric", 0, {context, N{"given"}, std::move(goal), N{"direct"}}}), {});
+    };
+    const auto claim = observe({"le", 0, {left, right}});
+    const N first{"ref", 0}, a{"ref", 1}, second{"ref", 2}, b{"ref", 3};
+    const N guard{"imp", 0, {N{"eq", 0, {first, second}}, N{"eq", 0, {a, b}}}};
+    const N equivalent{
+        "theorem", 0, {N{"context", 0, {z, z, z, z}}, N{"given", 0, {guard}}, N{"le", 0, {a, b}}, N{"direct"}}};
+    const auto expected =
+        cppl::artifact::reduce_schema(cppl::artifact::encode_schema({"scalar", 0, {N{"name_pairs"}, equivalent}}), {});
+    CPPL_CHECK(claim && expected && claim->goal == expected->goal);
+    CPPL_CHECK(claim->identity != expected->identity);
+    const auto symmetric = observe({"le", 0, {right, left}});
+    CPPL_CHECK(symmetric && symmetric->goal != claim->goal);
+    CPPL_CHECK(!observe({"le", 0, {left, N{"call", 0, {x, N{"nat_lit"}}}}}));
+    CPPL_CHECK(!observe({"le", 1, {left, right}}));
+    CPPL_CHECK(!observe({"le", 0, {left, N{"add", 0, {x, N{"nat_lit"}}}}}));
+    CPPL_CHECK(!observe({"le", 0, {left, N{"mul", 0, {N{"ref", 3}, x}}}}));
+    CPPL_CHECK(!observe({"le", 0, {left, N{"sub", 1, {x, y}}}}));
+    N pairs{"top"};
+    for (std::size_t i = 0; i < 12; ++i) {
+        const N point{"call", 0, {x, N{"int_lit", i}}};
+        pairs = N{"and", 0, {std::move(pairs), N{"eq", 0, {x, point}}}};
+        if (i == 10)
+            CPPL_CHECK(observe(pairs));
+    }
+    const auto limit = observe(pairs);
+    CPPL_CHECK(!limit && limit.error() == "observation pair limit");
+}

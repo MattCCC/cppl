@@ -127,6 +127,64 @@ Proof. intros G D H P s proof d h. exact (proof (s d) h). Qed.
 
 Example refused_refl : structural (@ERefl certificate) = false.
 Proof. reflexivity. Qed.
+
+(* SCHEMA-068. Take an arbitrary source valuation. Each entry is the
+   denotation of a checked scalar occurrence, including the complete
+   selected branch for a conditional. No domain enumeration is needed. *)
+Section ScalarObservations.
+  Context {G A : Type}.
+  Definition observations (terms : list (G -> A)) (g : G) :=
+    map (fun f => f g) terms.
+
+  Theorem observation_slot : forall terms i (f : G -> A) g,
+      nth_error terms i = Some f ->
+      nth_error (observations terms g) i = Some (f g).
+  Proof.
+    intros terms i f g H. unfold observations.
+    rewrite nth_error_map, H. reflexivity.
+  Qed.
+
+  Theorem observation_substitution : forall (D : Type) (s : D -> G) terms d,
+      observations terms (s d) =
+      map (fun f : G -> A => (fun x => f (s x)) d) terms.
+  Proof. reflexivity. Qed.
+
+  Definition pointwise (g : G) (xs ys : list (G -> A)) :=
+    Forall2 (fun x y => x g = y g) xs ys.
+
+  Theorem observation_tuple : forall g xs ys,
+      pointwise g xs ys <-> observations xs g = observations ys g.
+  Proof.
+    intros g xs ys. unfold pointwise, observations. split.
+    - intro E. induction E; simpl; congruence.
+    - revert ys. induction xs as [|x xs IH]; intros [|y ys] H;
+        simpl in H; try discriminate.
+      + constructor.
+      + injection H as E R. constructor; auto.
+  Qed.
+
+  Definition observation_guard (op : G -> list A -> A) g xs ys :=
+    pointwise g xs ys ->
+    op g (observations xs g) = op g (observations ys g).
+
+  Theorem observation_coverage : forall (terms : list (G -> A)) g,
+      exists values,
+        (forall i f, nth_error terms i = Some f -> nth_error values i = Some (f g)) /\
+        (forall op xs ys, observation_guard op g xs ys).
+  Proof.
+    intros terms g. exists (observations terms g). split.
+    - intros. now apply observation_slot.
+    - intros op xs ys H. rewrite (proj1 (observation_tuple g xs ys) H).
+      reflexivity.
+  Qed.
+
+  Theorem observation_replay : forall (terms : list (G -> A)) (claim : G -> Prop)
+      (target : list A -> Prop),
+      (forall values, target values) ->
+      (forall g, target (observations terms g) -> claim g) ->
+      forall g, claim g.
+  Proof. intros terms claim target verified reflect g. apply reflect, verified. Qed.
+End ScalarObservations.
 Example accepted_identity :
   structural (@EImpI certificate PFalse (@EHyp certificate 0)) = true.
 Proof. reflexivity. Qed.

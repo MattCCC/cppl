@@ -26,16 +26,17 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
         const Obligation& law = result.obligation;
         const std::optional<kernel::ProofTerm>& proof = accepted[index];
         if (law.origin != Origin::LawProposition || !result.verdict.is_proven() || !proof.has_value() ||
-            law.local_schema || result.strategy == "definitional-equality") {
+            law.local_schema || (law.schema.empty() && result.strategy == "definitional-equality")) {
             continue;
         }
         if (!law.schema.empty()) {
             // A candidate for the identical local declaration. Edges must
             // resolve against the consumer's independently checked prefix.
             // SCHEMA-012. The consumer must prove all four side conditions locally.
-            const bool candidate_ready = law.schema.starts_with("schema1 (scalar ")
-                                             ? artifact::scalar_theorem(law.schema)
-                                             : artifact::uniform_schema_proof(law.goal, *proof);
+            const bool candidate_ready =
+                law.schema.starts_with("schema1 (scalar ")
+                    ? artifact::scalar_theorem(law.schema)
+                    : law.schema.starts_with("schema1 (numeric ") || artifact::uniform_schema_proof(law.goal, *proof);
             if (result.verdict.premises().empty() && law.assumptions.empty() && candidate_ready) {
                 artifact::EvidenceDocument candidate;
                 candidate.kernel = kernel::kKernelVersion;

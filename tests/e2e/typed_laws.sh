@@ -770,3 +770,61 @@ CPP
 refuse 'expected natural' <<'CPP'
 law bad(@Type A,@Z n) proves(toInt(n)==n);
 CPP
+
+# SCHEMA-027, SCHEMA-030, SCHEMA-066 through SCHEMA-069.
+cat > observations.cpp <<'CPP'
+law grow(@Fn<@Z,@Z> f,@Z x) proves(f(x)<=f(x)+@Z(1));
+law switched(@Z x,@Fn<@Z,@Z> g) proves(g(x)<=g(x)+@Z(1)) { exact grow(g,x); }
+law coordinates(@Type T,@Fn<T,T,@N> op,T x,T y) proves(op(x,y)>=@N(0));
+law congruent(@Fn<@Z,@Z> f,@Z x) proves(f(x+@Z(0))==f(x));
+law paired(@Fn<@Z,@Z,@Z> f,@Z x,@Z y,@Z z) expects(x==y) proves(f(x,z)<=f(y,z));
+law nested(@Fn<@Z,@Z> f,@Fn<@Z,@Z> g,@Z x,@Z y) expects(x==y) proves(f(g(x))<=f(g(y)));
+law bounds(@N n,@Fin<n> i) proves(value(i)+@N(1)<=n);
+law quantified(@Fn<@N,@N> f) proves(forall (@N x) { f(x)+@N(1)>f(x) });
+law small(@Fn<@N,@N> f,@N x,@N y) expects(f(x)<=y) proves(f(x)<y+@N(1));
+law domain(@N y,@Fn<@N,@N> g,@N x) expects(g(x)<y) proves(g(x)<y+@N(1)) { exact small(g,x,y); }
+law seqRead(@Seq<@Z> s,@N i) expects(h:i<size(s)) proves(at(s,i,h)-at(s,i,h)==@Z(0));
+law lengths(@N n,@Sized<@N,n> s) proves(n<=size(s));
+CPP
+"$cppl" -std=c++20 -c observations.cpp -o observations.o --cppl-emit-interface=observations.cppli \
+    --cppl-emit-evidence=observations.ev
+"$recheck" observations.ev > observations.log
+grep -Fq '12 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 12 obligations' observations.log
+test "$(grep -c '^PROVEN obligation typed:scalar:' observations.log)" = 12
+test "$(grep -c '(numeric 0' observations.ev)" = 12
+grep -Fq '(forall_elim 0 (d' observations.ev
+grep -Fq '(forall_elim 8 (d' observations.ev
+cp observations.cpp caller.cpp
+"$cppl" -std=c++20 -c caller.cpp -o caller.o --cppl-import-interface=observations.cppli \
+    --cppl-emit-evidence=caller.ev
+"$recheck" caller.ev > caller.log
+grep -Fq '12 proven assumption-free' caller.log
+test "$(grep -c 'typed Law imported from' caller.ev)" = 12
+for edit in '6s/(add 0/(sub 0/' '11s/(call 1/(call 0/' '15s/(forall_elim 8/(forall_elim 1/' '6d'; do
+    sed "$edit" observations.ev > changed.ev
+    if cmp -s observations.ev changed.ev || "$recheck" changed.ev > changed.log 2>&1 ||
+        grep -q '^PROVEN ' changed.log; then exit 1; fi
+    grep -Eq 'identity mismatch|missing or cyclic typed Law dependency' changed.log
+done
+refuse 'kernel-rejection' <<'CPP'
+law bad(@Fn<@Z,@Z> f,@Fn<@Z,@Z> g,@Z x) proves(f(x)<=g(x));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law bad(@Fn<@Z,@Z,@Z> f,@Z x,@Z y) proves(f(x,y)<=f(x,x));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law bad(@Fn<@Z,@Z,@Z> f,@Z x,@Z y) proves(f(x,y)<=f(y,x));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law small(@Fn<@N,@N> f,@N x,@N y) expects(f(x)<=y) proves(f(x)<y+@N(1));
+law bad(@Fn<@N,@N> f,@N x,@N y) proves(f(x)<y+@N(1)) { exact small(f,x,y); }
+CPP
+refuse 'expected equal numeric operands' <<'CPP'
+law bad(@Fn<@N,@N> f,@N x) proves(f(x)-f(x)==@N(0));
+CPP
+refuse 'expected equal numeric operands' <<'CPP'
+law bad(@Type A,@Fn<A,@N> f,A x) proves(f(x)+@Z(0)==f(x));
+CPP
+refuse 'expected a scalar proposition' <<'CPP'
+law bad(@Prop P,@N n) proves((n<=n) && (P || !P));
+CPP

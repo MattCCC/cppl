@@ -108,6 +108,19 @@ They introduce no surface language rules.
   the branch as a choice. Membership can guard a branch but cannot
   enter a scalar decision. `holds(decide(P))` reduces to P only after
   checking P in the restricted decidable fragment.
+* For SCHEMA-068 a numeric sequent can instead quantify arbitrary scalar
+  observations. Check the original telescope, terms and witnesses first.
+  At a source valuation assign each slot exactly the value of its typed
+  term. Reuse an ordinal only for the identical term. Generate congruence
+  implications for scalar arguments of the same operation, from the inner
+  calls outwards. These hold by substitution at every source valuation.
+  Other values, including observations of abstract inputs, need no
+  numeric encoding of their arguments. A choice can be observed as a
+  whole, so an observation conditional on a local proof need never be
+  evaluated unconditionally. No decision for arbitrary propositions is
+  introduced. The resulting stronger core obligation may fail to prove
+  a true statement. Its proof must hold for all assignments satisfying
+  the reconstructed guards. Limit both observations and pair comparisons.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after
