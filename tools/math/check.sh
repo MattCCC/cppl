@@ -20,6 +20,10 @@ echo "Evidence directory $run"
 fail() { echo "$*" >&2; exit 1; }
 
 bash "$here/render.sh" "$here/library.ir" "$run"
+sort -cu "$here/proof-forms.txt"
+cut -f1 translated | sort > selected.ids
+comm -23 "$here/proof-forms.txt" selected.ids > unused.forms
+[[ ! -s unused.forms ]] || fail "stale proof presentation"
 awk -F '\t' '
     NR==FNR {live[$1]=1;next}
     NF!=2 || retired[$1]++ || ($1 in live) || ($2!="-" && !($2 in live)) {exit 2}
@@ -85,6 +89,15 @@ done
 echo "Replayed $count assumption-free laws twice across ${#headers[@]} headers"
 
 # Mutation controls. A missing executable or unrelated diagnostic must fail.
+printf 'Finset.test\tlaw math_Finset_test(@Set<@Z> s1, @Z item) proves ((contains(s1, item) && false));\n' > form.tsv
+printf 'Finset.test\n' > form.ids
+awk -v manifest=form.ids -f "$here/proof-form.awk" form.tsv | grep -Fq '? false : false'
+sed 's/ : false)/ : true)/' "$here/proof-form.awk" > wrong-form.awk
+if awk -v manifest=form.ids -f wrong-form.awk form.tsv 2> form.err; then fail "changed truth table"; fi
+grep -q 'truth table mismatch' form.err
+sed 's/contains(/at(/' form.tsv > partial.tsv
+if awk -v manifest=form.ids -f "$here/proof-form.awk" partial.tsv 2> partial.err; then fail "partial lookup"; fi
+grep -q 'unexpected atom' partial.err
 printf '%s\n' 'law math_false(@Z x) proves (x + 1 == x);' > "$run/false.cpp"
 if "$cppl" -fsyntax-only "$run/false.cpp" 2> "$run/false.log"; then fail "false law"; fi
 grep -q 'kernel-rejection' "$run/false.log"

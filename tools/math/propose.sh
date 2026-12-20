@@ -13,6 +13,7 @@ for source in finset bitvec list fin set; do
     decoder=$source
     if [[ $source == set ]]; then decoder=finset; fi
     awk -v rejected="$source.unsupported" -f "$here/$decoder.awk" "$source.ir" |
+        awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
         awk '{print "lean\t" $0}' >> proposals
 done
 awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
@@ -24,5 +25,6 @@ awk -v rejected=boolean.unsupported -f "$here/decode.awk" boolean.ir > boolean.t
 awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
     awk '{print "lean\t" $0}' >> proposals
 awk -v rejected=lattice.unsupported -f "$here/finset.awk" lattice.ir |
+    awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
 awk -v queue=aliases -f "$here/header.awk" proposals > candidates
