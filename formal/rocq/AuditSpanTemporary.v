@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSpanTemporary.
+Print Assumptions NativeKernelSpanTemporary.temporary_any.
+Print Assumptions NativeKernelSpanTemporary.temporary_view.
+Print Assumptions NativeKernelSpanTemporary.temporary_read.
+Print Assumptions NativeKernelSpanTemporary.temporary_throw.
+Print Assumptions NativeKernelSpanTemporary.expired_element.
+Print Assumptions NativeKernelSpanTemporary.expired_parameter.
+Print Assumptions NativeKernelSpanTemporary.borrow_xvalue.
+Print Assumptions NativeKernelSpanTemporary.borrow_keeps_element.
