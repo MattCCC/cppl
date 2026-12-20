@@ -91,13 +91,29 @@ function point(a,x){
     if(length(a)>1000)return fail("size")
     return a
 }
-function lookup(m,x){
+function lookup(m,x,   j){
+    if((j=index(m,":")))return lookup(substr(m,1,j-1),lookup(substr(m,j+1),x))
     if(length(x)>310)return fail("size")
     return "(contains(" m ", " x ") ? at(" m ", " x ") : @Z(0))"
+}
+function binaryValue(m,x,y,    a){
+    if(length(x)+length(y)>140)return fail("size")
+    a="at(" m ", " x ")"
+    return "((contains(" m ", " x ") && contains(" a ", " y ")) ? at(" a ", " y ") : @Z(0))"
 }
 function value(kind,depth,   idx,s,m){
     if(bad || depth>12)return fail("depth")
     s=t[pos++]
+    if(functions && kind=="m" && s=="a:5"){
+        need("c:Function.comp@[1%2C%201%2C%201]")
+        carrier();carrier();carrier()
+        m=value("m",depth+1)
+        return m ":" value("m",depth+1)
+    }
+    if(functions && kind=="e" && s=="a:2"){
+        m=value("b",depth+1);s=value("e",depth+1)
+        return binaryValue(m,s,value("e",depth+1))
+    }
     if(s=="a:1" && kind=="e" && functions){
         m=value("m",depth+1)
         return lookup(m,value("e",depth+1))
@@ -121,10 +137,40 @@ function evidence(expected,   s,idx){
     idx=bound-substr(s,3)
     if(idx<1 || idx>bound || role[idx]!="P" || premise[idx]!=expected)return fail("proof")
 }
-function setexpr(d,  a,b,s,f,x,name,guard,start) {
+function setexpr(d,  a,b,s,f,x,name,guard,start,y) {
     if(bad || d>22) return fail("depth")
     if(t[pos]~/^v:/) return "contains(" value("s") ", X)"
     s=t[pos++]; f=t[pos++]
+    if(functions && s=="a:1" && f~/^v:/){
+        pos--;name=value("r");x=value("e")
+        if(length(x)>260)return fail("size")
+        return "(contains(" name ", " x ") && contains(at(" name ", " x "), X))"
+    }
+    if(functions && s=="a:3" && f=="c:Set.range@[0%2C%201]"){
+        carrier();carrier();name=value("m")
+        x="pre" ++fresh
+        return "(exists (@Z " x ") { " bin(lookup(name,x),"==","X") " })"
+    }
+    if(functions && s=="a:6" && f=="c:Set.image2@[0%2C%200%2C%200]"){
+        carrier();carrier();carrier();name=value("b")
+        a=setexpr(d+1);b=setexpr(d+1)
+        x="pre" ++fresh;y="pre" ++fresh
+        guard=bin(point(a,x),"&&",point(b,y))
+        a=bin(guard,"&&",bin(binaryValue(name,x,y),"==","X"))
+        return "(exists (@Z " x ") { (exists (@Z " y ") { " a " }) })"
+    }
+    if(functions && s=="a:3" && (f=="c:Set.iUnion@[0%2C%201]" || f=="c:Set.iInter@[0%2C%201]")){
+        carrier();carrier()
+        x="e" (bound+1)
+        if(t[pos]~/^l:/){
+            pos++;carrier();role[++bound]="e"
+            a=setexpr(d+1);bound--
+        }else{
+            name=value("r")
+            a="(contains(" name ", " x ") && contains(at(" name ", " x "), X))"
+        }
+        return "(" (f=="c:Set.iUnion@[0%2C%201]"?"exists":"forall") " (@Z " x ") { " a " })"
+    }
     if(functions && s=="a:4" && (f=="c:Set.preimage" two || f=="c:Set.image" two)){
         carrier();carrier();name=value("m");a=setexpr(d+1)
         if(f=="c:Set.preimage" two)return point(a,lookup(name,"X"))
@@ -210,9 +256,10 @@ function setOrder(){
     projection("DistribLattice.toLattice")
     inst("DistribLattice",0)
 }
-function completeOrder(){
-    projection("CompletePartialOrder.toPartialOrder")
-    projection("CompleteLattice.toCompletePartialOrder")
+function completeOrder(    order){
+    order=t[pos+1]=="c:CompleteSemilatticeInf.toPartialOrder" lo?"CompleteSemilatticeInf":"CompletePartialOrder"
+    projection(order ".toPartialOrder")
+    projection("CompleteLattice.to" order)
     projection("CompleteBooleanAlgebra.toCompleteLattice")
     projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
     inst("CompleteAtomicBooleanAlgebra",0)
@@ -224,12 +271,7 @@ function disjointOrder(){
         inst("OrderBot",0)
     }else if(lattice){
         completeOrder()
-        projection("HeytingAlgebra.toOrderBot")
-        projection("Order.Frame.toHeytingAlgebra")
-        projection("CompleteDistribLattice.toFrame")
-        projection("CompleteBooleanAlgebra.toCompleteDistribLattice")
-        projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
-        inst("CompleteAtomicBooleanAlgebra",0)
+        completeBot()
     }else{
         setOrder()
         need("a:3");need("c:BoundedOrder.toOrderBot" lo);settype()
@@ -238,6 +280,14 @@ function disjointOrder(){
         setOrder()
         inst("BoundedOrder",0)
     }
+}
+function completeBot(){
+    projection("HeytingAlgebra.toOrderBot")
+    projection("Order.Frame.toHeytingAlgebra")
+    projection("CompleteDistribLattice.toFrame")
+    projection("CompleteBooleanAlgebra.toCompleteDistribLattice")
+    projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
+    inst("CompleteAtomicBooleanAlgebra",0)
 }
 function every(a){return "(forall (@Z k) { " point(a,"k") " })"}
 function pointwise(a,top){
@@ -321,6 +371,38 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
         if(f=="c:Iff") return iff(a,b)
         return bin(a,(f=="c:And"?"&&":"||"),b)
     }
+    if(lattice && s=="a:3" && (f=="c:IsMin" lo || f=="c:IsMax" lo)){
+        late=1
+        settype();inst("LE",0)
+        a=setexpr(d+1)
+        return pointwise(f=="c:IsMin" lo?"(!" a ")":a,top)
+    }
+    if(family=="Set" && s=="a:4" && (f=="c:IsAtom" lo || f=="c:IsCoatom" lo)){
+        settype();projection("PartialOrder.toPreorder");completeOrder()
+        if(f=="c:IsAtom" lo)completeBot()
+        else inst("OrderTop",0)
+        a=setexpr(d+1)
+        return "(exists (@Z pivot) { " every(iff(a,(f=="c:IsAtom" lo?"(X == pivot)":"(X != pivot)"))) " })"
+    }
+    if(family=="Set" && s=="a:4" && (f=="c:CovBy" lo || f=="c:WCovBy" lo)){
+        settype()
+        if(f=="c:CovBy" lo)projection("Preorder.toLT")
+        projection("PartialOrder.toPreorder")
+        if(lattice)completeOrder()
+        else{
+            projection("SemilatticeInf.toPartialOrder")
+            projection("Lattice.toSemilatticeInf")
+            projection("GeneralizedCoheytingAlgebra.toLattice")
+            projection("CoheytingAlgebra.toGeneralizedCoheytingAlgebra")
+            projection("BiheytingAlgebra.toCoheytingAlgebra")
+            projection("BooleanAlgebra.toBiheytingAlgebra")
+            inst("BooleanAlgebra",0)
+        }
+        a=setexpr(d+1);b=setexpr(d+1)
+        x=every(iff(bin("(X == pivot)","||",a),b))
+        x="(exists (@Z pivot) { " bin("(!" point(a,"pivot") ")","&&",x) " })"
+        return f=="c:CovBy" lo?x:bin(every(iff(a,b)),"||",x)
+    }
     if(lattice && s=="a:5" && f=="c:Codisjoint" lo){
         settype();completeOrder();inst("OrderTop",0)
         a=setexpr(d+1);b=setexpr(d+1);a=bin(a,"||",b)
@@ -386,6 +468,35 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
     }
     return fail("proposition")
 }
+function setLevels(first,   levels,name,x,i,j,n,k,p,level,tail,result){
+    levels[first]=0
+    while(t[pos]~/^[phs]:/ && t[pos+1]~/^u:[a-zA-Z_][a-zA-Z0-9_]*(\+1)?$/){
+        name=substr(t[pos+1],3)
+        level=sub(/\+1$/,"",name)?0:1
+        if(name in levels && levels[name]!=level)return 0
+        levels[name]=level
+        pos+=2;role[++bound]="T"
+    }
+    for(i=pos;i<=total;i++){
+        if(t[i]!~/^c:/ || !(j=index(t[i],"@[")))continue
+        if(substr(t[i],length(t[i]))!="]")return 0
+        tail=substr(t[i],j+2,length(t[i])-j-2)
+        n=split(tail,p,/%2C%20/);result=""
+        for(k=1;k<=n;k++){
+            name=p[k];x=sub(/\+1$/,"",name)
+            if(name in levels)level=levels[name]+x
+            else if(name~/^[01]$/)level=name+x
+            else break
+            result=result (k==1?"":"%2C%20") level
+        }
+        if(k>n)t[i]=substr(t[i],1,j-1) "@[" result "]"
+    }
+    return 1
+}
+# Slot offsets are measured before entering the two arrow binders.
+function arrowSlot(tok,shift){
+    return tok~/^v:[1-9][0-9]*$/ && substr(tok,3)>=shift && typeSlot("v:" (substr(tok,3)-shift))
+}
 function decode(  u,kind,hyp,goal,a,v,i,j,level,head){
     if(length($5)>32768)return fail("size")
     total=split($5,t," ")
@@ -400,19 +511,11 @@ function decode(  u,kind,hyp,goal,a,v,i,j,level,head){
     lo="@[" u "]";hi="@[" u "+1]";two="@[" u "%2C%20" u "]"
     pos=3;bound=1;role[1]="T";dec=0;hyp="";args=""
     if(lattice){hi="@[1]";pos=1;bound=0}
-    # Both type parameters are instantiated at Z. Keep their distinct
-    # de Bruijn slots. Normalize only the two declared universe names.
-    if(functions && t[3]~/^[phs]:/ && t[4]~/^u:[a-zA-Z0-9_]+\+1$/){
-        v=substr(t[4],3,length(t[4])-4)
-        pos=5;bound=2;role[2]="T"
-        for(i=pos;i<=total;i++){
-            if(t[i]!~/^c:/ || !(j=index(t[i],"@[")))continue
-            head=substr(t[i],1,j-1);level=substr(t[i],j)
-            if(level=="@[" v "]")t[i]=head lo
-            if(level=="@[" v "+1]")t[i]=head hi
-            if(level=="@[" v "%2C%20" v "]" || level=="@[" u "%2C%20" v "]" ||
-               level=="@[" v "%2C%20" u "]")t[i]=head two
-        }
+    # Specialize Type u and Sort v binders at Int. The corresponding
+    # universe levels must be 0 and 1, respectively. Keep the term slots.
+    if(functions){
+        if(!setLevels(u))return fail("universe")
+        lo="@[0]";hi="@[1]";two="@[0%2C%200]"
     }
     while(!bad && t[pos]~/^[phsj]:/){
         kind=t[pos++]
@@ -424,7 +527,15 @@ function decode(  u,kind,hyp,goal,a,v,i,j,level,head){
         # Both sorts are closed after specializing the carrier. Moving
         # them before expects does not change the original binder levels.
         if(functions && t[pos]~/^p:/ && typeSlot(t[pos+1]) &&
-           (t[pos+2]=="u:0" || (t[pos+2]~/^v:[1-9][0-9]*$/ && typeSlot("v:" (substr(t[pos+2],3)-1))))){
+           t[pos+2]=="a:1" && t[pos+3]=="c:Set" lo && arrowSlot(t[pos+4],1)){
+            pos+=5;role[++bound]="r"
+            args=args (args?", ":"") "@Map<@Z,@Set<@Z>> r" bound
+        }else if(functions && t[pos]~/^p:/ && typeSlot(t[pos+1]) &&
+                 t[pos+2]~/^p:/ && arrowSlot(t[pos+3],1) && arrowSlot(t[pos+4],2)){
+            pos+=5;role[++bound]="b"
+            args=args (args?", ":"") "@Map<@Z,@Map<@Z,@Z>> b" bound
+        }else if(functions && t[pos]~/^p:/ && typeSlot(t[pos+1]) &&
+           (t[pos+2]=="u:0" || arrowSlot(t[pos+2],1))){
             pos++;carrier();role[++bound]="P"
             if(t[pos]=="u:0"){pos++;role[bound]="q"}
             else{carrier();role[bound]="m"}
@@ -451,11 +562,14 @@ function decode(  u,kind,hyp,goal,a,v,i,j,level,head){
         next
     }
     if($2!="lean" || $3!~/^(Finset|Set|GenericSet)\.[A-Za-z0-9_]+$/ || NF!=7 || $1!="D1") exit 2
-    split($3,path,".");family=path[1];id=path[2];bad=""
+    split($3,path,".");family=path[1];id=path[2];bad="";late=0
     lattice=family=="GenericSet"
     if(lattice)family="Set"
     line=decode()
     if(length(line)>2000)bad="size"
     if(bad) print $3,bad > rejected
-    else print $3 "\t" line
+    else {
+        if(late && postpone!="")print $3 > postpone
+        print $3 "\t" line
+    }
 }

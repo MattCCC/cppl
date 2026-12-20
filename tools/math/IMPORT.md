@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 581 Stdlib records,
-51 MathComp records, 611 Lean Init records, 8 Lean Std records, 8 Batteries records and 1570 Mathlib module records.
+51 MathComp records, 611 Lean Init records, 8 Lean Std records, 8 Batteries records and 1607 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -452,7 +452,7 @@ Symmetric difference uses unequal membership bits and Boolean equivalence
 uses equal bits. Lean checks the corresponding set and Boolean operations
 in Specialize.lean.
 
-The Set decoder can specialize two polymorphic carriers to mathematical
+The Set decoder can specialize several polymorphic carriers to mathematical
 integers. A predicate parameter denotes membership in a finite set.
 A function parameter denotes a map extended with zero at absent keys.
 Lookup is guarded by membership. This covers those specific functions,
@@ -461,7 +461,21 @@ An image uses an existential preimage witness and a preimage tests
 membership after applying the function. MapsTo, EqOn, InjOn, SurjOn,
 BijOn and the inverse conditions retain their quantified domains.
 Run `lake env lean ../../tools/math/SetBridges.lean` inside the pinned
-Mathlib checkout to check the predicate equations.
+Mathlib checkout to check the predicate equations. The index of a family
+may be a Sort parameter. Specializing it at Int requires universe level 1,
+while a Type parameter requires level 0. Incompatible requirements on
+the same level are rejected. Indexed unions and intersections quantify
+over all integer indices. Finite maps of sets supply the empty set at
+absent indices. A binary function uses a nested map with a zero default
+at either missing key. Both lookups require membership guards.
+Range and binary image membership retain the existential witnesses.
+
+Run `lake env lean ../../tools/math/OrderBridges.lean` for the order
+interpretations. Strict covers mean one successor step for natural
+numbers and integers, and insertion of a fresh element for sets. Weak
+covers also permit equality. The set predicates for atoms and coatoms
+use singletons and their complements. These identities describe the
+full powerset even though a C++L set parameter itself is finite.
 
 The native sequence adapter reads Stdlib.Lists.List and mathcomp.boot.seq
 products directly. It specializes one element type to Z, rechecks that
@@ -508,13 +522,16 @@ A C++L proof alone does not establish cross-language equivalence.
 
 ## Corpus and verification results
 
+The [native audit](NATIVE.md) covers every original declaration below.
+The final row reports independent C++L proof replay for translated candidates.
+
 | Pinned import run | Count |
 | --- | ---: |
 | Upstream declarations indexed | 296,619 |
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 6,862 of 9,898 |
+| Candidate translations that passed independent kernel replay | 6,969 of 10,153 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -534,7 +551,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 6,862 entries in `review` and 3,036 in `rejected`. They include
+yielded 6,969 entries in `review` and 3,184 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

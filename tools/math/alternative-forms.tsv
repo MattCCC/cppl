@@ -71,7 +71,11 @@ List.rocq_std_in_app_or	dual
 List.take_subset_take_left	quantified
 Set.diff_subset_comm	quantified
 Set.diff_subset_iff	quantified
+Set.eqOn_singleton	quantified
 Set.inter_ssubset_left_iff	quantified
+Set.mapsTo_inter	quantified
+Set.mapsTo_singleton	dual
+Set.mapsTo_union	quantified
 Set.pair_subset_iff	quantified
 Set.qualified_Nontrivial_2eexists_5fne	quantified
 Set.ssubset_union_left_iff	quantified

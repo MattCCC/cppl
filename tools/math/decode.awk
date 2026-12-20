@@ -305,8 +305,27 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     f=tokens[cursor++]
     if(lean && f~/^c:(IsAddUnit|Irreducible|Prime|IsCoprime|IsRelPrime|Associated)@\[0\]$/)
         return scalarPredicate(f,arity,depth)
+    if(lean && arity==4 && (f=="c:CovBy@[0]" || f=="c:WCovBy@[0]")){
+        predicateView=1
+        take(domain)
+        if(f=="c:CovBy@[0]")take(boolean?"c:Bool.instLT":(z?"c:Int.instLTInt":"c:instLTNat"))
+        else if(!boolean && !z)take("c:Nat.instPreorder")
+        else{
+            take("a:2");take("c:PartialOrder.toPreorder@[0]");take(domain)
+            if(boolean)take("c:Bool.instPartialOrder")
+            else{
+                take("a:2");take("c:SemilatticeInf.toPartialOrder@[0]");take(domain)
+                take("a:2");take("c:Lattice.toSemilatticeInf@[0]");take(domain);take("c:instLatticeInt")
+            }
+        }
+        l=expr(depth+1);r=expr(depth+1)
+        if(boolean)return "(" (f=="c:CovBy@[0]"?"lt":"le") " " l " " r ")"
+        op="(@eq " type " (" (z?"Z.succ":"S") " " l ") " r ")"
+        if(f=="c:CovBy@[0]")return op
+        return "(or (@eq " type " " l " " r ") " op ")"
+    }
     # GCD and LCM are eliminated only at an equality with a natural
-    # natural expression on the other side. Neither becomes an oracle.
+    # expression on the other side. Neither becomes an oracle.
     if(lean && f=="c:Eq@[1]" && arity==3 && tokens[cursor]=="c:Nat" &&
        tokens[cursor+1]=="a:2" && tokens[cursor+2]~/^c:Nat\.(gcd|lcm)$/){
         op=tokens[cursor+2]=="c:Nat.gcd"?"gcdEq":"lcmEq"
