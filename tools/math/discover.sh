@@ -32,7 +32,14 @@ awk -F '\t' '
             print $0 > "lean.ir"
             next
         }
-        if ($2=="lean" && index($3,".")==0) modules[$3]=$4
+        if (FILENAME==ARGV[6]) {
+            origin=$3
+            if ($2!="lean" || !sub(/^IntervalInt\./,"Set.",origin) ||
+                origin!=$7 || modules[origin]!=$4) exit 6
+            print $0 > "interval.ir"
+            next
+        }
+        if ($2=="lean" && (index($3,".")==0 || $3~/^Set\./)) modules[$3]=$4
         declarations++
         if (source=="lean" && index($4,"Mathlib.")==1) mathlib++
         if ($6!="-") types+=split($6,refs,",")
@@ -55,7 +62,7 @@ awk -F '\t' '
         print "mathlib",mathlib > "counts"
         print "type_references",types > "counts"
         print "body_references",bodies > "counts"
-    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir"
+    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir" "$src/math-interval.ir"
 sort matched | cmp - "$here/library.ir"
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
 bash "$here/propose.sh"

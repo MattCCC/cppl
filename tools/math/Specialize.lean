@@ -53,22 +53,30 @@ run_meta do
   let some path ← IO.getEnv "CPPL_OUTPUT" | throwError "output"
   let out ← IO.FS.Handle.mk path .write
   let env ← getEnv
+  let intervals := (← IO.getEnv "CPPL_INTERVALS") == some "1"
   let mut names : Array Name := #[]
   for (n, ci) in env.constants do
-    if n.isInternalOrNum || !n.getPrefix.isAnonymous then continue
+    if n.isInternalOrNum then continue
+    if intervals then
+      if n.getPrefix != ``Set then continue
+    else if !n.getPrefix.isAnonymous then continue
     let .thmInfo info := ci | continue
     if !info.type.isForall || !info.type.bindingDomain!.isSort then continue
+    if intervals && !info.type.getUsedConstants.any (fun key =>
+        #[``Set.Icc, ``Set.Ico, ``Set.Ioc, ``Set.Ioo, ``Set.Ici, ``Set.Iic, ``Set.Iio, ``Set.Ioi].contains key) then
+      continue
     names := names.push n
   for n in names.qsort Name.lt do
     let some (.thmInfo info) := env.find? n | throwError "missing"
     let some idx := env.getModuleIdxFor? n | continue
     let src := env.header.moduleNames[idx.toNat]!
-    for carrier in [``Int, ``Nat] do
+    for carrier in (if intervals then [``Int] else [``Int, ``Nat]) do
       let value ← withoutModifyingState do
         try return some (← instantiate info carrier)
         catch _ => return none
       let some result := value | continue
-      let id := "Generic" ++ carrier.toString ++ "." ++ n.toString
+      let id := if intervals then "IntervalInt." ++ n.getString!
+        else "Generic" ++ carrier.toString ++ "." ++ n.toString
       out.putStrLn (String.intercalate "\t" ["D1", "lean", id, atom src.toString,
         encode result, deps result, atom n.toString])
   out.flush

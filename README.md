@@ -12,10 +12,9 @@ The runtime language remains C++.
 
 ## How it works
 
-<p align="center">
-  <strong>Make C++ provable without making it stop being C++.</strong><br>
-  State what must be true. Prove it. Erase the proof layer. Ship ordinary native C++.
-</p>
+> **Make C++ provable without making it stop being C++.**
+
+State what must be true. Prove it. Erase the proof layer. Ship ordinary native C++.
 
 <strong>C++ ⊂ C++L</strong><br>
 <strong>C++L = C++ + formal specification + proof</strong><br>
@@ -23,7 +22,23 @@ The runtime language remains C++.
 
 C++L adds a formal compile-time language for stating properties of C++ programs and checking them against a supported subset of C++ semantics. A program can say not only **what to execute**, but also **what must be true**, **why it is true**, **which assumptions it depends on**, and **where guarantees stop**.
 
-The runtime language remains C++, with native interoperability across existing C++ code and libraries. C++L preserves the C++ object model, ABI, templates, overload resolution, machine arithmetic, and native toolchain. Proof-only information is erased before ordinary C++ compilation.
+The runtime language remains C++. C++L preserves the C++ object model, ABI, templates, overload resolution, machine arithmetic, and native toolchain. Proof-only information is erased before ordinary C++ compilation.
+
+## Language interoperability
+
+C++L connects verified C++ code to the languages and platforms used to build real software. Interoperability uses native interfaces and keeps each foreign-language boundary explicit.
+
+| Language or platform | Interoperability path | Status |
+| --- | --- | --- |
+| C++ | Native C++ code, libraries, and ABI | Implemented |
+| C | C interfaces and ABI | Implemented |
+| Objective-C++ | Native C++ and Objective-C bridge | Prototype |
+| Swift | C and Objective-C++ bridges | In progress |
+| Rust | C ABI and standalone verification clients | Implemented |
+| TypeScript | Standalone C ABI and JSON-RPC clients; web integration planned | Client implemented; web planned |
+| Node.js | Native Node-API interface | Planned |
+| Java | JNI | Specified |
+| WebAssembly | Target for browser and server-side JavaScript | Planned |
 
 ## Mathematical assurance. Native performance.
 
@@ -52,7 +67,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-C++L ships with [**1,242 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
+C++L ships with [**1,402 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
 
 [296,619 upstream declarations indexed →](tools/math/IMPORT.md#corpus-and-verification-results)
 
