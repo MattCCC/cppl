@@ -47,6 +47,14 @@ law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_deq_udiv_uof_usubst(@N l, @N 
     expects ((l == ((x2 == 0) ? @N(0) : (x1 / x2))) && (x1 == n) && (x2 == d))
     proves ((l == ((d == 0) ? @N(0) : (n / d))));
 
+law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_dle_ueq_ucancel_ule(@N x0, @N x1, @N x2, @N x3, @N x4)
+    expects ((x0 == (x4 * x2)) && (x1 == (x4 * x3)) && (0 < x4))
+    proves ((((!(x0 <= x1)) || (x2 <= x3)) ? ((!(x2 <= x3)) || (x0 <= x1)) : false));
+
+law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_dlt_ueq_ucancel_ult(@N x0, @N x1, @N x2, @N x3, @N x4)
+    expects ((x0 == (x4 * x2)) && (x1 == (x4 * x3)) && (0 < x4))
+    proves ((((!(x0 < x1)) || (x2 < x3)) ? ((!(x2 < x3)) || (x0 < x1)) : false));
+
 law math_GenericNat_inf_eq_and_sup_eq_iff(@N a, @N b, @N c)
     proves (((((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)) -> ((a == c) && (b == c))) && (((a == c) && (b == c)) -> ((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)))));
 
@@ -149,6 +157,9 @@ law math_GenericNat_ne_zero_of_dvd_ne_zero(@N p, @N q)
 
 law math_GenericNat_one_le_mul_self_iff(@N a)
     proves ((((1 <= (a * a)) ? (1 <= a) : true) && ((1 <= a) ? (1 <= (a * a)) : true)));
+
+law math_GenericNat_sq_nonpos_iff(@N r)
+    proves ((((!((r * r) <= 0)) || (r == 0)) ? ((!(r == 0)) || ((r * r) <= 0)) : false));
 
 law math_GenericNat_sup_eq_iff_inf_eq(@N a, @N b)
     proves ((((((a >= b) ? a : b) == b) -> (((a <= b) ? a : b) == a)) && ((((a <= b) ? a : b) == a) -> (((a >= b) ? a : b) == b))));

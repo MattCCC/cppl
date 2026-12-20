@@ -40,10 +40,10 @@ decode	type-or-instance	6731
 decode	variable	181
 decode	word-operation	71
 deferred	namespace	260991
-proof	kernel-rejection	2318
+proof	kernel-rejection	2288
 published	duplicate	27
-published	replayed	2413
-review	replayed	3261
+published	replayed	2451
+review	replayed	3253
 translate	balanced-size	25
 translate	comparison	6
 translate	exponent	393

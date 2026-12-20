@@ -216,6 +216,10 @@ law math_Nat_div_mod(@N x, @N y)
 law math_Nat_div_mul_le_self(@N m, @N n)
     proves (((((n == 0) ? @N(0) : (m / n)) * n) <= m));
 
+law math_Nat_div_ne_zero_iff_of_dvd(@N b, @N a)
+    expects (((b == 0) ? (a == 0) : ((a % b) == 0)))
+    proves ((((!(!(((b == 0) ? @N(0) : (a / b)) == 0))) || ((!(a == 0)) ? (!(b == 0)) : false)) ? ((!((!(a == 0)) ? (!(b == 0)) : false)) || (!(((b == 0) ? @N(0) : (a / b)) == 0))) : false));
+
 law math_Nat_div_rec_fuel_lemma(@N x, @N y, @N x2)
     expects ((0 < y) && (y <= x) && (x < (x2 + 1)))
     proves ((((x < y) ? @N(0) : (x - y)) < x2));
