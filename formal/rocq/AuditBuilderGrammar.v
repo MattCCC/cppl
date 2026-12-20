@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBuilderGrammar.
+Print Assumptions NativeKernelBuilderGrammar.scan_args_exact.
+Print Assumptions NativeKernelBuilderGrammar.checked_children.
+Print Assumptions NativeKernelBuilderGrammar.scan_call_sound.
+Print Assumptions NativeKernelBuilderGrammar.scan_list_sound.
