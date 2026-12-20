@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPremiseArguments.
+Print Assumptions NativeKernelPremiseArguments.stable_named.
+Print Assumptions NativeKernelPremiseArguments.stable_check_cell.
+Print Assumptions NativeKernelPremiseArguments.check_arguments.
