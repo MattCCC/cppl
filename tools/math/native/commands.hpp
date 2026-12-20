@@ -2,6 +2,7 @@
 #include "io.hpp"
 
 namespace math {
+void proof_ledger(const Strings& args);
 void retry_history(const Strings& args);
 void retry_index(const Strings& args);
 void retry_report(const Strings& args);
