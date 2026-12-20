@@ -64,6 +64,9 @@ Print Assumptions TypedLawReplay.mixed_observation_replay.
 Print Assumptions TypedLawReplay.observed_model.
 Print Assumptions TypedLawReplay.path_sound.
 Print Assumptions TypedLawReplay.membership_transfer.
+Print Assumptions TypedLawReplay.collection_set.
+Print Assumptions TypedLawReplay.collection_map.
+Print Assumptions TypedLawReplay.collection_sequence.
 Print Assumptions TypedLawReplay.read_transfer.
 Print Assumptions TypedLawReplay.size_transfer.
 Print Assumptions TypedLawReplay.predicate_transport.

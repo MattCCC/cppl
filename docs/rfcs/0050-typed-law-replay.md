@@ -174,6 +174,20 @@ They introduce no surface language rules.
   Build paths from conjunctions of available hypotheses. Never apply
   the converse in a premise, infer a key from an element or compare
   complete collections by the observations in a statement.
+* For example, on 98367fc8 a universal equivalence of membership in
+  two sets did not prove their equality. Under SCHEMA-029, SCHEMA-060
+  and CXXTYPE-016 reduce positive equality of two collection parameters
+  to the original universal premises. For sets require both inclusions.
+  For maps also require equality of the guarded reads for every key.
+  For sequences require the same length and equality of guarded reads
+  for every natural index. An identical sized domain gives that length.
+  Compare the bound slot after weakening and substitution. At a present
+  key or in-range index both guards hold, so the two selected arms give
+  exactly the required equality. The fallback arms need only type check.
+  Use the entire quantified proposition in the kernel proof even when
+  several conjuncts inside it contribute. Inspect only unconditional
+  conjuncts within the existing relation search budget. A missing fact
+  leaves the original equality opaque. No new kernel rule is needed.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

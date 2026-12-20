@@ -23,12 +23,15 @@ class Relations {
     std::map<std::string, std::vector<Step>> edges_;
     std::vector<const SchemaNode*> memberships_;
     std::vector<const SchemaNode*> predicates_;
+    std::vector<const SchemaNode*> universals_;
     std::size_t fuel_{kNodes * 16};
     void charge();
 
   public:
     void collect(const SchemaNode& premise);
     std::optional<SchemaNode> path(const SchemaNode& from, const SchemaNode& to);
+    std::optional<SchemaNode> extensional(const SchemaNode& a, const SchemaNode& b,
+                                          const std::vector<SchemaNode>& context);
     std::optional<SchemaNode> membership(const SchemaNode& target);
     std::optional<SchemaNode> predicate(const SchemaNode& target);
 };
