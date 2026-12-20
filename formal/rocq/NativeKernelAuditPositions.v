@@ -22,7 +22,7 @@ Local Open Scope nat_scope.
 
 
 (* This direction works even when an address-only release would
-   admit several live blocks. It starts with a checked ticket trace. *)
+   allow several live blocks. It starts with a checked ticket trace. *)
 Theorem audited_position : forall events last, audit_events events = Some last ->
   forall i id b, nth_error events i = Some (GrantBlock id b) ->
   grant_origin (erase_tickets events) i = Some (id,b).

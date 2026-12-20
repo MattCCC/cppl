@@ -46,7 +46,7 @@ Proof.
     rewrite Size in Count |- *; vm_compute in Count; cbn [fact]; f_equal; lia.
 Qed.
 
-Section Admitted.
+Section FieldSite.
 Variable i : positive.
 Variable es : list expr.
 Variable env : environment.
@@ -126,4 +126,4 @@ Proof.
   destruct Hit as [[pick Eq] Delay]. exists pick. now rewrite Eq.
 Qed.
 
-End Admitted.
+End FieldSite.
