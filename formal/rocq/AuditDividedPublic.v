@@ -1,0 +1,6 @@
+From CppL Require NativeKernelDividedPublic.
+Print Assumptions NativeKernelDividedPublic.divided_public.
+Print Assumptions NativeKernelDividedPublic.divided_total.
+Print Assumptions NativeKernelDividedPublic.divided_publication.
+Print Assumptions NativeKernelDividedPublic.divided_vs_single.
+Print Assumptions NativeKernelDividedPublic.divided_uniform.
