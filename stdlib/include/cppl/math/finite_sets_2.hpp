@@ -336,6 +336,10 @@ law math_GenericSet_lt_top_of_lt(@Set<@Z> s1, @Set<@Z> s2)
     expects (((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (!(forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }))))
     proves (((!(exists (@Z k) { (!((!contains(s1, k)) || true)) })) && (!(!(exists (@Z k) { (!((!true) || contains(s1, k))) })))));
 
+law math_GenericSet_ne_top_of_lt(@Set<@Z> s1, @Set<@Z> s2)
+    expects (((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (!(forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }))))
+    proves ((!(forall (@Z k) { (((!contains(s1, k)) ? true : true) ? ((!true) ? true : contains(s1, k)) : false) })));
+
 law math_GenericSet_sdiff_eq_sdiff_iff(@Set<@Z> s1, @Set<@Z> s2)
     proves ((((!(exists (@Z k) { (!(((contains(s1, k) && (!contains(s2, k))) -> (contains(s2, k) && (!contains(s1, k)))) && ((contains(s2, k) && (!contains(s1, k))) -> (contains(s1, k) && (!contains(s2, k)))))) })) -> (!(exists (@Z k) { (!(((!contains(s1, k)) || contains(s2, k)) && ((!contains(s2, k)) || contains(s1, k)))) }))) && ((!(exists (@Z k) { (!(((!contains(s1, k)) || contains(s2, k)) && ((!contains(s2, k)) || contains(s1, k)))) })) -> (!(exists (@Z k) { (!(((contains(s1, k) && (!contains(s2, k))) -> (contains(s2, k) && (!contains(s1, k)))) && ((contains(s2, k) && (!contains(s1, k))) -> (contains(s1, k) && (!contains(s2, k)))))) })))));
 

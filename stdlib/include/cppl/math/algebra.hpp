@@ -828,6 +828,9 @@ law math_GenericInt_unfold_Mathlib_dTactic_dRing_dsmul_ueq_ucast(@Z x0, @Z b, @Z
     expects ((@Z(a) == x0) && ((x0 * b) == c))
     proves (((@Z(a) * b) == c));
 
+law math_GenericInt_unfold_Order_dcovBy_uadd_uone(@Z x)
+    proves ((!((!(x < (x + 1))) || (!(forall (@Z witness1) { (!((!(!(x < witness1))) && (!(!(witness1 < (x + 1)))))) })))));
+
 law math_GenericInt_unfold_Order_dsub_uone_uwcovBy(@Z x)
     proves ((!((!((x - 1) <= x)) || (!(forall (@Z witness1) { (!((!(!((x - 1) < witness1))) && (!(!(witness1 < x))))) })))));
 
@@ -945,6 +948,9 @@ law math_GenericInt_unfold_smul_uadd_uone_usub_usmul(@Z r, @Z m)
 
 law math_GenericInt_unfold_wcovBy_uiff_ucovBy_uor_ueq(@Z a, @Z b)
     proves ((!((!(!((!((!(a <= b)) || (!(forall (@Z witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))) && (!(!((!(!((!(a < b)) || (!(forall (@Z witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(a == b)))))))) || (!(!((!((!(!((!(a < b)) || (!(forall (@Z witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(a == b)))) && (!(!((!(a <= b)) || (!(forall (@Z witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))))))))));
+
+law math_GenericInt_unfold_wcovBy_uiff_ucovBy_uor_ule_uand_ule(@Z a, @Z b)
+    proves ((!((!(!((!((!(a <= b)) || (!(forall (@Z witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))) && (!(!((!(!((!(a < b)) || (!(forall (@Z witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(!((!(a <= b)) || (!(b <= a))))))))))) || (!(!((!((!(!((!(a < b)) || (!(forall (@Z witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(!((!(a <= b)) || (!(b <= a))))))) && (!(!((!(a <= b)) || (!(forall (@Z witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))))))))));
 
 law math_GenericInt_unfold_wcovBy_uiff_ule_uand_ueq_uor_ueq(@Z a, @Z b)
     proves (((((a <= b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) -> ((a <= b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) })))) && (((a <= b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) }))) -> ((a <= b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))))));

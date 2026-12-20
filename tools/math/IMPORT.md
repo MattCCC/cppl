@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 639 Stdlib records,
-79 MathComp records, 955 Lean Init records, 51 Lean Std records, 9 Batteries records and 2095 Mathlib module records.
+79 MathComp records, 964 Lean Init records, 51 Lean Std records, 9 Batteries records and 2106 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -753,7 +753,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 9,285 of 13,522 |
+| Candidate translations that passed independent kernel replay | 9,305 of 13,522 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -773,7 +773,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 9,285 entries in `review` and 4,237 in `rejected`. They include
+yielded 9,305 entries in `review` and 4,217 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
@@ -787,7 +787,15 @@ worker count ranges from two to eight. Each worker keeps its own log.
 `bash tools/math/incremental.sh DIR PREVIOUS_REPLAY` can reuse complete
 groups from a previous run with the same toolchain. An optional third
 argument is a two-column TSV of previously rejected source and short ID
-pairs to retry. Unknown, duplicate or absent pairs stop the run. Review
+pairs to retry. Unknown, duplicate or absent pairs stop the run. If a
+separate batch already checked exactly the delta with the same toolchain,
+set `CPPL_MATH_DELTA_REPLAY` to its replay directory and omit the third
+argument. The merge requires retained successes and a nonempty delta.
+It compares the entire changed candidate set, pending batches and outcome
+accounting. A stale batch fails closed. This saves an extra round of proof
+search when indexing a reviewed correction. The release gate is unchanged.
+
+Review
 both renderings with `shortlist.mjs BASE REVIEW LOCAL --decisions` to see
 a reason and a matching ID where available. A signature hit is a review
 hint only. See the [List v2 report](backlog/experiments/README.md#list-expansion-v2)

@@ -185,6 +185,9 @@ law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_dlt_ueq_ucancel_ult(@Z x0, @Z
     expects ((x0 == (x4 * x2)) && (x1 == (x4 * x3)) && (0 < x4))
     proves ((((!(x0 < x1)) || (x2 < x3)) ? ((!(x2 < x3)) || (x0 < x1)) : false));
 
+law math_GenericInt_ge_imp_eq_iff_le_imp_le(@Z a, @Z b)
+    proves ((((!((!(a <= b)) ? true : (a == b))) || ((!(a <= b)) ? true : (b <= a))) ? ((!((!(a <= b)) ? true : (b <= a))) || ((!(a <= b)) ? true : (a == b))) : false));
+
 law math_GenericInt_inf_add_sup(@Z a, @Z b)
     proves (((((a <= b) ? a : b) + ((a >= b) ? a : b)) == (a + b)));
 
@@ -549,6 +552,10 @@ law math_GenericInt_unfold_abs_uzsmul_ueq_uzero(@Z a, @Z n)
 law math_GenericInt_unfold_covBy_usup_uof_uinf_ucovBy_uleft(@Z a, @Z b)
     expects (((((a <= b) ? a : b) < a) && (forall (@Z witness1) { ((!(((a <= b) ? a : b) < witness1)) || (!(witness1 < a))) })))
     proves (((b < ((a >= b) ? a : b)) && (!(exists (@Z witness2) { (!((!(b < witness2)) || (!(witness2 < ((a >= b) ? a : b))))) }))));
+
+law math_GenericInt_unfold_covBy_usup_uof_uinf_ucovBy_uright(@Z a, @Z b)
+    expects (((((a <= b) ? a : b) < b) && (forall (@Z witness1) { ((!(((a <= b) ? a : b) < witness1)) || (!(witness1 < b))) })))
+    proves (((a < ((a >= b) ? a : b)) && (!(exists (@Z witness2) { (!((!(a < witness2)) || (!(witness2 < ((a >= b) ? a : b))))) }))));
 
 law math_GenericInt_unfold_inf_ucovBy_uof_ucovBy_usup_uleft(@Z a, @Z b)
     expects (((a < ((a >= b) ? a : b)) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < ((a >= b) ? a : b)))) })))

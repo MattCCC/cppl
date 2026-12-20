@@ -294,11 +294,11 @@ decode	variable	358
 decode	word-operation	71
 deferred	namespace	247143
 proof	cpp-semantic	2
-proof	kernel-rejection	4113
+proof	kernel-rejection	4093
 proof	resource-limit	111
 proof	unsupported-semantics	11
 published	duplicate	29
-published	replayed	3799
+published	replayed	3819
 review	replayed	5486
 translate	balanced-size	35
 translate	comparison	6
