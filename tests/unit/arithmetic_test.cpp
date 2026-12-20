@@ -35,6 +35,20 @@
 
 using namespace arithmetic_test_detail;
 
+// SPEC: EQ-007, CXXTYPE-006. Both keys occur only below lookups in
+// the conclusion. One inequality alone does not identify the keys.
+CPPL_TEST(lookup_keys_require_equality_from_both_bounds) {
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto reads = equal(z, k::Term::element(lookup, var(2), var(1)), k::Term::element(lookup, var(2), var(0)));
+    const auto lower = holds(k::PrimOp::LessEqual, z, var(0), var(1));
+    const auto upper = holds(k::PrimOp::LessEqual, z, var(1), var(0));
+    const std::vector<k::Type> binders{lookup, type(z), type(z)};
+    CPPL_CHECK(proven(quantify(binders, imply_all({lower, upper}, reads))));
+    CPPL_CHECK(not_accepted_from_automation(quantify(binders, imply_all({lower}, reads))));
+    CPPL_CHECK(not_accepted_from_automation(quantify(binders, imply_all({upper}, reads))));
+}
+
 // SPEC: CXXTYPE-006, EQ-007. A conditional key needs both branches,
 // including when no conditional is visible above the lookup.
 CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {

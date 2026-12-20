@@ -417,16 +417,18 @@ bool booleans_of(const k::Term& term, const std::function<bool(std::uint32_t)>& 
 void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {
     if (const auto* variable = std::get_if<k::Var>(&term.node)) {
         found.insert(variable->index.value);
-    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
-        for (const auto& argument : call->arguments)
-            variables_of(argument, found);
-    } else if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        for (const auto& argument : primitive->arguments)
-            variables_of(argument, found);
-    } else if (const auto* floating = std::get_if<k::FloatPrim>(&term.node)) {
-        for (const auto& argument : floating->arguments)
-            variables_of(argument, found);
+        return;
     }
+    // SPEC: EQ-007, CXXTYPE-006. The key of a lookup can be the
+    // only occurrence of a variable whose value follows from bounds.
+    std::visit(
+        [&found](const auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                for (const auto& argument : node.arguments)
+                    variables_of(argument, found);
+            }
+        },
+        term.node);
 }
 
 std::optional<k::ProofTerm> without_cases(BooleanBudget& budget,
