@@ -124,6 +124,37 @@ CPPL_TEST(guarded_read_needs_the_bound_and_the_same_table) {
     }
 }
 
+// SPEC: EQ-007, PROOF-002. Half-open intervals include the largest
+// lower endpoint and exclude the smallest upper endpoint. The same
+// nested guards occur in both the comparison and its result.
+CPPL_TEST(nested_interval_guards_preserve_both_endpoints) {
+    constexpr auto z = k::kMathInteger;
+    const auto minimum = [&](const k::Term& a, const k::Term& b) {
+        return select(z, compare(k::PrimOp::Less, z, a, b), a, b);
+    };
+    const auto count = [&](const k::Term& lo, const k::Term& hi, bool open, bool closed) {
+        const auto lower = compare(open ? k::PrimOp::Less : k::PrimOp::LessEqual, z, lo, var(0));
+        const auto upper = compare(closed ? k::PrimOp::LessEqual : k::PrimOp::Less, z, var(0), hi);
+        const auto inside = select(k::kBoolean, lower, upper, lit(k::kBoolean, 0));
+        return select(z, inside, lit(z, 1), lit(z, 0));
+    };
+    const auto overlap = minimum(count(var(4), var(3), false, false), count(var(2), var(1), false, false));
+    const auto lo = select(z, compare(k::PrimOp::Greater, z, var(4), var(2)), var(4), var(2));
+    const auto hi = minimum(var(3), var(1));
+    const auto claim = [&](bool open, bool closed_upper) {
+        return closed(z, 5, {}, equal(z, overlap, count(lo, hi, open, closed_upper)));
+    };
+    const k::Context context;
+    const auto goal = claim(false, false);
+    const auto proof = proposal(context, goal);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal, proof->proof));
+    for (const auto& changed : {claim(true, false), claim(false, true)}) {
+        CPPL_CHECK(!accepted(context, changed, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(changed));
+    }
+}
+
 // SPEC: ARITH-015, EQ-007. The guard can be reached through a pure
 // definition and the promoted value of a verified call's return flag.
 CPPL_TEST(checked_call_flag_replays_only_with_the_same_definition_and_guard) {

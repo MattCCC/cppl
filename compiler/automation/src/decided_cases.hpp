@@ -29,4 +29,7 @@ struct DecidedBudget {
 [[nodiscard]] std::optional<kernel::ProofTerm> decided_case_split(const kernel::Proposition& goal,
                                                                   const BooleanSearch& search, DecidedBudget& budget);
 
+[[nodiscard]] std::optional<kernel::ProofTerm> nested_case_split(const kernel::Proposition& goal,
+                                                                 const BooleanSearch& search, DecidedBudget& budget);
+
 } // namespace cppl::automation
