@@ -1,0 +1,8 @@
+From CppL Require NativeKernelArgumentSlices.
+Print Assumptions NativeKernelArgumentSlices.argument_fetch.
+Print Assumptions NativeKernelArgumentSlices.image_missing.
+Print Assumptions NativeKernelArgumentSlices.image_matches.
+Print Assumptions NativeKernelArgumentSlices.owner_in_arguments.
+Print Assumptions NativeKernelArgumentSlices.borrowed_image_valid.
+Print Assumptions NativeKernelArgumentSlices.argument_image_valid.
+Print Assumptions NativeKernelArgumentSlices.aliases_share_image.
