@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRowRollback.
+Print Assumptions NativeKernelRowRollback.inserted_fragment.
+Print Assumptions NativeKernelRowRollback.undo_row_insert.
+Print Assumptions NativeKernelRowRollback.undo_row_remove.
+Print Assumptions NativeKernelRowRollback.replaced_fragment.
+Print Assumptions NativeKernelRowRollback.undo_row_replace.
+Print Assumptions NativeKernelRowRollback.erase_replaced_row.
