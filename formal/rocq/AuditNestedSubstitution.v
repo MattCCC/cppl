@@ -1,0 +1,4 @@
+From CppL Require NativeKernelNestedSubstitution.
+Print Assumptions NativeKernelNestedSubstitution.raise_term_instantiate.
+Print Assumptions NativeKernelNestedSubstitution.raise_proposition_shift.
+Print Assumptions NativeKernelNestedSubstitution.raise_proposition_instantiate.
