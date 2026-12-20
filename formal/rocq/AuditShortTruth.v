@@ -1,0 +1,8 @@
+From CppL Require NativeKernelShortTruth.
+Print Assumptions NativeKernelShortTruth.truth_from_cell.
+Print Assumptions NativeKernelShortTruth.builtin_integer.
+Print Assumptions NativeKernelShortTruth.builtin_pointer.
+Print Assumptions NativeKernelShortTruth.builtin_option.
+Print Assumptions NativeKernelShortTruth.stops_here.
+Print Assumptions NativeKernelShortTruth.reads_right.
+Print Assumptions NativeKernelShortTruth.short_locals.
