@@ -82,7 +82,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-C++L ships with [**2,263 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
+C++L ships with [**2,296 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
 
 [296,619 upstream declarations indexed →](tools/math/IMPORT.md#corpus-and-verification-results)
 

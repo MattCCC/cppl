@@ -25,7 +25,7 @@ for source in finset bitvec list fin interval; do
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" >> unguarded
 done
 awk -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
-    -f "$here/guard-form.awk" unguarded > translated
+    -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" unguarded > translated
 for err in "$run"/*.err; do
     if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi
 done

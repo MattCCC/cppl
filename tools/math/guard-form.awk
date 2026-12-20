@@ -5,13 +5,20 @@ BEGIN{
     if(!trial){
         readForms(manifest,1)
         if(implications!="")readForms(implications,2)
+        if(alternatives!="")readForms(alternatives,0)
     }
 }
-function readForms(path,mode,    key,n,status){
+function readForms(path,mode,    key,n,status,fields,kind){
     while((status=getline key < path)>0){
-        if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Finset|Set|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
+        kind=mode
+        if(!kind){
+            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual)$/)exit 2
+            kind=fields[2]=="disjunction"?3:4
+            key=fields[1]
+        }
+        if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Fin|IntervalInt|Finset|Set|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
            (key in enabled))exit 2
-        enabled[key]=mode
+        enabled[key]=kind
         n++
     }
     if(status<0 || !n || close(path)!=0)exit 2
@@ -51,7 +58,13 @@ function convert(s,d,    p,a,b,i){
         return s
     }
     a=convert(p[1],d+1);b=convert(p[3],d+1)
-    if(conditional){
+    if(dual){
+        if(p[2]=="->")return "(!(" a " && (!" b ")))"
+        if(p[2]=="&&")return "(!((!" a ") || (!" b ")))"
+        return "(!((!" a ") && (!" b ")))"
+    }
+    if(disjunction && p[2]=="->")return "((!" a ") || " b ")"
+    if(conditional || disjunction){
         if(p[2]=="->")return "(" a " ? " b " : true)"
         return "(" a " " p[2] " " b ")"
     }
@@ -63,7 +76,11 @@ function convert(s,d,    p,a,b,i){
     if(NF!=(tagged?3:2))exit 2
     id=$(NF-1)
     if(!trial && !(id in enabled)){print;next}
-    if(!trial)conditional=enabled[id]==2
+    if(!trial){
+        conditional=enabled[id]==2
+        disjunction=enabled[id]==3
+        dual=enabled[id]==4
+    }
     if(!match($NF,/ proves \(/) || substr($NF,length($NF)-1)!=");")exit 2
     pos=RSTART+RLENGTH
     out=substr($NF,1,pos-1) convert(substr($NF,pos,length($NF)-pos-1),0) ");"

@@ -19,6 +19,9 @@ law math_List_append_eq_nil_iff(@Seq<@Z> s2, @Seq<@Z> s3)
 law math_List_append_left_eq_self(@Seq<@Z> s2, @Seq<@Z> s3)
     proves ((((((size(s2) + size(s3)) == size(s3)) && (forall (@N j) { (((j < (size(s2) + size(s3))) && (j < size(s3))) -> (((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))) == at(s3, j))) })) -> (size(s2) == @N(0))) && ((size(s2) == @N(0)) -> (((size(s2) + size(s3)) == size(s3)) && (forall (@N j) { (((j < (size(s2) + size(s3))) && (j < size(s3))) -> (((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))) == at(s3, j))) })))));
 
+law math_List_append_left_inj(@Seq<@Z> s2, @Seq<@Z> s3, @Seq<@Z> s4)
+    proves ((!((!(!((!((!((size(s2) + size(s4)) == (size(s3) + size(s4)))) || (!(forall (@N j) { (!((!((!(j < (size(s2) + size(s4)))) || (!(j < (size(s3) + size(s4)))))) && (!(((j < size(s2)) ? at(s2, j) : at(s4, (j - size(s2)))) == ((j < size(s3)) ? at(s3, j) : at(s4, (j - size(s3)))))))) })))) && (!(!((!(size(s2) == size(s3))) || (!(forall (@N j) { (!((!((!(j < size(s2))) || (!(j < size(s3))))) && (!(at(s2, j) == at(s3, j))))) })))))))) || (!(!((!((!(size(s2) == size(s3))) || (!(forall (@N j) { (!((!((!(j < size(s2))) || (!(j < size(s3))))) && (!(at(s2, j) == at(s3, j))))) })))) && (!(!((!((size(s2) + size(s4)) == (size(s3) + size(s4)))) || (!(forall (@N j) { (!((!((!(j < (size(s2) + size(s4)))) || (!(j < (size(s3) + size(s4)))))) && (!(((j < size(s2)) ? at(s2, j) : at(s4, (j - size(s2)))) == ((j < size(s3)) ? at(s3, j) : at(s4, (j - size(s3)))))))) })))))))))));
+
 law math_List_append_ne_nil_of_right_ne_nil(@Seq<@Z> s2, @Seq<@Z> s3)
     expects ((size(s2) != @N(0)))
     proves (((size(s3) + size(s2)) != @N(0)));
@@ -31,6 +34,9 @@ law math_List_concat_append(@Z e2, @Seq<@Z> s3, @Seq<@Z> s4, @N item)
 
 law math_List_concat_eq_append(@Seq<@Z> s2, @Z e3, @N item)
     proves (((item < (size(s2) + @N(1))) -> (((item == size(s2)) ? e3 : at(s2, item)) == ((item < size(s2)) ? at(s2, item) : e3))));
+
+law math_List_concat_inj(@Z e2, @Z e3, @Seq<@Z> s4, @Seq<@Z> s5)
+    proves ((!((!(!((!((!((size(s4) + @N(1)) == (size(s5) + @N(1)))) || (!(forall (@N j) { (!((!((!(j < (size(s4) + @N(1)))) || (!(j < (size(s5) + @N(1)))))) && (!(((j == size(s4)) ? e2 : at(s4, j)) == ((j == size(s5)) ? e3 : at(s5, j)))))) })))) && (!(!((!(!((!(size(s4) == size(s5))) || (!(forall (@N j) { (!((!((!(j < size(s4))) || (!(j < size(s5))))) && (!(at(s4, j) == at(s5, j))))) }))))) || (!(e2 == e3)))))))) || (!(!((!((!(!((!(size(s4) == size(s5))) || (!(forall (@N j) { (!((!((!(j < size(s4))) || (!(j < size(s5))))) && (!(at(s4, j) == at(s5, j))))) }))))) || (!(e2 == e3)))) && (!(!((!((size(s4) + @N(1)) == (size(s5) + @N(1)))) || (!(forall (@N j) { (!((!((!(j < (size(s4) + @N(1)))) || (!(j < (size(s5) + @N(1)))))) && (!(((j == size(s4)) ? e2 : at(s4, j)) == ((j == size(s5)) ? e3 : at(s5, j)))))) })))))))))));
 
 law math_List_cons_append(@Z e2, @Seq<@Z> s3, @Seq<@Z> s4, @N item)
     proves (((((@N(1) + size(s3)) + size(s4)) == (@N(1) + (size(s3) + size(s4)))) && (((item < ((@N(1) + size(s3)) + size(s4))) && (item < (@N(1) + (size(s3) + size(s4))))) -> (((item < (@N(1) + size(s3))) ? ((item < @N(1)) ? e2 : at(s3, (item - @N(1)))) : at(s4, (item - (@N(1) + size(s3))))) == ((item < @N(1)) ? e2 : (((item - @N(1)) < size(s3)) ? at(s3, (item - @N(1))) : at(s4, ((item - @N(1)) - size(s3)))))))));
@@ -51,6 +57,10 @@ law math_List_dropLast_concat(@Seq<@Z> s2, @Z e3, @N item)
 
 law math_List_dropLast_cons_self_replicate(@N n2, @Z e3, @N item)
     proves ((((((@N(1) + n2) < @N(1)) ? @N(0) : ((@N(1) + n2) - @N(1))) == n2) && (((item < (((@N(1) + n2) < @N(1)) ? @N(0) : ((@N(1) + n2) - @N(1)))) && (item < n2)) -> (((item < @N(1)) ? e3 : e3) == e3))));
+
+law math_List_dropLast_eq_eraseIdx(@Seq<@Z> s2, @N n3, @N item)
+    expects (((n3 + @N(1)) == size(s2)))
+    proves (((((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) == ((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2))) && ((!((item < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) && (item < ((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2))))) || (at(s2, item) == at(s2, ((item < n3) ? item : (item + @N(1))))))));
 
 law math_List_dropLast_eq_take(@Seq<@Z> s2)
     proves ((((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) == ((((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) < size(s2)) ? ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) : size(s2))));
@@ -73,6 +83,9 @@ law math_List_dropSlice_subset(@N n2, @N n3, @Seq<@Z> s4, @Z z)
 
 law math_List_dropWhile_subset(@Seq<@Z> s2, @Set<@Z> q3, @Z z)
     proves ((forall (@N aux1) { (((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (!contains(q3, at(s2, aux1)))) && (forall (@N j) { ((j < aux1) -> (!(!contains(q3, at(s2, j))))) }))) -> ((exists (@N j) { ((j < ((size(s2) < aux1) ? @N(0) : (size(s2) - aux1))) && (at(s2, (aux1 + j)) == z)) }) -> (exists (@N j) { ((j < size(s2)) && (at(s2, j) == z)) }))) }));
+
+law math_List_dropWhile_suffix(@Seq<@Z> s2, @Set<@Z> q3, @N item)
+    proves ((forall (@N aux1) { ((!((aux1 <= size(s2)) && (((!(aux1 < size(s2))) || (!contains(q3, at(s2, aux1)))) && (forall (@N j) { ((!(j < aux1)) || (!(!contains(q3, at(s2, j))))) })))) || ((((size(s2) < aux1) ? @N(0) : (size(s2) - aux1)) <= size(s2)) && ((!(item < ((size(s2) < aux1) ? @N(0) : (size(s2) - aux1)))) || (at(s2, (aux1 + item)) == at(s2, ((size(s2) - ((size(s2) < aux1) ? @N(0) : (size(s2) - aux1))) + item)))))) }));
 
 law math_List_drop_add_one_eq_tail_drop(@N n2, @Seq<@Z> s3, @N item)
     proves (((((size(s3) < (n2 + @N(1))) ? @N(0) : (size(s3) - (n2 + @N(1)))) == ((((size(s3) < n2) ? @N(0) : (size(s3) - n2)) < @N(1)) ? @N(0) : (((size(s3) < n2) ? @N(0) : (size(s3) - n2)) - @N(1)))) && (((item < ((size(s3) < (n2 + @N(1))) ? @N(0) : (size(s3) - (n2 + @N(1))))) && (item < ((((size(s3) < n2) ? @N(0) : (size(s3) - n2)) < @N(1)) ? @N(0) : (((size(s3) < n2) ? @N(0) : (size(s3) - n2)) - @N(1))))) -> (at(s3, ((n2 + @N(1)) + item)) == at(s3, (n2 + (@N(1) + item)))))));
@@ -100,6 +113,10 @@ law math_List_drop_length_add_append(@Seq<@Z> s2, @Seq<@Z> s3, @N n4, @N item)
 law math_List_drop_length_cons(@Seq<@Z> s2, @Z e4, @N item)
     expects ((size(s2) != @N(0)))
     proves ((((((@N(1) + size(s2)) < size(s2)) ? @N(0) : ((@N(1) + size(s2)) - size(s2))) == @N(1)) && (((item < (((@N(1) + size(s2)) < size(s2)) ? @N(0) : ((@N(1) + size(s2)) - size(s2)))) && (item < @N(1))) -> ((((size(s2) + item) < @N(1)) ? e4 : at(s2, ((size(s2) + item) - @N(1)))) == at(s2, (size(s2) - @N(1)))))));
+
+law math_List_drop_length_sub_one(@Seq<@Z> s2, @N item)
+    expects ((size(s2) != @N(0)))
+    proves (((((size(s2) < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) ? @N(0) : (size(s2) - ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))))) == @N(1)) && ((!((item < ((size(s2) < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) ? @N(0) : (size(s2) - ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))))) && (item < @N(1)))) || (at(s2, (((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) + item)) == at(s2, (size(s2) - @N(1)))))));
 
 law math_List_drop_modifyHead_of_pos(@Map<@Z,@Z> m2, @Seq<@Z> s3, @N n4, @N item)
     expects ((@N(0) < n4))
@@ -139,6 +156,10 @@ law math_List_drop_take_succ_eq_cons_getElem(@Seq<@Z> s2, @N n3, @N item)
     expects ((n3 < size(s2)))
     proves ((((((((n3 + @N(1)) < size(s2)) ? (n3 + @N(1)) : size(s2)) < n3) ? @N(0) : ((((n3 + @N(1)) < size(s2)) ? (n3 + @N(1)) : size(s2)) - n3)) == @N(1)) && (((item < (((((n3 + @N(1)) < size(s2)) ? (n3 + @N(1)) : size(s2)) < n3) ? @N(0) : ((((n3 + @N(1)) < size(s2)) ? (n3 + @N(1)) : size(s2)) - n3))) && (item < @N(1))) -> (at(s2, (n3 + item)) == at(s2, n3)))));
 
+law math_List_eq_or_ne_mem_of_mem(@Z e2, @Z e3, @Seq<@Z> s4)
+    expects ((exists (@N j) { ((j < (@N(1) + size(s4))) && (((j < @N(1)) ? e3 : at(s4, (j - @N(1)))) == e2)) }))
+    proves ((!((!(e2 == e3)) && (!(!((!(e2 != e3)) || (!(exists (@N j) { (!((!(j < size(s4))) || (!(at(s4, j) == e2)))) }))))))));
+
 law math_List_eq_replicate_of_mem(@Z e2, @Seq<@Z> s3, @N item)
     expects ((forall (@Z e4) { ((exists (@N j) { ((j < size(s3)) && (at(s3, j) == e4)) }) -> (e4 == e2)) }))
     proves (((item < size(s3)) -> (at(s3, item) == e2)));
@@ -156,11 +177,18 @@ law math_List_eraseIdx_eq_nil_iff(@Seq<@Z> s2, @N n3)
 law math_List_eraseIdx_insertIdx_self(@N n2, @Seq<@Z> s3, @Z e4, @N item)
     proves (((((n2 < ((n2 <= size(s3)) ? (size(s3) + @N(1)) : size(s3))) ? (((n2 <= size(s3)) ? (size(s3) + @N(1)) : size(s3)) - @N(1)) : ((n2 <= size(s3)) ? (size(s3) + @N(1)) : size(s3))) == size(s3)) && (((item < ((n2 < ((n2 <= size(s3)) ? (size(s3) + @N(1)) : size(s3))) ? (((n2 <= size(s3)) ? (size(s3) + @N(1)) : size(s3)) - @N(1)) : ((n2 <= size(s3)) ? (size(s3) + @N(1)) : size(s3)))) && (item < size(s3))) -> (((((item < n2) ? item : (item + @N(1))) < n2) ? at(s3, ((item < n2) ? item : (item + @N(1)))) : ((((item < n2) ? item : (item + @N(1))) == n2) ? e4 : at(s3, (((item < n2) ? item : (item + @N(1))) - @N(1))))) == at(s3, item)))));
 
+law math_List_eraseIdx_length_sub_one(@Seq<@Z> s2, @N item)
+    proves (((((((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) && ((!((item < ((((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) < size(s2)) ? (size(s2) - @N(1)) : size(s2))) && (item < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))))) || (at(s2, ((item < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) ? item : (item + @N(1)))) == at(s2, item)))));
+
 law math_List_eraseIdx_modify_of_eq(@Map<@Z,@Z> m2, @N n3, @Seq<@Z> s4, @N item)
     proves (((!(item < ((n3 < size(s4)) ? (size(s4) - @N(1)) : size(s4)))) || (((((item < n3) ? item : (item + @N(1))) == n3) ? (contains(m2, at(s4, ((item < n3) ? item : (item + @N(1))))) ? at(m2, at(s4, ((item < n3) ? item : (item + @N(1))))) : @Z(0)) : at(s4, ((item < n3) ? item : (item + @N(1))))) == at(s4, ((item < n3) ? item : (item + @N(1)))))));
 
 law math_List_eraseIdx_ne_nil_iff(@Seq<@Z> s2, @N n3)
     proves ((((((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) != @N(0)) -> ((@N(2) <= size(s2)) || ((size(s2) == @N(1)) && (n3 != @N(0))))) && (((@N(2) <= size(s2)) || ((size(s2) == @N(1)) && (n3 != @N(0)))) -> (((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) != @N(0)))));
+
+law math_List_eraseIdx_of_length_le(@Seq<@Z> s2, @N n3, @N item)
+    expects ((size(s2) <= n3))
+    proves (((((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == size(s2)) && ((!((item < ((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2))) && (item < size(s2)))) || (at(s2, ((item < n3) ? item : (item + @N(1)))) == at(s2, item)))));
 
 law math_List_eraseIdx_set_eq(@Seq<@Z> s2, @N n3, @Z e4, @N item)
     proves (((item < ((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2))) -> (((((item < n3) ? item : (item + @N(1))) == n3) ? e4 : at(s2, ((item < n3) ? item : (item + @N(1))))) == at(s2, ((item < n3) ? item : (item + @N(1)))))));
@@ -327,6 +355,9 @@ law math_List_le_length_eraseIdx(@Seq<@Z> s2, @N n3)
 law math_List_le_length_eraseP(@Set<@Z> q2, @Seq<@Z> s3)
     proves ((forall (@N aux1) { (((aux1 <= size(s3)) && (((aux1 < size(s3)) -> (contains(q2, at(s3, aux1)))) && (forall (@N j) { ((j < aux1) -> (!contains(q2, at(s3, j)))) }))) -> (((size(s3) < @N(1)) ? @N(0) : (size(s3) - @N(1))) <= ((aux1 < size(s3)) ? (size(s3) - @N(1)) : size(s3)))) }));
 
+law math_List_left_eq_take_iff(@Seq<@Z> s2, @Seq<@Z> s3, @N n4)
+    proves ((!((!(!((!((!(((n4 < size(s2)) ? n4 : size(s2)) == ((n4 < (size(s2) + size(s3))) ? n4 : (size(s2) + size(s3))))) || (!(forall (@N j) { (!((!((!(j < ((n4 < size(s2)) ? n4 : size(s2)))) || (!(j < ((n4 < (size(s2) + size(s3))) ? n4 : (size(s2) + size(s3))))))) && (!(at(s2, j) == ((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))))))) })))) && (!(!((!(size(s3) == @N(0))) && (!(n4 <= size(s2))))))))) || (!(!((!((!(size(s3) == @N(0))) && (!(n4 <= size(s2))))) && (!(!((!(((n4 < size(s2)) ? n4 : size(s2)) == ((n4 < (size(s2) + size(s3))) ? n4 : (size(s2) + size(s3))))) || (!(forall (@N j) { (!((!((!(j < ((n4 < size(s2)) ? n4 : size(s2)))) || (!(j < ((n4 < (size(s2) + size(s3))) ? n4 : (size(s2) + size(s3))))))) && (!(at(s2, j) == ((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))))))) })))))))))));
+
 law math_List_length_dropSlice(@N n2, @N n3, @Seq<@Z> s4)
     proves (((((n2 < size(s4)) ? n2 : size(s4)) + ((size(s4) < (n2 + n3)) ? @N(0) : (size(s4) - (n2 + n3)))) == ((size(s4) < ((n3 < ((size(s4) < n2) ? @N(0) : (size(s4) - n2))) ? n3 : ((size(s4) < n2) ? @N(0) : (size(s4) - n2)))) ? @N(0) : (size(s4) - ((n3 < ((size(s4) < n2) ? @N(0) : (size(s4) - n2))) ? n3 : ((size(s4) < n2) ? @N(0) : (size(s4) - n2)))))));
 
@@ -483,8 +514,17 @@ law math_List_prefix_concat(@Z e2, @Seq<@Z> s3, @N item)
 law math_List_prefix_concat_iff(@Seq<@Z> s2, @Seq<@Z> s3, @Z e4)
     proves (((((size(s2) <= (size(s3) + @N(1))) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == ((j < size(s3)) ? at(s3, j) : e4))) })) -> (((size(s2) == (size(s3) + @N(1))) && (forall (@N j) { (((j < size(s2)) && (j < (size(s3) + @N(1)))) -> (at(s2, j) == ((j < size(s3)) ? at(s3, j) : e4))) })) || ((size(s2) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, j))) })))) && ((((size(s2) == (size(s3) + @N(1))) && (forall (@N j) { (((j < size(s2)) && (j < (size(s3) + @N(1)))) -> (at(s2, j) == ((j < size(s3)) ? at(s3, j) : e4))) })) || ((size(s2) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, j))) }))) -> ((size(s2) <= (size(s3) + @N(1))) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == ((j < size(s3)) ? at(s3, j) : e4))) })))));
 
+law math_List_prefix_iff_eq_take(@Seq<@Z> s2, @Seq<@Z> s3)
+    proves ((!((!(!((!((!(size(s2) <= size(s3))) || (!(forall (@N j) { (!((j < size(s2)) && (!(at(s2, j) == at(s3, j))))) })))) && (!(!((!(size(s2) == ((size(s2) < size(s3)) ? size(s2) : size(s3)))) || (!(forall (@N j) { (!((!((!(j < size(s2))) || (!(j < ((size(s2) < size(s3)) ? size(s2) : size(s3)))))) && (!(at(s2, j) == at(s3, j))))) })))))))) || (!(!((!((!(size(s2) == ((size(s2) < size(s3)) ? size(s2) : size(s3)))) || (!(forall (@N j) { (!((!((!(j < size(s2))) || (!(j < ((size(s2) < size(s3)) ? size(s2) : size(s3)))))) && (!(at(s2, j) == at(s3, j))))) })))) && (!(!((!(size(s2) <= size(s3))) || (!(forall (@N j) { (!((j < size(s2)) && (!(at(s2, j) == at(s3, j))))) })))))))))));
+
+law math_List_prefix_take_iff(@Seq<@Z> s2, @Seq<@Z> s3, @N n4)
+    proves ((!((!(!((!((!(size(s2) <= ((n4 < size(s3)) ? n4 : size(s3)))) || (!(forall (@N j) { (!((j < size(s2)) && (!(at(s2, j) == at(s3, j))))) })))) && (!(!((!(!((!(size(s2) <= size(s3))) || (!(forall (@N j) { (!((j < size(s2)) && (!(at(s2, j) == at(s3, j))))) }))))) || (!(size(s2) <= n4)))))))) || (!(!((!((!(!((!(size(s2) <= size(s3))) || (!(forall (@N j) { (!((j < size(s2)) && (!(at(s2, j) == at(s3, j))))) }))))) || (!(size(s2) <= n4)))) && (!(!((!(size(s2) <= ((n4 < size(s3)) ? n4 : size(s3)))) || (!(forall (@N j) { (!((j < size(s2)) && (!(at(s2, j) == at(s3, j))))) })))))))))));
+
 law math_List_rdropWhile_append_rtakeWhile(@Set<@Z> q2, @Seq<@Z> s3, @N item)
     proves ((forall (@N aux1) { (((aux1 <= size(s3)) && (((aux1 < size(s3)) -> (!contains(q2, at(s3, ((size(s3) - 1) - aux1))))) && (forall (@N j) { ((j < aux1) -> (!(!contains(q2, at(s3, ((size(s3) - 1) - j)))))) }))) -> (((((size(s3) < aux1) ? @N(0) : (size(s3) - aux1)) + aux1) == size(s3)) && (((item < (((size(s3) < aux1) ? @N(0) : (size(s3) - aux1)) + aux1)) && (item < size(s3))) -> (((item < ((size(s3) < aux1) ? @N(0) : (size(s3) - aux1))) ? at(s3, ((size(s3) - 1) - (aux1 + ((((size(s3) < aux1) ? @N(0) : (size(s3) - aux1)) - 1) - item)))) : at(s3, ((size(s3) - 1) - ((aux1 - 1) - (item - ((size(s3) < aux1) ? @N(0) : (size(s3) - aux1))))))) == at(s3, item))))) }));
+
+law math_List_rdropWhile_prefix(@Set<@Z> q2, @Seq<@Z> s3, @N item)
+    proves ((forall (@N aux1) { ((!((aux1 <= size(s3)) && (((!(aux1 < size(s3))) || (!contains(q2, at(s3, ((size(s3) - 1) - aux1))))) && (forall (@N j) { ((!(j < aux1)) || (!(!contains(q2, at(s3, ((size(s3) - 1) - j)))))) })))) || ((((size(s3) < aux1) ? @N(0) : (size(s3) - aux1)) <= size(s3)) && ((!(item < ((size(s3) < aux1) ? @N(0) : (size(s3) - aux1)))) || (at(s3, ((size(s3) - 1) - (aux1 + ((((size(s3) < aux1) ? @N(0) : (size(s3) - aux1)) - 1) - item)))) == at(s3, item))))) }));
 
 law math_List_rdrop_add(@Seq<@Z> s2, @N n3, @N n4)
     proves ((((((size(s2) < n3) ? @N(0) : (size(s2) - n3)) < n4) ? @N(0) : (((size(s2) < n3) ? @N(0) : (size(s2) - n3)) - n4)) == ((size(s2) < (n3 + n4)) ? @N(0) : (size(s2) - (n3 + n4)))));
@@ -552,6 +592,9 @@ law math_List_reverse_drop(@Seq<@Z> s2, @N n3, @N item)
 
 law math_List_reverse_reverse(@Seq<@Z> s2, @N item)
     proves (((item < size(s2)) -> (at(s2, ((size(s2) - 1) - ((size(s2) - 1) - item))) == at(s2, item))));
+
+law math_List_reverse_take(@Seq<@Z> s2, @N n3, @N item)
+    proves ((!((!(((n3 < size(s2)) ? n3 : size(s2)) == ((size(s2) < ((size(s2) < n3) ? @N(0) : (size(s2) - n3))) ? @N(0) : (size(s2) - ((size(s2) < n3) ? @N(0) : (size(s2) - n3)))))) || (!(!((!((!(item < ((n3 < size(s2)) ? n3 : size(s2)))) || (!(item < ((size(s2) < ((size(s2) < n3) ? @N(0) : (size(s2) - n3))) ? @N(0) : (size(s2) - ((size(s2) < n3) ? @N(0) : (size(s2) - n3)))))))) && (!(at(s2, ((((n3 < size(s2)) ? n3 : size(s2)) - 1) - item)) == at(s2, ((size(s2) - 1) - (((size(s2) < n3) ? @N(0) : (size(s2) - n3)) + item)))))))))));
 
 law math_List_rtakeWhile_concat_neg(@Set<@Z> q2, @Seq<@Z> s3, @Z e4)
     expects ((!contains(q2, e4)))

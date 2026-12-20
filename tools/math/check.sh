@@ -26,6 +26,10 @@ for forms in proof-forms guard-forms implication-forms; do
     comm -23 "$here/$forms.txt" selected.ids > unused.forms
     [[ ! -s unused.forms ]] || fail "stale proof presentation"
 done
+cut -f1 "$here/alternative-forms.tsv" > alternative.ids
+sort -cu alternative.ids
+comm -23 alternative.ids selected.ids > unused.forms
+[[ ! -s unused.forms ]] || fail "stale alternate proof presentation"
 awk -F '\t' '
     NR==FNR {live[$1]=1;next}
     NF!=2 || retired[$1]++ || ($1 in live) || ($2!="-" && !($2 in live)) {exit 2}
@@ -97,6 +101,15 @@ printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((!(i < size(s))
 awk -v manifest=guard.ids -f "$here/guard-form.awk" guard.tsv | cmp - expected.tsv
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) ? ((at(s, i) == 1) && (i == 0)) : true));\n' > branch.tsv
 awk -v trial=1 -v conditional=1 -f "$here/guard-form.awk" guard.tsv | cmp - branch.tsv
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((!(i < size(s))) || ((at(s, i) == 1) && (i == 0))));\n' > disjunction.tsv
+awk -v trial=1 -v disjunction=1 -f "$here/guard-form.awk" guard.tsv | cmp - disjunction.tsv
+printf 'List.test\tlaw math_List_test(@N i, @N j) proves (((i == 0) -> (j == 0)));\n' > implication.tsv
+printf 'List.test\tlaw math_List_test(@N i, @N j) proves ((!((i == 0) && (!(j == 0)))));\n' > dual.tsv
+awk -v trial=1 -v dual=1 -f "$here/guard-form.awk" implication.tsv | cmp - dual.tsv
+printf 'List.test\tdual\n' > conflict.tsv
+if awk -v manifest=guard.ids -v alternatives=conflict.tsv -f "$here/guard-form.awk" guard.tsv > changed.tsv; then
+    fail "conflicting proof presentation"
+fi
 printf 'List.test\tlaw math_List_test(@N i) proves ((i == 0));\n' > no-guard.tsv
 if awk -v manifest=guard.ids -f "$here/guard-form.awk" no-guard.tsv > changed.tsv; then
     fail "guarded form without a connective"
