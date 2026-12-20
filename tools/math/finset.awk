@@ -13,6 +13,14 @@ function atvar(v){ return "v:" (bound-v) }
 function carrier(){ need(lattice?"c:Int":atvar(1)) }
 function projection(s){need("a:2");need("c:" s lo);settype()}
 function latticeOp(f,arity,d,   cls,side,a,b,extra){
+    if(arity=="a:3" && f=="c:HNot.hnot" lo){
+        settype()
+        projection("BiheytingAlgebra.toHNot")
+        projection("CompletelyDistribLattice.toBiheytingAlgebra")
+        projection("CompleteAtomicBooleanAlgebra.toCompletelyDistribLattice")
+        inst("CompleteAtomicBooleanAlgebra",0)
+        return "(!" setexpr(d+1) ")"
+    }
     extra=arity=="a:5" && (f=="c:bihimp" lo || f=="c:symmDiff" lo)
     if(extra || (arity=="a:4" && (f=="c:Min.min" lo || f=="c:Max.max" lo))){
         cls=extra?(f=="c:bihimp" lo?"Min":"Max"):substr(f,3,3)
@@ -76,7 +84,20 @@ function value(kind,   idx,s){
     if(idx<1 || idx>bound || role[idx]!=kind) return fail("role")
     return kind idx
 }
-function setexpr(d,  a,b,s,f,x,name) {
+# Finset operands contain no binders. Compare their complete input trees
+# using binder levels, before lowering cons and insert to the same predicate.
+function operands(start,    i,key){
+    for(i=start;i<pos;i++)
+        key=key " " (t[i]~/^v:/ ? "level:" (bound-substr(t[i],3)) : t[i])
+    return key
+}
+function evidence(expected,   s,idx){
+    s=t[pos++]
+    if(s!~/^v:(0|[1-9][0-9]*)$/)return fail("proof")
+    idx=bound-substr(s,3)
+    if(idx<1 || idx>bound || role[idx]!="P" || premise[idx]!=expected)return fail("proof")
+}
+function setexpr(d,  a,b,s,f,x,name,guard,start) {
     if(bad || d>22) return fail("depth")
     if(t[pos]~/^v:/) return "contains(" value("s") ", X)"
     s=t[pos++]; f=t[pos++]
@@ -90,7 +111,17 @@ function setexpr(d,  a,b,s,f,x,name) {
     if(s=="a:2" && f=="c:EmptyCollection.emptyCollection" lo) {
         settype(); inst("EmptyCollection",0); return "false"
     }
-    if(s=="a:4" && f=="c:Finset.erase" lo) {
+    if(family=="Finset" && s=="a:4" && f=="c:Finset.cons" lo){
+        carrier();x=value("e");start=pos;a=setexpr(d+1)
+        evidence("not mem " x operands(start))
+        return bin(bin("X","==",x),"||",a)
+    }
+    if(family=="Finset" && s=="a:4" && f=="c:Finset.disjUnion" lo){
+        carrier();start=pos;a=setexpr(d+1);b=setexpr(d+1)
+        evidence("disjoint" operands(start))
+        return bin(a,"||",b)
+    }
+    if(family=="Finset" && s=="a:4" && f=="c:Finset.erase" lo) {
         carrier(); decision()
         a=setexpr(d+1); x=value("e")
         return bin(a,"&&",bin("X","!=",x))
@@ -103,6 +134,26 @@ function setexpr(d,  a,b,s,f,x,name) {
         carrier(); settype(); inst("Insert",1)
         x=value("e"); a=setexpr(d+1)
         return bin(bin("X","==",x),"||",a)
+    }
+    if(family=="Set" && s=="a:4" && f=="c:Set.ite" lo){
+        carrier();guard=setexpr(d+1);a=setexpr(d+1);b=setexpr(d+1)
+        return bin(bin(a,"&&",guard),"||",bin(b,"&&","(!" guard ")"))
+    }
+    if(!lattice && s=="a:5" && f=="c:symmDiff" lo){
+        settype()
+        projection("SemilatticeSup.toMax")
+        projection("Lattice.toSemilatticeSup")
+        if(family=="Finset")inst("Lattice",1)
+        else{
+            projection("GeneralizedCoheytingAlgebra.toLattice")
+            projection("CoheytingAlgebra.toGeneralizedCoheytingAlgebra")
+            projection("BiheytingAlgebra.toCoheytingAlgebra")
+            projection("BooleanAlgebra.toBiheytingAlgebra")
+            inst("BooleanAlgebra",0)
+        }
+        inst("SDiff",1)
+        a=setexpr(d+1);b=setexpr(d+1)
+        return bin(a,"!=",b)
     }
     for(name in op) if(s=="a:4" && f=="c:" name lo) {
         settype(); inst(op[name],1)
@@ -148,7 +199,8 @@ function disjointOrder(){
     }
 }
 function every(a){return "(forall (@Z k) { " point(a,"k") " })"}
-function prop(d,top,    s,f,a,b,x,eq,le) {
+function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
+    atom[d]=""
     if(bad || d>18) return fail("depth")
     if(t[pos]~/^[phs]:/){
         pos++
@@ -158,12 +210,25 @@ function prop(d,top,    s,f,a,b,x,eq,le) {
             a=prop(d+1,0);bound--
             return "(forall (@Z " x ") { " a " })"
         }
-        a=prop(d+1,0);role[++bound]="P"
+        a=prop(d+1,0);role[++bound]="P";premise[bound]=atom[d+1]
         b=prop(d+1,0);bound--
         return bin("(!" a ")","||",b)
     }
     s=t[pos++];f=t[pos++]
-    if(s=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
+    # Exists repeats the carrier in its lambda. A witness of type Set
+    # could be infinite, so only quantify over the carrier here.
+    if(s=="a:2" && f=="c:Exists" hi){
+        carrier()
+        if(t[pos++]!~/^l:/)return fail("lambda")
+        carrier()
+        role[++bound]="e";x="e" bound
+        a=prop(d+1,0);bound--
+        return "(exists (@Z " x ") { " a " })"
+    }
+    if(s=="a:1" && f=="c:Not"){
+        a=prop(d+1,0);atom[d]="not " atom[d+1]
+        return "(!" a ")"
+    }
     if(s=="a:3" && f=="c:Eq@[1]" && t[pos]=="u:0"){
         pos++; s="a:2"; f="c:Iff"
     }
@@ -179,8 +244,9 @@ function prop(d,top,    s,f,a,b,x,eq,le) {
         args=args ", @Z item";return point(a,"item")
     }
     if(s=="a:5" && f=="c:Disjoint" lo){
-        disjointOrder()
+        disjointOrder();start=pos
         a=setexpr(d+1);b=setexpr(d+1)
+        if(family=="Finset")atom[d]="disjoint" operands(start)
         a="(!" bin(a,"&&",b) ")"
         if(!top)return every(a)
         args=args ", @Z item";return point(a,"item")
@@ -188,6 +254,13 @@ function prop(d,top,    s,f,a,b,x,eq,le) {
     if(s=="a:2" && f=="c:" family ".Nonempty" lo){
         carrier()
         return "(!" every("(!" setexpr(d+1) ")") ")"
+    }
+    if(family=="Set" && s=="a:2" && (f=="c:Set.Nontrivial" lo || f=="c:Set.Subsingleton" lo)){
+        carrier();a=setexpr(d+1)
+        b=bin(point(a,"i"),"&&",point(a,"j"))
+        if(f=="c:Set.Nontrivial" lo)
+            return "(exists (@Z i) { (exists (@Z j) { " bin(b,"&&","(i != j)") " }) })"
+        return "(forall (@Z i) { (forall (@Z j) { " bin(b,"->","(i == j)") " }) })"
     }
     if(s=="a:4" && (f=="c:HasSSubset.SSubset" lo || (lattice && f=="c:LT.lt" lo))){
         settype()
@@ -200,7 +273,10 @@ function prop(d,top,    s,f,a,b,x,eq,le) {
     }
     if(s=="a:5" && f=="c:Membership.mem" two) {
         carrier(); settype(); inst("Membership",0)
-        a=setexpr(d+1);x=value("e")
+        start=pos;a=setexpr(d+1)
+        if(family=="Finset")key=operands(start)
+        x=value("e")
+        if(family=="Finset")atom[d]="mem " x key
         return point(a,x)
     }
     eq=(s=="a:3" && f=="c:Eq" hi)
@@ -241,11 +317,13 @@ function decode(  u,kind,hyp,goal,a){
     while(!bad && t[pos]~/^[phsj]:/){
         kind=t[pos++]
         if(kind~/^j:/) {
-            if(args!="" || dec) return fail("instance")
+            if(lattice || dec) return fail("instance")
             need("a:1");need("c:DecidableEq" hi);carrier()
             dec=++bound;role[bound]="D";continue
         }
-        if(!hyp && (t[pos]==atvar(1) || (t[pos]=="a:1" && t[pos+1]=="c:" family lo))) {
+        # Both sorts are closed after specializing the carrier. Moving
+        # them before expects does not change the original binder levels.
+        if((!lattice && t[pos]==atvar(1)) || (t[pos]=="a:1" && t[pos+1]=="c:" family lo)) {
             if(t[pos]==atvar(1)) { carrier();kind="e" }
             else { settype();kind="s" }
             role[++bound]=kind
@@ -253,7 +331,7 @@ function decode(  u,kind,hyp,goal,a){
         } else {
             a=prop(0,0)
             hyp=hyp?bin(hyp,"&&",a):a
-            role[++bound]="P"
+            role[++bound]="P";premise[bound]=atom[0]
         }
     }
     if(!args) return fail("binder")
