@@ -380,7 +380,9 @@ separate additions. Another 139 M7 queries closed across 19 modules
 for Boolean translation and caller storage. The registry at `6d516809`
 contains 8,083 entries. A further 47 results for scheduled execution,
 floating operations and normalization brought the registry to 8,130
-at `136c65f3`. A new full audit is pending.
+at `136c65f3`. Another 60 queries covered replay refusal,
+normalization depth, reflexivity dispatch and arithmetic evaluation.
+The registry at `c64ad8fc` contains 8,190 entries. A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
 The [measured revisions and test conditions](evidence/1.2.0.md#native-kernel-checks)
