@@ -1,0 +1,6 @@
+From CppL Require NativeKernelDividedDispatch.
+Print Assumptions NativeKernelDividedDispatch.divided_exact.
+Print Assumptions NativeKernelDividedDispatch.divided_step.
+Print Assumptions NativeKernelDividedDispatch.divided_depth.
+Print Assumptions NativeKernelDividedDispatch.divided_kernel_exact.
+Print Assumptions NativeKernelDividedDispatch.divided_reschedule.
