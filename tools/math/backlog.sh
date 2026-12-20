@@ -22,6 +22,7 @@ install_snapshot() {
 }
 verify() {
     (cd "$db" && sha256sum --quiet -c inputs.sha256)
+    (cd "$db/experiments" && sha256sum --quiet -c files.sha256)
 }
 load_snapshot() {
     hash=$(cat "$db/snapshot.sha256")
