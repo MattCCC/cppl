@@ -12,6 +12,10 @@ C++L `INSTALL.md`, `COMPATIBILITY.md`, `STATUS.md`, `DEVELOPER_GUIDE.md`,
 https://github.com/MattCCC/cppl). Distinguish supported ordinary C++ from the
 smaller implemented verified fragment.
 
+Work only on explicitly selected verification units. If none are named,
+propose a small candidate and agree on its scope before editing. Inspect
+dependencies as needed and report follow-up units separately.
+
 ## Baseline and select
 
 1. Record the existing build configuration, tests, observable behavior, API/ABI
@@ -44,12 +48,12 @@ smaller implemented verified fragment.
 - Integrate the verified target into CI using `cppl-build-code`; do not present
   an optional target that never runs as an enforced guarantee.
 
-## Expand based on evidence
+## Report the selected scope
 
 Track each unit, its intended properties, actual compiler verdicts, trusted
 premises, ordinary/unverified regions, runtime checks, unsupported features and
-next dependency. Extend the verified call graph rather than adding scattered
-annotations for a higher count. Escalate unsupported semantics honestly; do not
+next dependency. Explain how a separately selected next unit would
+extend the verified call graph. Escalate unsupported semantics honestly; do not
 modify compiler internals as part of application migration.
 
 Deliver the migration diff, actual verification and runtime test results,

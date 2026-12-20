@@ -3,7 +3,11 @@ name: cppl-review-code
 description: Review C++L application code and proof claims for incorrect contracts, vacuous proofs, undefined behavior, trust leaks, missing verification coverage and misleading assurance reports.
 ---
 
-# Review C++L assurance
+# Review application code and proof evidence
+
+Limit the review to the requested change or units and the dependencies needed
+to assess their contracts, evidence, trust closure and coverage. Report gaps
+outside the reviewed scope without extending the review to the whole project.
 
 Review runtime implementation and proof intent independently. Read project
 requirements and the actual diff; identify the compiler version and matching

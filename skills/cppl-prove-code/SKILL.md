@@ -57,6 +57,11 @@ specification alone.
 
 ## Recheck
 
+Treat generated proof steps and solver output as candidates. Use only inputs
+documented for this compiler. Where the build emits replayable proof evidence,
+use the matching `cppl-recheck` and report its result separately from source
+correspondence and the build's trust closure.
+
 Run the original verification again, inspect all affected obligations (not just
 the original one), and compile with trust reporting. Check caller contracts and
 all changed units. Add regression tests and an appropriate negative check that
