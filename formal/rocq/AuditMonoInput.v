@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMonoInput.
+Print Assumptions NativeKernelMonoInput.proposition_list_exact.
+Print Assumptions NativeKernelMonoInput.mono_input_sound.
+Print Assumptions NativeKernelMonoInput.all_mono_checked.
+Print Assumptions NativeKernelMonoInput.mono_at_site.
