@@ -1,0 +1,11 @@
+From CppL Require NativeKernelValueCutCases.
+Print Assumptions NativeKernelValueCutCases.selected_index.
+Print Assumptions NativeKernelValueCutCases.absent_attempt.
+Print Assumptions NativeKernelValueCutCases.absent_fallback.
+Print Assumptions NativeKernelValueCutCases.resident_reordering.
+Print Assumptions NativeKernelValueCutCases.resident_result.
+Print Assumptions NativeKernelValueCutCases.too_few.
+Print Assumptions NativeKernelValueCutCases.temporary_first.
+Print Assumptions NativeKernelValueCutCases.copy_admitted.
+Print Assumptions NativeKernelValueCutCases.crossing_copy_failure.
+Print Assumptions NativeKernelValueCutCases.crossing_copy_success.
