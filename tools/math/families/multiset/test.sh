@@ -60,7 +60,22 @@ grep -F 'law math_List_multiset_Nat_2emem_5fantidiagonal(' out/candidates.tsv |
     grep -qF '((tuple2 + snd2) == n1) ? @N(1) : @N(0)'
 grep -F 'law math_List_multiset_Nat_2emap_5fswap_5fantidiagonal(' out/candidates.tsv |
     grep -qF '((second1 + first1) == n1)'
+grep -F 'law math_List_multiset_prod_5feq_5ffoldr(' out/candidates.tsv |
+    grep -qF '(@Z(1) * at(acc1, size(m3)))'
+grep -F 'law math_List_multiset_sum_5feq_5ffoldl(' out/candidates.tsv |
+    grep -qF '(@Z(0) + at(acc1, size(m3)))'
+grep -F 'law math_List_multiset_foldr_5fswap(' out/candidates.tsv |
+    grep -qF 'contains(weight3, at(m6, j))'
+grep -F 'law math_List_multiset_inf_5fcoe(' out/candidates.tsv |
+    grep -qF '@Seq<@N> list4, @Map<@N,@N> hist1, @N peak2'
 awk -F '\t' 'BEGIN {OFS=FS}
+    $3=="Multiset.foldl_swap"{if(!sub(/instLeftCommutativeOfRightCommutative/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.foldr_swap"{if(!sub(/v:5 v:0 v:1/,"v:5 v:1 v:0",$5))exit 2;print}
+    $3=="Multiset.prod_eq_foldl"{if(!sub(/CommMagma.to_isCommutative/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.prod_eq_foldr"{if(!sub(/One.toOfNat1/,"Zero.toOfNat0",$5))exit 2;print}
+    $3=="Multiset.sum_eq_foldr"{if(!sub(/AddSemigroup.to_isAssociative/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.inf_coe"{if(!sub(/SemilatticeInf.toMin/,"SemilatticeSup.toMax",$5))exit 2;print}
+    $3=="Multiset.sup.eq_1"{if(!sub(/instAssociativeMax_mathlib/,"Unknown",$5))exit 2;print}
     $3=="Multiset.mem_cons"{print}
     $3=="Multiset.Nat.antidiagonal_succ"{if(!sub(/Nat\.succ/,"Nat.pred",$5))exit 2;print}
     $3=="Multiset.Nat.antidiagonal_zero"{if(!sub(/Multiset\.instSingleton/,"Unknown",$5))exit 2;print}
@@ -96,7 +111,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 33 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 40 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

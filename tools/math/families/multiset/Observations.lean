@@ -26,6 +26,24 @@ example : (xs : Multiset ℤ).erase a = ↑(xs.erase a) := coe_erase _ _
 example : (s.toList : Multiset ℤ) = s := coe_toList s
 example : (xs.reverse : Multiset ℤ) = ↑xs := coe_reverse xs
 example : s.toFinset.card = s.dedup.card := card_toFinset s
+example : Multiset.foldl (fun x y => x * y) 1 s = 1 * s.prod := by
+  rw [← Multiset.prod_eq_foldl, one_mul]
+example : Multiset.foldr (fun x y => x * y) 1 s = 1 * s.prod := by
+  rw [← Multiset.prod_eq_foldr, one_mul]
+example : Multiset.foldl (fun x y => x + y) 0 s = 0 + s.sum := by
+  rw [← Multiset.sum_eq_foldl, zero_add]
+example : Multiset.foldr (fun x y => x + y) 0 s = 0 + s.sum := by
+  rw [← Multiset.sum_eq_foldr, zero_add]
+example {α : Type} [SemilatticeSup α] [OrderBot α] (t : Multiset α) :
+    t.sup = @Multiset.fold α (fun x y => x ⊔ y) ⟨sup_comm⟩ ⟨sup_assoc⟩ ⊥ t :=
+  Multiset.sup.eq_1 t
+example {α : Type} [SemilatticeInf α] [OrderTop α] (t : Multiset α) :
+    t.inf = @Multiset.fold α (fun x y => x ⊓ y) ⟨inf_comm⟩ ⟨inf_assoc⟩ ⊤ t :=
+  Multiset.inf.eq_1 t
+example (l : List ℕ) : (l : Multiset ℕ).sup = l.foldr (fun x y => x ⊔ y) ⊥ :=
+  Multiset.sup_coe l
+example (l : List ℕᵒᵈ) : (l : Multiset ℕᵒᵈ).inf = l.foldr (fun x y => x ⊓ y) ⊤ :=
+  Multiset.inf_coe l
 
 -- Prefix equations and independence of the representative, including
 -- maps that are not injective.
@@ -151,4 +169,16 @@ example : @Multiset.foldr ℤ ℤ (stepR f) (stepRComm f) a ↑xs = a + (xs.map 
   induction xs with
   | nil => simp
   | cons x xs ih => simp only [List.foldr_cons, List.map_cons, List.sum_cons, ih, stepR]; omega
+section
+variable (g : ℤ → ℤ → ℤ)
+example [LeftCommutative g] :
+    Multiset.foldr g a s = Multiset.foldl (fun x y => g y x) a s :=
+  Multiset.foldr_swap _ _ _
+example [RightCommutative g] :
+    Multiset.foldl g a s = Multiset.foldr (fun x y => g y x) a s :=
+  Multiset.foldl_swap _ _ _
+example [LeftCommutative g] :
+    Multiset.foldr g a ↑xs = List.foldl (fun x y => g y x) a xs :=
+  Multiset.coe_foldr_swap _ _ _
+end
 end CPPLMultisetObservations

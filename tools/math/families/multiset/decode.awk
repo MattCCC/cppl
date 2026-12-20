@@ -45,6 +45,7 @@ function resetFamily(    i){
     multiples=($6~/(^|,)Multiset\.lcm(,|$)/)
     domain=extrema || ranges || divMode || diagonal?"@N":"@Z"
     sortOf["e"]=domain
+    sortOf["list"]=extrema?"@Seq<@N>":"@Seq<@Z>"
     sortOf["tuple"]=diagonal?"@N":"@Z"
     if(extrema || ranges || divMode){
         representatives=withCard=0
@@ -191,6 +192,7 @@ function order(n,d,w,    f){
 function bagFold(n,d,    f,v,i,r,g,u,k){
     f=op[n];r=f~/foldr$/;v=f=="Multiset.fold"?2:3
     i=arg(n,v)
+    if(op[i]=="lambda")return foldLambda(n,d,i,r)
     if(token[i]!~/^v:/)reject("fold-operator")
     if(role[slot(i,d)]=="shift"){
         k=ref(i,d,"shift")
@@ -498,6 +500,7 @@ function countAt(n,d,k,    f,x,y,v,b,i){
         role[d+1]="local";x=natural(arg(i,5),d+1)
         return cond(bin(k,"<",x),zero,countAt(arg(n,4),d,bin(k,"-",x)))
     }
+    if(extrema && f=="var" && role[slot(n,d)]=="list")return imageCount(n,d,k,"~")
     if(f=="Multiset.ofList" || f=="Multiset.map" || f=="Multiset.pmap" || f=="Multiset.filterMap" || (representatives && f=="var"))
         return imageCount(n,d,k,"~")
     if(f~/^Multiset\.I[co][co]$/)return cond(inInterval(n,d,k),one,zero)
@@ -728,7 +731,7 @@ function monoid(i,d,m,unit,    a,b,c){
     i=arg(i,2);requireOp(i,a "Class.to" a)
     i=arg(i,2);requireOp(i,b ".to" a "Class")
     i=arg(i,2);requireOp(i,c ".to" b)
-    ref(arg(i,2),d,c)
+    return ref(arg(i,2),d,c)
 }
 function proofMap(n,d,x,    b){
     if(op[n]=="lambda"){
@@ -838,13 +841,13 @@ function imageCount(n,d,k,g,guard,    f,s,t,v,id,m,c,i,x,y){
         if(!(id in images)){
             m="hist" ++fresh;images[id]=m
             c="tally" fresh;i="point" fresh
-            parameter("@Map<@Z,@N>",m)
+            parameter(extrema?"@Map<@N,@N>":"@Map<@Z,@N>",m)
             v=plug(g,"at(" s ", j)")
             y=bin(v,"==",i)
             if(guard)y=bin(plug(guard,"at(" s ", j)"),"&&",y)
             x=prefix(s,c,y)
             y=bin("at(" c ", size(" s "))","==",mapValue(m,i,zero))
-            premise(quant("forall","@Z",i,quant("exists","@Seq<@N>",c,bin(x,"&&",y))))
+            premise(quant("forall",extrema?"@N":"@Z",i,quant("exists","@Seq<@N>",c,bin(x,"&&",y))))
         }
         return mapValue(images[id],k,zero)
     }

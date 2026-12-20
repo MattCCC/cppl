@@ -30,7 +30,7 @@ decode_family() {
         cd "$out"
         local -a extra=()
         if [[ $ns == Multiset ]]; then
-            extra=(-f "$common/divisibility.awk" -f "$common/composition.awk")
+            extra=(-f "$common/divisibility.awk" -f "$common/composition.awk" -f "$common/folds.awk")
         else
             extra=(-f "$here/comparison.awk" -f "$here/effects.awk")
         fi
