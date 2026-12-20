@@ -604,6 +604,36 @@ CPPL_TEST(induction_on_observed_index_keeps_every_recurrence_guard) {
     }
 }
 
+// SPEC: INDUCT-005, EQ-007. The extent is a field of an unchanged
+// value. A second field of the same type is not the same bound.
+CPPL_TEST(induction_keeps_the_exact_projected_bound) {
+    const auto z = k::kMathInteger;
+    const auto t = type(z);
+    const auto table = k::Type::value("cppl:math:lookup", {t, t});
+    const auto bounds = k::Type::value("Bounds", {t, t});
+    const auto zero = lit(z, 0);
+    const auto first = k::Term::project(bounds, 0, var(0));
+    const auto second = k::Term::project(bounds, 1, var(0));
+    const auto extent = k::Term::project(bounds, 0, var(1));
+    const auto step = closed(
+        z, 1, {holds(k::PrimOp::LessEqual, z, zero, var(0)), holds(k::PrimOp::Less, z, var(0), extent)},
+        equal(z, k::Term::element(table, var(2), add(z, var(0), lit(z, 1))), k::Term::element(table, var(2), var(0))));
+    const auto claim = [&](const k::Term& index) {
+        return quantify({table, bounds}, imply_all({holds(k::PrimOp::LessEqual, z, zero, first),
+                                                    holds(k::PrimOp::LessEqual, z, zero, second),
+                                                    equal(z, k::Term::element(table, var(1), zero), zero), step},
+                                                   equal(z, k::Term::element(table, var(1), index), zero)));
+    };
+    const k::Context context;
+    const auto goal = claim(first);
+    const auto other = claim(second);
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    CPPL_CHECK(!accepted(context, other, evidence->proof));
+    CPPL_CHECK(not_accepted_from_automation(context, other));
+}
+
 // SPEC: INDUCT-001, EQ-007. Equal updates on two tables only give
 // equal endpoint values after the two indices have been identified.
 CPPL_TEST(induction_transports_only_proved_endpoint_equalities) {

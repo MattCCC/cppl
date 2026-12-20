@@ -184,9 +184,15 @@ std::optional<k::ProofTerm> Prover::by_prefix_induction(const k::Proposition& go
     const auto* left = observed(eq->lhs);
     const auto* right = observed(eq->rhs);
     const auto* read = left ? left : right;
-    if (!read || read->arguments.size() != 2 || !std::holds_alternative<k::Var>(read->arguments[1].node))
+    if (!read || read->arguments.size() != 2)
         return std::nullopt;
     const auto& end = read->arguments[1];
+    // A length can also be the integer field of a fixed input value.
+    // Generalize the projection alone, keeping its subject unchanged.
+    const auto* field = std::get_if<k::Projection>(&end.node);
+    if (!std::holds_alternative<k::Var>(end.node) &&
+        (!field || field->arguments.size() != 1 || !std::holds_alternative<k::Var>(field->arguments.front().node)))
+        return std::nullopt;
     if (k::type_of(context_, binders_, end) != k::Type{z})
         return std::nullopt;
 
