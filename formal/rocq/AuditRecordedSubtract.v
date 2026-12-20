@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRecordedSubtract.
+Print Assumptions NativeKernelRecordedSubtract.subtract_recorded.
+Print Assumptions NativeKernelRecordedSubtract.subtract_after.
