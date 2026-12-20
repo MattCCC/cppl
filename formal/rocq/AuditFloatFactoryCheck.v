@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatFactoryCheck.
+Print Assumptions NativeKernelFloatFactoryCheck.infer_build_sound.
+Print Assumptions NativeKernelFloatFactoryCheck.infer_build_exact.
+Print Assumptions NativeKernelFloatFactoryCheck.infer_build_unique.
+Print Assumptions NativeKernelFloatFactoryCheck.inferred_factory.
