@@ -7,11 +7,13 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "evidence_size.hpp"
 #include "selections.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace cppl::automation {
 
@@ -90,6 +92,44 @@ std::optional<k::ProofTerm> decided_case_split(const k::Proposition& goal, const
         return std::nullopt;
     }
     return split_on(*selection, *motive, search, std::nullopt);
+}
+
+// SPEC: EQ-007, PROOF-002. In a nested guard, choosing the outer
+// expression first leaves a premise that still contains all the inner
+// choices. Eliminate a guard without choices first, simultaneously in
+// all its occurrences. Each branch has to close by arithmetic or by
+// another application of the same conditional rule.
+std::optional<k::ProofTerm> nested_case_split(const k::Proposition& goal, const BooleanSearch& search,
+                                              DecidedBudget& budget) {
+    if (budget.attempts >= kMaxDecisions || !std::holds_alternative<k::Eq>(goal.node) ||
+        proposition_size(goal, 513) > 512)
+        return std::nullopt;
+    const auto outer = outermost_selection(goal);
+    if (!outer)
+        return std::nullopt;
+    const auto inner = decidable_selections(goal);
+    if (inner.empty() || inner.front() == *outer)
+        return std::nullopt;
+    BooleanSearch cases = search;
+    unsigned depth = 0;
+    cases.prove = [&](const k::Proposition& child) -> std::optional<k::ProofTerm> {
+        if (depth >= 24 || budget.attempts >= kMaxDecisions)
+            return std::nullopt;
+        ++budget.attempts;
+        if (auto proof = search.arithmetic(child))
+            return proof;
+        const auto choices = decidable_selections(child);
+        if (choices.empty())
+            return std::nullopt;
+        auto motive = obligations::rewrite_context(child, choices.front());
+        if (!motive)
+            return std::nullopt;
+        ++depth;
+        auto proof = split_on(choices.front(), *motive, cases, std::nullopt);
+        --depth;
+        return proof;
+    };
+    return cases.prove(goal);
 }
 
 } // namespace cppl::automation

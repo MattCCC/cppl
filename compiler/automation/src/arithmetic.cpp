@@ -14,6 +14,7 @@
 #include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "decidable_sides.hpp"
+#include "decided_cases.hpp"
 #include "evidence_size.hpp"
 #include "float_lemmas.hpp"
 #include "float_rows.hpp"
@@ -306,6 +307,10 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         }
         if (rewriting_ && !decided_first_ && searching_ == 1) {
             if (auto selected = by_index_equality(goal))
+                return selected;
+        }
+        if (!rewriting_ && !decided_first_ && searching_ == 1) {
+            if (auto selected = nested_case_split(goal, boolean_search(), decided_))
                 return selected;
         }
         if (auto selected = by_premise_selection(goal))
