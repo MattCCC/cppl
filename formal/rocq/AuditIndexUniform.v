@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexUniform.
+Print Assumptions NativeKernelIndexUniform.both_stable.
+Print Assumptions NativeKernelIndexUniform.stable_arrangements.
+Print Assumptions NativeKernelIndexUniform.common_index_depth.
+Print Assumptions NativeKernelIndexUniform.changing_index_order.
+Print Assumptions NativeKernelIndexUniform.index_site_defined.
