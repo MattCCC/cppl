@@ -687,5 +687,9 @@ law math_List_take_subset(@N n2, @Seq<@Z> s3, @Z z)
 law math_List_take_succ_cons(@Z e2, @Seq<@Z> s3, @N n4)
     proves (((((n4 + @N(1)) < (@N(1) + size(s3))) ? (n4 + @N(1)) : (@N(1) + size(s3))) == (@N(1) + ((n4 < size(s3)) ? n4 : size(s3)))));
 
+law math_List_take_succ_eq_append_getElem(@N n2, @Seq<@Z> s3, @N item)
+    expects ((n2 < size(s3)))
+    proves ((((((n2 + @N(1)) < size(s3)) ? (n2 + @N(1)) : size(s3)) == (((n2 < size(s3)) ? n2 : size(s3)) + @N(1))) && (((item < (((n2 + @N(1)) < size(s3)) ? (n2 + @N(1)) : size(s3))) && (item < (((n2 < size(s3)) ? n2 : size(s3)) + @N(1)))) ? (at(s3, item) == ((item < ((n2 < size(s3)) ? n2 : size(s3))) ? at(s3, item) : at(s3, n2))) : true)));
+
 law math_List_take_take(@N n2, @N n3, @Seq<@Z> s4)
     proves ((((n2 < ((n3 < size(s4)) ? n3 : size(s4))) ? n2 : ((n3 < size(s4)) ? n3 : size(s4))) == ((((n2 < n3) ? n2 : n3) < size(s4)) ? ((n2 < n3) ? n2 : n3) : size(s4))));

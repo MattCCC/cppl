@@ -15,7 +15,6 @@ for source in finset bitvec list fin set; do
     if [[ $source == set ]]; then decoder=finset; fi
     awk -v rejected="$source.unsupported" -f "$here/$decoder.awk" "$source.ir" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
-        awk -v manifest="$here/guard-forms.txt" -f "$here/guard-form.awk" |
         awk '{print "lean\t" $0}' >> proposals
 done
 awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
@@ -33,4 +32,9 @@ awk -v rejected=lattice.unsupported -f "$here/finset.awk" lattice.ir |
 # Prefer established names when a newly routed Stdlib module restates a law.
 awk -F '\t' '$1=="stdlib" && $2~/\.ext_Stdlib_d/ {later[++n]=$0;next}
     {print} END {for(i=1;i<=n;i++)print later[i]}' proposals |
-    awk -v queue=aliases -f "$here/header.awk" > candidates
+    awk -v queue=original.aliases -f "$here/header.awk" |
+    awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
+        -f "$here/guard-form.awk" |
+    awk -v queue=guarded.aliases -f "$here/header.awk" > candidates
+touch original.aliases guarded.aliases
+cat original.aliases guarded.aliases > aliases
