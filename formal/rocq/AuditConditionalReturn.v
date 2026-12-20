@@ -1,0 +1,7 @@
+From CppL Require NativeKernelConditionalReturn.
+Print Assumptions NativeKernelConditionalReturn.split_body.
+Print Assumptions NativeKernelConditionalReturn.conditional_partition.
+Print Assumptions NativeKernelConditionalReturn.conditional_counts.
+Print Assumptions NativeKernelConditionalReturn.prior_ready.
+Print Assumptions NativeKernelConditionalReturn.additional_site.
+Print Assumptions NativeKernelConditionalReturn.conditional_return.
