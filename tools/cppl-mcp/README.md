@@ -9,6 +9,11 @@ without a shell. It is installed beside the compiler, except on Windows.
 
 ## Setting it up
 
+Use a trusted local checkout and a matching documentation revision. Choose
+the narrowest workspace that contains the selected sources. The client controls
+which requests to issue. Tool responses carry the compiler's verdicts and
+assumptions and confer no additional proof authority.
+
 An MCP client starts the server and talks to it over standard input and output. Most
 clients take a configuration like this one:
 

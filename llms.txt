@@ -21,6 +21,8 @@ Read these files from the same release or source commit as the compiler. This in
 
 ## AI-assisted development
 
+Select a verification unit and use the matching local compiler. Treat all generated source and evidence as proposals. Only the kernel can accept evidence. Inspect reported assumptions and coverage separately.
+
 - [Developer skills](skills/README.md): Workflows for writing, proving, migrating, reviewing and building application code.
 - [AI toolkit](ai/README.md): Reproducible context, examples and a starter application.
 - [MCP server](tools/cppl-mcp/README.md): The compiler's checks and explanations as tools for an agent.

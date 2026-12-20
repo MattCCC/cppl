@@ -916,12 +916,11 @@ checking. Bounded search can leave a true claim unresolved.
 | Structured proof goals       | `IMPLEMENTED` |
 | Machine-readable diagnostics | `IMPLEMENTED` |
 | Counterexample feedback      | `IMPLEMENTED` |
-| AI patch loop                | `NOT STARTED` |
 | AI-generated proof checking  | `SPECIFIED`   |
 | AI as trusted authority      | `NOT PLANNED` |
 
 [Diagnostics and counterexamples](evidence/automation.md#diagnostics-and-reported-goals)
-are available to tools. AI output has no proof authority.
+are available to external authors. Clients control edits and retries. AI output has no proof authority.
 
 # Developer tooling status
 
