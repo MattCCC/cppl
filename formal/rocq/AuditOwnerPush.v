@@ -1,0 +1,7 @@
+From CppL Require NativeKernelOwnerPush.
+Print Assumptions NativeKernelOwnerPush.tail_image_app.
+Print Assumptions NativeKernelOwnerPush.prior_subimage.
+Print Assumptions NativeKernelOwnerPush.borrow_below.
+Print Assumptions NativeKernelOwnerPush.prior_borrow.
+Print Assumptions NativeKernelOwnerPush.push_owner_image.
+Print Assumptions NativeKernelOwnerPush.release_owner_image.
