@@ -183,6 +183,30 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     if (cls=="Mod" || cls=="Div") return (z?"Z.e":"Nat.t") tolower(cls)
     return (z?"Z.":"Nat.") tolower(cls)
 }
+# These operands must be natural even when the enclosing theorem has mixed
+# binders. Check the sort at each leaf and the concrete instance at each node.
+function natural(depth,    token,idx,f,op,l,r) {
+    if (error || depth>32 || cursor>total) return reject("depth")
+    token=tokens[cursor++]
+    if (token~/^v:(0|[1-9][0-9]*)$/) {
+        idx=bound-substr(token,3)
+        if (idx<1 || idx>bound || !symbol[idx] || binderType[idx]!="c:Nat") return reject("natural-operand")
+        return symbol[idx]
+    }
+    f=tokens[cursor++]
+    if (token=="a:1" && (f=="c:Nat.succ" || f=="c:Nat.pred"))
+        return "(" unary[f] " " natural(depth+1) ")"
+    if (tokens[cursor]!="c:Nat") return reject("natural-operand")
+    if (token=="a:3" && f=="c:OfNat.ofNat@[0]") {
+        cursor-=2
+        return expr(depth)
+    }
+    if (token!="a:4" && token!="a:6") return reject("natural-operand")
+    op=leanOp(f,substr(token,3)+0)
+    if (op!~/^(Nat\.(add|sub|mul|tdiv|tmod|min|max)|power)$/) return reject("natural-operand")
+    l=natural(depth+1); r=natural(depth+1)
+    return "(" op " " l " " r ")"
+}
 function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (error || depth>32 || cursor>total) return reject("depth")
     token=tokens[cursor++]
@@ -219,6 +243,16 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (token!~/^a:[1-6]$/) return reject("term")
     arity=substr(token,3)+0
     f=tokens[cursor++]
+    if (lean && arity==1 && (f=="c:Nat.Prime" || f=="c:Int.negSucc"))
+        return "(" (f=="c:Nat.Prime"?"prime":"negSucc") " " natural(depth+1) ")"
+    if (lean && arity==2 && f=="c:Nat.Coprime") {
+        l=natural(depth+1); r=natural(depth+1)
+        return "(coprime " l " " r ")"
+    }
+    if (lean && arity==3 && f=="c:Nat.ModEq") {
+        n=natural(depth+1); l=natural(depth+1); r=natural(depth+1)
+        return "(modEq " n " " l " " r ")"
+    }
     if(id~/^GenericBool[.]/ && boolean && arity==2 && (f=="c:Top.top@[0]" || f=="c:Bot.bot@[0]")){
         take(domain);take("a:2");take("c:BooleanAlgebra.to" substr(f,3,3) "@[0]");take(domain);take("c:Bool.instBooleanAlgebra")
         return f=="c:Top.top@[0]"?"true":"false"
@@ -333,6 +367,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     for (v in used) delete used[v]
     while (!error && tokens[cursor]~/^[phs]:/) {
         v=substr(tokens[cursor++],3)
+        binderType[bound+1]=tokens[cursor]
         # Move only closed scalar binders past premises. De Bruijn indices
         # still count every original binder, including proofs.
         if ((lean || !hyp) && (tokens[cursor]==domain || (!boolean && (tokens[cursor]==nat ||
