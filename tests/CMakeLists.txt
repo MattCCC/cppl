@@ -1477,7 +1477,7 @@ set(cppl_interop_units
     lsp_compile_commands_test lsp_fixtures_test unit_header_erasure_test
     unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test unit_driver_options_test
     unit_lexer_test unit_words_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
-add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir ${cppl_interop_units})
+add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir cppl-recheck ${cppl_interop_units})
 set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_objective_cpp_programs negative_interface_integrity negative_interface_fields
     conformance_ordinary_cpp conformance_contextual_identifiers conformance_standard_modes
@@ -1488,6 +1488,8 @@ set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_exceptions negative_exceptions e2e_exceptional_flow negative_exceptional_flow
     e2e_exception_handlers negative_exception_handlers negative_noexcept_bodies
     e2e_disjunction e2e_rtti e2e_downcasts negative_downcasts
+    e2e_verified_observations negative_lambdas e2e_safety_subset
+    e2e_named_modules e2e_law_exchange e2e_typed_laws
     e2e_contract_boundaries negative_contract_boundaries e2e_native_interop e2e_abi_equivalence
     e2e_ffi_contracts negative_c_interop integration_driver_inputs
     e2e_erased_headers negative_erased_headers e2e_erasure_source_mapping e2e_erasure_positions
