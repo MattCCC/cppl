@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMoveReadOnly.
+Print Assumptions NativeKernelMoveReadOnly.move_observation.
+Print Assumptions NativeKernelMoveReadOnly.moved_observes.
+Print Assumptions NativeKernelMoveReadOnly.move_read_roles.
+Print Assumptions NativeKernelMoveReadOnly.move_return.
