@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundingAdd.
+Print Assumptions NativeKernelRoundingAdd.round_add_hook_member_spec.
+Print Assumptions NativeKernelRoundingAdd.captured_round_add.
+Print Assumptions NativeKernelRoundingAdd.scheduled_round_add.
