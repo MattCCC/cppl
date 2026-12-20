@@ -2214,6 +2214,16 @@ the requested nodes, `public_exhaustion` excludes a plan for the
 whole image. Both results concern the reservations supplied to the
 model. Completeness of these reservations on the host remains open.
 
+`execution_from_stack` gives a unique completed outcome for each
+captured or selected call plan when the caller check succeeds. For
+the captured interpreter it also covers every depth that returns
+an outcome. `run_checked_series` builds an execution for any finite
+list of plans on the same input image. There is a common interpreter
+depth above which the entire list produces the same events and final
+state. Each call starts at the preceding exit state, including after
+an exception. `series_storage` preserves the caller's memory and
+permits the allocation counter to advance.
+
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the
 structure of the proposition object. It never follows a pointer

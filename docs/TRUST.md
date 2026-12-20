@@ -558,6 +558,9 @@ and observed inputs. The check includes unused neighbors and by-value
 temporaries. `checked_view` recovers the integer bytes and reservations
 at the path of each argument. The supplied image still has to describe
 the host's live objects, including storage owned outside the arguments.
+`execution_from_stack` and `run_checked_series` allow a nonempty initial
+stack. They keep the same image and arguments across the series.
+Concurrent changes to caller storage remain outside this result.
 
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
