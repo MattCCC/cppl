@@ -20,8 +20,18 @@ input, the operations used on the representative factor through list
 permutation. The auxiliary histogram is constrained at every value.
 Cardinality of the support uses another representative with counts exactly
 zero or one. Addition and multiplication folds specialize commutative
-monoid instances to the respective integer operations. Arbitrary folds
-and order-dependent extraction of a list have no such interpretation.
+monoid instances to the respective integer operations. A partial map
+contributes one count for each successful match. Every payload access
+is guarded by membership of the input key. A dependent map uses the
+underlying value under the source predicate and its membership proof.
+
+Commutative associative folds specialize the operation to
+`x + y + shift` for an arbitrary integer shift. Left and right commutative
+folds specialize the action to adding an integer weight for the element.
+The accumulator is the initial value plus the sum of those increments.
+The Lean checks prove the class laws and the resulting fold formula
+independently of the chosen representative. No order-dependent list
+extraction or general noncommutative operation is inferred.
 
 Bounded integer intervals use the exact open or closed endpoint tests.
 Natural ranges have count one below the bound and zero elsewhere.

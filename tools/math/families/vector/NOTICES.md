@@ -9,7 +9,7 @@ selection. The second field of `origins.tsv` is the original D1 name.
 
 * Init.Data.Vector.Basic and Lemmas, Copyright (c) 2024 Shreyas Srinivas.
   All rights reserved. Authors Shreyas Srinivas, François G. Dorais and Kim Morrison.
-* Init.Data.Vector.Attach, Count, Erase, Extract, Find, InsertIdx, OfFn,
+* Init.Data.Vector.Algebra, Attach, Count, DecidableEq, Erase, Extract, Find, InsertIdx, OfFn,
   Range and Zip, Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
   Author Kim Morrison.
 * Init.Data.Vector.Lex, Copyright (c) 2024 Lean FRO, LLC. All rights reserved.

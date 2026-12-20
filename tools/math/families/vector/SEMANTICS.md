@@ -31,6 +31,13 @@ every step. A right fold traverses from the end with arguments swapped.
 A subtype input retains its predicate at every position. Projecting
 proofs away relies on the checked typed term and proof irrelevance.
 
+The arithmetic instances act pointwise on mathematical integers.
+Vector multiplication and multiplication by a scalar have separate
+instance checks. The sum of a sequence uses a prefix sequence initialized
+at zero. A binary Boolean relation is a map to finite sets. At a missing
+key the relation is false. Decisions over bounded indices or membership
+are translated only for recognized decision procedures.
+
 See `Bridges.lean` and `Higher.lean` for the correspondence checks.
 The Lean proofs do not check the implementation of the decoder. Every
 generated declaration needs independent C++L evidence.

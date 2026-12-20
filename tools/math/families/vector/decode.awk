@@ -8,6 +8,8 @@ BEGIN {
     sortOf["partial"]=sortOf["pf"]=sortOf["f"]
     sortOf["rows"]="@Seq<@Seq<@Z>>";sortOf["blocks"]="@Map<@Z,@Seq<@Z>>"
     sortOf["tuple"]="@Z";sortOf["pairs"]="@Seq<@Z>"
+    sortOf["b"]="bool"
+    sortOf["rel"]="@Map<@Z,@Set<@Z>>"
 }
 function resetFamily(){
     fresh=serial=0
@@ -25,6 +27,10 @@ function relation(n,d,negative,    t){
     if(token[arg(t,3)]!="v:1" || token[arg(t,4)]!="v:0")reject("relation")
 }
 function instance(n,d,   i,t){
+    if(op[n]~/^(Zero|Neg|Add|Mul|SMul|HMul)$/){
+        for(i=1;i<=ar[n];i++)ref(arg(n,i),d,"T")
+        return op[n]
+    }
     if(op[n]=="LT" || op[n]=="LE"){ref(arg(n,1),d,"T");return op[n]}
     if(op[n]=="Std.IsLinearOrder"){ref(arg(n,2),d,"LE");return "linear"}
     if(op[n]=="Std.LawfulOrderLT"){ref(arg(n,2),d,"LT");ref(arg(n,3),d,"LE");return "order"}
@@ -73,6 +79,7 @@ function subtype(n,d,x,    t){
 function binder(n,d,    f,i,t,a,b,c,h){
     constraint="";i=d+1;f=op[n]
     if(f=="Nat")return "n"
+    if(f=="Bool")return "b"
     if(f=="optParam"){check(arg(n,1),"Nat");return "n"}
     if(f=="Prod"){
         ref(arg(n,1),d,"T")
@@ -136,6 +143,7 @@ function binder(n,d,    f,i,t,a,b,c,h){
             return "pf"
         }
         if(token[b]~/^v:/ && token[b]!="v:0" && role[slot(b,d+1)]=="T"){
+            if(op[c]=="Bool"){ref(a,d,"T");return "rel"}
             if(op[a]=="Nat" && op[c]=="pi"){
                 h=arg(c,1)
                 check(h,"LT.lt");check(arg(h,1),"Nat");requireOp(arg(h,2),"instLTNat")
@@ -239,8 +247,37 @@ function fin(n,d){
 function divmod(x,m,div){
     return cond(bin(m,"==",zero),div?zero:x,bin(x,div?"/":"%",m))
 }
+function sumSteps(n,d,    f,i,s,l,k,c,x,y,v,z){
+    if(d!=outerDepth)reject("nested-sum")
+    f=op[n];s=sequence(last(n,0),d);l=len[s]
+    if(f~/fold[lr]$/){
+        i=arg(n,4);check(i,"lambda");i=arg(i,2);check(i,"lambda")
+        i=arg(i,2);check(i,"HAdd.hAdd")
+        requireOp(arg(i,4),"instHAdd");requireOp(arg(arg(i,4),2),"instAddNat")
+        if(token[arg(i,5)]!=(f=="Vector.foldl"?"v:1":"v:0"))reject("fold-accumulator")
+        role[d+1]=role[d+2]="local"
+        v=natural(arg(i,6),d+2);z=natural(arg(n,5),d)
+    }else{
+        if(natMode){
+            requireOp(last(n,2),"instAddNat");i=last(n,1)
+            requireOp(i,"Zero.ofOfNat0");requireOp(arg(i,2),"instOfNatNat")
+        }else {ref(last(n,2),d,"Add");ref(last(n,1),d,"Zero")}
+        v=readAt(s,"j");z=empty
+    }
+    k="sum|" l "|" v "|" z
+    if(!(k in totals)){
+        c="sum" ++fresh;totals[k]=c
+        parameter(z==zero || f~/fold[lr]$/?"@Seq<@N>":"@Seq<@Z>",c)
+        premise(bin("size(" c ")","==",bin(l,"+",one)))
+        premise(bin("at(" c ", " zero ")","==",z))
+        y=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)","+",v))
+        premise(quant("forall","@N","j",bin(bin("j","<",l),"->",y)))
+    }
+    return "at(" totals[k] ", " l ")"
+}
 function otherNat(n,d,   f,s){
     f=op[n]
+    if(f~/^Vector\.fold[lr]$/ || (natMode && f~/^(Vector|Array)\.sum$/))return sumSteps(n,d)
     if(f=="Prod.snd"){check(arg(n,2),"Nat");return component(arg(n,3),d,1)}
     if(f=="HDiv.hDiv" || f=="HMod.hMod"){
         check(arg(n,1),"Nat");s=f=="HDiv.hDiv"?"Div":"Mod"
@@ -269,10 +306,21 @@ function countSteps(l,c,p,    init,step){
     step=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)","+",cond(p,one,zero)))
     return bin(init,"&&",quant("forall","@N","j",bin(bin("j","<",l),"->",step)))
 }
+function testAt(n,d,x,    f){
+    f=op[n]
+    if(f=="lambda"){
+        carrier(arg(n,1),d)
+        if(natMode)reject("natural-predicate")
+        role[d+1]="local";localValue[d+1]=x
+        return boolean(arg(n,2),d+1)
+    }
+    if(f=="Function.comp")return testAt(arg(n,4),d,app(arg(n,5),d,x))
+    return "contains(" ref(n,d,"p") ", " x ")"
+}
 function tally(n,d,    f,s,l,x,p,k,c){
     if(d!=outerDepth)reject("nested-count")
     f=op[n];s=sequence(last(n,0),d);l=len[s];x=readAt(s,"j")
-    if(f~/countP$/)p="contains(" ref(last(n,1),d,"p") ", " x ")"
+    if(f~/countP$/)p=testAt(last(n,1),d,x)
     else {
         equality(last(n,2),d)
         p=bin(x,"==",scalar(last(n,1),d))
@@ -336,8 +384,38 @@ function fold(n,d,    a,f,s,l,r,init,v,x,z,k,c,step){
     }
     return "at(" folds[k] ", " l ")"
 }
+function arithmetic(n,d,vector,    f,i,t,a,b,s,x,y){
+    f=op[n]
+    if(f=="OfNat.ofNat"){
+        if(token[arg(n,2)]!="n:0")reject("numeral")
+        i=arg(n,3);requireOp(i,"Zero.toOfNat0");i=arg(i,2)
+        if(!vector){ref(i,d,"Zero");return "@Z(0)"}
+        requireOp(i,"Vector.instZero");ref(last(i,0),d,"Zero")
+        return make(natural(arg(i,2),d),"@Z(0)")
+    }
+    if(f=="Neg.neg"){
+        i=arg(n,2)
+        if(!vector){ref(i,d,"Neg");return bin("@Z(0)","-",element(arg(n,3),d))}
+        requireOp(i,"Vector.instNeg");ref(last(i,0),d,"Neg")
+        a=sequence(arg(n,3),d);return make(len[a],bin("@Z(0)","-",body[a]))
+    }
+    t=f=="HAdd.hAdd"?"Add":(f=="HSMul.hSMul"?"SMul":"Mul")
+    i=arg(n,4)
+    if(t=="Mul" && op[i]!="instHMul")t="HMul"
+    else {requireOp(i,"instH" t);i=last(i,0)}
+    if(vector){requireOp(i,"Vector.inst" t);i=last(i,0)}
+    ref(i,d,t)
+    s=t=="Add"?"+":"*"
+    if(!vector)return bin(element(arg(n,5),d),s,element(arg(n,6),d))
+    b=sequence(arg(n,6),d)
+    if(t=="SMul" || t=="HMul")x=element(arg(n,5),d)
+    else {a=sequence(arg(n,5),d);x=body[a]}
+    return make(len[b],bin(x,s,body[b]))
+}
 function element(n,d,    f,s,i,a,b,c){
     f=op[n]
+    if(f=="Vector.sum" || f=="Array.sum")return sumSteps(n,d)
+    if(f~/^(OfNat\.ofNat|Neg\.neg|HAdd\.hAdd|HMul\.hMul|HSMul\.hSMul)$/)return arithmetic(n,d,0)
     if(f=="Prod.fst" || f=="Prod.snd")return component(arg(n,3),d,f=="Prod.snd")
     if(f=="Subtype.val" || f=="Subtype.mk")return element(arg(n,3),d)
     if(f~/^(Vector|Array|List)\.fold[lr]$/)return fold(n,d)
@@ -483,6 +561,7 @@ function samePair(t,a,b,d,top,    x,y){
 }
 function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
     f=op[n]
+    if(f~/^(OfNat\.ofNat|Neg\.neg|HAdd\.hAdd|HMul\.hMul|HSMul\.hSMul)$/)return arithmetic(n,d,1)
     if(f=="Prod.fst" || f=="Prod.snd")return project(arg(n,3),d,f=="Prod.snd")
     if(f=="Vector.flatMap" || f=="Vector.flatten"){
         v=f=="Vector.flatMap"
@@ -641,6 +720,7 @@ function search(n,d,k,    f,s,i,p,x,u,m){
     x=body[s]
     if(op[p]=="Function.comp"){x=app(arg(p,5),d,x);p=arg(p,4)}
     u=f~/findSome/
+    if(u && op[p]=="Option.guard"){p=arg(p,2);u=0}
     m=ref(p,d,u?"partial":"p")
     i=first(s,"contains(" m ", " x ")",d)
     has[k]=bin(i,"<",len[s])
@@ -696,8 +776,35 @@ function sameOption(a,b,   x,y,e){
     if(x=="true" || y=="true")return bin(x=="true"?y:x,"&&",e)
     return bin(iff(x,y),"&&",bin(bin(x,"&&",y),"->",e))
 }
-function boolean(n,d,    f,s,i,b,m){
+function decidedBool(n,d,    f){
     f=op[n]
+    if(f=="instDecidableEqBool")return
+    if(f=="instDecidableNot"){decidedBool(last(n,0),d);return}
+    if(f=="Vector.instDecidableMemOfLawfulBEq"){equality(arg(n,3),d);ref(arg(n,4),d,"L");return}
+    if(f=="Nat.decidableBallLT" || f=="Nat.decidableExistsLT'" ||
+       f=="Vector.instDecidableForallForallMemOfDecidablePred" ||
+       f=="Vector.instDecidableExistsAndMemOfDecidablePred"){
+        n=last(n,0)
+        while(op[n]=="lambda")n=arg(n,2)
+        requireOp(n,"instDecidableEqBool");return
+    }
+    reject("boolean-instance")
+}
+function related(m,x,y){
+    return bin("contains(" m ", " x ")","&&","contains(at(" m ", " x "), " y ")")
+}
+function boolean(n,d,    f,s,i,b,m,t){
+    f=op[n]
+    if(f=="Decidable.decide"){decidedBool(arg(n,2),d);return prop(arg(n,1),d,0)}
+    if(f=="var" && ar[n]==2)
+        return related(ref(arg(n,0),d,"rel"),element(arg(n,1),d),element(arg(n,2),d))
+    if(f=="Vector.isEqv" || f=="Array.isEqv"){
+        s=sequence(last(n,2),d);t=sequence(last(n,1),d)
+        m=ref(last(n,0),d,"rel");i="pos" ++fresh
+        b=related(m,readAt(s,i),readAt(t,i))
+        return bin(bin(len[s],"==",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"->",b)))
+    }
+    if(f=="var" && !ar[n])return ref(n,d,"b")
     if(f=="Option.isSome" || f=="Option.isNone"){
         i=option(arg(n,2),d)
         return f=="Option.isSome"?has[i]:neg(has[i])
@@ -717,8 +824,8 @@ function boolean(n,d,    f,s,i,b,m){
     if(f~/^(Vector|Array|List)\.(any|all)$/){
         s=sequence(arg(n,f~/^Vector/?3:2),d)
         if(f~/^Array/ && (natural(arg(n,4),d)!=zero || natural(arg(n,5),d)!=len[s]))reject("array-range")
-        m=ref(arg(n,f~/^Vector/?4:3),d,"p");i="pos" ++fresh
-        b="contains(" m ", " readAt(s,i) ")"
+        m=arg(n,f~/^Vector/?4:3);i="pos" ++fresh
+        b=testAt(m,d,readAt(s,i))
         return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",len[s]),f~/any$/?"&&":"->",b))
     }
     if(f=="Vector.contains"){
