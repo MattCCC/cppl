@@ -1,0 +1,8 @@
+From CppL Require NativeKernelObjectMatch.
+Print Assumptions NativeKernelObjectMatch.exact_object.
+Print Assumptions NativeKernelObjectMatch.exact_argument.
+Print Assumptions NativeKernelObjectMatch.unique_match.
+Print Assumptions NativeKernelObjectMatch.empty_vector_type.
+Print Assumptions NativeKernelObjectMatch.moved_storage.
+Print Assumptions NativeKernelObjectMatch.wrong_field.
+Print Assumptions NativeKernelObjectMatch.stale_path.
