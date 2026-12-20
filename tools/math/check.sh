@@ -156,6 +156,7 @@ grep -q 'bound-proof' pred-proof.err
 [[ ! -s pred-proof.out ]]
 grep -F 'math_Z_fdiv_eq_ediv_of_dvd(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 bash "$here/list-tests/check.sh"
+bash "$here/decoder-tests/check.sh"
 grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 grep -F 'math_Z_emod_lt_of_pos(' laws | grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))'
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$6="-"; print; exit}' "$here/library.ir" > missing.ir

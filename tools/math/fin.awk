@@ -57,7 +57,7 @@ function term(d,  k,f,a,b,ty,c,n,inst,cls,op,x){
     }
     if(k=="a:2" && f~/^c:Fin\.(val|rev|succ|castSucc)$/){
         n=term(d+1);a=term(d+1)
-        if(f=="c:Fin.rev")return bin(n,"-",bin(a,"+","1"))
+        if(f=="c:Fin.rev")return bin(n,"-",bin(a=="0"?"@N(0)":a,"+","1"))
         if(f=="c:Fin.succ")return bin(a,"+","1")
         return a
     }
