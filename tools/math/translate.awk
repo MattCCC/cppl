@@ -12,6 +12,22 @@ BEGIN {
 }
 function fail(s) { if (!bad) bad=s; return "" }
 function need(s) { if (t[pos++]!=s) fail("syntax") }
+function signedDivision(f,l,r,    q,m,test,adjust,base) {
+    if (length(l)+length(r)>180 || r=="0") return fail("total-division")
+    q="(" l " / " r ")"; m="(" l " % " r ")"
+    # Lean requires a nonnegative remainder. Rocq rounds towards minus
+    # infinity, so a nonzero remainder has the sign of the divisor.
+    if (substr(f,1,1)=="e") {
+        test="(" m " < 0)"
+        adjust=f=="ediv"?"((" r " < 0) ? (" q " + 1) : (" q " - 1))": \
+            "((" r " < 0) ? (" m " - " r ") : (" m " + " r "))"
+    } else {
+        test="((" m " != 0) && ((" m " < 0) != (" r " < 0)))"
+        adjust=f=="fdiv"?"(" q " - 1)":"(" m " + " r ")"
+    }
+    base=substr(f,2)=="div"?q:m
+    return "((" r " == 0) ? " (base==q?"@Z(0)":l) " : (" test " ? " adjust " : " base "))"
+}
 function term(depth,    f,l,r,a,z) {
     if (bad || depth>32 || pos>count) return fail("syntax")
     f=t[pos++]
@@ -56,7 +72,7 @@ function term(depth,    f,l,r,a,z) {
         return "@N((" l " < 0) ? " r " : " l ")"
     }
     if (f=="not") return "(!" term(depth+1) ")"
-    if (boolean && f=="implies") {
+    if (f=="imp" || (boolean && f=="implies")) {
         l=term(depth+1); r=term(depth+1)
         return "((!" l ") || " r ")"
     }
@@ -103,6 +119,10 @@ function term(depth,    f,l,r,a,z) {
         return l=="0" ? "1" : l=="1" ? "2" : "(" l " + 1)"
     }
     if (z && f=="pred") return "(" term(depth+1) " - 1)"
+    if (z && f~/^[ef](div|mod)$/) {
+        l=term(depth+1); r=term(depth+1)
+        return signedDivision(f,l,r)
+    }
     if (z && (f=="div" || f=="modulo")) return fail("floor-division")
     if (f=="tdiv" || f=="tmod") {
         l=term(depth+1); r=term(depth+1)

@@ -3,6 +3,36 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Dyadic.Basic
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison, Robin Arnez
+
+### Init.Data.Int.DivMod.Bootstrap
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Mario Carneiro
+
+### Mathlib.Algebra.Order.GroupWithZero.Unbundled.Basic
+
+> Copyright (c) 2022 Damiano Testa. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Damiano Testa, Yuyang Zhao
+
+### Mathlib.Algebra.Order.GroupWithZero.Unbundled.Defs
+
+> Copyright (c) 2022 Damiano Testa. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Damiano Testa, Yuyang Zhao
+
+### Mathlib.Order.BooleanAlgebra.Basic
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Bryan Gin-ge Chen
+
 ### Mathlib.Order.Defs.PartialOrder
 
 > Copyright (c) 2016 Microsoft Corporation. All rights reserved.

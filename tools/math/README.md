@@ -1,24 +1,24 @@
 # C++L mathematical laws
 
-The eighteen headers contain 1,479 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 1,479
+The eighteen headers contain 1,585 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 1,585
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
-| algebra.hpp | 115 | Integer cancellation, inequalities and sign rules |
-| algebra_order.hpp | 91 | Integer lattice laws and absolute differences |
-| natural_algebra.hpp | 10 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 13 | Natural subtraction and extrema |
+| algebra.hpp | 126 | Integer cancellation, inequalities and sign rules |
+| algebra_order.hpp | 100 | Integer lattice laws and absolute differences |
+| natural_algebra.hpp | 14 | Natural arithmetic and order |
+| natural_algebra_order.hpp | 43 | Natural subtraction and extrema |
 | integers.hpp | 225 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 26 | Positive binary arithmetic, predecessor and subtraction |
-| naturals.hpp | 234 | Cancellation, bounded and saturating subtraction, division and parity |
-| order.hpp | 141 | Minimum, maximum, distance, sign and absolute value |
-| conversions.hpp | 71 | Casts, round trips, bounds and absolute differences |
+| naturals.hpp | 235 | Cancellation, bounded and saturating subtraction, division and parity |
+| order.hpp | 171 | Minimum, maximum, distance, sign and absolute value |
+| conversions.hpp | 74 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 134 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
-| finite_sets.hpp | 85 | Membership after insertion, removal, union, intersection and difference |
+| finite_sets.hpp | 103 | Membership after insertion, removal, union, intersection and difference |
 | indices.hpp | 17 | Bounds and reversing indices |
 | intervals.hpp | 160 | Integer interval endpoints, intersections, splits and translations |
 | sequences.hpp | 34 | Concatenation, reversal, prefix and suffix identities |
@@ -55,7 +55,7 @@ and matches every obligation name. Evidence must match byte for byte on
 the same toolchain. A separate consumer exercises an explicit application.
 Controls cover a missing dependency, a dependency cycle, an altered instance,
 a false claim, edited evidence, a renamed duplicate, a trusted declaration
-and floor division.
+and incorrect signed division or lattice instances.
 
 [Batch expansion](IMPORT.md) describes the optional extraction and translation
 tools, the declaration format and the scope of the upstream comparison.

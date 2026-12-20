@@ -183,6 +183,10 @@ law math_Nat_div2_succ_double(@N n)
 law math_Nat_div_1_r(@N a)
     proves (((a / 1) == a));
 
+law math_Nat_div_add_le_right(@N z, @N x, @N y)
+    expects ((0 < z))
+    proves (((((y + z) == 0) ? @N(0) : (x / (y + z))) <= ((z == 0) ? @N(0) : (x / z))));
+
 law math_Nat_div_add_mod(@N m, @N n)
     proves ((((n * ((n == 0) ? @N(0) : (m / n))) + ((n == 0) ? m : (m % n))) == m));
 

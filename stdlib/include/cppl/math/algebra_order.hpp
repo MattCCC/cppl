@@ -27,6 +27,14 @@ law math_GenericInt_abs_le_abs(@Z a, @Z b)
     expects ((a <= b) && ((0 - a) <= b))
     proves ((((a < 0) ? (0 - a) : a) <= ((b < 0) ? (0 - b) : b)));
 
+law math_GenericInt_abs_le_abs_of_nonneg(@Z a, @Z b)
+    expects ((0 <= a) && (a <= b))
+    proves ((((a < 0) ? (0 - a) : a) <= ((b < 0) ? (0 - b) : b)));
+
+law math_GenericInt_abs_le_abs_of_nonpos(@Z a, @Z b)
+    expects ((a <= 0) && (b <= a))
+    proves ((((a < 0) ? (0 - a) : a) <= ((b < 0) ? (0 - b) : b)));
+
 law math_GenericInt_abs_le_max_abs_abs(@Z a, @Z b, @Z c)
     expects ((a <= b) && (b <= c))
     proves ((((b < 0) ? (0 - b) : b) <= ((((a < 0) ? (0 - a) : a) >= ((c < 0) ? (0 - c) : c)) ? ((a < 0) ? (0 - a) : a) : ((c < 0) ? (0 - c) : c))));
@@ -49,6 +57,17 @@ law math_GenericInt_abs_min_sub_min_le_max(@Z a, @Z b, @Z c, @Z d)
 law math_GenericInt_abs_mul_self(@Z a)
     proves (((((a * a) < 0) ? (0 - (a * a)) : (a * a)) == (a * a)));
 
+law math_GenericInt_abs_nonpos_iff(@Z a)
+    proves ((((((a < 0) ? (0 - a) : a) <= 0) -> (a == 0)) && ((a == 0) -> (((a < 0) ? (0 - a) : a) <= 0))));
+
+law math_GenericInt_abs_of_neg(@Z a)
+    expects ((a < 0))
+    proves ((((a < 0) ? (0 - a) : a) == (0 - a)));
+
+law math_GenericInt_abs_of_pos(@Z a)
+    expects ((0 < a))
+    proves ((((a < 0) ? (0 - a) : a) == a));
+
 law math_GenericInt_abs_pos_of_neg(@Z a)
     expects ((a < 0))
     proves ((0 < ((a < 0) ? (0 - a) : a)));
@@ -68,6 +87,10 @@ law math_GenericInt_abs_sub_le(@Z a, @Z b, @Z c)
 
 law math_GenericInt_abs_sub_le_iff(@Z a, @Z b, @Z c)
     proves (((((((a - b) < 0) ? (0 - (a - b)) : (a - b)) <= c) -> (((a - b) <= c) && ((b - a) <= c))) && ((((a - b) <= c) && ((b - a) <= c)) -> ((((a - b) < 0) ? (0 - (a - b)) : (a - b)) <= c))));
+
+law math_GenericInt_abs_sub_le_max_sub(@Z a, @Z b, @Z c, @Z d)
+    expects ((a <= b) && (b <= c))
+    proves (((((b - d) < 0) ? (0 - (b - d)) : (b - d)) <= (((c - d) >= (d - a)) ? (c - d) : (d - a))));
 
 law math_GenericInt_abs_sub_le_of_le_of_le(@Z a, @Z b, @Z x2, @Z x3)
     expects ((x2 <= a) && (a <= x3) && (x2 <= b) && (b <= x3))
@@ -246,6 +269,14 @@ law math_GenericInt_min_le_add_of_nonneg_left(@Z a, @Z b)
     expects ((0 <= a))
     proves ((((a <= b) ? a : b) <= (a + b)));
 
+law math_GenericInt_min_le_max_of_add_le_add(@Z a, @Z b, @Z c, @Z d)
+    expects (((a + b) <= (c + d)))
+    proves ((((a <= b) ? a : b) <= ((c >= d) ? c : d)));
+
+law math_GenericInt_min_lt_max_of_add_lt_add(@Z a, @Z b, @Z c, @Z d)
+    expects (((a + b) < (c + d)))
+    proves ((((a <= b) ? a : b) < ((c >= d) ? c : d)));
+
 law math_GenericInt_min_lt_min(@Z a, @Z b, @Z c, @Z d)
     expects ((a < c) && (b < d))
     proves ((((a <= b) ? a : b) < ((c <= d) ? c : d)));
@@ -265,6 +296,10 @@ law math_GenericInt_neg_le_abs(@Z a)
 law math_GenericInt_neg_le_of_abs_le(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) <= b))
     proves (((0 - b) <= a));
+
+law math_GenericInt_neg_lt_of_abs_lt(@Z a, @Z b)
+    expects ((((a < 0) ? (0 - a) : a) < b))
+    proves (((0 - b) < a));
 
 law math_GenericInt_odd_abs(@Z a)
     proves (((((((a < 0) ? (0 - a) : a) % 2) != 0) -> ((a % 2) != 0)) && (((a % 2) != 0) -> ((((a < 0) ? (0 - a) : a) % 2) != 0))));

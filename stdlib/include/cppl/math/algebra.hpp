@@ -26,6 +26,10 @@ law math_GenericInt_add_le_add_iff_of_ge(@Z x0, @Z x1, @Z x2, @Z x3)
 law math_GenericInt_add_le_iff_nonpos_left(@Z a, @Z b)
     proves (((((a + b) <= b) -> (a <= 0)) && ((a <= 0) -> ((a + b) <= b))));
 
+law math_GenericInt_add_le_mul_two_add(@Z a, @Z b)
+    expects ((2 <= a) && (0 <= b))
+    proves (((a + (2 + b)) <= (a * (2 + b))));
+
 law math_GenericInt_add_le_of_le_of_nonpos(@Z a, @Z b, @Z c)
     expects ((b <= c) && (a <= 0))
     proves (((b + a) <= c));
@@ -161,6 +165,14 @@ law math_GenericInt_le_add_of_le_of_nonneg(@Z a, @Z b, @Z c)
 law math_GenericInt_le_add_tsub(@Z a, @Z b)
     proves ((a <= (b + (a - b))));
 
+law math_GenericInt_le_mul_of_le_one_left(@Z a, @Z b)
+    expects ((b <= 0) && (a <= 1))
+    proves ((b <= (a * b)));
+
+law math_GenericInt_le_mul_of_one_le_right(@Z a, @Z b)
+    expects ((0 <= a) && (1 <= b))
+    proves ((a <= (a * b)));
+
 law math_GenericInt_le_neg(@Z a, @Z b)
     proves ((((a <= (0 - b)) -> (b <= (0 - a))) && ((b <= (0 - a)) -> (a <= (0 - b)))));
 
@@ -207,6 +219,17 @@ law math_GenericInt_lt_sub_comm(@Z a, @Z b, @Z c)
 law math_GenericInt_mul_eq_zero_of_right(@Z a, @Z b)
     expects ((b == 0))
     proves (((a * b) == 0));
+
+law math_GenericInt_mul_le_of_le_one_left(@Z a, @Z b)
+    expects ((0 <= b) && (a <= 1))
+    proves (((a * b) <= b));
+
+law math_GenericInt_mul_le_of_one_le_right(@Z a, @Z b)
+    expects ((a <= 0) && (1 <= b))
+    proves (((a * b) <= a));
+
+law math_GenericInt_mul_nonpos_iff(@Z a, @Z b)
+    proves (((((a * b) <= 0) -> (((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b)))) && ((((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b))) -> ((a * b) <= 0))));
 
 law math_GenericInt_mul_one_sub(@Z a, @Z b)
     proves (((a * (1 - b)) == (a - (a * b))));
@@ -274,6 +297,14 @@ law math_GenericInt_one_add_le_one_add_mul_one_sub(@Z a, @Z b, @Z c)
     expects ((((a + c) + (b * c)) <= b))
     proves (((1 + a) <= ((1 + b) * (1 - c))));
 
+law math_GenericInt_one_le_mul_of_one_le_of_one_le(@Z a, @Z b)
+    expects ((1 <= a) && (1 <= b))
+    proves ((1 <= (a * b)));
+
+law math_GenericInt_one_lt_mul(@Z a, @Z b)
+    expects ((1 <= a) && (1 < b))
+    proves ((1 < (a * b)));
+
 law math_GenericInt_one_sub_le_one_add_mul_one_sub(@Z a, @Z b, @Z c)
     expects (((c + (b * c)) <= (a + b)))
     proves (((1 - a) <= ((1 + b) * (1 - c))));
@@ -291,8 +322,16 @@ law math_GenericInt_sq_add_mul_sq_mul_sq_add_mul_sq(@Z x0, @Z x1, @Z x2, @Z x3, 
 law math_GenericInt_sq_add_sq_mul_sq_add_sq(@Z x0, @Z x1, @Z x2, @Z x3)
     proves (((((x0 * x0) + (x1 * x1)) * ((x2 * x2) + (x3 * x3))) == ((((x0 * x2) - (x1 * x3)) * ((x0 * x2) - (x1 * x3))) + (((x0 * x3) + (x1 * x2)) * ((x0 * x3) + (x1 * x2))))));
 
+law math_GenericInt_sq_le(@Z a)
+    expects ((0 <= a) && (a <= 1))
+    proves (((a * a) <= a));
+
 law math_GenericInt_sq_pos_of_neg(@Z a)
     expects ((a < 0))
+    proves ((0 < (a * a)));
+
+law math_GenericInt_sq_pos_of_pos(@Z a)
+    expects ((0 < a))
     proves ((0 < (a * a)));
 
 law math_GenericInt_sub_add_cancel_left(@Z a, @Z b)
@@ -321,6 +360,9 @@ law math_GenericInt_sub_eq_sub_iff_sub_eq_sub(@Z a, @Z b, @Z c, @Z d)
 
 law math_GenericInt_sub_le_comm(@Z a, @Z b, @Z c)
     proves (((((a - b) <= c) -> ((a - c) <= b)) && (((a - c) <= b) -> ((a - b) <= c))));
+
+law math_GenericInt_sub_le_neg_add_iff(@Z a, @Z b)
+    proves (((((a - b) <= ((0 - a) + b)) -> (a <= b)) && ((a <= b) -> ((a - b) <= ((0 - a) + b)))));
 
 law math_GenericInt_sub_le_sub_flip(@Z a, @Z b)
     proves (((((a - b) <= (b - a)) -> (a <= b)) && ((a <= b) -> ((a - b) <= (b - a)))));

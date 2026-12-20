@@ -10,7 +10,34 @@ BEGIN {
 function fail(s){ if(!bad) bad=s; return "" }
 function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
 function atvar(v){ return "v:" (bound-v) }
-function carrier(){ need(atvar(1)) }
+function carrier(){ need(lattice?"c:Int":atvar(1)) }
+function projection(s){need("a:2");need("c:" s lo);settype()}
+function latticeOp(f,arity,d,   cls,side,a,b){
+    if(arity=="a:4" && (f=="c:Min.min" lo || f=="c:Max.max" lo)){
+        cls=substr(f,3,3);side=cls=="Min"?"Inf":"Sup"
+        settype()
+        projection("Semilattice" side ".to" cls)
+        projection("Lattice.toSemilattice" side)
+        projection("ConditionallyCompleteLattice.toLattice")
+        projection("CompleteLattice.toConditionallyCompleteLattice")
+        projection("CompleteBooleanAlgebra.toCompleteLattice")
+        projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
+        inst("CompleteAtomicBooleanAlgebra",0)
+        a=setexpr(d+1);b=setexpr(d+1)
+        return bin(a,(cls=="Min"?"&&":"||"),b)
+    }
+    if(arity=="a:2" && (f=="c:Top.top" lo || f=="c:Bot.bot" lo)){
+        settype();projection("BooleanAlgebra.to" substr(f,3,3))
+        inst("BooleanAlgebra",0)
+        return f=="c:Top.top" lo?"true":"false"
+    }
+    if(arity=="a:4" && f=="c:HImp.himp" lo){
+        settype();projection("BooleanAlgebra.toHImp");inst("BooleanAlgebra",0)
+        a=setexpr(d+1);b=setexpr(d+1)
+        return bin("(!" a ")","||",b)
+    }
+    return fail("set-operation")
+}
 function decision(){ if(!dec) fail("no-decision"); need(atvar(dec)) }
 function settype(){ need("a:1"); need("c:" family lo); carrier() }
 function inst(name,eq){
@@ -26,6 +53,9 @@ function bin(a,s,b){
 }
 function iff(a,b){
     if(a==b)return fail("reflexive")
+    # Avoid C++ member-access parsing when a predicate is next to the arrow.
+    if(lattice && (a=="true" || b=="true" || a~/^contains\(/ || b~/^contains\(/))
+        return bin(bin("(!" a ")","||",b),"&&",bin("(!" b ")","||",a))
     return bin(bin(a,"->",b),"&&",bin(b,"->",a))
 }
 function point(a,x){gsub(/X/,x,a);return a}
@@ -70,9 +100,9 @@ function setexpr(d,  a,b,s,f,x,name) {
         if(f=="c:SDiff.sdiff" lo) b="(!" b ")"
         return bin(a,(f=="c:Union.union" lo?"||":"&&"),b)
     }
-    return fail("set-operation")
+    return lattice?latticeOp(f,s,d):fail("set-operation")
 }
-function prop(d,top,    s,f,a,b,x,eq) {
+function prop(d,top,    s,f,a,b,x,eq,le) {
     if(bad || d>18) return fail("depth")
     s=t[pos++];f=t[pos++]
     if(s=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
@@ -91,9 +121,10 @@ function prop(d,top,    s,f,a,b,x,eq) {
         carrier();a=value("e");b=value("e")
         return bin(a,eq?"==":"!=",b)
     }
-    if(eq || (s=="a:4" && f=="c:HasSubset.Subset" lo)){
+    le=lattice && s=="a:4" && f=="c:LE.le" lo
+    if(eq || le || (s=="a:4" && f=="c:HasSubset.Subset" lo)){
         settype()
-        if(!eq) inst("HasSubset",0)
+        if(!eq) inst(le?"LE":"HasSubset",0)
         a=setexpr(d+1); b=setexpr(d+1)
         if(a==b) return fail("reflexive")
         x=top?"item":"k"
@@ -106,10 +137,16 @@ function prop(d,top,    s,f,a,b,x,eq) {
 }
 function decode(  u,kind,hyp,goal,a){
     total=split($5,t," ")
-    if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
-    u=substr(t[2],3,length(t[2])-4)
+    if(lattice){
+        if($7!=id)return fail("origin")
+        u="0"
+    }else{
+        if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
+        u=substr(t[2],3,length(t[2])-4)
+    }
     lo="@[" u "]";hi="@[" u "+1]";two="@[" u "%2C%20" u "]"
     pos=3;bound=1;role[1]="T";dec=0;hyp="";args=""
+    if(lattice){hi="@[1]";pos=1;bound=0}
     while(!bad && t[pos]~/^[phsj]:/){
         kind=t[pos++]
         if(kind~/^j:/) {
@@ -131,11 +168,17 @@ function decode(  u,kind,hyp,goal,a){
     if(!args) return fail("binder")
     goal=prop(0,1)
     if(pos!=total+1) return fail("trailing")
-    return "law math_" family "_" id "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
+    return "law math_" path[1] "_" id "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
 }
 {
-    if($2!="lean" || $3!~/^(Finset|Set)\.[A-Za-z0-9_]+$/ || NF!=7 || $1!="D1") exit 2
+    if($1=="D1" && NF==7 && $2=="lean" && $3~/^GenericSet\./ && $3!~/^GenericSet\.[A-Za-z0-9_]+$/){
+        print $3,"signature" > rejected
+        next
+    }
+    if($2!="lean" || $3!~/^(Finset|Set|GenericSet)\.[A-Za-z0-9_]+$/ || NF!=7 || $1!="D1") exit 2
     split($3,path,".");family=path[1];id=path[2];bad=""
+    lattice=family=="GenericSet"
+    if(lattice)family="Set"
     line=decode()
     if(length(line)>2000)bad="size"
     if(bad) print $3,bad > rejected

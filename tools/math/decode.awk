@@ -141,16 +141,24 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     cls=substr(f,4,3)
     if (f!="c:H" cls ".h" cls "@[0%2C%200%2C%200]" || cls !~ /^(Add|Sub|Mul|Div|Mod)$/)
         return reject("operation")
-    if (z && (cls=="Div" || cls=="Mod")) return reject("floor-division")
     take(domain); take(domain); take(domain); take("a:2"); take("c:instH" cls "@[0]"); take(domain)
     inst=(cls=="Div" || cls=="Mod") ? "c:Nat.inst" cls : "c:inst" cls "Nat"
     take(z?"c:Int.inst" cls:inst)
-    if (cls=="Mod" || cls=="Div") return "Nat.t" tolower(cls)
+    if (cls=="Mod" || cls=="Div") return (z?"Z.e":"Nat.t") tolower(cls)
     return (z?"Z.":"Nat.") tolower(cls)
 }
 function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (error || depth>32 || cursor>total) return reject("depth")
     token=tokens[cursor++]
+    if (lean && token~/^p:/) {
+        # A nondependent nested implication. An actual use of the bound
+        # proof is rejected by the variable case below.
+        l=expr(depth+1)
+        symbol[++bound]=""
+        r=expr(depth+1)
+        bound--
+        return "(imp " l " " r ")"
+    }
     if (token~/^v:[0-9]+$/) {
         idx=bound-substr(token,3)
         if (idx<1 || !symbol[idx]) return reject("dependent-proof")
@@ -253,7 +261,8 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         else return reject("equality-type")
     } else if (arity==2 && f in binary) op=binary[f]
     else if (lean) op=leanOp(f,arity)
-    else if (f=="c:" zn "div" || f=="c:" zn "modulo") return reject("floor-division")
+    else if (arity==2 && (f=="c:" zn "div" || f=="c:" zn "modulo"))
+        op=f=="c:" zn "div"?"Z.fdiv":"Z.fmod"
     else return reject("operation")
     l=expr(depth+1); r=expr(depth+1)
     l="(" op " " l " " r ")"
@@ -272,7 +281,9 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     for (v in used) delete used[v]
     while (!error && tokens[cursor]~/^[phs]:/) {
         v=substr(tokens[cursor++],3)
-        if (!hyp && (tokens[cursor]==domain || (!boolean && (tokens[cursor]==nat ||
+        # Move only closed scalar binders past premises. De Bruijn indices
+        # still count every original binder, including proofs.
+        if ((lean || !hyp) && (tokens[cursor]==domain || (!boolean && (tokens[cursor]==nat ||
             tokens[cursor]==ztype || tokens[cursor]=="c:Int" || tokens[cursor]=="c:Nat")))) {
             if(id~/^(BN|Pos)\./ && tokens[cursor]!=domain) return reject("mixed-domain")
             ty=(tokens[cursor]==ztype || tokens[cursor]=="c:Int")?"Z":"nat"

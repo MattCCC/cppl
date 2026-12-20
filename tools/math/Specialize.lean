@@ -45,28 +45,62 @@ partial def canonical (e : Expr) : MetaM Expr := do
     ty := ty.bindingBody!.instantiate1 a
   return mkAppN fn args
 
-def instantiate (info : TheoremVal) (carrier : Name) : MetaM Expr := do
+-- Some root declarations interleave instance arguments with ordinary
+-- variables. Keep every non-instance binder, including proof premises.
+partial def resolveLater (proof ty : Expr) : MetaM Expr := do
+  if !ty.isForall then return proof
+  let dom := ty.bindingDomain!
+  if ty.binderInfo.isInstImplicit then
+    let inst ← synthInstance dom
+    return ← resolveLater (mkApp proof inst) (ty.bindingBody!.instantiate1 inst)
+  withLocalDecl ty.bindingName! ty.binderInfo dom fun x => do
+    let body ← resolveLater (mkApp proof x) (ty.bindingBody!.instantiate1 x)
+    mkLambdaFVars #[x] body
+
+def hasLaterInstance (t : Expr) : Bool :=
+  match t with
+  | .forallE _ _ body bi => bi.isInstImplicit || hasLaterInstance body
+  | _ => false
+
+def instantiate (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
   let mut proof := mkConst info.name (info.levelParams.map fun _ => .zero)
   let mut ty ← inferType proof
   unless ty.isForall && ty.bindingDomain! == mkSort (.succ .zero) do throwError "carrier"
-  proof := mkApp proof (mkConst carrier)
-  ty := ty.bindingBody!.instantiate1 (mkConst carrier)
+  proof := mkApp proof carrier
+  ty := ty.bindingBody!.instantiate1 carrier
   while ty.isForall && ty.binderInfo.isInstImplicit do
     let inst ← synthInstance ty.bindingDomain!
     proof := mkApp proof inst
     ty := ty.bindingBody!.instantiate1 inst
-  unless ty.isForall && ty.bindingDomain! == mkConst carrier do throwError "binder"
+  unless ty.isForall && ty.bindingDomain! == carrier do throwError "binder"
+  if (carrier == mkConst ``Int || carrier == mkConst ``Nat) && info.name.getPrefix.isAnonymous &&
+      hasLaterInstance ty then
+    let resolved ← observing? (resolveLater proof ty)
+    if let some p := resolved then
+      proof := p
+      ty ← inferType p
   let result ← canonical ty
   if result.hasMVar || result.hasFVar || result.hasLooseBVars then throwError "open"
   check proof
   unless ← isDefEq (← inferType proof) result do throwError "type mismatch"
   return result
 
+example (a b : Set Int) : min a b = a ∩ b := rfl
+example (a b : Set Int) : max a b = a ∪ b := rfl
+example (a b : Set Int) : HImp.himp a b = aᶜ ∪ b := by
+  ext x
+  simp [himp_eq]
+  tauto
+example (a b : Set Int) : a ≤ b ↔ a ⊆ b := Iff.rfl
+example : (⊤ : Set Int) = Set.univ := rfl
+example : (⊥ : Set Int) = ∅ := rfl
+
 set_option maxHeartbeats 0 in
 run_meta do
   let some path ← IO.getEnv "CPPL_OUTPUT" | throwError "output"
   let out ← IO.FS.Handle.mk path .write
   let env ← getEnv
+  let sets := (← IO.getEnv "CPPL_LATTICE") == some "1"
   let booleans := (← IO.getEnv "CPPL_BOOLEAN") == some "1"
   let intervals := (← IO.getEnv "CPPL_INTERVALS") == some "1"
   let mut names : Array Name := #[]
@@ -85,12 +119,14 @@ run_meta do
     let some (.thmInfo info) := env.find? n | throwError "missing"
     let some idx := env.getModuleIdxFor? n | continue
     let src := env.header.moduleNames[idx.toNat]!
-    for carrier in (if intervals then [``Int] else if booleans then [``Bool] else [``Int, ``Nat]) do
+    for carrier in (if intervals || sets then [``Int] else if booleans then [``Bool] else [``Int, ``Nat]) do
+      let concrete := if sets then mkApp (mkConst ``Set [.zero]) (mkConst ``Int) else mkConst carrier
       let value ← withoutModifyingState do
-        try return some (← instantiate info carrier)
+        try return some (← instantiate info concrete)
         catch _ => return none
       let some result := value | continue
       let id := if intervals then "IntervalInt." ++ n.getString!
+        else if sets then "GenericSet." ++ n.toString
         else "Generic" ++ carrier.toString ++ "." ++ n.toString
       out.putStrLn (String.intercalate "\t" ["D1", "lean", id, atom src.toString,
         encode result, deps result, atom n.toString])
