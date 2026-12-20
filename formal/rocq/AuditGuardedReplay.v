@@ -1,0 +1,3 @@
+From CppL Require NativeKernelGuardedReplay.
+Print Assumptions NativeKernelGuardedReplay.grants_and_exits.
+Print Assumptions NativeKernelGuardedReplay.guarded_replay.
