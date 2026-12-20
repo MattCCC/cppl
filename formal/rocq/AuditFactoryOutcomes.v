@@ -1,0 +1,8 @@
+From CppL Require NativeKernelFactoryOutcomes.
+Print Assumptions NativeKernelFactoryOutcomes.pure_exit.
+Print Assumptions NativeKernelFactoryOutcomes.unique_factory_exit.
+Print Assumptions NativeKernelFactoryOutcomes.factory_nonfailure.
+Print Assumptions NativeKernelFactoryOutcomes.factory_exit_safe.
+Print Assumptions NativeKernelFactoryOutcomes.schedules_complete.
+Print Assumptions NativeKernelFactoryOutcomes.schedules_agree.
+Print Assumptions NativeKernelFactoryOutcomes.scheduled_exception.
