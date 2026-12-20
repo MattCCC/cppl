@@ -63,7 +63,9 @@ std::optional<std::string> shared_storage_refusal(CXCursor variable) {
            (thread ? "E.20" : "E.19") + ", CONCUR-002, CONSTRUCT-10" + (thread ? "7" : "8") + ")";
 }
 
-std::optional<std::string> thread_local_in(CXCursor body, unsigned depth) {
+std::optional<std::string> hidden_effect_in(CXCursor body, unsigned depth) {
+    if (clang_getCursorKind(body) == CXCursor_GCCAsmStmt)
+        return "it executes inline assembly (SPEC.md PURE-002, CONSTRUCT-104)";
     if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {
         return "it declares thread-local '" + take(clang_getCursorSpelling(body)) + "'";
     }
@@ -71,7 +73,7 @@ std::optional<std::string> thread_local_in(CXCursor body, unsigned depth) {
         return std::string("it nests deeper than the bridge reads");
     }
     for (const CXCursor child : bridge::children_of(body)) {
-        if (std::optional<std::string> found = thread_local_in(child, depth + 1)) {
+        if (std::optional<std::string> found = hidden_effect_in(child, depth + 1)) {
             return found;
         }
     }

@@ -14,6 +14,9 @@ namespace cppl::clangbridge::detail {
 // It names a form already refused and decides nothing.
 std::optional<std::string> refused_construct(CXCursor cursor);
 
+// The sole evaluated register input of a modeled empty asm statement.
+std::optional<CXCursor> empty_assembly_input(CXCursor statement);
+
 // Why a local `declaration` of unmodeled type `type` is refused: for a pointer,
 // with the construct that forms the pointer it is initialized with.
 std::string unmodeled_local(CXCursor declaration, const std::string& name, const std::string& type);

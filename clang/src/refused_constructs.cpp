@@ -3,6 +3,7 @@
 #include "places.hpp"
 
 #include <clang-c/CXSourceLocation.h>
+#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>
@@ -110,6 +111,28 @@ std::optional<std::string> suspension_in(CXCursor cursor, unsigned depth) {
 }
 
 } // namespace
+
+// SPEC: CONSTRUCT-104. No instructions, jumps, outputs or clobbers. Check
+// the single empty literal too, since CXString cannot distinguish an empty
+// template from a nonempty one beginning with a null byte.
+std::optional<CXCursor> empty_assembly_input(CXCursor statement) {
+    if (clang_getCursorKind(statement) != CXCursor_GCCAsmStmt || !clang_Cursor_isGCCAssemblyVolatile(statement) ||
+        clang_Cursor_isGCCAssemblyHasGoto(statement) || clang_Cursor_getGCCAssemblyNumOutputs(statement) != 0 ||
+        clang_Cursor_getGCCAssemblyNumInputs(statement) != 1 || clang_Cursor_getGCCAssemblyNumClobbers(statement) != 0)
+        return std::nullopt;
+    const auto tokens = tokens_of(statement);
+    if (tokens.size() < 5 || tokens[0] != "asm" || tokens[1] != "volatile" || tokens[2] != "(" || tokens[3] != "\"\"" ||
+        (tokens[4] != ":" && tokens[4] != "::") || !take(clang_Cursor_getGCCAssemblyTemplate(statement)).empty())
+        return std::nullopt;
+    CXString constraint{};
+    CXCursor input = clang_getNullCursor();
+    if (!clang_Cursor_getGCCAssemblyInput(statement, 0, &constraint, &input))
+        return std::nullopt;
+    const auto type = clang_getCanonicalType(clang_getCursorType(input));
+    if (take(constraint) != "r" || type.kind < CXType_Bool || type.kind > CXType_Int128)
+        return std::nullopt;
+    return input;
+}
 
 std::optional<std::string> refused_construct(CXCursor cursor) {
     const std::string at = " at line " + line_of(cursor);

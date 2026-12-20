@@ -1,4 +1,8 @@
 # Additional refusals for verified rows. Same fields as manifest.tsv.
+CONSTRUCT-104	inline asm	refused	x104_inline_asm.cpp	found inline assembly at line [0-9]+, .*\(SPEC\.md CONSTRUCT-104\)
+CONSTRUCT-104	memory clobber	refused	x104_memory.cpp	found inline assembly at line 5, .*CONSTRUCT-104
+CONSTRUCT-104	assembly instructions	refused	x104_template.cpp	found inline assembly at line 5, .*CONSTRUCT-104
+CONSTRUCT-104	purity	refused	x104_pure.cpp	cannot be established pure: it executes inline assembly
 CONSTRUCT-121	designated member	refused	x121_designated.cpp	a union requires an independently justified active-member model
 CONSTRUCT-060	mutable target	refused	x060_mutable.cpp	it is initialized by a function-to-pointer conversion
 CONSTRUCT-004	string literal	refused	x004_string_literal.cpp	it is initialized by a string literal at line [0-9]+, .*\(SPEC\.md CONSTRUCT-004\)

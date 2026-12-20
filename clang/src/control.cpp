@@ -365,6 +365,16 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
                           "user-provided destructor, which is not modeled (SPEC.md STDMODEL-023)");
         }
     }
+    if (const auto input = empty_assembly_input(statement)) {
+        // The register value is discarded, but computing it owes every
+        // ordinary defined-behavior obligation on this path.
+        Expr value = build_expression(*input, signature, locals, 0);
+        const auto version = next_version++;
+        auto body = lower_statements(next, locals, depth + 1);
+        if (!body)
+            return std::nullopt;
+        return bind(version, anonymous_place("assembly input"), std::move(value), std::move(*body), statement);
+    }
     if (kind == CXCursor_NullStmt || is_fallthrough(statement) || is_empty_comma_fold(statement))
         return lower_statements(next, locals, depth + 1);
     // `a, b;` as a statement, and as a `for` increment, runs `a` and then
