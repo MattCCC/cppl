@@ -1,0 +1,11 @@
+From CppL Require NativeKernelPublicStack.
+Print Assumptions NativeKernelPublicStack.slots_exact.
+Print Assumptions NativeKernelPublicStack.checked_object_read.
+Print Assumptions NativeKernelPublicStack.slots_are_reads.
+Print Assumptions NativeKernelPublicStack.caller_exact.
+Print Assumptions NativeKernelPublicStack.caller_supplied.
+Print Assumptions NativeKernelPublicStack.caller_complete.
+Print Assumptions NativeKernelPublicStack.check_after_clock.
+Print Assumptions NativeKernelPublicStack.checked_slot.
+Print Assumptions NativeKernelPublicStack.dangling_slot_refused.
+Print Assumptions NativeKernelPublicStack.expired_slot_refused.
