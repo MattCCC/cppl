@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConsultations.
+Print Assumptions NativeKernelConsultations.policy_demand.
+Print Assumptions NativeKernelConsultations.policy_index.
+Print Assumptions NativeKernelConsultations.consultation_append.
+Print Assumptions NativeKernelConsultations.consultation_order.
+Print Assumptions NativeKernelConsultations.consulted_policy.
