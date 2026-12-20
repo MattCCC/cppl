@@ -1,0 +1,9 @@
+From CppL Require NativeKernelHistoryCost.
+Print Assumptions NativeKernelHistoryCost.lookup_beyond_clock.
+Print Assumptions NativeKernelHistoryCost.fresh_restore_cost.
+Print Assumptions NativeKernelHistoryCost.link_restore_cost.
+Print Assumptions NativeKernelHistoryCost.inherited_cost.
+Print Assumptions NativeKernelHistoryCost.total_restore_cost.
+Print Assumptions NativeKernelHistoryCost.introduce_cost.
+Print Assumptions NativeKernelHistoryCost.fresh_program_cost.
+Print Assumptions NativeKernelHistoryCost.boundary_script_cost.

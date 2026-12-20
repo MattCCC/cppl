@@ -3000,6 +3000,40 @@ preserves each request position and its service response.
 These results concern replay of caller instructions, separate from
 the evaluation of operands inside the kernel.
 
+Two snapshots determine whether a caller history exists.
+`store_boundary_exact` checks the stack order, clock and surviving
+generations. It rejects a missing lower cell under a surviving newer
+cell. `boundary_script_exact` constructs a replay and
+`history_cost_lower` proves that no shorter one exists. The cost counts
+clock increments, old roots that disappear and the writes needed to
+restore the target cells. `work_excess` accounts for temporary scopes
+and extra writes. `endpoint_loss_agreement` determines whether a
+reference expired. Different valid histories can lose it at different
+steps.
+
+`journal_factor` separates caller programs from checks of the recorded
+calls, owners, lifetime log and responses. `snapshot_durations` checks
+a proposed number of edits in each gap. `snapshot_total` checks a total
+without requiring a split. `planned_journal` preserves the check in
+both directions when a plan exchanges independent writes within gaps.
+
+`check_series` takes the recorded calls, final store, final lifetime
+log and a depth cap. `choose_depths_spec` characterizes all valid
+starting clocks and per-call depth vectors. `series_budget_exact`
+decides whether the calls can be replayed within both an edit budget
+and a depth cap. The largest admissible starting clock minimizes the
+number of edits. `series_bottleneck` identifies a call that needs the
+least common depth when that depth is positive.
+
+`series_verdict` distinguishes a pending computation from a mismatch.
+A completed mismatch excludes every depth. `first_verdict_complete`
+proves that some finite depth resolves every finite log and relates
+the result to the existence of a modeled source history.
+`series_acceptance` recovers the evidence and semantic truth of each
+published goal at a matching depth, given its context interpretation.
+The result covers the source interpreter and the stated caller model.
+It still requires correspondence between the recording and the host.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

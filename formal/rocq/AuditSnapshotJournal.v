@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSnapshotJournal.
+Print Assumptions NativeKernelSnapshotJournal.snapshot_stores.
+Print Assumptions NativeKernelSnapshotJournal.journal_factor.
+Print Assumptions NativeKernelSnapshotJournal.snapshots_reconstruct.
+Print Assumptions NativeKernelSnapshotJournal.snapshots_exact.
+Print Assumptions NativeKernelSnapshotJournal.snapshots_source.
+Print Assumptions NativeKernelSnapshotJournal.snapshots_safety.
+Print Assumptions NativeKernelSnapshotJournal.snapshots_observe.
+Print Assumptions NativeKernelSnapshotJournal.snapshots_acceptance.

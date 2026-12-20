@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSourceJournal.
+Print Assumptions NativeKernelSourceJournal.journal_size.
+Print Assumptions NativeKernelSourceJournal.journal_sound.
+Print Assumptions NativeKernelSourceJournal.journal_complete.
+Print Assumptions NativeKernelSourceJournal.journal_exact.
+Print Assumptions NativeKernelSourceJournal.journal_exit_unique.
+Print Assumptions NativeKernelSourceJournal.journal_invariants.
+Print Assumptions NativeKernelSourceJournal.journal_observations.
+Print Assumptions NativeKernelSourceJournal.journal_acceptance.

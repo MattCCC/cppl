@@ -1,0 +1,6 @@
+From CppL Require NativeKernelHistoryWrites.
+Print Assumptions NativeKernelHistoryWrites.restore_per_edit.
+Print Assumptions NativeKernelHistoryWrites.write_lower.
+Print Assumptions NativeKernelHistoryWrites.work_excess.
+Print Assumptions NativeKernelHistoryWrites.shortest_characterization.
+Print Assumptions NativeKernelHistoryWrites.shortest_work_agreement.

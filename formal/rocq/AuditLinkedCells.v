@@ -1,0 +1,9 @@
+From CppL Require NativeKernelLinkedCells.
+Print Assumptions NativeKernelLinkedCells.stack_member_lookup.
+Print Assumptions NativeKernelLinkedCells.linked_cells_keys.
+Print Assumptions NativeKernelLinkedCells.linked_cells_size.
+Print Assumptions NativeKernelLinkedCells.linked_cells_intro.
+Print Assumptions NativeKernelLinkedCells.boundary_old_keys.
+Print Assumptions NativeKernelLinkedCells.kept_part_split.
+Print Assumptions NativeKernelLinkedCells.inheritance_lookup.
+Print Assumptions NativeKernelLinkedCells.boundary_links.

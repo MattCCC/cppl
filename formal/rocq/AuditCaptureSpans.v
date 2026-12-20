@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCaptureSpans.
+Print Assumptions NativeKernelCaptureSpans.span_count.
+Print Assumptions NativeKernelCaptureSpans.capture_decompose.
+Print Assumptions NativeKernelCaptureSpans.captured_supply.
+Print Assumptions NativeKernelCaptureSpans.captured_advancement.
+Print Assumptions NativeKernelCaptureSpans.lifetime_spans_live.
+Print Assumptions NativeKernelCaptureSpans.lifetime_spans.
+Print Assumptions NativeKernelCaptureSpans.lifetime_gaps_iff.

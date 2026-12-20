@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSeriesConvergence.
+Print Assumptions NativeKernelSeriesConvergence.chain_supplies.
+Print Assumptions NativeKernelSeriesConvergence.shape_supplies.
+Print Assumptions NativeKernelSeriesConvergence.decided_later.
+Print Assumptions NativeKernelSeriesConvergence.decided_complete.
+Print Assumptions NativeKernelSeriesConvergence.decided_match.
+Print Assumptions NativeKernelSeriesConvergence.decided_verdict.
+Print Assumptions NativeKernelSeriesConvergence.series_converges.

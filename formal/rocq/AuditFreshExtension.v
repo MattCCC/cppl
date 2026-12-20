@@ -1,0 +1,8 @@
+From CppL Require NativeKernelFreshExtension.
+Print Assumptions NativeKernelFreshExtension.service_ticks.
+Print Assumptions NativeKernelFreshExtension.wait_ticks_exact.
+Print Assumptions NativeKernelFreshExtension.introduce_cell_exact.
+Print Assumptions NativeKernelFreshExtension.construct_fresh_exact.
+Print Assumptions NativeKernelFreshExtension.stacked_prefix.
+Print Assumptions NativeKernelFreshExtension.new_part_stacked.
+Print Assumptions NativeKernelFreshExtension.fresh_extension.

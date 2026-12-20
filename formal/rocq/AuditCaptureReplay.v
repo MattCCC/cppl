@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCaptureReplay.
+Print Assumptions NativeKernelCaptureReplay.checked_gap_exact.
+Print Assumptions NativeKernelCaptureReplay.capture_gap_count.
+Print Assumptions NativeKernelCaptureReplay.captured_history_sound.
+Print Assumptions NativeKernelCaptureReplay.captured_history_complete.
+Print Assumptions NativeKernelCaptureReplay.captured_history_exact.
+Print Assumptions NativeKernelCaptureReplay.captured_history_wrong_size.
+Print Assumptions NativeKernelCaptureReplay.captured_history_unique_exit.

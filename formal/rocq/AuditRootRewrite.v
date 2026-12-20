@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRootRewrite.
+Print Assumptions NativeKernelRootRewrite.lookup_inside_stack.
+Print Assumptions NativeKernelRootRewrite.update_inside_stack.
+Print Assumptions NativeKernelRootRewrite.set_root_step.
+Print Assumptions NativeKernelRootRewrite.advance_root.
+Print Assumptions NativeKernelRootRewrite.rewrite_root_correct.
+Print Assumptions NativeKernelRootRewrite.rewrite_root_empty.
+Print Assumptions NativeKernelRootRewrite.rewrite_root_cost.

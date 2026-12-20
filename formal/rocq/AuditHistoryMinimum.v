@@ -1,0 +1,8 @@
+From CppL Require NativeKernelHistoryMinimum.
+Print Assumptions NativeKernelHistoryMinimum.script_minimal.
+Print Assumptions NativeKernelHistoryMinimum.budget_exact.
+Print Assumptions NativeKernelHistoryMinimum.budget_zero.
+Print Assumptions NativeKernelHistoryMinimum.history_cost_identity.
+Print Assumptions NativeKernelHistoryMinimum.cost_triangle.
+Print Assumptions NativeKernelHistoryMinimum.optimal_cut.
+Print Assumptions NativeKernelHistoryMinimum.optimal_no_loop.

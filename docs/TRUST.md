@@ -828,6 +828,20 @@ observation throughout the replay. Matching several equal values does
 not identify a particular native object. The replay still relies on
 the correct classification of writes and their coverage in the log.
 
+Two consecutive store snapshots can witness many different caller
+programs. A reconstructed program certifies that a connecting history
+exists. It cannot identify when a borrow expired or establish what
+operations a native caller actually performed. A reconstructed storage
+request can consume a clock tick without reproducing a host allocation.
+
+The source replay includes the recorded responses of normal and
+exceptional calls. It compares their exit stores and payloads and
+excludes undefined and terminated outcomes from a match. Exhausting
+the interpreter depth can leave a call pending. The convergence proof
+uses the model's supplied-input execution theorem. It gives no bound
+on native stack use and does not discharge host logging, other
+evaluation orders or reachable native undefined behavior.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelDepthVerdict.
+Print Assumptions NativeKernelDepthVerdict.response_pending.
+Print Assumptions NativeKernelDepthVerdict.response_matched.
+Print Assumptions NativeKernelDepthVerdict.response_rejected.
+Print Assumptions NativeKernelDepthVerdict.depth_matched.
+Print Assumptions NativeKernelDepthVerdict.depth_final.
+Print Assumptions NativeKernelDepthVerdict.pending_below.
+Print Assumptions NativeKernelDepthVerdict.rejected_all_depths.

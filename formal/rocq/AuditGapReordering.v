@@ -1,0 +1,8 @@
+From CppL Require NativeKernelGapReordering.
+Print Assumptions NativeKernelGapReordering.reordered_spans.
+Print Assumptions NativeKernelGapReordering.exchange_preserves_spans.
+Print Assumptions NativeKernelGapReordering.reorder_lengths.
+Print Assumptions NativeKernelGapReordering.reorder_total.
+Print Assumptions NativeKernelGapReordering.exchange_minimum.
+Print Assumptions NativeKernelGapReordering.exchange_budget.
+Print Assumptions NativeKernelGapReordering.exchange_zero.

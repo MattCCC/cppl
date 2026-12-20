@@ -1,0 +1,10 @@
+From CppL Require NativeKernelEndpointBorrow.
+Print Assumptions NativeKernelEndpointBorrow.current_at_exact.
+Print Assumptions NativeKernelEndpointBorrow.fetch_requires_current.
+Print Assumptions NativeKernelEndpointBorrow.current_never_expired.
+Print Assumptions NativeKernelEndpointBorrow.endpoint_loss.
+Print Assumptions NativeKernelEndpointBorrow.endpoint_expiry.
+Print Assumptions NativeKernelEndpointBorrow.endpoint_loss_agreement.
+Print Assumptions NativeKernelEndpointBorrow.endpoint_keep_prefix.
+Print Assumptions NativeKernelEndpointBorrow.endpoint_expiry_cut.
+Print Assumptions NativeKernelEndpointBorrow.endpoint_revision_agreement.

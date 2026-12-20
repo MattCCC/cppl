@@ -1,0 +1,9 @@
+From CppL Require NativeKernelHistoryDuration.
+Print Assumptions NativeKernelHistoryDuration.duration_compose.
+Print Assumptions NativeKernelHistoryDuration.duration_repeat.
+Print Assumptions NativeKernelHistoryDuration.duration_nonempty.
+Print Assumptions NativeKernelHistoryDuration.duration_ticks.
+Print Assumptions NativeKernelHistoryDuration.duration_empty_tick.
+Print Assumptions NativeKernelHistoryDuration.duration_empty_growing.
+Print Assumptions NativeKernelHistoryDuration.empty_needs_tick.
+Print Assumptions NativeKernelHistoryDuration.frozen_empty.

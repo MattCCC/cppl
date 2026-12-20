@@ -1,0 +1,10 @@
+From CppL Require NativeKernelHistoryInitial.
+Print Assumptions NativeKernelHistoryInitial.old_part_empty.
+Print Assumptions NativeKernelHistoryInitial.initial_boundary_exact.
+Print Assumptions NativeKernelHistoryInitial.empty_origin_history.
+Print Assumptions NativeKernelHistoryInitial.zero_boundary.
+Print Assumptions NativeKernelHistoryInitial.history_from_zero.
+Print Assumptions NativeKernelHistoryInitial.empty_history_iff.
+Print Assumptions NativeKernelHistoryInitial.initial_clock_lower.
+Print Assumptions NativeKernelHistoryInitial.initial_script.
+Print Assumptions NativeKernelHistoryInitial.boundary_transitive.

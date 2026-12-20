@@ -1,0 +1,6 @@
+From CppL Require NativeKernelHistoryWork.
+Print Assumptions NativeKernelHistoryWork.partition_edits.
+Print Assumptions NativeKernelHistoryWork.next_step_exact.
+Print Assumptions NativeKernelHistoryWork.retirement_step.
+Print Assumptions NativeKernelHistoryWork.release_account.
+Print Assumptions NativeKernelHistoryWork.work_breakdown.

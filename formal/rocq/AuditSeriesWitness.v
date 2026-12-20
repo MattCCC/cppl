@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSeriesWitness.
+Print Assumptions NativeKernelSeriesWitness.series_source_exact.
+Print Assumptions NativeKernelSeriesWitness.choice_replay.
+Print Assumptions NativeKernelSeriesWitness.choice_replay_budget.
+Print Assumptions NativeKernelSeriesWitness.choice_all_witnesses.
+Print Assumptions NativeKernelSeriesWitness.series_budget_exact.
+Print Assumptions NativeKernelSeriesWitness.series_acceptance.

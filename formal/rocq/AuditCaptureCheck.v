@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCaptureCheck.
+Print Assumptions NativeKernelCaptureCheck.same_event_exact.
+Print Assumptions NativeKernelCaptureCheck.extends_trace_exact.
+Print Assumptions NativeKernelCaptureCheck.retains_slot_exact.
+Print Assumptions NativeKernelCaptureCheck.protected_during_exact.
+Print Assumptions NativeKernelCaptureCheck.has_image_exact.
+Print Assumptions NativeKernelCaptureCheck.check_capture_exact.
+Print Assumptions NativeKernelCaptureCheck.check_final_trace_exact.
+Print Assumptions NativeKernelCaptureCheck.capture_prefix_valid.

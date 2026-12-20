@@ -1,0 +1,9 @@
+From CppL Require NativeKernelRetireDistance.
+Print Assumptions NativeKernelRetireDistance.root_missing_exact.
+Print Assumptions NativeKernelRetireDistance.retire_cost_app.
+Print Assumptions NativeKernelRetireDistance.retire_cost_all.
+Print Assumptions NativeKernelRetireDistance.retire_cost_none.
+Print Assumptions NativeKernelRetireDistance.prefix_suffix_separate.
+Print Assumptions NativeKernelRetireDistance.removed_missing.
+Print Assumptions NativeKernelRetireDistance.kept_present.
+Print Assumptions NativeKernelRetireDistance.retire_cost_exact.

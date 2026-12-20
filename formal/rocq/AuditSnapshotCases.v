@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSnapshotCases.
+Print Assumptions NativeKernelSnapshotCases.transient_and_lost_write.
+Print Assumptions NativeKernelSnapshotCases.compact_reconstruction.
+Print Assumptions NativeKernelSnapshotCases.frozen_not_extensible.
+Print Assumptions NativeKernelSnapshotCases.total_does_not_determine_split.
+Print Assumptions NativeKernelSnapshotCases.skipped_lower_cell_impossible.
+Print Assumptions NativeKernelSnapshotCases.opening_clock_ambiguity.
+Print Assumptions NativeKernelSnapshotCases.malformed_stack_rejected.
+Print Assumptions NativeKernelSnapshotCases.reused_grant_position.

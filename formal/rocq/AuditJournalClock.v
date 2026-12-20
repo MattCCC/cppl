@@ -1,0 +1,8 @@
+From CppL Require NativeKernelJournalClock.
+Print Assumptions NativeKernelJournalClock.opening_split.
+Print Assumptions NativeKernelJournalClock.opening_valid.
+Print Assumptions NativeKernelJournalClock.snapshot_clock_interval.
+Print Assumptions NativeKernelJournalClock.snapshot_latest.
+Print Assumptions NativeKernelJournalClock.opening_cost.
+Print Assumptions NativeKernelJournalClock.latest_cost_minimum.
+Print Assumptions NativeKernelJournalClock.latest_cost_unique.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelFirstVerdict.
+Print Assumptions NativeKernelFirstVerdict.conclusive_exact.
+Print Assumptions NativeKernelFirstVerdict.conclusive_monotone.
+Print Assumptions NativeKernelFirstVerdict.first_verdict_exact.
+Print Assumptions NativeKernelFirstVerdict.first_verdict_pending.
+Print Assumptions NativeKernelFirstVerdict.first_verdict_later.
+Print Assumptions NativeKernelFirstVerdict.first_matched_threshold.
+Print Assumptions NativeKernelFirstVerdict.first_verdict_complete.

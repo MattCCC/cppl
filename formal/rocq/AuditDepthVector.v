@@ -1,0 +1,7 @@
+From CppL Require NativeKernelDepthVector.
+Print Assumptions NativeKernelDepthVector.call_depth_cut.
+Print Assumptions NativeKernelDepthVector.call_depth_possible.
+Print Assumptions NativeKernelDepthVector.minimum_depths_possible.
+Print Assumptions NativeKernelDepthVector.minimum_depths_spec.
+Print Assumptions NativeKernelDepthVector.minimum_depths_cut.
+Print Assumptions NativeKernelDepthVector.minimum_depths_max.
