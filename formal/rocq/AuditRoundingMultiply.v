@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundingMultiply.
+Print Assumptions NativeKernelRoundingMultiply.round_mul_hook_member_spec.
+Print Assumptions NativeKernelRoundingMultiply.captured_round_mul.
+Print Assumptions NativeKernelRoundingMultiply.scheduled_round_mul.
