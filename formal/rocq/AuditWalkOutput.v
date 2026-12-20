@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkOutput.
+Print Assumptions NativeKernelWalkOutput.last_bytes_defined.
+Print Assumptions NativeKernelWalkOutput.completed_memory.
+Print Assumptions NativeKernelWalkOutput.screened_memory.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkHeaderFrame.
+Print Assumptions NativeKernelWalkHeaderFrame.header_cells.
+Print Assumptions NativeKernelWalkHeaderFrame.resident_kept.
+Print Assumptions NativeKernelWalkHeaderFrame.stack_headers_kept.
+Print Assumptions NativeKernelWalkHeaderFrame.keys_outside.

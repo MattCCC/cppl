@@ -498,14 +498,18 @@ buffer headers and the linear term node in two Clang 22 translation
 units. The proofs use typed slots for the elements and require the
 enclosing live block list, size limits and allocation decisions to
 correspond to the host. Replay leaves calls with no acceptable return
-pending. It cannot
-establish the effects or exception behavior of the real insert, remove
-and clone implementations. The constant overflow path records the
+pending. On the empty-left path, `fresh_offers` checks a zero initial
+coefficient and the offered key against the input row. The additional
+frame checks preserve the saved words and the two buffer headers
+through constant overflow or return. They cannot establish the effects
+or exception behavior of the real insert, remove and clone implementations. The constant overflow path records the
 temporary stack bytes before the handler. The caller supplies usable entry states on repeated calls.
 The observation test establishes existence of a modeled history and
 cannot authenticate a trace or establish pointer provenance.
-Nonempty trees and their correspondence to source rows, insertion,
-erasure and error construction remain open. The checker and its
+For a checked right tree, `boot_agreement` relates the arithmetic
+decision to repeated interpreter returns. The nonempty left tree,
+contents of the result tree, insertion, erasure and error construction
+remain open. The checker and its
 acceptance rule do not consume the object-code comparison.
 
 `NativeCxxOperands` tries an operand in isolation with objects consumed

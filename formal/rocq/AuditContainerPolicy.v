@@ -1,0 +1,6 @@
+From CppL Require NativeKernelContainerPolicy.
+Print Assumptions NativeKernelContainerPolicy.checkpoint_probe.
+Print Assumptions NativeKernelContainerPolicy.stopped_probe.
+Print Assumptions NativeKernelContainerPolicy.first_probe.
+Print Assumptions NativeKernelContainerPolicy.reused_probe.
+Print Assumptions NativeKernelContainerPolicy.handoff_probes.

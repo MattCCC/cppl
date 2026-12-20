@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWalkAttempts.
+Print Assumptions NativeKernelWalkAttempts.matching_attempts.
+Print Assumptions NativeKernelWalkAttempts.all_attempts_match.

@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWalkOutside.
+Print Assumptions NativeKernelWalkOutside.guarded_external_words.
+Print Assumptions NativeKernelWalkOutside.nested_protection.

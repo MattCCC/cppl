@@ -506,6 +506,12 @@ The next focused checks connect the recorded entry state to
 validation, reuse of both buffer arrays, evidence replay and
 publication. The entry safety proof for the modeled orders is
 independent of the recorded verdict.
+A further 87 results connect both validation passes to container
+placement checks. For an empty left table and checked service returns,
+the instruction replay and source model agree on the first overflowing
+row or the final arithmetic decision. Both buffer headers survive
+the constant path. The destination tree and actual library calls
+still need machine proofs.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

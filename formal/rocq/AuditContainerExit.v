@@ -1,0 +1,3 @@
+From CppL Require NativeKernelContainerExit.
+Print Assumptions NativeKernelContainerExit.returned_containers.
+Print Assumptions NativeKernelContainerExit.built_containers_after.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkEpilogue.
+Print Assumptions NativeKernelWalkEpilogue.saved_across_walk.
+Print Assumptions NativeKernelWalkEpilogue.saved_restore.
+Print Assumptions NativeKernelWalkEpilogue.protected_terminal.

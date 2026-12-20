@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableTerminals.
+Print Assumptions NativeKernelTableTerminals.missing_or_invalid.
+Print Assumptions NativeKernelTableTerminals.summarize_table_exit.
+Print Assumptions NativeKernelTableTerminals.table_outcome_exact.
+Print Assumptions NativeKernelTableTerminals.loaded_outcome.

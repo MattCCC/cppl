@@ -1988,10 +1988,27 @@ leaves the request pending. `guarded_total` proves that every modeled
 entry with a linked right tree outside the frames and enough search fuel
 reaches a classified stop. `guarded_completion` matches all visits on the
 constant path to source heap rows. This replay takes a tree placement
-and 64-bit memory reads as input. The guard cannot establish that the
-inserted key or previous coefficient is correct. The nonempty left clone,
-callee bodies, allocation, unwinding and overflow handlers still need
-machine proofs.
+and 64-bit memory reads as input. The basic guard does not check the
+inserted key or previous coefficient.
+
+For distinct operands and an empty left table, `fresh_offers` checks
+the returned key, the initial zero coefficient and the value to subtract.
+`screened` protects the two constants, the saved registers, the stack
+guard, the return address and selected caller words. If a check fails,
+replay stops at the pending request. `row_decision_exact` identifies
+the first overflowing donor row by index, key and coefficient. A pending
+removal requires a zero donor coefficient. Reaching the constant block
+implies that every mathematical result coefficient fits. On that path,
+`protected_constant_bytes` recovers the difference from the original
+constants, including the wrapped payload on overflow. A normal return
+restores the saved registers and jumps to the caller's return address.
+
+`boot_agreement` relates this replay to repeated source calls on the
+same scanned operands. Every source return agrees with the arithmetic
+decision when replay reaches one. A source allocation exception can
+interrupt the operation. The result root has no proven tree contents
+yet. The nonempty left clone, callee bodies, allocation, unwinding and
+overflow handlers still need machine proofs.
 
 #### Container storage for the checker and linear arithmetic
 
@@ -2029,7 +2046,17 @@ read through the checked index, even within the capacity.
 modeled edit history to `check_under`. A sufficient capacity bound gives
 an actual placement for both backing arrays. `containers_start` extends
 a resident stack image with linear subtraction inputs and proves that
-the headers and array storage survive initialization. The memory model
+the headers and array storage survive initialization.
+`snapshot_containers` provides `container_probe` at both modeled
+validation passes, including the prefix stopped by an allocation error.
+For a supplied operand scan, the probe checks the two header regions,
+reserves the live blocks and distinguishes table placement failure from
+an invalid site or a rejected table. For each constant exit, including
+constant overflow, `built_containers_after` preserves the six header
+fields in the resulting byte image and recovers access to the typed
+slots. This is a property of a constructed placement. It does not show
+that a particular host invocation of `check` performs this subtraction
+or that its operands occupy these addresses. The memory model
 uses typed element values. A byte representation for arbitrary element
 types, a single host allocation history across calls and a proof that
 every reachable execution respects object lifetimes remain open.

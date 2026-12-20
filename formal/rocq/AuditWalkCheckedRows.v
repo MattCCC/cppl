@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkCheckedRows.
+Print Assumptions NativeKernelWalkCheckedRows.last_split.
+Print Assumptions NativeKernelWalkCheckedRows.execution_checked.
+Print Assumptions NativeKernelWalkCheckedRows.source_rows_checked.

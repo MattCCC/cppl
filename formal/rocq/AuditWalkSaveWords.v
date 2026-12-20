@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkSaveWords.
+Print Assumptions NativeKernelWalkSaveWords.saved_offset_ok.
+Print Assumptions NativeKernelWalkSaveWords.kept_saved.
+Print Assumptions NativeKernelWalkSaveWords.kept_constants.
+Print Assumptions NativeKernelWalkSaveWords.dispatch_saved.
+Print Assumptions NativeKernelWalkSaveWords.pending_values.

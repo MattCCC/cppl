@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkFirstBad.
+Print Assumptions NativeKernelWalkFirstBad.prefix_values_cons.
+Print Assumptions NativeKernelWalkFirstBad.sublist_maps.
+Print Assumptions NativeKernelWalkFirstBad.walked_values.
+Print Assumptions NativeKernelWalkFirstBad.table_values.
