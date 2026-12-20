@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAllocationImage.
+Print Assumptions NativeKernelAllocationImage.recorded_inversion.
+Print Assumptions NativeKernelAllocationImage.recorded_complete.
+Print Assumptions NativeKernelAllocationImage.recorded_native.
+Print Assumptions NativeKernelAllocationImage.recorded_coverage.
+Print Assumptions NativeKernelAllocationImage.recorded_permutation.
+Print Assumptions NativeKernelAllocationImage.recorded_duplicate.
