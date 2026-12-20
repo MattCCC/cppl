@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRoundingWords.
+Print Assumptions NativeKernelRoundingWords.rounded_kadd_word.
+Print Assumptions NativeKernelRoundingWords.rounded_ksub_word.
+Print Assumptions NativeKernelRoundingWords.rounded_kmul_word.
+Print Assumptions NativeKernelRoundingWords.rounded_kdiv_word.
+Print Assumptions NativeKernelRoundingWords.rounded_kof_int_word.
+Print Assumptions NativeKernelRoundingWords.rounded_kconvert_word.
