@@ -1,0 +1,3 @@
+From CppL Require NativeKernelExtendedTiming.
+Print Assumptions NativeKernelExtendedTiming.extended_timing.
+Print Assumptions NativeKernelExtendedTiming.extended_return.
