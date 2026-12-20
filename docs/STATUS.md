@@ -727,13 +727,19 @@ The remaining rows cover allocation, deletion and placement construction
 | ----------------------------------- | ------------- |
 | `unsafe` syntax                     | `IMPLEMENTED` |
 | `trusted law`                       | `IMPLEMENTED` |
-| Trusted memory propositions         | `PARTIAL`     |
+| Trusted memory propositions         | `IMPLEMENTED` |
 | Unsafe-to-verified transition rules | `IMPLEMENTED` |
 | Unsafe dependency reporting         | `IMPLEMENTED` |
 | Trust propagation                   | `IMPLEMENTED` |
 | Assumption closure                  | `IMPLEMENTED` |
 | Trust reporting (closures, categories) | `IMPLEMENTED` |
 | Trust report output (text and JSON) | `IMPLEMENTED` |
+
+[Trusted memory propositions](evidence/boundaries.md#trusted-memory-propositions)
+cover declarations and explicit entry requests in verified free functions
+(TRUSTED-010). Requests bind named by-value parameters. Nested use sites
+remain proposed in RFC 0038. Memory safety profiles and standalone proof
+evidence export reject requests.
 
 Reports distinguish `PROVEN`, `TRUSTED`, `RUNTIME-CHECKED`, `UNSAFE`,
 `UNVERIFIED` and `UNRESOLVED`. A proven claim can depend on named
