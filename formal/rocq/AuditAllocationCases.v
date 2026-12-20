@@ -1,0 +1,11 @@
+From CppL Require NativeKernelAllocationCases.
+Print Assumptions NativeKernelAllocationCases.recorded_text.
+Print Assumptions NativeKernelAllocationCases.owner_permutation.
+Print Assumptions NativeKernelAllocationCases.missing_foreign.
+Print Assumptions NativeKernelAllocationCases.incorrect_base.
+Print Assumptions NativeKernelAllocationCases.collision_at_end.
+Print Assumptions NativeKernelAllocationCases.short_text_block.
+Print Assumptions NativeKernelAllocationCases.same_address_new_lifetime.
+Print Assumptions NativeKernelAllocationCases.stale_free_after_reissue.
+Print Assumptions NativeKernelAllocationCases.release_reissued.
+Print Assumptions NativeKernelAllocationCases.equal_empty_blocks.
