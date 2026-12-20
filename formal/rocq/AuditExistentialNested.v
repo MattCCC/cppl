@@ -1,0 +1,5 @@
+From CppL Require NativeKernelExistentialNested.
+Print Assumptions NativeKernelExistentialNested.shift_schedule_exact.
+Print Assumptions NativeKernelExistentialNested.implication_schedule_exact.
+Print Assumptions NativeKernelExistentialNested.nested_implication.
+Print Assumptions NativeKernelExistentialNested.implication_choices.

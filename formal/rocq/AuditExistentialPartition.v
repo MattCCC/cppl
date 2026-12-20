@@ -1,0 +1,6 @@
+From CppL Require NativeKernelExistentialPartition.
+Print Assumptions NativeKernelExistentialPartition.witness_split.
+Print Assumptions NativeKernelExistentialPartition.witness_partition.
+Print Assumptions NativeKernelExistentialPartition.witness_totals.
+Print Assumptions NativeKernelExistentialPartition.witness_member.
+Print Assumptions NativeKernelExistentialPartition.witness_result.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBracedEquality.
+Print Assumptions NativeKernelBracedEquality.planned_brace.
+Print Assumptions NativeKernelBracedEquality.braced_equality_factory.
+Print Assumptions NativeKernelBracedEquality.braced_equality.

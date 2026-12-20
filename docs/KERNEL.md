@@ -2462,6 +2462,28 @@ the caller heap on release of the modeled parameter. `quant_totals`
 gives 843 conditional returns, 98 other occurrences and 9 outside
 the two groups.
 
+`existential_unique` identifies the same completed outcome for the
+parsed return in `existential_premise` across the modeled choices
+inside the shift, implication and universal constructor.
+`live_conversion` projects the format from the first element of
+a live two-element subspan, binds the caller locals and reads the
+integer type from the second element. The result of the call to
+`float_row_from` agrees with the optional modeled row or reports
+allocation failure. This does not establish entry into that branch.
+`format_totals` gives 845 conditional returns and 100 other sites.
+`after_types_shape` identifies the five remaining occurrences in
+`f1`, `f2`, `float_row_from` and `induction_step`.
+
+`equation_exits` gives a shared conditional exit specification
+for 108 sites including eight from the conditional return group.
+`scheduled_expression` connects the modeled factory schedules for
+float rows 2 through 9 and 27 through 29 and integer row 9 to
+the soundness proofs of the corresponding fact tables. Under
+`valid_expression`, `returned_expression` preserves the caller
+heap and identifies a proposition true in every interpretation.
+The schedule descends at most 18 levels and uses source execution
+at the cutoff.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

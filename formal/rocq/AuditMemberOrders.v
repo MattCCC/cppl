@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMemberOrders.
+Print Assumptions NativeKernelMemberOrders.member_source.
+Print Assumptions NativeKernelMemberOrders.member_orders.

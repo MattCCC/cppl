@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFromTypesInputs.
+Print Assumptions NativeKernelFromTypesInputs.convert_roles.
+Print Assumptions NativeKernelFromTypesInputs.convert_trial.
+Print Assumptions NativeKernelFromTypesInputs.convert_reads.
+Print Assumptions NativeKernelFromTypesInputs.convert_depth.

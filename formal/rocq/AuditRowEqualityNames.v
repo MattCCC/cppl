@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRowEqualityNames.
+Print Assumptions NativeKernelRowEqualityNames.equation_lookup.
+Print Assumptions NativeKernelRowEqualityNames.equation_resolves.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelEqualityExits.
+Print Assumptions NativeKernelEqualityExits.equation_ready_member.
+Print Assumptions NativeKernelEqualityExits.row_equation_plan.
+Print Assumptions NativeKernelEqualityExits.equation_exits.

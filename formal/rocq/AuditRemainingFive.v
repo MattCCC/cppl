@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRemainingFive.
+Print Assumptions NativeKernelRemainingFive.after_types_code.
+Print Assumptions NativeKernelRemainingFive.after_types_owners.
+Print Assumptions NativeKernelRemainingFive.after_types_shape.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelScheduledExpressions.
+Print Assumptions NativeKernelScheduledExpressions.expression_meaning.
+Print Assumptions NativeKernelScheduledExpressions.expression_plan.
+Print Assumptions NativeKernelScheduledExpressions.scheduled_expression.
+Print Assumptions NativeKernelScheduledExpressions.returned_expression.

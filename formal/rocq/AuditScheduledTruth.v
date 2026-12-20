@@ -1,0 +1,7 @@
+From CppL Require NativeKernelScheduledTruth.
+Print Assumptions NativeKernelScheduledTruth.valid_row_result.
+Print Assumptions NativeKernelScheduledTruth.planned_row_valid.
+Print Assumptions NativeKernelScheduledTruth.kept_row.
+Print Assumptions NativeKernelScheduledTruth.kept_sound.
+Print Assumptions NativeKernelScheduledTruth.reconstruction_sound.
+Print Assumptions NativeKernelScheduledTruth.helper_sound.

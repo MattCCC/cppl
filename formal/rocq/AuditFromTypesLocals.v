@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFromTypesLocals.
+Print Assumptions NativeKernelFromTypesLocals.convert_format_place.
+Print Assumptions NativeKernelFromTypesLocals.convert_extend.
+Print Assumptions NativeKernelFromTypesLocals.convert_local_inputs.

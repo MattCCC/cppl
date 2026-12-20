@@ -1,0 +1,4 @@
+From CppL Require NativeKernelLateReplay.
+Print Assumptions NativeKernelLateReplay.close_wp.
+Print Assumptions NativeKernelLateReplay.close_exits.
+Print Assumptions NativeKernelLateReplay.late_replay.

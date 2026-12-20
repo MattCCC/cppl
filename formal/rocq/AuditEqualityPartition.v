@@ -1,0 +1,5 @@
+From CppL Require NativeKernelEqualityPartition.
+Print Assumptions NativeKernelEqualityPartition.equation_split.
+Print Assumptions NativeKernelEqualityPartition.equation_partition.
+Print Assumptions NativeKernelEqualityPartition.equation_totals.
+Print Assumptions NativeKernelEqualityPartition.equation_class_checked.

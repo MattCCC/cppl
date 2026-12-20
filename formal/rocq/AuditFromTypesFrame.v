@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFromTypesFrame.
+Print Assumptions NativeKernelFromTypesFrame.convert_close.
+Print Assumptions NativeKernelFromTypesFrame.convert_run.
+Print Assumptions NativeKernelFromTypesFrame.live_conversion.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelDivisionEquality.
+Print Assumptions NativeKernelDivisionEquality.planned_int_index.
+Print Assumptions NativeKernelDivisionEquality.division_factory.
+Print Assumptions NativeKernelDivisionEquality.planned_integer_pair.
+Print Assumptions NativeKernelDivisionEquality.division_resolves.
+Print Assumptions NativeKernelDivisionEquality.division_row.
+Print Assumptions NativeKernelDivisionEquality.division_schedule.

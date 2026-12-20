@@ -1,0 +1,6 @@
+From CppL Require NativeKernelEqualityRows.
+Print Assumptions NativeKernelEqualityRows.planned_negation_row.
+Print Assumptions NativeKernelEqualityRows.reconstruction_factory.
+Print Assumptions NativeKernelEqualityRows.planned_division_row.
+Print Assumptions NativeKernelEqualityRows.kept_syntax.
+Print Assumptions NativeKernelEqualityRows.reconstruction_syntax.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelEqualitySchedules.
+Print Assumptions NativeKernelEqualitySchedules.equation_schedule.
+Print Assumptions NativeKernelEqualitySchedules.equation_runs.
+Print Assumptions NativeKernelEqualitySchedules.equation_agreement.

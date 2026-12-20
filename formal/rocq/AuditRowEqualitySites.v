@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRowEqualitySites.
+Print Assumptions NativeKernelRowEqualitySites.equation_divide.
+Print Assumptions NativeKernelRowEqualitySites.equation_code.
+Print Assumptions NativeKernelRowEqualitySites.equation_owners.
+Print Assumptions NativeKernelRowEqualitySites.equation_shape.
