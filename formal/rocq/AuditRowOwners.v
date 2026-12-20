@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRowOwners.
+Print Assumptions NativeKernelRowOwners.owner_in_rows.
+Print Assumptions NativeKernelRowOwners.row_owners_exact.
+Print Assumptions NativeKernelRowOwners.owner_of_two.
+Print Assumptions NativeKernelRowOwners.row_owner.
+Print Assumptions NativeKernelRowOwners.residual_row_counts.
+Print Assumptions NativeKernelRowOwners.row_parameter_names.
