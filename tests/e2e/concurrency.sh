@@ -46,7 +46,7 @@ int main() {
     for (unsigned id = 0u; id < 4u; ++id) {
         workers.emplace_back([&guard, &total, id] {
             for (unsigned i = 0u; i < 500u; ++i) {
-                const unsigned next = bump(id);
+                const unsigned next = bump(confined(id));
                 std::lock_guard<std::mutex> lock(guard);
                 total += twice(next);
             }
@@ -79,6 +79,16 @@ CPP
 {
     prelude
     cat <<'CPP'
+// SPEC: CONCUR-002, CONSTRUCT-107
+verified unsigned confined(unsigned x)
+    ensures (result == x)
+{
+    thread_local unsigned last = 0u;
+    unsigned pair[2] = {last, x};
+    last = pair[1];
+    return last;
+}
+
 verified unsigned bump(unsigned x)
     expects (x < 100u)
     ensures (result == x + 1u)
@@ -103,6 +113,13 @@ CPP
 {
     prelude
     cat <<'CPP'
+unsigned confined(unsigned x) {
+    thread_local unsigned last = 0u;
+    unsigned pair[2] = {last, x};
+    last = pair[1];
+    return last;
+}
+
 unsigned bump(unsigned x) {
     {
         bumps.fetch_add(1u, std::memory_order_relaxed);
@@ -123,9 +140,9 @@ for standard in c++20 c++23; do
     "$CPPL" "-std=$standard" -pthread "$run/threads.cpp" -o "$run/threads-$standard" --cppl-trust-report > "$report"
     "$CLANG" "-std=$standard" -pthread "$run/threads.reference.cpp" -o "$run/reference-$standard"
 
-    # Both contracts are proven, and the one whose path passes through the
+    # All contracts are proven, and the one whose path passes through the
     # unsafe block says it relies on it.
-    grep -Eq "^Function contracts proven: +2$" "$report" || { cat "$report" >&2; fail "$standard: not both proven"; }
+    grep -Eq "^Function contracts proven: +3$" "$report" || { cat "$report" >&2; fail "$standard: contracts missing"; }
     grep -Eq "^  relying on unsafe code: +1$" "$report" || { cat "$report" >&2; fail "$standard: unsafe not stated"; }
     grep -Eq "^Unresolved obligations: +0$" "$report" || { cat "$report" >&2; fail "$standard: obligations left"; }
 
