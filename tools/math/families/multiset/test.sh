@@ -68,7 +68,16 @@ grep -F 'law math_List_multiset_foldr_5fswap(' out/candidates.tsv |
     grep -qF 'contains(weight3, at(m6, j))'
 grep -F 'law math_List_multiset_inf_5fcoe(' out/candidates.tsv |
     grep -qF '@Seq<@N> list4, @Map<@N,@N> hist1, @N peak2'
+grep -F 'law math_List_multiset_map_5ferase(' out/candidates.tsv |
+    grep -qF '(contains(hist4, e7) ? at(hist4, e7) : @N(0))) && (key2 == (contains(f5, e7)'
+grep -F 'law math_List_multiset_sum_5ferase(' out/candidates.tsv |
+    grep -qF '((at(m3, j) == e4) && (at(seen2, j) == @N(0))) ? @Z(0) : at(m3, j)'
+grep -F 'law math_List_multiset_prod_5fmap_5ferase(' out/candidates.tsv |
+    grep -qF '((at(m4, j) == e7) && (at(seen2, j) == @N(0))) ? @Z(1) : (contains(f5, at(m4, j))'
 awk -F '\t' 'BEGIN {OFS=FS}
+    $3=="Multiset.map_erase"{if(!sub(/Function.Injective/,"Function.Surjective",$5))exit 2;print}
+    $3=="Multiset.prod_erase"{if(!sub(/DecidableEq/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.sum_map_erase"{if(!sub(/Multiset.erase/,"Multiset.dedup",$5))exit 2;print}
     $3=="Multiset.foldl_swap"{if(!sub(/instLeftCommutativeOfRightCommutative/,"Unknown",$5))exit 2;print}
     $3=="Multiset.foldr_swap"{if(!sub(/v:5 v:0 v:1/,"v:5 v:1 v:0",$5))exit 2;print}
     $3=="Multiset.prod_eq_foldl"{if(!sub(/CommMagma.to_isCommutative/,"Unknown",$5))exit 2;print}
@@ -111,7 +120,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 40 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 43 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

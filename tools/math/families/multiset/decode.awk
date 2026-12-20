@@ -889,6 +889,14 @@ function imageCount(n,d,k,g,guard,    f,s,t,v,id,m,c,i,x,y){
         y=cond(v,f=="Multiset.replicate"?natural(arg(n,2),d):one,zero)
         return f~/cons$/?bin(imageCount(arg(n,3),d,k,g,guard),"+",y):y
     }
+    if(f=="Multiset.erase"){
+        ref(arg(n,2),d,"D")
+        s=arg(n,3);v=element(arg(n,4),d)
+        # A different preimage of the same key cannot trigger removal.
+        x=imageCount(s,d,k,g)
+        y=positive(imageCount(s,d,v,"~"))
+        return cond(bin(y,"&&",bin(k,"==",plug(g,v))),minus(x,one),x)
+    }
     if(f=="List.erase" && g=="~"){
         requireOp(arg(n,2),"instBEqOfDecidableEq");decision(arg(arg(n,2),2),d)
         x=imageCount(arg(n,3),d,k,g)
@@ -900,6 +908,16 @@ function imageCount(n,d,k,g,guard,    f,s,t,v,id,m,c,i,x,y){
 # preserves each final result and all observations of a multiset.
 function aggregate(n,d,m,g,    f,s,u,id,c,t,x,y,v,b){
     f=op[n];s=m?"*":"+";u=m?"@Z(1)":"@Z(0)"
+    if(f=="Multiset.erase"){
+        ref(arg(n,2),d,"D")
+        if(d!=outerDepth || !representatives)reject("nested-aggregate")
+        t=ref(arg(n,3),d,"m");v=element(arg(n,4),d)
+        # Only the first occurrence contributes the neutral element.
+        c="seen" ++fresh;parameter("@Seq<@N>",c)
+        premise(prefix(t,c,bin("at(" t ", j)","==",v)))
+        b=bin("at(" c ", j)","==",zero)
+        return aggregate(arg(n,3),d,m,cond(bin(bin("~","==",v),"&&",b),u,g))
+    }
     if(f=="Multiset.toList")return aggregate(arg(n,2),d,m,g)
     if(f=="Multiset.map" || f=="List.map"){
         t=plug(g,transform(arg(n,3),d,"~"))

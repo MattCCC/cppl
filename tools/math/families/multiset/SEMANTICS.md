@@ -25,6 +25,13 @@ contributes one count for each successful match. Every payload access
 is guarded by membership of the input key. A dependent map uses the
 underlying value under the source predicate and its membership proof.
 
+Erasing a source value before mapping removes one copy of its image
+only when that source value occurs. Another preimage cannot trigger
+removal. Sum and product over an erased bag skip the first matching
+occurrence in a representative by contributing the neutral element.
+All further copies contribute normally. The Lean prefix equations
+connect that computation to list erasure and hence to bag erasure.
+
 Commutative associative folds specialize the operation to
 `x + y + shift` for an arbitrary integer shift. Left and right commutative
 folds specialize the action to adding an integer weight for the element.
