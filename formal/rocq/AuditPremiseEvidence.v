@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPremiseEvidence.
+Print Assumptions NativeKernelPremiseEvidence.evidence_field_resolves.
+Print Assumptions NativeKernelPremiseEvidence.read_evidence_field.
+Print Assumptions NativeKernelPremiseEvidence.evidence_read.
