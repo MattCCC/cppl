@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRelativeReads.
+Print Assumptions NativeKernelRelativeReads.stable_constant.
+Print Assumptions NativeKernelRelativeReads.stable_list.
+Print Assumptions NativeKernelRelativeReads.stable_prefix.
+Print Assumptions NativeKernelRelativeReads.stable_around.
