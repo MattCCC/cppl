@@ -368,6 +368,41 @@ CPPL_TEST(a_law_is_declared_where_ordinary_code_cannot_look) {
     CPPL_CHECK(erased.runtime.find("__cppl_") == std::string_view::npos);
 }
 
+// SPEC: FORALL-003. The arrow decision must survive recursion into a C++
+// member operand. A C++ template angle next to operator== is not implication.
+CPPL_TEST(canonical_arrows_preserve_cpp_operands_and_associativity) {
+    const std::string source = "law grouped(bool a, bool b) proves ((a ==> b));\n"
+                               "law members(Node* p, Node* q) proves (p->ready ==> q->ready);\n"
+                               "law chain(bool a, bool b, bool c) proves (a ==> b ==> c);\n"
+                               "law equiv(bool a, bool b, bool c) proves (a <==> b ==> c);\n"
+                               "law template_id() proves (accept<operator==>());\n"
+                               "law compare(int a, int b) proves ((a <=> b) == 0);\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(source, "arrows.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    const auto projection = cppl::frontend::project(stream, syntax, cppl::frontend::ProjectionOptions{});
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK(projection.diagnostics.empty());
+    const auto& probes = projection.proposition_probes;
+    // Only composite propositions produce probes. The two C++ expressions
+    // must reach Clang unchanged in the ordinary declaration projection.
+    CPPL_CHECK_EQ(syntax.laws.size(), std::size_t{6});
+    CPPL_CHECK_EQ(probes.size(), std::size_t{4});
+    using Kind = cppl::source::ProjectionKind;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto& shape = probes.at(i).shape;
+        CPPL_CHECK(shape.kind == Kind::Implication);
+        CPPL_CHECK(shape.children.at(0).kind == Kind::Expression);
+        CPPL_CHECK(shape.children.at(1).kind == Kind::Expression);
+    }
+    CPPL_CHECK(probes.at(2).shape.kind == Kind::Implication);
+    CPPL_CHECK(probes.at(2).shape.children.at(1).kind == Kind::Implication);
+    CPPL_CHECK(probes.at(3).shape.kind == Kind::Equivalence);
+    CPPL_CHECK(probes.at(3).shape.children.at(1).kind == Kind::Implication);
+    CPPL_CHECK(projection.analysis.contains("accept<operator==>()"));
+    CPPL_CHECK(projection.analysis.contains("(a <=> b) == 0"));
+}
+
 CPPL_TEST(formal_connectives_are_recorded_with_specification_precedence) {
     // Equivalence is looser than implication, which is looser than `&&`, and a
     // chain of equivalences groups to the left (GRAMMAR.md 30, 33). Classical

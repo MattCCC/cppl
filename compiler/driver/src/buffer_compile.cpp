@@ -214,6 +214,8 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
                    ", so what it would verify is not what its build verifies");
     }
     outcome.has_cppl = result.has_cppl;
+    if (result.mathematical_text)
+        outcome.text = std::move(result.mathematical_text);
     outcome.tokens = std::move(result.tokens);
     outcome.syntax = std::move(result.syntax);
     outcome.subject_states = std::move(result.subject_states);

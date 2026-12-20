@@ -1272,10 +1272,15 @@ add_test(NAME e2e_math_library
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"
                  $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_library")
 set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+# Offline specialization is candidate discovery only. The driver accepts
+# source Laws without selecting an alternate verification mode.
+add_executable(cppl_math_test_expand e2e/math_expand.cpp)
+target_link_libraries(cppl_math_test_expand PRIVATE cppl_driver)
 add_test(NAME e2e_math_schemas
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_schemas"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/math_schemas.sh"
-                 $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_schemas")
+                 $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_schemas"
+                 $<TARGET_FILE:cppl_math_test_expand>)
 set_tests_properties(e2e_math_schemas PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)

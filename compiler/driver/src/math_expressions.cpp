@@ -87,8 +87,10 @@ Ptr Elaborator::evaluate(const Node& node, const Scope& scope) {
 Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     if (node.form == Form::Name && (node.text == "true" || node.text == "false"))
         return term({Kind::Proposition}, node.text);
-    if (node.form == Form::Forall || node.form == Form::Exists)
+    if (node.form == Form::Forall || node.form == Form::Exists) {
+        check(!universal_, node, "quantified parametric body needs a general eliminator");
         return quantified(node, scope);
+    }
     if (node.form == Form::Match)
         return match_value(node, scope);
     if (node.form == Form::Unary) {
@@ -153,6 +155,16 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
 }
 
 Ptr Elaborator::apply(Ptr fn, const Node& args, const Scope& scope) {
+    // SCHEMA-069. A graph may be used only by application. Repeated inputs
+    // use one map, so congruence is a checked property of ordinary lookup.
+    if (fn->type.kind == Kind::Graph) {
+        check(args.parts.size() == 1, args, "wrong function arity");
+        const auto key = require_type(evaluate(args[0], scope), fn->type.parts[0], args[0]);
+        const auto pair = "(" + fn->text + ", " + key->text + ")";
+        if (observed_.insert(pair).second)
+            observations_.push_back("contains" + pair);
+        return term(fn->type.parts[1], "at" + pair);
+    }
     if (fn->type.kind == Kind::Dependent)
         return dependent_call(*fn, &args, scope);
     check(fn->type.kind == Kind::Function && fn->type.parts.size() == args.parts.size() + 1, args,

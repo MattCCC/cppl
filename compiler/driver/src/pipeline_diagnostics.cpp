@@ -75,11 +75,10 @@ diagnostics::Category convert(clangbridge::Category category) {
 void explain_member_reference(diagnostics::Diagnostic& converted) {
     if (converted.category == diagnostics::Category::CppSemantic &&
         converted.message.starts_with("member reference type '") && converted.message.ends_with("' is not a pointer")) {
-        converted.notes.push_back(diagnostics::Note{
-            "in a contract or a loop invariant, a parenthesized 'a -> b' with a name on each side keeps its C++ "
-            "meaning, member access (GRAMMAR.md 29); an implication there is written with a comparison on a side, "
-            "'(a -> b == true)', or as '!a || b'",
-            converted.location});
+        converted.notes.push_back(
+            diagnostics::Note{"in a specification, a parenthesized 'a -> b' with a name on each side keeps its C++ "
+                              "meaning, member access (GRAMMAR.md 29). Write 'a ==> b' for implication",
+                              converted.location});
     }
 }
 

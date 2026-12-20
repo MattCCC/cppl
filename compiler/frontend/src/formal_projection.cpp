@@ -300,28 +300,50 @@ bool parenthesized_member_access(const std::vector<Token>& tokens, std::size_t b
     return inner_begin != begin && member_access(tokens, inner_begin, inner_end);
 }
 
-// Implication is looser than every ordinary C++ operator (GRAMMAR.md 33), so
-// only an `->` outside all brackets is one. Parenthesized C++ expressions,
+// Implication is looser than every ordinary C++ operator (GRAMMAR.md 33).
+// Only an arrow outside all brackets splits here. Parenthesized C++ expressions,
 // argument lists and quantifier bodies stay opaque here; Clang alone parses
 // the C++ leaves, and a member access written inside them keeps its C++
 // meaning. Returns `end` when the proposition states no implication, or
 // `unbalanced` when the delimiters do not nest.
 constexpr std::size_t kUnbalanced = static_cast<std::size_t>(-1);
 
-// `<->` is logical equivalence (GRAMMAR.md 30). C++ has no such punctuator, so
-// it reaches here as a `<` the `->` follows with nothing in between.
+// FORALL-003. Do not change the C++ lexer. The two formal operators arrive
+// as contiguous pairs or triples of C++ preprocessing tokens. Keep a closing
+// template angle after an operator-function-id with the C++ expression.
+bool canonical_at(const std::vector<Token>& tokens, std::size_t i, std::size_t end, Kind kind) {
+    if (end - i < 2 || (i != 0 && tokens[i - 1].is_identifier("operator")) ||
+        tokens[i].span.end() != tokens[i + 1].span.offset)
+        return false;
+    if (kind == Kind::Implication)
+        return tokens[i].text == "==" && tokens[i + 1].text == ">";
+    return end - i >= 3 && tokens[i].text == "<=" && tokens[i + 1].text == "=" && tokens[i + 2].text == ">" &&
+           tokens[i + 1].span.end() == tokens[i + 2].span.offset;
+}
+
+bool canonical_clause(const TokenStream& stream, source::ByteSpan expression) {
+    const auto& tokens = stream.tokens();
+    const auto [begin, end] = token_range(stream, expression);
+    for (auto i = begin; i < end; ++i) {
+        if (canonical_at(tokens, i, end, Kind::Implication) || canonical_at(tokens, i, end, Kind::Equivalence))
+            return true;
+    }
+    return false;
+}
+
+// Legacy equivalence is a contiguous '<' and '->'.
 bool is_equivalence(const std::vector<Token>& tokens, std::size_t begin, std::size_t index) {
     return index > begin && tokens[index - 1].text == "<" && tokens[index - 1].span.end() == tokens[index].span.offset;
 }
 
-std::size_t implication_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
+std::size_t implication_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end, bool canonical) {
     for (std::size_t index = begin; index < end; ++index) {
         const auto token = tokens[index].text;
         if (token == "(" || token == "{" || token == "[") {
             index = matching(tokens, index, end);
             if (index == end)
                 return kUnbalanced;
-        } else if (token == "->") {
+        } else if (canonical ? canonical_at(tokens, index, end, Kind::Implication) : token == "->") {
             return index;
         }
     }
@@ -330,7 +352,8 @@ std::size_t implication_operator(const std::vector<Token>& tokens, std::size_t b
 
 // Equivalence associates to the left; implication associates to the right.
 // Bracketed C++ expressions remain opaque and are always resolved by Clang.
-std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end, Kind kind) {
+std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t begin, std::size_t end, Kind kind,
+                                bool canonical = false) {
     std::size_t found = end;
     for (std::size_t index = begin; index < end; ++index) {
         const auto token = tokens[index].text;
@@ -338,7 +361,8 @@ std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t be
             index = matching(tokens, index, end);
             if (index == end)
                 return kUnbalanced;
-        } else if ((kind == Kind::Equivalence && token == "->" && is_equivalence(tokens, begin, index)) ||
+        } else if ((kind == Kind::Equivalence && (canonical ? canonical_at(tokens, index, end, kind)
+                                                            : token == "->" && is_equivalence(tokens, begin, index))) ||
                    (kind == Kind::Disjunction && token == "||") || (kind == Kind::Conjunction && token == "&&")) {
             found = index;
         }
@@ -521,8 +545,8 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
     const std::size_t written = begin;
     const std::size_t after = end;
     strip_parentheses(tokens, begin, end);
-    if (connective_operator(tokens, begin, end, Kind::Equivalence) == end &&
-        implication_operator(tokens, begin, end) == end) {
+    if (connective_operator(tokens, begin, end, Kind::Equivalence, context.canonical_arrows) == end &&
+        implication_operator(tokens, begin, end, context.canonical_arrows) == end) {
         if (const std::size_t at = connective_operator(tokens, begin, end, Kind::Disjunction);
             at != end && at != kUnbalanced)
             return joined(Kind::Conjunction, negated(begin, at), negated(at + 1, end));
@@ -683,18 +707,22 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             {kind, {left.shape, right.shape}}, "[=]() { (" + left.expression + "); (" + right.expression + "); }", {}};
     };
 
-    const std::size_t equivalence = connective_operator(tokens, begin, end, Kind::Equivalence);
+    const std::size_t equivalence =
+        connective_operator(tokens, begin, end, Kind::Equivalence, context.canonical_arrows);
     if (equivalence == kUnbalanced)
         return {{}, {}, "unbalanced proposition delimiters"};
-    if (equivalence != end)
+    if (equivalence != end) {
+        if (context.canonical_arrows)
+            return paired(Kind::Equivalence, equivalence, equivalence + 3);
         return paired(Kind::Equivalence, equivalence - 1, equivalence + 1);
+    }
 
     // Implication is right associative, so the first operator carries the rest.
-    const std::size_t arrow = implication_operator(tokens, begin, end);
+    const std::size_t arrow = implication_operator(tokens, begin, end, context.canonical_arrows);
     if (arrow == kUnbalanced)
         return {{}, {}, "unbalanced proposition delimiters"};
     if (arrow != end)
-        return paired(Kind::Implication, arrow, arrow + 1);
+        return paired(Kind::Implication, arrow, arrow + (context.canonical_arrows ? 2 : 1));
 
     if (quantifier_form(tokens, begin, end) == end) {
         const bool existential = tokens[begin].is_identifier("exists");
@@ -844,7 +872,8 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
     const auto& tokens = stream.tokens();
     auto [begin, end] = token_range(stream, expression);
     strip_parentheses(tokens, begin, end);
-    if (implication_operator(tokens, begin, end) < end)
+    if (implication_operator(tokens, begin, end, context.canonical_arrows) < end ||
+        (context.canonical_arrows && connective_operator(tokens, begin, end, Kind::Equivalence, true) < end))
         return true;
     for (std::size_t index = begin; index < end; ++index) {
         if (quantifier_form(tokens, index, end) != index)
@@ -888,10 +917,12 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
 } // namespace
 
 bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {
+    context.canonical_arrows = context.canonical_arrows || canonical_clause(stream, expression);
     return formal_at(stream, expression, 0, context);
 }
 
 FormulaProjection project_formula(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {
+    context.canonical_arrows = context.canonical_arrows || canonical_clause(stream, expression);
     return formula(stream, expression, 0, context);
 }
 

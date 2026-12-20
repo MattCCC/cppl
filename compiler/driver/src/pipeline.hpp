@@ -147,6 +147,8 @@ struct PipelineOutcome {
     // as the LSP's structural linter can keep working from the same
     // recognition the compiler itself performed. Owned by the outcome so it
     // outlives the pipeline call.
+    // Own the substituted buffer for as long as any token borrows it.
+    std::unique_ptr<const std::string> mathematical_text;
     std::unique_ptr<frontend::TokenStream> tokens;
     std::unique_ptr<frontend::Syntax> syntax;
 
