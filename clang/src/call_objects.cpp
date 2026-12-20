@@ -35,6 +35,65 @@ using bridge::record_has_base;
 using bridge::strip_parens;
 using bridge::take;
 
+// SPEC: CLASS-007, DEFINEDBEHAVIOR-023, CONSTRUCT-013, CONSTRUCT-022,
+// CONSTRUCT-060, CONSTRUCT-110. Only direct function decay and built-in &
+// establish identity. Restrict the signature to integer values so no alias,
+// receiver or lifetime effect can be hidden from the storage scans.
+std::optional<CXCursor> fixed_function_target(CXCursor declaration) {
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
+        clang_getCursorKind(clang_getCursorSemanticParent(declaration)) != CXCursor_FunctionDecl ||
+        clang_Cursor_getStorageClass(declaration) != CX_SC_None ||
+        clang_getCursorTLSKind(declaration) != CXTLS_None || clang_Cursor_hasAttrs(declaration) != 0)
+        return std::nullopt;
+    const CXType pointer = clang_getCanonicalType(clang_getCursorType(declaration));
+    if (pointer.kind != CXType_Pointer || !clang_isConstQualifiedType(pointer) ||
+        clang_isVolatileQualifiedType(pointer))
+        return std::nullopt;
+    const CXType function = clang_getPointeeType(pointer);
+    if (function.kind != CXType_FunctionProto || clang_isFunctionTypeVariadic(function))
+        return std::nullopt;
+    CXCursor source = strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
+    if (clang_getCursorKind(source) == CXCursor_UnaryOperator &&
+        clang_getCursorUnaryOperatorKind(source) == CXUnaryOperator_AddrOf) {
+        const auto operands = children_of(source);
+        if (operands.size() != 1)
+            return std::nullopt;
+        source = strip_parens(operands.front());
+    }
+    if (clang_getCursorKind(source) != CXCursor_DeclRefExpr)
+        return std::nullopt;
+    const CXCursor target = clang_getCursorReferenced(source);
+    if (clang_getCursorKind(target) != CXCursor_FunctionDecl ||
+        clang_getCursorLinkage(target) != CXLinkage_Internal ||
+        !clang_equalTypes(function, clang_getCanonicalType(clang_getCursorType(target))))
+        return std::nullopt;
+    const auto integer = [](CXType type) {
+        return type.kind >= CXType_Bool && type.kind <= CXType_Int128;
+    };
+    const int count = clang_getNumArgTypes(function);
+    if (count < 0 || !integer(clang_getResultType(function)))
+        return std::nullopt;
+    for (int i = 0; i < count; ++i) {
+        if (!integer(clang_getArgType(function, static_cast<unsigned>(i))))
+            return std::nullopt;
+    }
+    return target;
+}
+
+CXCursor resolved_callee(CXCursor call) {
+    const CXCursor named = clang_getCursorReferenced(call);
+    if (clang_getCursorKind(named) != CXCursor_VarDecl)
+        return named;
+    const auto children = children_of(call);
+    if (children.empty())
+        return named;
+    const CXCursor operand = strip_parens(children.front());
+    if (clang_getCursorKind(operand) != CXCursor_DeclRefExpr ||
+        !clang_equalCursors(clang_getCursorReferenced(operand), named))
+        return named;
+    return fixed_function_target(named).value_or(named);
+}
+
 // Whether `function` is declared in namespace `std`, directly or in one of the
 // inline namespaces a library puts its declarations in.
 bool declared_in_std(CXCursor function) {

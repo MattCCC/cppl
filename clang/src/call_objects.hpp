@@ -15,6 +15,10 @@
 // documented).
 namespace cppl::clangbridge::detail {
 
+// A constant local function pointer whose only possible target is known.
+std::optional<CXCursor> fixed_function_target(CXCursor declaration);
+CXCursor resolved_callee(CXCursor call);
+
 // The object a member function call is made on, as a place the caller can form
 // (SPEC.md CLASS-011): the declaration it is rooted in -- the class of the
 // caller's own implicit object, for `this`, and the pointer, for an object a
