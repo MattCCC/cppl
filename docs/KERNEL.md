@@ -2200,6 +2200,20 @@ reference after such a sequence. The image contains the integer fields
 and storage blocks of the model. Relating them and the caller history
 to every reachable host execution remains open.
 
+`check_caller` validates the live cell stack and then the argument
+temporaries in occurrence order. It checks all four slots against
+the requested values. `checked_view` recovers the original bytes and
+blocks of a slot. The two offsets can differ. For example, an empty
+vector contributes a reservation and no integer fields. Two valid
+references with the same root and path share one view. Two by-value
+arguments are separate occurrences even if their values are equal.
+
+`public_placements` projects a successful node plan for the whole
+image onto every argument. If an argument alone leaves no space for
+the requested nodes, `public_exhaustion` excludes a plan for the
+whole image. Both results concern the reservations supplied to the
+model. Completeness of these reservations on the host remains open.
+
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the
 structure of the proposition object. It never follows a pointer
