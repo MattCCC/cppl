@@ -30,17 +30,14 @@ struct Example {
     Strings guards;
     Set dependencies;
     explicit Example(Law l) : law(std::move(l)) {
+        const auto dependency = [this](size_t i) {
+            const auto symbol = math::bare(law.raw(i)).substr(2);
+            dependencies.insert(symbol);
+            return symbol;
+        };
         for (const auto& b : law.binders) {
             string model;
-            auto domain = Collections(law, slots)
-                              .domain(
-                                  b,
-                                  [this](size_t i) {
-                                      const auto symbol = math::bare(law.raw(i)).substr(2);
-                                      dependencies.insert(symbol);
-                                      return symbol;
-                                  },
-                                  guards, model);
+            auto domain = Collections(law, slots).domain(b, dependency, guards, model);
             if (model == "comm-monoid")
                 check(domain.starts_with("@Instance<CommMonoid<"), "missing dictionary");
             if (model == "add-comm-monoid")
@@ -54,6 +51,7 @@ struct Example {
                       "missing binary decision function");
             slots.push_back({"x" + std::to_string(slots.size()), b.role, model, b.domain});
         }
+        Collections(law, slots).requireKeys(dependency);
     }
     size_t find(const string& head) const {
         for (size_t i = 0; i < law.nodes.size(); ++i)
@@ -86,6 +84,10 @@ void decisions(const std::map<string, Example>& examples) {
               add.slots.at(4).model == "multiplicities",
           "missing reflected map keys");
     check(examples.at("Multiset.add_comm").dependencies.contains("Multiset"), "invented decidable map keys");
+    const auto& late = examples.at("Multiset.Nodup.inter_left");
+    check(late.slots.at(1).model == "multiplicities" && late.slots.at(2).model == "decidable-equality" &&
+              late.dependencies.empty() && late.guards.size() == 1,
+          "decision lost between map parameters");
     auto mutated = add.law;
     mutated.nodes.at(mutated[mutated.binders.at(1).domain][0]).token = "c:DecidableEq@[0]";
     const Example mismatch(std::move(mutated));

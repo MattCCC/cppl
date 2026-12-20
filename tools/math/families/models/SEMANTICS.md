@@ -58,8 +58,10 @@ right and `ndunion` retains the right count, adding one for a missing
 key present on the left. Membership in an image requires a preimage
 with positive count. It makes no injectivity assumption. The importer
 keeps dependencies on an unresolved operation or an unsupported equality
-instance. For a rigid key type the decoder requires an earlier explicit
-equality decision on the same carrier at the same level. Without it the
+instance. For a rigid key type the decoder requires an explicit equality
+decision on the same carrier at the same level before the first observation.
+It checks the entire parameter prefix, so the decision can follow the map
+itself. The reflection premise precedes every source premise. Without it the
 map retains a dependency on `Multiset`. The cardinality of a multiset
 cannot be inferred from the size of a map's domain.
 

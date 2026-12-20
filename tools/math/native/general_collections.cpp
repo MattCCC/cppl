@@ -9,8 +9,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace math::general {
 using std::to_string;
@@ -143,10 +145,8 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
         return {};
     }
     if (op == "c:Multiset" && b.role == "parameter" && law.raw(n[0]) == a.at("Multiset")) {
-        // SCHEMA-028,031. The contract is emitted with the earlier binder.
-        // An unsupported use of the raw map still records its dependency.
-        if (law[n[1]].kind == "ref" && !hasEquality(a))
-            dependency(n[0]);
+        // Audit key reflection over the complete binder list. All
+        // decision contracts precede the first source premise.
         model = "multiplicities";
         return "@Map<" + a.type + ",@N>";
     }
@@ -233,17 +233,29 @@ string Collections::projection(const Node& n) const {
     return {};
 }
 
-// This only checks availability of reflection for membership of a
-// finite count map. Applications must still use their own dictionary.
-bool Collections::hasEquality(const Carrier& a) const {
+// SCHEMA-028,031. A dictionary may follow a map parameter, but its
+// reflection contract must precede every observation. An application
+// still needs the actual instance at its own source position.
+void Collections::requireKeys(const Render& dependency) const {
+    std::set<std::pair<string, string>> reflected;
     for (size_t p = 0; p < scope.size(); ++p) {
         const auto& b = scope[p];
-        if (b.model != "decidable-equality" || b.role != "instance" || !b.domain)
+        if (b.model != "decidable-equality")
             continue;
-        if (app(*b.domain, "c:DecidableEq@[" + a.up() + "]", 1) && carrier(law[*b.domain][1], p) == a)
-            return true;
+        const auto domain = domainOf(b);
+        const auto a = carrier(law[domain][1], p);
+        need(b.role == "instance" && app(domain, "c:DecidableEq@[" + a.up() + "]", 1));
+        reflected.emplace(a.type, a.level);
     }
-    return false;
+    for (size_t p = 0; p < scope.size(); ++p) {
+        const auto& b = scope[p];
+        if (b.model != "multiplicities")
+            continue;
+        const auto& bagType = law[domainOf(b)];
+        const auto a = carrier(bagType[1], p);
+        if (law[bagType[1]].kind == "ref" && !reflected.contains({a.type, a.level}))
+            dependency(bagType[0]);
+    }
 }
 
 // No dictionary is selected by type. Even decidable equality must be
