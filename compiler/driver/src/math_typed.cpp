@@ -163,18 +163,6 @@ bool numeric(const N& n) {
            (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
 }
 
-bool finite_search(const N& goal, const N& given) {
-    if (goal.tag != "some" || goal.parts.front().tag != "fin")
-        return false;
-    const auto& bound = goal.parts.front().parts.front();
-    if (bound.tag == "nat_lit")
-        return bound.slot != 0;
-    return std::ranges::any_of(given.parts, [&](const N& premise) {
-        const auto& condition = premise.tag == "named" ? premise.parts.front() : premise;
-        return condition.tag == "lt" && condition.parts.back() == bound;
-    });
-}
-
 bool mixed_signature(const N& binder) {
     if (binder.tag != "fn")
         return false;
@@ -690,7 +678,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         return claim;
     };
     auto claim = prepare();
-    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" && finite_search(goal, given)) {
+    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" && goal.tag == "some" &&
+        goal.parts.front().tag == "natural") {
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
         claim = prepare();

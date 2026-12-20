@@ -666,6 +666,14 @@ Theorem scalar_excludes_tokens : forall id fields p,
 Proof. reflexivity. Qed.
 
 From Stdlib Require Import ZArith.
+Theorem natural_witness_projection : forall (P : Z -> Prop),
+    (exists n : nat, P (Z.of_nat n)) <-> (exists z : Z, (0 <= z)%Z /\ P z).
+Proof.
+  intro P. split.
+  - intros [n E]. exists (Z.of_nat n). split; [lia|exact E].
+  - intros [z [L E]]. exists (Z.to_nat z). now rewrite Z2Nat.id.
+Qed.
+
 Theorem finite_index_projection : forall (n : nat) (P : Z -> Prop),
     (exists i : {k : nat | (k < n)%nat}, P (Z.of_nat (proj1_sig i))) <->
     (exists z : Z, ((0 <= z)%Z /\ (z < Z.of_nat n)%Z) /\ P z).
