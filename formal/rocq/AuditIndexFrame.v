@@ -1,0 +1,12 @@
+From CppL Require NativeKernelIndexFrame.
+Print Assumptions NativeKernelIndexFrame.resident_base.
+Print Assumptions NativeKernelIndexFrame.framed_vector.
+Print Assumptions NativeKernelIndexFrame.framed_vector_type.
+Print Assumptions NativeKernelIndexFrame.frame_grows.
+Print Assumptions NativeKernelIndexFrame.frame_integer.
+Print Assumptions NativeKernelIndexFrame.frame_float.
+Print Assumptions NativeKernelIndexFrame.frame_type.
+Print Assumptions NativeKernelIndexFrame.frame_compare.
+Print Assumptions NativeKernelIndexFrame.frame_fold.
+Print Assumptions NativeKernelIndexFrame.bindings_push.
+Print Assumptions NativeKernelIndexFrame.framed_return.
