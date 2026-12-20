@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCountExtremes.
+Print Assumptions NativeKernelCountExtremes.count_fits.
+Print Assumptions NativeKernelCountExtremes.least_negation.
+Print Assumptions NativeKernelCountExtremes.count_realized.
+Print Assumptions NativeKernelCountExtremes.count_extremes.

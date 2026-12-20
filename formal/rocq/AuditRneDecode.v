@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRneDecode.
+Print Assumptions NativeKernelRneDecode.gap_valid.
+Print Assumptions NativeKernelRneDecode.qr_carry.
+Print Assumptions NativeKernelRneDecode.qr_plain.
+Print Assumptions NativeKernelRneDecode.qr_overflow.
+Print Assumptions NativeKernelRneDecode.decoded_significand.

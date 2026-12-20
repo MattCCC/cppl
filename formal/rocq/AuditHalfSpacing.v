@@ -1,0 +1,3 @@
+From CppL Require NativeKernelHalfSpacing.
+Print Assumptions NativeKernelHalfSpacing.half_read.
+Print Assumptions NativeKernelHalfSpacing.half_return.

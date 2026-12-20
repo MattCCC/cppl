@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTwoEvaluations.
+Print Assumptions NativeKernelTwoEvaluations.singleton_run.
+Print Assumptions NativeKernelTwoEvaluations.two_runs.
+Print Assumptions NativeKernelTwoEvaluations.read_then_act.

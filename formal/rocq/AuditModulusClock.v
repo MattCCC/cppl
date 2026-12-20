@@ -1,0 +1,3 @@
+From CppL Require NativeKernelModulusClock.
+Print Assumptions NativeKernelModulusClock.modulus_read.
+Print Assumptions NativeKernelModulusClock.modulus_clock.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConversionWitness.
+Print Assumptions NativeKernelConversionWitness.conversion_modulus.
+Print Assumptions NativeKernelConversionWitness.wrap_residue.
+Print Assumptions NativeKernelConversionWitness.possible_iff.
+Print Assumptions NativeKernelConversionWitness.integer_decomposition.
+Print Assumptions NativeKernelConversionWitness.unique_wrap_count.

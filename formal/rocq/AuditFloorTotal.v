@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFloorTotal.
+Print Assumptions NativeKernelFloorTotal.floor_divide_total.
+Print Assumptions NativeKernelFloorTotal.floor_normal.

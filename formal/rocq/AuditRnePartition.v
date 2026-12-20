@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRnePartition.
+Print Assumptions NativeKernelRnePartition.rne_member.
+Print Assumptions NativeKernelRnePartition.rne_split.
+Print Assumptions NativeKernelRnePartition.rne_partition.
+Print Assumptions NativeKernelRnePartition.rne_totals.
+Print Assumptions NativeKernelRnePartition.rne_sites_return.

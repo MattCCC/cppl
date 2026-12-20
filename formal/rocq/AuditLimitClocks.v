@@ -1,0 +1,3 @@
+From CppL Require NativeKernelLimitClocks.
+Print Assumptions NativeKernelLimitClocks.lower_read.
+Print Assumptions NativeKernelLimitClocks.upper_read.

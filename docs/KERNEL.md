@@ -2373,6 +2373,42 @@ still requires the corresponding bounds.
 `magnitude_totals` counts 831 conditional return sites, 94 sites
 with other postconditions and 25 outside both groups.
 
+Seven additional occurrences bring the split in `limits_totals` to
+838, 94 and 18. `vector_replay` covers the comparison of the two
+operands in representability, the subscript of the primitive argument
+in conversion and the multiplication by minus one in the bound
+calculation. These require the corresponding vector bindings or a
+local cell for the product.
+
+At the call to `rne_j`, `rne_exact` gives one result, heap and final
+counter for source evaluation and both argument orders. This uses
+the parsed resolution of unsigned, the 128-bit significand, sticky bit
+and checked shift count. `sticky_bypass` needs only a true sticky bit.
+Given a fine cell for a positive rational and the gap computed by
+the rounding model, `qr_site_value` connects the call result, after
+decoding the carry and checking the exponent, to `round_pos`.
+`qr_correct` derives the overflow threshold and uniqueness of the
+nearest result with ties to even.
+
+For the two calls of `floor_divide` in conversion, `floor_exact`
+covers the isolated trial, orders of the bounds in the subtraction
+and orders of the difference and the modulus. `divide_total`,
+`remainder_total` and `floor_divide_total` rule out exceptions for
+the modeled operations with their stated bounds. `count_executions`
+composes the lower and upper expressions including the negation.
+`counts_exact` shows that their inclusive interval contains precisely
+the wrap counts realized by converting some source integer, including
+both endpoints. The composition assumes the source and target type
+bindings for machine widths and reads the two expressions in sequence.
+It does not include insertion into the enclosing variable table.
+
+For the upper constraint in `Builder::outside`, `above_orders`
+relates both orders and the source call to the same callee on a live
+payload of a successful expected value and the successor of the
+integer maximum. `above_finish` covers the resulting filtered rows,
+checked constant, error value and storage exceptions for a fitting
+expression.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

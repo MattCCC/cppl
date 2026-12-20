@@ -1,0 +1,4 @@
+From CppL Require NativeKernelVectorReaders.
+Print Assumptions NativeKernelVectorReaders.conversion_base.
+Print Assumptions NativeKernelVectorReaders.representability_reads.
+Print Assumptions NativeKernelVectorReaders.conversion_reads.

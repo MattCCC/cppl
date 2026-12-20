@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRneCells.
+Print Assumptions NativeKernelRneCells.qr_locals.
+Print Assumptions NativeKernelRneCells.qr_site_value.
+Print Assumptions NativeKernelRneCells.qr_observation.
+Print Assumptions NativeKernelRneCells.qr_correct.

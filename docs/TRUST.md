@@ -586,9 +586,14 @@ these checks with the substitution and row results under their own
 premises. The further 18 sites require fixed casts, resolved bit types
 or signed inputs with local output addresses. The two magnitude
 writes and frame release require a nonzero divisor and the modeled
-fresh cells. Establishing these premises for reachable callers,
-safe signed conversion, the remaining 25 sites and correspondence
-for deeper argument choices and host execution remains open.
+fresh cells. The seven new occurrences require the corresponding
+vector or local bindings, bounded rounding inputs or machine types
+with live payloads. The mathematical rounding result also requires a
+fine cell and the computed gap. The conversion interval proof assumes
+the indicated type bindings through both expressions. Establishing
+these premises for reachable callers, safe signed conversion, the
+remaining 18 sites and correspondence for deeper argument choices
+and host execution remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

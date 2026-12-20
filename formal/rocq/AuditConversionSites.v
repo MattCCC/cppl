@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConversionSites.
+Print Assumptions NativeKernelConversionSites.split_floor.
+Print Assumptions NativeKernelConversionSites.floor_sites_exact.
+Print Assumptions NativeKernelConversionSites.floor_owners.
+Print Assumptions NativeKernelConversionSites.floor_shape.
+Print Assumptions NativeKernelConversionSites.limit_invoked.

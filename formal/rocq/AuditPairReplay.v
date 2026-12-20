@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPairReplay.
+Print Assumptions NativeKernelPairReplay.pair_normal.
+Print Assumptions NativeKernelPairReplay.pair_to_outcome.

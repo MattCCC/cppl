@@ -1,0 +1,4 @@
+From CppL Require NativeKernelAboveOrders.
+Print Assumptions NativeKernelAboveOrders.above_operands.
+Print Assumptions NativeKernelAboveOrders.above_orders.
+Print Assumptions NativeKernelAboveOrders.above_replay.
