@@ -1,0 +1,3 @@
+From CppL Require NativeKernelBuilderStorage.
+Print Assumptions NativeKernelBuilderStorage.member_represented.
+Print Assumptions NativeKernelBuilderStorage.builder_storage_at.
