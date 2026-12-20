@@ -1,0 +1,7 @@
+From CppL Require NativeKernelProtectedGrants.
+Print Assumptions NativeKernelProtectedGrants.repeated_reservation.
+Print Assumptions NativeKernelProtectedGrants.resident_room.
+Print Assumptions NativeKernelProtectedGrants.resident_grant.
+Print Assumptions NativeKernelProtectedGrants.nested_grant.
+Print Assumptions NativeKernelProtectedGrants.guarded_charge.
+Print Assumptions NativeKernelProtectedGrants.guarded_steps.
