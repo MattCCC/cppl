@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFieldFind.
+Print Assumptions NativeKernelFieldFind.field_find_step.
+Print Assumptions NativeKernelFieldFind.field_find_read.
+Print Assumptions NativeKernelFieldFind.field_row_end.
+Print Assumptions NativeKernelFieldFind.field_find_end.
