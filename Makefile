@@ -101,6 +101,7 @@ endif
 	ci-native \
 	ci-linux-gcc \
 	ci-linux-clang \
+	ci-linux-interop \
 	ci-proof-mutations \
 	ci-formal \
 	ci-formal-full \
@@ -150,6 +151,7 @@ help:
 		'  ci-full           Every CI environment available on this machine' \
 		'  ci-linux-gcc      Linux GCC CI, through Docker' \
 		'  ci-linux-clang    Linux Clang CI, through Docker' \
+		'  ci-linux-interop  Linux C++ integration with required runtimes, through Docker' \
 		'  ci-proof-mutations  Run every kernel mutation in an isolated Linux build' \
 		'  ci-formal         Coq audit, extraction and replay tests, through Docker' \
 		'  ci-formal-full    As ci-formal, plus captured full suite and replay mutations' \
@@ -390,6 +392,10 @@ ci-linux-gcc:
 ## ci-linux-clang: Linux Clang CI, reproduced through Docker
 ci-linux-clang:
 	./tools/ci/linux.sh clang
+
+## ci-linux-interop: C++ integration with required Linux runtimes
+ci-linux-interop:
+	./tools/ci/linux.sh interop
 
 ## ci-proof-mutations: Native kernel mutations through Docker
 ci-proof-mutations:

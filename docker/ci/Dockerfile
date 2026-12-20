@@ -86,7 +86,7 @@ WORKDIR /workspace
 # other branch is not built or downloaded. All native tools share the base.
 FROM rocq-model-${TARGETARCH} AS rocq-model
 FROM rocq-model AS ci-1
-FROM ci-${CPPL_FORMAL} AS ci
+FROM ci-${CPPL_FORMAL} AS toolchain
 
 # The GitHub runner is ubuntu-24.04, the platform a release claims (docs/STATUS.md,
 # "V1 closure: delivery"), which installs LLVM from apt.llvm.org.
@@ -115,3 +115,13 @@ RUN wget -q https://apt.llvm.org/llvm.sh \
 ENV LLVM_ROOT=/usr/lib/llvm-${LLVM_MAJOR}
 
 WORKDIR /workspace
+
+# These are the hosts and headers exercised by the interoperability tests.
+# Keep them out of the compiler, quality and formal images.
+FROM toolchain AS interop
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes \
+        "lld-${LLVM_MAJOR}" libobjc4 openjdk-21-jdk-headless nodejs libnode-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM toolchain AS ci
