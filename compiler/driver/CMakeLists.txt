@@ -63,6 +63,7 @@ add_library(cppl_driver STATIC
     src/interface_io.cpp
     src/library_binding.cpp
     src/link_binding.cpp
+    src/math_parser.cpp
     src/memory_safety.cpp
     src/memory_safety_report.cpp
     src/native_files.cpp
