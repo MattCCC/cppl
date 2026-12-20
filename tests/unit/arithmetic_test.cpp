@@ -668,6 +668,36 @@ CPPL_TEST(induction_transports_only_proved_endpoint_equalities) {
     CPPL_CHECK(not_accepted_from_automation(context, invalid));
 }
 
+// SPEC: EXISTS-004, INDUCT-005. Searching a finite range for a
+// counterexample must construct a witness for the original test.
+CPPL_TEST(bounded_counterexample_keeps_its_predicate_and_range) {
+    using P = k::Proposition;
+    const auto z = k::kMathInteger;
+    const auto table = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto read = k::Term::element(table, var(2), var(0));
+    const auto zero = lit(z, 0);
+    const auto natural = holds(k::PrimOp::LessEqual, z, zero, var(0));
+    const auto before = holds(k::PrimOp::Less, z, var(0), var(1));
+    const auto positive = holds(k::PrimOp::Less, z, zero, read);
+    const auto all = closed(z, 1, {natural, before}, positive);
+    const auto denied = P::implication(all, equal(k::kBoolean, lit(k::kBoolean, 0), lit(k::kBoolean, 1)));
+    const auto claim = [&](const P& range, const P& test) {
+        const auto body = P::conjunction(natural, P::conjunction(range, test));
+        return quantify({table, type(z)}, imply_all({natural, denied}, P::exists(type(z), body)));
+    };
+    const auto nonpositive = holds(k::PrimOp::Less, z, zero, read, false);
+    const auto shorter = holds(k::PrimOp::Less, z, var(0), sub(z, var(1), lit(z, 1)));
+    const auto goal = claim(before, nonpositive);
+    const k::Context context;
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    for (const auto& invalid : {claim(shorter, nonpositive), claim(before, positive)}) {
+        CPPL_CHECK(!accepted(context, invalid, evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, invalid));
+    }
+}
+
 // SPEC: INDUCT-005, EXISTS-004. Refuting the absence of a first
 // strict comparison must yield a bounded witness with the entire
 // earlier prefix equal. A different relation or a shorter range
