@@ -236,9 +236,11 @@ std::optional<Coroutine> immediate_coroutine(CXCursor function, CXCursor transfo
             if (!body || clang_getCursorType(parts.back()).kind != CXType_Void || !children_of(*body).empty() ||
                 !record_operand(parts.back(), signature, plan))
                 return std::nullopt;
-        } else if (clang_getCursorKind(steps[i]) != CXCursor_UnexposedExpr || parts.size() != 5) {
+            continue;
+        }
+        if (clang_getCursorKind(steps[i]) != CXCursor_UnexposedExpr || parts.size() != 5)
             return std::nullopt;
-        } else if (clang_getCursorKind(parts.front()) == CXCursor_CallExpr) {
+        if (clang_getCursorKind(parts.front()) == CXCursor_CallExpr) {
             if (!returns_ready(parts.front(), promise, "yield_value", 1, signature) ||
                 !clang_equalCursors(strip_parens(parts[1]), parts.front()) ||
                 !record_operand(parts.front(), signature, plan))
