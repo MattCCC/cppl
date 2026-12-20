@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvEncoding.
+Print Assumptions NativeKernelSysvEncoding.lower_word_valid.
+Print Assumptions NativeKernelSysvEncoding.upper_word_valid.
+Print Assumptions NativeKernelSysvEncoding.split_constant.
+Print Assumptions NativeKernelSysvEncoding.wide_injective.
+Print Assumptions NativeKernelSysvEncoding.split_existing.
+Print Assumptions NativeKernelSysvEncoding.initialized_empty.
+Print Assumptions NativeKernelSysvEncoding.initialized_idempotent.

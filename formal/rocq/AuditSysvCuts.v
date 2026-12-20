@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvCuts.
+Print Assumptions NativeKernelSysvCuts.replay_classified.
+Print Assumptions NativeKernelSysvCuts.no_clone_trap.
+Print Assumptions NativeKernelSysvCuts.no_store_trap.
+Print Assumptions NativeKernelSysvCuts.direct_inputs.
+Print Assumptions NativeKernelSysvCuts.replay_answer.

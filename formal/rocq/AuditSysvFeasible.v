@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvFeasible.
+Print Assumptions NativeKernelSysvFeasible.recorded_site.
+Print Assumptions NativeKernelSysvFeasible.recorded_range.
+Print Assumptions NativeKernelSysvFeasible.realize_fields.
+Print Assumptions NativeKernelSysvFeasible.possible_fields_exact.
+Print Assumptions NativeKernelSysvFeasible.feasible_fields_exact.
+Print Assumptions NativeKernelSysvFeasible.feasible_relocation.

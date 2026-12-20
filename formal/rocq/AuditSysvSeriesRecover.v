@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvSeriesRecover.
+Print Assumptions NativeKernelSysvSeriesRecover.recover_expected.
+Print Assumptions NativeKernelSysvSeriesRecover.series_decode.
+Print Assumptions NativeKernelSysvSeriesRecover.check_series_inverse.
+Print Assumptions NativeKernelSysvSeriesRecover.series_nonempty.
+Print Assumptions NativeKernelSysvSeriesRecover.observations_relocated.

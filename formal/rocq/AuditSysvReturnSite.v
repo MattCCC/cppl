@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvReturnSite.
+Print Assumptions NativeKernelSysvReturnSite.returned_site.
+Print Assumptions NativeKernelSysvReturnSite.error_site.
+Print Assumptions NativeKernelSysvReturnSite.site_return_exact.
+Print Assumptions NativeKernelSysvReturnSite.site_error_exact.

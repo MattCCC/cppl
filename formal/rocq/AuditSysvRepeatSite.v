@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvRepeatSite.
+Print Assumptions NativeKernelSysvRepeatSite.site_defined.
+Print Assumptions NativeKernelSysvRepeatSite.site_preserved.
+Print Assumptions NativeKernelSysvRepeatSite.stable_after_site.
+Print Assumptions NativeKernelSysvRepeatSite.site_value.
+Print Assumptions NativeKernelSysvRepeatSite.site_exit.

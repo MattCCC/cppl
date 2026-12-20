@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvInvocationReplay.
+Print Assumptions NativeKernelSysvInvocationReplay.successful_replay.
+Print Assumptions NativeKernelSysvInvocationReplay.overflow_replay.
+Print Assumptions NativeKernelSysvInvocationReplay.invocation_replayed.
+Print Assumptions NativeKernelSysvInvocationReplay.empty_replay.

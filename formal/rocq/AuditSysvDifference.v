@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvDifference.
+Print Assumptions NativeKernelSysvDifference.setup_ranges.
+Print Assumptions NativeKernelSysvDifference.exact_difference.
+Print Assumptions NativeKernelSysvDifference.exact_success_value.
+Print Assumptions NativeKernelSysvDifference.overflow_direction.
+Print Assumptions NativeKernelSysvDifference.below_edge_iff.
+Print Assumptions NativeKernelSysvDifference.above_edge_iff.

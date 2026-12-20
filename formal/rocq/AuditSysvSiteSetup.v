@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvSiteSetup.
+Print Assumptions NativeKernelSysvSiteSetup.viewed_root.
+Print Assumptions NativeKernelSysvSiteSetup.viewed_argument.
+Print Assumptions NativeKernelSysvSiteSetup.site_setup.
+Print Assumptions NativeKernelSysvSiteSetup.setup_usable.
+Print Assumptions NativeKernelSysvSiteSetup.site_range.
+Print Assumptions NativeKernelSysvSiteSetup.site_alias_zero.
+Print Assumptions NativeKernelSysvSiteSetup.same_argument_return.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvSetup.
+Print Assumptions NativeKernelSysvSetup.valid_setup_exact.
+Print Assumptions NativeKernelSysvSetup.prepared_setup.
+Print Assumptions NativeKernelSysvSetup.setup_from_memory.
+Print Assumptions NativeKernelSysvSetup.setup_feasible.
+Print Assumptions NativeKernelSysvSetup.setup_alias.
+Print Assumptions NativeKernelSysvSetup.setup_swap.

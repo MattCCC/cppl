@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvRepeatBytes.
+Print Assumptions NativeKernelSysvRepeatBytes.preserve_prefix.
+Print Assumptions NativeKernelSysvRepeatBytes.preserve_suffix.
+Print Assumptions NativeKernelSysvRepeatBytes.argument_preserved.
+Print Assumptions NativeKernelSysvRepeatBytes.preserved_transitive.
+Print Assumptions NativeKernelSysvRepeatBytes.completed_preserves.

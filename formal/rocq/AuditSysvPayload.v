@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvPayload.
+Print Assumptions NativeKernelSysvPayload.spelled_same_bytes.
+Print Assumptions NativeKernelSysvPayload.equal_signed128.
+Print Assumptions NativeKernelSysvPayload.equal_unsigned64.
+Print Assumptions NativeKernelSysvPayload.equal_boolean.
+Print Assumptions NativeKernelSysvPayload.same_return_bytes.
+Print Assumptions NativeKernelSysvPayload.value_bytes_exact.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvRelocation.
+Print Assumptions NativeKernelSysvRelocation.fields_decode.
+Print Assumptions NativeKernelSysvRelocation.fields_injective.
+Print Assumptions NativeKernelSysvRelocation.fields_relocated.
+Print Assumptions NativeKernelSysvRelocation.fields_complete.
+Print Assumptions NativeKernelSysvRelocation.fields_recover_recorded.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvRecorded.
+Print Assumptions NativeKernelSysvRecorded.recorded_value.
+Print Assumptions NativeKernelSysvRecorded.recorded_exact.
+Print Assumptions NativeKernelSysvRecorded.recorded_bound.
+Print Assumptions NativeKernelSysvRecorded.normal_output_exact.
+Print Assumptions NativeKernelSysvRecorded.error_output_exact.
+Print Assumptions NativeKernelSysvRecorded.recorded_no_zero_error.

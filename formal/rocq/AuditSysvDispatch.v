@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvDispatch.
+Print Assumptions NativeKernelSysvDispatch.table_target_empty.
+Print Assumptions NativeKernelSysvDispatch.table_target_loop.
+Print Assumptions NativeKernelSysvDispatch.bytes_dispatch.
+Print Assumptions NativeKernelSysvDispatch.bytes_target_unique.
+Print Assumptions NativeKernelSysvDispatch.bytes_nonempty_cut.

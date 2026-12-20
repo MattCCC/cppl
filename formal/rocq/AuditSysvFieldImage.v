@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvFieldImage.
+Print Assumptions NativeKernelSysvFieldImage.reachable_success.
+Print Assumptions NativeKernelSysvFieldImage.reachable_error.
+Print Assumptions NativeKernelSysvFieldImage.stored_from_error.
+Print Assumptions NativeKernelSysvFieldImage.ambiguous_payload.
+Print Assumptions NativeKernelSysvFieldImage.error_delta.
+Print Assumptions NativeKernelSysvFieldImage.success_unit.

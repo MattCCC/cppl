@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvSourceBytes.
+Print Assumptions NativeKernelSysvSourceBytes.zero_root_exact.
+Print Assumptions NativeKernelSysvSourceBytes.bytes_read.
+Print Assumptions NativeKernelSysvSourceBytes.bytes_decoded.
+Print Assumptions NativeKernelSysvSourceBytes.bytes_canonical.
+Print Assumptions NativeKernelSysvSourceBytes.bytes_agree.
+Print Assumptions NativeKernelSysvSourceBytes.raw_difference.

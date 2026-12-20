@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvDirect.
+Print Assumptions NativeKernelSysvDirect.exit_store_exact.
+Print Assumptions NativeKernelSysvDirect.store_never_overflows.
+Print Assumptions NativeKernelSysvDirect.direct_overflow_exact.
+Print Assumptions NativeKernelSysvDirect.direct_store_exact.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelSysvFrames.
+Print Assumptions NativeKernelSysvFrames.frame_index_word.
+Print Assumptions NativeKernelSysvFrames.frame_offset.
+Print Assumptions NativeKernelSysvFrames.frame_aligned.
+Print Assumptions NativeKernelSysvFrames.frame_eqb.
+Print Assumptions NativeKernelSysvFrames.frame_separation.
+Print Assumptions NativeKernelSysvFrames.room_for_result.
+Print Assumptions NativeKernelSysvFrames.frames_away_from_rhs.
+Print Assumptions NativeKernelSysvFrames.frames_hold_constant.
+Print Assumptions NativeKernelSysvFrames.sysv_entry_alignment.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvOctets.
+Print Assumptions NativeKernelSysvOctets.read128_fits.
+Print Assumptions NativeKernelSysvOctets.read128_signed.
+Print Assumptions NativeKernelSysvOctets.read128_encode.
+Print Assumptions NativeKernelSysvOctets.read128_zero.
+Print Assumptions NativeKernelSysvOctets.payload_mod.
+Print Assumptions NativeKernelSysvOctets.payload_advance.
+Print Assumptions NativeKernelSysvOctets.payload_retreat.

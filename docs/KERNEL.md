@@ -1930,6 +1930,42 @@ memory for each pair. On overflow the machine proof ends at the branch
 to the handler. Constructing the error and any resulting allocation
 failure still require a machine proof.
 
+The `NativeKernelSysv` modules generalize this trace to variable stack
+and argument addresses. With the builder stack pointer at `s`, both
+frames and the return slot occupy the interval [s − 64, s + 144).
+`check_placement` checks the address bounds, alignment and separation
+from this interval. `valid_setup` also checks the return word, signed
+operand ranges, disjoint output and agreement of values for aliased
+inputs. `site_has_layout` constructs two disjoint input locations for
+every admissible stack and destination.
+
+`replay_machine` follows the decoded prologues, branch targets, stores
+and epilogues. `replay_classified` distinguishes a nonempty left root at
+offset 46 in the helper, a nonempty right root at offset 89 in the
+builder and direct subtraction. At either unmodeled target it retains
+the machine state for a continuation. `byte_call_source` starts with
+caller bytes and relates the direct execution to the interpreted
+method. A normal return restores the saved registers and returns to
+the address read from the stack. Overflow stops at offset 246.
+
+`recover_fields` reads the exact mathematical difference from the branch
+and the payload. On overflow, a negative wrapped value identifies
+positive overflow and a positive value identifies negative overflow.
+Zero cannot occur on that edge. The observation includes the eight
+root bytes, sixteen constant bytes and one discriminator on success.
+It includes only the sixteen stack payload bytes on overflow.
+`feasible_fields_exact` characterizes the observations realizable at
+a given stack and destination.
+
+`replay_sites` passes the resulting byte memory to each subsequent
+entry after a normal return. The caller supplies registers, TLS and
+placement for each call. The operands remain at fixed addresses and
+the output stays separate. `check_series_exact` proves that an observation
+list is reproducible precisely when the test succeeds, given usable
+sites and identical or disjoint input addresses. A nonempty accepted
+list determines one mathematical difference. Overflow ends the series
+before any diagnostic construction.
+
 The arithmetic and instruction references are the
 [Clang checked arithmetic builtins](https://clang.llvm.org/docs/LanguageExtensions.html#checked-arithmetic-builtins)
 and the [Intel instruction set manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html).

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSysvBytes.
+Print Assumptions NativeKernelSysvBytes.containing_word_aligned.
+Print Assumptions NativeKernelSysvBytes.containing_word_bounds.
+Print Assumptions NativeKernelSysvBytes.containing_word_after.
+Print Assumptions NativeKernelSysvBytes.containing_word_outside.
+Print Assumptions NativeKernelSysvBytes.view_ext_at.
+Print Assumptions NativeKernelSysvBytes.pack_view_ext.
+Print Assumptions NativeKernelSysvBytes.saved_view_outside.
+Print Assumptions NativeKernelSysvBytes.copied_view_outside.

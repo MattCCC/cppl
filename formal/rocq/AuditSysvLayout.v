@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSysvLayout.
+Print Assumptions NativeKernelSysvLayout.base16_spec.
+Print Assumptions NativeKernelSysvLayout.stack_extent_spec.
+Print Assumptions NativeKernelSysvLayout.expression_extent_spec.
+Print Assumptions NativeKernelSysvLayout.result_extent_spec.
+Print Assumptions NativeKernelSysvLayout.stack_clear_spec.
+Print Assumptions NativeKernelSysvLayout.check_placement_spec.
+Print Assumptions NativeKernelSysvLayout.separate_inputs_spec.
+Print Assumptions NativeKernelSysvLayout.output_clear_spec.

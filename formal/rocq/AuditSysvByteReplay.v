@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvByteReplay.
+Print Assumptions NativeKernelSysvByteReplay.byte_call_total.
+Print Assumptions NativeKernelSysvByteReplay.byte_call_clone.
+Print Assumptions NativeKernelSysvByteReplay.byte_call_loop.
+Print Assumptions NativeKernelSysvByteReplay.byte_call_completed.
+Print Assumptions NativeKernelSysvByteReplay.byte_call_source.

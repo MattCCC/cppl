@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvReachable.
+Print Assumptions NativeKernelSysvReachable.layout_realization.
+Print Assumptions NativeKernelSysvReachable.zero_bank_words.
+Print Assumptions NativeKernelSysvReachable.layout_onto.
+Print Assumptions NativeKernelSysvReachable.layout_range_exact.
+Print Assumptions NativeKernelSysvReachable.layout_move.

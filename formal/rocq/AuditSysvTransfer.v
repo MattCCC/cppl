@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvTransfer.
+Print Assumptions NativeKernelSysvTransfer.copy_registers.
+Print Assumptions NativeKernelSysvTransfer.dispatch_root.
+Print Assumptions NativeKernelSysvTransfer.dispatch_copy.
+Print Assumptions NativeKernelSysvTransfer.dispatch_frame.
+Print Assumptions NativeKernelSysvTransfer.dispatch_frame_bytes.

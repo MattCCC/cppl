@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvTargets.
+Print Assumptions NativeKernelSysvTargets.unique_clone_trace.
+Print Assumptions NativeKernelSysvTargets.unique_dispatch.
+Print Assumptions NativeKernelSysvTargets.dispatch_exact.
+Print Assumptions NativeKernelSysvTargets.to_loop_iff.
+Print Assumptions NativeKernelSysvTargets.to_direct_iff.

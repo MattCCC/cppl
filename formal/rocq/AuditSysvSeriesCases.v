@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvSeriesCases.
+Print Assumptions NativeKernelSysvSeriesCases.relocating_sites_valid.
+Print Assumptions NativeKernelSysvSeriesCases.relocated_maximum_series.
+Print Assumptions NativeKernelSysvSeriesCases.relocated_high_cut.
+Print Assumptions NativeKernelSysvSeriesCases.premature_success_stop.
+Print Assumptions NativeKernelSysvSeriesCases.return_after_error.
+Print Assumptions NativeKernelSysvSeriesCases.inconsistent_operands.
+Print Assumptions NativeKernelSysvSeriesCases.alias_observation_denied.

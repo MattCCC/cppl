@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvReplaySites.
+Print Assumptions NativeKernelSysvReplaySites.sites_return_step.
+Print Assumptions NativeKernelSysvReplaySites.sites_overflow_step.
+Print Assumptions NativeKernelSysvReplaySites.sites_normal.
+Print Assumptions NativeKernelSysvReplaySites.sites_error.

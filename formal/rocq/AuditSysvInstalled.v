@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSysvInstalled.
+Print Assumptions NativeKernelSysvInstalled.compatible_values_exact.
+Print Assumptions NativeKernelSysvInstalled.installed_pair.
+Print Assumptions NativeKernelSysvInstalled.installed_other.
+Print Assumptions NativeKernelSysvInstalled.built_input.
+Print Assumptions NativeKernelSysvInstalled.built_other.
+Print Assumptions NativeKernelSysvInstalled.install_idempotent.

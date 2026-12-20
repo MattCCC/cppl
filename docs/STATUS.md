@@ -324,7 +324,7 @@ M6 have separate release checks. See
 | Whole-file capture into `NativeKernelText.v`, 32 pinned identities | `IMPLEMENTED`, checked by `verify_native_source.sh` |
 | Parse and overload resolution of the captured text, entry point `check` | `PROVEN` (`source-is-parsed`, `entry-point`) |
 | Formal C++ execution (`NativeCxx*.v`) | `IMPLEMENTED`; adequacy for ISO C++ tested, trusted |
-| Clang 22 x86-64 execution in `Builder::subtract` | `PARTIAL`. `constant_method_complete_inputs` covers every signed 128-bit pair with empty tables on one System V AMD64 layout. Execution includes the call to `clone` and the normal return. Overflow reaches the error handler. On success the interpreted method returns the same value without an exception. `coefficient_bytes` covers the inlined coefficient subtraction under its register and field conditions. The [object check](CI.md#native-kernel-refinement-checks-m7) matched 293 bytes and one relocation in the fresh and development builds. Nonempty trees, error construction and the path from the public entry remain open. |
+| Clang 22 x86-64 execution in `Builder::subtract` | `PARTIAL`. `byte_call_source` covers empty tables and signed 128-bit subtraction across checked System V AMD64 placements. Replay follows `clone`, normal return or the branch to the overflow handler. It stops before either nonempty path. `check_series_exact` characterizes observable byte sequences for usable repeated entries. On success the interpreted method returns the same value without an exception. `coefficient_bytes` covers the inlined coefficient subtraction under its register and field conditions. The [object check](CI.md#native-kernel-refinement-checks-m7) matched 293 bytes and one relocation in the fresh and development builds. Nonempty trees, error construction and the path from the public entry remain open. |
 | Refinement implies native soundness | `PROVEN` (`refinement-suffices`) |
 | Model soundness and consistency | `PROVEN` |
 | `refinement`, `termination` | `PROVEN` for every admitted call in the interpreter (`source_refinement`, `source_termination`) |
@@ -491,6 +491,10 @@ series of observed source calls. The checker distinguishes insufficient
 depth from a contradiction and recovers semantic truth for published
 goals in matching runs. Together with 22 separate typed Law replay
 results, the registry reached 13,657 names.
+Another 358 M7 results cover variable System V AMD64 placements,
+direct subtraction from caller bytes, and replay across calls.
+The registry reached 14,037 names including 22 more typed Law
+replay results.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

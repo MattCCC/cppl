@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSysvWrap.
+Print Assumptions NativeKernelSysvWrap.fits_i128_exact.
+Print Assumptions NativeKernelSysvWrap.outside_i128.
+Print Assumptions NativeKernelSysvWrap.difference_range.
+Print Assumptions NativeKernelSysvWrap.negative_edge.
+Print Assumptions NativeKernelSysvWrap.positive_edge.
+Print Assumptions NativeKernelSysvWrap.negative_from_result.
+Print Assumptions NativeKernelSysvWrap.positive_from_result.
+Print Assumptions NativeKernelSysvWrap.recover_difference.

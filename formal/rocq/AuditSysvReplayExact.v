@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvReplayExact.
+Print Assumptions NativeKernelSysvReplayExact.exit_observation.
+Print Assumptions NativeKernelSysvReplayExact.exit_determined.
+Print Assumptions NativeKernelSysvReplayExact.replay_invocation_iff.
+Print Assumptions NativeKernelSysvReplayExact.replay_stop_iff.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSysvCall.
+Print Assumptions NativeKernelSysvCall.builder_enters_at.
+Print Assumptions NativeKernelSysvCall.clone_enters_at.
+Print Assumptions NativeKernelSysvCall.helper_branch.

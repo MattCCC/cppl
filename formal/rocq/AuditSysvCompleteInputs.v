@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvCompleteInputs.
+Print Assumptions NativeKernelSysvCompleteInputs.setup_execution.
+Print Assumptions NativeKernelSysvCompleteInputs.setup_unique_stop.
+Print Assumptions NativeKernelSysvCompleteInputs.setup_readout.
+Print Assumptions NativeKernelSysvCompleteInputs.setup_preserved.
+Print Assumptions NativeKernelSysvCompleteInputs.setup_stop_exact.

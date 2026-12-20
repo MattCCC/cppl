@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvSave.
+Print Assumptions NativeKernelSysvSave.builder_save_words.
+Print Assumptions NativeKernelSysvSave.empty_save_words.
+Print Assumptions NativeKernelSysvSave.empty_save_stack.
+Print Assumptions NativeKernelSysvSave.empty_save_helper.
+Print Assumptions NativeKernelSysvSave.saved_away.
+Print Assumptions NativeKernelSysvSave.clone_save_away.
+Print Assumptions NativeKernelSysvSave.empty_save_away.

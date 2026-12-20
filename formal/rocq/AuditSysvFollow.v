@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvFollow.
+Print Assumptions NativeKernelSysvFollow.exit_reaches_stop.
+Print Assumptions NativeKernelSysvFollow.empty_trace_branches.
+Print Assumptions NativeKernelSysvFollow.empty_store_target.
+Print Assumptions NativeKernelSysvFollow.empty_replay_return.
+Print Assumptions NativeKernelSysvFollow.replay_error_edge.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvClassification.
+Print Assumptions NativeKernelSysvClassification.clone_pending_iff.
+Print Assumptions NativeKernelSysvClassification.table_pending_iff.
+Print Assumptions NativeKernelSysvClassification.completed_iff.
+Print Assumptions NativeKernelSysvClassification.replay_total.

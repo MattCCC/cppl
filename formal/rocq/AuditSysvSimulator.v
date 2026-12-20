@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvSimulator.
+Print Assumptions NativeKernelSysvSimulator.pending_clone_exact.
+Print Assumptions NativeKernelSysvSimulator.pending_table_exact.
+Print Assumptions NativeKernelSysvSimulator.replay_exits.
+Print Assumptions NativeKernelSysvSimulator.replay_from_trace.
+Print Assumptions NativeKernelSysvSimulator.replay_observed.

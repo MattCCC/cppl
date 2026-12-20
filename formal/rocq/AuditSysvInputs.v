@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSysvInputs.
+Print Assumptions NativeKernelSysvInputs.fits_address.
+Print Assumptions NativeKernelSysvInputs.saved_machine_words.
+Print Assumptions NativeKernelSysvInputs.saved_field.
+Print Assumptions NativeKernelSysvInputs.saved_root.
+Print Assumptions NativeKernelSysvInputs.saved_constant.
+Print Assumptions NativeKernelSysvInputs.clone_zeroed.
+Print Assumptions NativeKernelSysvInputs.restored_word.

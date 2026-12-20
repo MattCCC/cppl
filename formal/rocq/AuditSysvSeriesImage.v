@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSysvSeriesImage.
+Print Assumptions NativeKernelSysvSeriesImage.layout_inputs.
+Print Assumptions NativeKernelSysvSeriesImage.reproduce_difference.
+Print Assumptions NativeKernelSysvSeriesImage.reproduced_shape.
+Print Assumptions NativeKernelSysvSeriesImage.reproducible_exact.
+Print Assumptions NativeKernelSysvSeriesImage.alias_series.
