@@ -18,12 +18,15 @@ GenericInt.mul_ne_zero_iff_left
 GenericInt.mul_nonneg_iff_pos_imp_nonneg
 GenericInt.one_le_sq_iff_one_le_abs
 GenericInt.rewrite_Associated_disUnit_uiff
+GenericNat.mul_ne_zero_iff_right
 GenericNat.one_le_mul_self_iff
 GenericSet.bihimp_def
 GenericSet.symmDiff_sdiff
+List.multiset_ssubset_5fcons
 List.qualified_Pairwise_2echain
 List.take_succ_eq_append_getElem
 List.vector_mapIdx_5fsetIfInBounds
+List.vector_ofFn_5fsucc
 Nat.eq_mul_0
 Nat.eq_square_0
 Nat.mul_lt_mono_pos_l

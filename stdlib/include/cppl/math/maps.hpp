@@ -58,6 +58,9 @@ law math_Option_getD_of_ne_none(@Map<@Z,@Z> m2, @Z k2, @Z x4)
 law math_Option_getD_or(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3, @Z x4)
     proves ((((contains(m2, k2) || contains(m3, k3)) ? (contains(m2, k2) ? at(m2, k2) : at(m3, k3)) : x4) == (contains(m2, k2) ? at(m2, k2) : (contains(m3, k3) ? at(m3, k3) : x4))));
 
+law math_Option_isSome_eq_isSome(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m4, @Z k4)
+    proves ((((!(contains(m2, k2) == contains(m4, k4))) || (((!(!contains(m2, k2))) || (!contains(m4, k4))) ? ((!(!contains(m4, k4))) || (!contains(m2, k2))) : false)) ? ((!(((!(!contains(m2, k2))) || (!contains(m4, k4))) ? ((!(!contains(m4, k4))) || (!contains(m2, k2))) : false)) || (contains(m2, k2) == contains(m4, k4))) : false));
+
 law math_Option_isSome_iff_exists(@Map<@Z,@Z> m2, @Z k2)
     proves (((contains(m2, k2) -> (exists (@Z x3) { (contains(m2, k2) && (at(m2, k2) == x3)) })) && ((exists (@Z x3) { (contains(m2, k2) && (at(m2, k2) == x3)) }) -> (contains(m2, k2)))));
 
@@ -71,6 +74,9 @@ law math_Option_mem_map_of_mem(@Map<@Z,@Z> m3, @Z k3, @Z x4, @Map<@Z,@Z> f5)
 law math_Option_or_eq_left_of_none(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
     expects ((!contains(m3, k3)))
     proves (((contains(m2, k2) || contains(m3, k3)) ? (contains(m2, k2) && ((contains(m2, k2) ? at(m2, k2) : at(m3, k3)) == at(m2, k2))) : (!contains(m2, k2))));
+
+law math_Option_or_eq_none_iff(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
+    proves ((((!(!(contains(m2, k2) ? true : contains(m3, k3)))) || ((!contains(m2, k2)) ? (!contains(m3, k3)) : false)) ? ((!((!contains(m2, k2)) ? (!contains(m3, k3)) : false)) || (!(contains(m2, k2) ? true : contains(m3, k3)))) : false));
 
 law math_Option_or_eq_right_of_none(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
     expects ((!contains(m2, k2)))

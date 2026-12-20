@@ -12,6 +12,10 @@ law math_List_vector_append_5fassoc_5fsymm(@N n2, @N n3, @N n4, @Seq<@Z> s5, @Se
     expects ((((size(s5) == n2) && (size(s6) == n3)) && (size(s7) == n4)))
     proves (((pos1 < (n2 + (n3 + n4))) -> (((pos1 < n2) ? at(s5, pos1) : (((pos1 - n2) < n3) ? at(s6, (pos1 - n2)) : at(s7, ((pos1 - n2) - n3)))) == ((pos1 < (n2 + n3)) ? ((pos1 < n2) ? at(s5, pos1) : at(s6, (pos1 - n2))) : at(s7, (pos1 - (n2 + n3)))))));
 
+law math_List_vector_append_5finj_5fleft(@N n2, @N n3, @Seq<@Z> s4, @Seq<@Z> s5, @Seq<@Z> s6, @Seq<@Z> s7, @N pos2)
+    expects ((((((size(s4) == n2) && (size(s5) == n2)) && (size(s6) == n3)) && (size(s7) == n3)) && (forall (@N pos1) { ((pos1 < (n2 + n3)) -> (((pos1 < n2) ? at(s4, pos1) : at(s6, (pos1 - n2))) == ((pos1 < n2) ? at(s5, pos1) : at(s7, (pos1 - n2))))) })))
+    proves (((!(pos2 < n2)) || (at(s4, pos2) == at(s5, pos2))));
+
 law math_List_vector_append_5fleft_5finj(@N n2, @N n3, @Seq<@Z> s4, @Seq<@Z> s5, @Seq<@Z> s6)
     expects ((((size(s4) == n2) && (size(s5) == n2)) && (size(s6) == n3)))
     proves ((!((!(!((forall (@N pos1) { (!((pos1 < (n2 + n3)) && (!(((pos1 < n2) ? at(s4, pos1) : at(s6, (pos1 - n2))) == ((pos1 < n2) ? at(s5, pos1) : at(s6, (pos1 - n2))))))) }) && (!(forall (@N pos2) { (!((pos2 < n2) && (!(at(s4, pos2) == at(s5, pos2))))) }))))) || (!(!((forall (@N pos2) { (!((pos2 < n2) && (!(at(s4, pos2) == at(s5, pos2))))) }) && (!(forall (@N pos1) { (!((pos1 < (n2 + n3)) && (!(((pos1 < n2) ? at(s4, pos1) : at(s6, (pos1 - n2))) == ((pos1 < n2) ? at(s5, pos1) : at(s6, (pos1 - n2))))))) }))))))));
@@ -138,9 +142,21 @@ law math_List_vector_findFinIdx_3f_5fsingleton(@Z e2, @Set<@Z> p3, @N hit2)
     expects ((((hit2 <= (@N(1) + @N(0))) && ((hit2 < (@N(1) + @N(0))) -> (contains(p3, ((hit2 == @N(0)) ? e2 : @Z(0)))))) && (forall (@N j) { ((j < hit2) -> (!contains(p3, ((j == @N(0)) ? e2 : @Z(0))))) })))
     proves (((((hit2 < (@N(1) + @N(0))) -> ((contains(p3, e2) && true) || ((!contains(p3, e2)) && false))) && (((contains(p3, e2) && true) || ((!contains(p3, e2)) && false)) -> (hit2 < (@N(1) + @N(0))))) && (((hit2 < (@N(1) + @N(0))) && ((contains(p3, e2) && true) || ((!contains(p3, e2)) && false))) -> (hit2 == (contains(p3, e2) ? @N(0) : @N(0))))));
 
+law math_List_vector_findSome_3f_5freplicate_5fof_5fisSome(@Map<@Z,@Z> partial3, @N n4, @Z e5, @N hit3)
+    expects ((((contains(partial3, e5) && (hit3 <= n4)) && ((hit3 < n4) -> (contains(partial3, e5)))) && (forall (@N j) { ((j < hit3) -> (!contains(partial3, e5))) })))
+    proves (((((!(hit3 < n4)) || (((n4 == @N(0)) ? false : false) ? true : ((!(n4 == @N(0))) ? contains(partial3, e5) : false))) ? ((!(((n4 == @N(0)) ? false : false) ? true : ((!(n4 == @N(0))) ? contains(partial3, e5) : false))) || (hit3 < n4)) : false) ? ((!((hit3 < n4) ? (((n4 == @N(0)) ? false : false) ? true : ((!(n4 == @N(0))) ? contains(partial3, e5) : false)) : false)) || (at(partial3, e5) == ((n4 == @N(0)) ? @Z(0) : at(partial3, e5)))) : false));
+
 law math_List_vector_findSome_3f_5fsingleton(@Z e3, @Map<@Z,@Z> partial4, @N hit2)
     expects ((((hit2 <= @N(1)) && ((hit2 < @N(1)) -> (contains(partial4, ((hit2 == @N(0)) ? e3 : @Z(0)))))) && (forall (@N j) { ((j < hit2) -> (!contains(partial4, ((j == @N(0)) ? e3 : @Z(0))))) })))
     proves (((((hit2 < @N(1)) -> (contains(partial4, e3))) && (contains(partial4, e3) -> (hit2 < @N(1)))) && (((hit2 < @N(1)) && contains(partial4, e3)) -> (at(partial4, ((hit2 == @N(0)) ? e3 : @Z(0))) == at(partial4, e3)))));
+
+law math_List_vector_find_3f_5freplicate(@Set<@Z> p2, @N n3, @Z e4, @N hit2)
+    expects ((((hit2 <= n3) && ((hit2 < n3) -> (contains(p2, e4)))) && (forall (@N j) { ((j < hit2) -> (!contains(p2, e4))) })))
+    proves (((((!(hit2 < n3)) || (((n3 == @N(0)) ? false : false) ? true : ((!(n3 == @N(0))) ? ((contains(p2, e4) ? true : false) ? true : ((!contains(p2, e4)) ? false : false)) : false))) ? ((!(((n3 == @N(0)) ? false : false) ? true : ((!(n3 == @N(0))) ? ((contains(p2, e4) ? true : false) ? true : ((!contains(p2, e4)) ? false : false)) : false))) || (hit2 < n3)) : false) ? ((!((hit2 < n3) ? (((n3 == @N(0)) ? false : false) ? true : ((!(n3 == @N(0))) ? ((contains(p2, e4) ? true : false) ? true : ((!contains(p2, e4)) ? false : false)) : false)) : false)) || (e4 == ((n3 == @N(0)) ? @Z(0) : (contains(p2, e4) ? e4 : @Z(0))))) : false));
+
+law math_List_vector_find_3f_5freplicate_5feq_5fnone_5fiff(@N n2, @Z e3, @Set<@Z> p4, @N hit2)
+    expects ((((hit2 <= n2) && ((hit2 < n2) -> (contains(p4, e3)))) && (forall (@N j) { ((j < hit2) -> (!contains(p4, e3))) })))
+    proves ((((!(!(hit2 < n2))) || ((n2 == @N(0)) ? true : (!contains(p4, e3)))) ? ((!((n2 == @N(0)) ? true : (!contains(p4, e3)))) || (!(hit2 < n2))) : false));
 
 law math_List_vector_find_3f_5freplicate_5feq_5fsome_5fiff(@N n2, @Z e3, @Z e4, @Set<@Z> p5, @N hit2)
     expects ((((hit2 <= n2) && ((hit2 < n2) -> (contains(p5, e3)))) && (forall (@N j) { ((j < hit2) -> (!contains(p5, e3))) })))
@@ -377,6 +393,10 @@ law math_List_vector_mem_5fof_5ffind_3f_5feq_5fsome(@N n2, @Set<@Z> p3, @Z e4, @
     expects ((((((size(s5) == n2) && (hit2 <= n2)) && ((hit2 < n2) -> (contains(p3, at(s5, hit2))))) && (forall (@N j) { ((j < hit2) -> (!contains(p3, at(s5, j)))) })) && ((hit2 < n2) && (at(s5, hit2) == e4))))
     proves ((exists (@N pos4) { ((pos4 < n2) && (at(s5, pos4) == e4)) }));
 
+law math_List_vector_mem_5fof_5fmem_5feraseIdx(@N n2, @Seq<@Z> s3, @N n4, @Z e6)
+    expects ((((size(s3) == n2) && (n4 < n2)) && (exists (@N pos1) { ((pos1 < ((n2 < @N(1)) ? @N(0) : (n2 - @N(1)))) && (((pos1 < n4) ? at(s3, pos1) : at(s3, (pos1 + @N(1)))) == e6)) })))
+    proves ((!(forall (@N pos2) { (!((pos2 < n2) && (at(s3, pos2) == e6))) })));
+
 law math_List_vector_mem_5fof_5fmem_5fpush_5fof_5fmem(@N n2, @Z e3, @Z e4, @Seq<@Z> s5)
     expects ((((size(s5) == n2) && (exists (@N pos1) { ((pos1 < (n2 + @N(1))) && (((pos1 < n2) ? at(s5, pos1) : e4) == e3)) })) && (exists (@N pos2) { ((pos2 < n2) && (at(s5, pos2) == e4)) })))
     proves ((!(forall (@N pos3) { (!((pos3 < n2) && (at(s5, pos3) == e3))) })));
@@ -391,6 +411,10 @@ law math_List_vector_mem_5fpush_5fof_5fmem(@N n2, @Seq<@Z> s3, @Z e4, @Z e5)
 
 law math_List_vector_mem_5fsingleton(@Z e2, @Z e3)
     proves ((((exists (@N pos1) { ((pos1 < @N(1)) && (((pos1 == @N(0)) ? e3 : @Z(0)) == e2)) }) -> (e2 == e3)) && ((e2 == e3) -> (exists (@N pos1) { ((pos1 < @N(1)) && (((pos1 == @N(0)) ? e3 : @Z(0)) == e2)) }))));
+
+law math_List_vector_mem_5fzipIdx(@N n2, @Z e3, @N n4, @Seq<@Z> s5, @N n6)
+    expects (((size(s5) == n2) && (exists (@N pairPos1) { ((pairPos1 < n2) && ((at(s5, pairPos1) == e3) && ((n6 + pairPos1) == n4))) })))
+    proves (((n6 <= n4) ? ((n4 < (n6 + n2)) ? (e3 == at(s5, ((n4 < n6) ? @N(0) : (n4 - n6)))) : false) : false));
 
 law math_List_vector_mem_5fzipIdx_27(@N n2, @Z e3, @N n4, @Seq<@Z> s5)
     expects (((size(s5) == n2) && (exists (@N pairPos1) { ((pairPos1 < n2) && ((at(s5, pairPos1) == e3) && ((@N(0) + pairPos1) == n4))) })))
@@ -414,6 +438,10 @@ law math_List_vector_not_5fmem_5fpush_5fof_5fne_5fof_5fnot_5fmem(@N n2, @Z e3, @
 
 law math_List_vector_not_5fmem_5frange_5fself(@N n1)
     proves ((!(exists (@N pos1) { ((pos1 < n1) && (pos1 == n1)) })));
+
+law math_List_vector_ofFn_5fsucc(@N n1, @Seq<@Z> s3, @N pos1)
+    expects ((size(s3) == (n1 + @N(1))))
+    proves (((pos1 < (n1 + @N(1))) ? (at(s3, pos1) == ((pos1 < n1) ? at(s3, pos1) : at(s3, n1))) : true));
 
 law math_List_vector_of_5fmem_5fzip(@N n2, @Z e4, @Z e5, @Seq<@Z> s6, @Seq<@Z> s7)
     expects ((((size(s6) == n2) && (size(s7) == n2)) && (exists (@N pairPos1) { ((pairPos1 < n2) && ((at(s6, pairPos1) == e4) && (at(s7, pairPos1) == e5))) })))

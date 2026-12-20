@@ -28,11 +28,14 @@ GenericInt.ext_CovBy_deq_u1	quantified
 GenericInt.max_max_max_comm	ordered
 GenericInt.rewrite_covBy_uiff_ult_uand_ueq_uor_ueq	quantified
 GenericInt.rewrite_covBy_uiff_ult_uiff_ule_uleft	dual
+GenericInt.unfold_Order_dcovBy_uadd_uone	dual
 GenericInt.unfold_Order_dsub_uone_uwcovBy	dual
 GenericInt.unfold_covBy_uiff_ult_uand_ueq_uor_ueq	quantified
 GenericInt.unfold_covBy_usup_uof_uinf_ucovBy_uleft	quantified
+GenericInt.unfold_covBy_usup_uof_uinf_ucovBy_uright	quantified
 GenericInt.unfold_inf_ucovBy_uof_ucovBy_usup_uleft	quantified
 GenericInt.unfold_wcovBy_uiff_ucovBy_uor_ueq	dual
+GenericInt.unfold_wcovBy_uiff_ucovBy_uor_ule_uand_ule	dual
 GenericInt.unfold_wcovBy_uiff_ule_uand_ueq_uor_ueq	quantified
 GenericNat.ext_CovBy_deq_u1	quantified
 GenericNat.max_max_max_comm	ordered
@@ -93,6 +96,8 @@ List.idxOf_cons_eq	quantified
 List.idxOf_eq_length	quantified
 List.infix_antisymm	offset
 List.left_eq_take_iff	dual
+List.multiset_gcd_5fsingleton	dual
+List.multiset_range_5fsubset	dual
 List.multiset_singleton_5fdisjoint	dual
 List.multiset_singleton_5fsubset	dual
 List.natural_mem_uof_umem_ucons_uof_umem	quantified
@@ -120,6 +125,7 @@ List.vector_append_5fleft_5finj	dual
 List.vector_eq_5for_5fne_5fmem_5fof_5fmem	dual
 List.vector_getElem_3f_5finsertIdx	dual
 List.vector_getElem_3f_5freverse_27	disjunction
+List.vector_mem_5fof_5fmem_5feraseIdx	quantified
 List.vector_mem_5fof_5fmem_5fpush_5fof_5fmem	quantified
 List.vector_not_5fmem_5fof_5fnot_5fmem_5fpush	quantified
 List.vector_not_5fmem_5fpush_5fof_5fne_5fof_5fnot_5fmem	quantified
