@@ -1,0 +1,8 @@
+From CppL Require NativeKernelReferenceActivation.
+Print Assumptions NativeKernelReferenceActivation.activate_append.
+Print Assumptions NativeKernelReferenceActivation.live_split.
+Print Assumptions NativeKernelReferenceActivation.live_reorder.
+Print Assumptions NativeKernelReferenceActivation.live_later.
+Print Assumptions NativeKernelReferenceActivation.live_slot.
+Print Assumptions NativeKernelReferenceActivation.activate_live.
+Print Assumptions NativeKernelReferenceActivation.live_required.
