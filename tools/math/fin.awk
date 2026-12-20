@@ -97,6 +97,9 @@ function prop(d,    k,f,a,b,ty,op,cls){
     if(d>22 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1) ")"
+    if(k=="a:3" && f=="c:Eq@[1]" && t[pos]=="u:0"){
+        pos++; k="a:2"; f="c:Iff"
+    }
     if(k=="a:2" && f~/^c:(And|Or|Iff)$/){
         a=prop(d+1);b=prop(d+1)
         if(a==b)return fail("reflexive")

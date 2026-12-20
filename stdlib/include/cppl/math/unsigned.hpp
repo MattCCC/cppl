@@ -175,6 +175,10 @@ law math_BitVec_or_zero(unsigned x2)
 law math_BitVec_sub_add_cancel(unsigned x2, unsigned x3)
     proves ((((x2 - x3) + x3) == x2));
 
+law math_BitVec_sub_le_sub_iff_le(unsigned x2, unsigned x3, unsigned x4)
+    expects ((x4 <= x2) && (x4 <= x3))
+    proves (((((x2 - x4) <= (x3 - x4)) -> (x2 <= x3)) && ((x2 <= x3) -> ((x2 - x4) <= (x3 - x4)))));
+
 law math_BitVec_sub_left_inj(unsigned x2, unsigned x3, unsigned x4)
     proves (((((x2 - x4) == (x3 - x4)) -> (x2 == x3)) && ((x2 == x3) -> ((x2 - x4) == (x3 - x4)))));
 

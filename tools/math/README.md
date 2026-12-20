@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The eighteen headers contain 1,869 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 1,869
+The eighteen headers contain 1,886 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 1,886
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -14,15 +14,15 @@ obligations without trusted premises. Proof evidence is generated locally.
 | binary.hpp | 26 | Positive binary arithmetic, predecessor and subtraction |
 | naturals.hpp | 235 | Cancellation, bounded and saturating subtraction, division and parity |
 | order.hpp | 185 | Extrema, sign, distance and signed division bounds |
-| conversions.hpp | 79 | Casts, round trips, bounds and absolute differences |
+| conversions.hpp | 80 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 186 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
 | finite_sets.hpp | 129 | Membership, disjointness, strict inclusion and symmetric difference |
-| indices.hpp | 52 | Bounds, reversal and index shifts after insertion or deletion |
-| intervals.hpp | 172 | Integer interval endpoints, intersections, splits and translations |
-| sequences.hpp | 170 | Slicing, membership, indexing, subsequences and updates |
-| unsigned.hpp | 64 | Modular arithmetic, complement, order and cancellation |
+| indices.hpp | 54 | Bounds, reversal and index shifts after insertion or deletion |
+| intervals.hpp | 181 | Integer interval endpoints, intersections, splits and translations |
+| sequences.hpp | 174 | Slicing, membership, indexing, subsequences and updates |
+| unsigned.hpp | 65 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 
 Use the C++L driver with `-Istdlib/include` in a checkout. Include the

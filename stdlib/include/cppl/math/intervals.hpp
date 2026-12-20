@@ -50,12 +50,44 @@ law math_IntervalInt_Icc_subset_Icc(@Z a1, @Z a2, @Z a3, @Z a4, @Z item)
     expects (((a2 <= a1) && (a3 <= a4)))
     proves ((((a1 <= item) && (item <= a3)) -> ((a2 <= item) && (item <= a4))));
 
+law math_IntervalInt_Icc_subset_Icc_iff(@Z a1, @Z a2, @Z a3, @Z a4)
+    expects ((a1 <= a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 <= j) && (j <= a4))) }) -> ((a2 <= a1) && (a3 <= a4))) && (((a2 <= a1) && (a3 <= a4)) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 <= j) && (j <= a4))) }))));
+
+law math_IntervalInt_Icc_subset_Ici_iff(@Z a1, @Z a2, @Z a3)
+    expects ((a1 <= a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> (a2 <= j)) }) -> (a2 <= a1)) && ((a2 <= a1) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> (a2 <= j)) }))));
+
+law math_IntervalInt_Icc_subset_Ico_iff(@Z a1, @Z a2, @Z a3, @Z a4)
+    expects ((a1 <= a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 <= j) && (j < a4))) }) -> ((a2 <= a1) && (a3 < a4))) && (((a2 <= a1) && (a3 < a4)) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 <= j) && (j < a4))) }))));
+
 law math_IntervalInt_Icc_subset_Ico_union_Icc(@Z a1, @Z a2, @Z a3, @Z item)
     proves ((((a1 <= item) && (item <= a3)) -> (((a1 <= item) && (item < a2)) || ((a2 <= item) && (item <= a3)))));
+
+law math_IntervalInt_Icc_subset_Iic_iff(@Z a1, @Z a2, @Z a3)
+    expects ((a1 <= a2))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a2)) -> (j <= a3)) }) -> (a2 <= a3)) && ((a2 <= a3) -> (forall (@Z j) { (((a1 <= j) && (j <= a2)) -> (j <= a3)) }))));
+
+law math_IntervalInt_Icc_subset_Iio_iff(@Z a1, @Z a2, @Z a3)
+    expects ((a1 <= a2))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a2)) -> (j < a3)) }) -> (a2 < a3)) && ((a2 < a3) -> (forall (@Z j) { (((a1 <= j) && (j <= a2)) -> (j < a3)) }))));
+
+law math_IntervalInt_Icc_subset_Ioc_iff(@Z a1, @Z a2, @Z a3, @Z a4)
+    expects ((a1 <= a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 < j) && (j <= a4))) }) -> ((a2 < a1) && (a3 <= a4))) && (((a2 < a1) && (a3 <= a4)) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 < j) && (j <= a4))) }))));
+
+law math_IntervalInt_Icc_subset_Ioi_iff(@Z a1, @Z a2, @Z a3)
+    expects ((a1 <= a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> (a2 < j)) }) -> (a2 < a1)) && ((a2 < a1) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> (a2 < j)) }))));
 
 law math_IntervalInt_Icc_subset_Ioo(@Z a1, @Z a2, @Z a3, @Z a4, @Z item)
     expects (((a2 < a1) && (a3 < a4)))
     proves ((((a1 <= item) && (item <= a3)) -> ((a2 < item) && (item < a4))));
+
+law math_IntervalInt_Icc_subset_Ioo_iff(@Z a1, @Z a2, @Z a3, @Z a4)
+    expects ((a1 <= a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 < j) && (j < a4))) }) -> ((a2 < a1) && (a3 < a4))) && (((a2 < a1) && (a3 < a4)) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 < j) && (j < a4))) }))));
 
 law math_IntervalInt_Icc_union_Icc_eq_Icc(@Z a1, @Z a2, @Z a3, @Z item)
     expects (((a1 <= a2) && (a2 <= a3)))
@@ -93,6 +125,9 @@ law math_IntervalInt_Ici_diff_Ici(@Z a1, @Z a2, @Z item)
 
 law math_IntervalInt_Ici_diff_Ioi(@Z a1, @Z a2, @Z item)
     proves (((((a1 <= item) && (!(a2 < item))) -> ((a1 <= item) && (item <= a2))) && (((a1 <= item) && (item <= a2)) -> ((a1 <= item) && (!(a2 < item))))));
+
+law math_IntervalInt_Ici_inj(@Z a1, @Z a2)
+    proves ((((forall (@Z j) { (((a1 <= j) -> (a2 <= j)) && ((a2 <= j) -> (a1 <= j))) }) -> (a1 == a2)) && ((a1 == a2) -> (forall (@Z j) { (((a1 <= j) -> (a2 <= j)) && ((a2 <= j) -> (a1 <= j))) }))));
 
 law math_IntervalInt_Ici_subset_Icc_union_Ici(@Z a1, @Z a2, @Z item)
     proves (((a1 <= item) -> (((a1 <= item) && (item <= a2)) || (a2 <= item))));

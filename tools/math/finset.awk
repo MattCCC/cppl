@@ -162,6 +162,9 @@ function prop(d,top,    s,f,a,b,x,eq,le) {
     }
     s=t[pos++];f=t[pos++]
     if(s=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
+    if(s=="a:3" && f=="c:Eq@[1]" && t[pos]=="u:0"){
+        pos++; s="a:2"; f="c:Iff"
+    }
     if(s=="a:2" && (f=="c:Or" || f=="c:And" || f=="c:Iff")){
         a=prop(d+1,0);b=prop(d+1,0)
         if(f=="c:Iff") return iff(a,b)

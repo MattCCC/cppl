@@ -84,9 +84,17 @@ law math_Fin_rev_inj(@N n1, @N i2, @N i3)
 law math_Fin_rev_last(@N n1)
     proves ((((n1 + 1) - (n1 + 1)) == 0));
 
+law math_Fin_rev_le_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1))
+    proves (((((n1 - (i2 + 1)) <= i3) -> ((n1 - (i3 + 1)) <= i2)) && (((n1 - (i3 + 1)) <= i2) -> ((n1 - (i2 + 1)) <= i3))));
+
 law math_Fin_rev_le_rev(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
     proves (((((n1 - (i2 + 1)) <= (n1 - (i3 + 1))) -> (i3 <= i2)) && ((i3 <= i2) -> ((n1 - (i2 + 1)) <= (n1 - (i3 + 1))))));
+
+law math_Fin_rev_lt_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1))
+    proves (((((n1 - (i2 + 1)) < i3) -> ((n1 - (i3 + 1)) < i2)) && (((n1 - (i3 + 1)) < i2) -> ((n1 - (i2 + 1)) < i3))));
 
 law math_Fin_rev_lt_rev(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
