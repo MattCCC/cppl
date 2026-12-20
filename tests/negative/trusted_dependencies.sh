@@ -26,8 +26,8 @@ refuse() {
     "$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
         status=$?
 
-    if [ "$status" -eq 0 ]; then
-        echo "$name was accepted" >&2
+    if [ "$status" -ne 1 ] || grep -qF '[internal]' "$run/$name.log"; then
+        echo "$name did not fail cleanly (exit $status)" >&2
         cat "$run/$name.log" >&2
         exit 1
     fi
@@ -91,5 +91,9 @@ refuse trusted_memory_law_named "trusted law 'device_window' admits a memory pro
 refuse memory_law_untrusted "law 'device_window' states a memory proposition, which no proof can establish"
 refuse memory_proposition_proof \
     "proof 'claims_a_capability' states a memory proposition, which no proof can establish"
+
+# SPEC: TRUSTED-010. Every comma in the evidence list requires another
+# named argument, even when the preceding parameters match the Law.
+refuse trusted_memory_trailing_comma "a memory Law argument must name a function parameter"
 
 echo 'a trusted law is used only as stated, only where named, and never in place of evidence'
