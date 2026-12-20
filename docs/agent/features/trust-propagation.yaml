@@ -69,11 +69,8 @@ rules:
   - VERIFIED-005
   - INTERACT-020
 
-# TRUSTED-003 (a trusted law admitting a memory proposition such as
-# `readable(p)`) is realized as a declaration: the assumption is recorded,
-# reported TRUSTED with what it admits, and erased. A capability is not a
-# kernel proposition, so no statement can name one as evidence and nothing rests
-# on it; such a use is refused by name. See STATUS.md.
+# TRUSTED-010 supplies explicit entry evidence on the capability channel.
+# The kernel checks the ordinary value obligations of each application.
 
 depends_on:
   - trusted-law-declarations
@@ -82,6 +79,11 @@ depends_on:
   - verified-call-composition
 
 implementation:
+  frontend:
+    - compiler/frontend/src/recognizer_state.hpp
+    - compiler/frontend/src/projection_declarations.cpp
+  erasure:
+    - compiler/erasure/src/erase.cpp
   elaboration:
     - compiler/elaboration/src/elaborate_statements.cpp
     - compiler/elaboration/src/elaborate_proofs.cpp
@@ -93,6 +95,9 @@ implementation:
     - compiler/obligations/include/cppl/obligations/status.hpp
     - compiler/obligations/include/cppl/obligations/trust.hpp
     - compiler/obligations/src/generate.cpp
+    - compiler/obligations/src/contracts_conditions.cpp
+    - compiler/obligations/src/coverage_memory.hpp
+    - compiler/obligations/src/interface.cpp
     - compiler/obligations/src/status.cpp
     - compiler/obligations/src/trust.cpp
   automation:
@@ -123,6 +128,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/trust_closure.cpp
+    - tests/fixtures/trusted_memory_use.cpp
     - tests/fixtures/provenance_matrix.cpp
     - tests/fixtures/provenance_matrix_cross_tu/producer.hpp
     - tests/fixtures/provenance_matrix_cross_tu/producer.cpp
@@ -151,6 +157,7 @@ tests:
   unit:
     - tests/unit/contracts_test.cpp
     - tests/unit/trust_closure_test.cpp
+    - tests/unit/vir_archive_test.cpp
     - tests/unit/trust_report_test.cpp
     - tests/unit/verdict_test.cpp
     - tests/unit/evidence_authority_test.cpp
@@ -187,7 +194,8 @@ required_test_categories:
   - a trusted law reached through another law's written proof
   - one trusted law named twice, or directly and through a proof, is one dependency
   - every proven claim listed with its identity, assumption-free claims included
-  - a trusted memory proposition is reported TRUSTED and unused, and naming one is refused
+  - trusted memory requests are checked at entry and propagate through calls
+  - logical proof statements cannot consume memory assumptions
   - ambiguous global evidence includes every trusted memory declaration after local lookup
   - dependent memory Law domains constrain extents and require defined indices even without a count
   - erasure
