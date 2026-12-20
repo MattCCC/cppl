@@ -349,6 +349,34 @@ CPPL_TEST(integer_remainder_congruence_preserves_sign_and_both_operands) {
     }
 }
 
+// SPEC: CXXTYPE-011, FORALL-001. Both endpoints hide nested
+// divisions. Dropping exactness of x/d invalidates the equation.
+CPPL_TEST(quotient_of_a_remainder_requires_exact_divisor_reduction) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto n = var(2);
+    const auto x = var(1);
+    const auto d = var(0);
+    const auto one = lit(z, 1);
+    const auto quotient = [&](const k::Term& t) {
+        return k::Term::primitive(k::PrimOp::Quotient, z, {t, d});
+    };
+    const auto rem = [&](const k::Term& a, const k::Term& b) {
+        return k::Term::primitive(k::PrimOp::Remainder, z, {a, b});
+    };
+    const auto result = k::Proposition::equality(type, quotient(rem(n, x)), rem(quotient(n), quotient(x)));
+    std::vector premises{le(z, lit(z, 0), n), le(z, one, d), le(z, one, x), le(z, one, quotient(x))};
+    const auto missing = k::Proposition::for_all(type, over_two(z, premises, result));
+    premises.push_back(k::Proposition::equality(type, rem(x, d), lit(z, 0)));
+    const auto goal = k::Proposition::for_all(type, over_two(z, premises, result));
+    const k::Context context;
+    const auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, missing, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(missing));
+}
+
 // SPEC: EQ-007, CXXTYPE-011. A chain d | x | y permits a
 // reduction through x. The first exact division is essential even
 // if the remainder of y by x is zero.
