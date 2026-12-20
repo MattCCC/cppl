@@ -549,9 +549,17 @@ remainder and representability. `joint_publication` also follows
 through binary integer equality and inequality. This brings the
 count by caller to 39 of 39 standalone sites on the covered paths.
 The proof starts with a checked caller image. Agreement requires
-two publications. Other routes to normalization, parameter
-initialization outside the public guards and unrestricted exceptional
-interleavings still need proofs.
+two publications. Another 20 direct sites preserve a normal return
+under `index_bindings`, bringing the conditional count to 769 of 950.
+These premises restrict the actual bindings and indexed places.
+A declared vector type alone cannot exclude a map insertion.
+
+`grouped_publication` preserves the returned state, value and published
+verdict under recursive permutations of consecutive direct reference
+bindings. The proof uses a checked caller image. Other routes to
+normalization, interleaving argument evaluation with binding, orders
+across value conversions and unrestricted exceptional interleavings
+still need proofs.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
