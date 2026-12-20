@@ -4,10 +4,11 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 run=$(mktemp -d "${1:?scratch directory}/roles.XXXXXXXX")
-cp "$here/roles.ml" "$run/"
+cp "$here/roles.ml" "$here/../extract.ml" "$run/"
+unset CPPL_DECLS
 cd "$run"
 mkdir cppl_roles
-ocamlfind ocamlopt -rectypes -thread -package rocq-runtime.vernac -shared roles.ml -o cppl_roles/roles.cmxs
+ocamlfind ocamlopt -rectypes -thread -package rocq-runtime.vernac -shared extract.ml roles.ml -o cppl_roles/roles.cmxs
 printf '%s\n' 'plugin(native) = "roles.cmxs"' > cppl_roles/META
 export OCAMLPATH="$PWD:${OCAMLPATH:-}" CPPL_ROLES="$PWD/output"
 printf '%s\n' 'From Stdlib Require Import ZArith PeanoNat List Sorting.Permutation.' \

@@ -155,3 +155,49 @@ podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
 cut -f2- tmp/lean.roles | gzip -n -9 > tools/math/ports/lean.roles.gz
 cut -f2- tmp/rocq.roles | gzip -n -9 > tools/math/ports/rocq.roles.gz
 ```
+
+## Native proof terms
+
+T1 is separate from the D1 statements. Start with the pinned environments,
+revisions, license notices and source audits in [IMPORT.md](../IMPORT.md).
+Use a new archive directory. These commands assume the compiled Mathlib
+checkout is in `tmp/mathlib` and the pinned Lean and Lake are on PATH.
+
+```sh
+set -euo pipefail
+mkdir tmp/terms
+(
+  cd tmp/mathlib
+  bash ../../tools/math/lean.sh ../terms --terms
+) | gzip -n -1 > tmp/terms/lean.t1.gz
+podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
+  docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09 \
+  bash -lc 'eval "$(opam env)" && CPPL_DETAILS=terms bash /math/ports/rocq-roles.sh /tmp' \
+  | gzip -n -1 > tmp/terms/rocq.t1.gz
+bash tools/math/ports/terms.sh tmp/math-input tmp/terms
+```
+
+The check pins uncompressed bytes. Lean's 279,034 public theorem roots
+reach 500,184 declarations. Each tab-separated row contains T1, lean,
+kernel name, module, declaration kind, universe parameters, type and
+body node IDs and a postorder DAG. A dash denotes a missing body.
+Nodes are separated by spaces. Commas separate fields. Application
+nodes are binary. Products and lambdas carry binder visibility and name.
+Variables are de Bruijn indices. Strings use the D1 field escapes.
+Elaboration metadata is omitted. The checker matches every theorem
+type against D1 and compares its type and proof dependency sets.
+
+For Rocq the first seven fields reproduce the D1 row with version T1.
+The last two fields are the proof or definition body and its ordered
+opaque-node descriptors. 17,535 of 17,585 entries have bodies.
+The checker verifies both D1 views and the scope of each available body.
+A missing body is never a proof.
+
+The resulting `terms.tsv` contains source, name, availability and a
+dependency mask. Lean bits 1, 2, 4, 8, 16 and 32 indicate references to
+`propext`, `Classical.choice`, `Quot.sound`, `funext`, `Set.ext`, and
+`Classical.em` or `Classical.byContradiction`, respectively. The scan
+follows constants in types and bodies. A zero mask does not establish
+constructivity. Rocq provenance is marked unknown. Neither a body nor
+this diagnostic table establishes a C++L proof. No source proof is
+loaded by the compiler or by the replay checker.

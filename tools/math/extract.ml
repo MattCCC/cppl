@@ -65,4 +65,6 @@ let extract () =
   ) (List.sort (fun (a,_) (b,_) -> String.compare a b) rows);
   close_out ch
 
-let () = Mltop.declare_cache_obj_full (Mltop.interp_only_obj extract) "cppl_math"
+let () =
+  if Sys.getenv_opt "CPPL_DECLS" <> None then
+    Mltop.declare_cache_obj_full (Mltop.interp_only_obj extract) "cppl_math"
