@@ -3,13 +3,27 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-[[ ! -e proposals && ! -e candidates ]] || exit 2
+[[ ! -e proposals && ! -e candidates && ! -e drafts ]] || exit 2
+mode=${1:-release}
+[[ $mode == release || $mode == --draft ]] || exit 2
+presentation() {
+    if [[ $mode == --draft ]]; then cat
+    else awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk"
+    fi
+}
+scalar_terms() {
+    if [[ $mode == --draft ]]; then
+        awk -v rejected="$source.refused" -f "$here/translate.awk" "$source.trees"
+    else
+        awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
+            awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk"
+    fi
+}
 touch stdlib.later mathcomp.later lean.later boolean.later lattice.later finset.later list.later
 for source in stdlib mathcomp lean; do
     awk -v rejected="$source.unsupported" -v postpone="$source.later" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
-    awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
-        awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" |
-        awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
+    scalar_terms |
+        presentation |
         awk -v source="$source" '{print source "\t" $0}' >> proposals
 done
 for source in finset bitvec list fin set maps; do
@@ -20,7 +34,7 @@ for source in finset bitvec list fin set maps; do
     if [[ $source == bitvec ]]; then extra+=(-f "$here/word.awk"); fi
     if [[ $source == list ]]; then extra=(-v postpone=list.later -f "$here/rocq-list.awk"); fi
     awk -v rejected="$source.unsupported" -v routeCollections=1 -f "$here/direct.awk" "${extra[@]}" -f "$here/$decoder.awk" "$source.ir" |
-        awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
+        presentation |
         awk '{print ($1~/^List\.rocq_std_/?"stdlib":($1~/^List\.rocq_mc_/?"mathcomp":"lean")) "\t" $0}' >> proposals
 done
 awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
@@ -30,15 +44,20 @@ awk -v rejected=interval.unsupported -v postpone=interval.later -f "$here/direct
     awk '{print "lean\t" $0}' >> proposals
 awk -v rejected=boolean.unsupported -v postpone=boolean.later -f "$here/decode.awk" boolean.ir > boolean.trees
 awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
-    awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
+    presentation |
     awk '{print "lean\t" $0}' >> proposals
 awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
-    awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
+    presentation |
     awk '{print "lean\t" $0}' >> proposals
 for source in dictionary multiset vector; do
     bash "$here/family.sh" "$source" "$source.ir" "$source-out" >> proposals
     cp "$source-out/unsupported" "$source.unsupported"
 done
+if [[ $mode == --draft ]]; then
+    # Preserve every first rendering, including duplicates and failed proofs.
+    mv proposals drafts
+    exit 0
+fi
 touch interval.later
 cat boolean.later lattice.later finset.later interval.later >> lean.later
 # Prefer established names when a new translation restates a law.
