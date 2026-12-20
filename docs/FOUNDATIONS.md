@@ -1099,6 +1099,14 @@ an atomic proposition can be any proposition. The structural restriction
 on the actual derivation ensures this even when its encoding uses a
 first-order equality. See `formal/rocq/TypedLawReplay.v`.
 
+For [finite domains](rfcs/0052-finite-index-domains.md), an index in
+the fiber at n is a natural paired with a proof of its strict bound.
+Reindexing the family substitutes the bound. There are no elements in
+the fiber at zero. The universal and existential over it therefore have
+opposite truth values even for an arbitrary predicate. For a scalar
+property of the projection, `finite_index_projection` gives both
+directions of the translation to a guarded integer existential.
+
 For SCHEMA-068, a scalar observation has a value under each valuation
 of the checked declaration. Assign each universally quantified slot that
 value. Equal tuples yield equal results for any one operation, making

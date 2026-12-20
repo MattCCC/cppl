@@ -1,0 +1,68 @@
+# RFC 0052 — Finite index domains in mathematical Laws
+
+## Status
+
+C++L 1.2.0. Extension of [RFC 0050](0050-typed-law-replay.md).
+[SCHEMA-010 and SCHEMA-031](../SPEC.md#107-mathematical-law-schemas) govern.
+
+## Summary and motivation
+
+In 98367fc8 a predicate on the empty finite domain and the assertion
+that three positions suffice to avoid two given indices both failed
+during formation. Both require the bound inside a type. Retain the
+existing grammar, including the scope of the expression inside `@Fin`.
+
+```cpp
+law vacant(@Fn<@Fin<@N(0)>,@Prop> p)
+    proves((forall(@Fin<@N(0)> i){p(i)}) <==> true);
+law fresh(@N n,@Fin<n> x,@Fin<n> y) expects(two : @N(2)<n)
+    proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
+```
+
+## Static semantics and substitution
+
+If G proves n has type `@N`, then G proves `@Fin<n>` is an ordinary
+level-zero value type. In an environment g its elements are naturals k
+with k strictly below the interpretation of n in g. Substitution acts on
+the bound in the prefix before extending it by the new index. Opening a
+dependent call or pair uses the actual argument or projection. A lambda,
+field, helper or branch returning an index must give exactly that type.
+A function out of an empty domain need never produce a result. A function
+into an empty domain cannot be applied without an actual argument.
+
+Use `value` for scalar observation. Type formation gives no implicit
+integer conversion, cast, general equality, collection key or inhabitant.
+An argument with a different bound is ill typed even when an arithmetic
+fact equates the bounds. A malformed body is ill typed even at zero.
+
+## Proof obligations and evidence
+
+Check the whole declaration first. A universal index introduces the
+strict upper bound as a premise. An existential index requires the bound
+and its property for the same witness. In either polarity a universal at
+literal zero is true and an existential at literal zero is false.
+For opaque predicates use an actual of the same type or a fresh local
+witness on elimination. Do not select an arbitrary element.
+
+For the scalar existential projection, use a fresh mathematical integer z.
+Require both 0 ≤ z and z < n before the property at z. Shift each outer
+observation by one. The bound is evaluated in the enclosing telescope.
+For a natural witness retain just the lower guard. The original declaration,
+all indices and the evidence for the selector survive independent replay.
+Kernel existential introduction checks the whole conjunction. This uses
+the existing calculus and the checked scalar fragment in `TypedLawReplay`.
+
+## Compatibility, costs and validation
+
+The extension affects proof-only positions. No C++ keyword, object, calling
+convention, erasure rule, solver authority or kernel primitive changes.
+An unchanged well-typed certificate keeps its source tree. Reconstruct the
+goal before checking evidence and require the consumer's matching telescope
+and dependency prefix. Walk only bounded syntax, never a range of n indices.
+The usual depth, slot, node, substitution and proof budgets reject overflow.
+
+Check both examples with separate recheck, differential replay and explicit
+reuse. Mutate the domain, binder, strict bound, selector, signature and
+scope. Test zero, wrong calls, an insufficient bound and empty witness
+search. The [acceptance matrix](../evidence/typed-laws.md) tracks evidence
+for the C++L claims separately from upstream correspondence.

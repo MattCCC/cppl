@@ -18,6 +18,7 @@ normative_sources:
     - "docs/rfcs/0047-mathematical-arithmetic-models.md"
     - "docs/rfcs/0049-parametric-laws.md"
     - "docs/rfcs/0050-typed-law-replay.md"
+    - "docs/rfcs/0052-finite-index-domains.md"
   trust:
     - "Mathematical schema correspondence"
 
