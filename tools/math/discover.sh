@@ -94,6 +94,11 @@ awk -F '\t' '
             print $0 > "list.ir"
             next
         }
+        if ($2=="lean" && $3~/^(Option|Function)\./ && $5~/^[phs]:[^ ]+ u:[^ ]+ /){
+            if($3~/^(Function|Option)\.qualified_[a-zA-Z0-9_]*$/)exit 10
+            print $0 > "maps.ir"
+            next
+        }
         if ($2=="lean" && $3~/^List\.(rocq|natural|array)_/)exit 13
         if ($2=="lean" && $3~/^Array\./) {
             print $0 > "list.ir"

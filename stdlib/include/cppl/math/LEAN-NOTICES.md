@@ -3,6 +3,36 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Function
+
+> Copyright (c) 2024 Lean FRO. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Option.Instances
+
+> Copyright (c) 2017 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+
+### Init.Data.Option.Lemmas
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Option.Basic
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Logic.Function.Basic
+
+> Copyright (c) 2016 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Mario Carneiro
+
 ### Mathlib.Algebra.Order.Interval.Finset.SuccPred
 
 > Copyright (c) 2025 Yaël Dillies. All rights reserved.

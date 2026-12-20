@@ -68,6 +68,7 @@ function key(line,    n,i,w,a,b,k,ty,id,values,used,serial) {
     file="integers"
     if ($0 ~ /^law math_(Finset|Set|GenericSet)_/) file="finite_sets"
     else if ($0 ~ /^law math_List_/) file="sequences"
+    else if ($0 ~ /^law math_(Option|Function)_/) file="maps"
     else if ($0 ~ /^law math_Fin_/) file="indices"
     else if ($0 ~ /^law math_(IntervalInt_|Generic(Int|Nat)_ext_(Set|Finset)_d)/) file="intervals"
     else if ($0 ~ /^law math_(Pos|BN)_/) file="binary"

@@ -6,11 +6,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 db=$here/backlog
 cache=$root/tmp/math-backlog
-families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean lattice)
+families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean lattice maps)
 fail() { echo "$*" >&2; exit 2; }
 snapshot() {
     local dir=$1
-    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir lattice.ir)
+    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir lattice.ir maps.ir)
 }
 install_snapshot() {
     local dir=$1 path=$2 staging
@@ -213,7 +213,7 @@ case ${1:-summary} in
         for family in "${families[@]}"; do : > "$family.ir"; done
         gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' '
             NR==FNR {
-                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval|boolean|lattice)$/) exit 2
+                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval|boolean|lattice|maps)$/) exit 2
                 wanted[($3=="lean"?"lean":"rocq"),$4]=$5; count++; next
             }
             ($2,$3) in wanted {print > (wanted[$2,$3] ".ir");delete wanted[$2,$3];count--}

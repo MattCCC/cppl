@@ -9,7 +9,7 @@ run=$(mktemp -d "$replay/selection.XXXXXXXX")
 awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
     "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" \
     "$input/finset.ir" "$input/bitvec.ir" "$input/list.ir" "$input/fin.ir" "$input/set.ir" \
-    "$input/binary.ir" "$input/interval.ir" "$input/boolean.ir" "$input/lattice.ir" > "$run/additions" <<'AWK'
+    "$input/binary.ir" "$input/interval.ir" "$input/boolean.ir" "$input/lattice.ir" "$input/maps.ir" > "$run/additions" <<'AWK'
     FILENAME==ARGV[1] {
         if(NF!=2 || requested[$1,$2]++) exit 2
         next
