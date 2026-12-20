@@ -1,0 +1,6 @@
+From CppL Require NativeKernelComposedDispatch.
+Print Assumptions NativeKernelComposedDispatch.composed_depth.
+Print Assumptions NativeKernelComposedDispatch.composed_result.
+Print Assumptions NativeKernelComposedDispatch.composed_termination.
+Print Assumptions NativeKernelComposedDispatch.composed_deeper.
+Print Assumptions NativeKernelComposedDispatch.moving_pack_matches.
