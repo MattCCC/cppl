@@ -155,6 +155,36 @@ CPPL_TEST(nested_interval_guards_preserve_both_endpoints) {
     }
 }
 
+// SPEC: EQ-007. The position immediately before the end of a suffix
+// names the same element as the last position in the whole range.
+CPPL_TEST(arithmetic_read_congruence_keeps_the_table_and_exact_position) {
+    constexpr auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto start = var(2);
+    const auto size = var(1);
+    const auto position = var(0);
+    const auto one = lit(z, 1);
+    const auto last = sub(z, size, one);
+    const auto suffix = sub(z, size, start);
+    const auto source = k::Term::element(lookup, var(3), add(z, start, position));
+    const auto claim = [&](const k::Term& table, const k::Term& offset) {
+        const auto target = k::Term::element(lookup, table, offset);
+        const auto inside = holds(k::PrimOp::Less, z, position, suffix);
+        const auto final = holds(k::PrimOp::LessEqual, z, suffix, add(z, position, one));
+        return quantify({lookup, lookup, type(z), type(z), type(z)},
+                        imply_all({inside, final}, equal(z, source, target)));
+    };
+    const k::Context context;
+    const auto goal = claim(var(3), last);
+    const auto proof = proposal(context, goal);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal, proof->proof));
+    for (const auto& changed : {claim(var(4), last), claim(var(3), sub(z, last, one))}) {
+        CPPL_CHECK(!accepted(context, changed, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(changed));
+    }
+}
+
 // SPEC: ARITH-015, EQ-007. The guard can be reached through a pure
 // definition and the promoted value of a verified call's return flag.
 CPPL_TEST(checked_call_flag_replays_only_with_the_same_definition_and_guard) {

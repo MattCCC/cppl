@@ -129,7 +129,32 @@ std::optional<k::ProofTerm> Prover::by_disjunction(const k::Proposition& goal) {
 // refuted into `False` with no goal taking part, and the goal is closed from
 // that by falsity elimination.
 std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal) const {
-    return by_arithmetic(goal, *facts());
+    const auto known = facts();
+    if (auto proof = by_arithmetic(goal, *known))
+        return proof;
+    // SPEC: EQ-007. Reads of one table are congruent in their
+    // indices. Arithmetic may establish equality of those indices
+    // even when different expressions occur in the two reads.
+    const auto* eq = std::get_if<k::Eq>(&goal.node);
+    if (!observations_ || !eq)
+        return std::nullopt;
+    const auto* left = std::get_if<k::Element>(&eq->lhs.node);
+    const auto* right = std::get_if<k::Element>(&eq->rhs.node);
+    if (!left || !right || left->domain != right->domain || left->arguments.size() != 2 ||
+        right->arguments.size() != 2 || left->arguments[0] != right->arguments[0])
+        return std::nullopt;
+    const auto& a = left->arguments[1];
+    const auto& b = right->arguments[1];
+    const k::Type type{k::kMathInteger};
+    if (k::type_of(context_, binders_, a) != type || k::type_of(context_, binders_, b) != type)
+        return std::nullopt;
+    auto indices = by_arithmetic(k::Proposition::equality(type, a, b), *known);
+    if (!indices)
+        return std::nullopt;
+    auto abstract = k::Term::element(left->domain, k::shift(left->arguments[0], 1), k::Term::variable(k::VarIndex{0}));
+    auto motive = k::Proposition::equality(eq->type, std::move(abstract), k::shift(eq->rhs, 1));
+    return k::ProofTerm::equality_elimination(type, a, b, std::move(motive), std::move(*indices),
+                                              k::ProofTerm::reflexivity());
 }
 
 // The same from `known`, attempting first the facts connected to the goal
