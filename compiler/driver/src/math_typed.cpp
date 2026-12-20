@@ -68,8 +68,9 @@ struct Search {
             return use(*both->right, E::conjunction_elimination(fact, std::move(proof), true), goal, depth + 1,
                        eliminate);
         }
-        if (!eliminate || std::ranges::find(active, &fact) != active.end())
+        if (!eliminate)
             return {};
+        const bool pending = std::ranges::find(active, &fact) != active.end();
         if (const auto* arrow = std::get_if<kernel::Implies>(&fact.node)) {
             const auto& result = *arrow->conclusion;
             if (result != goal && !std::holds_alternative<kernel::Implies>(result.node) &&
@@ -77,7 +78,10 @@ struct Search {
                 !std::holds_alternative<kernel::Falsity>(result.node))
                 return {};
             active.push_back(&fact);
-            auto premise = prove(*arrow->premise, depth + 1);
+            // A nested introduction may now supply this premise. On a
+            // repeated arrow permit only a hypothesis or its projection,
+            // never another recursive search for the same premise.
+            auto premise = pending ? lookup(*arrow->premise, depth + 1, false) : prove(*arrow->premise, depth + 1);
             std::optional<E> conclusion;
             if (premise) {
                 auto applied = E::implication_elimination(fact, std::move(proof), std::move(*premise));
@@ -86,6 +90,8 @@ struct Search {
             active.pop_back();
             return conclusion;
         }
+        if (pending)
+            return {};
         if (const auto* disjunction = std::get_if<kernel::Or>(&fact.node)) {
             // Both implications start in the original environment. The
             // split itself remains in scope but cannot trigger a cycle.
@@ -99,6 +105,15 @@ struct Search {
         return {};
     }
 
+    std::optional<E> lookup(const P& goal, std::size_t depth, bool eliminate) {
+        for (std::size_t i = hypotheses.size(); i > 0 && fuel; --i) {
+            auto p = E::hypothesis({static_cast<std::uint32_t>(hypotheses.size() - i)});
+            if (auto found = use(hypotheses[i - 1], std::move(p), goal, depth + 1, eliminate))
+                return found;
+        }
+        return {};
+    }
+
     std::optional<E> prove(const P& goal, std::size_t depth = 0) {
         if (!fuel || depth > 96)
             return {};
@@ -108,13 +123,9 @@ struct Search {
                 return E::forall_introduction(all->binder, std::move(*body));
             return {};
         }
-        for (const bool eliminate : {false, true}) {
-            for (std::size_t i = hypotheses.size(); i > 0 && fuel; --i) {
-                auto p = E::hypothesis({static_cast<std::uint32_t>(hypotheses.size() - i)});
-                if (auto found = use(hypotheses[i - 1], std::move(p), goal, depth + 1, eliminate))
-                    return found;
-            }
-        }
+        for (const bool eliminate : {false, true})
+            if (auto found = lookup(goal, depth, eliminate))
+                return found;
         if (const auto* arrow = std::get_if<kernel::Implies>(&goal.node))
             return introduce(*arrow->premise, *arrow->conclusion, depth);
         if (const auto* both = std::get_if<kernel::And>(&goal.node)) {
