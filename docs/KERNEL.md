@@ -2256,6 +2256,18 @@ operator names. Ten calls also require the local type `t`.
 `with_reference_frame` permits the additional reference in
 `float_row_from`.
 
+`nested_partition` and `nested_counts` split off 16 more sites, with
+14 in `int_row` and one each in `toward_zero` and
+`quotient_product_fits`. `scan_shape` proves that recognition is
+independent of width and signedness. The execution proof requires
+a live integer type with representable width and unshadowed operator
+names. Five sites read the local zero. The other eleven can run
+without a binding for it. `int_locals_value` restores the outer heap
+on success and exceptional exit for a modeled frame containing the
+type and zero. The returned operand is a value.
+`nested_row_exits` gives a common result classification for these 16
+and the 52 floating sites. The partition now has 802, 68 and 80 sites.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains
