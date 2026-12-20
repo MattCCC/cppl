@@ -42,13 +42,14 @@ struct Setting {
 
     Setting() {
         fs::create_directory(project);
-        put(from / "cppl-one" / "SKILL.md", "one");
-        put(from / "cppl-one" / "references" / "more.md", "more");
-        put(from / "cppl-two" / "SKILL.md", "two");
+        put(from / "cppl-write-code" / "SKILL.md", "one");
+        put(from / "cppl-write-code" / "references" / "patterns.md", "more");
+        put(from / "cppl-prove-code" / "SKILL.md", "two");
         put(from / "README.md", "not a skill");
         put(from / "other" / "SKILL.md", "not a C++L skill");
-        put(newer / "cppl-one" / "SKILL.md", "one, again");
-        put(newer / "cppl-three" / "SKILL.md", "three");
+        put(newer / "cppl-write-code" / "SKILL.md", "one, again");
+        put(newer / "cppl-write-code" / "references" / "patterns.md", "revised");
+        put(newer / "cppl-review-code" / "SKILL.md", "three");
     }
     // Files left beside the skills by a command that cleans up after itself.
     [[nodiscard]] std::size_t beside() const {
@@ -61,7 +62,13 @@ struct Setting {
 CPPL_TEST(the_skills_of_this_repository_install) {
     const Setting setting;
     install_skills(setting.project, SkillsClient::Codex, CPPL_TEST_SKILLS);
-    CPPL_CHECK(fs::is_regular_file(setting.project / ".agents" / "skills" / "cppl-write-code" / "SKILL.md"));
+    const auto root = setting.project / ".agents" / "skills";
+    for (const char* name :
+         {"cppl-write-code", "cppl-build-code", "cppl-prove-code", "cppl-review-code", "cppl-migrate-code"}) {
+        CPPL_CHECK(fs::is_regular_file(root / name / "SKILL.md"));
+    }
+    CPPL_CHECK(fs::is_regular_file(root / "cppl-write-code" / "references" / "patterns.md"));
+    CPPL_CHECK_EQ(std::distance(fs::directory_iterator(root), {}), 5);
     uninstall_skills(setting.project, SkillsClient::Codex);
     CPPL_CHECK(fs::is_empty(setting.project / ".agents" / "skills"));
 }
@@ -70,15 +77,15 @@ CPPL_TEST(skills_are_installed_updated_and_removed_and_others_kept) {
     const Setting setting;
     put(setting.installed / "mine" / "SKILL.md", "mine");
     install_skills(setting.project, kClaude, setting.from);
-    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-one" / "references" / "more.md"), "more");
+    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-write-code" / "references" / "patterns.md"), "more");
     CPPL_CHECK(!fs::exists(setting.installed / "other"));
     CPPL_CHECK_EQ(setting.beside(), 2u);
 
     update_skills(setting.project, kClaude, setting.newer);
-    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-one" / "SKILL.md"), "one, again");
-    CPPL_CHECK(!fs::exists(setting.installed / "cppl-one" / "references"));
-    CPPL_CHECK(!fs::exists(setting.installed / "cppl-two"));
-    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-three" / "SKILL.md"), "three");
+    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-write-code" / "SKILL.md"), "one, again");
+    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-write-code" / "references" / "patterns.md"), "revised");
+    CPPL_CHECK(!fs::exists(setting.installed / "cppl-prove-code"));
+    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-review-code" / "SKILL.md"), "three");
 
     uninstall_skills(setting.project, kClaude);
     CPPL_CHECK_EQ(setting.beside(), 1u);
@@ -88,10 +95,10 @@ CPPL_TEST(skills_are_installed_updated_and_removed_and_others_kept) {
 
 CPPL_TEST(a_skill_already_there_is_never_replaced) {
     const Setting setting;
-    put(setting.installed / "cppl-two" / "SKILL.md", "mine");
+    put(setting.installed / "cppl-prove-code" / "SKILL.md", "mine");
     CPPL_CHECK(fails([&] { install_skills(setting.project, kClaude, setting.from); }));
-    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-two" / "SKILL.md"), "mine");
-    CPPL_CHECK(!fs::exists(setting.installed / "cppl-one"));
+    CPPL_CHECK_EQ(read_text(setting.installed / "cppl-prove-code" / "SKILL.md"), "mine");
+    CPPL_CHECK(!fs::exists(setting.installed / "cppl-write-code"));
     CPPL_CHECK_EQ(setting.beside(), 1u);
 }
 
@@ -110,16 +117,19 @@ CPPL_TEST(a_file_changed_added_or_removed_stops_an_update_and_a_removal) {
         change(setting);
         CPPL_CHECK(fails([&] { update_skills(setting.project, kClaude, setting.newer); }));
         CPPL_CHECK(fails([&] { uninstall_skills(setting.project, kClaude); }));
-        CPPL_CHECK_EQ(read_text(setting.installed / "cppl-two" / "SKILL.md"), "two");
+        CPPL_CHECK_EQ(read_text(setting.installed / "cppl-prove-code" / "SKILL.md"), "two");
         CPPL_CHECK_EQ(setting.beside(), 2u);
     };
-    stops([](const Setting& setting) { put(setting.installed / "cppl-one" / "SKILL.md", "mine"); });
-    stops([](const Setting& setting) { put(setting.installed / "cppl-one" / "notes.md", "mine"); });
-    stops([](const Setting& setting) { fs::remove(setting.installed / "cppl-one" / "references" / "more.md"); });
-    stops([](const Setting& setting) { fs::remove_all(setting.installed / "cppl-one"); });
+    stops([](const Setting& setting) { put(setting.installed / "cppl-write-code" / "SKILL.md", "mine"); });
+    stops([](const Setting& setting) { put(setting.installed / "cppl-write-code" / "notes.md", "mine"); });
     stops([](const Setting& setting) {
-        fs::remove(setting.installed / "cppl-one" / "SKILL.md");
-        fs::create_symlink(setting.from / "cppl-one" / "SKILL.md", setting.installed / "cppl-one" / "SKILL.md");
+        fs::remove(setting.installed / "cppl-write-code" / "references" / "patterns.md");
+    });
+    stops([](const Setting& setting) { fs::remove_all(setting.installed / "cppl-write-code"); });
+    stops([](const Setting& setting) {
+        fs::remove(setting.installed / "cppl-write-code" / "SKILL.md");
+        fs::create_symlink(setting.from / "cppl-write-code" / "SKILL.md",
+                           setting.installed / "cppl-write-code" / "SKILL.md");
     });
 }
 
@@ -134,7 +144,7 @@ CPPL_TEST(nothing_is_written_or_removed_through_a_link) {
 
 CPPL_TEST(a_link_in_the_source_is_refused) {
     const Setting setting;
-    fs::create_symlink("/etc/hostname", setting.from / "cppl-one" / "link");
+    fs::create_symlink("/etc/hostname", setting.from / "cppl-write-code" / "link");
     CPPL_CHECK(fails([&] { install_skills(setting.project, kClaude, setting.from); }));
 }
 
@@ -155,4 +165,38 @@ CPPL_TEST(a_directory_without_skills_is_refused) {
     CPPL_CHECK(fails([&] { install_skills(setting.project, kClaude, setting.project); }));
     CPPL_CHECK(fails([&] { install_skills(setting.project, kClaude, setting.project / "absent"); }));
     CPPL_CHECK(fails([&] { install_skills(setting.project / "absent", kClaude, setting.from); }));
+}
+
+CPPL_TEST(only_application_skill_files_are_copied) {
+    const Setting setting;
+    put(setting.from / "cppl-extra" / "SKILL.md", "other");
+    put(setting.from / "cppl-write-code" / ".env", "local");
+    put(setting.from / "cppl-write-code" / "references" / "notes.md", "local");
+    install_skills(setting.project, kClaude, setting.from);
+    CPPL_CHECK(!fs::exists(setting.installed / "cppl-extra"));
+    CPPL_CHECK(!fs::exists(setting.installed / "cppl-write-code" / ".env"));
+    CPPL_CHECK(!fs::exists(setting.installed / "cppl-write-code" / "references" / "notes.md"));
+    uninstall_skills(setting.project, kClaude);
+}
+
+CPPL_TEST(linked_or_missing_pack_inputs_fail_before_installation) {
+    const Setting setting;
+    const auto patterns = setting.from / "cppl-write-code" / "references" / "patterns.md";
+    fs::remove(patterns);
+    CPPL_CHECK(fails([&] { install_skills(setting.project, kClaude, setting.from); }));
+    fs::create_hard_link(setting.from / "README.md", patterns);
+    CPPL_CHECK(fails([&] { install_skills(setting.project, kClaude, setting.from); }));
+    CPPL_CHECK(!fs::exists(setting.installed));
+}
+
+CPPL_TEST(a_linked_installation_record_cannot_authorize_removal) {
+    const Setting setting;
+    install_skills(setting.project, kClaude, setting.from);
+    const auto record = setting.project / ".claude" / "cppl-skills.json";
+    const auto outside = setting.directory.path() / "outside";
+    fs::rename(record, outside);
+    fs::create_symlink(outside, record);
+    CPPL_CHECK(fails([&] { uninstall_skills(setting.project, kClaude); }));
+    CPPL_CHECK(fs::is_regular_file(setting.installed / "cppl-prove-code" / "SKILL.md"));
+    CPPL_CHECK(fs::is_regular_file(outside));
 }

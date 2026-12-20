@@ -5,14 +5,20 @@
 #include "cppl/json/json.hpp"
 #include "cppl/source/digest.hpp"
 
+#include <array>
+#include <cerrno>
 #include <cstddef>
+#include <cstdint>
+#include <fcntl.h>
 #include <filesystem>
 #include <map>
 #include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
+#include <sys/stat.h>
 #include <system_error>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -23,15 +29,20 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view kFormat = "cppl-skills";
-constexpr std::size_t kMaxFiles = 256;
-constexpr int kMaxDepth = 12;
+constexpr std::size_t kMaxEntries = 256;
+constexpr std::array<std::string_view, 5> kSkills = {"cppl-build-code", "cppl-migrate-code", "cppl-prove-code",
+                                                     "cppl-review-code", "cppl-write-code"};
+constexpr std::string_view kPatterns = "cppl-write-code/references/patterns.md";
 
-// File contents, or their digests, by path below the skills directory.
 using Tree = std::map<std::string, std::string>;
 
 bool is_skill_name(std::string_view name) {
-    return name.starts_with("cppl-") && name.size() <= 64 &&
-           name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") == std::string_view::npos;
+    for (const auto candidate : kSkills) {
+        if (name == candidate) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool is_real_directory(const fs::path& path) {
@@ -41,33 +52,96 @@ bool is_real_directory(const fs::path& path) {
 
 bool is_taken(const fs::path& path) {
     std::error_code error;
-    return fs::exists(fs::symlink_status(path, error));
+    const fs::file_status status = fs::symlink_status(path, error);
+    if (error && error != std::errc::no_such_file_or_directory) {
+        throw Failure("cannot inspect '" + path.string() + "': " + error.message());
+    }
+    return fs::exists(status);
 }
 
-void read_tree(const fs::path& directory, const std::string& prefix, int depth, Tree& out) {
-    if (depth > kMaxDepth) {
-        throw Failure("'" + directory.string() + "' is nested too deeply for a skill");
-    }
-    for (const fs::directory_entry& entry : fs::directory_iterator(directory)) {
-        const std::string name = prefix + "/" + entry.path().filename().string();
-        const fs::file_status status = entry.symlink_status();
-        if (fs::is_directory(status)) {
-            read_tree(entry.path(), name, depth + 1, out);
-        } else if (fs::is_regular_file(status) && out.size() < kMaxFiles) {
-            out.emplace(name, read_text(entry.path()));
-        } else {
-            throw Failure("'" + entry.path().string() + "' is not a file a skill can hold, or is one too many");
+// Each component below the selected root is a fixed name. Open it relative to
+// its parent handle so a replaced directory cannot redirect a subsequent read.
+class Handle {
+  public:
+    enum class Kind : std::uint8_t { Directory, File };
+
+    Handle(int parent, const fs::path& name, Kind kind = Kind::Directory) {
+        const int flags = kind == Kind::Directory ? O_DIRECTORY : O_NONBLOCK;
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): POSIX openat is variadic. Read-only opens take no mode.
+        fd_ = ::openat(parent, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | flags);
+        if (fd_ < 0) {
+            throw Failure("cannot open skill entry '" + name.string() + "'");
         }
     }
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+    ~Handle() {
+        ::close(fd_);
+    }
+    [[nodiscard]] int get() const {
+        return fd_;
+    }
+
+  private:
+    int fd_ = -1;
+};
+
+std::string read_file(const Handle& directory, const fs::path& name) {
+    const Handle file(directory.get(), name, Handle::Kind::File);
+    struct stat status{};
+    if (::fstat(file.get(), &status) != 0 || !S_ISREG(status.st_mode) || status.st_nlink != 1) {
+        throw Failure("expected a regular skill file with a single link '" + name.string() + "'");
+    }
+    std::array<char, 8192> buffer{};
+    std::string text;
+    for (;;) {
+        const auto count = ::read(file.get(), buffer.data(), buffer.size());
+        if (count == 0) {
+            return text;
+        }
+        if (count < 0 && errno == EINTR) {
+            continue;
+        }
+        if (count < 0 || static_cast<std::size_t>(count) > kMaxFileBytes - text.size()) {
+            throw Failure("cannot read skill file within limits: " + name.string());
+        }
+        text.append(buffer.data(), static_cast<std::size_t>(count));
+    }
 }
 
-Tree read_skills(const fs::path& directory, const std::set<std::string>& names) {
+// Never remove an installed directory that contains even one extra entry.
+// A source pack may have extra regular files, which are never opened.
+void check_entries(const fs::path& path, bool installed, std::string_view expected, bool writer = false) {
+    std::size_t count = 0;
+    for (const auto& entry : fs::directory_iterator(path)) {
+        if (++count > kMaxEntries) {
+            throw Failure("too many entries in '" + path.string() + "'");
+        }
+        const auto name = entry.path().filename();
+        const auto status = entry.symlink_status();
+        if (fs::is_regular_file(status) && (!installed || name == expected)) {
+            continue;
+        }
+        if (fs::is_directory(status) && writer && name == "references") {
+            continue;
+        }
+        throw Failure("unexpected skill entry '" + entry.path().string() + "'");
+    }
+}
+
+Tree read_skills(const fs::path& directory, const std::set<std::string>& names, bool installed) {
+    const Handle root(AT_FDCWD, directory);
     Tree out;
     for (const std::string& name : names) {
-        if (!is_real_directory(directory / name)) {
-            throw Failure("'" + (directory / name).string() + "' is not a skill's directory");
+        const Handle skill(root.get(), name);
+        const bool writer = name == "cppl-write-code";
+        check_entries(directory / name, installed, "SKILL.md", writer);
+        out.emplace(name + "/SKILL.md", read_file(skill, "SKILL.md"));
+        if (writer) {
+            const Handle references(skill.get(), "references");
+            check_entries(directory / name / "references", installed, "patterns.md");
+            out.emplace(kPatterns, read_file(references, "patterns.md"));
         }
-        read_tree(directory / name, name, 0, out);
     }
     return out;
 }
@@ -94,16 +168,15 @@ Tree offered(const fs::path& from) {
         throw Failure("'" + from.string() + "' is not a directory of skills");
     }
     std::set<std::string> names;
-    for (const fs::directory_entry& entry : fs::directory_iterator(from)) {
-        const std::string name = entry.path().filename().string();
-        if (is_skill_name(name) && fs::is_regular_file(entry.path() / "SKILL.md")) {
-            names.insert(name);
+    for (const auto name : kSkills) {
+        if (is_taken(from / name)) {
+            names.emplace(name);
         }
     }
     if (names.empty()) {
         throw Failure("'" + from.string() + "' holds no C++L skill");
     }
-    return read_skills(from, names);
+    return read_skills(from, names, false);
 }
 
 struct Destination {
@@ -153,7 +226,8 @@ std::set<std::string> installed_unchanged(const Destination& to) {
     if (!is_taken(to.record)) {
         throw Failure("no skills are installed in '" + to.parent.string() + "'");
     }
-    const json::Value record = parse_document(read_text(to.record));
+    const Handle parent(AT_FDCWD, to.parent);
+    const json::Value record = parse_document(read_file(parent, to.record.filename()));
     const json::Value* files = record.find("files");
     if (record.find_string("format") != kFormat || record.find_number("version") != 1 || files == nullptr ||
         !files->is_object() || files->as_object().empty()) {
@@ -167,7 +241,7 @@ std::set<std::string> installed_unchanged(const Destination& to) {
         recorded.emplace(path, digest.as_string());
     }
     std::set<std::string> names = skill_names(recorded);
-    if (digests(read_skills(to.skills, names)) != recorded) {
+    if (digests(read_skills(to.skills, names, true)) != recorded) {
         throw Failure("the skills in '" + to.skills.string() +
                       "' were changed since they were installed; move your changes elsewhere first");
     }

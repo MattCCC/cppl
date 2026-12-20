@@ -250,6 +250,11 @@ cppl-dev skills uninstall path/to/project claude
 ```
 
 The client is `claude`, for `.claude/skills`, or `codex`, for `.agents/skills`.
+Only the five [application skill names](../../skills/README.md) are recognized.
+Install and update copy the available `SKILL.md` files and the required
+`cppl-write-code/references/patterns.md` for the writing skill. Extra regular
+files are ignored. Use a complete matching pack and keep the project and source
+stable during the operation. Links in a selected skill are refused.
 `cppl-skills.json` beside that directory records the SHA-256 of every file
 installed. A skill of the same name that is already there is never replaced, and
 `update` and `uninstall` stop when an installed file was changed, added or removed.
