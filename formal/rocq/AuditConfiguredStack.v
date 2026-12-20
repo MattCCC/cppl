@@ -1,0 +1,3 @@
+From CppL Require NativeKernelConfiguredStack.
+Print Assumptions NativeKernelConfiguredStack.configured_stack_exit.
+Print Assumptions NativeKernelConfiguredStack.dispatch_total.
