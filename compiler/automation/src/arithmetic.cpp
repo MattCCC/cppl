@@ -148,6 +148,24 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
             ++cases_given_back_;
             std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;
         }
+        // SPEC: PROOF-002, FORALL-001. A later observation may need
+        // exactly the conditional index bounds just proved on the
+        // left. Discharge this cut with the left proof once. Neither
+        // branch can assume the right conjunct.
+        if (observations_ && !rewriting_ && !decided_first_ && searching_ == 0 &&
+            proposition_size(goal, 1025) <= 1024 && selection_in(*conjunction->left, {})) {
+            auto rest = under_premise(*conjunction->left, [&]() -> std::optional<k::ProofTerm> {
+                auto right = prove(*conjunction->right);
+                if (!right)
+                    return std::nullopt;
+                return k::ProofTerm::conjunction_introduction(k::ProofTerm::hypothesis(k::HypothesisIndex{0}),
+                                                              std::move(*right));
+            });
+            if (rest)
+                return k::ProofTerm::implication_elimination(k::Proposition::implication(*conjunction->left, goal),
+                                                             std::move(*rest), std::move(*left));
+            return std::nullopt;
+        }
         auto right = prove(*conjunction->right);
         if (!right)
             return std::nullopt;
