@@ -124,6 +124,10 @@ law math_Pos_sub_succ_r(@N p, @N q)
     expects ((0 < p) && (0 < q))
     proves ((((p <= (q + 1)) ? @N(1) : (p - (q + 1))) == ((((p <= q) ? @N(1) : (p - q)) <= 1) ? @N(1) : (((p <= q) ? @N(1) : (p - q)) - 1))));
 
+law math_Pos_sub_xI_xI(@N n, @N m)
+    expects ((0 < n) && (0 < m) && (m < n))
+    proves ((((((2 * n) + 1) <= ((2 * m) + 1)) ? @N(1) : (((2 * n) + 1) - ((2 * m) + 1))) == (2 * ((n <= m) ? @N(1) : (n - m)))));
+
 law math_Pos_sub_xI_xO(@N n, @N m)
     expects ((0 < n) && (0 < m) && (m < n))
     proves ((((((2 * n) + 1) <= (2 * m)) ? @N(1) : (((2 * n) + 1) - (2 * m))) == ((2 * ((n <= m) ? @N(1) : (n - m))) + 1)));

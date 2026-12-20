@@ -14,7 +14,7 @@ gzip -dc "$out/outcomes.tsv.gz" | awk -F '\t' '$4=="passed"{print $1,$2}' | head
 
 Each row contains the source, short ID, SHA-256 of the original C++L
 statement and the outcomes for guard, conditional, disjunction, dual
-logic and quantified, in that order. The collector checks that every mode saw the
+logic, quantified and ordered, in that order. The collector checks that every mode saw the
 same complete input and that every changed statement has exactly one
 outcome. `unchanged` means the form did not produce an alternative.
 Duplicate and name collision rows never enter the checker. A resource
@@ -38,7 +38,7 @@ The report groups current kernel rejections by source, ID and statement
 digest. It separates `new` and `changed` inputs from identical statements.
 For identical statements, `review` lists previously successful modes and
 `timeout` lists inconclusive modes when none succeeded. `no-form` means
-all six transformations left the statement unchanged. The remaining
+all seven transformations left the statement unchanged. The remaining
 `failed` rows need a different approach. The optional arguments select
 the group, limit and zero-based offset. Results are historical hints
 only. Reconstruct proofs with the current tools before selecting laws.

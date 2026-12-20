@@ -9,12 +9,12 @@ const [path, replay, group = '', limit = '32', offset = '0'] = process.argv.slic
 assert(/^[1-9]\d{0,3}$/.test(limit) && /^(0|[1-9]\d{0,8})$/.test(offset));
 const records = gunzipSync(readFileSync(path)).toString().trimEnd().split('\n');
 const header = records.shift().split('\t');
-assert.equal(header.join(' '), 'source id law_sha256 guard conditional disjunction dual logic quantified');
+assert.equal(header.join(' '), 'source id law_sha256 guard conditional disjunction dual logic quantified ordered');
 const history = new Map();
 for (const record of records) {
   const [src, id, digest, ...results] = record.split('\t');
   const key = src + '\t' + id;
-  assert(!history.has(key) && /^[a-f0-9]{64}$/.test(digest) && results.length === 6);
+  assert(!history.has(key) && /^[a-f0-9]{64}$/.test(digest) && results.length === 7);
   assert(results.every(value => /^(unchanged|passed|duplicate|name-collision|kernel-rejection|resource-limit|unsupported-semantics)$/.test(value)));
   history.set(key, {digest, results});
 }
