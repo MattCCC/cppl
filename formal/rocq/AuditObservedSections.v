@@ -1,0 +1,6 @@
+From CppL Require NativeKernelObservedSections.
+Print Assumptions NativeKernelObservedSections.observed_ranges.
+Print Assumptions NativeKernelObservedSections.observed_snapshots.
+Print Assumptions NativeKernelObservedSections.observed_members.
+Print Assumptions NativeKernelObservedSections.observed_identity.
+Print Assumptions NativeKernelObservedSections.observed_sections.

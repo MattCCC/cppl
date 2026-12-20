@@ -1,0 +1,7 @@
+From CppL Require NativeKernelObservationReplay.
+Print Assumptions NativeKernelObservationReplay.observation_later.
+Print Assumptions NativeKernelObservationReplay.observation_after.
+Print Assumptions NativeKernelObservationReplay.observation_stable.
+Print Assumptions NativeKernelObservationReplay.observation_restore.
+Print Assumptions NativeKernelObservationReplay.observation_released.
+Print Assumptions NativeKernelObservationReplay.observation_expired.

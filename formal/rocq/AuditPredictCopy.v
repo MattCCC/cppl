@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPredictCopy.
+Print Assumptions NativeKernelPredictCopy.probe_ready.
+Print Assumptions NativeKernelPredictCopy.predict_ready.
+Print Assumptions NativeKernelPredictCopy.probe_pass.
+Print Assumptions NativeKernelPredictCopy.predict_refused.
+Print Assumptions NativeKernelPredictCopy.refusal_unique.
+Print Assumptions NativeKernelPredictCopy.refused_prediction.

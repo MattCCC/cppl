@@ -1,0 +1,6 @@
+From CppL Require NativeKernelObservedLedger.
+Print Assumptions NativeKernelObservedLedger.observation_exact.
+Print Assumptions NativeKernelObservedLedger.observation_arena.
+Print Assumptions NativeKernelObservedLedger.observation_trees.
+Print Assumptions NativeKernelObservedLedger.observation_shared.
+Print Assumptions NativeKernelObservedLedger.observation_distinct.

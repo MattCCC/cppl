@@ -1,0 +1,10 @@
+From CppL Require NativeKernelClockOrder.
+Print Assumptions NativeKernelClockOrder.clocks_join.
+Print Assumptions NativeKernelClockOrder.scheduled_in.
+Print Assumptions NativeKernelClockOrder.schedule_strict.
+Print Assumptions NativeKernelClockOrder.sorted_unique_clocks.
+Print Assumptions NativeKernelClockOrder.clock_position.
+Print Assumptions NativeKernelClockOrder.completed_clocks.
+Print Assumptions NativeKernelClockOrder.prefix_ordered.
+Print Assumptions NativeKernelClockOrder.prefix_earlier.
+Print Assumptions NativeKernelClockOrder.stopped_clocks.

@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSeriesLedger.
+Print Assumptions NativeKernelSeriesLedger.series_inside.
+Print Assumptions NativeKernelSeriesLedger.builder_ledger.

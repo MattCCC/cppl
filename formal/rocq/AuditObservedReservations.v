@@ -1,0 +1,5 @@
+From CppL Require NativeKernelObservedReservations.
+Print Assumptions NativeKernelObservedReservations.observation_reserved.
+Print Assumptions NativeKernelObservedReservations.observation_no_leak.
+Print Assumptions NativeKernelObservedReservations.observation_inside.
+Print Assumptions NativeKernelObservedReservations.observation_dispose.

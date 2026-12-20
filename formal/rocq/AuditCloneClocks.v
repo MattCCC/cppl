@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCloneClocks.
+Print Assumptions NativeKernelCloneClocks.list_calls.
+Print Assumptions NativeKernelCloneClocks.clocks_calls.
+Print Assumptions NativeKernelCloneClocks.denial_clocks.
+Print Assumptions NativeKernelCloneClocks.no_denial.
+Print Assumptions NativeKernelCloneClocks.no_grants.
+Print Assumptions NativeKernelCloneClocks.empty_subtree_paid.
+Print Assumptions NativeKernelCloneClocks.tight_service_window.

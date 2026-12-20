@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPredictedTermination.
+Print Assumptions NativeKernelPredictedTermination.local_copy_deeper.
+Print Assumptions NativeKernelPredictedTermination.local_copy_at.
+Print Assumptions NativeKernelPredictedTermination.simulation_at_depth.
+Print Assumptions NativeKernelPredictedTermination.predicted_termination.
+Print Assumptions NativeKernelPredictedTermination.predict_return_iff.
+Print Assumptions NativeKernelPredictedTermination.predict_raise_iff.

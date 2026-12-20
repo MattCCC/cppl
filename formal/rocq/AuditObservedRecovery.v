@@ -1,0 +1,4 @@
+From CppL Require NativeKernelObservedRecovery.
+Print Assumptions NativeKernelObservedRecovery.observed_retry_source.
+Print Assumptions NativeKernelObservedRecovery.observation_table_clock.
+Print Assumptions NativeKernelObservedRecovery.observed_recovery.

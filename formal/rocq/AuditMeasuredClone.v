@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMeasuredClone.
+Print Assumptions NativeKernelMeasuredClone.branch_count.
+Print Assumptions NativeKernelMeasuredClone.measured_leaf.
+Print Assumptions NativeKernelMeasuredClone.measured_branch.
+Print Assumptions NativeKernelMeasuredClone.measured_clone_spec.

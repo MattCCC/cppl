@@ -450,7 +450,12 @@ reached 11,152 names.
 A further 176 results track the same node lifetimes from copy placement
 through subtraction and cleanup. They cover terminal refusals, checker
 request counts, result ownership and stale releases. The registry
-reached 11,328 names. The host must still supply a complete log and the correspondence with recorded inputs.
+reached 11,328 names.
+Another 200 results connect borrowed cells to allocation tickets,
+predict constructor refusals at the modeled request clocks, and
+bound the live blocks in a series of replays. The retry proofs
+distinguish a finite service outage from insufficient placement space.
+The registry reached 11,528 names. The host must still supply a complete log and the correspondence with recorded inputs.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

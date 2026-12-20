@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWitnessedCopy.
+Print Assumptions NativeKernelWitnessedCopy.copy_agreement.
+Print Assumptions NativeKernelWitnessedCopy.copy_comparison.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOwnerTickets.
+Print Assumptions NativeKernelOwnerTickets.tag_fresh_tail.
+Print Assumptions NativeKernelOwnerTickets.tag_cells_exact.
+Print Assumptions NativeKernelOwnerTickets.tags_at.
+Print Assumptions NativeKernelOwnerTickets.tags_unique_on_cells.
+Print Assumptions NativeKernelOwnerTickets.ticket_extensional.
+Print Assumptions NativeKernelOwnerTickets.ticket_lookup.
+Print Assumptions NativeKernelOwnerTickets.ticket_at.

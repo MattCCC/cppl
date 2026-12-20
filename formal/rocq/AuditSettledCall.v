@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSettledCall.
+Print Assumptions NativeKernelSettledCall.settled_exists.
+Print Assumptions NativeKernelSettledCall.settled_scope.

@@ -718,6 +718,16 @@ external reservations in any release order. These results leave open
 how host allocation failures, other library objects and enclosing
 frames produce a complete log.
 
+The constructor prediction uses a checked arena and scalar table
+nodes. The modeled service enforces the arena capacity by refusing
+the next request at the corresponding source clock. Success transfers
+to the original service at the same depth. A capacity refusal requires
+evidence that the host follows that policy. Eventual success after
+retries assumes sufficient space and a service that grants every
+request after a cutoff. The serial numbers and release proofs concern
+the recorded events. They do not establish completeness of the host
+allocator log or a retry policy for native callers.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

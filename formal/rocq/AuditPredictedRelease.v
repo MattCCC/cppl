@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredictedRelease.
+Print Assumptions NativeKernelPredictedRelease.predicted_prefix.
+Print Assumptions NativeKernelPredictedRelease.predicted_release.
+Print Assumptions NativeKernelPredictedRelease.predicted_capacity.
+Print Assumptions NativeKernelPredictedRelease.predicted_retirement.

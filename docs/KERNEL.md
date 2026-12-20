@@ -2775,6 +2775,34 @@ On failure, including constant overflow, the exit releases the copy.
 its original reservations after disposing of the result in any order.
 `restored_stale` covers even tickets erased during the traversal.
 
+`observe_pair` checks the recorded image, the two borrowed paths and
+the typed trees. `cell_ticket_alias` relates tree cells to the original
+allocation tickets. A scoped replay preserves both borrowed snapshots
+and adds only its outstanding blocks to the outside reservations.
+`observation_no_leak` characterizes when the original observation,
+including those reservations, is recovered.
+
+For scalar nodes `measured_clone_spec` follows the source constructor
+in traversal order. The schedule includes the refresh calls. Copying
+a table of size N successfully advances the clock by 9N + 2.
+`predict_copy` checks the original node service at the scheduled
+clocks and counts available placements. `planned_local` models a
+service that also refuses the first request beyond those placements.
+`predict_return_iff` and `predict_raise_iff` cover that service.
+`observed_constructor_time` proves that a successful planned copy also
+succeeds with the original service at the same interpreter depth.
+
+`builder_ledger` replays a series of successful Builder responses.
+Each replay settles its temporary allocations, including on refusal.
+At every cut `series_inside` bounds outstanding local blocks by the
+sum of the input table sizes, independently of the series length.
+`retry_log` reconstructs tickets after successive constructor throws
+using the clock returned by each attempt. With sufficient space and
+a service that grants all requests after a cutoff, `builder_after_retries`
+connects a successful retry to the Builder payload. Without sufficient
+space `observed_saturation` permits arbitrarily many failed attempts
+with both input tables intact.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

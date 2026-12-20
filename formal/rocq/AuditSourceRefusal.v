@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSourceRefusal.
+Print Assumptions NativeKernelSourceRefusal.stopped_prefix.
+Print Assumptions NativeKernelSourceRefusal.refusal_bound.
+Print Assumptions NativeKernelSourceRefusal.grant_nodes_append.
+Print Assumptions NativeKernelSourceRefusal.no_extra_slot.
+Print Assumptions NativeKernelSourceRefusal.early_room.
+Print Assumptions NativeKernelSourceRefusal.exhausted_reason.

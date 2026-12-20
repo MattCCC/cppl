@@ -1,0 +1,4 @@
+From CppL Require NativeKernelMeasuredCopy.
+Print Assumptions NativeKernelMeasuredCopy.measured_table_copy.
+Print Assumptions NativeKernelMeasuredCopy.measured_copy_local.
+Print Assumptions NativeKernelMeasuredCopy.measured_failure.

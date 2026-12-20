@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSettledHistory.
+Print Assumptions NativeKernelSettledHistory.replay_successes.
+Print Assumptions NativeKernelSettledHistory.series_restores.

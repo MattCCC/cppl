@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSectionAliases.
+Print Assumptions NativeKernelSectionAliases.section_index.
+Print Assumptions NativeKernelSectionAliases.separate_sections.
+Print Assumptions NativeKernelSectionAliases.observed_ids_unique.
+Print Assumptions NativeKernelSectionAliases.same_borrowed_tickets.
+Print Assumptions NativeKernelSectionAliases.distinct_borrowed_ids.
+Print Assumptions NativeKernelSectionAliases.distinct_borrowed_tags.
+Print Assumptions NativeKernelSectionAliases.cell_ticket_alias.

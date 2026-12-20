@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCopyReceipt.
+Print Assumptions NativeKernelCopyReceipt.copy_has_receipt.
+Print Assumptions NativeKernelCopyReceipt.copy_scope.
+Print Assumptions NativeKernelCopyReceipt.copy_count.
+Print Assumptions NativeKernelCopyReceipt.copy_peak.
