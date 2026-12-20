@@ -638,6 +638,41 @@ CPPL_TEST(induction_transports_only_proved_endpoint_equalities) {
     CPPL_CHECK(not_accepted_from_automation(context, invalid));
 }
 
+// SPEC: INDUCT-005, EXISTS-004. Refuting the absence of a first
+// strict comparison must yield a bounded witness with the entire
+// earlier prefix equal. A different relation or a shorter range
+// need not have such a witness.
+CPPL_TEST(first_difference_requires_the_same_range_and_order) {
+    using P = k::Proposition;
+    const auto z = k::kMathInteger;
+    const auto table = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto read = [&](std::uint32_t slot) {
+        return k::Term::element(table, var(slot), var(0));
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, lit(z, 0), var(0));
+    const auto before = holds(k::PrimOp::Less, z, var(0), var(1));
+    const auto prefix = closed(z, 1, {natural, before}, equal(z, read(4), read(3)));
+    const auto order = holds(k::PrimOp::Less, z, read(3), read(2));
+    const auto excludes = closed(z, 1, {natural, before, prefix}, holds(k::PrimOp::Less, z, read(3), read(2), false));
+    const auto refutation = P::implication(excludes, equal(k::kBoolean, lit(k::kBoolean, 0), lit(k::kBoolean, 1)));
+    const auto claim = [&](const P& premise, const P& range, const P& relation) {
+        const auto body = P::conjunction(natural, P::conjunction(range, P::conjunction(prefix, relation)));
+        return quantify({table, table, type(z)}, imply_all({natural, premise}, P::exists(type(z), body)));
+    };
+    const k::Context context;
+    const auto goal = claim(refutation, before, order);
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    const auto shorter = holds(k::PrimOp::Less, z, var(0), sub(z, var(1), lit(z, 1)));
+    const auto reversed = holds(k::PrimOp::Less, z, read(2), read(3));
+    for (const auto& invalid :
+         {claim(refutation, shorter, order), claim(refutation, before, reversed), claim(excludes, before, order)}) {
+        CPPL_CHECK(!accepted(context, invalid, evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, invalid));
+    }
+}
+
 // SPEC: INDUCT-001, INDUCT-005, EXISTS-004. After choosing the witness
 // the universal still requires both the zero and successor cases.
 CPPL_TEST(induction_in_a_witness_body_checks_the_whole_instance) {

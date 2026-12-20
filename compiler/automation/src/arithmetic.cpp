@@ -293,6 +293,8 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         if (auto closed = by_arithmetic(goal))
             return closed;
         if (searching_ == 1 && rewriting_ && decided_first_) {
+            if (auto difference = by_first_difference(goal))
+                return difference;
             if (auto prefix = by_prefix_induction(goal))
                 return prefix;
         }
