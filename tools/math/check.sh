@@ -33,8 +33,9 @@ cat "$here/local.txt" >> "$run/laws"
 sort "$run/laws" | awk -v dir="$run/math" -f "$here/header.awk"
 awk -F'[ (]' '{print $2}' "$run/laws" | sort > "$run/names"
 count=$(wc -l < "$run/names" | tr -d ' ')
-for file in bits boolean collections conversions integers naturals order ranks; do
-    printf '#include "math/%s.hpp"\n' "$file" >> "$run/client.cpp"
+for file in math/*.hpp; do
+    [[ $(wc -l < "$file") -le 1000 ]] || fail "split oversized header $file"
+    printf '#include "%s"\n' "$file" >> "$run/client.cpp"
 done
 
 verify_batch() {
@@ -81,6 +82,10 @@ awk -F '\t' '$2=="lean" && /c:instAddNat / {sub(/c:instAddNat /,"c:Other.add ");
 awk -v rejected=instance.err -f "$here/decode.awk" instance.ir > instance.out
 grep -q ' instance$' instance.err
 [[ ! -s instance.out ]]
+awk -F '\t' 'BEGIN {OFS=FS} $3~/^GenericInt\./ {$7="other"; print; exit}' "$here/library.ir" > origin.ir
+awk -v rejected=origin.err -f "$here/decode.awk" origin.ir > origin.out
+grep -q ' specialization$' origin.err
+[[ ! -s origin.out ]]
 grep -Fq 'math_Nat_sub_0_le(@N n, @N m) proves ((((((n < m) ? @N(0) : (n - m)) == 0)' laws
 grep -Fq 'math_Z_lt_toNat(@N m, @Z n) proves ((((m < @N((n < 0) ? @Z(0) : n))' laws
 grep -Fq 'math_Bool_xorb_comm(bool b, bool x1) proves (((b != x1) == (x1 != b)))' laws

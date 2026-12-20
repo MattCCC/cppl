@@ -87,6 +87,10 @@ law math_Z_add_le_mono(@Z n, @Z m, @Z p, @Z q)
 law math_Z_add_le_mono_r(@Z n, @Z m, @Z p)
     proves ((((n <= m) -> ((n + p) <= (m + p))) && (((n + p) <= (m + p)) -> (n <= m))));
 
+law math_Z_add_le_of_le_neg_add(@Z a, @Z b, @Z c)
+    expects ((b <= ((0 - a) + c)))
+    proves (((a + b) <= c));
+
 law math_Z_add_le_zero_iff_le_neg(@Z a, @Z b)
     proves (((((a + b) <= 0) -> (a <= (0 - b))) && ((a <= (0 - b)) -> ((a + b) <= 0))));
 
@@ -192,8 +196,15 @@ law math_Z_le_0_mul(@Z n, @Z m)
     expects ((0 <= (n * m)))
     proves ((((0 <= n) && (0 <= m)) || ((n <= 0) && (m <= 0))));
 
+law math_Z_le_0_sub(@Z n, @Z m)
+    proves ((((0 <= (m - n)) -> (n <= m)) && ((n <= m) -> (0 <= (m - n)))));
+
 law math_Z_le_add_le_sub_r(@Z n, @Z m, @Z p)
     proves (((((n + p) <= m) -> (n <= (m - p))) && ((n <= (m - p)) -> ((n + p) <= m))));
+
+law math_Z_le_add_of_neg_le_sub_left(@Z a, @Z b, @Z c)
+    expects (((0 - a) <= (b - c)))
+    proves ((c <= (a + b)));
 
 law math_Z_le_antisymm(@Z n, @Z m)
     expects ((n <= m) && (m <= n))
@@ -233,8 +244,14 @@ law math_Z_le_pred_lt(@Z n, @Z m)
     expects ((n <= (m - 1)))
     proves ((n <= m));
 
+law math_Z_le_sub_0(@Z n, @Z m)
+    proves (((((n - m) <= 0) -> (n <= m)) && ((n <= m) -> ((n - m) <= 0))));
+
 law math_Z_le_sub_le_add(@Z n, @Z m, @Z p, @Z q)
     proves (((((n - m) <= (p - q)) -> ((n + q) <= (m + p))) && (((n + q) <= (m + p)) -> ((n - m) <= (p - q)))));
+
+law math_Z_le_sub_le_add_l(@Z n, @Z m, @Z p)
+    proves (((((n - m) <= p) -> (n <= (m + p))) && ((n <= (m + p)) -> ((n - m) <= p))));
 
 law math_Z_le_sub_nonneg(@Z n, @Z m)
     proves ((((0 <= m) -> ((n - m) <= n)) && (((n - m) <= n) -> (0 <= m))));
@@ -249,6 +266,9 @@ law math_Z_le_trans(@Z n, @Z m, @Z p)
     expects ((n <= m) && (m <= p))
     proves ((n <= p));
 
+law math_Z_lt_0_sub(@Z n, @Z m)
+    proves ((((0 < (m - n)) -> (n < m)) && ((n < m) -> (0 < (m - n)))));
+
 law math_Z_lt_1_l(@Z n, @Z m)
     expects ((0 < n) && (n < m))
     proves ((1 < m));
@@ -261,9 +281,16 @@ law math_Z_lt_1_mul_pos(@Z n, @Z m)
     expects ((1 < n) && (0 < m))
     proves ((1 < (n * m)));
 
+law math_Z_lt_add_lt_sub_l(@Z n, @Z m, @Z p)
+    proves (((((n + p) < m) -> (p < (m - n))) && ((p < (m - n)) -> ((n + p) < m))));
+
 law math_Z_lt_add_of_le_of_pos(@Z a, @Z b, @Z c)
     expects ((b <= c) && (0 < a))
     proves ((b < (c + a)));
+
+law math_Z_lt_add_of_neg_lt_sub_left(@Z a, @Z b, @Z c)
+    expects (((0 - a) < (b - c)))
+    proves ((c < (a + b)));
 
 law math_Z_lt_add_pos_r(@Z n, @Z m)
     expects ((0 < n))
@@ -317,6 +344,9 @@ law math_Z_lt_mul_r(@Z n, @Z m, @Z p)
 law math_Z_lt_neq(@Z n, @Z m)
     expects ((n < m))
     proves ((!(n == m)));
+
+law math_Z_lt_sub_0(@Z n, @Z m)
+    proves (((((n - m) < 0) -> (n < m)) && ((n < m) -> ((n - m) < 0))));
 
 law math_Z_lt_sub_lt_add(@Z n, @Z m, @Z p, @Z q)
     proves (((((n - m) < (p - q)) -> ((n + q) < (m + p))) && (((n + q) < (m + p)) -> ((n - m) < (p - q)))));
@@ -474,6 +504,9 @@ law math_Z_neg_mul_eq_mul_neg(@Z a, @Z b)
 law math_Z_neg_one_mul(@Z a)
     proves ((((0 - @Z(1)) * a) == (0 - a)));
 
+law math_Z_neg_sub(@Z a, @Z b)
+    proves (((0 - (a - b)) == (b - a)));
+
 law math_Z_negb_even(@Z n)
     proves (((!((n % 2) == 0)) == ((n % 2) != 0)));
 
@@ -602,6 +635,10 @@ law math_Z_sub_le_mono_l(@Z n, @Z m, @Z p)
 law math_Z_sub_le_mono_r(@Z n, @Z m, @Z p)
     proves ((((n <= m) -> ((n - p) <= (m - p))) && (((n - p) <= (m - p)) -> (n <= m))));
 
+law math_Z_sub_le_of_sub_le(@Z a, @Z b, @Z c)
+    expects (((a - b) <= c))
+    proves (((a - c) <= b));
+
 law math_Z_sub_lt_cases(@Z n, @Z m, @Z p, @Z q)
     expects (((n - m) < (p - q)))
     proves (((n < m) || (q < p)));
@@ -620,12 +657,19 @@ law math_Z_sub_lt_mono_l(@Z n, @Z m, @Z p)
 law math_Z_sub_lt_mono_r(@Z n, @Z m, @Z p)
     proves ((((n < m) -> ((n - p) < (m - p))) && (((n - p) < (m - p)) -> (n < m))));
 
+law math_Z_sub_lt_of_sub_lt(@Z a, @Z b, @Z c)
+    expects (((a - b) < c))
+    proves (((a - c) < b));
+
 law math_Z_sub_lt_self(@Z a, @Z b)
     expects ((0 < b))
     proves (((a - b) < a));
 
 law math_Z_sub_move_0_r(@Z n, @Z m)
     proves (((((n - m) == 0) -> (n == m)) && ((n == m) -> ((n - m) == 0))));
+
+law math_Z_sub_move_l(@Z n, @Z m, @Z p)
+    proves (((((n - m) == p) -> ((0 - m) == (p - n))) && (((0 - m) == (p - n)) -> ((n - m) == p))));
 
 law math_Z_sub_move_r(@Z n, @Z m, @Z p)
     proves (((((n - m) == p) -> (n == (p + m))) && ((n == (p + m)) -> ((n - m) == p))));
@@ -641,6 +685,9 @@ law math_Z_sub_nonneg_cases(@Z n, @Z m)
 law math_Z_sub_nonpos_cases(@Z n, @Z m)
     expects (((n - m) <= 0))
     proves (((n <= 0) || (0 <= m)));
+
+law math_Z_sub_opp_l(@Z n, @Z m)
+    proves ((((0 - n) - m) == ((0 - m) - n)));
 
 law math_Z_sub_opp_r(@Z n, @Z m)
     proves (((n - (0 - m)) == (n + m)));
@@ -663,6 +710,12 @@ law math_Z_sub_sub_distr(@Z n, @Z m, @Z p)
 
 law math_Z_sub_sub_self(@Z a, @Z b)
     proves (((a - (a - b)) == b));
+
+law math_Z_sub_succ_l(@Z n, @Z m)
+    proves ((((n + 1) - m) == ((n - m) + 1)));
+
+law math_Z_sub_succ_r(@Z n, @Z m)
+    proves (((n - (m + 1)) == ((n - m) - 1)));
 
 law math_Z_succ_le_mono(@Z n, @Z m)
     proves ((((n <= m) -> ((n + 1) <= (m + 1))) && (((n + 1) <= (m + 1)) -> (n <= m))));

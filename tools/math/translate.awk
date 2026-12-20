@@ -29,6 +29,16 @@ function term(depth,    f,l,r,a,z) {
         if (length(l)+length(r)>256) return fail("size")
         return "((" l " < " r ") ? (" r " - " l ") : (" l " - " r "))"
     }
+    if (f=="dvd") {
+        l=term(depth+1); r=term(depth+1)
+        if (length(l)+length(r)>360 || l=="0") return fail("divisor")
+        return "((" l " == 0) ? (" r " == 0) : ((" r " % " l ") == 0))"
+    }
+    if (f=="power") {
+        l=term(depth+1); r=term(depth+1)
+        if (r!="2" || length(l)>360) return fail("exponent")
+        return "(" l " * " l ")"
+    }
     if (boolean && f=="cond") {
         a=term(depth+1); l=term(depth+1); r=term(depth+1)
         return "(" a " ? " l " : " r ")"
@@ -138,7 +148,7 @@ function translate(    group,v,args,hyp,goal,ty) {
 {
     id=$1
     sub(/:$/,"",id)
-    if (id !~ /^(Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
+    if (id !~ /^(GenericNat|GenericInt|Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
         print id, "signature" > rejected
         next
     }

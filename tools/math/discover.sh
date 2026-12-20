@@ -24,6 +24,15 @@ awk -F '\t' '
         else if (index($3,"mathcomp.")==1) source="mathcomp"
         else source="stdlib"
         if (indexed[$2,$3]++) exit 4
+        if (FILENAME==ARGV[5]) {
+            # Derived applications do not increase the upstream inventory.
+            origin=$3
+            if ($2!="lean" || !sub(/^Generic(Int|Nat)\./,"",origin) ||
+                origin!=$7 || modules[origin]!=$4) exit 5
+            print $0 > "lean.ir"
+            next
+        }
+        if ($2=="lean" && index($3,".")==0) modules[$3]=$4
         declarations++
         if (source=="lean" && index($4,"Mathlib.")==1) mathlib++
         if ($6!="-") types+=split($6,refs,",")
@@ -37,7 +46,7 @@ awk -F '\t' '
         print "mathlib",mathlib > "counts"
         print "type_references",types > "counts"
         print "body_references",bodies > "counts"
-    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir"
+    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir"
 sort matched | cmp - "$here/library.ir"
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
 for source in stdlib mathcomp lean; do
