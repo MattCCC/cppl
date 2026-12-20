@@ -1,0 +1,7 @@
+From CppL Require NativeKernelImagePositions.
+Print Assumptions NativeKernelImagePositions.identified_position.
+Print Assumptions NativeKernelImagePositions.selected_position.
+Print Assumptions NativeKernelImagePositions.image_position.
+Print Assumptions NativeKernelImagePositions.image_position_count.
+Print Assumptions NativeKernelImagePositions.address_rejects_retired.
+Print Assumptions NativeKernelImagePositions.expired_position_rejected.

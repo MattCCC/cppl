@@ -1,0 +1,11 @@
+From CppL Require NativeKernelGrantOrdinal.
+Print Assumptions NativeKernelGrantOrdinal.count_projection.
+Print Assumptions NativeKernelGrantOrdinal.number_clock.
+Print Assumptions NativeKernelGrantOrdinal.address_count.
+Print Assumptions NativeKernelGrantOrdinal.count_extend.
+Print Assumptions NativeKernelGrantOrdinal.ordinal_cut.
+Print Assumptions NativeKernelGrantOrdinal.origin_cut.
+Print Assumptions NativeKernelGrantOrdinal.origin_parts.
+Print Assumptions NativeKernelGrantOrdinal.origin_range.
+Print Assumptions NativeKernelGrantOrdinal.origin_stable.
+Print Assumptions NativeKernelGrantOrdinal.origin_fresh.

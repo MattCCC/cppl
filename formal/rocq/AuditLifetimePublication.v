@@ -1,0 +1,4 @@
+From CppL Require NativeKernelLifetimePublication.
+Print Assumptions NativeKernelLifetimePublication.trace_intact_from_capture.
+Print Assumptions NativeKernelLifetimePublication.all_traces_intact.
+Print Assumptions NativeKernelLifetimePublication.lifetime_publications.

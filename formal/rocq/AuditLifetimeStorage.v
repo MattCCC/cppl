@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLifetimeStorage.
+Print Assumptions NativeKernelLifetimeStorage.lifetime_fresh.
+Print Assumptions NativeKernelLifetimeStorage.selection_distinct.
+Print Assumptions NativeKernelLifetimeStorage.lifetime_selection.
+Print Assumptions NativeKernelLifetimeStorage.lifetime_storage_witness.
+Print Assumptions NativeKernelLifetimeStorage.lifetime_storage_exact.
+Print Assumptions NativeKernelLifetimeStorage.repeated_owner_rejected.
+Print Assumptions NativeKernelLifetimeStorage.returned_owner_rejected.

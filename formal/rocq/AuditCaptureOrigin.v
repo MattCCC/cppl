@@ -1,0 +1,6 @@
+From CppL Require NativeKernelCaptureOrigin.
+Print Assumptions NativeKernelCaptureOrigin.unique_capture_source.
+Print Assumptions NativeKernelCaptureOrigin.raw_exit_checked.
+Print Assumptions NativeKernelCaptureOrigin.capture_origin.
+Print Assumptions NativeKernelCaptureOrigin.capture_positions_unique.
+Print Assumptions NativeKernelCaptureOrigin.numberable_in_history.

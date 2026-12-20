@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAuditPositions.
+Print Assumptions NativeKernelAuditPositions.audited_position.
+Print Assumptions NativeKernelAuditPositions.audited_origin.
+Print Assumptions NativeKernelAuditPositions.audited_live_source.
+Print Assumptions NativeKernelAuditPositions.audit_owner_domain.
+Print Assumptions NativeKernelAuditPositions.image_positions_exist.
+Print Assumptions NativeKernelAuditPositions.audited_origin_value.

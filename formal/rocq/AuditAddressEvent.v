@@ -1,0 +1,9 @@
+From CppL Require NativeKernelAddressEvent.
+Print Assumptions NativeKernelAddressEvent.address_step_parts.
+Print Assumptions NativeKernelAddressEvent.identified_event.
+Print Assumptions NativeKernelAddressEvent.restore_identifier.
+Print Assumptions NativeKernelAddressEvent.address_step_iff.
+Print Assumptions NativeKernelAddressEvent.address_step_ok.
+Print Assumptions NativeKernelAddressEvent.address_ambiguous.
+Print Assumptions NativeKernelAddressEvent.address_absent.
+Print Assumptions NativeKernelAddressEvent.release_current.

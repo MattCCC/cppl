@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLifetimeEquivalence.
+Print Assumptions NativeKernelLifetimeEquivalence.original_calls.
+Print Assumptions NativeKernelLifetimeEquivalence.unique_originals.
+Print Assumptions NativeKernelLifetimeEquivalence.unique_numbering.
+Print Assumptions NativeKernelLifetimeEquivalence.matching_histories.
+Print Assumptions NativeKernelLifetimeEquivalence.public_history_complete.

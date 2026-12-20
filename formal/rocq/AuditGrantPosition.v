@@ -1,0 +1,9 @@
+From CppL Require NativeKernelGrantPosition.
+Print Assumptions NativeKernelGrantPosition.origin_reserve.
+Print Assumptions NativeKernelGrantPosition.origin_release.
+Print Assumptions NativeKernelGrantPosition.position_origin.
+Print Assumptions NativeKernelGrantPosition.position_range.
+Print Assumptions NativeKernelGrantPosition.position_missing.
+Print Assumptions NativeKernelGrantPosition.origin_unique.
+Print Assumptions NativeKernelGrantPosition.position_stable.
+Print Assumptions NativeKernelGrantPosition.position_cut.

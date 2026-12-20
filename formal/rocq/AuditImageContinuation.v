@@ -1,0 +1,7 @@
+From CppL Require NativeKernelImageContinuation.
+Print Assumptions NativeKernelImageContinuation.owner_update.
+Print Assumptions NativeKernelImageContinuation.address_extend.
+Print Assumptions NativeKernelImageContinuation.image_identified.
+Print Assumptions NativeKernelImageContinuation.address_image_after.
+Print Assumptions NativeKernelImageContinuation.address_image_stable.
+Print Assumptions NativeKernelImageContinuation.selected_release_fatal.

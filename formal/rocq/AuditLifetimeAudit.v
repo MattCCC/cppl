@@ -1,0 +1,9 @@
+From CppL Require NativeKernelLifetimeAudit.
+Print Assumptions NativeKernelLifetimeAudit.lifetimes_exact.
+Print Assumptions NativeKernelLifetimeAudit.lifetime_audit.
+Print Assumptions NativeKernelLifetimeAudit.lifetimes_preserve.
+Print Assumptions NativeKernelLifetimeAudit.lifetimes_clock.
+Print Assumptions NativeKernelLifetimeAudit.lifetimes_cons.
+Print Assumptions NativeKernelLifetimeAudit.lifetimes_concat.
+Print Assumptions NativeKernelLifetimeAudit.lifetime_extension.
+Print Assumptions NativeKernelLifetimeAudit.invalid_lifetime_prefix.

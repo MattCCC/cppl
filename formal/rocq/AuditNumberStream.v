@@ -1,0 +1,8 @@
+From CppL Require NativeKernelNumberStream.
+Print Assumptions NativeKernelNumberStream.number_append.
+Print Assumptions NativeKernelNumberStream.number_split.
+Print Assumptions NativeKernelNumberStream.number_update.
+Print Assumptions NativeKernelNumberStream.failed_prefix.
+Print Assumptions NativeKernelNumberStream.failed_tail.
+Print Assumptions NativeKernelNumberStream.numbered_firstn.
+Print Assumptions NativeKernelNumberStream.number_failure.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLifetimeCapture.
+Print Assumptions NativeKernelLifetimeCapture.capture_parts.
+Print Assumptions NativeKernelLifetimeCapture.numbered_result.
+Print Assumptions NativeKernelLifetimeCapture.numbered_begin.
+Print Assumptions NativeKernelLifetimeCapture.numbered_end.
+Print Assumptions NativeKernelLifetimeCapture.numbered_ready.
+Print Assumptions NativeKernelLifetimeCapture.trace_numberable.

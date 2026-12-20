@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTaggedTrace.
+Print Assumptions NativeKernelTaggedTrace.translate_cons.
+Print Assumptions NativeKernelTaggedTrace.attach_cons.
+Print Assumptions NativeKernelTaggedTrace.origins_inverse.
+Print Assumptions NativeKernelTaggedTrace.erase_translated.
+Print Assumptions NativeKernelTaggedTrace.translated_size.
+Print Assumptions NativeKernelTaggedTrace.translated_injective.
+Print Assumptions NativeKernelTaggedTrace.translate_append.
+Print Assumptions NativeKernelTaggedTrace.translate_split.

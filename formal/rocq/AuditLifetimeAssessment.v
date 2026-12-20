@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLifetimeAssessment.
+Print Assumptions NativeKernelLifetimeAssessment.lifetime_pair_exact.
+Print Assumptions NativeKernelLifetimeAssessment.lift_observation.
+Print Assumptions NativeKernelLifetimeAssessment.assessment_labels.
+Print Assumptions NativeKernelLifetimeAssessment.assessment_invalid.
+Print Assumptions NativeKernelLifetimeAssessment.assessment_unreadable.
+Print Assumptions NativeKernelLifetimeAssessment.assessment_covered.

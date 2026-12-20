@@ -479,7 +479,12 @@ The registry reached 12,430 names.
 The next 262 results cover an exact peak and a minimum pool of
 node addresses across mixed subtraction replays. The allocation log
 preserves the lifetime numbers and caller tables at each cut.
-The registry reached 12,692 names. The host must still supply a complete log and the correspondence with recorded inputs.
+The registry reached 12,692 names.
+Another 308 results identify each release by the position of its grant,
+characterize live owners and residual allocations, and preserve those
+origins across packed replays. The registry reached 13,000 names.
+The host must still supply a complete log, faithful pointer origins
+and the correspondence with recorded inputs.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

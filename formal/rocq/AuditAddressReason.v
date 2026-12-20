@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAddressReason.
+Print Assumptions NativeKernelAddressReason.address_request.
+Print Assumptions NativeKernelAddressReason.address_drop_success.
+Print Assumptions NativeKernelAddressReason.address_problem_exact.
+Print Assumptions NativeKernelAddressReason.address_failure_exact.
+Print Assumptions NativeKernelAddressReason.placement_fault.
+Print Assumptions NativeKernelAddressReason.no_block_fault.
+Print Assumptions NativeKernelAddressReason.shared_base_fault.

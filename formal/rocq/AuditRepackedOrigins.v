@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRepackedOrigins.
+Print Assumptions NativeKernelRepackedOrigins.extensions_same_origins.
+Print Assumptions NativeKernelRepackedOrigins.closed_origins.
+Print Assumptions NativeKernelRepackedOrigins.replay_same_origins.
+Print Assumptions NativeKernelRepackedOrigins.replay_source_indices.

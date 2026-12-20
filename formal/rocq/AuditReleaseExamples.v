@@ -1,0 +1,9 @@
+From CppL Require NativeKernelReleaseExamples.
+Print Assumptions NativeKernelReleaseExamples.zero_free_first.
+Print Assumptions NativeKernelReleaseExamples.zero_free_second.
+Print Assumptions NativeKernelReleaseExamples.identical_addresses_different_lifetimes.
+Print Assumptions NativeKernelReleaseExamples.zero_needs_origin.
+Print Assumptions NativeKernelReleaseExamples.byte_reuse.
+Print Assumptions NativeKernelReleaseExamples.byte_stale.
+Print Assumptions NativeKernelReleaseExamples.byte_wrong_address.
+Print Assumptions NativeKernelReleaseExamples.byte_wrong_event.

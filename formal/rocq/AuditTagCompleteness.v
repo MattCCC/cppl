@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTagCompleteness.
+Print Assumptions NativeKernelTagCompleteness.drop_past.
+Print Assumptions NativeKernelTagCompleteness.can_annotate.
+Print Assumptions NativeKernelTagCompleteness.advance_count.
+Print Assumptions NativeKernelTagCompleteness.attach_checked.
+Print Assumptions NativeKernelTagCompleteness.reconstruct_origins.
+Print Assumptions NativeKernelTagCompleteness.audit_has_origins.
+Print Assumptions NativeKernelTagCompleteness.addressed_tags.
+Print Assumptions NativeKernelTagCompleteness.positive_tags.
