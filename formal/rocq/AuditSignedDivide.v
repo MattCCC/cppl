@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSignedDivide.
+Print Assumptions NativeKernelSignedDivide.remainder_bounded.
+Print Assumptions NativeKernelSignedDivide.quotient_bounded.
+Print Assumptions NativeKernelSignedDivide.quotient_fits.
+Print Assumptions NativeKernelSignedDivide.divide_refusal.
+Print Assumptions NativeKernelSignedDivide.divide_result.
+Print Assumptions NativeKernelSignedDivide.remainder_after_division.
