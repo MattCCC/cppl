@@ -28,11 +28,19 @@ struct Example {
     Law law;
     std::vector<Bound> slots;
     Strings guards;
+    Set dependencies;
     explicit Example(Law l) : law(std::move(l)) {
         for (const auto& b : law.binders) {
             string model;
             auto domain = Collections(law, slots)
-                              .domain(b, [&](size_t i) { return math::bare(law.raw(i)).substr(2); }, guards, model);
+                              .domain(
+                                  b,
+                                  [this](size_t i) {
+                                      const auto symbol = math::bare(law.raw(i)).substr(2);
+                                      dependencies.insert(symbol);
+                                      return symbol;
+                                  },
+                                  guards, model);
             if (model == "comm-monoid")
                 check(domain.starts_with("@Instance<CommMonoid<"), "missing dictionary");
             if (model == "add-comm-monoid")
@@ -73,6 +81,18 @@ struct Example {
 // SCHEMA-028,042,052. Only the exact decision on the tested arguments
 // can be used as the condition of an ite.
 void decisions(const std::map<string, Example>& examples) {
+    const auto& add = examples.at("Multiset.count_add");
+    check(add.dependencies.empty() && add.guards.size() == 1 && add.slots.at(3).model == "multiplicities" &&
+              add.slots.at(4).model == "multiplicities",
+          "missing reflected map keys");
+    check(examples.at("Multiset.add_comm").dependencies.contains("Multiset"), "invented decidable map keys");
+    auto mutated = add.law;
+    mutated.nodes.at(mutated[mutated.binders.at(1).domain][0]).token = "c:DecidableEq@[0]";
+    const Example mismatch(std::move(mutated));
+    check(mismatch.guards.empty() && mismatch.dependencies.contains("Multiset"), "changed map key universe");
+    auto noInstance = add.law;
+    noInstance.binders.at(1).role = "parameter";
+    check(Example(std::move(noInstance)).dependencies.contains("Multiset"), "arbitrary function allows map lookup");
     for (const string id : {"Multiset.count_singleton", "Multiset.count_replicate", "Multiset.count_cons"}) {
         auto e = examples.at(id);
         check(e.guards == Strings{"forall (x0 left1, x0 right1){(holds(x1(left1, right1)) <==> (left1 == right1))}"},

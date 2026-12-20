@@ -60,3 +60,9 @@ CPPLCollections.eqBitsValid	propext
 CPPLCollections.eqBitsBack	Quot.sound,propext
 CPPLCollections.eqDecisionsBack	Quot.sound,propext
 CPPLCollections.decisionChoice	propext
+CPPLCollections.reaches	Quot.sound,propext
+CPPLCollections.reachesOne	Quot.sound,propext
+CPPLCollections.reachesZero	Quot.sound,propext
+CPPLCollections.thresholdOrder	Quot.sound,propext
+CPPLCollections.thresholdEquality	Quot.sound,propext
+CPPLCollections.thresholdDecision	Quot.sound,propext

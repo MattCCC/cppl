@@ -143,9 +143,9 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
         return {};
     }
     if (op == "c:Multiset" && b.role == "parameter" && law.raw(n[0]) == a.at("Multiset")) {
-        // SCHEMA-031 only permits unrestricted scalar keys. A rigid type
-        // variable is an open model obligation, not a scalar substitution.
-        if (law[n[1]].kind == "ref")
+        // SCHEMA-028,031. The contract is emitted with the earlier binder.
+        // An unsupported use of the raw map still records its dependency.
+        if (law[n[1]].kind == "ref" && !hasEquality(a))
             dependency(n[0]);
         model = "multiplicities";
         return "@Map<" + a.type + ",@N>";
@@ -231,6 +231,19 @@ string Collections::projection(const Node& n) const {
         app(n[4], "c:instHPow@[" + a.level + "%2C%200]", 3) && d[1] == n[1] && d[2] == n[2])
         return field(d[3], a, "npow");
     return {};
+}
+
+// This only checks availability of reflection for membership of a
+// finite count map. Applications must still use their own dictionary.
+bool Collections::hasEquality(const Carrier& a) const {
+    for (size_t p = 0; p < scope.size(); ++p) {
+        const auto& b = scope[p];
+        if (b.model != "decidable-equality" || b.role != "instance" || !b.domain)
+            continue;
+        if (app(*b.domain, "c:DecidableEq@[" + a.up() + "]", 1) && carrier(law[*b.domain][1], p) == a)
+            return true;
+    }
+    return false;
 }
 
 // No dictionary is selected by type. Even decidable equality must be
