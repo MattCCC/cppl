@@ -184,7 +184,7 @@ Ptr Elaborator::intrinsic(const Node& node, const Scope& scope) {
     if (op == "heq") {
         check(ty.dynamic(), node, "heterogeneous equality requires identical carriers");
         const auto right = require_type(evaluate(args[1], scope), ty, node);
-        return term({Kind::Proposition}, "(" + first->text + " == " + right->text + ")");
+        return value_equality(*first, *right, node, false);
     }
     if (op == "up" || op == "down") {
         const unsigned from = level_literal(args[1]), to = level_literal(args[2]);

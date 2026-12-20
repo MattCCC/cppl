@@ -41,6 +41,22 @@ CPPL_TEST(domain_tokens_in_code_and_replacement_lists) {
     CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
 }
 
+// SPEC: SCHEMA-001, CXXTYPE-008
+CPPL_TEST(mathematical_markers_are_whole_preprocessing_words) {
+    const std::string text = "@def id(@Type T,T x):T=x; @inductive C { A; } @structure S(@Type T) { @Fn<T,T> f; } "
+                             "@quotient Q @lift f @Instance @defn @ type @ Type /* @Type */ \"@Fn\"";
+    const std::vector<std::size_t> offsets{text.find("@def"),
+                                           text.find("@Type"),
+                                           text.find("@inductive"),
+                                           text.find("@structure"),
+                                           text.find("@Type", text.find("@structure")),
+                                           text.find("@Fn"),
+                                           text.find("@quotient"),
+                                           text.find("@lift"),
+                                           text.find("@Instance")};
+    CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
+}
+
 // SPEC: CXXTYPE-008
 CPPL_TEST(domain_offsets_preserve_physical_positions_across_splices) {
     const std::string text = "// @N\r@\\  \t\r\nZ a;\r@Ma\\ \np<K,V> b;\n"

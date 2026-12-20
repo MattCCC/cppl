@@ -23,7 +23,7 @@ target_link_libraries(cppl-math-import PRIVATE ZLIB::ZLIB Threads::Threads)
 set(driver "${root}/compiler/driver/src")
 add_executable(cppl-math-lower
     ../ports/lower.cpp
-    "${driver}/math_parser.cpp" "${driver}/math_elaboration.cpp" "${driver}/math_expressions.cpp"
+    "${driver}/math_parser.cpp" "${driver}/math_elaboration.cpp" "${driver}/math_expressions.cpp" "${driver}/math_general.cpp"
     "${driver}/math_inductive.cpp" "${driver}/math_dependent.cpp" "${driver}/math_quotient.cpp")
 target_compile_features(cppl-math-lower PRIVATE cxx_std_20)
 target_compile_options(cppl-math-lower PRIVATE -Wall -Wextra -Wpedantic)

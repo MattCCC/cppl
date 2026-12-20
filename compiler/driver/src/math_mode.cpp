@@ -6,10 +6,12 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "math_elaboration.hpp"
 #include "math_schema.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -20,23 +22,116 @@
 
 namespace cppl::driver::math {
 namespace {
-bool mathematical_parameters(const frontend::TokenStream& stream, source::ByteSpan params) {
+struct Source {
+    source::ByteSpan span;
+    source::SourceLocation location;
+    const frontend::ProofDeclaration* proof{};
+};
+
+struct Auxiliary {
+    Source source;
+    Node node;
+};
+
+// Only stand-alone declarations at file scope enter this pass. Grouping
+// keeps a nested match body inside its definition. parse() independently
+// checks all tokens, including the end of the proposed replacement.
+std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::SourceLocation& location) {
+    std::vector<Auxiliary> found;
     const auto& tokens = stream.tokens();
+    std::size_t depth = 0;
+    for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
+        const auto& token = tokens[i];
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{"))
+            ++depth;
+        if (depth && (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")))
+            --depth;
+        if (depth || !token.is_punctuator("@") || token.span.end() != tokens[i + 1].span.offset ||
+            !frontend::mathematical_declaration(tokens[i + 1].text))
+            continue;
+        location = stream.location_of(token);
+        if (i && !tokens[i - 1].is_punctuator(";") && !tokens[i - 1].is_punctuator("}"))
+            throw Error(1, "expected a stand-alone mathematical declaration");
+        const bool block = tokens[i + 1].text == "inductive" || tokens[i + 1].text == "structure";
+        std::size_t braces = 0;
+        std::size_t end = i + 2;
+        for (; end < tokens.size(); ++end) {
+            if (tokens[end].is_punctuator("{"))
+                ++braces;
+            if (tokens[end].is_punctuator("}")) {
+                if (!braces)
+                    throw Error(1, "unexpected closing brace in mathematical declaration");
+                if (--braces == 0 && block)
+                    break;
+            }
+            if (!block && !braces && tokens[end].is_punctuator(";"))
+                break;
+        }
+        if (end == tokens.size())
+            throw Error(1, "unterminated mathematical declaration");
+        const source::ByteSpan span{token.span.offset, tokens[end].span.end() - token.span.offset};
+        const auto written = stream.spelling(span);
+        if (written.contains('#'))
+            throw Error(1, "directive inside a mathematical declaration");
+        auto unit = parse(written);
+        if (unit.parts.size() != 1 || unit[0].form == Form::Schema || unit[0].form == Form::Instantiate)
+            throw Error(1, "expected a single mathematical declaration");
+        found.push_back({{span, location}, std::move(unit.parts.front())});
+        i = end;
+    }
+    return found;
+}
+
+bool mathematical(const frontend::TokenStream& stream, const frontend::LawDeclaration& decl,
+                  const std::set<std::string, std::less<>>& names) {
+    const auto& tokens = stream.tokens();
+    const auto params = decl.parameters;
     auto it = std::lower_bound(tokens.begin(), tokens.end(), params.offset,
                                [](const frontend::Token& t, std::size_t offset) { return t.span.offset < offset; });
-    for (; it != tokens.end() && it->span.offset < params.end(); ++it) {
-        if (!it->is_punctuator("@") || it + 1 == tokens.end())
+    bool domain = false, collection = false;
+    std::set<std::string_view> collection_parameters;
+    for (; it != tokens.end() && it->span.offset < decl.range.span.end(); ++it) {
+        if (it + 1 == tokens.end())
+            break;
+        const auto& next = *(it + 1);
+        if (it->span.offset < params.end()) {
+            if (next.is(frontend::TokenKind::Identifier) && names.contains(it->text))
+                return true;
+            if (collection && it->is(frontend::TokenKind::Identifier) && it != tokens.begin() &&
+                ((it - 1)->is_punctuator(">") || (it - 1)->is_punctuator(">>"))) {
+                collection_parameters.insert(it->text);
+                collection = false;
+            }
+            if (it->is_punctuator("@") && it->span.end() == next.span.offset && next.span.end() <= params.end()) {
+                if (frontend::mathematical_binder(next.text))
+                    return true;
+                domain |= frontend::domain_name(next.text);
+                collection |= next.text == "Seq" || next.text == "Set" || next.text == "Map";
+            }
             continue;
-        const auto& name = *(it + 1);
-        if (it->span.end() != name.span.offset || name.span.end() > params.end())
+        }
+        if ((domain || next.is_punctuator("(")) && names.contains(it->text))
+            return true;
+        if (!domain)
             continue;
-        if (name.text == "Type" || name.text == "Fn" || name.text == "Level" || name.text == "Prop" ||
-            name.text == "Family" || name.text == "Instance" || name.text == "Sized" || name.text == "Fin" ||
-            name.text == "Subtype" || name.text == "Sigma" || name.text == "Pi")
+        // A comparison of actual collection binders needs the formal
+        // extensional relation. Scalar observations keep ordinary typing.
+        if (collection_parameters.contains(it->text) && (next.is_punctuator("==") || next.is_punctuator("!=")))
+            return true;
+        // A named premise starts after '(' or ','. Do not intercept the
+        // colon of a conditional or ordinary two-argument at and contains.
+        if (it->is(frontend::TokenKind::Identifier) && next.is_punctuator(":") && it != tokens.begin() &&
+            ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(",")))
+            return true;
+        if (next.is_punctuator("(") &&
+            (it->text == "match" || it->text == "toInt" || it->text == "holds" || it->text == "decide" ||
+             it->text == "heq" || it->text == "branch" || it->text == "transport" ||
+             (it->text != "contains" && detail::model_operation(std::string(it->text)))))
             return true;
     }
     return false;
 }
+
 // SCHEMA-067. Infer a uniform substitution for each rigid sort in an
 // earlier telescope. Equality of integer representations cannot justify
 // assigning two different types to one sort. The ordinary proof pipeline
@@ -79,100 +174,152 @@ struct Signature {
         return substitution.size() == sorts.size();
     }
 };
+void application(const frontend::TokenStream& stream, Source& source, const Node& node, std::string& law,
+                 std::map<std::string, Signature>& signatures) {
+    auto& span = source.span;
+    Signature signature(node);
+    if (source.proof) {
+        const auto& steps = source.proof->statements;
+        if (steps.size() != 1 || steps.front().kind != frontend::ProofStatementKind::Exact ||
+            !steps.front().evidence_scope.empty())
+            throw Error(1, "expected exact with an earlier parametric Law");
+        const auto& step = steps.front();
+        const auto prior = signatures.find(step.reference);
+        std::vector<std::size_t> positions;
+        if (step.arguments.empty()) {
+            for (std::size_t slot = 0; slot < signature.values.size(); ++slot)
+                positions.push_back(slot);
+        } else {
+            for (const auto& argument : step.arguments) {
+                const auto found = signature.slots.find(std::string(stream.spelling(argument.span)));
+                if (found == signature.slots.end())
+                    throw Error(1, "expected a bound parametric argument");
+                positions.push_back(found->second);
+            }
+        }
+        if (prior == signatures.end() || !prior->second.accepts(signature, positions))
+            throw Error(1, "incompatible parametric Law application");
+        law.back() = ' ';
+        if (!step.arguments.empty()) {
+            // Only these binders correspond one-to-one to ordinary
+            // parameters. A Sigma, for example, has two components.
+            for (const auto& value : signature.values)
+                if (!signature.sorts.contains(value.text) && value.text != "@Z" && value.text != "@N" &&
+                    value.text != "bool" && value.text != "@Fn")
+                    throw Error(1, "unsupported explicit argument carrier");
+            const auto proof = source.proof->body;
+            if (proof.offset != span.end() || proof.end() > stream.text().size())
+                throw Error(1, "parametric proof span mismatch");
+            span.length += proof.length;
+            const auto written = stream.spelling(span);
+            if (written.contains('#'))
+                throw Error(1, "directive inside a parametric proof");
+            law += "{ exact " + step.reference + "(";
+            for (std::size_t j = 0; j < positions.size(); ++j)
+                law += (j ? ", schemaV" : "schemaV") + std::to_string(positions[j]);
+            law += "); }";
+        }
+    }
+    if (!signatures.emplace(node.text, std::move(signature)).second)
+        throw Error(1, "ambiguous parametric Law name");
+}
 } // namespace
 
 std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
                                                  diagnostics::Engine& engine) {
-    constexpr std::size_t expansion_limit = 16 * 1024 * 1024;
-    std::string result;
-    std::size_t cursor = 0, expanded = 0;
-    std::map<std::size_t, const frontend::ProofDeclaration*> bodies;
-    for (const auto& proof : syntax.proofs)
-        if (proof.inline_law)
-            bodies.emplace(*proof.inline_law, &proof);
-    std::map<std::string, Signature> signatures;
-    for (std::size_t i = 0; i < syntax.laws.size(); ++i) {
-        const auto& decl = syntax.laws[i];
-        if (!mathematical_parameters(stream, decl.parameters))
-            continue;
-        try {
-            auto span = decl.range.span;
-            if (decl.trusted || decl.owner || span.offset < cursor || span.end() > stream.text().size())
+    source::SourceLocation location;
+    std::string subject;
+    try {
+        auto helpers = auxiliaries(stream, location);
+        std::set<std::string, std::less<>> names;
+        for (const auto& helper : helpers) {
+            names.insert(helper.node.text);
+            if (helper.node.form == Form::Inductive)
+                for (const auto& ctor : helper.node.parts)
+                    names.insert(ctor.text);
+        }
+        std::map<std::size_t, const frontend::ProofDeclaration*> bodies;
+        for (const auto& proof : syntax.proofs)
+            if (proof.inline_law)
+                bodies.emplace(*proof.inline_law, &proof);
+        Node unit{Form::List, "", 1};
+        std::vector<Source> sources;
+        auto helper = helpers.begin();
+        auto append_before = [&](std::size_t offset) {
+            while (helper != helpers.end() && helper->source.span.offset < offset) {
+                sources.push_back(helper->source);
+                unit.add(std::move(helper->node));
+                ++helper;
+            }
+        };
+        std::set<std::string> selected;
+        for (std::size_t i = 0; i < syntax.laws.size(); ++i) {
+            const auto& decl = syntax.laws[i];
+            const auto span = decl.range.span;
+            append_before(span.offset);
+            const auto body = bodies.find(i);
+            const auto* proof = body == bodies.end() ? nullptr : body->second;
+            const bool uses_general =
+                proof && proof->statements.size() == 1 && selected.contains(proof->statements.front().reference);
+            if (!uses_general && !mathematical(stream, decl, names))
+                continue;
+            location = decl.keyword_location;
+            subject = decl.name;
+            if (decl.trusted || decl.owner || span.end() > stream.text().size())
                 throw Error(1, "expected a non-trusted namespace-scope parametric Law");
-            auto written = stream.spelling(span);
-            // Do not swallow line markers, pragmas, or parts of other declarations.
+            const auto written = stream.spelling(span);
             if (written.contains('#'))
                 throw Error(1, "directive inside a parametric Law");
-            const auto body = bodies.find(i);
-            const auto unit = body == bodies.end() ? parse(written) : parse(std::string(written) + ";");
-            if (unit.parts.size() != 1 || unit[0].form != Form::Schema || unit[0].text != decl.name)
+            auto parsed = proof ? parse(std::string(written) + ";") : parse(written);
+            if (parsed.parts.size() != 1 || parsed[0].form != Form::Schema || parsed[0].text != decl.name)
                 throw Error(1, "expected exactly one matching parametric Law");
-            auto law = general_law(unit[0]);
-            Signature signature(unit[0]);
-            if (body != bodies.end()) {
-                const auto& steps = body->second->statements;
-                if (steps.size() != 1 || steps.front().kind != frontend::ProofStatementKind::Exact ||
-                    !steps.front().evidence_scope.empty())
-                    throw Error(1, "expected exact with an earlier parametric Law");
-                const auto& step = steps.front();
-                const auto prior = signatures.find(step.reference);
-                std::vector<std::size_t> positions;
-                if (step.arguments.empty()) {
-                    for (std::size_t slot = 0; slot < signature.values.size(); ++slot)
-                        positions.push_back(slot);
-                } else {
-                    for (const auto& argument : step.arguments) {
-                        const auto found = signature.slots.find(std::string(stream.spelling(argument.span)));
-                        if (found == signature.slots.end())
-                            throw Error(1, "expected a bound parametric argument");
-                        positions.push_back(found->second);
-                    }
-                }
-                if (prior == signatures.end() || !prior->second.accepts(signature, positions))
-                    throw Error(1, "incompatible parametric Law application");
-                law.back() = ' ';
-                if (!step.arguments.empty()) {
-                    // Only these binders correspond one-to-one to ordinary
-                    // parameters. A Sigma, for example, has two components.
-                    for (const auto& value : signature.values)
-                        if (!signature.sorts.contains(value.text) && value.text != "@Z" && value.text != "@N" &&
-                            value.text != "bool" && value.text != "@Fn")
-                            throw Error(1, "unsupported explicit argument carrier");
-                    const auto proof = body->second->body;
-                    if (proof.offset != span.end() || proof.end() > stream.text().size())
-                        throw Error(1, "parametric proof span mismatch");
-                    span.length += proof.length;
-                    written = stream.spelling(span);
-                    if (written.contains('#'))
-                        throw Error(1, "directive inside a parametric proof");
-                    law += "{ exact " + step.reference + "(";
-                    for (std::size_t j = 0; j < positions.size(); ++j)
-                        law += (j ? ", schemaV" : "schemaV") + std::to_string(positions[j]);
-                    law += "); }";
-                }
-            }
-            if (!signatures.emplace(decl.name, std::move(signature)).second)
-                throw Error(1, "ambiguous parametric Law name");
-            if (law.size() > expansion_limit - expanded)
-                throw Error(1, "parametric Law expansion limit");
-            expanded += law.size();
-            result.append(stream.text().substr(cursor, span.offset - cursor));
-            result += law;
-            result.append(static_cast<std::size_t>(std::ranges::count(written, '\n')), '\n');
-            cursor = span.end();
-        } catch (const Error& error) {
-            diagnostics::Diagnostic issue;
-            issue.severity = diagnostics::Severity::Error;
-            issue.category = diagnostics::Category::CpplSyntax;
-            issue.location = decl.keyword_location;
-            issue.message = "parametric Law '" + decl.name + "': " + error.what();
-            engine.report(std::move(issue));
-            return {};
+            sources.push_back({span, location, proof});
+            selected.insert(decl.name);
+            unit.add(std::move(parsed.parts.front()));
         }
-    }
-    if (cursor == 0)
+        append_before(stream.text().size());
+        if (sources.empty())
+            return {};
+        std::vector<std::string> fragments;
+        try {
+            detail::Elaborator{}.run(unit, &fragments);
+        } catch (const Error&) {
+            const auto index = fragments.empty() ? 0 : fragments.size() - 1;
+            location = sources.at(index).location;
+            subject = unit[index].text;
+            throw;
+        }
+        std::string result;
+        std::size_t cursor = 0;
+        std::map<std::string, Signature> signatures;
+        for (std::size_t i = 0; i < sources.size(); ++i) {
+            auto& current = sources[i];
+            location = current.location;
+            subject = unit[i].text;
+            auto& fragment = fragments.at(i);
+            if (unit[i].form == Form::Schema)
+                application(stream, current, unit[i], fragment, signatures);
+            const auto span = current.span;
+            if (span.offset < cursor || span.end() > stream.text().size())
+                throw Error(1, "overlapping mathematical declarations");
+            result.append(stream.text().substr(cursor, span.offset - cursor));
+            // Preserve all physical line boundaries, even when a quotient
+            // creates several obligations or a definition erases entirely.
+            std::ranges::replace(fragment, '\n', ' ');
+            result += fragment.empty() ? " " : fragment;
+            result.append(static_cast<std::size_t>(std::ranges::count(stream.spelling(span), '\n')), '\n');
+            cursor = span.end();
+        }
+        result.append(stream.text().substr(cursor));
+        return std::make_unique<const std::string>(std::move(result));
+    } catch (const Error& error) {
+        diagnostics::Diagnostic issue;
+        issue.severity = diagnostics::Severity::Error;
+        issue.category = diagnostics::Category::CpplSyntax;
+        issue.location = location;
+        issue.message = "mathematical declaration '" + subject + "': " + error.what();
+        engine.report(std::move(issue));
         return {};
-    result.append(stream.text().substr(cursor));
-    return std::make_unique<const std::string>(std::move(result));
+    }
 }
 } // namespace cppl::driver::math

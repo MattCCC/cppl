@@ -223,7 +223,14 @@ Ptr Elaborator::supplied(const Node& node, const Type& type, const Scope& scope)
         return abstraction(node, type, scope);
     if (type.kind == Kind::Dictionary && node.form == Form::Apply)
         return dictionary(node, type, scope);
-    return require_type(evaluate(node, scope), type, node);
+    auto actual = evaluate(node, scope);
+    // A definition parameter can name a function from the caller. Keep the
+    // original graph so its observations share the caller's membership guards.
+    if (type.kind == Kind::Function && actual->type.kind == Kind::Graph) {
+        check(type.parts == actual->type.parts, node, "incompatible function argument");
+        return actual;
+    }
+    return require_type(std::move(actual), type, node);
 }
 
 void Elaborator::introduce(const Node& binder, const Type& type, Scope& scope, std::vector<std::string>& params,
@@ -282,7 +289,7 @@ void Elaborator::reserve(const Node& node) {
               node.text != "exists" && node.text != "match" && node.text.find("__") == std::string::npos,
           node, "reserved mathematical name");
 }
-std::string Elaborator::run(const Node& unit) {
+std::string Elaborator::run(const Node& unit, std::vector<std::string>* projection) {
     std::string output;
     bool instantiated = false;
     std::set<std::string> later;
@@ -294,8 +301,11 @@ std::string Elaborator::run(const Node& unit) {
             for (const auto& ctor : node.parts)
                 later.insert(ctor.text);
     }
+    std::size_t remaining = 16 * 1024 * 1024;
     for (const auto& node : unit.parts) {
+        auto& fragment = projection ? projection->emplace_back() : output;
         if (node.form == Form::Instantiate) {
+            check(!projection, node, "offline instantiation in public source");
             instantiated = true;
             output += specialize(node);
             check(output.size() <= 4194304, node, "expanded unit exceeds 4 MiB");
@@ -304,8 +314,17 @@ std::string Elaborator::run(const Node& unit) {
         if (node.form != Form::Inductive)
             for (const auto& part : node.parts)
                 check_order(part, later, reserved_);
-        reserve(node);
         later.erase(node.text);
+        if (projection && node.form == Form::Schema) {
+            fragment = general(node);
+            check(fragment.size() <= remaining, node, "expanded unit exceeds 16 MiB");
+            remaining -= fragment.size();
+            instantiated = true;
+            continue;
+        }
+        reserve(node);
+        if (projection && node.form == Form::Definition)
+            check_definition(node);
         if (node.form == Form::Inductive) {
             check(node.parts.size() <= 128, node, "inductive constructor limit");
             for (const auto& ctor : node.parts) {
@@ -318,12 +337,16 @@ std::string Elaborator::run(const Node& unit) {
             }
         }
         if (node.form == Form::Quotient || node.form == Form::Lift) {
-            output += quotient_obligations(node);
-            check(output.size() <= 4194304, node, "expanded unit exceeds 4 MiB");
+            fragment += quotient_obligations(node);
+            if (projection) {
+                check(fragment.size() <= remaining, node, "expanded unit exceeds 16 MiB");
+                remaining -= fragment.size();
+            } else
+                check(output.size() <= 4194304, node, "expanded unit exceeds 4 MiB");
         }
         declarations_.emplace(node.text, &node);
     }
-    check(instantiated, unit, "at least one concrete Law is required");
+    check(instantiated, unit, projection ? "at least one Law is required" : "at least one concrete Law is required");
     for (const auto& [name, decl] : declarations_)
         check(used_.contains(name), *decl, "unused declaration");
     return output;

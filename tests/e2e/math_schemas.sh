@@ -2,10 +2,11 @@
 # SPEC: SCHEMA-001 SCHEMA-002 SCHEMA-003 SCHEMA-004 SCHEMA-005 SCHEMA-006 SCHEMA-007 SCHEMA-008
 set -euo pipefail
 cppl=$1
-recheck=$2
+recheck=$5
 mkdir -p "$3"
 work=$(mktemp -d "$3/math.XXXXXXXX")
-expand=$4
+expand=$6
+# SPEC: SCHEMA-041 SCHEMA-043 SCHEMA-046 SCHEMA-047
 # Check archived import candidates without granting status to their source templates.
 check_candidate() {
     local source=$1
@@ -41,6 +42,18 @@ grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 tru
 for id in neutral_int read_n color_identity identity_int; do
     grep -Fq "law proposition '$id'" "$work/replay"
 done
+# Only the concrete identities are checked, even when an instance happens
+# to satisfy an otherwise false generalization. Reject duplicate identities.
+if grep -Eq "law proposition '(neutral|read|tag|apply)'" "$work/replay"; then exit 1; fi
+sed 's/as color_identity/as neutral_int/' "$work/good.math" > "$work/duplicate.math"
+if "$expand" < "$work/duplicate.math" > "$work/duplicate.out" 2> "$work/duplicate.err"; then exit 1; fi
+grep -Fq 'duplicate declaration' "$work/duplicate.err"
+test ! -s "$work/duplicate.out"
+# SPEC: SCHEMA-048 SCHEMA-065. A stale kernel identity or a changed
+# derivation cannot inherit the original target verdict.
+sed 's/cppl-kernel-/cppl-kernel!/' "$work/check.ev" > "$work/stale.ev"
+! cmp -s "$work/check.ev" "$work/stale.ev" || exit 1
+if "$recheck" "$work/stale.ev" > "$work/stale.log" 2>&1; then exit 1; fi
 awk '!edited {edited=sub(/\(refl\)/,"(hyp 99)")} {print}' "$work/check.ev" > "$work/broken.ev"
 ! cmp -s "$work/check.ev" "$work/broken.ev" || exit 1
 if "$recheck" "$work/broken.ev" > "$work/log" 2>&1; then exit 1; fi
@@ -62,7 +75,7 @@ reject coverage 'duplicate match arm'
 if "$cppl" --cppl-math "$work/good.math" -Dtrue=false; then exit 1; fi
 printf '%s\n' 'int lambda, family, match, law, proves, expects;' > "$work/words.cpp"
 "$cppl" -std=c++20 -fsyntax-only "$work/words.cpp"
-# FORALL-002. Preserve the exact rejected specialization of Lean Ne.intro.
+# SPEC: SCHEMA-016 SCHEMA-017 FORALL-002. Preserve the exact rejected specialization of Lean Ne.intro.
 printf '%s\n' 'law math_schema_lean_4e652e696e74726f(@Z schemaV0, @Z schemaV1) expects ((((schemaV0 == schemaV1) -> false))) proves ((schemaV0 != schemaV1));' > "$work/arrow.cpp"
 "$cppl" -std=c++20 -fsyntax-only "$work/arrow.cpp" --cppl-emit-evidence="$work/arrow.ev"
 "$recheck" "$work/arrow.ev" | grep -F '1 proven assumption-free'
@@ -71,6 +84,7 @@ if "$cppl" -std=c++20 -fsyntax-only "$work/mutant.cpp" 2> "$work/mutant.log"; th
 grep -Fq 'kernel-rejection' "$work/mutant.log"
 
 # SPEC: SCHEMA-009 SCHEMA-010 SCHEMA-011 SCHEMA-012
+# SCHEMA-030 SCHEMA-032 SCHEMA-033 SCHEMA-036 SCHEMA-039 SCHEMA-040 SCHEMA-051
 cat > "$work/dependent.math" <<'UNIT'
 @quotient Q(@Z x,@Z y) = x == y;
 @lift successor(Q x) : @Z = x + @Z(1);
@@ -101,7 +115,7 @@ grep -Fq successorIndependent "$work/error"
 sed 's/h : n == m/h : n != m/' "$work/dependent.math" > "$work/bad.math"
 reject bad-transport 'missing index equality'
 
-# SPEC: SCHEMA-013 SCHEMA-014
+# SPEC: SCHEMA-013 SCHEMA-014 SCHEMA-027 SCHEMA-037 SCHEMA-038 SCHEMA-044
 cat > "$work/models.math" <<'UNIT'
 law natCut(@N a) proves(natSub(a,a)==@N(0));
 @instantiate natCut() as cutZero;
@@ -135,7 +149,7 @@ sed 's/natMod(a,@N(0))==a/natMod(a,@N(0))==@N(0)/' "$work/models.math" > "$work/
 reject wrong-zero-case kernel-rejection
 
 # SPEC: FORALL-003, SCHEMA-001, SCHEMA-015, SCHEMA-066, SCHEMA-068, SCHEMA-069
-# These declarations go through the public compiler, alongside ordinary C++.
+# SCHEMA-029 SCHEMA-035. Check logical and comparison results alongside ordinary C++.
 cat > "$work/general.cpp" <<'UNIT'
 law equality_preserved(@Type T, @Type U, @Fn<T,U> f, T x, T y)
     expects (x == y)
@@ -196,7 +210,7 @@ law impossible(@Type T, @Fn<T,T> f, T x) proves (f(x)==x);
 @instantiate impossible(@Z,lambda (@Z y){y}) as okay;
 UNIT
 
-# SPEC: SCHEMA-067. Infer a change of sort and check an explicit permutation.
+# SPEC: SCHEMA-064 SCHEMA-067. Infer a change of sort and check an explicit permutation.
 cat > "$work/uses.cpp" <<'UNIT'
 law equality_preserved(@Type T, @Type U, @Fn<T,U> f, T x, T y)
     expects (x == y)
@@ -244,4 +258,149 @@ UNIT
 reject_source bad_result 'error' <<'UNIT'
 law base(@Type T, T x, T y) expects (x==y) proves (y==x);
 law bad(@Type T, T x, T y) proves (y==x) { exact base(x,y); }
+UNIT
+
+# SPEC: SCHEMA-002, SCHEMA-004 through SCHEMA-007, SCHEMA-012, SCHEMA-014
+# Check side Laws and erasure in the same TU as ordinary C++.
+cat > "$work/helpers.cpp" <<'UNIT'
+int before_math() { return 42; }
+const char* plain = "@inductive NotADeclaration { Nope; }";
+@def keep(@Type A, A n) : A = n;
+law keep_ok(@Type T, T v) proves (keep(T,v) == v);
+int between_math() { return 0; }
+@def runOp(@Type T, @Fn<T,T> f, T v) : T = f(v);
+law run_congruence(@Type A, @Fn<A,A> g, A x, A y)
+    expects (x==y) proves (runOp(A,g,x)==g(y));
+law transfer(@Type T, T x, T y) expects(x==y) proves(y==x);
+law int_transfer(@Z a, @Z b) expects(a==b) proves(b==a) { exact transfer(a,b); }
+@structure Ops(@Type T) { @Fn<T,T> next; T zero; }
+law dict_congruence(@Type A, @Instance<Ops<A>> m, A x)
+  expects(x == m.zero) proves(m.next(x) == m.next(m.zero));
+@inductive Color { Red; Blue; }
+law tag(Color c) proves (match (c){ Red => Red, Blue => Blue } == c);
+@quotient Q(@Z x,@Z y) = x == y;
+@lift successor(Q x) : @Z = x + @Z(1);
+law congruent(Q x,Q y) expects(x==y) proves(successor(x)==successor(y));
+law cut(@N a) proves(natSub(a,a)==@N(0));
+law read(@N i, @Seq<@Z> s)
+    expects (h : i < size(s), at(s,i,h) == @Z(0))
+    proves (at(s,i,h) == @Z(0));
+int after_math() { return before_math() + between_math(); }
+UNIT
+"$cppl" -std=c++20 -fsyntax-only "$work/helpers.cpp" --cppl-emit-evidence="$work/helpers.ev" \
+    --cppl-emit-projection="$work/helpers.native.cpp"
+"$recheck" "$work/helpers.ev" > "$work/helpers.replay"
+grep -Fq '13 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 13 obligations,' "$work/helpers.replay"
+for id in keep_ok run_congruence transfer int_transfer dict_congruence tag QReflexive QSymmetric QTransitive successorIndependent congruent cut read; do
+    grep -Fq "law proposition '$id'" "$work/helpers.replay"
+done
+for id in before_math between_math after_math NotADeclaration; do
+    grep -Fq "$id" "$work/helpers.native.cpp"
+done
+if grep -Eq 'schemaV|@def|@structure|@quotient|@lift|@Type|@inductive Color|@Fn' "$work/helpers.native.cpp"; then exit 1; fi
+reject_source bad_lift kernel-rejection <<'UNIT'
+@quotient Q(@Z x,@Z y) = true;
+@lift representative(Q x) : @Z = x;
+law use_lift(Q x) proves(representative(x) == representative(x));
+UNIT
+reject_source bad_equivalence kernel-rejection <<'UNIT'
+@quotient Q(@Z x,@Z y) = x < y;
+law use_relation(Q x,Q y) expects(x==y) proves(x==y);
+UNIT
+reject_source incomplete 'duplicate match arm' <<'UNIT'
+@inductive Color { Red; Blue; }
+law tag(Color c) proves (match (c){ Red => Red, Red => Blue } == c);
+UNIT
+reject_source wrong_dict kernel-rejection <<'UNIT'
+@structure Ops(@Type T) { @Fn<T,T> next; T zero; }
+law bad(@Type A, @Instance<Ops<A>> m) proves(m.next(m.zero) == m.zero);
+UNIT
+reject_source untyped_def 'numeric' <<'UNIT'
+@def twice(@Type T, T x) : T = x + x;
+law concrete(@Z x) proves (twice(@Z,x) == x + x);
+UNIT
+reject_source wrong_graph 'incompatible function argument' <<'UNIT'
+@def runOp(@Type T, @Fn<T,T> f, T v) : T = f(v);
+law bad(@Type A, @Type B, @Fn<A,B> g, A x) proves (runOp(A,g,x)==x);
+UNIT
+# SPEC: SCHEMA-018 SCHEMA-045. A recursive call provides no proof of descent.
+reject_source recursive 'recursive reference' <<'UNIT'
+@def loop(@Z x) : @Z = loop(x);
+law bad(@Z y) proves(loop(y)==y);
+UNIT
+reject_source wrong_guard 'mismatched index proof' <<'UNIT'
+law read(@N i, @N j, @Seq<@Z> s)
+    expects (h : i < size(s)) proves (at(s,j,h) == at(s,j,h));
+UNIT
+reject_source partial_model kernel-rejection <<'UNIT'
+law bad(@N x) proves(natMod(x,@N(0)) == @N(0));
+UNIT
+
+# SCHEMA-029 CXXTYPE-016. Compare collections by their formal relation.
+cat > "$work/collections.cpp" <<'UNIT'
+law seq_sym(@Seq<@Z> s,@Seq<@Z> t) expects(s==t) proves(t==s);
+law set_sym(@Set<@N> a,@Set<@N> b) expects(a==b) proves(b==a);
+law map_sym(@Map<@N,@Z> a,@Map<@N,@Z> b) expects(a==b) proves(b==a);
+law sized_sym(@N n,@Sized<@Z,n> s,@Sized<@Z,n> t)
+    expects(heq(s,t)) proves(heq(t,s));
+law observe(@Set<@N> a,@Set<@N> b,@N i) expects(a==b && contains(a,i)) proves(contains(b,i));
+UNIT
+"$cppl" -std=c++20 -fsyntax-only "$work/collections.cpp" --cppl-emit-evidence="$work/collections.ev"
+"$recheck" "$work/collections.ev" > "$work/collections.replay"
+grep -Fq '5 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 5 obligations,' "$work/collections.replay"
+
+# These are refusals of invalid model reductions. A kernel rejection here
+# does not establish a model of the unsupported source theory.
+# SCHEMA-034 SCHEMA-056. size(s) is outside the half-open index range.
+reject_source end_lookup kernel-rejection <<'UNIT'
+law bad(@Seq<@Z> s) proves(at(s,size(s)) == at(s,size(s)));
+UNIT
+# SCHEMA-054. The left projection is associative with a right identity at
+# every value. It has no left identity on the integers.
+reject_source one_sided_identity kernel-rejection <<'UNIT'
+@def left(@Z x,@Z y) : @Z = x;
+law bad(@Z e,@Z x) expects (left(x,e)==x) proves (left(e,x)==x);
+UNIT
+# SCHEMA-055. Comparing lengths is a preorder on sequences. Two different
+# singleton sequences are a counterexample to antisymmetry.
+reject_source preorder kernel-rejection <<'UNIT'
+law bad(@Seq<@Z> s,@Seq<@Z> t)
+    expects (size(s)<=size(t) && size(t)<=size(s)) proves (s==t);
+UNIT
+# SCHEMA-057. Left and right folds of subtraction with seed zero differ
+# already for the list [1,2].
+reject_source reversed_fold kernel-rejection <<'UNIT'
+law bad(@Z x,@Z y) proves (((@Z(0)-x)-y) == (x-(y-@Z(0))));
+UNIT
+# SCHEMA-058. A half-open product of copies of x over [a,a) has no
+# factors. Including the right endpoint incorrectly multiplies by x.
+reject_source extra_endpoint kernel-rejection <<'UNIT'
+law bad(@N a,@Z x) proves (((a<a) ? x : @Z(1)) == ((a<=a) ? x : @Z(1)));
+UNIT
+# SCHEMA-059. Truncating -1/2 to zero cannot implement sign extension.
+reject_source signed_shift kernel-rejection <<'UNIT'
+law bad(@Z n) expects (n == -@Z(1)) proves (truncDiv(n,@Z(2)) == -@Z(1));
+UNIT
+# SCHEMA-060. The observed points do not cover the whole predicate domain.
+reject_source sampled_equality kernel-rejection <<'UNIT'
+law bad(@Set<@N> a,@Set<@N> b,@N i)
+    expects (contains(a,i) && contains(b,i)) proves (a==b);
+UNIT
+# SCHEMA-049 SCHEMA-061. There is no implicit numeric structure on an
+# arbitrary carrier. A bound on a singleton does not establish leastness.
+reject_source unmodeled_field 'numeric' <<'UNIT'
+law bad(@Type R, R x, R y) proves (x*y == y*x);
+UNIT
+reject_source upper_bound kernel-rejection <<'UNIT'
+law bad(@Z x,@Z u,@Z v) expects (x<=u && x<=v) proves (u<=v);
+UNIT
+# SCHEMA-062. An open set containing x gives no neighborhood conclusion
+# about a candidate set without the inclusion hypothesis.
+reject_source missing_inclusion kernel-rejection <<'UNIT'
+law bad(@Set<@N> openSet,@Set<@N> candidate,@N x)
+    expects (contains(openSet,x)) proves (contains(candidate,x));
+UNIT
+# SCHEMA-063. A successor step for P(n) = n > 0 cannot establish the base.
+reject_source no_base kernel-rejection <<'UNIT'
+law bad(@N n) expects ((n>@N(0)) ==> (n+@N(1)>@N(0))) proves (n>@N(0));
 UNIT
