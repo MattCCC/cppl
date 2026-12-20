@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSubstitutionSchedule.
+Print Assumptions NativeKernelSubstitutionSchedule.advance_correct.
+Print Assumptions NativeKernelSubstitutionSchedule.pure_choice.
+Print Assumptions NativeKernelSubstitutionSchedule.choose_correct.
+Print Assumptions NativeKernelSubstitutionSchedule.schedule_correct.
