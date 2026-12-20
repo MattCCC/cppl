@@ -845,6 +845,111 @@ Theorem selector_conjunct : forall (A : Type) (P Q R : A -> Prop),
     (exists i, Q i) -> exists i, P i /\ R i.
 Proof. intros A P Q R H F [i E]. exists i. auto. Qed.
 
+Section ParametricCollections.
+Local Open Scope nat_scope.
+
+(* RFC 0053. A guarded count denotes its positive thresholds even
+   when no function deciding its predicate is available. *)
+Definition reaches (P : Prop) (n k : nat) := P /\ k <= n.
+Definition count_le (P : Prop) (m : nat) (Q : Prop) (n : nat) :=
+  forall k, 0 < k -> reaches P m k -> reaches Q n k.
+
+Theorem parametric_count_order : forall P m Q n,
+    count_le P m Q n <-> ((P /\ 0 < m) -> Q /\ m <= n).
+Proof.
+  unfold count_le, reaches. intros P m Q n. split.
+  - intros H [p pos]. apply H; auto.
+  - intros H k pos [p L]. destruct H as [q R]; [split; auto; lia|].
+    split; auto. lia.
+Qed.
+
+Theorem parametric_count_zero : forall P m,
+    (count_le P m True 0 /\ count_le True 0 P m) <-> ~ (P /\ 0 < m).
+Proof.
+  intros P m. rewrite !parametric_count_order. intuition lia.
+Qed.
+
+Theorem parametric_count_positive : forall P n, reaches P n 1 <-> P /\ 0 < n.
+Proof. reflexivity. Qed.
+
+Theorem parametric_count_decision : forall (A : Type) (d : A -> A -> bool),
+    (forall x y, d x y = true <-> x = y) ->
+    forall x y n k, 0 < k ->
+    (reaches (x = y) n k <-> k <= if d x y then n else 0).
+Proof.
+  intros A d D x y n k pos. unfold reaches. rewrite <- (D x y).
+  destruct (d x y); intuition (discriminate || lia).
+Qed.
+
+Theorem parametric_key_decision : forall (A : Type) (d : A -> A -> bool),
+    (forall x y, d x y = true <-> x = y) ->
+    forall x y : A, {x = y} + {x <> y}.
+Proof.
+  intros A d D x y. destruct (d x y) eqn:E.
+  - left. now apply (proj1 (D x y)).
+  - right. intro H. apply (proj2 (D x y)) in H. congruence.
+Qed.
+
+Theorem parametric_same_arms : forall (A : Type) (d : bool) (x : A),
+    (if d then x else x) = x.
+Proof. intros A [] x; reflexivity. Qed.
+
+Definition image_member {A B : Type} (xs : list A) (f : A -> B) (y : B) :=
+  exists i x, nth_error xs i = Some x /\ f x = y.
+
+Theorem parametric_image_bound : forall (A B : Type) (xs : list A) (f : A -> B) y,
+    image_member xs f y <->
+    exists i, i < length xs /\
+       forall x, nth_error xs i = Some x -> f x = y.
+Proof.
+  intros A B xs f y. split.
+  - intros [i [x [H E]]]. exists i. split.
+    + apply nth_error_Some. now rewrite H.
+    + intros a R. congruence.
+  - intros [i [L F]]. destruct (sequence_witness A xs i L) as [x H].
+    exists i, x. auto.
+Qed.
+
+Theorem parametric_image_exists : forall (A B : Type) (xs : list A) (f : A -> B),
+    (exists y, image_member xs f y) <-> 0 < length xs.
+Proof.
+  intros A B xs f. split.
+  - intros [y H]. apply parametric_image_bound in H. destruct H as [i [L _]]. lia.
+  - intro L. destruct (sequence_witness A xs 0 L) as [x H].
+    exists (f x), 0, x. auto.
+Qed.
+
+Theorem parametric_image_empty : forall (A B : Type) (xs : list A) (f : A -> B),
+    (forall y, ~ image_member xs f y) <-> length xs = 0.
+Proof.
+  intros A B xs f. pose proof (parametric_image_exists A B xs f) as E.
+  split.
+  - intro H. assert (~ (exists y, image_member xs f y)) by (intros [y M]; exact (H y M)).
+    assert (~ (0 < length xs)) by tauto. lia.
+  - intros L y H. assert (0 < length xs) by (apply E; now exists y). lia.
+Qed.
+
+Theorem parametric_image_forall : forall (A B : Type) (xs : list A) (f : A -> B) (P : B -> Prop),
+    (forall y, image_member xs f y -> P y) <->
+    (forall x, image_member xs (fun a => a) x -> P (f x)).
+Proof.
+  intros A B xs f P. split.
+  - intros H x [i [a [R E]]]. subst x. apply H. exists i, a. auto.
+  - intros H y [i [a [R E]]]. subst y. apply H. exists i, a. auto.
+Qed.
+
+Theorem parametric_image_exclusion : forall (A : Type) (P : A -> Prop) x,
+    ((forall y, P y -> x <> y) <-> ~ P x) /\
+    ((forall y, P y -> y <> x) <-> ~ P x).
+Proof. intros A P x. split; split; firstorder congruence. Qed.
+
+Theorem parametric_transport_equality : forall (A : Type) i j (x y : sized A i) (h g : i = j),
+    proj1_sig (transport_size x h) = proj1_sig (transport_size y g) <->
+    proj1_sig x = proj1_sig y.
+Proof. reflexivity. Qed.
+
+End ParametricCollections.
+
 Section QuotientReplay.
   Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).
   Definition same_class (x y : A) := forall z, R z x <-> R z y.

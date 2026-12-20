@@ -107,6 +107,28 @@ identity, hypothesis scope, slot shifts, partition and leaf choices.
 The interval search has a shared operand branch budget. No fixed number
 of excluded indices guarantees proof construction within that budget.
 
+## Parametric sequences and multiplicities
+
+[RFC 0053](../rfcs/0053-parametric-collections.md) uses the original
+typed declaration to reconstruct each guard. The `kernelJ` diagnostic
+sample had nine Multiset and eight Vector refusals, counting
+`Vector.cast.congr_simp` among the latter. The 17 unchanged Law texts
+passed separately with one assumption-free obligation each in native
+and extracted replay. This checks the target declarations. A claim
+about an upstream theorem still needs its own correspondence proof.
+
+`collections.ev` exercises 15 imported Laws and an application with a
+type after a length. It covers reflected decisions, map membership,
+positive thresholds, a mapped read, a transported comparison and
+empty sequences. `filterBad`, `wrongCount`, `switched`, `noDecision`,
+`staleKey`, `wrongImage`, `bad-sort.ev` and `bad-reflection.ev`
+exercise distinct refusals. The 15 `typed-law-count-*` and
+`typed-law-vector-*` mutations include the level, direction of order,
+index, tested pair and branch. The scoped Rocq audit now checks 95
+closed statements including 12 `parametric_*` lemmas. In particular
+`parametric_count_decision` relates thresholds to a supplied decision,
+and `parametric_image_forall` requires the very same map and sequence.
+
 ## Measurements
 
 Run `bash tests/support/bounded.sh bash tools/cppl-bench/typed-laws.sh`

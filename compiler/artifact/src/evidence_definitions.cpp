@@ -127,7 +127,7 @@ void TypedDefinitions::read(SchemaNode& declarations) {
             check_type(formal, context, true);
             const bool fixed = formal.tag == "sort" || formal.tag == "level" || formal.tag == "family" ||
                                formal.tag == "dict" || formal.tag == "prop";
-            if (fixed && seen_value)
+            if (fixed && seen_value && formal.tag != "sort")
                 throw Invalid{"static binder after definition value"};
             seen_value |= !fixed && formal.tag != "fn" && formal.tag != "pi";
             context.push_back(formal);
@@ -162,8 +162,19 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
         expand(n.parts[1], inner);
         return;
     }
+    if (multiplicity(n, context))
+        return;
     for (auto& part : n.parts)
         expand(part, context);
+    if (n.tag == "contains")
+        decision(n, context);
+    if ((n.tag == "choice" || n.tag == "decide") && !n.parts.empty())
+        decision(n.parts[0], context);
+    if (n.tag == "decide" && !n.slot && n.parts.size() == 1 && n.parts[0].tag == "holds") {
+        (void)decision_type(n.parts[0], context);
+        auto actual = std::move(n.parts[0].parts[0]);
+        n = std::move(actual);
+    }
     if (n.tag == "use") {
         if (n.slot >= checked_.size())
             throw Invalid{"missing or recursive definition"};
@@ -174,7 +185,7 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
     }
     if (n.tag == "choice" && !n.slot && n.parts.size() == 3) {
         (void)choice_type(n, context);
-        if (n.parts[0].tag == "top" || n.parts[0].tag == "bottom") {
+        if (n.parts[0].tag == "top" || n.parts[0].tag == "bottom" || n.parts[1] == n.parts[2]) {
             auto result = std::move(n.parts[n.parts[0].tag == "top" ? 1 : 2]);
             n = std::move(result);
         }
