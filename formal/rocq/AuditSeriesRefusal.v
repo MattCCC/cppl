@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSeriesRefusal.
+Print Assumptions NativeKernelSeriesRefusal.replay_required.
+Print Assumptions NativeKernelSeriesRefusal.replay_failure.
+Print Assumptions NativeKernelSeriesRefusal.no_empty_refutation.
+Print Assumptions NativeKernelSeriesRefusal.linear_false_refused.
+Print Assumptions NativeKernelSeriesRefusal.paired_series.
