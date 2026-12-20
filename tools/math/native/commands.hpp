@@ -7,6 +7,7 @@ void retry_index(const Strings& args);
 void retry_report(const Strings& args);
 void handoff(const Strings& args);
 void check_models(const Strings& args);
+void release_units(const Strings& args);
 void shortlist(const Strings& args);
 void review_tests(const Strings& args);
 void word_tests(const Strings& args);

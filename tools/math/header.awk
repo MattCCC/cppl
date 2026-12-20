@@ -66,7 +66,10 @@ function key(line,    n,i,w,a,b,k,ty,id,values,used,serial) {
     }
     if (names[fields[2]]++ || statements[signature]++) stop("duplicate")
     file="integers"
-    if ($0 ~ /^law math_U?Int(8|16|32|64)_/) file="fixed_integers"
+    if ($0 ~ /^law math_Rocq_(PosDT|PosOT|Pos|Pnat|Stdlib_PArith)_/) file="positive_arithmetic"
+    else if ($0 ~ /^law math_Rocq_/ && $0 ~ /@Z/) file="signed_arithmetic"
+    else if ($0 ~ /^law math_Rocq_/) file="natural_arithmetic"
+    else if ($0 ~ /^law math_U?Int(8|16|32|64)_/) file="fixed_integers"
     else if ($0 ~ /^law math_(Finset|Set|GenericSet)_/) file="finite_sets"
     else if ($0 ~ /^law math_List_multiset_/) file="multisets"
     else if ($0 ~ /^law math_List_vector_/) file="vectors"

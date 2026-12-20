@@ -19,6 +19,11 @@ expect_delta() {
     grep -Fq "Independently replayed $expected changed laws." log
 }
 bash tools/math/render.sh tools/math/library.ir base
+# Tampering with a role must invalidate rendering before the iteration
+# cache can classify the unchanged C++L text as a hit.
+sed -i '1s/\tv/\tvh/' tools/math/ports/release.tsv
+if run --plan; then exit 2; fi
+cp "$here/ports/release.tsv" tools/math/ports/release.tsv
 expected=0
 expect_delta --against base
 cp cache/last good

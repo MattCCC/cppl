@@ -120,8 +120,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 639 Stdlib records,
-79 MathComp records, 1098 Lean Init records, 51 Lean Std records, 9 Batteries records and 2106 Mathlib module records.
+is required for translation. The selected set has 955 Stdlib records,
+141 MathComp records, 1098 Lean Init records, 51 Lean Std records, 9 Batteries records and 2106 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -770,8 +770,14 @@ per header, erasure checks and mutation controls. Run
 
 ## Corpus and verification results
 
+The public library contains 4,427 laws across 30 headers. It combines
+4,360 selected environment records with 67 local laws. The
+[P5 selection](ports/README.md#publishing-a-reviewed-selection) added
+378 laws to this total, including 316 from Stdlib and 62 from MathComp.
+
 The [native audit](NATIVE.md) covers every original declaration below.
-The final row reports independent C++L proof replay for translated candidates.
+The last row counts independent C++L replay in the original discovery
+pipeline. The later schema passes have separate candidate queues.
 
 | Pinned import run | Count |
 | --- | ---: |

@@ -14,6 +14,8 @@ void dispatch(const string& task, const Strings& args) {
         return details(args);
     if (task == "take")
         return take(args);
+    if (task == "release-units")
+        return release_units(args);
     if (task == "check-models")
         return check_models(args);
     if (task == "check")

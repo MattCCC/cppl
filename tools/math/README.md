@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The twenty-seven headers contain 4,049 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 4,049
+The 30 headers contain 4,427 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 4,427
 obligations without trusted premises. Proof evidence is generated locally.
 
 For rapid local checks of proposed changes, see
@@ -18,6 +18,9 @@ supports both CPU and OpenCL GPU execution.
 | integers.hpp | 287 | Exact identities, order, parity, signed quotient and remainder |
 | fixed_integers.hpp | 134 | Bounded signed and unsigned arithmetic, division and conversions |
 | binary.hpp | 45 | Positive binary arithmetic, predecessor and subtraction |
+| positive_arithmetic.hpp | 94 | Strictly positive magnitudes, comparisons and extrema |
+| natural_arithmetic.hpp | 155 | Parity, halves, divisibility and remainder bounds |
+| signed_arithmetic.hpp | 129 | Integer parity, signed quotients and conversions |
 | naturals.hpp | 280 | Cancellation, bounded and saturating subtraction, division and parity |
 | naturals_2.hpp | 58 | Predecessors, doubling and strict inequalities after subtraction |
 | order.hpp | 283 | Extrema, sign, distance and signed division bounds |
