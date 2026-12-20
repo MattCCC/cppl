@@ -48,7 +48,7 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
                                                  {},
                                                  law.goal,
                                                  {},
-                                                 *proof,
+                                                 proof,
                                                  law.schema});
                 auto bytes = artifact::write_evidence(candidate);
                 if (!bytes.empty())

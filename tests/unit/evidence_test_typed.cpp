@@ -86,7 +86,8 @@ CPPL_TEST(typed_constructor_cases_reconstruct_the_entire_sequent) {
     law.parts[3] = N{"cases"};
     law.tag = "numeric";
     const auto numeric = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
-    CPPL_CHECK(!numeric && numeric.error() == "malformed structural case request");
+    CPPL_CHECK(!numeric);
+    CPPL_CHECK(numeric.error() == "malformed structural case request");
     law.tag = "law";
     law.parts[1].parts.clear();
     law.parts[2] = N{"top"};
@@ -100,7 +101,8 @@ CPPL_TEST(typed_constructor_cases_reconstruct_the_entire_sequent) {
         law.parts[1].parts.push_back(N{"eq", 0, {N{"ref", i}, zero}});
     }
     const auto large = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
-    CPPL_CHECK(!large && large.error() == "constructor case expansion limit");
+    CPPL_CHECK(!large);
+    CPPL_CHECK(large.error() == "constructor case expansion limit");
 }
 
 CPPL_TEST(typed_nominals_reject_competing_declarations_and_non_free_chains) {
@@ -236,7 +238,8 @@ CPPL_TEST(typed_scalar_models_preserve_domains_decisions_and_expansion_limits) {
     for (std::size_t i = 0; i != 10; ++i)
         expanded = N{"euclidMod", 0, {z, expanded}};
     const auto failed = model(expanded);
-    CPPL_CHECK(!failed && failed.error() == "scalar substitution limit");
+    CPPL_CHECK(!failed);
+    CPPL_CHECK(failed.error() == "scalar substitution limit");
 }
 
 CPPL_TEST(typed_branch_witness_is_bound_only_in_its_own_arm) {
@@ -274,7 +277,8 @@ CPPL_TEST(typed_branch_witness_is_bound_only_in_its_own_arm) {
     malformed.slot = 1;
     CPPL_CHECK(!check(malformed, zero_value));
     const auto wrong_ordinal = under_premise(malformed);
-    CPPL_CHECK(!wrong_ordinal && wrong_ordinal.error() == "malformed branch");
+    CPPL_CHECK(!wrong_ordinal);
+    CPPL_CHECK(wrong_ordinal.error() == "malformed branch");
     malformed.parts.pop_back();
     CPPL_CHECK(!check(malformed, zero_value));
     CPPL_CHECK(!check(N{"choice", 0, {duty, read, zero_value}}, zero_value));
@@ -314,7 +318,8 @@ CPPL_TEST(typed_observations_reconstruct_every_scalar_coordinate_and_guard) {
             CPPL_CHECK(observe(pairs));
     }
     const auto limit = observe(pairs);
-    CPPL_CHECK(!limit && limit.error() == "observation pair limit");
+    CPPL_CHECK(!limit);
+    CPPL_CHECK(limit.error() == "observation pair limit");
 }
 
 CPPL_TEST(typed_equality_paths_retain_the_whole_conjunction_and_bound_their_depth) {
@@ -346,7 +351,8 @@ CPPL_TEST(typed_equality_paths_retain_the_whole_conjunction_and_bound_their_dept
     CPPL_CHECK(claim(long_path, eq(0, 32)));
     long_path.parts.push_back(eq(32, 33));
     const auto too_long = claim(long_path, eq(0, 33));
-    CPPL_CHECK(!too_long && too_long.error() == "typed equality path limit");
+    CPPL_CHECK(!too_long);
+    CPPL_CHECK(too_long.error() == "typed equality path limit");
 }
 
 CPPL_TEST(typed_quantified_candidates_use_only_closed_applications_of_the_exact_domain) {

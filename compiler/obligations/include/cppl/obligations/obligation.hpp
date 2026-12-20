@@ -140,6 +140,8 @@ struct Obligation {
     // Nothing discharges it: it is reported as TRUSTED, never as proven, and
     // the trust report names it.
     bool trusted = false;
+    // LAW-007 also covers a typed declaration depending on a local Law.
+    bool local_schema = false;
 
     kernel::Proposition goal;
     source::SourceRange range;
@@ -175,8 +177,6 @@ struct Obligation {
     // never read by anything that decides it.
     std::vector<std::string> binder_names = {};
     std::string schema{};
-    // LAW-007 also covers a typed declaration depending on a local Law.
-    bool local_schema = false;
     std::string schema_origin{};
 
     // The written proof whose body omits the case, for an omitted case of one,

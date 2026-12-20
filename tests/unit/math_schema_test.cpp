@@ -193,8 +193,8 @@ CPPL_TEST(math_forbids_stale_proofs_and_projection_confusion) {
           "law f(@N n) proves(holds(decide(forall (@N x){x==n}))); @instantiate f() as x;",
           "law f(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,@Z(0),at(s,i,h))==@Z(0)); @instantiate f() as x;",
           "law f(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,at(s,i,h),@Z(0))==at(s,i,h)); @instantiate f() as x;",
-          "law f(@Pi(@N i,@Sized<@Z,i> xs){@N} g) proves(true); @instantiate f(lambda (@N i,@Seq<@Z> s){size(s)}) as "
-          "x;",
+          ("law f(@Pi(@N i,@Sized<@Z,i> xs){@N} g) proves(true); @instantiate f(lambda (@N i,@Seq<@Z> s){size(s)}) as "
+           "x;"),
           "law f(@Sigma(@N i){@Sized<@Z,i>} p) proves(fst(p)==snd(p)); @instantiate f() as x;",
           "@quotient Q(@Z a,@Z b)=a==b; law f(Q x) proves(value(x)==@Z(1)); @instantiate f() as y;",
           "@quotient Q(@Z a,@N b)=true; law f(Q x) proves(x==x); @instantiate f() as y;",
@@ -245,8 +245,8 @@ CPPL_TEST(math_rejects_mismatched_models) {
           "law f(@Z a) proves(natSub(a,a)==a); @instantiate f() as x;",
           "law f(@Z a) proves(euclidDiv(a)==a); @instantiate f() as x;",
           "law f(@Map<@Z,@Z> m,@Z a) proves(at(m,a,h)==a); @instantiate f() as x;",
-          "law f(@Map<@Z,@Z> m,@Map<@Z,@Z> n,@Z a) expects(h:contains(n,a)) proves(at(m,a,h)==a); @instantiate f() as "
-          "x;",
+          ("law f(@Map<@Z,@Z> m,@Map<@Z,@Z> n,@Z a) expects(h:contains(n,a)) proves(at(m,a,h)==a); @instantiate f() as "
+           "x;"),
           "law f(@Map<@Z,@N> m,@Z a,@Z b) expects(h:contains(m,b)) proves(at(m,a,h)==@N(0)); @instantiate f() as x;",
           "law f(@Set<@N> s,@Z a) proves(contains(s,a)); @instantiate f() as x;",
           "law f(@Map<@N,@N> m) proves(size(m)==@N(1)); @instantiate f() as x;",

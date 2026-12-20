@@ -1,5 +1,6 @@
 // SPEC: SCHEMA-009, SCHEMA-010, SCHEMA-011
 #include "math_elaboration.hpp"
+#include "math_schema.hpp"
 
 #include <charconv>
 #include <cstddef>

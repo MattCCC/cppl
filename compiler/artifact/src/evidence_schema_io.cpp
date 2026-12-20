@@ -69,7 +69,9 @@ bool detail::identifier(const N& n) {
         return false;
     for (std::size_t i = 5; i < n.tag.size(); ++i) {
         const auto c = n.tag[i];
-        if (!(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') || (i > 5 && (('0' <= c && c <= '9') || c == '_'))))
+        const bool letter = ('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z');
+        const bool continuation = i > 5 && (('0' <= c && c <= '9') || c == '_');
+        if (!letter && !continuation)
             return false;
     }
     return true;
