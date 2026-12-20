@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReturnCallOrder.
+Print Assumptions NativeKernelReturnCallOrder.exchange_entry.
+Print Assumptions NativeKernelReturnCallOrder.exchange_return.
+Print Assumptions NativeKernelReturnCallOrder.integer_entry.
+Print Assumptions NativeKernelReturnCallOrder.enum_entry.
+Print Assumptions NativeKernelReturnCallOrder.text_entry.
