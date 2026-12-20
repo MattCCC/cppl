@@ -1,0 +1,12 @@
+From CppL Require NativeKernelMovedElement.
+Print Assumptions NativeKernelMovedElement.before_access.
+Print Assumptions NativeKernelMovedElement.moved_access.
+Print Assumptions NativeKernelMovedElement.move_prediction.
+Print Assumptions NativeKernelMovedElement.moved_source.
+Print Assumptions NativeKernelMovedElement.disjoint_move.
+Print Assumptions NativeKernelMovedElement.delayed_borrow.
+Print Assumptions NativeKernelMovedElement.kept_borrow.
+Print Assumptions NativeKernelMovedElement.prior_unused.
+Print Assumptions NativeKernelMovedElement.delayed_invalid.
+Print Assumptions NativeKernelMovedElement.deferred_guard_needed.
+Print Assumptions NativeKernelMovedElement.prior_read_invalid.
