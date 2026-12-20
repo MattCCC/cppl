@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPoolExecution.
+Print Assumptions NativeKernelPoolExecution.step_numbered.
+Print Assumptions NativeKernelPoolExecution.replay_numbered.
+Print Assumptions NativeKernelPoolExecution.assign_step.
+Print Assumptions NativeKernelPoolExecution.assign_execute.
+Print Assumptions NativeKernelPoolExecution.assign_initial.

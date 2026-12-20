@@ -1,0 +1,9 @@
+From CppL Require NativeKernelRepackNodes.
+Print Assumptions NativeKernelRepackNodes.repack_parts.
+Print Assumptions NativeKernelRepackNodes.repack_ready.
+Print Assumptions NativeKernelRepackNodes.repack_run.
+Print Assumptions NativeKernelRepackNodes.repack_realizes.
+Print Assumptions NativeKernelRepackNodes.realization_space.
+Print Assumptions NativeKernelRepackNodes.repack_complete.
+Print Assumptions NativeKernelRepackNodes.repack_impossible.
+Print Assumptions NativeKernelRepackNodes.repack_closed.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCanonicalNodes.
+Print Assumptions NativeKernelCanonicalNodes.same_assignment_step.
+Print Assumptions NativeKernelCanonicalNodes.same_assignment.
+Print Assumptions NativeKernelCanonicalNodes.canonical_repack.
+Print Assumptions NativeKernelCanonicalNodes.repack_idempotent.
+Print Assumptions NativeKernelCanonicalNodes.repack_exact_size.
+Print Assumptions NativeKernelCanonicalNodes.repack_space_iff.
+Print Assumptions NativeKernelCanonicalNodes.repack_none_iff.
+Print Assumptions NativeKernelCanonicalNodes.repack_maximum.

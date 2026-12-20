@@ -1,0 +1,9 @@
+From CppL Require NativeKernelPoolGrowth.
+Print Assumptions NativeKernelPoolGrowth.grow_cons.
+Print Assumptions NativeKernelPoolGrowth.grow_trace.
+Print Assumptions NativeKernelPoolGrowth.grow_empty.
+Print Assumptions NativeKernelPoolGrowth.grow_partition.
+Print Assumptions NativeKernelPoolGrowth.grow_unused.
+Print Assumptions NativeKernelPoolGrowth.placement_head.
+Print Assumptions NativeKernelPoolGrowth.search_head.
+Print Assumptions NativeKernelPoolGrowth.search_grows.

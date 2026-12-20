@@ -1,0 +1,7 @@
+From CppL Require NativeKernelScopedAssignment.
+Print Assumptions NativeKernelScopedAssignment.scoped_assignment.
+Print Assumptions NativeKernelScopedAssignment.scoped_assignment_keys.
+Print Assumptions NativeKernelScopedAssignment.scoped_assignment_run.
+Print Assumptions NativeKernelScopedAssignment.scoped_assignment_width.
+Print Assumptions NativeKernelScopedAssignment.scoped_assignment_closed.
+Print Assumptions NativeKernelScopedAssignment.scoped_assignment_limits.

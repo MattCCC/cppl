@@ -1,0 +1,8 @@
+From CppL Require NativeKernelNodeNecessity.
+Print Assumptions NativeKernelNodeNecessity.transferred_block.
+Print Assumptions NativeKernelNodeNecessity.acquired_block.
+Print Assumptions NativeKernelNodeNecessity.scoped_member.
+Print Assumptions NativeKernelNodeNecessity.live_nodes.
+Print Assumptions NativeKernelNodeNecessity.local_physical.
+Print Assumptions NativeKernelNodeNecessity.node_peak_space.
+Print Assumptions NativeKernelNodeNecessity.equivalent_peak_space.

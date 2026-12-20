@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTracePressure.
+Print Assumptions NativeKernelTracePressure.load_append.
+Print Assumptions NativeKernelTracePressure.water_initial.
+Print Assumptions NativeKernelTracePressure.water_cut.
+Print Assumptions NativeKernelTracePressure.water_last.
+Print Assumptions NativeKernelTracePressure.water_reached.
+Print Assumptions NativeKernelTracePressure.water_append.
+Print Assumptions NativeKernelTracePressure.water_bound.
+Print Assumptions NativeKernelTracePressure.funded_prefix.
+Print Assumptions NativeKernelTracePressure.funded_next.
+Print Assumptions NativeKernelTracePressure.funded_balance.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelScopedPressure.
+Print Assumptions NativeKernelScopedPressure.owner_width.
+Print Assumptions NativeKernelScopedPressure.scoped_balance.
+Print Assumptions NativeKernelScopedPressure.scoped_funded.
+Print Assumptions NativeKernelScopedPressure.scoped_load.
+Print Assumptions NativeKernelScopedPressure.scoped_width.
+Print Assumptions NativeKernelScopedPressure.peak_achieved.
+Print Assumptions NativeKernelScopedPressure.peak_sound.
+Print Assumptions NativeKernelScopedPressure.peak_necessary.
+Print Assumptions NativeKernelScopedPressure.peak_exact.

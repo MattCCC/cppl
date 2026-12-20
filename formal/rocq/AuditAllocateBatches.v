@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAllocateBatches.
+Print Assumptions NativeKernelAllocateBatches.batch_result.
+Print Assumptions NativeKernelAllocateBatches.batch_repack.
+Print Assumptions NativeKernelAllocateBatches.batch_complete.
+Print Assumptions NativeKernelAllocateBatches.batch_typed.
+Print Assumptions NativeKernelAllocateBatches.batch_recycle.
+Print Assumptions NativeKernelAllocateBatches.batch_size_minimum.
+Print Assumptions NativeKernelAllocateBatches.batch_result_size.

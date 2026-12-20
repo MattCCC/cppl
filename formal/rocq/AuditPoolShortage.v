@@ -1,0 +1,9 @@
+From CppL Require NativeKernelPoolShortage.
+Print Assumptions NativeKernelPoolShortage.capacity_bound.
+Print Assumptions NativeKernelPoolShortage.capacity_reached.
+Print Assumptions NativeKernelPoolShortage.capacity_refused.
+Print Assumptions NativeKernelPoolShortage.capacity_exact.
+Print Assumptions NativeKernelPoolShortage.shortage_clear.
+Print Assumptions NativeKernelPoolShortage.shortage_reported.
+Print Assumptions NativeKernelPoolShortage.prefix_room.
+Print Assumptions NativeKernelPoolShortage.shortage_at.

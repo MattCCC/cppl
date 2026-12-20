@@ -1,0 +1,10 @@
+From CppL Require NativeKernelTicketShape.
+Print Assumptions NativeKernelTicketShape.same_action_load.
+Print Assumptions NativeKernelTicketShape.same_tickets_cons.
+Print Assumptions NativeKernelTicketShape.same_tickets_split.
+Print Assumptions NativeKernelTicketShape.same_tickets_append.
+Print Assumptions NativeKernelTicketShape.same_tickets_size.
+Print Assumptions NativeKernelTicketShape.same_tickets_pressure.
+Print Assumptions NativeKernelTicketShape.same_tickets_count.
+Print Assumptions NativeKernelTicketShape.same_tickets_clock.
+Print Assumptions NativeKernelTicketShape.same_tickets_keep.

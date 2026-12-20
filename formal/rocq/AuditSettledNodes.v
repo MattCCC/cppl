@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSettledNodes.
+Print Assumptions NativeKernelSettledNodes.released_nodes.
+Print Assumptions NativeKernelSettledNodes.cycle_nodes.
+Print Assumptions NativeKernelSettledNodes.refusal_nodes.
+Print Assumptions NativeKernelSettledNodes.clone_nodes.
+Print Assumptions NativeKernelSettledNodes.copy_nodes.
+Print Assumptions NativeKernelSettledNodes.settled_nodes.
+Print Assumptions NativeKernelSettledNodes.settled_space.

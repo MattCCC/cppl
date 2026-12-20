@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAssessedLayout.
+Print Assumptions NativeKernelAssessedLayout.layout_issued.
+Print Assumptions NativeKernelAssessedLayout.layout_history.
+Print Assumptions NativeKernelAssessedLayout.layout_sufficient.
+Print Assumptions NativeKernelAssessedLayout.assessed_layout.

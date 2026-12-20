@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPoolFeasibility.
+Print Assumptions NativeKernelPoolFeasibility.nonempty_idle.
+Print Assumptions NativeKernelPoolFeasibility.can_assign.
+Print Assumptions NativeKernelPoolFeasibility.replay_cons_step.
+Print Assumptions NativeKernelPoolFeasibility.assignment_possible.
+Print Assumptions NativeKernelPoolFeasibility.assignment_exact.

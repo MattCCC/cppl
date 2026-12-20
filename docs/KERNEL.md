@@ -2907,6 +2907,33 @@ and preservation of both inputs. `coverage_after_drop` distinguishes
 freeing a selected input from freeing an unrelated block.
 `assessment_after_replay` restores the check for any later clock list.
 
+For a scoped allocation log, `high_water` computes the maximum number
+of local blocks at any cut. `peak_exact` proves that this is the least
+valid bound, and `peak_achieved` gives a cut that attains it. A drop
+returns a slot to the pool. Reusing the slot gives the new occupant
+a distinct lifetime number. When there is too little space for table
+nodes, `shortage_boundary` identifies the shortest prefix that cannot
+be realized on the starting inventory. `shortage_source` identifies
+the grant at that boundary.
+
+`repack_nodes` assigns addresses to a log of interchangeable node
+requests. It keeps the grant and drop order and each lifetime number.
+`repack_complete` proves that the search succeeds whenever such a
+node log exists. `repack_firstn` shows that subsequent requests do
+not change earlier choices. `address_minimum` applies to any alternate
+node log with the same ticket sequence. It counts distinct base
+addresses needed across the run.
+
+For a covered subtraction history, `assessed_layout` builds one pool
+for all the arithmetic replays. The least size is the largest peak
+of any one attempt, bounded by the combined input row count.
+`replay_water_boundary` identifies constructor interruption from the
+peak and gives the exact number of grants in that case. `replay_recycle`
+recovers the whole pool at each attempt boundary. `replay_snapshot`
+preserves the live ticket numbers and both table snapshots at every
+cut. The replay still uses its own table clocks. The new addresses
+apply only to the allocation log, with no change to source pointers.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

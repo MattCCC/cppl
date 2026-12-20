@@ -1,0 +1,9 @@
+From CppL Require NativeKernelPressurePool.
+Print Assumptions NativeKernelPressurePool.shorter_placement.
+Print Assumptions NativeKernelPressurePool.space_smaller.
+Print Assumptions NativeKernelPressurePool.pool_ok.
+Print Assumptions NativeKernelPressurePool.pool_complete.
+Print Assumptions NativeKernelPressurePool.pool_space.
+Print Assumptions NativeKernelPressurePool.pool_minimal.
+Print Assumptions NativeKernelPressurePool.pool_failure.
+Print Assumptions NativeKernelPressurePool.pool_reservable.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPressureDiagnosis.
+Print Assumptions NativeKernelPressureDiagnosis.shortage_iff.
+Print Assumptions NativeKernelPressureDiagnosis.shortage_prefix.
+Print Assumptions NativeKernelPressureDiagnosis.shortage_boundary.
+Print Assumptions NativeKernelPressureDiagnosis.shortage_source.
+Print Assumptions NativeKernelPressureDiagnosis.shortage_on_append.

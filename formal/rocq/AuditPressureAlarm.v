@@ -1,0 +1,8 @@
+From CppL Require NativeKernelPressureAlarm.
+Print Assumptions NativeKernelPressureAlarm.alarm_clear.
+Print Assumptions NativeKernelPressureAlarm.alarm_zero.
+Print Assumptions NativeKernelPressureAlarm.alarm_first.
+Print Assumptions NativeKernelPressureAlarm.alarm_unique.
+Print Assumptions NativeKernelPressureAlarm.alarm_positive.
+Print Assumptions NativeKernelPressureAlarm.alarm_excess.
+Print Assumptions NativeKernelPressureAlarm.alarm_antitone.

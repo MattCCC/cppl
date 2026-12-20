@@ -1,0 +1,9 @@
+From CppL Require NativeKernelClosedBatches.
+Print Assumptions NativeKernelClosedBatches.matched_shapes.
+Print Assumptions NativeKernelClosedBatches.matched_lengths.
+Print Assumptions NativeKernelClosedBatches.matched_peaks.
+Print Assumptions NativeKernelClosedBatches.matched_issued.
+Print Assumptions NativeKernelClosedBatches.matched_reset.
+Print Assumptions NativeKernelClosedBatches.matched_replay.
+Print Assumptions NativeKernelClosedBatches.matched_cut.
+Print Assumptions NativeKernelClosedBatches.matched_history.

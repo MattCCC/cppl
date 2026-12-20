@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCopyWater.
+Print Assumptions NativeKernelCopyWater.reverse_close_water.
+Print Assumptions NativeKernelCopyWater.cycle_water.
+Print Assumptions NativeKernelCopyWater.predicted_water.
+Print Assumptions NativeKernelCopyWater.cleanup_water.
+Print Assumptions NativeKernelCopyWater.clone_water.
+Print Assumptions NativeKernelCopyWater.delivery_water.
+Print Assumptions NativeKernelCopyWater.copy_floor.

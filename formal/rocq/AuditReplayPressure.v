@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReplayPressure.
+Print Assumptions NativeKernelReplayPressure.replay_water_boundary.
+Print Assumptions NativeKernelReplayPressure.replay_batch_reset.
+Print Assumptions NativeKernelReplayPressure.replay_batch_peak.
+Print Assumptions NativeKernelReplayPressure.replay_batch_minimal.
+Print Assumptions NativeKernelReplayPressure.replay_pool_exists.

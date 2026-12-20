@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMatchedAttempts.
+Print Assumptions NativeKernelMatchedAttempts.reused_pool.
+Print Assumptions NativeKernelMatchedAttempts.matching_attempts.
+Print Assumptions NativeKernelMatchedAttempts.replay_allocate.
+Print Assumptions NativeKernelMatchedAttempts.replay_matched.
+Print Assumptions NativeKernelMatchedAttempts.replay_recycle.
