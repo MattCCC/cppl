@@ -1446,6 +1446,27 @@ set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     negative_linkage_specification
     APPEND PROPERTY LABELS cpp_integration)
 
+# Check citations against enabled tests in this profile. A script on
+# disk or a test registered only for another profile is insufficient.
+get_property(cppl_registered_tests DIRECTORY PROPERTY TESTS)
+set(cppl_profile_tests)
+foreach(test IN LISTS cppl_registered_tests)
+    get_test_property(${test} LABELS labels)
+    if("cpp_integration" IN_LIST labels)
+        get_test_property(${test} DISABLED disabled)
+        if(NOT disabled)
+            list(APPEND cppl_profile_tests "${test}")
+        endif()
+    endif()
+endforeach()
+list(JOIN cppl_profile_tests "," cppl_profile_names)
+add_test(NAME architecture_cpp_coverage
+         COMMAND bash "${CPPL_BOUNDED}" awk -v "selected=${cppl_profile_names}"
+                 -f "${CMAKE_CURRENT_SOURCE_DIR}/architecture/cpp_coverage.awk" "${CMAKE_SOURCE_DIR}/docs/STATUS.md")
+set_tests_properties(architecture_cpp_coverage PROPERTIES
+    LABELS "architecture;script;cpp_integration"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 add_test(NAME architecture_spec_rules
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_spec_rules"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/spec_rules.sh"
