@@ -1,0 +1,5 @@
+From CppL Require NativeKernelScheduledNormalizer.
+Print Assumptions NativeKernelScheduledNormalizer.scheduled_floats.
+Print Assumptions NativeKernelScheduledNormalizer.scheduled_normalization.
+Print Assumptions NativeKernelScheduledNormalizer.normal_output.
+Print Assumptions NativeKernelScheduledNormalizer.scheduled_output_agrees.
