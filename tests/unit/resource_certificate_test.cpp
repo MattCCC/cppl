@@ -11,7 +11,7 @@
 // were deleted, released twice, read after its lifetime ended, or left
 // unreleased -- the first three also put to `check` with a certificate made
 // for them anyway. A refusal says only that memory safety is not
-// established. Each case runs in C++17, C++20 and C++23.
+// established. Each case runs in C++17, C++20, C++23 and C++26.
 //
 // SPEC: MEM-011, MEM-012, MEM-013, MEM-018, MEM-019, MEM-047, MEM-048, MEM-050
 // TRUST.md TCB-MEM-006

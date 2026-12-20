@@ -35,7 +35,7 @@ run=$(mktemp -d "$WORK/abi-equivalence.XXXXXX")
 
 expected=$'42 42 42 0 100 64 5 9 9 3 6\n1'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -c "$FIXTURES/abi_library.cpp" -o "$run/verified-$standard.o" --cppl-trust-report \
         "--cppl-emit-projection=$run/verified-$standard.runtime.ii" > "$run/verified-$standard.report"
     # The program compiled is the erasure by hand, token for token.
@@ -90,7 +90,7 @@ done
 # the independent client only on the current host.
 targets=(x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-msvc
          arm64-apple-macosx11.0.0 x86_64-apple-macosx11.0.0)
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     for level in -O0 -O2; do
         base="$run/native-$standard$level"
         "$CLANG" "-std=$standard" "$level" -c "$FIXTURES/abi_target_client.cpp" -o "$base.client.o"
@@ -115,4 +115,4 @@ for standard in c++17 c++20 c++23; do
     done
 done
 
-echo 'C++L verification metadata changes no mangled name, layout or calling convention in c++17, c++20 and c++23'
+echo 'C++L verification metadata changes no mangled name, layout or calling convention in c++17, c++20, c++23 and c++26'

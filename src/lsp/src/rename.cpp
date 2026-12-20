@@ -62,7 +62,8 @@ std::optional<std::string> refuse_identifier(std::string_view name) {
     if (!starts_identifier(name.front()) || !std::ranges::all_of(name, continues_identifier)) {
         return "'" + std::string(name) + "' is not a C++ identifier";
     }
-    if (frontend::is_cpp_keyword(name, 202302)) {
+    // A rename can affect several units. Reserve keywords through Clang 22 C++26.
+    if (frontend::is_cpp_keyword(name, 202400)) {
         return "'" + std::string(name) + "' is a C++ keyword";
     }
     return std::nullopt;

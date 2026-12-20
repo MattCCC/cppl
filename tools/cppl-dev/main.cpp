@@ -60,7 +60,7 @@ Trust reports, as 'cppl --cppl-emit-trust-report=<file>' writes them:
 The installation:
   doctor [--matrix]                      Check that the compiler accepts a kept
                                          contract and refuses a broken one, with
-                                         --matrix in C++17, C++20 and C++23.
+                                         --matrix in C++17, C++20, C++23 and C++26.
 
 A bug report:
   reproduce <source> <directory>         Write the source, what 'cppl explain' says
@@ -89,7 +89,7 @@ Agent skills (skills/README.md of a C++L source tree), for 'codex' or 'claude':
 Options:
   --from=<directory>                     The skills to install, from the release
                                          that matches the compiler.
-  --std=<standard>                       c++17, c++20 or c++23 (default: c++20), for
+  --std=<standard>                       c++17, c++20, c++23 or c++26 (default: c++20), for
                                          the commands of a bug report.
   --cppl=<path>                          The compiler to run (default: 'cppl' on PATH).
   -h, --help                             Print this help.

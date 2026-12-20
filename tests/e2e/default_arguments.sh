@@ -8,7 +8,7 @@
 # where the call stands, as if written there: the callee's contract is
 # instantiated at its value, and its precondition, its refined parameter, the
 # precondition of a call the default makes and the descent of a recursive call
-# are owed for it at the call. In c++17, c++20 and c++23:
+# are owed for it at the call. In c++17, c++20, c++23 and c++26:
 #
 #   - fixtures/equivalence/default_arguments.cpp verifies, calls relying on
 #     defaults and calls writing the argument alike, and its program prints the
@@ -48,7 +48,7 @@ caller() == 148
 unsigned_caller() == 22
 member_caller(6) == 10'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/fixture-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/equivalence/default_arguments.cpp" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report"
@@ -92,7 +92,7 @@ int main() {
     return 0;
 }
 CPP
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -c library.cpp -o "library-$standard.o" "--cppl-emit-interface=library-$standard.cppli"
     "$CPPL" "-std=$standard" -c client.cpp -o "client-$standard.o" "--cppl-import-interface=library-$standard.cppli" \
         --cppl-trust-report > "client-$standard.report"

@@ -10,7 +10,7 @@
 # inheriting constructor's default argument, a conversion to a pointer a
 # `delete` makes or a conversion an aggregate initialized by parentheses
 # makes, called before a lock is declared -- each proven with nothing
-# unresolved in C++20 and C++23, the callees and their callers for partial
+# unresolved in C++20, C++23 and C++26, the callees and their callers for partial
 # correctness only.
 #
 # Then the program checks every contract against what it computes, the
@@ -31,7 +31,7 @@ fail() {
     exit 1
 }
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/closed_routes_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

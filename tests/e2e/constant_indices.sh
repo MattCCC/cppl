@@ -9,7 +9,7 @@ FIXTURES="$2"
 WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/constant-indices.XXXXXX")
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/constant_indices.cpp" -o "$run/program" --cppl-trust-report > "$run/report"
     grep -Eq '^Function contracts proven: +3$' "$run/report"
     grep -Eq '^Unresolved obligations: +0$' "$run/report"

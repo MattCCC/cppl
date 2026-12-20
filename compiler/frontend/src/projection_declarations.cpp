@@ -238,24 +238,30 @@ void Projector::project_proofs(const FormalScopes& formal) {
         projected.name = options.generated_prefix + "proof_" + suffix;
         projected.proof_index = index;
 
-        const std::string binding_helper = options.generated_prefix + "binding_type_" + suffix;
         Generated replacement;
-        replacement += "template<class T> struct " + binding_helper + " { using type = T; };\n";
-        // Decomposing a subject needs its type complete, as a member access would
-        // (SPEC.md 20.4), but a subject reached through a reference never makes
-        // C++ instantiate a class template specialization. Asking for `sizeof` of
-        // a subject probe's result in a SFINAE context instantiates it where C++
-        // can, and answers false without an error for a type that is genuinely
-        // incomplete, which the provider then refuses by name.
-        const std::string completion_helper = options.generated_prefix + "completes_" + suffix;
-        replacement += "template<class F, class = void> struct ";
-        replacement += completion_helper;
-        replacement += " { static constexpr bool value = false; };\n";
-        replacement += implicit_object ? "template<class R, class C, class... A> struct "
-                                       : "template<class R, class... A> struct ";
-        replacement += completion_helper;
-        replacement += implicit_object ? "<R (C::*)(A...) const" : "<R (*)(A...)";
-        replacement += ", decltype(void(sizeof(R)))> { static constexpr bool value = true; };\n";
+        // CXX-003, CXX-004. Emit the helpers once, at the first split
+        // (including one nested in a let). A proof without a split needs
+        // neither their templates nor their C++11 syntax.
+        std::string binding_helper;
+        std::string completion_helper;
+        const auto ensure_case_helpers = [&] {
+            if (!binding_helper.empty())
+                return;
+            binding_helper = options.generated_prefix + "binding_type_" + suffix;
+            replacement += "template<class T> struct " + binding_helper + " { using type = T; };\n";
+            // A reference alone does not instantiate a template specialization.
+            // Ask for sizeof in a SFINAE context so a genuinely incomplete
+            // subject is still refused by name by the provider (SPEC.md 20.4).
+            completion_helper = options.generated_prefix + "completes_" + suffix;
+            replacement += "template<class F, class = void> struct ";
+            replacement += completion_helper;
+            replacement += " { static constexpr bool value = false; };\n";
+            replacement += implicit_object ? "template<class R, class C, class... A> struct "
+                                           : "template<class R, class... A> struct ";
+            replacement += completion_helper;
+            replacement += implicit_object ? "<R (C::*)(A...) const" : "<R (*)(A...)";
+            replacement += ", decltype(void(sizeof(R)))> { static constexpr bool value = true; };\n";
+        };
         if (implicit_object) {
             projected.object_probe = options.generated_prefix + "object_" + suffix;
             replacement += line_directive(proof.keyword_location.line, proof.keyword_location.file);
@@ -285,6 +291,7 @@ void Projector::project_proofs(const FormalScopes& formal) {
                     names.push_back(std::move(name));
                 };
                 if (statement.kind == ProofStatementKind::Cases || statement.kind == ProofStatementKind::Decompose) {
+                    ensure_case_helpers();
                     expression_probe(statement.proposition, statement.location, projected.case_names, "case_");
                     const std::string subject_probe = projected.case_names.back();
                     if (implicit_object) {
@@ -350,6 +357,7 @@ void Projector::project_proofs(const FormalScopes& formal) {
                 // converted on the way. Which labels and binders are admitted is
                 // the principle's business, decided in elaboration.
                 if (statement.kind == ProofStatementKind::Induction) {
+                    ensure_case_helpers();
                     expression_probe(statement.proposition, statement.location, projected.case_names, "case_");
                     for (const ProofArm& arm : statement.arms) {
                         Generated scoped = parameters;

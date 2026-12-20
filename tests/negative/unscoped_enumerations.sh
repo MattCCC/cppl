@@ -48,7 +48,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse unscoped_enumeration_claims "$standard" \
         "unscoped_enumeration_claims.cpp:19:12: error [kernel-rejection]: an operation in verified function 'past_the_values' is not shown to have defined behavior: unrepresentable enumeration value: 'code' of type 'int' is not shown to be a value of 'Phase', whose values are 0 to 3" \
         "unscoped_enumeration_claims.cpp:19:12: note: counterexample: the goal is false when code = 4" \

@@ -35,7 +35,7 @@ refuse() {
     fi
 }
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     # SPEC: ARITH-003
     refuse chars_wrapped_unit \
         "chars_wrapped_unit.cpp:7:12: error [kernel-rejection]: return path 'next_unit path 1' does not satisfy its contract" \

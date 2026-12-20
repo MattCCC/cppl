@@ -43,7 +43,7 @@ exception specification, calling convention, receiver and direct layout
 observations. Aliases, parameter names and top-level qualification of
 by-value arguments can differ. `negative_cross_tu` pairs those declarations
 with incompatible same-width results, C-linkage parameters, exception
-specifications and reordered fields in C++17, C++20 and C++23.
+specifications and reordered fields in C++17, C++20, C++23 and C++26.
 `unit_abi_snapshot_test` compares the same observations across five
 targets. An unidentified concrete external definition is refused before
 it can escape the erasure comparison. The interface still relies on the

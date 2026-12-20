@@ -37,7 +37,7 @@ run=$(mktemp -d "$WORK/objective-cpp-foundation.XXXXXX")
 expected='tally 220 100 1 1 1'
 
 for mode in -fobjc-arc -fno-objc-arc; do
-    for standard in c++17 c++20 c++23; do
+    for standard in c++17 c++20 c++23 c++26; do
         out="$run/${mode#-f}-$standard"
         mkdir -p "$out/cppl" "$out/native"
         cp "$FIXTURES/foundation.mm" "$out/cppl/foundation.mm"

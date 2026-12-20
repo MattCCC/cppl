@@ -13,7 +13,7 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/floating-equalities.XXXXXX")
 expected='-0.0 1 1.5 2.5
 1.25 1 1 132'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/floating_equalities.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +6$' "$run/report"

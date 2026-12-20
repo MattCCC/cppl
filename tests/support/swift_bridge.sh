@@ -78,7 +78,7 @@ proven() {
     fi
 }
 
-standards=(c++17 c++20 c++23)
+standards=(c++17 c++20 c++23 c++26)
 expected='15 0 3000 21'
 
 for standard in "${standards[@]}"; do

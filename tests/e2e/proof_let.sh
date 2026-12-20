@@ -12,7 +12,7 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/proof-let.XXXXXX")
 
 # SPEC: PROOF-013, PROOF-014
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/proof_let_$standard"
     report="$run/proof_let_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/proof_let.cpp" -o "$binary" --cppl-trust-report > "$report"

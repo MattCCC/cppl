@@ -4,7 +4,7 @@ C++L is designed to work with existing C++ code and its native toolchain. The ve
 
 ## The tested baseline
 
-The 1.2.0 development documentation identifies Linux x86_64 with Ubuntu 24.04, LLVM/Clang 22.1.8 and GCC 13.3 libstdc++ as the tested release environment. The documented C++ modes are C++17, C++20 and C++23. Check the current source matrix before depending on another configuration.
+The 1.2.0 development documentation identifies Linux x86_64 with Ubuntu 24.04, LLVM/Clang 22.1.8 and GCC 13.3 libstdc++ as the tested release environment. Ordinary source compatibility extends from C++98/03 through Clang 22’s C++26 mode. The verification matrix covers C++17, C++20, C++23 and C++26. Check the current source matrix before depending on another configuration.
 
 | Question | Practical answer |
 | --- | --- |

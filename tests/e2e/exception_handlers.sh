@@ -17,7 +17,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/exception_handlers.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-008, EXCEPTCONCUR-009
     "$CPPL" "-std=$standard" "$FIXTURES/exception_handlers.cpp" -o "$run/handlers_$standard" \
         --cppl-trust-report > "$run/handlers_$standard.report"

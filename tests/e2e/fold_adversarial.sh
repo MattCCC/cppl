@@ -8,7 +8,7 @@
 # `unsigned` elements below 100, an empty `&&` fold true, an `&&` fold
 # dividing by nonzero elements, a bounded signed product and a shift fold
 # whose counts stay below the width -- each proven with nothing unresolved in
-# C++17, C++20 and C++23 at the specializations the program makes.
+# C++17, C++20, C++23 and C++26 at the specializations the program makes.
 #
 # Then the program checks every contract against what it computes, and the
 # erased program, compiled by Clang alone, computes the same values.
@@ -27,7 +27,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/fold_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

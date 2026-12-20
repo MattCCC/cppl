@@ -10,7 +10,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/contextual.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/contextual-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/contextual_identifiers.cpp" -o "$binary" 2> "$binary.err"
     # No C++L construct could have been meant in ordinary C++ outside any
@@ -50,4 +50,4 @@ for standard in c++17 c++20 c++23; do
     fi
 done
 
-echo "contextual words remain ordinary identifiers in c++17, c++20 and c++23"
+echo "contextual words remain ordinary identifiers in c++17, c++20, c++23 and c++26"

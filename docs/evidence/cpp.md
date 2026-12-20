@@ -51,7 +51,7 @@ target and standard library settings. `e2e_native_interop` links a C17
 caller, a C++L unit and a separately built native archive containing C
 and C++ objects. A vector returned by the library crosses the C++ ABI.
 The verified length query uses the public library model. The program and
-its projection compiled separately by Clang run in C++17, C++20 and C++23
+its projection compiled separately by Clang run in C++17, C++20, C++23 and C++26
 with the default library and with `-stdlib=libc++`. The two sides of each
 link use the same library. Cross-library ABI compatibility is untested.
 
@@ -80,16 +80,29 @@ still needs its formal interpretation.
 
 ## C++ language modes
 
-The [language modes](../STATUS.md#c-standard-compatibility) cover ordinary C++ interoperability
-on the tested Linux x86-64 Clang profile (CXX-001 to CXX-004). Each mode
-checks `__cplusplus`, evaluates a constant expression and calls across
-separately built C++ and C++L objects in both directions. The call passes
-an aligned aggregate and a callback through a `noexcept` function pointer.
-C++20 adds concepts and `consteval`, C++23 exercises both arms of
-`if consteval`. The two newer modes also import a native module declaring
-C++L words and concepts. Clang resolves them without an erasure step
-(`conformance_ordinary_cpp`, `conformance_words_as_cpp`,
-`conformance_target_standard_isolation`, `e2e_abi_equivalence`).
+The [language modes](../STATUS.md#c-standard-compatibility) cover ordinary
+C++ interoperability on Linux x86-64 with Clang 22 (CXX-001 to CXX-004).
+[`conformance_standard_modes`](../../tests/conformance/standard_modes.sh)
+compiles the [same client and provider](../../tests/fixtures/standard_modes)
+under `c++98`, `c++03`, `c++11`, `c++14`, `c++17`, `c++20`, `c++23` and
+`c++26`. It checks `__cplusplus`, contextual identifiers, template
+lookup, an overloaded callback, a returned aggregate and an exception
+caught across the object boundary. Both directions of the native link
+must run. On Linux the objects must match Clang's byte for byte, including
+the provider rebuilt from the erased projection.
+
+Each mode proves a scalar contract and a reflexive proposition. The
+contract must import in the matching mode. A different effective standard
+or GNU dialect, a keyword used as a proof name and a false postcondition
+must all fail. C++98 and C++03 allow `nullptr` as a name. C++11 and C++14
+exercise variadic templates and generic lambdas respectively. Clang 22's
+C++26 mode checks pack indexing. Later standards need their own evidence.
+
+`conformance_ordinary_cpp` also checks aligned aggregates and `noexcept`
+callbacks in C++17/20/23/26, constrained overloads from C++20 and both arms
+of `if consteval` in C++23 and C++26. `conformance_words_as_cpp` imports a native
+module declaring C++L words and concepts in C++20, C++23 and C++26.
+See also `conformance_target_standard_isolation` and `e2e_abi_equivalence`.
 The tests cover ordinary module imports only. Transport of verification
 metadata across named modules remains open (MODULE-002). Other targets,
 standard libraries and ABI guarantees have separate status.
@@ -216,7 +229,7 @@ their reads where the closure is created. Mutable lambdas without captured
 copies are `IMPLEMENTED`, including generic call operators and repeated
 calls through a reference capture. The two `lambda_initializers.cpp`
 fixtures check aliases, a refined destination, a loop and an unordered
-sibling write in C++17, C++20 and C++23.
+sibling write in C++17, C++20, C++23 and C++26.
 
 Private state of mutable local and immediately invoked lambdas is
 `IMPLEMENTED` for modeled captures. Successive calls share their copies,
@@ -257,7 +270,7 @@ body runs is alive, or of a body that declares one; a lambda in a clause or in
 a `pure` function's definition, a closure a parameter holds,
 a copy of a variable not yet assigned, and the
 standard library's algorithms and `std::function`. `e2e_lambdas` proves the
-accepted forms at C++17, C++20 and C++23 and runs the program and its erased
+accepted forms at C++17, C++20, C++23 and C++26 and runs the program and its erased
 text, and `negative_lambdas` refuses each false claim at its line and each
 unmodeled form by name. `e2e_lambda_statements`, `e2e_lambda_objects`
 and `e2e_lambda_captures` check control flow, object values and captures.
@@ -287,7 +300,7 @@ creates the lambda and calls it (CONSTRUCT-078), and `std::function`
 function and a deduced one; a call through an operator that writes its object
 inside a larger expression; and an object that is a temporary, other than one a
 verified constructor makes. `e2e_operator_calls` proves the accepted forms at C++17,
-C++20 and C++23 and runs the program and its erased text against each other,
+C++20, C++23 and C++26 and runs the program and its erased text against each other,
 and `negative_operator_calls` refuses each false claim and each unmodeled form.
 
 ## Runtime type information
@@ -300,7 +313,7 @@ The bridge checks Clang's canonical declarations, the built-in address
 operation and the base hierarchy. A failed cast gives a null result.
 Neither outcome grants permission to access memory (TCB-OBJ-015).
 
-In C++17, C++20 and C++23, `e2e_rtti` links a separately compiled native
+In C++17, C++20, C++23 and C++26, `e2e_rtti` links a separately compiled native
 caller with the checked code and with an optimized build of the erased
 projection. It tests success, failure, cross-casts, casts to `void*`,
 typed nulls and type identity. The caller also exercises `std::bad_cast`,
@@ -322,7 +335,7 @@ in COVERAGE-029 remains open.
 
 `e2e_ffi_platform` links a [C17 caller](../../tests/fixtures/interop/platform_caller.c)
 to [C++L wrappers](../../tests/fixtures/interop/platform.cpp) on Linux
-x86-64 in C++17, C++20 and C++23. It checks GNU register output with a
+x86-64 in C++17, C++20, C++23 and C++26. It checks GNU register output with a
 memory clobber, simultaneous observation of the POSIX `read` return
 value and destination byte, a bound, an out-of-range byte, EOF and an
 invalid descriptor. Both the checked and erased builds run the same
@@ -356,7 +369,7 @@ statuses. `unit_trust_report_test` checks both on the same definition.
 outgoing call inside another entry. Neither an internal function nor
 `main` is listed as a native entry. No fact about a caller, a VM handle
 or an imported function follows from the symbol. The [examples](../../tests/fixtures/interop)
-run with C++17, C++20 and C++23.
+run with C++17, C++20, C++23 and C++26.
 
 * `e2e_jni` generates a JNI header with `javac -h`, checks the dynamic
   symbol and loads both shared libraries under `-Xcheck:jni`. The bridge
@@ -397,8 +410,8 @@ foreign call, a bound claimed without the branch and an unguarded index.
 The foreign implementation and the C caller remain unchecked.
 
 On Linux x86-64, [`e2e_c_interop`](../../tests/e2e/c_interop.sh) builds the
-[bridge](../../tests/fixtures/c_interop/bridge.cpp) in C++17, C++20 and
-C++23. For each build, Clang compiles a native client in C90, C99, C11,
+[bridge](../../tests/fixtures/c_interop/bridge.cpp) in C++17, C++20,
+C++23 and C++26. For each build, Clang compiles a native client in C90, C99, C11,
 C17 and C23. GCC builds a second client in each mode, using C2x when
 the installed GCC lacks `-std=c23`. Each runs against a static archive
 and a shared ELF library. Checks cover struct layout and return by value,

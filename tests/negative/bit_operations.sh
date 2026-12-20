@@ -70,7 +70,7 @@ count() {
 }
 
 # Every boundary but the operand's is drawn alike in every mode.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: ARITH-005, DEFINEDBEHAVIOR-004, ARITH-012, EXPR-011
     # A count not known to be below the width, one that may be negative, and one
     # equal to the width. Each diagnostic names the operation, the count, the
@@ -125,7 +125,7 @@ refuse bits_wrong_wrap \
 # what they claim: `x * 4` is not defined for every value the shift is, a right
 # shift rounds down where division truncates, and a left shift past the
 # greatest value is reduced. A count is owed in every mode.
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     refuse bits_negative_left "bits_negative_left.cpp:7:12: error [kernel-rejection]: return path 'scaled path 1' does not satisfy its contract"
     not_for bits_negative_left "negative shift operand"
     refuse bits_negative_right "bits_negative_right.cpp:6:12: error [kernel-rejection]: return path 'halved path 1' does not satisfy its contract"

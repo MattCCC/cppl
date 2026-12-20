@@ -49,7 +49,8 @@ bool refused_with(const std::expected<models::Configuration, std::string>& read,
            read.error().find("STDOBL-044") != std::string::npos;
 }
 
-constexpr auto kStandards = std::to_array<Standard>({Standard::Cxx17, Standard::Cxx20, Standard::Cxx23});
+constexpr auto kStandards =
+    std::to_array<Standard>({Standard::Cxx17, Standard::Cxx20, Standard::Cxx23, Standard::Cxx26});
 
 models::Configuration configuration(Standard standard) {
     return models::Configuration{standard, models::LibraryFamily::Libstdcxx, 16};
@@ -93,12 +94,21 @@ CPPL_TEST(ConfigurationIsReadFromTheCompilesOwnMacros) {
     CPPL_CHECK(latest.has_value());
     CPPL_CHECK(latest->standard == Standard::Cxx23);
     CPPL_CHECK_EQ(latest->release, 11U);
+
+    const auto draft = models::read_configuration(libstdcxx("202400L", "16"));
+    CPPL_CHECK(draft.has_value());
+    CPPL_CHECK(draft->standard == Standard::Cxx26);
+    CPPL_CHECK_EQ(models::describe(*draft), std::string("c++26, libstdc++ 16"));
+    const auto clang = models::read_configuration(libcxx("202400L", "220108"));
+    CPPL_CHECK(clang.has_value());
+    CPPL_CHECK_EQ(models::describe(*clang), std::string("c++26, libc++ 22"));
 }
 
 // SPEC: STDOBL-044
 CPPL_TEST(StandardsTheModelsAreNotStatedForAreRefused) {
     CPPL_CHECK(refused_with(models::read_configuration(libstdcxx("201402L", "16")), "__cplusplus '201402L'"));
-    CPPL_CHECK(refused_with(models::read_configuration(libstdcxx("202400L", "16")), "__cplusplus '202400L'"));
+    CPPL_CHECK(refused_with(models::read_configuration(libstdcxx("202399L", "16")), "__cplusplus '202399L'"));
+    CPPL_CHECK(refused_with(models::read_configuration(libstdcxx("202401L", "16")), "__cplusplus '202401L'"));
     CPPL_CHECK(refused_with(models::read_configuration(libstdcxx("2020", "16")), "__cplusplus '2020'"));
     models::LibraryMacros none = libstdcxx("", "16");
     none.cplusplus.reset();
@@ -153,6 +163,8 @@ CPPL_TEST(ImplementationIdentityNamesTheStatementAndConfiguration) {
     CPPL_CHECK_EQ(gnu, std::string("cppl-model:std::vector::clear@") + std::string(models::kCatalogVersion) +
                            "/c++20/libstdc++-16");
     CPPL_CHECK(gnu != models::implementation_identity(clear, configuration(Standard::Cxx23)));
+    CPPL_CHECK(models::implementation_identity(clear, configuration(Standard::Cxx23)) !=
+               models::implementation_identity(clear, configuration(Standard::Cxx26)));
     CPPL_CHECK(gnu != models::implementation_identity(
                           clear, models::Configuration{Standard::Cxx20, models::LibraryFamily::Libstdcxx, 15}));
     CPPL_CHECK(gnu != models::implementation_identity(
@@ -163,7 +175,7 @@ CPPL_TEST(ImplementationIdentityNamesTheStatementAndConfiguration) {
 CPPL_TEST(SpanIsRefusedByNameInCxx17AndStatedFromCxx20) {
     const auto in17 = models::find_statement(configuration(Standard::Cxx17), scalar(Family::Span), Operation::Begin);
     CPPL_CHECK(refused(in17, "std::span is declared from C++20, and the unit is compiled as c++17", "STDOBL-045"));
-    for (const Standard standard : {Standard::Cxx20, Standard::Cxx23}) {
+    for (const Standard standard : {Standard::Cxx20, Standard::Cxx23, Standard::Cxx26}) {
         CPPL_CHECK(found(standard, Family::Span, Operation::Subscript).precondition == Precondition::IndexInBounds);
         CPPL_CHECK(found(standard, Family::Span, Operation::FromContainer).object == Effect::Views);
     }

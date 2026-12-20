@@ -32,7 +32,7 @@ if [ "$output" != "41" ]; then
 fi
 
 # The same unit, under each target standard the compiler supports.
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/instantiated_proof.cpp" \
         -o "$run/instantiated_proof_$standard" --cppl-trust-report > "$run/report_$standard"
     grep -Eq "^ +by a written proof: +7$" "$run/report_$standard"

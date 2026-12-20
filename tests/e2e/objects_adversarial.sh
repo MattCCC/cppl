@@ -12,7 +12,7 @@
 # braced and, from C++20, designated mem-initializers; bit-fields at their
 # width and promotion; a prefix base's default member initializers; and, from
 # C++20, three-way comparisons of operands C++ promotes to `int` -- each proven
-# with nothing unresolved in C++17, C++20 and C++23.
+# with nothing unresolved in C++17, C++20, C++23 and C++26.
 #
 # Then the program checks every contract against what it computes, and the
 # erased program, compiled by Clang alone, computes the same values.
@@ -31,7 +31,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/objects_adversarial.cpp" -o "$run/verified.$standard" --cppl-trust-report \
         "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" 2> "$run/verify.$standard.log" ||

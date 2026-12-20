@@ -7,6 +7,13 @@ covered	invariant_units/client.cpp	negative/invariant_unit_conflict.cpp	e2e/cont
 covered	interop/addon.cpp	negative/foreign_scores.cpp	e2e/native_interop.sh	-	-
 covered	interop/jni.cpp	negative/foreign_scores.cpp	e2e/native_interop.sh	-	-
 covered	interop/meter.cpp	negative/wasm_unguarded.cpp	e2e/wasm.sh	-	-
+covered	interop/platform.cpp	negative/ffi_platform_read.cpp	e2e/ffi_platform.sh	-	-
+twin	c_interop/bridge.cpp	negative/twins/c_interop_bridge.cpp	error \[proof-failure\]: return path 'bridge_clip path 1' does not satisfy its contract	-	-std=c++26
+twin	c_interop/consumer.cpp	negative/twins/c_interop_consumer.cpp	error \[kernel-rejection\]: return path 'bridge_checked path 1' does not satisfy its contract	c_interop/bridge.cpp	-std=c++26
+exempt	standard_modes/client.cpp	-	ordinary native client with no verification claim	-	-
+refused	standard_modes/keyword.cpp	standard_modes/provider.cpp	conformance/standard_modes.sh	-	-
+twin	standard_modes/provider.cpp	negative/twins/standard_modes_provider.cpp	error \[proof-failure\]: verified function 'preserve' does not satisfy its contract	-	-std=c++26 -DEXPECT_MODE=202400L -DCHECK_CONTRACT
+twin	standard_modes/import.cpp	negative/twins/standard_modes_import.cpp	error \[kernel-rejection\]: return path 'consume path 1' does not satisfy its contract	standard_modes/provider.cpp	-std=c++26 -DEXPECT_MODE=202400L -DCHECK_CONTRACT
 covered	array_algorithms.cpp	negative/array_algorithms.cpp	negative/standard_library.sh	-	-
 covered	library_predicates.cpp	negative/library_predicates.cpp	negative/standard_library.sh	-	-
 covered	guarded_refinements.cpp	negative/guarded_refinements.cpp	e2e/smt.sh	-	-

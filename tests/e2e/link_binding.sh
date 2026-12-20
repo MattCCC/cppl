@@ -5,7 +5,7 @@
 # Contract evidence bound to the implementation it describes (RFC 0032
 # CLI-030), on objects. `fixtures/link_binding/bounded.cpp` proves two
 # contracts, `relay.cpp` proves one through bounded's, and `client.cpp` proves
-# one through both units'. In c++17, c++20 and c++23:
+# one through both units'. In c++17, c++20, c++23 and c++26:
 #
 #   - each interface names, by SHA-256, the object its compile wrote, and binds
 #     every record to that object and to the native symbol defining the
@@ -147,7 +147,7 @@ in_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

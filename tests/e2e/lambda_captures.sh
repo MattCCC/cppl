@@ -13,7 +13,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/lambda_captures.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     proven=15
     if [ "$standard" = c++17 ]; then
         proven=13

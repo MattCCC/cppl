@@ -147,6 +147,8 @@ CPPL_TEST(a_tool_runs_the_compiler_with_the_arguments_it_takes_alone) {
     session.open();
     const std::string path = fs::canonical(session.directory.path()).string() + "/workspace/src/a.cpp";
     CPPL_CHECK(session.call("cppl_check", R"({"path":"src/a.cpp"})").contains("check -std=c++20 " + path));
+    CPPL_CHECK(
+        session.call("cppl_check", R"({"path":"src/a.cpp","standard":"c++26"})").contains("check -std=c++26 " + path));
     CPPL_CHECK(session.call("cppl_explain", R"({"path":"src/a.cpp","standard":"c++23","obligation":"1f"})")
                    .contains("explain -std=c++23 --cppl-obligation=1f " + path));
     CPPL_CHECK(session.call("cppl_check", R"({"path":"src/a.cpp"})").starts_with("ok: "));

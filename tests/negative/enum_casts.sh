@@ -40,7 +40,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: ARITH-008, ARITH-012, DECLCOVER-008
     refuse enum_cast_unfit \
         "note: the destination requires a value in the range -2147483648 to 2147483647" \

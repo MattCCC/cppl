@@ -21,7 +21,7 @@ owed() {
         "this value is not shown to satisfy refinement type '${2:-Ordered}'"
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     log="$run/$standard.log"
     status=0
     "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/refined_references_claims.cpp" -o "$run/program" \

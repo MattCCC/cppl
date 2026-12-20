@@ -97,7 +97,7 @@ count() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     unit=objective_c_in_checked_code.mm
     refuse "objective-c-$standard" "$FIXTURES/$unit" \
         "$unit:22:12: $send" \

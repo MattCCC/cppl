@@ -12,7 +12,7 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/ordinary.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/hello-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/hello.cpp" -o "$binary"
 
@@ -85,11 +85,12 @@ int main() {
     return output.code == 42u && output.width == sizeof(Packet) ? 0 : 1;
 }
 CPP
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case "$standard" in
         c++17) mode=201703L ;;
         c++20) mode=202002L ;;
         c++23) mode=202302L ;;
+        c++26) mode=202400L ;;
     esac
     for part in client provider; do
         "$CPPL" "-std=$standard" -pedantic-errors -Werror "-DEXPECT_MODE=$mode" -c "$run/$part.cpp" \
@@ -115,7 +116,7 @@ verified auto successor(unsigned x) ensures (result == x + 1u) { return x + 1u; 
 int main() { return successor(choose(packet(41u))) == 42u ? 0 : 1; }
 CPP
 sed 's/result == x + 1u/result == x/' "$run/mixed.cpp" > "$run/wrong.cpp"
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$run/mixed.cpp" -o "$run/mixed" --cppl-trust-report \
         "--cppl-emit-projection=$run/mixed.runtime" > "$run/report"
     grep -Eq '^Function contracts proven: +1$' "$run/report"
@@ -136,4 +137,4 @@ for standard in c++20 c++23; do
     grep -Eq "successor.*does not satisfy its contract" "$run/wrong.err"
 done
 
-echo "ordinary C++ builds and runs in c++17, c++20 and c++23"
+echo "ordinary C++ builds and runs in c++17, c++20, c++23 and c++26"

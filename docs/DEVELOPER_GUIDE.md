@@ -4132,7 +4132,7 @@ ctest --test-dir build/dev -R '^e2e_objective_cpp_programs$' --output-on-failure
 
 On Linux x86-64 with Clang 22 and the GNU libobjc development library,
 run these commands from the source root with `cppl` and `clang++` on
-the path. The example uses C++20. C++17 and C++23 work the same way.
+the path. The example uses C++20. C++17, C++23 and C++26 work the same way.
 
 ```sh
 mkdir -p tmp/objc-example

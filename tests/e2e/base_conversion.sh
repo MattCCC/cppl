@@ -22,7 +22,7 @@ run=$(mktemp -d "$WORK/base_conversion.XXXXXX")
 
 expected=$'2 7 3\n76 144 5\n35 6 33 10\n13 3 11'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/base_conversion.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +15' '  partial correctness only: +0' 'Call preconditions proven: +8' \

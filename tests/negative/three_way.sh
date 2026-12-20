@@ -55,7 +55,7 @@ operands() {
     echo "a three-way comparison of '$1' values is not modeled: only integers, 'bool' values, enumerations and modeled floating values are (SPEC.md CONSTRUCT-044)"
 }
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     # The test is the relation it names, with the operands swapped when the 0
     # stands first: a claim of any other relation is false.
     refuse three_way_wrong_direction "$standard" "error [proof-failure]: verified function 'zero_first' does not satisfy its contract"

@@ -65,7 +65,7 @@ unwinding() {
 }
 
 # An aggregate initialized by parentheses needs C++20.
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     # SPEC: EXCEPT-001, CLASS-005
     # Each construct a block holds that may throw is seen while a lock is alive.
     refuse closed_routes_adv_calls "$standard" \

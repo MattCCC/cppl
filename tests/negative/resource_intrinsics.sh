@@ -13,7 +13,7 @@
 # argument-dependent lookup may also find, and operands no intrinsic takes,
 # each refused by the rule it breaks. `resource_intrinsics_forms` states one
 # under `||`, under a null test and inside an expression, each refused by the
-# rule it breaks. Every error is pinned, in C++17, C++20 and C++23.
+# rule it breaks. Every error is pinned, in C++17, C++20, C++23 and C++26.
 set -euo pipefail
 
 CPPL="$1"
@@ -70,7 +70,7 @@ none='nor an ordinary call, since ordinary lookup finds no declaration of it (SP
 borrowed="'borrows' names first 'result', the pointer the function returns"
 not_pointer="operand is neither a pointer parameter of the function nor 'result' of one returning a pointer (SPEC.md MEM-027)"
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse resource_intrinsics "$standard" --cppl-profile=memory-safe \
         "$stated:10:5: error [unsupported-semantics]: the precondition of verified function 'consume' $unmodeled: 'owns' $unchecked" \
         "$stated:13:5: error [unsupported-semantics]: the precondition of verified function 'observe' $unmodeled: 'alive' $unchecked" \

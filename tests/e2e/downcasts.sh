@@ -21,7 +21,7 @@ run=$(mktemp -d "$WORK/downcasts.XXXXXX")
 
 expected=$'7 2 5 2 3 1\n9'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/downcasts.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +7' '  partial correctness only: +0' 'Call preconditions proven: +0' \

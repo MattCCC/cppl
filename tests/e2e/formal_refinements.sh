@@ -121,7 +121,7 @@ int main() {
 CPP
 
 expected="4 4 4 5 30 30 1 50 6 4"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$run/formal.cpp" -o "$run/verified.$standard" --cppl-trust-report \
         "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" 2> "$run/verify.$standard.log" ||

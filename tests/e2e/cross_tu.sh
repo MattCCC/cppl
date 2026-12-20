@@ -288,11 +288,11 @@ closure_units() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 case_run closure_units
 cases_end
 
-echo "contracts cross translation units through verification interfaces in c++17, c++20 and c++23," \
+echo "contracts cross translation units through verification interfaces in c++17, c++20, c++23 and c++26," \
      "with their trust closure, and change nothing that runs"

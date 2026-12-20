@@ -3,7 +3,7 @@
 set -euo pipefail
 mkdir -p "$3"
 run=$(mktemp -d "$3/unsigned_quotients.XXXXXX")
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$1" "-std=$standard" "$2/unsigned_quotients.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +15$' "$run/report"

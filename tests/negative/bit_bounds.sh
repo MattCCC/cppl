@@ -46,7 +46,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse bit_bounds_claims "$standard" \
         "bit_bounds_claims.cpp:11:12: error [proof-failure]: verified function 'strictly_common' does not satisfy its contract" \
         "bit_bounds_claims.cpp:11:12: note: counterexample: the goal is false when x = 0, y = 0" \

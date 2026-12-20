@@ -261,14 +261,14 @@ sequence_results() {
 }
 
 cases_begin "$run/cases"
-for mode in c++17 c++20 c++23; do
+for mode in c++17 c++20 c++23 c++26; do
     case_run empty_arrays "$mode"
     case_run member_arrays "$mode"
     case_run sequence_results "$mode" container_results 6
 done
 case_run main_program
 case_run crossings
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     case_run equivalence_in "$standard"
     case_run sequence_results "$standard" container_views 5
 done

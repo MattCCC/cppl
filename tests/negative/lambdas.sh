@@ -69,7 +69,7 @@ STANDARD=c++23 refuse lambda_static \
     "error [proof-failure]: verified function 'wrong_constant' does not satisfy its contract"
 
 # SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     STANDARD="$standard" refuse lambda_copies \
         "error [proof-failure]: verified function 'copy_record' does not satisfy its contract" \
         "error [proof-failure]: verified function 'wrong_snapshot' does not satisfy its contract" \

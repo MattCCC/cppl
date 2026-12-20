@@ -54,7 +54,7 @@ int main() {
     return through(c, 0u, 0u) == 0u && through(c, 5u, 5u) == 0u && through(c, 9u, 3u) == 0u ? 0 : 1;
 }
 CPP
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$run/ranked.cpp" -o "$run/ranked" --cppl-trust-report \
         "--cppl-emit-projection=$run/ranked.ii" > "$run/ranked.report"
     grep -Eq '^Recursive call measures proven: +1$' "$run/ranked.report"

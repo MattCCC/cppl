@@ -121,7 +121,7 @@ CPP
 verified unsigned long amount() noexcept ensures(result == 12ul);
 CPP
     local mode test
-    for mode in c++17 c++20 c++23; do
+    for mode in c++17 c++20 c++23 c++26; do
         accept native_producer "-std=$mode" signature.cpp --cppl-emit-interface=native.cppli
         accept native_equal "-std=$mode" equal.cpp --cppl-import-interface=native.cppli
         for test in other_result other_parameter other_layout other_exception; do

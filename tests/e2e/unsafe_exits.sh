@@ -17,7 +17,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/unsafe_exits.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/unsafe_exits.$standard"
     report="$run/unsafe_exits.$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/unsafe_exits.cpp" -o "$binary" --cppl-trust-report > "$report" 2>&1

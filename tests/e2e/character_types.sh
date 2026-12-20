@@ -23,7 +23,7 @@ expect() {
     fi
 }
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/character_types.cpp" -o "$run/program" --cppl-trust-report \
         "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-003, ARITH-008

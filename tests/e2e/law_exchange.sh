@@ -4,7 +4,7 @@
 # A law proven in one translation unit and stated in another (Annex L.2): the
 # proving unit's verification interface carries the evidence its kernel
 # accepted, and the kernel of the unit stating the law checks it for the law as
-# that unit states it. In c++17, c++20 and c++23:
+# that unit states it. In c++17, c++20, c++23 and c++26:
 #
 #   - the proving unit records its law, and the same unit compiled twice writes
 #     the same bytes;
@@ -179,7 +179,7 @@ CPP
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

@@ -12,7 +12,7 @@
 
 namespace cppl::devtools {
 
-inline constexpr std::array<std::string_view, 3> kStandards = {"c++17", "c++20", "c++23"};
+inline constexpr std::array<std::string_view, 4> kStandards = {"c++17", "c++20", "c++23", "c++26"};
 
 // The C++L compiler a tool was told to use, run as a user would run it.
 class Compiler {

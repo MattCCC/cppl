@@ -16,7 +16,7 @@ fail() {
     cat "$log" >&2
     exit 1
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     if "$CPPL" "-std=$standard" -ffp-contract=off --cppl-trust-report \
         "$FIXTURES/negative/twins/floating_equalities.cpp" -o "$run/program" > "$log" 2>&1; then
         fail "floating_equalities.cpp was accepted in $standard"

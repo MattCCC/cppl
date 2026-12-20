@@ -59,7 +59,7 @@ refuse() {
 }
 
 undefined='is not shown to have defined behavior'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse floating_obligations "$NEGATIVE/floating_obligations.cpp" "$standard" -ffp-contract=off \
         "floating_obligations.cpp:14:12: error [kernel-rejection]: an operation in verified function 'ratio' $undefined: floating division by zero: the divisor 'y' of '(x / y)' ('double') is not shown to be other than +0 and -0" \
         "floating_obligations.cpp:14:12: error [kernel-rejection]: an operation in verified function 'ratio' $undefined: floating overflow or invalid operation: '(x / y)' ('double')" \

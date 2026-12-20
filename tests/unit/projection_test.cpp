@@ -249,6 +249,31 @@ CPPL_TEST(the_analysis_program_carries_the_premise_a_law_supposes) {
     CPPL_CHECK(projection.analysis.find("bool " + premise + "(int x)") != std::string::npos);
 }
 
+// SPEC: CXX-004, WORD-006. The simple proof must not pay for, or
+// require a later C++ dialect for, an unused subject-type probe.
+CPPL_TEST(case_helpers_belong_only_to_proofs_that_use_them) {
+    const auto project = [](std::string_view input) {
+        cppl::diagnostics::Engine engine;
+        const auto stream = cppl::frontend::lex(input, "subject.cpp");
+        const auto syntax = cppl::frontend::recognize(stream, engine);
+        CPPL_CHECK(!engine.has_errors());
+        CPPL_CHECK_EQ(syntax.proofs.size(), std::size_t{1});
+        return cppl::frontend::project(stream, syntax, cppl::frontend::ProjectionOptions{}).analysis;
+    };
+    const auto simple = project("proof identity(unsigned x) proves (x == x) { refl; }\n");
+    CPPL_CHECK(!simple.contains("binding_type_"));
+    CPPL_CHECK(!simple.contains("completes_"));
+    CPPL_CHECK(!simple.contains("decltype"));
+    const auto split = project("proof branches(unsigned x) proves (x == x) {\n"
+                               "  let h : x == x = { induction x; }\n"
+                               "  induction x;\n"
+                               "}\n");
+    const auto first = split.find("binding_type_");
+    CPPL_CHECK(first != std::string::npos);
+    CPPL_CHECK(first < split.find("case_"));
+    CPPL_CHECK(first == split.rfind("binding_type_"));
+}
+
 CPPL_TEST(the_analysis_program_carries_the_proposition_a_statement_assumes) {
     cppl::diagnostics::Engine engine;
     const cppl::frontend::TokenStream stream = cppl::frontend::lex(kUnit, "main.cpp");

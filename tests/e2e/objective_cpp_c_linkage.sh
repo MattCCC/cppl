@@ -112,7 +112,7 @@ proven() {
 expected='0 5 -1 42 42 layout same'
 spelled_expected='0 5 -1 42 7 7 20'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     out="$run/$standard"
     mkdir -p "$out"
 

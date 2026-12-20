@@ -19,7 +19,7 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/objective-cpp-libraries.XXXXXX")
 objc_runtime "$CLANG" "$FIXTURES" "$run" || exit 77
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     mkdir "$run/$standard"
     cd "$run/$standard"
     "$CLANG" -x objective-c -std=c17 -c "$FIXTURES/interfaces/caller.m" -o caller.o

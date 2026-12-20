@@ -216,7 +216,7 @@ refuse bits_adv_char_promoted c++17 \
     "bits_adv_char_promoted.cpp:8:12: error [kernel-rejection]: $(defined char_top "$(overflow '(int)c << 24' int)")"
 refuse bits_adv_short_right c++17 \
     "bits_adv_short_right.cpp:7:12: error [kernel-rejection]: $(defined short_halved "$(negative '(int)s' '(int)s >> 1')")"
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     admit bits_adv_signed_top "$standard"
     admit bits_adv_char_promoted "$standard"
     admit bits_adv_short_right "$standard"

@@ -9,7 +9,7 @@ FIXTURES="$2"
 WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/refined-quantifiers.XXXXXX")
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/refined_quantifiers.cpp" -o "$run/$standard" \
         --cppl-trust-report > "$run/$standard.log"
     grep -Eq '^Laws proven: +5$' "$run/$standard.log"

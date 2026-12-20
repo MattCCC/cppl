@@ -244,7 +244,7 @@ required_test_categories:
   - two references naming one vector, and a reference naming its element
   - unmodeled members, element types, allocators and vector<bool> refused by name
   - claims resting on a model, directly and through a verified call, never assumption-free
-  - erasure equivalence at -O0 and -O2, C++20 and C++23, and runtime behavior
+  - erasure equivalence at -O0 and -O2, C++20, C++23 and C++26, and runtime behavior
   - the same claims against libc++ and libstdc++
 
 completion_requires:

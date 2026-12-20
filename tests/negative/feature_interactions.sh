@@ -35,7 +35,7 @@ variant() {
 refuse() {
     local name="$1" standard diagnostic status
     shift
-    for standard in c++17 c++20 c++23; do
+    for standard in c++17 c++20 c++23 c++26; do
         status=0
         "$CPPL" "-std=$standard" "$run/$name.cpp" -o "$run/$name-$standard" > "$run/$name-$standard.log" 2>&1 ||
             status=$?
@@ -104,7 +104,7 @@ grep -qF "negative_doubles.cpp:1:5: error [kernel-rejection]: law 'negative_doub
     "$run/negative_doubles-c++17.log" || fail "the existential before C++20 was not refused" "$run/negative_doubles-c++17.log"
 grep -qF "status UNRESOLVED" "$run/negative_doubles-c++17.log" ||
     fail "the existential before C++20 was decided" "$run/negative_doubles-c++17.log"
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$run/negative_doubles.cpp" -o "$run/negative_doubles-$standard" --cppl-trust-report \
         > "$run/negative_doubles-$standard.log" 2>&1 ||
         fail "the existential was not proven at $standard" "$run/negative_doubles-$standard.log"

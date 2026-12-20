@@ -35,7 +35,7 @@ because() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse deduced_results_claims "$standard"
     for function in off_by_one narrowed swapped untouched; do
         because "'$function( path [0-9]+)?' does not satisfy its contract"

@@ -25,7 +25,7 @@ run=$(mktemp -d "$WORK/operator-calls.XXXXXX")
 # flags and shades of a set and an unset object.
 expected=$'7 7 5\n8 9 7\n6 7 6 2 4\n1 0 1 0 1 0'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/operator_calls.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +21' 'Unresolved obligations: +0' 'Trusted external axioms: +0' \

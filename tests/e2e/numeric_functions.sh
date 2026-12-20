@@ -16,7 +16,7 @@ expected='0.00 1.50 1.50 2.50
 1 0 7
 2.00 0.00 0.25
 1 1 1'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/numeric_functions.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +10$' "$run/report"

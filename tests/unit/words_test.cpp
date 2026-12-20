@@ -68,6 +68,25 @@ CPPL_TEST(every_word_the_specification_lists_is_a_cppl_word) {
     CPPL_CHECK(listed == expected);
 }
 
+// SPEC: CXX-002, WORD-006. These names disappear before ordinary C++ parsing.
+CPPL_TEST(formal_identifiers_follow_the_selected_cpp_standard) {
+    using cppl::frontend::is_cpp_keyword;
+    for (const auto* name : {"alignas", "alignof", "char16_t", "char32_t", "constexpr", "decltype", "noexcept",
+                             "nullptr", "static_assert", "thread_local"}) {
+        CPPL_CHECK(!is_cpp_keyword(name, 199711));
+        CPPL_CHECK(is_cpp_keyword(name, 201103));
+        CPPL_CHECK(is_cpp_keyword(name, 202400));
+    }
+    for (const auto* name : {"concept", "requires", "consteval", "char8_t", "co_await"}) {
+        CPPL_CHECK(!is_cpp_keyword(name, 201703));
+        CPPL_CHECK(is_cpp_keyword(name, 202002));
+        CPPL_CHECK(is_cpp_keyword(name, 202400));
+    }
+    CPPL_CHECK(is_cpp_keyword("class", 199711));
+    CPPL_CHECK(is_cpp_keyword("and", 199711));
+    CPPL_CHECK(!is_cpp_keyword("verified", 202400));
+}
+
 CPPL_TEST(a_word_is_a_cppl_word_only_as_spelled) {
     CPPL_CHECK(cppl::frontend::is_cppl_word("law"));
     CPPL_CHECK(cppl::frontend::is_cppl_word("contradiction"));

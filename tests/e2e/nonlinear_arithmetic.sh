@@ -24,7 +24,7 @@ expect() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: ARITH-006, ARITH-007. Reverse a product order and compare
     # quantities divided by a literal that occurs only in the conclusion.
     "$CPPL" "-std=$standard" "$FIXTURES/ordered_arithmetic.cpp" -o "$run/ordered" \

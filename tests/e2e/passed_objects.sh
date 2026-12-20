@@ -17,7 +17,7 @@ run=$(mktemp -d "$WORK/passed-objects.XXXXXX")
 
 expected=$'5 6 7 8 4\n1 0 3 10\n1 2 3 11\n2 1 1 9\n6'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/passed_objects.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +28' \

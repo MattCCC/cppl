@@ -83,7 +83,7 @@ done
 #
 # Each standard is compared as a case of its own, in files of its own, so the
 # comparisons run side by side (support/parallel.sh).
-standards='c++17 c++20 c++23'
+standards='c++17 c++20 c++23 c++26'
 equivalent() {
     local fixture="$1" expected="$2"
     shift 2
@@ -285,11 +285,11 @@ equivalent default_arguments $'take() == 50\nnarrow() == 7\ndoubled() == 8\nsum(
 # A range-based for over a vector, a string, a span and arrays stays a
 # range-based for, its clauses leaving no trace, and every one of them
 # terminates by the measure of the positions left. `std::span` is C++20.
-standards='c++20 c++23'
+standards='c++20 c++23 c++26'
 equivalent range_for $'sum_vector(v) == 17, sum_vector(empty) == 0\ncount_spaces(text) == 1\nsum_span(v) == 17, sum_span(empty) == 0\nsum_arrays() == 15\nlargest_digit() == 9\nreset_digits() == 2\nupcase_a("a banana") == A bAnAnA\nfirst_over(v, 5) == 12, first_over(v, 20) == 0\nsum_to_zero(v) == 13\npairs(v) == 323\nlargest_capped(values) == 7' \
     'Function contracts proven: +11' '  partial correctness only: +0' 'Loop invariants proven: +9' \
     'Loop measures proven: +20'
-standards='c++17 c++20 c++23'
+standards='c++17 c++20 c++23 c++26'
 
 # SPEC: ERASE-001, ERASEMATRIX-002
 # Proofs over every representation provider erase whole, however their arms

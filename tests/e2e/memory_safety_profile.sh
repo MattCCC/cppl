@@ -34,7 +34,7 @@
 #     is version 1 with no `memory_safety` member, and Clang's own `--profile`
 #     reaches Clang;
 #   - the profile's words stay ordinary names.
-# Each in C++17, C++20 and C++23.
+# Each in C++17, C++20, C++23 and C++26.
 set -euo pipefail
 # shellcheck source=../support/parallel.sh
 source "$(dirname "$0")/../support/parallel.sh"
@@ -404,7 +404,7 @@ check_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run check_standard "$standard"
 done
 cases_end

@@ -68,7 +68,7 @@ claims=overflow_builtins_claims.cpp
 refusals=overflow_builtins_refusals.cpp
 unstated='has a body this implementation cannot state as a value'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: ARITH-015
     refuse overflow_builtins_claims "$standard" \
         "$claims:11:5: error [kernel-rejection]: return path 'checked_sum path 1' does not satisfy its contract" \

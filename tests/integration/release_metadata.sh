@@ -112,9 +112,10 @@ case "$(value 'C++ mode')" in
 esac
 
 # The language mode is the one the arguments select.
-for standard in c++17 c++20 c++23 gnu++20; do
+for standard in c++17 c++20 c++23 c++26 c++2c gnu++20 gnu++26 gnu++2c; do
     mode=$("$CPPL" --cppl-version "-std=$standard" | sed -n 's/^C++ mode: *//p')
-    [ "$mode" = "$standard" ] || fail "-std=$standard is reported as C++ mode '$mode'"
+    # C++26 and its draft spelling have one effective language identity.
+    [ "$mode" = "${standard/%26/2c}" ] || fail "-std=$standard is reported as C++ mode '$mode'"
 done
 
 # A driver that cannot be asked is not reported as having answered.

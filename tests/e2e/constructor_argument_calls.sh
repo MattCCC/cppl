@@ -15,7 +15,7 @@ run=$(mktemp -d "$WORK/constructor-argument-calls.XXXXXX")
 
 expected='9 25 15'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/constructor_argument_calls.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +9' \

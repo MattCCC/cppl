@@ -66,7 +66,7 @@ check() {
 # 105, ghost_twice(3) = 6, twice_or_zero(5000) = 0, through_precondition(9) =
 # 9, metered of 7 = 14 + 70, counted_twice(6) = 12, small_half(9) = 4 and the
 # advanced 7 = 15.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: PURE-001, PURE-005, PURE-007, ARITH-011, EQ-002, EQ-005, EQ-007
     check pure_local_definitions.cpp "$standard" 1 11 '3 13 1 3 7 4 1 0' \
         'if \(x <= 10u\)' 'y = y \+ 3u;' 'local = shifted\(local\);' 'return composed\(x\);'
@@ -81,7 +81,9 @@ done
 
 # Explicit object parameters are C++23: tripled of 5 = 15, use_gauge of 5 =
 # 15 + 6.
-check verified_pure_explicit_object.cpp c++23 3 1 '15 21' \
-    ' unsigned tripled\(this Gauge self\)$' ' unsigned raised\(this Gauge self, unsigned by\)$'
+for standard in c++23 c++26; do
+    check verified_pure_explicit_object.cpp "$standard" 3 1 '15 21' \
+        ' unsigned tripled\(this Gauge self\)$' ' unsigned raised\(this Gauge self, unsigned by\)$'
+done
 
 echo 'verified pure functions with preconditions are applied in specifications that owe them, and the erased programs agree'

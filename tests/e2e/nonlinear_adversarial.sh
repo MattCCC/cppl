@@ -29,7 +29,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/nonlinear_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

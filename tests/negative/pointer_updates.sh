@@ -28,7 +28,7 @@ refuse() {
 undefined() {
     echo "an operation in verified function '$1' is not shown to have defined behavior: $2"
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse pointer_update_claims "$standard" \
         "return path 'bumped path 1' does not satisfy its contract" \
         "return path 'greater path 1' does not satisfy its contract" \

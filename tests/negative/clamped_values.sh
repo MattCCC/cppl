@@ -64,7 +64,7 @@ refuse() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: STDOBL-043
     refuse "$standard" clamped_values_false_claims \
         "clamped_values_false_claims.cpp:10:12: error [kernel-rejection]: call-site precondition for 'unordered -> std::clamp' is not proven" \

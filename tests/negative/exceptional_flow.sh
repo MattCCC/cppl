@@ -21,7 +21,7 @@ refuse() {
     local name="$1"
     shift
     local standard
-    for standard in c++17 c++20 c++23; do
+    for standard in c++17 c++20 c++23 c++26; do
         local status=0
         "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name.$standard" \
             > "$run/$name.$standard.log" 2>&1 || status=$?

@@ -10,7 +10,7 @@
 # loop of calls, and a local initialized before it is handed to the callees
 # whose `goto` passes the assignment, whose `switch` has no `default` or whose
 # unsafe block reads it first -- each proven with nothing unresolved in
-# C++17, C++20 and C++23, those through an unsafe block or a loop with no
+# C++17, C++20, C++23 and C++26, those through an unsafe block or a loop with no
 # `decreases` for partial correctness only.
 #
 # Then the program checks every contract against what it computes, and the
@@ -30,7 +30,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/out_parameter_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

@@ -36,7 +36,7 @@ namespace cppl::driver::detail {
 // `__STRICT_ANSI__` say: what makes a signed shift's value defined or not
 // (SPEC.md 29.4, ARITH-014).
 struct LanguageMode {
-    // `__cplusplus`: 201703 for C++17, 202002 for C++20, 202302 for C++23.
+    // `__cplusplus`, including 202302 for C++23 and 202400 for Clang 22 C++26.
     std::uint32_t standard = 0;
     // Whether GNU extensions are on: `gnu++20` rather than `c++20`.
     bool gnu = false;

@@ -422,7 +422,7 @@ Automation tries induction over unsigned and natural quantifiers where nothing e
 proves a goal. The kernel checks both cases as it checks written ones.
 `kernel_induction_test` rejects a misplaced guard and one for the wrong binder.
 `e2e_induction` uses the predecessor to instantiate a quantified premise and
-checks erasure in C++17, C++20 and C++23. `negative_induction` rejects the same
+checks erasure in C++17, C++20, C++23 and C++26. `negative_induction` rejects the same
 proof without its step, a supposed machine upper bound on the predecessor and
 induction on `@Z`. The short form with another parameter in scope is covered
 by `e2e_integer_domains`.
@@ -457,7 +457,7 @@ argument on the same conditional line.
 
 `domain_literal_signs.cpp` checks machine negation before explicit lifts,
 the boundary at 2^63, the largest unsigned 64-bit literal and a natural
-map key in C++17, C++20 and C++23. `negative_integer_domains_adversarial`
+map key in C++17, C++20, C++23 and C++26. `negative_integer_domains_adversarial`
 rejects the opposite claims, a false postcondition and a negative natural
 key. The compiler and standalone Clang both run the positive program.
 

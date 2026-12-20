@@ -58,7 +58,7 @@ refused() {
     echo "structured binding '$1' is not modeled: $2"
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # A name is the member or element its position selects, of the copy or of
     # the original: a claim about any other storage is false.
     refuse structured_bindings_copy_reaches "$standard" "error [proof-failure]: verified function 'copy_kept' does not satisfy its contract"

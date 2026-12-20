@@ -74,7 +74,7 @@ int main() {
 }
 CPP
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$run/scopes.cpp" -o "$run/guards" \
         --cppl-trust-report "--cppl-emit-projection=$run/guards.cpp" > "$run/guards.log"
     grep -Eq '^Unresolved obligations: +0$' "$run/guards.log"

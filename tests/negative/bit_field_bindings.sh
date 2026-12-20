@@ -51,7 +51,7 @@ store() {
     echo "error [kernel-rejection]: an operation in verified function '$1' is not shown to have defined behavior: unrepresentable bit-field store: 'x' of type '$2' is not shown to be a value of the $3 bit-field it is stored into"
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse bit_field_bindings_claims "$standard" \
         "bit_field_bindings_claims.cpp:24:5: $(store too_wide 'unsigned int' 'unsigned 4-bit')" \
         "bit_field_bindings_claims.cpp:34:5: $(store signed_too_wide int 'signed 5-bit')" \

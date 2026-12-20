@@ -36,7 +36,7 @@ extern "C" __attribute__((import_module("sensor"), import_name("read"))) int sam
 verified int foreign(int key) ensures (result >= 0) { return sample(key); }
 CPP
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     flags=("-std=$standard" -ffreestanding -nostdlib -fno-exceptions -fno-rtti)
     target=--target=wasm32-unknown-unknown
     if [ "$5" = runtime ]; then
@@ -50,7 +50,7 @@ for standard in c++17 c++20 c++23; do
     "$cppl" "${flags[@]}" "$target" -c "$fixtures/interop/meter.cpp" -o checked.o \
         --cppl-trust-report --cppl-emit-trust-report=build.json --cppl-emit-projection=runtime.cpp > report
     grep -Fq '"target": "wasm32-unknown-unknown"' build.json
-    grep -Fq "\"language\": \"$standard -fno-rtti -fno-exceptions\"" build.json
+    grep -Fq "\"language\": \"${standard/%26/2c} -fno-rtti -fno-exceptions\"" build.json
     grep -Fq 'UNVERIFIED external_call sample ' report
     grep -Fq 'UNVERIFIED native_entry bounded ' report
     grep -Eq '^Function contracts proven: +2$' report

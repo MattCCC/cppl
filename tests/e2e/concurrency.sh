@@ -135,7 +135,7 @@ CPP
     threads
 } > "$run/threads.reference.cpp"
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     report="$run/threads-$standard.report"
     "$CPPL" "-std=$standard" -pthread "$run/threads.cpp" -o "$run/threads-$standard" --cppl-trust-report > "$report"
     "$CLANG" "-std=$standard" -pthread "$run/threads.reference.cpp" -o "$run/reference-$standard"

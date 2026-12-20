@@ -44,7 +44,7 @@ erased() {
     "$run/erased"
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/sum_type_operations.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: STDMODEL-003, STDMODEL-004
@@ -74,15 +74,17 @@ for standard in c++17 c++20 c++23; do
         'std::holds_alternative<int>(v)' 'return std::get<int>(v);'
 done
 
-"$CPPL" -std=c++23 "$FIXTURES/expected_operations.cpp" -o "$run/program" \
-    --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-# SPEC: STDMODEL-005
-expect '^Function contracts proven: +4$'
-expect '^Unresolved obligations: +0$'
-expect 'rests on the std::expected model, in its own contract or body'
-"$run/program"
-erased expected_operations.cpp c++23 'std::expected<unsigned, int> x = std::unexpected(e);' 'return x.error();' \
-    'return *x + x.value();' 'x = std::unexpected(e);'
+for standard in c++23 c++26; do
+    "$CPPL" "-std=$standard" "$FIXTURES/expected_operations.cpp" -o "$run/program" \
+        --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
+    # SPEC: STDMODEL-005
+    expect '^Function contracts proven: +4$'
+    expect '^Unresolved obligations: +0$'
+    expect 'rests on the std::expected model, in its own contract or body'
+    "$run/program"
+    erased expected_operations.cpp "$standard" 'std::expected<unsigned, int> x = std::unexpected(e);' 'return x.error();' \
+        'return *x + x.value();' 'x = std::unexpected(e);'
+done
 # SPEC: STDMODEL-003, SPECEXPR-002
 # A postcondition reading a payload whose state the precondition shows is
 # proven (its twin without the precondition is refused).

@@ -16,7 +16,7 @@ run=$(mktemp -d "$WORK/brace_elision.XXXXXX")
 
 expected=$'320 370 4230 16\n3201 4230 3 423 20202 61'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/elision_$standard"
     report="$run/elision_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/brace_elision.cpp" -o "$binary" --cppl-trust-report > "$report"

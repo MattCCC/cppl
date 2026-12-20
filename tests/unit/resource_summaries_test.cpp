@@ -39,7 +39,8 @@ using models::Holding;
 using models::Operation;
 using models::Standard;
 
-constexpr auto kStandards = std::to_array<Standard>({Standard::Cxx17, Standard::Cxx20, Standard::Cxx23});
+constexpr auto kStandards =
+    std::to_array<Standard>({Standard::Cxx17, Standard::Cxx20, Standard::Cxx23, Standard::Cxx26});
 
 models::Configuration gnu(Standard standard) {
     return models::Configuration{standard, models::LibraryFamily::Libstdcxx, 16};
@@ -448,6 +449,12 @@ CPPL_TEST(TheCatalogHoldsOnlyTheBindingsConfiguration) {
     CPPL_CHECK(models::library_summaries(component + ";" + component, keys).empty());
     CPPL_CHECK(models::library_summaries("library-models=c++20/libstdc++-10", keys).empty());
     CPPL_CHECK(models::library_summaries("library-models=c++26/libstdc++-16", keys).empty());
+    keys.push_back(key(Standard::Cxx26, Family::Vector, Operation::Size));
+    const auto draft = models::library_summaries("library-models=c++26/libstdc++-16", keys);
+    CPPL_CHECK_EQ(draft.size(), 1U);
+    CPPL_CHECK_EQ(draft.front().implementation, *models::implementation_of(keys.back()));
+    CPPL_CHECK(!models::configuration_of("library-models=c++2c/libstdc++-16").has_value());
+    CPPL_CHECK(!models::configuration_of("library-models=c++29/libstdc++-16").has_value());
     CPPL_CHECK(!models::configuration_of("library-models=c++20/libc++-15").has_value());
     CPPL_CHECK(models::configuration_of("library-models=c++17/libc++-22").has_value());
 }

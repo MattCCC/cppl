@@ -21,7 +21,7 @@ run=$(mktemp -d "$WORK/member-storage.XXXXXX")
 
 expected=$'9 9 2 11 0\n5 2\n2 3 0\n2 0\n0 4 0 3\n9'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/member_storage.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report" 2> "$run/err"
     if [ -s "$run/err" ]; then

@@ -29,7 +29,7 @@ heads=('switch \(y = 7u; x\) \{' 'switch \(const unsigned before = advance\(n\);
     'switch \(const unsigned one = 1u; const unsigned sum = x \+ one\) \{'
     'switch \(const unsigned two = one \+ 1u; x\) \{')
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/head_initializers.cpp" -o "$base" \
         --cppl-trust-report "--cppl-emit-projection=$base.runtime.cpp" > "$base.report"

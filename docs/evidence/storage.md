@@ -445,7 +445,7 @@ guarded form but `readable(p)` or `writable(p)` of the tested pointer
 (`unit_resource_intrinsics_projection_test`). The bridge then refuses every
 contract stating one by name, so no verdict rests on an intrinsic until a
 certificate for it is produced and checked (MSP-055;
-`negative_resource_intrinsics`, in C++17, C++20 and C++23). Outside the profile the five names are ordinary C++
+`negative_resource_intrinsics`, in C++17, C++20, C++23 and C++26). Outside the profile the five names are ordinary C++
 and nothing changes. Before an intrinsic is refused for that reason, Clang's
 ordinary lookup of its name where the clause stands is consulted, and its
 operands are resolved (MEM-026, MEM-027). A call ordinary lookup also finds
@@ -546,7 +546,7 @@ the last declared first; each read and write at the version its contents
 hold; `if`, `while`, `do` and `for`, `break`, `continue` and `return`, with
 `&&`, `||` and `!` as routes, join versions where routes meet and at every
 loop head; and values as terms of the core's primitives
-(`unit_resource_program_test`, in C++17, C++20 and C++23). Local lvalue
+(`unit_resource_program_test`, in C++17, C++20, C++23 and C++26). Local lvalue
 references and pointers to those objects are followed to the object each
 designates, and an access through one is made to it (MEM-055). Every other form
 is refused by name, among them pointer parameters, pointer arithmetic, arrays, classes, calls,
@@ -558,7 +558,7 @@ checker's own rules with the versions the lowering planned where routes meet,
 and the resource checker accepts every memory-defined body of that subset as
 `Checked` with no evidence obligation; it refuses a read of an object with no
 value, a local released as if deleted, released twice, read after its end or
-left unreleased (`unit_resource_certificate_test`, in C++17, C++20 and C++23).
+left unreleased (`unit_resource_certificate_test`, in C++17, C++20, C++23 and C++26).
 The compile covers the functions of the standalone slice above by such a
 certificate (MEM-037). Not yet met, and so not
 claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage, calls, classes,

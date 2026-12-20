@@ -391,6 +391,7 @@ CPP
 
 # SPEC: TEMPLATE-001, ERASE-019
 accept abbreviated_templates 11 c++23 < "$2/abbreviated_templates.cpp"
+accept abbreviated_templates 11 c++26 < "$2/abbreviated_templates.cpp"
 "$run/abbreviated_templates"
 
 echo 'verified templates are checked per specialization'

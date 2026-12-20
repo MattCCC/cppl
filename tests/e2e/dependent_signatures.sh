@@ -41,7 +41,7 @@ CPP
 sed 's/Within<n> item/Within<n + 1u> item/' "$run/api.hpp" > "$run/changed.hpp"
 sed 's/api.hpp/changed.hpp/' "$run/client.cpp" > "$run/mismatch.cpp"
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/dependent_signatures.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Laws proven: +7' 'Function contracts proven: +15' 'Call preconditions proven: +9' \

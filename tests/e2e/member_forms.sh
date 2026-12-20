@@ -67,7 +67,7 @@ check() {
 # quadruple(3) = 12, plus_one(4) = 5, same(5) = 5, doubled of 4 = 4 * 5,
 # through_objects(2) = 2 * 6, summed(6) = 6 + 6, the cleared 9 and thrice(1);
 # then the factor 4 and plus_two(5).
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     check member_specifiers.cpp "$standard" 12 $'12 5 5 20 12 12 0 3\n4 7' \
         ' static unsigned twice\(unsigned x\)$' ' unsigned static thrice\(unsigned x\)$' \
         ' const static unsigned same\(unsigned x\)$' ' static unsigned sum\(unsigned a, unsigned b\)$' \
@@ -79,11 +79,13 @@ done
 # Static operators and explicit object parameters are C++23: through_operators
 # (3, 4) = 3 + 3 + 3 + 4 + 1 + 3 + 7 + 4 + 4, through_named(5) = 5 * 4 + 1 + 3,
 # counted(6) = 10 + 16; then the 9 set through a pointer, tripled and 3 + 2 + 3.
-check member_forms_cxx23.cpp c++23 17 $'32 24 26\n9 27 8' \
-    'static +unsigned operator\(\)\(unsigned x\)$' 'static +unsigned operator\[\]\(unsigned i\)$' \
-    'return Twice\{\}\(x\) \+ Difference\{\}\(x \+ y, y\) \+ Successor\{\}\[y\]' \
-    'void bump\(this Counter& self\)$' 'unsigned get\(this const Counter& self\)$' \
-    'unsigned value\(this Counter self\)$' 'unsigned plus\(this Counter self, unsigned k\)$' \
-    'return c\.plus\(2u\) \+ c\.doubled\(\);'
+for standard in c++23 c++26; do
+    check member_forms_cxx23.cpp "$standard" 17 $'32 24 26\n9 27 8' \
+        'static +unsigned operator\(\)\(unsigned x\)$' 'static +unsigned operator\[\]\(unsigned i\)$' \
+        'return Twice\{\}\(x\) \+ Difference\{\}\(x \+ y, y\) \+ Successor\{\}\[y\]' \
+        'void bump\(this Counter& self\)$' 'unsigned get\(this const Counter& self\)$' \
+        'unsigned value\(this Counter self\)$' 'unsigned plus\(this Counter self, unsigned k\)$' \
+        'return c\.plus\(2u\) \+ c\.doubled\(\);'
+done
 
 echo 'specifiers after verified, static members, static operators and explicit object parameters are proven, and the erased programs agree'

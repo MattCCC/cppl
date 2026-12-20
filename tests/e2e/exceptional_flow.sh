@@ -18,7 +18,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/exceptional_flow.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: EXCEPT-001, EXCEPTCONCUR-002, CLASS-005
     "$CPPL" "-std=$standard" "$FIXTURES/nonthrowing_library_callee.cpp" -o "$run/library_$standard" \
         --cppl-trust-report > "$run/library_$standard.report"

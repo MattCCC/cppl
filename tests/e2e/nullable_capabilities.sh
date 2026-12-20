@@ -28,7 +28,7 @@ expect() {
 source "$(dirname "$0")/../support/nullable_routes.sh"
 nullable_routes accepted > "$run/routes.cpp"
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/nullable_capabilities.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: VERIFIED-046

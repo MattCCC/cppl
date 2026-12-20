@@ -37,26 +37,32 @@ exercise() {
 exercise owner_transfers c++17 6 unique_ptr shared_ptr weak_ptr
 exercise array_algorithms c++17 3 count equal is_sorted lexicographical_compare
 exercise library_predicates c++20 5 cmp_less in_range popcount bit_floor isunordered
-exercise sum_comparisons c++23 7 optional expected variant isnan
-features=$(printf '#include <algorithm>\n' | "$CLANG" -std=c++23 -x c++ -E -dM -)
-if grep -q '^#define __cpp_lib_ranges_contains ' <<< "$features" &&
-    grep -q '^#define __cpp_lib_ranges_starts_ends_with ' <<< "$features"; then
-    exercise array_algorithms c++23 5 ranges::count ranges::equal ranges::is_sorted ranges::lexicographical_compare \
-        ranges::contains ranges::starts_with ranges::ends_with
-else
-    exercise array_algorithms c++23 4 ranges::count ranges::equal ranges::is_sorted ranges::lexicographical_compare
-fi
+for standard in c++23 c++26; do
+    exercise sum_comparisons "$standard" 7 optional expected variant isnan
+    features=$(printf '#include <algorithm>\n' | "$CLANG" "-std=$standard" -x c++ -E -dM -)
+    if grep -q '^#define __cpp_lib_ranges_contains ' <<< "$features" &&
+        grep -q '^#define __cpp_lib_ranges_starts_ends_with ' <<< "$features"; then
+        exercise array_algorithms "$standard" 5 ranges::count ranges::equal ranges::is_sorted ranges::lexicographical_compare \
+            ranges::contains ranges::starts_with ranges::ends_with
+    else
+        exercise array_algorithms "$standard" 4 ranges::count ranges::equal ranges::is_sorted ranges::lexicographical_compare
+    fi
+done
 
 # Check the actual release in the headers, then follow a dependency arising
 # only in the implementation through the interface into another unit.
-binding=$(libcxx_binding "$CLANG" -std=c++23 -stdlib=libc++)
-test -n "$binding"
-for fixture in library_predicates sum_comparisons owner_transfers array_algorithms; do
-    "$CPPL" -stdlib=libc++ -std=c++23 -ffp-contract=off -c "$FIXTURES/$fixture.cpp" -o "$run/$fixture.o" \
-        --cppl-trust-report > "$report"
-    grep -Fq "rests on the $binding" "$report"
-    check '^Unresolved obligations: +0$'
+for standard in c++23 c++26; do
+    binding=$(libcxx_binding "$CLANG" "-std=$standard" -stdlib=libc++)
+    test -n "$binding"
+    for fixture in library_predicates sum_comparisons owner_transfers array_algorithms; do
+        "$CPPL" -stdlib=libc++ "-std=$standard" -ffp-contract=off -c "$FIXTURES/$fixture.cpp" -o "$run/$fixture.o" \
+            --cppl-trust-report > "$report"
+        grep -Fq "rests on the $binding" "$report"
+        check '^Unresolved obligations: +0$'
+    done
 done
+binding=$(libcxx_binding "$CLANG" -std=c++20 -stdlib=libc++)
+test -n "$binding"
 "$CPPL" -stdlib=libc++ -std=c++20 -c "$FIXTURES/cross_tu/sequences.cpp" -o "$run/provider.o" \
     "--cppl-emit-interface=$run/provider.cppli"
 "$CPPL" -stdlib=libc++ -std=c++20 -c "$FIXTURES/cross_tu/sequences_middle.cpp" -o "$run/client.o" \

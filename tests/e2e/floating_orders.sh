@@ -16,7 +16,7 @@ run=$(mktemp -d "$WORK/floating-orders.XXXXXX")
 expected='-1.50 2.50
 0 0 1 1
 1 2 0 0'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/floating_orders.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +8$' "$run/report"

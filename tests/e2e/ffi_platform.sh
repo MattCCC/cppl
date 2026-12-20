@@ -16,7 +16,7 @@ cd "$work"
 refuse() {
     local name="$1" reason="$2" rc=0
     shift 2
-    "$cppl" "-std=$standard" "$@" -c "$fixtures/negative/ffi_$name.cpp" -o bad.o \
+    "$cppl" "-std=$standard" "$@" -c "$fixtures/negative/$name.cpp" -o bad.o \
         --cppl-emit-interface=bad.cppli --cppl-emit-trust-report=bad.json --cppl-trust-report > refused 2>&1 || rc=$?
     if [ "$rc" -ne 1 ] || [ -e bad.o ] || [ -e bad.json ] || [ -e bad.cppli ] ||
         grep -Eq 'PROVEN|C\+\+L Trust Report' refused || ! grep -Fq "$reason" refused; then
@@ -26,7 +26,7 @@ refuse() {
 }
 
 "$clang" -x c -std=c17 -c "$fixtures/interop/platform_caller.c" -o caller.o
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$cppl" "-std=$standard" -O2 "$fixtures/interop/platform.cpp" caller.o -o checked \
         --cppl-emit-projection=runtime.cpp --cppl-trust-report --cppl-emit-trust-report=report.json > report
     grep -Eq '^Function contracts proven: +3$' report
@@ -42,9 +42,9 @@ for standard in c++17 c++20 c++23; do
     "$clang" "-std=$standard" -O2 runtime.cpp caller.o -o erased
     ./erased
 
-    refuse assembly_jump 'asm goto with possible jumps'
-    refuse assembly_ms 'Microsoft inline assembly with unknown control flow' -fasm-blocks
-    refuse assembly_output "may change parameter 'p' itself"
-    refuse assembly_value "return path 'unchanged path 1' does not satisfy its contract"
-    refuse platform_read "does not satisfy its contract"
+    refuse ffi_assembly_jump 'asm goto with possible jumps'
+    refuse ffi_assembly_ms 'Microsoft inline assembly with unknown control flow' -fasm-blocks
+    refuse ffi_assembly_output "may change parameter 'p' itself"
+    refuse ffi_assembly_value "return path 'unchanged path 1' does not satisfy its contract"
+    refuse ffi_platform_read "does not satisfy its contract"
 done

@@ -44,7 +44,7 @@ refused() {
     local file="$1"
     shift
     local standard status diagnostic log
-    for standard in c++17 c++23; do
+    for standard in c++17 c++23 c++26; do
         log="$run/$name.$standard.log"
         status=0
         "$CPPL" "-std=$standard" --cppl-trust-report "$file" -o "$run/$name.$standard" > "$log" 2>&1 ||

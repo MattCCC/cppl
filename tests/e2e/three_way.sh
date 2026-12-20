@@ -16,7 +16,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/three-way.XXXXXX")
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     binary="$run/three_way_$standard"
     report="$run/three_way_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/three_way.cpp" -o "$binary" --cppl-trust-report > "$report"

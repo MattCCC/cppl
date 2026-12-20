@@ -487,7 +487,7 @@ CPPL_TEST(unknown_clang_executable_does_not_crash_and_produces_a_diagnostic) {
 CPPL_TEST(an_objective_cpp_document_is_verified_as_objective_cpp) {
     // Its Objective-C is Clang's, with nothing reported of it, and its
     // verified function is proven as `cppl` proves it.
-    for (const char* standard : {"-std=c++17", "-std=c++20", "-std=c++23"}) {
+    for (const char* standard : {"-std=c++17", "-std=c++20", "-std=c++23", "-std=c++26"}) {
         diagnostics::Engine engine;
         const auto outcome = compile_fixture("objective_cpp/verified.mm", engine, {}, standard);
         CPPL_CHECK(outcome.ok);
@@ -502,7 +502,7 @@ CPPL_TEST(a_document_its_options_select_objective_cpp_for_is_verified_as_objecti
     const std::string path = std::string(CPPL_TEST_FIXTURES_DIR) + "/objective_cpp/unit.cpp";
     for (const std::vector<std::string>& selection :
          {std::vector<std::string>{"-x", "objective-c++"}, std::vector<std::string>{"-ObjC++"}}) {
-        for (const char* standard : {"-std=c++17", "-std=c++20", "-std=c++23"}) {
+        for (const char* standard : {"-std=c++17", "-std=c++20", "-std=c++23", "-std=c++26"}) {
             std::vector<std::string> arguments = selection;
             arguments.emplace_back(standard);
             diagnostics::Engine engine;

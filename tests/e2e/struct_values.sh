@@ -19,7 +19,7 @@ run=$(mktemp -d "$WORK/struct-values.XXXXXX")
 
 expected=$'5 100 5 7 100 100 1 2\n9 12 6 3 42 50 6 3\n5 8 9 5 7 1 7\n5 2 1'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/struct_values.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +38' 'Call preconditions proven: +7' 'Unresolved obligations: +0' \

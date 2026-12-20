@@ -31,7 +31,7 @@
 namespace resource_program_test {
 
 // Every case runs in each of these (AGENTS.md; lane rule 9).
-inline constexpr std::array<std::string_view, 3> kStandards{"c++17", "c++20", "c++23"};
+inline constexpr std::array<std::string_view, 4> kStandards{"c++17", "c++20", "c++23", "c++26"};
 
 // A unit lowered, kept together and in place because the tokens refer into
 // the text.

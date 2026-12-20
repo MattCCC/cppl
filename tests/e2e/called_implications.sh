@@ -24,7 +24,7 @@ proven() {
     [ "$("$base.erased")" = '1 0 1 0 0 1 0 1 0 1 0 1 0' ]
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run proven "$standard"
 done
 
@@ -42,7 +42,7 @@ refused() {
 reject() {
     local name="$1"
     cat > "$run/$name.cpp"
-    for standard in c++17 c++20 c++23; do
+    for standard in c++17 c++20 c++23 c++26; do
         case_run refused "$name" "$standard"
     done
 }

@@ -51,7 +51,7 @@ fail() {
     exit 1
 }
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     base="$run/$standard"
     if ! "$CPPL" "-std=$standard" "$FIXTURES/conditions.cpp" -o "$base.program" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report" 2> "$base.err"; then

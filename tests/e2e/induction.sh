@@ -28,7 +28,7 @@ expect() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/induction-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/induction.cpp" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report"
@@ -63,7 +63,7 @@ for standard in c++17 c++20 c++23; do
 done
 
 # SPEC: INDUCT-001, INDUCT-003, INDUCT-005, PROOFSRC-004
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/alternatives-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/induction_alternatives.cpp" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.cpp" > "$base.report"
@@ -81,7 +81,7 @@ done
 # Induction over a variable already introduced: the premises that mention it are
 # supposed again of the value each arm proves, the others keep standing, and the
 # trusted law one proof names stays outside all of them.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/restated-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/induction_restated.cpp" -o "$base" --cppl-trust-report > "$base.report"
     expect '^Laws proven: +8$' "$base.report"
@@ -98,7 +98,7 @@ for standard in c++17 c++20 c++23; do
     fi
 done
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/equivalence-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/equivalence/induction.cpp" -o "$base.cppl" --cppl-trust-report \
         > "$base.report"

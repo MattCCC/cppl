@@ -14,7 +14,7 @@ fi
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/c-interop.XXXXXX")
 strict=(-O2 -Wall -Wextra -Werror -pedantic-errors)
-for cpp in c++17 c++20 c++23; do
+for cpp in c++17 c++20 c++23 c++26; do
     mkdir "$run/$cpp"
     cd "$run/$cpp"
     # Keep the annotated and installed header trees separate. Native

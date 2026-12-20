@@ -48,7 +48,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse bool_call_claims "$standard" \
         "bool_call_claims.cpp:46:12: error [kernel-rejection]: return path 'other_claim path 2' does not satisfy its contract" \
         "bool_call_claims.cpp:54:16: error [kernel-rejection]: return path 'unstated path 1' does not satisfy its contract" \

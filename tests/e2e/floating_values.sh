@@ -30,7 +30,7 @@ expected='0 1 16777216.0 1 0 1.50 2.25
 0.75 0.25 -0.25 -0.50 0.50 -0.50 -0.75 -99 0
 1'
 environment='assumes the default floating-point environment (rounding to nearest, ties to even; subnormals neither flushed nor read as zero; no exception trapped)'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/floating_values.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" \
         "--cppl-emit-trust-report=$run/report.json" > "$run/report"

@@ -14,7 +14,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/refined_objects.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/refined_objects_$standard"
     report="$run/refined_objects_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/refined_objects.cpp" -o "$binary" --cppl-trust-report > "$report"

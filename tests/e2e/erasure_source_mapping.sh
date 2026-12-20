@@ -38,7 +38,7 @@ expected="${expected_lines}10 3 $fixture"
 warning_at=$(awk '/unused_second\)$/ { print NR ":" index($0, "unused_second"); exit }' "$fixture")
 test -n "$warning_at"
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/lines-$standard"
     "$CPPL" "-std=$standard" -Wunused-parameter "$fixture" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report" 2> "$base.err"
@@ -79,7 +79,7 @@ extern "C" int puts(const char*);
 int main() { return puts(__builtin_FILE()) < 0 || here(7u) != 7u; }
 CPP
 virtual=$'mój\t7\\path".cpp'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/paths-$standard"
     "$CPPL" "-std=$standard" "$source_path" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.ii" > "$base.report"

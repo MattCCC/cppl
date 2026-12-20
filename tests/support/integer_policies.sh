@@ -15,7 +15,7 @@ integer_client() {
 
 verify_integer_client() {
     cat > "$run/client.cpp"
-    for std in c++17 c++20 c++23; do
+    for std in c++17 c++20 c++23 c++26; do
         "$CPPL" "-std=$std" "${includes[@]}" "$run/client.cpp" -o "$run/client" \
             --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
         grep -Eq '^Function contracts proven: +[1-9]' "$run/report"

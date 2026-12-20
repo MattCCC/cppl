@@ -433,6 +433,7 @@ Manifest: `features/cpp-integration.yaml`
 
 | Component | Responsibility |
 | --------- | -------------- |
+| C++ modes | `frontend/src/words.cpp` uses the effective standard for erased names. `projection_declarations.cpp` emits the case templates only for proofs with splits. `tests/architecture/cpp_coverage.awk` checks the mode matrix against CTest. |
 | C clients | `options.cpp` classifies C standards for the driver, header erasure and compile database. `driver.cpp` keeps native C inputs outside C++L evidence. `header_erasure.cpp` reads each language with its own standard. |
 | Driver | `compiler/driver/src/target.cpp` asks Clang for the effective target and language, binds RTTI and C++ exception modes to interface identity and checks the WebAssembly data model before verification. |
 | Objective-C++ | `target.cpp` reads the Apple deployment triple from Clang's compile job. `interface_io.cpp` binds it to evidence. `driver.cpp` records the effective Objective-C++ inputs for `trust_report.cpp` and `trust_report_text.cpp`. |
@@ -942,7 +943,7 @@ the program                 erases with virtual tables and symbols unchanged
 ```text
 tests/fixtures/virtual_functions.cpp               every accepted form
 tests/fixtures/polymorphic_bases.cpp               bases with members, constructors, destructors
-tests/e2e/virtual_functions.sh                     counts, output, erasure in c++17/20/23
+tests/e2e/virtual_functions.sh                     counts, output, erasure in c++17/20/23/26
 tests/negative/virtual_functions.sh                every refusal, tests/fixtures/negative/virtual_*.cpp
 tests/fixtures/equivalence/virtual_functions.cpp   assembly and symbols against a hand-erased twin
 tests/fixtures/subset/x059, x146, x147             Annex X rows with their refused twins
@@ -1004,7 +1005,7 @@ exceptions, virtual calls   on the object under construction are refused
 tests/fixtures/constructors.cpp               every accepted form
 tests/fixtures/constructor_exceptions.cpp     exceptions leaving or caught in a constructor
 tests/fixtures/constructed_temporaries.cpp    temporaries a verified constructor makes, with a refused twin
-tests/e2e/constructors.sh                     counts, output, erasure in c++17/20/23
+tests/e2e/constructors.sh                     counts, output, erasure in c++17/20/23/26
 tests/negative/constructors.sh                every refusal, tests/fixtures/negative/constructor_*.cpp
 tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a hand-erased twin
 tests/fixtures/subset/x062, x140              Annex X rows with their refused twins
@@ -1060,7 +1061,7 @@ static locals, temporaries  and explicit destructor calls are refused
 
 ```text
 tests/fixtures/destructors.cpp          every accepted exit
-tests/e2e/destructors.sh                counts, output, erasure in c++17/20/23
+tests/e2e/destructors.sh                counts, output, erasure in c++17/20/23/26
 tests/negative/destructors.sh           every refusal, tests/fixtures/negative/destructor_*.cpp
 tests/negative/struct_values.sh          by-value parameters whose destruction is not modeled, with accepted twins
 tests/fixtures/subset/x141              Annex X row with its refused twin
@@ -1139,9 +1140,9 @@ tests/fixtures/base_objects.cpp         bases written by calls, assigned and cop
 tests/fixtures/object_references.cpp    reference locals to objects, resolved by
                                         `bound_object` in clang/src/access.cpp;
                                         tests/{e2e,negative}/object_references.sh
-tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23
-tests/e2e/multiple_inheritance.sh       counts, output, erasure in c++17/20/23
-tests/e2e/downcasts.sh                  counts, output, erasure in c++17/20/23
+tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23/26
+tests/e2e/multiple_inheritance.sh       counts, output, erasure in c++17/20/23/26
+tests/e2e/downcasts.sh                  counts, output, erasure in c++17/20/23/26
 tests/e2e/rtti.sh                       typeid, pointer cast results, native caller and refusals
 tests/negative/objective_cpp_interfaces.sh   incompatible RTTI modes in C++ and Objective-C++
 tests/negative/base_conversion.sh       every refusal, tests/fixtures/negative/base_conversion_*.cpp
@@ -1392,7 +1393,7 @@ sequences x erasure                    STDMODEL-022, ERASE-002
 
 ```text
 tests/fixtures/containers.cpp                  every accepted use, each the twin of a refusal
-tests/e2e/containers.sh                        the report, runtime values, erasure at -O0/-O2 in C++20 and C++23
+tests/e2e/containers.sh                        the report, runtime values, erasure at -O0/-O2 in C++20, C++23 and C++26
 tests/negative/containers.sh                   every rejection, written out in tests/fixtures/negative/container_*.cpp
 tests/fixtures/equivalence/containers.cpp      erasure against a hand-erased twin
 tests/fixtures/sequence_attacks.cpp            the accepted twin of every storage, bounds and aliasing attack
@@ -1639,7 +1640,7 @@ an interface identity       follows each guard a contract reaches, at any depth
 ### Existing surface
 
 ```text
-tests/fixtures/verified_pure_applications.cpp     every accepted place, C++17/20/23
+tests/fixtures/verified_pure_applications.cpp     every accepted place, C++17/20/23/26
 tests/fixtures/verified_pure_explicit_object.cpp  explicit object members, C++23
 tests/e2e/verified_pure_applications.sh           counts, runtime output and erasure
 tests/negative/verified_pure_applications.sh      every refusal, pinned by diagnostic and position
@@ -1694,7 +1695,7 @@ fail closed                   missing, malformed, stale, contradictory,
 Manifest: `features/library-models.yaml`
 
 Normative sources: `STDOBL-044`–`STDOBL-063` (SPEC Annex Y.44), `MEM-014`, `MEM-019`;
-RFC 0031 §4.6, MSP-028, MSP-053; `TRUST.md` §28.4.
+RFC 0031 §4.6, MSP-028, MSP-053; RFC 0044 (Clang 22 C++26 configuration), `TRUST.md` §28.4.
 
 ### Components
 

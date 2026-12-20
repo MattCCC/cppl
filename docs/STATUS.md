@@ -496,17 +496,20 @@ and callers](#ffi-status) have separate trust boundaries.
 
 | C++ mode | Status | Representative coverage | Sample checks |
 | --- | --- | --- | --- |
-| C++98/03 | `NOT STARTED` | — | — |
-| C++11 | `NOT STARTED` | — | — |
-| C++14 | `NOT STARTED` | — | — |
-| C++17 | `IMPLEMENTED` | `constexpr`, aligned aggregates and `noexcept` callbacks | `conformance_ordinary_cpp` |
-| C++20 | `IMPLEMENTED` | Concepts, constrained overloads, `consteval` and native module imports | `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
-| C++23 | `IMPLEMENTED` | Both branches of `if consteval` and native module imports | `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
-| Newer Clang-supported standards | `SPECIFIED` | Outside the tested profile | — |
+| C++98/03 | `IMPLEMENTED` | Both spellings, nested templates and names that become keywords in C++11 | `conformance_standard_modes`, `unit_words_test`, `unit_projection_test` |
+| C++11 | `IMPLEMENTED` | Variadic templates, lambdas, `noexcept` and `static_assert` | `conformance_standard_modes`, `unit_words_test` |
+| C++14 | `IMPLEMENTED` | Generic lambdas, init-capture and loops in `constexpr` functions | `conformance_standard_modes` |
+| C++17 | `IMPLEMENTED` | Folds, aligned aggregates and `noexcept` callbacks | `conformance_standard_modes`, `conformance_ordinary_cpp` |
+| C++20 | `IMPLEMENTED` | Concepts, constrained overloads, `consteval` and native module imports | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
+| C++23 | `IMPLEMENTED` | Both branches of `if consteval` and native module imports | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
+| C++26 | `IMPLEMENTED` | Clang 22 (`c++26` / `c++2c`), native pack indexing, module imports and distinct library model bindings | `conformance_standard_modes`, `conformance_ordinary_cpp`, `conformance_words_as_cpp`, `unit_resource_models_test` |
 
-[Mode and ABI tests](evidence/cpp.md#c-language-modes) cover ordinary
-C++ imports on the Linux profile. Verification metadata across named
-modules remains open (MODULE-002). See [COMPATIBILITY.md](COMPATIBILITY.md).
+[Mode and ABI tests](evidence/cpp.md#c-language-modes) cover ordinary C++
+on Linux x86-64 with Clang 22. Each mode also checks a scalar contract,
+proof erasure and interface isolation. The [verification feature matrix](COMPATIBILITY.md#115-standard-mode-conformance-matrix)
+and [memory profile library models](rfcs/0044-cxx26-model-configuration.md)
+cover C++17 through Clang 22 C++26. Verification metadata
+across named modules remains open (MODULE-002).
 
 # Verification IR status
 
@@ -847,7 +850,7 @@ checks each boundary within the scope shown here.
 | FFI contract checker | `IMPLEMENTED` | Signature matching, proof replay, object and shared library reproduction | `e2e_ffi_contracts` |
 
 C exports preserve native linkage. The [supported Objective-C++ profile](evidence/cpp.md#interoperability)
-uses Clang 22, C++17, C++20 or C++23 and GNU libobjc on Linux x86-64.
+uses Clang 22, C++17, C++20, C++23 or C++26 and GNU libobjc on Linux x86-64.
 Under FFI-013 only C++L regions are checked. Objective-C methods, ARC
 and native callers remain outside the proof. Apple release checks remain open in the
 [platform matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix).

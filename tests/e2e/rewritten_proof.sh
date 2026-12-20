@@ -44,7 +44,7 @@ fi
 grep -q "kernel-rejection" "$run/without_rewrite.log"
 
 # The same unit, under each target standard the compiler supports.
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/rewritten_proof.cpp" \
         -o "$run/rewritten_proof_$standard" --cppl-trust-report > "$run/report_$standard"
     grep -Eq "^ +by a written proof: +5$" "$run/report_$standard"
@@ -53,7 +53,7 @@ done
 
 # SPEC: EQ-002, EQ-005, EQ-007, PROOF-002. Inferred equalities are
 # checked in either direction, including inside the body of a quantifier.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/oriented_equalities.cpp" -o "$run/chain" \
         --cppl-trust-report "--cppl-emit-projection=$run/chain.cpp" > "$run/report"
     grep -Eq '^Laws proven: +14$' "$run/report"

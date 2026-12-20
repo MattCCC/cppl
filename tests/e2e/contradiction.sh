@@ -52,7 +52,7 @@ fi
 # SPEC: CASE-013, CASE-014, CASE-016, VERIFIED-045, ERASE-016
 # Both alternatives must be checked, including the unnamed case. The two
 # runtime returns after the contradiction must survive erasure.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/contradiction_alternatives.cpp" -o "$run/alternatives" \
         --cppl-trust-report "--cppl-emit-projection=$run/alternatives.cpp" > "$report"
     grep -Eq '^Laws proven: +2$' "$report"

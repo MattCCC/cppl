@@ -31,7 +31,7 @@ if [ "$(uname -s)" != Darwin ]; then
     arc=(-fobjc-runtime=gnustep-2.0 "${arc[@]}")
 fi
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     out="$run/$standard"
     mkdir -p "$out/cppl" "$out/native"
     cp "$FIXTURES/arc.mm" "$out/cppl/arc.mm"

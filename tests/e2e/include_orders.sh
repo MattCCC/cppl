@@ -28,7 +28,8 @@ for expected in '^Function contracts proven: +2$' '^Library-model-dependent clai
 done
 "$run/program"
 
-for case in containers:c++20 sum_type_operations:c++20 expected_operations:c++23; do
+for case in containers:c++20 sum_type_operations:c++20 expected_operations:c++23 \
+    containers:c++26 sum_type_operations:c++26 expected_operations:c++26; do
     fixture=${case%%:*}
     standard=${case#*:}
     "$CPPL" "-std=$standard" "$FIXTURES/$fixture.cpp" -o "$run/$fixture" --cppl-trust-report > "$run/$fixture.report"
