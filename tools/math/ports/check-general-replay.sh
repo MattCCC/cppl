@@ -18,6 +18,20 @@ bash "$here/general-replay.sh" run "$bin" first
 printf 'positive\n' | cmp - <(cut -f1 first/replayed)
 printf 'negative\n' | cmp - <(cut -f2 first/rejected)
 printf 'missing\trequires-model\n' | cmp - first/models.tsv
+CPPL_MATH_BATCH_SIZE=1 CPPL_MATH_REPLAY_JOBS=2 bash "$here/general-replay.sh" run "$bin" parallel
+cmp first/replayed parallel/replayed
+cmp first/rejected parallel/rejected
+mkdir partial
+touch partial/partitioned
+cp -r parallel/part-000000.work partial/
+bash "$here/general-replay.sh" run "$bin" resumed partial
+cmp first/replayed resumed/skipped
+cmp first/rejected resumed/rejected
+mkdir bad-bin
+cp "$bin/cppl" bad-bin/
+ln -s /bin/false bad-bin/cppl-recheck
+if CPPL_MATH_BATCH_SIZE=1 bash "$here/general-replay.sh" run bad-bin failed; then exit 1; fi
+test ! -f failed/completed.sha256
 # Exercise the same inventory check as full archives on synthetic evidence.
 mkdir proofs
 for part in first/*.work; do

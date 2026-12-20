@@ -23,10 +23,14 @@ Only use the original Law for proof reconstruction.
 Replay checks the named dependency count against the reference table,
 writes blocked names to `models.tsv` and submits every dependency-free
 Law unchanged. It removes diagnosed rows and retries the remaining
-batch. A timeout splits the remaining batch into individual jobs. Use
-`CPPL_MATH_BATCH_SIZE` (1 to 128, default 32) and `CPPL_MATH_SECONDS`
-(default 3 seconds per attempt, e.g. 0.6 for a short discovery pass)
-to control scheduling. Use a separate directory for each run.
+batch. A timeout moves the remaining rows into a second wave of
+singleton jobs. Both waves use `CPPL_MATH_REPLAY_JOBS` workers (1 to 8,
+default 2). Each batch writes its own files. The final join uses batch
+indices and checks every input exactly once. A failed worker prevents
+completion. Use `CPPL_MATH_BATCH_SIZE` (1 to 128, default 32) and
+`CPPL_MATH_SECONDS` (default 3 seconds per attempt, e.g. 0.6 for
+discovery) to control scheduling. A busy host can exhaust a wall-clock
+limit sooner. Use a separate directory for each run.
 
 Each successful batch retains its source, compiler report, evidence
 and independent replay output. The replay must cover exactly the
@@ -47,7 +51,9 @@ bash tools/math/ports/general-replay.sh tmp/next build/dev/bin tmp/delta tmp/tri
 The optional fourth argument can be an earlier replay, an interrupted
 run or a snapshot already scheduled separately. A stopped job skips
 only rows recorded in its two result tables. Full runs and snapshots
-skip identical source IDs, names and statements. Any change to a premise,
+skip identical source IDs, names and statements. For an interrupted
+parallel run only batches with a completion marker are skipped. Unfinished
+batches return to the queue. Any change to a premise,
 binder, model expansion or conclusion forces rescheduling. Skipped rows
 remain explicitly unverified in this run. No status is inherited, even
 when tool binaries match. Omit the fourth argument to retry everything.
