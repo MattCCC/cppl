@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMixedCall.
+Print Assumptions NativeKernelMixedCall.normalization_exit.
+Print Assumptions NativeKernelMixedCall.mixed_call.
