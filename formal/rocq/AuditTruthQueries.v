@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTruthQueries.
+Print Assumptions NativeKernelTruthQueries.scheduled_values.
+Print Assumptions NativeKernelTruthQueries.scheduled_exact.
+Print Assumptions NativeKernelTruthQueries.scheduled_product.
+Print Assumptions NativeKernelTruthQueries.outside_from_order.
+Print Assumptions NativeKernelTruthQueries.scheduled_truth.
+Print Assumptions NativeKernelTruthQueries.scheduled_fact.
+Print Assumptions NativeKernelTruthQueries.scheduled_refutation.
+Print Assumptions NativeKernelTruthQueries.queried_conditions.
