@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRowOnlyDeclaration.
+Print Assumptions NativeKernelRowOnlyDeclaration.row_only_candidate.
+Print Assumptions NativeKernelRowOnlyDeclaration.row_only_decision.
+Print Assumptions NativeKernelRowOnlyDeclaration.row_only_declare.
