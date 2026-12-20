@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPremiseOperands.
+Print Assumptions NativeKernelPremiseOperands.premise_operands.
+Print Assumptions NativeKernelPremiseOperands.premise_builder_frame.
