@@ -1,0 +1,6 @@
+From CppL Require NativeKernelScaleMeaning.
+Print Assumptions NativeKernelScaleMeaning.linear_drop_zeros.
+Print Assumptions NativeKernelScaleMeaning.product_coeff.
+Print Assumptions NativeKernelScaleMeaning.product_increasing.
+Print Assumptions NativeKernelScaleMeaning.product_nonzero.
+Print Assumptions NativeKernelScaleMeaning.product_value.

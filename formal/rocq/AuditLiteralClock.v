@@ -1,0 +1,3 @@
+From CppL Require NativeKernelLiteralClock.
+Print Assumptions NativeKernelLiteralClock.term_literal_clock.
+Print Assumptions NativeKernelLiteralClock.boolean_literal_ticks.

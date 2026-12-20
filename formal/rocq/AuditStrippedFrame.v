@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStrippedFrame.
+Print Assumptions NativeKernelStrippedFrame.branch_origin.
+Print Assumptions NativeKernelStrippedFrame.stripped_frame.

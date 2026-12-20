@@ -1,0 +1,3 @@
+From CppL Require NativeKernelComparisonReaders.
+Print Assumptions NativeKernelComparisonReaders.named_observes.
+Print Assumptions NativeKernelComparisonReaders.direct_readers.

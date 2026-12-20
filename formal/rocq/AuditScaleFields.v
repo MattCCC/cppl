@@ -1,0 +1,4 @@
+From CppL Require NativeKernelScaleFields.
+Print Assumptions NativeKernelScaleFields.expression_place.
+Print Assumptions NativeKernelScaleFields.payload_field.
+Print Assumptions NativeKernelScaleFields.expression_values.

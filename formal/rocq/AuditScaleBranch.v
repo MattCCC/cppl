@@ -1,0 +1,3 @@
+From CppL Require NativeKernelScaleBranch.
+Print Assumptions NativeKernelScaleBranch.product_success.
+Print Assumptions NativeKernelScaleBranch.product_segment_safe.

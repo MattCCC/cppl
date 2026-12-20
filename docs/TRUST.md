@@ -590,10 +590,14 @@ fresh cells. The seven new occurrences require the corresponding
 vector or local bindings, bounded rounding inputs or machine types
 with live payloads. The mathematical rounding result also requires a
 fine cell and the computed gap. The conversion interval proof assumes
-the indicated type bindings through both expressions. Establishing
-these premises for reachable callers, safe signed conversion, the
-remaining 18 sites and correspondence for deeper argument choices
-and host execution remains open.
+the indicated type bindings through both expressions. Predicate
+comparisons need live branch bindings. The modeled walk over
+negations and the fresh local cells do not establish correspondence
+of the full loop. The scale segment starts with two live successful
+operands and requires fitting rows with increasing keys for its
+arithmetic result. Establishing the premises for reachable callers,
+safe signed conversion, the remaining 14 sites and correspondence
+for deeper argument choices and host execution remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

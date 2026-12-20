@@ -2409,6 +2409,31 @@ integer maximum. `above_finish` covers the resulting filtered rows,
 checked constant, error value and storage exceptions for a fitting
 expression.
 
+`scale_totals` now counts 841 sites with conditional return
+agreement, 95 with other results and 14 outside both groups.
+`predicate_call_orders` covers the three equality calls in
+`predicate` given the corresponding live branch frame. Two calls
+also have return agreement. For the third the temporary term may
+require allocation. The result on success agrees, but neither a
+common final counter nor the same occurrence of failure is required.
+`not_walk_result` counts four additional path steps per removed
+unary negation. `live_predicate` starts from a fitting term in a live
+place. It provides the path, the parsed call and the result for a
+modeled frame with fresh flag, term and primitive pointer cells.
+It leaves correspondence of the enclosing loop open.
+
+At the call to `Builder::scaled` in `Builder::unbounded`,
+`scaled_execution` gives the same completed outcomes for the
+source and all argument orders with the selected pointer and live
+operands. `product_segment_safe` models the initializer of
+`varying`, the null check and the initializer of `product`.
+It skips the call exactly when both coefficient maps are nonempty.
+For fitting inputs with increasing keys, a successful expression
+has increasing keys, no zero coefficients and the mathematical
+product value under every assignment. The segment restores the
+caller heap, including on allocation exceptions. It ends before
+conversion of either branch to the enclosing function's return type.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

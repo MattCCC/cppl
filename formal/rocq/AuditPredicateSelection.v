@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredicateSelection.
+Print Assumptions NativeKernelPredicateSelection.predicate_division.
+Print Assumptions NativeKernelPredicateSelection.predicate_groups.
+Print Assumptions NativeKernelPredicateSelection.general_result.
+Print Assumptions NativeKernelPredicateSelection.fixed_pred_return.

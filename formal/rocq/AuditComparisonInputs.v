@@ -1,0 +1,3 @@
+From CppL Require NativeKernelComparisonInputs.
+Print Assumptions NativeKernelComparisonInputs.comparison_orders.
+Print Assumptions NativeKernelComparisonInputs.direct_inputs.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelScaleFrame.
+Print Assumptions NativeKernelScaleFrame.payload_preserved.
+Print Assumptions NativeKernelScaleFrame.scale_fresh.
+Print Assumptions NativeKernelScaleFrame.product_frame.

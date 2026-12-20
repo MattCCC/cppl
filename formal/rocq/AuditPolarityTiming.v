@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPolarityTiming.
+Print Assumptions NativeKernelPolarityTiming.conditional_source.
+Print Assumptions NativeKernelPolarityTiming.positive_ticks.
+Print Assumptions NativeKernelPolarityTiming.named_clock.
+Print Assumptions NativeKernelPolarityTiming.condition_clocks.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredicateSites.
+Print Assumptions NativeKernelPredicateSites.split_predicate.
+Print Assumptions NativeKernelPredicateSites.predicate_code.
+Print Assumptions NativeKernelPredicateSites.predicate_owner.
+Print Assumptions NativeKernelPredicateSites.predicate_lookup.

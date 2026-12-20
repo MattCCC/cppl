@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredicateLocals.
+Print Assumptions NativeKernelPredicateLocals.close_condition.
+Print Assumptions NativeKernelPredicateLocals.condition_clear.
+Print Assumptions NativeKernelPredicateLocals.condition_store.
+Print Assumptions NativeKernelPredicateLocals.condition_slots.
