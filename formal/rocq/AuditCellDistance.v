@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCellDistance.
+Print Assumptions NativeKernelCellDistance.root_cost_exact.
+Print Assumptions NativeKernelCellDistance.root_cost_change.
+Print Assumptions NativeKernelCellDistance.birth_cost.
+Print Assumptions NativeKernelCellDistance.restore_cost_app.
+Print Assumptions NativeKernelCellDistance.restore_cost_equal.
+Print Assumptions NativeKernelCellDistance.restore_cost_monotone.
+Print Assumptions NativeKernelCellDistance.restore_cost_one.
+Print Assumptions NativeKernelCellDistance.restore_cost_zero.

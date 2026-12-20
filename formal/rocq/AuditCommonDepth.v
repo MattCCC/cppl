@@ -1,0 +1,10 @@
+From CppL Require NativeKernelCommonDepth.
+Print Assumptions NativeKernelCommonDepth.computed_deeper.
+Print Assumptions NativeKernelCommonDepth.computed_ends.
+Print Assumptions NativeKernelCommonDepth.computed_unique.
+Print Assumptions NativeKernelCommonDepth.replay_deeper.
+Print Assumptions NativeKernelCommonDepth.replay_sources_deeper.
+Print Assumptions NativeKernelCommonDepth.common_depth_exact.
+Print Assumptions NativeKernelCommonDepth.common_deeper.
+Print Assumptions NativeKernelCommonDepth.largest_depth.
+Print Assumptions NativeKernelCommonDepth.one_depth_suffices.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSeriesVerdict.
+Print Assumptions NativeKernelSeriesVerdict.contradicted_exact.
+Print Assumptions NativeKernelSeriesVerdict.series_counterexample.
+Print Assumptions NativeKernelSeriesVerdict.counterexample_permanent.
+Print Assumptions NativeKernelSeriesVerdict.series_matched.
+Print Assumptions NativeKernelSeriesVerdict.series_rejected.
+Print Assumptions NativeKernelSeriesVerdict.series_permanent.
+Print Assumptions NativeKernelSeriesVerdict.series_final.

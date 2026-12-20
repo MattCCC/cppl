@@ -1,0 +1,11 @@
+From CppL Require NativeKernelBoundaryKeys.
+Print Assumptions NativeKernelBoundaryKeys.key_suffix_trans.
+Print Assumptions NativeKernelBoundaryKeys.old_part_keys.
+Print Assumptions NativeKernelBoundaryKeys.stacked_member.
+Print Assumptions NativeKernelBoundaryKeys.old_part_complete.
+Print Assumptions NativeKernelBoundaryKeys.boundary_partition.
+Print Assumptions NativeKernelBoundaryKeys.new_part_lower.
+Print Assumptions NativeKernelBoundaryKeys.old_part_upper.
+Print Assumptions NativeKernelBoundaryKeys.shape_step_suffix.
+Print Assumptions NativeKernelBoundaryKeys.shape_suffix.
+Print Assumptions NativeKernelBoundaryKeys.history_suffix.

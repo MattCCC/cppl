@@ -1,0 +1,6 @@
+From CppL Require NativeKernelDepthBisection.
+Print Assumptions NativeKernelDepthBisection.first_depth_unique.
+Print Assumptions NativeKernelDepthBisection.first_depth_cut.
+Print Assumptions NativeKernelDepthBisection.narrow_depth_correct.
+Print Assumptions NativeKernelDepthBisection.search_depth_exact.
+Print Assumptions NativeKernelDepthBisection.search_depth_none.

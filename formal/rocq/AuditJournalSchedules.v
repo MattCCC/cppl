@@ -1,0 +1,6 @@
+From CppL Require NativeKernelJournalSchedules.
+Print Assumptions NativeKernelJournalSchedules.planned_journal.
+Print Assumptions NativeKernelJournalSchedules.exchanged_journal.
+Print Assumptions NativeKernelJournalSchedules.preserve_shortest_journal.
+Print Assumptions NativeKernelJournalSchedules.reconstructed_orders_optimal.
+Print Assumptions NativeKernelJournalSchedules.journal_schedule_budget.

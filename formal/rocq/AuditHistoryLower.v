@@ -1,0 +1,9 @@
+From CppL Require NativeKernelHistoryLower.
+Print Assumptions NativeKernelHistoryLower.cost_enter.
+Print Assumptions NativeKernelHistoryLower.cost_request.
+Print Assumptions NativeKernelHistoryLower.cost_write.
+Print Assumptions NativeKernelHistoryLower.released_missing.
+Print Assumptions NativeKernelHistoryLower.cost_leave.
+Print Assumptions NativeKernelHistoryLower.cost_per_edit.
+Print Assumptions NativeKernelHistoryLower.history_cost_zero.
+Print Assumptions NativeKernelHistoryLower.history_cost_lower.

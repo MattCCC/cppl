@@ -1,0 +1,10 @@
+From CppL Require NativeKernelEndpointCases.
+Print Assumptions NativeKernelEndpointCases.advancement_does_not_imply_history.
+Print Assumptions NativeKernelEndpointCases.backwards_generation.
+Print Assumptions NativeKernelEndpointCases.illegal_insertion.
+Print Assumptions NativeKernelEndpointCases.duplicate_root_snapshot.
+Print Assumptions NativeKernelEndpointCases.skip_clock_and_restore.
+Print Assumptions NativeKernelEndpointCases.origin_interval_witness.
+Print Assumptions NativeKernelEndpointCases.same_snapshot_different_path.
+Print Assumptions NativeKernelEndpointCases.expiration_time_ambiguous.
+Print Assumptions NativeKernelEndpointCases.same_clock_different_events.

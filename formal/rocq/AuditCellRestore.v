@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCellRestore.
+Print Assumptions NativeKernelCellRestore.retire_prefix.
+Print Assumptions NativeKernelCellRestore.retire_only.
+Print Assumptions NativeKernelCellRestore.replay_retired.
+Print Assumptions NativeKernelCellRestore.root_unshadowed.
+Print Assumptions NativeKernelCellRestore.restore_cells_correct.
+Print Assumptions NativeKernelCellRestore.replay_inherited.
+Print Assumptions NativeKernelCellRestore.inherited_program_correct.

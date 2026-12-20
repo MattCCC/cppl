@@ -1,0 +1,8 @@
+From CppL Require NativeKernelJournalCosts.
+Print Assumptions NativeKernelJournalCosts.snapshot_starts_live.
+Print Assumptions NativeKernelJournalCosts.snapshot_budget.
+Print Assumptions NativeKernelJournalCosts.snapshot_total.
+Print Assumptions NativeKernelJournalCosts.snapshot_durations.
+Print Assumptions NativeKernelJournalCosts.journal_optimal.
+Print Assumptions NativeKernelJournalCosts.optimal_journal_exists.
+Print Assumptions NativeKernelJournalCosts.mix_journals.

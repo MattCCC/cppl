@@ -1,0 +1,10 @@
+From CppL Require NativeKernelStoreBoundary.
+Print Assumptions NativeKernelStoreBoundary.origin_limit_bound.
+Print Assumptions NativeKernelStoreBoundary.initial_interval.
+Print Assumptions NativeKernelStoreBoundary.latest_start.
+Print Assumptions NativeKernelStoreBoundary.limit_irrevocable.
+Print Assumptions NativeKernelStoreBoundary.store_boundary_exact.
+Print Assumptions NativeKernelStoreBoundary.store_boundary_witness.
+Print Assumptions NativeKernelStoreBoundary.store_boundary_trans.
+Print Assumptions NativeKernelStoreBoundary.boundary_monotone.
+Print Assumptions NativeKernelStoreBoundary.boundary_expired.

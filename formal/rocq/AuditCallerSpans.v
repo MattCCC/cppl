@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCallerSpans.
+Print Assumptions NativeKernelCallerSpans.spans_exact.
+Print Assumptions NativeKernelCallerSpans.spans_reconstruct.
+Print Assumptions NativeKernelCallerSpans.reconstructed_lengths.
+Print Assumptions NativeKernelCallerSpans.reconstructed_cost.
+Print Assumptions NativeKernelCallerSpans.span_program_count.
+Print Assumptions NativeKernelCallerSpans.gap_lower_bound.
+Print Assumptions NativeKernelCallerSpans.gap_optimal_iff.
+Print Assumptions NativeKernelCallerSpans.gap_budget_exact.

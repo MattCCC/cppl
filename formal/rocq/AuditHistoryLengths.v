@@ -1,0 +1,7 @@
+From CppL Require NativeKernelHistoryLengths.
+Print Assumptions NativeKernelHistoryLengths.possible_duration.
+Print Assumptions NativeKernelHistoryLengths.shortest_duration.
+Print Assumptions NativeKernelHistoryLengths.duration_from_cell.
+Print Assumptions NativeKernelHistoryLengths.duration_to_cell.
+Print Assumptions NativeKernelHistoryLengths.duration_decision.
+Print Assumptions NativeKernelHistoryLengths.duration_zero.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSpanTimetable.
+Print Assumptions NativeKernelSpanTimetable.table_sound.
+Print Assumptions NativeKernelSpanTimetable.table_complete.
+Print Assumptions NativeKernelSpanTimetable.time_table_exact.
+Print Assumptions NativeKernelSpanTimetable.time_table_feasible.
+Print Assumptions NativeKernelSpanTimetable.time_table_minimum.
+Print Assumptions NativeKernelSpanTimetable.optimal_table_unique.

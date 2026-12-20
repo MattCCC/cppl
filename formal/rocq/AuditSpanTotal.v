@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSpanTotal.
+Print Assumptions NativeKernelSpanTotal.can_extend_exact.
+Print Assumptions NativeKernelSpanTotal.total_necessary.
+Print Assumptions NativeKernelSpanTotal.total_sound.
+Print Assumptions NativeKernelSpanTotal.extend_interval.
+Print Assumptions NativeKernelSpanTotal.total_exact.

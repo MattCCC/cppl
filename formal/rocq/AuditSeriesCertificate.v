@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSeriesCertificate.
+Print Assumptions NativeKernelSeriesCertificate.snapshot_factor.
+Print Assumptions NativeKernelSeriesCertificate.check_series_exact.
+Print Assumptions NativeKernelSeriesCertificate.series_common.
+Print Assumptions NativeKernelSeriesCertificate.choose_depths_spec.
+Print Assumptions NativeKernelSeriesCertificate.choice_valid.
+Print Assumptions NativeKernelSeriesCertificate.series_from_snapshot.
+Print Assumptions NativeKernelSeriesCertificate.series_at_least.
+Print Assumptions NativeKernelSeriesCertificate.series_unbounded.

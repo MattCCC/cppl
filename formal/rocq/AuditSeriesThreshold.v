@@ -1,0 +1,10 @@
+From CppL Require NativeKernelSeriesThreshold.
+Print Assumptions NativeKernelSeriesThreshold.call_monotone.
+Print Assumptions NativeKernelSeriesThreshold.series_monotone.
+Print Assumptions NativeKernelSeriesThreshold.series_cut.
+Print Assumptions NativeKernelSeriesThreshold.series_cut_none.
+Print Assumptions NativeKernelSeriesThreshold.threshold_stable.
+Print Assumptions NativeKernelSeriesThreshold.threshold_denied.
+Print Assumptions NativeKernelSeriesThreshold.series_threshold_exists.
+Print Assumptions NativeKernelSeriesThreshold.threshold_from_depths.
+Print Assumptions NativeKernelSeriesThreshold.series_bottleneck.

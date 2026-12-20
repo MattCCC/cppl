@@ -486,6 +486,11 @@ origins across packed replays. The registry reached 13,000 names.
 The next 312 results check caller histories, reference expiry and the
 owner slots of all four input roles. They cover every order obtained by
 swapping adjacent independent writes. The registry reached 13,312 names.
+Another 323 results reconstruct shortest caller histories and check
+series of observed source calls. The checker distinguishes insufficient
+depth from a contradiction and recovers semantic truth for published
+goals in matching runs. Together with 22 separate typed Law replay
+results, the registry reached 13,657 names.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

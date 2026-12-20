@@ -1,0 +1,10 @@
+From CppL Require NativeKernelHistoryBoundary.
+Print Assumptions NativeKernelHistoryBoundary.check_links_exact.
+Print Assumptions NativeKernelHistoryBoundary.boundary_parts.
+Print Assumptions NativeKernelHistoryBoundary.history_boundary.
+Print Assumptions NativeKernelHistoryBoundary.boundary_script_exact.
+Print Assumptions NativeKernelHistoryBoundary.boundary_history.
+Print Assumptions NativeKernelHistoryBoundary.boundary_replay.
+Print Assumptions NativeKernelHistoryBoundary.boundary_unreachable.
+Print Assumptions NativeKernelHistoryBoundary.reconstruct_exact.
+Print Assumptions NativeKernelHistoryBoundary.reconstruct_iff.

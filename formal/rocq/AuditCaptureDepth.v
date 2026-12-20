@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCaptureDepth.
+Print Assumptions NativeKernelCaptureDepth.replay_source_exact.
+Print Assumptions NativeKernelCaptureDepth.source_checked.
+Print Assumptions NativeKernelCaptureDepth.sources_exact.
+Print Assumptions NativeKernelCaptureDepth.sources_witness.
+Print Assumptions NativeKernelCaptureDepth.sources_checked.
+Print Assumptions NativeKernelCaptureDepth.sources_count.
+Print Assumptions NativeKernelCaptureDepth.sources_index.
+Print Assumptions NativeKernelCaptureDepth.sources_append.
