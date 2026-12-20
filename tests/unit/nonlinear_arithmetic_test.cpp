@@ -471,6 +471,37 @@ CPPL_TEST(promoted_comparisons_are_proved_from_quotient_order) {
     CPPL_CHECK(refused(claim(k::PrimOp::Less)));
 }
 
+// SPEC: EQ-007, CXXTYPE-011. The proof for a promoted comparison
+// must establish its Boolean value on both branches. An equality of
+// the compared integers has a different type.
+CPPL_TEST(promoted_divisibility_comparisons_require_checked_boolean_evidence) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto rem = [&](const k::Term& x) {
+        return k::Term::primitive(k::PrimOp::Remainder, z, {x, var(0)});
+    };
+    const auto flag = [&](const k::Term& x) {
+        return d::converted(kI32, k::Term::primitive(k::PrimOp::Equal, z, {rem(x), zero}));
+    };
+    const auto sum = k::Term::primitive(k::PrimOp::AddWrap, z, {var(2), var(1)});
+    const auto result = k::Proposition::equality(k::Type{kI32}, flag(sum), flag(var(1)));
+    const auto claim = [&](const k::Term& r) {
+        return k::Proposition::for_all(k::Type{z},
+                                       over_two(z,
+                                                {le(z, zero, var(2)), le(z, zero, var(1)), le(z, lit(z, 1), var(0)),
+                                                 k::Proposition::equality(k::Type{z}, rem(var(2)), r)},
+                                                result));
+    };
+    const k::Context context;
+    const auto goal = claim(zero);
+    auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    const auto wrong = claim(lit(z, 1));
+    CPPL_CHECK(!k::check(context, wrong, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(wrong));
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},

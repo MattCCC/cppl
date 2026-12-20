@@ -393,6 +393,8 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         return by_implied_or_selection(goal);
     }
     if (std::holds_alternative<k::Or>(goal.node)) {
+        if (auto alternative = by_alternative_witness(goal))
+            return alternative;
         if (auto specialized = by_quantified_premise(goal)) {
             return specialized;
         }
@@ -556,13 +558,21 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
         (k::is_representability(operation->op) ||
          (decided_first_ && unknowns.size() == 1 && equality->type != boolean && k::is_comparison(operation->op)))) {
         for (const bool holds : {true, false}) {
-            const auto test = k::predicate(unknown, holds);
+            // Equality elimination substitutes a Boolean value in the
+            // motive. A proof of x = y alone cannot fill its premise
+            // (x == y) = true, even when both are decided by arithmetic.
+            const auto value = k::Term::literal(k::kBoolean, holds ? 1 : 0);
+            const auto test = k::Proposition::equality(boolean, unknown, value);
             auto stated = by_arithmetic(test);
             // SPEC: CXXTYPE-011, EQ-007. A promoted Boolean comparison
             // can be decided by the sign of a quotient difference. Its
             // truth is still needed before the Boolean is substituted.
-            if (!stated && operation->type == k::kMathInteger && k::is_comparison(operation->op))
+            if (!stated && operation->type == k::kMathInteger && k::is_comparison(operation->op) &&
+                definitional(k::instantiate(*motive, value))) {
                 stated = by_division_order(test);
+                if (!stated)
+                    stated = by_product_cancellation(test);
+            }
             if (!stated && holds && !induction_at_ && operation->op == k::PrimOp::MulFits) {
                 const auto known = facts();
                 stated = nonlinear_evidence(refuter_, binders_, *known, test);

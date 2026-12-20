@@ -500,6 +500,55 @@ std::vector<k::Proposition> Prover::premises_in_scope() const {
     return stated;
 }
 
+// SPEC: EXISTS-003, CXXTYPE-012. Two existential alternatives may
+// require opposite orders of the same endpoints. Decide the natural
+// guard on a candidate and prove both bodies with concrete witnesses.
+std::optional<k::ProofTerm> Prover::by_alternative_witness(const k::Proposition& goal) {
+    const auto& either = std::get<k::Or>(goal.node);
+    const auto* left = std::get_if<k::Exists>(&either.left->node);
+    const auto* right = std::get_if<k::Exists>(&either.right->node);
+    constexpr auto z = k::kMathInteger;
+    if (!left || !right || left->binder != k::Type{z} || right->binder != left->binder ||
+        splits_.cases >= kMaxCaseSplits || witness_attempts_ >= kMaxWitnessAttempts)
+        return std::nullopt;
+    const auto guard = [](const k::Term& x) {
+        return k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {k::Term::literal(k::kMathInteger, 0), x});
+    };
+    const auto natural = k::predicate(guard(k::Term::variable(k::VarIndex{0})), true);
+    for (const auto* side : {left, right}) {
+        const auto* body = std::get_if<k::And>(&side->body->node);
+        if (!body || *body->left != natural || !std::holds_alternative<k::Eq>(body->right->node))
+            return std::nullopt;
+    }
+    const auto introduce = [&](const k::Exists& side, const k::Term& term, bool second) -> std::optional<k::ProofTerm> {
+        if (++witness_attempts_ > kMaxWitnessAttempts || !can_instantiate(*side.body, term))
+            return std::nullopt;
+        auto proof = discharged(k::instantiate(*side.body, term));
+        if (!proof)
+            return std::nullopt;
+        return k::ProofTerm::disjunction_introduction(
+            k::ProofTerm::existential_introduction(side.binder, term, *side.body, std::move(*proof)), second);
+    };
+    const auto alternatives = witness_candidates(context_, binders_, *right, {});
+    for (const auto& candidate : witness_candidates(context_, binders_, *left, {})) {
+        if (++splits_.cases > kMaxCaseSplits || witness_attempts_ >= kMaxWitnessAttempts)
+            break;
+        const auto yes = [&] {
+            return introduce(*left, candidate, false);
+        };
+        const auto no = [&]() -> std::optional<k::ProofTerm> {
+            for (const auto& other : alternatives) {
+                if (auto proof = introduce(*right, other, true))
+                    return proof;
+            }
+            return std::nullopt;
+        };
+        if (auto proof = branches(goal, guard(candidate), yes, no))
+            return proof;
+    }
+    return std::nullopt;
+}
+
 // Evidence for an existential goal by a concrete witness (SPEC.md
 // EXISTS-003): each candidate is tried by proving the goal's body at it,
 // and the first that is proven is introduced with that evidence, which the
