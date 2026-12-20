@@ -140,6 +140,8 @@ enum class Copying : std::uint8_t { Construction, Assignment };
 // base of its class.
 [[nodiscard]] CXCursor braced_list(CXCursor initializer);
 
+[[nodiscard]] std::optional<CXCursor> active_union_initializer(CXCursor object, CXCursor field);
+
 // Why a braced list of `type`, a record or an array, is not a value where it
 // stands: the object it forms is of a class not modeled there, or the list is
 // not where its members are bound.

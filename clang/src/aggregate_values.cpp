@@ -506,6 +506,41 @@ CXCursor braced_list(CXCursor initializer) {
     return made.has_value() ? made->formed : clang_getNullCursor();
 }
 
+// SPEC: CONSTRUCT-121, MEM-007, REFINE-033. In U{x}.first the member
+// initialized by the positional list is alive until the full expression ends.
+// No other member has a value. Never give the union a product representation.
+std::optional<CXCursor> active_union_initializer(CXCursor object, CXCursor field) {
+    const CXCursor record = clang_getCursorSemanticParent(field);
+    if (clang_getCursorKind(record) != CXCursor_UnionDecl || clang_Cursor_isBitField(field))
+        return std::nullopt;
+    const CXType type = clang_getCanonicalType(clang_getCursorType(object));
+    if (!clang_isPODType(type) || !clang_equalCursors(clang_getTypeDeclaration(type), record))
+        return std::nullopt;
+    const auto members = children_of(record);
+    if (members.empty() || !clang_equalCursors(members.front(), field))
+        return std::nullopt;
+    for (const auto member : members) {
+        if (clang_getCursorKind(member) != CXCursor_FieldDecl || clang_Cursor_hasAttrs(member))
+            return std::nullopt;
+    }
+    const CXType scalar = clang_getCursorType(field);
+    if (scalar.kind < CXType_Bool || scalar.kind > CXType_Int128 || clang_isVolatileQualifiedType(scalar))
+        return std::nullopt;
+    const CXCursor list = braced_list(object);
+    if (clang_getCursorKind(list) != CXCursor_InitListExpr ||
+        !clang_equalTypes(type, clang_getCanonicalType(clang_getCursorType(list))))
+        return std::nullopt;
+    const auto elements = children_of(list);
+    if (elements.size() != 1)
+        return std::nullopt;
+    const auto value = strip_parens(elements.front());
+    const auto kind = clang_getCursorKind(value);
+    if ((kind != CXCursor_DeclRefExpr && kind != CXCursor_IntegerLiteral) ||
+        !clang_equalTypes(scalar, clang_getCanonicalType(clang_getCursorType(value))))
+        return std::nullopt;
+    return elements.front();
+}
+
 // The constructor is a copy or move constructor C++ defines, of a type tracked
 // member by member whose members' are all defined by C++ as well. Such a copy
 // is the value it copies, member for member, so it is read as that value (C++

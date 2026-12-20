@@ -42,8 +42,8 @@ using bridge::take;
 std::optional<CXCursor> fixed_function_target(CXCursor declaration) {
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
         clang_getCursorKind(clang_getCursorSemanticParent(declaration)) != CXCursor_FunctionDecl ||
-        clang_Cursor_getStorageClass(declaration) != CX_SC_None ||
-        clang_getCursorTLSKind(declaration) != CXTLS_None || clang_Cursor_hasAttrs(declaration) != 0)
+        clang_Cursor_getStorageClass(declaration) != CX_SC_None || clang_getCursorTLSKind(declaration) != CXTLS_None ||
+        clang_Cursor_hasAttrs(declaration) != 0)
         return std::nullopt;
     const CXType pointer = clang_getCanonicalType(clang_getCursorType(declaration));
     if (pointer.kind != CXType_Pointer || !clang_isConstQualifiedType(pointer) ||
@@ -63,8 +63,7 @@ std::optional<CXCursor> fixed_function_target(CXCursor declaration) {
     if (clang_getCursorKind(source) != CXCursor_DeclRefExpr)
         return std::nullopt;
     const CXCursor target = clang_getCursorReferenced(source);
-    if (clang_getCursorKind(target) != CXCursor_FunctionDecl ||
-        clang_getCursorLinkage(target) != CXLinkage_Internal ||
+    if (clang_getCursorKind(target) != CXCursor_FunctionDecl || clang_getCursorLinkage(target) != CXLinkage_Internal ||
         !clang_equalTypes(function, clang_getCanonicalType(clang_getCursorType(target))))
         return std::nullopt;
     const auto integer = [](CXType type) {

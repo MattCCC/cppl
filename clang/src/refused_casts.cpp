@@ -38,8 +38,8 @@ std::optional<CXCursor> integer_reference_source(CXCursor cast) {
     if (kind != CXCursor_CXXConstCastExpr && kind != CXCursor_CXXReinterpretCastExpr)
         return std::nullopt;
     const CXType target = clang_getCanonicalType(clang_getCursorType(cast));
-    if (!clang_isConstQualifiedType(target) || clang_isVolatileQualifiedType(target) ||
-        target.kind < CXType_Bool || target.kind > CXType_Int128)
+    if (!clang_isConstQualifiedType(target) || clang_isVolatileQualifiedType(target) || target.kind < CXType_Bool ||
+        target.kind > CXType_Int128)
         return std::nullopt;
     std::optional<CXCursor> named;
     for (const CXCursor child : bridge::children_of(cast)) {
