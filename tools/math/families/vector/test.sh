@@ -25,6 +25,10 @@ grep -F 'law math_List_vector_unattach_5fpush(' out/candidates.tsv | grep -qF 'c
 grep -F 'law math_List_vector_find_3f_5fpush(' out/candidates.tsv | grep -qF '(j < hit2) -> (!contains('
 grep -F 'law math_List_vector_foldl_5fpush(' out/candidates.tsv | grep -qF 'at(fold1, @N(0)) == e5'
 grep -F 'law math_List_vector_lt_5ftrans(' out/candidates.tsv | grep -qF '(pre1 < lex1) -> '
+grep -F 'law math_List_vector_isEqv_5fiff_5frel(' out/candidates.tsv |
+    grep -qF 'contains(rel5, at(s3, pos1)) && contains(at(rel5, at(s3, pos1)), at(s4, pos1))'
+grep -F 'law math_List_vector_getElem_5fhmul(' out/candidates.tsv | grep -qF '(e6 * at(s7, n8))'
+grep -F 'law math_List_vector_sum_5fappend_5fnat(' out/candidates.tsv | grep -qF 'at(sum1, @N(0)) == @N(0)'
 grep -F 'law math_List_vector_get_5fcast(' out/candidates.tsv |
     grep -qF '(size(s4) == n2) && (n2 == n3)) && (i6 < n3)'
 grep -F 'law math_List_vector_getElem_5fappend(' out/candidates.tsv |
@@ -39,6 +43,9 @@ grep -F 'law math_List_vector_mem_5fofFn(' out/candidates.tsv |
     grep -qF '((i5 < n2) && (at(s3, i5) == e4))'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.mem_append"{print}
+    $3=="Vector.getElem_mul"{if(!sub(/Vector.instMul/,"Vector.instHMul",$5))exit 2;print}
+    $3=="Vector.all_eq"{if(!sub(/Nat.decidableBallLT/,"Unknown",$5))exit 2;print}
+    $3=="Vector.sum_append_nat"{if(!sub(/instAddNat/,"instMulNat",$5))exit 2;print}
     $3=="Vector.getElem_mapFinIdx"{if(!sub(/instLTNat/,"instLENat",$5))exit 2;print}
     $3=="Vector.getElem_flatten"{if(!sub(/Nat.instDiv/,"Nat.instMod",$5))exit 2;print}
     $3=="Vector.unattach_push"{if(!sub(/Subtype.val/,"Subtype.property",$5))exit 2;print}
@@ -56,7 +63,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.any_eq_true"{$5="a:999999999 c:Eq";print}
     $3=="Vector.all_congr"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 16 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 19 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.vector_mem_5fappend\tVector.mem_append' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

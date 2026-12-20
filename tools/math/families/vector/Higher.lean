@@ -114,4 +114,25 @@ example (ps : Vector (ℤ × ℤ) n) : ps.unzip.1.zip ps.unzip.2 = ps := Vector.
 example : (s.zip t).unzip = (s, t) := Vector.unzip_zip
 example : (a,b) ∈ s.zip t ↔ ∃ j, ∃ h : j < n, s[j] = a ∧ t[j] = b := by
   simp only [Vector.mem_iff_getElem, Vector.getElem_zip, Prod.mk.injEq]
+
+example (hi : i < n) : (s + t)[i] = s[i] + t[i] := Vector.getElem_add _ _ _ _
+example (hi : i < n) : (@HMul.hMul _ _ _ (@instHMul _ Vector.instMul) s t)[i] =
+    s[i] * t[i] := Vector.getElem_mul _ _ _ _
+example (hi : i < n) : (-s)[i] = 0 - s[i] := by simp
+example (hi : i < n) : (0 : Vector ℤ n)[i] = 0 := Vector.getElem_zero _ _
+example (hi : i < n) : (a * s)[i] = a * s[i] := Vector.getElem_hmul _ _ _ _
+example (hi : i < n) : (a • s)[i] = a * s[i] := by rw [Vector.getElem_smul, smul_eq_mul]
+example : s.sum = s.toList.sum := by
+  cases s
+  rw [Vector.sum_mk, ← Array.sum_eq_sum_toList]
+  rfl
+example (hi : i < xs.length) :
+    (xs.take (i+1)).sum = (xs.take i).sum + xs[i] := List.sum_take_succ _ _ _
+example (r : ℤ → ℤ → Bool) : s.isEqv t r = true ↔ ∀ j (_ : j < n), r s[j] t[j] = true :=
+  Vector.isEqv_iff_rel
+example : s.findSome? (Option.guard p) = s.find? p := Vector.findSome?_guard
+example : s.all p = decide (∀ j (_ : j < n), p s[j] = true) := Vector.all_eq
+example : s.any p = decide (∃ j, ∃ h : j < n, p s[j] = true) := Vector.any_eq
+example (a b : ℕ) : s.foldl (fun x _ => x + a) b = b + a*n := Vector.foldl_add_const
+example (a b : ℕ) : s.foldr (fun _ x => x + a) b = b + a*n := Vector.foldr_add_const
 end CPPLVectorHigher

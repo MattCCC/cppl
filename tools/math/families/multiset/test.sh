@@ -26,8 +26,15 @@ grep -F 'law math_List_multiset_sum_5fmap_5fadd(' out/candidates.tsv | grep -qF 
 grep -F 'law math_List_multiset_range_5fadd(' out/candidates.tsv | grep -qF '(key1 < n1) ? @N(0)'
 grep -F 'law math_List_multiset_card_5ftoFinset(' out/candidates.tsv | grep -qF 'exists (@Seq<@N> ones'
 grep -F 'law math_List_multiset_sup_5fcons(' out/candidates.tsv | grep -qF 'value1 <= peak1'
+grep -F 'law math_List_multiset_filterMap_5fcons_5fsome(' out/candidates.tsv |
+    grep -qF 'contains(partial3, at(m5, j)) && (at(partial3, at(m5, j)) == point2)'
+grep -F 'law math_List_multiset_pmap_5fcons(' out/candidates.tsv | grep -qF 'contains(p3, e'
+grep -F 'law math_List_multiset_foldr_5fcons(' out/candidates.tsv | grep -qF 'contains(weight3, at(m7, j))'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_cons"{print}
+    $3=="Multiset.foldr_cons"{if(!sub(/LeftCommutative/,"RightCommutative",$5))exit 2;print}
+    $3=="Multiset.pmap_cons"{if(!sub(/Multiset.mem_cons_self/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.filterMap_cons_none"{if(!sub(/Option.none/,"Option.some",$5))exit 2;print}
     $3=="Multiset.mem_Ico"{if(!sub(/Multiset.Ico/,"Multiset.Ioc",$5))exit 2;print}
     $3=="Multiset.prod_cons"{if(!sub(/CommMonoid.toMonoid/,"Bad.toMonoid",$5))exit 2;print}
     $3=="Multiset.map_cons"{if(!sub(/Multiset.map/,"Multiset.filter",$5))exit 2;print}
@@ -42,7 +49,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 13 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 16 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

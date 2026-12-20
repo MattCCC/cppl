@@ -119,7 +119,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             y=prop(arg(n,2),d+1,top)
             return bin(x,"->",y)
         }
-        if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs)$/ || (k=="m" && withCard))reject("nested-domain")
+        if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs|shift|weight|rel)$/ || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(n,2),d+1,top)
         return quant("forall",sortOf[k],k (d+1),guard?bin(guard,"->",y):y)
@@ -131,7 +131,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             x=prop(t,d,0);role[d+1]="proof"
             return bin(x,"&&",prop(arg(a,2),d+1,0))
         }
-        if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs)$/ || (k=="m" && withCard))reject("nested-domain")
+        if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs|shift|weight|rel)$/ || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(a,2),d+1,0)
         return quant("exists",sortOf[k],k (d+1),guard?bin(guard,"&&",y):y)

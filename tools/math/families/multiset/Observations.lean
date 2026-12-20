@@ -99,4 +99,56 @@ example (t : Multiset ℕ) :
   | @cons a t ih =>
     rw [inf_cons, sup_cons, ih]
     rfl
+
+example (p : ℤ → Prop) (h : ∀ a ∈ s, p a) :
+    s.pmap (fun a (_ : p a) => f a) h = s.map f := pmap_eq_map p f s h
+example (g : ℤ → Option ℤ) :
+    (xs : Multiset ℤ).filterMap g = ↑(xs.filterMap g) := filterMap_coe _ _
+include h in
+example (g : ℤ → Option ℤ) :
+    ((xs.take (i+1)).filterMap g).count a =
+    ((xs.take i).filterMap g).count a + if g xs[i] = some a then 1 else 0 := by
+  rw [List.take_succ_eq_append_getElem h, List.filterMap_append, List.count_append]
+  cases he : g xs[i] with
+  | none => simp [he]
+  | some b =>
+    simp only [List.filterMap_cons, he, List.filterMap_nil]
+    rw [List.count_cons]
+    by_cases hab : a = b
+    · subst b; simp
+    · simp [Ne.symm hab]
+
+private def shifted (c x y : ℤ) := x + y + c
+private def stepL (w : ℤ → ℤ) (x y : ℤ) := x + w y
+private def stepR (w : ℤ → ℤ) (x y : ℤ) := w x + y
+private theorem shiftComm (c : ℤ) : Std.Commutative (shifted c) :=
+  ⟨by intros; unfold shifted; omega⟩
+private theorem shiftAssoc (c : ℤ) : Std.Associative (shifted c) :=
+  ⟨by intros; unfold shifted; omega⟩
+private theorem stepLComm (w : ℤ → ℤ) : RightCommutative (stepL w) :=
+  ⟨by intros; unfold stepL; omega⟩
+private theorem stepRComm (w : ℤ → ℤ) : LeftCommutative (stepR w) :=
+  ⟨by intros; unfold stepR; omega⟩
+
+-- These equalities hold for every representative and arbitrary initial
+-- value. The sum of the increments depends only on the multiset.
+example (c : ℤ) : @Multiset.fold ℤ (shifted c) (shiftComm c) (shiftAssoc c) a ↑xs =
+    a + (xs.map (fun x => x + c)).sum := by
+  rw [@coe_fold_r ℤ (shifted c) (shiftComm c) (shiftAssoc c)]
+  clear h
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp only [List.foldr_cons, List.map_cons, List.sum_cons, ih, shifted]; omega
+example : @Multiset.foldl ℤ ℤ (stepL f) (stepLComm f) a ↑xs = a + (xs.map f).sum := by
+  rw [@coe_foldl ℤ ℤ (stepL f) (stepLComm f)]
+  clear h
+  induction xs generalizing a with
+  | nil => simp
+  | cons x xs ih => simp only [List.foldl_cons, List.map_cons, List.sum_cons, ih, stepL]; omega
+example : @Multiset.foldr ℤ ℤ (stepR f) (stepRComm f) a ↑xs = a + (xs.map f).sum := by
+  rw [@coe_foldr ℤ ℤ (stepR f) (stepRComm f)]
+  clear h
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp only [List.foldr_cons, List.map_cons, List.sum_cons, ih, stepR]; omega
 end CPPLMultisetObservations

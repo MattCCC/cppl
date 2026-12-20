@@ -3,14 +3,16 @@
 BEGIN {
     sortOf["m"]="@Map<@Z,@N>";sortOf["e"]="@Z";sortOf["n"]="@N"
     sortOf["p"]=sortOf["u"]="@Set<@Z>"
-    sortOf["list"]="@Seq<@Z>";sortOf["f"]="@Map<@Z,@Z>"
+    sortOf["list"]="@Seq<@Z>";sortOf["f"]=sortOf["pf"]=sortOf["partial"]="@Map<@Z,@Z>"
+    sortOf["shift"]="@Z";sortOf["weight"]=sortOf["f"]
 }
 function resetFamily(){
     fresh=0
     withCard=($6~/(^|,)Multiset\.(card|countP)(,|$)/)
     # A representative suffices where all observations factor through Perm.
     # Never inspect its order. Counts of each image are defined separately.
-    representatives=($6~/(^|,)Multiset\.(map|sum|prod)(,|$)/)
+    representatives=($6~/(^|,)Multiset\.(map|filterMap|pmap|sum|prod|fold[lr]?)(,|$)/)
+    delete orientation;delete operation
     if(representatives)withCard=1
     sortOf["m"]=representatives?"@Seq<@Z>":"@Map<@Z,@N>"
     delete images;delete aggregates;delete maxima;delete supports
@@ -23,10 +25,21 @@ function resetFamily(){
         representatives=withCard=0
         sortOf["m"]="@Map<@N,@N>"
     }
-    delete sums
+    delete sums;delete tests
     delete localElement
 }
-function instance(n,d){
+function instance(n,d,    f,i){
+    f=op[n]
+    if(f=="LeftCommutative" || f=="RightCommutative"){
+        i=ref(arg(n,3),d,"weight")
+        if(i in orientation)reject("fold-ambiguity")
+        orientation[i]=f;operation[d+1]=i
+        return f
+    }
+    if(f=="Std.Commutative" || f=="Std.Associative"){
+        operation[d+1]=ref(arg(n,2),d,"shift")
+        return f
+    }
     if(extrema && op[n]==(dual?"SemilatticeInf":"SemilatticeSup")){
         ref(arg(n,1),d,"T");return op[n]
     }
@@ -51,7 +64,7 @@ function instance(n,d){
     }
     unsupported(n)
 }
-function binder(n,d){
+function binder(n,d,    t,b,c){
     constraint=""
     if(op[n]=="Multiset"){
         if(ranges){check(arg(n,1),"Nat");return "m"}
@@ -64,6 +77,26 @@ function binder(n,d){
     }
     if(op[n]=="Nat")return "n"
     if(op[n]=="List"){ref(arg(n,1),d,"T");return "list"}
+    if(op[n]=="pi" && token[arg(n,1)]~/^v:/){
+        t=arg(n,2)
+        if(op[t]=="Option"){
+            ref(arg(n,1),d,"T");ref(arg(t,1),d+1,"T")
+            return "partial"
+        }
+        if(op[t]=="pi"){
+            b=arg(t,1);c=arg(t,2)
+            if(token[b]~/^v:[1-9]/ && token[c]~/^v:[1-9]/){
+                ref(arg(n,1),d,"T");ref(b,d+1,"T");ref(c,d+2,"T")
+                if($6~/(^|,)Multiset\.fold(,|$)/)return "shift"
+                if($6~/(^|,)Multiset\.fold[lr](,|$)/)return "weight"
+                reject("binary-function")
+            }
+            if(op[b]=="var" && ar[b]==1 && token[arg(b,1)]=="v:0" && token[c]~/^v:/){
+                ref(arg(n,1),d,"T");ref(arg(b,0),d+1,"p");ref(c,d+2,"T")
+                return "pf"
+            }
+        }
+    }
     if(op[n]=="pi" && token[arg(n,1)]~/^v:/ && token[arg(n,2)]~/^v:[1-9]/){
         ref(arg(n,1),d,"T");ref(arg(n,2),d+1,"T")
         return "f"
@@ -89,6 +122,32 @@ function order(n,d,w,    f){
     if(w=="DistribLattice" && f=="instDistribLatticeOfLinearOrder")return order(arg(n,2),d,"LinearOrder")
     reject("order-instance")
 }
+# A left or right commutative action specializes to translation by an
+# integer weight. A commutative associative operation uses x + y + shift.
+# The total increment is invariant under every permutation of the input.
+function bagFold(n,d,    f,v,i,r,g,u,k){
+    f=op[n];r=f~/foldr$/;v=f=="Multiset.fold"?2:3
+    i=arg(n,v)
+    if(token[i]!~/^v:/)reject("fold-operator")
+    if(role[slot(i,d)]=="shift"){
+        k=ref(i,d,"shift")
+        if(f=="Multiset.fold"){
+            ref(arg(n,3),d,"Std.Commutative");ref(arg(n,4),d,"Std.Associative")
+            if(operation[slot(arg(n,3),d)]!=k || operation[slot(arg(n,4),d)]!=k)reject("fold-instance")
+        }else if(f!~/^List\./)reject("fold-instance")
+        g=bin("~","+",k)
+    }else{
+        k=ref(i,d,"weight")
+        if(orientation[k]!=(r?"LeftCommutative":"RightCommutative"))reject("fold-orientation")
+        if(f~/^Multiset\./){
+            ref(arg(n,4),d,orientation[k])
+            if(operation[slot(arg(n,4),d)]!=k)reject("fold-instance")
+        }
+        g=mapValue(k,"~","~")
+    }
+    u=element(last(n,1),d)
+    return bin(u,"+",aggregate(last(n,0),d,0,g))
+}
 function element(n,d,    f,i,x,y,m){
     f=op[n]
     if(ranges)return natural(n,d)
@@ -101,6 +160,18 @@ function element(n,d,    f,i,x,y,m){
         ref(last(i,0),d,"limit");return zero
     }
     if(f=="var" && ar[n]==1)return transform(arg(n,0),d,element(arg(n,1),d))
+    if(f=="var" && ar[n]==2){
+        i=arg(n,0);m=role[slot(i,d)]
+        x=element(arg(n,1),d)
+        if(m=="pf")return proofMap(i,d,x)
+        y=element(arg(n,2),d)
+        if(m=="shift")return bin(bin(x,"+",y),"+",ref(i,d,"shift"))
+        i=ref(i,d,"weight")
+        if(orientation[i]=="LeftCommutative")return bin(mapValue(i,x,x),"+",y)
+        if(orientation[i]=="RightCommutative")return bin(x,"+",mapValue(i,y,y))
+        reject("fold-orientation")
+    }
+    if(f~/^(Multiset|List)\.fold[lr]?$/)return bagFold(n,d)
     if(f~/^(Multiset|List)\.(sum|prod)$/){
         m=f~/prod$/
         if(f~/^List/){
@@ -131,6 +202,7 @@ function element(n,d,    f,i,x,y,m){
     return ref(n,d,"e")
 }
 function predicate(n,d,x){
+    if(op[n]=="Eq" && ar[n]==2)return bin(element(arg(n,2),d),"==",x)
     if(op[n]=="lambda"){
         ref(arg(n,1),d,"T")
         localElement[d+1]=x;role[d+1]="local"
@@ -148,7 +220,19 @@ function decision(n,d){
     }
     ref(n,d,"D")
 }
-function predDecision(n,d){
+function predDecision(n,d,    f,i){
+    f=op[n]
+    if(f=="instDecidableTrue" || f=="instDecidableFalse")return
+    if(f=="instDecidableNot"){predDecision(last(n,0),d);return}
+    if(f=="instDecidableAnd" || f=="instDecidableOr"){
+        predDecision(last(n,1),d);predDecision(last(n,0),d);return
+    }
+    if(f=="var" && ar[n]){
+        i=arg(n,0)
+        if(role[slot(i,d)]=="D" && ar[n]<=2){ref(i,d,"D");return}
+        if(ar[n]==1){ref(i,d,"P");return}
+        reject("predicate-instance")
+    }
     if(op[n]=="lambda") {predDecision(arg(n,2),d+1);return}
     if(op[n]~/^LinearOrder\.toDecidable(LT|LE)$/){ref(arg(n,2),d,"LinearOrder");return}
     ref(n,d,"P")
@@ -220,6 +304,12 @@ function enumeration(i,    s,c,p){
     p=bin(p,"&&",bin("at(" c ", size(" s "))","==",mapValue("m" i,"item",zero)))
     return quant("forall","@Z","item",quant("exists","@Seq<@N>",c,p))
 }
+function predPattern(n,d,    x){
+    if(token[n]~/^v:/)return ref(n,d,"p")
+    if(d!=outerDepth)reject("nested-count")
+    return predicate(n,d,"~")
+}
+function evalPred(p,x){return p~/^p[0-9]+$/?"contains(" p ", " x ")":plug(p,x)}
 function totalOf(n,d,p,    f,x,y,s,c,v,i){
     f=op[n]
     if(ranges && f=="Multiset.range" && !p)return natural(arg(n,1),d)
@@ -228,31 +318,42 @@ function totalOf(n,d,p,    f,x,y,s,c,v,i){
         return supportSize(arg(n,3),d)
     }
     if(f=="Multiset.ofList")return totalOf(arg(n,2),d,p)
-    if(f=="Multiset.map" && !p){
-        transform(arg(n,3),d,"~")
-        return totalOf(arg(n,4),d,p)
+    if(f=="Multiset.pmap" && !p){
+        proofMap(arg(n,4),d,"~")
+        return totalOf(arg(n,5),d,p)
+    }
+    if(f=="Multiset.map"){
+        x=transform(arg(n,3),d,"~")
+        return totalOf(arg(n,4),d,p?evalPred(p,x):"")
     }
     if(f=="var"){
         if(role[slot(n,d)]=="list")s=ref(n,d,"list")
         else {ref(n,d,"m");s=(representatives?"m":"items") slot(n,d)}
         if(!p)return "size(" s ")"
-        c="subtotal" slot(n,d) p
+        if(p~/^p[0-9]+$/)c="subtotal" slot(n,d) p
+        else{
+            i=s "|" p
+            if(!(i in tests))tests[i]="subtotalX" ++fresh
+            c=tests[i]
+        }
         if(!sums[c]++){
             parameter("@Seq<@N>",c)
-            premise(prefix(s,c,"contains(" p ", at(" s ", j))"))
+            premise(prefix(s,c,evalPred(p,"at(" s ", j)")))
         }
         return "at(" c ", size(" s "))"
     }
-    if(f=="Multiset.filter" && !p){
-        ref(arg(n,3),d,"P")
-        return totalOf(arg(n,4),d,ref(arg(n,2),d,"p"))
+    if(f=="Multiset.filter"){
+        predDecision(arg(n,3),d)
+        x=predPattern(arg(n,2),d)
+        if(p)x=bin(evalPred(p,"~"),"&&",evalPred(x,"~"))
+        return totalOf(arg(n,4),d,x)
     }
     if(f=="OfNat.ofNat")return countAt(n,d,"item")
     if(f=="Multiset.cons" || f=="Singleton.singleton" || f=="Multiset.replicate"){
         if(f=="Singleton.singleton")requireOp(arg(n,3),"Multiset.instSingleton")
         v=element(arg(n,f=="Multiset.cons"?2:ar[n]),d)
         x=f=="Multiset.replicate"?natural(arg(n,2),d):one
-        if(p)x=cond("contains(" p ", " v ")",x,zero)
+        if(p)x=cond(evalPred(p,v),x,zero)
         return f=="Multiset.cons"?bin(totalOf(arg(n,3),d,p),"+",x):x
     }
     if(f=="Multiset.erase" && !p){
@@ -283,8 +384,8 @@ function otherNat(n,d){
     }
     if(op[n]=="Multiset.card")return totalOf(arg(n,2),d,"")
     if(op[n]=="Multiset.countP"){
-        ref(arg(n,3),d,"P")
-        return totalOf(arg(n,4),d,ref(arg(n,2),d,"p"))
+        predDecision(arg(n,3),d)
+        return totalOf(arg(n,4),d,predPattern(arg(n,2),d))
     }
     if(op[n]=="Nat.pred")return minus(natural(arg(n,1),d),one)
     if(op[n]=="Multiset.count"){
@@ -304,7 +405,7 @@ function countAt(n,d,k,    f,x,y,v,b,i){
         role[d+1]="local";x=natural(arg(i,5),d+1)
         return cond(bin(k,"<",x),zero,countAt(arg(n,4),d,bin(k,"-",x)))
     }
-    if(f=="Multiset.ofList" || f=="Multiset.map" || (representatives && f=="var"))
+    if(f=="Multiset.ofList" || f=="Multiset.map" || f=="Multiset.pmap" || f=="Multiset.filterMap" || (representatives && f=="var"))
         return imageCount(n,d,k,"~")
     if(f~/^Multiset\.I[co][co]$/)return cond(inInterval(n,d,k),one,zero)
     if(f=="Finset.val")return cond(inSet(arg(n,2),d,k),one,zero)
@@ -351,7 +452,7 @@ function countAt(n,d,k,    f,x,y,v,b,i){
         v=f=="HAdd.hAdd"?"Add":"Sub"
         requireOp(arg(n,4),"instH" v)
         i=arg(arg(n,4),2);requireOp(i,"Multiset.inst" v)
-        if(v=="Sub")ref(arg(i,2),d,"D")
+        if(v=="Sub")decision(arg(i,2),d)
         x=countAt(arg(n,5),d,k);y=countAt(arg(n,6),d,k)
         return v=="Add"?bin(x,"+",y):minus(x,y)
     }
@@ -400,6 +501,16 @@ function supportSize(n,d,    k,v,key,c,x,y){
 }
 function otherProp(n,d,top,    f,x,y,i,k,b){
     f=op[n]
+    if(f=="Eq" && token[arg(n,1)]=="u:0")return iff(prop(arg(n,2),d,0),prop(arg(n,3),d,0))
+    if(f=="Eq" && op[arg(n,1)]=="Option"){
+        i=arg(n,2);b=arg(n,3);check(i,"var")
+        if(ar[i]!=1)reject("partial-arity")
+        x=ref(arg(i,0),d,"partial");y=element(arg(i,1),d)
+        k="contains(" x ", " y ")"
+        if(op[b]=="Option.none")return neg(k)
+        check(b,"Option.some")
+        return bin(k,"&&",bin("at(" x ", " y ")","==",element(arg(b,2),d)))
+    }
     if(f=="Function.Injective"){
         i=arg(n,3);x="left" ++fresh;y="right" fresh
         b=bin(transform(i,d,x),"==",transform(i,d,y))
@@ -483,6 +594,14 @@ function monoid(i,d,m,unit,    a,b,c){
     i=arg(i,2);requireOp(i,c ".to" b)
     ref(arg(i,2),d,c)
 }
+function proofMap(n,d,x,    b){
+    if(op[n]=="lambda"){
+        ref(arg(n,1),d,"T");b=arg(n,2);check(b,"lambda")
+        localElement[d+1]=x;role[d+1]="local";role[d+2]="proof"
+        return element(arg(b,2),d+2)
+    }
+    return mapValue(ref(n,d,"pf"),x,x)
+}
 function transform(n,d,x,    f){
     f=op[n]
     if(f=="var")return mapValue(ref(n,d,"f"),x,x)
@@ -524,23 +643,39 @@ function decided(n,d,    b){
 }
 # Histogram of an arbitrary image, including collisions. Quantify the
 # observed value *inside* the premise so a local key never escapes.
-function imageCount(n,d,k,g,    f,s,t,v,id,m,c,i,x,y){
+function imageCount(n,d,k,g,guard,    f,s,t,v,id,m,c,i,x,y){
     f=op[n]
+    if(f=="Multiset.pmap" || f=="List.pmap"){
+        if(guard)reject("nested-partial")
+        return imageCount(arg(n,5),d,k,plug(g,proofMap(arg(n,4),d,"~")))
+    }
+    if(f=="Multiset.filterMap" || f=="List.filterMap"){
+        if(guard)reject("nested-partial")
+        i=arg(n,3);x="~"
+        if(op[i]=="Function.comp"){x=transform(arg(i,5),d,x);i=arg(i,4)}
+        if(op[i]=="Option.some")return imageCount(arg(n,4),d,k,plug(g,x))
+        m=ref(i,d,"partial")
+        return imageCount(arg(n,4),d,k,plug(g,"at(" m ", " x ")"),"contains(" m ", " x ")")
+    }
+    if(guard && f!~/^(var|OfNat.ofNat|List.nil|Multiset.ofList|Multiset.cons|List.cons|Multiset.map|List.map|HAdd.hAdd)$/)
+        reject("partial-source")
     if(f=="List.range" && ranges && g=="~")return cond(bin(k,"<",natural(arg(n,1),d)),one,zero)
-    if(f=="Multiset.ofList" || f=="List.reverse")return imageCount(arg(n,2),d,k,g)
+    if(f=="Multiset.ofList" || f=="List.reverse")return imageCount(arg(n,2),d,k,g,guard)
     if(f=="Multiset.map" || f=="List.map"){
-        t=plug(g,transform(arg(n,3),d,"~"))
-        return imageCount(arg(n,4),d,k,t)
+        x=transform(arg(n,3),d,"~");t=plug(g,x)
+        return imageCount(arg(n,4),d,k,t,guard?plug(guard,x):"")
     }
     if(f=="var"){
         if(d!=outerDepth && g!="~")reject("nested-image")
-        s=itemsOf(n,d);id=s "|" g
+        s=itemsOf(n,d);id=s "|" g "|" guard
         if(!(id in images)){
             m="hist" ++fresh;images[id]=m
             c="tally" fresh;i="point" fresh
             parameter("@Map<@Z,@N>",m)
             v=plug(g,"at(" s ", j)")
-            x=prefix(s,c,bin(v,"==",i))
+            y=bin(v,"==",i)
+            if(guard)y=bin(plug(guard,"at(" s ", j)"),"&&",y)
+            x=prefix(s,c,y)
             y=bin("at(" c ", size(" s "))","==",mapValue(m,i,zero))
             premise(quant("forall","@Z",i,quant("exists","@Seq<@N>",c,bin(x,"&&",y))))
         }
@@ -575,13 +710,14 @@ function imageCount(n,d,k,g,    f,s,t,v,id,m,c,i,x,y){
     }
     if(f=="HAdd.hAdd" || f=="HAppend.hAppend"){
         joinInstance(n)
-        return bin(imageCount(arg(n,5),d,k,g),"+",imageCount(arg(n,6),d,k,g))
+        return bin(imageCount(arg(n,5),d,k,g,guard),"+",imageCount(arg(n,6),d,k,g,guard))
     }
     if(f=="Multiset.cons" || f=="List.cons" || f=="Singleton.singleton" || f=="Multiset.replicate"){
         if(f=="Singleton.singleton")requireOp(arg(n,3),"Multiset.instSingleton")
-        v=plug(g,element(arg(n,f~/cons$/?2:ar[n]),d))
-        y=cond(bin(k,"==",v),f=="Multiset.replicate"?natural(arg(n,2),d):one,zero)
-        return f~/cons$/?bin(imageCount(arg(n,3),d,k,g),"+",y):y
+        x=element(arg(n,f~/cons$/?2:ar[n]),d);v=bin(k,"==",plug(g,x))
+        if(guard)v=bin(plug(guard,x),"&&",v)
+        y=cond(v,f=="Multiset.replicate"?natural(arg(n,2),d):one,zero)
+        return f~/cons$/?bin(imageCount(arg(n,3),d,k,g,guard),"+",y):y
     }
     if(f=="List.erase" && g=="~"){
         requireOp(arg(n,2),"instBEqOfDecidableEq");decision(arg(arg(n,2),2),d)
