@@ -308,7 +308,11 @@ typed nulls and type identity. The caller also exercises `std::bad_cast`,
 tests reject wrong contracts, inaccessible bases, unknown origins, a
 pointer type-id mistaken for a class name and RTTI disabled by Clang.
 `negative_objective_cpp_interfaces` rejects reuse across different RTTI
-modes in both directions for C++ and Objective-C++.
+modes in both directions for C++ and Objective-C++. It also varies C++
+exceptions independently, including reversed flag order. Matching modes
+accept the same contract. `negative_cross_tu` rejects interfaces from
+before either distinction even when the verifier source digest matches
+(TUBOUND-005, TUBOUND-013).
 
 General `std::type_info` values, throwing reference downcasts and arbitrary
 dynamic lifetimes remain outside this subset. The complete language goal
@@ -319,8 +323,11 @@ in COVERAGE-029 remains open.
 These are ordinary runtime boundaries (FFI-001 to FFI-003). An
 `UNVERIFIED native_entry` records a possible caller through a plain
 external symbol. The entry and the function's obligations have separate
-statuses. No fact about a caller, a VM handle or an imported function
-follows from the symbol. The [examples](../../tests/fixtures/interop)
+statuses. `unit_trust_report_test` checks both on the same definition.
+`e2e_trust_report_json` checks a namespace-scoped C export and an
+outgoing call inside another entry. Neither an internal function nor
+`main` is listed as a native entry. No fact about a caller, a VM handle
+or an imported function follows from the symbol. The [examples](../../tests/fixtures/interop)
 run with C++17, C++20 and C++23.
 
 * `e2e_jni` generates a JNI header with `javac -h`, checks the dynamic
@@ -334,8 +341,9 @@ run with C++17, C++20 and C++23.
   against the same expected results. `e2e_native_interop` separately
   rejects a missing precondition and an unjustified foreign bound.
 * `e2e_wasm` compares wasm32 objects byte for byte and checks opposite
-  proof outcomes for wasm32 and wasm64. Inconsistent width macros, a
-  direct foreign call and an unguarded imported result are rejected.
+  proof outcomes for wasm32 and wasm64. It changes each width or byte
+  size independently on both targets and checks rejection. A direct
+  foreign call and an unguarded imported result are also rejected.
   `e2e_wasm_runtime` instantiates both freestanding wasm32 builds in Node,
   checks the exact function imports and exports, and exercises a missing
   import, a throwing host call, clamping and unsigned wraparound. Only
@@ -343,9 +351,11 @@ run with C++17, C++20 and C++23.
   of the host.
 
 The [compatibility profiles](../COMPATIBILITY.md#58-jni) describe the
-required SDKs and target. Missing runtime dependencies produce explicit
-skips. These checks cover Linux x86-64 native libraries and freestanding
-wasm32 modules. Wasm64 has compile-time coverage only.
+required SDKs and target. Missing runtime dependencies fail the
+[Linux integration preset](../CI.md#c-integration-release-check) and
+produce explicit skips in portable builds. These checks cover Linux
+x86-64 native libraries and freestanding wasm32 modules. Wasm64 has
+compile-time coverage only.
 
 ## Interoperability
 
