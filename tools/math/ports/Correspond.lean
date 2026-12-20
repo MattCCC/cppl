@@ -164,18 +164,26 @@ run_meta do
   controls env models graphs
   let lines ← IO.FS.lines source
   let mut wanted : Std.HashSet String := {}
+  let mut modules : Std.HashSet String := {}
   for line in lines do
-    let some id := (line.splitOn "\t").head? | throwError "missing ID"
+    let [id,_,_,_,_,_,moduleName,_,_,_] := line.splitOn "\t" | throwError "bad comparison pair"
     if wanted.contains id then throwError "duplicate ID {id}"
     wanted := wanted.insert id
+    modules := modules.insert moduleName
+  -- Traverse just the selected imported modules, including Lean Init.
+  -- Validate every hit again against the kernel name and pinned D1 row.
+  let moduleNames := env.header.moduleNames
   let mut names : Std.HashMap String Name := {}
-  for (n, ci) in env.constants do
-    if n.isInternalOrNum then continue
-    let .thmInfo _ := ci | continue
-    let id := atom n.toString
-    if !wanted.contains id then continue
-    if names.contains id then throwError "ambiguous declaration {n}"
-    names := names.insert id n
+  for mod in moduleNames, data in env.header.moduleData do
+    if !modules.contains (atom mod.toString) then continue
+    for ci in data.constants do
+      let .thmInfo info := ci | continue
+      let n := info.name
+      if n.isInternalOrNum then continue
+      let id := atom n.toString
+      if !wanted.contains id then continue
+      if names.contains id then throwError "ambiguous declaration {n}"
+      names := names.insert id n
   let mut roots := NameSet.empty
   for n in modelRules ++ graphRules ++ [``CPPLSchema.natSub, ``CPPLSchema.natDiv,
       ``CPPLSchema.natMod, ``CPPLSchema.truncDiv, ``CPPLSchema.truncMod,
@@ -188,7 +196,7 @@ run_meta do
     let some n := names[id]? | throwError "unknown upstream theorem {id}"
     let some (.thmInfo info) := env.find? n | throwError "missing {id}"
     let some idx := env.getModuleIdxFor? n | throwError "missing module"
-    unless atom env.header.moduleNames[idx.toNat]!.toString == moduleName &&
+    unless atom moduleNames[idx.toNat]!.toString == moduleName &&
         encode info.type == ty && deps info.type == direct && deps info.value == body do
       throwError "source drift {id}"
     let (outcome,cert?) ← if recipe.startsWith "skip:" then pure (recipe,none)

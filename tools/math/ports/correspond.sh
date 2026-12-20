@@ -50,18 +50,30 @@ git diff --quiet HEAD -- Mathlib Mathlib.lean lean-toolchain lake-manifest.json
 path=$(lake env printenv LEAN_PATH)
 export LEAN_PATH="$out:$path"
 cd "$out"
-for name in Extract GeneralModels SchemaBridges CorrespondModels; do
-    lean -j "$jobs" -o "$name.olean" "$name.lean" > "$name.log" || {
-        head -12 "$name.log" >&2
-        exit 1
-    }
+# Load Mathlib once. Only concatenate local proof modules, in dependency
+# order, with isolated options. Refuse any change of the import headers.
+lean -j "$jobs" -o Extract.olean Extract.lean
+cp Correspond.lean Pass.lean
+for name in GeneralModels SchemaBridges; do
+    printf 'import Mathlib\n' | cmp - <(head -1 "$name.lean")
 done
-cmp GeneralModels.log "$here/general-bridges.tsv"
+printf 'import GeneralModels\n' | cmp - <(head -1 CorrespondModels.lean)
+printf 'import %s\n' Mathlib Extract CorrespondModels SchemaBridges | cmp - <(head -4 Pass.lean)
+{
+    printf 'import Mathlib\nimport Extract\n'
+    for name in GeneralModels SchemaBridges CorrespondModels; do
+        printf '\nsection\n'
+        tail -n +2 "$name.lean"
+        printf '\nend\n'
+    done
+    tail -n +5 Pass.lean
+} > Correspond.lean
 export CPPL_PAIRS="$out/pairs.tsv" CPPL_COMPARE="$out/outcomes.tsv"
 lean -j "$jobs" Correspond.lean > replay.log 2>&1 || {
-    head -12 replay.log >&2
+    tail -12 replay.log >&2
     exit 1
 }
+grep '^CPPLGeneral\.' replay.log | cmp - "$here/general-bridges.tsv"
 cut -f1-5 pairs.tsv | cmp - <(cut -f1-5 outcomes.tsv)
 awk -F '\t' 'NF!=7 || seen[$1]++ {exit 2}
     $6=="defeq" || $6=="transport" {if($7=="-")exit 2; n++}
