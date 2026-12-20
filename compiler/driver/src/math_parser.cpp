@@ -56,7 +56,7 @@ std::vector<Token> lex(std::string_view input) {
                 }
             }
         }
-        if (len > 96 || tokens.size() >= 65536)
+        if (len > 256 || tokens.size() >= 65536)
             throw Error(line, "math token limit");
         tokens.push_back({std::string(input.substr(0, len)), line});
         input.remove_prefix(len);

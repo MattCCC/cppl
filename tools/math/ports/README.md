@@ -201,3 +201,36 @@ follows constants in types and bodies. A zero mask does not establish
 constructivity. Rocq provenance is marked unknown. Neither a body nor
 this diagnostic table establishes a C++L proof. No source proof is
 loaded by the compiler or by the replay checker.
+
+## Schema discovery and delta replay
+
+Start with `ports.sh compare` on a pinned run. Use a fresh directory
+per pass. P0 handles ordered binders, fully applied operations, named
+hypotheses and quantifiers. P1 adds indexed families, lets, identity and
+the finite Ordering model. Check [the correspondence](SchemaBridges.lean)
+with `lake env lean ../../tools/math/ports/SchemaBridges.lean` inside the
+pinned checkout. Open schemas have no proof status. Specializations with
+a type parameter fix the carrier to Int and retain the level assignment.
+A concrete statement can still fail verification.
+
+```sh
+node tools/math/ports/scan.mjs "$run" tmp/P0 0
+CXX=clang++ bash tools/math/ports/lower.sh tmp/P0 "$run"
+CPPL_MATH_TRACE=1 bash tools/math/reconstruct.sh tmp/P0
+node tools/math/ports/scan.mjs "$run" tmp/P1 1
+CXX=clang++ bash tools/math/ports/lower.sh tmp/P1 "$run" tmp/P0
+CPPL_MATH_TRACE=1 bash tools/math/reconstruct.sh tmp/P1
+```
+
+`diagnostics.tsv` has the source, original name, byte range (start and
+length), prior kind and route, current stage, reason, node, features and
+levels. A failing node indexes the exact original record in `ports.sh take`.
+`schemas.tsv` includes the open forms. `units.tsv` includes only units
+with a concrete application. Rejections from elaboration and duplicate
+checks stay in `elaboration.tsv` and `aliases.tsv`. An earlier port target
+is never regenerated here. The optional third argument to `lower.sh`
+checks previous candidates byte for byte and excludes unchanged inputs
+from the next replay. To recheck a compiler fix, select the original
+candidate separately. Proof traces contain the complete input, source IDs,
+compiler version, hashes, command, status, diagnostics and successful
+evidence for each attempt. A recheck failure remains fatal.
