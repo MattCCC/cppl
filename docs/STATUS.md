@@ -458,21 +458,27 @@ limit these results to development builds.
 | C++ template interoperability            | `IMPLEMENTED` |
 | C++ `constexpr` interoperability         | `IMPLEMENTED` |
 | C++ exceptions model                     | `IMPLEMENTED` |
-| C++ RTTI model                           | `SPECIFIED`   |
+| C++ RTTI model                           | `IMPLEMENTED` |
 | C++ ABI preservation                     | `IMPLEMENTED` |
 | libc++ interoperability                  | `IMPLEMENTED` |
 | Existing native library interoperability | `IMPLEMENTED` |
 | C interoperability                       | `IMPLEMENTED` |
-| Objective-C++ interoperability           | `PROTOTYPE`   |
-| JNI interoperability                     | `SPECIFIED`   |
-| N-API interoperability                   | `SPECIFIED`   |
-| WASM target compatibility                | `SPECIFIED`   |
+| Objective-C++ interoperability           | `IMPLEMENTED` |
+| JNI interoperability                     | `IMPLEMENTED` |
+| N-API interoperability                   | `IMPLEMENTED` |
+| WASM target compatibility                | `IMPLEMENTED` |
 
 The verified subset uses Clang's resolved declarations, conversions and
 layouts. [Lambda coverage](evidence/cpp.md#lambda-expressions) remains
 `PARTIAL`. See [templates and overloads](evidence/cpp.md#templates-and-constraints),
 [exception handling](evidence/contracts.md#exceptions) and the
 [foreign-language boundaries](#ffi-status).
+
+The [RTTI model](evidence/cpp.md#runtime-type-information) covers known
+complete objects, class identity and pointer cast outcomes. General RTTI
+verification under COVERAGE-029 remains open. The native integrations
+cover Linux x86-64. [WebAssembly](evidence/cpp.md#jni-node-api-and-webassembly)
+covers freestanding wasm32 modules and wasm64 compile-time checks.
 
 # C++ standard compatibility
 
@@ -814,20 +820,24 @@ and [TRUST.md](TRUST.md).
 | Boundary                     | Status        |
 | ---------------------------- | ------------- |
 | C                            | `IMPLEMENTED` |
-| Objective-C++                | `PROTOTYPE`   |
+| Objective-C++                | `IMPLEMENTED` |
 | Objective-C++ file selection | `IMPLEMENTED` |
 | Objective-C++ region erasure | `IMPLEMENTED` |
-| JNI                          | `SPECIFIED`   |
-| N-API                        | `SPECIFIED`   |
-| WASM imports/exports         | `SPECIFIED`   |
+| JNI                          | `IMPLEMENTED` |
+| N-API                        | `IMPLEMENTED` |
+| WASM imports/exports         | `IMPLEMENTED` |
 | Inline assembly              | `SPECIFIED`   |
 | OS APIs                      | `SPECIFIED`   |
 | Verified FFI contract format | `NOT STARTED` |
 | FFI contract checker         | `NOT STARTED` |
 
 C exports preserve native linkage. [Objective-C++ support](evidence/cpp.md#interoperability)
-checks C++ regions only. Foreign callers and implementations remain
-unchecked. See the [platform matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix).
+is experimental under FFI-013 and checks C++ regions only. The GNU
+runtime is covered on Linux. Apple release checks remain open in the
+[platform matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix).
+[JNI, Node-API v8 and wasm32](evidence/cpp.md#jni-node-api-and-webassembly)
+use ordinary runtime interfaces. Foreign callers, handles and implementations
+remain unchecked.
 
 # Proof erasure status
 
@@ -1095,7 +1105,7 @@ versioning requirements of `KERNEL.md` 18.
 
 The current calculus versions are `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`. The compiler reads interface format 5 and checks
-`cppl-verification-23` (TUBOUND-005, TUBOUND-013).
+`cppl-verification-24` (TUBOUND-005, TUBOUND-013).
 The [release checks](CI.md) require the specification and grammar
 digests here when a version is frozen.
 

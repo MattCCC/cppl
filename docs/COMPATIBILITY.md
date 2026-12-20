@@ -1243,6 +1243,10 @@ fail closed or cross an explicit permitted boundary.
 
 Disabling RTTI creates a distinct semantic compatibility profile.
 
+The interface language field appends `-fno-rtti` when the selected Clang
+frontend reports RTTI unavailable. This applies to both C++ and
+Objective-C++. Flag ordering is resolved by Clang.
+
 ---
 
 # 43. Inline assembly
@@ -1605,6 +1609,14 @@ Runtime checks may establish path facts that justify later refinement crossings.
 N-API lifetime/threading/environment constraints require explicit modeling when
 they matter to a proof.
 
+The Linux x86-64 native profiles for JNI and Node-API use C++17, C++20
+or C++23, the installed runtime's headers, C linkage, position-independent
+shared objects and exception-free callbacks. The Java profile uses a
+JDK with JNI and the Node profile uses Node-API version 8. Both support
+ordinary runtime calls to and from C++ glue. The checked subset covers
+the C++ computations. Handle lifetimes and foreign exception state stay
+with the caller and the glue.
+
 ---
 
 # 60. Other FFI systems
@@ -1641,6 +1653,18 @@ C++L adds no theorem runtime to WebAssembly.
 Target-dependent semantics such as pointer width and runtime environment must be
 taken from the WebAssembly target profile rather than from the host compiler
 machine.
+
+The freestanding module profile uses Clang 22 targeting
+`wasm32-unknown-unknown`, C++17/20/23, `-ffreestanding -nostdlib`,
+`-fno-exceptions -fno-rtti` and `wasm-ld` with no entry point. The data
+model is little-endian ILP32 with 32-bit pointers and size type. The
+embedder instantiates a single-threaded module with linear memory and
+supplies explicit function imports. The profile uses scalar C ABI
+functions, no startup code, no library, no allocation and no additional
+intrinsics. Host traps and exceptions are outside normal-return
+guarantees. There is no WASI, browser binding or shared-memory guarantee.
+The wasm64 target is also used for data-model checks. Runtime coverage
+is for wasm32.
 
 ---
 

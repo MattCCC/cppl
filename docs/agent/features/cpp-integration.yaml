@@ -1,0 +1,98 @@
+feature: cpp-integration
+
+summary: >
+  Clang compiles native C++ and Objective-C++ regions and preserves the
+  foreign ABI through erasure. JNI and Node-API hosts load ordinary shared
+  libraries. A freestanding WebAssembly module imports and exports scalar
+  functions. Only the checked C++ computations carry contracts.
+
+normative_sources:
+  spec:
+    - "§35 Foreign code and §35.1 Objective-C++"
+    - "§37 ABI semantics"
+    - "Annex L.6 C and foreign ABIs"
+  trust:
+    - "§26 Unverified code and runtime validation"
+    - "§27 Foreign code and external systems"
+    - "§30 Native compiler, linker, ABI and execution trust"
+  rfc:
+    - "docs/rfcs/0032-clang-language-interoperability.md"
+
+rule_families:
+  - FFI
+  - ABI
+
+rules:
+  - FFI-001
+  - FFI-002
+  - FFI-003
+  - FFI-004
+  - FFI-005
+  - FFI-006
+  - FFI-007
+  - FFI-008
+  - FFI-009
+  - FFI-010
+  - FFI-011
+  - FFI-012
+  - FFI-013
+  - ABI-001
+  - ABI-002
+  - ARITH-014
+  - TUBOUND-005
+  - TUBOUND-013
+
+depends_on:
+  - erasure
+  - unsafe-boundary
+  - machine-arithmetic
+  - cross-tu-contracts
+
+implementation:
+  driver:
+    - compiler/driver/src/target.cpp
+    - compiler/driver/src/target.hpp
+    - compiler/obligations/include/cppl/obligations/interface.hpp
+  clang:
+    - clang/src/runtime_domain.cpp
+    - clang/include/cppl/clang/runtime_domain.hpp
+  automation:
+    - compiler/automation/src/boolean_cases.cpp
+
+interactions:
+  - Clang language selection, RTTI, linkage, symbol visibility and erasure
+  - checked C++ inside Objective-C++ and native calls into checked functions
+  - JNI and Node-API handles in ordinary runtime glue
+  - target-sized unsigned arithmetic and unchecked WebAssembly imports
+
+tests:
+  positive:
+    - tests/fixtures/interop/jni.cpp
+    - tests/fixtures/interop/addon.cpp
+    - tests/fixtures/interop/meter.cpp
+  negative:
+    - tests/fixtures/negative/foreign_scores.cpp
+    - tests/fixtures/negative/wasm_unguarded.cpp
+    - tests/negative/objective_cpp.sh
+    - tests/negative/objective_cpp_interfaces.sh
+  unit:
+    - tests/unit/arithmetic_test_booleans.cpp
+  end_to_end:
+    - tests/e2e/native_interop.sh
+    - tests/e2e/foreign_runtime.sh
+    - tests/e2e/wasm.sh
+    - tests/e2e/objective_cpp.sh
+    - tests/e2e/objective_cpp_programs.sh
+    - tests/e2e/objective_cpp_c_linkage.sh
+
+required_test_categories:
+  - runtime comparisons with the erased projection in C++17, C++20 and C++23
+  - foreign callers reported as unverified, independently of contracts
+  - unguarded inputs, unsupported foreign expressions and stale interfaces refused
+  - mismatched target width refused before accepting evidence
+  - required SDKs absent reported as skips
+
+completion_requires:
+  - matching runtime linkage and calling conventions
+  - named trust boundaries with no automatic facts from foreign implementations
+  - proof replay against target-specific semantics
