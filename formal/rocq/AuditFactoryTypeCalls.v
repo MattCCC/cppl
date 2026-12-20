@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFactoryTypeCalls.
+Print Assumptions NativeKernelFactoryTypeCalls.proposition_equality_spec.
+Print Assumptions NativeKernelFactoryTypeCalls.equality_factory.
+Print Assumptions NativeKernelFactoryTypeCalls.proposition_all_spec.
+Print Assumptions NativeKernelFactoryTypeCalls.quantifier_factory.
