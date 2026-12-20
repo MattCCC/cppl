@@ -345,7 +345,78 @@ class Leaf {
         return detail::linear(refuter_, binders_, facts_, goal);
     }
 
+    // SPEC: ARITH-006, INDUCT-001. Compare two products without a common
+    // factor using ab - cd = a(b - d) + d(a - c). The intermediate ad
+    // cancels in the linear certificate. Both orientations and the two
+    // pairings matter for signed factors. Only try this after ordinary
+    // linear closure failed, and only for this small exact fragment.
+    std::optional<k::ProofTerm> bridge(const k::Proposition& goal, std::span<const Product> products) {
+        if (products.empty() || products.size() > 2 || !std::ranges::all_of(products, [](const Product& product) {
+                return product.type == k::kMathInteger && product.factors.size() == 2;
+            })) {
+            return std::nullopt;
+        }
+        constexpr auto z = k::kMathInteger;
+        const auto zero = detail::literal(z, 0);
+        if (products.size() == 1) {
+            const auto& factors = products.front().factors;
+            const auto x = distance(factors.front(), zero);
+            const auto y = distance(factors.back(), zero);
+            // The product of the distances from two is nonnegative.
+            // In particular x + y <= xy for integers x,y >= 2.
+            const auto two = detail::literal(z, 2);
+            if (!x || !y || !detail::follows(refuter_, binders_, facts_, detail::at_most(z, two, *x)) ||
+                !detail::follows(refuter_, binders_, facts_, detail::at_most(z, two, *y))) {
+                return std::nullopt;
+            }
+            multiply_distances(detail::minus(z, *x, two), detail::minus(z, *y, two));
+            return close(goal);
+        }
+        const auto& left = products.front().factors;
+        const auto& right = products.back().factors;
+        if (std::ranges::contains(right, left.front()) || std::ranges::contains(right, left.back())) {
+            return std::nullopt;
+        }
+        for (std::size_t pairing = 0; pairing < 2; ++pairing) {
+            if (pairing != 0 && (left.front() == left.back() || right.front() == right.back())) {
+                break;
+            }
+            const auto first = distance(left.front(), right[pairing]);
+            const auto second = distance(left.back(), right[1 - pairing]);
+            if (!first || !second) {
+                continue;
+            }
+            for (std::size_t side = 0; side < 2; ++side) {
+                const auto a = distance(left[side], zero);
+                const auto d = distance(right[(1 - side) ^ pairing], zero);
+                if (a && d) {
+                    scaled_gap(*a, side == 0 ? *second : *first);
+                    scaled_gap(*d, side == 0 ? *first : *second);
+                    if (auto proof = close(goal)) {
+                        return proof;
+                    }
+                }
+                if (left.front() == left.back() && right.front() == right.back()) {
+                    break;
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
   private:
+    void scaled_gap(const k::Term& magnitude, const k::Term& gap) {
+        constexpr auto z = k::kMathInteger;
+        const auto one = detail::literal(z, 1);
+        // When the multiplier is positive, prove product >= gap.
+        // Otherwise only product >= 0 follows. The lemma application
+        // independently discharges the nonnegativity of both arguments.
+        if (detail::follows(refuter_, binders_, facts_, detail::at_most(z, one, magnitude))) {
+            multiply_distances(detail::minus(z, magnitude, one), gap);
+        } else {
+            multiply_distances(magnitude, gap);
+        }
+    }
     // Use the two existing checked integer rows (IntFacts.v 2 and 3) to
     // shrink the factors of a fitting corner product toward zero, one at a
     // time. This can prove asymmetric intervals which cannot fit into a pair
@@ -769,7 +840,10 @@ std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter, std::span<
     if (fits != nullptr) {
         return leaf.defined(goal);
     }
-    return leaf.close(goal);
+    if (auto proof = leaf.close(goal)) {
+        return proof;
+    }
+    return leaf.bridge(goal, products);
 }
 
 } // namespace cppl::automation
