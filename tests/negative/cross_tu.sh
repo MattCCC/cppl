@@ -350,6 +350,14 @@ guarded_index_semantics_case() {
         client.cpp --cppl-import-interface=guarded_index.cppli --cppl-import-interface=middle.cppli
 }
 case_run guarded_index_semantics_case
+# SPEC: TUBOUND-005, TUBOUND-013. Version 23 predates RTTI mode
+# separation. Even an ordinary C++17 language field can look identical.
+pre_rtti_semantics_case() {
+    reseal library.cppli pre_rtti.cppli 's/^semantics .*/semantics cppl-verification-23/'
+    refuse pre_rtti "it was verified under other verification semantics: it records 'cppl-verification-23'" \
+        client.cpp --cppl-import-interface=pre_rtti.cppli --cppl-import-interface=middle.cppli
+}
+case_run pre_rtti_semantics_case
 other_verifier_case() {
     reseal library.cppli other_verifier.cppli 's/^verifier .*/verifier 0000000000000000000000000000000000000000000000000000000000000000/'
     refuse other_verifier "cannot use verification interface 'other_verifier.cppli': it was produced by a verifier built from other semantic sources" \
