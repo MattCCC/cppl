@@ -660,6 +660,11 @@ vir-loop-descent	tools/cppl-vir/loop.cpp	if (!measure.is_null()) {	if (measure.i
 vir-loop-preservation	tools/cppl-vir/loop.cpp	branch.operands.push_back(bind(std::move(back), updates, after));	branch.operands.push_back(bind(exit, updates, after));	^e2e_vir_interchange$
 vir-loop-type	tools/cppl-vir/loop.cpp	value.type == initial[i].type	value.type == value.type	^e2e_vir_interchange$
 vir-loop-diagnostic	tools/cppl-vir/loop.cpp	!std::ranges::contains(scope, name, &vir::Parameter::name)	!name.empty()	^e2e_vir_interchange$
+vir-sum-residual	tools/cppl-vir/sums.cpp	sum.residual.text == text	!text.empty()	^e2e_vir_interchange$
+vir-sum-distinct	tools/cppl-vir/sums.cpp	!used.at(index)	index < used.size()	^e2e_vir_interchange$
+vir-sum-payload	tools/cppl-vir/sums.cpp	payload.type == members[i]	!payload.type.is_void()	^e2e_vir_interchange$
+vir-jump-kind	tools/cppl-vir/control.cpp	jump(node, *frame, kind == "continue")	jump(node, *frame, false)	^e2e_vir_interchange$
+vir-jump-state	tools/cppl-vir/control.cpp	value.type == current.type	!value.type.is_void()	^e2e_vir_interchange$
 vir-resource-replay	tools/cppl-vir/resources.cpp	!logical || !artifact::recheck(*logical).passed()	!logical && evidence.empty()	^e2e_vir_interchange$
 vir-resource-check	tools/cppl-vir/resources.cpp	verdict.assurance == resource::Assurance::Rejected	verdict.assurance == resource::Assurance::Checked	^e2e_vir_interchange$
 vir-resource-assurance	tools/cppl-vir/resources.cpp	conditional ? "CONDITIONAL" : "CHECKED"	conditional ? "CHECKED" : "CHECKED"	^e2e_vir_interchange$
