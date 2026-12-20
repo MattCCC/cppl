@@ -93,6 +93,32 @@ CPPL_TEST(checked_product_flag_requires_the_proved_bounds) {
     CPPL_CHECK(not_accepted_from_automation(closed(kI8, 2, {}, fits)));
 }
 
+// SPEC: CXXTYPE-012, EQ-007. Truncated subtraction is nonnegative. In
+// the branch where both subtractions are taken, either comparison can
+// be false, but each implies the other under the same branch guards.
+CPPL_TEST(promoted_comparisons_share_only_the_guards_in_scope) {
+    const auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto remainder = [&](const k::Term& n) {
+        return select(z, compare(k::PrimOp::Less, z, var(2), n), zero, sub(z, var(2), n));
+    };
+    const auto left = compare(k::PrimOp::LessEqual, z, remainder(var(1)), var(0));
+    const auto right = compare(k::PrimOp::LessEqual, z, remainder(var(0)), var(1));
+    const auto nonnegative = [&](const k::Term& value) {
+        return holds(k::PrimOp::LessEqual, z, zero, value);
+    };
+    const auto goal = result_is(left, right);
+    const auto guarded = closed(z, 3, {nonnegative(var(2)), nonnegative(var(1)), nonnegative(var(0))}, goal);
+    // At m = 0, n = 1, p = -1 the left side is false and the right side is true.
+    const auto missing = closed(z, 3, {nonnegative(var(2)), nonnegative(var(1))}, goal);
+    const k::Context context;
+    const auto evidence = proposal(context, guarded);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, guarded, evidence->proof));
+    CPPL_CHECK(!accepted(context, missing, evidence->proof));
+    CPPL_CHECK(not_accepted_from_automation(missing));
+}
+
 CPPL_TEST(promoted_boolean_result_true_gives_its_comparison) {
     CPPL_CHECK(
         proven(over_result({result_is(kResult, compare(k::PrimOp::Greater, kU32, kX, lit(kU32, 0))), is(kResult, true)},
