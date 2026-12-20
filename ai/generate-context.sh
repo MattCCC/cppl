@@ -13,19 +13,53 @@ revision=$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-git show "$revision:ai/context-manifest.tsv" > "$tmp/manifest"
+# Never let a revision select arbitrary Git objects. Check the mode before
+# reading any bytes, including those of the manifest itself.
+document() {
+    case "$(git --literal-pathspecs ls-tree "$revision" -- "$1")" in
+        "100644 blob "*) git cat-file blob "$revision:$1" ;;
+        *) printf 'Missing or invalid document: %s\n' "$1" >&2; return 1 ;;
+    esac
+}
+document ai/context-manifest.tsv > "$tmp/manifest"
+awk -F '\t' 'NF != 2 || $1 !~ /^(quick|full)$/ || seen[$2]++ {exit 1}' "$tmp/manifest"
 tab=$(printf '\t')
 # Stage the whole output so a missing required file cannot yield a valid-looking partial bundle.
 {
     printf '# C++L documentation context\n\nProfile: %s\nSource commit: %s\n\n' "$profile" "$revision"
     printf '%s\n' 'Non-normative aggregation. Original document authority and trust boundaries remain unchanged.'
     seen=0
-    while IFS="$tab" read -r tier path; do
-        case "$tier" in quick|full) ;; *) printf 'Invalid manifest tier: %s\n' "$tier" >&2; exit 1;; esac
-        case "$path" in ''|/*|../*|*/../*|*/..|*:*|*\\*) printf 'Invalid manifest path: %s\n' "$path" >&2; exit 1;; esac
+    while IFS="$tab" read -r tier path || [ -n "$tier$path" ]; do
+        case "$tier/$path" in
+            quick/llms.txt|\
+            quick/docs/QUICKSTART.md|\
+            quick/ai/README.md|\
+            quick/skills/README.md|\
+            quick/skills/cppl-write-code/SKILL.md|\
+            quick/skills/cppl-prove-code/SKILL.md|\
+            quick/skills/cppl-write-code/references/patterns.md|\
+            full/skills/cppl-migrate-code/SKILL.md|\
+            full/skills/cppl-review-code/SKILL.md|\
+            full/skills/cppl-build-code/SKILL.md|\
+            full/skills/EVALS.md|\
+            full/tools/cppl-dev/README.md|\
+            full/tools/cppl-mcp/README.md|\
+            full/docs/COOKBOOK.md|\
+            full/docs/TROUBLESHOOTING.md|\
+            full/docs/STATUS.md|\
+            full/docs/DEVELOPER_GUIDE.md|\
+            full/docs/SPEC.md|\
+            full/docs/GRAMMAR.md|\
+            full/docs/TRUST.md|\
+            full/docs/COMPATIBILITY.md|\
+            full/docs/INSTALL.md|\
+            full/docs/FOUNDATIONS.md|\
+            full/docs/KERNEL.md) ;;
+            *) printf 'Unlisted context entry: %s\n' "$path" >&2; exit 1 ;;
+        esac
         if [ "$profile" = quick ] && [ "$tier" = full ]; then continue; fi
         printf '\n---\n\nSource: %s @ %s\n\n' "$path" "$revision"
-        git show "$revision:$path"
+        document "$path"
         printf '\n'
         seen=$((seen + 1))
     done < "$tmp/manifest"

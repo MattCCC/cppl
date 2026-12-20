@@ -49,13 +49,15 @@ mkdir -p "$tmp/repo/ai"
 cp "$root/generate-context.sh" "$tmp/repo/ai/"
 cd "$tmp/repo"
 git init -q
-printf 'quick\ta.md\nfull\tb.md\n' > ai/context-manifest.tsv
-printf 'alpha\n' > a.md
-printf 'beta\n' > b.md
+git config --local commit.gpgSign false
+mkdir docs
+printf 'quick\tllms.txt\nfull\tdocs/SPEC.md\n' > ai/context-manifest.tsv
+printf 'alpha\n' > llms.txt
+printf 'beta\n' > docs/SPEC.md
 git add .
 git -c user.name=Test -c user.email=test@example.invalid commit -qm base
 rev=$(git rev-parse HEAD)
-printf 'dirty\n' > a.md
+printf 'dirty\n' > llms.txt
 sh ai/generate-context.sh quick "$rev" > "$tmp/quick"
 sh ai/generate-context.sh full "$rev" > "$tmp/full"
 sh ai/generate-context.sh full "$rev" > "$tmp/full-again"
@@ -65,7 +67,7 @@ grep -qx alpha "$tmp/quick"
 ! grep -qx dirty "$tmp/full"
 grep -qx beta "$tmp/full"
 # Missing documents must fail without emitting partial content.
-printf 'quick\ta.md\nquick\tmissing.md\n' > ai/context-manifest.tsv
+printf 'quick\tllms.txt\nquick\tdocs/QUICKSTART.md\n' > ai/context-manifest.tsv
 git add ai/context-manifest.tsv
 git -c user.name=Test -c user.email=test@example.invalid commit -qm missing
 if sh ai/generate-context.sh quick HEAD > "$tmp/partial" 2> "$tmp/log"; then
@@ -77,16 +79,24 @@ if sh ai/generate-context.sh unknown HEAD > "$tmp/partial" 2> "$tmp/log"; then
 fi
 # The offline archive, from a revision that holds what it names and one that does not.
 cp "$root/export-toolkit.sh" ai/
-mkdir -p docs skills tools/cppl-dev tools/cppl-mcp
-for path in LICENSE.md README.md SECURITY.md llms.txt skills/README.md \
-    docs/COMPATIBILITY.md docs/COOKBOOK.md docs/DEVELOPER_GUIDE.md docs/FAQ.md \
-    docs/FOUNDATIONS.md docs/GRAMMAR.md docs/INSTALL.md docs/KERNEL.md \
-    docs/QUICKSTART.md docs/SPEC.md docs/STATUS.md docs/TROUBLESHOOTING.md \
-    docs/TRUST.md tools/cppl-dev/README.md tools/cppl-mcp/README.md; do
+# Construct every required leaf, then add tracked and untracked bystanders.
+sh ai/export-toolkit.sh --list > "$tmp/list"
+while IFS= read -r path; do
+    case "$path" in
+        ai/export-toolkit.sh|ai/generate-context.sh) continue ;;
+        ai/context-manifest.tsv) cp "$root/context-manifest.tsv" ai/; continue ;;
+    esac
+    mkdir -p "$(dirname "$path")"
     printf 'committed\n' > "$path"
-done
+done < "$tmp/list"
+printf 'local\n' > ai/.env
+printf 'local\n' > skills/cppl-write-code/notes.md
+mkdir skills/cppl-extra
+printf 'local\n' > skills/cppl-extra/SKILL.md
 git add .
 git -c user.name=Test -c user.email=test@example.invalid commit -qm toolkit
+sh ai/generate-context.sh full HEAD > "$tmp/complete"
+grep -q 'Source: tools/cppl-mcp/README.md' "$tmp/complete"
 printf 'dirty\n' > docs/SPEC.md
 printf 'private\n' > ai/untracked
 sh ai/export-toolkit.sh HEAD "$tmp/toolkit.tar" 2> "$tmp/log"
@@ -95,7 +105,11 @@ mkdir "$tmp/extracted"
 tar -xf "$tmp/toolkit.tar" -C "$tmp/extracted"
 grep -qx committed "$tmp/extracted/cppl-toolkit/docs/SPEC.md"
 test ! -e "$tmp/extracted/cppl-toolkit/ai/untracked"
-test ! -e "$tmp/extracted/cppl-toolkit/a.md"
+test ! -e "$tmp/extracted/cppl-toolkit/ai/.env"
+test ! -e "$tmp/extracted/cppl-toolkit/skills/cppl-write-code/notes.md"
+test ! -e "$tmp/extracted/cppl-toolkit/skills/cppl-extra"
+test -f "$tmp/extracted/cppl-toolkit/NOTICE.md"
+test -f "$tmp/extracted/cppl-toolkit/skills/cppl-write-code/references/patterns.md"
 cp "$tmp/toolkit.tar" "$tmp/kept.tar"
 if sh ai/export-toolkit.sh HEAD "$tmp/toolkit.tar" 2> "$tmp/log"; then
     printf 'Export replaced an archive\n' >&2; exit 1
@@ -105,4 +119,17 @@ if sh ai/export-toolkit.sh "$rev" "$tmp/incomplete.tar" 2> "$tmp/log"; then
     printf 'Export accepted a revision without the toolkit\n' >&2; exit 1
 fi
 test ! -e "$tmp/incomplete.tar"
+printf 'quick\tai/.env\n' > ai/context-manifest.tsv
+mv docs/SPEC.md docs/old.md
+ln -s old.md docs/SPEC.md
+git add .
+git -c user.name=Test -c user.email=test@example.invalid commit -qm unexpected
+if sh ai/generate-context.sh quick HEAD > "$tmp/partial" 2> "$tmp/log"; then
+    printf 'Context generator accepted unrelated tracked input\n' >&2; exit 1
+fi
+test ! -s "$tmp/partial"
+if sh ai/export-toolkit.sh HEAD "$tmp/linked.tar" 2> "$tmp/log"; then
+    printf 'Export accepted a symbolic link\n' >&2; exit 1
+fi
+test ! -e "$tmp/linked.tar"
 printf 'Toolkit self-tests passed (mock compiler only).\n'
