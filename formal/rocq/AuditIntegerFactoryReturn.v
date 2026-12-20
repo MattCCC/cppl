@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIntegerFactoryReturn.
+Print Assumptions NativeKernelIntegerFactoryReturn.numeric_by_value.
+Print Assumptions NativeKernelIntegerFactoryReturn.int_build_value.
+Print Assumptions NativeKernelIntegerFactoryReturn.integer_call_leaf.
+Print Assumptions NativeKernelIntegerFactoryReturn.guarded_value.
+Print Assumptions NativeKernelIntegerFactoryReturn.int_locals_value.
