@@ -13,6 +13,17 @@ obligation. Neither an uninstantiated schema nor a user-supplied dictionary
 can grant evidence. The kernel's acceptance rules are unchanged by this
 input mode.
 
+[RFC 0048](rfcs/0048-mathematical-correspondence.md) identifies a separate correspondence risk.
+A successful replay cannot detect that an earlier stage selected a
+different operator, omitted a premise or changed the quantified domain
+unless the original obligation is independently bound to that replay.
+The proposed mathematical input kind belongs to this binding. A replay
+for a mixed C++L request cannot stand for a mathematical request on
+identical text. A theorem from an external environment, a translated
+proof fragment or a model bridge cannot confer C++L kernel acceptance.
+Keep upstream assumptions and unresolved correspondence visible even
+after an assumption-free target proof.
+
 This document defines the **Trusted Computing Base (TCB)**, trusted-assumption model, correspondence obligations, runtime trust chain, artifact trust rules, and assurance-reporting requirements of C++L.
 
 It answers one question:

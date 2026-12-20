@@ -12,6 +12,15 @@ produces concrete Laws in a private scratch file. The driver applies its
 normal verification, evidence and projection pipeline. No math unit can
 contribute an object file or intercept a C++ source file.
 
+[RFC 0048](rfcs/0048-mathematical-correspondence.md) describes a proposed second input for already
+specialized Laws. The current text handoff can lose the distinction
+between a mathematical implication and a C++ member expression.
+The target design passes the input kind with the resolved operators,
+source spans and binder identities through projection and verification.
+Replay checks the binding to the same obligation. The importer keeps
+the separate mapping from upstream declarations to those obligations.
+This design does not add a kernel acceptance path.
+
 This document defines the implementation architecture of C++L.
 
 It describes the component boundaries, dependency direction, data flow,

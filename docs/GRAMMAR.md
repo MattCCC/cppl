@@ -70,83 +70,177 @@ law given_zero(unsigned x)
 
 ## 3.1 Mathematical Law units
 
-RFC 0045 units are selected only by `cppl --cppl-math FILE`. They are
-self-contained. All words below are local to this grammar. An identifier
-is an ASCII letter followed by ASCII letters, digits or underscores.
-Whitespace and line comments beginning with `//` separate tokens.
-The notation below uses brackets for optional text and braces for repetition.
+This grammar has two explicit entry points. `unit` is the input of
+`--cppl-math`. `concrete-unit` is the proof-only interchange form
+specified for `--cppl-math-laws` in [RFC 0048](rfcs/0048-mathematical-correspondence.md).
+See [implementation status](STATUS.md) before relying on an entry point.
+Ordinary translation units start in the C++ grammar, even if a file
+contains only Laws. See SPEC.md SCHEMA-001, SCHEMA-015 and FORALL-003.
+
+### Tokens and grouping
+
+Only ASCII letters start an identifier. Subsequent characters may also
+be ASCII digits and underscores. A numeral is `0` or a nonzero decimal
+digit followed by zero or more decimal digits. Signs are operators.
+An at-sign and its immediately following word form one token. Only the
+at-words below are available. Spaces, tabs, CR, LF and `//` through the
+end of the line separate tokens. No preprocessor, escaped newline, string
+literal, block comment or user-defined operator participates.
+
+Scan contiguous punctuation longest first among `<->`, `->`, `=>`, `<=`,
+`>=`, `==`, `!=`, `&&`, `||` and the single-character tokens in the
+productions. Two adjacent `>` characters close nested arguments separately.
+Separate a closing `>` from a following `=` when they must be different
+tokens. A missing delimiter, unrecognized token or trailing token is an
+error. Whitespace never selects the meaning of an arrow.
+
+The lexical variables `id` and `numeral` stand for one identifier and
+one numeral respectively. Take the longest word before testing for a
+keyword. The words `law`, `as`, `expects`, `proves`, `bool`, `true`,
+`false`, `lambda`, `family`, `forall`, `exists` and `match` are keywords
+in these grammars and excluded from `id`. Other ordinary words have no
+special lexical class. For example, an intrinsic call is recognized
+by its unqualified name followed by an argument list. A value named
+`value` on its own is a reference. Reject bindings that would give a
+call two interpretations. C++ keyword and macro rules do not participate
+in these two inputs. A mixed export remains subject to those rules.
+
+### Declarations and types
 
 ```text
 unit         = declaration { declaration }
 declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" ";"
-             | "@instantiate" id "(" [args] ")" "as" id ";"
+             | "@instantiate" id arguments "as" id ";"
              | "@def" id params ":" type "=" expr ";"
              | "@structure" id "(" "@Type" id ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
-params       = "(" [ binder { "," binder } ] ")"
+             | "@quotient" id "(" binder "," binder ")" "=" expr ";"
+             | "@lift" id "(" binder ")" ":" type "=" expr ";"
+params       = "(" [ binders ] ")"
+binders      = binder { "," binder }
 binder       = type id
 field        = binder ";"
 constructor  = id [ "(" id ")" ] ";"
-premises     = [id ":"] expr { "," [id ":"] expr }
-type         = "@N" | "@Z" | "bool" | "@Prop" | "@Level"
-             | "@Type" [ "<" level ">" ] | "@Seq" "<" type ">"
+premises     = premise { "," premise }
+premise      = id ":" expr | expr
+type         = type-keyword | id [ "(" arg ")" ]
+type-keyword = "@N" | "@Z" | "bool" | "@Prop" | "@Level"
+             | "@Type" [ "<" level ">" ]
+             | "@Seq" "<" type ">" | "@Set" "<" type ">"
+             | "@Map" "<" type "," type ">"
              | "@Fn" "<" type "," type { "," type } ">"
              | "@Family" "<" type ">" | "@Instance" "<" id "<" type ">" ">"
-             | "@Sized" "<" type "," expr ">" | id [ "(" arg ")" ]
+             | "@Sized" "<" type "," index ">" | "@Fin" "<" index ">"
+             | "@Subtype" "(" binder ")" "{" expr "}"
+             | "@Sigma" "(" binder ")" "{" type "}"
+             | "@Pi" "(" binders ")" "{" type "}"
 level        = ( numeral | id ) [ "+" numeral ]
-args         = arg { "," arg }
-arg          = type | numeral | expr
-expr         = id | "true" | "false" | "(" expr ")" | unary expr
-             | expr binary expr | expr "?" expr ":" expr
-             | (id ["." id] | "@N" | "@Z") "(" [args] ")" | id "." id
-             | ("lambda" | "family" | "forall" | "exists") params "{" arg "}"
+index        = sum
+arguments    = "(" [ arg { "," arg } ] ")"
+arg          = type-keyword | numeral | expr
+```
+
+At the start of each premise the two tokens `id` and `:` introduce a
+name. Otherwise the expression starts at the first token. A colon inside
+a conditional, binder or nested argument cannot introduce a premise.
+For example `expects ((p ? a : b) == c, h : f(x))` has one unnamed
+premise and then a premise named h.
+
+A top-level index stops before a relational operator. Parentheses admit
+a full expression inside an index. `@Fin<n + @N(1)>` closes after the
+addition. In `@Fin<(p ? a : b)>` the inner parentheses delimit the choice.
+The index must have type `@N`. A level numeral is a static argument.
+An argument starting with `@N` or `@Z` followed by `(` starts an
+expression. In every other case a type keyword starts a type argument.
+A bare numeral is never an expression. Parse all other arguments as
+expressions, retaining a simple name or call as a single unresolved
+syntax node. Thus `F(T)` does not have competing type and value parses.
+A declared argument position determines its required category. Only a
+simple name or a single-argument unqualified call can serve as a named
+type or family application. In a type position require a type binding
+or a family with the indicated index. In a value position require a
+value or callable. Failure never selects the other category. An unknown
+name fails resolution without affecting the parse of later arguments.
+
+### Schema expressions
+
+```text
+expr         = equivalence [ "?" expr ":" expr ]
+equivalence  = implication { "<->" implication }
+implication  = disjunction [ "->" implication ]
+disjunction  = conjunction { "||" conjunction }
+conjunction  = equality { "&&" equality }
+equality     = comparison { ( "==" | "!=" ) comparison }
+comparison   = sum { ( "<" | ">" | "<=" | ">=" ) sum }
+sum          = product { ( "+" | "-" ) product }
+product      = unary { "*" unary }
+unary        = ( "!" | "-" ) unary | atom
+atom         = "true" | "false" | "(" expr ")"
+             | ( "@N" | "@Z" ) "(" numeral ")"
+             | id [ "." id ] [ arguments ]
+             | "lambda" "(" binders ")" "{" expr "}"
+             | "family" "(" binder ")" "{" type "}"
+             | ( "forall" | "exists" ) "(" binders ")" "{" expr "}"
              | "match" "(" expr ")" "{" arm { "," arm } "}"
 arm          = id [ "(" id ")" ] "=>" expr
 ```
 
-A numeral is an unsigned decimal integer. The scalar constructors take a
-numeral. Unary operators are `!` and signed `-`. Binary operators are
-`*`, `+`, signed `-`, comparisons, equality, `&&`, `||`, `->` and `<->`.
-The conditional has lower precedence than the binary operators. Implication
-and the conditional associate to the right. All other binary operators
-associate to the left. The relative precedence follows §33.
+The repetitions above fold left. Unary operators nest to the right.
+Implication and choice associate to the right. Choice binds more loosely
+than equivalence. There is no implicit chaining of mathematical relations.
+For example `a < b < c` tries to compare the proposition `a < b` to `c`
+and fails typing. `=>` occurs only after a match pattern. In particular
+`P -> Q -> R` has the tree `P -> (Q -> R)`, and `P -> Q ? x : y`
+has the tree `(P -> Q) ? x : y`.
 
-Static arguments follow the order of the static parameters. The expected kind decides
-an argument's interpretation. The last function type argument is its result.
-Level zero is the default type level. A family has one type or natural index.
-The instance argument is a structure name applied to its fields.
-`size(s)` and `at(s,i,h)` denote sequence observations with a named bound
-for the latter. An enumeration has nullary constructors. The natural chain
-has a nullary constructor followed by a unary self constructor. A constructor
-application has its declared arity. Types and expressions are checked at
-specialization. See SPEC.md §10.7 for all obligations.
+The call production includes `size`, `at`, `contains`, `fst`, `snd`,
+`value`, `toInt`, `decide`, `holds`, `branch`, `transport`, `heq`,
+`up`, `down`, `natSub`, `natDiv`, `natMod`, `truncDiv`, `truncMod`,
+`euclidDiv` and `euclidMod`. Their signatures and scopes are fixed by
+SPEC.md SCHEMA-005 through SCHEMA-040. A witness position takes a name,
+a level-pair position takes two numerals and the second argument of
+`branch` introduces a name. These positions cannot consume general
+expressions. `id.field` is a dictionary projection. A unary self
+constructor has exactly one field, written as the parent type's name.
 
-RFC 0046 extends the math unit with the following productions.
+### Concrete mathematical Laws
 
 ```text
-declaration += "@quotient" id params "=" expr ";"
-             | "@lift" id params ":" type "=" expr ";"
-type        += "@Fin" "<" expr ">"
-             | "@Subtype" "(" binder ")" "{" expr "}"
-             | "@Sigma" "(" binder ")" "{" type "}"
-             | "@Pi" params "{" type "}"
+concrete-unit = concrete-law { concrete-law }
+concrete-law  = "law" id concrete-params [ "expects" "(" formula ")" ]
+                "proves" "(" formula ")" ";"
+concrete-params = "(" [ concrete-binder { "," concrete-binder } ] ")"
+concrete-binder = carrier id
+formula      = expr
+carrier      = scalar | "@Seq" "<" sequence-element ">"
+             | "@Set" "<" scalar ">" | "@Map" "<" scalar "," scalar ">"
+sequence-element = scalar | "@Seq" "<" sequence-element ">"
+scalar       = "@N" | "@Z" | "bool"
 ```
 
-Use these four type forms directly on Law parameters. A subtype restricts
-a scalar binder. The Sigma binder names the first component in the second
-type. Pi takes one or more value parameters. The local operations are
-`fst(p)`, `snd(p)`, `value(x)` for a subtype or index, `toInt(n)`,
-`decide(p)`, `holds(b)`, `branch(p,h,a,b)`, `transport(s,j,h)`,
-`heq(x,y)`, `up(x,i,j)` and `down(x,i,j)`. The second argument to branch
-is a fresh name scoped separately in the two arms. The quotient takes two
-scalar parameters. A lift takes one quotient parameter, named as its
-representative in the lift body, and returns a scalar.
+`formula` uses the expression precedence above with the following closed
+substitutions, recursively at every depth. Replace `product` and `atom`
+with the productions below. In the concrete input alone `size`, `contains`
+and `at` are keywords excluded from `id`. No schema declarations, proof
+bodies or C++ expressions are admitted by this interchange entry point.
 
-The math-unit type grammar also accepts `@Set<T>` and `@Map<K,V>` for
-unrestricted scalar element, key and value types. Use `contains(s,k)`
-for membership and `at(m,k,h)` for map lookup. The two-argument arithmetic
-operations `natSub`, `natDiv`, `natMod` take naturals. `truncDiv`,
-`truncMod`, `euclidDiv` and `euclidMod` take integers. See RFC 0047.
+```text
+product      = unary { ( "*" | "/" | "%" ) unary }
+atom         = "true" | "false" | id | "(" expr ")"
+             | ( "@N" | "@Z" ) "(" ( numeral | expr ) ")"
+             | "size" "(" expr ")" | "contains" "(" expr "," expr ")"
+             | "at" "(" expr "," expr ")"
+             | ( "forall" | "exists" ) "(" concrete-binder
+               { "," concrete-binder } ")" "{" expr "}"
+```
+
+Names in expressions resolve only to bound values. The numeral alternative
+is distinct because a bare numeral is never an expression in this grammar.
+The two-argument `at` is the checked concrete observation of CXXTYPE-006.
+The math-unit source operation with three arguments has already consumed
+its evidence name. In both mathematical entry points `->` always means
+implication, including inside any number of parentheses. See §29 for the
+separate C++ boundary.
 
 ## 4. Proof declaration
 
@@ -593,14 +687,64 @@ A later binder may name an earlier one in a symbolic index:
 `P -> Q` is right-associative formal implication in specification context.
 Parenthesize C++ pointer member access there so it retains its C++ meaning.
 
-A parenthesized group in a proposition is that member access when it holds
-exactly one: an operand, its postfix operators with at least one `->` naming a
-member, and only prefix operators before it (`(p->m)`, `(!p->ready)`). Any other
-parenthesized group is a proposition, its top-level `->` an implication, so a
-conjunction of implications is written `(a == 0 -> r == 0) && (a > 0 -> r > 0)`
-(§33). `(a -> b)` with a name on each side is member access; an implication
-between two names is written with a comparison on a side, `(a -> b == true)`, or
-as `!a || b`.
+In a mixed unit the following token test applies to a whole explicitly
+grouped operand of a proposition. Remove successive pairs of parentheses
+enclosing the entire operand for this test only. At least one such pair
+must exist. The remaining tokens must match `member-group` completely.
+At least one of its postfixes must start with `->`. Occurrences inside
+balanced delimiters do not satisfy that requirement.
+
+```text
+member-group = { prefix } primary { postfix }
+prefix       = "!" | "*" | "&" | "-" | "+" | "~" | "++" | "--"
+primary      = word { "::" word } | "(" balanced ")"
+postfix      = ( "->" | "." ) [ "template" | "~" ] member-word
+             | "(" balanced ")" | "[" balanced "]" | "++" | "--"
+```
+
+Here `word` is a C++ identifier preprocessing token, `member-word` is
+such a token other than `true` or `false`, and `balanced` consumes the
+contents up to the matching delimiter with nested `()`, `[]` and `{}`
+balanced. Consume `template` or `~` when present. This test only assigns
+tokens to Clang. It grants no C++ validity, purity or definedness.
+For example `(p->m)` and `(!p->ready)` meet the test. In other groups
+a top-level `->` is implication, so a conjunction of implications is
+written `(a == 0 -> r == 0) && (a > 0 -> r > 0)`
+(§33). In a mixed unit `(a -> b)` with a name on each side is member
+access. For an implication between names write `(a -> (b))`.
+This spelling avoids a C++ member designator after the arrow without
+introducing a Boolean comparison or changing the logical connective.
+
+Apply the following decision in order at each proposition boundary.
+
+1. In either mathematical entry point of §3.1 use the implication
+   production there. No postfix member alternative exists.
+2. In a mixed unit consume the delimiters required by the enclosing
+   clause or binder. Treat contiguous `<->` as equivalence. Inspect
+   grouping parentheses before stripping them. A complete grouped
+   member expression as defined above keeps its C++ meaning. A member
+   designator requires a C++ member name. Neither `true`, `false` nor
+   an opening parenthesis can name that member.
+3. Otherwise parse top-level formal connectives by §33. The first
+   top-level implication at that precedence splits the two operands.
+   Recurse on the right. Bracketed C++ argument or subscript contents
+   are not top-level. Never retry a rejected C++ member as implication.
+
+| Fragment inside a proposition | Mixed C++L unit | Mathematical unit |
+| --- | --- | --- |
+| `(p->ready)` | C++ member | Implication subject to proposition typing |
+| `((x <= y) -> flag)` | C++ member on the grouped operand | Implication |
+| `(a -> (b))` | Implication | Implication |
+| `(a -> false)` | Implication | Implication |
+| `(p->get(i)[k])` | C++ postfix expression | No subscript production |
+| `P -> Q -> R` | Right-associated implications | Right-associated implications |
+| `(P -> Q -> R)` | A chain of two member accesses | Right-associated implications |
+| `(P -> (Q -> (R)))` | Right-associated implications | Right-associated implications |
+| `P <-> Q` | Equivalence | Equivalence |
+
+In this table parentheses are part of the fragment, in addition to
+any delimiters required by `proves` or `expects`. The table gives
+syntactic interpretations. Typing and proof remain separate requirements.
 
 ## 30. Equivalence
 
@@ -651,8 +795,13 @@ only in `ensures`, and a guarded capability only in `expects`.
 
 ## 33. Precedence
 
-From tightest to loosest: ordinary C++ operators above `&&`, then `&&`, `||`,
-`->`, `<->`. Use parentheses to make mixed formal/C++ structure explicit.
+For a mixed unit, from tightest to loosest, use ordinary C++ operators
+above `&&`, then `&&`, `||`, `->`, `<->`. Implication associates to the
+right and the other formal connectives associate to the left. A C++
+conditional used as a single operand of a formal connective needs
+grouping to keep its operators within that C++ operand. Ordinary C++
+expressions follow C++ precedence. Both mathematical input kinds use
+the complete expression grammar in §3.1, including its choice operator.
 
 ## 34. Evidence references
 
