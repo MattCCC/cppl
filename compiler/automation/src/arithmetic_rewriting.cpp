@@ -157,6 +157,56 @@ std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal) co
                                               k::ProofTerm::reflexivity());
 }
 
+// SPEC: FORALL-001, EQ-007. A negative branch is impossible when
+// equality transport or a quantified implication proves the guard.
+// Cite both pieces of evidence, including the actual branch premise.
+std::optional<k::ProofTerm> Prover::guard_conflict(const k::Term& condition) {
+    auto negative = k::predicate(condition, false);
+    if (proposition_size(negative, 513) > 512)
+        return std::nullopt;
+    auto denied = by_assumption(negative);
+    if (!denied)
+        return std::nullopt;
+    auto proof = by_equal_guard(condition);
+    if (!proof)
+        proof = by_observed_guard(condition);
+    if (!proof)
+        return std::nullopt;
+    std::vector<k::ArithmeticFact> conflict;
+    conflict.push_back({k::predicate(condition, true), k::Box<k::ProofTerm>{std::move(*proof)}});
+    conflict.push_back({std::move(negative), k::Box<k::ProofTerm>{std::move(*denied)}});
+    if (auto refutation = by_arithmetic(k::Proposition::falsity(), conflict))
+        return k::ProofTerm::falsity_elimination(std::move(*refutation));
+    return std::nullopt;
+}
+
+// SPEC: EQ-007. Equal inputs cannot yield unequal observations of a
+// single function. Transport the equality guard in full, including
+// the conditions of any partial lookups.
+std::optional<k::ProofTerm> Prover::by_equal_guard(const k::Term& condition) {
+    const auto* test = std::get_if<k::Prim>(&condition.node);
+    if (!test || test->op != k::PrimOp::Equal || test->type != k::kMathInteger || test->arguments.size() != 2)
+        return std::nullopt;
+    const auto guard = k::predicate(condition, true);
+    const auto known = facts();
+    std::size_t visits = 0;
+    for (const auto& fact : *known) {
+        if (++visits > 128)
+            break;
+        const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+        if (!eq || eq->type != k::Type{k::kMathInteger} || eq->lhs == eq->rhs)
+            continue;
+        auto motive = obligations::rewrite_context(guard, eq->lhs);
+        if (!motive || !can_instantiate(*motive, eq->rhs))
+            continue;
+        if (!definitional(k::instantiate(*motive, eq->rhs)))
+            continue;
+        return k::ProofTerm::equality_elimination(eq->type, eq->lhs, eq->rhs, std::move(*motive), *fact.evidence,
+                                                  k::ProofTerm::reflexivity());
+    }
+    return std::nullopt;
+}
+
 // The same from `known`, attempting first the facts connected to the goal
 // (relevance.hpp), whose evidence alone then enters the proof.
 std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal,

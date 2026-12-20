@@ -317,6 +317,72 @@ std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& go
                                                  std::move(*body), std::move(supposed.evidence));
 }
 
+// SPEC: FORALL-001, EXISTS-001, EXISTS-002. The index of a read can witness
+// that its value occurs in a collection. Check the entire existential
+// body at that position, including all range and equality conditions.
+std::optional<k::ProofTerm> Prover::by_observed_guard(const k::Term& condition) {
+    const auto* predicate = std::get_if<k::Element>(&condition.node);
+    if (!predicate || predicate->arguments.size() != 2)
+        return std::nullopt;
+    const auto& value = predicate->arguments[1];
+    const auto* read = std::get_if<k::Element>(&value.node);
+    if (!read || read->arguments.size() != 2)
+        return std::nullopt;
+    const auto& index = read->arguments[1];
+    const auto value_type = k::type_of(context_, binders_, value);
+    const auto index_type = k::type_of(context_, binders_, index);
+    if (!value_type || !index_type)
+        return std::nullopt;
+    const auto expected = k::predicate(condition, true);
+    const auto available = scope().available;
+    std::size_t visits = 0;
+    const auto apply = [&](const auto& self, const k::Proposition& p, k::ProofTerm evidence,
+                           unsigned depth) -> std::optional<k::ProofTerm> {
+        if (depth >= 12 || ++visits > 64)
+            return std::nullopt;
+        if (p == expected)
+            return evidence;
+        if (const auto* both = std::get_if<k::And>(&p.node)) {
+            if (auto l = self(self, *both->left, k::ProofTerm::conjunction_elimination(p, evidence, false), depth + 1))
+                return l;
+            return self(self, *both->right, k::ProofTerm::conjunction_elimination(p, std::move(evidence), true),
+                        depth + 1);
+        }
+        const auto* rule = std::get_if<k::Implies>(&p.node);
+        if (!rule)
+            return std::nullopt;
+        const auto& guard = *rule->premise;
+        std::optional<k::ProofTerm> premise;
+        if (const auto* witness = std::get_if<k::Exists>(&guard.node)) {
+            if (*index_type != witness->binder || !can_instantiate(*witness->body, index))
+                return std::nullopt;
+            auto body = discharged(k::instantiate(*witness->body, index));
+            if (!body)
+                return std::nullopt;
+            premise = k::ProofTerm::existential_introduction(witness->binder, index, *witness->body, std::move(*body));
+        } else {
+            premise = discharged(guard);
+        }
+        if (!premise)
+            return std::nullopt;
+        auto used = k::ProofTerm::implication_elimination(p, std::move(evidence), std::move(*premise));
+        return self(self, *rule->conclusion, std::move(used), depth + 1);
+    };
+    for (std::size_t n = 0; n < available->size() && visits < 64; ++n) {
+        const auto& proposition = (*available)[n].proposition;
+        const auto* all = std::get_if<k::Forall>(&proposition.node);
+        if (!all || all->binder != *value_type || !can_instantiate(*all->body, value))
+            continue;
+        auto source = bounded_evidence_of(*available, n);
+        if (!source)
+            continue;
+        auto proof = k::ProofTerm::forall_elimination(proposition, std::move(*source), value);
+        if (auto result = apply(apply, k::instantiate(*all->body, value), std::move(proof), 0))
+            return result;
+    }
+    return std::nullopt;
+}
+
 // SPEC: INDUCT-001, INDUCT-005, FORALL-001. Keep the end fixed
 // and prove the requested observation at all positions through it.
 std::optional<k::ProofTerm> Prover::prove_prefix(const k::Proposition& goal, const k::Term& end) {

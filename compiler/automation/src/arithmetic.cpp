@@ -793,8 +793,11 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
         auto selection =
             observations_ ? outermost_selection(premise) : first_selection(*equality, rewriting_ || decided_first_);
         if (selection && observations_ && decided_first_ && instance_rounds_ != 0) {
+            // Decide inner comparisons first, but keep a compound
+            // equality intact when its operands contain table reads.
             auto choices = decidable_selections(premise);
-            if (!choices.empty())
+            if (!choices.empty() &&
+                std::holds_alternative<k::Prim>(std::get<k::Prim>(choices.front().node).arguments[0].node))
                 selection = choices.front();
         }
         if (!selection) {
@@ -810,6 +813,10 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
         const auto& branch = std::get<k::Prim>(selection->node);
         const auto arm = [&](bool taken) {
             return under_premise(k::predicate(branch.arguments[0], taken), [&] {
+                if (observations_ && decided_first_ && instance_rounds_ != 0 && !taken) {
+                    if (auto contradiction = guard_conflict(branch.arguments[0]))
+                        return contradiction;
+                }
                 return under_premise(k::instantiate(*stated, branch.arguments[taken ? 1 : 2]),
                                      [&] { return prove(goal); });
             });
