@@ -109,8 +109,11 @@ class Translator {
             throw Gap{"proof-reference", i};
         // A raw count map or Boolean decision function cannot stand in for
         // the source object at an operation with no checked observation.
-        if (b.model == "multiplicities" || b.model == "decidable-predicate")
-            reference(law[b.domain.value()][0]);
+        if (b.model == "multiplicities" || b.model == "decidable-predicate" || b.model == "decidable-equality") {
+            if (!b.domain)
+                throw Gap{"missing-model-domain", i};
+            reference(law[*b.domain][0]);
+        }
         return b;
     }
     bool uses(size_t i, size_t offset = 0) {

@@ -72,6 +72,19 @@ to the original binder slots, even for nested filters on one carrier.
 Passing a decision outside a supported operation preserves a named
 dependency on the source definition.
 
+An explicit `DecidableEq T` has type `@Fn<T,T,bool>` in the target.
+Its contract relates the result to equality at **every** ordered pair
+of arguments. The Lean bridges `eqBitsValid`, `eqBitsBack` and
+`eqDecisionsBack` establish both directions. The decoder uses the
+decision bound at the source application of `count`, `erase` or
+`ndinsert`. For `ite` with natural arms and for `Decidable.decide`,
+the predicate, operands and decision must match at the same binder
+depth. The bridge `decisionChoice` checks the Boolean guard. An
+application with an unmodeled use of the dictionary still depends
+on its source definition. A statement without an equality dictionary
+acquires no additional binder. Its abstract equality guards may remain
+outside SCHEMA-028.
+
 ## Commutative monoids
 
 Each source instance binds its own explicit dictionary. The ordered

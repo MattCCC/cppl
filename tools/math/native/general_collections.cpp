@@ -20,6 +20,12 @@ void Collections::need(bool condition) {
         throw Unsupported{};
 }
 
+size_t Collections::domainOf(const Bound& slot) {
+    if (!slot.domain)
+        throw Unsupported{};
+    return *slot.domain;
+}
+
 string Collections::Carrier::up() const {
     return level == "0" ? "1" : level + "+1";
 }
@@ -46,8 +52,8 @@ Collections::Carrier Collections::carrier(size_t i, size_t depth) const {
     if (raw == "c:Bool")
         return {"bool", "0"};
     const auto& slot = scope[position(i, depth)];
-    need(slot.role == "type" && slot.domain.has_value());
-    const auto& domain = law.raw(*slot.domain);
+    need(slot.role == "type");
+    const auto& domain = law.raw(domainOf(slot));
     if (domain == "u:1")
         return {slot.name, "0"};
     need(domain.starts_with("u:") && domain.size() > 4 && domain.ends_with("+1"));
@@ -87,8 +93,8 @@ size_t Collections::predicateOf(size_t domain, size_t depth, const Carrier& a) c
     need(app(domain, "c:DecidablePred@[" + a.up() + "]", 2) && carrier(law[domain][1], depth) == a);
     const auto p = position(law[domain][2], depth);
     const auto& predicate = scope[p];
-    need(predicate.role == "function" && predicate.domain);
-    const auto& signature = law[*predicate.domain];
+    need(predicate.role == "function");
+    const auto& signature = law[domainOf(predicate)];
     need(signature.product() && carrier(signature[0], p) == a && law.raw(signature[1]) == "u:0");
     return p;
 }
@@ -112,6 +118,21 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
     if (n.kind != "apply" || n.args.size() != 2)
         return {};
     const auto op = bare(law.raw(n[0]));
+    if (b.role == "instance" && op == "c:DecidableEq") {
+        try {
+            const auto a = carrier(n[1], scope.size());
+            need(law.raw(n[0]) == "c:DecidableEq@[" + a.up() + "]");
+            const auto suffix = to_string(scope.size());
+            const auto x = "left" + suffix;
+            const auto y = "right" + suffix;
+            conditions.push_back("forall (" + a.type + " " + x + ", " + a.type + " " + y + "){(holds(x" + suffix + "(" +
+                                 x + ", " + y + ")) <==> (" + x + " == " + y + "))}");
+            model = "decidable-equality";
+            return "@Fn<" + a.type + "," + a.type + ",bool>";
+        } catch (const Unsupported&) {
+            return {};
+        }
+    }
     const bool additive = op == "c:AddCommMonoid";
     if (!additive && op != "c:CommMonoid" && op != "c:Multiset")
         return {};
@@ -214,23 +235,62 @@ string Collections::projection(const Node& n) const {
 
 // No dictionary is selected by type. Even decidable equality must be
 // the actual matching binder or the pinned instance on a concrete key.
-void Collections::decision(size_t i, const Carrier& a) const {
+string Collections::decision(size_t i, const Carrier& a) const {
     const auto& d = law[i];
     if (d.kind == "ref") {
         const auto p = position(i, scope.size());
         const auto& b = scope[p];
-        need(b.role == "instance" && b.domain && app(*b.domain, "c:DecidableEq@[" + a.up() + "]", 1) &&
-             carrier(law[*b.domain][1], p) == a);
-        return;
+        need(b.role == "instance" && b.model == "decidable-equality" && b.domain &&
+             app(*b.domain, "c:DecidableEq@[" + a.up() + "]", 1) && carrier(law[*b.domain][1], p) == a);
+        return b.name;
     }
     need((a.type == "@N" && d.token == "c:instDecidableEqNat") ||
          (a.type == "@Z" && d.token == "c:Int.instDecidableEq") ||
          (a.type == "bool" && d.token == "c:instDecidableEqBool"));
+    return {};
 }
+
+// The proposition and its evidence are distinct D1 applications. Compare
+// their arguments at the same depth before projecting the Boolean result.
+string Collections::decisionCall(size_t proposition, size_t proof) const {
+    const auto& q = law[proposition];
+    const auto& d = law[proof];
+    const auto depth = scope.size();
+    if (d.token == "a:2" && q.token == "a:3") {
+        const auto a = carrier(q[1], depth);
+        need(app(proposition, "c:Eq@[" + a.up() + "]", 3) && d[1] == q[2] && d[2] == q[3]);
+        const auto eq = decision(d[0], a);
+        need(!eq.empty());
+        return eq + "(" + value(q[2], a) + ", " + value(q[3], a) + ")";
+    }
+    need(d.token == "a:1" && q.token == "a:1" && d[1] == q[1]);
+    const auto p = position(d[0], depth);
+    const auto& dict = scope[p];
+    const auto domain = domainOf(dict);
+    need(dict.role == "instance" && dict.model == "decidable-predicate" && law[domain].token == "a:2");
+    const auto a = carrier(law[domain][1], p);
+    need(predicateOf(domain, p, a) == position(q[0], depth));
+    return dict.name + "(" + value(q[1], a) + ")";
+}
+
+string Collections::naturalArm(size_t i) const {
+    if (law[i].token == "a:4" && bare(law.raw(law[i][0])) == "c:Multiset.count")
+        return observe(i);
+    return natural(i, scope.size());
+}
+
+namespace {
+string testEquality(const string& decision, const string& x, const string& y) {
+    if (decision.empty())
+        return "(" + x + " == " + y + ")";
+    return "holds(" + decision + "(" + x + ", " + y + "))";
+}
+} // namespace
 
 // Eliminate a bag only through its count at a particular key. No operation
 // can inspect map storage, compare maps or use a key without its guard.
-string Collections::bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget) const {
+string Collections::bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget,
+                        const string& equality) const {
     need(depth < 32 && budget > 0);
     --budget;
     const auto& n = law[i];
@@ -245,7 +305,7 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
     }
     need(n.kind == "apply");
     auto read = [&](size_t j) {
-        return bag(n[j], a, key, depth + 1, budget);
+        return bag(n[j], a, key, depth + 1, budget, equality);
     };
     auto same = [&](size_t j) {
         return carrier(n[j], scope.size()) == a;
@@ -261,13 +321,13 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
         return "@N(0)";
     if (app(i, a.many("Singleton.singleton", 2), 4) && same(1) && represented(2) &&
         instance(n[3], a, "Multiset.instSingleton"))
-        return "((" + key + " == " + value(n[4], a) + ") ? @N(1) : @N(0))";
+        return "(" + testEquality(equality, key, value(n[4], a)) + " ? @N(1) : @N(0))";
     if (app(i, a.at("Multiset.cons"), 3) && same(1)) {
         const auto item = value(n[2], a);
-        return "(" + read(3) + " + ((" + key + " == " + item + ") ? @N(1) : @N(0)))";
+        return "(" + read(3) + " + (" + testEquality(equality, key, item) + " ? @N(1) : @N(0)))";
     }
     if (app(i, a.at("Multiset.replicate"), 3) && same(1))
-        return "((" + value(n[3], a) + " == " + key + ") ? " + natural(n[2], scope.size()) + " : @N(0))";
+        return "(" + testEquality(equality, value(n[3], a), key) + " ? " + natural(n[2], scope.size()) + " : @N(0))";
     if (app(i, a.at("Multiset.filter"), 4) && same(1)) {
         const auto d = position(n[3], scope.size());
         const auto& dict = scope[d];
@@ -280,16 +340,16 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
         return "((@N(0) < " + read(3) + ") ? @N(1) : @N(0))";
     }
     if (app(i, a.at("Multiset.erase"), 4) && same(1)) {
-        decision(n[2], a);
+        const auto eq = decision(n[2], a);
         const auto item = value(n[4], a);
-        return "natSub(" + read(3) + ", ((" + key + " == " + item + ") ? @N(1) : @N(0)))";
+        return "natSub(" + read(3) + ", (" + testEquality(eq, key, item) + " ? @N(1) : @N(0)))";
     }
     if (app(i, a.at("Multiset.ndinsert"), 4) && same(1)) {
-        decision(n[2], a);
+        const auto eq = decision(n[2], a);
         const auto item = value(n[3], a);
         const auto count = read(4);
         need(count.size() < 8192);
-        return "(((" + key + " == " + item + ") && (" + count + " == @N(0))) ? @N(1) : " + count + ")";
+        return "((" + testEquality(eq, key, item) + " && (" + count + " == @N(0))) ? @N(1) : " + count + ")";
     }
     const bool retain = app(i, a.at("Multiset.ndinter"), 4);
     if (retain || app(i, a.at("Multiset.ndunion"), 4)) {
@@ -347,8 +407,8 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
 string Collections::unary(size_t i, const Carrier& from, const Carrier& to) const {
     const auto p = position(i, scope.size());
     const auto& fn = scope[p];
-    need(fn.role == "function" && fn.domain);
-    const auto& sig = law[*fn.domain];
+    need(fn.role == "function");
+    const auto& sig = law[domainOf(fn)];
     need(sig.product() && carrier(sig[0], p) == from && law.raw(sig[1]) != "v:0" && carrier(sig[1], p + 1) == to);
     return fn.name;
 }
@@ -363,8 +423,7 @@ string Collections::observe(size_t i) const {
     if (head == "c:Multiset.count" && count == 4) {
         const auto a = carrier(n[1], depth);
         need(raw == a.at("Multiset.count"));
-        decision(n[2], a);
-        return bag(n[4], a, value(n[3], a), 0, budget);
+        return bag(n[4], a, value(n[3], a), 0, budget, decision(n[2], a));
     }
     if (head == "c:Membership.mem" && count == 5) {
         const auto a = carrier(n[1], depth);
@@ -394,7 +453,8 @@ string Collections::observe(size_t i) const {
     const bool equal = (head == "c:Eq" || head == "c:Ne") && count == 3;
     const bool subset = head == "c:HasSubset.Subset" && count == 4;
     const bool disjoint = head == "c:Disjoint" && count == 5;
-    if (!equal && !subset && !disjoint && !((head == "c:LE.le" || head == "c:LT.lt") && count == 4))
+    const bool ordered = (head == "c:LE.le" || head == "c:LT.lt") && count == 4;
+    if (!equal && !subset && !disjoint && !ordered)
         return {};
     const auto& t = law[n[1]];
     if (t.token != "a:1" || bare(law.raw(t[0])) != "c:Multiset")
@@ -434,8 +494,9 @@ string Collections::vectorValue(size_t i, const Carrier& a, const string& length
     if (n.kind == "ref") {
         const auto pos = position(i, scope.size());
         const auto& slot = scope[pos];
-        need(slot.role == "parameter" && slot.domain && app(*slot.domain, a.at("Vector"), 2));
-        const auto& type = law[*slot.domain];
+        const auto domain = domainOf(slot);
+        need(slot.role == "parameter" && app(domain, a.at("Vector"), 2));
+        const auto& type = law[domain];
         need(carrier(type[1], pos) == a && natural(type[2], pos) == length);
         return slot.name;
     }
@@ -443,8 +504,9 @@ string Collections::vectorValue(size_t i, const Carrier& a, const string& length
     const auto from = natural(n[1], scope.size());
     const auto pos = position(n[4], scope.size());
     const auto& witness = scope[pos];
-    need(witness.role == "expects" && witness.domain && app(*witness.domain, "c:Eq@[1]", 3));
-    const auto& eq = law[*witness.domain];
+    const auto domain = domainOf(witness);
+    need(witness.role == "expects" && app(domain, "c:Eq@[1]", 3));
+    const auto& eq = law[domain];
     need(law.raw(eq[1]) == "c:Nat" && natural(eq[2], pos) == from && natural(eq[3], pos) == length);
     return "transport(" + vectorValue(n[5], a, from, depth + 1) + ", " + length + ", " + witness.name + ")";
 }
@@ -493,8 +555,9 @@ string Collections::indexBound(size_t i, size_t proof, size_t length) const {
     const auto index = natural(i, depth);
     const auto p = position(proof, depth);
     const auto& h = scope[p];
-    need(h.role == "expects" && h.domain && app(*h.domain, "c:LT.lt@[0]", 4));
-    const auto& bound = law[*h.domain];
+    const auto domain = domainOf(h);
+    need(h.role == "expects" && app(domain, "c:LT.lt@[0]", 4));
+    const auto& bound = law[domain];
     need(law.raw(bound[1]) == "c:Nat" && law.raw(bound[2]) == "c:instLTNat" && natural(bound[3], p) == index &&
          natural(bound[4], p) == size);
     return index;
@@ -621,6 +684,17 @@ string Collections::expression(size_t i, Set& features, const Render& term, Stri
     const auto& n = law[i];
     const auto op = bare(law.raw(n[0]));
     try {
+        if (app(i, "c:ite@[1]", 5) && law.raw(n[1]) == "c:Nat") {
+            const auto guard = decisionCall(n[2], n[3]);
+            const auto yes = naturalArm(n[4]), no = naturalArm(n[5]);
+            features.insert("decision-choice");
+            return "(holds(" + guard + ") ? " + yes + " : " + no + ")";
+        }
+        if (app(i, "c:Decidable.decide", 2)) {
+            const auto bit = decisionCall(n[1], n[2]);
+            features.insert("decision-bit");
+            return bit;
+        }
         if (op == "c:HMul.hMul" || op == "c:HPow.hPow" || op == "c:HAdd.hAdd" || op == "c:HSMul.hSMul" ||
             op == "c:OfNat.ofNat") {
             auto f = projection(n);
