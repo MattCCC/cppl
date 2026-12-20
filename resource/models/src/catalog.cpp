@@ -298,6 +298,8 @@ constexpr int rank(Standard standard) {
             return 20;
         case Standard::Cxx23:
             return 23;
+        case Standard::Cxx26:
+            return 26;
     }
     return 0;
 }

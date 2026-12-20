@@ -287,7 +287,7 @@ CPPL_TEST(an_objective_cpp_document_is_verified_in_the_language_mode_its_build_c
     std::ifstream stream(root / "client.mm", std::ios::binary);
     const std::string client{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
 
-    for (const char* standard : {"c++17", "c++20", "c++23"}) {
+    for (const char* standard : {"c++17", "c++20", "c++23", "c++26"}) {
         for (const char* unit : {"twice.mm", "twice.cpp"}) {
             const cppl::driver::ProcessResult built =
                 cppl::driver::run(CPPL_TEST_COMPILER, {std::string("-std=") + standard, "-c", (root / unit).string(),

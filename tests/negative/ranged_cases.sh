@@ -16,7 +16,7 @@ mkdir -p "$WORK"
 run=$(cd "$(mktemp -d "$WORK/ranged_cases.XXXXXX")" && pwd)
 name=ranged_cases_claims
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     status=0
     (cd "$FIXTURES" && "$CPPL" "-std=$standard" --cppl-trust-report "$name.cpp" -o "$run/$name") \
         > "$run/$name.log" 2>&1 || status=$?

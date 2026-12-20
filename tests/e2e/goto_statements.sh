@@ -13,7 +13,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/goto.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/goto_$standard"
     report="$run/goto_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/goto.cpp" -o "$binary" --cppl-trust-report > "$report"

@@ -167,7 +167,7 @@ refuse signed_left_shift_value c++20 \
 
 # From C++20 a signed right shift rounds down, which restates its operand four
 # times, so a chain of them grows by four at each shift.
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     refuse "signed_right_shifts_${standard//+/}" "$standard" "'(((((x >> a) >> b) >> c) >> d) >> e)' $shift" <<'CPP'
 verified int f(int x, int a, int b, int c, int d, int e)
     expects (a >= 0 && a < 32 && b >= 0 && b < 32 && c >= 0 && c < 32 && d >= 0 && d < 32 && e >= 0 && e < 32)
@@ -212,7 +212,7 @@ verified void f(Sample& sample, int count)
 }
 CPP
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse "shifted_member_${standard//+/}" "$standard" \
         "error [kernel-rejection]: return path 'f path 1' does not satisfy its contract" < <(shifted_member 1u)
     shifted_member 0u > "$run/shifted_member_twin.cpp"
@@ -239,7 +239,7 @@ verified void f(Field& field, long count)
 }
 CPP
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse "shifted_bit_field_${standard//+/}" "$standard" \
         "error [kernel-rejection]: return path 'f path 1' does not satisfy its contract" \
         < <(shifted_bit_field 1099511627775ull)

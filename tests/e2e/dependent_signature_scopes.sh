@@ -15,7 +15,7 @@ run=$(mktemp -d "$WORK/dependent-signature-scopes.XXXXXX")
 
 expected=$'10 10 16\n7 10'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/dependent_signature_scopes.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Laws proven: +2' 'Function contracts proven: +16' \

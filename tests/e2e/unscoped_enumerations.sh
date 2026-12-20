@@ -19,7 +19,7 @@ run=$(mktemp -d "$WORK/unscoped-enumerations.XXXXXX")
 expected='2 3 2 -2 1 -1
 1 0 0 1 1 44
 1 2 300'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/unscoped_enumerations.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +12$' "$run/report"

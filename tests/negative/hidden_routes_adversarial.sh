@@ -62,7 +62,7 @@ unwinding() {
 }
 
 # The rewritten `!=` needs C++20.
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     # SPEC: EXCEPT-001, CLASS-005
     # Each route Clang runs without a spelled call is seen while a lock is alive.
     refuse hidden_routes_adv_calls "$standard" \

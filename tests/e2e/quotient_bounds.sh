@@ -25,7 +25,7 @@ expect() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/quotient_bounds.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" "--cppl-emit-evidence=$run/evidence" > "$run/report"
     # SPEC: ARITH-006, ARITH-007, DEFINEDBEHAVIOR-001, LOOP-001

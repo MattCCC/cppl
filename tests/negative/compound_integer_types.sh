@@ -27,7 +27,7 @@ refuse() {
 undefined() {
     echo "an operation in verified function '$1' is not shown to have defined behavior: $2"
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse compound_integer_signedness "$standard" "return path 'wrong_signed_division path 1' does not satisfy its contract"
     refuse compound_integer_narrowing "$standard" "$(undefined wrong_narrowing 'unrepresentable conversion')"
     refuse compound_integer_claims "$standard" \

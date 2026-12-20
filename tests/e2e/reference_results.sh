@@ -77,7 +77,7 @@ int main() {
 }
 CPP
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/results-$standard.report"
     (cd "$run" && "$CPPL" "-std=$standard" results.cpp -o "results-$standard" --cppl-trust-report) > "$report" 2>&1 ||
         { cat "$report" >&2; fail "$standard: refused"; }

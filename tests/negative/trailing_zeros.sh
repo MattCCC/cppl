@@ -60,7 +60,7 @@ refuse() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: VERIFIED-008, LOOP-002
     refuse "$standard" trailing_zeros_false_claims \
         "trailing_zeros_false_claims.cpp:49:5: error [kernel-rejection]: loop invariant 'eight_at_most loop at line 49 invariant 1' is not preserved by an iteration" \

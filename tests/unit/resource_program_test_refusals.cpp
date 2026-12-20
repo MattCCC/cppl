@@ -2,7 +2,7 @@
 // MEM-052): every statement, declaration, expression and implicit operation
 // it does not model is refused where it stands, naming it and the rule, and
 // none is stepped over. Each case is the nearest form outside what the
-// lowering admits, and each runs in C++17, C++20 and C++23. A mutation that
+// lowering admits, and each runs in C++17, C++20, C++23 and C++26. A mutation that
 // turns a refusal into a skip leaves one of these unrefused
 // (scripts/test-mutations.sh).
 //

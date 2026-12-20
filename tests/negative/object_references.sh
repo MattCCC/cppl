@@ -82,7 +82,7 @@ unbound="reference 'pair' must bind a local, a parameter, the implicit object or
 or a member or an element of one, of its own type; this reference binding is not modeled"
 owed="error \\[(kernel-rejection|proof-failure)\\]: this value is not shown to satisfy refinement type 'Ordered'"
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: 12.9, 12.10, CLASS-008, CONSTRUCT-078, UNSAFE-003, I.6
     refuse object_references_claims "$standard" \
         "$(unmet stale_object 22 29)" \

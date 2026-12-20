@@ -47,9 +47,13 @@ std::expected<Standard, std::string> standard_of(const std::optional<std::string
     if (value == 202302U) {
         return Standard::Cxx23;
     }
-    return std::unexpected("the library models are stated for C++17, C++20 and C++23, and the unit is compiled "
-                           "with __cplusplus " +
-                           shown(cplusplus) + " (SPEC.md STDOBL-044)");
+    if (value == 202400U) {
+        return Standard::Cxx26;
+    }
+    return std::unexpected(
+        "the library models are stated for C++17, C++20, C++23 and Clang 22 C++26, and the unit is compiled "
+        "with __cplusplus " +
+        shown(cplusplus) + " (SPEC.md STDOBL-044)");
 }
 
 std::string release_bounds(LibraryFamily family) {
@@ -157,6 +161,8 @@ std::string describe(Standard standard) {
             return "c++20";
         case Standard::Cxx23:
             return "c++23";
+        case Standard::Cxx26:
+            return "c++26";
     }
     return "an unknown standard";
 }

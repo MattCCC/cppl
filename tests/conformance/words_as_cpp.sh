@@ -4,8 +4,8 @@
 # its own, is compiled as the ordinary C++ it is.
 #
 # Each fixture in `fixtures/words_as_cpp/` is valid C++ that a recognizer
-# reading the words too eagerly would change or refuse. For each one, in every
-# supported standard, cppl must treat the unit as holding no C++L (it writes no
+# reading the words too eagerly would change or refuse. In each mode with
+# the C++17 syntax these fixtures use, cppl must find no C++L (it writes no
 # runtime projection), print nothing, and build a program that prints and exits
 # exactly as the one Clang builds from the same source. The fixtures make a
 # misreading visible at run time where they can: a word read as a specifier
@@ -16,14 +16,16 @@ CPPL="$1"
 FIXTURES="$2/words_as_cpp"
 WORK="$3"
 CLANG="$4"
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/words-as-cpp.XXXXXX")
 
-compared=0
-for fixture in "$FIXTURES"/*.cpp; do
+compare_fixture() {
+    local fixture="$1" name standard base cppl_status clang_status
     name=$(basename "$fixture" .cpp)
-    for standard in c++17 c++20 c++23; do
+    for standard in "${standards[@]}"; do
         base="$run/$name-$standard"
         if ! "$CPPL" "-std=$standard" "$fixture" -o "$base.cppl" "--cppl-emit-projection=$base.projection" \
             2> "$base.cppl.err"; then
@@ -54,9 +56,17 @@ for fixture in "$FIXTURES"/*.cpp; do
             cat "$base.clang.out" >&2
             exit 1
         fi
-        compared=$((compared + 1))
     done
+}
+
+standards=(c++17 c++20 c++23 c++26)
+compared=0
+cases_begin "$run/cases"
+for fixture in "$FIXTURES"/*.cpp; do
+    case_run compare_fixture "$fixture"
+    compared=$((compared + ${#standards[@]}))
 done
+cases_end
 
 if [ "$compared" -eq 0 ]; then
     echo "no fixture was compared" >&2
@@ -68,7 +78,7 @@ fi
 # imports one uses its entities as the C++ they are, in every standard with
 # modules, and builds the program Clang builds.
 modules="$2/words_as_cpp/modules"
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     base="$run/modules-$standard"
     mkdir -p "$base"
     "$CLANG" "-std=$standard" --precompile "$modules/words.cppm" -o "$base/words.pcm"

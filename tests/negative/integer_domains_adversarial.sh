@@ -102,7 +102,7 @@ law changed(unsigned n, @Seq<Below<static_cast<unsigned>(static_cast<unsigned ch
     expects (size(s) > 0)
     proves (at(s, 0) < n);
 CPP
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -fsyntax-only --cppl-trust-report "$run/narrow_then_widen.cpp" > "$run/narrow.report"
     grep -Eq '^Laws proven: +1$' "$run/narrow.report"
     grep -Eq '^  assumption-free: +1$' "$run/narrow.report"
@@ -290,7 +290,7 @@ law wrong_direction(unsigned n, @Seq<Below<(n << 1)>> s)
 CPP
 
 # C++17 must check the left operand, even for an empty sequence.
-# C++20 and C++23 allow every signed operand for these counts.
+# C++20, C++23 and C++26 allow every signed operand for these counts.
 cat > "$run/signed_shift.cpp" <<'CPP'
 type Below(int limit) = int where (self < limit);
 law left_shift(int n, @Seq<Below<(n << 1)>> s)
@@ -304,7 +304,7 @@ fi
 for law in left_shift right_shift; do
     grep -Fq "law '$law' is not proven" "$run/signed_shift.log" || fail "$law" "$run/signed_shift.log"
 done
-for mode in c++20 c++23; do
+for mode in c++20 c++23 c++26; do
     "$CPPL" "-std=$mode" -fsyntax-only --cppl-trust-report "$run/signed_shift.cpp" > "$run/signed_shift.report"
     grep -Eq '^Laws proven: +2$' "$run/signed_shift.report"
     grep -Eq '^  assumption-free: +2$' "$run/signed_shift.report"

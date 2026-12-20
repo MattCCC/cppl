@@ -45,7 +45,7 @@ refused() {
     fi
 }
 
-for standard in c++20 c++23 gnu++20; do
+for standard in c++20 c++23 c++26 gnu++20; do
     verify "-std=$standard"
     # SPEC: ERASE-003
     for written in 'return x << 2;' 'return x >> 1;' 'return x >> 31;' 'y <<= 2;' 'y >>= 31;'; do

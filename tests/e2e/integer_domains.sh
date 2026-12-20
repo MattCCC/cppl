@@ -114,7 +114,7 @@ cat > "$run/plain.json" <<JSON
 JSON
 "$CPPL" -std=c++20 -trigraphs -vfsoverlay "$run/plain.json" "$run/plain-source.cpp" -o "$run/overlaid"
 "$run/overlaid"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: ARITH-008, CXXTYPE-006, CXXTYPE-012, CXXTYPE-014.
     "$CPPL" "-std=$standard" "$FIXTURES/domain_literal_signs.cpp" -o "$run/signs" \
         --cppl-trust-report "--cppl-emit-projection=$run/signs.cpp" > "$run/signs.report"

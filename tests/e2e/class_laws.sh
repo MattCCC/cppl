@@ -12,7 +12,7 @@ WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/class-laws.XXXXXX")
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/class_laws.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Laws proven: +7$' "$run/report"

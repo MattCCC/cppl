@@ -258,7 +258,7 @@ unsigned wrapper(unsigned x) { return internal(x); }
 }
 int main() { return api::echo(api::wrapper(0u)) == 0u ? 0 : 1; }
 CPP
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     compile entries -std="$standard" -c "$run/entries.cpp" -o "$run/entries.o"
     grep -Fq 'UNVERIFIED native_entry api::echo ' "$run/entries.report" || fail "missing checked C export"
     grep -Fq 'UNVERIFIED native_entry read_device ' "$run/entries.report" || fail "missing native C export"

@@ -8,7 +8,7 @@
 # arrays of arrays filled by position, wholly and partly, with braces given
 # for some elements and left out for others, a bit-field the value fits, a
 # refined aggregate's elements and lists returned and assigned -- each proven
-# with nothing unresolved in C++17, C++20 and C++23.
+# with nothing unresolved in C++17, C++20, C++23 and C++26.
 #
 # Then the program checks every contract against what it computes, and the
 # erased program, compiled by Clang alone, computes the same values.
@@ -27,7 +27,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/brace_elision_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

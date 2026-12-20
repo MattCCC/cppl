@@ -69,7 +69,7 @@ audit pins their statement digests.
 
 The [end-to-end test](../../tests/e2e/foundation_judgments.sh) compiles
 [one example](../../tests/fixtures/foundation_judgments.cpp) in C++17,
-C++20 and C++23. It requires independent replay of all 18 obligations
+C++20, C++23 and C++26. It requires independent replay of all 18 obligations
 without trusted premises and executes both native and erased programs.
 It checks a near-maximum unsigned input and an exceptional exit.
 The [transport](../../tests/fixtures/negative/foundation_transport.cpp) and

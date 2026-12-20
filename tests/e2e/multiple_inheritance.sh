@@ -26,7 +26,7 @@ run=$(mktemp -d "$WORK/multiple_inheritance.XXXXXX")
 
 expected=$'9 4 7 10 6 13\n10 18 11\n9 9 9\n11 4 14'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/multiple_inheritance.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +22' '  partial correctness only: +0' 'Call preconditions proven: +3' \

@@ -5,7 +5,7 @@
 # A command that compiles and links in one step, relying on the interfaces it
 # imports (RFC 0032 CLI-030), on the units of `fixtures/link_binding/`.
 # `client.cpp` is compiled and linked by one command with the objects bounded's
-# and relay's interfaces are bound to. In c++17, c++20 and c++23:
+# and relay's interfaces are bound to. In c++17, c++20, c++23 and c++26:
 #
 #   - the command checks every record it relies on against what it links, as a
 #     link of objects does, links, and the program runs;
@@ -120,7 +120,7 @@ in_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

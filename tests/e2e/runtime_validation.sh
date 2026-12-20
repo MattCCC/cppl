@@ -8,7 +8,7 @@
 # Runtime validation (SPEC.md 28).
 #
 # `fixtures/runtime_validation.cpp` moves unknown runtime values into refined
-# types two ways. This pins, in c++17, c++20 and c++23:
+# types two ways. This pins, in c++17, c++20, c++23 and c++26:
 #
 #   - a crossing proven from the facts of the path an ordinary condition
 #     selects is proven statically: no runtime validation site, nothing a
@@ -328,7 +328,7 @@ cross_units() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
     case_run scoped_checks "$standard"
     case_run coincident_checks "$standard"

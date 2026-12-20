@@ -16,7 +16,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/structured-bindings.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/structured_bindings_$standard"
     report="$run/structured_bindings_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/structured_bindings.cpp" -o "$binary" --cppl-trust-report > "$report"

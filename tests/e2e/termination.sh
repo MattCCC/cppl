@@ -109,7 +109,7 @@ fi
 # SPEC: TERMINATION-007, TEMPLATE-001
 # A function template's measure is owed by each specialization: seven functions
 # and nine recursive calls, none standing for another.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/termination_templates.cpp" -o "$run/templates" --cppl-trust-report \
         > "$run/templates.report"
     "$run/templates"

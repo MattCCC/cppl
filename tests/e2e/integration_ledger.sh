@@ -11,7 +11,7 @@
 # refined members, and `statement.cpp` reads a statement through both units'
 # verification interfaces, keeping amounts in a vector of refined elements
 # summed under an invariant, with signed arithmetic, a case split, a trusted
-# assumption and an unsafe block along the way. In c++20 and c++23:
+# assumption and an unsafe block along the way. In c++20, c++23 and c++26:
 #
 #   - each unit proves what it defines, and its interface records every trusted
 #     law, library model and unsafe block each contract rests on;
@@ -76,7 +76,7 @@ if command -v g++ > /dev/null 2>&1 && gxx_version=$(g++ --version 2>/dev/null) &
     gnu_cxx=g++
 fi
 
-# Each standard is a case of its own, in a copy of its own, so the two are
+# Each standard is a case of its own, in a copy of its own, so they are
 # checked side by side (support/parallel.sh).
 in_standard() {
     local standard="$1" premises
@@ -205,8 +205,23 @@ in_standard() {
         [ "$("./$program")" = "$expected" ] || fail "$program ran differently"
     done
     if [ -n "$gnu_cxx" ]; then
+        # GCC 13 has neither spelling. Probe the option on an empty
+        # translation unit so a failure in the reference code still fails.
+        local gnu_standard="$standard"
+        if [ "$standard" = c++26 ]; then
+            for gnu_standard in c++26 c++2c; do
+                if "$gnu_cxx" "-std=$gnu_standard" -x c++ -fsyntax-only /dev/null 2>/dev/null; then
+                    break
+                fi
+                gnu_standard=""
+            done
+            if [ -z "$gnu_standard" ]; then
+                echo "GCC has no C++26 mode. Clang ran the C++26 reference and mixed links."
+                return 0
+            fi
+        fi
         for unit in text ledger statement; do
-            "$gnu_cxx" "-std=$standard" -c "$unit.reference.cpp" -o "$unit-gnu-$standard.o"
+            "$gnu_cxx" "-std=$gnu_standard" -c "$unit.reference.cpp" -o "$unit-gnu-$standard.o"
         done
         "$gnu_cxx" "text-gnu-$standard.o" "ledger-gnu-$standard.o" "statement-gnu-$standard.o" -o "gnu-$standard"
         [ "$("./gnu-$standard")" = "$expected" ] || fail "the hand-erased units built by GCC ran differently"
@@ -214,7 +229,7 @@ in_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

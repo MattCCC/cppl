@@ -11,7 +11,7 @@
 # value read through a pointer before the block revokes its capability;
 # storage the block reaches by no name; and a member function's block that
 # writes its object -- each proven, for partial correctness only, with nothing
-# unresolved in C++17, C++20 and C++23.
+# unresolved in C++17, C++20, C++23 and C++26.
 #
 # Then the program checks every contract against what it computes, taking
 # every exit on some call, and the erased program, compiled by Clang alone,
@@ -31,7 +31,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/unsafe_exits_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

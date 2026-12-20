@@ -60,7 +60,7 @@ refuse() {
     local name="$1" diagnostic="$2" standard status
     cat > "$run/$name.cpp"
     echo 'int main() { return 0; }' >> "$run/$name.cpp"
-    for standard in c++17 c++20 c++23; do
+    for standard in c++17 c++20 c++23 c++26; do
         status=0
         capped "$CPPL" "-std=$standard" --cppl-trust-report "$run/$name.cpp" -o "$run/$name" \
             > "$run/$name.log" 2>&1 || status=$?

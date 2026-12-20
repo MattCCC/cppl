@@ -11,7 +11,7 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/case-split.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/case_split.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Proof declarations proven: +1$' "$run/report"

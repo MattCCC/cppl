@@ -7,7 +7,7 @@
 # `fixtures/link_binding/`, whose claims rest on bounded's and relay's records,
 # is compiled each time, and each command differs in one thing from the intact
 # one, accepted. Each refused command writes no program, no trust report, and
-# never says its reliance was validated. In c++17, c++20 and c++23:
+# never says its reliance was validated. In c++17, c++20, c++23 and c++26:
 #
 #   - an object rebuilt since its interface was written, another in its place,
 #     and the object not linked;
@@ -129,7 +129,7 @@ in_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

@@ -52,7 +52,7 @@ refuse() {
 }
 
 claims=allowance_verdicts_claims.cpp
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse allowance_verdicts_claims "$standard" 2 \
         "$claims:39:12: error [kernel-rejection]: return path 'compare_below path 2' does not satisfy its contract" \
         "$claims:60:12: error [kernel-rejection]: return path 'compare_least path 3' does not satisfy its contract"

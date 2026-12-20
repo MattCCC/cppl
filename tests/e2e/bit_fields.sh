@@ -14,7 +14,7 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bit-fields.XXXXXX")
 expected='7 -8 -1 2 1 0 5 7 18 0 1 4000000000 7 3'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_fields.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +23$' "$run/report"
@@ -57,7 +57,7 @@ int main() {
     return defaults() == -3 && device.code == 6u ? 0 : 1;
 }
 CPP
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$run/default.cpp" -o "$run/default" \
         --cppl-trust-report "--cppl-emit-projection=$run/initializers.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +2$' "$run/report"

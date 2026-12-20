@@ -18,7 +18,7 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bool-call-conditions.XXXXXX")
 expected='0 1 1 0 1 2 1 0 1 0 1 0 4 9 1 10 10 6
 10'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/bool_call_conditions.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +20$' "$run/report"

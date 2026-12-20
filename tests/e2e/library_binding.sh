@@ -5,7 +5,7 @@
 # Contract evidence bound to the libraries the native toolchain builds (RFC
 # 0032 CLI-030), on an ELF host. cppl builds a static library and shared ones
 # from the units of fixtures/link_binding/, each with its interface, and links
-# a program against each. In c++17, c++20 and c++23:
+# a program against each. In c++17, c++20, c++23 and c++26:
 #
 #   - a library's interface names the library by SHA-256, and every object it
 #     was built from; each record keeps the object that defines it; and what a
@@ -160,7 +160,7 @@ in_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

@@ -46,7 +46,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse bool_integer_claims "$standard" \
         "bool_integer_claims.cpp:18:12: error [proof-failure]: verified function 'swapped' does not satisfy its contract" \
         "bool_integer_claims.cpp:24:12: error [proof-failure]: verified function 'always' does not satisfy its contract" \

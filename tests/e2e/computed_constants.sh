@@ -15,7 +15,7 @@ run=$(mktemp -d "$WORK/computed-constants.XXXXXX")
 expected='3 268435455 -2147483648 1024
 38 8 b 1.75
 8 6 1 3'
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/computed_constants.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Function contracts proven: +11$' "$run/report"

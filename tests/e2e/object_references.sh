@@ -17,7 +17,7 @@ run=$(mktemp -d "$WORK/object_references.XXXXXX")
 
 expected=$'8 9 3\n4 11 2 12\n13 14 30 16\n17 18 19 20\n21 22 23 24\n25 26\n27 27 3 28 30\n31'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/object_references.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +31' '  partial correctness only: +0' 'Call preconditions proven: +1' \

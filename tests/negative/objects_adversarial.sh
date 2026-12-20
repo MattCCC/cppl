@@ -160,7 +160,7 @@ for standard in c++17 c++20; do
         "objects_adv_base_alias.cpp:38:14: error [kernel-rejection]: return path 'into_base path 1' does not satisfy its contract"
 done
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     # SPEC: CONSTRUCT-044, ARITH-006, ARITH-003
     # Narrow operands of a three-way comparison are promoted to `int`, not
     # converted to unsigned.

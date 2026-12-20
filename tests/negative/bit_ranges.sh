@@ -17,7 +17,7 @@ fail() {
     cat "$log" >&2
     exit 1
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     if "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/negative/twins/bit_ranges.cpp" -o "$run/program" \
         > "$log" 2>&1; then
         fail "bit_ranges.cpp was accepted in $standard"

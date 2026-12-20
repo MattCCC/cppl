@@ -47,7 +47,7 @@ refuse() {
 }
 
 claims=exponent_tables_claims.cpp
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse exponent_tables_claims "$standard" \
         "$claims:54:12: error [proof-failure]: verified function 'carried_one_off' does not satisfy its contract" \
         "$claims:54:12: note: counterexample: the goal is false when exponent = 18, step = 18, power = 1000000000000000000" \

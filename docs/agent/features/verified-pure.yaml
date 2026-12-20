@@ -135,7 +135,7 @@ tests:
     - tests/e2e/verified_pure_applications.sh
 
 required_test_categories:
-  - each place a specification may apply a guarded definition, proven in C++17, C++20 and C++23
+  - each place a specification may apply a guarded definition, proven in C++17, C++20, C++23 and C++26
   - an application outside the preconditions refused in each of those places
   - each precondition owed at its own argument, in order
   - a false definition, postcondition and law refused

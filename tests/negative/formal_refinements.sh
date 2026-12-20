@@ -67,7 +67,7 @@ type SmallFour = Four where (self < 3u);'
 # SPEC: REFINE-003, REFINE-020
 # A value enters a formal refinement only where its predicate is proven, and a
 # formal refinement gives only what its predicate states.
-refuse wrong_claims "c++17 c++20 c++23" \
+refuse wrong_claims "c++17 c++20 c++23 c++26" \
     "$(contract five_as_four)" "$(contract fifteen)" "$(contract two_hundred)" "$(contract three)" \
     "$(contract four_of_three)" "$(contract layered)" "$(contract unchecked_gap)" "$(contract from_four_wrong)" \
     "$(contract from_gap_wrong)" "$(contract from_iff_wrong)" "$(contract from_below_wrong)" \
@@ -154,7 +154,7 @@ CPP
 # SPEC: REFINE-003, EDGECASE-039
 # The witness for even_four now succeeds in e2e/formal_refinements.sh.
 # Both solutions of h+h == 2000 violate the required bound h < 1000.
-refuse existential "c++17 c++20 c++23" "$(contract even_outside)" \
+refuse existential "c++17 c++20 c++23 c++26" "$(contract even_outside)" \
     "an existential goal is established only by a witness" <<'CPP'
 verified Even even_outside() {
     return 2000u;

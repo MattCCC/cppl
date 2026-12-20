@@ -30,7 +30,9 @@ short:
 
 - **Tested:** Linux x86_64 (Ubuntu 24.04), with LLVM/Clang 22.1.8 and the
   libstdc++ of GCC 13.3, which that Clang selects, as the C++ standard library,
-  in `c++17`, `c++20` and `c++23`.
+  in `c++17`, `c++20`, `c++23` and Clang 22's `c++26`. See the
+  [source compatibility table](STATUS.md#c-standard-compatibility)
+  for ordinary C++98/03, C++11 and C++14 programs.
 - **Not tested here:** macOS, Windows, other architectures, other LLVM major
   versions, libc++ as the standard library of compiled programs. CI
   configurations exist for macOS and Windows (`docs/CI.md`); no release

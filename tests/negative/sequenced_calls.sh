@@ -27,7 +27,7 @@ require_error() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse "$standard"
     for function in stale discarded overlap compound braced unbounded dispatched; do
         require_error "error [kernel-rejection]: return path '$function path 1' does not satisfy its contract"

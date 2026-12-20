@@ -4,7 +4,7 @@ set -euo pipefail
 source "$(dirname "$0")/../support/integer_policies.sh"
 integer_client wrapping "$@"
 
-for std in c++17 c++20 c++23; do
+for std in c++17 c++20 c++23 c++26; do
     # Instantiating one member of a class template does not instantiate
     # the others. Only the specialization the caller uses is available.
     cat > "$run/single.cpp" <<'CPP'

@@ -14,7 +14,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/nested-effects.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/nested_effects_$standard"
     report="$run/nested_effects_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/nested_effects.cpp" -o "$binary" --cppl-trust-report > "$report"

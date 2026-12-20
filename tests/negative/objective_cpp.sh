@@ -59,7 +59,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: FFI-013. Even a function covered as C++ cannot certify a
     # translation unit compiled in Objective-C++ mode under either profile.
     for profile in memory-safe memory-safe-strict; do
@@ -118,7 +118,7 @@ done
 # `-std=c++17` with either), so those are compiled in each language's own
 # default standard.
 other="$2/objective_cpp/language_neutral.cpp"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     for selection in c++ objective-c++; do
         "$CPPL" "-std=$standard" -c -x "$selection" "$other" -o "$run/neutral.o" --cppl-trust-report \
             > "$run/neutral-$selection-$standard.report"

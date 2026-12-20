@@ -49,8 +49,8 @@ The server speaks protocol revisions 2025-11-25 and 2025-06-18.
 | `cppl_capabilities` | | the start of `STATUS.md` |
 | `cppl_search_docs` | `query`, `document` | the lines of the documents that contain a text |
 
-`path` is relative to the workspace, and `standard` is `c++17`, `c++20` (the default)
-or `c++23`. A tool that fails, and a compile that refuses the source, answers with
+`path` is relative to the workspace, and `standard` is `c++17`, `c++20` (the default),
+`c++23` or `c++26`. A tool that fails, and a compile that refuses the source, answers with
 `isError` set and the diagnostics.
 
 A source is compiled alone, with no other option. A project that needs include

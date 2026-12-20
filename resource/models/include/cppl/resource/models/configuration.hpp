@@ -22,6 +22,7 @@ enum class Standard : std::uint8_t {
     Cxx17,
     Cxx20,
     Cxx23,
+    Cxx26,
 };
 
 // The standard libraries the models are bound to.
@@ -63,7 +64,7 @@ struct LibraryMacros {
 };
 
 // The configuration `macros` show. Refused, naming what it is not bound to:
-// a standard other than C++17, C++20 or C++23; no standard library, or one
+// a standard other than C++17, C++20, C++23 or Clang 22 C++26; no standard library, or one
 // other than libstdc++ or libc++; a release outside the bounds above;
 // libstdc++'s debug mode, whose containers are other class templates with
 // other iterators; libstdc++ without its C++11 string ABI, whose strings share

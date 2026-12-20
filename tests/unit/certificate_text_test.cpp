@@ -491,8 +491,8 @@ CPPL_TEST(EvidenceThatIsAnothersRefusedOrAssumedDischargesNothing) {
 
 // SPEC: MEM-019
 CPPL_TEST(AnAssertedModelIsTheReviewedCatalogsUnderTheBindingsConfiguration) {
-    constexpr auto standards =
-        std::to_array<models::Standard>({models::Standard::Cxx17, models::Standard::Cxx20, models::Standard::Cxx23});
+    constexpr auto standards = std::to_array<models::Standard>(
+        {models::Standard::Cxx17, models::Standard::Cxx20, models::Standard::Cxx23, models::Standard::Cxx26});
     for (const models::Standard standard : standards) {
         const models::SpecializationKey key = vector_size(standard);
         const auto model = models::summary(key);

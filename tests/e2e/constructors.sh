@@ -21,7 +21,7 @@ run=$(mktemp -d "$WORK/constructors.XXXXXX")
 
 expected=$'40 63\n7 4\n11 42\n12\n7 19\n10'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/constructor_measure.cpp" -o "$run/measure" \
         --cppl-trust-report "--cppl-emit-projection=$run/measure.ii" > "$run/measure.report"
     grep -Eq '^Function contracts proven: +5$' "$run/measure.report"

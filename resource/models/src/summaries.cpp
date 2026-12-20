@@ -163,7 +163,7 @@ std::optional<Configuration> configuration_spelled(std::string_view text) {
     const std::string_view family = text.substr(slash + 1, dash - slash - 1);
     const std::optional<std::uint32_t> release = number(text.substr(dash + 1));
     bool known = false;
-    for (const Standard candidate : {Standard::Cxx17, Standard::Cxx20, Standard::Cxx23}) {
+    for (const Standard candidate : {Standard::Cxx17, Standard::Cxx20, Standard::Cxx23, Standard::Cxx26}) {
         if (standard == describe(candidate)) {
             configuration.standard = candidate;
             known = true;

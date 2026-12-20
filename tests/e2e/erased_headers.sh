@@ -48,7 +48,7 @@ fail() {
     exit 1
 }
 
-standards=(c++17 c++20 c++23)
+standards=(c++17 c++20 c++23 c++26)
 
 # The C standard each C++ standard is paired with for the native C compiles.
 c_standard() {

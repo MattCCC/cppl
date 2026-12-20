@@ -8,7 +8,7 @@
 # first to the last, each read where it owes its bound, the loop variable
 # initialized from it or bound to it, the invariant at each head before the
 # loop variable, and the positions left as a measure the kernel checks, so
-# every such loop is total without a written `decreases`. In c++20 and c++23:
+# every such loop is total without a written `decreases`. In c++20, c++23 and c++26:
 #
 #   - fixtures/equivalence/range_for.cpp verifies -- by value, by reference and
 #     by const reference, over vectors, a string, a span, an array local, a
@@ -46,7 +46,7 @@ sum_to_zero(v) == 13
 pairs(v) == 323
 largest_capped(values) == 7'
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     base="$run/fixture-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/equivalence/range_for.cpp" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report"

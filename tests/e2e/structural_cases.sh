@@ -27,7 +27,7 @@ grep -Eq '^Unresolved obligations: +0$' "$run/literal_report"
 if grep -q '0x1LL' "$run/label-runtime.cpp"; then exit 1; fi
 "$run/literal"
 # 38. Every provider except std::expected is available in all three standards.
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # SPEC: CASE-008, CASE-009. The proof arms observe one version of the subject.
     "$CPPL" "-std=$standard" "$FIXTURES/structural_cases.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
@@ -52,24 +52,27 @@ for standard in c++17 c++20 c++23; do
     test "$("$run/erased")" = "$("$run/program")"
 done
 # SPEC: CASE-001
-# 5/38. std::expected is feature-gated on the C++23 library.
-if "$CPPL" -std=c++23 -fsyntax-only "$FIXTURES/expected_cases.cpp" > /dev/null 2>&1; then
-    "$CPPL" -std=c++23 "$FIXTURES/expected_cases.cpp" -o "$run/expected" \
-        --cppl-trust-report "--cppl-emit-projection=$run/expected_runtime.cpp" > "$run/expected_report"
-    grep -Eq '^Proof declarations proven: +11$' "$run/expected_report"
-    grep -Eq '^Trusted external axioms: +0$' "$run/expected_report"
-    test "$("$run/expected")" = '5'
-    if grep -q 'alternative<0>\|=> *{\|proves (\|refl;' "$run/expected_runtime.cpp"; then
-        echo 'a case arm or proof survived into the std::expected runtime program:' >&2
-        grep -n 'alternative<0>\|=> *{\|proves (\|refl;' "$run/expected_runtime.cpp" >&2
-        exit 1
+# Check availability independently so a verifier failure cannot skip the case.
+for standard in c++23 c++26; do
+    if printf '#include <expected>\nstd::expected<unsigned, bool> value;\n' |
+        "$CLANG" "-std=$standard" -x c++ -fsyntax-only - > /dev/null 2>&1; then
+        "$CPPL" "-std=$standard" "$FIXTURES/expected_cases.cpp" -o "$run/expected" \
+            --cppl-trust-report "--cppl-emit-projection=$run/expected_runtime.cpp" > "$run/expected_report"
+        grep -Eq '^Proof declarations proven: +11$' "$run/expected_report"
+        grep -Eq '^Trusted external axioms: +0$' "$run/expected_report"
+        test "$("$run/expected")" = '5'
+        if grep -q 'alternative<0>\|=> *{\|proves (\|refl;' "$run/expected_runtime.cpp"; then
+            echo 'a case arm or proof survived into the std::expected runtime program:' >&2
+            grep -n 'alternative<0>\|=> *{\|proves (\|refl;' "$run/expected_runtime.cpp" >&2
+            exit 1
+        fi
+        "$CLANG" "-std=$standard" -x c++-cpp-output "$run/expected_runtime.cpp" -o "$run/expected_erased"
+        test "$("$run/expected_erased")" = "$("$run/expected")"
+        echo 'std::expected decomposes and erases'
+    else
+        echo 'std::expected unavailable in this standard library; provider correctly not exercised'
     fi
-    "$CLANG" -std=c++23 -x c++-cpp-output "$run/expected_runtime.cpp" -o "$run/expected_erased"
-    test "$("$run/expected_erased")" = "$("$run/expected")"
-    echo 'std::expected decomposes and erases'
-else
-    echo 'std::expected unavailable in this standard library; provider correctly not exercised'
-fi
+done
 # 13. Adding an alternative must invalidate a proof that was exhaustive before.
 sed 's/using Aliased = std::variant<int, bool>;/using Aliased = std::variant<int, bool, unsigned>;/' \
     "$FIXTURES/structural_cases.cpp" > "$run/added.cpp"

@@ -6,7 +6,7 @@
 # CLI-030), on objects. The units are `fixtures/link_binding/`, which
 # tests/e2e/link_binding.sh shows linking. Each refusal below is paired with
 # the intact link it differs from in one thing, accepted, and each refused link
-# writes no program. In c++17, c++20 and c++23:
+# writes no program. In c++17, c++20, c++23 and c++26:
 #
 #   - an object rebuilt since its interface was written, another object in its
 #     place, the object replaced on disk after binding, and the object not
@@ -183,7 +183,7 @@ in_standard() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end

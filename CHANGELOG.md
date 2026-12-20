@@ -25,6 +25,15 @@ The [Linux integration tests](docs/evidence/cpp.md#jni-node-api-and-webassembly)
 exercise JNI, Node-API v8 and freestanding WebAssembly. Trust reports list
 native entry points separately from the contracts checked on their bodies.
 
+The [C++ source profile](docs/STATUS.md#c-standard-compatibility) now covers
+C++98/03, C++11, C++14 and Clang 22's C++26 mode alongside C++17/20/23.
+Simple proofs no longer generate unused case templates. Formal names
+such as `nullptr` follow the selected language mode. The Linux profile
+tests native linking, object equivalence, proof erasure and interface
+isolation across the matrix. C++26 also joins the verification matrix,
+`cppl-dev doctor --matrix` and MCP. Memory profile reports and certificate
+replay distinguish C++26 models from C++23 models under [RFC 0044](docs/rfcs/0044-cxx26-model-configuration.md).
+
 Native C builds accept a C standard on `.c` and `.i` inputs. Shared
 header erasure accepts separate C and C++ standards. A native C input
 alone can no longer produce C++ verification metadata through a `.cpp`
@@ -33,7 +42,7 @@ filename or silently ignore a contract import during compilation. The
 clients against static and shared libraries on Linux x86-64.
 
 The [supported Objective-C++ profile](docs/evidence/cpp.md#interoperability)
-uses Clang 22 and GNU libobjc on Linux x86-64 in C++17, C++20 and C++23.
+uses Clang 22 and GNU libobjc on Linux x86-64 in C++17, C++20, C++23 and C++26.
 Text and JSON reports identify the units and restrict checking to verified
 functions, laws and proof declarations. Native Objective-C and ARC remain
 unchecked. Apple targets use Clang's deployment triple for analysis and

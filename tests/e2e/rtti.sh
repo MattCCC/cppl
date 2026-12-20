@@ -164,7 +164,7 @@ verified bool inaccessible(Hidden item)
 }
 CPP
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$4" "-std=$standard" -c caller.cpp -o caller.o
     "$1" "-std=$standard" -frtti --cppl-trust-report --cppl-emit-projection=runtime.cpp \
         checked.cpp caller.o -o program > report

@@ -27,7 +27,10 @@ exits 0 "$DEV" doctor --cppl="$CPPL"
 [ "$(grep -c '"standard": ' out)" = 2 ] || fail "doctor did not make its two probes"
 [ "$(grep -c '"available": true' out)" = 3 ] || fail "doctor did not find the tools beside the compiler"
 exits 0 "$DEV" doctor --matrix --cppl="$CPPL"
-[ "$(grep -c '"ok": true' out)" = 7 ] || fail "doctor did not probe every language mode"
+[ "$(grep -c '"ok": true' out)" = 9 ] || fail "doctor did not probe every language mode"
+for standard in c++17 c++20 c++23 c++26; do
+    [ "$(grep -Fc "\"standard\": \"$standard\"" out)" = 2 ] || fail "missing probes for $standard"
+done
 
 # A compiler that says the same of every program.
 impostor() {

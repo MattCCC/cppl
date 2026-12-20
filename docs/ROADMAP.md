@@ -172,9 +172,9 @@ revision. The checks below apply to the release commit.
 
 **Compatibility, ABI and interoperability**
 
-- [ ] Ordinary C++ keeps its meaning in C++17, C++20 and C++23
-  (`conformance_contextual_identifiers`, the standard modes of the suite;
-  `COMPATIBILITY.md`).
+- [ ] Ordinary C++ keeps its meaning from C++98/03 through Clang 22 C++26
+  (`conformance_standard_modes`, `conformance_contextual_identifiers` and
+  the source profile in `COMPATIBILITY.md`).
 - [ ] A program 1.1.0 verified is verified by 1.2.0, or its refusal is recorded in
   `CHANGELOG.md` with its reason. Interfaces, evidence and caches of another semantics
   are refused, never reinterpreted (`e2e_cross_tu`, `negative_cross_tu`,

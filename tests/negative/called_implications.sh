@@ -56,7 +56,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run refuse called_implications_claims "$standard" \
         "called_implications_claims.cpp:44:20: error [kernel-rejection]: return path 'track_moved path 4' does not satisfy its contract" \
         "called_implications_claims.cpp:75:12: error [kernel-rejection]: return path 'admits_short path 6' does not satisfy its contract" \

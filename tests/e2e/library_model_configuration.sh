@@ -15,7 +15,7 @@
 #     as it would otherwise be;
 #   - each unit of a command is read on its own;
 #   - outside the profile nothing is reported.
-# Each in C++17, C++20 and C++23.
+# Each in C++17, C++20, C++23 and C++26.
 set -euo pipefail
 
 CPPL="$1"
@@ -82,7 +82,7 @@ printf '%s\n' '#include <cstddef>' 'using Size = std::size_t;' > "$run/sizes.cpp
 printf '%s\n' '// A unit that includes no header.' 'struct Plain {' '    int value;' '};' > "$run/plain.cpp"
 printf '%s\n' '#define _GLIBCXX_USE_CXX11_ABI 0' '#include <cstddef>' 'using Size = std::size_t;' > "$run/old_abi.cpp"
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     out="$run/$standard"
     mkdir -p "$out"
     fixture="$run/models.cpp"

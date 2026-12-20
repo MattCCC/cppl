@@ -2,8 +2,8 @@
 // (SPEC.md 32.10): what the bridge lowers a body to, operation by operation,
 // with every scope's objects ended and released on every exit, the versions
 // of contents joined where routes meet, `&&`, `||` and `!` as routes, and
-// nothing lowered at all outside the profile. Each case runs in C++17, C++20
-// and C++23. The refusals are in resource_program_test_refusals.cpp.
+// nothing lowered at all outside the profile. Each case runs in C++17, C++20,
+// C++23 and C++26. The refusals are in resource_program_test_refusals.cpp.
 //
 // A program is a description, not evidence: nothing here checks one, and no
 // test here may be read as a memory-safety claim (RFC 0031 MSP-055).

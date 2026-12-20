@@ -16,7 +16,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/indexed-calls.XXXXXX")
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     binary="$run/indexed_calls_$standard"
     report="$run/indexed_calls_$standard.report"
     "$CPPL" "-std=$standard" "$FIXTURES/indexed_calls.cpp" -o "$binary" --cppl-trust-report > "$report"

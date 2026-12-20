@@ -22,7 +22,7 @@ cppl-dev doctor --matrix --cppl=/opt/cppl/bin/cppl
 
 `doctor` gives the compiler a function that keeps its contract and one that breaks
 it, and exits 1 unless the first is proven and the second refused. `--matrix` does
-so in C++17, C++20 and C++23 instead of C++20 alone. It also says whether
+so in C++17, C++20, C++23 and C++26. The default is C++20. It also says whether
 `cppl-format`, `cppl-lsp` and `cppl-recheck` answer, beside the compiler when that
 was named by a path; a missing one is reported and is no failure.
 

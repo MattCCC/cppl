@@ -265,16 +265,25 @@ proof-compatible
 
 # 6. Supported C++ source modes
 
-The production C++L language baseline supports the following ordinary C++ source
-modes:
+The [ordinary source profile](STATUS.md#c-standard-compatibility) on Linux
+x86-64 with Clang 22 accepts the following C++ source modes:
 
 ```text
+C++98 / C++03
+C++11
+C++14
 C++17
 C++20
 C++23
+C++26 as implemented by Clang 22
 ```
 
-These are independently selected underlying C++ modes.
+Select the underlying language with Clang's `-std=` option. Clang identifies
+C++98 and C++03 as one effective mode (`199711L`) and accepts both `c++26`
+and `c++2c` for its C++26 mode (`202400L`). Interfaces record `c++98` and
+`c++2c` respectively. GNU modes have distinct identities. This profile
+covers ordinary C++ syntax and native ABI interoperability. Section 115
+lists the separate requirements for C++L verification features.
 
 The C++L proof language and verification semantics are intended to remain stable
 across them except where a C++L construct necessarily refers to a C++ feature
@@ -300,8 +309,10 @@ the selected C++ source mode.
 NOT be reused under another mode unless semantic compatibility is established by
 the artifact rules.
 
-**[COMPAT-STD-004]** C++26 and later are not part of the core compatibility set
-until explicitly added to this document and the required conformance profiles.
+**[COMPAT-STD-004]** C++26 is included in the verification matrix for the
+Clang 22 profile above. Any newer mode requires explicit inclusion in
+this document and the required conformance profiles. A mode name makes
+no claim about features absent from the selected Clang or standard library.
 
 ---
 
@@ -752,7 +763,7 @@ states, never one it establishes (Annex L.5).
 
 # 19. Modules
 
-For C++20/C++23 profiles where modules are supported by the selected Clang
+For C++20/C++23/C++26 profiles where modules are supported by the selected Clang
 profile, C++ module ownership, visibility, import and instantiation remain C++
 semantics.
 
@@ -1461,7 +1472,7 @@ Examples:
 ```text
 std::variant        C++17+
 std::optional       C++17+
-std::expected       according to selected C++23/library support
+std::expected       according to selected C++23 or C++26 library support
 std::array          according to standard mode/library
 ```
 
@@ -1550,7 +1561,7 @@ Without a language or standard selection, the default `clang++` driver
 can treat `.c` as C++. In a mixed command, use `-x c client.c -x none`
 before the C++ inputs. For different standards compile the units separately.
 The [Linux x86-64 ABI checks](evidence/cpp.md#interoperability) cover
-Clang C90, C99, C11, C17 and C23 with C++17, C++20 and C++23.
+Clang C90, C99, C11, C17 and C23 with C++17, C++20, C++23 and C++26.
 
 **[COMPAT-C-001]** C ABI compatibility MUST remain independent of proof metadata.
 
@@ -1575,7 +1586,7 @@ independently. Omitting either leaves that pair at Clang's default.
 # 57. Objective-C++
 
 The supported Objective-C++ profile covers Linux x86-64 with Clang 22,
-GNU libobjc and C++17, C++20 or C++23. It includes ordinary source and
+GNU libobjc and C++17, C++20, C++23 or C++26. It includes ordinary source and
 runtime interoperability, checked C++ regions, and static and shared ELF
 libraries. See the [runtime evidence](evidence/cpp.md#interoperability).
 Apple SDK and runtime validation remains open under RFC 0032.
@@ -1635,8 +1646,8 @@ Runtime checks may establish path facts that justify later refinement crossings.
 N-API lifetime/threading/environment constraints require explicit modeling when
 they matter to a proof.
 
-The Linux x86-64 native profiles for JNI and Node-API use C++17, C++20
-or C++23, the installed runtime's headers, C linkage, position-independent
+The Linux x86-64 native profiles for JNI and Node-API use C++17, C++20,
+C++23 or C++26, the installed runtime's headers, C linkage, position-independent
 shared objects and exception-free callbacks. The Java profile uses a
 JDK with JNI and the Node profile uses Node-API version 8. Both support
 ordinary runtime calls to and from C++ glue. The checked subset covers
@@ -1681,7 +1692,7 @@ taken from the WebAssembly target profile rather than from the host compiler
 machine.
 
 The freestanding module profile uses Clang 22 targeting
-`wasm32-unknown-unknown`, C++17/20/23, `-ffreestanding -nostdlib`,
+`wasm32-unknown-unknown`, C++17/20/23/26, `-ffreestanding -nostdlib`,
 `-fno-exceptions -fno-rtti` and `wasm-ld` with no entry point. The data
 model is little-endian ILP32 with 32-bit pointers and size type. The
 embedder instantiates a single-threaded module with linear memory and
@@ -2203,7 +2214,7 @@ In this implementation (RFC 0019) the widths, the signedness of `char` and every
 promotion and conversion are the ones Clang resolved for the selected target;
 none is assumed. What verification requires does not depend on the language
 mode: a conversion to a signed type that may not fit owes that it fits in C++17,
-where the result is implementation-defined, and in C++20 and C++23 alike, where
+where the result is implementation-defined, and in C++20, C++23 and C++26 alike, where
 it is reduced. A program that relies on that reduction verifies in no mode. A
 verified program never overflows a signed operation, so `-fwrapv` and `-ftrapv`
 change nothing it does.
@@ -2680,9 +2691,10 @@ erase.
 
 # 115. Standard-mode conformance matrix
 
-The production source-mode matrix is:
+The verification matrix includes the C++26 mode provided by Clang 22.
+The installed library determines which standard declarations are available.
 
-| C++L feature category                   | C++17                                         | C++20                        | C++23                                              |
+| C++L feature category                   | C++17                                         | C++20                        | C++23 / C++26                                      |
 | --------------------------------------- | --------------------------------------------- | ---------------------------- | -------------------------------------------------- |
 | Core C++L propositions/Laws/proofs      | required                                      | required                     | required                                           |
 | Contracts/refinements                   | required                                      | required                     | required                                           |
@@ -2694,8 +2706,14 @@ The production source-mode matrix is:
 | `std::expected` model                   | not part of standard profile                  | not part of standard profile | required where library provides conforming support |
 | ABI erasure guarantees                  | required                                      | required                     | required                                           |
 
-“Not applicable” does not mean the source spelling is emulated in an earlier
-standard.
+Earlier modes use only syntax their compiler supports. Section 6 also
+covers ordinary C++98/03, C++11 and C++14 programs.
+For these modes the integration tests exercise scalar contracts, simple
+proofs and verification interfaces. Proofs needing later syntax in their
+analysis probes, such as a deduced `decltype(auto)` result, can be refused
+in older modes. Memory-safety library models remain restricted to their
+specified configurations (STDOBL-044). The Clang 22 C++26 mode has its
+own `c++26` model binding under [RFC 0044](rfcs/0044-cxx26-model-configuration.md).
 
 ---
 
@@ -2705,13 +2723,13 @@ Before C++L 1.0 may claim full production portability, the intended Tier-1
 compatibility matrix is:
 
 ```text
-macOS arm64     C++17 / C++20 / C++23
-macOS x86_64    C++17 / C++20 / C++23
+macOS arm64     C++17 / C++20 / C++23 / C++26
+macOS x86_64    C++17 / C++20 / C++23 / C++26
 
-Linux x86_64    C++17 / C++20 / C++23
-Linux AArch64   C++17 / C++20 / C++23
+Linux x86_64    C++17 / C++20 / C++23 / C++26
+Linux AArch64   C++17 / C++20 / C++23 / C++26
 
-Windows x86_64  C++17 / C++20 / C++23
+Windows x86_64  C++17 / C++20 / C++23 / C++26
 ```
 
 `STATUS.md` records which rows are currently implemented and passing.
@@ -3365,7 +3383,7 @@ profile:
     stdlib_model_version: string
 
   cpp:
-    standard: c++17 | c++20 | c++23
+    standard: c++17 | c++20 | c++23 | c++26
     semantic_authority: clang
     compiler_family: llvm-clang
     compiler_major: 22
@@ -3449,7 +3467,7 @@ Examples:
 
 | Flag/category                       | Typical class | Compatibility action                     |
 | ----------------------------------- | ------------- | ---------------------------------------- |
-| `-std=c++17/20/23`                  | A             | profile key                              |
+| `-std=c++17/20/23/26`               | A             | profile key                              |
 | target triple                       | A+B           | profile key                              |
 | `-fwrapv`                           | A             | model or reject for affected proofs      |
 | `-ffast-math`                       | A             | model/classify explicitly                |
@@ -3507,6 +3525,7 @@ contextual-word regressions
 C++17 matrix
 C++20 matrix
 C++23 matrix
+C++26 matrix (Clang 22)
 target data-model tests
 ABI tests
 stdlib compatibility/model tests

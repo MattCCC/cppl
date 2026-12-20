@@ -40,19 +40,19 @@ values() {
 }
 
 # SPEC: STDOBL-043, STDMODEL-010
-values least_and_greatest std::max '4 -3 0 100 9 2 0 4' c++17 c++20 c++23
-values midpoints std::midpoint '4 2147483646 7 3' c++20 c++23
+values least_and_greatest std::max '4 -3 0 100 9 2 0 4' c++17 c++20 c++23 c++26
+values midpoints std::midpoint '4 2147483646 7 3' c++20 c++23 c++26
 
 # SPEC: STDMODEL-003, STDMODEL-004, STDMODEL-005
-values optional_values std::optional $'4 3 1 1 0 6 8 5\n2 2.5 4 1 0 0' c++17 c++20 c++23
-values payload_writes std::optional $'5 7 2 8 9 12\n6 11 10' c++17 c++20 c++23
-values expected_values std::expected '4 0 1 1 0 6' c++23
-values expected_members std::expected '9 7 7 4' c++23
-values sum_member_calls std::optional '0' c++17 c++20 c++23
-values sum_members std::optional $'4 7 7 8 6\n9 12 7 3\n11 10 17' c++17 c++20 c++23
+values optional_values std::optional $'4 3 1 1 0 6 8 5\n2 2.5 4 1 0 0' c++17 c++20 c++23 c++26
+values payload_writes std::optional $'5 7 2 8 9 12\n6 11 10' c++17 c++20 c++23 c++26
+values expected_values std::expected '4 0 1 1 0 6' c++23 c++26
+values expected_members std::expected '9 7 7 4' c++23 c++26
+values sum_member_calls std::optional '0' c++17 c++20 c++23 c++26
+values sum_members std::optional $'4 7 7 8 6\n9 12 7 3\n11 10 17' c++17 c++20 c++23 c++26
 
 # SPEC: STDMODEL-001, CONSTRUCT-112
-values product_values std::pair $'7 3 9 6 0 1\n2 4 6 8 5\n9 2 6' c++17 c++20 c++23
-values product_equality std::array $'1 0 1 1\n9 6 1 0' c++17 c++20 c++23
+values product_values std::pair $'7 3 9 6 0 1\n2 4 6 8 5\n9 2 6' c++17 c++20 c++23 c++26
+values product_equality std::array $'1 0 1 1\n9 6 1 0' c++17 c++20 c++23 c++26
 
 echo 'library values verified against their models, with the runtime programs unchanged'

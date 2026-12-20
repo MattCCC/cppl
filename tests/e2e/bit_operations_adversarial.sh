@@ -26,7 +26,7 @@ expect() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_operations_adversarial.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-005, ARITH-009, ARITH-010, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005

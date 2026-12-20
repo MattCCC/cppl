@@ -52,6 +52,9 @@ cmp broken.cpp bundle/repro.cpp || fail "the bundle changed the source"
 grep -q "claim: *function contract 'bounded'" bundle/diagnostics.json || fail "the bundle lacks the verdict"
 [ "$(find bundle -maxdepth 0 -perm 700)" = bundle ] || fail "others can enter the bundle"
 exits 2 "$DEV" reproduce broken.cpp bundle --cppl="$CPPL"
+exits 0 "$DEV" reproduce broken.cpp draft --cppl="$CPPL" --std=c++26
+grep -q -- "-std=c++26" draft/README.md || fail "the instructions lost C++26"
+exits 2 "$DEV" reproduce broken.cpp unknown --cppl="$CPPL" --std=c++29
 
 exits 0 "$DEV" minimize broken.cpp reduced bounded --cppl="$CPPL" --std=c++23
 [ "$(wc -l < reduced/repro.cpp)" -lt "$(wc -l < broken.cpp)" ] || fail "nothing was removed"

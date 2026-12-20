@@ -22320,7 +22320,8 @@ J.17. The table the rules below refer to is `resource/models` (`TRUST.md` lists 
 does to memory: what it requires, which lifetimes it begins or ends, what storage it acquires,
 keeps, replaces or passes on, which iterators, pointers and references into that storage stay
 valid, and what holds where it exits by an exception. It is bound to a **configuration**: the
-C++ standard the unit is compiled in, one of C++17, C++20 and C++23, and the standard library
+C++ standard the unit is compiled in, one of C++17, C++20, C++23 and the Clang 22 C++26
+mode (`__cplusplus == 202400L`, binding name `c++26`), and the standard library
 its headers resolve to, libstdc++ or libc++, with that library's major release. The
 configuration MUST be read from the compile Clang performs (its `__cplusplus` and the macros
 the unit's standard-library headers define), never assumed. A unit whose standard is another,

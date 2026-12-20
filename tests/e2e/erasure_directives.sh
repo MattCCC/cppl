@@ -114,7 +114,7 @@ compared() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run compared "$standard"
 done
 cases_end

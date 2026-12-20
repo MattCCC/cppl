@@ -345,6 +345,12 @@ header-erasure-erased-reading-checked	compiler/driver/src/header_erasure.cpp	if 
 header-erasure-native-acceptance	compiler/driver/src/header_erasure.cpp	if (accepted.exit_code != 0) {	if (false && accepted.exit_code != 0) {	^negative_erased_headers$
 header-erasure-header-itself	compiler/driver/src/header_erasure.cpp	if (std::filesystem::equivalent(header, options.emit_erased_header, same_error) && !same_error) {	if (false && std::filesystem::equivalent(header, options.emit_erased_header, same_error) && !same_error) {	^negative_erased_headers$
 header-erasure-reading-dialect	compiler/erasure/src/header.cpp	frontend::lex(given.preprocessed, path, given.dialect)	frontend::lex(given.preprocessed, path)	^unit_header_erasure_test$
+cpp98-formal-names	compiler/frontend/src/words.cpp	(cplusplus != 199711 && std::ranges::contains(kSince11, word)) ||	std::ranges::contains(kSince11, word) ||	^unit_words_test$
+cpp98-unused-probes	compiler/frontend/src/projection_declarations.cpp	emit_steps(emit_steps, proof.statements, proof_parameters);	ensure_case_helpers(); emit_steps(emit_steps, proof.statements, proof_parameters);	^unit_projection_test$
+cpp26-mode-identity	compiler/driver/src/target.cpp	{202400, "2c"},	{202400, "23"},	^conformance_standard_modes$
+cpp26-model-binding	resource/models/src/configuration.cpp	return Standard::Cxx26;	return Standard::Cxx23;	^unit_resource_models_test$
+cpp26-model-range	resource/models/src/configuration.cpp	if (value == 202400U) {	if (value >= 202400U) {	^unit_resource_models_test$
+cpp26-model-replay	resource/models/src/summaries.cpp	Standard::Cxx23, Standard::Cxx26}) {	Standard::Cxx23}) {	^unit_resource_summaries_test$
 c-header-standard	compiler/driver/src/header_erasure.cpp	return is_c_standard(argument.substr(argument.find('=') + 1)) == mode.cxx;	return !mode.cxx;	^negative_c_interop$
 c-native-driver	compiler/driver/src/driver.cpp	arguments.insert(arguments.begin(), "--driver-mode=gcc");	(void)arguments;	^e2e_c_interop$
 c-only-interface	compiler/driver/src/driver.cpp	if (native_only && uses_verification) {	if (false && native_only && uses_verification) {	^negative_c_interop$

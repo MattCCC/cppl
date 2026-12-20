@@ -26,6 +26,7 @@ normative_sources:
     - "§28.4 The library models of the memory safety profile"
   rfc:
     - "docs/rfcs/0031-memory-safety-profile.md"
+    - "docs/rfcs/0044-cxx26-model-configuration.md"
 
 rule_families:
   - STDOBL

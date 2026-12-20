@@ -8,7 +8,7 @@
 # leaving another object, one writing a copy's name leaving the object copied,
 # and callees raising an exception through a function pointer, a lambda, a
 # rethrow, a conversion and a copy called before a lock is declared -- each
-# proven with nothing unresolved in C++17, C++20 and C++23, those through a
+# proven with nothing unresolved in C++17, C++20, C++23 and C++26, those through a
 # block that need not return for partial correctness only.
 #
 # Then the program checks every contract against what it computes, the
@@ -29,7 +29,7 @@ fail() {
     exit 1
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     report="$run/report.$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/unsafe_routes_adversarial.cpp" -o "$run/verified.$standard" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.$standard.cpp" > "$report" \

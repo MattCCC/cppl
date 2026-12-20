@@ -52,7 +52,8 @@ using models::Holding;
 using models::Operation;
 using models::Standard;
 
-constexpr auto kStandards = std::to_array<Standard>({Standard::Cxx17, Standard::Cxx20, Standard::Cxx23});
+constexpr auto kStandards =
+    std::to_array<Standard>({Standard::Cxx17, Standard::Cxx20, Standard::Cxx23, Standard::Cxx26});
 const kernel::Type kZ{kernel::kMathInteger};
 const std::string kDigest(64, 'a');
 constexpr std::uint32_t kVectorLeaves = 3;
@@ -64,9 +65,11 @@ std::string spelled(Standard standard) {
         case Standard::Cxx20:
             return "c++20";
         case Standard::Cxx23:
+            return "c++23";
+        case Standard::Cxx26:
             break;
     }
-    return "c++23";
+    return "c++26";
 }
 
 // The binding's configuration of a compile in `standard` against libstdc++ 16.

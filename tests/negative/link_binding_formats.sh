@@ -7,7 +7,7 @@
 # each compiled for a target of its format, on any host. A link cppl drives is
 # validated before the native linker runs, so what validation decides it
 # decides on every host, whether or not that host links the format. In
-# c++17, c++20 and c++23, for each format:
+# c++17, c++20, c++23 and c++26, for each format:
 #
 #   - the interface binds each record to the symbol Clang gives the function
 #     for the target; the inline capped, which an ELF or Mach-O object defines
@@ -136,7 +136,7 @@ in_format() {
 }
 
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_format elf x86_64-unknown-linux-gnu "$standard"
     case_run in_format apple x86_64-apple-macosx13.0.0 "$standard"
     case_run in_format windows x86_64-pc-windows-msvc "$standard"

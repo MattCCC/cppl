@@ -166,7 +166,7 @@ a semantic token taken from the compiler's own recognition, not from spelling.
 would contradict the compatibility guarantee and would encourage the frontend
 to drift toward keyword-like treatment. `tests/fixtures/contextual_identifiers.cpp`
 pins all three shapes above for every contextual word, and is compiled and run
-across C++17/20/23 by `conformance_contextual_identifiers`.
+across C++17/20/23/26 by `conformance_contextual_identifiers`.
 
 The Neovim syntax in [`neovim/syntax/cppl.vim`](neovim/syntax/cppl.vim)
 applies the same contextual rules through Vim's regex engine, and likewise

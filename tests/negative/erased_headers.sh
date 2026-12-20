@@ -32,7 +32,7 @@ fail() {
     exit 1
 }
 
-standards=(c++17 c++20 c++23)
+standards=(c++17 c++20 c++23 c++26)
 
 # refuse <name> <diagnostic> <cppl arguments...>: the command fails with
 # <diagnostic> and writes nothing where its erased header would go.

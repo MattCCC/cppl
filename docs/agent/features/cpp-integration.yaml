@@ -1,20 +1,23 @@
 feature: cpp-integration
 
 summary: >
-  Clang compiles native C++ and Objective-C++ regions and preserves the
-  foreign ABI through erasure. JNI and Node-API hosts load ordinary shared
+  Clang selects the source dialect, compiles ordinary C++ and Objective-C++
+  regions and preserves the foreign ABI through erasure. JNI and Node-API hosts load ordinary shared
   libraries. A freestanding WebAssembly module imports and exports scalar
   functions. Assembly and OS calls have conservative effects. The native
   adapter checks scalar FFI requests against reproduced implementations.
 
 normative_sources:
   spec:
+    - "§2 Language relationship to C++ and §3 Contextual C++L words"
+    - "§42 Templates and §45 Modules"
     - "§35 Foreign code and §35.1 Objective-C++"
     - "§37 ABI semantics"
     - "§44.1 Shared headers"
     - "Annex L.6 C and foreign ABIs"
     - "Annex L.7 Inline assembly and platform APIs"
   trust:
+    - "§9 Clang and C++ semantic authority"
     - "§26 Unverified code and runtime validation"
     - "§27 Foreign code and external systems"
     - "§30 Native compiler, linker, ABI and execution trust"
@@ -22,10 +25,27 @@ normative_sources:
     - "docs/rfcs/0032-clang-language-interoperability.md"
 
 rule_families:
+  - CXX
+  - SRCCOMPAT
   - FFI
   - ABI
 
 rules:
+  - CXX-001
+  - CXX-002
+  - CXX-003
+  - CXX-004
+  - WORD-006
+  - WORD-008
+  - WORD-009
+  - WORD-019
+  - SRCCOMPAT-001
+  - TEMPLATE-001
+  - TEMPLATE-002
+  - MODULE-001
+  - EXPR-001
+  - ERASE-001
+  - STDOBL-044
   - FFI-001
   - FFI-002
   - FFI-003
@@ -72,6 +92,10 @@ depends_on:
   - verification-ir
 
 implementation:
+  frontend:
+    - compiler/frontend/src/words.cpp
+    - compiler/frontend/src/projection_declarations.cpp
+    - compiler/elaboration/src/elaborate_proofs.cpp
   driver:
     - compiler/driver/src/driver.cpp
     - compiler/driver/src/options.cpp
@@ -110,6 +134,10 @@ interactions:
 
 tests:
   positive:
+    - tests/fixtures/standard_modes/api.hpp
+    - tests/fixtures/standard_modes/provider.cpp
+    - tests/fixtures/standard_modes/client.cpp
+    - tests/fixtures/standard_modes/import.cpp
     - tests/fixtures/c_interop/bridge.h
     - tests/fixtures/c_interop/bridge.cpp
     - tests/fixtures/c_interop/client.c
@@ -125,6 +153,7 @@ tests:
     - tools/cppl-vir/examples/ffi.h
     - tools/cppl-vir/examples/ffi.json
   negative:
+    - tests/fixtures/standard_modes/keyword.cpp
     - tests/fixtures/c_interop/invalid_c23.h
     - tests/negative/c_interop.sh
     - tests/fixtures/negative/ffi_assembly_jump.cpp
@@ -138,6 +167,10 @@ tests:
     - tests/negative/objective_cpp_interfaces.sh
     - tests/negative/cross_tu.sh
   unit:
+    - tests/unit/words_test.cpp
+    - tests/unit/projection_test.cpp
+    - tests/unit/resource_models_test.cpp
+    - tests/unit/resource_summaries_test.cpp
     - tests/unit/driver_languages_test.cpp
     - tests/unit/lsp_compile_commands_test.cpp
     - tests/unit/lsp_fixtures_test.cpp
@@ -146,6 +179,11 @@ tests:
     - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/trust_report_test.cpp
   end_to_end:
+    - tests/e2e/library_model_configuration.sh
+    - tests/conformance/standard_modes.sh
+    - tests/conformance/ordinary_cpp.sh
+    - tests/conformance/words_as_cpp.sh
+    - tests/conformance/target_standard_isolation.sh
     - tests/e2e/c_interop.sh
     - tests/integration/driver_inputs.sh
     - tests/e2e/ffi_platform.sh
@@ -165,8 +203,9 @@ tests:
     - tests/e2e/objective_cpp_c_linkage.sh
 
 required_test_categories:
+  - ordinary C++98/03 through Clang 22 C++26, cross-object calls, exceptions, keywords and language-mode isolation
   - Clang and GCC native C clients of static and shared libraries with independently selected header dialects
-  - runtime comparisons with the erased projection in C++17, C++20 and C++23
+  - runtime comparisons with the erased projection in C++17, C++20, C++23 and C++26
   - foreign callers reported as unverified, independently of contracts
   - unguarded inputs, unsupported foreign expressions and stale interfaces refused
   - mismatched target width refused before accepting evidence

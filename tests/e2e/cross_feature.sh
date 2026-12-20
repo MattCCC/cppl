@@ -42,7 +42,7 @@ reports() {
 
 unsafe_line=$(grep -n 'unsafe {' buffers.cpp | cut -d: -f1)
 
-for standard in c++20 c++23; do
+for standard in c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" -c buffers.cpp -o "buffers-$standard.o" "--cppl-emit-interface=buffers-$standard.cppli" \
         --cppl-trust-report > "buffers-$standard.report"
     reports "buffers-$standard.report" '^Function contracts proven: +7$' '^Unresolved obligations: +0$' \

@@ -68,7 +68,7 @@ pure unsigned d() { return 13u; }
 law distinct() proves (c() + d() == 24u);
 int main() { return a() == 7u && b() == 9u && c() == 11u && d() == 13u ? 0 : 1; }
 CPP
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" --cppl-trust-report "$run/valid.cpp" -o "$run/valid" > "$run/valid.log" 2>&1
     grep -Eq 'Laws proven: +5$' "$run/valid.log"
     grep -Eq 'Function contracts proven: +2$' "$run/valid.log"

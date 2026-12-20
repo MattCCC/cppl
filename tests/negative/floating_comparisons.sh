@@ -9,7 +9,7 @@ fail() {
     cat "$log" >&2
     exit 1
 }
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     if "$1" "-std=$standard" -ffp-contract=off --cppl-trust-report "$2/negative/floating_comparisons.cpp" \
         -o "$run/program" > "$log" 2>&1; then
         fail "false claim accepted in $standard"

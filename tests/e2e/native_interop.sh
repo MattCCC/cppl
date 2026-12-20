@@ -115,7 +115,7 @@ for unit in device caller; do
     "$CLANG" -x c -std=c17 -c "$run/$unit.c" -o "$run/$unit.o"
 done
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     # These refusals need no SDK. Exercise both even on hosts that lack
     # a JVM or Node, using the native scalar types on the Linux profile.
     if "$CPPL" "-std=$standard" -c "$2/negative/foreign_scores.cpp" --cppl-trust-report \

@@ -20,7 +20,7 @@ run=$(mktemp -d "$WORK/const_access_paths.XXXXXX")
 
 expected=$'14 23 9 5 6\n5 0\n5 9'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/const_access_paths.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +15' '  partial correctness only: +0' \

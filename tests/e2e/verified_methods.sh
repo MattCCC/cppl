@@ -18,7 +18,7 @@ run=$(mktemp -d "$WORK/verified-methods.XXXXXX")
 
 expected=$'4 0 3 0\n3 0 2 9 6\n5 1 1 7 2 6 1 4 3\n1 0 3 1 0 1 7\n8 4 4 0 0 0 6 42 12 0'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/verified_methods.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +56' 'Call preconditions proven: +13' 'Loop invariants proven: +2' \

@@ -3916,6 +3916,13 @@ recognition
 
 The fast path is an optimization only; it must preserve ordinary C++ semantics.
 
+The [source-mode tests](evidence/cpp.md#c-language-modes) run outside
+the compiler. Adding a tested standard does not start a dialect search or
+an additional Clang process on a user build. For a proof, the projector
+emits the binding and completeness templates once at the first case
+split or induction, including one nested inside a `let`. A simple proof
+therefore introduces no dependency on those templates' C++11 syntax.
+
 ---
 
 # 82. Testing architecture

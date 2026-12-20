@@ -14,7 +14,7 @@ run=$(mktemp -d "$WORK/selected_references.XXXXXX")
 
 expected=$'11 12 13 14 16 17\n18 19 18 19\n20 20 21\n0 0 4'
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/selected_references.cpp" -o "$run/program" --cppl-trust-report > "$run/report"
     for line in 'Function contracts proven: +13' '  partial correctness only: +0' 'Unresolved obligations: +0' \
         'Trusted external axioms: +0' 'Unsafe regions: +0'; do

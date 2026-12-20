@@ -45,8 +45,8 @@ cmake -DCPPL_BASELINE=/absolute/baseline/bin/cppl \
 ```
 
 Replace the two commit placeholders before invoking the shell. The runner
-compiles each source to an object, with its trust report, in C++17, C++20 and
-C++23, three times per compiler by default. It alternates compiler order per
+compiles each source to an object, with its trust report, in C++17, C++20,
+C++23 and C++26, three times per compiler by default. It alternates compiler order per
 case/repetition and uses a fresh working directory per sample. Raw wall time
 and maximum resident set size in KiB are recorded by GNU time; this is the
 largest reported process RSS, not simultaneous aggregate memory and not time
@@ -804,6 +804,13 @@ must run with GNU libobjc. The profile also checks language selection in
 the editor, erased headers, interface integrity and library substitution.
 `architecture_cpp_coverage` checks each implemented row in these three
 tables against the enabled tests selected by the profile.
+It requires each C++ mode to cite `conformance_standard_modes`. That
+suite runs independent compiler and linker checks in separate working
+directories under `CPPL_TEST_JOBS`. The verification suites also exercise
+C++26 alongside earlier modes, including the library configuration read
+from each unit's own headers. The shell matrix and native module tests
+stay out of `make agent-iterate`, which builds only the selected compiled
+suite and its dependencies.
 Missing JNI, Node-API, Objective-C or WebAssembly dependencies fail this
 check. Portable presets report those tests as skipped when unavailable.
 The [Apple runtime checks](evidence/1.2.0.md#rfc-0032-acceptance-matrix)

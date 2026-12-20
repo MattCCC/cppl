@@ -11,7 +11,7 @@
 # refused it by name. A C++ unit's interface records its mode exactly as before.
 # A runtime this compiler cannot identify is refused rather than given a
 # default, and one command never binds units of both languages to one mode.
-# Every case runs in C++17, C++20 and C++23.
+# Every case runs in C++17, C++20, C++23 and C++26.
 set -euo pipefail
 
 CPPL="$1"
@@ -73,7 +73,8 @@ other_mode() {
 }
 
 standard_case() {
-    local std="$1" cxx="c\\+\\+${1#c++}"
+    local std="$1" identity="${1/%26/2c}"
+    local cxx="c\\+\\+${identity#c++}"
     local dir="$run/$std"
     mkdir -p "$dir"
     cp "$FIXTURES"/* "$dir/"
@@ -85,7 +86,7 @@ standard_case() {
     # alone, byte for byte, with nothing of Objective-C in it.
     accept twice_cpp -std="$std" -c twice.cpp -o twice_cpp.o --cppl-emit-interface=twice_cpp.cppli
     [ "$(grep -c '^language ' twice_cpp.cppli)" = 1 ] || fail "twice_cpp.cppli records no single language mode"
-    grep -qx "language $std" twice_cpp.cppli || fail "twice_cpp.cppli does not record exactly 'language $std'"
+    grep -qx "language $identity" twice_cpp.cppli || fail "twice_cpp.cppli does not record exactly 'language $identity'"
     if grep -v '^\(unit\|source\|library\|object\) ' twice_cpp.cppli | grep -qi 'objc\|objective'; then
         fail "twice_cpp.cppli records Objective-C semantics for a C++ unit"
     fi
@@ -98,7 +99,7 @@ standard_case() {
     local mm
     mm=$(language twice_mm.cppli)
     case "$mm" in
-        "objective-c++ $std "*-fobjc-runtime=*) ;;
+        "objective-c++ $identity "*-fobjc-runtime=*) ;;
         *) fail "twice_mm.cppli records the language mode '$mm', with no Objective-C++ runtime" ;;
     esac
     accept mm_client -std="$std" -c client.mm -o mm_client.o --cppl-import-interface=twice_mm.cppli
@@ -126,7 +127,7 @@ standard_case() {
         refuse "eh_on_$ext" 'another C\+\+ language mode.*-fno-exceptions' -std="$std" -fno-exceptions -fexceptions \
             -c "client.$ext" -o "eh_on_$ext.o" "--cppl-import-interface=noeh_$ext.cppli"
     done
-    [ "$(language noeh_cpp.cppli)" = "$std -fno-exceptions" ] || fail "wrong C++ exception mode"
+    [ "$(language noeh_cpp.cppli)" = "$identity -fno-exceptions" ] || fail "wrong C++ exception mode"
     refuse eh_vs_rtti 'another C\+\+ language mode.*-fno-exceptions.*-fno-rtti' -std="$std" -fno-rtti \
         -c client.cpp -o eh_vs_rtti.o --cppl-import-interface=noeh_cpp.cppli
     accept typed_client -std="$std" -c -x objective-c++ client.cpp -o typed_client.o \
@@ -144,7 +145,7 @@ standard_case() {
     accept twice_gnustep -std="$std" "${gnustep[@]}" -c twice.mm -o twice_gnustep.o \
         --cppl-emit-interface=twice_gnustep.cppli
     case "$(language twice_gnustep.cppli)" in
-        "objective-c++ $std -fobjc-runtime=gnustep-2.0 "*) ;;
+        "objective-c++ $identity -fobjc-runtime=gnustep-2.0 "*) ;;
         *) fail "twice_gnustep.cppli records the language mode '$(language twice_gnustep.cppli)'" ;;
     esac
     accept gnustep_client -std="$std" "${gnustep[@]}" -c client.mm -o gnustep_client.o \
@@ -208,7 +209,7 @@ standard_case() {
 }
 
 cases_begin "$run/cases"
-for std in c++17 c++20 c++23; do
+for std in c++17 c++20 c++23 c++26; do
     case_run standard_case "$std"
 done
 cases_end

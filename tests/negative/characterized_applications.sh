@@ -17,7 +17,7 @@
 # of values outside them, so a premise its postcondition cannot meet there
 # proves nothing. Applications are one value only at equal arguments, and the
 # value is what the contract characterizes, so a false claim is refused as any
-# is. Each unit is refused in C++17, C++20 and C++23. The accepted twins are
+# is. Each unit is refused in C++17, C++20, C++23 and C++26. The accepted twins are
 # tests/e2e/characterized_applications.sh.
 set -euo pipefail
 
@@ -82,7 +82,7 @@ line_of() {
 check() {
     local standard log status diagnostic errors
     echo 'int main() { return 0; }' >> "$run/$unit.cpp"
-    for standard in c++17 c++20 c++23; do
+    for standard in c++17 c++20 c++23 c++26; do
         log="$run/$unit.$standard.log"
         status=0
         (cd "$run" && "$CPPL" "-std=$standard" -c "$unit.cpp" -o "$unit.o") > "$log" 2>&1 || status=$?

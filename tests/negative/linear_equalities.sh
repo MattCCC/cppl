@@ -46,7 +46,7 @@ refuse() {
     done
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     refuse linear_equalities_claims "$standard" \
         "linear_equalities_claims.cpp:12:12: error [proof-failure]: verified function 'scaled_past' does not satisfy its contract" \
         "linear_equalities_claims.cpp:12:12: note: counterexample: the goal is false when a = 0, b = 0, c = 0, d = 0" \

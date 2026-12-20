@@ -23,7 +23,7 @@ expect() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     base="$run/feature-interactions-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/feature_interactions.cpp" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report"

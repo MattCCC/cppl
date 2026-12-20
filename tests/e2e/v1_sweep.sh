@@ -29,7 +29,7 @@
 #     value-initialized shelf, a case split whose omitted case is proven
 #     impossible, and calls to every function of the other units.
 #
-# In c++17, c++20 and c++23 every unit verifies with nothing unresolved; its
+# In c++17, c++20, c++23 and c++26 every unit verifies with nothing unresolved; its
 # report states each PROVEN claim and its whole trust closure: the unsafe block
 # the configuration rests on, in its own unit and through the interface, the
 # validation site, the library models, and that no claim through an interface
@@ -402,10 +402,10 @@ CLOSURE
 # Each standard is a case of its own, in a copy of its own, so the three are
 # checked side by side (support/parallel.sh).
 cases_begin "$run/cases"
-for standard in c++17 c++20 c++23; do
+for standard in c++17 c++20 c++23 c++26; do
     case_run in_standard "$standard"
 done
 cases_end
 
-echo 'a trading desk of three translation units verifies in c++17, c++20 and c++23 with its whole trust closure' \
+echo 'a trading desk of three translation units verifies in c++17, c++20, c++23 and c++26 with its whole trust closure' \
      'named, runs as its contracts state, and erases to plain C++ that runs the same'
