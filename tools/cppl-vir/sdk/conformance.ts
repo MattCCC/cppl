@@ -1,12 +1,22 @@
 // SPEC: LAW-007, TU-004, PROOF-002, VERIFIED-001, TRUSTED-002, CONTRACT-001
+// SPEC: CASE-003, CASE-006, CASE-008, LOOP-002, LOOP-006, LOOP-009
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { addition, authenticated, batch, compatibility, model, type Profile, type Provider } from "./typescript/vir.ts";
 import { algebra, billing } from "./typescript/libraries.ts";
-import { isCase, make, match, when, type Law, type StructuredLoop } from "./typescript/vir.ts";
+import { isCase, make, match, when, type Call, type Law, type StructuredLoop } from "./typescript/vir.ts";
 
 const [tool, c, rust] = process.argv.slice(2);
+function compareClients(call: Call, result: unknown) {
+  for (const executable of [c, rust].filter(Boolean)) {
+    const input = JSON.stringify({ jsonrpc: "2.0", id: "1", ...call }) + "\n";
+    const native = spawnSync(executable, [], { encoding: "utf8", input });
+    assert.equal(native.status, 0, native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout), { jsonrpc: "2.0", id: "1", result });
+  }
+}
+
 const tagged: Law = {
   kind: "law", name: "payload", params: [["item", "Maybe"]], at: ["maybe.rs","1","1"],
   requires: null, by: null, claim: when("item", ["some", "v", ["eq", "v", "v"]]),
@@ -35,10 +45,58 @@ client.types.Option = { kind: "optional", value: "u32" };
 const consume = { method: "verify", params: { document: client, imports: [choices] } };
 const [accepted] = batch(tool, [consume]) as [{success: boolean}];
 assert.equal(accepted.success, true, JSON.stringify(accepted));
+compareClients(consume, accepted);
 client.types.Option = { kind: "optional", value: "i32" };
 const [mismatch] = batch(tool, [consume]) as [{success: boolean; diagnostics: {message: string}[]}];
 assert.equal(mismatch.success, false);
 assert.match(mismatch.diagnostics[0].message, /incompatible signature/);
+compareClients(consume, mismatch);
+
+// Equal payload types do not identify a variant arm. The error payload
+// of an expected value may have a different type from its value payload.
+const construct = model("construct", "typescript", [
+  { kind: "function", name: "failure", at: body.at, params: [["n","i32"]], returns: "Reply",
+    requires: [], body: make("Reply","error","n"),
+    ensures: ["all",isCase("result","error"),when("result",["error","v",["eq","v","n"]])] },
+  { kind: "function", name: "second", at: body.at, params: [["n","u32"]], returns: "Choice",
+    requires: [], body: make("Choice","alternative<1>","n"),
+    ensures: ["all",isCase("result","alternative<1>"),when("result",["alternative<1>","v",["eq","v","n"]])] },
+]);
+construct.types.Reply = { kind: "expected", value: "u32", error: "i32" };
+construct.types.Choice = { kind: "variant", alternatives: ["u32","u32"] };
+construct.capabilities.push("machine", "sums");
+const builders = { method: "verify", params: { document: construct, imports: [] } };
+const [built] = batch(tool, [builders]) as [{success: boolean}];
+assert.equal(built.success, true, JSON.stringify(built));
+compareClients(builders, built);
+construct.declarations[1] = { ...construct.declarations[1], body: make("Choice","alternative<0>","n") };
+const [wrongArm] = batch(tool, [builders]) as [{success: boolean}];
+assert.equal(wrongArm.success, false);
+assert.match(JSON.stringify(wrongArm), /UNRESOLVED/);
+
+function nested(depth: number, level = 1): StructuredLoop {
+  const name = "i" + level;
+  const step = (index: number) => ["sub","i" + index,["literal","u32","1"]];
+  return {
+    kind: "loop", at: body.at, state: [[name,"u32","n"]], invariants: [["le",name,"n"]],
+    decreases: name, while: ["gt",name,["literal","u32","0"]],
+    body: level < depth ? nested(depth, level + 1) : { kind: "continue", at: body.at, values: [step(level)] },
+    after: level === 1 ? { kind: "return", at: body.at, value: name }
+                       : { kind: "continue", at: body.at, values: [step(level - 1)] },
+  };
+}
+for (const depth of [4, 5]) {
+  const document = model("depth", "typescript", [
+    { kind: "function", name: "run", at: body.at, params: [["n","u32"]], returns: "u32",
+      requires: [], body: nested(depth), ensures: ["eq","result",["literal","u32","0"]] },
+  ]);
+  document.capabilities.push("machine", "branches", "loops", "loopControl");
+  const call = { method: "verify", params: { document, imports: [] } };
+  const [answer] = batch(tool, [call]) as [{success: boolean; diagnostics: {message: string}[]}];
+  assert.equal(answer.success, depth === 4, JSON.stringify(answer));
+  if (depth === 5) assert.match(answer.diagnostics[0].message, /loop nesting budget exceeded/);
+  compareClients(call, answer);
+}
 
 const [profile, provider] = batch(tool, [
   { method: "capabilities", params: {} },
@@ -91,12 +149,7 @@ for (const language of ["c", "cpp", "rust", "typescript"] as const) {
   const [result] = batch(tool, [call]) as [{ success: boolean; sourceCorrespondence: string }];
   assert.equal(result.success, true, JSON.stringify(result));
   assert.equal(result.sourceCorrespondence, "UNVERIFIED");
-  for (const executable of [c, rust].filter(Boolean)) {
-    const input = JSON.stringify({ jsonrpc: "2.0", id: "1", ...call }) + "\n";
-    const native = spawnSync(executable, [], { encoding: "utf8", input });
-    assert.equal(native.status, 0, native.stderr);
-    assert.deepEqual(JSON.parse(native.stdout), { jsonrpc: "2.0", id: "1", result });
-  }
+  compareClients(call, result);
   document.semantics.signedOverflow = "wrap";
   const [invalid] = batch(tool, [call]) as [{success: boolean}];
   assert.equal(invalid.success, false);
