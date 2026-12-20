@@ -1,0 +1,8 @@
+From CppL Require NativeKernelInteriorLayout.
+Print Assumptions NativeKernelInteriorLayout.located_self.
+Print Assumptions NativeKernelInteriorLayout.located_deeper.
+Print Assumptions NativeKernelInteriorLayout.locate_member.
+Print Assumptions NativeKernelInteriorLayout.locate_element.
+Print Assumptions NativeKernelInteriorLayout.locate_row.
+Print Assumptions NativeKernelInteriorLayout.locate_step.
+Print Assumptions NativeKernelInteriorLayout.locate_path.
