@@ -676,6 +676,11 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     const CXType written = clang_getCursorType(declaration);
     const auto canonical = clang_getCanonicalType(written);
+    if (fixed_function_target(declaration)) {
+        // The initializer only forms a function address. Each call resolves
+        // the immutable binding by declaration identity (CLASS-007).
+        return lower_declaration(declared, index + 1, next, locals, depth);
+    }
     const bool reference = canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference;
     const CXType value_type = reference ? reference_value_type(written) : written;
     if (!reference && smart_pointer_kind(canonical) != source::RepresentationKind::None) {

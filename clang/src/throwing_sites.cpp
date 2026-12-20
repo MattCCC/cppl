@@ -55,7 +55,7 @@ std::optional<Function::ExposedCall> throwing_site(CXCursor cursor, const std::s
     if (kind != CXCursor_CallExpr) {
         return std::nullopt;
     }
-    const CXCursor callee = clang_getCursorReferenced(cursor);
+    const CXCursor callee = resolved_callee(cursor);
     const bool named = clang_Cursor_isNull(callee) == 0;
     const std::string spelling = named ? take(clang_getCursorSpelling(callee)) : std::string();
     if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {
@@ -428,7 +428,7 @@ CXChildVisitResult BodyLowering::throwing_at(CXCursor cursor, bool throws, bool 
         return CXChildVisit_Continue;
     }
     std::optional<Function::ExposedCall> site = throwing_site(cursor, invariant_prefix, throws);
-    const CXCursor callee = kind == CXCursor_CallExpr ? clang_getCursorReferenced(cursor) : clang_getNullCursor();
+    const CXCursor callee = kind == CXCursor_CallExpr ? resolved_callee(cursor) : clang_getNullCursor();
     // A call dispatched on the object's dynamic type may run any override; one
     // of a function declared not to throw runs only overrides declared so.
     if (site.has_value() && clang_getCursorKind(callee) == CXCursor_CXXMethod &&

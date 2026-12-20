@@ -707,7 +707,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     }
 
     if (kind == CXCursor_CallExpr) {
-        const CXCursor referenced = clang_getCursorReferenced(cursor);
+        const CXCursor referenced = resolved_callee(cursor);
         if (clang_Cursor_isNull(referenced) != 0) {
             if (calls_through_member_pointer(cursor)) {
                 return unsupported_expression(cursor,

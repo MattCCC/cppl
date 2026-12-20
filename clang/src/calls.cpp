@@ -286,7 +286,7 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     if (call->library.has_value() &&
         (source::is_sum(call->library->container) || source::is_value_function(call->library->container)))
         return value;
-    const auto callee = clang_getCursorReferenced(cursor);
+    const auto callee = resolved_callee(cursor);
     const auto params = parameters_of(callee);
     // A callee whose unsafe code may write what it is handed through a
     // `const` access path writes, as far as this body can tell, every
