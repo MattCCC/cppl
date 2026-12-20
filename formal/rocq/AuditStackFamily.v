@@ -1,0 +1,6 @@
+From CppL Require NativeKernelStackFamily.
+Print Assumptions NativeKernelStackFamily.checked_response.
+Print Assumptions NativeKernelStackFamily.returned_response.
+Print Assumptions NativeKernelStackFamily.source_termination.
+Print Assumptions NativeKernelStackFamily.order_termination.
+Print Assumptions NativeKernelStackFamily.checked_entry_family.

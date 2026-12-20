@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackSelected.
+Print Assumptions NativeKernelStackSelected.selected_inputs.
+Print Assumptions NativeKernelStackSelected.execution_inputs.

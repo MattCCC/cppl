@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackCheckpoint.
+Print Assumptions NativeKernelStackCheckpoint.checkpoint_live.
+Print Assumptions NativeKernelStackCheckpoint.stopped_checkpoint.

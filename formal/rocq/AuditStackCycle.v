@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackCycle.
+Print Assumptions NativeKernelStackCycle.validation_in_place.
+Print Assumptions NativeKernelStackCycle.in_place_passes.

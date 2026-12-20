@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackTruth.
+Print Assumptions NativeKernelStackTruth.guards_to_truth.
+Print Assumptions NativeKernelStackTruth.guarded_replay.

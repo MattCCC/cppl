@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStackUnwind.
+Print Assumptions NativeKernelStackUnwind.popped_backing.
+Print Assumptions NativeKernelStackUnwind.pop_region.
+Print Assumptions NativeKernelStackUnwind.normal_postconditions.

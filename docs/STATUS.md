@@ -502,6 +502,10 @@ Another 192 M7 theorems cover Clang container layouts, stack access,
 allocation limits, exceptional returns and construction of right-table
 inputs with both checker stacks live. The registry reached 14,596
 names, including 8 further typed Law results.
+The next focused checks connect the recorded entry state to
+validation, reuse of both buffer arrays, evidence replay and
+publication. The entry safety proof for the modeled orders is
+independent of the recorded verdict.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

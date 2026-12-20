@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackPolicy.
+Print Assumptions NativeKernelStackPolicy.one_policy_storage.
+Print Assumptions NativeKernelStackPolicy.published_physical_policy.

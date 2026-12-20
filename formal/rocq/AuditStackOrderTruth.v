@@ -1,0 +1,5 @@
+From CppL Require NativeKernelStackOrderTruth.
+Print Assumptions NativeKernelStackOrderTruth.cycle_from_inputs.
+Print Assumptions NativeKernelStackOrderTruth.complete_from_supply.
+Print Assumptions NativeKernelStackOrderTruth.snapshot_orders.
+Print Assumptions NativeKernelStackOrderTruth.publication_from_series.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStackGuards.
+Print Assumptions NativeKernelStackGuards.returned_guards.
+Print Assumptions NativeKernelStackGuards.resupply.
+Print Assumptions NativeKernelStackGuards.resupplied_execution.

@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackReload.
+Print Assumptions NativeKernelStackReload.projection_again.
+Print Assumptions NativeKernelStackReload.second_refill.

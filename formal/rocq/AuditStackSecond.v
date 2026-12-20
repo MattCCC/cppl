@@ -1,0 +1,2 @@
+From CppL Require NativeKernelStackSecond.
+Print Assumptions NativeKernelStackSecond.second_storage.
