@@ -2270,6 +2270,25 @@ Sixty bodies admit a mixed pair. Two admit two disjoint mixed pairs.
 These are static counts. In particular a prvalue bound to a reference
 can prevent reordering at a specific invocation.
 
+`checked_moves_exact` removes the restriction to scalar moves when
+the checks in both orders succeed. The early references are checked
+against the input heap. `converted_store` determines the heap after
+a successful conversion, including the write to the source of a move.
+The late references must be valid in that heap. In `deferred_guard_needed`
+the reference designates an element of a vector that is empty after
+the move. The original binding succeeds and an unchecked delay gives
+`Undefined`. Even after a successful binding, a later read can fail.
+
+`span_or_move_exact` handles a span over a temporary vector by keeping
+the vector alive around the parameter cell. The tests in
+`NativeKernelSpanTemporary` cover an in-call read, cleanup after an
+exception and failed reads after release. A span over a vector xvalue
+borrows it without the source write. With spans the signature inventory
+reaches 105 disjoint pairs in 92 bodies, including all 91 above.
+`composed_public` compares the entire public result at every depth for
+any composition of initializers proved equivalent to `bind_params`.
+`composed_uniform` gives a shared depth bound after a valid preflight.
+
 `immediate_expression_exact` addresses a different step. A selection
 can evaluate an argument and immediately bind its reference before
 evaluating the next argument. The proof covers direct calls with

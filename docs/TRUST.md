@@ -570,6 +570,11 @@ evaluation and binding, permutations of value conversions and
 unrestricted exceptional interleavings still need proofs.
 `divided_publication` permits multiple groups, each subject to the
 checks above. Value conversions keep their relative order.
+`composed_publishes` also applies to the binder for aggregate moves
+and spans. The move check uses the heap after the source write for
+late references. The span check preserves any backing temporary.
+Neither check establishes that native code never dereferences a
+reference after its target becomes invalid.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
