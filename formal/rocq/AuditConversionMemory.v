@@ -1,0 +1,10 @@
+From CppL Require NativeKernelConversionMemory.
+Print Assumptions NativeKernelConversionMemory.still_keep.
+Print Assumptions NativeKernelConversionMemory.still_chain.
+Print Assumptions NativeKernelConversionMemory.still_ret.
+Print Assumptions NativeKernelConversionMemory.still_undefined.
+Print Assumptions NativeKernelConversionMemory.still_optional.
+Print Assumptions NativeKernelConversionMemory.still_load.
+Print Assumptions NativeKernelConversionMemory.still_acquire.
+Print Assumptions NativeKernelConversionMemory.still_raise.
+Print Assumptions NativeKernelConversionMemory.still_copy.
