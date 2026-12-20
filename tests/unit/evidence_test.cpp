@@ -854,3 +854,17 @@ CPPL_TEST(typed_beta_preserves_the_outer_slot_and_both_actuals_under_a_quantifie
     CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(params 0 (natural 0)", "(params 0"), {*prior}));
     CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(lambda 0", "(lambda 1"), {*prior}));
 }
+
+CPPL_TEST(typed_projections_reconstruct_field_types_in_the_declared_order) {
+    const std::string source =
+        "schema1 (law 0 (context 0 (sort 0) (dict 0 (name_Ops 0) (rigid 0) "
+        "(field 0 (name_e 0) (rigid 0)) (field 0 (name_f 0) (fn 0 (rigid 0) (rigid 0))))) "
+        "(given 0) (eq 0 (invoke 1 (field_at 1) (member 1 (field_at 0))) (member 1 (field_at 0))) (direct 0))";
+    CPPL_CHECK(artifact::reduce_schema(source, {}));
+    for (const auto& bad : {"(field_at 0)", "(field_at 2)", "(field_at 18446744073709551615)", "(ref 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(field_at 1)", bad), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(name_e 0)", "(name_f 0)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(sort 0)", "(sort 1)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(invoke 1", "(invoke 0"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(fn 0 (rigid 0)", "(fn 0 (natural 0)"), {}));
+}

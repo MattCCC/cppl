@@ -1161,6 +1161,9 @@ typed-law-offset	compiler/artifact/src/evidence_schema.cpp	level.slot += sort.sl
 typed-law-depth	compiler/artifact/src/evidence_schema.cpp	out.slot = frame.target + (n.slot - frame.source);	out.slot = n.slot;	^unit_evidence_test$
 typed-law-beta	compiler/artifact/src/evidence_schema.cpp	arguments.emplace(here + i, std::move(out.parts[i]));	arguments.emplace(here + i, std::move(out.parts[out.parts.size() - 1 - i]));	^unit_evidence_test$
 typed-law-capture	compiler/artifact/src/evidence_schema.cpp	n.slot < frame.keep	n.slot <= frame.keep	^unit_evidence_test$
+typed-law-field	compiler/artifact/src/evidence_schema.cpp	a.parts.front() == b.parts.front()	a.parts.size() == b.parts.size()	^e2e_typed_laws$
+typed-law-dictionary	compiler/artifact/src/evidence_schema.cpp	same_structure(formals[i], other)	other.tag == "dict"	^e2e_typed_laws$
+typed-law-field-type	compiler/artifact/src/evidence_schema.cpp	fields.insert(field.parts[0].tag).second	!fields.insert(field.parts[0].tag).first->empty()	^unit_evidence_test$
 typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), substitution.apply(premise)}};	(void)substitution.apply(premise);	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$

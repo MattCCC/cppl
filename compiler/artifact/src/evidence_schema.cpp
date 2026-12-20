@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <expected>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -84,9 +85,60 @@ const N& lookup(const std::vector<N>& context, std::size_t index) {
     return context[index];
 }
 
+bool name(const N& n) {
+    if (!n.tag.starts_with("name_") || n.tag.size() <= 5 || n.slot || !n.parts.empty())
+        return false;
+    for (std::size_t i = 5; i < n.tag.size(); ++i) {
+        const auto c = n.tag[i];
+        if (!(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') || (i > 5 && (('0' <= c && c <= '9') || c == '_'))))
+            return false;
+    }
+    return true;
+}
+
+bool same_structure(const N& a, const N& b) {
+    if (a.parts.size() != b.parts.size() || a.parts.front() != b.parts.front())
+        return false;
+    for (std::size_t i = 2; i < a.parts.size(); ++i)
+        if (a.parts[i] != b.parts[i])
+            return false;
+    return true;
+}
+
+// Field signatures are abstracted over exactly slot zero, even when
+// the actual carrier happens to coincide with another concrete field.
+N field_type(const N& t, const N& carrier) {
+    if (t.tag == "rigid")
+        return carrier;
+    N result{t.tag, t.slot};
+    for (const auto& child : t.parts)
+        result.parts.push_back(field_type(child, carrier));
+    return result;
+}
+
 void type(const N& t, const std::vector<N>& context, bool binder) {
     if (slot(t, "rigid", context.size())) {
         require(context[t.slot].tag == "sort", "expected an earlier type slot");
+        return;
+    }
+    if (binder && t.tag == "dict") {
+        require(t.slot == 0 && t.parts.size() >= 3 && name(t.parts[0]), "invalid structure declaration");
+        const auto& carrier = t.parts[1];
+        type(carrier, context, false);
+        require((carrier.tag == "rigid" && shape(context[carrier.slot], "sort", 0)) || carrier.tag == "natural" ||
+                    carrier.tag == "integer" || carrier.tag == "boolean",
+                "expected a level-zero structure carrier");
+        std::set<std::string> fields;
+        for (std::size_t i = 2; i < t.parts.size(); ++i) {
+            const auto& field = t.parts[i];
+            require(shape(field, "field", 2) && name(field.parts[0]) && fields.insert(field.parts[0].tag).second &&
+                        field.parts[1].tag != "prop",
+                    "invalid or duplicate structure field");
+            type(field.parts[1], {N{"sort"}}, false);
+        }
+        for (const auto& prior : context)
+            if (prior.tag == "dict" && prior.parts.front() == t.parts.front())
+                require(same_structure(prior, t), "inconsistent structure declaration");
         return;
     }
     if (binder && shape(t, "level", 0))
@@ -124,6 +176,23 @@ N infer(const N& term, const std::vector<N>& context) {
         signature.parts.push_back(infer(term.parts.back(), inner));
         return signature;
     }
+    if (term.tag == "member" || term.tag == "invoke") {
+        const auto& dict = lookup(context, term.slot);
+        require(dict.tag == "dict" && !term.parts.empty() &&
+                    slot(term.parts.front(), "field_at", dict.parts.size() - 2),
+                "invalid dictionary projection");
+        const auto i = term.parts.front().slot;
+        const auto signature = field_type(dict.parts[2 + i].parts[1], dict.parts[1]);
+        if (term.tag == "member") {
+            require(term.parts.size() == 1, "unexpected field arguments");
+            return signature;
+        }
+        require(signature.tag == "fn" && signature.parts.size() == term.parts.size(),
+                "field application arity mismatch");
+        for (std::size_t j = 1; j < term.parts.size(); ++j)
+            require(infer(term.parts[j], context) == signature.parts[j - 1], "field argument has a different type");
+        return signature.parts.back();
+    }
     if (term.tag != "ref" && term.tag != "call") {
         auto local = context;
         proposition(term, local);
@@ -131,7 +200,7 @@ N infer(const N& term, const std::vector<N>& context) {
     }
     const auto& t = lookup(context, term.slot);
     if (slot(term, "ref", context.size())) {
-        require(t.tag != "sort" && t.tag != "level", "static parameter used as a term");
+        require(t.tag != "sort" && t.tag != "level" && t.tag != "dict", "static parameter used as a term");
         return t;
     }
     require(term.tag == "call" && t.tag == "fn" && t.parts.size() == term.parts.size() + 1,
@@ -163,7 +232,8 @@ void proposition(const N& p, std::vector<N>& context) {
         require(left.tag != "fn" && left.tag != "prop", "function or proposition comparison");
         return;
     }
-    require((p.tag == "ref" || p.tag == "call") && infer(p, context).tag == "prop", "expected a formal proposition");
+    require((p.tag == "ref" || p.tag == "call" || p.tag == "invoke") && infer(p, context).tag == "prop",
+            "expected a formal proposition");
 }
 
 // Uniform matching accumulates substitutions only from checked occurrences
@@ -241,7 +311,8 @@ struct Substitution {
                 inner += n.parts.front().parts.size();
             out.parts.push_back(rewrite(n.parts[i], frame, inner, depth + 1));
         }
-        if ((n.tag != "ref" && n.tag != "call") || n.slot < frame.keep)
+        const bool projection = n.tag == "member" || n.tag == "invoke";
+        if ((!projection && n.tag != "ref" && n.tag != "call") || n.slot < frame.keep)
             return out;
         if (n.slot >= frame.source) {
             require(n.slot - frame.source < bound, "escaped binder");
@@ -253,8 +324,24 @@ struct Substitution {
         auto v = rewrite(frame.terms->at(n.slot), {frame.target, frame.target, here, nullptr}, 0, depth + 1);
         if (n.tag == "ref")
             return v;
+        if (projection && v.tag == "record") {
+            const auto field = out.parts.front().slot;
+            require(field < v.parts.size() - 1, "missing dictionary field");
+            N selected = std::move(v.parts[1 + field]);
+            if (n.tag == "member")
+                return selected;
+            v = std::move(selected);
+            out.tag = "call";
+            out.parts.erase(out.parts.begin());
+        }
         if (v.tag == "ref") {
             out.slot = v.slot;
+            return out;
+        }
+        if (v.tag == "member" && out.tag == "call") {
+            out.tag = "invoke";
+            out.slot = v.slot;
+            out.parts.insert(out.parts.begin(), v.parts.front());
             return out;
         }
         require(shape(v, "lambda", 2) && v.parts.front().parts.size() == out.parts.size() &&
@@ -306,7 +393,21 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
                 substitution.bind_sort(i, arg);
             continue;
         }
-        substitution.match(formals[i], infer(arg, actuals));
+        if (formals[i].tag == "dict") {
+            const auto& dict = formals[i].parts;
+            if (slot(arg, "ref", actuals.size())) {
+                const auto& other = actuals[position];
+                require(other.tag == "dict" && same_structure(formals[i], other), "different structure declaration");
+                substitution.match(dict[1], other.parts[1]);
+            } else {
+                require(arg.tag == "record" && arg.slot == 0 && arg.parts.size() + 1 == dict.size() &&
+                            arg.parts[0] == dict[0],
+                        "incompatible dictionary argument");
+                for (std::size_t j = 2; j < dict.size(); ++j)
+                    substitution.match(field_type(dict[j].parts[1], dict[1]), infer(arg.parts[j - 1], actuals));
+            }
+        } else
+            substitution.match(formals[i], infer(arg, actuals));
         substitution.values.emplace(i, arg);
     }
     require(argument == edge.parts.size() &&
@@ -344,6 +445,15 @@ struct Reduction {
         if (a == b)
             return truth();
         // Sufficient in positive position only. Congruence has no converse.
+        if (positive && a.tag == "invoke" && b.tag == "invoke" && a.slot == b.slot &&
+            a.parts.front() == b.parts.front()) {
+            require(a.parts.size() == b.parts.size() && a.parts.size() > 1);
+            auto out = equality(a.parts[1], b.parts[1], true);
+            for (std::size_t j = 2; j < a.parts.size(); ++j)
+                if (a.parts[j] != b.parts[j])
+                    out = P::conjunction(std::move(out), equality(a.parts[j], b.parts[j], true));
+            return out;
+        }
         if (positive && a.tag == "call" && b.tag == "call" && a.slot == b.slot) {
             require(!a.parts.empty() && a.parts.size() == b.parts.size());
             auto out = equality(a.parts[0], b.parts[0], true);
@@ -426,7 +536,8 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         bool value = false;
         for (const auto& binder : ctx.parts) {
             type(binder, context, true);
-            const bool fixed = binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop";
+            const bool fixed =
+                binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop" || binder.tag == "dict";
             require(!value || !fixed, "static binder after value");
             value |= !fixed && binder.tag != "fn";
             context.push_back(binder);

@@ -248,3 +248,57 @@ refuse 'typed Law is not proven' <<'CPP'
 law prior(@Prop P) expects(P) proves(P);
 law missing(@Prop P, @Prop Q) expects(P) proves(P && Q) { exact prior(P && Q); }
 CPP
+
+# SCHEMA-023, SCHEMA-024. Neither the carrier nor a field signature
+# identifies a particular dictionary or operation.
+cat > structures.cpp <<'CPP'
+@structure Ops(@Type T) { T zero; @Fn<T,T,T> plus; @Fn<T,T,T> times; }
+law base(@Type T,@Instance<Ops<T>> d,T x,T y) expects(x==y) proves(d.plus(x,d.zero)==d.plus(y,d.zero));
+law forward(@Type A,@Instance<Ops<A>> m,A y,A x) expects(x==y) proves(m.plus(x,m.zero)==m.plus(y,m.zero))
+    { exact base(m,x,y); }
+law supplied(@Type T,@Fn<T,T,T> f,@Fn<T,T,T> g,T e,T x,T y)
+    expects(x==y) proves(f(e,x)==f(e,y)) { exact base(Ops(e,lambda(T a,T b){f(b,a)},g),x,y); }
+law pointwise(@Type T,@Fn<T,T,T> f,T x,T y,T z) expects(x==y) proves(f(x,z)==f(y,z));
+law projected(@Type T,@Instance<Ops<T>> m,T x,T y) expects(x==y) proves(m.times(x,m.zero)==m.times(y,m.zero))
+    { exact pointwise(m.times,x,y,m.zero); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only structures.cpp --cppl-emit-evidence=fields.ev
+"$recheck" fields.ev > fields.log
+grep -Fq '5 proven assumption-free' fields.log
+test "$(grep -c '(forall_elim ' fields.ev)" = 3
+grep -Fq '(record 0 (name_Ops 0)' fields.ev
+grep -Fq '(invoke 1 (field_at 2)' fields.ev
+refuse 'typed Law is not proven' <<'CPP'
+@structure Ops(@Type T) { @Fn<T,T> next; @Fn<T,T> prev; }
+law different(@Type T,@Instance<Ops<T>> m,T x) proves(m.next(x)==m.prev(x));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@structure Ops(@Type T) { @Fn<T,T> next; }
+law different(@Type T,@Instance<Ops<T>> m,@Instance<Ops<T>> n,T x) proves(m.next(x)==n.next(x));
+CPP
+refuse 'instantiated result' <<'CPP'
+@structure Ops(@Type T) { @Fn<T,T> next; }
+law base(@Type T,@Instance<Ops<T>> m,T x) proves(m.next(x)==m.next(x));
+law wrong(@Type T,@Instance<Ops<T>> m,@Instance<Ops<T>> n,T x)
+    proves(m.next(x)==m.next(x)) { exact base(n,x); }
+CPP
+refuse 'different structure declaration' <<'CPP'
+@structure Ops(@Type T) { @Fn<T,T> next; }
+@structure Other(@Type T) { @Fn<T,T> next; }
+law base(@Type T,@Instance<Ops<T>> m,T x) proves(m.next(x)==m.next(x));
+law wrong(@Type T,@Instance<Other<T>> n,T x) proves(n.next(x)==n.next(x)) { exact base(n,x); }
+CPP
+refuse 'incompatible dictionary argument' <<'CPP'
+@structure Ops(@Type T) { T zero; T one; }
+law base(@Type T,@Instance<Ops<T>> m) proves(m.zero==m.zero);
+law wrong(@Type T,T x) proves(x==x) { exact base(Ops(x)); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+@structure Ops(@Type T) { T zero; T one; }
+law base(@Type T,@Instance<Ops<T>> m) proves(m.zero==m.zero);
+law wrong(@Type T,@Type S,T x,S y) proves(x==x) { exact base(Ops(x,y)); }
+CPP
+refuse 'expected a level-zero structure carrier' <<'CPP'
+@structure Ops(@Type T) { T zero; }
+law wrong(@Type<1> T,@Instance<Ops<T>> m) proves(m.zero==m.zero);
+CPP

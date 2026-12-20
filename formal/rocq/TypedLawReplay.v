@@ -195,3 +195,22 @@ Theorem beta_captured : forall (A B : Type) (captured : list A) (rho : B)
     (args : list (B -> A)) i, i < length captured ->
   nth_error (beta_environment captured rho args) i = nth_error captured i.
 Proof. intros. unfold beta_environment. now apply nth_error_app1. Qed.
+
+(* A dictionary supplies one value at each declared type, in order.
+   The dictionary and index are both fixed in the conclusion. *)
+Theorem projection_typed : forall (T V : Type) (has_type : T -> V -> Prop)
+    (fields : list T) (dictionary : list V),
+    Forall2 has_type fields dictionary ->
+    forall i t, nth_error fields i = Some t ->
+      exists v, nth_error dictionary i = Some v /\ has_type t v.
+Proof.
+  intros T V has_type fields dictionary H. induction H as [|a b xs ys Hab H IH].
+  - intros [|i] t E; discriminate.
+  - intros [|i] t E.
+    + cbn in E. inversion E. subst. exists b. auto.
+    + exact (IH i t E).
+Qed.
+
+Theorem projected_congruence : forall (D A B : Type) (field : D -> A -> B) d x y,
+    x = y -> field d x = field d y.
+Proof. intros D A B field d x y ->. reflexivity. Qed.

@@ -17,6 +17,15 @@ atom interpretations. It does not prove that the native decoder implements
 this judgment or that every source token was translated correctly.
 No solver result, digest or cache entry is proof authority.
 
+The typed certificate checks the natural offset and exact level of each
+instantiated sort, ordered dictionary projections and capture-avoiding
+beta substitution. Numeric offsets and closed levels are bounded at 255.
+Symbolic bases range over arbitrary natural valuations. Exhaustion refuses
+the application. Imported proof candidates must match the entire locally
+reconstructed declaration, including its earlier proof references. They
+carry no definitions or trusted premises. The consuming kernel checks
+the evidence before publication.
+
 Under [RFC 0049](rfcs/0049-parametric-laws.md) the correspondence
 boundary includes the general Law elaborator. Rigid sort identity must
 be checked before any numerical labeling. For each source valuation

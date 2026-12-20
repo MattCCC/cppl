@@ -21,6 +21,7 @@ struct TypedLaws {
     TypedLaws(const frontend::Syntax& syntax, const obligations::Imports* imports);
     const frontend::Syntax& source_syntax;
     std::map<std::string, const obligations::ImportedLaw*> candidates;
+    std::map<std::string, const Node*> structures;
     std::map<std::string, std::size_t> positions;
     std::vector<artifact::SchemaClaim> claims;
     std::size_t available{16 * 1024 * 1024};
