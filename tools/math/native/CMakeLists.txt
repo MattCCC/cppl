@@ -9,7 +9,8 @@ add_executable(cppl-math-import
     words.cpp
     parse.cpp shortlist.cpp signature.cpp collection.cpp
     history.cpp
-    schema.cpp scan.cpp release.cpp
+    schema.cpp scan.cpp release.cpp general.cpp general_scan.cpp general_models.cpp
+    "${root}/compiler/driver/src/math_parser.cpp"
     terms.cpp
     details.cpp select.cpp
     main.cpp io.cpp law.cpp emit.cpp surface.cpp build.cpp
@@ -21,6 +22,7 @@ target_include_directories(cppl-math-import PRIVATE "${root}/src/json/include" "
 target_link_libraries(cppl-math-import PRIVATE ZLIB::ZLIB Threads::Threads)
 
 set(driver "${root}/compiler/driver/src")
+target_include_directories(cppl-math-import PRIVATE "${driver}")
 add_executable(cppl-math-lower
     ../ports/lower.cpp
     "${driver}/math_parser.cpp" "${driver}/math_elaboration.cpp" "${driver}/math_expressions.cpp" "${driver}/math_general.cpp"
