@@ -8,3 +8,5 @@ Print Assumptions TypedLawReplay.universe_successor.
 Print Assumptions TypedLawReplay.weaken_lookup.
 Print Assumptions TypedLawReplay.beta_actual.
 Print Assumptions TypedLawReplay.beta_captured.
+Print Assumptions TypedLawReplay.projection_typed.
+Print Assumptions TypedLawReplay.projected_congruence.

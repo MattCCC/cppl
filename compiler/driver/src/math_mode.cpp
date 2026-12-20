@@ -289,7 +289,11 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         std::set<std::size_t> indices;
         for (std::size_t i = 0; i < sources.size(); ++i) {
             auto& current = sources[i];
+            if (unit[i].form == Form::Structure)
+                checked.structures.emplace(unit[i].text, &unit[i]);
             const auto uses_helper = [&](const auto& self, const Node& n) -> bool {
+                if (n.form == Form::Type && n.text == "@Instance" && checked.structures.contains(n[0].text))
+                    return self(self, n[1]);
                 if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text))
                     return true;
                 return std::ranges::any_of(n.parts, [&](const Node& child) { return self(self, child); });

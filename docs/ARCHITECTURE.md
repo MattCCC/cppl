@@ -3221,10 +3221,23 @@ lexical references to positions and proposes structural evidence.
 The generated obligation and the replay inventory retain the certificate.
 Each `typed_law` entry in evidence format 2 includes a counted `schema1`
 tree with ordered context, premises, conclusion and reduction. A use
-contains the earlier typed ordinal, its full identity and argument slots.
+contains the earlier typed ordinal, its full identity and typed arguments.
+Level expressions retain their base slot and natural offset. Function
+arguments carry their parameter types and lexical body. A dictionary
+retains the nominal declaration, carrier and ordered field signatures,
+with field types relative to the structure's own carrier. Projections
+refer to a dictionary slot and a field position. Substitution shifts
+local positions beneath binders while keeping captured positions fixed.
 The checker reconstructs each instance independently and checks every
 proof once per document. The token goals alone are insufficient for reuse.
 Units with only ordinary kernel entries continue to use format 1.
+
+Verification interfaces can carry one typed proof candidate per statement.
+The consuming unit reconstructs the certificate and dependency prefix from
+its own declarations. A matching candidate supplies only the proof term.
+The kernel checks it against the locally reconstructed goal. The interface
+path is recorded in reports. Declarations local to an unnamed namespace
+and applications depending on them stay within the unit.
 
 The proof evidence of one compile is a checked proof artifact that a process
 holding only the kernel can validate again (`TRUST.md` 32.3).

@@ -317,9 +317,12 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
                 check_order(part, later, reserved_);
         later.erase(node.text);
         if (projection && node.form == Form::Schema) {
-            if (typed.contains(projection->size() - 1))
+            if (typed.contains(projection->size() - 1)) {
                 reserve(node);
-            else
+                for (const auto& binder : node[0].parts)
+                    if (binder[0].text == "@Instance")
+                        used_.insert(binder[0][0].text);
+            } else
                 fragment = general(node);
             check(fragment.size() <= remaining, node, "expanded unit exceeds 16 MiB");
             remaining -= fragment.size();

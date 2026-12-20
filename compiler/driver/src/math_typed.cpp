@@ -108,9 +108,9 @@ bool structural(const Node& n) {
         n.text != "==>" && n.text != "->")
         return false;
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&
-        n.text != "@Z" && n.text != "@Level")
+        n.text != "@Z" && n.text != "@Level" && n.text != "@Instance")
         return false;
-    if (n.form == Form::Conditional || n.form == Form::Match || n.form == Form::Member || n.form == Form::Family ||
+    if (n.form == Form::Conditional || n.form == Form::Match || n.form == Form::Family ||
         (n.form == Form::Apply && n.text.starts_with("@")))
         return false;
     return std::ranges::all_of(n.parts, structural);
@@ -119,6 +119,8 @@ bool structural(const Node& n) {
 struct Encode {
     detail::Scope names;
     std::map<std::string, std::size_t> slots;
+    const std::map<std::string, const Node*>* structures{};
+    std::map<std::string, const Node*> dictionaries;
     std::size_t index(const Node& n) const {
         const auto it = slots.find(n.text);
         check(it != slots.end(), n, "unknown typed Law binder");
@@ -169,7 +171,25 @@ struct Encode {
     }
 
     N bind(const Node& binder) {
-        auto t = type(binder[0]);
+        const auto& spec = binder[0];
+        N t;
+        if (spec.text == "@Instance") {
+            check(structures && structures->contains(spec[0].text), spec, "missing structure declaration");
+            const auto& decl = *structures->at(spec[0].text);
+            dictionaries.emplace(binder.text, &decl);
+            t = N{"dict", 0, {N{"name_" + decl.text}, type(spec[1])}};
+            // Field types have only the declaration's own carrier in scope.
+            Encode fields;
+            detail::bind_name(fields.names, decl[0], {});
+            fields.slots.emplace(decl[0].text, 0);
+            for (std::size_t i = 1; i < decl.parts.size(); ++i) {
+                const auto& field = decl[i];
+                detail::bind_name(fields.names, field, {});
+                t.parts.push_back({"field", 0, {N{"name_" + field.text}, fields.type(field[0])}});
+            }
+        } else {
+            t = type(spec);
+        }
         detail::bind_name(names, binder, {});
         slots.emplace(binder.text, slots.size());
         return t;
@@ -196,6 +216,26 @@ struct Encode {
             if (n.text == "false")
                 return {"bottom"};
             return {"ref", index(n)};
+        }
+        if (n.form == Form::Member) {
+            const auto found = dictionaries.find(n.text);
+            check(found != dictionaries.end(), n, "expected a dictionary");
+            const auto& decl = *found->second;
+            std::size_t i = 1;
+            while (i < decl.parts.size() && decl[i].text != n[0].text)
+                ++i;
+            check(i < decl.parts.size(), n[0], "unknown structure field");
+            N value{n.parts.size() == 1 ? "member" : "invoke", index(n), {N{"field_at", i - 1}}};
+            if (n.parts.size() == 2)
+                for (const auto& arg : n[1].parts)
+                    value.parts.push_back(expr(arg));
+            return value;
+        }
+        if (n.form == Form::Apply && structures && structures->contains(n.text)) {
+            N record{"record", 0, {N{"name_" + n.text}}};
+            for (const auto& arg : n[0].parts)
+                record.parts.push_back(expr(arg));
+            return record;
         }
         if (n.form == Form::Apply) {
             N call{"call", index(n)};
@@ -257,7 +297,8 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
     if (proof && proof->statements.size() == 1 && positions.contains(proof->statements.front().reference))
         return true;
     return structural(law) && std::ranges::any_of(law[0].parts, [](const Node& n) {
-               return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" || n[0].text == "@Level";
+               return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" || n[0].text == "@Level" ||
+                      n[0].text == "@Instance";
            });
 }
 
@@ -266,6 +307,7 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                     std::vector<obligations::Obligation>& obligations) {
     check(structural(law), law, "unsupported expression in typed Law application");
     Encode encoder;
+    encoder.structures = &structures;
     N context{"context"}, given{"given"}, edge{"direct"};
     for (const auto& binder : law[0].parts) {
         check(binder.text != law.text, binder, "binder shadows Law name");
