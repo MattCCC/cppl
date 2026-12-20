@@ -1,0 +1,9 @@
+From CppL Require NativeKernelRowAllocation.
+Print Assumptions NativeKernelRowAllocation.row_payload_exact.
+Print Assumptions NativeKernelRowAllocation.row_has_node.
+Print Assumptions NativeKernelRowAllocation.available_splits.
+Print Assumptions NativeKernelRowAllocation.available_room.
+Print Assumptions NativeKernelRowAllocation.available_houses.
+Print Assumptions NativeKernelRowAllocation.reserved_row.
+Print Assumptions NativeKernelRowAllocation.seek_row_insert.
+Print Assumptions NativeKernelRowAllocation.seek_row_replace.
