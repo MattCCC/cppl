@@ -15,6 +15,9 @@ if(CPPL_BUILD_COQ_REPLAY)
     # Resolve the selected switch's symlink just as Rocq does when run
     # directly, so extraction and the model audit use the same path.
     file(REAL_PATH "${CPPL_ROCQ_OCAMLFIND}" CPPL_ROCQ_OCAMLFIND)
+    # tests/ is a sibling directory. Without this it sees the unresolved
+    # find_program cache entry and invalidates the extraction's model.
+    set(CPPL_ROCQ_OCAMLFIND "${CPPL_ROCQ_OCAMLFIND}" PARENT_SCOPE)
     execute_process(COMMAND "${CPPL_ROCQ_OCAMLFIND}" query zarith RESULT_VARIABLE zarith_status
                     OUTPUT_QUIET ERROR_QUIET)
     if(NOT zarith_status EQUAL 0)
