@@ -7,6 +7,7 @@
 #include "cppl/source/representation.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "refused_casts.hpp"
 #include "sequences.hpp"
 #include "types.hpp"
 
@@ -370,14 +371,21 @@ std::optional<CXCursor> binding_expression(CXCursor declaration) {
     const auto names_one = [&](CXCursor expression) {
         return clang_equalTypes(unqualified(clang_getCursorType(expression)), referenced) != 0;
     };
-    CXCursor named = designated_object(initializer);
+    // SPEC: MEM-004, MEM-006. A cast naming the same object changes
+    // neither the lifetime nor which storage the destructor will read.
+    const auto designated = [](CXCursor value) {
+        if (const auto source = named_reference_source(strip_parens(value)))
+            return *source;
+        return designated_object(value);
+    };
+    CXCursor named = designated(initializer);
     // `T& r{o}` binds the one object its list names (C++ [dcl.init.list]).
     if (clang_getCursorKind(named) == CXCursor_InitListExpr) {
         const std::vector<CXCursor> elements = children_of(named);
         if (elements.size() != 1 || !names_one(elements.front()) || is_prvalue(elements.front())) {
             return std::nullopt;
         }
-        named = designated_object(elements.front());
+        named = designated(elements.front());
     }
     if (!names_one(named)) {
         return std::nullopt;

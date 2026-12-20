@@ -1040,6 +1040,7 @@ base-assigned-from-derived	clang/src/aggregate_effects.cpp	: body.evaluate(bridg
 base-copied-from-derived	clang/src/aggregate_values.cpp	depth < kMaxExpressionDepth && !bridge::handed_upcast(current).has_value(); ++depth) {	depth < kMaxExpressionDepth; ++depth) {	^e2e_base_objects$|^negative_base_objects$
 base-call-write-scanned	clang/src/write_scan.cpp	bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));	strip_parens(call_argument(cursor, callee, static_cast<unsigned>(index)));	^e2e_base_objects$|^negative_base_objects$
 base-assignment-scanned	clang/src/write_scan.cpp	const CXCursor assigned = bridge::handed_object(clang_Cursor_getArgument(cursor, 0));	const CXCursor assigned = clang_Cursor_getArgument(cursor, 0);	^negative_base_objects$
+object-reference-cast	clang/src/access.cpp	return *source;	return value;	^negative_destructors$
 object-reference-resolved	clang/src/access.cpp	std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);	std::optional<BoundObject> bound = false ? bound_through(clang_getCursorReferenced(cursor), followed) : std::nullopt;	^e2e_object_references$
 object-reference-fixed	clang/src/selected_references.cpp	fixed.fixes_indices = true;	fixed.fixes_indices = false;	^(e2e|negative)_object_references$
 object-reference-own-type	clang/src/access.cpp	if (!names_one(named)) {	if (false) {	^negative_object_references$
