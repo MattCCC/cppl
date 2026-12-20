@@ -1,0 +1,11 @@
+From CppL Require NativeKernelRowSearch.
+Print Assumptions NativeKernelRowSearch.entry_alignment.
+Print Assumptions NativeKernelRowSearch.joint_positive.
+Print Assumptions NativeKernelRowSearch.joint_divides.
+Print Assumptions NativeKernelRowSearch.row_placement.
+Print Assumptions NativeKernelRowSearch.row_search_bound.
+Print Assumptions NativeKernelRowSearch.row_start_suffices.
+Print Assumptions NativeKernelRowSearch.seek_row_sound.
+Print Assumptions NativeKernelRowSearch.seek_row_exhausted.
+Print Assumptions NativeKernelRowSearch.row_too_wide.
+Print Assumptions NativeKernelRowSearch.members_too_wide.
