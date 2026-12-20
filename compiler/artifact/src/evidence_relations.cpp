@@ -49,7 +49,7 @@ void Relations::collect(const SchemaNode& premise) {
         }
     } else if (premise.tag == "contains")
         memberships_.push_back(&premise);
-    else if (premise.tag == "call" || premise.tag == "invoke" || premise.tag == "holds")
+    else if (premise.tag == "ref" || premise.tag == "call" || premise.tag == "invoke" || premise.tag == "holds")
         predicates_.push_back(&premise);
 }
 

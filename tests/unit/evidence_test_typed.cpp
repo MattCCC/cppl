@@ -319,6 +319,46 @@ CPPL_TEST(typed_branch_witness_is_bound_only_in_its_own_arm) {
     CPPL_CHECK(!check(N{"choice", 0, {duty, read, zero_value}}, zero_value));
 }
 
+CPPL_TEST(typed_mixed_observations_require_the_opaque_path_and_the_scalar_guard) {
+    namespace a = cppl::artifact;
+    const N z{"integer"}, t{"rigid", 0}, x{"ref", 2}, y{"ref", 3};
+    const N ctx{"context", 0, {N{"sort"}, N{"fn", 0, {t, z, z}}, t, t, z, z}};
+    const N lhs{"call", 1, {x, N{"ref", 4}}}, rhs{"call", 1, {y, N{"ref", 5}}};
+    const N eq{"eq", 0, {x, y}};
+    const auto observe = [&](std::size_t tag, const N& premise, const N& body) {
+        return a::reduce_schema(a::encode_schema({"numeric", tag, {ctx, N{"given", 0, {premise}}, body, N{"direct"}}}),
+                                {});
+    };
+    const auto scalar = [&](N context, N given, N goal) {
+        const N claim{"theorem", 0, {std::move(context), std::move(given), std::move(goal), N{"direct"}}};
+        return a::reduce_schema(a::encode_schema({"scalar", 0, {N{"name_tuple"}, claim}}), {});
+    };
+    const N order{"le", 0, {lhs, rhs}}, top{"top"};
+    const N i{"ref", 0}, u{"ref", 1}, j{"ref", 2}, v{"ref", 3};
+    const N guard{"imp", 0, {N{"eq", 0, {i, j}}, N{"eq", 0, {u, v}}}};
+    const N types{"context", 0, {z, z, z, z}}, goal{"le", 0, {u, v}};
+    const auto related = observe(1, eq, order);
+    const auto conditional = scalar(types, N{"given", 0, {top, guard}}, goal);
+    CPPL_CHECK(related && conditional && related->goal == conditional->goal);
+    const auto unrelated = observe(1, top, order);
+    const auto independent = scalar(types, N{"given", 0, {top}}, goal);
+    CPPL_CHECK(unrelated && independent && unrelated->goal == independent->goal);
+    const auto old = observe(0, top, order);
+    const auto opaque = scalar(N{"context", 0, {z, z}}, N{"given", 0, {top}}, N{"le", 0, {i, u}});
+    CPPL_CHECK(old && opaque && old->goal == opaque->goal);
+    CPPL_CHECK(old->identity != unrelated->identity);
+    CPPL_CHECK(!observe(2, top, order));
+    CPPL_CHECK(!observe(1, top, eq));
+    CPPL_CHECK(!observe(1, N{"imp", 0, {N{"bottom"}, eq}}, order));
+    for (const auto& bad :
+         {N{"natDiv", 0, {lhs, rhs}}, N{"truncDiv", 1, {lhs, rhs}}, N{"truncDiv", 0, {lhs, N{"nat_lit"}}},
+          N{"euclidMod", 0, {lhs, rhs, lhs}}, N{"natMod", 0, {N{"nat_lit"}, rhs}}}) {
+        // Check the model before looking at the chosen arm.
+        const N choice{"choice", 0, {top, lhs, bad}};
+        CPPL_CHECK(!observe(1, top, N{"eq", 0, {choice, lhs}}));
+    }
+}
+
 CPPL_TEST(typed_observations_reconstruct_every_scalar_coordinate_and_guard) {
     const N z{"integer"};
     const N fn{"fn", 0, {z, z, z}};

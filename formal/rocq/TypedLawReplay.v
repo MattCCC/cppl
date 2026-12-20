@@ -219,6 +219,36 @@ Section EqualityPaths.
   Qed.
 End EqualityPaths.
 
+(* Split a tuple at its declared scalar positions. A and B may each
+   be products. The opaque coordinates have no numeric representation. *)
+Theorem mixed_observation_guard : forall (A B C : Type) (f : A -> B -> C)
+    (x y : A) (a b : B) middle,
+    path_facts eq x middle y ->
+    a = b -> f x a = f y b.
+Proof.
+  intros A B C f x y a b middle path same.
+  pose proof (path_sound (@eq A) (@eq_sym A) (@eq_trans A) middle x y path) as E.
+  now rewrite E, same.
+Qed.
+
+Theorem opaque_conjunct : forall (H P : Prop),
+    (H -> P) -> H -> (P <-> True).
+Proof. intros H P derive h. split; [intros; exact I | intros; exact (derive h)]. Qed.
+
+(* Instantiate the universally checked scalar implication only after
+   introducing the actual source domains and hypotheses. Each additional
+   guard and each replacement of an opaque atom is justified under H. *)
+Theorem mixed_observation_replay : forall (G A : Type)
+    (terms : list (G -> A)) (H Q : G -> Prop) (guards goal : list A -> Prop),
+    (forall xs, guards xs -> goal xs) ->
+    (forall g, H g -> guards (observations terms g)) ->
+    (forall g, H g -> (goal (observations terms g) <-> Q g)) ->
+    forall g, H g -> Q g.
+Proof.
+  intros G A terms H Q guards goal proof covers reflects g h.
+  exact (proj1 (reflects g h) (proof _ (covers g h))).
+Qed.
+
 Section CollectionObservations.
   Context {K V : Type}.
   Definition maps_equivalent (m n : K -> option V) :=
@@ -672,6 +702,19 @@ Section ExactModels.
   Theorem models_at_zero : forall a,
       truncating_pair a 0 = (0,a) /\ corrected_pair a 0 = (0,a).
   Proof. split; reflexivity. Qed.
+
+  Theorem observed_model : forall (G B : Type) (model : Z -> Z -> B)
+      (terms : list (G -> Z)) (x y : G -> Z) i j g,
+      nth_error terms i = Some x -> nth_error terms j = Some y ->
+      match nth_error (observations terms g) i, nth_error (observations terms g) j with
+      | Some a, Some b => model a b = model (x g) (y g)
+      | _, _ => False
+      end.
+  Proof.
+    intros G B model terms x y i j g X Y.
+    rewrite (observation_slot terms i x g X), (observation_slot terms j y g Y).
+    reflexivity.
+  Qed.
 
   Theorem corrected_pair_exact : forall a b, b <> 0 ->
       let '(q,r) := corrected_pair a b in a = b * q + r /\ 0 <= r < Z.abs b.
