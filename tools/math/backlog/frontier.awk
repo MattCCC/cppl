@@ -26,7 +26,11 @@ FILENAME==ARGV[2] {
     if(NF!=7 || $1!="D1" || $2!=(FILENAME==ARGV[5]?"lean":"rocq"))stop("bad D1")
     if(FILENAME==ARGV[4] && index($3,"mathcomp.")!=1)next
     if(!(($2,$3) in stage) || original[$2,$3]++)stop("unexpected original")
-    if(stage[$2,$3]!="deferred")next
+    if(stage[$2,$3]!="deferred"){
+        # Retain the original survey cohort as production support grows.
+        if(directID!="")print $0 > "scalar.ir"
+        next
+    }
     count++
     src=$2=="lean"?"lean":(FILENAME==ARGV[4]?"mathcomp":"stdlib")
     head="other"

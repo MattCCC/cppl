@@ -12,8 +12,14 @@ BEGIN {
 }
 function fail(s) { if (!bad) bad=s; return "" }
 function need(s) { if (t[pos++]!=s) fail("syntax") }
+# A literal arm of ?: needs the same type as its mathematical counterpart.
+# A closed arithmetic subterm also needs a typed operand before evaluation.
+function numeral(x,signedDomain) {
+    return x~/^[012]$/ ? (signedDomain?"@Z(":"@N(") x ")" : x
+}
 function balanced(l,r,    m,t,e,h) {
     if(length(l)+length(r)>120 || r=="0")return fail("balanced-size")
+    l=numeral(l,1)
     m="@Z(" r ")"
     t="(" l " % " m ")"
     e="((" t " < 0) ? (" t " + " m ") : " t ")"
@@ -22,6 +28,7 @@ function balanced(l,r,    m,t,e,h) {
 }
 function signedDivision(f,l,r,    q,m,test,adjust,base) {
     if (length(l)+length(r)>180 || r=="0") return fail("total-division")
+    if (substr(f,2)=="mod") l=numeral(l,1)
     q="(" l " / " r ")"; m="(" l " % " r ")"
     # Lean requires a nonnegative remainder. Rocq rounds towards minus
     # infinity, so a nonzero remainder has the sign of the divisor.
@@ -46,6 +53,15 @@ function term(depth,    f,l,r,a,z) {
     }
     if (f in vars) return f
     if (f=="true" || f=="false") return f
+    if (f=="cmpEq")return "@Z(0)"
+    if (f=="cmpLt")return "(0 - @Z(1))"
+    if (f=="cmpGt")return "@Z(1)"
+    if (f=="swapCmp")return "(0 - " term(depth+1) ")"
+    if (f=="compare"){
+        l=term(depth+1);r=term(depth+1)
+        if(length(l)+length(r)>300 || l==r)return fail("comparison")
+        return "((" l " < " r ") ? (0 - @Z(1)) : ((" r " < " l ") ? @Z(1) : @Z(0)))"
+    }
     if (f=="even" || f=="odd")
         return "((" term(depth+1) " % 2) " (f=="even"?"==":"!=") " 0)"
     if (f=="distance") {
@@ -109,7 +125,7 @@ function term(depth,    f,l,r,a,z) {
     }
     if (f=="half") return "(" term(depth+1) " / 2)"
     if (f=="ceilhalf") return "((" term(depth+1) " + 1) / 2)"
-    if (f=="twice") return "(2 * " term(depth+1) ")"
+    if (f=="twice") return "(2 * " numeral(term(depth+1),0) ")"
     if (!z && f=="pred") {
         l=term(depth+1)
         if (length(l)>256) return fail("size")
@@ -148,6 +164,7 @@ function term(depth,    f,l,r,a,z) {
     if (f=="tdiv" || f=="tmod") {
         l=term(depth+1); r=term(depth+1)
         if (r=="0" || length(l)+length(r)>384) return fail("total-division")
+        if (f=="tmod" && r!="1" && r!="2") l=numeral(l,z)
         a="(" l (f=="tdiv"?" / ":" % ") r ")"
         if (r=="1" || r=="2" || id=="Nat.eq_zero_of_le_div" ||
             id=="Nat.lt_of_div_eq_zero" || id=="Nat.mod_add_mod_lt") return a
@@ -160,6 +177,7 @@ function term(depth,    f,l,r,a,z) {
     l=term(depth+1)
     r=term(depth+1)
     if (length(l)+length(r)>980) return fail("size")
+    if ((a=="+" || a=="-" || a=="*") && r~/^[012]$/) l=numeral(l,z)
     if (!z && f=="sub" && saturate)
         return "((" l " < " r ") ? @N(0) : (" l " - " r "))"
     if (f=="iff") return "((" l " -> " r ") && (" r " -> " l "))"

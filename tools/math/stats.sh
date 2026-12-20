@@ -13,11 +13,12 @@ done
 awk -F '\t' '
     $2=="lean" && $4~/^Mathlib\./ {mathlib++; next}
     $2=="lean" && $4~/^Init\./ {lean++; next}
+    $2=="lean" && $4~/^Std\./ {std++; next}
     $2=="lean" && $4~/^Batteries\./ {batteries++; next}
     $2=="rocq" && $3~/^Stdlib\./ {stdlib++; next}
     $2=="rocq" && $3~/^mathcomp\./ {mc++; next}
     {exit 1}
-    END {print stdlib " Stdlib records, " mc " MathComp records, " lean " Lean Init records, " batteries " Batteries records and " mathlib " Mathlib module records."}
+    END {print stdlib " Stdlib records, " mc " MathComp records, " lean " Lean Init records, " std " Lean Std records, " batteries " Batteries records and " mathlib " Mathlib module records."}
 ' "$root/tools/math/library.ir" | grep -Ff - <(tr '\n' ' ' < "$root/tools/math/IMPORT.md") > /dev/null
 sort ../candidates | cmp - accounted
 { cat review; cut -f2- rejected; } | sort | cmp - accounted

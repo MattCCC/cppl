@@ -67,6 +67,30 @@ law math_Bool_cond_true_right(bool c, bool t)
 law math_Bool_eq_or_eq_not(bool a, bool b)
     proves (((a == b) || (a == (!b))));
 
+law math_Bool_ext_Std_dTactic_dBVDecide_dFrontend_dNormalize_dBool_dbif_ueq_ubif(bool d, bool a, bool b, bool c)
+    proves ((((d ? a : b) == (d ? a : c)) == (d || (b == c))));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dFrontend_dNormalize_dBool_dbif_ueq_unot_ubif(bool d, bool a, bool b, bool c)
+    proves ((((d ? a : b) == (!(d ? a : c))) == ((!d) && (b == (!c)))));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dFrontend_dNormalize_dBool_dnot_ubeq_unot(bool a, bool b)
+    proves ((((!a) == (!b)) == (a == b)));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dbeq_unot_uite(bool a, bool b, bool c)
+    proves (((a == (!(c ? a : b))) == ((!c) && (a == (!b)))));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dite_uelse_unot_uite(bool x0, bool a, bool b, bool c)
+    proves (((x0 ? a : (!(x0 ? b : c))) == (x0 ? a : (!c))));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dite_usame_uelse(bool c, bool t, bool e)
+    proves ((((c ? t : e) == e) == ((!c) || (t == e))));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dite_usame_uthen(bool c, bool t, bool e)
+    proves ((((c ? t : e) == t) == (c || (t == e))));
+
+law math_Bool_ext_Std_dTactic_dBVDecide_dNormalize_dBool_dite_uthen_unot_uite(bool x0, bool a, bool b, bool c)
+    proves (((x0 ? (!(x0 ? a : b)) : c) == (x0 ? (!a) : c)));
+
 law math_Bool_implb_andb_distrib_r(bool b1, bool b2, bool b3)
     proves ((((!b1) || (b2 && b3)) == (((!b1) || b2) && ((!b1) || b3))));
 

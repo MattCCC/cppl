@@ -41,6 +41,7 @@ path~/\.ir$/ {
         sub(/^Stdlib\.ZArith\.Znat\./,"",shortname)
         sub(/^Stdlib\.Bool\.Bool\./,"Bool.",shortname)
     }
+    if(directID!="")shortname=directID
     if ((src,shortname) in full)stop("ambiguous short name")
     full[src,shortname]=$3
     next

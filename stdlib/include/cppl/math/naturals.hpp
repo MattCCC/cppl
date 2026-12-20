@@ -279,6 +279,17 @@ law math_Nat_even_succ(@N n)
 law math_Nat_even_succ_succ(@N n)
     proves ((((((n + 1) + 1) % 2) == 0) == ((n % 2) == 0)));
 
+law math_Nat_ext_Lean_dOmega_dInt_dofNat_usub_udichotomy(@N a, @N b)
+    proves ((((b <= a) && (@Z(((a < b) ? @N(0) : (a - b))) == (@Z(a) - @Z(b)))) || ((a < b) && (@Z(((a < b) ? @N(0) : (a - b))) == 0))));
+
+law math_Nat_ext_Nat_dSimproc_dadd_ueq_uadd_ule(@N a, @N c, @N b, @N d)
+    expects ((b <= d))
+    proves (((((a + b) == (c + d)) -> (a == (c + ((d < b) ? @N(0) : (d - b))))) && ((a == (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) == (c + d)))));
+
+law math_Nat_ext_Nat_dSimproc_dadd_ule_uadd_ule(@N a, @N c, @N b, @N d)
+    expects ((b <= d))
+    proves (((((a + b) <= (c + d)) -> (a <= (c + ((d < b) ? @N(0) : (d - b))))) && ((a <= (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) <= (c + d)))));
+
 law math_Nat_le_0_r(@N n)
     proves ((((n <= 0) -> (n == 0)) && ((n == 0) -> (n <= 0))));
 

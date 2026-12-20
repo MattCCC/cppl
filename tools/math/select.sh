@@ -14,7 +14,10 @@ awk -F '\t' '
     FILENAME==ARGV[2] {
         if (($1,$2) in requested) {
             id=$2
-            if ($1=="lean") sub(/^Z\./,"Int.",id)
+            if ($1=="lean" && sub(/^(Nat|Bool|Z)\.ext_/,"",id)) {
+                gsub(/_d/,".",id);gsub(/_p/,"\047",id)
+                gsub(/_a/,"@",id);gsub(/_u/,"_",id)
+            } else if ($1=="lean") sub(/^Z\./,"Int.",id)
             if ($1=="mathcomp") sub(/^MC\./,"mathcomp.boot.ssrnat.",id)
             if ($1=="stdlib") {
                 if (id~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) id="Stdlib.ZArith.Znat." id

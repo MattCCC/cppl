@@ -91,8 +91,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 494 Stdlib records,
-33 MathComp records, 420 Lean Init records, 2 Batteries records and 870 Mathlib module records.
+is required for translation. The selected set has 517 Stdlib records,
+33 MathComp records, 428 Lean Init records, 8 Lean Std records, 2 Batteries records and 871 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -136,6 +136,23 @@ Boolean algebra, natural and integer arithmetic and mixed-domain casts,
 including the exact Lean operator instances and MathComp boolean leq
 when coerced by is_true. Unsupported nodes reject the entire record.
 The internal prefix form in *.trees is emitted by decode.awk only.
+
+The scalar dispatcher also accepts concrete Lean Nat, Int and Bool
+binders in nested namespaces, including arithmetic lemmas from Omega
+and Boolean simplifications from Lean Std. It keeps the original module,
+qualified name, type and dependency edges. For these laws the name after
+`ext_` encodes underscore, dot, apostrophe and at sign as `_u`, `_d`,
+`_p` and `_a`. The selection step reverses the encoding before joining
+against the original D1 record. The survey's temporary names never
+enter that join.
+
+Rocq comparison tags Eq, Lt and Gt map to mathematical integers zero,
+minus one and one. Lean Ordering uses the same mapping by constructor
+name. Compare tests both strict directions. Reversing a comparison
+negates its code. The translator checks the exact Lean Nat or Int
+ordering instance. Equality of propositions lowers to equivalence.
+Both native NatPow and monoid powers must match the concrete carrier
+and the supported exponent.
 
 C++L signed division truncates toward zero. For Rocq Z.div and Z.modulo
 and Lean Int.fdiv and Int.fmod,
@@ -220,7 +237,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 4,450 of 6,430 |
+| Candidate translations that passed independent kernel replay | 4,610 of 6,609 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -240,7 +257,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 4,450 entries in `review` and 1,980 in `rejected`. They include
+yielded 4,610 entries in `review` and 1,999 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

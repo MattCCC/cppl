@@ -7,6 +7,9 @@ law math_Nat2Z_id(@N n)
 law math_Nat2Z_inj_add(@N n, @N m)
     proves ((@Z((n + m)) == (@Z(n) + @Z(m))));
 
+law math_Nat2Z_inj_compare(@N n, @N m)
+    proves ((((@Z(n) < @Z(m)) ? (0 - @Z(1)) : ((@Z(m) < @Z(n)) ? @Z(1) : @Z(0))) == ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0)))));
+
 law math_Nat2Z_inj_iff(@N n, @N m)
     proves ((((@Z(n) == @Z(m)) -> (n == m)) && ((n == m) -> (@Z(n) == @Z(m)))));
 
@@ -43,6 +46,10 @@ law math_Z2Nat_id(@Z n)
 law math_Z2Nat_inj_add(@Z n, @Z m)
     expects ((0 <= n) && (0 <= m))
     proves ((@N(((n + m) < 0) ? @Z(0) : (n + m)) == (@N((n < 0) ? @Z(0) : n) + @N((m < 0) ? @Z(0) : m))));
+
+law math_Z2Nat_inj_compare(@Z n, @Z m)
+    expects ((0 <= n) && (0 <= m))
+    proves ((((@N((n < 0) ? @Z(0) : n) < @N((m < 0) ? @Z(0) : m)) ? (0 - @Z(1)) : ((@N((m < 0) ? @Z(0) : m) < @N((n < 0) ? @Z(0) : n)) ? @Z(1) : @Z(0))) == ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0)))));
 
 law math_Z2Nat_inj_iff(@Z n, @Z m)
     expects ((0 <= n) && (0 <= m))
@@ -99,6 +106,20 @@ law math_Z_eq_natCast_toNat(@Z a)
 
 law math_Z_even_coe_nat(@N n)
     proves (((((@Z(n) % 2) == 0) -> ((n % 2) == 0)) && (((n % 2) == 0) -> ((@Z(n) % 2) == 0))));
+
+law math_Z_ext_Int_dtoNat_ult_p(@Z m, @N n)
+    expects ((0 < n))
+    proves ((((@N((m < 0) ? @Z(0) : m) < n) -> (m < @Z(n))) && ((m < @Z(n)) -> (@N((m < 0) ? @Z(0) : m) < n))));
+
+law math_Z_ext_Int_dtoNat_usub_p(@Z a, @N b)
+    proves ((@N(((a - @Z(b)) < 0) ? @Z(0) : (a - @Z(b))) == ((@N((a < 0) ? @Z(0) : a) < b) ? @N(0) : (@N((a < 0) ? @Z(0) : a) - b))));
+
+law math_Z_ext_Int_dtoNat_usub_p_p(@Z a, @Z b)
+    expects ((0 <= a) && (0 <= b))
+    proves ((@N(((a - b) < 0) ? @Z(0) : (a - b)) == ((@N((a < 0) ? @Z(0) : a) < @N((b < 0) ? @Z(0) : b)) ? @N(0) : (@N((a < 0) ? @Z(0) : a) - @N((b < 0) ? @Z(0) : b)))));
+
+law math_Z_ext_Lean_dOmega_dInt_dnatAbs_udichotomy(@Z a)
+    proves ((((0 <= a) && (@Z(@N((a < 0) ? (0 - a) : a)) == a)) || ((a < 0) && (@Z(@N((a < 0) ? (0 - a) : a)) == (0 - a)))));
 
 law math_Z_le_bmod(@Z x, @N m)
     expects ((0 < m))
@@ -252,6 +273,10 @@ law math_Zabs2Nat_id(@N n)
 
 law math_Zabs2Nat_inj_add_abs(@Z n, @Z m)
     proves ((@N(((((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m)) < 0) ? (0 - (((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m))) : (((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m))) == (@N((n < 0) ? (0 - n) : n) + @N((m < 0) ? (0 - m) : m))));
+
+law math_Zabs2Nat_inj_compare(@Z n, @Z m)
+    expects ((0 <= n) && (0 <= m))
+    proves ((((@N((n < 0) ? (0 - n) : n) < @N((m < 0) ? (0 - m) : m)) ? (0 - @Z(1)) : ((@N((m < 0) ? (0 - m) : m) < @N((n < 0) ? (0 - n) : n)) ? @Z(1) : @Z(0))) == ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0)))));
 
 law math_Zabs2Nat_inj_max(@Z n, @Z m)
     expects ((0 <= n) && (0 <= m))
