@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCopyPolicy.
+Print Assumptions NativeKernelCopyPolicy.policy_acquire.
+Print Assumptions NativeKernelCopyPolicy.policy_copy.
+Print Assumptions NativeKernelCopyPolicy.no_read_requests.
+Print Assumptions NativeKernelCopyPolicy.value_requests.
+Print Assumptions NativeKernelCopyPolicy.policy_obtain.
+Print Assumptions NativeKernelCopyPolicy.policy_unobserved.
+Print Assumptions NativeKernelCopyPolicy.policy_read_failure.
