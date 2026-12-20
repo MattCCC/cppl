@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferCeiling.
+Print Assumptions NativeKernelBufferCeiling.start_limits.
+Print Assumptions NativeKernelBufferCeiling.array_suffix.
+Print Assumptions NativeKernelBufferCeiling.allocation_fits.
+Print Assumptions NativeKernelBufferCeiling.picked_below.
+Print Assumptions NativeKernelBufferCeiling.allocation_watermark.

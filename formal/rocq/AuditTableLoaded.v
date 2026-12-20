@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTableLoaded.
+Print Assumptions NativeKernelTableLoaded.loaded_call.
+Print Assumptions NativeKernelTableLoaded.loaded_execution.
+Print Assumptions NativeKernelTableLoaded.loaded_full_visit.

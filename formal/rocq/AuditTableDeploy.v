@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTableDeploy.
+Print Assumptions NativeKernelTableDeploy.layout_represents.
+Print Assumptions NativeKernelTableDeploy.built_image.
+Print Assumptions NativeKernelTableDeploy.built_tree.
+Print Assumptions NativeKernelTableDeploy.built_preserves.
+Print Assumptions NativeKernelTableDeploy.build_impossible.

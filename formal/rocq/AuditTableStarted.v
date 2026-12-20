@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTableStarted.
+Print Assumptions NativeKernelTableStarted.started_rep.
+Print Assumptions NativeKernelTableStarted.started_machine.
+Print Assumptions NativeKernelTableStarted.started_complete.

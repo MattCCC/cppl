@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferStackFrame.
+Print Assumptions NativeKernelBufferStackFrame.resident_frame.
+Print Assumptions NativeKernelBufferStackFrame.stack_members.
+Print Assumptions NativeKernelBufferStackFrame.stack_memory_frame.
+Print Assumptions NativeKernelBufferStackFrame.stack_contents_frame.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferRange.
+Print Assumptions NativeKernelBufferRange.array_check_exact.
+Print Assumptions NativeKernelBufferRange.array_check_away.
+Print Assumptions NativeKernelBufferRange.array_byte_ownership.
+Print Assumptions NativeKernelBufferRange.fresh_address_distinct.
+Print Assumptions NativeKernelBufferRange.old_address_unreadable.

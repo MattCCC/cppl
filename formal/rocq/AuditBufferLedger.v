@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferLedger.
+Print Assumptions NativeKernelBufferLedger.headers_checked.
+Print Assumptions NativeKernelBufferLedger.reserve_second_header.
+Print Assumptions NativeKernelBufferLedger.header_pair_preserved.
+Print Assumptions NativeKernelBufferLedger.resident_kept.
+Print Assumptions NativeKernelBufferLedger.ledger_contains.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTableLinked.
+Print Assumptions NativeKernelTableLinked.address_partition.
+Print Assumptions NativeKernelTableLinked.separate_children.
+Print Assumptions NativeKernelTableLinked.placed_links.
+Print Assumptions NativeKernelTableLinked.matched_rows.
+Print Assumptions NativeKernelTableLinked.placed_rows_exact.

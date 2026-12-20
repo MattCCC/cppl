@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferShortage.
+Print Assumptions NativeKernelBufferShortage.shortage_slots.
+Print Assumptions NativeKernelBufferShortage.shortage_reserve.
+Print Assumptions NativeKernelBufferShortage.shortage_append.
+Print Assumptions NativeKernelBufferShortage.reserve_shortage_error.

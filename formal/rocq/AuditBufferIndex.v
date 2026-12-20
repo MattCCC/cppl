@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferIndex.
+Print Assumptions NativeKernelBufferIndex.index_exact.
+Print Assumptions NativeKernelBufferIndex.read_live_exact.
+Print Assumptions NativeKernelBufferIndex.read_at_slot.
+Print Assumptions NativeKernelBufferIndex.spare_inaccessible.

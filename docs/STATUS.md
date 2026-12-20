@@ -498,6 +498,10 @@ replay results.
 Another 343 M7 audit entries cover traversal of a nonempty right table,
 the order of visited rows, service boundaries and overflow.
 The registry reached 14,396 names with 16 further typed Law results.
+Another 192 M7 theorems cover Clang container layouts, stack access,
+allocation limits, exceptional returns and construction of right-table
+inputs with both checker stacks live. The registry reached 14,596
+names, including 8 further typed Law results.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

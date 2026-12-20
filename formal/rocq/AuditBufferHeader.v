@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferHeader.
+Print Assumptions NativeKernelBufferHeader.header_offsets.
+Print Assumptions NativeKernelBufferHeader.header_installed.
+Print Assumptions NativeKernelBufferHeader.header_other.
+Print Assumptions NativeKernelBufferHeader.header_words.
+Print Assumptions NativeKernelBufferHeader.header_no_clobber.

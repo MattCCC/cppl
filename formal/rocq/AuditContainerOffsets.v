@@ -1,0 +1,5 @@
+From CppL Require NativeKernelContainerOffsets.
+Print Assumptions NativeKernelContainerOffsets.header_layout_exact.
+Print Assumptions NativeKernelContainerOffsets.node_abi_match.
+Print Assumptions NativeKernelContainerOffsets.node_layout_exact.
+Print Assumptions NativeKernelContainerOffsets.installed_captured.

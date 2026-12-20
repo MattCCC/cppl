@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableLayout.
+Print Assumptions NativeKernelTableLayout.layout_live.
+Print Assumptions NativeKernelTableLayout.layout_distinct.
+Print Assumptions NativeKernelTableLayout.table_allocated.
+Print Assumptions NativeKernelTableLayout.table_exhaustion.

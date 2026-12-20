@@ -1,0 +1,3 @@
+From CppL Require NativeKernelBufferReserveRun.
+Print Assumptions NativeKernelBufferReserveRun.reserve_native.
+Print Assumptions NativeKernelBufferReserveRun.reserve_exhausted.

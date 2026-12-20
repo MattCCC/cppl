@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBufferProjection.
+Print Assumptions NativeKernelBufferProjection.read_headers.
+Print Assumptions NativeKernelBufferProjection.capacity_result.
+Print Assumptions NativeKernelBufferProjection.initial_capacity.

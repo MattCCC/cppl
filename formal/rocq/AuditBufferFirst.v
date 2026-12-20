@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBufferFirst.
+Print Assumptions NativeKernelBufferFirst.empty_unallocated.
+Print Assumptions NativeKernelBufferFirst.first_reserve.
+Print Assumptions NativeKernelBufferFirst.first_copy.

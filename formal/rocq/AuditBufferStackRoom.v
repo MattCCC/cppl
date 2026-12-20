@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferStackRoom.
+Print Assumptions NativeKernelBufferStackRoom.floor_to_end.
+Print Assumptions NativeKernelBufferStackRoom.placeable_buffer.
+Print Assumptions NativeKernelBufferStackRoom.swap_watermark.
+Print Assumptions NativeKernelBufferStackRoom.stacks_fit.

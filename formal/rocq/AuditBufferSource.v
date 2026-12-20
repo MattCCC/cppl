@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferSource.
+Print Assumptions NativeKernelBufferSource.live_slot_read.
+Print Assumptions NativeKernelBufferSource.vacant_slot_read.
+Print Assumptions NativeKernelBufferSource.live_index_address.
+Print Assumptions NativeKernelBufferSource.source_index_address.

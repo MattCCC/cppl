@@ -1,0 +1,7 @@
+From CppL Require NativeKernelBufferSlotsPolicy.
+Print Assumptions NativeKernelBufferSlotsPolicy.within_capacity.
+Print Assumptions NativeKernelBufferSlotsPolicy.preserve_refusals.
+Print Assumptions NativeKernelBufferSlotsPolicy.slots_fit.
+Print Assumptions NativeKernelBufferSlotsPolicy.reserve_has_room.
+Print Assumptions NativeKernelBufferSlotsPolicy.append_has_room.
+Print Assumptions NativeKernelBufferSlotsPolicy.full_window_failure.

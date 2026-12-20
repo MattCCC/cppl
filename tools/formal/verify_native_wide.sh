@@ -15,6 +15,9 @@ disassemble() {
 flags=(-D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
     -I"$root/kernel/include" -O2 -g -DNDEBUG -std=c++23 -fstack-protector-strong
     -fcf-protection=full -fPIE -fstack-clash-protection -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3)
+"${CXX:-clang++}" "${flags[@]}" -Xclang -fdump-record-layouts -fsyntax-only \
+    "$root/kernel/src/check.cpp" "$root/kernel/src/linear.cpp" |
+    bash tests/formal/native_container_transport.sh
 "${CXX:-clang++}" "${flags[@]}" -c "$root/kernel/src/linear.cpp" -o - |
     disassemble - | bash tests/formal/native_wide_transport.sh "$symbol" "$clone"
 if [[ $# == 1 ]]; then

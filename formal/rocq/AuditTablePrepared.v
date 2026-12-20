@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTablePrepared.
+Print Assumptions NativeKernelTablePrepared.input_representation.
+Print Assumptions NativeKernelTablePrepared.input_exhaustion.
+Print Assumptions NativeKernelTablePrepared.input_exists.

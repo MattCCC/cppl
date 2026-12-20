@@ -1,0 +1,3 @@
+From CppL Require NativeKernelContainerCapacity.
+Print Assumptions NativeKernelContainerCapacity.boot_room.
+Print Assumptions NativeKernelContainerCapacity.containers_start.

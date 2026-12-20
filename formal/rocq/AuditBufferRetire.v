@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferRetire.
+Print Assumptions NativeKernelBufferRetire.retired_lookup.
+Print Assumptions NativeKernelBufferRetire.dropped_lookup.
+Print Assumptions NativeKernelBufferRetire.moved_retires.
+Print Assumptions NativeKernelBufferRetire.destructor_retires.
+Print Assumptions NativeKernelBufferRetire.reserve_lifetime.

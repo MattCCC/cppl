@@ -1987,11 +1987,52 @@ in-range and separate coefficient storage. A missing or rejected return
 leaves the request pending. `guarded_total` proves that every modeled
 entry with a linked right tree outside the frames and enough search fuel
 reaches a classified stop. `guarded_completion` matches all visits on the
-constant path to source heap rows. The caller still supplies the tree
-placement and 64-bit memory reads. The guard cannot establish that the
+constant path to source heap rows. This replay takes a tree placement
+and 64-bit memory reads as input. The guard cannot establish that the
 inserted key or previous coefficient is correct. The nonempty left clone,
 callee bodies, allocation, unwinding and overflow handlers still need
 machine proofs.
+
+#### Container storage for the checker and linear arithmetic
+
+`NativeX86Containers.v` records Clang 22 layouts from the checker and
+linear arithmetic translation units. The three `FrameBuffer` headers
+occupy 32 bytes. The pointer, size and capacity start at bytes 8, 16
+and 24. A linear term node occupies 64 bytes. Its key, coefficient,
+left link, right link, parent and height start at bytes 0, 16, 32, 40,
+48 and 56. `NativeKernelContainerOffsets` relates the captured offsets
+to reads in the word model.
+
+`load_call` scans the source expressions, checks the right table against
+the decoded rows and constructs the caller image for distinct operands
+with an empty left table. It reserves null, the stack, both expression
+objects, the output and recorded live blocks. `loaded_native` relates
+placed nodes to the captured fields and proves that initialization
+preserves the output and reserved allocations. `loaded_full_visit`
+relates each visited address on the constant path to a source heap cell
+and recovers the scanned keys and coefficients. The construction keeps
+padding intact. It does not derive the allocation history of the host.
+
+For `FrameBuffer`, `pick_exhausted` characterizes absence of a possible
+backing array in a disjoint list of live regions. It includes alignment,
+a nonzero start, a representable one-past pointer and the signed byte
+distance limit. During growth the previous array remains reserved.
+The scoped allocator policy preserves external refusals. The reserve,
+copy and move proofs distinguish capacity and distance failures from
+lack of space. The source proofs cover self-copy, unwinding, retirement
+of the previous array in a heap with unique cell numbers, clearing,
+popping and destruction. `resident_index` checks the live prefix and
+relates its addresses to typed slots. Slots beyond the size cannot be
+read through the checked index, even within the capacity.
+
+`stacks_with_memory` carries both stack representations through the
+modeled edit history to `check_under`. A sufficient capacity bound gives
+an actual placement for both backing arrays. `containers_start` extends
+a resident stack image with linear subtraction inputs and proves that
+the headers and array storage survive initialization. The memory model
+uses typed element values. A byte representation for arbitrary element
+types, a single host allocation history across calls and a proof that
+every reachable execution respects object lifetimes remain open.
 
 `recover_fields` reads the exact mathematical difference from the branch
 and the payload. On overflow, a negative wrapped value identifies

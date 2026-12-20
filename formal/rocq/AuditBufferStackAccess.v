@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBufferStackAccess.
+Print Assumptions NativeKernelBufferStackAccess.access_all.
+Print Assumptions NativeKernelBufferStackAccess.both_stacks_safe.
+Print Assumptions NativeKernelBufferStackAccess.checked_projection.

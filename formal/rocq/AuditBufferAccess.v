@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferAccess.
+Print Assumptions NativeKernelBufferAccess.checked_slot_exact.
+Print Assumptions NativeKernelBufferAccess.checked_slot_invalid.
+Print Assumptions NativeKernelBufferAccess.resident_access.
+Print Assumptions NativeKernelBufferAccess.resident_index.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBufferRollback.
+Print Assumptions NativeKernelBufferRollback.copy_shortage_error.
+Print Assumptions NativeKernelBufferRollback.move_shortage_error.
+Print Assumptions NativeKernelBufferRollback.exhausted_alias_unchanged.

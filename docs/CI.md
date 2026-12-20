@@ -264,7 +264,9 @@ CXX=clang++ LLVM_OBJDUMP=llvm-objdump bash tools/formal/verify_native_wide.sh \
 The command compares ten byte ranges (386 bytes) and their symbol
 offsets with `NativeX86Bytes.v` and `NativeX86Traversal.v`. It checks
 three PLT32 relocations for clone, insert and remove and runs 29
-transport mutations. A layout or code generation
+transport mutations. It also checks field types and offsets, size and
+alignment for three checker buffer headers and the linear term node
+against `NativeX86Containers.v`, with 17 layout mutations. A layout or code generation
 change requires inspecting the new instructions and rechecking the proofs.
 The native obligations audit checks the Rocq execution proofs separately.
 See [the scope of the comparison](KERNEL.md#source-bound-native-kernel-verification).

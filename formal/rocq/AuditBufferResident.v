@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferResident.
+Print Assumptions NativeKernelBufferResident.place_array_state.
+Print Assumptions NativeKernelBufferResident.array_pointer.
+Print Assumptions NativeKernelBufferResident.make_resident.
+Print Assumptions NativeKernelBufferResident.resident_size.

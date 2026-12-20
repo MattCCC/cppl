@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableBind.
+Print Assumptions NativeKernelTableBind.bind_as_build.
+Print Assumptions NativeKernelTableBind.bound_owner.
+Print Assumptions NativeKernelTableBind.bound_reserve.
+Print Assumptions NativeKernelTableBind.bound_representation.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTablePlan.
+Print Assumptions NativeKernelTablePlan.plan_order.
+Print Assumptions NativeKernelTablePlan.slot_word.
+Print Assumptions NativeKernelTablePlan.planned_root.
+Print Assumptions NativeKernelTablePlan.plan_legal.
+Print Assumptions NativeKernelTablePlan.plan_payload.

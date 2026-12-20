@@ -481,8 +481,15 @@ The proof does not derive the ABI conditions from an invocation of `check`.
 The direct replay stops at a nonempty clone or table loop. The extended
 replay follows a linked right tree for an empty left table. It checks
 registers, right-node words and destination separation on offered service
-returns. The model assumes readable 64-bit words and a valid initial tree
-placement. It leaves calls with no acceptable return pending. It cannot
+returns. The model assumes readable 64-bit words. `load_call` constructs
+a valid tree placement from scanned inputs for distinct operands and
+an empty left table. `containers_start` preserves live stack storage
+during this construction. The layout check covers the three checker
+buffer headers and the linear term node in two Clang 22 translation
+units. The proofs use typed slots for the elements and require the
+enclosing live block list, size limits and allocation decisions to
+correspond to the host. Replay leaves calls with no acceptable return
+pending. It cannot
 establish the effects or exception behavior of the real insert, remove
 and clone implementations. The constant overflow path records the
 temporary stack bytes before the handler. The caller supplies usable entry states on repeated calls.

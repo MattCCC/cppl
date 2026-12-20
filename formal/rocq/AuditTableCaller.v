@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableCaller.
+Print Assumptions NativeKernelTableCaller.table_left_preserved.
+Print Assumptions NativeKernelTableCaller.table_constant_preserved.
+Print Assumptions NativeKernelTableCaller.table_return_preserved.
+Print Assumptions NativeKernelTableCaller.table_arguments.
