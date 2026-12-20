@@ -1,0 +1,9 @@
+From CppL Require NativeKernelImageSlices.
+Print Assumptions NativeKernelImageSlices.match_cut.
+Print Assumptions NativeKernelImageSlices.rejoin_image.
+Print Assumptions NativeKernelImageSlices.disjoint_cut.
+Print Assumptions NativeKernelImageSlices.image_cut.
+Print Assumptions NativeKernelImageSlices.read_subimage.
+Print Assumptions NativeKernelImageSlices.matches_length.
+Print Assumptions NativeKernelImageSlices.image_lengths.
+Print Assumptions NativeKernelImageSlices.read_join.
