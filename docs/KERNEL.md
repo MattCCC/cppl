@@ -1154,6 +1154,9 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
   natural induction under binders and substitution inside lookup keys.
   For generated proofs, the oracle can corrupt a premise, a fact row or
   a certificate on a selected path and require the kernel to reject it.
+  On a proof failure, the oracle retains the original example and tries
+  up to 64 smaller candidates. Each replacement must reproduce the failure
+  on the whole proof under the original context and goal.
 - **In-suite property runs.** `tests/kernel/model_oracle_test.cpp`,
   `substitution_property_test.cpp` and `proof_fuzz_test.cpp` run the generator
   from fixed seeds. The derivation run requires acceptance and rejection
@@ -1163,14 +1166,19 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
   damaged steps refused and the split between confirmed and inconclusive
   model results. A separate Boolean evaluator enumerates all assignments
   and checks the optimized evaluator's truth, exhaustion and remaining
-  budget. The definition tests also enumerate introduction proofs over
+  budget. The [performance history target](CI.md) records work counts for
+  nested unused binders, near-exhaustion and dependent witnesses.
+  The definition tests also enumerate introduction proofs over
   two Boolean variables and both literals, with malformed counterparts.
 - **Fuzz targets.** `tests/fuzz/kernel_proof`, `kernel_arithmetic` and
   `kernel_terms` run the same oracle on derivations, arithmetic and terms
   decoded from bytes; `kernel_certificate` gives the certificate checker
   systems and certificates decoded directly from bytes and searches a box of
   integer points for one an accepted certificate should have excluded.
-  `kernel_definitions` varies the recursive step and nested predicates.
+  `kernel_definitions` varies the recursive step, nested predicates and
+  indexed records with signed or unsigned keys. It compares staged,
+  direct and deferred family application, including an unused flag and
+  substitutions with the wrong nominal type or integer key.
   The extracted checker independently replays the resulting rows and
   evidence in `formal_coq_definitions`. Every
   build replays each corpus, and CI's Fuzzing job searches under AddressSanitizer

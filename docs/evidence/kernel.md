@@ -83,6 +83,11 @@ checks. The obligation generator preserves separate domain conditions
 and both membership checks for equality. The kernel checks the closed
 goal. `kernel_definitions_test` checks capture under mixed binders,
 mistyped unused arguments, conversions and malformed predicates.
+`formal_coq_definitions` compares direct, staged and deferred application
+for projected fields under outer binders. It checks the closed proofs with
+both checkers, varying integer keys from 1 to 64 bits, the record identity
+and whether the predicate uses a Boolean flag. It also compares normalization
+at the depth limit after adding wrappers to a rank-128 expansion.
 
 `define_recursive` checks the base and successor even at rank zero.
 Its predecessor result is the only recursive reference. The kernel
@@ -90,8 +95,10 @@ admits the generated definitions in ascending rank order. Tests compare
 every rank through 128 with independent iteration and check atomic
 failure on a late ID collision. `unit_evidence_test` rechecks a family
 indexed by a recursive result after serialization and rejects an altered
-base and a cycle. A known-answer test fixes the serialized bytes and
-normal form of a wrapping successor. `kernel_definition_allocation_test`
+base and a cycle. Known-answer tests pin the serialized bytes for a
+wrapping successor and a dependent projection from an indexed record.
+The tests also check the successor's normal form and reject a change
+of signedness in the projection proof. `kernel_definition_allocation_test`
 injects allocation failures in each builder and checks for leaks, partial
 publication and invalidation of prior evidence. The checker uses its
 existing nineteen rules throughout.
