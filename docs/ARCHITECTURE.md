@@ -894,6 +894,14 @@ and earlier inputs. Its index obligations precede the membership guard.
 The same domain restricts the checks on the premise and the extents and
 contributes to the reported identity. The permission stays outside value logic.
 
+A function's ordered `vir::MemoryUse` records carry the requested capabilities
+and argument indices separately from `vir::Contract`. The bridge resolves
+their access probes in the entry scope. The path checker instantiates each
+Law over the corresponding entry values and the coverage pass rechecks the
+resulting conditions against the original VIR. Reporting propagates named
+uses through the contract graph. VIR archive version 2 preserves these
+records for structural inspection.
+
 VIR must be:
 
 - strongly typed;

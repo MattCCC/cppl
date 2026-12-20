@@ -86,7 +86,7 @@ section numbers move and rule IDs do not.
 | Feature | Rule families | SPEC | Grammar | Foundations | Trust |
 | --- | --- | --- | --- | --- | --- |
 | `unsafe` boundaries and unsafe dependencies | `UNSAFE-*`, `BOUNDARYEX-010`, `INTERACT-018` | §26, Annex O.12 | §22, §23 | — | §26, §35, §36 |
-| `trusted` | `TRUSTED-*` | §27 | §24 | — | §25, §35, §36 |
+| `trusted` and explicit memory requests | `TRUSTED-*`, `VERIFIED-044`, `VERIFIED-047` | §27, §12.10 | §24 | — | §25, §35, §36 |
 | Trust propagation and assumption closure | `TRUSTED-*`, `PROOFSRC-005`, `STATUS-002` | §27.1, §27.4, §38, Annex H.12 | §5, §24 | §7.3, §98, §130 | §3.2, §25, §35, §36 |
 | Runtime validation | `RUNTIMECHECK-*` | §28 | — | — | §22 |
 | FFI and foreign code | `FFI-*` | §35 | — | — | §19, §20 |

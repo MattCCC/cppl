@@ -406,8 +406,12 @@ tests/unit/verdict_test.cpp               the verdict gate under premises
 A trusted law admitting a memory proposition (`TRUSTED-003`) is elaborated
 apart from laws (`vir::MemoryAssumption`), since it has no kernel proposition;
 the obligation layer gives it an identity (`TrustedMemoryAssumption`), the trust
-closure carries it, and the driver reports it TRUSTED and unused. Nothing can
-consume one in 1.2.0. `convert_dependent_parameters` retains ordered
+closure carries it, and the driver reports it TRUSTED. An entry request
+(TRUSTED-010) binds the declaration in `elaborate_contracts.cpp`.
+`Conditions::check_memory_use` generates its domain, premise and prefix
+obligations. `coverage_memory.hpp` independently reconstructs them.
+`close_trust` propagates the applications and marks named assumptions used.
+`convert_dependent_parameters` retains ordered
 membership applications. In `generate.cpp`, `range_dependent_parameters`
 checks their indices and restricts the premise and extent obligations.
 Evidence lookup counts memory Laws alongside proofs and other trusted Laws

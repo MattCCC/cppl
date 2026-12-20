@@ -2714,16 +2714,26 @@ Laws trusted:                1
   assumed:                 device_window (guide.cpp:1), identity fefb8672a6f55f05, admits readable(registers, count)
 ...
 Unused trusted laws:         1
-  unused:                  device_window (guide.cpp:1), no statement can use a memory proposition
+  unused:                  device_window (guide.cpp:1), no memory request names this Law
 ```
 
-A capability is a property of the execution state, not a proposition the kernel
-checks (RFC 0014 §10), so no proof goal or premise can be one. A proof statement
-naming `device_window` is refused, and so is a proof or an ordinary law whose own
-claim is a memory proposition: only an explicit assumption may state one. A
-trusted law supplies what it states only to the statements that name it
-(TRUSTED-008), so nothing in this implementation rests on one; the report says so
-rather than leave it looking forgotten.
+A declaration alone gives a function no permission. A verified function
+can begin with `readable(data, count) by device_window(data, count);`
+when its parameters match and its entry facts establish the premise.
+The compiler checks the requested prefix, and every access still owes
+its own bound. A logical proof statement cannot use this permission.
+The function and its verified callers inherit the trust dependency.
+
+The example illustrates reporting. A count limit alone cannot justify
+readability for arbitrary pointers. Use an entry precondition when
+callers can establish the permission. An author who writes a trusted
+Law must justify it for **every** argument satisfying its premise,
+including pointers that the current program never passes.
+
+Entry requests accept named by-value parameters. They are unavailable
+in memory safety profiles and standalone proof evidence exports. A trust
+report containing requests uses JSON version 3 and lists each application
+under the affected claims' `trusted_laws`.
 
 ### 12.4. What an unsafe block leaves unknown, and what rests on it
 
@@ -5045,8 +5055,8 @@ Pass it to `cppl explain --cppl-obligation=<id>` to inspect the parameters,
 premise and admitted accesses. In JSON, `memory_assumption_id` identifies
 the assumption and `id` is null. Each entry in `capabilities` names the
 operation, parameter, extent and location. A null extent means one object.
-The assumption stays `TRUSTED` and unused. No statement in the current
-language consumes it as evidence.
+The assumption stays `TRUSTED`. The trust report shows which verified
+functions used it directly or through callees.
 
 ## 19. Practical recipes
 

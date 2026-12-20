@@ -36,9 +36,9 @@ describes each at the value the call leaves there, temporaries included, so no
 caller keeps a fact about a `const` argument that `const_cast` in the block
 could break (`TRUST.md` TCB-UNSAFE-004, `negative_unsafe_callees`).
 
-A runtime path claim is the one way a trusted premise enters a verified body, so
-a contract rests on a trusted law only through one, in its own body or in a
-function it calls. A recursion group is closed the same way, to a fixed point
+A runtime path claim can introduce a trusted logical premise into a verified
+body. An explicit entry request introduces a trusted storage permission.
+Both propagate through calls. A recursion group closes to a fixed point
 over its cycle, which `tests/unit/trust_closure_test.cpp` exercises with trusted
 laws and unsafe blocks. Across translation units, a verification interface
 carries each recorded contract's closure, each category apart: a claim proven
@@ -72,19 +72,16 @@ RUNTIMECHECK-014), and cross units in their own interface category.
 
 ## Trusted memory propositions
 
-A trusted law may admit a memory proposition, `readable(p)` or `writable(p, n)`,
-under an ordinary premise (`SPEC.md` TRUSTED-003, VERIFIED-044). It is recorded
-as an explicit assumption with its location and a content-derived identity,
-reported `TRUSTED` with what it admits, shown so in an editor, and erased. This
-is `PARTIAL` for one reason: a capability is not a proposition the kernel checks
-(RFC 0014 §10), so no proof goal or premise can be one, and no statement can
-name such a law as evidence. It is therefore listed among the unused trusted
-laws with that reason. A proof statement naming one, and a proof or an ordinary
-law whose own claim is a memory proposition, are refused by name
-(`negative_trusted_dependencies`). No construct of this implementation consumes
-a trusted capability; one would need a statement that names capability
-evidence, which `SPEC.md` does not yet define. [RFC 0038](../rfcs/0038-trusted-memory-use.md)
-proposes such a statement for review. It is outside 1.2.0.
+A trusted Law can admit `readable` or `writable`. Its declaration is
+`TRUSTED` and grants nothing by itself. A verified function can begin
+with a request such as `readable(data, count) by source(data, count);`.
+The [fixture](../../tests/fixtures/trusted_memory_use.cpp) exercises
+reads, writes and verified calls. `e2e_trusted_assumptions` checks the
+premise, argument binding, access direction, prefix, zero length,
+invalidation, profile refusal, erasure and transitive reporting.
+`negative_trusted_dependencies` keeps memory assumptions out of logical
+proofs. See TRUSTED-010 and [RFC 0038](../rfcs/0038-trusted-memory-use.md)
+for the distinction between entry requests and proposed nested uses.
 
 An indexed parameter restricts the declaration's domain. Its index must
 be defined even without a premise or explicit count. Membership conditions
