@@ -48,6 +48,8 @@ function directStdlib(name,ty,    a,dom) {
     split(substr(ty,1,160),a," ")
     if(a[2]=="i:Corelib.Init.Datatypes.nat:0")dom="Nat"
     else if(a[2]=="i:Corelib.Numbers.BinNums.Z:0")dom="Z"
+    else if(a[2]=="i:Corelib.Numbers.BinNums.N:0")dom="BN"
+    else if(a[2]=="i:Corelib.Numbers.BinNums.positive:0")dom="Pos"
     else if(a[2]=="i:Corelib.Init.Datatypes.bool:0")dom="Bool"
     else return ""
     gsub(/_/,"_u",name)
@@ -82,6 +84,8 @@ function directStdlib(name,ty,    a,dom) {
     if(routeStdlib && $2=="rocq" && directID!=""){
         $3=directID
         sub(/^Nat\./,nn,$3)
+        sub(/^BN\./,bn,$3)
+        sub(/^Pos\./,pn,$3)
         sub(/^Z\./,zn,$3)
         sub(/^Bool\./,rb,$3)
     }

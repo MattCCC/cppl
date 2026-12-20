@@ -54,6 +54,8 @@ path~/\.(unsupported|refused)$/ {
         name=a[2]
         if(src=="stdlib" && name~/\.ext_Stdlib_d/){
             sub(/^Stdlib\.Arith\.PeanoNat\.Nat\./,"Nat.",name)
+            sub(/^Stdlib\.NArith\.BinNat\.N\./,"BN.",name)
+            sub(/^Stdlib\.PArith\.BinPos\.Pos\./,"Pos.",name)
             sub(/^Stdlib\.ZArith\.BinInt\.Z\./,"Z.",name)
             sub(/^Stdlib\.Bool\.Bool\./,"Bool.",name)
             name=id(src,name)

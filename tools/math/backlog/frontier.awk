@@ -28,7 +28,7 @@ FILENAME==ARGV[2] {
     if(!(($2,$3) in stage) || original[$2,$3]++)stop("unexpected original")
     if(stage[$2,$3]!="deferred"){
         # Retain the original survey cohort as production support grows.
-        if(directID!="" && (directID!~/\.qualified_/ ||
+        if(directID!="" && directID!~/^(BN|Pos)\.ext_/ && (directID!~/\.qualified_/ ||
            $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /))print $0 > "scalar.ir"
         next
     }
