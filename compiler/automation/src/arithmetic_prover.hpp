@@ -166,6 +166,10 @@ class Prover {
     std::optional<k::ProofTerm> with_equality(const k::Proposition& goal, std::optional<GroundInstance> fact,
                                               const Branch& use, EvidenceBudget& kept);
     std::optional<k::ProofTerm> by_division_order(const k::Proposition& goal);
+    std::optional<GroundInstance> scaled_zero(const k::Term& value, const k::Term& factor);
+    std::optional<GroundInstance> quotient_sign(const k::Term& q, EvidenceBudget& kept);
+    std::optional<k::ProofTerm> with_scaled_division(const k::Proposition& goal, const k::Term& q, const k::Term& c,
+                                                     const Branch& use, EvidenceBudget& kept);
     std::optional<GroundInstance> remainder_multiple(const k::Eq& eq, const std::vector<k::Term>& quotients);
     std::optional<k::ProofTerm> branches(const k::Proposition& goal, const k::Term& condition, const Branch& yes,
                                          const Branch& no);

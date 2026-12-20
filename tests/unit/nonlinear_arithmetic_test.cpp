@@ -349,6 +349,57 @@ CPPL_TEST(integer_remainder_congruence_preserves_sign_and_both_operands) {
     }
 }
 
+// SPEC: CXXTYPE-011, EQ-007. Scaling a reconstruction scales the
+// remainder as well. A further offset has to fit below the scale.
+CPPL_TEST(scaled_integer_division_bounds_the_offset_strictly) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const k::Context context;
+    const auto x = var(3);
+    const auto d = var(2);
+    const auto c = var(1);
+    const auto r = var(0);
+    const auto add = [](const k::Term& a, const k::Term& b) {
+        return k::Term::primitive(k::PrimOp::AddWrap, k::kMathInteger, {a, b});
+    };
+    const auto rem = [](const k::Term& a, const k::Term& b) {
+        return k::Term::primitive(k::PrimOp::Remainder, k::kMathInteger, {a, b});
+    };
+    const auto result =
+        k::Proposition::equality(type, rem(add(mul(z, c, x), r), mul(z, c, d)), add(mul(z, c, rem(x, d)), r));
+    const auto claim = [&](const k::Term& limit) {
+        auto body = over_two(
+            z, {le(z, lit(z, 0), x), le(z, lit(z, 1), d), le(z, lit(z, 1), c), le(z, lit(z, 0), r), le(z, limit, c)},
+            result);
+        return k::Proposition::for_all(type, k::Proposition::for_all(type, std::move(body)));
+    };
+    const auto goal = claim(add(r, lit(z, 1)));
+    auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, claim(r), evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(claim(r)));
+}
+
+// SPEC: CXXTYPE-011. The two positive divisors multiply. Reusing the
+// first divisor for the second must invalidate the same evidence.
+CPPL_TEST(nested_integer_quotients_prove_the_intermediate_sign) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto divide = [](const k::Term& x, const k::Term& d) {
+        return k::Term::primitive(k::PrimOp::Quotient, k::kMathInteger, {x, d});
+    };
+    const auto claim = [&](const k::Term& d) {
+        const auto lhs = divide(divide(var(2), var(1)), var(0));
+        const auto rhs = divide(var(2), mul(z, var(1), d));
+        return k::Proposition::for_all(
+            type, over_two(z, {le(z, lit(z, 0), var(2)), le(z, lit(z, 1), var(1)), le(z, lit(z, 1), var(0))},
+                           k::Proposition::equality(type, lhs, rhs)));
+    };
+    CPPL_CHECK(proven(claim(var(0))));
+    CPPL_CHECK(refused(claim(var(1))));
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},
