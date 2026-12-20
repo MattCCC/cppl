@@ -1,0 +1,108 @@
+# Whole-corpus import
+
+Build the pinned [environment exports](../IMPORT.md) first. Use Node 22+
+and Bash from the repository root. The bulk pass calls no theorem prover.
+It never changes public headers, the library manifest or proof status.
+
+```sh
+run=$(CPPL_MATH_JOBS=6 bash tools/math/ports.sh build tmp/math-input tmp/math-ports)
+bash tools/math/ports.sh compare "$run"
+bash tools/math/ports.sh counts
+bash tools/math/ports.sh symbols 12
+bash tools/math/ports.sh find Nat.add_le_add
+bash tools/math/ports.sh take "$run" "$run/example" source=lean name=Nat.add_le_add
+node tools/math/ports/check.mjs "$run/example"
+```
+
+Use a fresh destination for each slice. The filters are conjunctive.
+Names, source, module, kind, route, reason, old, op and symbol use exact
+matches. Use `prefix=` for a name prefix. Limit defaults to 128, at most
+4096. Offset counts matching records after skipping unchanged statements
+from a three-column TSV supplied as `against=`.
+
+```sh
+bash tools/math/ports.sh take "$run" "$run/classes" kind=binder symbol=Semiring limit=32
+bash tools/math/ports.sh take "$run" "$run/next" kind=unverified offset=128 limit=128
+bash tools/math/ports.sh take "$run" "$run/failures" old=proof/kernel-rejection limit=64
+```
+
+Each slice contains the exact D1 records in `original`, a machine-readable
+array of nodes per declaration in `records` (JSON Lines), the queue rows,
+the elaborated Law view in `surface`, partial C++L in `templates` and only
+distinct unresolved target statements in `candidates`. Only the last file
+has the input format of the batch replayer. An empty selection fails.
+Use `original` for retries. A historical failure may concern a different
+spelling. To reproduce it, use the historical replay's exact input.
+
+## What was preserved
+
+The sharded `dag/*.law.in.gz` files represent every proposition, including
+unsupported expressions. These are **open templates**. The expressions
+inside the Law retain upstream calls, universes and arguments. Named
+premises preserve proof references. This intermediate notation is outside
+the C++L grammar. `dag/*.templates.gz` shows how far direct translation
+reached. A slot such as `{{Eq#13}}` links to the original typed subterm.
+It cannot be supplied as a fresh parameter or assumed true.
+
+The `port-1` records in the other compressed members use per-declaration
+postorder node IDs. Each node stores its kind, exact D1 token, operation
+tag and ordered child IDs. References count outward from the innermost
+binder. The Law stores the root, ordered binder roles and domains,
+result, upstream sort and missing features. Source names, module or
+body kind and both dependency lists remain attached. Every type is
+expanded back to the original D1 tokens in the importer. Opaque D1
+nodes still require more upstream information. No proof terms are inferred
+from dependency lists.
+
+`first/drafts` preserves the first rendering from the established family
+adapters, including their documented carrier restrictions. This pass skips
+derived D1 views, alternative proof presentations, truncation manifests and
+replay. A specialized adapter can express only a fragment of a generic
+theorem. `targets.tsv` prefers direct C++L over a family adapter.
+`ready.tsv` applies the normal binder-aware duplicate and name checks.
+None of these files establishes a theorem.
+
+## Failure queue
+
+The [tracked queue](../backlog/ports) records one row per original key.
+Its columns are source, name, kind, route, first adapter outcome, historical
+outcome, structural features, result operation, result head, unresolved
+target features and the original D1 byte offset and length. Byte ranges
+refer to math-public, math-rocq and math-boot for lean, stdlib and mathcomp
+respectively. The full run keeps separate `blocked.tsv.gz` and
+`historical-failures.tsv.gz` files. Symbol counts measure distinct blocked
+declarations touching each slot. Counts overlap.
+
+After changing a decoder, run `build` again. Use `compare` for exact
+reproduction or `snapshot` to replace the tracked queue after reviewing
+the difference. Compare the candidate text byte for byte with the last
+run to skip unchanged inputs. A snapshot carries no proof authority.
+
+## Reproduce binder metadata
+
+The Lean helper uses the original telescope and checks each domain in its
+local context with `isProp`. The Rocq helper obtains the sort in the
+declaration's universe context, extending it at each product. The role
+codes are h for hypothesis, p for a proposition variable, t for a type,
+i for an instance, f for a function and v for other parameters. A dash
+means no parameters. Rocq also records the sort of the declaration.
+Compressed columns omit names. The build reattaches the pinned names
+and requires the full keyed exports to match `roles.sha256`.
+
+Use the versions and license notices in [IMPORT](../IMPORT.md) and
+[third-party documentation](../../../stdlib/include/cppl/math/NOTICE.md).
+The repository stores classification metadata. Full upstream expressions
+and unpublished target text stay in local work directories.
+
+```sh
+(
+  cd tmp/mathlib
+  bash ../../tools/math/ports/roles.sh ../math-input
+) > tmp/lean.roles
+podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
+  docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09 \
+  bash -lc 'eval "$(opam env)" && bash /math/ports/rocq-roles.sh /tmp' > tmp/rocq.roles
+(cd tmp && sha256sum -c ../tools/math/ports/roles.sha256)
+cut -f2- tmp/lean.roles | gzip -n -9 > tools/math/ports/lean.roles.gz
+cut -f2- tmp/rocq.roles | gzip -n -9 > tools/math/ports/rocq.roles.gz
+```

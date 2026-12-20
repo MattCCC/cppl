@@ -73,6 +73,10 @@ path=="aliases" {
     mark($1,id($1,$2),"alias",$3,target);next
 }
 # Historical discovery is not evidence. Keep its short ID for retries.
+path=="drafts" && drafting {
+    if(NF!=3 || length(published) || $3!~/^law math_/ || $3!~/;$/)stop("invalid draft")
+    mark($1,id($1,$2),"draft","unverified",$2);next
+}
 path=="candidates" {
     if(NF!=3 || length(published))stop("invalid historical candidate")
     mark($1,id($1,$2),"candidate","unverified",$2);next

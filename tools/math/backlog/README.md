@@ -1,5 +1,10 @@
 # Mathematical import queue
 
+For the [whole-corpus port](../ports/README.md), use
+`bash tools/math/ports.sh counts`, `symbols 12` or `find NAME`.
+The separate queue includes every original declaration, even when
+the decoder cannot yet produce a complete C++L statement.
+
 ## Retry all proof presentations
 
 [Historical attempts](experiments/README.md) include a complete sweep

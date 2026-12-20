@@ -134,5 +134,6 @@ awk -F '\t' '
 sort matched | cmp - "$here/library.ir"
 awk -F '\t' -v dispatch=1 -f "$here/direct.awk" scalars.d1
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
+if [[ ${2:-} == --partitions ]]; then exit 0; fi
 bash "$here/propose.sh"
 wc -l other *.unsupported *.refused aliases candidates >&2
