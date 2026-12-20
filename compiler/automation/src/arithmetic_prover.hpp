@@ -141,6 +141,7 @@ class Prover {
                                            const k::ProofTerm& evidence, const std::vector<k::Proposition>& stated,
                                            unsigned depth, bool exact);
 
+    std::optional<k::ProofTerm> by_product_order(const k::Proposition& goal);
     std::optional<k::ProofTerm> by_product_sign(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> discharged(const k::Proposition& guard) const;

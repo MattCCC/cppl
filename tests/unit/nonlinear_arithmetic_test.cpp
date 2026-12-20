@@ -139,6 +139,34 @@ CPPL_TEST(products_with_independent_factors_use_both_orders_and_signs) {
     }
 }
 
+// SPEC: ARITH-006, PROOF-002. Product comparisons cancel only
+// with an established direction and a strictly positive multiplier.
+CPPL_TEST(order_from_products_needs_a_positive_multiplier) {
+    constexpr auto z = k::kMathInteger;
+    const auto claim = [&](int low) {
+        auto body = over_two(z, {le(z, lit(z, low), var(2)), le(z, mul(z, var(2), var(1)), mul(z, var(0), var(2)))},
+                             le(z, var(1), var(0)));
+        return k::Proposition::for_all(k::Type{z}, std::move(body));
+    };
+    CPPL_CHECK(proven(claim(1)));
+    CPPL_CHECK(refused(claim(0)));
+    CPPL_CHECK(refused(claim(-1)));
+}
+
+CPPL_TEST(ordered_gap_bounds_twice_the_product_for_signed_integers) {
+    constexpr auto z = k::kMathInteger;
+    const auto squares = k::Term::primitive(k::PrimOp::AddWrap, z, {mul(z, var(1), var(1)), mul(z, var(0), var(0))});
+    const auto claim = [&](int scale) {
+        return over_two(z, {}, le(z, mul(z, lit(z, scale), mul(z, var(0), var(1))), squares));
+    };
+    const k::Context context;
+    const auto proof = cppl::automation::propose(context, claim(2));
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(k::check(context, claim(2), proof->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, claim(3), proof->proof, k::CoreLimits{}));
+    CPPL_CHECK(refused(claim(3)));
+}
+
 CPPL_TEST(product_bounds_sum_from_two_onwards) {
     constexpr auto z = k::kMathInteger;
     const auto claim = [&](int low) {

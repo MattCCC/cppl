@@ -47,6 +47,7 @@ struct OperandRange {
 [[nodiscard]] std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter,
                                                                   std::span<const kernel::Type> binders,
                                                                   std::span<const kernel::ArithmeticFact> facts,
-                                                                  const kernel::Proposition& goal);
+                                                                  const kernel::Proposition& goal,
+                                                                  std::optional<kernel::Term>* order_hint = nullptr);
 
 } // namespace cppl::automation
