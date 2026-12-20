@@ -612,7 +612,9 @@ to this judgment. The core syntax and its nineteen rules are unchanged.
 For structural sequents, after the token prefix of universal introductions
 the proof must consist
 of hypotheses, implication introduction and elimination, conjunction
-introduction and projection, disjunction introduction and falsity elimination.
+introduction and projection, disjunction introduction and elimination and
+falsity elimination. Rule 13 requires the disjunction and both implications
+to the same goal. Each of the three proofs must itself be structural.
 `TypedLawReplay.typed_replay_sound` proves that a checked proof in this
 fragment survives arbitrary propositional interpretations of its atoms.
 Correspondence between a source telescope and these atoms is a separate

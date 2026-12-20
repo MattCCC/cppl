@@ -811,6 +811,9 @@ bool structural(const kernel::ProofTerm& proof, std::size_t depth) {
         return structural(*elim->evidence, depth + 1);
     if (const auto* intro = std::get_if<kernel::DisjunctionIntroduction>(&node))
         return structural(*intro->evidence, depth + 1);
+    if (const auto* cases = std::get_if<kernel::DisjunctionElimination>(&node))
+        return structural(*cases->evidence, depth + 1) && structural(*cases->left_case, depth + 1) &&
+               structural(*cases->right_case, depth + 1);
     if (const auto* elim = std::get_if<kernel::FalsityElimination>(&node))
         return structural(*elim->evidence, depth + 1);
     return false;

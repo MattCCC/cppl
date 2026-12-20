@@ -141,7 +141,11 @@ They introduce no surface language rules.
   introduction of the independent tokens. Check the actual proof with the
   ordinary kernel and require the structural fragment as well. Replacing
   each token with its source proposition preserves such derivations by
-  induction on evidence. This avoids deciding arbitrary propositions and
+  induction on evidence. Disjunction elimination requires a proof of
+  the restated disjunction and a separate implication from each side
+  to the requested goal. A search may split only a proved disjunction.
+  Check all three subproofs under the same structural restriction.
+  This avoids deciding arbitrary propositions and
   requires neither excluded middle nor proof irrelevance.
 * For an earlier checked G |- H entails C, the application certificate
   selects a strictly earlier entry, gives its identity and argument slots,
