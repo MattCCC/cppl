@@ -1,5 +1,20 @@
 # Stable, injective routing for concrete Lean scalars outside the native
 # namespace partitions. Preserve the full D1 record and original proof edges.
+BEGIN {
+    for (byte=1;byte<256;byte++)escapeByte[sprintf("%c",byte)]=sprintf("_%02x",byte)
+}
+# LC_ALL=C makes each non-alphanumeric byte an unambiguous ASCII escape.
+function collectionName(name,    dot,key,i,c){
+    if(name!~/^(List|Fin|BitVec|Finset|Set)\./ || name~/^[A-Za-z0-9]+\.[A-Za-z0-9_]+$/)return ""
+    dot=index(name,".")
+    key=substr(name,1,dot) "qualified_"
+    for(i=dot+1;i<=length(name);i++){
+        c=substr(name,i,1)
+        if(!(c in escapeByte))exit 2
+        key=key (c~/^[a-zA-Z0-9]$/?c:escapeByte[c])
+    }
+    return key
+}
 function directScalar(name,ty,    a,dom) {
     if(name !~ /^(Nat|Int|Bool|Lean\.Grind|Lean\.Omega|Std\.Tactic\.BVDecide|Mathlib\.Tactic\.Ring)\.[A-Za-z0-9_.'@]+$/ ||
        name ~ /^(Nat|Int|Bool)\.[a-zA-Z0-9_]+$/ ||
@@ -41,8 +56,15 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
+    if($1=="D1" && $2=="lean" && $3~/^(List|Fin|BitVec|Finset|Set)\./){
+        directID=collectionName($3)
+        if(routeCollections && directID!="")$3=directID
+    }
     if($1=="D1" && $2=="lean" && $3~/^Nested(Int|Nat|Bool|Set)\./)
         directID=nestedScalar($3,$5,$7)
+    if($1=="D1" && $2=="lean" && $3~/^LogicBool\.[A-Za-z0-9_.'@]+$/ &&
+       $3=="LogicBool." $7 && $5~/^p:a c:Bool p:b c:Bool /)
+        directID="GenericBool.logic_" escapeScalar($7)
     # The set decoder expects the local suffix as its origin. Only provide
     # that view after checking the real qualified name and Set Int carrier.
     if(routeSet && $3~/^NestedSet\./){

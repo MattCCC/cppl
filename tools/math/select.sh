@@ -6,7 +6,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 replay=$(cd "${1:?replay directory}" && pwd)
 input=$(dirname "$replay")
 run=$(mktemp -d "$replay/selection.XXXXXXXX")
-awk -F '\t' '
+awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
+    "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" \
+    "$input/finset.ir" "$input/bitvec.ir" "$input/list.ir" "$input/fin.ir" "$input/set.ir" \
+    "$input/binary.ir" "$input/interval.ir" "$input/boolean.ir" "$input/lattice.ir" > "$run/additions" <<'AWK'
     FILENAME==ARGV[1] {
         if(NF!=2 || requested[$1,$2]++) exit 2
         next
@@ -37,14 +40,16 @@ awk -F '\t' '
         }
         next
     }
-    ($2,$3) in wanted {print; delete wanted[$2,$3]; selected++}
+    {
+        lookup=directID~/(\.qualified_|^GenericBool\.logic_)/?directID:$3
+        if(($2,lookup) in wanted){print; delete wanted[$2,lookup]; selected++}
+    }
     END {
         if (!selected) exit 3
         for (k in requested) exit 4
         for (k in wanted) exit 5
-    }' "${2:?selection TSV}" "$replay/review" "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" \
-       "$input/finset.ir" "$input/bitvec.ir" "$input/list.ir" "$input/fin.ir" "$input/set.ir" \
-       "$input/binary.ir" "$input/interval.ir" "$input/boolean.ir" "$input/lattice.ir" > "$run/additions"
+    }
+AWK
 sort -u "$run/additions" "$here/library.ir" > "$run/library.ir"
 awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
 echo "$run/library.ir"

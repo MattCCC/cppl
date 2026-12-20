@@ -123,7 +123,7 @@ namespace before trying to translate it. Deferred names have no proof result.
 
 The raw D1 snapshot for the routed records is cached under
 `tmp/math-backlog/<snapshot hash>.ir.gz`. On a fresh checkout restore
-the ten environment files following [IMPORT.md](../IMPORT.md).
+the eleven environment files following [IMPORT.md](../IMPORT.md).
 Retry will rebuild the cache from `tmp/math-input` or the directory set
 by CPPL_MATH_INPUT. The snapshot hash must match. A change to routing,
 the pinned environment or selection requires a new complete discovery

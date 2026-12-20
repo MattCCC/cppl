@@ -215,6 +215,10 @@ BEGIN {
     if(directStdlib(name,ty)!="Z.ext_Stdlib_dZArith_dZabs_dZabs_unat_ule")exit 1
     if(directStdlib("Stdlib.ZArith.BinInt.Z.add",ty)!="")exit 1
     if(directStdlib(name,"p:n i:Corelib.Numbers.BinNums.Z:1 x")!="")exit 1
+    if(collectionName("List.Perm.reverse")!="List.qualified_Perm_2ereverse")exit 1
+    if(collectionName("List.Perm_2e.reverse")!="List.qualified_Perm_5f2e_2ereverse")exit 1
+    if(collectionName("List.reverse")!="")exit 1
+    if(collectionName("List.take₂")!="List.qualified_take_e2_82_82")exit 1
 }
 AWK
 grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
@@ -260,6 +264,13 @@ awk -v rejected=forged-bool.err -f "$here/direct.awk" -f "$here/decode.awk" \
     forged-bool.ir > forged-bool.out
 grep -q ' namespace$' forged-bool.err
 [[ ! -s forged-bool.out ]] || fail "altered Boolean carrier"
+awk -F '\t' 'BEGIN {OFS=FS} $3~/^LogicBool\./ {
+    sub(/p:b c:Bool /,"p:b c:Nat ",$5); print; exit
+}' "$here/library.ir" > forged-prop.ir
+awk -v rejected=forged-prop.err -f "$here/direct.awk" -f "$here/decode.awk" \
+    forged-prop.ir > forged-prop.out
+grep -q ' namespace$' forged-prop.err
+[[ ! -s forged-prop.out ]] || fail "altered propositional instance"
 awk -F '\t' '$3=="BitVec.add_comm" {sub(/c:BitVec v:1 /,"c:BitVec v:0 "); print}' bitvec.ir > width.ir
 awk -v rejected=width.err -f "$here/bitvec.awk" width.ir > width.out
 grep -q ' type-or-instance$' width.err
