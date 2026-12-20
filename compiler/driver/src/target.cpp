@@ -202,6 +202,8 @@ std::string LanguageMode::identity() const {
     std::string mode = objective_c.empty() ? name() : "objective-c++ " + name() + " " + objective_c;
     if (!rtti)
         mode += " -fno-rtti";
+    if (!exceptions)
+        mode += " -fno-exceptions";
     return mode;
 }
 
@@ -292,6 +294,7 @@ std::optional<LanguageMode> language_of(std::string_view dump) {
     mode.standard = standard;
     mode.gnu = !defined_value(dump, "__STRICT_ANSI__").has_value();
     mode.rtti = defined_value(dump, "__cppl_probe_rtti") == "1";
+    mode.exceptions = defined_value(dump, "__cppl_probe_exceptions") == "1";
     return mode;
 }
 
@@ -316,13 +319,17 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
                                                           Language language) {
     const ScratchDirectory scratch;
     const std::filesystem::path probe = scratch.path() / "mode.cpp";
-    // Ask the frontend itself. __GXX_RTTI can be defined or removed by
-    // callers and is not portable across ABIs. Reset the probe after all
-    // forced includes and command-line definitions (TUBOUND-005).
+    // Ask the frontend itself. Callers can define or remove __GXX_RTTI
+    // and __EXCEPTIONS. Reset the probes after all forced includes and
+    // command-line definitions (TUBOUND-005, COMPAT-EXC-001).
     constexpr auto feature = "#undef __cppl_probe_rtti\n"
                              "#if __has_feature(cxx_rtti)\n"
                              "#define __cppl_probe_rtti 1\n"
-                             "#else\n#define __cppl_probe_rtti 0\n#endif\n";
+                             "#else\n#define __cppl_probe_rtti 0\n#endif\n"
+                             "#undef __cppl_probe_exceptions\n"
+                             "#if __has_feature(cxx_exceptions)\n"
+                             "#define __cppl_probe_exceptions 1\n"
+                             "#else\n#define __cppl_probe_exceptions 0\n#endif\n";
     if (scratch.path().empty() || !write_scratch_file(probe, feature)) {
         return std::unexpected("could not create a file to ask the Clang driver for its language mode");
     }
@@ -340,6 +347,9 @@ std::expected<std::string, std::string> predefined_macros(const std::string& cla
     const auto rtti = defined_value(*dump, "__cppl_probe_rtti");
     if (rtti != "0" && rtti != "1")
         return std::unexpected("could not establish the Clang driver's RTTI mode");
+    const auto exceptions = defined_value(*dump, "__cppl_probe_exceptions");
+    if (exceptions != "0" && exceptions != "1")
+        return std::unexpected("could not establish the Clang driver's C++ exception mode");
     return std::move(*dump);
 }
 
@@ -510,12 +520,20 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     if (effective->starts_with("wasm32-") || effective->starts_with("wasm64-")) {
         const bool memory64 = effective->starts_with("wasm64-");
         const std::string_view width = memory64 ? "64" : "32";
-        if (target.int_width != 32 || defined_value(*macros, "__LONG_WIDTH__") != width ||
+        const std::string_view bytes = memory64 ? "8" : "4";
+        if (defined_value(*macros, "__CHAR_BIT__") != "8" || target.int_width != 32 ||
+            defined_value(*macros, "__SIZEOF_INT__") != "4" || defined_value(*macros, "__LONG_WIDTH__") != width ||
             defined_value(*macros, "__SIZE_WIDTH__") != width || defined_value(*macros, "__POINTER_WIDTH__") != width ||
-            defined_value(*macros, "__SIZEOF_POINTER__") != (memory64 ? "8" : "4"))
+            defined_value(*macros, "__PTRDIFF_WIDTH__") != width ||
+            defined_value(*macros, "__INTPTR_WIDTH__") != width ||
+            defined_value(*macros, "__UINTPTR_WIDTH__") != width ||
+            defined_value(*macros, "__SIZEOF_POINTER__") != bytes ||
+            defined_value(*macros, "__SIZEOF_LONG__") != bytes ||
+            defined_value(*macros, "__SIZEOF_SIZE_T__") != bytes ||
+            defined_value(*macros, "__SIZEOF_PTRDIFF_T__") != bytes)
             return std::unexpected("inconsistent WebAssembly data model for '" + *effective +
-                                   "': expected 32-bit int and " + std::string(width) +
-                                   "-bit long, size_t and pointers (SPEC.md ARITH-014)");
+                                   "': expected 8-bit bytes, 32-bit int and " + std::string(width) +
+                                   "-bit long, size_t, ptrdiff_t and pointers (SPEC.md ARITH-014)");
     }
     target.floating = floating_target(clang, arguments, *macros, target.configuration_files, language);
     return target;

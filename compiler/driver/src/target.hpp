@@ -42,6 +42,7 @@ struct LanguageMode {
     bool gnu = false;
     // Effective feature state, independent of command-line spelling.
     bool rtti = true;
+    bool exceptions = true;
     // For an Objective-C++ unit, the Objective-C semantics it is compiled with
     // (`objective_c_semantics`); empty for a C++ unit.
     std::string objective_c;
@@ -54,7 +55,7 @@ struct LanguageMode {
     // unit, and for an Objective-C++ unit `objective-c++`, `name()` and its
     // Objective-C semantics, so nothing established in one is taken for the
     // other or across runtimes, ARC, blocks, exceptions or weak references.
-    // Both languages record disabled RTTI as a separate profile.
+    // Both languages record disabled RTTI and C++ exceptions independently.
     [[nodiscard]] std::string identity() const;
 };
 

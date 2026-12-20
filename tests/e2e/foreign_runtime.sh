@@ -56,6 +56,7 @@ for standard in c++17 c++20 c++23; do
     "$cppl" "${options[@]}" "$fixtures/$source" -o "checked.$suffix" \
         --cppl-emit-projection=runtime.cpp --cppl-trust-report --cppl-emit-trust-report=report.json > report
     grep -Fq "UNVERIFIED native_entry $symbol " report
+    grep -Fq "\"language\": \"$standard -fno-exceptions\"" report.json
     grep -Fq '"kind": "native_entry"' report.json
     grep -Fq "\"name\": \"$symbol\"" report.json
     grep -Fq '"status": "UNVERIFIED"' report.json

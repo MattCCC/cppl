@@ -2699,11 +2699,19 @@ unsafe dependency.
 
 The driver binds C++ and Objective-C++ interface identities to Clang's
 effective RTTI feature. Disabled RTTI has a distinct language identity.
-For WebAssembly it checks the driver-reported widths of int, long, size_t
-and pointers against the selected wasm32 or wasm64 target in addition to
-the effective triple check (TCB-CLANG-006). The target ABI, libclang,
+For WebAssembly it checks the driver's bit widths and byte sizes for
+int, long, size_t, ptrdiff_t and pointers, the widths of intptr_t and
+uintptr_t, and the eight-bit byte against the effective wasm32 or wasm64
+target (TCB-CLANG-006). The target ABI, libclang,
 linker and embedder remain runtime dependencies. The interface version
 for verification semantics and the verifier digest reject older evidence.
+
+Starting with `cppl-verification-25`, the driver also asks Clang whether
+C++ exceptions are enabled. Interfaces and trust reports record that
+feature independently of RTTI. An unknown probe result stops verification.
+Changing either feature invalidates imports even when the target triple
+and standard match (TCB-XTU-008, COMPAT-EXC-001). The driver remains
+responsible for this correspondence. No kernel rule or axiom changes.
 
 ## 27.1 Environment assumptions
 

@@ -358,6 +358,14 @@ pre_rtti_semantics_case() {
         client.cpp --cppl-import-interface=pre_rtti.cppli --cppl-import-interface=middle.cppli
 }
 case_run pre_rtti_semantics_case
+# SPEC: TUBOUND-005, TUBOUND-013. The default C++ language field has
+# the same spelling as in version 24, which did not bind exception mode.
+pre_exception_mode_case() {
+    reseal library.cppli pre_exception_mode.cppli 's/^semantics .*/semantics cppl-verification-24/'
+    refuse pre_exception_mode "it was verified under other verification semantics: it records 'cppl-verification-24'" \
+        client.cpp --cppl-import-interface=pre_exception_mode.cppli --cppl-import-interface=middle.cppli
+}
+case_run pre_exception_mode_case
 other_verifier_case() {
     reseal library.cppli other_verifier.cppli 's/^verifier .*/verifier 0000000000000000000000000000000000000000000000000000000000000000/'
     refuse other_verifier "cannot use verification interface 'other_verifier.cppli': it was produced by a verifier built from other semantic sources" \

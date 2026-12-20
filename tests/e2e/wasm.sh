@@ -50,7 +50,7 @@ for standard in c++17 c++20 c++23; do
     "$cppl" "${flags[@]}" "$target" -c "$fixtures/interop/meter.cpp" -o checked.o \
         --cppl-trust-report --cppl-emit-trust-report=build.json --cppl-emit-projection=runtime.cpp > report
     grep -Fq '"target": "wasm32-unknown-unknown"' build.json
-    grep -Fq "\"language\": \"$standard -fno-rtti\"" build.json
+    grep -Fq "\"language\": \"$standard -fno-rtti -fno-exceptions\"" build.json
     grep -Fq 'UNVERIFIED external_call sample ' report
     grep -Fq 'UNVERIFIED native_entry bounded ' report
     grep -Eq '^Function contracts proven: +2$' report
@@ -65,8 +65,23 @@ for standard in c++17 c++20 c++23; do
     refuse "does not satisfy its contract" "$target" "$fixtures/target/widened.cpp"
     "$cppl" "${flags[@]}" --target=wasm64-unknown-unknown -c "$fixtures/target/widened.cpp" -o widened.o
     refuse "does not satisfy its contract" --target=wasm64-unknown-unknown "$fixtures/target/wrapped.cpp"
-    refuse "inconsistent WebAssembly data model" "$target" -D__POINTER_WIDTH__=64 "$fixtures/target/wrapped.cpp"
-    refuse "inconsistent WebAssembly data model" "$target" -D__SIZE_WIDTH__=64 "$fixtures/target/wrapped.cpp"
+    # Each control compiles first at its own width. Vary one property at
+    # a time so an unrelated failure cannot satisfy the refusal check.
+    for model in 32 64; do
+        if [ "$model" = 32 ]; then
+            other=64
+            control=wrapped
+        else
+            other=32
+            control=widened
+        fi
+        for definition in __CHAR_BIT__=16 __INT_WIDTH__=64 __SIZEOF_INT__=8 \
+            __{POINTER,LONG,SIZE,PTRDIFF,INTPTR,UINTPTR}_WIDTH__="$other" \
+            __SIZEOF_{POINTER,LONG,SIZE_T,PTRDIFF_T}__="$((other / 8))"; do
+            refuse "inconsistent WebAssembly data model" "--target=wasm$model-unknown-unknown" \
+                "-D$definition" "$fixtures/target/$control.cpp"
+        done
+    done
     refuse "verified function 'foreign'" "$target" foreign.cpp
     refuse "return path 'unguarded path 1' does not satisfy its contract" "$target" "$fixtures/negative/wasm_unguarded.cpp"
 done
