@@ -1,0 +1,4 @@
+From CppL Require NativeKernelQuantifiedSites.
+Print Assumptions NativeKernelQuantifiedSites.split_under.
+Print Assumptions NativeKernelQuantifiedSites.under_exact.
+Print Assumptions NativeKernelQuantifiedSites.under_counts.
