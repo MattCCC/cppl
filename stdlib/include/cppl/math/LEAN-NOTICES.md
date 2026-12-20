@@ -3,6 +3,18 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Order.Star.Basic
+
+> Copyright (c) 2023 Kim Morrison. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Mathlib.Order.Disjoint
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl
+
 ### Init.Data.Nat.Simproc
 
 > Copyright (c) 2023 Lean FRO. All rights reserved.

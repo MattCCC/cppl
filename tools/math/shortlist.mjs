@@ -1,12 +1,19 @@
 // Optional offline review aid. Does not emit proof evidence or edit the library.
 // Input: current translated TSV, replay/review. Only parse generated expressions.
 import { readFileSync } from 'node:fs';
-const [base, review] = process.argv.slice(2);
-const lines = path => readFileSync(path, 'utf8').trimEnd().split('\n');
+const [base, review, local, audit] = process.argv.slice(2);
+const lines = path => {
+  const input = readFileSync(path, 'utf8').trimEnd();
+  return input ? input.split('\n') : [];
+};
 const commutative = new Set(['==', '!=', '+', '*', '&&', '||', '&', '|', '^']);
 const seen = new Map(), names = new Set(), counts = new Map();
+const existing = new Map(), structural = new Map();
 const record = reason => counts.set(reason, (counts.get(reason) ?? 0) + 1);
-const binary = new Set([...commutative, '<', '>', '<=', '>=', '/', '%', '-', '->']);
+const precedence = new Map([
+  ['->'], ['||'], ['&&'], ['|'], ['^'], ['&'], ['==','!='],
+  ['<','>','<=','>='], ['<<','>>'], ['+','-'], ['*','/','%']
+].flatMap((ops,i) => ops.map(op => [op,i+1])));
 
 // Specializing a generic order can make hypotheses impossible or redundant.
 // Check small Boolean instances exhaustively as a review filter only.
@@ -55,15 +62,20 @@ function parse(line) {
   const match = /^law math_(\w+)\(([^)]*)\) (?:expects (.*) )?proves (.*);$/.exec(line);
   if (!match) throw Error('syntax');
   const [, name, args, expects, proves] = match;
-  const types = new Map(args.split(', ').map(a => a.split(' ').reverse()));
+  const types = new Map();
+  for (const arg of args.replace(/, +(?=@[NZ]>)/g, ',').split(', ')) {
+    const [ty,id,extra] = arg.split(' ');
+    if (!id || extra || types.has(id)) throw Error('parameter');
+    types.set(id,ty);
+  }
   function tree(s) {
     const bound = [];
-    const input = s.match(/@Seq<@[NZ]>|@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
+    const input = s.match(/Eq<@(?:Seq|Set|Map)<@[NZ](?:, *@[NZ])?>>|@Seq<@[NZ]>|@?[a-zA-Z0-9_]+|<<|>>|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
     let pos = 0;
     function take(expected) {
       if (input[pos++] !== expected) throw Error('delimiter');
     }
-    function expr() {
+    function atom() {
       const t = input[pos++];
       if (t === 'forall' || t === 'exists') {
         take('(');
@@ -84,10 +96,9 @@ function parse(line) {
         return [t + sorts.join(','), body];
       }
       if (bound.includes(t)) return '#bound' + bound.indexOf(t);
-      if (types.has(t) || ['0','1','2','0u','1u','2u','true','false'].includes(t)) return t;
-      if (t === '!' || t === '~' || t === '@Z' || t === '@N') return [t,expr()];
-      if (t === 'size') return [t,expr()];
-      if (t === 'contains' || t === 'at') {
+      if (types.has(t) || /^[0-9]+u?$/.test(t) || t === 'true' || t === 'false') return t;
+      if (['!', '~', '@Z', '@N', 'size'].includes(t)) return [t,atom()];
+      if (t === 'contains' || t === 'at' || t?.startsWith('Eq<')) {
         take('(');
         const set = expr();
         take(',');
@@ -96,19 +107,22 @@ function parse(line) {
         return [t,set,item];
       }
       if (t !== '(') throw Error('token');
-      let lhs = expr();
-      while (binary.has(input[pos])) {
-        const op = input[pos];
-        pos++;
-        lhs = [op,lhs,expr()];
+      const body = expr();
+      take(')');
+      return body;
+    }
+    function expr(min = 0) {
+      let lhs = atom();
+      while (precedence.get(input[pos]) >= min) {
+        const op = input[pos++];
+        lhs = [op,lhs,expr(precedence.get(op) + (op === '->' ? 0 : 1))];
       }
-      if (input[pos] === '?') {
+      if (min === 0 && input[pos] === '?') {
         pos++;
         const yes = expr();
         take(':');
         lhs = ['?',lhs,yes,expr()];
       }
-      take(')');
       return lhs;
     }
     const result = expr();
@@ -125,16 +139,28 @@ function* permutations(xs) {
     for (const tail of permutations(xs.filter(y => y !== x))) yield [x, ...tail];
 }
 
-function signature({types, statement}) {
+function signature({types, statement}, strict = false) {
   if (types.size > 6) throw Error('arity');
   let best, trivial = false;
   function normalize(t, vars) {
     if (typeof t === 'string') return vars.get(t) ?? t;
     let [op,...terms] = t;
     let a = terms.map(x => normalize(x,vars));
+    if (strict) {
+      if (op === '>' || op === '>=') { a.reverse(); op = op.replace('>', '<'); }
+      if (commutative.has(op)) a.sort();
+      return op + '( ' + a.join(',') + ')';
+    }
     // Conservative review filter. Typed literals and coerced numerals
     // may name the same constant in an otherwise identical statement.
     if ((op === '@Z' || op === '@N') && /^[012]$/.test(a[0])) return a[0];
+    // Binary positive constructors encode small integers as e.g. 2 * 1.
+    // Fold only closed mathematical literals. Never prune unsigned overflow.
+    if (['+', '*'].includes(op) && a.every(x => /^[0-9]{1,6}$/.test(x)))
+      return String(op === '+' ? Number(a[0]) + Number(a[1]) : Number(a[0]) * Number(a[1]));
+    if (op === '?' && a[1] === a[2]) return a[1];
+    if (op === '*' && a.includes('1')) return a[1-a.indexOf('1')];
+    if (op === '+' && a.includes('0')) return a[1-a.indexOf('0')];
     if (op === '->') {
       if (a[0] === a[1]) trivial = true;
       const negated = a[0].startsWith('!( ') ? a[0].slice(3,-1) : '!( ' + a[0] + ')';
@@ -173,6 +199,13 @@ function inspect(source, id, law, published) {
   } catch (e) {
     if (published) throw Error(id + ' ' + e.message);
     return record(e.message);
+  }
+  if (published && audit === '--audit') {
+    const shape = signature(parsed,true).best;
+    if (structural.has(shape)) console.error('same-form\t'+structural.get(shape)+'\t'+parsed.name);
+    else if (existing.has(key.best)) console.error('possible-duplicate\t'+existing.get(key.best)+'\t'+parsed.name);
+    else existing.set(key.best,parsed.name);
+    structural.set(shape,parsed.name);
   }
   if (!published) {
     if (names.has(parsed.name)) return record('published');
@@ -215,6 +248,9 @@ function inspect(source, id, law, published) {
   }
 }
 
+if (local) {
+  for (const law of lines(local)) inspect('', law.split('(')[0], law, true);
+}
 for (const row of lines(base)) {
   const [id,law] = row.split('\t');
   inspect('',id,law,true);

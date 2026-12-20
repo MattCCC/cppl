@@ -1,28 +1,28 @@
 # C++L mathematical laws
 
-The eighteen headers contain 1,926 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 1,926
+The eighteen headers contain 1,949 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 1,949
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
-| algebra.hpp | 126 | Integer cancellation, inequalities and sign rules |
-| algebra_order.hpp | 100 | Integer lattice laws and absolute differences |
-| natural_algebra.hpp | 14 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 43 | Natural subtraction and extrema |
-| integers.hpp | 229 | Exact identities, order, parity, signed quotient and remainder |
+| algebra.hpp | 127 | Integer cancellation, inequalities and sign rules |
+| algebra_order.hpp | 101 | Integer lattice laws and absolute differences |
+| natural_algebra.hpp | 18 | Natural arithmetic and order |
+| natural_algebra_order.hpp | 60 | Natural subtraction and extrema |
+| integers.hpp | 226 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 30 | Positive binary arithmetic, predecessor and subtraction |
-| naturals.hpp | 238 | Cancellation, bounded and saturating subtraction, division and parity |
-| order.hpp | 203 | Extrema, sign, distance and signed division bounds |
+| naturals.hpp | 233 | Cancellation, bounded and saturating subtraction, division and parity |
+| order.hpp | 197 | Extrema, sign, distance and signed division bounds |
 | conversions.hpp | 87 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 194 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
-| finite_sets.hpp | 129 | Membership, disjointness, strict inclusion and symmetric difference |
+| finite_sets.hpp | 137 | Membership, disjointness, strict inclusion and symmetric difference |
 | indices.hpp | 54 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 181 | Integer interval endpoints, intersections, splits and translations |
-| sequences.hpp | 174 | Slicing, membership, indexing, subsequences and updates |
-| unsigned.hpp | 65 | Modular arithmetic, complement, order and cancellation |
+| sequences.hpp | 181 | Slicing, membership, indexing, subsequences and updates |
+| unsigned.hpp | 64 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 
 Use the C++L driver with `-Istdlib/include` in a checkout. Include the
@@ -35,6 +35,11 @@ A recursive function still owes its own termination proof.
 
 ## Offline verification
 
+[Retired names](retired.tsv) map duplicate declarations to their retained
+laws. A dash marks an identity that reduced to a choice between identical
+values. When using a replacement, match arguments by their mathematical
+roles. Their order can differ.
+
 The [import queue](backlog/README.md) records failed translations and
 proof attempts by reason. It also distinguishes aliases and candidates
 that passed replay but still need review.
@@ -46,6 +51,9 @@ run either command.
 ctest --test-dir build/dev -R '^e2e_math_library$' --output-on-failure
 bash tests/support/bounded.sh bash tools/math/check.sh
 ```
+
+Set `CPPL_MATH_JOBS=4` to validate up to four headers concurrently.
+Each worker still checks both runs of the same header.
 
 The second command retains the displayed scratch directory. Replay any
 `*.hpp.first.ev` file with `build/dev/bin/cppl-recheck`. The test compiles

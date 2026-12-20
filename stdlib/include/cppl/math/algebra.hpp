@@ -60,9 +60,6 @@ law math_GenericInt_add_lt_of_lt_of_nonpos(@Z a, @Z b, @Z c)
     expects ((b < c) && (a <= 0))
     proves (((b + a) < c));
 
-law math_GenericInt_add_mul_self_eq(@Z a, @Z b)
-    proves ((((a + b) * (a + b)) == (((a * a) + ((2 * a) * b)) + (b * b))));
-
 law math_GenericInt_add_ne_add_left(@Z a, @Z b, @Z c)
     proves ((((!((b + a) == (c + a))) -> (!(b == c))) && ((!(b == c)) -> (!((b + a) == (c + a))))));
 
@@ -119,6 +116,10 @@ law math_GenericInt_add_tsub_le_left(@Z a, @Z b)
 law math_GenericInt_conj_eq_zero_iff(@Z a, @Z b)
     proves ((((((a + b) + (0 - a)) == 0) -> (b == 0)) && ((b == 0) -> (((a + b) + (0 - a)) == 0))));
 
+law math_GenericInt_conjugate_nonneg_of_nonneg(@Z a, @Z c)
+    expects ((0 <= a) && (0 <= c))
+    proves ((0 <= ((c * a) * c)));
+
 law math_GenericInt_distrib_three_right(@Z a, @Z b, @Z c, @Z d)
     proves (((((a + b) + c) * d) == (((a * d) + (b * d)) + (c * d))));
 
@@ -148,6 +149,13 @@ law math_GenericInt_eq_or_gt_of_not_lt(@Z a, @Z b)
 law math_GenericInt_eq_zero_iff_eq_zero_of_add_eq_zero(@Z a, @Z b)
     expects (((a + b) == 0))
     proves ((((a == 0) -> (b == 0)) && ((b == 0) -> (a == 0))));
+
+law math_GenericInt_eq_zero_of_neg_eq(@Z a)
+    expects (((0 - a) == a))
+    proves ((a == 0));
+
+law math_GenericInt_even_two_mul(@Z a)
+    proves ((((2 * a) % 2) == 0));
 
 law math_GenericInt_le_add_iff_nonneg_left(@Z a, @Z b)
     proves ((((a <= (b + a)) -> (0 <= b)) && ((0 <= b) -> (a <= (b + a)))));
@@ -234,9 +242,6 @@ law math_GenericInt_mul_nonpos_iff(@Z a, @Z b)
 law math_GenericInt_mul_one_sub(@Z a, @Z b)
     proves (((a * (1 - b)) == (a - (a * b))));
 
-law math_GenericInt_mul_self_sub_mul_self(@Z a, @Z b)
-    proves ((((a * a) - (b * b)) == ((a + b) * (a - b))));
-
 law math_GenericInt_mul_self_sub_one(@Z a)
     proves ((((a * a) - 1) == ((a + 1) * (a - 1))));
 
@@ -319,9 +324,6 @@ law math_GenericInt_pow_two_pos_of_ne_zero(@Z a)
 law math_GenericInt_sq_add_mul_sq_mul_sq_add_mul_sq(@Z x0, @Z x1, @Z x2, @Z x3, @Z n)
     proves (((((x0 * x0) + (n * (x1 * x1))) * ((x2 * x2) + (n * (x3 * x3)))) == ((((x0 * x2) - ((n * x1) * x3)) * ((x0 * x2) - ((n * x1) * x3))) + (n * (((x0 * x3) + (x1 * x2)) * ((x0 * x3) + (x1 * x2)))))));
 
-law math_GenericInt_sq_add_sq_mul_sq_add_sq(@Z x0, @Z x1, @Z x2, @Z x3)
-    proves (((((x0 * x0) + (x1 * x1)) * ((x2 * x2) + (x3 * x3))) == ((((x0 * x2) - (x1 * x3)) * ((x0 * x2) - (x1 * x3))) + (((x0 * x3) + (x1 * x2)) * ((x0 * x3) + (x1 * x2))))));
-
 law math_GenericInt_sq_le(@Z a)
     expects ((0 <= a) && (a <= 1))
     proves (((a * a) <= a));
@@ -399,6 +401,10 @@ law math_GenericInt_sub_sub_sub_comm(@Z a, @Z b, @Z c, @Z d)
 
 law math_GenericInt_sub_sub_sub_eq(@Z a, @Z b, @Z c, @Z d)
     proves ((((a - b) - (c - d)) == ((a + d) - (b + c))));
+
+law math_GenericInt_trichotomy_of_add_eq_add(@Z a, @Z b, @Z c, @Z d)
+    expects (((a + b) == (c + d)))
+    proves ((((a == c) && (b == d)) || ((a < c) || (b < d))));
 
 law math_GenericInt_tsub_add_tsub_cancel(@Z a, @Z b, @Z c)
     expects ((b <= a) && (c <= b))

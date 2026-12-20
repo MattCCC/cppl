@@ -17,33 +17,14 @@ recheck=$(cd "$(dirname "$recheck")" && pwd)/$(basename "$recheck")
 run=$(mktemp -d "$work/math.XXXXXXXX")
 cd "$run"
 echo "Evidence directory $run"
-mkdir "$run/math"
 fail() { echo "$*" >&2; exit 1; }
 
-sort -cu "$here/library.ir"
-awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
+bash "$here/render.sh" "$here/library.ir" "$run"
 awk -F '\t' '
-    $3~/^(Finset|Set|GenericSet)\./ {print > "finset.ir"; next}
-    $3~/^Fin\./ {print > "fin.ir"; next}
-    $3~/^List\./ {print > "list.ir"; next}
-    $3~/^IntervalInt\./ {print > "interval.ir"; next}
-    $3~/^BitVec\./ {print > "bitvec.ir"; next}
-    {print}' "$here/library.ir" > arithmetic.ir
-awk -v rejected="$run/domain.err" -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
-awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
-for source in finset bitvec list fin interval; do
-    awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> translated
-done
-for err in "$run"/*.err; do
-    if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi
-done
-[[ $(wc -l < translated) -eq $(wc -l < "$here/library.ir") ]]
-cut -f2 translated > "$run/laws"
-cat "$here/local.txt" >> "$run/laws"
-sort "$run/laws" | awk -v dir="$run/math" -f "$here/header.awk"
-awk -F'[ (]' '{print $2}' "$run/laws" | sort > "$run/names"
+    NR==FNR {live[$1]=1;next}
+    NF!=2 || retired[$1]++ || ($1 in live) || ($2!="-" && !($2 in live)) {exit 2}
+' names "$here/retired.tsv" || fail "stale retired name or replacement"
 count=$(wc -l < "$run/names" | tr -d ' ')
-sort -cu names
 headers=(math/*.hpp)
 for file in "${headers[@]}"; do
     [[ $(wc -l < "$file") -le 1000 ]] || fail "split oversized header $file"
@@ -74,14 +55,30 @@ verify_batch() {
 }
 # Keep each serialized document below the kernel's form limit. Each header
 # must stand alone, and both passes must account for the entire manifest.
-for file in "${headers[@]}"; do
-    batch=${file##*/}
+verify_header() {
+    local file=$1 batch=${1##*/}
     printf '#include "%s"\n' "$file" > "$batch.client.cpp"
     awk -F'[ (]' '/^law / {print $2}' "$file" | sort > "$batch.names"
     verify_batch "$batch.first" "$batch"
     verify_batch "$batch.second" "$batch"
     cmp "$batch.first.ev" "$batch.second.ev"
+}
+jobs=${CPPL_MATH_JOBS:-1}
+[[ $jobs =~ ^[1-8]$ ]] || fail "expected 1 to 8 workers"
+pids=()
+failed=0
+for file in "${headers[@]}"; do
+    verify_header "$file" &
+    pids+=("$!")
+    if ((${#pids[@]} == jobs)); then
+        wait "${pids[0]}" || failed=1
+        pids=("${pids[@]:1}")
+    fi
 done
+for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+done
+((failed==0)) || fail "header validation failed"
 for pass in first second; do
     sort *.hpp."$pass".checked | cmp names -
 done

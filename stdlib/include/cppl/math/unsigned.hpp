@@ -43,9 +43,6 @@ law math_BitVec_allOnes_le_iff(unsigned x2)
 law math_BitVec_allOnes_or(unsigned x2)
     proves ((((~0u) | x2) == (~0u)));
 
-law math_BitVec_allOnes_xor(unsigned x2)
-    proves ((((~0u) ^ x2) == (~x2)));
-
 law math_BitVec_and_comm(unsigned x2, unsigned x3)
     proves (((x2 & x3) == (x3 & x2)));
 

@@ -91,8 +91,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 517 Stdlib records,
-33 MathComp records, 428 Lean Init records, 8 Lean Std records, 2 Batteries records and 871 Mathlib module records.
+is required for translation. The selected set has 506 Stdlib records,
+31 MathComp records, 432 Lean Init records, 8 Lean Std records, 2 Batteries records and 903 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -121,6 +121,29 @@ Unavailable instances and incompatible types leave
 the original record in the inventory without a derived application.
 
 ## Batch workflow
+
+For a complete pass after a decoder commit, run the following from the
+repository root. Preserve the previous replay directory and all its linked
+groups. Omit the last argument to reprove every candidate, including prior
+failures, when changing the driver or checker.
+
+```sh
+work=$(bash tools/math/intake.sh tmp/math-input PREVIOUS_REPLAY)
+head -12 "$work/groups"
+head -12 "$work/shortlist.tsv"
+cat "$work/replay"
+```
+
+Intake fingerprints its inputs and both executables before and after the
+pass. It writes the newly accepted and removed rows separately. The
+shortlist contains source and ID pairs for review. It includes local C++L
+declarations in duplicate detection. The audit flags matching structures
+under typed argument permutations, commutativity and reversed inequalities.
+The broader similarity check also folds some constants and Boolean
+expressions. Its matches require manual inspection. Neither check grants
+proof status. `render.sh` only regenerates candidate text in a fresh
+directory. `check.sh` independently reconstructs and checks every selected
+law before publication.
 
 ```sh
 discovery=$(bash tests/support/bounded.sh bash tools/math/discover.sh tmp/math-input)
@@ -237,7 +260,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 4,610 of 6,609 |
+| Candidate translations that passed independent kernel replay | 4,712 of 6,692 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -257,7 +280,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 4,610 entries in `review` and 1,999 in `rejected`. They include
+yielded 4,712 entries in `review` and 1,980 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
