@@ -1,0 +1,6 @@
+From CppL Require NativeKernelShortEntry.
+Print Assumptions NativeKernelShortEntry.short_answer.
+Print Assumptions NativeKernelShortEntry.finish_bool.
+Print Assumptions NativeKernelShortEntry.logical_slots.
+Print Assumptions NativeKernelShortEntry.logical_entry.
+Print Assumptions NativeKernelShortEntry.logical_integers.
