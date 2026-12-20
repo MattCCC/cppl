@@ -149,7 +149,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             if(ar[n]==4)requireOp(arg(n,2),f=="LT.lt"?"instLTNat":"instLENat")
             return bin(natural(a,d),r,natural(b,d))
         }
-        if(op[t]=="var" && ar[n]==3 && !divMode){
+        if(op[t]=="var" && ar[n]==3 && !ar[t] && !divMode){
             ref(t,d,"T")
             return bin(element(a,d),r,element(b,d))
         }
@@ -171,7 +171,7 @@ function decode(n,   d,t,k,x,goal,name,law){
                 x=prop(t,d,0)
                 premise(x);k="proof"
             }else{
-                parameter(sortOf[k],k (d+1))
+                if(k!="effect")parameter(sortOf[k],k (d+1))
                 if(constraint!="")premise(constraint)
             }
         }

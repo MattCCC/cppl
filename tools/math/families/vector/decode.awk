@@ -10,12 +10,15 @@ BEGIN {
     sortOf["tuple"]="@Z";sortOf["pairs"]="@Seq<@Z>"
     sortOf["b"]="bool"
     sortOf["rel"]="@Map<@Z,@Set<@Z>>"
+    sortOf["truth"]="@Set<@Z>";sortOf["result"]="@Map<@Z,@Z>"
 }
 function resetFamily(){
     fresh=serial=0
     delete lengthAt;delete lawful;delete comparisons;delete body;delete len;delete pushed
     delete totals;delete hits;delete folds;delete localValue;delete width
     delete reflexive;delete partialEq
+    effects=($6~/(^|,)Vector\.(allM|anyM|find(Some)?(Rev)?M[?])(,|$)/)
+    effectType=effectInstance=0
     natMode=($5!~/ u:(1|[^ ]+\+1) /)
     sortOf["s"]=natMode?"@Seq<@N>":"@Seq<@Z>"
     sortOf["p"]=natMode?"@Set<@N>":"@Set<@Z>"
@@ -28,6 +31,7 @@ function relation(n,d,negative,    t){
     if(token[arg(t,3)]!="v:1" || token[arg(t,4)]!="v:0")reject("relation")
 }
 function instance(n,d,   i,t){
+    if(effects && (op[n]=="Monad" || op[n]=="LawfulMonad"))return effectClass(n,d)
     if(op[n]~/^(Zero|Neg|Add|Mul|SMul|HMul)$/){
         for(i=1;i<=ar[n];i++)ref(arg(n,i),d,"T")
         return op[n]
@@ -95,6 +99,10 @@ function subtype(n,d,x,    t){
 }
 function binder(n,d,    f,i,t,a,b,c,h){
     constraint="";i=d+1;f=op[n]
+    if(effects && f=="pi"){
+        t=effectBinder(n,d)
+        if(t!="")return t
+    }
     if(f=="Nat")return "n"
     if(f=="Bool")return "b"
     if(f=="optParam"){check(arg(n,1),"Nat");return "n"}
@@ -1015,6 +1023,7 @@ function lex(a,b,    i,j,p,q){
 }
 function otherProp(n,d,top,    f,t,a,b,x,y,r){
     f=op[n]
+    if(effects && f=="Eq" && op[arg(n,1)]=="var" && ar[arg(n,1)]==1)return effectEq(n,d)
     if(f=="LT.lt" || f=="LE.le"){
         t=op[arg(n,1)];a=arg(n,3);b=arg(n,4)
         if(t=="var"){

@@ -57,6 +57,17 @@ its value and proof separately. A `Fin` range stores the zero-based
 index and keeps the bound from the vector type. Only concrete `Id`
 folds and indexing operations eliminate their identity wrappers.
 
-See `Bridges.lean`, `Higher.lean` and `Comparison.lean` for the correspondence checks.
+For monadic searches, `allM` and `anyM`, a quantified monad parameter
+specializes to the lawful Lean `Option` instance. An explicit failure set
+is separate from a Boolean predicate or partial result map. Traversal
+stops on the first failure or decisive answer, with the reverse index
+used only when the traversal index is strictly below the length. A
+successful miss and a failed search have distinct outer presence flags.
+Payload comparison requires success on both sides and two hits. The
+specialization makes no claim about other monads or effectful callbacks
+outside the represented domain.
+
+See `Bridges.lean`, `Higher.lean`, `Comparison.lean` and `Effects.lean`
+for the correspondence checks.
 The Lean proofs do not check the implementation of the decoder. Every
 generated declaration needs independent C++L evidence.
