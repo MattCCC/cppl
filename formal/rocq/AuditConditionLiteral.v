@@ -1,0 +1,5 @@
+From CppL Require NativeKernelConditionLiteral.
+Print Assumptions NativeKernelConditionLiteral.bool_type_supply.
+Print Assumptions NativeKernelConditionLiteral.bool_term_fits.
+Print Assumptions NativeKernelConditionLiteral.general_inputs.
+Print Assumptions NativeKernelConditionLiteral.zero_literal.

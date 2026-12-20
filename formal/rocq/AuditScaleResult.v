@@ -1,0 +1,3 @@
+From CppL Require NativeKernelScaleResult.
+Print Assumptions NativeKernelScaleResult.scale_callee.
+Print Assumptions NativeKernelScaleResult.product_orders.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelScaleArguments.
+Print Assumptions NativeKernelScaleArguments.scale_reads.
+Print Assumptions NativeKernelScaleArguments.scaled_execution.
+Print Assumptions NativeKernelScaleArguments.scale_replay.

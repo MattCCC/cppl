@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPredicateRuns.
+Print Assumptions NativeKernelPredicateRuns.comparison_run.
+Print Assumptions NativeKernelPredicateRuns.predicate_runs.
+Print Assumptions NativeKernelPredicateRuns.predicate_call_orders.

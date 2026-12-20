@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNegatedPlaces.
+Print Assumptions NativeKernelNegatedPlaces.comparison_object.
+Print Assumptions NativeKernelNegatedPlaces.not_argument.
+Print Assumptions NativeKernelNegatedPlaces.first_argument_path.
+Print Assumptions NativeKernelNegatedPlaces.live_version.
+Print Assumptions NativeKernelNegatedPlaces.not_generation.

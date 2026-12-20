@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPredicateNames.
+Print Assumptions NativeKernelPredicateNames.predicate_form.
+Print Assumptions NativeKernelPredicateNames.predicate_names.
+Print Assumptions NativeKernelPredicateNames.predicate_lookup_sound.
+Print Assumptions NativeKernelPredicateNames.boolean_lookup.
+Print Assumptions NativeKernelPredicateNames.boolean_type_read.

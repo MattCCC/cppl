@@ -1,0 +1,5 @@
+From CppL Require NativeKernelVaryingChoice.
+Print Assumptions NativeKernelVaryingChoice.rhs_decision.
+Print Assumptions NativeKernelVaryingChoice.payload_pointer.
+Print Assumptions NativeKernelVaryingChoice.choose_after_left.
+Print Assumptions NativeKernelVaryingChoice.varying_selected.

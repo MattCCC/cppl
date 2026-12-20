@@ -1,0 +1,4 @@
+From CppL Require NativeKernelConditionUnwind.
+Print Assumptions NativeKernelConditionUnwind.branch_location.
+Print Assumptions NativeKernelConditionUnwind.condition_unwind.
+Print Assumptions NativeKernelConditionUnwind.live_predicate.

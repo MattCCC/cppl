@@ -1,0 +1,4 @@
+From CppL Require NativeKernelScaleDecision.
+Print Assumptions NativeKernelScaleDecision.empty_query.
+Print Assumptions NativeKernelScaleDecision.scale_decision.
+Print Assumptions NativeKernelScaleDecision.selected_factor.

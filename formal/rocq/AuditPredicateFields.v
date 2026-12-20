@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPredicateFields.
+Print Assumptions NativeKernelPredicateFields.primitive_fields.
+Print Assumptions NativeKernelPredicateFields.primitive_names_read.
+Print Assumptions NativeKernelPredicateFields.primitive_type_read.

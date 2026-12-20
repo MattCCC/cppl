@@ -1,0 +1,6 @@
+From CppL Require NativeKernelScaleSites.
+Print Assumptions NativeKernelScaleSites.split_scale.
+Print Assumptions NativeKernelScaleSites.scale_code.
+Print Assumptions NativeKernelScaleSites.scale_owner.
+Print Assumptions NativeKernelScaleSites.scale_shape.
+Print Assumptions NativeKernelScaleSites.constant_type.

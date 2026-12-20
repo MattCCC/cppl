@@ -1,0 +1,4 @@
+From CppL Require NativeKernelScaleGuard.
+Print Assumptions NativeKernelScaleGuard.varying_guard.
+Print Assumptions NativeKernelScaleGuard.guard_value.
+Print Assumptions NativeKernelScaleGuard.product_decision.

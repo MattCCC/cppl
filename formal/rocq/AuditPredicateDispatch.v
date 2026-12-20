@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredicateDispatch.
+Print Assumptions NativeKernelPredicateDispatch.branch_meaning.
+Print Assumptions NativeKernelPredicateDispatch.predicate_branch_fact.
+Print Assumptions NativeKernelPredicateDispatch.branch_is_parsed.
+Print Assumptions NativeKernelPredicateDispatch.predicate_inputs.

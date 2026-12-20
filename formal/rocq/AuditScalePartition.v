@@ -1,0 +1,6 @@
+From CppL Require NativeKernelScalePartition.
+Print Assumptions NativeKernelScalePartition.scale_split.
+Print Assumptions NativeKernelScalePartition.scale_partition.
+Print Assumptions NativeKernelScalePartition.scale_totals.
+Print Assumptions NativeKernelScalePartition.scale_member.
+Print Assumptions NativeKernelScalePartition.scale_result.

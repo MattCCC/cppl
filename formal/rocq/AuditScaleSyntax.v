@@ -1,0 +1,4 @@
+From CppL Require NativeKernelScaleSyntax.
+Print Assumptions NativeKernelScaleSyntax.product_syntax.
+Print Assumptions NativeKernelScaleSyntax.varying_null.
+Print Assumptions NativeKernelScaleSyntax.varying_payload.

@@ -1,0 +1,83 @@
+From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
+  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
+  NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
+  NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
+  NativeKernelSparseCalls Syntax NativeKernelObjects NativeKernelEncoding NativeKernelLogic
+  NativeKernelFloatFactTerms NativeKernelIntFactTerms NativeKernelVariableOrder NativeKernelFactOrder NativeCxxSparseFailure
+  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
+  NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
+  NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface.
+From CppL Require Import NativeKernelGuardOrder NativeKernelOrderScope.
+From CppL Require Import NativeKernelIndexedRead.
+From CppL Require Import NativeKernelConditionalReturn NativeKernelRowOwners
+  NativeKernelExtendedPartition NativeKernelMagnitudeSites NativeKernelMagnitudePartition
+  NativeKernelStaticMovePartition NativeKernelIntegerFactoryParts NativeKernelPremisePlaces.
+From CppL Require Import NativeTypeAdmission NativeKernelOutsideCall NativeKernelLimitsPartition NativeKernelBracedInteger NativeKernelIntegerFactoryNames NativeKernelIntegerFactoryLiterals NativeKernelBoxedField NativeKernelPremiseHeap NativeKernelTypes NativeKernelValues NativeKernelTrees NativeKernelFactSteps NativeKernelFactorySupply NativeKernelFactoryLeaves NativeKernelFactoryTypeCalls NativeKernelRecursiveExits.
+From CppL Require Import NativeKernelPredicateSites.
+From CppL Require Import NativeKernelPredicateNames.
+From CppL Require Import NativeKernelPredicateLiteral.
+From CppL Require Import NativeKernelPredicateFields NativeKernelPairSlot.
+From CppL Require Import NativeKernelComparisonInputs.
+From CppL Require Import NativeKernelConditionLiteral NativeKernelPrimitiveVector.
+From CppL Require Import NativeKernelNegativeEquality NativeKernelCondition.
+From CppL Require Import NativeKernelPredicateDispatch NativeKernelSubscriptOperands.
+From CppL Require Import NativeKernelLiteralClock NativeKernelBoundReader NativeKernelComparisonReaders.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope exec_scope.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+
+Definition last_inputs E sc env :=
+  [fact_arg E sc env bool_name;fact_arg E sc env positive_choice].
+
+Lemma conditional_source : forall E sc env,
+  assoc "kBoolean" env = None -> forall d st,
+  act (fact_arg E sc env (bool_lit positive_choice)) d st =
+  in_turn false (last_inputs E sc env) (kernel E literal_id) d st.
+Proof.
+  intros * Clear d st. unfold bool_lit,fact_arg,argument_role. cbn [operand_of act].
+  rewrite eval_function. unfold bool_name. cbn [roles_in drops_self]. rewrite Clear.
+  change (tried E [] (in_turn false (last_inputs E sc env)
+    (spread (last_inputs E sc env) (kernel E literal_id))) d st =
+    in_turn false (last_inputs E sc env) (kernel E literal_id) d st).
+  unfold tried. destruct (turn E (next st));reflexivity.
+Qed.
+
+Lemma positive_ticks : forall E sc env M j b, below j M ->
+  predicate_scope sc -> assoc "kBoolean" env = None -> positive_local env M b ->
+  timed_operand M j (fact_arg E sc env (bool_lit positive_choice))
+    (RVal (enc_of_term (Lit 1 false (bool_digit b))),2).
+Proof.
+  intros * B Scope Clear Flag m Le.
+  destruct (boolean_lookup E sc env M Scope Clear) as [_ Name].
+  destruct (positive_read E sc env M b Flag) as [_ Test].
+  destruct (boolean_literal_ticks E (bool_digit b) M m (below_later _ _ _ B Le)
+    ltac:(destruct b;unfold fits_wide,bool_digit;lia)) as [d H].
+  exists d. intros h Large. rewrite conditional_source by assumption.
+  unfold last_inputs. cbn [in_turn]. unfold chain at 1.
+  rewrite Name. cbv beta iota zeta. unfold chain at 1. rewrite Test.
+  exact (H h Large).
+Qed.
+
+Lemma named_clock : forall E sc env M j e r, named_argument E sc env M e r ->
+  timed_operand M j (fact_arg E sc env e) (r,0).
+Proof.
+  intros * [_ Name] m Le. exists 0;intros;cbn [snd fst];rewrite Nat.add_0_r;apply Name.
+Qed.
+
+Theorem condition_clocks : forall E sc env M j x b, below j M ->
+  predicate_scope sc -> condition_frame env M x b ->
+  exists p, fetch M p = Some (enc_of_term x) /\
+    Forall2 (timed_operand M j) (fact_args E sc env pred_general)
+      [(RVal (enc_ty u1),0);(RLoc p,0);(RVal (enc_of_term (Lit 1 false (bool_digit b))),2)].
+Proof.
+  intros * B Scope [(a & p & Name & Ptr & Term) [_ [Pos Plain]]].
+  exists p. split;[exact Term|]. constructor.
+  - exact (named_clock E sc env M j _ _ (boolean_type_read E sc env M Scope Plain)).
+  - constructor;[|constructor;[exact (positive_ticks E sc env M j b B Scope Plain Pos)|constructor]].
+    exact (named_clock E sc env M j _ _
+      (named_pointee E sc env M "term" a p ltac:(discriminate) Name Ptr)).
+Qed.

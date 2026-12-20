@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNegativeEquality.
+Print Assumptions NativeKernelNegativeEquality.comparison_terms_fit.
+Print Assumptions NativeKernelNegativeEquality.comparison_factory.
+Print Assumptions NativeKernelNegativeEquality.compare_supplies.
+Print Assumptions NativeKernelNegativeEquality.negative_inputs.

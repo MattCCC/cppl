@@ -1,0 +1,95 @@
+From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
+  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
+  NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
+  NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
+  NativeKernelSparseCalls Syntax NativeKernelObjects NativeKernelEncoding NativeKernelLogic
+  NativeKernelFloatFactTerms NativeKernelIntFactTerms NativeKernelVariableOrder NativeKernelFactOrder NativeCxxSparseFailure
+  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
+  NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
+  NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface.
+From CppL Require Import NativeKernelGuardOrder NativeKernelOrderScope.
+From CppL Require Import NativeKernelIndexedRead.
+From CppL Require Import Semantics NativeKernelConditionalReturn NativeKernelRowOwners
+  NativeKernelExtendedPartition NativeKernelMagnitudeSites NativeKernelMagnitudePartition
+  NativeKernelStaticMovePartition NativeKernelIntegerFactoryParts NativeKernelPremisePlaces.
+From CppL Require Import NativeKernelVectorCalls.
+From CppL Require Import NativeKernelBoundReader NativeKernelVectorReaders.
+From CppL Require Import NativeKernelRnePartition NativeKernelRoundingArguments NativeKernelModulusClock NativeKernelLinear NativeKernelLinearWrap NativeKernelConversionBounds NativeKernelConversionWitness NativeKernelValues NativeKernelTypes NativeKernelRecursiveExits.
+From CppL Require Import NativeKernelConversionSites NativeKernelTwoEvaluations.
+From CppL Require Import NativeKernelLimitClocks.
+From CppL Require Import NativeKernelLimitReads NativeKernelSpanArithmetic NativeKernelCleanActions.
+From CppL Require Import NativeKernelSpanOrders NativeKernelFloorTotal NativeKernelSubscriptOperands.
+From CppL Require Import NativeKernelFloorPlans.
+From CppL Require Import NativeKernelLinearState NativeKernelPremiseHeap NativeKernelFloorReplay.
+From CppL Require Import NativeKernelOutsideCall.
+From CppL Require Import NativeKernelAboveLimit.
+From CppL Require Import NativeKernelPredicateSites NativeKernelPredicatePartition NativeKernelPredicateSelection NativeKernelLimitsPartition NativeKernelPredicateLiteral NativeKernelBoxedField NativeKernelConditionUnwind.
+From CppL Require Import NativeKernelScaleSites.
+From CppL Require Import NativeKernelScaleFields.
+From CppL Require Import NativeKernelScaleDecision.
+From CppL Require Import NativeKernelVaryingChoice.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope exec_scope.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+
+Definition scale_context env M l r p q rows k terms m :=
+  scale_names env l r /\ payload_at M l p rows k /\ payload_at M r q terms m.
+Definition varying_local env M v :=
+  exists a, cell_named env "varying" a /\ fetch M a = Some (VPtr (Some v)).
+Definition scale_bindings env M v f :=
+  varying_local env M v /\
+  exists l r p q rows k terms m,
+    scale_context env M l r p q rows k terms m /\
+    choose_varying rows terms p q = Some v /\ factor_place rows p q = f.
+
+Definition scale_values v f := [RLoc v; RLoc (member f F_constant)].
+
+Lemma scale_reads : forall E sc env M v f, scale_bindings env M v f ->
+  named_argument E sc env M varying_expr (RLoc v) /\
+  named_argument E sc env M factor_expr (RLoc (member f F_constant)).
+Proof.
+  intros * [(a & Name & Ptr) (l & r & p & q & rows & k & terms & m & [Names [L R]] & _ & <-)].
+  split.
+  - exact (named_pointee E sc env M "varying" a v ltac:(discriminate) Name Ptr).
+  - exact (selected_factor E sc env M l r p q rows k terms m Names L R).
+Qed.
+
+Theorem scaled_execution : forall E sc env M j v f,
+  scale_bindings env M v f ->
+  forall o, let st := State M j in
+    (ends (recursive_source E sc env scaled_id scale_args) st o <->
+      ends (kernel E scaled_id (scale_values v f)) st o) /\
+    forall order run, arranged rv (fact_args E sc env scale_args) order run ->
+      (ends (run (kernel E scaled_id)) st o <->
+       ends (kernel E scaled_id (scale_values v f)) st o).
+Proof.
+  intros * Bind o st.
+  destruct (scale_reads E sc env M v f Bind) as [[_ Left] [_ Right]].
+  assert (U : ends (act (fact_arg E sc env varying_expr)) st (Returned st (RLoc v)))
+    by (exists 0;intros;apply Left).
+  assert (V : ends (act (fact_arg E sc env factor_expr)) st (Returned st (RLoc (member f F_constant))))
+    by (exists 0;intros;apply Right).
+  split.
+  - exact (clean_source rv E (fact_arg E sc env varying_expr) (fact_arg E sc env factor_expr)
+      st (RLoc v) (RLoc (member f F_constant)) (conj eq_refl eq_refl) (conj eq_refl eq_refl)
+      U V (kernel E scaled_id) o).
+  - intros order run Plan. exact (read_then_act rv (fact_arg E sc env varying_expr)
+      (fact_arg E sc env factor_expr) order run Plan st st (RLoc v) (RLoc (member f F_constant))
+      U V U (kernel E scaled_id) o).
+Qed.
+
+Theorem scale_replay : forall E sc env M j v f, scale_bindings env M v f ->
+  forall o, ends (recursive_source E sc env scaled_id scale_args) (State M j) o ->
+  let us := fact_args E sc env scale_args in
+  forall order, Permutation order us ->
+    (exists run, arranged rv us order run) /\
+    forall run, arranged rv us order run -> ends (run (kernel E scaled_id)) (State M j) o.
+Proof.
+  intros * Bind o End us order Perm. split;[now apply every_order|].
+  intros run Plan. destruct (scaled_execution E sc env M j v f Bind o) as [Source Orders].
+  exact (proj2 (Orders _ _ Plan) (proj1 Source End)).
+Qed.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPredicatePartition.
+Print Assumptions NativeKernelPredicatePartition.condition_split.
+Print Assumptions NativeKernelPredicatePartition.condition_partition.
+Print Assumptions NativeKernelPredicatePartition.condition_totals.
+Print Assumptions NativeKernelPredicatePartition.condition_member.
+Print Assumptions NativeKernelPredicatePartition.condition_result.

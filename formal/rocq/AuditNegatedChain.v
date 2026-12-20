@@ -1,0 +1,4 @@
+From CppL Require NativeKernelNegatedChain.
+Print Assumptions NativeKernelNegatedChain.not_walk.
+Print Assumptions NativeKernelNegatedChain.not_walk_result.
+Print Assumptions NativeKernelNegatedChain.not_walk_live.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredicateLiteral.
+Print Assumptions NativeKernelPredicateLiteral.named_value_supply.
+Print Assumptions NativeKernelPredicateLiteral.positive_read.
+Print Assumptions NativeKernelPredicateLiteral.bool_literal.
+Print Assumptions NativeKernelPredicateLiteral.positive_literal.

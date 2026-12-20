@@ -1,0 +1,2 @@
+From CppL Require NativeKernelPrimitiveVector.
+Print Assumptions NativeKernelPrimitiveVector.primitive_vector.
