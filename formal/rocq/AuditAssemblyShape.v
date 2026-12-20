@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAssemblyShape.
+Print Assumptions NativeKernelAssemblyShape.assemble_lengths.
+Print Assumptions NativeKernelAssemblyShape.assemble_shape.
+Print Assumptions NativeKernelAssemblyShape.allocate_aligned.
+Print Assumptions NativeKernelAssemblyShape.allocate_member_fit.
