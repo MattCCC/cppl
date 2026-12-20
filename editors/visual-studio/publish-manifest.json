@@ -5,9 +5,8 @@
     "internalName": "cppl-visual-studio"
   },
   "overview": "README.md",
-  "priceCategory": "free",
   "publisher": "C++L",
   "private": false,
   "qna": true,
-  "repo": "https://github.com/cppl-lang/cppl"
+  "repo": "https://github.com/MattCCC/cppl"
 }

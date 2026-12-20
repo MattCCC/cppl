@@ -32,6 +32,10 @@
       <Link>Grammars\cppl.tmLanguage.json</Link>
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>
+    <Content Include="..\..\..\LICENSE.md;..\..\..\NOTICE.md">
+      <Link>%(Filename)%(Extension)</Link>
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
     <Content Include="Grammars.pkgdef">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>

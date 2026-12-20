@@ -1,4 +1,7 @@
-.vscodeignore
-scripts/**
-node_modules/**
-**/*.vsix
+**
+!package.json
+!README.md
+!LICENSE.txt
+!language-configuration.json
+!src/extension.js
+!syntaxes/cppl.tmLanguage.json

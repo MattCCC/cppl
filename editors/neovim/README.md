@@ -13,8 +13,9 @@ With `lazy.nvim`:
 
 ```lua
 {
-  "cppl-lang/cppl",
-  config = function()
+  "MattCCC/cppl",
+  config = function(plugin)
+    vim.opt.runtimepath:append(plugin.dir .. "/editors/neovim")
     require("cppl").setup()
   end,
 }
@@ -24,7 +25,8 @@ With `packer.nvim`:
 
 ```lua
 use({
-  "cppl-lang/cppl",
+  "MattCCC/cppl",
+  rtp = "editors/neovim",
   config = function()
     require("cppl").setup()
   end,

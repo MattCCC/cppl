@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/cppl-lang/cppl.git",
+    "url": "https://github.com/MattCCC/cppl.git",
     "directory": "editors/vscode"
   },
   "engines": {
