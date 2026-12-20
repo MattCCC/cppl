@@ -64,6 +64,27 @@ function term(depth,    f,l,r,a,z) {
     }
     if (f=="even" || f=="odd")
         return "((" term(depth+1) " % 2) " (f=="even"?"==":"!=") " 0)"
+    if (f=="negSucc") return "(0 - (@Z(" term(depth+1) ") + 1))"
+    # Nat.prime_def_lt' and Nat.coprime_iff_isRelPrime. Every possible
+    # nontrivial positive divisor is factor+2. This also excludes (0,0),
+    # whose two entries are divisible by 2. Source binders have one letter
+    # and at most one digit, so the local quantifier cannot capture one.
+    if (f=="prime" || f=="coprime") {
+        l=numeral(term(depth+1),0)
+        if (f=="coprime") r=numeral(term(depth+1),0)
+        if (length(l)+length(r)>480) return fail("size")
+        a="((" l " % (factor + 2)) != 0)"
+        if (f=="prime")
+            return "((2 <= " l ") && (forall (@N factor) { ((" l " <= (factor + 2)) || " a ") }))"
+        return "(forall (@N factor) { (" a " || ((" r " % (factor + 2)) != 0)) })"
+    }
+    # Nat.ModEq n a b is a % n = b % n. Lean's a % 0 is a.
+    if (f=="modEq") {
+        a=term(depth+1); l=numeral(term(depth+1),0); r=numeral(term(depth+1),0)
+        if (length(a)+length(l)+length(r)>480) return fail("size")
+        if (a=="0") return "(" l " == " r ")"
+        return "((" a " == 0) ? (" l " == " r ") : ((" l " % " a ") == (" r " % " a ")))"
+    }
     if (f=="distance") {
         l=term(depth+1); r=term(depth+1)
         if (length(l)+length(r)>256) return fail("size")

@@ -50,3 +50,41 @@ grep -Fq '? @Z(0) :' scalar.out
 grep -Fq '(@Z(1) * 1)' scalar.out
 grep -Fxq 'Z.invalid total-division' scalar.err
 [[ $(wc -l < scalar.out) == 5 ]]
+
+# Formal application spines. In the first theorem the Nat binder moves
+# past a proof. Its de Bruijn level must still count that proof.
+awk 'BEGIN {
+    OFS="\t"
+    x="p:x c:Nat "
+    prime="a:1 c:Nat.Prime "
+    both="a:2 c:Nat.Coprime "
+    mod="a:3 c:Nat.ModEq "
+    zero="a:3 c:OfNat.ofNat@[0] c:Nat n:0 a:1 c:instOfNatNat n:0 "
+    add="a:6 c:HAdd.hAdd@[0%2C%200%2C%200] c:Nat c:Nat c:Nat a:2 c:instHAdd@[0] c:Nat c:instAddNat "
+    neg="a:1 c:Int.negSucc "
+    tree=x "p:h " prime "v:0 p:y c:Nat p:k " both "v:2 v:0 " both "v:1 v:3"
+    print "D1","lean","Nat.scope","Test",tree,"-","-"
+    print "D1","lean","Nat.residue","Test",x mod "v:0 " add "v:0 v:0 v:0","-","-"
+    print "D1","lean","Nat.mod_zero","Test",x mod zero "v:0 " add "v:0 " zero,"-","-"
+    print "D1","lean","Nat.neg","Test",x "a:3 c:Ne@[1] c:Int " neg "v:0 a:1 c:Int.ofNat v:0","-","-"
+    sub(/v:2/,"v:1",tree)
+    print "D1","lean","Nat.proof","Test",tree,"-","-"
+    print "D1","lean","Int.wrong","Test","p:x c:Int " prime "v:0","-","-"
+    print "D1","lean","Nat.truncated","Test",x mod "v:0 v:0","-","-"
+    print "D1","lean","Nat.arity","Test",x "a:2 c:Nat.Prime v:0 v:0","-","-"
+    print "D1","lean","Nat.bad_sort","Test",x both "v:0 " neg "v:0","-","-"
+    sub(/instAddNat/,"instMulNat",add)
+    print "D1","lean","Nat.instance","Test",x prime add "v:0 v:0","-","-"
+}' > natural.ir
+awk -v rejected=natural.err -f "$here/decode.awk" natural.ir > natural.trees
+[[ $(wc -l < natural.err) == 6 && $(wc -l < natural.trees) == 4 ]]
+grep -Fxq 'lean Nat.proof natural-operand' natural.err
+grep -Fxq 'lean Int.wrong natural-operand' natural.err
+grep -Fxq 'lean Nat.instance instance' natural.err
+awk -v rejected=natural.refused -f "$here/translate.awk" natural.trees > natural.out
+[[ ! -s natural.refused && $(wc -l < natural.out) == 4 ]]
+grep -Fq '((2 <= x) && (forall (@N factor) { ((x <= (factor + 2)) || ((x % (factor + 2)) != 0)) }))' natural.out
+grep -Fq '(forall (@N factor) { (((x % (factor + 2)) != 0) || ((y % (factor + 2)) != 0)) })' natural.out
+grep -Fq '((x == 0) ? ((x + x) == x) : (((x + x) % x) == (x % x)))' natural.out
+grep -Fq 'math_Nat_mod_zero(@N x) proves ((x == (x + 0)));' natural.out
+grep -Fq '(!((0 - (@Z(x) + 1)) == @Z(x)))' natural.out
