@@ -1,0 +1,6 @@
+From CppL Require NativeKernelActualReferences.
+Print Assumptions NativeKernelActualReferences.eligible_exact.
+Print Assumptions NativeKernelActualReferences.eligible_checks.
+Print Assumptions NativeKernelActualReferences.actual_pair_sound.
+Print Assumptions NativeKernelActualReferences.direct_pair_complete.
+Print Assumptions NativeKernelActualReferences.pair_witness.
