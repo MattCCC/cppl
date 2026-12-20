@@ -47,14 +47,22 @@ namespace {
 bool word(char c) {
     return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
-const std::map<string, int> precedence{{"->", 1}, {"||", 2}, {"&&", 3}, {"|", 4},  {"^", 5},  {"&", 6},  {"==", 7},
-                                       {"!=", 7}, {"<", 8},  {">", 8},  {"<=", 8}, {">=", 8}, {"<<", 9}, {">>", 9},
-                                       {"+", 10}, {"-", 10}, {"*", 11}, {"/", 11}, {"%", 11}};
+const std::map<string, int> precedence{{"<->", 1}, {"->", 2}, {"||", 3}, {"&&", 4}, {"|", 5},  {"^", 6},  {"&", 7},
+                                       {"==", 8},  {"!=", 8}, {"<", 9},  {">", 9},  {"<=", 9}, {">=", 9}, {"<<", 10},
+                                       {">>", 10}, {"+", 11}, {"-", 11}, {"*", 12}, {"/", 12}, {"%", 12}};
 Strings tokenize(string_view input) {
     Strings result;
     while (!input.empty()) {
         if (std::isspace(static_cast<unsigned char>(input[0]))) {
             input.remove_prefix(1);
+            continue;
+        }
+        // Match formal arrows as whole tokens. The key is used only to
+        // reject duplicates across archived and current mathematical units.
+        if (input.starts_with("<==>") || input.starts_with("<->") || input.starts_with("==>")) {
+            bool iff = input.front() == '<';
+            result.emplace_back(iff ? "<->" : "->");
+            input.remove_prefix(input.starts_with("<==>") ? 4 : 3);
             continue;
         }
         size_t len = 1;
@@ -121,6 +129,8 @@ class Parser {
         if (!law.type(t).empty() || digits(t) || (t.ends_with('u') && digits(t.substr(0, t.size() - 1))) ||
             t == "true" || t == "false")
             return {t};
+        if (t == "-")
+            return {"neg", {atom(depth + 1)}};
         if (t == "!" || t == "~" || t == "@Z" || t == "@N" || t == "size")
             return {t, {atom(depth + 1)}};
         if (t == "contains" || t == "at" || t.starts_with("Eq<")) {

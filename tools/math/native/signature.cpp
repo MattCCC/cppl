@@ -110,6 +110,12 @@ struct Canonical {
                     if (a[i] == (op == "*" ? "1" : "0"))
                         return a[1 - i];
             }
+            if (op == "<->") {
+                if (a[0] == a[1])
+                    trivial = true;
+                if (a[1] < a[0])
+                    std::swap(a[0], a[1]);
+            }
             if (op == "->") {
                 trivial |= a[0] == a[1];
                 a[0] = a[0].starts_with("!( ") ? a[0].substr(3, a[0].size() - 4) : "!( " + a[0] + ")";

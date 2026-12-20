@@ -5,7 +5,7 @@ set -euo pipefail
 export LC_ALL=C
 work=$(mktemp -d "${1:?scratch}/bridges.XXXXXXXX")
 rocq top -quiet > "$work/log" 2>&1 <<'ROCQ'
-From Stdlib Require Import ZArith NArith PeanoNat Lia.
+From Stdlib Require Import ZArith NArith PeanoNat Lia POrderedType.
 Lemma binary_nat :
   (forall n, N.of_nat (N.to_nat n) = n) /\
   (forall n, N.to_nat (N.of_nat n) = n) /\
@@ -92,6 +92,124 @@ Proof.
     + intro H. exists 0%Z. lia.
   - symmetry. exact (Z.rem_divide _ _ H).
 Qed.
+(* SCHEMA-037, SCHEMA-044. For negative divisors use the positive
+   divisor on both negated arguments. At zero preserve the dividend. *)
+Module ScalarModels.
+Open Scope Z_scope.
+Lemma floor_pair (a b : Z) :
+  (a / b, a mod b) =
+  if b <? 0 then ((-a) / (-b), - ((-a) mod (-b))) else (a / b, a mod b).
+Proof.
+  destruct (b <? 0) eqn:E; [|reflexivity].
+  apply Z.ltb_lt in E.
+  rewrite Z.div_opp_opp, Z.mod_opp_opp by lia. now rewrite Z.opp_involutive.
+Qed.
+Lemma positive_divisor a b q r :
+  0 < b -> a = b*q+r -> 0 <= r < b -> (q,r) = (a/b,a mod b).
+Proof.
+  intros. f_equal.
+  - apply Z.div_unique with r; auto.
+  - apply Z.mod_unique with q; auto.
+Qed.
+Lemma zero_pair a : (a / 0, a mod 0) = (0,a).
+Proof. rewrite Z.div_0_r, Z.mod_0_r. reflexivity. Qed.
+Lemma integer_parity a :
+  (Z.Even a <-> a mod 2 = 0) /\ (Z.Odd a <-> a mod 2 = 1).
+Proof.
+  unfold Z.Even, Z.Odd. split; split.
+  - intros [x H]. symmetry. apply Z.mod_unique with x; lia.
+  - intro E. exists (a / 2). pose proof (Z.div_mod a 2). lia.
+  - intros [x H]. symmetry. apply Z.mod_unique with x; lia.
+  - intro E. exists (a / 2). pose proof (Z.div_mod a 2). lia.
+Qed.
+Lemma casts (x : N) : Z.of_N x = Z.of_nat (N.to_nat x).
+Proof. lia. Qed.
+Close Scope Z_scope.
+Lemma nat_parity a :
+  (Nat.Even a <-> a mod 2 = 0) /\ (Nat.Odd a <-> a mod 2 = 1).
+Proof.
+  unfold Nat.Even, Nat.Odd. split; split.
+  - intros [x H]. symmetry. apply Nat.mod_unique with x; lia.
+  - intro E. exists (a / 2). pose proof (Nat.div_mod a 2). lia.
+  - intros [x H]. symmetry. apply Nat.mod_unique with x; lia.
+  - intro E. exists (a / 2). pose proof (Nat.div_mod a 2). lia.
+Qed.
+Lemma binary_parity a :
+  (N.Even a <-> (a mod 2 = 0)%N) /\ (N.Odd a <-> (a mod 2 = 1)%N).
+Proof.
+  unfold N.Even, N.Odd. split; split.
+  - intros [x H]. symmetry. apply N.mod_unique with x; lia.
+  - intro E. exists (a / 2)%N. pose proof (N.div_mod a 2). lia.
+  - intros [x H]. symmetry. apply N.mod_unique with x; lia.
+  - intro E. exists (a / 2)%N. pose proof (N.div_mod a 2). lia.
+Qed.
+Lemma from_nat n : Pos.to_nat (Pos.of_nat n) = if n =? 0 then 1 else n.
+Proof. destruct n; [reflexivity|]. exact (Nat2Pos.id (S n) (Nat.neq_succ_0 n)). Qed.
+Lemma pred_pos p : Pos.to_nat (Pos.pred p) =
+  if Pos.to_nat p <=? 1 then 1 else Pos.to_nat p - 1.
+Proof.
+  destruct (Pos.to_nat p <=? 1) eqn:E.
+  - apply Nat.leb_le in E. assert (p = 1%positive) by lia. now subst.
+  - apply Nat.leb_gt in E. rewrite Pos2Nat.inj_pred by lia. lia.
+Qed.
+Lemma divides_pos p q :
+  Pos.divide p q <-> Nat.divide (Pos.to_nat p) (Pos.to_nat q).
+Proof.
+  unfold Pos.divide, Nat.divide. split.
+  - intros [r Hr]. exists (Pos.to_nat r). rewrite Hr. apply Pos2Nat.inj_mul.
+  - intros [r Hr]. assert (r <> 0) by (intro H; rewrite H in Hr; lia).
+    exists (Pos.of_nat r). apply Pos2Nat.inj. rewrite Pos2Nat.inj_mul, Nat2Pos.id by assumption. exact Hr.
+Qed.
+Lemma aliases :
+  Positive_as_OT.le = Pos.le /\ Positive_as_DT.le = Pos.le /\
+  Positive_as_OT.lt = Pos.lt /\ Positive_as_DT.lt = Pos.lt /\
+  Positive_as_OT.min = Pos.min /\ Positive_as_DT.min = Pos.min /\
+  Positive_as_OT.max = Pos.max /\ Positive_as_DT.max = Pos.max /\
+  Positive_as_OT.succ = Pos.succ /\ Positive_as_DT.succ = Pos.succ /\
+  Positive_as_OT.add = Pos.add /\ Positive_as_DT.add = Pos.add /\
+  Positive_as_OT.mul = Pos.mul /\ Positive_as_DT.mul = Pos.mul /\
+  Positive_as_OT.sub = Pos.sub /\ Positive_as_DT.sub = Pos.sub /\
+  Positive_as_OT.pred = Pos.pred /\ Positive_as_DT.pred = Pos.pred /\
+  Positive_as_OT.compare = Pos.compare /\ Positive_as_DT.compare = Pos.compare /\
+  Positive_as_OT.leb = Pos.leb /\ Positive_as_DT.leb = Pos.leb /\
+  Positive_as_OT.ltb = Pos.ltb /\ Positive_as_DT.ltb = Pos.ltb /\
+  Positive_as_OT.eqb = Pos.eqb /\ Positive_as_DT.eqb = Pos.eqb /\
+  Positive_as_OT.divide = Pos.divide /\ Positive_as_DT.divide = Pos.divide.
+Proof. repeat split; reflexivity. Qed.
+Definition compare_labels (a b : nat) :=
+  if Nat.ltb a b then Lt else if Nat.eqb a b then Eq else Gt.
+Lemma compare_nat a b : Nat.compare a b = compare_labels a b.
+Proof.
+  unfold compare_labels. destruct (Nat.ltb_spec a b), (Nat.eqb_spec a b);
+    first [apply Nat.compare_eq_iff | apply Nat.compare_lt_iff | apply Nat.compare_gt_iff]; lia.
+Qed.
+Lemma compare_pos p q : Pos.compare p q = compare_labels (Pos.to_nat p) (Pos.to_nat q).
+Proof. rewrite <- compare_nat. exact (Pos2Nat.inj_compare p q). Qed.
+Lemma compare_bin a b : N.compare a b = compare_labels (N.to_nat a) (N.to_nat b).
+Proof. rewrite <- compare_nat. exact (N2Nat.inj_compare a b). Qed.
+Lemma compare_int a b : Z.compare a b =
+    if Z.ltb a b then Lt else if Z.eqb a b then Eq else Gt.
+Proof.
+  destruct (Z.ltb_spec a b), (Z.eqb_spec a b);
+    first [apply Z.compare_eq_iff | apply Z.compare_lt_iff | apply Z.compare_gt_iff]; lia.
+Qed.
+End ScalarModels.
+Print Assumptions ScalarModels.floor_pair.
+Print Assumptions ScalarModels.positive_divisor.
+Print Assumptions ScalarModels.zero_pair.
+Print Assumptions ScalarModels.integer_parity.
+Print Assumptions ScalarModels.casts.
+Print Assumptions ScalarModels.nat_parity.
+Print Assumptions ScalarModels.binary_parity.
+Print Assumptions ScalarModels.from_nat.
+Print Assumptions ScalarModels.pred_pos.
+Print Assumptions ScalarModels.divides_pos.
+Print Assumptions ScalarModels.aliases.
+Print Assumptions ScalarModels.compare_nat.
+Print Assumptions ScalarModels.compare_pos.
+Print Assumptions ScalarModels.compare_bin.
+Print Assumptions ScalarModels.compare_int.
+
 (* SCHEMA-068 and SCHEMA-069. A finite list of observations is available
    for each valuation, even for an infinite carrier. Equality is a local
    hypothesis about the admitted sort, never a global choice principle. *)
@@ -201,6 +319,14 @@ Proof.
     rewrite mulnC addnE mulnE in e.
     split. exact (Nat.div_unique _ _ _ _ h e). exact (Nat.mod_unique _ _ _ _ h e).
 Qed.
+Lemma ssr_bits n : n./2 = Nat.div n 2 /\ uphalf n = Nat.div (S n) 2 /\
+  n.*2 = Init.Nat.mul 2 n /\ (odd n = true <-> Nat.modulo n 2 = 1).
+Proof.
+  rewrite -divn2 uphalfE -divn2 -mul2n mulnE.
+  rewrite (proj1 (ssr_division n 2)) (proj1 (ssr_division (S n) 2)).
+  rewrite -(proj2 (ssr_division n 2)) modn2. by case: (odd n).
+Qed.
+Print Assumptions ssr_bits.
 Lemma ssr_divides d n : is_true (d %| n) <-> Nat.modulo n d = 0.
 Proof.
   rewrite -divides_nat. split.
@@ -220,9 +346,9 @@ Print Assumptions ssr_operations.
 Print Assumptions ssr_division.
 ROCQ
 if grep -q 'Error:\|Axioms:' "$work/log" ||
-    [[ $(grep -c 'Closed under the global context' "$work/log") != 15 ]]; then
+    [[ $(grep -c 'Closed under the global context' "$work/log") != 31 ]]; then
     grep -B2 -A4 -m3 'Error:\|Axioms:' "$work/log" >&2 || true
     echo "Bridge check failed, see $work/log" >&2
     exit 1
 fi
-echo '15 Rocq bridges closed under the global context'
+echo '31 Rocq bridges closed under the global context'

@@ -146,6 +146,28 @@ struct Review {
     std::map<string, string> seen, existing, structural;
     std::map<string, size_t> counts;
     Strings order;
+    // Review only. A Law with extra hypotheses is redundant if an earlier
+    // declaration already covers its conclusion. Never emit a subset.
+    string covered(const Parsed& p) const {
+        const auto hypotheses = conjunctions(p.statement[0]);
+        if (hypotheses.size() > 8)
+            return {};
+        const size_t all = (size_t{1} << hypotheses.size()) - 1;
+        auto copy = p;
+        for (size_t mask = 0; mask < all; ++mask) {
+            Expr premise;
+            for (size_t i = 0; i < hypotheses.size(); ++i) {
+                if (mask & (size_t{1} << i))
+                    premise = premise.op.empty() ? hypotheses[i] : Expr{"&&", {premise, hypotheses[i]}};
+            }
+            copy.conditional = mask != 0;
+            copy.statement = mask ? Expr{"->", {premise, p.goal}} : p.goal;
+            auto match = seen.find(signature(copy).key);
+            if (match != seen.end())
+                return match->second;
+        }
+        return {};
+    }
     void inspect(const string& source, const string& id, const string& law, bool published) {
         auto record = [&](const string& reason, const string& target = "-") {
             if (++counts[reason] == 1)
@@ -199,6 +221,13 @@ struct Review {
                 return record("constant-count");
             if (seen.contains(key))
                 return record("equivalent", seen.at(key));
+            if (p.name.starts_with("Rocq_") && p.conditional) {
+                for (const auto& premise : conjunctions(p.statement[0]))
+                    if (premise == p.goal)
+                        return record("premise-copy");
+                if (auto match = covered(p); !match.empty())
+                    return record("restricted", match);
+            }
             if (id.starts_with("List.multiset_") || id.starts_with("List.vector_")) {
                 auto c = collection(p);
                 if (!c)
