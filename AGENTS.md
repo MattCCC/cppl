@@ -48,6 +48,10 @@ For math laws start with `bash scripts/cppl-context math TOPIC`. Use
 candidate names. Avoid dumping library.ir, environment dumps, generated
 headers, replay tables or their raw diffs. Compare batches with counts,
 IDs and bounded samples. Always validate full inputs.
+For failed imports use `bash scripts/cppl-context math --backlog` for
+counts or `math TOPIC --backlog` for up to 12 IDs. Retry by reason with
+`bash tools/math/backlog.sh retry STAGE REASON LIMIT OFFSET`. Keep compressed
+queues out of context. See tools/math/backlog/README.md.
 
 For Rocq read .agents/skills/cppl-rocq/SKILL.md and start with
 `bash scripts/cppl-context rocq changed`. Use the Rocq scheduler for .v files.

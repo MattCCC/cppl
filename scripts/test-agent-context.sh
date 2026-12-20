@@ -3,6 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 context() { bash scripts/cppl-context "$@"; }
 context math | grep -Eq '^[1-9][0-9]* laws$'
+context math --backlog | grep -Eq '^proof [1-9][0-9]*$'
+bash tools/math/backlog.sh verify
+context math kernel-rejection --backlog | grep -Fx 'Next page --offset 12'
+if context math square --backlog --detail; then exit 1; fi
 context math square | grep -Fx 'integers.hpp math_Z_square_nonneg'
 context math math_Z_square_nonneg --detail | grep -F 'proves ((0 <= (a * a)))'
 context math math_ | grep -Fx 'Next page --offset 12'
