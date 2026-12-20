@@ -32,6 +32,7 @@ if(CPPL_BUILD_COQ_REPLAY)
         COMMAND ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}" "OCAMLFIND=${CPPL_ROCQ_OCAMLFIND}"
                 sh "${root}/tools/formal/build-replay.sh" "${CMAKE_CURRENT_BINARY_DIR}/extracted" "${CPPL_REPLAY_CHECKER}"
         DEPENDS ${formal_sources} "${root}/tools/formal/check.sh" "${root}/tools/formal/build-replay.sh"
+                "${root}/tools/formal/extract-checkers.sh"
                 "${root}/tools/formal/rocq-versions.sh" "${root}/tools/formal/rocq-env.sh"
                 "${root}/tools/formal/rocq-compile.sh" "${root}/tools/formal/rocq-dep.sh"
                 "${root}/tools/formal/rocq-build.sh" "${root}/tools/formal/rocq-build-module.sh"
@@ -50,6 +51,7 @@ if(CPPL_BUILD_COQ_REPLAY)
                 sh "${root}/tools/formal/build-refinement.sh" "${CMAKE_CURRENT_BINARY_DIR}/refinement"
                 "${CPPL_REFINEMENT_CHECKER}" "${CMAKE_CURRENT_BINARY_DIR}/extracted/model"
         DEPENDS "${CPPL_REPLAY_CHECKER}" "${root}/tools/formal/build-refinement.sh"
+                "${root}/tools/formal/extract-checkers.sh"
                 "${root}/tools/formal/test-refinement-transport.sh" "${root}/tools/formal/ExtractRefinement.v"
                 "${root}/tools/formal/refinement_driver.ml"
         VERBATIM USES_TERMINAL)

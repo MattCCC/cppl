@@ -97,8 +97,10 @@ if(CPPL_BUILD_COQ_REPLAY)
     target_link_libraries(cppl-formal-fact-rows PRIVATE cppl_artifact cppl_project_options)
     # Both formal modes run the same tests. The full build must also pull in
     # their EXCLUDE_FROM_ALL dependencies, including cppl_clang_snapshot.
-    add_custom_target(coq-replay-tests ALL DEPENDS cppl cppl-recheck cppl-coq-replay
-        cppl-formal-samples cppl-formal-fact-rows cppl-coq-checker-build)
+    add_custom_target(coq-replay-native DEPENDS cppl cppl-recheck cppl-coq-replay
+        cppl-formal-samples cppl-formal-fact-rows)
+    add_custom_target(coq-replay-tests ALL DEPENDS coq-replay-native cppl-coq-checker-build
+        cppl-refinement-checker-build)
     add_test(NAME formal_coq_fact_rows
         COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/run-fact-rows.sh"
                 "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/formal_coq_fact_rows" $<TARGET_FILE:cppl-formal-fact-rows>
@@ -133,8 +135,7 @@ if(CPPL_BUILD_COQ_REPLAY)
     add_executable(cppl-formal-refinement-prover refinement_prover.cpp)
     target_include_directories(cppl-formal-refinement-prover PRIVATE "${CMAKE_SOURCE_DIR}/compiler/driver/src")
     target_link_libraries(cppl-formal-refinement-prover PRIVATE cppl_driver cppl_project_options)
-    add_dependencies(coq-replay-tests cppl-formal-refinement-schema cppl-formal-refinement-prover cppl_clang_snapshot
-        cppl-refinement-checker-build)
+    add_dependencies(coq-replay-native cppl-formal-refinement-schema cppl-formal-refinement-prover cppl_clang_snapshot)
     add_test(NAME formal_coq_refinement
         COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_refinement"
                 ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}"
@@ -186,7 +187,7 @@ set_tests_properties(formal_coq_closure_protocol PROPERTIES LABELS "formal;proto
 if(CPPL_BUILD_COQ_REPLAY)
     add_executable(cppl-formal-resource-correspondence resource-correspondence.cpp)
     target_link_libraries(cppl-formal-resource-correspondence PRIVATE cppl_replay_wire cppl_project_options)
-    add_dependencies(coq-replay-tests cppl-formal-resource-correspondence)
+    add_dependencies(coq-replay-native cppl-formal-resource-correspondence)
     foreach(mode IN ITEMS policy correspondence)
         add_test(NAME formal_coq_resource_${mode}
             COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_resource_${mode}"

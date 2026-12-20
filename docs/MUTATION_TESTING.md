@@ -89,6 +89,17 @@ has its own group in the same runner. Run
 selects one. The ordinary `--check-anchors` checks both groups. Native
 mutation runs require no proof assistant.
 
+The replay control and the restored build both use `coq-replay-tests` and
+the complete model audit. For a changed Rocq or OCaml source, the disposable
+copy builds the native targets and runs `tests/formal/replay-mutant.sh`.
+It submits the imports of both extractors and `ReplayAudit.v` to the Rocq
+scheduler as one temporary module. The scheduler checks full proof objects
+for this dependency closure. The normal replay assumption checks, extraction,
+link and refinement transport check then run on that model. A build failure
+still fails the experiment. Only the selected tests judge the mutation.
+The runner discards both executables after each such case and rebuilds
+the audited originals before reporting success.
+
 Every new check that stands between an input and a stronger result gets an
 entry, and the entry is shown caught before the commit that adds the check
 lands:
