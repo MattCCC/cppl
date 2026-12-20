@@ -660,7 +660,7 @@ vir-archive-foreign	tools/cppl-vir/main.cpp	!submission->foreign.empty() || !sub
 vir-archive-report-digest	tools/cppl-vir/verify.cpp	output.set("virDigest", vir_digest->to_hex())	output.set("virDigest", fingerprint(submission.document))	^e2e_vir_interchange$
 vir-loop-capability	tools/cppl-vir/loop.cpp	needs("loops");	needs("contracts");	^e2e_vir_interchange$
 vir-loop-descent	tools/cppl-vir/loop.cpp	if (!measure.is_null()) {	if (measure.is_null()) {	^e2e_vir_interchange$
-vir-loop-preservation	tools/cppl-vir/loop.cpp	branch.operands.push_back(bind(std::move(back), updates, after));	branch.operands.push_back(bind(exit, updates, after));	^e2e_vir_interchange$
+vir-loop-preservation	tools/cppl-vir/loop.cpp	branch.operands.push_back(bind_values(std::move(back), updates, after));	branch.operands.push_back(bind_values(exit, updates, after));	^e2e_vir_interchange$
 vir-loop-type	tools/cppl-vir/loop.cpp	value.type == initial[i].type	value.type == value.type	^e2e_vir_interchange$
 vir-loop-diagnostic	tools/cppl-vir/loop.cpp	!std::ranges::contains(scope, name, &vir::Parameter::name)	!name.empty()	^e2e_vir_interchange$
 vir-sum-residual	tools/cppl-vir/sums.cpp	sum.residual.text == text	!text.empty()	^e2e_vir_interchange$
