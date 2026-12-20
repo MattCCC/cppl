@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers
   NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps NativeKernelLinearProductModel NativeKernelLinearOperands.
+From CppL Require Import NativeKernelBuilderTargets NativeKernelTruthTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -59,11 +60,11 @@ Section Products.
 Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 Hypothesis Vok : forall r, value_at_level ds L G refuse r.
 
-Lemma product_always_fits_at : product_always_fits_refines_at ds L G refuse.
-Proof using Vok.
-  intros N n c0 r St b o w s x y B C0 BA Bb Abb Ok Fx Fy.
-  rewrite (member_call_ends ds L G refuse).
-  enter. unfold located. cbv beta iota.
+Lemma product_from_values : forall values,
+  (forall r, value_via ds L G values r) -> product_via ds L G (product_call refuse values).
+Proof.
+  intros values Reads N n c0 r St b o w s x y B C0 BA Bb Abb Ok Fx Fy.
+  unfold product_call, product_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact Bb | exact Abb | reflexivity | reflexivity |].
   intros M m p Bm Cm Lm W BA0 Rp Fp. clear N n b B C0 BA Bb Abb W Lm.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
@@ -76,11 +77,11 @@ Proof using Vok.
   all: try solve [member_good; destruct o; first [split; reflexivity| discriminate D|contradiction D; reflexivity]].
 
   assert (o = MulFits) by (destruct o; first [reflexivity|discriminate D]); subst o.
-  read_operand ds L G c0 r Vok x w s Fx Fw.
+  read_value ds L G c0 r Reads x w s Fx Fw.
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & rx & kx & ex & -> & Hx & Rfx & Kfx & Vx) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into Sx, H into BAx end.
   define_run. all: try solve [raised]. all: try solve [exfalso; cbn [List.length map] in *; lia].
-  read_operand ds L G c0 r Vok y w s Fy Fw.
+  read_value ds L G c0 r Reads y w s Fy Fw.
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & ry & ky & ey & -> & Hy & Rfy & Kfy & Vy) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into Sy, H into BAy end.
   define_run. all: try solve [raised]. all: try solve [exfalso; cbn [List.length map] in *; lia].
@@ -123,5 +124,13 @@ Proof using Vok.
   check_corner x0 y1 w s Ok X0 X1 Y0 Y1 Both Corners.
   check_corner x1 y0 w s Ok X0 X1 Y0 Y1 Both Corners.
   check_corner x1 y1 w s Ok X0 X1 Y0 Y1 Both Corners.
+Qed.
+
+Lemma product_always_fits_at : product_always_fits_refines_at ds L G refuse.
+Proof using Vok.
+  intros N n c0 r St b o w s x y B C0 BA Bb Abb Ok Fx Fy.
+  rewrite (member_call_ends ds L G refuse). apply wp_enter.
+  rewrite <- original_product.
+  exact (product_from_values _ Vok N n c0 r St b o w s x y B C0 BA Bb Abb Ok Fx Fy).
 Qed.
 End Products.

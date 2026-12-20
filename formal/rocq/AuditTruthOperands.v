@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLinearProduct.
+Print Assumptions NativeKernelLinearProduct.product_from_values.
+
+From CppL Require NativeKernelUnboundedOrder.
+Print Assumptions NativeKernelUnboundedOrder.original_unbounded_values.
+Print Assumptions NativeKernelUnboundedOrder.selected_operand_reads.

@@ -9,6 +9,7 @@ From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder Nati
   NativeCxxOperandSelection NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair
   NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
 From CppL Require Import NativeKernelMemberOrder NativeKernelLinearOperands.
+From CppL Require Import NativeKernelBuilderTargets NativeKernelTruthTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -53,6 +54,15 @@ Ltac ordered_define :=
   repeat (first [builder_feed | kind_test | row_step | element_step | builder_step | decide_test
                 | split_if; try (exfalso; congruence)]).
 
+Definition unbounded_with_values (E : platform) (pick : selection) : method -> method :=
+  ltac:(let src := eval lazy beta iota zeta delta [helper_call grouped_body unbounded_body table_group]
+          in (helper_call unbounded_body pick E) in route_values E src).
+
+Lemma original_unbounded_values : forall E pick,
+  unbounded_with_values E pick (kernel E (builder_id "Builder::value")) =
+  helper_call unbounded_body pick E.
+Proof. reflexivity. Qed.
+
 Section OperandOrder.
 Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform) (pick : selection).
 
@@ -63,10 +73,11 @@ Definition ordered_unbounded : Prop := forall N n c0 r St b o w s x y,
     int_ty_ok w s = true /\ unbounded_result ds L G St o w s x y v St')
     (helper_call unbounded_body pick refuse [RLoc (at_cell c0); b]).
 
-Lemma unbounded_order_from_values : (forall r, value_at_level ds L G refuse r) -> ordered_unbounded.
+Lemma selected_operand_reads : forall values, (forall r, value_via ds L G values r) ->
+  exact_via ds L G (unbounded_with_values refuse pick values).
 Proof.
-  intros Vok N n c0 r St b o w s x y B C0 BA Op Bb Abb Fw Fx Fy.
-  enter_member.
+  intros values Vok N n c0 r St b o w s x y B C0 BA Op Bb Abb Fw Fx Fy.
+  unfold unbounded_with_values. cbv beta iota.
   fold (ends_badly N n c0 r).
   fold (ends_well ds L G N n c0 r (ROpt (RClass C_Expression)) (fun v St' =>
     int_ty_ok w s = true /\ unbounded_result ds L G St o w s x y v St')).
@@ -76,11 +87,11 @@ Proof.
   pose proof (moved_refl ds L G _ _ _ _ BA0) as Mv.
   unfold enc_prim in Fp.
   ordered_define. all: try solve [raised].
-  read_operand ds L G c0 r Vok x w s Fx Fw.
+  read_value ds L G c0 r Vok x w s Fx Fw.
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (Ok & rx & kx & ex & -> & Hx & Rfx & Kfx & Vx) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into Sx, H into BAx end.
   ordered_define. all: try solve [raised]. all: try solve [exfalso; cbn [List.length map] in *; lia].
-  read_operand ds L G c0 r Vok y w s Fy Fw.
+  read_value ds L G c0 r Vok y w s Fy Fw.
   match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & ry & ky & ey & -> & Hy & Rfy & Kfy & Vy) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into Sy, H into BAy end.
   pose proof (operands_both ds L G St Sx Sy x y w s ex ey Vx Vy) as Both.
@@ -154,5 +165,8 @@ Proof.
   change (Linear.exact MulFits ex ey = None).
   unfold Linear.exact. destruct (eterms ex), (eterms ey); cbn [List.length] in Lrx, Lry; first [reflexivity|lia].
 Qed.
+
+Lemma unbounded_order_from_values : (forall r, value_at_level ds L G refuse r) -> ordered_unbounded.
+Proof. intros Vok. exact (selected_operand_reads _ Vok). Qed.
 
 End OperandOrder.
