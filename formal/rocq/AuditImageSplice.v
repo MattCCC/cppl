@@ -1,0 +1,6 @@
+From CppL Require NativeKernelImageSplice.
+Print Assumptions NativeKernelImageSplice.exclude_middle_blocks.
+Print Assumptions NativeKernelImageSplice.split_allocations.
+Print Assumptions NativeKernelImageSplice.image_erasure.
+Print Assumptions NativeKernelImageSplice.image_replacement.
+Print Assumptions NativeKernelImageSplice.splice_readback.
