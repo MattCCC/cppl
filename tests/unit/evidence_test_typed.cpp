@@ -451,6 +451,34 @@ CPPL_TEST(typed_quantified_candidates_use_only_closed_applications_of_the_exact_
     CPPL_CHECK(!observe(fx, gx, fx));
 }
 
+CPPL_TEST(typed_finite_quantifiers_require_the_original_domain_and_a_checked_body) {
+    using cppl::artifact::encode_schema;
+    using cppl::artifact::reduce_schema;
+    using P = cppl::kernel::Proposition;
+    const N empty{"fin", 0, {N{"nat_lit"}}};
+    const N one{"fin", 0, {N{"nat_lit", 1}}};
+    const N call{"call", 0, {N{"ref", 1}}};
+    const auto reduce = [](const N& input, const N& domain, const N& body, bool universal) {
+        const N context{"context", 0, {N{"fn", 0, {input, N{"prop"}}}}};
+        const N quantified{universal ? "all" : "some", 0, {domain, body}};
+        return reduce_schema(encode_schema({"law", 0, {context, N{"given"}, quantified, N{"direct"}}}), {});
+    };
+    const auto all = reduce(empty, empty, call, true);
+    const auto none = reduce(empty, empty, call, false);
+    CPPL_CHECK(all && all->goal == P::implication(P::falsity(), P::falsity()));
+    CPPL_CHECK(none && none->goal == P::falsity());
+    const auto universal = reduce(one, one, call, true);
+    const auto existential = reduce(one, one, call, false);
+    CPPL_CHECK(universal && universal->goal != all->goal);
+    CPPL_CHECK(existential && existential->goal != none->goal);
+    CPPL_CHECK(!reduce(one, empty, call, true));
+    CPPL_CHECK(!reduce(empty, empty, N{"call", 0, {N{"ref", 2}}}, false));
+    CPPL_CHECK(!reduce(empty, empty, N{"ref", 1}, true));
+    CPPL_CHECK(!reduce(empty, N{"fin", 0, {N{"int_lit"}}}, N{"top"}, true));
+    CPPL_CHECK(!reduce(empty, N{"fin", 0, {N{"ref", 1}}}, N{"top"}, true));
+    CPPL_CHECK(!reduce(empty, N{"fin"}, N{"top"}, true));
+}
+
 CPPL_TEST(typed_disjunction_elimination_checks_the_fact_and_each_implication) {
     using E = cppl::kernel::ProofTerm;
     using P = cppl::kernel::Proposition;

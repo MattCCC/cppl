@@ -74,6 +74,11 @@ They introduce no surface language rules.
   operation or dictionary and field. Substitution along an equality
   path requires the original application and equality of every argument.
   This transports the proposition without inspecting its truth value.
+  A finite domain retains its bound in function signatures, pair
+  components and quantified values. Check the original body first.
+  A universal over the literal zero bound is true and an existential
+  over that domain is false in either polarity. A symbolic bound alone
+  licenses neither reduction. Direct equality of indices remains unavailable.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.

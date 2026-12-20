@@ -80,6 +80,11 @@ bool detail::identifier(const N& n) {
     return true;
 }
 
+std::string schema_id(std::string_view certificate, const std::string& digest) {
+    const bool scalar = certificate.starts_with("schema1 (scalar ") || certificate.starts_with("schema1 (numeric ");
+    return (scalar ? "typed:scalar:" : "typed:") + digest;
+}
+
 std::string encode_schema(const SchemaNode& statement) {
     std::string out = "schema1";
     try {

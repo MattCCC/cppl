@@ -399,6 +399,18 @@ Qed.
 Theorem finite_empty : forall x : {n : nat | n < 0}, False.
 Proof. intros [n L]. exact (Nat.nlt_0_r n L). Qed.
 
+(* Full equivalences allow the simplification in either polarity, even
+   under an iff. The predicate retains its original, possibly empty type. *)
+Theorem finite_empty_quantifiers : forall P : {n : nat | n < 0} -> Prop,
+    ((forall i, P i) <-> True) /\ ((exists i, P i) <-> False).
+Proof.
+  intro P. split; split.
+  - intros _. exact I.
+  - intros _ i. destruct (finite_empty i).
+  - intros [i _]. exact (finite_empty i).
+  - contradiction.
+Qed.
+
 Definition sized (A : Type) (n : nat) := {xs : list A | length xs = n}.
 Definition transport_size {A : Type} {i j : nat} (xs : sized A i) (h : i = j) : sized A j :=
   exist _ (proj1_sig xs) (eq_trans (proj2_sig xs) h).

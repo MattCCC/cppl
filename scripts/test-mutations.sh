@@ -1296,6 +1296,13 @@ typed-law-bool-binder	compiler/driver/src/math_scalar.cpp	!names.contains(n.text
 typed-law-bool-truth	compiler/driver/src/math_scalar.cpp	proposition && (tag == "ref" ||	proposition && (tag == "rigid" ||	^e2e_typed_laws$
 typed-law-bool-value	compiler/driver/src/math_scalar.cpp	!proposition && (tag == "top" ||	!proposition && (tag == "prop" ||	^e2e_typed_laws$
 typed-law-local-premise	compiler/driver/src/math_typed.cpp	pending ? lookup(*arrow->premise, depth + 1, false) : prove(	pending ? std::optional<E>{} : prove(	^e2e_typed_laws$
+typed-law-finite-zero	compiler/artifact/src/evidence_quantifiers.cpp	domain.parts.front() == N{"nat_lit"}	domain.parts.front().tag == "nat_lit"	^unit_evidence_test$
+typed-law-finite-kind	compiler/artifact/src/evidence_quantifiers.cpp	formula.tag == "all" ? "top" : "bottom"	formula.tag == "some" ? "top" : "bottom"	^unit_evidence_test$
+typed-law-finite-input	compiler/artifact/src/evidence_schema.cpp	if (shape(t, "fin", 1))	if (binder && shape(t, "fin", 1))	^unit_evidence_test$
+typed-law-finite-type	compiler/artifact/src/evidence_schema.cpp	infer(t.parts.front(), context).tag == "natural", "expected natural finite bound"	true, "expected natural finite bound"	^unit_evidence_test$
+typed-law-finite-quantified	compiler/artifact/src/evidence_schema.cpp	component(p.parts[0]), "expected ordinary quantified value"	ordinary(p.parts[0]), "expected ordinary quantified value"	^unit_evidence_test$
+typed-law-finite-pair	compiler/artifact/src/evidence_schema.cpp	component(t.parts.front()) && component(body)	component(t.parts.front()) && ordinary(body)	^e2e_typed_laws$
+typed-law-finite-pi	compiler/artifact/src/evidence_schema.cpp	component(opened) ||	ordinary(opened) ||	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
