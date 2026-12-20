@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConditionObject.
+Print Assumptions NativeKernelConditionObject.select_from_object.
+Print Assumptions NativeKernelConditionObject.case_from_object.
+Print Assumptions NativeKernelConditionObject.decoded_branch.
+Print Assumptions NativeKernelConditionObject.decoded_select.
+Print Assumptions NativeKernelConditionObject.decoded_goals.

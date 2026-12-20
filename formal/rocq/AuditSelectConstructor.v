@@ -1,0 +1,2 @@
+From CppL Require NativeKernelSelectConstructor.
+Print Assumptions NativeKernelSelectConstructor.select_constructor.

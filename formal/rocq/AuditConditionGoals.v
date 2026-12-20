@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConditionGoals.
+Print Assumptions NativeKernelConditionGoals.goal_value.
+Print Assumptions NativeKernelConditionGoals.goal_failure.
+Print Assumptions NativeKernelConditionGoals.condition_pair.
+Print Assumptions NativeKernelConditionGoals.condition_goal_orders.
+Print Assumptions NativeKernelConditionGoals.condition_pair_run.

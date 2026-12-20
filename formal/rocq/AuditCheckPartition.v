@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCheckPartition.
+Print Assumptions NativeKernelCheckPartition.split_checks.
+Print Assumptions NativeKernelCheckPartition.through_partition.
+Print Assumptions NativeKernelCheckPartition.check_under_partition.
+Print Assumptions NativeKernelCheckPartition.through_counts.
+Print Assumptions NativeKernelCheckPartition.typed_counts.
+Print Assumptions NativeKernelCheckPartition.typed_membership.
+Print Assumptions NativeKernelCheckPartition.typed_body.

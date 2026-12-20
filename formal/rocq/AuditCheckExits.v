@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCheckExits.
+Print Assumptions NativeKernelCheckExits.pure_call_exit.
+Print Assumptions NativeKernelCheckExits.shared_exits.
+Print Assumptions NativeKernelCheckExits.plans_defined.
+Print Assumptions NativeKernelCheckExits.plan_heaps.

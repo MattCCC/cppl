@@ -2329,6 +2329,28 @@ at all 16 substitution sites under their typed premises. Across the
 return agreement, 82 with nested row classifications, eight with
 paired substitution results and 47 outside these groups.
 
+The four remaining sites inside `check_under` construct a select term,
+two conditional elimination goals and an induction motive.
+`elimination_node_orders` starts with an encoded proof, its decoded
+terms and proposition, and fitting representations. It locates the
+current generation of the conditional payload. Given the matching
+branch pointer and name resolution, it covers the ordered copies of
+the three list elements and permutations of the call arguments.
+`motive_node` similarly derives the integer binder and boxed body from
+an encoded universal proposition. Its postcondition constrains a
+present motive and permits absence.
+
+`through_counts` leaves 43 of the 950 occurrences outside the four
+groups of 813, 82, eight and four. `shared_exits` gives termination
+and a common postcondition for 102 sites under `post_ready` and a
+heap bound. These comprise 82 row sites, 16 substitution sites and
+four in `check_under`. Eight of the substitution sites are already
+among the 813. For the rows the theorem covers the selected nested
+schedules. For the other 20 it covers all permutations of the outer
+arguments. `plans_defined` excludes eventual undefined and terminated
+outcomes and `plan_heaps` preserves the caller heap on return and
+exception, allowing allocation counters to grow.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

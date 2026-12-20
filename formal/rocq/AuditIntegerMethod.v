@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIntegerMethod.
+Print Assumptions NativeKernelIntegerMethod.int_method_step.
+Print Assumptions NativeKernelIntegerMethod.int_method_read.
+Print Assumptions NativeKernelIntegerMethod.orders_post.
+Print Assumptions NativeKernelIntegerMethod.permuted_post.

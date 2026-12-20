@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRemainingChecks.
+Print Assumptions NativeKernelRemainingChecks.separate_checks.
+Print Assumptions NativeKernelRemainingChecks.last_check_counts.
+Print Assumptions NativeKernelRemainingChecks.last_checks_exact.
+Print Assumptions NativeKernelRemainingChecks.last_check_shape.
+Print Assumptions NativeKernelRemainingChecks.no_check_remainder.

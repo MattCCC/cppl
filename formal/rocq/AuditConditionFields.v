@@ -1,0 +1,5 @@
+From CppL Require NativeKernelConditionFields.
+Print Assumptions NativeKernelConditionFields.case_field.
+Print Assumptions NativeKernelConditionFields.selected_field.
+Print Assumptions NativeKernelConditionFields.case_motive.
+Print Assumptions NativeKernelConditionFields.two_fixed_results.

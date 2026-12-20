@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSelectInputs.
+Print Assumptions NativeKernelSelectInputs.check_select_scope.
+Print Assumptions NativeKernelSelectInputs.last_check_scope.
+Print Assumptions NativeKernelSelectInputs.select_enum.
+Print Assumptions NativeKernelSelectInputs.select_copies.
+Print Assumptions NativeKernelSelectInputs.select_type.
