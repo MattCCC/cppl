@@ -1,0 +1,3 @@
+From CppL Require NativeKernelGroupedFunctions.
+Print Assumptions NativeKernelGroupedFunctions.binder_preserves.
+Print Assumptions NativeKernelGroupedFunctions.segmented_function_exact.
