@@ -114,7 +114,7 @@ call two interpretations. C++ expressions outside this fragment keep their ordin
 unit         = declaration { declaration }
 declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" (";" | proof-body)
              | "@def" id params ":" type "=" expr ";"
-             | "@structure" id "(" "@Type" id ")" "{" field { field } "}"
+             | "@structure" id "(" binders ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
              | "@quotient" id "(" binder "," binder ")" "=" expr ";"
              | "@lift" id "(" binder ")" ":" type "=" expr ";"
@@ -125,19 +125,21 @@ field        = binder ";"
 constructor  = id [ "(" id ")" ] ";"
 premises     = premise { "," premise }
 premise      = id ":" expr | expr
-type         = type-keyword | id [ "(" arg ")" ]
+type         = type-keyword | id [ "(" arg { "," arg } ")" ]
 type-keyword = "@N" | "@Z" | "bool" | "@Prop" | "@Level"
              | "@Type" [ "<" level ">" ]
              | "@Seq" "<" type ">" | "@Set" "<" type ">"
              | "@Map" "<" type "," type ">"
              | "@Fn" "<" type "," type { "," type } ">"
-             | "@Family" "<" type ">" | "@Instance" "<" id "<" type ">" ">"
+             | "@Family" "<" type ">" | "@Family" "(" binders ")" "{" type "}"
+             | "@Instance" "<" id "<" type-arg { "," type-arg } ">" ">"
              | "@Sized" "<" type "," index ">" | "@Fin" "<" index ">"
              | "@Subtype" "(" binder ")" "{" expr "}"
              | "@Sigma" "(" binder ")" "{" type "}"
              | "@Pi" "(" binders ")" "{" type "}"
 level        = ( numeral | id ) [ "+" numeral ]
 index        = sum
+type-arg     = type-keyword | numeral | sum
 arguments    = "(" [ arg { "," arg } ] ")"
 arg          = type-keyword | numeral | expr
 ```
@@ -181,7 +183,7 @@ atom         = "true" | "false" | "(" expr ")"
              | ( "@N" | "@Z" ) "(" numeral ")"
              | id [ "." id ] [ arguments ]
              | "lambda" "(" binders ")" "{" expr "}"
-             | "family" "(" binder ")" "{" type "}"
+             | "family" "(" binders ")" "{" type "}"
              | ( "forall" | "exists" ) "(" binders ")" "{" expr "}"
              | "match" "(" expr ")" "{" arm { "," arm } "}"
 arm          = id [ "(" id ")" ] "=>" expr

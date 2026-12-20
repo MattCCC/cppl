@@ -2,15 +2,14 @@
 
 ## Status
 
-Draft for discussion. This proposal has no effect on the 1.2.0 grammar
-or evidence. [SPEC §10.7](../SPEC.md#107-mathematical-law-schemas) remains
-authoritative. Adoption needs a language decision and a specification
-change before implementation.
+C++L 1.2.0. [SPEC §10.7](../SPEC.md#107-mathematical-law-schemas)
+governs SCHEMA-003, 009 and 019 through 024. See also
+[RFC 0053](0053-parametric-collections.md) for interleaved types.
 
 ## Summary and motivation
 
-SCHEMA-019 and SCHEMA-021 describe a single family index. SCHEMA-023
-requires one level-zero structure carrier. A family of vectors depends
+The original unary forms specify a single family index and one
+level-zero structure carrier. A family of vectors depends
 on both the element type and the length. An action can depend on two
 carriers and a particular operation on one of them. Dropping any one
 argument can make two incompatible applications share a proof.
@@ -24,9 +23,12 @@ A signature alone supplies no algebraic Law.
 in ordinary value positions. Preserve their bound after each substitution
 in a longer telescope, including when a later argument depends on it.
 
-## Proposed syntax
+## Syntax
 
-The following example illustrates the proposed forms.
+The same level binder is explicit on declarations and applications.
+Use `@structure CommMonoid(@Level u, @Type<u> T)` and
+`@Instance<CommMonoid<u,T>>`. Use the same parameters for
+`AddCommMonoid`. Neither name supplies an implementation or a Law.
 
 ```text
 @structure ProductOp(@Level u, @Type<u> A) {
@@ -104,7 +106,7 @@ under dependent binders in Rocq before enabling replay. A rigid family
 ranges over all admissible families. Replacing it by a constant or
 checking it at selected indices loses that quantifier.
 
-A future implementation needs a versioned typed certificate containing
+Use a versioned typed certificate containing
 the complete declaration and ordered argument trees. Reconstruct the
 substitution and every side goal independently on import and replay.
 Bind identities, cache entries and interfaces to the declaration
@@ -149,4 +151,4 @@ shared declaration storage and cache invalidation before acceptance.
 
 Should signatures additionally accept higher-order family indices?
 Should a later design provide transport over arbitrary fibers? Both
-remain excluded from this draft.
+remain excluded from this extension.

@@ -241,6 +241,7 @@ They do not certify coverage.
 | SCHEMA-066 through SCHEMA-069 | `compiler/driver/src/math_general.cpp` preserves rigid sorts and graph membership. See `tools/math/ports/ObservationBridges.lean` and the Observations module in `tools/math/ports/rocq-bridges.sh`. |
 | SCHEMA-001, SCHEMA-002, SCHEMA-066 through SCHEMA-068 | `math_typed.cpp` emits structural proofs and explicit substitutions. `evidence_schema.cpp` reconstructs their required goals. `TypedLawReplay.v` relates uniform proofs to arbitrary atom interpretations. |
 | SCHEMA-009, SCHEMA-010, SCHEMA-026, SCHEMA-031 | [RFC 0052](../rfcs/0052-finite-index-domains.md) uses `evidence_quantifiers.cpp` for scoped finite domains and `evidence_scalar.cpp` for bounded existential replay. |
+| SCHEMA-019 through SCHEMA-024, SCHEMA-028, SCHEMA-031, SCHEMA-066 | [RFC 0051](../rfcs/0051-family-and-structure-telescopes.md) and [RFC 0053](../rfcs/0053-parametric-collections.md) require ordered arguments in `math_parser.cpp` and `math_typed.cpp`, independent type and guard reconstruction in the artifact reader and constructive interpretation in `TypedLawReplay.v`. |
 | SCHEMA-041 through SCHEMA-062 | `tools/math/` owns extraction, provenance, candidates and model work. Each source representation needs its own checked bridge. |
 | SCHEMA-063 through SCHEMA-065 | `tools/math/native/terms.cpp` locates proof material. Existing independent replay in `tools/cppl-recheck/main.cpp` checks concrete evidence. General reconstruction and end-to-end binding to source declarations remain open. |
 
