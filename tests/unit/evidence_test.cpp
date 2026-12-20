@@ -730,3 +730,76 @@ CPPL_TEST(a_definition_the_kernel_refuses_refuses_the_document) {
     CPPL_CHECK(!result.refused.has_value());
     CPPL_CHECK(result.obligations[0].status == artifact::RecheckStatus::Rejected);
 }
+
+// SPEC: SCHEMA-001, SCHEMA-002, SCHEMA-066, SCHEMA-067, SCHEMA-068.
+CPPL_TEST(typed_replay_checks_the_telescope_and_the_actual_structural_proof) {
+    const std::string statement = "schema1 (law 0 (context 0 (prop 0)) (given 0 (ref 0)) (ref 0) (direct 0))";
+    const auto claim = artifact::reduce_schema(statement, {});
+    CPPL_CHECK(claim.has_value());
+    CPPL_CHECK_EQ(artifact::encode_schema(claim->statement), statement);
+    const auto token = Type::value("cppl:typed-law-atom");
+    const auto atom = Proposition::equality(token, Term::variable({1}), Term::variable({0}));
+    auto document = accepted();
+    document.definitions.clear();
+    document.obligations.resize(1);
+    auto& law = document.obligations.front();
+    law.schema = statement;
+    law.origin = "law proposition";
+    law.subject = "identity";
+    law.id = "typed:" + claim->identity;
+    law.goal = claim->goal;
+    law.proof = ProofTerm::forall_introduction(
+        token,
+        ProofTerm::forall_introduction(token, ProofTerm::implication_introduction(atom, ProofTerm::hypothesis({0}))));
+    CPPL_CHECK(artifact::recheck(document).passed());
+    const auto text = artifact::write_evidence(document);
+    const auto decoded = artifact::read_evidence(text);
+    CPPL_CHECK(decoded && artifact::recheck(*decoded).passed());
+    CPPL_CHECK_EQ(artifact::write_evidence(*decoded), text);
+    for (std::size_t n = 0; n < statement.size(); ++n)
+        CPPL_CHECK(!artifact::reduce_schema(statement.substr(0, n), {}));
+    for (const auto& invalid : {"(ref 1)", "(ref 0 (ref 0))", "(ref 00)", "(ref -1)", "(ref 18446744073709551616)",
+                                "(bogus 0)", "(call 0)", "(sort 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(
+            replaced(statement, "(given 0 (ref 0))", std::string("(given 0 ") + invalid + ")"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(statement, "(prop 0)", "(rigid 0)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(statement, "(direct 0)", "(forall_elim 0)"), {}));
+    auto damaged = document;
+    damaged.obligations[0].id += "0";
+    CPPL_CHECK(!artifact::recheck(damaged).passed());
+    damaged = document;
+    damaged.obligations[0].schema.clear();
+    CPPL_CHECK(!artifact::recheck(damaged).passed());
+    damaged = document;
+    damaged.obligations[0].proof.reset();
+    CPPL_CHECK(!artifact::recheck(damaged).passed());
+    damaged = document;
+    damaged.obligations[0].goal = Proposition::implication(atom, atom);
+    CPPL_CHECK(!artifact::recheck(damaged).passed());
+    CPPL_CHECK(!artifact::uniform_schema_proof(atom, ProofTerm::reflexivity()));
+    CPPL_CHECK(!artifact::uniform_schema_proof(claim->goal, ProofTerm::hypothesis({0})));
+    law.proof = ProofTerm::forall_introduction(
+        token,
+        ProofTerm::forall_introduction(token, ProofTerm::implication_introduction(atom, ProofTerm::hypothesis({1}))));
+    CPPL_CHECK(!artifact::recheck(document).passed());
+}
+
+CPPL_TEST(typed_application_reconstructs_a_simultaneous_substitution_without_capture) {
+    const auto first = artifact::reduce_schema(
+        "schema1 (law 0 (context 0 (sort 0) (rigid 0)) (given 0) (all 0 (rigid 0) (eq 0 (ref 1) (ref 2))) (direct 0))",
+        {});
+    CPPL_CHECK(first.has_value());
+    const std::string use =
+        "schema1 (law 0 (context 0 (sort 0) (rigid 0) (rigid 0)) (given 0) (all 0 (rigid 0) (eq 0 (ref 2) (ref 3))) "
+        "(forall_elim 0 (d" +
+        first->identity + " 0) (ref 2)))";
+    // Reduction alone is not a verdict. The deliberately open first goal
+    // above has no proof. Only this test passes an unchecked prefix.
+    CPPL_CHECK(artifact::reduce_schema(use, {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(use, {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 3)", "(ref 2)"), {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "forall_elim 0", "forall_elim 1"), {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, first->identity, std::string(64, '0')), {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(sort 0)", "(sort 1)"), {*first}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 2)))", "(ref 1)))"), {*first}));
+}

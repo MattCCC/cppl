@@ -38,6 +38,7 @@ namespace cppl::artifact {
 // to the kernel and nothing else.
 inline constexpr std::string_view kEvidenceMagic = "cppl-evidence";
 inline constexpr std::uint32_t kEvidenceVersion = 1;
+inline constexpr std::uint32_t kTypedEvidenceVersion = 2;
 
 // Bounds on what a reader accepts. A reader never scans, nests or allocates
 // past them, whatever the input claims.
@@ -82,7 +83,28 @@ struct EvidenceObligation {
     // Absent for an explicit trusted assumption, which is assumed and has no
     // proof (SPEC.md 27). It is reported as such and never as proven.
     std::optional<kernel::ProofTerm> proof;
+    // SCHEMA-067. A canonical typed reduction, never a proof by itself.
+    std::string schema{};
 };
+
+struct SchemaNode {
+    std::string tag;
+    std::size_t slot{};
+    std::vector<SchemaNode> parts{};
+    bool operator==(const SchemaNode&) const = default;
+};
+
+struct SchemaClaim {
+    SchemaNode statement;
+    std::string identity;
+    kernel::Proposition goal;
+};
+
+// Reconstruct the sufficient obligation at issuance and again on replay.
+[[nodiscard]] std::string encode_schema(const SchemaNode& statement);
+[[nodiscard]] std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
+                                                                    const std::vector<SchemaClaim>& prefix);
+[[nodiscard]] bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof);
 
 struct EvidenceDocument {
     std::string kernel; // kernel::kKernelVersion of the kernel that accepted it
@@ -92,6 +114,10 @@ struct EvidenceDocument {
 };
 
 [[nodiscard]] std::string write_evidence(const EvidenceDocument& document);
+
+// Checks the typed correspondence, before either native or extracted
+// proof checking. Every core proof must still pass the chosen checker.
+[[nodiscard]] std::expected<void, std::string> validate_reductions(const EvidenceDocument& document);
 
 // The document `text` holds, or why it is not one. Refuses anything this format
 // version would not have written byte for byte.

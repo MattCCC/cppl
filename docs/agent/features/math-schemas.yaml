@@ -17,6 +17,7 @@ normative_sources:
     - "docs/rfcs/0046-dependent-schema-specialization.md"
     - "docs/rfcs/0047-mathematical-arithmetic-models.md"
     - "docs/rfcs/0049-parametric-laws.md"
+    - "docs/rfcs/0050-typed-law-replay.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -103,6 +104,9 @@ implementation:
   - compiler/driver/src/main.cpp
   - compiler/driver/src/math_mode.cpp
   - compiler/driver/src/math_general.cpp
+  - compiler/driver/src/math_typed.cpp
+  - compiler/artifact/src/evidence_schema.cpp
+  - formal/rocq/TypedLawReplay.v
   - compiler/driver/src/pipeline.cpp
   - compiler/driver/src/math_parser.cpp
   - compiler/driver/src/math_elaboration.cpp
@@ -118,9 +122,11 @@ implementation:
 tests:
   unit:
     - tests/unit/math_schema_test.cpp
+    - tests/unit/evidence_test.cpp
     - tests/unit/projection_test.cpp
   end_to_end:
     - tests/e2e/math_schemas.sh
+    - tests/e2e/typed_laws.sh
     - tests/e2e/called_implications.sh
     - tests/negative/called_implications.sh
 

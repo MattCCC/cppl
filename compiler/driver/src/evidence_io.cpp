@@ -146,7 +146,7 @@ static bool same_generated_obligation(const obligations::Obligation& a, const ob
     return a.id == b.id && a.goal == b.goal && a.origin == b.origin && a.subject == b.subject && a.range == b.range &&
            a.law == b.law && a.proof == b.proof && a.trusted == b.trusted && a.evidence == b.evidence &&
            same_premises(a.assumptions, b.assumptions) && same_uses(a.uses, b.uses) && a.refusal == b.refusal &&
-           a.explanation == b.explanation && a.binder_names == b.binder_names;
+           a.explanation == b.explanation && a.binder_names == b.binder_names && a.schema == b.schema;
 }
 
 std::expected<std::string, std::string> record_replay_inventory(
@@ -170,11 +170,12 @@ std::expected<std::string, std::string> record_replay_inventory(
             !same_premises(*authority->premises, result.verdict.premises()))
             return std::unexpected("the inventory verdict differs from the generated proof authority");
         artifact::EvidenceObligation entry;
-        entry.id = goal.id.text();
+        entry.id = goal.schema.empty() ? goal.id.text() : "typed:" + goal.id.digest.to_hex();
         entry.origin = obligations::describe(goal.origin);
         entry.subject = goal.subject;
         entry.location = {goal.range.begin.file, goal.range.begin.line, goal.range.begin.column};
         entry.goal = goal.goal;
+        entry.schema = goal.schema;
         for (const auto& premise : *authority->premises)
             entry.premises.push_back({premise.name, premise.proposition});
         inventory.append(std::move(entry), goal.trusted);
@@ -245,13 +246,14 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
                                    obligations::describe(result.verdict.status()) +
                                    " and has no evidence the kernel accepted");
         }
-        recorded.id = obligation.id.text();
+        recorded.id = obligation.schema.empty() ? obligation.id.text() : "typed:" + obligation.id.digest.to_hex();
         recorded.origin = obligations::describe(obligation.origin);
         recorded.subject = obligation.subject;
         recorded.location = artifact::EvidenceLocation{obligation.range.begin.file, obligation.range.begin.line,
                                                        obligation.range.begin.column};
         recorded.strategy = result.strategy;
         recorded.goal = obligation.goal;
+        recorded.schema = obligation.schema;
         document.obligations.push_back(std::move(recorded));
     }
     // A proof of one law instance has no obligation of its own: the kernel

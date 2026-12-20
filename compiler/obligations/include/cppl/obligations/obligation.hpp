@@ -174,6 +174,7 @@ struct Obligation {
     // the values it gives them; never part of the obligation's identity and
     // never read by anything that decides it.
     std::vector<std::string> binder_names = {};
+    std::string schema{};
 
     // The written proof whose body omits the case, for an omitted case of one,
     // so a report shows it with the claim that proof is for. Absent for any

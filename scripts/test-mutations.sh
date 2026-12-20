@@ -1152,6 +1152,18 @@ recheck-assumption-named	compiler/artifact/src/evidence_recheck.cpp	if (obligati
 recheck-assumption-typed	compiler/artifact/src/evidence_recheck.cpp	kernel::CoreLimits{}); typed)	kernel::CoreLimits{}); typed || !typed)	^unit_evidence_test$
 recheck-assumption-stays-trusted	compiler/artifact/src/evidence_recheck.cpp	checked.status = RecheckStatus::Trusted;	checked.status = RecheckStatus::Proven;	^unit_evidence_test$
 recheck-bounded-list	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.size() >= kMaxEvidenceDepth) {	if (obligation.premises.size() > kMaxEvidenceDepth) {	^unit_evidence_test$
+typed-law-dependency	compiler/artifact/src/evidence_schema.cpp	shape(edge.parts[0], "d" + earlier.identity, 0)	!edge.parts.empty()	^unit_evidence_test$
+typed-law-result	compiler/artifact/src/evidence_schema.cpp	substitution.apply(prior[2]) == law.parts[2]	substitution.apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
+typed-law-level	compiler/artifact/src/evidence_schema.cpp	lookup(formal, from.slot).slot == level	lookup(formal, from.slot).slot + level <= 510	^unit_evidence_test$
+typed-law-depth	compiler/artifact/src/evidence_schema.cpp	out.slot = actual.size() + (n.slot - formal.size());	out.slot = n.slot;	^unit_evidence_test$
+typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), substitution.apply(premise)}};	(void)substitution.apply(premise);	^e2e_typed_laws$
+typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
+typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
+typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
+typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
+typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
+typed-law-missing	compiler/artifact/src/evidence_schema.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
+typed-law-scope	compiler/artifact/src/evidence_schema.cpp	require(index < context.size(), "out of scope typed slot");	require(index + 1 < context.size(), "out of scope typed slot");	^unit_evidence_test$
 recheck-bound-goal	compiler/artifact/src/evidence_read.cpp	if (recorded.premises.size() >= remaining) {	if (recorded.premises.size() > remaining) {	^unit_evidence_test$
 recheck-bound-premise	compiler/artifact/src/evidence_read.cpp	kMaxEvidenceDepth - implications) {	kMaxEvidenceDepth - implications + 1) {	^unit_evidence_test$
 recheck-bound-peak	compiler/artifact/src/evidence_read.cpp	deepest_ = std::max(deepest_, depth_);	deepest_ = depth_;	^unit_evidence_test$

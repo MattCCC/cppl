@@ -22,9 +22,10 @@ using detail::ObligationView;
 
 namespace {
 
-void begin_document(Writer& writer, std::string_view kernel_version, std::string_view core_version) {
+void begin_document(Writer& writer, std::string_view kernel_version, std::string_view core_version,
+                    bool typed = false) {
     writer.open(kEvidenceMagic);
-    writer.number(kEvidenceVersion);
+    writer.number(typed ? kTypedEvidenceVersion : kEvidenceVersion);
     writer.line();
     writer.open("kernel");
     writer.string(kernel_version);
@@ -61,7 +62,9 @@ void begin_obligations(Writer& writer) {
 
 void write_obligation(Writer& writer, const ObligationView& obligation) {
     writer.line();
-    writer.open("obligation");
+    writer.open(obligation.schema.empty() ? "obligation" : "typed_law");
+    if (!obligation.schema.empty())
+        writer.string(obligation.schema);
     writer.string(obligation.id);
     writer.string(obligation.origin);
     writer.string(obligation.subject);
@@ -100,14 +103,17 @@ std::string finish_document(Writer& writer) {
 
 std::string write_evidence(const EvidenceDocument& document) {
     Writer writer;
-    begin_document(writer, document.kernel, document.core);
+    bool typed = false;
+    for (const auto& entry : document.obligations)
+        typed |= !entry.schema.empty();
+    begin_document(writer, document.kernel, document.core, typed);
     for (const auto& definition : document.definitions) {
         write_definition(writer, definition);
     }
     begin_obligations(writer);
     for (const auto& entry : document.obligations) {
         write_obligation(writer, {entry.id, entry.origin, entry.subject, entry.location, entry.strategy, entry.goal,
-                                  entry.premises, entry.proof ? &*entry.proof : nullptr});
+                                  entry.premises, entry.proof ? &*entry.proof : nullptr, entry.schema});
     }
     return finish_document(writer);
 }

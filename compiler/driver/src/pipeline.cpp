@@ -85,7 +85,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                            std::optional<std::string>& refinement) {
     const bool capture_refinement = !request.emit.evidence.empty() && refinement_snapshot::requested();
     PipelineOutcome outcome;
-
+    std::vector<obligations::Obligation> typed;
     // Objective-C's `@` words are its own in a unit of either Objective-C
     // language, and never C++L (RFC 0032 CLI-001).
     const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;
@@ -100,7 +100,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     });
     frontend::Syntax syntax = frontend::recognize(stream, engine);
     if (!objective_c && !engine.has_errors() && !syntax.laws.empty()) {
-        outcome.mathematical_text = math::lower_general(stream, syntax, engine);
+        outcome.mathematical_text = math::lower_general(stream, syntax, engine, typed);
         if (outcome.mathematical_text) {
             stream = frontend::lex(*outcome.mathematical_text, request.original_path);
             syntax = frontend::recognize(stream, engine);
@@ -123,7 +123,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     if (!request.emit.evidence.empty() && replay_erasure_requested()) {
         outcome.erasure_source = capture_erasure_source(request.original_path, stream, syntax);
     }
-    if (syntax.empty() && !frontend::writes_domain_tokens(stream)) {
+    if (syntax.empty() && typed.empty() && !frontend::writes_domain_tokens(stream)) {
         // Ordinary C++: nothing to verify (ARCHITECTURE.md 81).
         outcome.tokens = std::make_unique<frontend::TokenStream>(stream);
         outcome.syntax = std::make_unique<frontend::Syntax>(std::move(syntax));
@@ -384,8 +384,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
 
     static const obligations::Imports none;
-    // The short form of `induction` asks automation for each case; what it
-    // proposes is checked by the kernel there and again with the whole proof.
+    // The kernel checks the proposed induction cases and the whole proof.
     const obligations::CaseAutomation cases =
         [cache = request.search_cache](const kernel::Context& context,
                                        const kernel::Proposition& claim) -> std::optional<kernel::ProofTerm> {
@@ -398,6 +397,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     obligations::Program program = obligations::generate(elaborated.module, elaborated, engine,
                                                          request.imports != nullptr ? *request.imports : none, cases,
                                                          request.record_proof_states ? &traces : nullptr);
+    for (auto& law : typed)
+        program.obligations.push_back(std::move(law));
     if (!engine.has_errors()) {
         if (const auto refusal = bind_library_specification(request, program)) {
             report(engine, diagnostics::Category::UnsupportedSemantics,
@@ -547,7 +548,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         outcome.obligations.push_back(std::move(record));
     }
 
-    outcome.counters.laws += elaborated.module.laws.size();
+    outcome.counters.laws += elaborated.module.laws.size() + typed.size();
     std::size_t declaration_obligations = 0;
     for (const obligations::ObligationResult& result : results) {
         if (result.obligation.origin == obligations::Origin::LawProposition ||
@@ -787,7 +788,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // One of a class template's members this unit uses nowhere has no
     // specialization to prove, and is named in a warning.
     declaration_obligations += elaborated.uninstantiated_members;
-    const std::size_t required = syntax.laws.size() + syntax.verified_functions.size();
+    const std::size_t required = syntax.laws.size() + syntax.verified_functions.size() + typed.size();
     if (declaration_obligations < required) {
         outcome.counters.unresolved += required - declaration_obligations;
         if (!engine.has_errors()) {

@@ -1278,6 +1278,7 @@ add_executable(cppl_math_test_expand e2e/math_expand.cpp)
 target_link_libraries(cppl_math_test_expand PRIVATE cppl_driver)
 cppl_add_script_test(e2e_math_schemas e2e/math_schemas.sh
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl_math_test_expand>)
+cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)

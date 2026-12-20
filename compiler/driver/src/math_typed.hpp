@@ -1,0 +1,28 @@
+#pragma once
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
+#include "math_schema.hpp"
+
+#include <cstddef>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace cppl::driver::math {
+struct ProofFailure final : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+struct TypedLaws {
+    std::map<std::string, std::size_t> positions;
+    std::vector<artifact::SchemaClaim> claims;
+    std::size_t available{16 * 1024 * 1024};
+    bool accepts(const Node& law, const frontend::ProofDeclaration* proof) const;
+    void add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
+             const source::SourceLocation& location, source::ByteSpan& span,
+             std::vector<obligations::Obligation>& obligations);
+};
+} // namespace cppl::driver::math

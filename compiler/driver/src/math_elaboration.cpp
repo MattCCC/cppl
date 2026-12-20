@@ -289,7 +289,8 @@ void Elaborator::reserve(const Node& node) {
               node.text != "exists" && node.text != "match" && node.text.find("__") == std::string::npos,
           node, "reserved mathematical name");
 }
-std::string Elaborator::run(const Node& unit, std::vector<std::string>* projection) {
+std::string Elaborator::run(const Node& unit, std::vector<std::string>* projection,
+                            const std::set<std::size_t>& typed) {
     std::string output;
     bool instantiated = false;
     std::set<std::string> later;
@@ -316,7 +317,10 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
                 check_order(part, later, reserved_);
         later.erase(node.text);
         if (projection && node.form == Form::Schema) {
-            fragment = general(node);
+            if (typed.contains(projection->size() - 1))
+                reserve(node);
+            else
+                fragment = general(node);
             check(fragment.size() <= remaining, node, "expanded unit exceeds 16 MiB");
             remaining -= fragment.size();
             instantiated = true;

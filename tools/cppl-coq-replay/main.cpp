@@ -42,7 +42,7 @@ int main(int argc, char** argv) try {
     }
     try {
         const auto evidence = cppl::artifact::read_evidence(read_bounded(argv[with_inventory ? 3 : 1]));
-        if (!evidence) {
+        if (!evidence || !cppl::artifact::validate_reductions(*evidence)) {
             std::cerr << "cppl-coq-replay: canonical reader refused input\n";
             return 3;
         }

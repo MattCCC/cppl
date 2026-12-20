@@ -1,0 +1,122 @@
+(* RFC 0050. Arbitrary substitution for atoms in the actual kernel
+   derivation. No assumption about decidability or the carrier of a token. *)
+From Stdlib Require Import List Bool PeanoNat.
+From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate
+  Linear NativeArithmeticCertificate BoundedKernel.
+Import ListNotations.
+
+Fixpoint structural (e : evid certificate) : bool :=
+  match e with
+  | @EHyp _ _ => true
+  | @EImpI _ _ a | @EAndE _ _ a _ | @EOrI _ a _ | @EFalseE _ a => structural a
+  | @EImpE _ _ a b | @EAndI _ a b => structural a && structural b
+  | _ => false
+  end.
+
+Section Substitution.
+Variable atom : prop -> Prop.
+
+Fixpoint interpret (p : prop) : Prop :=
+  match p with
+  | PImp a b => interpret a -> interpret b
+  | PAnd a b => interpret a /\ interpret b
+  | POr a b => interpret a \/ interpret b
+  | PFalse => False
+  | _ => atom p
+  end.
+
+Definition premises (G : list ty) (H : list (prop * nat)) :=
+  forall k p n, nth_error H k = Some (p,n) -> n = length G /\ interpret p.
+
+Lemma extend : forall G H p, premises G H -> interpret p ->
+  premises G ((p,length G)::H).
+Proof.
+  intros G H p E V [|k] q n R.
+  - cbn in R. inversion R. subst. auto.
+  - exact (E k q n R).
+Qed.
+
+Variable C : context.
+Local Abbreviation run := (chk (c_sig C) (nf (c_sig C) (c_body C)) certificate
+    (lin_ok_with native_check_certificate (c_sig C) (c_body C))).
+
+Theorem structural_substitution : forall e G H p,
+  structural e = true -> run G H p e = true -> premises G H -> interpret p.
+Proof.
+  fix IH 1.
+  intros e G H p S E D.
+  destruct e as [| | |k|a u|r u v| | | |u v|r u side|u side| |u| | | | |];
+    cbn [structural] in S; try discriminate; cbn [chk] in E.
+  - destruct (nth_error H k) as [[q n]|] eqn:N; try discriminate.
+    destruct (D k q n N) as [-> HQ].
+    rewrite Nat.sub_diag, pshift_zero in E.
+    apply prop_eqb_eq in E. now subst.
+  - destruct p as [| | |b q| | |]; try discriminate.
+    apply andb_true_iff in E as [_ EU].
+    cbn [interpret]. intro B. exact (IH u G _ q S EU (extend G H b D B)).
+  - apply andb_true_iff in S as [SU SV].
+    apply andb_true_iff in E as [_ E].
+    destruct r as [| | |a b| | |]; try discriminate.
+    repeat rewrite andb_true_iff in E. destruct E as [[EU EV] R].
+    apply prop_eqb_eq in R. subst p.
+    exact ((IH u G H _ SU EU D) (IH v G H a SV EV D)).
+  - destruct p as [| | | |a b| |]; try discriminate.
+    apply andb_true_iff in S as [SU SV].
+    apply andb_true_iff in E as [EU EV].
+    exact (conj (IH u G H a SU EU D) (IH v G H b SV EV D)).
+  - apply andb_true_iff in E as [_ E].
+    destruct r as [| | | |a b| |]; try discriminate.
+    apply andb_true_iff in E as [EU R]. apply prop_eqb_eq in R. subst p.
+    destruct (IH u G H _ S EU D) as [A B]. destruct side; assumption.
+  - destruct p as [| | | | |a b|]; try discriminate.
+    cbn [interpret]. destruct side.
+    + right. exact (IH u G H _ S E D).
+    + left. exact (IH u G H _ S E D).
+  - exact (False_rect _ (IH u G H PFalse S E D)).
+Qed.
+
+Fixpoint uniform (p : prop) (e : evid certificate) {struct p} : bool :=
+  match p with
+  | PAll _ q => match e with @EAllI _ _ u => uniform q u | _ => false end
+  | _ => structural e
+  end.
+
+Fixpoint body (p : prop) : Prop :=
+  match p with PAll _ q => body q | _ => interpret p end.
+
+Lemma open_tokens : forall p e G, uniform p e = true ->
+  run G [] p e = true -> body p.
+Proof.
+  assert (Empty : forall G, premises G []).
+  { intros G [|k] q n E; discriminate. }
+  induction p; intros e G U E; cbn [uniform] in U; cbn [body];
+    try exact (structural_substitution e G [] _ U E (Empty G)).
+  destruct e; try discriminate.
+  apply andb_true_iff in E as [_ E]. eapply IHp; eauto.
+Qed.
+
+Theorem typed_replay_sound : forall (M : model C) p e,
+  uniform p e = true -> bounded_kernel_check C p e = true ->
+  holds (m_carrier C M) (m_interp C M) [] p /\ body p.
+Proof.
+  intros M p e U E. split.
+  - exact (bounded_kernel_sound C M p e E).
+  - unfold bounded_kernel_check, check in E.
+    apply andb_true_iff in E as [_ E]. exact (open_tokens p e [] U E).
+Qed.
+End Substitution.
+
+(* Positive equality reduction is sufficient in only one direction. *)
+Theorem binary_congruence : forall (A B R : Type) (f : A -> B -> R) x y u v,
+    x = y /\ u = v -> f x u = f y v.
+Proof. intros A B R f x y u v [-> ->]. reflexivity. Qed.
+
+Theorem instantiate_checked : forall (G D : Type) (H P : G -> Prop) (s : D -> G),
+    (forall g, H g -> P g) -> forall d, H (s d) -> P (s d).
+Proof. intros G D H P s proof d h. exact (proof (s d) h). Qed.
+
+Example refused_refl : structural (@ERefl certificate) = false.
+Proof. reflexivity. Qed.
+Example accepted_identity :
+  structural (@EImpI certificate PFalse (@EHyp certificate 0)) = true.
+Proof. reflexivity. Qed.

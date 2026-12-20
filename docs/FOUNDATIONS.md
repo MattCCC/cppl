@@ -1091,6 +1091,14 @@ implicit global classical axiom.
 
 # 28. Laws as universally quantified propositions
 
+For the [structural certificate](rfcs/0050-typed-law-replay.md), quantified
+operation variables denote arbitrary total functions at their stated
+signatures. Equal argument tuples suffice for equality of results by
+substitution. No reverse implication is available. The interpretation of
+an atomic proposition can be any proposition. The structural restriction
+on the actual derivation ensures this even when its encoding uses a
+first-order equality. See `formal/rocq/TypedLawReplay.v`.
+
 A Law with parameters:
 
 ```cpp

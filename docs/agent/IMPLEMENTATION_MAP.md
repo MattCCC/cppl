@@ -239,6 +239,7 @@ They do not certify coverage.
 | SCHEMA-001 through SCHEMA-014 and SCHEMA-018 through SCHEMA-040 | `compiler/driver/src/math_*.cpp` parses schema inputs, specializes arguments and emits guarded concrete Laws. Audit the entire formation and definedness contract at that boundary. |
 | FORALL-003 and SCHEMA-015 through SCHEMA-017 | `compiler/frontend/src/formal_projection.cpp` distinguishes ASCII formal arrows from C++ tokens in a clause. `compiler/driver/src/math_mode.cpp` lowers recognized Laws without a selector. |
 | SCHEMA-066 through SCHEMA-069 | `compiler/driver/src/math_general.cpp` preserves rigid sorts and graph membership. See `tools/math/ports/ObservationBridges.lean` and the Observations module in `tools/math/ports/rocq-bridges.sh`. |
+| SCHEMA-001, SCHEMA-002, SCHEMA-066 through SCHEMA-068 | `math_typed.cpp` emits structural proofs and explicit substitutions. `evidence_schema.cpp` reconstructs their required goals. `TypedLawReplay.v` relates uniform proofs to arbitrary atom interpretations. |
 | SCHEMA-041 through SCHEMA-062 | `tools/math/` owns extraction, provenance, candidates and model work. Each source representation needs its own checked bridge. |
 | SCHEMA-063 through SCHEMA-065 | `tools/math/native/terms.cpp` locates proof material. Existing independent replay in `tools/cppl-recheck/main.cpp` checks concrete evidence. General reconstruction and end-to-end binding to source declarations remain open. |
 

@@ -25,7 +25,7 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
         const Obligation& law = result.obligation;
         const std::optional<kernel::ProofTerm>& proof = accepted[index];
         if (law.origin != Origin::LawProposition || !result.verdict.is_proven() || !proof.has_value() ||
-            result.strategy == "definitional-equality") {
+            !law.schema.empty() || result.strategy == "definitional-equality") {
             continue;
         }
         const std::optional<source::Digest> statement = detail::generation::stated_identity(program.context, law.goal);

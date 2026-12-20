@@ -268,6 +268,7 @@ below include planned coverage. See [RFC 0049](../rfcs/0049-parametric-laws.md#v
 | --- | --- |
 | FORALL-003 and SCHEMA-015 through SCHEMA-017 | Check grouped arrows, named consequents, ordinary C++ member chains, overloaded comparisons, operator precedence, nested choices and named premises. Reject operator drift on replay. |
 | SCHEMA-066 through SCHEMA-069 | Test arbitrary unary functions and composition, typed reuse, incorrect argument sorts, missing guards, false general monotonicity alongside a provable instance, illegal arithmetic on codes and unsupported nested quantification. |
+| SCHEMA-066 through SCHEMA-068 | `e2e_typed_laws` and `unit_evidence_test` exercise arbitrary proposition parameters, multiargument congruence, binder permutations, substitution under binders, corrupt dependencies, independent replay and executable erasure. |
 | SCHEMA-001 through SCHEMA-014 and SCHEMA-018 through SCHEMA-036 | Specialize in order. Check capture, wrong kinds, empty domains, dependent applications, missing fields, nominal matches, branch scope, membership, swapped bounds and reversed transport. Compare every quantified domain and guard. |
 | SCHEMA-037 through SCHEMA-040 | Check zero and all sign pairs including exact multiples, partial operations on executed paths, false equivalence and representative-dependent lifts. |
 | SCHEMA-041 through SCHEMA-053 | Reconcile source keys, assumptions and aliases. Reject missing or cyclic dependencies, unsupported conversions, stronger guards, changed instances, substituted evidence and stale cache identities. |

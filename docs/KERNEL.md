@@ -607,6 +607,17 @@ polynomial operation), `max_term_depth`, `max_polynomial_terms` and
 
 ## 10. Evidence and the checking judgment
 
+The [typed Law certificate](rfcs/0050-typed-law-replay.md) is a reduction
+to this judgment. The core syntax and its nineteen rules are unchanged.
+After the token prefix of universal introductions the proof must consist
+of hypotheses, implication introduction and elimination, conjunction
+introduction and projection, disjunction introduction and falsity elimination.
+`TypedLawReplay.typed_replay_sound` proves that a checked proof in this
+fragment survives arbitrary propositional interpretations of its atoms.
+Correspondence between a source telescope and these atoms is a separate
+obligation of the certificate verifier. A reference to a prior typed Law
+requires the prior proof and the proof of its substituted premises.
+
 ```text
 e ::= refl
     | forall_intro(T, e)                     | forall_elim(P, e, t)

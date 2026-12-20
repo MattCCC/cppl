@@ -518,6 +518,7 @@ struct ObligationView {
     const kernel::Proposition& goal;
     const std::vector<EvidencePremise>& premises;
     const kernel::ProofTerm* proof;
+    std::string_view schema{};
 };
 
 // The same canonical writer can borrow an ordered closure and its goal.

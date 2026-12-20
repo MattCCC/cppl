@@ -64,5 +64,12 @@ report beside it, say (`docs/TRUST.md`, "Independent rechecking").
 ## The format
 
 `compiler/artifact/include/cppl/artifact/evidence.hpp` describes it: a
-canonical S-expression, versioned (`cppl-evidence 1`), with one definition or
+canonical S-expression, versioned (`cppl-evidence 1` for ordinary documents,
+`cppl-evidence 2` for documents containing typed Laws), with one definition or
 obligation per line, so a given compile writes the same bytes every time.
+
+A typed entry binds an ordered telescope, hypotheses and conclusion to a
+structural proof. An application records its earlier theorem and slot map.
+The rechecker verifies the substitution and reconstructs the required
+proposition before checking the proof. [RFC 0050](../../docs/rfcs/0050-typed-law-replay.md)
+describes the correspondence boundary.
