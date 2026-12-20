@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFiniteRoute.
+Print Assumptions NativeKernelFiniteRoute.rounding_spec.
+Print Assumptions NativeKernelFiniteRoute.rounding_members.
