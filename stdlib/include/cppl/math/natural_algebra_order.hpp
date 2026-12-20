@@ -129,6 +129,9 @@ law math_GenericNat_max_lt_max(@N a, @N b, @N c, @N d)
 law math_GenericNat_max_lt_max_left_iff(@N a, @N b, @N c)
     proves ((((((a >= c) ? a : c) < ((b >= c) ? b : c)) -> ((a < b) && (c < b))) && (((a < b) && (c < b)) -> (((a >= c) ? a : c) < ((b >= c) ? b : c)))));
 
+law math_GenericNat_max_max_max_comm(@N a, @N b, @N c, @N d)
+    proves (((((((a >= b) ? a : b) >= ((c >= d) ? c : d)) ? ((a >= b) ? a : b) : ((c >= d) ? c : d)) <= ((((a >= c) ? a : c) >= ((b >= d) ? b : d)) ? ((a >= c) ? a : c) : ((b >= d) ? b : d))) && (((((a >= c) ? a : c) >= ((b >= d) ? b : d)) ? ((a >= c) ? a : c) : ((b >= d) ? b : d)) <= ((((a >= b) ? a : b) >= ((c >= d) ? c : d)) ? ((a >= b) ? a : b) : ((c >= d) ? c : d)))));
+
 law math_GenericNat_max_mul_min(@N a, @N b)
     proves (((((a >= b) ? a : b) * ((a <= b) ? a : b)) == (a * b)));
 
@@ -162,6 +165,9 @@ law math_GenericNat_min_lt_min_left_iff(@N a, @N b, @N c)
 
 law math_GenericNat_mul_self_add_mul_self_eq_zero(@N a, @N b)
     proves (((((a * a) + (b * b)) == 0) == ((a == 0) ? (b == 0) : false)));
+
+law math_GenericNat_mul_self_tsub_one(@N a)
+    proves ((((((a * a) < 1) ? @N(0) : ((a * a) - 1)) <= ((a + 1) * ((a < 1) ? @N(0) : (a - 1)))) && (((a + 1) * ((a < 1) ? @N(0) : (a - 1))) <= (((a * a) < 1) ? @N(0) : ((a * a) - 1)))));
 
 law math_GenericNat_ne_zero_of_dvd_ne_zero(@N p, @N q)
     expects ((!(q == 0)) && ((p == 0) ? (q == 0) : ((q % p) == 0)))

@@ -96,6 +96,10 @@ law math_GenericSet_eq_of_le_of_inf_le_of_le_sup(@Set<@Z> s1, @Set<@Z> s2, @Set<
     expects ((((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (forall (@Z k) { ((!(contains(s2, k) && contains(s3, k))) || contains(s1, k)) })) && (forall (@Z k) { ((!contains(s2, k)) || (contains(s1, k) || contains(s3, k))) })))
     proves ((((!contains(s1, item)) ? true : contains(s2, item)) ? ((!contains(s2, item)) ? true : contains(s1, item)) : false));
 
+law math_GenericSet_eq_of_le_of_inf_le_of_sup_le(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (forall (@Z k) { ((!(contains(s2, k) && contains(s3, k))) || (contains(s1, k) && contains(s3, k))) })) && (forall (@Z k) { ((!(contains(s2, k) || contains(s3, k))) || (contains(s1, k) || contains(s3, k))) })))
+    proves ((!((!(!((!(!contains(s1, item))) && (!contains(s2, item))))) || (!(!((!(!contains(s2, item))) && (!contains(s1, item))))))));
+
 law math_GenericSet_ext_Codisjoint_dbihimp_ueq_uinf(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     expects ((forall (@Z k) { (contains(s1, k) || contains(s2, k)) }))
     proves ((((contains(s1, item) == contains(s2, item)) -> (contains(s1, item) && contains(s2, item))) && ((contains(s1, item) && contains(s2, item)) -> (contains(s1, item) == contains(s2, item)))));
@@ -238,6 +242,13 @@ law math_GenericSet_inf_eq_sup(@Set<@Z> s1, @Set<@Z> s2)
 law math_GenericSet_inf_eq_top_iff(@Set<@Z> s1, @Set<@Z> s2)
     proves ((((!(exists (@Z k) { (!(((!(contains(s1, k) && contains(s2, k))) || true) && ((!true) || (contains(s1, k) && contains(s2, k))))) })) -> ((!(exists (@Z k) { (!(((!contains(s1, k)) || true) && ((!true) || contains(s1, k)))) })) && (!(exists (@Z k) { (!(((!contains(s2, k)) || true) && ((!true) || contains(s2, k)))) })))) && (((!(exists (@Z k) { (!(((!contains(s1, k)) || true) && ((!true) || contains(s1, k)))) })) && (!(exists (@Z k) { (!(((!contains(s2, k)) || true) && ((!true) || contains(s2, k)))) }))) -> (!(exists (@Z k) { (!(((!(contains(s1, k) && contains(s2, k))) || true) && ((!true) || (contains(s1, k) && contains(s2, k))))) })))));
 
+law math_GenericSet_le_himp_iff(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3)
+    proves ((((!(exists (@Z k) { (!((!contains(s1, k)) || ((!contains(s2, k)) || contains(s3, k)))) })) -> (!(exists (@Z k) { (!((!(contains(s1, k) && contains(s2, k))) || contains(s3, k))) }))) && ((!(exists (@Z k) { (!((!(contains(s1, k) && contains(s2, k))) || contains(s3, k))) })) -> (!(exists (@Z k) { (!((!contains(s1, k)) || ((!contains(s2, k)) || contains(s3, k)))) })))));
+
+law math_GenericSet_le_imp_le_of_le_of_le(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    expects ((((forall (@Z k) { ((!contains(s3, k)) || contains(s1, k)) }) && (forall (@Z k) { ((!contains(s2, k)) || contains(s4, k)) })) && (forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) })))
+    proves ((!((!(!contains(s3, item))) && (!contains(s4, item)))));
+
 law math_GenericSet_le_of_inf_eq(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     expects ((forall (@Z k) { (((!(contains(s1, k) && contains(s2, k))) || contains(s1, k)) && ((!contains(s1, k)) || (contains(s1, k) && contains(s2, k)))) }))
     proves (((!contains(s1, item)) || contains(s2, item)));
@@ -279,6 +290,9 @@ law math_Set_eq_univ_of_subset(@Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }) && (forall (@Z k) { ((contains(s2, k) -> (true)) && (true -> (contains(s2, k)))) })))
     proves (((contains(s3, item) -> (true)) && (true -> (contains(s3, item)))));
 
+law math_Set_inter_ssubset_left_iff(@Set<@Z> s2, @Set<@Z> s3)
+    proves (((((!(exists (@Z k) { (!((!(contains(s2, k) && contains(s3, k))) || contains(s2, k))) })) && (!(!(exists (@Z k) { (!((!contains(s2, k)) || (contains(s2, k) && contains(s3, k)))) })))) -> (!(!(exists (@Z k) { (!((!contains(s2, k)) || contains(s3, k))) })))) && ((!(!(exists (@Z k) { (!((!contains(s2, k)) || contains(s3, k))) }))) -> ((!(exists (@Z k) { (!((!(contains(s2, k) && contains(s3, k))) || contains(s2, k))) })) && (!(!(exists (@Z k) { (!((!contains(s2, k)) || (contains(s2, k) && contains(s3, k)))) })))))));
+
 law math_Set_ite_left(@Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves ((((!((contains(s2, item) ? contains(s2, item) : false) ? true : (contains(s3, item) ? (!contains(s2, item)) : false))) || (contains(s2, item) ? true : contains(s3, item))) ? ((!(contains(s2, item) ? true : contains(s3, item))) || ((contains(s2, item) ? contains(s2, item) : false) ? true : (contains(s3, item) ? (!contains(s2, item)) : false))) : false));
 
@@ -300,6 +314,10 @@ law math_Set_qualified_Nonempty_2eleft(@Set<@Z> s2, @Set<@Z> s3)
 law math_Set_qualified_Nonempty_2eof_5fdiff(@Set<@Z> s2, @Set<@Z> s3)
     expects ((!(forall (@Z k) { (!(contains(s2, k) && (!contains(s3, k)))) })))
     proves ((!(forall (@Z k) { (!contains(s2, k)) })));
+
+law math_Set_qualified_Nontrivial_2eexists_5fne(@Set<@Z> s2, @Z e4)
+    expects ((exists (@Z i) { (exists (@Z j) { ((contains(s2, i) && contains(s2, j)) && (i != j)) }) }))
+    proves ((!(forall (@Z e5) { (!(contains(s2, e5) && (e5 != e4))) })));
 
 law math_Set_qualified_Nontrivial_2emono(@Set<@Z> s2, @Set<@Z> s3)
     expects (((exists (@Z i) { (exists (@Z j) { ((contains(s2, i) && contains(s2, j)) && (i != j)) }) }) && (forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) })))

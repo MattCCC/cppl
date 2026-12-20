@@ -291,6 +291,9 @@ law math_GenericInt_max_lt_max(@Z a, @Z b, @Z c, @Z d)
 law math_GenericInt_max_lt_max_left_iff(@Z a, @Z b, @Z c)
     proves ((((((a >= c) ? a : c) < ((b >= c) ? b : c)) -> ((a < b) && (c < b))) && (((a < b) && (c < b)) -> (((a >= c) ? a : c) < ((b >= c) ? b : c)))));
 
+law math_GenericInt_max_max_max_comm(@Z a, @Z b, @Z c, @Z d)
+    proves (((((((a >= b) ? a : b) >= ((c >= d) ? c : d)) ? ((a >= b) ? a : b) : ((c >= d) ? c : d)) <= ((((a >= c) ? a : c) >= ((b >= d) ? b : d)) ? ((a >= c) ? a : c) : ((b >= d) ? b : d))) && (((((a >= c) ? a : c) >= ((b >= d) ? b : d)) ? ((a >= c) ? a : c) : ((b >= d) ? b : d)) <= ((((a >= b) ? a : b) >= ((c >= d) ? c : d)) ? ((a >= b) ? a : b) : ((c >= d) ? c : d)))));
+
 law math_GenericInt_max_mul_min(@Z a, @Z b)
     proves (((((a >= b) ? a : b) * ((a <= b) ? a : b)) == (a * b)));
 

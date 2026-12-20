@@ -111,8 +111,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 556 Stdlib records,
-35 MathComp records, 588 Lean Init records, 8 Lean Std records, 6 Batteries records and 1370 Mathlib module records.
+is required for translation. The selected set has 559 Stdlib records,
+36 MathComp records, 590 Lean Init records, 8 Lean Std records, 7 Batteries records and 1380 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -323,6 +323,12 @@ The quantified mode replaces each complete `forall` by a negated
 `exists` with a negated body and conversely. Domains, binder order and
 guards around lookups stay in place. All modes preserve the text of the
 hypotheses. The original form also participates in duplicate checking.
+The ordered mode uses antisymmetry for equality, strict comparison
+in either direction for inequality and the negated reverse comparison
+for bounds. It accepts only the selected mathematical scalar families
+with integer or natural parameters. The operands remain whole, including
+any conditionals that guard arithmetic. The checker must prove definedness
+and the resulting conclusion with the original premises.
 
 ### Retry a page of rejected proofs
 
@@ -330,7 +336,8 @@ hypotheses. The original form also participates in duplicate checking.
 CPPL_MATH_JOBS=4 CPPL_MATH_SECONDS=25 bash tools/math/retry.sh "$replay" disjunction 128 0
 ```
 
-Choose `logic`, `guard`, `conditional`, `disjunction`, `dual` or `quantified`. The last
+Choose `logic`, `guard`, `conditional`, `disjunction`, `dual`, `quantified`
+or `ordered`. The last
 two arguments are limit and zero-based offset into the sorted original
 kernel rejections. Use the same replay for every page. The first output
 line names a fresh directory. It contains the original and changed TSVs,
@@ -428,7 +435,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,993 of 8,292 |
+| Candidate translations that passed independent kernel replay | 6,008 of 8,292 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -448,7 +455,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,993 entries in `review` and 2,299 in `rejected`. They include
+yielded 6,008 entries in `review` and 2,284 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

@@ -12,8 +12,8 @@ function readForms(path,mode,    key,n,status,fields,kind){
     while((status=getline key < path)>0){
         kind=mode
         if(!kind){
-            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual|quantified)$/)exit 2
-            kind=fields[2]=="disjunction"?3:(fields[2]=="dual"?4:5)
+            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual|quantified|ordered)$/)exit 2
+            kind=fields[2]=="disjunction"?3:(fields[2]=="dual"?4:(fields[2]=="quantified"?5:6))
             key=fields[1]
         }
         if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Fin|IntervalInt|Finset|Set|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
@@ -23,7 +23,7 @@ function readForms(path,mode,    key,n,status,fields,kind){
     }
     if(status<0 || !n || close(path)!=0)exit 2
 }
-function splitProp(s,p,    i,c,n,k,op,depth){
+function splitProp(s,p,    i,c,n,k,op,depth,width){
     n=length(s)
     if(substr(s,1,1)!="(" || substr(s,n,1)!=")")return 0
     for(i=2;i<n;i++){
@@ -34,13 +34,16 @@ function splitProp(s,p,    i,c,n,k,op,depth){
         if(depth!=0 || c!=" ")continue
         op=substr(s,i+1,2)
         if(op=="? " || op==": ")return 0
-        if((op=="&&" || op=="||" || op=="->") && substr(s,i+3,1)==" "){
+        if(op=="&&" || op=="||" || op=="->" ||
+           (ordered && (op=="==" || op=="!=" || op=="<=" || op=="< "))){
             if(k)return 0
+            width=op=="< "?3:4
+            if(substr(s,i+width-1,1)!=" ")return 0
             k=i
         }
     }
     if(!k || depth!=0)return 0
-    p[1]=substr(s,2,k-2);p[2]=substr(s,k+1,2);p[3]=substr(s,k+4,n-k-4)
+    p[1]=substr(s,2,k-2);p[2]=substr(s,k+1,2);p[3]=substr(s,k+width,n-k-width)
     return 1
 }
 # These are short-circuit identities. The same guard controls the same
@@ -64,8 +67,17 @@ function convert(s,d,    p,a,b,i){
             return "(!" convert(substr(s,3,length(s)-3),d+1) ")"
         return s
     }
+    if(ordered){
+        # Compare whole scalar terms. Never descend into the conditions
+        # guarding subtraction, division or modulo inside either term.
+        a=p[1];b=p[3]
+        if(p[2]=="==")return "((" a " <= " b ") && (" b " <= " a "))"
+        if(p[2]=="!=")return "((" a " < " b ") || (" b " < " a "))"
+        if(p[2]=="<=")return "(!(" b " < " a "))"
+        if(p[2]=="< ")return "(!(" b " <= " a "))"
+    }
     a=convert(p[1],d+1);b=convert(p[3],d+1)
-    if(quantified)return "(" a " " p[2] " " b ")"
+    if(quantified || ordered)return "(" a " " p[2] " " b ")"
     if(dual){
         if(p[2]=="->")return "(!(" a " && (!" b ")))"
         if(p[2]=="&&")return "(!((!" a ") || (!" b ")))"
@@ -89,6 +101,12 @@ function convert(s,d,    p,a,b,i){
         disjunction=enabled[id]==3
         dual=enabled[id]==4
         quantified=enabled[id]==5
+        ordered=enabled[id]==6
+    }
+    if(ordered && ($NF!~/^law math_(GenericInt|GenericNat|Nat|Z|Pos|Fin)_[A-Za-z0-9_]+\(@[ZN] [a-zA-Z0-9_]+(, @[ZN] [a-zA-Z0-9_]+)*\) / ||
+                   $NF~/forall|exists|at\(/)){
+        if(trial)next
+        exit 2
     }
     if(!match($NF,/ proves \(/) || substr($NF,length($NF)-1)!=");")exit 2
     pos=RSTART+RLENGTH

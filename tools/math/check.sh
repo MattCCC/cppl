@@ -127,6 +127,12 @@ printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves
     awk -v trial=1 -v quantified=1 -f "$here/guard-form.awk" > quantified.tsv
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((!(exists (@N i) { (!((i < size(s)) -> (!(forall (@Z e) { (!(at(s, i) == e)) })))) })));\n' |
     cmp - quantified.tsv
+printf 'Nat.test\tlaw math_Nat_test(@N a, @N b) expects ((b != 0)) proves (((a / b) == a));\n' |
+    awk -v trial=1 -v ordered=1 -f "$here/guard-form.awk" > ordered.tsv
+printf 'Nat.test\tlaw math_Nat_test(@N a, @N b) expects ((b != 0)) proves ((((a / b) <= a) && (a <= (a / b))));\n' |
+    cmp - ordered.tsv
+awk -v trial=1 -v ordered=1 -f "$here/guard-form.awk" guard.tsv > unordered.tsv
+[[ ! -s unordered.tsv ]] || fail "non-scalar order rewrite"
 if awk -v manifest=guard.ids -v alternatives=conflict.tsv -f "$here/guard-form.awk" guard.tsv > changed.tsv; then
     fail "conflicting proof presentation"
 fi

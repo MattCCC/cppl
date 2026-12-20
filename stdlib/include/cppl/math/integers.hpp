@@ -208,6 +208,9 @@ law math_Z_add_two_le_iff_lt_of_even_sub(@Z m, @Z n)
 law math_Z_eq_iff_le_and_ge(@Z x, @Z y)
     proves ((((x == y) -> ((x <= y) && (y <= x))) && (((x <= y) && (y <= x)) -> (x == y))));
 
+law math_Z_eq_mul_0(@Z n, @Z m)
+    proves ((((((n * m) <= 0) && (0 <= (n * m))) -> (((n <= 0) && (0 <= n)) || ((m <= 0) && (0 <= m)))) && ((((n <= 0) && (0 <= n)) || ((m <= 0) && (0 <= m))) -> (((n * m) <= 0) && (0 <= (n * m))))));
+
 law math_Z_eq_square_0(@Z n)
     proves ((((n * n) == 0) == (n == 0)));
 

@@ -5,14 +5,14 @@ export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 prior=$(cd "${1:?replay directory}" && pwd)
-mode=${2:?logic, guard, conditional, disjunction, dual or quantified}
+mode=${2:?logic, guard, conditional, disjunction, dual, quantified or ordered}
 limit=${3:-128}
 offset=${4:-0}
 jobs=${CPPL_MATH_JOBS:-2}
 [[ $limit =~ ^[1-9][0-9]{0,5}$ && $offset =~ ^(0|[1-9][0-9]{0,8})$ && $jobs =~ ^[1-8]$ ]] || exit 2
 case "$mode" in
     logic) form=(-f "$here/proof-form.awk") ;;
-    guard|conditional|disjunction|dual|quantified) form=(-v "$mode=1" -f "$here/guard-form.awk") ;;
+    guard|conditional|disjunction|dual|quantified|ordered) form=(-v "$mode=1" -f "$here/guard-form.awk") ;;
     *) exit 2 ;;
 esac
 run=$(mktemp -d "$prior/retry.XXXXXXXX")
