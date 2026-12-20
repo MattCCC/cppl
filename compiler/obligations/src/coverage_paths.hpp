@@ -90,6 +90,22 @@ inline Inventory derive(const vir::Expr& root, const coverage_values::Declaratio
             entry(capability.extent.front());
             owe(Origin::CallPrecondition, capability.extent.front().provenance.range);
         }
+        for (const auto& use : declarations.caller.memory_uses) {
+            const auto& grant = use.requested;
+            const source::SourceRange site{grant.location, {}};
+            owe(Origin::CallPrecondition, site);
+            for (const auto& law : declarations.program.memory_rules)
+                if (law.name == grant.trusted_law)
+                    out.counts[key(Origin::CallPrecondition, site)] +=
+                        law.dependent_parameters.size() + (law.premise ? 1U : 0U);
+            if (!grant.extent.empty()) {
+                const auto& count = grant.extent.front();
+                if (coverage_values::has_definedness(count, declarations))
+                    owe(Origin::DefinedBehavior, site);
+                if (coverage_values::membership_required(count.type))
+                    owe(Origin::RefinementIntroduction, site);
+            }
+        }
         for (const auto& measure : declarations.caller.contract->measures)
             entry(measure);
     }

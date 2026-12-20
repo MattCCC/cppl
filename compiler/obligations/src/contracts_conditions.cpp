@@ -11,6 +11,8 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
+#include "cppl/source/storage.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
@@ -18,6 +20,7 @@
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "exact_counts.hpp"
+#include "generate_detail.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
 #include "value_names.hpp"
@@ -46,6 +49,98 @@ using contracts::refinement_label;
 using contracts::specialize;
 using contracts::state_values;
 
+// TRUSTED-010. The declaration already owes premise definedness and
+// extent validity under its parameter domains. Instantiate at entry only.
+std::expected<void, Failure> Conditions::check_memory_use(const vir::MemoryUse& use, const Scope& scope) {
+    const auto& grant = use.requested;
+    const auto& rules = program_.memory_rules;
+    const auto law = std::ranges::find(rules, grant.trusted_law, &vir::MemoryAssumption::name);
+    const auto subject = function_.qualified_name + " requests " + vir::describe(grant) + " by " + grant.trusted_law;
+    if (law == rules.end() || std::ranges::count(rules, grant.trusted_law, &vir::MemoryAssumption::name) != 1 ||
+        law->capabilities.size() != 1 || law->parameters.size() != use.arguments.size() ||
+        rules.size() != program_.memory_assumptions.size())
+        return fail(subject + " requires one trusted memory Law with matching arity", grant.location);
+    const auto& declaration = program_.memory_assumptions[static_cast<std::size_t>(law - rules.begin())];
+    const auto& supplied = law->capabilities.front();
+    const auto position = supplied.place.root.id;
+    if (declaration.name != law->name || declaration.location != law->range.begin ||
+        grant.origin != vir::CapabilityOrigin::TrustedLaw || grant.kind != supplied.kind || grant.nullable ||
+        grant.extent.size() > 1 || grant.place.root.kind != vir::PlaceRoot::Kind::Parameter ||
+        grant.place.root.version != 0 || !grant.place.path.empty() || position >= use.arguments.size() ||
+        use.arguments[position] != grant.place.root.id ||
+        law->parameters[position].type.representation.kind != source::RepresentationKind::Pointer)
+        return fail(subject + " does not match the permission " + vir::describe(supplied) + " declared at " +
+                        source::describe(law->range.begin),
+                    grant.location);
+
+    std::vector<kernel::Type> types;
+    std::vector<kernel::Term> arguments;
+    std::string written = vir::describe(grant) + " by " + law->name + "(";
+    for (const auto actual : use.arguments) {
+        const auto& formal = law->parameters[arguments.size()];
+        if (actual >= function_.parameters.size() || actual >= plan_.parameters.size())
+            return fail(subject + " has an invalid argument", grant.location);
+        const auto& parameter = function_.parameters[actual];
+        if (parameter.passing != source::ParameterPassing::Value || formal.passing != parameter.passing ||
+            !(formal.type == parameter.type) || formal.type.refinements != parameter.type.refinements)
+            return fail(subject + " requires an identical by-value type for " + parameter.name, grant.location);
+        types.push_back(plan_.parameters[actual]);
+        written += (arguments.empty() ? "" : ", ") + parameter.name;
+        arguments.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), actual)));
+    }
+    const source::SourceRange site{grant.location, {}};
+    // Ordinary refinements already hold for the identical entry parameters.
+    // Dependent domains also need their indices instantiated in Law order.
+    for (const auto& domain : law->dependent_parameters) {
+        auto required = generation::lower_proposition(domain, program_, definitions_, types.size());
+        if (!required)
+            return std::unexpected(required.error());
+        emit(scope, Origin::CallPrecondition, subject + " parameter domain", site,
+             specialize(std::move(*required), types, arguments));
+    }
+    if (law->premise) {
+        auto premise = lower_predicate(*law->premise, program_, definitions_, types.size());
+        if (!premise)
+            return std::unexpected(premise.error());
+        emit(scope, Origin::CallPrecondition, subject + " premise", site,
+             specialize(std::move(*premise), types, arguments));
+    }
+    auto needed = kernel::Term::literal(kernel::kMathInteger, 1);
+    if (!grant.extent.empty()) {
+        const auto& count = grant.extent.front();
+        const auto lower = [this, &scope](const vir::Expr& term) {
+            return specification_term(term, scope);
+        };
+        const auto type = core_type(count.type);
+        auto value = lower(count);
+        auto defined = owed_definedness(count, lower, &program_.guarded, &program_);
+        if (!type || !type->is_integer() || !value || !defined)
+            return fail(subject + " has an unmodeled count", grant.location);
+        auto member = membership(program_, count.type, *value);
+        if (!member)
+            return std::unexpected(member.error());
+        if (*defined)
+            emit(scope, Origin::DefinedBehavior, subject, site, std::move(**defined));
+        if (*member)
+            emit(scope, Origin::RefinementIntroduction, subject, site, std::move(**member));
+        needed = exact_counts::value(type->integer_type(), std::move(*value));
+    }
+    auto available = kernel::Term::literal(kernel::kMathInteger, 1);
+    if (!supplied.extent.empty()) {
+        const auto& count = supplied.extent.front();
+        const auto type = core_type(count.type);
+        auto value = lower_value(count, definitions_, types.size(), nullptr, nullptr, nullptr, &program_.guarded);
+        if (!type || !type->is_integer() || !value)
+            return fail(subject + " has an unmodeled Law extent", grant.location);
+        available = exact_counts::value(type->integer_type(), std::move(*value));
+    }
+    auto bounded =
+        exact_counts::at_most(kernel::shift(needed, static_cast<std::uint32_t>(types.size())), std::move(available));
+    emit(scope, Origin::CallPrecondition, subject + " extent", site, specialize(std::move(bounded), types, arguments));
+    memory_uses.push_back({law->name, declaration.identity.digest, grant.location, written + ")"});
+    return {};
+}
+
 std::expected<void, Failure> Conditions::run() {
     if (!function_.returned_value.has_value()) {
         return fail("the function has no return tree", function_.range.begin);
@@ -69,6 +164,9 @@ std::expected<void, Failure> Conditions::run() {
         scope.events.emplace_back(std::move(precondition));
     }
     if (function_.contract.has_value()) {
+        for (const auto& use : function_.memory_uses)
+            if (auto checked = check_memory_use(use, scope); !checked)
+                return checked;
         for (const auto& capability : function_.contract->capabilities) {
             if (capability.origin != vir::CapabilityOrigin::Contract ||
                 capability.place.root.kind != vir::PlaceRoot::Kind::Parameter ||

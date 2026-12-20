@@ -140,7 +140,8 @@ void counts(Writer& json, const TrustSummary& summary) {
         {"trust_dependent_claims", claims_where(obligations::rests_on_trusted_laws)},
         {"unsafe_dependent_claims", claims_where(obligations::rests_on_unsafe_code)},
         {"assumption_free_claims", claims_where(assumption_free)},
-        {"unused_trusted_laws", unused + summary.memory_trusted.size()},
+        {"unused_trusted_laws", unused + static_cast<std::uint64_t>(std::ranges::count_if(
+                                             summary.memory_trusted, [](const auto& law) { return !law.used; }))},
         {"library_model_dependent_claims", claims_where(obligations::rests_on_library_models)},
         {"floating_environment_dependent_claims", claims_where(obligations::rests_on_floating_environment)},
         {"vacuous_contracts", claims_where(&obligations::ClaimClosure::vacuous)},
@@ -205,6 +206,7 @@ void imported_record(Writer& json, const obligations::ImportedDependency& import
         json.string(model.identity.to_hex());
         json.end_object();
     }
+
     json.end_array();
     json.key("unsafe_blocks");
     json.begin_array();
@@ -306,6 +308,20 @@ void claim_record(Writer& json, const obligations::ClaimClosure& claim) {
         json.string(premise.identity.digest.to_hex());
         json.key("direct");
         json.boolean(premise.direct);
+        json.end_object();
+    }
+    for (const auto& use : claim.memory_uses) {
+        json.begin_object();
+        json.key("name");
+        json.string(use.name);
+        json.key("identity");
+        json.string(use.identity.to_hex());
+        json.key("location");
+        location(json, use.location);
+        json.key("direct");
+        json.boolean(use.direct);
+        json.key("request");
+        json.string(use.request);
         json.end_object();
     }
     json.end_array();
@@ -470,8 +486,7 @@ void trusted_laws(Writer& json, const TrustSummary& summary) {
         json.boolean(law.used);
         json.end_object();
     }
-    // A memory proposition is a capability rather than a proposition the kernel
-    // checks, so nothing can rest on one (SPEC.md TRUSTED-003).
+    // A memory assumption is consumed only by explicit requests (TRUSTED-010).
     for (const obligations::TrustedMemoryAssumption& law : summary.memory_trusted) {
         json.begin_object();
         json.key("name");
@@ -489,7 +504,7 @@ void trusted_laws(Writer& json, const TrustSummary& summary) {
         json.key("admits");
         json.string(law.statement);
         json.key("used");
-        json.boolean(false);
+        json.boolean(law.used);
         json.end_object();
     }
     json.end_array();
@@ -675,7 +690,11 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     json.key("format");
     json.string("cppl-trust-report");
     json.key("version");
-    json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);
+    const bool uses_memory =
+        std::ranges::any_of(summary.claims, [](const auto& claim) { return !claim.memory_uses.empty(); });
+    json.number(uses_memory                         ? kMemoryUseTrustReportVersion
+                : summary.memory_safety.has_value() ? kProfileTrustReportVersion
+                                                    : kTrustReportVersion);
     json.key("string_encoding");
     json.string("percent");
     json.key("build");

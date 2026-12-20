@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/digest.hpp"
@@ -190,6 +191,7 @@ struct ClaimClosure {
     // never semantic identities or proof authority.
     std::vector<std::size_t> evidence_indices = {};
     std::optional<vir::FunctionId> function = std::nullopt;
+    std::vector<MemoryDependency> memory_uses = {};
 };
 
 // Whether a claim rests on the default floating-point environment, by itself

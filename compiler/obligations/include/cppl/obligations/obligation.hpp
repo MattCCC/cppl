@@ -10,6 +10,7 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
+#include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 
 #include <cstddef>
@@ -288,6 +289,7 @@ struct TrustedMemoryAssumption {
     source::SourceLocation location;
     // What it admits, as written in the report: `readable(p, n)`.
     std::string statement;
+    bool used = false;
 };
 
 // A verified pure function whose callers owe something of its arguments: a
@@ -361,6 +363,8 @@ struct Program {
     [[nodiscard]] const Characterization* characterization(std::string_view function) const;
 
     std::vector<TrustedMemoryAssumption> memory_assumptions;
+    // Resolved declarations available to the body checker, in report order.
+    std::vector<vir::MemoryAssumption> memory_rules = {};
     std::vector<WrittenProof> proofs;
     // At most one for a law, and none for one a written proof is for.
     std::vector<RecordedLaw> recorded_laws = {};

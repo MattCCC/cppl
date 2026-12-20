@@ -51,11 +51,8 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
-#include <fstream>
-#include <ios>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -78,22 +75,6 @@ void report(diagnostics::Engine& engine, diagnostics::Category category, std::st
         diagnostic.notes.push_back(diagnostics::Note{std::move(note), diagnostic.location});
     }
     engine.report(std::move(diagnostic));
-}
-
-// A file the preprocessor read, as it is on disk, so tokens can be given the
-// columns their author wrote them at rather than the preprocessor's.
-std::optional<std::string> written_text(const std::string& path) {
-    // Reading a pipe a second time can block and cannot recover its input.
-    std::error_code error;
-    if (!std::filesystem::is_regular_file(path, error))
-        return std::nullopt;
-    std::ifstream stream(path, std::ios::binary);
-    if (!stream) {
-        return std::nullopt;
-    }
-    std::ostringstream buffer;
-    buffer << stream.rdbuf();
-    return buffer.str();
 }
 
 // Every stage of the unit. `evidence` receives the text of the proof evidence
@@ -206,6 +187,15 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         }
     }
 
+    for (const auto& function : syntax.verified_functions) {
+        if (!function.memory_requests.empty() && !request.emit.evidence.empty()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics,
+                   "standalone proof artifacts cannot preserve trusted memory requests",
+                   function.memory_requests.front().access.location);
+            outcome.failed = true;
+            return outcome;
+        }
+    }
     frontend::ProjectionOptions projection_options;
     projection_options.profile = request.profile;
     projection_options.unit_key =
@@ -678,6 +668,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                 continue;
             }
             record.floating_environment |= obligations::rests_on_floating_environment(claim);
+            for (const auto& use : claim.memory_uses)
+                add(record.premises, use.name);
             for (const obligations::TrustedPremise& premise : claim.premises) {
                 add(record.premises, premise.name);
             }

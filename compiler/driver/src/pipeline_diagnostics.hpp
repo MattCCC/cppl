@@ -6,7 +6,12 @@
 #include "cppl/obligations/trust.hpp"
 #include "cppl/vir/module.hpp"
 
+#include <optional>
+#include <string>
+
 namespace cppl::driver::detail {
+
+std::optional<std::string> written_text(const std::string& path);
 
 diagnostics::Severity convert(clangbridge::Severity severity);
 diagnostics::Category convert(clangbridge::Category category);

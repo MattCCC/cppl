@@ -660,6 +660,58 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         if (!capabilities.has_value()) {
             return;
         }
+        const auto first_request = preconditions.size() - declaration.memory_requests.size();
+        if (index >= first_request) {
+            const auto& use = declaration.memory_requests[index - first_request];
+            const auto reject = [&](std::string reason) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, use.access.location,
+                       "memory request by '" + use.law + "': " + reason);
+            };
+            const auto* probe =
+                proposition_function(request, projected.precondition_names[index], use.access.location, arguments);
+            if (!probe || probe->returned_value || capabilities->size() != 1 || capabilities->front().nullable ||
+                declaration.member || converted.purity == vir::Purity::Pure || converted.defined_elsewhere ||
+                !converted.returned_value || converted.definition) {
+                reject("expected one unguarded pointer capability in a verified function definition");
+                return;
+            }
+            const auto& syntax = request.syntax;
+            const auto named = [&](const auto& item) {
+                return item.name == use.law;
+            };
+            const auto law = std::ranges::find_if(syntax.laws, named);
+            if (law == syntax.laws.end() || !law->trusted || law->owner || law->keyword.offset >= use.erased.offset ||
+                std::ranges::count_if(syntax.laws, named) != 1 || std::ranges::any_of(syntax.proofs, named)) {
+                reject("expected one unambiguous earlier trusted memory Law");
+                return;
+            }
+            const auto path = [&](std::size_t offset) {
+                std::vector<frontend::NamespaceStep> result;
+                for (const auto& scope : syntax.namespaces)
+                    if (scope.body.offset <= offset && offset < scope.body.end() && scope.path.size() > result.size())
+                        result = scope.path;
+                return result;
+            };
+            if (path(law->keyword.offset) != path(use.erased.offset)) {
+                reject("the trusted Law must be in the same namespace");
+                return;
+            }
+            vir::MemoryUse grant;
+            grant.requested = std::move(capabilities->front());
+            grant.requested.origin = vir::CapabilityOrigin::TrustedLaw;
+            grant.requested.trusted_law = use.law;
+            for (const auto& argument : use.arguments) {
+                const auto found = std::ranges::find(converted.parameters, argument, &vir::Parameter::name);
+                if (found == converted.parameters.end() ||
+                    converted.parameters.size() > std::numeric_limits<std::uint32_t>::max()) {
+                    reject("'" + argument + "' must name a function parameter");
+                    return;
+                }
+                grant.arguments.push_back(static_cast<std::uint32_t>(found - converted.parameters.begin()));
+            }
+            converted.memory_uses.push_back(std::move(grant));
+            continue;
+        }
         // Override substitution compares the separate resource channel
         // after Clang's receiver embedding has been validated (CLASS-018).
         if (!capabilities->empty()) {

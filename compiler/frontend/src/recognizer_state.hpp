@@ -428,6 +428,38 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         const std::size_t brace = initializes ? mem_initializers_end(tokens, body + 2) : block ? body + 1 : body;
         const bool inside = block || !verified.function_try;
         verified.body_open = inside ? tokens[brace].span.end() : tokens[brace].span.offset;
+        // TRUSTED-010. Only a complete leading request is proof syntax.
+        // Leave ordinary calls, including a following separate statement, to Clang.
+        for (std::size_t start = brace + 1; inside && start + 1 < body_close;) {
+            if (!(tokens[start].is_identifier("readable") || tokens[start].is_identifier("writable")) ||
+                !tokens[start + 1].is_punctuator("("))
+                break;
+            const auto end = matching_parenthesis(tokens, start + 1);
+            if (end >= body_close || body_close - end < 6 || !tokens[end + 1].is_identifier("by") ||
+                !tokens[end + 2].is(TokenKind::Identifier) || !tokens[end + 3].is_punctuator("("))
+                break;
+            const auto last = matching_parenthesis(tokens, end + 3);
+            if (last >= body_close || !tokens[last + 1].is_punctuator(";"))
+                break;
+            MemoryRequest request;
+            request.access = {ClauseKind::Expects, tokens[start].span, tokens_span(tokens[start], tokens[end]),
+                              stream.location_of(tokens[start])};
+            request.erased = {tokens[start].span.offset, tokens[last + 1].span.offset - tokens[start].span.offset};
+            request.law = tokens[end + 2].text;
+            for (auto arg = end + 4; arg < last; ++arg) {
+                if (!tokens[arg].is(TokenKind::Identifier) ||
+                    (arg + 1 < last && (!tokens[arg + 1].is_punctuator(",") || arg + 2 == last))) {
+                    report(engine, stream, tokens[arg], diagnostics::Category::CpplSyntax,
+                           "a memory Law argument must name a function parameter");
+                    return false;
+                }
+                request.arguments.emplace_back(tokens[arg].text);
+                if (arg + 1 < last)
+                    ++arg;
+            }
+            verified.memory_requests.push_back(std::move(request));
+            start = last + 2;
+        }
         verified.body_open_line = tokens[brace].line;
         verified.body_open_column = tokens[brace].column + (inside ? 1 : 0);
     }

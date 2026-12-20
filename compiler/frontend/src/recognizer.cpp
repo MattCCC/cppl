@@ -644,6 +644,8 @@ std::vector<const Clause*> VerifiedFunction::preconditions() const {
             found.push_back(&clause);
         }
     }
+    for (const auto& request : memory_requests)
+        found.push_back(&request.access);
     return found;
 }
 

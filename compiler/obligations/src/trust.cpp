@@ -385,6 +385,34 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
     const auto key = [](const source::SourceLocation& at) {
         return std::tuple{at.file, at.line, at.column};
     };
+    // Each application is distinct, even for repeated calls to the same Law.
+    using Applications = std::map<std::pair<std::size_t, std::size_t>, MemoryDependency>;
+    std::vector<Applications> memory(program.contracts.size());
+    for (auto& declaration : closure.memory_assumptions)
+        declaration.used = false;
+    for (std::size_t i = 0; i < memory.size(); ++i) {
+        const auto& uses = program.contracts[i].memory_uses;
+        for (std::size_t j = 0; j < uses.size(); ++j) {
+            const auto& use = uses[j];
+            const auto matches = [&](const auto& law) {
+                return law.name == use.name && law.identity.digest == use.identity;
+            };
+            auto& laws = closure.memory_assumptions;
+            if (!use.direct || use.request.empty() || !use.location.is_valid() ||
+                std::ranges::count_if(laws, matches) != 1) {
+                closure.faults.emplace_back("unattributable trusted memory request");
+                continue;
+            }
+            std::ranges::find_if(laws, matches)->used = true;
+            memory[i].emplace(std::pair{i, j}, use);
+        }
+    }
+    const auto applications = [](const Applications& found) {
+        std::vector<MemoryDependency> uses;
+        for (const auto& [site, use] : found)
+            uses.push_back(use);
+        return uses;
+    };
     std::vector<Regions> regions(program.contracts.size());
     for (std::size_t index = 0; index < program.contracts.size(); ++index) {
         for (const source::SourceLocation& at : program.contracts[index].unsafe_regions) {
@@ -397,6 +425,11 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             for (const std::size_t callee : callees[index]) {
                 if (callee == index) {
                     continue;
+                }
+                for (const auto& [site, use] : memory[callee]) {
+                    auto inherited = use;
+                    inherited.direct = false;
+                    changed = memory[index].emplace(site, std::move(inherited)).second || changed;
                 }
                 for (const auto& [where, region] : regions[callee]) {
                     changed = regions[index].emplace(where, UnsafeDependency{region.location, false}).second || changed;
@@ -572,6 +605,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         if (!available[contract]) {
             closure.faults.emplace_back("a runtime path claim belongs to a contract with an unresolved dependency");
         }
+        closure.claims[claim].memory_uses = applications(memory[contract]);
         closure.claims[claim].unsafe = listed(regions[contract]);
         closure.claims[claim].imported = imported_list(through[contract]);
         closure.claims[claim].library = listed_models(models[contract]);
@@ -634,6 +668,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             ordered(std::move(contracts[index])), listed(regions[index]), contract.total, imported_list(through[index]),
             contract.symbol, listed_models(models[index]), listed_sites(sites[index]),
             std::move(contract_uses[index])});
+        closure.claims.back().memory_uses = applications(memory[index]);
         closure.claims.back().vacuous = !contract.returns;
         closure.claims.back().evidence_indices = std::move(contract_evidence[index]);
         closure.claims.back().function = contract.function;
@@ -663,9 +698,9 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
 }
 
 bool rests_on_trusted_laws(const ClaimClosure& claim) {
-    return !claim.premises.empty() || std::ranges::any_of(claim.imported, [](const ImportedDependency& imported) {
-        return !imported.premises.empty();
-    });
+    return !claim.memory_uses.empty() || !claim.premises.empty() ||
+           std::ranges::any_of(claim.imported,
+                               [](const ImportedDependency& imported) { return !imported.premises.empty(); });
 }
 
 bool rests_on_unsafe_code(const ClaimClosure& claim) {

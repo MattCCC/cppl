@@ -8,6 +8,7 @@
 #include "aggregates.hpp"
 #include "characterized.hpp"
 #include "contracts_conditions.hpp"
+#include "coverage_memory.hpp"
 #include "coverage_paths.hpp"
 #include "coverage_values.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -99,7 +100,7 @@ class Auditor {
             plans_.emplace(program.contracts[i].symbol, i);
     }
 
-    std::vector<PathCoverageError> run() {
+    std::vector<PathCoverageError> run(const vir::Module& module) {
         if (!function_.returned_value)
             return {};
         State initial;
@@ -112,6 +113,11 @@ class Auditor {
                                     parameter_values(initial), initial);
             initial.suppose(std::move(precondition));
         }
+        if (!memory_requests(module, function_, plan_, program_, definitions_, initial.binders.size(),
+                             [&](Origin origin, const source::SourceRange& site, kernel::Proposition goal) {
+                                 return claim(initial, origin, site, std::move(goal));
+                             }))
+            return {{function_.range.begin, "cannot reconstruct trusted memory request"}};
         if (function_.contract) {
             for (const auto& capability : function_.contract->capabilities) {
                 if (!capability.extent.empty() && !check_entry(initial, capability.extent.front(), true))
@@ -375,14 +381,7 @@ class Auditor {
                 return false;
             const vir::Capability* held = nullptr;
             if (!certified) {
-                for (const auto& candidate : function_.contract->capabilities) {
-                    if (candidate.kind == required.kind &&
-                        candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
-                        candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable)) {
-                        held = &candidate;
-                        break;
-                    }
-                }
+                held = coverage_values::held_permission(function_, required, passed->parameter);
                 if (!held)
                     return false;
             }
@@ -984,7 +983,7 @@ inline std::vector<PathCoverageError> partial_proposition_coverage(const vir::Mo
         const auto function = std::ranges::find(module.functions, contract.function, &vir::Function::id);
         if (function == module.functions.end() || !function->returned_value)
             continue;
-        auto next = coverage_partial::Auditor(module, *function, contract, program, definitions).run();
+        auto next = coverage_partial::Auditor(module, *function, contract, program, definitions).run(module);
         for (auto& error : next)
             errors.push_back(std::move(error));
     }

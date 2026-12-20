@@ -185,6 +185,7 @@ class Conditions {
     // Every unsafe block a path of the body passes through, in the order the
     // walk meets them, each once.
     std::vector<source::SourceLocation> unsafe_regions;
+    std::vector<MemoryDependency> memory_uses;
     // Every loop a path of the body enters that states no measure, each once.
     // Its termination is not established, so neither is the body's.
     std::vector<source::SourceLocation> unmeasured_loops;
@@ -226,6 +227,8 @@ class Conditions {
         // holds none of its contract's capabilities (SPEC.md UNSAFE-003).
         std::optional<source::SourceLocation> unsafe;
     };
+
+    std::expected<void, Failure> check_memory_use(const vir::MemoryUse& use, const Scope& scope);
 
     struct Active {
         const vir::Loop* loop;

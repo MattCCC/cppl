@@ -830,8 +830,8 @@ void generate_contracts(const vir::Module& module, const DefinitionMap& pure_def
             // walk records (SPEC.md SPECEXPR-006).
             const bool partial = !candidate.applies.empty() || candidate.library || candidate.validates ||
                                  !function.contract->measures.empty() || !function.contract->capabilities.empty() ||
-                                 candidate.dispatches || function.dispatch.has_value() ||
-                                 requires_conditions(*candidate.returned_value) ||
+                                 !function.memory_uses.empty() || candidate.dispatches ||
+                                 function.dispatch.has_value() || requires_conditions(*candidate.returned_value) ||
                                  contains_aggregate(*candidate.returned_value) ||
                                  calls_in_condition(*candidate.returned_value, contracts) ||
                                  first_definedness_site(*candidate.returned_value).has_value() ||
