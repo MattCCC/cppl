@@ -5,6 +5,7 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "math_elaboration.hpp"
@@ -229,7 +230,8 @@ void application(const frontend::TokenStream& stream, Source& source, const Node
 
 std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
                                                  diagnostics::Engine& engine,
-                                                 std::vector<obligations::Obligation>& typed) {
+                                                 std::vector<obligations::Obligation>& typed,
+                                                 const obligations::Imports* imports) {
     source::SourceLocation location;
     std::string subject;
     try {
@@ -283,7 +285,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         append_before(stream.text().size());
         if (sources.empty())
             return {};
-        TypedLaws checked;
+        TypedLaws checked(syntax, imports);
         std::set<std::size_t> indices;
         for (std::size_t i = 0; i < sources.size(); ++i) {
             auto& current = sources[i];

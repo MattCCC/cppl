@@ -8,6 +8,7 @@
 // is read without complaint and then refused by kernel::check.
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/artifact/portable.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/derived.hpp"
@@ -752,6 +753,15 @@ CPPL_TEST(typed_replay_checks_the_telescope_and_the_actual_structural_proof) {
         token,
         ProofTerm::forall_introduction(token, ProofTerm::implication_introduction(atom, ProofTerm::hypothesis({0}))));
     CPPL_CHECK(artifact::recheck(document).passed());
+    const kernel::Context context;
+    const auto identity = artifact::evidence_identity(context, law);
+    auto other = law;
+    other.schema = replaced(statement, "(context 0", "(context 0 (prop 0)");
+    const auto variant = artifact::reduce_schema(other.schema, {});
+    CPPL_CHECK(variant && variant->goal == law.goal);
+    other.id = "typed:" + variant->identity;
+    const auto distinct = artifact::evidence_identity(context, other);
+    CPPL_CHECK(identity && distinct && identity->digest != distinct->digest);
     const auto text = artifact::write_evidence(document);
     const auto decoded = artifact::read_evidence(text);
     CPPL_CHECK(decoded && artifact::recheck(*decoded).passed());

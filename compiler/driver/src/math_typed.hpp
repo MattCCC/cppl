@@ -2,6 +2,7 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "math_schema.hpp"
@@ -17,6 +18,9 @@ struct ProofFailure final : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 struct TypedLaws {
+    TypedLaws(const frontend::Syntax& syntax, const obligations::Imports* imports);
+    const frontend::Syntax& source_syntax;
+    std::map<std::string, const obligations::ImportedLaw*> candidates;
     std::map<std::string, std::size_t> positions;
     std::vector<artifact::SchemaClaim> claims;
     std::size_t available{16 * 1024 * 1024};

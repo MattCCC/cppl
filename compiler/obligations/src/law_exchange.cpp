@@ -4,6 +4,7 @@
 #include "cppl/artifact/interface.hpp"
 #include "cppl/artifact/portable.hpp"
 #include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/version.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/digest.hpp"
@@ -25,7 +26,30 @@ std::vector<artifact::LawRecord> exported_laws(const Program& program, const std
         const Obligation& law = result.obligation;
         const std::optional<kernel::ProofTerm>& proof = accepted[index];
         if (law.origin != Origin::LawProposition || !result.verdict.is_proven() || !proof.has_value() ||
-            !law.schema.empty() || result.strategy == "definitional-equality") {
+            law.local_schema || result.strategy == "definitional-equality") {
+            continue;
+        }
+        if (!law.schema.empty()) {
+            // A candidate for the identical local declaration. Edges must
+            // resolve against the consumer's independently checked prefix.
+            if (result.verdict.premises().empty() && law.assumptions.empty() &&
+                artifact::uniform_schema_proof(law.goal, *proof)) {
+                artifact::EvidenceDocument candidate;
+                candidate.kernel = kernel::kKernelVersion;
+                candidate.core = kernel::kFormalCoreVersion;
+                candidate.obligations.push_back({"typed:" + law.id.digest.to_hex(),
+                                                 "law proposition",
+                                                 law.subject,
+                                                 {},
+                                                 {},
+                                                 law.goal,
+                                                 {},
+                                                 *proof,
+                                                 law.schema});
+                auto bytes = artifact::write_evidence(candidate);
+                if (!bytes.empty())
+                    artifact::record_law(laws, {law.id.digest, law.subject, std::move(bytes)});
+            }
             continue;
         }
         const std::optional<source::Digest> statement = detail::generation::stated_identity(program.context, law.goal);

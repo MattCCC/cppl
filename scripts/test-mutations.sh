@@ -1164,6 +1164,9 @@ typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
 typed-law-missing	compiler/artifact/src/evidence_schema.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
 typed-law-scope	compiler/artifact/src/evidence_schema.cpp	require(index < context.size(), "out of scope typed slot");	require(index + 1 < context.size(), "out of scope typed slot");	^unit_evidence_test$
+typed-law-interface	compiler/driver/src/math_typed.cpp	entry.schema != law.schema || entry.id	entry.schema.empty() || entry.id	^e2e_typed_laws$
+typed-law-local	compiler/driver/src/math_typed.cpp	!result.local_schema && candidate	candidate	^e2e_typed_laws$
+typed-law-portable	compiler/artifact/src/portable.cpp	digest.update_field(entry.schema);	digest.update_field(entry.origin);	^unit_evidence_test$
 recheck-bound-goal	compiler/artifact/src/evidence_read.cpp	if (recorded.premises.size() >= remaining) {	if (recorded.premises.size() > remaining) {	^unit_evidence_test$
 recheck-bound-premise	compiler/artifact/src/evidence_read.cpp	kMaxEvidenceDepth - implications) {	kMaxEvidenceDepth - implications + 1) {	^unit_evidence_test$
 recheck-bound-peak	compiler/artifact/src/evidence_read.cpp	deepest_ = std::max(deepest_, depth_);	deepest_ = depth_;	^unit_evidence_test$

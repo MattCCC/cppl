@@ -86,6 +86,8 @@ std::optional<std::vector<ProofNode>> proof_graph(const std::string& unit, const
             node.written = written->name;
         } else if (const auto* imported = program.recorded_law(goal)) {
             node.imported = imported->source;
+        } else if (!goal.schema_origin.empty()) {
+            node.imported = goal.schema_origin;
         }
     }
     for (const auto& written : program.proofs) {
