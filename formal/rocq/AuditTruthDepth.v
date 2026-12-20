@@ -1,0 +1,12 @@
+From CppL Require NativeKernelTruthDepth.
+Print Assumptions NativeKernelTruthDepth.count_negations.
+Print Assumptions NativeKernelTruthDepth.live_truth_height.
+Print Assumptions NativeKernelTruthDepth.negation_size.
+Print Assumptions NativeKernelTruthDepth.live_truth_bounds.
+Print Assumptions NativeKernelTruthDepth.strip_budget.
+Print Assumptions NativeKernelTruthDepth.truth_prefix_fuel.
+Print Assumptions NativeKernelTruthDepth.truth_prefix_exhausted.
+Print Assumptions NativeKernelTruthDepth.translated_height.
+Print Assumptions NativeKernelTruthDepth.two_negations.
+Print Assumptions NativeKernelTruthDepth.wrong_negation_arity.
+Print Assumptions NativeKernelTruthDepth.stale_condition.
