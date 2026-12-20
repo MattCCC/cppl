@@ -1,3 +1,110 @@
+# Disjoint sums have two independent count functions. The same payload
+# injected on opposite sides never collides, even for equal source types.
+function tagCount(n,d,k,right,    f,i){
+    f=op[n]
+    if(f=="Multiset.disjSum"){
+        ref(arg(n,1),d,"T");ref(arg(n,2),d,"T")
+        return countAt(arg(n,right?4:3),d,k)
+    }
+    if(f=="Multiset.map"){
+        check(arg(n,2),"Sum");i=arg(n,3)
+        if(op[i]!~/^Sum\.in[lr]$/ || ar[i]!=2)reject("tag-map")
+        ref(arg(i,1),d,"T");ref(arg(i,2),d,"T")
+        return right==(op[i]=="Sum.inr")?countAt(arg(n,4),d,k):zero
+    }
+    if(f=="HAdd.hAdd"){
+        joinInstance(n)
+        return bin(tagCount(arg(n,5),d,k,right),"+",tagCount(arg(n,6),d,k,right))
+    }
+    unsupported(n)
+}
+function tagRelation(a,b,c,e,strict,    le,ge){
+    le=bin(a,"<=",b);ge=bin(b,"<=",a)
+    if(c!=""){
+        le=bin(le,"&&",bin(c,"<=",e))
+        ge=bin(ge,"&&",bin(e,"<=",c))
+    }
+    le=quant("forall","@Z","item",le)
+    if(!strict)return le
+    return bin(le,"&&",neg(quant("forall","@Z","item",ge)))
+}
+function tagType(n,d){
+    check(n,"Sum")
+    return ref(arg(n,1),d,"T") ":" ref(arg(n,2),d,"T")
+}
+function taggedMono(n,d,    f,i,t,a,b,c,r,s,p,src,dst,u,v){
+    check(arg(n,1),"Multiset");check(arg(n,2),"Multiset")
+    src=ref(arg(arg(n,1),1),d,"T")
+    dst=tagType(arg(arg(n,2),1),d)
+    for(i=3;i<=4;i++){
+        t=arg(n,i);requireOp(t,"PartialOrder.toPreorder")
+        u=arg(t,1);check(u,"Multiset");u=arg(u,1)
+        v=arg(t,2);requireOp(v,"Multiset.instPartialOrder");v=arg(v,1)
+        if(i==3){
+            if(ref(u,d,"T")!=src || ref(v,d,"T")!=src)reject("tag-order-source")
+        }else if(tagType(u,d)!=dst || tagType(v,d)!=dst)reject("tag-order-target")
+    }
+    if(d!=outerDepth || withCard)reject("nested-sum-order")
+    f=arg(n,5)
+    r=op[f]!="lambda"
+    if(!r){
+        check(arg(f,1),"Multiset")
+        if(ref(arg(arg(f,1),1),d,"T")!=src)reject("tag-section-source")
+        t=arg(f,2);check(t,"Multiset.disjSum")
+        if(token[arg(t,3)]!="v:0" || token[arg(t,4)]=="v:0")reject("tag-section")
+        c=countAt(arg(t,4),d+1,"item")
+    }else{
+        check(f,"Multiset.disjSum");if(ar[f]!=3)reject("tag-section")
+        t=f
+        c=countAt(arg(f,3),d,"item")
+    }
+    u=ref(arg(t,1),d+!r,"T");v=ref(arg(t,2),d+!r,"T")
+    if((u ":" v)!=dst || (r?v:u)!=src)reject("tag-section-type")
+    parameter(sortOf["m"],"smaller");parameter(sortOf["m"],"larger")
+    a=mapValue("smaller","item",zero);b=mapValue("larger","item",zero)
+    s=op[n]=="StrictMono"
+    p=r?tagRelation(c,c,a,b,s):tagRelation(a,b,c,c,s)
+    return bin(tagRelation(a,b,"","",s),"->",p)
+}
+function taggedProp(n,d,top,    f,t,k,a,b,l,r,x,y,i,j,p,q,rel){
+    f=op[n]
+    if(f=="Monotone" || f=="StrictMono"){
+        if(!top)reject("nested-sum-order")
+        return taggedMono(n,d)
+    }
+    if(f=="Membership.mem" && op[arg(n,1)]=="Sum"){
+        requireOp(arg(n,3),"Multiset.instMembership");check(arg(n,2),"Multiset")
+        t=arg(n,5);a=arg(n,4)
+        if(op[t]=="Sum.inl" || op[t]=="Sum.inr")
+            return positive(tagCount(a,d,element(arg(t,3),d),op[t]=="Sum.inr"))
+        k=ref(t,d,"tagged")
+        return positive(cond("isRight" slot(t,d),tagCount(a,d,k,1),tagCount(a,d,k,0)))
+    }
+    if(f=="Eq" && op[arg(n,1)]=="Sum"){
+        i=arg(n,2);j=arg(n,3)
+        if(op[i]!~/^Sum\.in[lr]$/)reject("tag-equality")
+        k=ref(j,d,"tagged");p="isRight" slot(j,d)
+        return bin(op[i]=="Sum.inr"?p:neg(p),"&&",bin(element(arg(i,3),d),"==",k))
+    }
+    if(f=="Multiset.Nodup" && op[arg(n,1)]=="Sum"){
+        t=arg(n,2);k="key" ++fresh
+        return every(k,bin(bin(tagCount(t,d,k,0),"<=",one),"&&",bin(tagCount(t,d,k,1),"<=",one)),top)
+    }
+    if(f!~/^(Eq|LE\.le|LT\.lt)$/ || op[arg(n,1)]!="Multiset" || op[arg(arg(n,1),1)]!="Sum")return ""
+    if(f!="Eq"){
+        i=arg(n,2);requireOp(i,f=="LE.le"?"Preorder.toLE":"Preorder.toLT")
+        i=arg(i,2);requireOp(i,"PartialOrder.toPreorder");requireOp(arg(i,2),"Multiset.instPartialOrder")
+    }
+    k="key" ++fresh;a=last(n,1);b=last(n,0)
+    l=tagCount(a,d,k,0);r=tagCount(a,d,k,1)
+    x=tagCount(b,d,k,0);y=tagCount(b,d,k,1)
+    rel=f=="Eq"?"==":"<="
+    p=bin(bin(l,rel,x),"&&",bin(r,rel,y))
+    if(f!="LT.lt")return every(k,p,top)
+    q=bin(bin(x,"<=",l),"&&",bin(y,"<=",r))
+    return bin(every(k,p,0),"&&",neg(every(k,q,0)))
+}
+
 # Product multiplicities count all choices of one occurrence on each side.
 function coordinate(n,d,right,    pair){
     if(op[n]=="Prod.mk")return element(arg(n,right?4:3),d)

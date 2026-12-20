@@ -54,6 +54,20 @@ missing inputs. A join takes a representative of the outer bag of
 histograms. Both observe only the sum of all contributing counts at
 each key. Permuting either domain leaves the observation unchanged.
 
+A disjoint sum keeps two independent counts at each integer. A tag selects
+the side for membership. Equality and order compare both counts, including
+when the payloads coincide. For strict order the reverse comparison must
+fail somewhere. A function out of the sum has separate maps for the two
+injections. Its output counts add all preimages on both sides.
+
+Attaching a membership proof preserves occurrences. Projection back to
+the payload forgets only the proof. Inserting a missing value increases
+cardinality by one and leaves existing multiplicities unchanged on a hit.
+The supported observations of `toList` are invariant under permutation.
+They include length, emptiness, equality with a singleton and commutative
+integer folds. Two observations can coincide in the model. A reflexive
+target does not establish a general theorem about Lean's chosen list.
+
 See `Bridges.lean`, `Order.lean`, `Observations.lean`, `Divisibility.lean`
 and `Composition.lean` for Lean checks.
 They justify operation correspondences. The awk implementation itself
