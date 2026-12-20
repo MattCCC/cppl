@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIntegerFactoryLiterals.
+Print Assumptions NativeKernelIntegerFactoryLiterals.lowest_fits.
+Print Assumptions NativeKernelIntegerFactoryLiterals.minimum_factory.
+Print Assumptions NativeKernelIntegerFactoryLiterals.int_literal_factory.
+Print Assumptions NativeKernelIntegerFactoryLiterals.int_minus_one_valid.
