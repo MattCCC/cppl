@@ -19,6 +19,9 @@ awk -F '\t' '
             if ($1=="stdlib") {
                 if (id~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) id="Stdlib.ZArith.Znat." id
                 sub(/^Bool\./,"Stdlib.Bool.Bool.",id)
+                sub(/^BN\./,"Stdlib.NArith.BinNat.N.",id)
+                sub(/^Pos\./,"Stdlib.PArith.BinPos.Pos.",id)
+                sub(/^Omega\./,"Stdlib.omega.OmegaLemmas.",id)
                 sub(/^Z\./,"Stdlib.ZArith.BinInt.Z.",id)
                 sub(/^Nat\./,"Stdlib.Arith.PeanoNat.Nat.",id)
             }
@@ -33,7 +36,8 @@ awk -F '\t' '
         for (k in requested) exit 4
         for (k in wanted) exit 5
     }' "${2:?selection TSV}" "$replay/review" "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" \
-       "$input/finset.ir" "$input/bitvec.ir" "$input/list.ir" "$input/fin.ir" "$input/set.ir" > "$run/additions"
+       "$input/finset.ir" "$input/bitvec.ir" "$input/list.ir" "$input/fin.ir" "$input/set.ir" \
+       "$input/binary.ir" > "$run/additions"
 sort -u "$run/additions" "$here/library.ir" > "$run/library.ir"
 awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
 echo "$run/library.ir"

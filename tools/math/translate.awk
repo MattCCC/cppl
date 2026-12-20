@@ -65,6 +65,15 @@ function term(depth,    f,l,r,a,z) {
         if (length(l)>256) return fail("size")
         return "((" l " < 0) ? (0 - @Z(1)) : ((" l " == 0) ? @Z(0) : @Z(1)))"
     }
+    if (f=="identity")return term(depth+1)
+    if (f=="psub" || f=="ppred" || f=="positiveHalf" || f=="predDouble"){
+        l=term(depth+1)
+        if(length(l)>240)return fail("size")
+        if(f=="predDouble")return "((2 * " l ") - 1)"
+        if(f=="positiveHalf")return "((" l " == 1) ? @N(1) : (" l " / 2))"
+        r=f=="psub"?term(depth+1):"1"
+        return "((" l " <= " r ") ? @N(1) : (" l " - " r "))"
+    }
     if (f=="half") return "(" term(depth+1) " / 2)"
     if (f=="ceilhalf") return "((" term(depth+1) " + 1) / 2)"
     if (f=="twice") return "(2 * " term(depth+1) ")"
@@ -129,6 +138,7 @@ function translate(    group,v,args,hyp,goal,ty) {
         else if (sub(/@nat$/,"",v)) ty="nat"
         if (v !~ /^[a-z][0-9]?$/ || v in vars) return fail("binder")
         vars[v]=1
+        if(id~/^Pos\./) hyp=hyp (hyp?" && ":"") "(0 < " v ")"
         args=args (args?", ":"") (ty=="bool"?"bool ":(ty=="Z"?"@Z ":"@N ")) v
     }
     if (!args) return fail("binder")
@@ -148,7 +158,7 @@ function translate(    group,v,args,hyp,goal,ty) {
 {
     id=$1
     sub(/:$/,"",id)
-    if (id !~ /^(GenericNat|GenericInt|Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
+    if (id !~ /^(Omega|BN|Pos|GenericNat|GenericInt|Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
         print id, "signature" > rejected
         next
     }

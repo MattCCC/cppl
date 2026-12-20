@@ -56,6 +56,30 @@ law math_MC_uphalf_leq(@N m, @N n)
     expects ((m <= n))
     proves ((((m + 1) / 2) <= ((n + 1) / 2)));
 
+law math_Omega_OMEGA11(@Z v1, @Z c1, @Z l1, @Z l2, @Z k1)
+    proves ((((((v1 * c1) + l1) * k1) + l2) == ((v1 * (c1 * k1)) + ((l1 * k1) + l2))));
+
+law math_Omega_OMEGA15(@Z v, @Z c1, @Z c2, @Z l1, @Z l2, @Z k2)
+    proves (((((v * c1) + l1) + (((v * c2) + l2) * k2)) == ((v * (c1 + (c2 * k2))) + (l1 + (l2 * k2)))));
+
+law math_Omega_OMEGA16(@Z v, @Z c, @Z l, @Z k)
+    proves (((((v * c) + l) * k) == ((v * (c * k)) + (l * k))));
+
+law math_Omega_OMEGA5(@Z x, @Z y, @Z z)
+    expects ((x == 0) && (y == 0))
+    proves (((x + (y * z)) == 0));
+
+law math_Omega_OMEGA6(@Z x, @Z y, @Z z)
+    expects ((0 <= x) && (y == 0))
+    proves ((0 <= (x + (y * z))));
+
+law math_Omega_OMEGA9(@Z x, @Z y, @Z z, @Z t)
+    expects ((y == 0) && (x == z))
+    proves (((y + (((0 - x) + z) * t)) == 0));
+
+law math_Omega_Zred_factor5(@Z n, @Z m)
+    proves ((((n * 0) + m) == m));
+
 law math_Z_add_0_r(@Z n)
     proves (((n + 0) == n));
 
