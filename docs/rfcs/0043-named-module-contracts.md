@@ -5,11 +5,11 @@
 MODULE-001 through MODULE-003, CONSTRUCT-137 through CONSTRUCT-139,
 COVERAGE-074, TUBOUND-003 through TUBOUND-004 and BIND-003 apply.
 Keep Clang in charge of ownership, visibility, linkage and ordinary import.
-The supported interface exports a forward declaration, individually or in
-an export block. The verified definition follows at namespace scope in the
-same translation unit. Clang 22's C interface hides declarations inside an
-export block from the function visitor. A definition written only there
-cannot be checked by this implementation.
+The interface can export a forward declaration followed by a verified
+definition at namespace scope, or export the verified definition directly.
+For a declaration inside an export block, the bridge uses Clang's indexer
+to recover the declarations hidden from the normal cursor visitor. The
+same restriction to the physical translation unit applies to both paths.
 
 ## Compilation and trust
 

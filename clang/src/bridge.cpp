@@ -109,7 +109,6 @@ Place anonymous_place(std::string spelling) {
 // What the bridge's entry points use of its internals.
 namespace {
 using detail::abstract_member;
-using detail::collect;
 using detail::collect_instantiations;
 using detail::Collector;
 using detail::convert_type;
@@ -376,38 +375,39 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             const std::vector<std::string>* expected;
             TranslationUnit* result;
         } visit{&request.abi_symbols, &result};
-        clang_visitChildren(
-            clang_getTranslationUnitCursor(unit),
-            [](CXCursor cursor, CXCursor, CXClientData data) {
-                auto& state = *static_cast<AbiVisit*>(data);
-                const auto kind = clang_getCursorKind(cursor);
-                if (kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod ||
-                    kind == CXCursor_ConversionFunction || kind == CXCursor_Constructor ||
-                    kind == CXCursor_Destructor) {
-                    if (!clang_isCursorDefinition(cursor) || clang_getCursorLinkage(cursor) != CXLinkage_External)
+        if (!detail::visit_declarations(
+                index, unit,
+                [](CXCursor cursor, CXCursor, CXClientData data) {
+                    auto& state = *static_cast<AbiVisit*>(data);
+                    const auto kind = clang_getCursorKind(cursor);
+                    if (kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod ||
+                        kind == CXCursor_ConversionFunction || kind == CXCursor_Constructor ||
+                        kind == CXCursor_Destructor) {
+                        if (!clang_isCursorDefinition(cursor) || clang_getCursorLinkage(cursor) != CXLinkage_External)
+                            return CXChildVisit_Continue;
+                        const auto usr = take(clang_getCursorUSR(cursor));
+                        if (std::ranges::find(*state.expected, usr) == state.expected->end())
+                            return CXChildVisit_Continue;
+                        Function found;
+                        found.usr = usr;
+                        found.has_body = true;
+                        found.external_linkage = true;
+                        found.linkage_name = take(clang_Cursor_getMangling(cursor));
+                        found.abi_snapshot = detail::abi_snapshot(cursor);
+                        state.result->functions.push_back(std::move(found));
                         return CXChildVisit_Continue;
-                    const auto usr = take(clang_getCursorUSR(cursor));
-                    if (std::ranges::find(*state.expected, usr) == state.expected->end())
-                        return CXChildVisit_Continue;
-                    Function found;
-                    found.usr = usr;
-                    found.has_body = true;
-                    found.external_linkage = true;
-                    found.linkage_name = take(clang_Cursor_getMangling(cursor));
-                    found.abi_snapshot = detail::abi_snapshot(cursor);
-                    state.result->functions.push_back(std::move(found));
+                    }
+                    // Namespaces, linkage specifications and record declarations can
+                    // hold external definitions. Do not walk every expression in a
+                    // large preprocessed translation unit.
+                    if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec || kind == CXCursor_UnexposedDecl ||
+                        kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl || kind == CXCursor_UnionDecl ||
+                        kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization)
+                        return CXChildVisit_Recurse;
                     return CXChildVisit_Continue;
-                }
-                // Namespaces, linkage specifications and record declarations can
-                // hold external definitions. Do not walk every expression in a
-                // large preprocessed translation unit.
-                if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec || kind == CXCursor_UnexposedDecl ||
-                    kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl || kind == CXCursor_UnionDecl ||
-                    kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization)
-                    return CXChildVisit_Recurse;
-                return CXChildVisit_Continue;
-            },
-            &visit);
+                },
+                &visit))
+            return std::unexpected("Clang could not enumerate the erased module exports (SPEC.md MODULE-002)");
         return result;
     }
 
@@ -419,7 +419,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
 
     Collector collector;
     collector.selection = &request.selection;
-    clang_visitChildren(clang_getTranslationUnitCursor(unit), collect, &collector);
+    if (!detail::visit_declarations(index, unit, detail::collect, &collector))
+        return std::unexpected("Clang could not enumerate the module exports (SPEC.md MODULE-002)");
     // Read from a unit with errors too, as a void return type is below: they
     // only choose what the next projection declares, which Clang then analyses
     // afresh.

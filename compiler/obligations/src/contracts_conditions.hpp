@@ -10,6 +10,7 @@
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
@@ -72,11 +73,15 @@ inline std::string refinement_label(const vir::Type& type, unsigned depth = 0) {
 // Defined in contracts_membership.cpp. A symbolic collection requires the
 // lowerer of the scope in which its index parameters are bound.
 using IndexLowerer = std::function<std::expected<kernel::Term, Failure>(const vir::Expr&)>;
+std::optional<vir::Expr> index_expression(const Program& program, const source::BoundIndex& term,
+                                          std::size_t& remaining, const IndexApplications* applications,
+                                          unsigned depth = 0);
 // A binder owes the index domains before assuming its membership. Other
 // callers receive both obligations together, including for empty collections.
 std::expected<std::optional<kernel::Proposition>, Failure> membership(
     const Program& program, const vir::Type& type, const kernel::Term& value, const IndexLowerer* lower = nullptr,
-    std::optional<kernel::Proposition>* domains = nullptr);
+    std::optional<kernel::Proposition>* domains = nullptr, const IndexApplications* applications = nullptr,
+    std::size_t binders = 0);
 
 // What `callee` guarantees of a call, and what a normal return of `function` is
 // charged, at the values its parameters had on entry, the values it leaves

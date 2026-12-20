@@ -4,6 +4,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/math_domain.hpp"
 
 #include <algorithm>
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -445,6 +447,48 @@ void suppose(const k::Proposition& premise, Writer& writer, std::vector<std::str
 
 } // namespace
 
+std::string display_collections(std::string text) {
+    if (!text.contains("cppl:math:"))
+        return text;
+    // Core type names are length-prefixed. In particular a template
+    // argument may itself contain brackets. Only abbreviate the identity
+    // field, never an expression, component or user binding.
+    constexpr std::string_view prefix = "value[";
+    const std::string_view input = text;
+    std::string output;
+    std::size_t start = 0;
+    for (auto at = input.find(prefix); at != std::string_view::npos; at = input.find(prefix, at)) {
+        const auto header = at;
+        at += prefix.size();
+        std::size_t length = 0;
+        const auto* end = input.data() + input.size();
+        const auto [separator, ec] = std::from_chars(input.data() + at, end, length);
+        if (ec != std::errc{} || separator == end || *separator != ':')
+            continue;
+        const auto offset = static_cast<std::size_t>(separator - input.data()) + 1;
+        if (length >= input.size() - offset || input[offset + length] != ']')
+            continue;
+        const auto identity = input.substr(offset, length);
+        at = offset + length + 1;
+        if (!source::is_math_collection(identity))
+            continue;
+        const auto family = source::math_domain(identity);
+        output.append(input.substr(start, header - start));
+        if (family == source::MathDomain::Map)
+            output += "@Map";
+        else if (family == source::MathDomain::Set)
+            output += "@Set";
+        else
+            output += "@Seq";
+        output += "[" + source::hash_bytes(identity).to_hex().substr(0, 16) + "]";
+        start = at;
+    }
+    if (!start)
+        return text;
+    output.append(input.substr(start));
+    return output;
+}
+
 std::string binder_name(const std::vector<std::string>& names, std::size_t position) {
     return position < names.size() && !names[position].empty() ? names[position]
                                                                : "binder " + std::to_string(position + 1);
@@ -471,7 +515,7 @@ ReadableGoal readable(const kernel::Context& context, const kernel::Proposition&
     while (true) {
         if (const auto* quantified = std::get_if<k::Forall>(&body->node)) {
             bound.push_back(binder_name(names, bound.size()));
-            result.binders.push_back({bound.back(), k::describe(quantified->binder)});
+            result.binders.push_back({bound.back(), display_collections(k::describe(quantified->binder))});
             body = &*quantified->body;
             continue;
         }
@@ -483,13 +527,15 @@ ReadableGoal readable(const kernel::Context& context, const kernel::Proposition&
         suppose(*implication->premise, writer, result.assumptions);
         body = &*implication->conclusion;
     }
-    result.claim = Writer(context, observations, std::move(bound)).claim(*body);
+    for (auto& premise : result.assumptions)
+        premise = display_collections(std::move(premise));
+    result.claim = display_collections(Writer(context, observations, std::move(bound)).claim(*body));
     return result;
 }
 
 std::string readable_under(const kernel::Context& context, const kernel::Proposition& proposition,
                            const std::vector<std::string>& names, const Observations& observations) {
-    return Writer(context, observations, names).claim(proposition);
+    return display_collections(Writer(context, observations, names).claim(proposition));
 }
 
 } // namespace cppl::obligations

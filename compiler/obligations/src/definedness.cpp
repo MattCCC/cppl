@@ -474,11 +474,11 @@ std::expected<kernel::Proposition, Failure> payload_held(const vir::Expr& operat
 std::expected<std::optional<kernel::Proposition>, Failure> member_at(const Program* program, const vir::Type& type,
                                                                      const kernel::Term& term,
                                                                      const vir::Expr& operation,
-                                                                     const TermLowerer& lower) {
+                                                                     const TermLowerer& lower, IndexContext indices) {
     if (!math_collections::requires_membership(type))
         return std::optional<kernel::Proposition>{};
     if (program != nullptr)
-        return contracts::membership(*program, type, term, &lower);
+        return contracts::membership(*program, type, term, &lower, nullptr, indices.applications, indices.binders);
     if (math_collections::natural(type) && !type.is_refined())
         return std::optional<kernel::Proposition>{math_collections::nonnegative(term)};
     return std::unexpected(Failure{
@@ -486,7 +486,7 @@ std::expected<std::optional<kernel::Proposition>, Failure> member_at(const Progr
 }
 
 std::expected<kernel::Proposition, Failure> formal_membership(const vir::Expr& operation, const TermLowerer& lower,
-                                                              const Program* program) {
+                                                              const Program* program, IndexContext indices) {
     const auto* equality = std::get_if<vir::FormalEquality>(&operation.node);
     if (equality == nullptr || equality->operands.size() != 2)
         return malformed(operation);
@@ -497,7 +497,7 @@ std::expected<kernel::Proposition, Failure> formal_membership(const vir::Expr& o
         auto term = lower(operand);
         if (!term)
             return std::unexpected(term.error());
-        auto member = member_at(program, equality->operand_type, *term, operation, lower);
+        auto member = member_at(program, equality->operand_type, *term, operation, lower, indices);
         if (!member)
             return std::unexpected(member.error());
         required = conjoined(std::move(required), std::move(*member));
@@ -512,7 +512,7 @@ std::expected<kernel::Proposition, Failure> formal_membership(const vir::Expr& o
 }
 
 std::expected<kernel::Proposition, Failure> collection_access(const vir::Expr& operation, const TermLowerer& lower,
-                                                              const Program* program) {
+                                                              const Program* program, IndexContext indices) {
     if (const auto* subject = math_collections::length_subject(operation)) {
         const auto collection = math_collections::shape(subject->type);
         if (!collection || !math_collections::natural(operation.type) || operation.type.is_refined())
@@ -529,7 +529,7 @@ std::expected<kernel::Proposition, Failure> collection_access(const vir::Expr& o
     auto key = lower(*access->key);
     if (!subject || !key)
         return std::unexpected(!subject ? subject.error() : key.error());
-    auto key_member = member_at(program, *access->key_type, *key, operation, lower);
+    auto key_member = member_at(program, *access->key_type, *key, operation, lower, indices);
     if (!key_member)
         return std::unexpected(key_member.error());
     std::optional<kernel::Proposition> condition = std::move(*key_member);
@@ -543,7 +543,7 @@ std::expected<kernel::Proposition, Failure> collection_access(const vir::Expr& o
         auto observed = lower(operation);
         if (!observed)
             return std::unexpected(observed.error());
-        auto member = member_at(program, *access->result_type, *observed, operation, lower);
+        auto member = member_at(program, *access->result_type, *observed, operation, lower, indices);
         if (!member)
             return std::unexpected(member.error());
         condition = conjoined(std::move(condition), std::move(*member));
@@ -556,7 +556,7 @@ std::expected<kernel::Proposition, Failure> collection_access(const vir::Expr& o
 } // namespace
 
 std::expected<kernel::Proposition, Failure> definedness_condition(const DefinednessSite& site, const TermLowerer& lower,
-                                                                  const Program* program) {
+                                                                  const Program* program, IndexContext indices) {
     const vir::Expr& operation = *site.operation;
     if (site.kind == Definedness::Precondition) {
         auto condition = applied(site, lower);
@@ -600,13 +600,13 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
         return guarded(site, std::move(inside), lower);
     }
     if (site.kind == Definedness::FormalMembership) {
-        auto condition = formal_membership(operation, lower, program);
+        auto condition = formal_membership(operation, lower, program, indices);
         if (!condition)
             return condition;
         return guarded(site, std::move(*condition), lower);
     }
     if (site.kind == Definedness::CollectionAccess) {
-        auto condition = collection_access(operation, lower, program);
+        auto condition = collection_access(operation, lower, program, indices);
         if (!condition)
             return condition;
         return guarded(site, std::move(*condition), lower);
@@ -837,13 +837,13 @@ struct Owed {
 };
 
 std::expected<Owed, Failure> conditions_of(const vir::Expr& expression, const TermLowerer& lower, Guarded guarded,
-                                           const Program* program) {
+                                           const Program* program, IndexContext indices) {
     Owed owed;
     // One condition stated twice, such as the same conversion of both sides of
     // an equality, is stated once.
     std::vector<kernel::Proposition> stated;
     for (const DefinednessSite& site : definedness_sites(expression, guarded)) {
-        auto condition = definedness_condition(site, lower, program);
+        auto condition = definedness_condition(site, lower, program, indices);
         if (!condition) {
             return std::unexpected(condition.error());
         }
@@ -861,8 +861,9 @@ std::expected<Owed, Failure> conditions_of(const vir::Expr& expression, const Te
 
 std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(const vir::Expr& expression,
                                                                           const TermLowerer& lower, Guarded guarded,
-                                                                          const Program* program) {
-    return conditions_of(expression, lower, guarded, program).transform([](Owed owed) {
+                                                                          const Program* program,
+                                                                          IndexContext indices) {
+    return conditions_of(expression, lower, guarded, program, indices).transform([](Owed owed) {
         return std::move(owed.undecided);
     });
 }
@@ -870,7 +871,7 @@ std::expected<std::optional<kernel::Proposition>, Failure> definedness_of(const 
 std::expected<std::optional<kernel::Proposition>, Failure> owed_definedness(const vir::Expr& expression,
                                                                             const TermLowerer& lower, Guarded guarded,
                                                                             const Program* program) {
-    return conditions_of(expression, lower, guarded, program).transform([](Owed owed) {
+    return conditions_of(expression, lower, guarded, program, {}).transform([](Owed owed) {
         return owed.undecided ? std::move(owed.undecided) : std::move(owed.decided);
     });
 }

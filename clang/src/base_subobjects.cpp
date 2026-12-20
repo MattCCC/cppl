@@ -109,7 +109,8 @@ bool declares_virtual(CXCursor definition) {
         definition,
         [](CXCursor child, CXCursor, CXClientData data) {
             const CXCursorKind kind = clang_getCursorKind(child);
-            if ((kind == CXCursor_CXXMethod || kind == CXCursor_Destructor) && clang_CXXMethod_isVirtual(child) != 0) {
+            if ((kind == CXCursor_CXXMethod || kind == CXCursor_Destructor || kind == CXCursor_ConversionFunction) &&
+                clang_CXXMethod_isVirtual(child) != 0) {
                 *static_cast<bool*>(data) = true;
                 return CXChildVisit_Break;
             }
@@ -621,39 +622,14 @@ std::optional<CXCursor> sole_expression(CXCursor cursor) {
     return operand;
 }
 
-// SPEC: CONSTRUCT-065, EXPR-024. Only classify the null test. The
-// built-in address-of must designate a live by-value parameter, possibly
-// viewed through a base. No dereference or pointer value is synthesized.
-std::optional<bool> dynamic_pointer_present(CXCursor cast) {
-    if (clang_getCursorKind(cast) != CXCursor_CXXDynamicCastExpr ||
-        clang_getCanonicalType(clang_getCursorType(cast)).kind != CXType_Pointer)
-        return std::nullopt;
-    const auto source = sole_expression(cast);
-    if (!source || clang_getCanonicalType(clang_getCursorType(*source)).kind != CXType_Pointer)
-        return std::nullopt;
-    auto address = source;
-    if (clang_getCursorKind(*source) == CXCursor_CXXStaticCastExpr) {
-        address = sole_expression(*source);
-        if (!address)
-            return std::nullopt;
-        if (clang_getCursorKind(*address) == CXCursor_CXXNullPtrLiteralExpr)
-            return false;
-    }
-    if (clang_getCursorKind(*address) != CXCursor_UnaryOperator ||
-        clang_getCursorUnaryOperatorKind(*address) != CXUnaryOperator_AddrOf)
-        return std::nullopt;
-    auto object = sole_expression(*address);
-    if (object && clang_getCursorKind(*object) == CXCursor_CXXStaticCastExpr && clang_equalCursors(*source, *address) &&
-        !casts_to_value(*object))
-        object = sole_expression(*object);
-    if (!object || clang_getCursorKind(*object) != CXCursor_DeclRefExpr ||
-        clang_getCursorKind(clang_getCursorReferenced(*object)) != CXCursor_ParmDecl || !most_derived_object(*object))
-        return std::nullopt;
-
+// COVERAGE-029. A present result gives the live complete parameter or
+// a null cursor for a proven null pointer. Unknown is never a cast miss.
+// Only traverse operations whose entire evaluation we account for here.
+std::optional<bool> dynamic_target(CXCursor object, CXType view, CXType target) {
     // A public hierarchy with unique subobjects makes [expr.dynamic.cast]
     // a membership test, including cross-casts. Failure to enumerate every
     // base is unknown, never evidence of a failed cast.
-    const auto complete = clang_getCanonicalType(clang_getCursorType(*object));
+    const auto complete = clang_getCanonicalType(clang_getCursorType(object));
     const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(complete));
     BaseWalk walk;
     if (complete.kind != CXType_Record || clang_Cursor_isNull(definition) ||
@@ -664,8 +640,6 @@ std::optional<bool> dynamic_pointer_present(CXCursor cast) {
         const auto identity = clang_getCanonicalCursor(clang_getTypeDeclaration(type));
         return same_class(complete, type) || among(walk.shared, identity) || among(walk.subobjects, identity);
     };
-    const auto view = class_type(clang_getCursorType(*source));
-    const auto target = class_type(clang_getCursorType(cast));
     if (view.kind != CXType_Record || !contains(view))
         return std::nullopt;
     if (target.kind == CXType_Void)
@@ -675,9 +649,80 @@ std::optional<bool> dynamic_pointer_present(CXCursor cast) {
     return contains(target);
 }
 
+std::optional<CXCursor> live_origin(CXCursor expression, unsigned depth = 0) {
+    if (depth >= 2 * kMaxBaseDepth)
+        return std::nullopt;
+    const auto kind = clang_getCursorKind(expression);
+    const auto type = clang_getCanonicalType(clang_getCursorType(expression));
+    const bool pointer = type.kind == CXType_Pointer;
+    if (kind == CXCursor_DeclRefExpr && !pointer && most_derived_object(expression) &&
+        clang_getCursorKind(clang_getCursorReferenced(expression)) == CXCursor_ParmDecl)
+        return expression;
+    const auto address = sole_expression(expression);
+    if (!address)
+        return std::nullopt;
+    const auto source = clang_getCanonicalType(clang_getCursorType(*address));
+    if (kind == CXCursor_UnaryOperator) {
+        const auto op = clang_getCursorUnaryOperatorKind(expression);
+        if (op == CXUnaryOperator_AddrOf && pointer && source.kind == CXType_Record)
+            return live_origin(*address, depth + 1);
+        if (op == CXUnaryOperator_Deref && source.kind == CXType_Pointer && type.kind == CXType_Record) {
+            const auto object = live_origin(*address, depth + 1);
+            // A null operand throws bad_typeid or violates definedness.
+            if (object && !clang_Cursor_isNull(*object))
+                return object;
+        }
+        return std::nullopt;
+    }
+    if (kind != CXCursor_CXXDynamicCastExpr && kind != CXCursor_CXXStaticCastExpr)
+        return std::nullopt;
+    if (!pointer && (type.kind != CXType_Record || casts_to_value(expression)))
+        return std::nullopt;
+    if (pointer && kind == CXCursor_CXXStaticCastExpr) {
+        if (clang_getCursorKind(*address) == CXCursor_CXXNullPtrLiteralExpr)
+            return clang_getNullCursor();
+    }
+    if (pointer != (source.kind == CXType_Pointer))
+        return std::nullopt;
+    const auto from = class_type(source);
+    const auto to = class_type(type);
+    if (from.kind != CXType_Record || (to.kind != CXType_Record && to.kind != CXType_Void))
+        return std::nullopt;
+    const auto object = live_origin(*address, depth + 1);
+    if (!object)
+        return std::nullopt;
+    if (kind == CXCursor_CXXStaticCastExpr) {
+        // Never justify a static downcast by finding a later dynamic cast.
+        if (to.kind != CXType_Record || (!same_class(from, to) && !derives_from_class(from, to)))
+            return std::nullopt;
+        return object;
+    }
+    if (clang_Cursor_isNull(*object))
+        return pointer ? object : std::nullopt;
+    const auto matches = dynamic_target(*object, from, to);
+    if (!matches)
+        return std::nullopt;
+    if (*matches)
+        return object;
+    // A reference miss throws bad_cast, so no normal value is available.
+    if (pointer)
+        return clang_getNullCursor();
+    return std::nullopt;
+}
+
+std::optional<bool> dynamic_pointer_present(CXCursor cast) {
+    if (clang_getCursorKind(cast) != CXCursor_CXXDynamicCastExpr ||
+        clang_getCanonicalType(clang_getCursorType(cast)).kind != CXType_Pointer)
+        return std::nullopt;
+    const auto object = live_origin(cast);
+    if (!object)
+        return std::nullopt;
+    return clang_Cursor_isNull(*object) == 0;
+}
+
 // libclang exposes the declaration of a type-id but also reports the
-// same TypeRef for T*, T[N], etc. Require a single name between the
-// parentheses in the preprocessed unit. Identity comes from Clang.
+// same TypeRef for T*, T[N], etc. Only top-level cv and reference
+// qualifiers leave the observed type unchanged. Identity comes from Clang.
 std::optional<CXCursor> named_class(CXCursor query, CXCursor reference) {
     const auto type = clang_getCanonicalType(clang_getCursorType(reference));
     if (type.kind != CXType_Record)
@@ -686,19 +731,27 @@ std::optional<CXCursor> named_class(CXCursor query, CXCursor reference) {
     CXToken* tokens = nullptr;
     unsigned count = 0;
     clang_tokenize(unit, clang_getCursorExtent(query), &tokens, &count);
-    const bool direct =
-        count == 4 && clang_getTokenKind(tokens[2]) == CXToken_Identifier &&
-        clang_equalLocations(clang_getTokenLocation(unit, tokens[2]), clang_getCursorLocation(reference));
+    bool direct = false;
+    for (unsigned i = 2; i + 1 < count; ++i) {
+        if (clang_getTokenKind(tokens[i]) == CXToken_Identifier &&
+            clang_equalLocations(clang_getTokenLocation(unit, tokens[i]), clang_getCursorLocation(reference))) {
+            direct = true;
+            continue;
+        }
+        const auto token = take(clang_getTokenSpelling(unit, tokens[i]));
+        if (token != "const" && token != "volatile" && token != "&" && token != "&&") {
+            direct = false;
+            break;
+        }
+    }
     clang_disposeTokens(unit, tokens, count);
     if (!direct)
         return std::nullopt;
     return clang_getCanonicalCursor(clang_getTypeDeclaration(type));
 }
 
-// A direct by-value parameter remains alive throughout the expression.
-// Only a polymorphic base view observes its dynamic class. Other forms,
-// including dereferences and calls, need their own evaluation
-// and lifetime rules and are deliberately left to the refusal path.
+// Only a polymorphic glvalue evaluates its operand. For a nonpolymorphic
+// class the static type is observed even through an unevaluated dereference.
 std::optional<CXCursor> observed_class(CXCursor argument) {
     argument = strip_parens(argument);
     if (clang_getCursorKind(argument) != CXCursor_CXXTypeidExpr)
@@ -709,25 +762,39 @@ std::optional<CXCursor> observed_class(CXCursor argument) {
     if (parts.size() != 1 || !clang_isExpression(clang_getCursorKind(parts.front())))
         return std::nullopt;
     const auto operand = strip_parens(parts.front());
-    auto origin = operand;
-    if (clang_getCursorKind(operand) == CXCursor_CXXStaticCastExpr && !casts_to_value(operand)) {
-        const auto base = class_type(clang_getCursorType(operand));
-        if (base.kind != CXType_Record || !declares_virtual(clang_getCursorDefinition(clang_getTypeDeclaration(base))))
-            return std::nullopt;
-        const auto direct = sole_expression(operand);
-        if (!direct || !base_upcast(base, clang_getCursorType(*direct)))
-            return std::nullopt;
-        origin = *direct;
-    }
-    if (clang_getCursorKind(origin) != CXCursor_DeclRefExpr ||
-        clang_getCursorKind(clang_getCursorReferenced(origin)) != CXCursor_ParmDecl || !most_derived_object(origin))
+    const auto type = clang_getCanonicalType(clang_getCursorType(parts.front()));
+    if (type.kind != CXType_Record)
         return std::nullopt;
-    return clang_getCanonicalCursor(clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(origin))));
+    const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(type));
+    if (clang_Cursor_isNull(definition) || !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)))
+        return std::nullopt;
+    BaseWalk walk;
+    if (!declares_virtual(definition) && !walk_bases(type, kMaxBaseDepth, walk) && !walk.polymorphic)
+        return clang_getCanonicalCursor(definition);
+    if (!same_class(type, clang_getCanonicalType(clang_getCursorType(operand))))
+        return std::nullopt;
+    const auto origin = live_origin(operand);
+    if (!origin || clang_Cursor_isNull(*origin))
+        return std::nullopt;
+    return clang_getCanonicalCursor(clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(*origin))));
 }
 
 } // namespace
 
 std::optional<bool> type_identity_comparison(CXCursor cursor) {
+    // A contextual pointer-to-bool conversion or an explicit bool cast
+    // observes the same nullness. Never replace a pointer value itself.
+    const auto kind = clang_getCursorKind(cursor);
+    if ((kind == CXCursor_UnexposedExpr || kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_UnaryOperator) &&
+        clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Bool) {
+        const bool negate = kind == CXCursor_UnaryOperator;
+        if (negate && clang_getCursorUnaryOperatorKind(cursor) != CXUnaryOperator_LNot)
+            return std::nullopt;
+        if (const auto operand = sole_expression(cursor))
+            if (const auto present = dynamic_pointer_present(*operand))
+                return *present != negate;
+        return std::nullopt;
+    }
     if (clang_getCursorKind(cursor) == CXCursor_BinaryOperator) {
         const auto op = clang_getCursorBinaryOperatorKind(cursor);
         if (op != CXBinaryOperator_EQ && op != CXBinaryOperator_NE)

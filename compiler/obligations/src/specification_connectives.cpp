@@ -175,7 +175,7 @@ std::expected<Specification, Failure> combine(Combination combination, Specifica
 }
 
 std::expected<Specification, Failure> specification(const vir::Expr& condition, const TermLowerer& lower,
-                                                    Guarded guarded, const Program* program) {
+                                                    Guarded guarded, const Program* program, IndexContext indices) {
     // `A && B` and `A || B` in a specification state the conjunction and the
     // disjunction of what their operands state (SPEC.md 7.6, 7.8, EXPR-016),
     // and a loop invariant's implication, equivalence, conjunction or
@@ -218,18 +218,18 @@ std::expected<Specification, Failure> specification(const vir::Expr& condition, 
         if (!term) {
             return std::unexpected(term.error());
         }
-        auto required = definedness_of(condition, lower, guarded, program);
+        auto required = definedness_of(condition, lower, guarded, program, indices);
         if (!required) {
             return std::unexpected(required.error());
         }
         kernel::Proposition truth = kernel::predicate(*term, true);
         return Specification{requiring(*required, truth), std::move(*required), std::move(truth)};
     }
-    auto first = specification(*left, lower, guarded, program);
+    auto first = specification(*left, lower, guarded, program, indices);
     if (!first) {
         return first;
     }
-    auto second = specification(*right, lower, guarded, program);
+    auto second = specification(*right, lower, guarded, program, indices);
     if (!second) {
         return second;
     }

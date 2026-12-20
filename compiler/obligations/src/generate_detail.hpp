@@ -38,6 +38,8 @@
 
 namespace cppl::obligations::detail::generation {
 
+void explain_binders(const vir::Law& law, Obligation& obligation);
+
 using detail::arithmetic_fact;
 
 using detail::Failure;
@@ -158,7 +160,8 @@ std::expected<std::optional<kernel::Proposition>, Failure> law_requirements(cons
 std::expected<kernel::Proposition, Failure> lower_applying(const vir::Expr& expression, const Program& program,
                                                            const DefinitionMap& definitions,
                                                            std::size_t parameter_count, const CallBindings& calls,
-                                                           const std::vector<GuardedDefinition>& guarded);
+                                                           const std::vector<GuardedDefinition>& guarded,
+                                                           const IndexApplications& indices);
 
 std::optional<kernel::Proposition> quantify_over(const Program& program, const std::vector<vir::Parameter>& parameters,
                                                  kernel::Proposition body, std::string& unrepresented);

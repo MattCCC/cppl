@@ -278,6 +278,8 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
                           ", which may change what it holds (SPEC.md CONSTRUCT-078, UNSAFE-003)");
         }
     }
+    if (!clang_equalCursors(closure_owner(declaration), declaration))
+        return lower_declaration(declared, index + 1, next, locals, depth);
     const std::expected<Captures, std::string> captures = captures_of(*lambda);
     if (!captures) {
         return reject(captures.error());
@@ -285,7 +287,7 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
     Locals declaring = locals;
     if (const auto operand = local_copy_operand(declaration)) {
         forget(declaration, declaring);
-        const CXCursor source = clang_getCursorReferenced(*operand);
+        const CXCursor source = closure_owner(clang_getCursorReferenced(*operand));
         const auto members = value_members(*captures, source);
         const auto destination = value_members(*captures, declaration);
         for (std::size_t slot = 0; slot < members.size(); ++slot) {

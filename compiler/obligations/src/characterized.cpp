@@ -19,9 +19,11 @@
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/storage.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
 
@@ -77,13 +79,65 @@ template <typename Visit> void children(const vir::Expr& expression, const Visit
         expression.node);
 }
 
+// Index calls have no expression children in VIR. Visit their actuals
+// first, both when scheduling dependencies and when binding the clause.
+template <typename Visit> void index_calls(const vir::Expr& expression, const Visit& visit) {
+    const auto term = [&](auto&& self, const source::BoundIndex& index, unsigned depth) -> void {
+        if (depth >= 128)
+            return; // the membership builder rejects excessive depth
+        for (const auto& operand : index.operands)
+            self(self, operand, depth + 1);
+        if (index.operation == source::IndexOperation::GuardedCall)
+            visit(index);
+    };
+    const auto type = [&](auto&& self, const vir::Type& binder, unsigned depth) -> void {
+        if (depth > 32)
+            return;
+        for (const auto& refinement : binder.refinements)
+            for (const auto& index : refinement.bindings)
+                term(term, index, 0);
+        if (const auto* value = std::get_if<vir::ValueType>(&binder.node))
+            for (const auto& component : value->projections)
+                self(self, component, depth + 1);
+    };
+    if (const auto* all = std::get_if<vir::Universal>(&expression.node))
+        for (const auto& binder : all->binders)
+            type(type, binder, 0);
+    if (const auto* some = std::get_if<vir::Existential>(&expression.node))
+        for (const auto& binder : some->binders)
+            type(type, binder, 0);
+}
+
+// A clause value precedes the quantifiers. Its arguments can read only
+// the original parameters and result, never a later quantifier binder.
+bool fixed_arguments(const source::BoundIndex& term, std::size_t binders, unsigned depth = 0) {
+    return depth < 128 && (term.operation != source::IndexOperation::Parameter || term.parameter < binders) &&
+           std::ranges::all_of(
+               term.operands, [&](const auto& arg) { return fixed_arguments(arg, binders, depth + 1); });
+}
+
 // Every application of a characterized function `expression` makes, each
 // after those in its arguments, or the first that is refused.
 void applications_in(const vir::Expr& expression, const Program& program, bool quantified,
-                     std::vector<const vir::Expr*>& applied, std::optional<Failure>& refused) {
+                     std::vector<const vir::Expr*>& applied, std::optional<Failure>& refused,
+                     IndexApplications& indices, std::size_t binders) {
+    index_calls(expression, [&](const source::BoundIndex& term) {
+        if (refused || !program.shaped.contains(term.callee))
+            return;
+        if (quantified || !fixed_arguments(term, binders) || !program.characterization(term.callee)) {
+            refused = Failure{"a collection index needs an established contract at fixed clause arguments "
+                              "outside a quantifier body (SPEC.md SPECEXPR-006, DEP-009)",
+                              expression.provenance.range.begin,
+                              {}};
+            return;
+        }
+        if (indices.terms.size() <= kMaxApplications &&
+            std::ranges::none_of(indices.terms, [&](const auto* earlier) { return *earlier == term; }))
+            indices.terms.push_back(&term);
+    });
     children(expression, [&](const vir::Expr& child, bool body) {
         if (!refused.has_value()) {
-            applications_in(child, program, quantified || body, applied, refused);
+            applications_in(child, program, quantified || body, applied, refused, indices, binders);
         }
     });
     const auto* call = std::get_if<vir::Call>(&expression.node);
@@ -242,19 +296,21 @@ std::expected<Clause, Failure> lower_clause(const vir::Expr& expression, const P
                                             const DefinitionMap& definitions, std::size_t binders) {
     std::vector<const vir::Expr*> sites;
     std::optional<Failure> refused;
-    applications_in(expression, program, false, sites, refused);
+    IndexApplications indices;
+    applications_in(expression, program, false, sites, refused, indices, binders);
     if (refused.has_value()) {
         return std::unexpected(std::move(*refused));
     }
-    if (sites.empty()) {
+    if (sites.empty() && indices.terms.empty()) {
         auto stated = lower_predicate(expression, program, definitions, binders);
         if (!stated) {
             return std::unexpected(stated.error());
         }
         return Clause{std::move(*stated), {}};
     }
-    if (sites.size() > kMaxApplications) {
-        return std::unexpected(Failure{"this clause makes " + std::to_string(sites.size()) +
+    const auto total = sites.size() + indices.terms.size();
+    if (total > kMaxApplications) {
+        return std::unexpected(Failure{"this clause makes " + std::to_string(total) +
                                            " applications of functions characterized by their contracts, more "
                                            "than the " +
                                            std::to_string(kMaxApplications) +
@@ -262,16 +318,35 @@ std::expected<Clause, Failure> lower_clause(const vir::Expr& expression, const P
                                        expression.provenance.range.begin,
                                        {}});
     }
-    const std::size_t scope = binders + sites.size();
+    const std::size_t scope = binders + total;
     CallBindings calls;
     for (std::size_t index = 0; index < sites.size(); ++index) {
-        calls.emplace(sites[index]->id.value, binders + index);
+        if (!calls.emplace(sites[index]->id.value, binders + index).second)
+            return std::unexpected(Failure{"duplicate application identity in contract clause (SPEC.md SPECEXPR-006)",
+                                           sites[index]->provenance.range.begin,
+                                           {}});
     }
     // An application owes its function's preconditions where it is
     // evaluated, as an application of a guarded definition does (PURE-008).
     std::vector<GuardedDefinition> guarded = program.guarded;
     guarded.insert(guarded.end(), program.characterized_preconditions.begin(),
                    program.characterized_preconditions.end());
+    indices.guards = &guarded;
+    const auto ordinary = sites.size();
+    std::vector<vir::Expr> indexed;
+    indexed.reserve(indices.terms.size());
+    std::size_t remaining = 4096;
+    for (const auto* term : indices.terms) {
+        auto application = contracts::index_expression(program, *term, remaining, &indices);
+        if (!application || !std::holds_alternative<vir::Call>(application->node))
+            return std::unexpected(Failure{
+                "invalid or excessive characterized index (SPEC.md DEP-009)", expression.provenance.range.begin, {}});
+        // Identical index applications share one value. The ordinary
+        // congruence premises relate it to applications in the clause.
+        indices.calls.try_emplace(application->id.value, binders + sites.size());
+        indexed.push_back(std::move(*application));
+        sites.push_back(&indexed.back());
+    }
     const auto value_of = [&](std::size_t index) {
         return kernel::Term::variable(kernel::parameter_reference(scope, binders + index));
     };
@@ -290,7 +365,8 @@ std::expected<Clause, Failure> lower_clause(const vir::Expr& expression, const P
         }
         std::vector<kernel::Term> arguments;
         for (const vir::Expr& argument : call.arguments) {
-            auto lowered = lower_value(argument, definitions, scope, &calls, nullptr, nullptr, &guarded);
+            const auto& bindings = index < ordinary ? calls : indices.calls;
+            auto lowered = lower_value(argument, definitions, scope, &bindings, nullptr, nullptr, &guarded);
             if (!lowered) {
                 return std::unexpected(lowered.error());
             }
@@ -337,7 +413,7 @@ std::expected<Clause, Failure> lower_clause(const vir::Expr& expression, const P
         }
     }
 
-    auto stated = generation::lower_applying(expression, program, definitions, scope, calls, guarded);
+    auto stated = generation::lower_applying(expression, program, definitions, scope, calls, guarded, indices);
     if (!stated) {
         return std::unexpected(stated.error());
     }
@@ -370,6 +446,10 @@ kernel::Term specialize_term(kernel::Term term, const std::vector<kernel::Term>&
 }
 
 void collect_applied(const vir::Expr& clause, const Program& program, std::vector<std::string>& applied) {
+    index_calls(clause, [&](const source::BoundIndex& term) {
+        if (program.shaped.contains(term.callee) && std::ranges::find(applied, term.callee) == applied.end())
+            applied.push_back(term.callee);
+    });
     if (const auto* call = std::get_if<vir::Call>(&clause.node);
         call != nullptr && program.shaped.contains(call->callee.usr) &&
         std::ranges::find(applied, call->callee.usr) == applied.end()) {

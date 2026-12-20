@@ -1,5 +1,6 @@
 #include "cppl/clang/runtime_domain.hpp"
 
+#include "collect.hpp"
 #include "constant_values.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
@@ -833,8 +834,8 @@ std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomai
         return domain;
     }
 
-    if (request.observe_boundaries)
-        clang_visitChildren(clang_getTranslationUnitCursor(unit), boundary_site, &domain);
+    if (request.observe_boundaries && !detail::visit_declarations(index, unit, boundary_site, &domain))
+        return std::unexpected("Clang failed to enumerate exported runtime boundaries in '" + request.path + "'");
     Scan scan(unit, request);
     scan.declarations_of(clang_getTranslationUnitCursor(unit));
     scan.explicit_instantiations();

@@ -221,6 +221,7 @@ struct Projector {
     // Whether the declaration being projected is a member function without one:
     // a static member, or one with an explicit object parameter.
     bool static_probe = false;
+    bool exported_probe = false;
 
     // Whether some postcondition's probe writes an entry value, `$ol(...)`,
     // whose declaration the analysis text then needs (entry_values.cpp).
@@ -243,7 +244,7 @@ struct Projector {
         if (implicit_object) {
             return {"[[maybe_unused]] "};
         }
-        prefix += "[[maybe_unused]] static ";
+        prefix += exported_probe ? "[[maybe_unused]] inline " : "[[maybe_unused]] static ";
         return prefix;
     }
     // What follows a probe's parameter list: `const` for a member function's

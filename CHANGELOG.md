@@ -93,6 +93,16 @@ the only assurance for production code (`README.md`, "Status").
   and values, including earlier integral binders and different applications
   of one family in a map. A symbolic bound can call a total pure scalar
   definition, including a static member or an unguarded verified function.
+- Guarded pure calls in collection bounds owe their preconditions at the
+  selected arguments. Refined parameters also impose their domains on
+  direct specification calls. Regenerate verification interfaces and caches.
+- Fixed the scope of quantified variables in contracts that bind pure
+  application results. These results can supply dependent collection
+  bounds in contract clauses at fixed arguments.
+- Verified code can use local closure aliases, named lambda calls and
+  chained RTTI observations on known live objects. Named modules can
+  export verified definitions directly and exchange checked contracts and
+  Law evidence through object-bound verification interfaces.
 - Earlier development builds could accept a refinement index containing
   a `constexpr` call that violated a precondition. The compiler now checks
   the selected evaluation path through aliases, defaults and helper calls.

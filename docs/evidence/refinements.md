@@ -26,6 +26,19 @@ record arguments and results, erasure and interface matching across
 translation units (`e2e_dependent_signatures`, `negative_dependent_signatures`,
 REFINE-015, DEP-002, DEP-006, DEP-007, TUBOUND-004).
 
+In `e2e_dependent_applications`, a guarded call in a collection index
+owes its explicit preconditions and the domains of its by-value arguments.
+The obligations apply even when a value is ignored by the callee and the
+collection is empty. A conditional owes them only in the selected arm.
+The result of a normal verified call flows through the caller's dependent
+result type. The test checks both an exported bound and a false use of
+that bound. In contract clauses, a quantified collection can also use
+an earlier characterized function at fixed clause arguments
+(SPECEXPR-006). The test exercises a measured loop, a call at another
+call's result, repeated applications, a precondition owed by the caller
+and a contract admitting more than one result. A value depending on a
+quantifier-local variable cannot be bound outside that quantifier.
+
 For collection bounds, `collection_bound_calls.cpp` uses nonconstant
 arguments in nested and overloaded `pure` definitions, including a static
 member, an unguarded verified overload, an explicit narrowing conversion

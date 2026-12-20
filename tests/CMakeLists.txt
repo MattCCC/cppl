@@ -997,6 +997,7 @@ cppl_add_script_test(negative_compound_integer_types negative/compound_integer_t
 cppl_add_script_test(e2e_pointer_updates e2e/pointer_updates.sh)
 cppl_add_script_test(negative_pointer_updates negative/pointer_updates.sh)
 cppl_add_script_test(e2e_integer_domains e2e/integer_domains.sh)
+cppl_add_script_test(e2e_dependent_applications e2e/dependent_applications.sh)
 cppl_add_script_test(negative_integer_domains negative/integer_domains.sh)
 cppl_add_script_test(e2e_entry_values e2e/entry_values.sh)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
@@ -1249,6 +1250,7 @@ cppl_add_script_test(e2e_range_elements e2e/range_elements.sh)
 cppl_add_script_test(e2e_refined_references e2e/refined_references.sh)
 cppl_add_script_test(e2e_downcasts e2e/downcasts.sh)
 cppl_add_script_test(e2e_rtti e2e/rtti.sh)
+cppl_add_script_test(e2e_verified_observations e2e/verified_observations.sh)
 cppl_add_script_test(e2e_contract_boundaries e2e/contract_boundaries.sh)
 # Whole struct values initialized, passed, returned and assigned
 # (TRUST.md TCB-AGGREGATE-001).
@@ -1264,6 +1266,7 @@ cppl_add_script_test(negative_cross_tu negative/cross_tu.sh)
 # Laws proven in one unit and stated in another, whose evidence the importing
 # unit's kernel checks (SPEC.md TU-004, LAW-007).
 cppl_add_script_test(e2e_law_exchange e2e/law_exchange.sh)
+cppl_add_script_test(e2e_named_modules e2e/named_modules.sh)
 add_test(NAME e2e_math_library
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_library"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"

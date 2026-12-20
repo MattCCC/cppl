@@ -9,6 +9,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/testing/test.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 
@@ -85,6 +86,43 @@ cppl::obligations::Program generate(v::Expr proposition, cppl::diagnostics::Engi
     return cppl::obligations::generate(elaborated.module, elaborated, engine);
 }
 } // namespace
+
+// SPEC: SPECEXPR-006, FORALL-001. A fresh logical result between the
+// source parameters and a universal binder cannot capture that binder.
+CPPL_TEST(characterized_results_do_not_capture_clause_quantifiers) {
+    for (bool valid : {false, true}) {
+        cppl::elaboration::Result input;
+        v::Function callee;
+        callee.id = v::FunctionId{0};
+        callee.symbol = v::SymbolId{"count"};
+        callee.qualified_name = "count";
+        callee.parameters = {{"x", integer}};
+        callee.result = integer;
+        callee.returned_value = value(0);
+        callee.contract = v::Contract{.postcondition = predicate(value(1), value(0))};
+        input.rejected_functions.push_back({callee.symbol, callee.qualified_name, "verified paths", {}, true});
+        auto caller = callee;
+        caller.id = v::FunctionId{1};
+        caller.symbol = v::SymbolId{"outer"};
+        caller.qualified_name = "outer";
+        auto call = value(0);
+        call.id = v::ExprId{1};
+        call.node = v::Call{callee.symbol, callee.qualified_name, {value(0)}};
+        auto& claim = caller.contract->postcondition;
+        claim.type = v::Type::proposition();
+        claim.node =
+            v::Connective{v::Connective::Kind::Conjunction,
+                          {equality(value(1), call), universal({integer}, equality(value(2), value(valid ? 2 : 0)))}};
+        input.module.functions = {std::move(callee), std::move(caller)};
+        cppl::diagnostics::Engine engine;
+        const auto program = cppl::obligations::generate(input.module, input, engine);
+        CPPL_CHECK(!engine.has_errors());
+        CPPL_CHECK_EQ(program.contracts.size(), std::size_t{2});
+        const auto checked = cppl::automation::verify(program, engine);
+        CPPL_CHECK(!checked.empty());
+        CPPL_CHECK_EQ(checked.back().verdict.is_proven(), valid);
+    }
+}
 
 CPPL_TEST(a_universal_lowers_to_a_kernel_quantifier_per_binder) {
     cppl::diagnostics::Engine engine;
