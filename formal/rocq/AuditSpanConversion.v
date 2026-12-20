@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSpanConversion.
+Print Assumptions NativeKernelSpanConversion.still_part.
+Print Assumptions NativeKernelSpanConversion.stable_part.
+Print Assumptions NativeKernelSpanConversion.span_unchanged.
+Print Assumptions NativeKernelSpanConversion.extended_bound.
+Print Assumptions NativeKernelSpanConversion.span_start_live.
+Print Assumptions NativeKernelSpanConversion.span_lifetime.
