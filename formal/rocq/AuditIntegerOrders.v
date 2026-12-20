@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIntegerOrders.
+Print Assumptions NativeKernelIntegerOrders.given_argument.
+Print Assumptions NativeKernelIntegerOrders.candidate_exact.
+Print Assumptions NativeKernelIntegerOrders.select_binary.
+Print Assumptions NativeKernelIntegerOrders.comparison_ops.
+Print Assumptions NativeKernelIntegerOrders.comparisons_ok.
