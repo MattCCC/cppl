@@ -57,6 +57,8 @@ function inst(name,eq){
 function bin(a,s,b){
     if(length(a)+length(b)>820) return fail("size")
     if(s=="->" && (a=="false" || b=="false"))return "((!" a ") || " b ")"
+    # A bare name after the implication is parsed as C++ member access.
+    if(s=="->" && (b=="true" || b~/^contains\(/))b="(" b ")"
     return "(" a " " s " " b ")"
 }
 function iff(a,b){

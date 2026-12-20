@@ -149,7 +149,7 @@ function term(depth,    f,l,r,a,z) {
     }
     if ((z && f=="succ") || (!z && f=="S")) {
         l=term(depth+1)
-        return l=="0" ? "1" : l=="1" ? "2" : "(" l " + 1)"
+        return l=="0" ? "1" : l=="1" ? "2" : "(" numeral(l,z) " + 1)"
     }
     if (z && f=="pred") return "(" term(depth+1) " - 1)"
     if (z && f=="bmod") {
