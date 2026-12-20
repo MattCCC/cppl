@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMagnitudeClock.
+Print Assumptions NativeKernelMagnitudeClock.magnitude_clock.
+Print Assumptions NativeKernelMagnitudeClock.magnitude_ticks.

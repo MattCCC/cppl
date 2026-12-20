@@ -583,9 +583,12 @@ a valid traversal parameter and a fitting depth. The four additional
 sites in `check_under` require live branch and binder pointers, fitting
 inputs and the specified name resolution. `shared_exits` combines
 these checks with the substitution and row results under their own
-premises. Proving those premises at every reachable call, covering
-the other 43 sites and establishing correspondence for deeper argument
-choices and host execution remain open.
+premises. The further 18 sites require fixed casts, resolved bit types
+or signed inputs with local output addresses. The two magnitude
+writes and frame release require a nonzero divisor and the modeled
+fresh cells. Establishing these premises for reachable callers,
+safe signed conversion, the remaining 25 sites and correspondence
+for deeper argument choices and host execution remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

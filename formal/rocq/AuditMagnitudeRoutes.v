@@ -1,0 +1,4 @@
+From CppL Require NativeKernelMagnitudeRoutes.
+Print Assumptions NativeKernelMagnitudeRoutes.division_routes.
+Print Assumptions NativeKernelMagnitudeRoutes.division_twice.
+Print Assumptions NativeKernelMagnitudeRoutes.division_site_unwinds.

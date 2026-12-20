@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStaticMoveOperands.
+Print Assumptions NativeKernelStaticMoveOperands.cast_of_bare.
+Print Assumptions NativeKernelStaticMoveOperands.cast_shape.
+Print Assumptions NativeKernelStaticMoveOperands.cast_resolved.

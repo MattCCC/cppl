@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStaticMoveSites.
+Print Assumptions NativeKernelStaticMoveSites.split_cast.
+Print Assumptions NativeKernelStaticMoveSites.cast_owners.
+Print Assumptions NativeKernelStaticMoveSites.cast_counts.

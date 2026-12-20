@@ -1,0 +1,7 @@
+From CppL Require NativeKernelStaticMovePartition.
+Print Assumptions NativeKernelStaticMovePartition.cast_split.
+Print Assumptions NativeKernelStaticMovePartition.cast_partition.
+Print Assumptions NativeKernelStaticMovePartition.cast_totals.
+Print Assumptions NativeKernelStaticMovePartition.cast_member.
+Print Assumptions NativeKernelStaticMovePartition.cast_result.
+Print Assumptions NativeKernelStaticMovePartition.after_cast_owners.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBitPartition.
+Print Assumptions NativeKernelBitPartition.bit_split.
+Print Assumptions NativeKernelBitPartition.bit_partition.
+Print Assumptions NativeKernelBitPartition.bit_totals.
+Print Assumptions NativeKernelBitPartition.bit_member.
+Print Assumptions NativeKernelBitPartition.bit_result.

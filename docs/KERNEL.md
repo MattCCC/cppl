@@ -2351,6 +2351,28 @@ arguments. `plans_defined` excludes eventual undefined and terminated
 outcomes and `plan_heaps` preserves the caller heap on return and
 exception, allowing allocation counters to grow.
 
+`cast_result` extends conditional return agreement to 12 occurrences
+with at most one action outside fixed expressions and unshadowed
+`std::move` casts. This is a result about argument evaluation.
+`bit_scopes` resolves the global bit type in the four integer and
+floating point test functions. `bit_result` adds these four sites.
+
+The two calls of `divide_magnitudes` inside division and remainder
+evaluate the magnitudes of fitting signed inputs and take the two
+output addresses. `magnitude_result` includes those calls. The
+argument computations advance the allocation counter by four.
+Given a nonzero divisor and the specified fresh input and output
+cells, `division_site_unwinds` covers the source call and every
+outer argument order. It reads the unsigned quotient and remainder
+before releasing the frame and restores the caller's heap.
+`division_twice` composes two such executions. The separate
+`decoded_division` result reconstructs mathematical signed division
+and remainder. Converting the results back into signed host values
+still requires the corresponding bounds.
+
+`magnitude_totals` counts 831 conditional return sites, 94 sites
+with other postconditions and 25 outside both groups.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains
