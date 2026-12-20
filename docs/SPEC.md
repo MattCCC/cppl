@@ -1139,6 +1139,23 @@ representatives. All such Laws MUST verify as part of the unit before
 success. No auxiliary obligation may become a trusted fact or count as
 an imported theorem.
 
+[SCHEMA-013] In math units natSub(a,b) denotes max(a−b,0).
+natDiv and natMod denote natural quotient and remainder. truncDiv and
+truncMod denote integer quotient and remainder toward zero. euclidDiv
+and euclidMod denote the integer quotient and nonnegative remainder
+strictly below the divisor magnitude for nonzero divisors. For all three
+pairs at zero the quotient is zero and the remainder is the dividend.
+Elaborate with guarded arithmetic. Every executed operation MUST satisfy
+CXXTYPE-011 and its ordinary definedness obligations. These names do not
+alter the meaning of ordinary subtraction, division or remainder.
+
+[SCHEMA-014] A math-unit set or map is finite with the carrier and
+observations of CXXTYPE-006 and CXXTYPE-015. A membership test requires
+the exact element or key type. The third argument of a map lookup MUST
+name evidence of membership for that exact map and key in scope. Retain
+that condition in the concrete obligation. A finite set cannot represent
+an unrestricted source predicate without a separate finiteness argument.
+
 ---
 
 # 11. Function contracts

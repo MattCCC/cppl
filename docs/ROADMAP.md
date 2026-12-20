@@ -79,6 +79,8 @@ the existing checked builtins and pure definitions within this subset.
 for mathematical schemas, their explicit specializations and erasure.
 [RFC 0046](rfcs/0046-dependent-schema-specialization.md) adds dependent
 specialization and checked quotient operations.
+[RFC 0047](rfcs/0047-mathematical-arithmetic-models.md) covers total
+arithmetic and finite collections in math units.
 Generic proof coverage must be reported separately from instance coverage.
 
 ## Release criteria
