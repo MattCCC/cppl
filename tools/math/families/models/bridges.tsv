@@ -66,3 +66,11 @@ CPPLCollections.reachesZero	Quot.sound,propext
 CPPLCollections.thresholdOrder	Quot.sound,propext
 CPPLCollections.thresholdEquality	Quot.sound,propext
 CPPLCollections.thresholdDecision	Quot.sound,propext
+CPPLCollections.anyPosition	Quot.sound,propext
+CPPLCollections.allPositions	Quot.sound,propext
+CPPLCollections.containsPosition	Quot.sound,propext
+CPPLCollections.testFalse	-
+CPPLCollections.beqFields	-
+CPPLCollections.beqSource	-
+CPPLCollections.beqReflexive	-
+CPPLCollections.beqLawful	-

@@ -46,7 +46,7 @@ struct Example {
                 check(domain.starts_with("@Map<"), "missing count map");
             if (model == "decidable-predicate")
                 check(domain.starts_with("@Fn<") && domain.ends_with(",bool>"), "missing decision function");
-            if (model == "decidable-equality")
+            if (model == "decidable-equality" || model == "boolean-comparison")
                 check(domain.starts_with("@Fn<") && std::ranges::count(domain, ',') == 2 && domain.ends_with(",bool>"),
                       "missing binary decision function");
             slots.push_back({"x" + std::to_string(slots.size()), b.role, model, b.domain});
@@ -144,8 +144,50 @@ void decisions(const std::map<string, Example>& examples) {
     check(coe.render(bit).empty(), "arbitrary function used as predicate decision");
 }
 
+void vectorTests(const std::map<string, Example>& examples) {
+    for (const string id : {"Vector.all_eq_true'", "Vector.all_eq_false'", "Vector.any_eq_true'"}) {
+        auto e = examples.at(id);
+        const auto lhs = e.law[e.law.result][1];
+        const auto text = e.render(lhs);
+        const bool all = id.starts_with("Vector.all");
+        check(text.starts_with(id == "Vector.all_eq_false'" ? "(!forall"
+                               : all                        ? "forall"
+                                                            : "exists") &&
+                  text.find(all ? " ==> holds(branch(" : " && holds(branch(") != string::npos &&
+                  text.find("x2(at(x3, position4, inRange4))") != string::npos && e.guards.empty(),
+              "lost Boolean observation or lexical witness in " + id);
+        e.reject(lhs, all ? "c:Vector.all" : "c:Vector.any", "c:Vector.any@[0]");
+        e.reject(lhs, "c:Vector", "c:Vector@[0]");
+        auto& args = e.law.nodes.at(e.law[lhs][2]).args;
+        std::swap(args.at(3), args.at(4));
+        check(e.render(lhs).empty(), "permuted predicate and vector");
+        std::swap(args.at(3), args.at(4));
+        e.slots.at(2).role = "parameter";
+        check(e.render(lhs).empty(), "ordinary parameter as predicate");
+    }
+    auto contains = examples.at("Vector.contains_iff_exists_mem_beq");
+    const auto test = contains.law[contains.law.result][1];
+    check(contains.guards.empty() && contains.render(test).find("x2(x4, at(x3, position5, inRange5))") != string::npos,
+          "contains must compare the key first without assuming a lawful equality");
+    contains.reject(test, "c:BEq", "c:BEq@[0]");
+    contains.reject(test, "c:Vector.contains", "c:Vector.contains@[0]");
+    contains.slots.at(2).model = "decidable-equality";
+    check(contains.render(test).empty(), "substituted DecidableEq for BEq");
+    auto lawful = examples.at("Vector.contains_iff_mem");
+    const auto law = lawful.find("c:LawfulBEq");
+    lawful.slots.resize(3);
+    check(lawful.render(law).find("holds(x2(testLeft3, testRight3)) <==> (testLeft3 == testRight3)") != string::npos,
+          "missing comparison reflection");
+    lawful.reject(law, "c:LawfulBEq", "c:LawfulBEq@[0]");
+    auto reflexive = examples.at("Vector.isEqv_self_beq");
+    reflexive.slots.resize(3);
+    check(reflexive.render(reflexive.find("c:ReflBEq")) == "forall (x0 testLeft3){holds(x2(testLeft3, testLeft3))}",
+          "reflexivity cannot supply equality reflection");
+}
+
 void test(std::map<string, Example>& examples) {
     decisions(examples);
+    vectorTests(examples);
     auto& plus = examples.at("Multiset.add_comm");
     const auto eq = plus.find("c:Eq");
     const auto body = plus.render(eq);

@@ -120,6 +120,16 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
     if (n.kind != "apply" || n.args.size() != 2)
         return {};
     const auto op = bare(law.raw(n[0]));
+    if (b.role == "instance" && op == "c:BEq") {
+        try {
+            const auto a = carrier(n[1], scope.size());
+            need(law.raw(n[0]) == a.at("BEq"));
+            model = "boolean-comparison";
+            return "@Fn<" + a.type + "," + a.type + ",bool>";
+        } catch (const Unsupported&) {
+            return {};
+        }
+    }
     if (b.role == "instance" && op == "c:DecidableEq") {
         try {
             const auto a = carrier(n[1], scope.size());
@@ -630,6 +640,67 @@ string Collections::vectorMember(const Node& n) const {
            ") == " + y + "))}";
 }
 
+// A BEq projection need not be symmetric, reflexive or even related to
+// equality. Only an explicit LawfulBEq premise supplies both directions.
+string Collections::comparison(size_t dictionary, const Carrier& a) const {
+    const auto p = position(dictionary, scope.size());
+    const auto& d = scope[p];
+    const auto domain = domainOf(d);
+    need(d.role == "instance" && d.model == "boolean-comparison" && app(domain, a.at("BEq"), 1) &&
+         carrier(law[domain][1], p) == a);
+    return d.name;
+}
+
+string Collections::comparisonUse(const Node& n) const {
+    const auto depth = scope.size();
+    const auto& head = law.raw(n[0]);
+    need(n.token == "a:4" || n.token == "a:2");
+    const auto a = carrier(n[1], depth);
+    const auto d = comparison(n[2], a);
+    if (n.token == "a:4") {
+        need(head == a.at("BEq.beq"));
+        return d + "(" + value(n[3], a) + ", " + value(n[4], a) + ")";
+    }
+    const auto x = "testLeft" + to_string(depth);
+    const auto y = "testRight" + to_string(depth);
+    const auto prefix = "forall (" + a.type + " " + x;
+    if (head == a.at("ReflBEq"))
+        return prefix + "){holds(" + d + "(" + x + ", " + x + "))}";
+    need(head == a.at("LawfulBEq"));
+    return prefix + ", " + a.type + " " + y + "){(holds(" + d + "(" + x + ", " + y + ")) <==> (" + x + " == " + y +
+           "))}";
+}
+
+// Observe the Boolean result only where the source tests it against a
+// literal. Keep the read in the branch that binds its own bound proof.
+string Collections::vectorTest(size_t i) const {
+    const auto& n = law[i];
+    need(app(i, "c:Eq@[1]", 3) && law.raw(n[1]) == "c:Bool");
+    const auto& literal = law.raw(n[3]);
+    need(literal == "c:Bool.true" || literal == "c:Bool.false");
+    const auto& test = law[n[2]];
+    need(test.token == "a:4" || test.token == "a:5");
+    const auto depth = scope.size();
+    const auto a = carrier(test[1], depth);
+    const bool contains = app(n[2], a.at("Vector.contains"), 5);
+    const bool all = app(n[2], a.at("Vector.all"), 4);
+    need(contains || all || app(n[2], a.at("Vector.any"), 4));
+    string map;
+    const auto source = vectorSource(test[contains ? 4 : 3], test[1], test[2], map);
+    const auto j = "position" + to_string(depth);
+    const auto h = "inRange" + to_string(depth);
+    const auto valid = "(" + j + " < size(" + source + "))";
+    auto read = "at(" + source + ", " + j + ", " + h + ")";
+    if (!map.empty())
+        read = map + "(" + read + ")";
+    const auto bit = contains ? comparison(test[3], a) + "(" + value(test[5], a) + ", " + read + ")"
+                              : unary(test[4], a, {"bool", "0"}) + "(" + read + ")";
+    const auto guarded = "holds(branch(" + valid + ", " + h + ", " + bit + ", decide(false)))";
+    const auto quantified =
+        string(all ? "forall" : "exists") + " (@N " + j + "){(" + valid + (all ? " ==> " : " && ") + guarded + ")}";
+    return literal == "c:Bool.true" ? quantified : "(!" + quantified + ")";
+}
+
 string Collections::vector(size_t i, Strings* bounds) const {
     const auto& n = law[i];
     const auto& raw = law.raw(n[0]);
@@ -640,6 +711,8 @@ string Collections::vector(size_t i, Strings* bounds) const {
     if (head == "c:Vector.cast" && n.args.size() == 6)
         return vectorValue(i, carrier(n[3], depth), natural(n[2], depth), 0);
     if ((head == "c:Eq" || head == "c:Ne") && n.args.size() == 4) {
+        if (head == "c:Eq" && law.raw(n[1]) == "c:Bool")
+            return vectorTest(i);
         const auto& t = law[n[1]];
         if (t.token != "a:1")
             return {};
@@ -709,6 +782,11 @@ string Collections::expression(size_t i, Set& features, const Render& term, Stri
     const auto& n = law[i];
     const auto op = bare(law.raw(n[0]));
     try {
+        if (op == "c:BEq.beq" || op == "c:ReflBEq" || op == "c:LawfulBEq") {
+            const auto result = comparisonUse(n);
+            features.insert("comparison-use");
+            return result;
+        }
         if (app(i, "c:ite@[1]", 5) && law.raw(n[1]) == "c:Nat") {
             const auto guard = decisionCall(n[2], n[3]);
             const auto yes = naturalArm(n[4]), no = naturalArm(n[5]);

@@ -52,6 +52,9 @@ class Collections {
     string finiteIndex(size_t i, const string& length) const;
     string indexBound(size_t i, size_t proof, size_t length) const;
     string vectorMember(const Node& n) const;
+    string comparison(size_t dictionary, const Carrier& a) const;
+    string comparisonUse(const Node& n) const;
+    string vectorTest(size_t i) const;
     string unary(size_t i, const Carrier& from, const Carrier& to) const;
     string bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget,
                const string& equality = {}) const;
