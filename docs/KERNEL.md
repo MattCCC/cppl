@@ -2222,7 +2222,11 @@ list of plans on the same input image. There is a common interpreter
 depth above which the entire list produces the same events and final
 state. Each call starts at the preceding exit state, including after
 an exception. `series_storage` preserves the caller's memory and
-permits the allocation counter to advance.
+permits the allocation counter to advance. `series_agreement` compares
+publications across two series with the same request, including series
+with different valid images and starting states. `series_refuses_countermodel`
+uses a model of a compatible context where the requested proposition
+is false. Every normal return then refuses the request.
 
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the
