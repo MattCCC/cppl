@@ -665,6 +665,63 @@ CPPL_TEST(induction_on_two_prefixes_proves_only_the_guarded_extension) {
     }
 }
 
+// SPEC: EQ-007, EXISTS-002, FORALL-001. A pointwise implication
+// restricted to the values of one table supports a comparison of
+// two counts. Equality of arguments also suffices for comparison
+// after applying the same function to both arguments.
+CPPL_TEST(count_comparison_checks_the_observed_witness_and_the_function) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto table = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto set = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto at = [&](std::uint32_t slot, const k::Term& index) {
+        return k::Term::element(table, var(slot), index);
+    };
+    const auto contains = [&](std::uint32_t slot, const k::Term& key) {
+        return k::Term::element(set, var(slot), key);
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, zero, var(0));
+    const auto step = [&](std::uint32_t slot, const k::Term& guard) {
+        const auto amount = select(z, guard, one, zero);
+        const auto update = equal(z, at(slot, add(z, var(0), one)), add(z, at(slot, var(0)), amount));
+        return closed(z, 1, {natural, holds(k::PrimOp::Less, z, var(0), var(1))}, update);
+    };
+    const auto item = at(4, var(0));
+    const auto conclusion = holds(k::PrimOp::LessEqual, z, at(2, var(0)), at(1, var(0)));
+    const auto claim = [&](std::vector<k::Type> inputs, const k::Term& first, const k::Term& second,
+                           std::vector<k::Proposition> premises) {
+        premises.insert(premises.end(), {natural, equal(z, at(2, zero), zero), equal(z, at(1, zero), zero),
+                                         step(3, first), step(2, second)});
+        return quantify(std::move(inputs), imply_all(std::move(premises), conclusion));
+    };
+    const auto relation = [&](const k::Term& limit, bool reverse) {
+        const auto seen =
+            k::Proposition::conjunction(holds(k::PrimOp::Less, z, var(0), limit), equal(z, at(5, var(0)), var(1)));
+        const auto member = k::Proposition::exists(type(z), k::Proposition::conjunction(natural, seen));
+        const auto p = k::predicate(contains(6, var(0)), true);
+        const auto q = k::predicate(contains(5, var(0)), true);
+        const auto rule = closed(z, 1, {member, reverse ? q : p}, reverse ? p : q);
+        return claim({set, set, table, table, table, type(z)}, contains(6, item), contains(5, item), {rule});
+    };
+    const auto image = [&](std::uint32_t other) {
+        const auto found = compare(k::PrimOp::Equal, z, item, zero);
+        const auto mapped = compare(k::PrimOp::Equal, z, at(6, item), at(other, zero));
+        return claim({table, table, table, table, table, type(z)}, found, mapped, {});
+    };
+    const k::Context context;
+    const auto monotone = relation(var(2), false);
+    const auto proof = proposal(context, monotone);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, monotone, proof->proof));
+    CPPL_CHECK(!accepted(context, relation(sub(z, var(2), one), false), proof->proof));
+    CPPL_CHECK(!accepted(context, relation(var(2), true), proof->proof));
+    const auto mapped = proposal(context, image(6));
+    CPPL_CHECK(mapped.has_value());
+    CPPL_CHECK(accepted(context, image(6), mapped->proof));
+    CPPL_CHECK(!accepted(context, image(5), mapped->proof));
+}
+
 // SPEC: INDUCT-005, EQ-007. The extent is a field of an unchanged
 // value. A second field of the same type is not the same bound.
 CPPL_TEST(induction_keeps_the_exact_projected_bound) {
