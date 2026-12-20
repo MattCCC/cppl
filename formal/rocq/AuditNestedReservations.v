@@ -1,0 +1,7 @@
+From CppL Require NativeKernelNestedReservations.
+Print Assumptions NativeKernelNestedReservations.window_contained.
+Print Assumptions NativeKernelNestedReservations.earlier_window.
+Print Assumptions NativeKernelNestedReservations.later_window.
+Print Assumptions NativeKernelNestedReservations.reserved_left.
+Print Assumptions NativeKernelNestedReservations.subrange_safe.
+Print Assumptions NativeKernelNestedReservations.interior_grant.
