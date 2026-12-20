@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRecursiveBindings.
+Print Assumptions NativeKernelRecursiveBindings.rebound_body_exact.
+Print Assumptions NativeKernelRecursiveBindings.same_at_follows.
+Print Assumptions NativeKernelRecursiveBindings.body_congruence.
+Print Assumptions NativeKernelRecursiveBindings.rebound_depth.
+Print Assumptions NativeKernelRecursiveBindings.rebound_exact.
+Print Assumptions NativeKernelRecursiveBindings.rebound_ends.
+Print Assumptions NativeKernelRecursiveBindings.rebound_deeper.
