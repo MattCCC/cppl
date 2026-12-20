@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSourceTransfer.
+Print Assumptions NativeKernelSourceTransfer.source_returns_iff.
+Print Assumptions NativeKernelSourceTransfer.source_raises_iff.
+Print Assumptions NativeKernelSourceTransfer.success_transfer.
+Print Assumptions NativeKernelSourceTransfer.placement_iff_transfer.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSourcePrefix.
+Print Assumptions NativeKernelSourcePrefix.successful_prefix.
+Print Assumptions NativeKernelSourcePrefix.interrupted_prefix.
+Print Assumptions NativeKernelSourcePrefix.source_prefix_iff.

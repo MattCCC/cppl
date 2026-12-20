@@ -1,0 +1,8 @@
+From CppL Require NativeKernelReleasedCapacity.
+Print Assumptions NativeKernelReleasedCapacity.room_members.
+Print Assumptions NativeKernelReleasedCapacity.release_room.
+Print Assumptions NativeKernelReleasedCapacity.room_slots.
+Print Assumptions NativeKernelReleasedCapacity.capacity_after_release.
+Print Assumptions NativeKernelReleasedCapacity.capacity_permutation.
+Print Assumptions NativeKernelReleasedCapacity.release_schedule.
+Print Assumptions NativeKernelReleasedCapacity.more_grants.

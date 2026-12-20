@@ -1,0 +1,2 @@
+From CppL Require NativeKernelErrorReceipt.
+Print Assumptions NativeKernelErrorReceipt.account_error.

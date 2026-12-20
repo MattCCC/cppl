@@ -1,0 +1,3 @@
+From CppL Require NativeKernelErrorResults.
+Print Assumptions NativeKernelErrorResults.error_results.
+Print Assumptions NativeKernelErrorResults.error_work.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelCapacityProbe.
+Print Assumptions NativeKernelCapacityProbe.full_probe.
+Print Assumptions NativeKernelCapacityProbe.probe_at_capacity.
+Print Assumptions NativeKernelCapacityProbe.approvals_prefix.
+Print Assumptions NativeKernelCapacityProbe.capacity_probe.
+Print Assumptions NativeKernelCapacityProbe.capacity_prediction.

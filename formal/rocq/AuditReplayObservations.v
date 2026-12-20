@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReplayObservations.
+Print Assumptions NativeKernelReplayObservations.replay_observation.
+Print Assumptions NativeKernelReplayObservations.replay_at_cut.
+Print Assumptions NativeKernelReplayObservations.replay_during.

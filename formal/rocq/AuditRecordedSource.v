@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRecordedSource.
+Print Assumptions NativeKernelRecordedSource.source_refusal_details.
+Print Assumptions NativeKernelRecordedSource.faithful_failure.
+Print Assumptions NativeKernelRecordedSource.original_success.

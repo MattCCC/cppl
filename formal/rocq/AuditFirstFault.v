@@ -1,0 +1,8 @@
+From CppL Require NativeKernelFirstFault.
+Print Assumptions NativeKernelFirstFault.fails_at_iff.
+Print Assumptions NativeKernelFirstFault.no_bad_member.
+Print Assumptions NativeKernelFirstFault.fit_search.
+Print Assumptions NativeKernelFirstFault.failed_search_tail.
+Print Assumptions NativeKernelFirstFault.split_fault_row.
+Print Assumptions NativeKernelFirstFault.fault_position.
+Print Assumptions NativeKernelFirstFault.fault_search.

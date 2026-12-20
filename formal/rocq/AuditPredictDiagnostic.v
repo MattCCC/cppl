@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPredictDiagnostic.
+Print Assumptions NativeKernelPredictDiagnostic.diagnose_coefficient.
+Print Assumptions NativeKernelPredictDiagnostic.diagnose_constant.
+Print Assumptions NativeKernelPredictDiagnostic.diagnose_success.
+Print Assumptions NativeKernelPredictDiagnostic.predicted_answer_exact.
+Print Assumptions NativeKernelPredictDiagnostic.prediction_realizes_answer.
+Print Assumptions NativeKernelPredictDiagnostic.diagnosis_iff.

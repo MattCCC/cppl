@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPredictedPhase.
+Print Assumptions NativeKernelPredictedPhase.stopped_terms_unfit.
+Print Assumptions NativeKernelPredictedPhase.predicted_phase.
+Print Assumptions NativeKernelPredictedPhase.prediction_when_reported.
+Print Assumptions NativeKernelPredictedPhase.delivered_agreement.

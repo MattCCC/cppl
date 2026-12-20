@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMissingPosition.
+Print Assumptions NativeKernelMissingPosition.granted_before.
+Print Assumptions NativeKernelMissingPosition.successful_clocks.
+Print Assumptions NativeKernelMissingPosition.missing_position.
+Print Assumptions NativeKernelMissingPosition.unrepresentable_grant.

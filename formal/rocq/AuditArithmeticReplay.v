@@ -1,0 +1,2 @@
+From CppL Require NativeKernelArithmeticReplay.
+Print Assumptions NativeKernelArithmeticReplay.replay_arithmetic.

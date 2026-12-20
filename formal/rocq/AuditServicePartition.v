@@ -1,0 +1,6 @@
+From CppL Require NativeKernelServicePartition.
+Print Assumptions NativeKernelServicePartition.capacity_tie.
+Print Assumptions NativeKernelServicePartition.service_partition.
+Print Assumptions NativeKernelServicePartition.planned_only.
+Print Assumptions NativeKernelServicePartition.earlier_refusal.
+Print Assumptions NativeKernelServicePartition.exceptional_transfer.

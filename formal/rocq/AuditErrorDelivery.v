@@ -1,0 +1,4 @@
+From CppL Require NativeKernelErrorDelivery.
+Print Assumptions NativeKernelErrorDelivery.error_delivery.
+Print Assumptions NativeKernelErrorDelivery.error_scope.
+Print Assumptions NativeKernelErrorDelivery.error_cost.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelInputRevocation.
+Print Assumptions NativeKernelInputRevocation.ticket_selected.
+Print Assumptions NativeKernelInputRevocation.input_selection.
+Print Assumptions NativeKernelInputRevocation.revoked_input.
+Print Assumptions NativeKernelInputRevocation.kept_during_replay.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelReplayOpening.
+Print Assumptions NativeKernelReplayOpening.delivered_prefix.
+Print Assumptions NativeKernelReplayOpening.successful_opening.
+Print Assumptions NativeKernelReplayOpening.diagnostic_opening.
+Print Assumptions NativeKernelReplayOpening.opening_records.

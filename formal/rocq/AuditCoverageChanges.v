@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCoverageChanges.
+Print Assumptions NativeKernelCoverageChanges.covered_after_events.
+Print Assumptions NativeKernelCoverageChanges.coverage_after_drop.
+Print Assumptions NativeKernelCoverageChanges.coverage_after_grant.

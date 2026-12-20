@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReplayAvailable.
+Print Assumptions NativeKernelReplayAvailable.service_after_events.
+Print Assumptions NativeKernelReplayAvailable.service_after_release.
+Print Assumptions NativeKernelReplayAvailable.revoked_service.

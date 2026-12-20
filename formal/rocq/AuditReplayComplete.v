@@ -1,0 +1,3 @@
+From CppL Require NativeKernelReplayComplete.
+Print Assumptions NativeKernelReplayComplete.replay_every_attempt.
+Print Assumptions NativeKernelReplayComplete.replay_complete.

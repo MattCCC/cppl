@@ -1,0 +1,3 @@
+From CppL Require NativeKernelAssessedSubtraction.
+Print Assumptions NativeKernelAssessedSubtraction.assessed_subtraction.
+Print Assumptions NativeKernelAssessedSubtraction.assessed_history.

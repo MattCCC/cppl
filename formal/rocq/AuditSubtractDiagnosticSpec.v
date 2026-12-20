@@ -1,0 +1,2 @@
+From CppL Require NativeKernelSubtractDiagnosticSpec.
+Print Assumptions NativeKernelSubtractDiagnosticSpec.subtract_diagnostic_spec.

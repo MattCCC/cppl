@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAttemptUniqueness.
+Print Assumptions NativeKernelAttemptUniqueness.depth_agreement.
+Print Assumptions NativeKernelAttemptUniqueness.attempts_head.
+Print Assumptions NativeKernelAttemptUniqueness.attempts_unique.
+Print Assumptions NativeKernelAttemptUniqueness.observed_count.

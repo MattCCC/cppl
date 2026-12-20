@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReplayTotal.
+Print Assumptions NativeKernelReplayTotal.replay_total.
+Print Assumptions NativeKernelReplayTotal.independent_clocks.
+Print Assumptions NativeKernelReplayTotal.replay_defined.

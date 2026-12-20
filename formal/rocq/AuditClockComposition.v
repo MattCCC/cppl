@@ -1,0 +1,7 @@
+From CppL Require NativeKernelClockComposition.
+Print Assumptions NativeKernelClockComposition.peak_append_clocks.
+Print Assumptions NativeKernelClockComposition.schedule_append.
+Print Assumptions NativeKernelClockComposition.first_short_append.
+Print Assumptions NativeKernelClockComposition.assess_append.
+Print Assumptions NativeKernelClockComposition.checked_concat.
+Print Assumptions NativeKernelClockComposition.checked_permutation.

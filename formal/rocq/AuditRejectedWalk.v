@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRejectedWalk.
+Print Assumptions NativeKernelRejectedWalk.rejected_walk.
+Print Assumptions NativeKernelRejectedWalk.offered_report.
+Print Assumptions NativeKernelRejectedWalk.reporting_work.
+Print Assumptions NativeKernelRejectedWalk.matched_reports.

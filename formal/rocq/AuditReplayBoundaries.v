@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReplayBoundaries.
+Print Assumptions NativeKernelReplayBoundaries.replay_accounting.
+Print Assumptions NativeKernelReplayBoundaries.batch_cut.
+Print Assumptions NativeKernelReplayBoundaries.stale_across_cut.

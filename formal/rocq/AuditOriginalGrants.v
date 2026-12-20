@@ -1,0 +1,6 @@
+From CppL Require NativeKernelOriginalGrants.
+Print Assumptions NativeKernelOriginalGrants.recorded_positions.
+Print Assumptions NativeKernelOriginalGrants.records_iff.
+Print Assumptions NativeKernelOriginalGrants.original_replayable.
+Print Assumptions NativeKernelOriginalGrants.recorded_release.
+Print Assumptions NativeKernelOriginalGrants.recorded_account.
