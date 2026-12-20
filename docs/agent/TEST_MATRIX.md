@@ -913,9 +913,9 @@ and native kernel refinement checks.
 
 | Required case | Category | Status |
 | --- | --- | --- |
-| Model audit | formal | covered — `formal_kernel_model` runs `tools/formal/check.sh` over `Audit.v`; gate open until a clean Rocq 9.3.0 audit is recorded |
+| Model audit | formal | covered — `formal_kernel_model` runs `tools/formal/check.sh` over `Audit.v`. See the [Rocq 9.3.0 audit](../evidence/m5-m6.md#model-and-reference-checker). |
 | Model and kernel shapes agree | formal, adversarial | covered — `architecture_formal_model` compares core version and former, primitive, lemma-row and resource constructor counts |
-| Reference checker against the native one | formal, adversarial | partial — `formal_coq_evidence`, `formal_coq_known_rules`, `formal_coq_known_certificates`, `formal_coq_samples` and the stress shards; the observed ordinary suite (`replay-suite.sh`) is a closure gate not yet recorded |
+| Reference checker against the native one | formal, adversarial | covered — `formal_coq_evidence`, `formal_coq_known_rules`, `formal_coq_known_certificates`, `formal_coq_samples`, eight stress shards and the [observed ordinary suite](../evidence/m5-m6.md#observed-suite) |
 | Adapter and wire bounds | adversarial | covered — `formal_coq_wire_boundary`, `formal_coq_adapter_protocol`, `formal_coq_resource_limits`, `architecture_coq_replay_boundary` |
 | Evidence inventory and build plans | formal, adversarial | covered — `formal_coq_evidence_boundary`, `formal_coq_capture_smoke`, `formal_capture_ledgers`, `formal_coq_build_replay`, `formal_replay_build_snapshot`: omission, substitution and stale inputs fail |
 | Erasure in build replay | formal, adversarial, erasure | ERASE-005, ERASE-010, ERASE-017. `formal_coq_erasure` compares the actual projection and rejects changes to directives, validation, ghost spans, splits, dependent arity and ordinary bytes. `formal_coq_closure_protocol` checks refusal and malformed results. |
