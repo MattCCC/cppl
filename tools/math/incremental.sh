@@ -7,6 +7,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 input=$(cd "${1:?discovery directory}" && pwd)
 prior=$(cd "${2:?prior replay directory}" && pwd)
 (( $# <= 3 )) || exit 2
+# An independently attempted delta can be supplied for diagnostic indexing
+# only. This never updates publication inputs, checks or proof evidence.
+prepared=
+if [[ -n ${CPPL_MATH_DELTA_REPLAY:-} ]]; then
+    prepared=$(cd "$CPPL_MATH_DELTA_REPLAY" && pwd)
+    (( $# == 2 )) || exit 2
+fi
 retry=/dev/null
 if (( $# == 3 )); then
     retry=$(realpath -e "$3")
@@ -67,7 +74,15 @@ replay_changed() {
         head -1 "$run/replay.log"
     fi
 }
-if [[ ! -s retained/review ]]; then
+if [[ -n $prepared ]]; then
+    [[ -s retained/review && -s delta/candidates ]] || exit 2
+    cmp delta/candidates "$prepared/accounted"
+    for group in "$prepared"/group-*.work; do
+        [[ -s $group/pending ]] || continue
+        cut -f3 "$group/pending" | cmp - "$group/batch.cpp"
+    done
+    bash "$here/combine.sh" "$input" retained "$prepared"
+elif [[ ! -s retained/review ]]; then
     replay_changed "$input"
 elif [[ ! -s delta/candidates ]]; then
     cmp current retained/accounted

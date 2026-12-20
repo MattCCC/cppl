@@ -52,6 +52,10 @@ For quick library iterations use `bash tools/math/iterate.sh [LIBRARY.IR]`.
 Start from a checked render with `--against RENDER_DIR` on the first run.
 Use `--plan` to see counts before scheduling. For candidate discovery pass
 the previous replay to intake.sh. Keep the full check.sh gate for release.
+For bulk counterexample search see tools/math/screen/README.md. Use
+`bash tools/math/screen.sh CANDIDATES tmp compare 18` to validate a GPU.
+Merge previous attempts with retry-history.mjs before retry-delta.sh.
+These diagnostics never authorize publication.
 For failed imports use `bash scripts/cppl-context math --backlog` for
 counts or `math TOPIC --backlog` for up to 12 IDs. For decoder work use
 `bash tools/math/backlog.sh gaps PARTITION` to rank missing symbols and
