@@ -3,6 +3,7 @@
 // remain named references with exact universe and argument information.
 #include "general.hpp"
 
+#include "general_collections.hpp"
 #include "general_models.hpp"
 #include "io.hpp"
 #include "law.hpp"
@@ -38,16 +39,14 @@ namespace {
 bool numeral(string_view s) {
     return !s.empty() && s.find_first_not_of("0123456789") == string_view::npos;
 }
-struct Bound {
-    string name, role;
-    string model{};
-};
 class Translator {
     const Law& law;
     const Symbols& symbols;
     std::map<string, string> parameters;
     std::vector<Bound> scope;
     Target result;
+    Strings conditions;
+    bool direct_goal{};
     Observations* active{};
     string proposition(size_t index) {
         Observations graph{scope.size()};
@@ -102,12 +101,16 @@ class Translator {
     string fresh() const {
         return "x" + to_string(scope.size());
     }
-    const Bound& resolve(size_t i) const {
+    const Bound& resolve(size_t i) {
         const auto offset = law[i].index();
         check(offset < scope.size(), "out-of-scope D1 variable");
         const auto& b = scope[scope.size() - 1 - offset];
         if (b.role == "expects")
             throw Gap{"proof-reference", i};
+        // A bag crossing an unmodelled boundary is not its raw map.
+        // Keep the unresolved source dependency even for concrete keys.
+        if (b.model == "multiplicities")
+            reference(law[b.domain.value()][0]);
         return b;
     }
     bool uses(size_t i, size_t offset = 0) {
@@ -314,6 +317,12 @@ class Translator {
         const auto& n = law[i];
         const auto& f = law[n[0]];
         const auto op = bare(f.token);
+        if (auto text =
+                Collections(law, scope)
+                    .expression(
+                        i, result.features, [this](size_t k) { return term(k); }, direct_goal ? &conditions : nullptr);
+            !text.empty())
+            return text;
         if (const auto field = binary_projection(law, n)) {
             const auto binding = resolve(field->function);
             if (binding.model == field->model) {
@@ -358,7 +367,8 @@ class Translator {
                 mark("projected-equality");
                 return "(value(" + a + ") " + sign + " value(" + b + "))";
             }
-            if (!carrier.starts_with("@Fn<") && !carrier.starts_with("@Pi(") && !carrier.starts_with("@Type") &&
+            const bool bag = domain.token == "a:1" && bare(law.raw(domain[0])) == "c:Multiset";
+            if (!bag && !carrier.starts_with("@Fn<") && !carrier.starts_with("@Pi(") && !carrier.starts_with("@Type") &&
                 !carrier.starts_with("@Instance<") && !carrier.starts_with("@Sigma(") && carrier != "@Prop") {
                 mark("equality");
                 return pair(2, sign);
@@ -445,7 +455,7 @@ class Translator {
         const auto& n = law[i];
         const auto domain = type(n[0]);
         const auto id = fresh();
-        scope.push_back({id, "parameter"});
+        scope.push_back({id, "parameter", {}, n[0]});
         auto body = prefix == "family"                         ? type(n[1])
                     : prefix == "exists" || prefix == "forall" ? proposition(n[1])
                                                                : term(n[1]);
@@ -520,8 +530,13 @@ class Translator {
     string binder(size_t index) {
         const auto& b = law.binders.at(index);
         const auto name = fresh();
-        const auto domain = b.role == "expects" ? proposition(b.domain) : type(b.domain, b.role == "instance");
-        scope.push_back({name, b.role, binary_model(law, law[b.domain])});
+        auto model = binary_model(law, law[b.domain]);
+        auto domain = Collections(law, scope).domain(b, [this](size_t k) { return reference(k); }, conditions, model);
+        if (domain.empty())
+            domain = b.role == "expects" ? proposition(b.domain) : type(b.domain, b.role == "instance");
+        else
+            mark(model);
+        scope.push_back({name, b.role, model, b.domain});
         result.telescope.push_back(name + ":" + b.role + ":" + to_string(b.domain));
         if (b.role == "expects")
             return domain;
@@ -532,7 +547,7 @@ class Translator {
     Translator(const Law& l, const Symbols& s) : law(l), symbols(s) {}
     Target run(const Strings& levels, string_view tags) {
         attach(tags);
-        Strings args, conditions, tail;
+        Strings args, tail;
         for (const auto& level : levels) {
             const auto param = "u" + to_string(parameters.size());
             check(parameters.emplace(level, param).second, "duplicate level binder");
@@ -556,6 +571,7 @@ class Translator {
                 throw Gap{"higher-rank-telescope", b.domain};
             tail.push_back(binder(k));
         }
+        direct_goal = tail.empty();
         string goal = proposition(law.result);
         if (goal == "true")
             throw Gap{"reflexive", law.result};
@@ -567,9 +583,11 @@ class Translator {
                 goal = "forall (" + tail.back() + "){" + goal + "}";
             tail.pop_back();
         }
-        for (const auto& premise : conditions)
-            if (premise.substr(premise.find(" : ") + 3) == goal)
+        for (const auto& premise : conditions) {
+            const auto colon = premise.find(" : ");
+            if (premise.substr(colon == string::npos ? 0 : colon + 3) == goal)
                 throw Gap{"premise-copy", law.result};
+        }
         result.statement = "(" + join(args, ", ") + ")";
         if (!conditions.empty())
             result.statement += " expects (" + join(conditions, ", ") + ")";

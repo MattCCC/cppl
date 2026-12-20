@@ -1,0 +1,151 @@
+// SPEC: SCHEMA-010,011,023,042,052,054,056. All terms come from the pinned
+// elaborated corpus. Mutate individual edges, never an accepted source.
+#include "general_collections.hpp"
+#include "io.hpp"
+#include "law.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+using math::check;
+using math::Law;
+using math::Set;
+using math::Strings;
+using math::general::Bound;
+using math::general::Collections;
+using std::size_t;
+using std::string;
+
+struct Example {
+    Law law;
+    std::vector<Bound> slots;
+    Strings guards;
+    explicit Example(Law l) : law(std::move(l)) {
+        for (const auto& b : law.binders) {
+            string model;
+            auto domain = Collections(law, slots)
+                              .domain(b, [&](size_t i) { return math::bare(law.raw(i)).substr(2); }, guards, model);
+            if (model == "comm-monoid")
+                check(domain.starts_with("@Instance<CommMonoid<"), "missing dictionary");
+            if (model == "multiplicities")
+                check(domain.starts_with("@Map<"), "missing count map");
+            slots.push_back({"x" + std::to_string(slots.size()), b.role, model, b.domain});
+        }
+    }
+    size_t find(const string& head) const {
+        for (size_t i = 0; i < law.nodes.size(); ++i)
+            if (law[i].kind == "apply" && math::bare(law.raw(law[i][0])) == head)
+                return i;
+        throw std::runtime_error("missing application " + head);
+    }
+    string render(size_t i) {
+        Set features;
+        return Collections(law, slots).expression(i, features, [&](size_t k) { return law.raw(k); }, &guards);
+    }
+    void reject(const string& operation, const string& head, const string& replacement) {
+        const auto i = find(operation);
+        check(!render(i).empty(), "unrecognized positive " + operation);
+        auto& token = law.nodes.at(law[find(head)][0]).token;
+        const auto saved = token;
+        token = replacement;
+        check(render(i).empty(), "accepted changed " + head);
+        token = saved;
+    }
+};
+
+void test(std::map<string, Example>& examples) {
+    auto& plus = examples.at("Multiset.add_comm");
+    const auto eq = plus.find("c:Eq");
+    const auto body = plus.render(eq);
+    check(body.starts_with("forall (x0 occurrence") && body.find("branch(contains(") != string::npos &&
+              body.find("at(x1,") != string::npos && body.find(" + ") != string::npos,
+          "pointwise addition");
+    plus.reject("c:Eq", "c:Multiset.instAdd", "c:Multiset.instSub@[u_1]");
+    plus.reject("c:Eq", "c:instHAdd", "c:instHAdd@[0]");
+    plus.reject("c:Eq", "c:Eq", "c:Eq@[u_1]");
+    std::swap(plus.slots.at(1), plus.slots.at(2));
+    check(plus.render(eq).empty(), "binder captured at different depth");
+    for (const auto& [id, head] :
+         std::map<string, string>{{"Multiset.count_sub", "c:Multiset.instSub"},
+                                  {"Multiset.count_union", "c:Multiset.instUnion"},
+                                  {"Multiset.count_inter", "c:Multiset.instInter"},
+                                  {"Multiset.count_nsmul", "c:Multiset.instAddCancelCommMonoid"},
+                                  {"Multiset.count_erase_self", "c:Multiset.erase"}}) {
+        auto& e = examples.at(id);
+        const auto count = e.law[e.law.result][2];
+        check(!e.render(count).empty(), "missing " + id);
+        e.law.nodes.at(e.law[e.find(head)][0]).token = "c:unknown";
+        check(e.render(count).empty(), "unvalidated instance " + id);
+    }
+    auto& count = examples.at("Multiset.count_add");
+    count.slots.at(1).role = "parameter";
+    check(count.render(count.law[count.law.result][2]).empty(), "ordinary parameter as decision procedure");
+    auto& subset = examples.at("Multiset.subset_iff");
+    check(subset.render(subset.find("c:HasSubset.Subset")).find(" ==> ") != string::npos, "subset by presence");
+    auto& disjoint = examples.at("Multiset.disjoint_left");
+    disjoint.reject("c:Disjoint", "c:Multiset.instOrderBot", "c:Multiset.instPartialOrder@[u_1]");
+    auto& prod = examples.at("Multiset.prod_add");
+    check(prod.guards.size() == 6 && prod.guards.at(3).find("x1.npow(@N(0)") != string::npos, "monoid equations");
+    prod.reject("c:HMul.hMul", "c:CommMonoid.toMonoid", "c:Monoid.toSemigroup@[u_5]");
+    prod.reject("c:HMul.hMul", "c:instHMul", "c:instHMul@[0]");
+    auto& power = examples.at("Multiset.prod_replicate");
+    check(power.render(power.find("c:HPow.hPow")) == "x1.npow(v:1, v:0)", "power argument order");
+    power.slots.at(1).model.clear();
+    check(power.render(power.find("c:HPow.hPow")).empty(), "unrelated dictionary");
+    auto& unit = examples.at("Multiset.prod_zero");
+    check(unit.render(unit.law[unit.law.result][3]) == "x1.one", "unit projection");
+    auto& len = examples.at("Vector.length_toList");
+    check(len.render(len.find("c:List.length")) == "size(x2)", "size");
+    len.reject("c:List.length", "c:Vector.toList", "c:Vector.toList@[0]");
+    auto& cast = examples.at("Vector.toArray_cast");
+    check(cast.render(cast.find("c:Vector.cast")) == "transport(x3, x2, x4)", "transport witness");
+    auto& witness = cast.law.nodes.at(cast.slots.at(4).domain.value()).args;
+    std::swap(witness.at(2), witness.at(3));
+    check(cast.render(cast.find("c:Vector.cast")).empty(), "reversed equality");
+    auto& get = examples.at("Vector.get_eq_getElem");
+    const auto getId = get.find("c:Vector.get");
+    check(get.render(getId).starts_with("at(x2, value(x3), vectorBound") && get.guards.size() == 1 &&
+              get.guards.front().ends_with("(value(x3) < size(x2))"),
+          "dependent bound");
+    get.slots.at(3).domain = get.slots.at(1).domain;
+    check(get.render(getId).empty(), "wrong index type");
+    auto& access = examples.at("Vector.getElem_cast");
+    const auto k = access.law[access.law.result][2];
+    check(access.render(k).starts_with("at(transport("), "bound on transported vector");
+    access.law.nodes.at(access.law[access.find("c:Vector.instGetElemNatLt")][0]).token = "c:unknown";
+    check(access.render(k).empty(), "unrelated access dictionary");
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        check(argc == 3, "expected D1 and roles");
+        std::map<string, string> roles;
+        math::rows(argv[2], [&](const auto& row) {
+            const auto v = math::split(row);
+            check(v.size() == 2 && roles.emplace(v[0], v[1]).second, "invalid roles");
+        });
+        std::map<string, Example> cases;
+        math::rows(argv[1], [&](const auto& row) {
+            const auto v = math::split(row);
+            check(v.size() == 7 && v[0] == "D1" && v[1] == "lean", "invalid D1");
+            const auto& r = roles.at(v[2]);
+            auto law = math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop");
+            check(cases.try_emplace(v[2], std::move(law)).second, "duplicate");
+        });
+        check(cases.size() == 2718 && cases.size() == roles.size(), "incomplete input");
+        test(cases);
+        std::cout << cases.size() << " D1 records, model checks and mutations passed\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}
