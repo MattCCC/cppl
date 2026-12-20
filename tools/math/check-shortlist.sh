@@ -4,6 +4,7 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
+node "$here/families/review-tests.mjs"
 input=$(cd "${1:?discovery directory}" && pwd)
 work=$(mktemp -d "$input/shortlist-test.XXXXXXXX")
 cd "$work"

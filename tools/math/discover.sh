@@ -103,7 +103,11 @@ awk -F '\t' '
             print $0 > "maps.ir"
             next
         }
-        if ($2=="lean" && $3~/^List\.(rocq|natural|array)_/)exit 13
+        if ($2=="lean" && $3~/^List\.(rocq|natural|array|multiset|vector)_/)exit 13
+        if ($2=="lean" && $3~/^(Multiset|Vector)\./){
+            print $0 > ($3~/^Multiset\./?"multiset.ir":"vector.ir")
+            next
+        }
         if ($2=="lean" && $3~/^Array\./) {
             print $0 > "list.ir"
             next

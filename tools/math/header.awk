@@ -67,6 +67,8 @@ function key(line,    n,i,w,a,b,k,ty,id,values,used,serial) {
     if (names[fields[2]]++ || statements[signature]++) stop("duplicate")
     file="integers"
     if ($0 ~ /^law math_(Finset|Set|GenericSet)_/) file="finite_sets"
+    else if ($0 ~ /^law math_List_multiset_/) file="multisets"
+    else if ($0 ~ /^law math_List_vector_/) file="vectors"
     else if ($0 ~ /^law math_List_/) file="sequences"
     else if ($0 ~ /^law math_(Option|Function)_/) file="maps"
     else if ($0 ~ /^law math_Fin_/) file="indices"

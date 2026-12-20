@@ -3,6 +3,168 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Batteries.Data.Vector.Lemmas
+
+> Copyright (c) 2024 Shreyas Srinivas. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Shreyas Srinivas, François G. Dorais, Eric Wieser
+
+### Init.Data.Vector.Attach
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Find
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Lex
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.MapIdx
+
+> Copyright (c) 2025 Lean FRO. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Zip
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Mathlib.Data.Multiset.Range
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Order.Interval.Multiset
+
+> Copyright (c) 2021 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
+### Init.Data.Array.QSort.Basic
+
+> Copyright (c) 2019 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+
+### Init.Data.Vector.Basic
+
+> Copyright (c) 2024 Shreyas Srinivas. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Shreyas Srinivas, François G. Dorais, Kim Morrison
+
+### Init.Data.Vector.Count
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Erase
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Extract
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.InsertIdx
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Lemmas
+
+> Copyright (c) 2024 Shreyas Srinivas. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Shreyas Srinivas, Francois Dorais, Kim Morrison
+
+### Init.Data.Vector.OfFn
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Vector.Range
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Mathlib.Algebra.Order.Group.Multiset
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.AddSub
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.Count
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.Dedup
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.Defs
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.Filter
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.FinsetOps
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.Replicate
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.UnionInter
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.ZeroCons
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
 ### Std.Data.ExtHashMap.Lemmas
 
 > Copyright (c) 2025 Robin Arnez, LLC. All rights reserved.

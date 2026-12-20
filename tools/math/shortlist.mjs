@@ -1,6 +1,8 @@
 // Optional offline review aid. Does not emit proof evidence or edit the library.
 // Input: current translated TSV, replay/review. Only parse generated expressions.
 import { readFileSync } from 'node:fs';
+import { collectionShape } from './families/review-shape.mjs';
+const projected = new Set();
 const [base, review, local, audit] = process.argv.slice(2);
 const lines = path => {
   const input = readFileSync(path, 'utf8').trimEnd();
@@ -326,13 +328,25 @@ function signature({types, statement, goal}, strict = false) {
   return {best,trivial};
 }
 
+// A count is nonnegative by its type. Empty support also makes a
+// pointwise subset implication vacuous. This is a review filter only.
+function trivialCountGoal(goal) {
+  const zero = x => Array.isArray(x) && x[0] === '@N' && x[1] === '0';
+  const [op,l,r] = goal;
+  if (op === '<=' && zero(l)) return true;
+  if (op === '->' && l[0] === '<' && zero(l[1]) && zero(l[2])) return true;
+  if (op === '->' && r[0] === '!' && r[1][0] === '<' &&
+      zero(r[1][1]) && zero(r[1][2])) return true;
+  return false;
+}
+
 function inspect(source, id, law, published) {
   const origin = listSource(id);
   if (published && origin) {
     if (listSources.has(origin)) throw Error('repeated List declaration ' + origin);
     listSources.add(origin);
   }
-  let parsed, key, interval;
+  let parsed, key, interval, view;
   try {
     parsed = parse(law);
     key = signature(parsed);
@@ -357,7 +371,17 @@ function inspect(source, id, law, published) {
     if (origin && listSources.has(origin)) return record('same-source');
     if (interval && intervalShapes.has(interval)) return record('interval-variant');
     if (key.trivial) return record('reflexive');
+    if (id.startsWith('List.multiset_') && trivialCountGoal(parsed.goal))
+      return record('constant-count');
     if (seen.has(key.best)) return record('equivalent');
+    if (/^List\.(multiset|vector)_/.test(id)) {
+      const projection = collectionShape(parsed);
+      if (!projection) return record('projection');
+      const simplified = signature(projection);
+      if (simplified.trivial) return record('projection');
+      if (seen.has(simplified.best) || projected.has(simplified.best)) return record('same-projection');
+      view = simplified.best;
+    }
     if (id.startsWith('GenericBool.')) {
       const skip = boolFilter(parsed);
       if (skip) return record(skip);
@@ -389,6 +413,7 @@ function inspect(source, id, law, published) {
       return record('premise-only');
     }
   }
+  if (view) projected.add(view);
   names.add(parsed.name);
   if (interval) intervalShapes.add(interval);
   if (!published && origin) listSources.add(origin);

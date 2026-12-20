@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The twenty-four headers contain 3,311 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 3,311
+The twenty-six headers contain 3,611 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 3,611
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -28,6 +28,8 @@ obligations without trusted premises. Proof evidence is generated locally.
 | intervals_2.hpp | 86 | Natural bounds, finite intervals, predecessor, union and disjointness |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
 | sequences_2.hpp | 132 | Pairwise relations, search, array slices and swaps |
+| multisets.hpp | 156 | Multiplicity, erasure, union, intersection and integer intervals |
+| vectors.hpp | 144 | Fixed lengths, indexing, extraction and updates |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 
@@ -58,7 +60,7 @@ ctest --test-dir build/dev -R '^e2e_math_library$' --output-on-failure
 bash tests/support/bounded.sh bash tools/math/check.sh
 ```
 
-Set `CPPL_MATH_JOBS=4` to validate up to four headers concurrently.
+Set `CPPL_MATH_JOBS=4` to check the combined client and up to three headers concurrently.
 Each worker still checks both runs of the same header.
 
 The second command retains the displayed scratch directory. Replay any

@@ -6,11 +6,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 db=$here/backlog
 cache=$root/tmp/math-backlog
-families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean lattice maps dictionary)
+families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean lattice maps dictionary multiset vector)
 fail() { echo "$*" >&2; exit 2; }
 snapshot() {
     local dir=$1
-    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir lattice.ir maps.ir dictionary.ir)
+    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir lattice.ir maps.ir dictionary.ir multiset.ir vector.ir)
 }
 install_snapshot() {
     local dir=$1 path=$2 staging
@@ -211,9 +211,13 @@ case ${1:-summary} in
         fi | awk -v limit="$limit" -v off="$offset" 'NR>off && NR<=off+limit' > selected
         [[ -s selected ]] || fail 'no matching records'
         for family in "${families[@]}"; do : > "$family.ir"; done
-        gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' '
+        gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' -v families="${families[*]}" '
+            BEGIN {
+                n=split(families,names," ")
+                for(i=1;i<=n;i++)valid[names[i]]=1
+            }
             NR==FNR {
-                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval|boolean|lattice|maps)$/) exit 2
+                if (!($5 in valid)) exit 2
                 wanted[($3=="lean"?"lean":"rocq"),$4]=$5; count++; next
             }
             ($2,$3) in wanted {print > (wanted[$2,$3] ".ir");delete wanted[$2,$3];count--}

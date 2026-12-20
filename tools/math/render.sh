@@ -19,13 +19,19 @@ awk -F '\t' '
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     $3~/^(Option|Function)\./ && $5~/^[phs]:[^ ]+ u:[^ ]+ / {print > "maps.ir"; next}
     $3~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./ {print > "dictionary.ir"; next}
+    $3~/^Multiset\./ {print > "multiset.ir"; next}
+    $3~/^Vector\./ {print > "vector.ir"; next}
     {print}' "$library" > arithmetic.ir
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" trees |
     awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" > original
-touch maps.ir dictionary.ir
-bash "$here/family.sh" dictionary dictionary.ir dictionary-out | cut -f2- >> original
-cp dictionary-out/unsupported dictionary.err
+touch maps.ir
+for source in dictionary multiset vector; do
+    if [[ -s $source.ir ]]; then
+        bash "$here/family.sh" "$source" "$source.ir" "$source-out" | cut -f2- >> original
+        cp "$source-out/unsupported" "$source.err"
+    fi
+done
 for source in finset bitvec list fin interval maps; do
     extra=(-v routeCollections=1 -v routeSet=1 -f "$here/direct.awk")
     if [[ $source == list ]]; then extra+=(-f "$here/rocq-list.awk"); fi
