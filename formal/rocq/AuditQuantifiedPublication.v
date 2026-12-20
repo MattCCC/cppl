@@ -1,0 +1,7 @@
+From CppL Require NativeKernelQuantifiedPublication.
+Print Assumptions NativeKernelQuantifiedPublication.checked_returned.
+Print Assumptions NativeKernelQuantifiedPublication.checked_raised.
+Print Assumptions NativeKernelQuantifiedPublication.common_checked_return.
+Print Assumptions NativeKernelQuantifiedPublication.cannot_mix_overflow.
+Print Assumptions NativeKernelQuantifiedPublication.route_checked.
+Print Assumptions NativeKernelQuantifiedPublication.quantify_agreement.
