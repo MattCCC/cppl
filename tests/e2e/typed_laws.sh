@@ -595,6 +595,49 @@ refuse 'typed Law is not proven' <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# EXISTS-003, EXISTS-004, SCHEMA-010, SCHEMA-026, SCHEMA-068.
+cat > index-proof.cpp <<'CPP'
+law fresh(@N n,@Fin<n> x,@Fin<n> y) expects(two : @N(2)<n)
+    proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
+law other(@N n,@Fin<n> x) expects(one : @N(1)<n)
+    proves(exists(@Fin<n> i){value(x)!=value(i)});
+law fromLimit(@N n) expects(positive : @N(0)<n)
+    proves(exists(@Fin<n> i){value(i)==@N(0)});
+law inside() proves(exists(@Fin<@N(2)> i){value(i)==@N(1)});
+law origin(@N n) expects(@N(0)<n) proves(exists(@Fin<n> i){value(i)==@N(0)});
+law reverse(@N n,@Fin<n> x) expects(@N(1)<n) proves(exists(@Fin<n> i){value(i)!=value(x)});
+CPP
+"$cppl" -std=c++20 -c index-proof.cpp -o index-proof.o --cppl-emit-interface=index-proof.cppli
+cp index-proof.cpp index-use.cpp
+cat >> index-use.cpp <<'CPP'
+law reused(@N m,@Fin<m> a,@Fin<m> b) expects(m>@N(2))
+    proves(exists(@Fin<m> j){value(j)!=value(b) && value(j)!=value(a)}) { exact fresh(m,b,a); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only index-use.cpp --cppl-import-interface=index-proof.cppli \
+    --cppl-emit-evidence=index-use.ev
+"$recheck" index-use.ev > index-use.log
+grep -Fq '7 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 7 obligations' index-use.log
+test "$(grep -c 'typed Law imported from .*index-proof.cppli' index-use.ev)" = 6
+test "$(grep -c '(exists_intro ' index-use.ev)" = 6
+grep -Fq '(exists_intro (int 0 s) (prim select 0 s' index-use.ev
+grep -Fq '(forall_elim 0 (d' index-use.ev
+sed '6s/(lit 0 s 2) (lit 0 s 1)) (lit 0 s 0)) (and (and/(lit 0 s 1) (lit 0 s 1)) (lit 0 s 0)) (and (and/' index-use.ev > forged-index.ev
+reject_artifact index-use.ev forged-index.ev forged-index.log
+sed '6s/(fin 0 (ref 0))/(fin 0 (ref 1))/' index-use.ev > changed-bound.ev
+reject_artifact index-use.ev changed-bound.ev changed-bound.log
+refuse 'kernel-rejection' <<'CPP'
+law noRoom(@N n,@Fin<n> x,@Fin<n> y) expects(@N(1)<n) proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law past(@N n) expects(h : @N(0)<n) proves(exists(@Fin<n> i){value(i)==n});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law negative(@N n) expects(h : @N(0)<n) proves(exists(@Fin<n> i){toInt(value(i)) == -@Z(1)});
+CPP
+refuse 'expected scalar finite index property' <<'CPP'
+law hidden(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(0)<n) proves(exists(@Fin<n> i){p(i)});
+CPP
+
 # SCHEMA-006, SCHEMA-018, SCHEMA-022, SCHEMA-028, SCHEMA-032.
 cat > definitions.cpp <<'CPP'
 @def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);

@@ -413,6 +413,56 @@ void solved_terms(const k::Proposition& proposition, const k::Type& binder, std:
     }
 }
 
+// EXISTS-003. Offer a small natural avoiding explicitly excluded values.
+// Only inspect conjuncts. This candidate earns no range or distinctness
+// facts until the whole original instance passes the kernel.
+std::optional<k::Term> avoiding_witness(const k::Proposition& body) {
+    using T = k::Term;
+    using Op = k::PrimOp;
+    const auto index = T::variable({0});
+    std::vector<T> excluded;
+    std::size_t budget = 32;
+    const auto collect = [&](const auto& self, const k::Proposition& p) -> void {
+        if (!budget || excluded.size() == 3)
+            return;
+        --budget;
+        if (const auto* both = std::get_if<k::And>(&p.node)) {
+            self(self, *both->left);
+            self(self, *both->right);
+            return;
+        }
+        const auto* neg = std::get_if<k::Implies>(&p.node);
+        if (!neg || !std::holds_alternative<k::Falsity>(neg->conclusion->node))
+            return;
+        const auto* eq = std::get_if<k::Eq>(&neg->premise->node);
+        if (!eq || eq->type != k::Type{k::kMathInteger} || (eq->lhs != index && eq->rhs != index))
+            return;
+        const auto& other = eq->lhs == index ? eq->rhs : eq->lhs;
+        if (other == index ||
+            (!std::holds_alternative<k::Var>(other.node) && !std::holds_alternative<k::Literal>(other.node)))
+            return;
+        auto value = k::instantiate(other, index);
+        if (!std::ranges::contains(excluded, value))
+            excluded.push_back(std::move(value));
+    };
+    collect(collect, body);
+    if (excluded.empty())
+        return {};
+    auto result = T::literal(k::kMathInteger, excluded.size());
+    for (auto i = excluded.size(); i > 0; --i) {
+        const auto choice = T::literal(k::kMathInteger, i - 1);
+        const auto collision = [&](const T& value) {
+            return T::primitive(Op::Equal, k::kMathInteger, {choice, value});
+        };
+        auto taken = collision(excluded.back());
+        for (auto j = excluded.size() - 1; j > 0; --j)
+            taken =
+                T::primitive(Op::Select, k::kBoolean, {collision(excluded[j - 1]), T::literal(k::kBoolean, 1), taken});
+        result = T::primitive(Op::Select, k::kMathInteger, {taken, result, choice});
+    }
+    return result;
+}
+
 } // namespace
 
 std::vector<k::Term> witness_candidates(const k::Context& context, const std::vector<k::Type>& scope,
@@ -572,6 +622,11 @@ std::vector<k::Term> witness_candidates(const k::Context& context, const std::ve
         }
     }
 
+    // Keep cheap existing candidates in their original order and never
+    // displace one from the bounded search pool for a conditional term.
+    if (goal.binder == k::Type{k::kMathInteger})
+        if (auto candidate = avoiding_witness(*goal.body))
+            stated.push_back(std::move(*candidate));
     std::vector<k::Term> candidates;
     for (k::Term& term : stated) {
         if (candidates.size() == kMaxWitnessCandidates)

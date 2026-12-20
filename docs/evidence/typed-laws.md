@@ -13,6 +13,7 @@ not close a row. A dash means no independently verified result recorded.
 | A3 SCHEMA-004,066 | Check both implications at a common conclusion | Search::use, structural | structural_cases, structural_substitution | flip, common, derivedSplit, applyTwice | missing branch, circular implications | typed-law-cases-evidence, typed-law-cases-left-case, typed-law-cases-right-case, typed-law-cases-split, typed-law-cases-premise | cases.ev | Structural fragment |
 | A4 SCHEMA-002,009,067 | Infer a closed sort under a binder and compare the entire signature | Substitution::infer_component, apply, dependent | component_weakening, component_inference, component_escape, instantiate_checked | renamedPair, named, anonymous, captured, outer, forwarded, compound | escaped local, changed carrier, wrong universe or arity | typed-law-depth, typed-law-component-* | inferred.ev | Checked Pi and Sigma components |
 | B5–B6 SCHEMA-009,010,026, FORALL-001, EXISTS-001 | Keep the exact finite bound in signatures and binders, reduce empty quantifiers after checking their bodies | component, type, reduce_empty, quantify | finite_empty_quantifiers, restricted_replay, universal_instances, existential_instances | vacant, noWitness, pairIndex, applyIndex, caller | illTyped, stale, nonempty, direct comparison | typed-law-finite-zero, -kind, -input, -type, -quantified, -pair, -pi | finite.ev | Finite indices and literal zero bounds |
+| B5–B6 SCHEMA-010,026,068, EXISTS-003,004 | Reconstruct the guarded integer existential and check a concrete selector | Observations::finite_goal, avoiding_witness, kernel rule 16 | finite_index_projection, scalar_execution_sound | fresh, other, origin, inside, reused | noRoom, negative, past, hidden, forged-index.ev | typed-law-index-lower, -upper, -shift, -outer, -local, -property, -existential, -quantify, -candidate, -select, -source | index-use.ev | Scalar finite index properties |
 | B1 SCHEMA-004,066 | All coordinates required | Reduction::equality | binary_congruence | binary_congruence | invalid_identity, wrong_tail | typed-law-argument | one.ev | Structural fragment |
 | B2 SCHEMA-004,022 | Typed lexical lambdas, predicate and function arguments | infer, Substitution::rewrite | weaken_lookup, beta_actual, beta_captured | composed, capture, higher, curry | changed captured variable, wrong arity, eta | typed-law-beta, typed-law-capture | closures.ev | Structural fragment |
 | B3 SCHEMA-004,023,024 | Explicit dictionaries and operations | Encode::bind, field_type, infer, instantiate | projection_typed, projected_congruence | forward, projected, supplied | wrong instance, wrong carrier, missing field | typed-law-dictionary, typed-law-field, typed-law-field-type | fields.ev | Structural fragment |
@@ -60,6 +61,16 @@ local casts sample, 22 replayed initially. The finite quantifier change
 also proved `Fin.forall_fin_zero`. The two remaining refusals involved
 balanced remainder identities. A source proof head only selects inputs.
 No Lean proof term, axiom or correspondence verdict enters the checker.
+
+The additional 15 statements selected by source ID from `Iff.intro`,
+local definitions and `of_eq_true` yielded seven independent proofs
+initially. Reusing local premises proved `iff_not_self` and
+`not_iff_self`. The finite selector proved
+`Fin.exists_ne_and_ne_of_two_lt` using an explicit integer witness.
+Four propositional refusals require principles unavailable for
+arbitrary propositions and one remainder identity remains unresolved.
+These are local diagnostic samples. Each proof is for the unmodified
+target statement.
 
 ## Measurements
 
