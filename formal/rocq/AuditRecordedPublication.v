@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRecordedPublication.
+Print Assumptions NativeKernelRecordedPublication.capture_preserved.
+Print Assumptions NativeKernelRecordedPublication.recorded_publications.
