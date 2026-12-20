@@ -1,0 +1,18 @@
+From CppL Require NativeKernelMapImageCases.
+Print Assumptions NativeKernelMapImageCases.zero_address_free.
+Print Assumptions NativeKernelMapImageCases.short_node.
+Print Assumptions NativeKernelMapImageCases.corrupt_key.
+Print Assumptions NativeKernelMapImageCases.truncated_value.
+Print Assumptions NativeKernelMapImageCases.extra_block.
+Print Assumptions NativeKernelMapImageCases.blocked_start.
+Print Assumptions NativeKernelMapImageCases.unaligned_gap.
+Print Assumptions NativeKernelMapImageCases.past_live_blocks.
+Print Assumptions NativeKernelMapImageCases.middle_address_reused.
+Print Assumptions NativeKernelMapImageCases.stored_blocks_order.
+Print Assumptions NativeKernelMapImageCases.committed_bytes.
+Print Assumptions NativeKernelMapImageCases.committed_collision.
+Print Assumptions NativeKernelMapImageCases.stale_image.
+Print Assumptions NativeKernelMapImageCases.erase_retains_constant.
+Print Assumptions NativeKernelMapImageCases.erase_retains_other_node.
+Print Assumptions NativeKernelMapImageCases.erased_image_matches.
+Print Assumptions NativeKernelMapImageCases.insert_erase_identity.
