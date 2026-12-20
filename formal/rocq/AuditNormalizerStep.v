@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNormalizerStep.
+Print Assumptions NativeKernelNormalizerStep.normalize_variable.
+Print Assumptions NativeKernelNormalizerStep.normalize_literal.
+Print Assumptions NativeKernelNormalizerStep.normalize_bits.
+Print Assumptions NativeKernelNormalizerStep.normalize_integer.
+Print Assumptions NativeKernelNormalizerStep.normalize_float.
