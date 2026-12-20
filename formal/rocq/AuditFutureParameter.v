@@ -1,0 +1,10 @@
+From CppL Require NativeKernelFutureParameter.
+Print Assumptions NativeKernelFutureParameter.forward_invalid.
+Print Assumptions NativeKernelFutureParameter.forward_new_cell.
+Print Assumptions NativeKernelFutureParameter.future_guard_needed.
+Print Assumptions NativeKernelFutureParameter.forward_rejected.
+Print Assumptions NativeKernelFutureParameter.expired_again.
+Print Assumptions NativeKernelFutureParameter.existing_alias.
+Print Assumptions NativeKernelFutureParameter.existing_read.
+Print Assumptions NativeKernelFutureParameter.stale_clock.
+Print Assumptions NativeKernelFutureParameter.nonscalar_move.
