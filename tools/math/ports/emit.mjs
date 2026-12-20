@@ -8,6 +8,7 @@ const carriers=new Map([
   ['i:Corelib.Init.Datatypes.bool:0',B]
 ]);
 const binary=new Map([
+  ['c:Iff','<->'],['c:Corelib.Init.Logic.iff','<->'],
   ['c:And','&&'],['c:Or','||'],['i:Corelib.Init.Logic.and:0','&&'],['i:Corelib.Init.Logic.or:0','||']
 ]);
 const symbols=new Map([
@@ -15,6 +16,11 @@ const symbols=new Map([
   ['i:Corelib.Init.Logic.True:0',['true',P]],['i:Corelib.Init.Logic.False:0',['false',P]],
   ['k:Corelib.Init.Datatypes.bool:0:1',['true',B]],['k:Corelib.Init.Datatypes.bool:0:2',['false',B]],
   ['k:Corelib.Init.Datatypes.nat:0:1',['@N(0)',N]],['k:Corelib.Numbers.BinNums.Z:0:1',['@Z(0)',Z]]
+]);
+const boolean=new Map([
+  ['c:Bool.and','&&'],['c:Bool.or','||'],['c:Bool.xor','!='],
+  ['c:Corelib.Init.Datatypes.andb','&&'],['c:Corelib.Init.Datatypes.orb','||'],
+  ['c:Corelib.Init.Datatypes.xorb','!=']
 ]);
 const native=new Map();
 for(const [prefix,type] of [['Stdlib.Arith.PeanoNat.Nat',N],['Stdlib.ZArith.BinInt.Z',Z],
@@ -36,7 +42,20 @@ export function emit(law,source,name,origin){
   const {nodes,binders,result}=law;
   const missing=new Set(),env=[],params=[],guards=[];
   const raw=i=>nodes[i]?.[1];
-  const type=i=>carriers.get(raw(i));
+  const type=i=>{
+    const term=nodes[i];
+    if(term?.[1]==='a:1' && ['c:List@[0]','i:Corelib.Init.Datatypes.list:0'].includes(raw(term[3]))){
+      const el=carriers.get(raw(term[4]));
+      if(el)return '@Seq<'+el+'>';
+    }
+    return carriers.get(raw(i));
+  };
+  function nonzero(text,ty){
+    const zero=ty+'(0)';
+    return (text.startsWith(ty+'(')&&/^[1-9][0-9]*\)$/.test(text.slice(3)))||
+      guards.includes('('+text+' != '+zero+')')||guards.includes('('+zero+' != '+text+')')||
+      guards.includes('('+zero+' < '+text+')')||guards.includes('('+text+' < '+zero+')');
+  }
 
   const placeholder=(i,why)=>{
     missing.add(why);
@@ -51,8 +70,8 @@ export function emit(law,source,name,origin){
       if(kind!=='apply'||depth>100)return placeholder(i,why);
       missing.add(why);
       const slot=j=>symbolic(j,depth+1);
-      if(f==='c:Iff' && args.length===2)
-        return '('+sub(args[0],P)+' {{iff:'+h+'}} '+sub(args[1],P)+')';
+
+
       if((tag==='eq'||tag==='ne') && args.length===3)
         return '('+slot(args[1])+' {{'+tag+':'+i+'}} '+slot(args[2])+')';
       return slot(h)+'('+args.map(slot).join(', ')+')';
@@ -79,6 +98,14 @@ export function emit(law,source,name,origin){
     if(kind!=='apply')return stuck(kind==='opaque'?'extraction':kind);
     const f=raw(h),[a,b,c,d,e,g]=args;
     if(wanted===P){
+      if((f==='c:Exists@[1]'||f==='i:Corelib.Init.Logic.ex:0')&&args.length===2&&
+          type(a)&&nodes[b][0]==='lambda'&&nodes[b][3]===a){
+        const id='x'+env.length;
+        env.push({type:type(a),id});
+        const body=sub(nodes[b][4],P);
+        env.pop();
+        return '(exists ('+type(a)+' '+id+') { '+body+' })';
+      }
       if(binary.has(f)&&args.length===2)return '('+sub(a,P)+' '+binary.get(f)+' '+sub(b,P)+')';
       if((f==='c:Not'||f==='c:Corelib.Init.Logic.not')&&args.length===1)return '(!'+sub(a,P)+')';
       if(['c:Eq@[1]','c:Ne@[1]','i:Corelib.Init.Logic.eq:0'].includes(f)&&args.length===3&&type(a)){
@@ -92,9 +119,30 @@ export function emit(law,source,name,origin){
         }
       }
     }
+    if(wanted===B){
+      if(boolean.has(f)&&args.length===2)return '('+sub(a,B)+' '+boolean.get(f)+' '+sub(b,B)+')';
+      if(['c:Bool.not','c:Corelib.Init.Datatypes.negb'].includes(f)&&args.length===1)return '(!'+sub(a,B)+')';
+    }
     if(args.length===2 && native.has(f)){
       const [op,ty,out]=native.get(f);
       if(out===wanted)return '('+sub(a,ty)+' '+op+' '+sub(b,ty)+')';
+    }
+    if(wanted===N){
+      if(['c:Nat.succ','k:Corelib.Init.Datatypes.nat:0:2'].includes(f)&&args.length===1)
+        return '('+sub(a,N)+' + @N(1))';
+      if(['c:List.length@[0]','c:Corelib.Init.Datatypes.length'].includes(f)
+          &&args.length===2&&carriers.has(raw(a)))return 'size('+sub(b,'@Seq<'+type(a)+'>')+')';
+    }
+    if(wanted===Z){
+      if(f==='c:Neg.neg@[0]'&&args.length===3&&type(a)===Z&&raw(b)==='c:Int.instNegInt')
+        return '(-'+sub(c,Z)+')';
+      if(f==='c:Stdlib.ZArith.BinInt.Z.opp'&&args.length===1)return '(-'+sub(a,Z)+')';
+      if(f==='c:Stdlib.ZArith.BinInt.Z.of_nat'&&args.length===1)return '@Z('+sub(a,N)+')';
+      if((f==='c:Int.tdiv'||f==='c:Int.tmod')&&args.length===2){
+        const rhs=sub(b,Z);
+        if(!nonzero(rhs,Z))return stuck('definedness-'+tag);
+        return '('+sub(a,Z)+(f==='c:Int.tdiv'?' / ':' % ')+rhs+')';
+      }
     }
     if(wanted===N||wanted===Z){
       if(f==='c:OfNat.ofNat@[0]' && args.length===3 && type(a)===wanted && nodes[b][0]==='number'
@@ -102,12 +150,19 @@ export function emit(law,source,name,origin){
         && nodes[c][4]===b)return wanted+'('+raw(b).slice(2)+')';
       if(args.length===6 && type(a)===wanted && a===b && b===c && raw(d)==='a:2'){
         const [,,,inst,carrier,dict]=nodes[d];
-        for(const [op,sign] of [['Add','+'],['Mul','*'],['Sub','-']]){
+        for(const [op,sign] of [['Add','+'],['Mul','*'],['Sub','-'],['Div','/'],['Mod','%']]){
           if(f!=='c:H'+op+'.h'+op+'@[0%2C%200%2C%200]')continue;
-          if(op==='Sub'&&wanted===N)return stuck('natural-subtraction');
+          const division=op==='Div'||op==='Mod';
+          const natDict=division?'c:Nat.inst'+op:'c:inst'+op+'Nat';
           if(raw(inst)!=='c:instH'+op+'@[0]'||carrier!==a||
-             raw(dict)!==(wanted===N?'c:inst'+op+'Nat':'c:Int.inst'+op))return stuck('instance');
-          return '('+sub(e,wanted)+' '+sign+' '+sub(g,wanted)+')';
+             raw(dict)!==(wanted===N?natDict:'c:Int.inst'+op))return stuck('instance');
+          const lhs=sub(e,wanted),rhs=sub(g,wanted);
+          if(op==='Sub'&&wanted===N&&!guards.includes('('+rhs+' <= '+lhs+')')&&
+              !guards.includes('('+rhs+' < '+lhs+')')&&rhs!=='@N(0)')return stuck('natural-subtraction');
+          // Int.ediv and emod use Euclidean division. Never substitute
+          // C++L truncation even if the divisor is known to be nonzero.
+          if(division&&(wanted!==N||!nonzero(rhs,N)))return stuck('definedness-'+tag);
+          return '('+lhs+' '+sign+' '+rhs+')';
         }
       }
       if(f==='c:Nat.cast@[0]' && wanted===Z && args.length===3 && type(a)===Z

@@ -62,6 +62,24 @@ theorem. `targets.tsv` prefers direct C++L over a family adapter.
 `ready.tsv` applies the normal binder-aware duplicate and name checks.
 None of these files establishes a theorem.
 
+## Language coverage
+
+`node tools/math/ports/profile.mjs "$run" "$run/proof-references.tsv"`
+counts source features and lists declarations that refer to an outer
+proof binder. The pinned sample contains 322,460 hypotheses. Of 290,827
+propositions, 231,050 have a type parameter, 76,948 have a function
+parameter and 55,256 contain a reference to a hypothesis. Counts overlap.
+The reference scan leaves 517 opaque scopes unclassified. A source
+feature alone does not establish that its C++L encoding needs new syntax.
+
+The direct emitter uses [existing quantifiers and equivalence](../../../docs/GRAMMAR.md#28-quantifiers).
+It checks binders and typeclass instances before selecting an operator.
+For partial arithmetic it requires an appropriate existing premise or
+literal. Euclidean signed division stays unresolved in this path.
+`DEP-002` through `DEP-005` allow stable indices. A general dependent
+product over a proof term has no equivalent Law parameter in the current
+grammar. Such dependencies stay in the open form.
+
 ## Failure queue
 
 The [tracked queue](../backlog/ports) records one row per original key.
