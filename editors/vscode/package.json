@@ -119,11 +119,11 @@
     }
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "12.0.0"
   },
   "devDependencies": {
-    "@vscode/vsce": "^3.2.1",
-    "ovsx": "^0.10.1"
+    "@vscode/vsce": "4.1.1",
+    "ovsx": "1.5.0"
   },
   "scripts": {
     "sync-grammar": "node ./scripts/sync-grammar.js",
