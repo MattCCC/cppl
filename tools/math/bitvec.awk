@@ -54,6 +54,9 @@ function prop(d,    s,f,a,b,sign){
     if(bad || d>18) return fail("depth")
     s=t[pos++];f=t[pos++]
     if(s=="a:1" && f=="c:Not")return "(!" prop(d+1) ")"
+    if(s=="a:3" && f=="c:Eq@[1]" && t[pos]=="u:0"){
+        pos++; s="a:2"; f="c:Iff"
+    }
     if(s=="a:2" && (f=="c:Or" || f=="c:And" || f=="c:Iff")){
         a=prop(d+1);b=prop(d+1)
         if(length(a)+length(b)>760) return fail("size")

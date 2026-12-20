@@ -107,6 +107,9 @@ function prop(d,top,    k,f,a,b,x,op){
         return "(forall (@Z y) { " bin(a,(f=="c:IsMin@[0]"?"<=":">="),"y") " })"
     }
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
+    if(k=="a:3" && f=="c:Eq@[1]" && t[pos]=="u:0"){
+        pos++; k="a:2"; f="c:Iff"
+    }
     if(k=="a:2" && f~/^c:(Or|And|Iff)$/){
         a=prop(d+1,0);b=prop(d+1,0)
         if(f=="c:Iff")return both(a,b)

@@ -175,6 +175,10 @@ law math_Z_natAbs_neg(@Z a)
 law math_Z_natAbs_pos(@Z a)
     proves ((((0 < @N((a < 0) ? (0 - a) : a)) -> (!(a == 0))) && ((!(a == 0)) -> (0 < @N((a < 0) ? (0 - a) : a)))));
 
+law math_Z_natAbs_sign_of_ne_zero(@Z z)
+    expects ((!(z == 0)))
+    proves ((@N((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) < 0) ? (0 - ((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1)))) : ((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1)))) == 1));
+
 law math_Z_natAbs_sub_le(@Z a, @Z b)
     proves ((@N(((a - b) < 0) ? (0 - (a - b)) : (a - b)) <= (@N((a < 0) ? (0 - a) : a) + @N((b < 0) ? (0 - b) : b))));
 

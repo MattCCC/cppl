@@ -98,8 +98,14 @@ BEGIN {
         binary[prefix "ltb"]="lt"
     }
 }
-function reject(reason) { if (!error) error=reason; return "" }
-function take(x) { if (tokens[cursor++]!=x) reject("instance") }
+function reject(reason,expected) {
+    if (!error) {
+        error=reason
+        if (trace!="") print id,reason,cursor-1,(cursor>1 && cursor<=total+1?tokens[cursor-1]:"-"),(expected!=""?expected:"-") > trace
+    }
+    return ""
+}
+function take(x) { if (tokens[cursor++]!=x) reject("instance",x) }
 function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     domain=tokens[cursor]
     z=domain=="c:Int"
@@ -276,7 +282,10 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (arity==1 && f in unary) return "(" unary[f] " " expr(depth+1) ")"
     if (arity==3 && (f=="i:Corelib.Init.Logic.eq:0" || f=="c:Eq@[1]" || f=="c:Ne@[1]")) {
         ty=tokens[cursor++]
-        if (ty==nat || ty=="c:Nat" || ty==posType || ty==binType) op="@eq nat"
+        # Lean Prop has proof irrelevance and propositional extensionality.
+        # Equality here is logical equivalence, never equality of proof terms.
+        if (lean && ty=="u:0") op="iff"
+        else if (ty==nat || ty=="c:Nat" || ty==posType || ty==binType) op="@eq nat"
         else if (ty==ztype || ty=="c:Int") op="@eq Z"
         else if (ty==booltype || ty=="c:Bool") op="@eq bool"
         else return reject("equality-type")
