@@ -36,9 +36,24 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     if (type == "obligations::ProofUse") members = members auxiliary("law", "bool")
     if (type == "vir::InductionStep") members = members auxiliary("predecessor", "std::string")
     if (type == "obligations::Obligation") members = members auxiliary("written_in", "std::optional<vir::ProofId>")
-    if (type == "clangbridge::TranslationUnit") members = members auxiliary("deduced_results", "std::vector<clangbridge::DeducedResult>")
+    # The unguarded definition check consumes the expansion dependencies
+    # before publication. Version 5 records the bound terms and definitions.
+    if (type == "clangbridge::TranslationUnit") {
+        members = members auxiliary("deduced_results", "std::vector<clangbridge::DeducedResult>")
+        members = members auxiliary("required_index_definitions", "std::map<std::string, source::SourceLocation>")
+    }
+    # The native interface binds physical validation sites. The scalar
+    # certificate requires an empty runtime dependency list (CompilationAbiTrust).
+    if (type == "clangbridge::Call")
+        sub(/m_validation,/, "m_validation" auxiliary("validation_span", "source::ByteSpan") ",", members)
+    if (type == "obligations::ValidationSite")
+        members = members auxiliary("offset", "std::size_t")
+    if (type == "obligations::RuntimeCheck" || type == "artifact::RuntimeCheck") {
+        members = members auxiliary("owner", "std::string")
+        members = members auxiliary("offset", "std::size_t")
+    }
     # Interface signature digests, diagnostic searches and the trust report's
-    # navigation links are outside the v4 observation. Check their position
+    # navigation links are outside the scalar observation. Check their position
     # and type just like the unprojected elaboration data above.
     if (type == "clangbridge::Function")
         sub(/m_resource_refusal/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)

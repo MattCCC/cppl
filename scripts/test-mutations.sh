@@ -2384,6 +2384,7 @@ replay-split-word	formal/rocq/ReplayLimits.v	Definition split_word (z : Z) := (-
 replay-certificate-depth	formal/rocq/ReplayLimits.v	Nat.leb (certificate_depth k) 512	Nat.leb (certificate_depth k) 513	^formal_coq_resource_limits$
 replay-build-judgment-sequence	tools/formal/replay-build.sh	cmp -s "$work/expected" "$work/result" || fail	true || fail	^formal_coq_closure_protocol$
 replay-capture-trust-identity	tools/formal/check-capture.sh	! cmp -s "$base.expected" "$work/actual"	! true	^formal_coq_closure_protocol$
+replay-written-refusal	compiler/obligations/src/generate_written_proofs.cpp	observe_written_check(program.context, written, checked.has_value());	if (checked) observe_written_check(program.context, written, checked.has_value());	^formal_coq_capture_smoke$
 replay-definition-structural	formal/rocq/EvidenceReplay.v	forallb native_type_supported ps &&	true &&	^formal_coq_resource_policy$
 replay-polynomial-terms	formal/rocq/NativePolynomialExecution.v	Definition native_default_polynomial_terms : nat := 256%nat.	Definition native_default_polynomial_terms : nat := 257%nat.	^formal_coq_resource_correspondence$
 replay-term-depth	formal/rocq/ReplayLimits.v	Definition replay_term_budget := replay_term_shape 513.	Definition replay_term_budget := replay_term_shape 514.	^formal_coq_resource_limits$

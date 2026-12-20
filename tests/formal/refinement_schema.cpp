@@ -7,6 +7,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp" // IWYU pragma: keep
 #include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp" // IWYU pragma: keep
 #include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp" // IWYU pragma: keep
