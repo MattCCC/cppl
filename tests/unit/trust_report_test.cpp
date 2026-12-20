@@ -15,6 +15,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
@@ -384,9 +385,7 @@ CPPL_TEST(the_document_is_deterministic_and_ordered) {
     CPPL_CHECK(once != d::render_trust_report(summary, build()));
 }
 
-// TRUST.md Annex C.3 -- each assumption is enumerable with what it states and
-// whether anything of its unit rests on it; a memory proposition, which
-// nothing can use, says what it admits.
+// TRUST.md Annex C.3. A memory declaration without a request is unused.
 CPPL_TEST(trusted_laws_say_what_they_state_and_whether_they_are_used) {
     d::TrustSummary summary;
     summary.trusted.push_back(d::ReportedAssumption{premise("used_law", 1), true});
@@ -410,6 +409,42 @@ CPPL_TEST(trusted_laws_say_what_they_state_and_whether_they_are_used) {
     CPPL_CHECK(!member(laws[2], "used").as_boolean());
     CPPL_CHECK(count(report, "laws_trusted") == 3.0);
     CPPL_CHECK(count(report, "unused_trusted_laws") == 2.0);
+}
+
+// SPEC: TRUSTED-002, TRUSTED-010. The application keeps its own location
+// and the declaration's identity, including in the caller's closure.
+CPPL_TEST(memory_requests_identify_the_law_and_the_original_use_site) {
+    d::TrustSummary summary;
+    const auto identity = identity_of("window");
+    summary.memory_trusted.push_back({"window", identity, at(1), "readable(p, n)", true});
+    const o::MemoryDependency request{"window", identity.digest, at(5), "readable(data) by window(data, count)"};
+    auto reader = claim("reader", 4);
+    reader.memory_uses.push_back(request);
+    auto caller = claim("caller", 9);
+    caller.memory_uses.push_back(request);
+    caller.memory_uses.back().direct = false;
+    summary.claims = {reader, caller};
+
+    const auto report = document(summary);
+    CPPL_CHECK(member(report, "version").as_number() == 3);
+    const auto& law = array(report, "trusted_laws").at(0);
+    CPPL_CHECK(member(law, "status").as_string() == "TRUSTED");
+    CPPL_CHECK(member(law, "used").as_boolean());
+    CPPL_CHECK(member(member(law, "location"), "line").as_number() == 1);
+    CPPL_CHECK(count(report, "unused_trusted_laws") == 0);
+    for (const auto& expected : summary.claims) {
+        const auto& found = claim_named(report, expected.subject);
+        CPPL_CHECK(!member(found, "assumption_free").as_boolean());
+        CPPL_CHECK(!member(found, "trusted_closure_empty").as_boolean());
+        const auto& uses = array(found, "trusted_laws");
+        CPPL_CHECK(uses.size() == 1);
+        const auto& use = uses.front();
+        CPPL_CHECK(member(use, "name").as_string() == request.name);
+        CPPL_CHECK(member(use, "identity").as_string() == identity.digest.to_hex());
+        CPPL_CHECK(member(member(use, "location"), "line").as_number() == 5);
+        CPPL_CHECK(member(use, "request").as_string() == request.request);
+        CPPL_CHECK(member(use, "direct").as_boolean() == (expected.subject == "reader"));
+    }
 }
 
 // Where the guarantees stop: unsafe code and runtime checks are listed with

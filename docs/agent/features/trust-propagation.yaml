@@ -95,6 +95,7 @@ implementation:
     - compiler/obligations/include/cppl/obligations/status.hpp
     - compiler/obligations/include/cppl/obligations/trust.hpp
     - compiler/obligations/src/generate.cpp
+    - compiler/obligations/src/generate_written_proofs.cpp
     - compiler/obligations/src/contracts_conditions.cpp
     - compiler/obligations/src/coverage_memory.hpp
     - compiler/obligations/src/interface.cpp
@@ -148,6 +149,7 @@ tests:
     - tests/fixtures/negative/trusted_memory_and_proof.cpp
     - tests/fixtures/negative/trusted_memory_and_logical_law.cpp
     - tests/fixtures/negative/trusted_memory_overloaded.cpp
+    - tests/fixtures/negative/trusted_memory_trailing_comma.cpp
     - tests/fixtures/negative/memory_law_untrusted.cpp
     - tests/fixtures/negative/memory_proposition_proof.cpp
     - tests/fixtures/negative/twins/provenance_matrix.cpp
@@ -159,6 +161,8 @@ tests:
     - tests/unit/trust_closure_test.cpp
     - tests/unit/vir_archive_test.cpp
     - tests/unit/trust_report_test.cpp
+    - tests/unit/memory_safety_test.cpp
+    - tests/unit/interface_safety_test.cpp
     - tests/unit/verdict_test.cpp
     - tests/unit/evidence_authority_test.cpp
   end_to_end:
@@ -174,6 +178,7 @@ required_test_categories:
   - transitive trust through a chain of proofs
   - several trusted laws in one claim
   - a trusted law nothing uses
+  - a written proof targeting a trusted law is refused before it can supply evidence
   - a chain joining an assumption-free proof and a trust-dependent one
   - a false trusted law proves anything, only relative to it
   - the premise of a trusted law is still owed

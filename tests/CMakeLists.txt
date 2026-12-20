@@ -1464,16 +1464,29 @@ cppl_grammar_tests("${CMAKE_SOURCE_DIR}/docs/agent/GRAMMAR_COVERAGE.tsv")
 # The C++ safety table in STATUS.md. Keep the existing labels, limits,
 # scratch directories and resource budgets of each suite.
 foreach(suite IN ITEMS
-        signed_arithmetic quotient_bounds bit_bounds uninitialized_locals
-        memory_capabilities nullable_capabilities pointer_updates verified_storage
-        object_references selected_references reference_results destructors
+        signed_arithmetic compound_integer_types quotient_bounds unsigned_quotients
+        bit_bounds bit_operations bit_operations_adversarial
+        uninitialized_locals out_parameters verified_calls verified_storage
+        memory_capabilities nullable_capabilities pointer_updates containers
+        member_storage object_references selected_elements selected_references reference_results
+        refined_references destructors
         destructor_casts_adversarial downcasts enum_casts standard_library
         sequence_attacks sequence_generations sequence_boundaries
         static_storage concurrency)
     set_property(TEST e2e_${suite} negative_${suite} APPEND PROPERTY LABELS cpp_safety)
 endforeach()
 set_property(TEST e2e_safety_subset negative_subset_boundaries negative_refused_twins
-                  e2e_object_lifetimes negative_casts APPEND PROPERTY LABELS cpp_safety)
+                  e2e_object_lifetimes e2e_shift_modes negative_casts APPEND PROPERTY LABELS cpp_safety)
+
+# Entry requests supply access to verified bodies. Exercise them alongside
+# ordinary grants, and expose the full reporting and persistence checks separately.
+set_property(TEST e2e_trusted_assumptions e2e_trust_closure negative_trusted_dependencies
+             APPEND PROPERTY LABELS cpp_safety trusted_memory)
+set_property(TEST unit_contracts_test unit_vir_archive_test unit_trust_closure_test
+                  unit_trust_report_test unit_cross_unit_contracts_test
+                  unit_memory_safety_test unit_interface_safety_test
+                  e2e_memory_safety_profile e2e_trust_report_json negative_nullable_capabilities
+             APPEND PROPERTY LABELS trusted_memory)
 
 add_test(NAME architecture_dependency_boundaries
          COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/dependency_boundaries.sh"
