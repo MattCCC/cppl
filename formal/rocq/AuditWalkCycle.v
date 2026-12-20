@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkCycle.
+Print Assumptions NativeKernelWalkCycle.cycle_insert.
+Print Assumptions NativeKernelWalkCycle.missing_insert.
+Print Assumptions NativeKernelWalkCycle.supplied_insert.
+Print Assumptions NativeKernelWalkCycle.cycle_overflow.
+Print Assumptions NativeKernelWalkCycle.cycle_nonzero.
+Print Assumptions NativeKernelWalkCycle.missing_remove.
+Print Assumptions NativeKernelWalkCycle.supplied_remove.

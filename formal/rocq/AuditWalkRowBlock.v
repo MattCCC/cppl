@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkRowBlock.
+Print Assumptions NativeKernelWalkRowBlock.run_coefficient.
+Print Assumptions NativeKernelWalkRowBlock.coefficient_exact.
+Print Assumptions NativeKernelWalkRowBlock.coefficient_merge.
+Print Assumptions NativeKernelWalkRowBlock.coefficient_bounded.
+Print Assumptions NativeKernelWalkRowBlock.coefficient_wrapped.

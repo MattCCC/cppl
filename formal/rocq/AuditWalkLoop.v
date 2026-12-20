@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkLoop.
+Print Assumptions NativeKernelWalkLoop.loop_constant.
+Print Assumptions NativeKernelWalkLoop.loop_empty_clock.
+Print Assumptions NativeKernelWalkLoop.loop_wait.
+Print Assumptions NativeKernelWalkLoop.loop_error.
+Print Assumptions NativeKernelWalkLoop.loop_next.
+Print Assumptions NativeKernelWalkLoop.loop_cons.

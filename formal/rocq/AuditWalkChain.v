@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkChain.
+Print Assumptions NativeKernelWalkChain.successive_more.
+Print Assumptions NativeKernelWalkChain.successive_append.
+Print Assumptions NativeKernelWalkChain.successive_pair.
+Print Assumptions NativeKernelWalkChain.successive_final.
+Print Assumptions NativeKernelWalkChain.follow_subtree.

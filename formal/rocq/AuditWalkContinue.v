@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkContinue.
+Print Assumptions NativeKernelWalkContinue.row_next_position.
+Print Assumptions NativeKernelWalkContinue.row_next_call.
+Print Assumptions NativeKernelWalkContinue.row_last_constant.
+Print Assumptions NativeKernelWalkContinue.row_continues_exact.

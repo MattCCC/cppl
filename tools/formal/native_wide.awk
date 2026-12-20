@@ -24,12 +24,12 @@ BEGIN {
     start[1] = 117
     size[1] = 30
     expected[1] = 7
-    branch[1] = 847
+    branch[1] = 867
     name[2] = "constant_code"
     start[2] = 212
     size[2] = 34
     expected[2] = 7
-    branch[2] = 854
+    branch[2] = 874
     name[3] = "copy_code"
     start[3] = 44
     size[3] = 45
@@ -54,7 +54,17 @@ BEGIN {
     start[8] = 352
     size[8] = 40
     expected[8] = 12
-    sites = 8
+    name[9] = "left_descent_code"
+    start[9] = 89
+    size[9] = 28
+    expected[9] = 9
+    name[10] = "advance_code"
+    start[10] = 147
+    size[10] = 65
+    expected[10] = 23
+    sites = 10
+    insert_target = "_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE6insertIRKjJEEESt4pairIPNS5_4NodeEbERSt10unique_ptrISA_St14default_deleteISA_EESB_OT_DpOT0_-0x4"
+    remove_target = "_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE6removeERSt10unique_ptrINS5_4NodeESt14default_deleteIS7_EERKj-0x4"
 }
 /file format elf64-x86-64$/ { elf++ }
 $2 == "<" symbol ">:" {
@@ -82,8 +92,16 @@ $1 ~ /^[0-9a-f]+:$/ && (found || clones) {
         if (++calls != 1 || $3 != clone "-0x4") refuse("wrong clone relocation")
         next
     }
+    if (!in_clone && off == 113 && $2 == "R_X86_64_PLT32") {
+        if (++inserts != 1 || $3 != insert_target) refuse("wrong insert relocation")
+        next
+    }
+    if (!in_clone && off == 159 && $2 == "R_X86_64_PLT32") {
+        if (++removals != 1 || $3 != remove_target) refuse("wrong remove relocation")
+        next
+    }
     for (site = 1; site <= sites; ++site) {
-        if ((site >= 7) != in_clone) continue
+        if ((site == 7 || site == 8) != in_clone) continue
         if (off < start[site] || off >= start[site] + size[site]) continue
         if (off != start[site] + count[site]) refuse("gap, duplicate or relocation")
         if (!rows[site]) entry[site] = off
@@ -103,14 +121,22 @@ END {
     if (error) exit 1
     if (elf != 1 || found != 1 || copies != 2) refuse("expected two inlined subtractions in one ELF64 object")
     if (clones != 1 || calls != 1) refuse("missing clone or relocation")
+    if (inserts != 1 || removals != 1) refuse("missing table operation relocation")
+    if (tree != "" && tree != 1) refuse("unknown output selection")
     print "(* Clang 22, kernel/src/linear.cpp. Checked by tools/formal/verify_native_wide.sh. *)"
     print "From Stdlib Require Import List ZArith."
     print "Import ListNotations."
     print "Local Open Scope Z_scope."
     for (site = 1; site <= sites; ++site) {
         if (count[site] != size[site] || rows[site] != expected[site]) refuse("incomplete block")
+        if ((site > 8) != (tree == 1)) continue
         print "\nDefinition " name[site] " : list Z :="
         print "  [ " data[site] " ]."
+    }
+    if (tree == 1) {
+        print "\nDefinition traversal_ranges : list (Z * list Z) :="
+        print "  [ (" entry[9] ", left_descent_code); (" entry[10] ", advance_code) ]."
+        exit 0
     }
     print "\nDefinition code_ranges : list (Z * list Z) :="
     for (site = 1; site <= 6; ++site)

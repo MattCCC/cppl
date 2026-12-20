@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkExtension.
+Print Assumptions NativeKernelWalkExtension.replies_transitive.
+Print Assumptions NativeKernelWalkExtension.same_update.
+Print Assumptions NativeKernelWalkExtension.same_cycle.

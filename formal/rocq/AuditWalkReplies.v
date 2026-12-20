@@ -1,0 +1,9 @@
+From CppL Require NativeKernelWalkReplies.
+Print Assumptions NativeKernelWalkReplies.stable_base_trans.
+Print Assumptions NativeKernelWalkReplies.stable_return_trans.
+Print Assumptions NativeKernelWalkReplies.kept_base.
+Print Assumptions NativeKernelWalkReplies.insert_keeps.
+Print Assumptions NativeKernelWalkReplies.remove_keeps.
+Print Assumptions NativeKernelWalkReplies.service_insert.
+Print Assumptions NativeKernelWalkReplies.service_remove.
+Print Assumptions NativeKernelWalkReplies.node_frame_trans.

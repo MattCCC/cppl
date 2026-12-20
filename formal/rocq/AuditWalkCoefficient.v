@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkCoefficient.
+Print Assumptions NativeKernelWalkCoefficient.coefficient_registers.
+Print Assumptions NativeKernelWalkCoefficient.coefficient_branch.
+Print Assumptions NativeKernelWalkCoefficient.ready_after_coefficient.
+Print Assumptions NativeKernelWalkCoefficient.wide_zero.
+Print Assumptions NativeKernelWalkCoefficient.entry_zero.
+Print Assumptions NativeKernelWalkCoefficient.live_after_coefficient.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelWalkKeep.
+Print Assumptions NativeKernelWalkKeep.cursor_transitive.
+Print Assumptions NativeKernelWalkKeep.cursor_registers.
+Print Assumptions NativeKernelWalkKeep.cursor_first.
+Print Assumptions NativeKernelWalkKeep.cursor_sibling.
+Print Assumptions NativeKernelWalkKeep.cursor_descent.
+Print Assumptions NativeKernelWalkKeep.cursor_parent.
+Print Assumptions NativeKernelWalkKeep.cursor_climb.
+Print Assumptions NativeKernelWalkKeep.seed_stack.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkSubExtension.
+Print Assumptions NativeKernelWalkSubExtension.finish_dependency.
+Print Assumptions NativeKernelWalkSubExtension.resume_extension.
+Print Assumptions NativeKernelWalkSubExtension.subtraction_extension.
+Print Assumptions NativeKernelWalkSubExtension.subtraction_visits.
+Print Assumptions NativeKernelWalkSubExtension.subtraction_change_needs_answer.

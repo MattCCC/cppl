@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkRowFrame.
+Print Assumptions NativeKernelWalkRowFrame.apart_node.
+Print Assumptions NativeKernelWalkRowFrame.row_preserves_node.
+Print Assumptions NativeKernelWalkRowFrame.row_preserves_tree.
+Print Assumptions NativeKernelWalkRowFrame.row_preserves_links.
+Print Assumptions NativeKernelWalkRowFrame.row_preserves_values.
+Print Assumptions NativeKernelWalkRowFrame.row_preserves_source.

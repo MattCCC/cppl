@@ -1,0 +1,9 @@
+From CppL Require NativeKernelWalkParent.
+Print Assumptions NativeKernelWalkParent.parent_test.
+Print Assumptions NativeKernelWalkParent.climb_test.
+Print Assumptions NativeKernelWalkParent.parent_registers.
+Print Assumptions NativeKernelWalkParent.climb_registers.
+Print Assumptions NativeKernelWalkParent.no_parent.
+Print Assumptions NativeKernelWalkParent.parent_exists.
+Print Assumptions NativeKernelWalkParent.climb_from_right.
+Print Assumptions NativeKernelWalkParent.climb_from_left.

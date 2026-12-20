@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkLoopStart.
+Print Assumptions NativeKernelWalkLoopStart.cursor_entry.
+Print Assumptions NativeKernelWalkLoopStart.table_loop_total.
+Print Assumptions NativeKernelWalkLoopStart.table_loop_clock.
+Print Assumptions NativeKernelWalkLoopStart.table_loop_post.

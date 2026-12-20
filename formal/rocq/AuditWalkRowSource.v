@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkRowSource.
+Print Assumptions NativeKernelWalkRowSource.row_store_trace.
+Print Assumptions NativeKernelWalkRowSource.replay_coefficient_source.
+Print Assumptions NativeKernelWalkRowSource.row_result_value.
+Print Assumptions NativeKernelWalkRowSource.replay_row_and_source.

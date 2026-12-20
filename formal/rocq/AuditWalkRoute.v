@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkRoute.
+Print Assumptions NativeKernelWalkRoute.route_start.
+Print Assumptions NativeKernelWalkRoute.route_tail.
+Print Assumptions NativeKernelWalkRoute.route_suffix.
+Print Assumptions NativeKernelWalkRoute.route_nodup.
+Print Assumptions NativeKernelWalkRoute.route_step.
+Print Assumptions NativeKernelWalkRoute.base_layout.
+Print Assumptions NativeKernelWalkRoute.route_continues.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkLinks.
+Print Assumptions NativeKernelWalkLinks.tree_order_branch.
+Print Assumptions NativeKernelWalkLinks.order_empty.
+Print Assumptions NativeKernelWalkLinks.root_present.
+Print Assumptions NativeKernelWalkLinks.linked_root.
+Print Assumptions NativeKernelWalkLinks.linked_nonzero.
+Print Assumptions NativeKernelWalkLinks.linked_offsets.
+Print Assumptions NativeKernelWalkLinks.linked_children.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkSameReplies.
+Print Assumptions NativeKernelWalkSameReplies.loop_extension.
+Print Assumptions NativeKernelWalkSameReplies.table_extension.
+Print Assumptions NativeKernelWalkSameReplies.extension_keeps_success.
+Print Assumptions NativeKernelWalkSameReplies.extension_keeps_failure.
+Print Assumptions NativeKernelWalkSameReplies.extension_changed.

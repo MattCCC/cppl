@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkPrefixState.
+Print Assumptions NativeKernelWalkPrefixState.dispatch_words.
+Print Assumptions NativeKernelWalkPrefixState.dispatch_layout.
+Print Assumptions NativeKernelWalkPrefixState.prefix_reaches_loop.
+Print Assumptions NativeKernelWalkPrefixState.loop_input_words.

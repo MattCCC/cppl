@@ -1,0 +1,9 @@
+From CppL Require NativeKernelWalkSibling.
+Print Assumptions NativeKernelWalkSibling.sibling_test.
+Print Assumptions NativeKernelWalkSibling.sibling_registers.
+Print Assumptions NativeKernelWalkSibling.no_sibling.
+Print Assumptions NativeKernelWalkSibling.right_subtree.
+Print Assumptions NativeKernelWalkSibling.descent_test.
+Print Assumptions NativeKernelWalkSibling.descent_registers.
+Print Assumptions NativeKernelWalkSibling.descent_leaf.
+Print Assumptions NativeKernelWalkSibling.descent_link.

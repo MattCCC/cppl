@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkSummary.
+Print Assumptions NativeKernelWalkSummary.subtraction_classified.
+Print Assumptions NativeKernelWalkSummary.subtraction_complete_visit.
+Print Assumptions NativeKernelWalkSummary.subtraction_source_rows.

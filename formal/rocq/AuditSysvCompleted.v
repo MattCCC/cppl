@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSysvByteIsolation.
+Print Assumptions NativeKernelSysvByteIsolation.replay_roots.
+Print Assumptions NativeKernelSysvByteIsolation.replay_untouched.
+Print Assumptions NativeKernelSysvByteIsolation.replay_padding.
+Print Assumptions NativeKernelSysvByteIsolation.replay_arguments.

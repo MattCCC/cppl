@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkGuarded.
+Print Assumptions NativeKernelWalkGuarded.guarded_total.
+Print Assumptions NativeKernelWalkGuarded.guarded_service_stop.
+Print Assumptions NativeKernelWalkGuarded.guarded_overflow.
+Print Assumptions NativeKernelWalkGuarded.guarded_completion.

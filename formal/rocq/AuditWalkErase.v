@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkErase.
+Print Assumptions NativeKernelWalkErase.merge_zero.
+Print Assumptions NativeKernelWalkErase.merge_step.
+Print Assumptions NativeKernelWalkErase.remove_entry.
+Print Assumptions NativeKernelWalkErase.remove_arguments.
+Print Assumptions NativeKernelWalkErase.zero_erases.
+Print Assumptions NativeKernelWalkErase.nonzero_advances.

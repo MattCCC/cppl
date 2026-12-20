@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkLoopBound.
+Print Assumptions NativeKernelWalkLoopBound.loop_route.
+Print Assumptions NativeKernelWalkLoopBound.route_boundary.
+Print Assumptions NativeKernelWalkLoopBound.loop_route_exact.

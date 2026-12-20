@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkFrame.
+Print Assumptions NativeKernelWalkFrame.node_frame_parts.
+Print Assumptions NativeKernelWalkFrame.links_frame.
+Print Assumptions NativeKernelWalkFrame.dispatch_tree_frame.
+Print Assumptions NativeKernelWalkFrame.dispatch_tree_links.
+Print Assumptions NativeKernelWalkFrame.linked_extent.
+Print Assumptions NativeKernelWalkFrame.framed_coefficients.

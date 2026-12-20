@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkInorder.
+Print Assumptions NativeKernelWalkInorder.budget_left.
+Print Assumptions NativeKernelWalkInorder.budget_right.
+Print Assumptions NativeKernelWalkInorder.node_advance.
+Print Assumptions NativeKernelWalkInorder.subtree_order.
+Print Assumptions NativeKernelWalkInorder.ordered_traversal.

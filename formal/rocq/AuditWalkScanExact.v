@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkScanExact.
+Print Assumptions NativeKernelWalkScanExact.first_budget.
+Print Assumptions NativeKernelWalkScanExact.scan_exact.
+Print Assumptions NativeKernelWalkScanExact.scan_success.
+Print Assumptions NativeKernelWalkScanExact.scan_short.
+Print Assumptions NativeKernelWalkScanExact.scan_no_duplicates.

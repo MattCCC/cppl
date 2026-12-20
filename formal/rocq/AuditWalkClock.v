@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkClock.
+Print Assumptions NativeKernelWalkClock.tick_reentry.
+Print Assumptions NativeKernelWalkClock.ticks_extend.
+Print Assumptions NativeKernelWalkClock.ticks_add.
+Print Assumptions NativeKernelWalkClock.ticks_join.
+Print Assumptions NativeKernelWalkClock.ticks_chain.
+Print Assumptions NativeKernelWalkClock.first_loop.
+Print Assumptions NativeKernelWalkClock.tick_stops.

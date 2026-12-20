@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkLoopFinish.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done_addresses.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done_input.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done_fuel.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done_machine.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done_stack.
+Print Assumptions NativeKernelWalkLoopFinish.loop_done_difference.

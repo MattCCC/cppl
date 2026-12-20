@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkDescent.
+Print Assumptions NativeKernelWalkDescent.minimum_source.
+Print Assumptions NativeKernelWalkDescent.descent_depth.
+Print Assumptions NativeKernelWalkDescent.right_minimum.
+Print Assumptions NativeKernelWalkDescent.insert_minimum.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkOffers.
+Print Assumptions NativeKernelWalkOffers.checked_services_exact.
+Print Assumptions NativeKernelWalkOffers.checked_services_framed.
+Print Assumptions NativeKernelWalkOffers.rejected_service.
+Print Assumptions NativeKernelWalkOffers.checked_services_agree.

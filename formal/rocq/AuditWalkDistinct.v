@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkDistinct.
+Print Assumptions NativeKernelWalkDistinct.successor_functional.
+Print Assumptions NativeKernelWalkDistinct.successive_suffix.
+Print Assumptions NativeKernelWalkDistinct.successive_distinct.
+Print Assumptions NativeKernelWalkDistinct.linked_distinct.
+Print Assumptions NativeKernelWalkDistinct.linked_cells_distinct.
+Print Assumptions NativeKernelWalkDistinct.scan_unique_addresses.

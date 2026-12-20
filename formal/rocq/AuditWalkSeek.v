@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkSeek.
+Print Assumptions NativeKernelWalkSeek.seek_hit.
+Print Assumptions NativeKernelWalkSeek.seek_sound.
+Print Assumptions NativeKernelWalkSeek.seek_complete.
+Print Assumptions NativeKernelWalkSeek.seek_exact.
+Print Assumptions NativeKernelWalkSeek.seek_stable.
+Print Assumptions NativeKernelWalkSeek.reaches_seek.

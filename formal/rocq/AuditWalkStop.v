@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkStop.
+Print Assumptions NativeKernelWalkStop.boundary_pc.
+Print Assumptions NativeKernelWalkStop.exit_is_boundary.
+Print Assumptions NativeKernelWalkStop.constant_stops.
+Print Assumptions NativeKernelWalkStop.insert_ticks.
+Print Assumptions NativeKernelWalkStop.boundary_once.
+Print Assumptions NativeKernelWalkStop.boundary_earliest.
+Print Assumptions NativeKernelWalkStop.boundary_unique.

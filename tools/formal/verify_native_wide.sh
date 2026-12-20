@@ -19,8 +19,7 @@ flags=(-D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAS
     disassemble - | bash tests/formal/native_wide_transport.sh "$symbol" "$clone"
 if [[ $# == 1 ]]; then
     [[ -f $1 && $1 != -* ]] || { echo "expected a regular build object" >&2; exit 2; }
-    disassemble "$1" | awk -v symbol="$symbol" -v clone="$clone" -f tools/formal/native_wide.awk |
-        cmp - formal/rocq/NativeX86Bytes.v
+    disassemble "$1" | bash tests/formal/native_wide_transport.sh "$symbol" "$clone"
 fi
 native_inventory "$root"
-printf '%s\n' 'Builder subtraction and the empty table clone match NativeX86Bytes.v (293 bytes, one relocation).'
+printf '%s\n' 'Builder subtraction and empty clone match NativeX86Bytes.v and NativeX86Traversal.v (386 bytes, three relocations).'

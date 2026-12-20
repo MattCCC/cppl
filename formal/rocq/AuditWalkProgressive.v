@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkProgressive.
+Print Assumptions NativeKernelWalkProgressive.loop_visits_head.
+Print Assumptions NativeKernelWalkProgressive.loop_prefix_extension.
+Print Assumptions NativeKernelWalkProgressive.table_prefix_extension.
+Print Assumptions NativeKernelWalkProgressive.visits_monotone.
