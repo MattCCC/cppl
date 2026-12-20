@@ -482,10 +482,6 @@ law math_Z_mul_lt_mul_of_pos_right(@Z a, @Z b, @Z c)
     expects ((a < b) && (0 < c))
     proves (((a * c) < (b * c)));
 
-law math_Z_mul_lt_mul_right(@Z a, @Z b, @Z c)
-    expects ((0 < a))
-    proves ((((b * a) < (c * a)) == (b < c)));
-
 law math_Z_mul_ne_zero(@Z a, @Z b)
     expects ((!(a == 0)) && (!(b == 0)))
     proves ((!((a * b) == 0)));

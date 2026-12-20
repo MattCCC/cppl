@@ -246,10 +246,6 @@ law math_GenericInt_mul_nonpos_iff(@Z a, @Z b)
 law math_GenericInt_mul_one_sub(@Z a, @Z b)
     proves (((a * (1 - b)) == (a - (a * b))));
 
-law math_GenericInt_mul_pos_iff_of_pos_right(@Z a, @Z b)
-    expects ((0 < b))
-    proves ((!((!(!((0 < (a * b)) && (!(0 < a))))) || (!(!((0 < a) && (!(0 < (a * b)))))))));
-
 law math_GenericInt_mul_self_pos(@Z a)
     proves (((0 < (a * a)) == (!(a == 0))));
 

@@ -10,7 +10,7 @@ prior=${2:-}
 work=$(mktemp -d "$input/intake.XXXXXXXX")
 echo "$work" >&2
 fingerprint() {
-    (cd "$here" && sha256sum *.awk *.sh *.mjs *.txt *.ir environments.sha256 backlog/*.awk)
+    (cd "$here" && sha256sum *.awk *.sh *.mjs *.txt *.ir *.tsv environments.sha256 backlog/*.awk)
     (cd "$root/build/dev/bin" && sha256sum cppl cppl-recheck)
 }
 fingerprint > "$work/inputs.sha256"
@@ -34,8 +34,14 @@ sort "$replay/review" > "$work/after"
 sort -cu "$work/after"
 comm -13 "$work/before" "$work/after" > "$work/new.tsv"
 comm -23 "$work/before" "$work/after" > "$work/removed.tsv"
-node "$here/shortlist.mjs" "$work/translated" "$work/new.tsv" "$here/local.txt" --audit \
+node "$here/shortlist.mjs" "$work/original" "$work/new.tsv" "$here/local.txt" --audit \
+    > "$work/original.ids" 2> "$work/original.audit"
+awk -F '\t' 'FILENAME==ARGV[1]{keep[$1,$2]=1;next} ($1,$2) in keep' \
+    "$work/original.ids" "$work/new.tsv" > "$work/filtered.tsv"
+node "$here/shortlist.mjs" "$work/translated" "$work/filtered.tsv" "$here/local.txt" --audit \
     > "$work/shortlist.tsv" 2> "$work/audit"
+awk -F '\t' '$1=="same-form"{print > "/dev/stderr";failed=1} END{exit failed+0}' \
+    "$work/original.audit" "$work/audit"
 awk -F '\t' '
     FILENAME==ARGV[1] { if (NF!=2 || requested[$1,$2]++)exit 2;next }
     ($1,$2) in requested {

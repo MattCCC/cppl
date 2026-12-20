@@ -23,10 +23,8 @@ Finset.union_subset_union
 GenericBool.neg_add_eq_neg_add_iff_add_eq_add
 GenericInt.abs_le_one_iff_mul_self_le_one
 GenericInt.mul_lt_iff_lt_one_right
-GenericInt.mul_neg_iff
 GenericInt.mul_nonneg_iff_neg_imp_nonpos
 GenericInt.mul_nonpos_iff_pos_imp_nonpos
-GenericInt.mul_pos_iff
 GenericInt.mul_self_pos
 GenericInt.neg_iff_neg_of_mul_pos
 GenericInt.neg_iff_pos_of_mul_neg
@@ -61,7 +59,6 @@ GenericSet.inf_himp_bihimp
 GenericSet.inf_le_bihimp
 GenericSet.inf_sup_symmDiff
 GenericSet.inf_symmDiff_symmDiff
-GenericSet.le_sup_sdiff
 GenericSet.le_sup_sdiff_sup_sdiff
 GenericSet.le_symmDiff_sup_left
 GenericSet.sdiff_le_sdiff_of_sup_le_sup_left
@@ -77,7 +74,6 @@ GenericSet.sup_himp_distrib
 GenericSet.sup_himp_self_left
 GenericSet.sup_inf_sdiff
 GenericSet.sup_le_of_le_sdiff_left
-GenericSet.sup_sdiff_inf
 GenericSet.sup_sdiff_left
 GenericSet.symmDiff_eq_sup_sdiff_inf
 GenericSet.symmDiff_le
@@ -89,10 +85,8 @@ GenericSet.symmDiff_triangle
 Nat.add_eq_two_iff
 Nat.le_and_le_add_one_iff
 Nat.mul_le_mono_pos_r
-Nat.mul_lt_mul_right
 Nat.mul_pos_cancel_l
 Nat.one_lt_mul_iff
-Nat.zero_eq_mul
 Set.diff_diff
 Set.diff_diff_right
 Set.diff_insert_of_notMem
@@ -113,7 +107,6 @@ Z.lt_mul_0
 Z.mul_le_mono_neg_l
 Z.mul_le_mono_pos_l
 Z.mul_lt_mono_neg_l
-Z.mul_lt_mul_right
 Z.mul_nonneg_cancel_l
 Z.mul_pos_cancel_r
 Z.tmod_two_eq
