@@ -2223,6 +2223,17 @@ caller. In particular, an indexed place must exclude a map. In
 designates a map and the subscript inserts a missing entry. The tag
 alone cannot justify treating the subscript as a read.
 
+`extended_partition` keeps duplicate sites and separates 802 of the
+950 direct calls from the remaining 148. At 14 additional sites a
+`std::move` cast of a read leaves the state unchanged on return.
+The name must have no local binding. At another 19 sites the proof
+uses the actual format at the place denoted by `f`. The three literal
+constructors advance the counter by three and `precision` advances it
+by one. These increments are independent of the starting counter
+above the live heap. `extended_result` reproduces the original normal
+return at every argument permutation under the applicable conditions
+in `extended_ready`. The earlier 749 sites need neither new condition.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains
@@ -2340,6 +2351,17 @@ number of choices over all possible input counters.
 `plan_source_agreement` compares the eventual returned value or
 exception with the original interpreter when neither computation
 encounters a storage failure. It does not compare the final counters.
+
+For the five direct calls to `checked_index_add`, `index_guaranteed`
+gives a common depth beyond which every modeled schedule produces the
+same result. This includes evaluating each operand immediately before
+binding its parameter in either order. The heap is preserved, the
+counter advances twice and the result is the sum or a
+`SubstitutionFailure`. At smaller depths the interpreter can run out
+of fuel. Every completed result still agrees, so `finite_index_safety`
+excludes both undefined behavior and termination by `std::terminate`
+in these runs. The proof requires the live bindings and index ranges
+in `index_precondition`.
 
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual

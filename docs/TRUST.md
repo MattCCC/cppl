@@ -552,6 +552,15 @@ The proof starts with a checked caller image. Agreement requires
 two publications. Another 20 direct sites preserve a normal return
 under `index_bindings`, bringing the conditional count to 769 of 950.
 These premises restrict the actual bindings and indexed places.
+`extended_result` adds 14 sites when the environment has no binding
+for `std::move` and 19 when `f` supplies the encoded format at a live
+place. The conditional count reaches 802 of 950. Each extra condition
+applies only to its own group. The result requires a normal return in
+the original interpreter. It leaves exceptional outcomes open.
+For the five checked additions of indices, `finite_index_safety`
+excludes undefined and terminated outcomes at every depth for
+`site_run` with `index_precondition`. Establishing these premises at
+every reachable host call remains a separate obligation.
 A declared vector type alone cannot exclude a map insertion.
 
 `grouped_publication` preserves the returned state, value and published
