@@ -18,6 +18,83 @@ For schema diagnostics and the exact failed inputs from P5, use the
 `bash tools/math/ports/residual.sh list translation rocq-sort`. The output
 is intended for batch tools. Use a count or a bounded sample for review.
 
+## Replaying the original proof queue
+
+The [recovery ledger](recovery/counts.tsv) covers all 4,427 original proof
+refusals. The first run reconstructed 1,311 proofs. All 3,116 failures
+received another attempt. The later runs reconstructed another 216 proofs.
+Of the 1,527 successful targets, the library admitted [792](../ports/recovered.tsv).
+The other 735 include 171 source declarations already published, 374
+equivalent statements and 20 conclusions available with fewer premises.
+The ledger keeps its original `review` status for the selected 792.
+The public library checks their evidence afresh.
+
+The unresolved rows comprise 2,410 kernel rejections, 477 resource limits,
+11 unsupported semantics and two C++ semantic diagnostics. A resource
+limit makes no claim about validity. Query the compact ledger before
+opening any replay files.
+
+```sh
+bash tools/math/backlog.sh recovery
+bash tools/math/backlog.sh recovery kernel-rejection 10 0
+bash tools/math/backlog.sh proof-input tmp/proof-input
+CPPL_MATH_JOBS=4 CPPL_MATH_SECONDS=5 bash tools/math/proof-retry.sh run \
+    tmp/proof-input build/dev/bin tmp/fin-retry \
+    tools/math/backlog/recovery/outcomes.tsv.gz kernel-rejection fin
+```
+
+Omit the partition to run the entire reason. Omit the ledger and reason
+as well to schedule the whole historical queue. A timeout in this mode
+isolates the remaining rows immediately. The standard replay path
+still checks the complete evidence and names for every successful batch.
+The optional `collect` mode joins complete runs from existing replay
+directories and rechecks the evidence. Use `subset` with a single replay
+for a delta. For those modes supply the original compiler and checker
+directory. The tool records their hashes. A replay directory alone cannot
+authenticate which driver generated it.
+
+```sh
+bash tools/math/proof-retry.sh run tmp/proof-input build/dev/bin tmp/full
+bash tools/math/proof-retry.sh run tmp/proof-input build/dev/bin tmp/slow \
+    tmp/full/outcomes.tsv.gz resource-limit
+bash tools/math/proof-report.sh tmp/proof-input tmp/report tmp/full tmp/slow
+```
+
+Only schedule the second command if there are timeouts. The report
+requires one complete initial run followed by zero or more retries
+of failures. It checks full identifiers, source environment, partition,
+original reason and statement digest. It compares all successes in
+a fixed order against both public views and local laws. Results depend
+on the selected binaries, resource limits and library revision. A new
+report will detect the already published declarations in this release.
+
+Check the archived transitions and their failure controls with
+`bash tools/math/backlog/test-recovery.sh tmp`. Use
+`bash tools/math/ports/check-recovery.sh RENDERED tmp/math-input` after
+rendering to compare all 792 selected D1 records byte for byte with the
+pinned environments. Both views must reproduce the selected text.
+The counts and selections describe the library immediately before this
+release. The exact predecessor digest is in `library.sha256`.
+
+The twelve columns of `outcomes.tsv.gz` are source, short ID, full ID,
+partition, historical reason, statement SHA-256 without its newline,
+result, original comparison and match, translated comparison and match,
+and evidence SHA-256 or a dash. `history.tsv.gz` prefixes each attempt
+with the run number. `builds.tsv` and `builds-by-law.tsv.gz` identify
+the tools and final attempt for each row. The original [queue](records.tsv.gz)
+remains unchanged. The ledger only schedules work. It cannot grant a Law.
+
+### Separate model queue
+
+[Model refusals](recovery/model-refusals.tsv) records 19 failures from
+a separate 99-row typed trial with the tools in run 6. Each row gives
+the Lean ID, reason and SHA-256 of the precise C++L statement without
+its newline. There were 18 syntax diagnostics and one kernel rejection.
+The remaining 80 target replays include 78 former aliases. None of this
+trial contributes to the recovery count. Use the first column as an ID
+file for [typed replay](../ports/GENERAL-REPLAY.md) against a new scan.
+Recompare the digest before attributing an outcome to the original text.
+
 ## Retry all proof presentations
 
 [Historical attempts](experiments/README.md) include a complete sweep

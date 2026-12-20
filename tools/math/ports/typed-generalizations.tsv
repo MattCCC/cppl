@@ -1,6 +1,7 @@
 Stdlib.Arith.PeanoNat.Nat.Private_NDivProp.div_exact	Nat.mul_div_eq_iff_dvd
 Stdlib.Arith.PeanoNat.Nat.Private_NDivProp.div_le_upper_bound	Nat.div_le_of_le_mul
 Stdlib.Arith.PeanoNat.Nat.Private_NDivProp.div_lt_upper_bound	Nat.div_lt_of_lt_mul
+Stdlib.Arith.PeanoNat.Nat.Private_NDivProp.div_mul_cancel_l	Nat.ext_Stdlib_dArith_dPeanoNat_dNat_dDiv0_ddiv_umul_ucancel_ul
 Stdlib.Arith.PeanoNat.Nat.Private_NDivProp.div_mul_le	Nat.mul_div_le_mul_div_assoc
 Stdlib.Arith.PeanoNat.Nat.Private_NDivProp.mod_mul_r	Nat.mod_mul
 Stdlib.Arith.PeanoNat.Nat.Private_NLcmProp.divide_div	Nat.div_dvd_div
@@ -25,6 +26,7 @@ Stdlib.PArith.POrderedType.Positive_as_DT.succ_min_distr	Nat.succ_min_succ
 Stdlib.ZArith.BinInt.Pos2Z.add_neg_neg	Int.negOfNat_add
 Stdlib.ZArith.BinInt.Pos2Z.inj_mul	Int.natCast_mul
 Stdlib.ZArith.BinInt.Z.Private_Div.NZQuot.div_le_lower_bound	Int.le_tdiv_of_mul_le
+Stdlib.ZArith.BinInt.Z.Private_Div.NZQuot.div_le_upper_bound	Z.quot_le_upper_bound
 Stdlib.ZArith.BinInt.Z.Private_NZDiv.mod_same	Int.fmod_self
 Stdlib.ZArith.BinInt.Z.Private_NZDiv.mul_div_le	Int.mul_fdiv_self_le
 Stdlib.ZArith.BinInt.Z.Private_NZDiv.mul_succ_div_gt	Int.lt_fdiv_add_one_mul_self

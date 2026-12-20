@@ -192,6 +192,9 @@ law math_GenericNat_ext_Set_dIio_uunion_uIoo_p(@N a1, @N a2, @N a3, @N item)
     expects ((a2 < a1))
     proves (((((item < a1) || ((a2 < item) && (item < a3))) -> (item < ((a1 >= a3) ? a1 : a3))) && ((item < ((a1 >= a3) ? a1 : a3)) -> ((item < a1) || ((a2 < item) && (item < a3))))));
 
+law math_GenericNat_ext_Set_dIoc_udisjoint_uIoc(@N a1, @N a2, @N a3, @N a4)
+    proves ((((forall (@N j) { (!(((a1 < j) && (j <= a2)) && ((a3 < j) && (j <= a4)))) }) -> (((a2 <= a4) ? a2 : a4) <= ((a1 >= a3) ? a1 : a3))) && ((((a2 <= a4) ? a2 : a4) <= ((a1 >= a3) ? a1 : a3)) -> (forall (@N j) { (!(((a1 < j) && (j <= a2)) && ((a3 < j) && (j <= a4)))) }))));
+
 law math_GenericNat_ext_Set_dIoc_udisjoint_uIoc_uof_ule(@N a1, @N a2, @N a3, @N a4, @N item)
     expects ((a2 <= a3))
     proves ((!(((a1 < item) && (item <= a2)) && ((a3 < item) && (item <= a4)))));
@@ -202,6 +205,10 @@ law math_GenericNat_ext_Set_dIoc_udisjoint_uIoi(@N a1, @N a2, @N a3, @N item)
 
 law math_GenericNat_ext_Set_dIoc_ueq_uempty_uiff(@N a1, @N a2)
     proves ((((forall (@N j) { (!((a1 < j) && (j <= a2))) }) -> (!(a1 < a2))) && ((!(a1 < a2)) -> (forall (@N j) { (!((a1 < j) && (j <= a2))) }))));
+
+law math_GenericNat_ext_Set_dIoc_usubset_uIoc_uiff(@N a1, @N a2, @N a3, @N a4)
+    expects ((a1 < a3))
+    proves ((((forall (@N j) { (((a1 < j) && (j <= a3)) -> ((a2 < j) && (j <= a4))) }) -> ((a3 <= a4) && (a2 <= a1))) && (((a3 <= a4) && (a2 <= a1)) -> (forall (@N j) { (((a1 < j) && (j <= a3)) -> ((a2 < j) && (j <= a4))) }))));
 
 law math_GenericNat_ext_Set_dIoc_usubset_uIoc_uleft(@N a1, @N a2, @N a3, @N item)
     expects ((a1 <= a2))
@@ -275,6 +282,10 @@ law math_GenericNat_ext_Set_dIoo_uunion_uIoo_p(@N a1, @N a2, @N a3, @N a4, @N it
     expects (((a3 < a2) && (a1 < a4)))
     proves ((((((a1 < item) && (item < a2)) || ((a3 < item) && (item < a4))) -> ((((a1 <= a3) ? a1 : a3) < item) && (item < ((a2 >= a4) ? a2 : a4)))) && (((((a1 <= a3) ? a1 : a3) < item) && (item < ((a2 >= a4) ? a2 : a4))) -> (((a1 < item) && (item < a2)) || ((a3 < item) && (item < a4))))));
 
+law math_GenericNat_ext_Set_deq_uof_uIco_udisjoint(@N a1, @N a2, @N a3, @N a4)
+    expects ((((forall (@N j) { (!(((a1 <= j) && (j < a2)) && ((a3 <= j) && (j < a4)))) }) && (a1 < a2)) && ((a3 <= a2) && (a2 < a4))))
+    proves ((a3 == a2));
+
 law math_GenericNat_ext_Set_deq_uof_umem_uuIoc_uof_umem_uuIoc(@N a1, @N a2, @N a3)
     expects (((((a2 < a1) && (a1 <= a3)) || ((a3 < a1) && (a1 <= a2))) && (((a1 < a2) && (a2 <= a3)) || ((a3 < a2) && (a2 <= a1)))))
     proves ((a1 == a2));
@@ -309,3 +320,7 @@ law math_GenericNat_ext_Set_duIoo_uof_uge(@N a1, @N a2, @N item)
 
 law math_GenericNat_ext_Set_duIoo_usubset_uuIcc(@N a1, @N a2, @N item)
     proves (((((a1 < item) && (item < a2)) || ((a2 < item) && (item < a1))) -> (((a1 <= item) && (item <= a2)) || ((a2 <= item) && (item <= a1)))));
+
+law math_IntervalInt_Ico_subset_Ico_iff(@Z a1, @Z a2, @Z a3, @Z a4)
+    expects ((a1 < a3))
+    proves ((((forall (@Z j) { (((a1 <= j) && (j < a3)) -> ((a2 <= j) && (j < a4))) }) -> ((a2 <= a1) && (a3 <= a4))) && (((a2 <= a1) && (a3 <= a4)) -> (forall (@Z j) { (((a1 <= j) && (j < a3)) -> ((a2 <= j) && (j < a4))) }))));

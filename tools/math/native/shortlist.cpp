@@ -172,7 +172,7 @@ struct Review {
         auto record = [&](const string& reason, const string& target = "-") {
             if (++counts[reason] == 1)
                 order.push_back(reason);
-            if (mode == "--decisions")
+            if (mode == "--decisions" || mode == "--recover")
                 std::cout << source << '\t' << id << '\t' << reason << '\t' << target << '\n';
         };
         auto from = origin(id);
@@ -221,7 +221,7 @@ struct Review {
                 return record("constant-count");
             if (seen.contains(key))
                 return record("equivalent", seen.at(key));
-            if (p.name.starts_with("Rocq_") && p.conditional) {
+            if ((mode == "--recover" || p.name.starts_with("Rocq_")) && p.conditional) {
                 for (const auto& premise : conjunctions(p.statement[0]))
                     if (premise == p.goal)
                         return record("premise-copy");
@@ -266,18 +266,18 @@ struct Review {
         }
         if (!published) {
             record("review");
-            if (mode != "--decisions")
+            if (mode != "--decisions" && mode != "--recover")
                 std::cout << source << '\t' << id << '\n';
         }
     }
 };
 } // namespace
 void shortlist(const Strings& args) {
-    check(args.size() >= 2 && args.size() <= 4, "shortlist BASE REVIEW [LOCAL [--audit|--decisions]]");
+    check(args.size() >= 2 && args.size() <= 4, "shortlist BASE REVIEW [LOCAL [--audit|--decisions|--recover]]");
     Review r;
     if (args.size() == 4) {
         r.mode = args[3];
-        check(r.mode == "--audit" || r.mode == "--decisions", "shortlist mode");
+        check(r.mode == "--audit" || r.mode == "--decisions" || r.mode == "--recover", "shortlist mode");
     }
     if (args.size() >= 3)
         rows(args[2], [&](auto& line) { r.inspect("", line.substr(0, line.find('(')), line, true); });
