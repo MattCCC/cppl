@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSeriesJudgment.
+Print Assumptions NativeKernelSeriesJudgment.series_member.
+Print Assumptions NativeKernelSeriesJudgment.series_views.
+Print Assumptions NativeKernelSeriesJudgment.series_publication.
+Print Assumptions NativeKernelSeriesJudgment.series_agreement.
+Print Assumptions NativeKernelSeriesJudgment.series_refuses_countermodel.
