@@ -1,0 +1,11 @@
+From CppL Require NativeKernelArgumentImage.
+Print Assumptions NativeKernelArgumentImage.borrowed_cell.
+Print Assumptions NativeKernelArgumentImage.argument_slot.
+Print Assumptions NativeKernelArgumentImage.read_place.
+Print Assumptions NativeKernelArgumentImage.check_read_exact.
+Print Assumptions NativeKernelArgumentImage.read_has_slot.
+Print Assumptions NativeKernelArgumentImage.owners_layout.
+Print Assumptions NativeKernelArgumentImage.aliases_once.
+Print Assumptions NativeKernelArgumentImage.equal_temporaries.
+Print Assumptions NativeKernelArgumentImage.moved_read_fails.
+Print Assumptions NativeKernelArgumentImage.uninitialized_read_fails.
