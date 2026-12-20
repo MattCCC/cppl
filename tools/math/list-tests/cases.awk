@@ -232,6 +232,21 @@ BEGIN{
     sub("n4","@N(0)",changed)
     accept("modifyHead",modifyEq "a:3 c:List.modifyHead@[u] v:6 v:0 v:5 v:4",changed,extra)
     reject("modifyDomain",mapArgs "a:3 c:Eq@[v+1] a:1 c:List@[v] v:2 a:3 c:List.modifyHead@[v] v:2 v:1 v:0 v:0","map-type")
+    rel="p:r p:_ v:5 p:_ v:6 u:0 "
+    extra=", @Map<@Z,@Set<@Z>> r7"
+    pair=rel "a:3 c:List.Pairwise@[u] v:6 v:0 v:5"
+    ordered="(((first < second) && (second < size(s2))) -> " \
+            "(contains(r7, at(s2, first)) && contains(at(r7, at(s2, first)), at(s2, second))))"
+    accept("pairwise",pair,ordered,extra ", @N first, @N second")
+    accept("sorted",rel "a:3 c:List.Sorted@[u] v:6 v:0 v:5",ordered,extra ", @N first, @N second")
+    accept("adjacent",rel "a:3 c:List.IsChain@[u] v:6 v:0 v:5",
+           "(((first + @N(1)) < size(s2)) -> (contains(r7, at(s2, first)) && contains(at(r7, at(s2, first)), at(s2, (first + @N(1))))))",
+           extra ", @N first")
+    accept("relation",rel "a:2 v:0 v:1 v:1","(contains(r7, e6) && contains(at(r7, e6), e6))",extra)
+    mutate("relationCarrier",pair,"v:6 u:0","v:5 u:0","proposition")
+    mutate("relationSort",pair,"u:0","c:Bool","proposition")
+    mutate("relationVariable",pair,"v:0 v:5$","v:1 v:5","variable")
+    mutate("relationList",pair,"v:0 v:5$","v:0 v:1","variable")
     for(i=0;i<24;i++)mem="a:1 c:Not " mem
     reject("depth",mem,"depth")
     reject("size",sprintf("%17000s","x"),"size")

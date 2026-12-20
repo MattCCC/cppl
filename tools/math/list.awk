@@ -16,7 +16,7 @@ function listtype(){need("a:1");need("c:List" lo);carrier()}
 function reference(kind,x,   k){
     k=bound-substr(x,3)
     if(x!~/^v:(0|[1-9][0-9]*)$/ || k<2 || k>bound || role[k]!=kind)return fail("variable")
-    if(kind~/^[esqmBDL]$/ && resultType[k]!=domain)return fail("variable-type")
+    if(kind~/^[esqmrBDL]$/ && resultType[k]!=domain)return fail("variable-type")
     return kind k
 }
 function value(kind){return reference(kind,t[pos++])}
@@ -370,12 +370,18 @@ function segment(a,b,suffix,top,   c,idx,i,x,y){
     else y="(forall (@N j) { " y " })"
     return bin(c,"&&",y)
 }
-function distinct(a,top,   i,j,x,y){
+function related(r,x,y){
+    return bin("contains(" r ", " x ")","&&","contains(at(" r ", " x "), " y ")")
+}
+function pairs(a,top,r,adjacent,   i,j,x,y){
     i=top?"first":"i";j=top?"second":"j"
-    x=bin(bin(i,"<",j),"&&",bin(j,"<",len[a]))
-    y=bin(x,"->",bin(get(a,i),"!=",get(a,j)))
-    if(!top)return "(forall (@N i, @N j) { " y " })"
-    args=args ", @N first, @N second"
+    if(adjacent)j=plus(i,"@N(1)")
+    x=bin(j,"<",len[a])
+    if(!adjacent)x=bin(bin(i,"<",j),"&&",x)
+    y=r?related(r,get(a,i),get(a,j)):bin(get(a,i),"!=",get(a,j))
+    y=bin(x,"->",y)
+    if(!top)return "(forall (@N i" (adjacent?"":", @N j") ") { " y " })"
+    args=args ", @N first" (adjacent?"":", @N second")
     return y
 }
 function infix(a,b,   fits,point){
@@ -460,6 +466,13 @@ function prop(d,top,   start,result,rule,name,outer,ty){
 function readProp(d,top,  k,f,a,b,x,y,sign){
     if(d>20 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
+    if(k=="a:2" && f~/^v:/){
+        x=typeAtRelation(f)
+        if(!x)return fail("relation")
+        useType(x)
+        y=reference("r",f);a=element(d+1);b=element(d+1)
+        return related(y,a,b)
+    }
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
     if(k=="a:2" && (f=="c:And" || f=="c:Or" || f=="c:Iff")){
         a=prop(d+1,0);b=prop(d+1,0)
@@ -479,7 +492,11 @@ function readProp(d,top,  k,f,a,b,x,y,sign){
     }
     if(k=="a:2" && f=="c:List.Nodup" lo){
         carrier()
-        return distinct(seq(d+1),top)
+        return pairs(seq(d+1),top)
+    }
+    if(k=="a:3" && (f=="c:List.IsChain" lo || f=="c:List.Pairwise" lo || f=="c:List.Sorted" lo)){
+        carrier();x=value("r");a=seq(d+1)
+        return pairs(a,top,x,f=="c:List.IsChain" lo)
     }
     if(k=="a:5" && f=="c:Membership.mem@[" u "%2C%20" u "]"){
         carrier();listtype();need("a:1");need("c:List.instMembership" lo);carrier()
@@ -546,6 +563,10 @@ function compareLists(a,b,sign,top,   c,idx,x,y){
     x=len[a]==len[b]?y:bin(c,"&&",y)
     return sign=="!="?"(!" x ")":x
 }
+function typeAtRelation(x,   k){
+    k=bound-substr(x,3)
+    return k>=2 && k<=bound && role[k]=="r"?resultType[k]:0
+}
 function decode(  hyp,k,a,goal,ty,target){
     if(length($5)>16384)return fail("size")
     total=split($5,t," ")
@@ -572,6 +593,14 @@ function decode(  hyp,k,a,goal,ty,target){
         # from the inputs. Its true set on those values is finite. Every
         # such set extends to a predicate by returning false elsewhere.
         if(!hyp && t[pos]~/^p:/ && typeAt(t[pos+1])){
+            # Only pairs drawn from the finite input are observed.
+            # Each key stores its set of successors. Missing rows are empty.
+            if(t[pos+2]~/^p:/ && t[pos+4]=="u:0" && typeAt(t[pos+3],1)==typeAt(t[pos+1])){
+                resultType[bound+1]=typeAt(t[pos+1])
+                pos+=5;role[++bound]="r"
+                args=args (args?", ":"") "@Map<@Z,@Set<@Z>> r" bound
+                continue
+            }
             target=typeAt(t[pos+2],1)
             if(target || t[pos+2]=="c:Bool"){
                 inputType[bound+1]=typeAt(t[pos+1])
