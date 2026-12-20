@@ -400,6 +400,77 @@ CPPL_TEST(nested_integer_quotients_prove_the_intermediate_sign) {
     CPPL_CHECK(refused(claim(var(1))));
 }
 
+// SPEC: CXXTYPE-005, PROOF-002. Removing the sign guard admits
+// the second unit of the integer ring, since (-1)*(-1) = 1.
+CPPL_TEST(positive_integer_products_require_a_sign_before_bounding_factors) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto one = lit(z, 1);
+    const auto unit = k::Proposition::equality(type, mul(z, var(0), var(1)), one);
+    const auto factors = k::Proposition::conjunction(k::Proposition::equality(type, var(0), one),
+                                                     k::Proposition::equality(type, var(1), one));
+    CPPL_CHECK(proven(over_two(z, {unit, le(z, lit(z, 0), var(0))}, factors)));
+    CPPL_CHECK(refused(over_two(z, {unit}, factors)));
+    CPPL_CHECK(refused(over_two(z, {le(z, one, mul(z, var(0), var(1)))}, factors)));
+}
+
+// SPEC: CXXTYPE-011. A decomposition does not have to mention /
+// or %. If the first offset can reach d, the coefficients may differ.
+CPPL_TEST(integer_decompositions_have_unique_coefficients_and_offsets) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto d = var(4);
+    const auto sum = [&](const k::Term& q, const k::Term& r) {
+        return k::Term::primitive(k::PrimOp::AddWrap, z, {mul(z, q, d), r});
+    };
+    const auto equal = k::Proposition::equality(type, sum(var(3), var(1)), sum(var(2), var(0)));
+    const auto result = k::Proposition::conjunction(k::Proposition::equality(type, var(3), var(2)),
+                                                    k::Proposition::equality(type, var(1), var(0)));
+    const auto claim = [&](const k::Term& first_limit) {
+        const auto limit = d::minus(z, d, lit(z, 1));
+        auto body = over_two(z,
+                             {le(z, lit(z, 0), var(1)), le(z, var(1), first_limit), le(z, lit(z, 0), var(0)),
+                              le(z, var(0), limit), equal},
+                             result);
+        for (int i = 0; i < 3; ++i)
+            body = k::Proposition::for_all(type, std::move(body));
+        return body;
+    };
+    CPPL_CHECK(proven(claim(d::minus(z, d, lit(z, 1)))));
+    CPPL_CHECK(refused(claim(d)));
+}
+
+// SPEC: CXXTYPE-012, EQ-007. Conversion of an exact integer to
+// itself is provable even under a product. Narrowing is different.
+CPPL_TEST(integer_conversion_under_products_preserves_the_operand_type) {
+    constexpr auto z = k::kMathInteger;
+    const auto claim = [&](const k::Term& y) {
+        return over_two(z, {},
+                        k::Proposition::equality(k::Type{z}, d::converted(z, mul(z, var(0), var(1))),
+                                                 mul(z, d::converted(z, var(0)), d::converted(z, y))));
+    };
+    CPPL_CHECK(proven(claim(var(1))));
+    CPPL_CHECK(refused(claim(d::converted(kI8, var(1)))));
+}
+
+// SPEC: CXXTYPE-011, ARITH-002. The Boolean comparison is promoted
+// to int on both sides. A strict comparison omits the equality case.
+CPPL_TEST(promoted_comparisons_are_proved_from_quotient_order) {
+    constexpr auto z = k::kMathInteger;
+    const auto quotient = k::Term::primitive(k::PrimOp::Quotient, z, {var(1), var(0)});
+    const auto flag = [](k::PrimOp op, const k::Term& x, const k::Term& y) {
+        return d::converted(kI32, k::Term::primitive(op, k::kMathInteger, {x, y}));
+    };
+    const auto claim = [&](k::PrimOp op) {
+        const auto goal = k::Proposition::equality(k::Type{kI32}, flag(k::PrimOp::LessEqual, var(2), quotient),
+                                                   flag(op, mul(z, var(2), var(0)), var(1)));
+        return k::Proposition::for_all(k::Type{z},
+                                       over_two(z, {le(z, lit(z, 0), var(1)), le(z, lit(z, 1), var(0))}, goal));
+    };
+    CPPL_CHECK(proven(claim(k::PrimOp::LessEqual)));
+    CPPL_CHECK(refused(claim(k::PrimOp::Less)));
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},
