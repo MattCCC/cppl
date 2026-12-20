@@ -79,9 +79,6 @@ bool ordinary(const N& t) {
     return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
            t.tag == "sized" || t.tag == "data";
 }
-bool component(const N& t) {
-    return ordinary(t) || t.tag == "fin";
-}
 
 void charge_domain(const N& n, std::size_t& remaining, std::size_t depth) {
     require(remaining && depth <= 2 * kDepth, "domain expansion limit");
@@ -158,7 +155,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         for (const auto& part : t.parts) {
             auto opened = open_domain(part, locals, context.size());
             type(opened, inner, false);
-            require(component(opened) || (&part == &t.parts.back() && opened.tag == "prop"),
+            require(ordinary(opened) || (&part == &t.parts.back() && opened.tag == "prop"),
                     "invalid dependent function type");
             locals.push_back({"ref", inner.size()});
             inner.push_back(std::move(opened));
@@ -214,6 +211,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         return;
     }
     if (shape(t, "fin", 1)) {
+        require(binder, "finite index requires a direct schema parameter");
         require(infer(t.parts.front(), context).tag == "natural", "expected natural finite bound");
         return;
     }
@@ -228,7 +226,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
             proposition(body, inner);
         } else {
             type(body, inner, false);
-            require(component(t.parts.front()) && component(body), "invalid pair component");
+            require(ordinary(t.parts.front()) && ordinary(body), "invalid pair component");
         }
         return;
     }
@@ -372,7 +370,7 @@ void proposition(const N& p, std::vector<N>& context) {
     if (shape(p, "all", 2) || shape(p, "some", 2)) {
         require(context.size() < kSlots);
         type(p.parts[0], context, false);
-        require(component(p.parts[0]), "expected ordinary quantified value");
+        require(ordinary(p.parts[0]), "expected ordinary quantified value");
         context.push_back(p.parts[0]);
         proposition(p.parts[1], context);
         context.pop_back();
@@ -949,7 +947,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         const bool split = detail::split_requested(edge, numeric);
         auto body = split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
         auto hypotheses = given.parts;
-        if (!(numeric && shape(body, "some", 2) && body.parts.front().tag == "fin"))
+        if (!(numeric && shape(body, "some", 2) && body.parts.front().tag == "natural"))
             detail::quantify(context, hypotheses, body);
         if (split)
             detail::constructor_cases(context, hypotheses, body);

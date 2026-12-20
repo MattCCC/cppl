@@ -74,11 +74,9 @@ They introduce no surface language rules.
   operation or dictionary and field. Substitution along an equality
   path requires the original application and equality of every argument.
   This transports the proposition without inspecting its truth value.
-  A finite domain retains its bound in function signatures, pair
-  components and quantified values. Check the original body first.
-  A universal over the literal zero bound is true and an existential
-  over that domain is false in either polarity. A symbolic bound alone
-  licenses neither reduction. Direct equality of indices remains unavailable.
+  SCHEMA-031 excludes finite indices from function signatures, pair
+  components and quantified values, even at a literal zero bound. A
+  direct finite parameter retains its strict bound as a premise.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.
@@ -147,15 +145,15 @@ They introduce no surface language rules.
   a true statement. Its proof must hold for all assignments satisfying
   the reconstructed guards. Limit both observations and pair comparisons.
 * For EXISTS-001–004 and SCHEMA-010,026,068, a numeric certificate
-  for a leading finite existential keeps the original quantified body.
-  At a bound n the core target is an existential over mathematical
-  integers with the conjunction of zero lower bound, strict upper
-  bound and the scalar property. Only the exact projection of the
-  fresh index becomes the new variable. Outer observations shift by
+  for a leading natural existential keeps the original quantified body.
+  The core target is an existential over mathematical integers with
+  the conjunction of a zero lower bound and the scalar property. An
+  explicit strict upper bound remains in that property. Only the
+  fresh natural becomes the new variable. Outer observations shift by
   one and cannot depend on the witness. Refuse opaque calls on the
-  index and unsupported nested binders. For every natural i below n,
-  its integer embedding satisfies both guards. Conversely a guarded
-  integer gives the finite witness by exact conversion to a natural.
+  index and unsupported nested binders. Every natural embeds as a
+  nonnegative integer. Conversely the lower bound justifies exact
+  conversion of the witness to a natural.
   Rule 16 checks the chosen term against its own substitution in this
   body. A candidate selector contributes no trusted facts.
 * In a mixed sequent, first assume the original ordered domains and
