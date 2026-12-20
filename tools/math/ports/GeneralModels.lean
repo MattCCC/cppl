@@ -93,6 +93,86 @@ theorem coprime (x y : Nat) :
   · intro h
     exact h _ ⟨Nat.gcd_dvd_left .., Nat.gcd_dvd_right ..⟩
 
+section Predicates
+universe u v
+variable {A : Type u} {B : Type v}
+-- Membership observations are definitionally equal, including when
+-- the carrier is infinite. No equality on predicate functions is used.
+theorem setType : Set A = (A → Prop) := rfl
+theorem setElement (s : Set A) : Set.Elem s = {a : A // s a} := rfl
+-- These correspondences use extensionality in Lean. Keep that
+-- provenance separate from the C++L proof of the resulting observation.
+theorem propObservation (p q : Prop) : (p = q) ↔ (p ↔ q) :=
+  ⟨fun h => h ▸ Iff.rfl, propext⟩
+theorem setObservation (s t : Set A) : (s = t) ↔ ∀ a, s a ↔ t a :=
+  ⟨fun h => by subst t; exact fun _ => Iff.rfl, Set.ext⟩
+theorem collect (p : A → Prop) (a : A) : a ∈ setOf p ↔ p a := Iff.rfl
+theorem member (s : Set A) (a : A) : a ∈ s ↔ s a := Iff.rfl
+theorem subset (s t : Set A) : s ⊆ t ↔ ∀ a : A, s a → t a := by
+  constructor
+  · intro h a ha
+    exact h ha
+  · intro h a ha
+    exact h a ha
+theorem inhabited (s : Set A) : s.Nonempty ↔ ∃ a : A, s a := Iff.rfl
+theorem universeSet (a : A) : a ∈ (Set.univ : Set A) ↔ True := Iff.rfl
+theorem empty (a : A) : a ∈ (∅ : Set A) ↔ False := Iff.rfl
+theorem single (a b : A) : a ∈ ({b} : Set A) ↔ a = b := Iff.rfl
+theorem insertSet (s : Set A) (a b : A) : a ∈ insert b s ↔ a = b ∨ s a := Iff.rfl
+theorem inter (s t : Set A) (a : A) : a ∈ s ∩ t ↔ s a ∧ t a := Iff.rfl
+theorem union (s t : Set A) (a : A) : a ∈ s ∪ t ↔ s a ∨ t a := Iff.rfl
+theorem diff (s t : Set A) (a : A) : a ∈ s \ t ↔ s a ∧ ¬t a := Iff.rfl
+theorem complement (s : Set A) (a : A) : a ∈ sᶜ ↔ ¬s a := Iff.rfl
+theorem image (f : A → B) (s : Set A) (b : B) : b ∈ f '' s ↔ ∃ a, s a ∧ f a = b := Iff.rfl
+theorem preimage (f : A → B) (s : Set B) (a : A) : a ∈ f ⁻¹' s ↔ s (f a) := Iff.rfl
+theorem range (f : A → B) (b : B) : b ∈ Set.range f ↔ ∃ a, f a = b := Iff.rfl
+end Predicates
+
+section FunctionModels
+universe u v w
+variable {A : Type u} {B : Type v} {C : Type w}
+
+theorem matrix : Matrix A B C = (A → B → C) := rfl
+theorem relation (s : SetRel A B) : (fun p : A × B => s (p.1, p.2)) = s := rfl
+theorem relationBack (r : A → B → Prop) :
+    (fun a b => (fun p : A × B => r p.1 p.2) (a,b)) = r := rfl
+
+theorem vectorLength {n : Nat} (v : Vector A n) : v.toList.length = n := Vector.length_toList
+theorem vectorEquality {n : Nat} (x y : Vector A n) : x.toList = y.toList ↔ x = y := Vector.toList_inj
+theorem vectorBack (xs : List A) (n : Nat) (h : xs.length = n) :
+    ∃ v : Vector A n, v.toList = xs := by
+  refine ⟨⟨xs.toArray, by simp [h]⟩, ?_⟩
+  simp
+
+-- Each supported dictionary is exactly one binary function. The
+-- correspondence supplies no algebraic property of that function.
+theorem modelSMul (d : SMul A B) (f : A → B → B) :
+    SMul.mk d.smul = d ∧ (SMul.mk f).smul = f := ⟨rfl,rfl⟩
+theorem modelPow (d : Pow A B) (f : A → B → A) :
+    Pow.mk d.pow = d ∧ (Pow.mk f).pow = f := ⟨rfl,rfl⟩
+theorem modelVAdd (d : VAdd A B) (f : A → B → B) :
+    VAdd.mk d.vadd = d ∧ (VAdd.mk f).vadd = f := ⟨rfl,rfl⟩
+theorem modelVSub (d : VSub A B) (f : B → B → A) :
+    VSub.mk d.vsub = d ∧ (VSub.mk f).vsub = f := ⟨rfl,rfl⟩
+theorem modelHAdd (d : HAdd A B C) (f : A → B → C) :
+    HAdd.mk d.hAdd = d ∧ (HAdd.mk f).hAdd = f := ⟨rfl,rfl⟩
+theorem modelHSub (d : HSub A B C) (f : A → B → C) :
+    HSub.mk d.hSub = d ∧ (HSub.mk f).hSub = f := ⟨rfl,rfl⟩
+theorem modelHMul (d : HMul A B C) (f : A → B → C) :
+    HMul.mk d.hMul = d ∧ (HMul.mk f).hMul = f := ⟨rfl,rfl⟩
+theorem modelHDiv (d : HDiv A B C) (f : A → B → C) :
+    HDiv.mk d.hDiv = d ∧ (HDiv.mk f).hDiv = f := ⟨rfl,rfl⟩
+theorem modelHMod (d : HMod A B C) (f : A → B → C) :
+    HMod.mk d.hMod = d ∧ (HMod.mk f).hMod = f := ⟨rfl,rfl⟩
+theorem modelHPow (d : HPow A B C) (f : A → B → C) :
+    HPow.mk d.hPow = d ∧ (HPow.mk f).hPow = f := ⟨rfl,rfl⟩
+theorem modelHSMul (d : HSMul A B C) (f : A → B → C) :
+    HSMul.mk d.hSMul = d ∧ (HSMul.mk f).hSMul = f := ⟨rfl,rfl⟩
+
+theorem smulCall [d : SMul A B] (a : A) (b : B) : a • b = d.smul a b := rfl
+theorem powCall [d : Pow A B] (a : A) (b : B) : a ^ b = d.pow a b := rfl
+end FunctionModels
+
 -- Record the source-side dependency closure independently of any
 -- target proof. In particular, fail the build on sorryAx or a new axiom.
 open Lean in
@@ -100,7 +180,13 @@ run_cmd do
   let bridges := [``graph, ``gcd, ``lcm, ``sqrt, ``abs, ``toNat, ``intGcd, ``intLcm, ``sub,
     ``neg, ``avg, ``dist, ``half, ``bit, ``odd, ``compareEq, ``compareLe, ``compareLt, ``natDivides,
     ``intDivides, ``natMax, ``natMin, ``intMax, ``intMin, ``boolean, ``xor, ``exclusive,
-    ``majority, ``balanced, ``prime, ``coprime]
+    ``majority, ``balanced, ``prime, ``coprime, ``setType, ``collect, ``member, ``subset, ``inhabited,
+    ``setElement, ``propObservation, ``setObservation,
+    ``universeSet, ``empty, ``single, ``insertSet, ``inter, ``union, ``diff, ``complement,
+    ``image, ``preimage, ``range,
+    ``matrix, ``relation, ``relationBack, ``vectorLength, ``vectorEquality, ``vectorBack,
+    ``modelSMul, ``modelPow, ``modelVAdd, ``modelVSub, ``modelHAdd, ``modelHSub,
+    ``modelHMul, ``modelHDiv, ``modelHMod, ``modelHPow, ``modelHSMul, ``smulCall, ``powCall]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge theorem {name}"
     let axs ← collectAxioms name

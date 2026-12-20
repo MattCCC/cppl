@@ -9,4 +9,5 @@ git diff --quiet HEAD -- Mathlib Mathlib.lean lean-toolchain lake-manifest.json
 jobs=${CPPL_MATH_BUILD_JOBS:-2}
 [[ $jobs =~ ^[1-9][0-9]?$ ]]
 export LEAN_PATH="$(lake env printenv LEAN_PATH)"
-lean -j "$jobs" "$here/GeneralModels.lean" | tee /dev/stderr | cmp - "$here/general-bridges.tsv"
+lean -j "$jobs" "$here/GeneralModels.lean" | diff -u "$here/general-bridges.tsv" -
+cat "$here/general-bridges.tsv"
