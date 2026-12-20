@@ -4,14 +4,15 @@ From Stdlib Require Import String List.
 From CppL Require Import NativeCxxPlatform NativeCxxValue NativeCxxMachine
   NativeCxxOperandSelection NativeKernelProgram NativeKernelInterface
   NativeKernelBranchOrder NativeKernelQueryFrame NativeKernelLinearSystemMain
-  NativeKernelAdmissionQueries NativeKernelTranslationQueries.
+  NativeKernelAdmissionQueries NativeKernelTranslationQueries NativeKernelTruthQueries.
 Import ListNotations.
 Local Open Scope string_scope.
 
 Inductive linear_order :=
 | AdmissionOrder (pick : selection)
 | TranslationOrder (admission : option selection) (bounds conversions : selection)
-                   (types : option selection).
+                   (types : option selection)
+| ConditionOrder (admission : option selection) (facts goal : condition_order).
 
 Definition system_target (E : platform) (order : option linear_order) :=
   match order with
@@ -19,6 +20,7 @@ Definition system_target (E : platform) (order : option linear_order) :=
   | Some (AdmissionOrder pick) => system_dispatch E (admission_call E (Some pick))
   | Some (TranslationOrder admission bounds conversions types) =>
       selected_translation E admission bounds conversions types
+  | Some (ConditionOrder admission facts goal) => selected_conditions E admission facts goal
   end.
 
 (* Factor the target out of the existing interface. This also keeps
@@ -34,10 +36,12 @@ Lemma target_system : arithmetic_system_refines ->
 Proof.
   intros Original E [plan|]; [|exact (Original E)].
   intros a b c d e ds Fs P L G M n B C F A D U S T V.
-  destruct plan as [pick|admission bounds conversions types].
+  destruct plan as [pick|admission bounds conversions types|admission facts goal].
   - exact (queried_system (Some pick) E a b c d e ds Fs P L G M n
       B C (or_introl F) A D U S T V).
   - exact (queried_translation admission bounds conversions types E a b c d e ds Fs P L G M n
+      B C (or_introl F) A D U S T V).
+  - exact (queried_conditions admission facts goal E a b c d e ds Fs P L G M n
       B C (or_introl F) A D U S T V).
 Qed.
 
@@ -46,7 +50,7 @@ Proof. apply target_system. exact NativeKernelCheckRefinement.arithmetic_system_
 
 Example missing_system_locals : forall E pick a b c d,
   system_target E (Some pick) [a;b;c;d] = undefined.
-Proof. intros E [pick|admission bounds conversions types]; reflexivity. Qed.
+Proof. intros E [pick|admission bounds conversions types|admission facts goal]; reflexivity. Qed.
 
 Definition system_body E pick child fp ip traversal orders queries :
     (list rv -> exec rv) -> list rv -> exec rv :=
