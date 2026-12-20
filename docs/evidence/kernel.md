@@ -336,12 +336,16 @@ The opt-in observation build (`CPPL_BUILD_COQ_REPLAY`) additionally records
 final judgments in `automation::verify`, including rejected candidates,
 explicit assumptions and the count of obligations without a candidate.
 `tools/formal/replay-suite.sh` runs the ordinary suite with observation enabled
-and compares the recorded judgments with the reference checker. Direct written
-proof checks (including refused proofs), automatic induction and composed
-contract checks are recorded at their original context and verdict. The
-architecture gate inventories direct compiler checking sites. Speculative
-search is not a published obligation judgment; canonical artifact rechecking
-has its own differential tests. Private typed observation can retain a
+and compares the recorded judgments with the reference checker. Direct
+written proof checks (including refusals), scoped premises, automatic induction,
+imported Laws, resource goals and composed contracts retain their original
+context and verdict. The [architecture gate](../../tests/architecture/coq_replay_boundary.sh)
+inventories the compiler's checking sites. Candidate search filters proposals
+before the final judgment. Publication rechecks claims already in the
+inventory. Canonical artifact rechecking has separate differential tests.
+The formation check in the derived library discards the proof of the closed
+identity and leaves the membership goal to the kernel.
+Private typed observation can retain a
 nonrepresentable canonical claim without publishing it as M6 evidence.
 The coverage review still requires a successful observed suite. An obligation
 with no candidate is accounted for,

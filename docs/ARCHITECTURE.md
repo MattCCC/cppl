@@ -3309,14 +3309,16 @@ term operations and certificates.
 
 Neither executable feeds verdicts into the compiler or its proof cache.
 The comparison tests run both paths on the same input and fail on a
-disagreement. The opt-in `ReplayCapture` observer in automation records final
-candidate judgments and counts obligations without a candidate without
-changing the native decision. `replay-suite.sh` and `check-capture.sh` drive
-and reconcile those observations. Contract composition uses the same fixed
-context throughout one verification. Its checks share the observer's snapshot
-of that context and are written in batches after the checks from generation.
-Judgments made during generation keep their individual contexts because
-later definitions may still be admitted. For large contexts or claims the
+disagreement. The opt-in `obligations::ReplayCapture` observer records final
+candidate judgments and counts obligations without a candidate.
+`replay-suite.sh` and `check-capture.sh` drive and reconcile those observations.
+Written proofs, scoped premises, automatic induction, imported Laws and
+logical checks in the resource gate each get a record at the check itself.
+That record keeps the context available at that point, even when generation
+stops before verification or the same program is verified more than once.
+Standalone composition uses the same policy. Inside one verification,
+composition checks share one immutable context and the observer batches
+them after the obligation judgments. For large contexts or claims the
 observer reuses the typed M5 encoding in bounded groups. Each group still
 carries its full context. The independent checker compares inputs, order,
 premises and results. The M6 publication path always requires canonical

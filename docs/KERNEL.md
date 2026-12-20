@@ -1704,9 +1704,12 @@ environment. Rule 15 needs finiteness of the unsigned type; rules 2, 4, 7, 8,
 16 and 17 need M2; rule 9 needs M3. Exit: consistency relative to the calculus —
 `False` has no closed evidence.
 
-**M5 — An executable reference checker.** The extracted checker applies
-`Checker.check` with `Normalize.nf` and the arithmetic translation of
-`Linear.v`. `ReplayLimits.v` checks the products and running sums of each
+**M5 — An executable reference checker.** The public entry points in
+`ReplayExecution.v` admit the definition context, then use the shared
+bounded normalizer, checker frames, arithmetic builder and certificate
+runner. A successful check implies acceptance by the logical checker at
+the stated fuel. A refusal alone cannot establish what native code does.
+`ReplayLimits.v` checks the products and running sums of each
 Farkas combination in input order. `bounded_certificate_checked` and
 `replay_linear_checked` show that passing those checks still requires
 acceptance by the model. The executable also enforces the magnitude bound

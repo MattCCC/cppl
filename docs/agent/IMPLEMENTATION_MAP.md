@@ -1851,8 +1851,8 @@ reference checker (M5)  formal/rocq/EvidenceReplay.v,     extracted to OCaml; ne
                         tools/formal/replay_driver.ml
 replay adapter          tools/cppl-coq-replay/            canonical evidence to the checker's
                                                           bounded constructor stream
-observation             compiler/automation/src/          opt-in record of each candidate's
-                        replay_capture.cpp                final judgment (CPPL_BUILD_COQ_REPLAY)
+observation             compiler/obligations/src/         direct checks and final candidate
+                        replay_capture.cpp                judgments (CPPL_BUILD_COQ_REPLAY)
 evidence inventory      compiler/driver/src/evidence_io.cpp,  claim inventory against the
 (M6)                    compiler/artifact/include/cppl/   canonical document; manifest v5
                         artifact/replay_inventory.hpp
