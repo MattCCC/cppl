@@ -191,7 +191,7 @@ for standard in c++17 c++20 c++23; do
     "$run/collections.erased"
     "$CPPL" "-std=$standard" "$FIXTURES/collection_laws.cpp" -o "$run/laws" \
         --cppl-trust-report "--cppl-emit-projection=$run/laws.cpp" > "$run/laws.report"
-    grep -Eq '^Laws proven: +12$' "$run/laws.report"
+    grep -Eq '^Laws proven: +14$' "$run/laws.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/laws.report"
     grep -Eq '^Trusted external axioms: +0$' "$run/laws.report"
     "$run/laws"

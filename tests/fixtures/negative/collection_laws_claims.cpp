@@ -14,6 +14,13 @@ law same_keys_are_equal(@Map<@Z, int> a, @Map<@Z, int> b)
 law another_index(@Seq<int> a, @Seq<int> b, @N i, @N j)
     proves ((Eq<@Seq<int>>(a, b) && i < size(a) && j < size(a)) -> at(a, i) == at(b, j));
 
+// SPEC: FORALL-001, CXXTYPE-006. The interval ends before the new value.
+law unseen_boundary(@Seq<@Z> xs, @Z x, @Z y)
+    expects (forall (@N j) {
+        j < size(xs) -> (j < size(xs) ? at(xs, j) : x) == (j < size(xs) ? at(xs, j) : y)
+    })
+    proves (x == y);
+
 law any_present_keys_agree(@Map<@Set<@Z>, int> m, @Set<@Z> x, @Set<@Z> y)
     proves ((contains(m, y) && contains(m, x)) -> at(m, x) == at(m, y));
 

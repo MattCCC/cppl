@@ -302,6 +302,8 @@ class Prover {
     // during the induction pass. Neither introduces an arbitrary binder.
     std::size_t introductions_open_ = 0;
     std::vector<k::Proposition> implying_;
+    // Rewritten goals currently being split, at their own binder depths.
+    std::vector<std::pair<std::size_t, k::Proposition>> splitting_rewrites_;
     BooleanBudget boolean_budget_;
     FloatBudget float_budget_;
 };

@@ -25,6 +25,19 @@ law sequence_transitive(@Seq<@Z> a, @Seq<@Z> b, @Seq<@Z> c)
 law element_follows(@Seq<int> a, @Seq<int> b, @N i)
     proves ((Eq<@Seq<int>>(a, b) && i < size(a)) -> at(a, i) == at(b, i));
 
+// SPEC: FORALL-001, CXXTYPE-006, PROOF-002. The point at size(xs)
+// distinguishes the two extended sequences, including when xs is empty.
+law appended_value(@Seq<@Z> xs, @Z x, @Z y)
+    proves ((forall (@N j) {
+        j < size(xs) + @N(1) -> (j < size(xs) ? at(xs, j) : x) == (j < size(xs) ? at(xs, j) : y)
+    }) <-> (x == y));
+
+law appended_value_at_boundary(@Seq<@Z> xs, @Z x, @Z y)
+    expects (forall (@N j) {
+        j < size(xs) + @N(1) -> (j == size(xs) ? x : at(xs, j)) == (j == size(xs) ? y : at(xs, j))
+    })
+    proves (x == y);
+
 law map_symmetric(@Map<@Z, int> a, @Map<@Z, int> b)
     proves (Eq<@Map<@Z, int>>(a, b) -> Eq<@Map<@Z, int>>(b, a));
 

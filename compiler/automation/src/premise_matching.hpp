@@ -355,6 +355,27 @@ inline void guard_arguments(const k::Proposition& guard, Alternatives& arguments
     suggest(equality->rhs, equality->lhs);
 }
 
+// SPEC: FORALL-001, PROOF-002. In a pointwise equality of two
+// conditionals the goal need not mention an application at the boundary.
+// Try the other operand of i < n or i == n at the outer scope. This
+// suggests only a term. The instantiated guards and both alternatives
+// still have to be justified by the ordinary proof constructors.
+inline std::optional<k::Term> selection_boundary(const k::Term& term) {
+    const auto* select = std::get_if<k::Prim>(&term.node);
+    if (!select || select->op != k::PrimOp::Select || select->arguments.size() != 3)
+        return std::nullopt;
+    const auto* comparison = std::get_if<k::Prim>(&select->arguments.front().node);
+    if (!comparison || comparison->arguments.size() != 2 ||
+        (comparison->op != k::PrimOp::Less && comparison->op != k::PrimOp::Equal))
+        return std::nullopt;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto* variable = std::get_if<k::Var>(&comparison->arguments[i].node);
+        if (variable && variable->index.value == 0)
+            return obligations::outside_binders(comparison->arguments[1 - i], 1);
+    }
+    return std::nullopt;
+}
+
 // Propose argument tuples in introduction order. First match applications
 // against the terms in scope, then try filling any holes from guard equalities.
 inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& context, std::span<const k::Type> scope,
@@ -435,6 +456,18 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
         // in the next round at its new binder depth.
         if (found.size() < kMaxTuples && std::ranges::contains(pinned, nullptr))
             offer(pinned);
+    }
+    if (quantified.size() == 1 && found.size() < kMaxTuples) {
+        std::vector<const k::Eq*> conclusions;
+        equalities(*body, conclusions, budget);
+        for (const auto* equality : conclusions) {
+            for (const auto* side : {&equality->lhs, &equality->rhs}) {
+                if (found.size() >= kMaxTuples || !budget.attempt())
+                    return found;
+                if (auto boundary = selection_boundary(*side))
+                    offer({&*boundary});
+            }
+        }
     }
     return found;
 }
