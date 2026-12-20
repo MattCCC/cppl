@@ -686,6 +686,14 @@ std::optional<k::ProofTerm> Prover::by_arithmetic_alone(const k::Proposition& go
     return by_arithmetic(goal, known);
 }
 
+bool Prover::reads_at(const k::Term& term, const k::Term& index) {
+    if (const auto* element = std::get_if<k::Element>(&term.node))
+        return element->arguments.size() == 2 && element->arguments[1] == index;
+    if (const auto* op = std::get_if<k::Prim>(&term.node))
+        return std::ranges::any_of(op->arguments, [&](const auto& arg) { return reads_at(arg, index); });
+    return false;
+}
+
 // SPEC: EQ-007, PROOF-002. In a conditional update the index test
 // can also determine the keys of other reads. Transport the entire
 // equality arm before splitting any guards on those reads. The
@@ -694,13 +702,6 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
     if (splits_.cases >= kMaxCaseSplits || !std::holds_alternative<k::Eq>(goal.node) ||
         proposition_size(goal, 513) > 512)
         return std::nullopt;
-    const auto reads = [](const auto& self, const k::Term& term, const k::Term& index) -> bool {
-        if (const auto* element = std::get_if<k::Element>(&term.node))
-            return element->arguments.size() == 2 && element->arguments[1] == index;
-        if (const auto* op = std::get_if<k::Prim>(&term.node))
-            return std::ranges::any_of(op->arguments, [&](const auto& arg) { return self(self, arg, index); });
-        return false;
-    };
     for (const auto& selection : decidable_selections(goal)) {
         const auto& operation = std::get<k::Prim>(selection.node);
         const auto& condition = operation.arguments[0];
@@ -717,8 +718,8 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
             continue;
         const auto child = k::instantiate(*motive, operation.arguments[same ? 1 : 2]);
         const auto& eq = std::get<k::Eq>(child.node);
-        const bool reverse = !reads(reads, eq.lhs, left) && !reads(reads, eq.rhs, left);
-        if (reverse && !reads(reads, eq.lhs, right) && !reads(reads, eq.rhs, right))
+        const bool reverse = !reads_at(eq.lhs, left) && !reads_at(eq.rhs, left);
+        if (reverse && !reads_at(eq.lhs, right) && !reads_at(eq.rhs, right))
             continue;
         const auto& source = reverse ? right : left;
         const auto& target = reverse ? left : right;
@@ -727,9 +728,6 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
             continue;
         ++splits_.cases;
         auto equal = under_premise(k::predicate(condition, same), [&]() -> std::optional<k::ProofTerm> {
-            auto proof = prove(k::instantiate(*context, target));
-            if (!proof)
-                return std::nullopt;
             const k::Type type{test->type};
             auto assumption = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
             if (reverse) {
@@ -737,6 +735,11 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
                 assumption = k::ProofTerm::equality_elimination(type, left, right, std::move(symmetry),
                                                                 std::move(assumption), k::ProofTerm::reflexivity());
             }
+            if (auto guarded = by_guarded_read(child, source, target, assumption))
+                return guarded;
+            auto proof = prove(k::instantiate(*context, target));
+            if (!proof)
+                return std::nullopt;
             return k::ProofTerm::equality_elimination(type, source, target, std::move(*context), std::move(assumption),
                                                       std::move(*proof));
         });
@@ -818,7 +821,7 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
 // A conditional inside a derived fact can lead back to the comparisons
 // used to establish it. Give the comparisons in scope their own cases
 // before spending the remaining selection budget on derived facts.
-std::optional<k::ProofTerm> Prover::by_derived_selection(const k::Proposition& goal) {
+std::optional<k::ProofTerm> Prover::by_derived_selection(const k::Proposition& goal, const k::Term* index) {
     if (selection_splits_ >= kMaxSelectionSplits)
         return std::nullopt;
 
@@ -838,10 +841,17 @@ std::optional<k::ProofTerm> Prover::by_derived_selection(const k::Proposition& g
         auto exposed = direct ? std::optional{fact.proposition} : normalized_selection(context_, *eq);
         if (!exposed)
             continue;
-        if (!standing)
-            standing = premises_in_scope();
-        if (std::ranges::contains(*standing, *exposed))
-            continue;
+        if (index) {
+            // A cut on the guarded value can decide a restated fact.
+            // Revisit only premises with a read at this very index.
+            if (!reads_at(eq->lhs, *index) && !reads_at(eq->rhs, *index))
+                continue;
+        } else {
+            if (!standing)
+                standing = premises_in_scope();
+            if (std::ranges::contains(*standing, *exposed))
+                continue;
+        }
         auto cases = under_premise(*exposed, [&] { return by_premise_selection(goal, true); });
         if (!cases)
             continue;
