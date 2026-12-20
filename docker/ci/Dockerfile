@@ -47,6 +47,7 @@ RUN apt-get update \
         ninja-build \
         software-properties-common \
         wget \
+        zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Normal builds do not download Rocq. Proof-only builds use the common

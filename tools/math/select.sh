@@ -67,7 +67,7 @@ awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
 mkdir "$run/stage"
 bash "$here/render.sh" "$run/library.ir" "$run/stage"
 for view in original translated; do
-    node "$here/shortlist.mjs" "$run/stage/$view" /dev/null "$here/local.txt" --audit \
+    bash "$here/native.sh" shortlist "$run/stage/$view" /dev/null "$here/local.txt" --audit \
         > /dev/null 2> "$run/$view.audit"
     if grep -m1 '^same-form' "$run/$view.audit" >&2; then exit 2; fi
 done

@@ -55,7 +55,7 @@ filter() {
     awk -F '\t' 'FILENAME==ARGV[1]{keep[$1,$2]=1;next} ($1,$2) in keep' "$1" "$2"
 }
 filter "$proof/review" original.tsv > originals-passed.tsv
-node "$here/shortlist.mjs" original originals-passed.tsv "$here/local.txt" > original.ids 2> original.log
+bash "$here/native.sh" shortlist original originals-passed.tsv "$here/local.txt" > original.ids 2> original.log
 filter original.ids "$proof/review" | sort > changed-passed.tsv
-node "$here/shortlist.mjs" translated changed-passed.tsv "$here/local.txt" > shortlist.tsv 2> changed.log
+bash "$here/native.sh" shortlist translated changed-passed.tsv "$here/local.txt" > shortlist.tsv 2> changed.log
 wc -l original.tsv candidates "$proof/review" "$proof/rejected" shortlist.tsv >&2
