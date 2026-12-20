@@ -1,0 +1,6 @@
+From CppL Require NativeKernelQuantifiedExits.
+Print Assumptions NativeKernelQuantifiedExits.binder_read.
+Print Assumptions NativeKernelQuantifiedExits.quantify_last.
+Print Assumptions NativeKernelQuantifiedExits.quantify_orders.
+Print Assumptions NativeKernelQuantifiedExits.orders_all.
+Print Assumptions NativeKernelQuantifiedExits.orders_wp.
