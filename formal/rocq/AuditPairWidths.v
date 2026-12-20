@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPairWidths.
+Print Assumptions NativeKernelPairWidths.scan_divides.
+Print Assumptions NativeKernelPairWidths.lengths_total.
+Print Assumptions NativeKernelPairWidths.division_matching.
+Print Assumptions NativeKernelPairWidths.scan_maximum.
+Print Assumptions NativeKernelPairWidths.scan_optimal.
