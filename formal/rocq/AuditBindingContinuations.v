@@ -1,0 +1,8 @@
+From CppL Require NativeKernelBindingContinuations.
+Print Assumptions NativeKernelBindingContinuations.chain_pointwise.
+Print Assumptions NativeKernelBindingContinuations.binding_pointwise.
+Print Assumptions NativeKernelBindingContinuations.span_pointwise.
+Print Assumptions NativeKernelBindingContinuations.declare_pointwise.
+Print Assumptions NativeKernelBindingContinuations.named_sequence.
+Print Assumptions NativeKernelBindingContinuations.named_pointwise.
+Print Assumptions NativeKernelBindingContinuations.named_append.
