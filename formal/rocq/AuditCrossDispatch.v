@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCrossDispatch.
+Print Assumptions NativeKernelCrossDispatch.dynamic_exact.
+Print Assumptions NativeKernelCrossDispatch.dynamic_function_exact.
+Print Assumptions NativeKernelCrossDispatch.crossed_body_exact.
+Print Assumptions NativeKernelCrossDispatch.crossed_depth.
+Print Assumptions NativeKernelCrossDispatch.crossed_exact.
+Print Assumptions NativeKernelCrossDispatch.crossed_ends.
+Print Assumptions NativeKernelCrossDispatch.crossed_reschedule.
