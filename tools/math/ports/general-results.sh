@@ -27,16 +27,7 @@ diff -qr --exclude='*.md' --exclude=third_party "$out/published/math" "$here/../
 bash "$here/native.sh" general-results "$src" "$projection/projected" "$out/published/laws" "$out" "$@"
 cd "$out"
 sha256sum "$recheck" > checker.sha256
-shopt -s nullglob
-for batch in proofs/*; do
-    (
-        cd "$batch"
-        "$recheck" batch.ev > replay
-        n=$(wc -l < names)
-        grep -q "^cppl-recheck: $n proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $n obligations," replay
-        awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' replay | sort | cmp - names
-    )
-done
+bash "$here/ports/recheck-batches.sh" proofs "$recheck"
 sha256sum --quiet -c checker.sha256
 # Deterministic local proof pack. Older batches can contain superseded
 # names. Only exact rows in results.tsv belong to the current snapshot.

@@ -27,14 +27,6 @@ else
     bash "$here/native.sh" general-results verify "$src" "$dir" "$out"
 fi
 sha256sum "$recheck" > "$out/checker.sha256"
-for batch in "$out"/proofs/*; do
-    (
-        cd "$batch"
-        "$recheck" batch.ev > independent
-        n=$(wc -l < names)
-        grep -q "^cppl-recheck: $n proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $n obligations," independent
-        awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' independent | sort | cmp - names
-    )
-done
+bash "$here/ports/recheck-batches.sh" "$out/proofs" "$recheck"
 sha256sum --quiet -c "$out/checker.sha256"
 printf 'Independent replay succeeded for %s evidence batches.\n' "$(find "$out/proofs" -name independent | wc -l)"
