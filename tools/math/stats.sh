@@ -30,7 +30,16 @@ for group in group-*.work; do
             sort | cmp - "$group/proven"
     fi
 done
-awk -v passed="$(wc -l < review)" -v candidates="$(wc -l < ../candidates)" \
+archive=$root/tools/math/backlog/general
+(cd "$archive" && sha256sum --quiet -c archive.sha256)
+drafts=$(xz -dc "$archive/catalog.tsv.xz" | awk -F '\t' '
+    NF!=14 {exit 2}
+    $5=="native-syntax" || $5=="requires-model" {
+        if ($13!~/^law math_Lean_/) exit 2
+        n++
+    }
+    END {if(NR!=279034 || !n)exit 2; print n}')
+awk -v passed="$(wc -l < review)" -v candidates="$(wc -l < ../candidates)" -v drafts="$drafts" \
     -v laws="$(grep -h '^law ' "$root"/stdlib/include/cppl/math/*.hpp | wc -l)" '
     function grouped(n,    s) {
         while (n>=1000) {
@@ -39,14 +48,22 @@ awk -v passed="$(wc -l < review)" -v candidates="$(wc -l < ../candidates)" \
         }
         return n s
     }
+    function badge(n,    s) {
+        s=grouped(n)
+        gsub(/,/,"%2C",s)
+        return s
+    }
     NR==FNR {counts[$1]=$2; next}
     /^## Corpus and verification results$/ {active=1; next}
     /^## / {active=0}
     FILENAME==ARGV[3] && index($0,"**" grouped(laws) " reusable laws**") {library=1}
     FILENAME==ARGV[3] && index($0,grouped(counts["declarations"]) " upstream declarations") {corpus=1}
+    FILENAME==ARGV[3] && index($0,"**" grouped(drafts) " draft translations**") {queue=1}
+    FILENAME==ARGV[3] && index($0,"Math_Index-" badge(counts["declarations"]) "-") {indexBadge=1}
+    FILENAME==ARGV[3] && index($0,"Verified_Laws-" badge(laws) "-") {lawBadge=1}
     active && /^\| / {rows[$2]=$3}
     END {
-        if (!library || !corpus || length(counts)!=4 ||
+        if (!library || !corpus || !queue || !indexBadge || !lawBadge || length(counts)!=4 ||
             rows["Upstream declarations indexed"]!=grouped(counts["declarations"]) ||
             rows["Theorem records from Mathlib modules within that index"]!=grouped(counts["mathlib"]) ||
             rows["Direct references in declaration types"]!=grouped(counts["type_references"]) ||
