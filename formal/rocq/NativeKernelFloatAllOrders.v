@@ -26,11 +26,11 @@ Proof.
   destruct (Nat.eq_dec (List.length ts) (float_arity (fop_number o))) as [L|L];
     [|exact (invalid_arity_with_orders out ins o T ts L)].
   destruct o; destruct ts as [|t0 [|t1 [|t2 ts]]]; cbn in L; try discriminate L.
-  all: first [ apply negate_with_orders | apply from_integer_with_orders | apply nan_with_orders | 
-    apply inf_with_orders | apply finite_with_orders | apply signbit_with_orders | 
-    apply truncation_with_orders | apply convert_with_orders | apply eq_with_orders | 
-    apply lt_with_orders | apply le_with_orders | apply unord_with_orders | 
-    apply add_with_orders | apply subtract_with_orders | apply multiply_with_orders | 
+  all: first [ apply negate_with_orders | apply from_integer_with_orders | apply nan_with_orders |
+    apply inf_with_orders | apply finite_with_orders | apply signbit_with_orders |
+    apply truncation_with_orders | apply convert_with_orders | apply eq_with_orders |
+    apply lt_with_orders | apply le_with_orders | apply unord_with_orders |
+    apply add_with_orders | apply subtract_with_orders | apply multiply_with_orders |
     apply divide_with_orders ].
 Qed.
 
