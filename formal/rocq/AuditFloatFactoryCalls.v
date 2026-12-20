@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFloatFactoryCalls.
+Print Assumptions NativeKernelFloatFactoryCalls.whole_checked.
+Print Assumptions NativeKernelFloatFactoryCalls.whole_correct.
+Print Assumptions NativeKernelFloatFactoryCalls.whole_exits.
+Print Assumptions NativeKernelFloatFactoryCalls.whole_counts.
+Print Assumptions NativeKernelFloatFactoryCalls.whole_agrees.
+Print Assumptions NativeKernelFloatFactoryCalls.partial_row_exact.
