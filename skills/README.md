@@ -10,8 +10,8 @@ and are written for both humans and coding agents.
 | --- | --- |
 | [cppl-write-code](cppl-write-code/SKILL.md) | Implement features and express correct contracts, Laws, refinements and invariants. |
 | [cppl-prove-code](cppl-prove-code/SKILL.md) | Diagnose failed obligations, construct evidence and repair code without weakening specifications. |
-| [cppl-migrate-code](cppl-migrate-code/SKILL.md) | Adopt C++L incrementally in an existing C++ codebase. |
-| [cppl-review-code](cppl-review-code/SKILL.md) | Audit source intent, defined behavior, proof results, trust and coverage. |
+| [cppl-migrate-code](cppl-migrate-code/SKILL.md) | Adopt C++L incrementally for explicitly selected units. |
+| [cppl-review-code](cppl-review-code/SKILL.md) | Review a developer change, its contracts, defined behavior, proof evidence, trust closure and coverage. |
 | [cppl-build-code](cppl-build-code/SKILL.md) | Integrate the compiler, multi-unit verification, artifacts and CI. |
 
 Use the most relevant skill first; load another only when its workflow is
@@ -22,7 +22,7 @@ maintainers. They are not required to use C++L in an application.
 
 Choose a C++L release or exact source commit that matches the toolchain you use.
 Obtain these directories from that revision (not an unrelated moving branch).
-Copy the five complete skill directories, including their supporting files,
+Copy the five listed `SKILL.md` files and `cppl-write-code/references/patterns.md`, preserving their paths,
 into the project's skill discovery location:
 
 | Client | Project-local destination |
@@ -39,7 +39,7 @@ them:
 cppl-dev skills install path/to/project claude --from="$CPPL_SOURCE/skills" # or codex
 ```
 
-Without it, copy the five directories by hand.
+For manual installation use the same six files from the matching revision.
 
 Keep the matching C++L documentation available locally, or tell the agent which
 release/source revision to consult. Do not copy the compiler repository's
