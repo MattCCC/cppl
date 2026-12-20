@@ -376,6 +376,27 @@ inline std::optional<k::Term> selection_boundary(const k::Term& term) {
     return std::nullopt;
 }
 
+// SPEC: FORALL-001, PROOF-002. For a conditional guard over integers,
+// try the extremal integers included by its comparisons. The proposed
+// terms are outside the binder. Neither endpoint entails the guard.
+inline std::optional<k::Term> integer_endpoint(const k::Term& term) {
+    const auto* comparison = std::get_if<k::Prim>(&term.node);
+    if (!comparison || comparison->type != k::kMathInteger || comparison->arguments.size() != 2 ||
+        (comparison->op != k::PrimOp::Less && comparison->op != k::PrimOp::LessEqual))
+        return std::nullopt;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto* v = std::get_if<k::Var>(&comparison->arguments[i].node);
+        if (!v || v->index.value != 0)
+            continue;
+        auto bound = obligations::outside_binders(comparison->arguments[1 - i], 1);
+        if (!bound || comparison->op == k::PrimOp::LessEqual)
+            return bound;
+        return k::Term::primitive(i == 0 ? k::PrimOp::SubWrap : k::PrimOp::AddWrap, k::kMathInteger,
+                                  {*bound, k::Term::literal(k::kMathInteger, 1)});
+    }
+    return std::nullopt;
+}
+
 // Propose argument tuples in introduction order. First match applications
 // against the terms in scope, then try filling any holes from guard equalities.
 inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& context, std::span<const k::Type> scope,
@@ -467,6 +488,22 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
                     return found;
                 if (auto boundary = selection_boundary(*side))
                     offer({&*boundary});
+            }
+        }
+        const auto* guarded = std::get_if<k::Implies>(&body->node);
+        if (guarded && quantified.front() == k::Type{k::kMathInteger} && triggers.empty()) {
+            std::vector<const k::Eq*> guards;
+            equalities(*guarded->premise, guards, budget);
+            std::vector<const k::Term*> terms_in_guard;
+            for (const auto* guard : guards) {
+                subterms(guard->lhs, terms_in_guard, budget);
+                subterms(guard->rhs, terms_in_guard, budget);
+            }
+            for (const auto* term : terms_in_guard) {
+                if (found.size() >= kMaxTuples || !budget.attempt())
+                    break;
+                if (auto endpoint = integer_endpoint(*term))
+                    offer({&*endpoint});
             }
         }
     }
