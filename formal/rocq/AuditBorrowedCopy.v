@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBorrowedCopy.
+Print Assumptions NativeKernelBorrowedCopy.root_image_exact.
+Print Assumptions NativeKernelBorrowedCopy.fresh_cell_view.
+Print Assumptions NativeKernelBorrowedCopy.borrow_copy_exact.
+Print Assumptions NativeKernelBorrowedCopy.borrowed_copy_entry.
+Print Assumptions NativeKernelBorrowedCopy.invalid_borrow_copy.
