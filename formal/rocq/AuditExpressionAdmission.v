@@ -1,0 +1,6 @@
+From CppL Require NativeKernelExpressionAdmission.
+Print Assumptions NativeKernelExpressionAdmission.guard_undefined.
+Print Assumptions NativeKernelExpressionAdmission.guard_entry.
+Print Assumptions NativeKernelExpressionAdmission.enter_expression.
+Print Assumptions NativeKernelExpressionAdmission.undefined_origin.
+Print Assumptions NativeKernelExpressionAdmission.call_defined.
