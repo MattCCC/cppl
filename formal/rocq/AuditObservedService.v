@@ -1,0 +1,8 @@
+From CppL Require NativeKernelObservedService.
+Print Assumptions NativeKernelObservedService.serve_not_box.
+Print Assumptions NativeKernelObservedService.acquire_service_injective.
+Print Assumptions NativeKernelObservedService.copy_service_injective.
+Print Assumptions NativeKernelObservedService.obtain_service_injective.
+Print Assumptions NativeKernelObservedService.acquire_trace_exact.
+Print Assumptions NativeKernelObservedService.copy_trace_exact.
+Print Assumptions NativeKernelObservedService.obtain_trace_exact.
