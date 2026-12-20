@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFormatRead.
+Print Assumptions NativeKernelFormatRead.selected_alternative_place.
+Print Assumptions NativeKernelFormatRead.annotation_location.
+Print Assumptions NativeKernelFormatRead.format_alternative_location.
+Print Assumptions NativeKernelFormatRead.format_location.
