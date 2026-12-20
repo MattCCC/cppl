@@ -1,0 +1,2 @@
+From CppL Require NativeKernelIndexShift.
+Print Assumptions NativeKernelIndexShift.ordered_term_shift.
