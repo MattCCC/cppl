@@ -60,7 +60,7 @@ implementation:
     - compiler/automation/src/boolean_cases.cpp
 
 interactions:
-  - Clang language selection, RTTI, linkage, symbol visibility and erasure
+  - Clang language selection, RTTI, exception mode, linkage, symbol visibility and erasure
   - checked C++ inside Objective-C++ and native calls into checked functions
   - JNI and Node-API handles in ordinary runtime glue
   - target-sized unsigned arithmetic and unchecked WebAssembly imports
@@ -75,9 +75,12 @@ tests:
     - tests/fixtures/negative/wasm_unguarded.cpp
     - tests/negative/objective_cpp.sh
     - tests/negative/objective_cpp_interfaces.sh
+    - tests/negative/cross_tu.sh
   unit:
     - tests/unit/arithmetic_test_booleans.cpp
+    - tests/unit/trust_report_test.cpp
   end_to_end:
+    - tests/e2e/trust_report_json.sh
     - tests/e2e/native_interop.sh
     - tests/e2e/foreign_runtime.sh
     - tests/e2e/wasm.sh
@@ -90,7 +93,7 @@ required_test_categories:
   - foreign callers reported as unverified, independently of contracts
   - unguarded inputs, unsupported foreign expressions and stale interfaces refused
   - mismatched target width refused before accepting evidence
-  - required SDKs absent reported as skips
+  - missing runtimes fail ci-linux-interop and produce explicit skips on portable builds
 
 completion_requires:
   - matching runtime linkage and calling conventions

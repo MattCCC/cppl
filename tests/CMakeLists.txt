@@ -1016,11 +1016,10 @@ cppl_add_script_test(negative_proof_let negative/proof_let.sh)
 cppl_add_script_test(e2e_exceptions e2e/exceptions.sh)
 cppl_add_script_test(negative_exceptions negative/exceptions.sh)
 # Objective-C++ units (RFC 0032). The programs need an Objective-C runtime;
-# where none links one that runs, that test exits 77 and is reported skipped,
-# never passed.
+# where none links one that runs, that test exits 77. The runtime policy
+# below determines whether an unavailable dependency fails the run.
 cppl_add_script_test(e2e_objective_cpp e2e/objective_cpp.sh)
 cppl_add_script_test(e2e_objective_cpp_programs e2e/objective_cpp_programs.sh)
-set_tests_properties(e2e_objective_cpp_programs PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(negative_objective_cpp negative/objective_cpp.sh)
 # Exceptional control flow: what may end a call by an exception, read from
 # what C++ declares (RFC 0031 MSP-019, MSP-020, MSP-022, MSP-055).
@@ -1297,10 +1296,9 @@ cppl_add_script_test(e2e_abi_equivalence e2e/abi_equivalence.sh)
 cppl_add_script_test(e2e_native_interop e2e/native_interop.sh)
 cppl_add_script_test(e2e_jni e2e/foreign_runtime.sh jni)
 cppl_add_script_test(e2e_napi e2e/foreign_runtime.sh napi)
-set_tests_properties(e2e_jni e2e_napi PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(e2e_wasm e2e/wasm.sh object)
 cppl_add_script_test(e2e_wasm_runtime e2e/wasm.sh runtime)
-set_tests_properties(e2e_wasm e2e_wasm_runtime PROPERTIES SKIP_RETURN_CODE 77)
+
 cppl_add_script_test(e2e_erasure_source_mapping e2e/erasure_source_mapping.sh)
 cppl_add_script_test(e2e_erasure_directives e2e/erasure_directives.sh)
 cppl_add_script_test(e2e_erasure_positions e2e/erasure_positions.sh)
@@ -1405,6 +1403,7 @@ cppl_add_script_test(negative_range_elements negative/range_elements.sh)
 cppl_add_script_test(negative_refined_references negative/refined_references.sh)
 cppl_add_script_test(negative_downcasts negative/downcasts.sh)
 cppl_add_script_test(negative_contract_boundaries negative/contract_boundaries.sh)
+
 cppl_add_script_test(negative_struct_values negative/struct_values.sh)
 cppl_add_script_test(negative_member_storage negative/member_storage.sh)
 # A signed index proven only below the extent, in every subscript form (TRUST.md 36.4).
@@ -1417,6 +1416,35 @@ cppl_add_script_test(integration_parallel_verification integration/parallel_veri
 cppl_add_script_test(integration_signalled_compiler integration/signalled_compiler.sh)
 cppl_add_script_test(integration_report_streams integration/report_streams.sh)
 cppl_add_script_test(integration_driver_inputs integration/driver_inputs.sh)
+
+# Linux x86-64 profile in STATUS.md. In the release preset every runtime
+# must run. Portable builds report missing SDKs and backends as skips.
+option(CPPL_REQUIRE_LINUX_INTEROP "Fail when a Linux integration runtime is unavailable" OFF)
+set(cppl_runtime_tests e2e_objective_cpp_programs e2e_jni e2e_napi e2e_wasm e2e_wasm_runtime)
+if(NOT CPPL_REQUIRE_LINUX_INTEROP)
+    set_tests_properties(${cppl_runtime_tests} PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+# Select the compiled tests and their build dependencies together. Script
+# tests in this profile all use the same driver.
+set(cppl_interop_units
+    unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test
+    unit_lexer_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
+add_custom_target(cppl_cpp_integration DEPENDS cppl ${cppl_interop_units})
+set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
+    conformance_ordinary_cpp conformance_contextual_identifiers
+    conformance_words_as_cpp conformance_target_standard_isolation
+    negative_analysis_target e2e_character_types e2e_verified_templates negative_template_identity
+    e2e_operator_calls negative_operator_calls e2e_cross_tu negative_cross_tu
+    e2e_exceptions negative_exceptions e2e_exceptional_flow negative_exceptional_flow
+    e2e_exception_handlers negative_exception_handlers negative_noexcept_bodies
+    e2e_disjunction e2e_rtti e2e_downcasts negative_downcasts
+    e2e_contract_boundaries negative_contract_boundaries e2e_native_interop e2e_abi_equivalence
+    e2e_erased_headers negative_erased_headers e2e_erasure_source_mapping e2e_erasure_positions
+    e2e_trust_report_json e2e_objective_cpp e2e_objective_cpp_arc e2e_objective_cpp_c_linkage
+    negative_objective_cpp negative_objective_cpp_interfaces negative_objective_c_in_checked_code
+    negative_linkage_specification
+    APPEND PROPERTY LABELS cpp_integration)
 
 add_test(NAME architecture_spec_rules
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_spec_rules"

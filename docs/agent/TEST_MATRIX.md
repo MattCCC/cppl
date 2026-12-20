@@ -337,12 +337,16 @@ Manifest: `features/trust-propagation.yaml`
 
 Manifest: `features/cpp-integration.yaml`
 
+The [Linux release check](../CI.md#c-integration-release-check) runs the
+`cpp_integration` label. All listed runtimes are required in that preset.
+
 | Behavior | Categories | Evidence |
 | -------- | ---------- | -------- |
 | Runtime type information | positive, negative, ABI, erasure, mutation | `e2e_rtti` checks named identities, polymorphic views, cross-casts, failed and null casts, wrong contracts, unknown origins and disabled RTTI. `negative_objective_cpp_interfaces` rejects mode changes in either direction. Mutations `rtti-*`. |
-| Native entries | positive, negative, ABI, trust, mutation | `e2e_native_interop` and `e2e_objective_cpp_programs` distinguish unchecked callers from proven contracts. Bad bounds and missing preconditions are rejected independently of SDK availability. Mutation `trust-native-entry`. |
+| Exception mode | positive, negative, mutation | `negative_objective_cpp_interfaces` checks matching settings, flag order and mismatches in both directions. `negative_cross_tu` rejects earlier semantics with the current source digest. Mutation `exceptions-effective-mode`. |
+| Native entries | positive, negative, ABI, trust, mutation | `unit_trust_report_test`, `e2e_trust_report_json`, `e2e_native_interop` and `e2e_objective_cpp_programs` distinguish unchecked callers from proven contracts. Bad bounds and missing preconditions are rejected independently of SDK availability. Mutation `trust-native-entry`. |
 | JNI and Node-API | positive, negative, ABI, erasure | `e2e_jni` loads both builds with JVM checks enabled. `e2e_napi` tests arity, conversion, range errors and valid calls in Node. Both check exported symbols and trust reports. |
-| WebAssembly | positive, negative, ABI, erasure, mutation | `e2e_wasm` checks wasm32 and wasm64 width-dependent proofs, byte equality of wasm32 objects and refusals for inconsistent widths and unchecked imports. `e2e_wasm_runtime` instantiates both modules and checks import failure, thrown exceptions, bounds and wraparound. Mutations `wasm-pointer-width`, `wasm-size-width`, `disjunction-computed-result`. |
+| WebAssembly | positive, negative, ABI, erasure, mutation | `e2e_wasm` checks wasm32 and wasm64 width-dependent proofs, byte equality of wasm32 objects and refusals for inconsistent widths, byte sizes and unchecked imports. `e2e_wasm_runtime` instantiates both modules and checks import failure, thrown exceptions, bounds and wraparound. Mutations `wasm-*`, `disjunction-computed-result`. |
 
 ### unsafe-boundary
 

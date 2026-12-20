@@ -231,6 +231,15 @@
       }
     },
     {
+      "name": "ci-linux-interop",
+      "displayName": "CI / Linux C++ integration with required runtimes",
+      "inherits": "ci-linux-clang",
+      "binaryDir": "${sourceDir}/build/ci/linux-interop",
+      "cacheVariables": {
+        "CPPL_REQUIRE_LINUX_INTEROP": "ON"
+      }
+    },
+    {
       "name": "ci-formal",
       "displayName": "CI / Formal model and replay",
       "description": "Local Linux Coq audit, extracted checker and differential verification.",
@@ -450,6 +459,11 @@
       "configurePreset": "ci-linux-clang"
     },
     {
+      "name": "ci-linux-interop",
+      "configurePreset": "ci-linux-interop",
+      "targets": ["cppl_cpp_integration"]
+    },
+    {
       "name": "ci-formal",
       "configurePreset": "ci-formal"
     },
@@ -577,6 +591,14 @@
       "name": "ci-linux-clang",
       "configurePreset": "ci-linux-clang",
       "inherits": "ci-test-base"
+    },
+    {
+      "name": "ci-linux-interop",
+      "configurePreset": "ci-linux-interop",
+      "inherits": "ci-test-base",
+      "filter": {
+        "include": { "label": "^cpp_integration$" }
+      }
     },
     {
       "name": "ci-formal",
