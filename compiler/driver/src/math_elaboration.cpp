@@ -231,11 +231,14 @@ std::string Elaborator::specialize(const Node& node) {
     std::vector<std::string> params, guards;
     std::size_t index = 0;
     for (const auto& binder : decl[0].parts) {
+        if (dependent_binder(binder, scope, params, guards, node[0], index))
+            continue;
         const auto type = resolve(binder[0], scope);
         if (type.dynamic())
             introduce(binder, type, scope, params, guards);
         else {
-            check(params.empty() && index < node[0].parts.size(), binder, "expected leading static argument");
+            check((params.empty() || type.kind == Kind::Function) && index < node[0].parts.size(), binder,
+                  "expected leading static argument");
             bind_name(scope, binder, supplied(node[0][index++], type, {}));
         }
     }
@@ -254,6 +257,7 @@ std::string Elaborator::specialize(const Node& node) {
 }
 
 void Elaborator::reserve(const Node& node) {
+    check(!intrinsic_name(node.text), node, "reserved math operation");
     check(reserved_.insert(node.text).second, node, "duplicate declaration");
     check(node.text != "true" && node.text != "false" && node.text != "size" && node.text != "at" &&
               node.text != "bool" && node.text != "lambda" && node.text != "family" && node.text != "forall" &&
@@ -262,6 +266,7 @@ void Elaborator::reserve(const Node& node) {
 }
 std::string Elaborator::run(const Node& unit) {
     std::string output;
+    bool instantiated = false;
     std::set<std::string> later;
     for (const auto& node : unit.parts) {
         if (node.form == Form::Instantiate)
@@ -273,6 +278,7 @@ std::string Elaborator::run(const Node& unit) {
     }
     for (const auto& node : unit.parts) {
         if (node.form == Form::Instantiate) {
+            instantiated = true;
             output += specialize(node);
             check(output.size() <= 4194304, node, "expanded unit exceeds 4 MiB");
             continue;
@@ -293,9 +299,13 @@ std::string Elaborator::run(const Node& unit) {
                 constructors_.emplace(ctor.text, &node);
             }
         }
+        if (node.form == Form::Quotient || node.form == Form::Lift) {
+            output += quotient_obligations(node);
+            check(output.size() <= 4194304, node, "expanded unit exceeds 4 MiB");
+        }
         declarations_.emplace(node.text, &node);
     }
-    check(!output.empty(), unit, "at least one concrete Law is required");
+    check(instantiated, unit, "at least one concrete Law is required");
     for (const auto& [name, decl] : declarations_)
         check(used_.contains(name), *decl, "unused declaration");
     return output;

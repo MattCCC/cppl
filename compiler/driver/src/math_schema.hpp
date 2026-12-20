@@ -30,6 +30,8 @@ enum class Form {
     Match,
     Arm,
     Definition,
+    Quotient,
+    Lift,
     Structure,
     Inductive,
     Schema,

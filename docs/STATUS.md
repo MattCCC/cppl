@@ -105,6 +105,7 @@ Documentation of a feature is not evidence that the feature has been implemented
 | C++L language mission         | `IMPLEMENTED` |
 | Genuine C++ superset model    | `IMPLEMENTED` |
 | `law` declarations            | `IMPLEMENTED` |
+| Mathematical Law schemas | `PARTIAL`. Explicit specializations, bounded dependent parameters and scalar quotient lifts use ordinary Law replay. Generic proofs remain open. See [RFC 0045](rfcs/0045-mathematical-law-schemas.md) and [RFC 0046](rfcs/0046-dependent-schema-specialization.md). |
 | rejection of Law `ensures`    | `IMPLEMENTED` |
 | `proves` clauses              | `IMPLEMENTED` |
 | proof declarations            | `IMPLEMENTED` |

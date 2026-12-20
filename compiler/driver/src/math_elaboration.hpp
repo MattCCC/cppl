@@ -25,6 +25,11 @@ enum class Kind {
     Function,
     Family,
     Dictionary,
+    Pair,
+    Subtype,
+    Dependent,
+    Lifted,
+    Quotient,
     Evidence
 };
 
@@ -48,10 +53,12 @@ struct Value {
     Scope capture{};
     // Only universe inhabitants carry a represented type.
     std::shared_ptr<const Type> represented{};
+    const Node* signature{};
 };
 
 [[noreturn]] void reject(const Node& node, const std::string& reason);
 void check(bool valid, const Node& node, const std::string& reason);
+bool intrinsic_name(const std::string& name);
 void bind_name(Scope& scope, const Node& name, Ptr value);
 Ptr term(Type type, std::string text);
 Ptr require_type(Ptr value, const Type& type, const Node& node);
@@ -85,6 +92,13 @@ class Elaborator {
     Ptr abstraction(const Node& node, const Type& type, const Scope& scope);
     Ptr dictionary(const Node& node, const Type& type, const Scope& scope);
     Ptr observation(const Node& node, const Scope& scope);
+    Ptr intrinsic(const Node& node, const Scope& scope);
+    Ptr dependent_call(const Value& fn, const Node* args, const Scope& scope);
+    bool dependent_binder(const Node& binder, Scope& scope, std::vector<std::string>& params,
+                          std::vector<std::string>& guards, const Node& actuals, std::size_t& index);
+    Ptr relation(const Node& decl, Ptr lhs, Ptr rhs);
+    Ptr lifted(const Node& decl, Ptr arg);
+    std::string quotient_obligations(const Node& decl);
     std::string specialize(const Node& node);
     void introduce(const Node& binder, const Type& type, Scope& scope, std::vector<std::string>& params,
                    std::vector<std::string>& guards);

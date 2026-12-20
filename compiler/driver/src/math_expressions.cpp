@@ -82,6 +82,12 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     if (node.form == Form::Binary) {
         const auto left = evaluate(node[0], scope);
         const auto right = evaluate(node[1], scope);
+        if (left->type.kind == Kind::Quotient) {
+            check(left->type == right->type && (node.text == "==" || node.text == "!="), node,
+                  "invalid quotient operation");
+            auto eq = relation(*declarations_.at(left->type.name), left, right);
+            return node.text == "==" ? eq : term({Kind::Proposition}, "(!" + eq->text + ")");
+        }
         return binary(node, *left, *right);
     }
     if (node.form == Form::Conditional) {
@@ -113,6 +119,14 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Apply && (node.text == "size" || node.text == "at"))
         return observation(node, scope);
+    if (node.form == Form::Apply && intrinsic_name(node.text))
+        return intrinsic(node, scope);
+    if (const auto d = declarations_.find(node.text);
+        d != declarations_.end() && d->second->form == Form::Lift && node.form == Form::Apply) {
+        check(node[0].parts.size() == 1, node, "lift arity");
+        used_.insert(node.text);
+        return lifted(*d->second, evaluate(node[0][0], scope));
+    }
     if (auto it = constructors_.find(node.text); it != constructors_.end())
         return construct(node, *it->second, scope);
     if (const auto it = declarations_.find(node.text);
@@ -122,6 +136,8 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
 }
 
 Ptr Elaborator::apply(Ptr fn, const Node& args, const Scope& scope) {
+    if (fn->type.kind == Kind::Dependent)
+        return dependent_call(*fn, &args, scope);
     check(fn->type.kind == Kind::Function && fn->type.parts.size() == args.parts.size() + 1, args,
           "function arity mismatch");
     auto local = fn->capture;

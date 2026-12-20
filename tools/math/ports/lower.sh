@@ -13,7 +13,7 @@ test -s counts.tsv
 run=${2:-$(cat originals)}
 src=$root/compiler/driver/src
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -O2 "$here/lower.cpp" \
-    "$src"/math_{parser,elaboration,expressions,inductive}.cpp -o lower
+    "$src"/math_{parser,elaboration,expressions,inductive,dependent,quotient}.cpp -o lower
 ./lower elaboration.tsv < units.tsv > lowered.tsv
 touch aliases.tsv
 awk -v queue=aliases.tsv -f "$here/../header.awk" "$run/ready.tsv" lowered.tsv > joined

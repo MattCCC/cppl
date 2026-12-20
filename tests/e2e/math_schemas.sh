@@ -60,3 +60,34 @@ printf '%s\n' 'law math_schema_lean_4e652e696e74726f(@Z schemaV0, @Z schemaV1) e
 sed 's/-> false/-> true/' "$work/arrow.cpp" > "$work/mutant.cpp"
 if "$cppl" -std=c++20 -fsyntax-only "$work/mutant.cpp" 2> "$work/mutant.log"; then exit 1; fi
 grep -Fq 'kernel-rejection' "$work/mutant.log"
+
+# SPEC: SCHEMA-009 SCHEMA-010 SCHEMA-011 SCHEMA-012
+cat > "$work/dependent.math" <<'UNIT'
+@quotient Q(@Z x,@Z y) = x == y;
+@lift successor(Q x) : @Z = x + @Z(1);
+law congruent(Q x,Q y) expects(x==y) proves(successor(x)==successor(y));
+@instantiate congruent() as lifted;
+law indexed(@N n,@Fin<n> i) proves(value(i)<n);
+@instantiate indexed() as bounded;
+law first(@N i,@Seq<@Z> s) expects(i<size(s))
+ proves(branch(i<size(s),h,at(s,i,h),@Z(0)) == branch(i<size(s),k,at(s,i,k),@Z(0)));
+@instantiate first() as branchBound;
+law decideOrder(@N n) proves(holds(decide(n>=@N(0))));
+@instantiate decideOrder() as nonnegative;
+law pair(@Sigma(@N n){@Sized<@Z,n>} p,@Pi(@N k,@Sized<@Z,k> s){@N} f)
+ proves(f(fst(p),snd(p)) == fst(p));
+@instantiate pair(lambda (@N k,@Sized<@Z,k> xs){size(xs)}) as paired;
+law castLength(@N n, @N m,@Sized<@Z,n> s) expects(h : n == m)
+ proves(size(down(up(transport(s,m,h),0,1),0,1)) == m);
+@instantiate castLength() as sized;
+UNIT
+"$cppl" --cppl-math "$work/dependent.math" --cppl-emit-evidence="$work/dependent.ev" > "$work/dependent.cpp"
+"$recheck" "$work/dependent.ev" > "$work/dependent.replay"
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations,' "$work/dependent.replay"
+sed 's/= x == y;/= x < y;/' "$work/dependent.math" > "$work/bad.math"
+reject nonreflexive kernel-rejection
+sed 's/= x == y;/= true;/' "$work/dependent.math" > "$work/bad.math"
+reject dependent-lift kernel-rejection
+grep -Fq successorIndependent "$work/error"
+sed 's/h : n == m/h : n != m/' "$work/dependent.math" > "$work/bad.math"
+reject bad-transport 'missing index equality'
