@@ -1,0 +1,15 @@
+#pragma once
+#include "io.hpp"
+
+namespace math {
+void retry_history(const Strings& args);
+void retry_index(const Strings& args);
+void retry_report(const Strings& args);
+void handoff(const Strings& args);
+void shortlist(const Strings& args);
+void review_tests(const Strings& args);
+void word_tests(const Strings& args);
+void screen_compile(const Strings& args);
+void screen_report(const Strings& args);
+void screen_rank(const Strings& args);
+} // namespace math

@@ -1,3 +1,4 @@
+#include "commands.hpp"
 #include "io.hpp"
 #include "law.hpp"
 
@@ -21,6 +22,14 @@ void dispatch(const string& task, const Strings& args) {
         return terms(args);
     if (task == "scan")
         return scan(args);
+    if (task == "retry-history")
+        return retry_history(args);
+    if (task == "retry-index")
+        return retry_index(args);
+    if (task == "retry-report")
+        return retry_report(args);
+    if (task == "handoff")
+        return handoff(args);
     throw std::runtime_error("unknown math subcommand " + task);
 }
 } // namespace math

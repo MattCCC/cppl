@@ -13,7 +13,7 @@ mkdir subset
 sort "$prior/../candidates" | cmp - "$prior/accounted"
 { cat "$prior/review"; cut -f2- "$prior/rejected"; } | sort | cmp - "$prior/accounted"
 sort -cu "$prior/accounted"
-node "$here/retry-report.mjs" "$history" "$prior" delta > selected
+bash "$here/native.sh" retry-report "$history" "$prior" delta > selected
 awk -F '\t' '
     FILENAME==ARGV[1] {want[$1,$2]=1;next}
     NF!=4 {exit 2}
@@ -32,4 +32,4 @@ fi
 bash "$here/retry-all.sh" "$run/subset" > sweep
 sweep=$(head -1 sweep)
 cp "$sweep/outcomes.tsv.gz" "$sweep/counts.tsv" .
-node "$here/retry-report.mjs" "$run/outcomes.tsv.gz" "$run/subset" >&2
+bash "$here/native.sh" retry-report "$run/outcomes.tsv.gz" "$run/subset" >&2

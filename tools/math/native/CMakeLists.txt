@@ -4,6 +4,7 @@ find_package(ZLIB REQUIRED)
 find_package(Threads REQUIRED)
 get_filename_component(root "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 add_executable(cppl-math-import
+    history.cpp
     schema.cpp scan.cpp
     terms.cpp
     details.cpp select.cpp

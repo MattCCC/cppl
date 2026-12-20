@@ -27,9 +27,9 @@ change. The last matching record in the checksum manifest wins as a whole.
 ```sh
 set -o pipefail
 history=$(mktemp "$PWD/tmp/history.XXXXXXXX")
-node tools/math/retry-history.mjs "$replay" tools/math/backlog/experiments |
+bash tools/math/native.sh retry-history "$replay" tools/math/backlog/experiments |
     gzip -n -9 > "$history"
-node tools/math/retry-report.mjs "$history" "$replay"
+bash tools/math/native.sh retry-report "$history" "$replay"
 ```
 
 For fast supplementary diagnostics, use the
@@ -63,8 +63,8 @@ version control.
 Compare an archived sweep with the current replay in bounded pages.
 
 ```sh
-node tools/math/retry-report.mjs "$out/outcomes.tsv.gz" "$replay"
-node tools/math/retry-report.mjs "$out/outcomes.tsv.gz" "$replay" review 32 0
+bash tools/math/native.sh retry-report "$out/outcomes.tsv.gz" "$replay"
+bash tools/math/native.sh retry-report "$out/outcomes.tsv.gz" "$replay" review 32 0
 ```
 
 The report groups current kernel rejections by source, ID and statement

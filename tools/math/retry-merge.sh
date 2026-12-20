@@ -9,7 +9,7 @@ shift
 (( $# >= 1 )) || exit 2
 run=$(mktemp -d "$prior/merge.XXXXXXXX")
 for shard in "$@"; do
-    node "$here/retry-report.mjs" "$shard" "$prior" matching >> "$run/rows"
+    bash "$here/native.sh" retry-report "$shard" "$prior" matching >> "$run/rows"
 done
 sort "$run/rows" > "$run/sorted"
 sort -cu -t $'\t' -k1,2 "$run/sorted"
@@ -19,5 +19,5 @@ cut -f1,2 "$run/sorted" | cmp - "$run/keys"
     gzip -dc "$1" | sed -n '1p'
     cat "$run/sorted"
 } | gzip -n -6 > "$run/history.tsv.gz"
-node "$here/retry-report.mjs" "$run/history.tsv.gz" "$prior" >&2
+bash "$here/native.sh" retry-report "$run/history.tsv.gz" "$prior" >&2
 echo "$run/history.tsv.gz"
