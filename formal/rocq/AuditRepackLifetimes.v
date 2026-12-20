@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRepackLifetimes.
+Print Assumptions NativeKernelRepackLifetimes.same_tickets_issued.
+Print Assumptions NativeKernelRepackLifetimes.key_membership.
+Print Assumptions NativeKernelRepackLifetimes.repack_sync.
+Print Assumptions NativeKernelRepackLifetimes.repack_at.
+Print Assumptions NativeKernelRepackLifetimes.repack_retirement.
+Print Assumptions NativeKernelRepackLifetimes.repack_account.

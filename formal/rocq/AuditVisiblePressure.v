@@ -1,0 +1,5 @@
+From CppL Require NativeKernelVisiblePressure.
+Print Assumptions NativeKernelVisiblePressure.visible_pressure.
+Print Assumptions NativeKernelVisiblePressure.visible_peak.
+Print Assumptions NativeKernelVisiblePressure.repacked_snapshot.
+Print Assumptions NativeKernelVisiblePressure.repacked_history.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAlarmPosition.
+Print Assumptions NativeKernelAlarmPosition.alarm_jump.
+Print Assumptions NativeKernelAlarmPosition.alarm_before.
+Print Assumptions NativeKernelAlarmPosition.alarm_after.
+Print Assumptions NativeKernelAlarmPosition.alarm_split.
+Print Assumptions NativeKernelAlarmPosition.alarm_grant.
+Print Assumptions NativeKernelAlarmPosition.alarm_site.

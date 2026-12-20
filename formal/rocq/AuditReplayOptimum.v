@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReplayOptimum.
+Print Assumptions NativeKernelReplayOptimum.replay_optimal.
+Print Assumptions NativeKernelReplayOptimum.replay_pool_size.
+Print Assumptions NativeKernelReplayOptimum.replay_per_attempt.
+Print Assumptions NativeKernelReplayOptimum.replay_budget.
+Print Assumptions NativeKernelReplayOptimum.replay_stale.

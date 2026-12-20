@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPeakOccupancy.
+Print Assumptions NativeKernelPeakOccupancy.occupancy_reached.
+Print Assumptions NativeKernelPeakOccupancy.no_idle_slots.
+Print Assumptions NativeKernelPeakOccupancy.pool_saturated.
+Print Assumptions NativeKernelPeakOccupancy.all_slots_issued.
+Print Assumptions NativeKernelPeakOccupancy.assigned_from_pool.
+Print Assumptions NativeKernelPeakOccupancy.exact_slot_set.

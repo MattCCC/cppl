@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSlotAssignment.
+Print Assumptions NativeKernelSlotAssignment.assign_cons.
+Print Assumptions NativeKernelSlotAssignment.assign_join.
+Print Assumptions NativeKernelSlotAssignment.assign_cut.
+Print Assumptions NativeKernelSlotAssignment.assigned_shape.
+Print Assumptions NativeKernelSlotAssignment.assign_trace.
+Print Assumptions NativeKernelSlotAssignment.assign_bound.

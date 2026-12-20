@@ -1,0 +1,11 @@
+From CppL Require NativeKernelPressureSegments.
+Print Assumptions NativeKernelPressureSegments.open_height.
+Print Assumptions NativeKernelPressureSegments.open_peak.
+Print Assumptions NativeKernelPressureSegments.close_height.
+Print Assumptions NativeKernelPressureSegments.close_peak.
+Print Assumptions NativeKernelPressureSegments.disposal_peak.
+Print Assumptions NativeKernelPressureSegments.booked_peak.
+Print Assumptions NativeKernelPressureSegments.release_peak_exact.
+Print Assumptions NativeKernelPressureSegments.closed_load.
+Print Assumptions NativeKernelPressureSegments.settled_peak_append.
+Print Assumptions NativeKernelPressureSegments.settled_peak_limit.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelTicketPressure.
+Print Assumptions NativeKernelTicketPressure.same_tickets_alarm.
+Print Assumptions NativeKernelTicketPressure.capacity_invariant.
+Print Assumptions NativeKernelTicketPressure.shortage_invariant.
+Print Assumptions NativeKernelTicketPressure.search_invariant.
+Print Assumptions NativeKernelTicketPressure.search_dispose.
+Print Assumptions NativeKernelTicketPressure.shortage_dispose.
+Print Assumptions NativeKernelTicketPressure.pressure_covered.
+Print Assumptions NativeKernelTicketPressure.shortage_capacity.
+Print Assumptions NativeKernelTicketPressure.shortage_maximal.

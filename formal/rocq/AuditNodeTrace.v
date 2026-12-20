@@ -1,0 +1,8 @@
+From CppL Require NativeKernelNodeTrace.
+Print Assumptions NativeKernelNodeTrace.node_block_list.
+Print Assumptions NativeKernelNodeTrace.pool_node_trace.
+Print Assumptions NativeKernelNodeTrace.slot_node.
+Print Assumptions NativeKernelNodeTrace.assigned_nodes.
+Print Assumptions NativeKernelNodeTrace.node_trace_split.
+Print Assumptions NativeKernelNodeTrace.node_trace_release.
+Print Assumptions NativeKernelNodeTrace.node_trace_grant.

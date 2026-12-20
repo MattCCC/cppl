@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPoolSnapshots.
+Print Assumptions NativeKernelPoolSnapshots.replay_snapshot.
+Print Assumptions NativeKernelPoolSnapshots.replay_restored.
+Print Assumptions NativeKernelPoolSnapshots.replay_saturation.
+Print Assumptions NativeKernelPoolSnapshots.replay_consumes.

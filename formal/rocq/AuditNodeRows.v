@@ -1,0 +1,8 @@
+From CppL Require NativeKernelNodeRows.
+Print Assumptions NativeKernelNodeRows.open_nodes.
+Print Assumptions NativeKernelNodeRows.refunded_nodes.
+Print Assumptions NativeKernelNodeRows.changed_nodes.
+Print Assumptions NativeKernelNodeRows.table_nodes.
+Print Assumptions NativeKernelNodeRows.close_nodes.
+Print Assumptions NativeKernelNodeRows.delivery_nodes.
+Print Assumptions NativeKernelNodeRows.loop_nodes.

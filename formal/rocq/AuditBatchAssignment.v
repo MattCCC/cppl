@@ -1,0 +1,8 @@
+From CppL Require NativeKernelBatchAssignment.
+Print Assumptions NativeKernelBatchAssignment.batch_assign_cons.
+Print Assumptions NativeKernelBatchAssignment.batch_flat.
+Print Assumptions NativeKernelBatchAssignment.batch_group.
+Print Assumptions NativeKernelBatchAssignment.batch_shapes.
+Print Assumptions NativeKernelBatchAssignment.batch_cut.
+Print Assumptions NativeKernelBatchAssignment.batch_empty_again.
+Print Assumptions NativeKernelBatchAssignment.batch_reuse.

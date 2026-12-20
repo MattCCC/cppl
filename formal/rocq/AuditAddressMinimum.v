@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAddressMinimum.
+Print Assumptions NativeKernelAddressMinimum.node_separated.
+Print Assumptions NativeKernelAddressMinimum.distinct_layout.
+Print Assumptions NativeKernelAddressMinimum.live_addresses.
+Print Assumptions NativeKernelAddressMinimum.address_minimum.
+Print Assumptions NativeKernelAddressMinimum.assignment_addresses.
+Print Assumptions NativeKernelAddressMinimum.minimal_addresses.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelBatchPressure.
+Print Assumptions NativeKernelBatchPressure.batch_bound.
+Print Assumptions NativeKernelBatchPressure.batch_witness.
+Print Assumptions NativeKernelBatchPressure.batch_join.
+Print Assumptions NativeKernelBatchPressure.batch_reset.
+Print Assumptions NativeKernelBatchPressure.batch_water.
+Print Assumptions NativeKernelBatchPressure.batch_alarm_clear.
+Print Assumptions NativeKernelBatchPressure.batch_limit_exact.
+Print Assumptions NativeKernelBatchPressure.batch_first_alarm.

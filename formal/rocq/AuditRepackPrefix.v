@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRepackPrefix.
+Print Assumptions NativeKernelRepackPrefix.repack_smaller.
+Print Assumptions NativeKernelRepackPrefix.repack_continue.
+Print Assumptions NativeKernelRepackPrefix.repack_cut.
+Print Assumptions NativeKernelRepackPrefix.repack_firstn.
+Print Assumptions NativeKernelRepackPrefix.repack_no_growth.

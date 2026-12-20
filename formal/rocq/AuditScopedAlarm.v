@@ -1,0 +1,6 @@
+From CppL Require NativeKernelScopedAlarm.
+Print Assumptions NativeKernelScopedAlarm.scoped_grant_at.
+Print Assumptions NativeKernelScopedAlarm.scoped_alarm.
+Print Assumptions NativeKernelScopedAlarm.scoped_clear.
+Print Assumptions NativeKernelScopedAlarm.disposal_alarm.
+Print Assumptions NativeKernelScopedAlarm.second_alarm.

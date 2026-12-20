@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIdleSlots.
+Print Assumptions NativeKernelIdleSlots.initially_idle.
+Print Assumptions NativeKernelIdleSlots.pool_total.
+Print Assumptions NativeKernelIdleSlots.use_head.
+Print Assumptions NativeKernelIdleSlots.unused_head.
+Print Assumptions NativeKernelIdleSlots.assigned_partition.
+Print Assumptions NativeKernelIdleSlots.vacant_room.

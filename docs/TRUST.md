@@ -781,6 +781,14 @@ reaches that phase. It does not equate all allocation traces of
 these computations, infer missing host events, or rule out undefined
 behavior in arbitrary native executions.
 
+For the separately replayed loop, `assessed_layout` derives a
+minimum pool of node addresses. Competing layouts must retain the
+same order of grants and drops, the same lifetime numbers and the
+same initial reservations. The proof covers interchangeable table
+nodes, including reuse of freed slots across attempts. It does not
+move C++ objects, prove pointer validity after relocation or show
+that a host allocator follows the selected placement.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

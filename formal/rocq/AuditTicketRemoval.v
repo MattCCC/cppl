@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTicketRemoval.
+Print Assumptions NativeKernelTicketRemoval.take_corresponding.
+Print Assumptions NativeKernelTicketRemoval.take_local.
+Print Assumptions NativeKernelTicketRemoval.protected_drop.
+Print Assumptions NativeKernelTicketRemoval.corresponding_drop.
+Print Assumptions NativeKernelTicketRemoval.drop_from_slot.

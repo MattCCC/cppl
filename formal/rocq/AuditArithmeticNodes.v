@@ -1,0 +1,5 @@
+From CppL Require NativeKernelArithmeticNodes.
+Print Assumptions NativeKernelArithmeticNodes.error_nodes.
+Print Assumptions NativeKernelArithmeticNodes.replay_nodes.
+Print Assumptions NativeKernelArithmeticNodes.replay_node_capacity.
+Print Assumptions NativeKernelArithmeticNodes.replay_batch_nodes.
