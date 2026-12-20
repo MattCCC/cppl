@@ -1,0 +1,14 @@
+From CppL Require NativeKernelPublicStackCases.
+Print Assumptions NativeKernelPublicStackCases.paired_arguments.
+Print Assumptions NativeKernelPublicStackCases.big_endian_arguments.
+Print Assumptions NativeKernelPublicStackCases.other_byte_order.
+Print Assumptions NativeKernelPublicStackCases.expired_proof.
+Print Assumptions NativeKernelPublicStackCases.wrong_proof.
+Print Assumptions NativeKernelPublicStackCases.past_end_proof.
+Print Assumptions NativeKernelPublicStackCases.missing_neighbor_field.
+Print Assumptions NativeKernelPublicStackCases.overlapping_arguments.
+Print Assumptions NativeKernelPublicStackCases.short_proof_storage.
+Print Assumptions NativeKernelPublicStackCases.short_goal_storage.
+Print Assumptions NativeKernelPublicStackCases.misaligned_proof_storage.
+Print Assumptions NativeKernelPublicStackCases.clock_hits_root.
+Print Assumptions NativeKernelPublicStackCases.repeated_address.
