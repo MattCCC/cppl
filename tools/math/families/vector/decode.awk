@@ -11,13 +11,14 @@ BEGIN {
     sortOf["tuple"]="@Z";sortOf["pairs"]="@Seq<@Z>"
     sortOf["b"]="bool"
     sortOf["rel"]="@Map<@Z,@Set<@Z>>"
+    sortOf["cmpOrd"]=sortOf["cmpFn"]="@Map<@Z,@Map<@Z,@N>>"
     sortOf["truth"]="@Set<@Z>";sortOf["result"]="@Map<@Z,@Z>"
 }
 function resetFamily(){
     fresh=serial=0
     delete lengthAt;delete lawful;delete comparisons;delete body;delete len;delete pushed
     delete totals;delete hits;delete folds;delete localValue;delete width
-    delete reflexive;delete partialEq;delete decisionPredicate
+    delete reflexive;delete partialEq;delete decisionPredicate;delete orderCarrier;delete orderRefl
     effectFolds=($6~/(^|,)Vector\.fold[lr]M(,|$)/ && $6~/(^|,)Monad(,|$)/)
     effects=effectFolds || ($6~/(^|,)Vector\.(allM|anyM|find(Some)?(Rev)?M[?])(,|$)/)
     effectType=effectInstance=0
@@ -33,6 +34,8 @@ function relation(n,d,negative,    t){
     if(token[arg(t,3)]!="v:1" || token[arg(t,4)]!="v:0")reject("relation")
 }
 function instance(n,d,   i,t){
+    if(op[n]=="Ord")return orderParameter(arg(n,1),d,"cmpOrd")
+    if(op[n]=="Std.ReflCmp" || op[n]=="Std.ReflOrd")return orderPremise(n,d)
     if(op[n]=="DecidablePred" && ar[n]==2){
         ref(arg(n,1),d,"T")
         decisionPredicate[d+1]=ref(arg(n,2),d,"p")
@@ -179,6 +182,10 @@ function binder(n,d,    f,i,t,a,b,c,h){
             return "pf"
         }
         if(token[b]~/^v:/ && token[b]!="v:0" && role[slot(b,d+1)]=="T"){
+            if(op[c]=="Ordering"){
+                if(ref(a,d,"T")!=ref(b,d+1,"T"))reject("comparator-type")
+                return orderParameter(a,d,"cmpFn")
+            }
             if(op[c]=="Bool"){ref(a,d,"T");return "rel"}
             if(op[a]=="Nat" && op[c]=="pi"){
                 h=arg(c,1)
@@ -1272,6 +1279,7 @@ function lex(a,b,    i,j,p,q){
 }
 function otherProp(n,d,top,    f,t,a,b,x,y,r){
     f=op[n]
+    if(f=="Std.ReflCmp" || f=="Std.ReflOrd")return orderConclusion(n,d,top)
     if(effects && f=="Eq" && op[arg(n,1)]=="var" && ar[arg(n,1)]==1)return effectEq(n,d)
     if(f=="LT.lt" || f=="LE.le"){
         t=op[arg(n,1)];a=arg(n,3);b=arg(n,4)
@@ -1336,7 +1344,8 @@ function otherProp(n,d,top,    f,t,a,b,x,y,r){
     }else if(t=="Bool"){
         x=boolean(a,d);y=boolean(b,d)
         r=y=="true"?x:(y=="false"?neg(x):iff(x,y))
-    }else if(t=="Fin")r=bin(fin(a,d),"==",fin(b,d))
+    }else if(t=="Ordering")r=bin(orderValue(a,d),"==",orderValue(b,d))
+    else if(t=="Fin")r=bin(fin(a,d),"==",fin(b,d))
     else unsupported(arg(n,1))
     return f=="Eq"?r:neg(r)
 }

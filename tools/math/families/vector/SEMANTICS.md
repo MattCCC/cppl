@@ -106,6 +106,13 @@ Boolean comparator with the prefix element first. The predicate in
 Its finite set representation supplies truth values for both membership
 quantification and the corresponding `any` or `all` traversal.
 
+For comparison returning `Ordering`, the result codes for `eq`, `lt`
+and `gt` are 0, 1 and 2. A finite table with default `eq` specializes
+the comparator. Every lookup is constrained to that range. On equal
+lengths, comparison uses the first nonzero result, defaulting to zero
+when no index differs. A `Std.ReflCmp` or `Std.ReflOrd` instance adds
+the diagonal condition explicitly. A bare `Ord` supplies only a comparator.
+
 An array obtained by projecting equal-width vector rows retains the
 common width. The decoder only flattens such projections or the arrays
 returned by a fixed-width vector function. It uses row-major indexing
