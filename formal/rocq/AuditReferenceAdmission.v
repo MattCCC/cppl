@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReferenceAdmission.
+Print Assumptions NativeKernelReferenceAdmission.failed_tail.
+Print Assumptions NativeKernelReferenceAdmission.unresolved_pack.
+Print Assumptions NativeKernelReferenceAdmission.rejected_pack.
+Print Assumptions NativeKernelReferenceAdmission.plan_valid.
+Print Assumptions NativeKernelReferenceAdmission.direct_binding_result.
