@@ -8,6 +8,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "evidence_size.hpp"
 #include "nonlinear.hpp"
+#include "nonlinear_detail.hpp"
 #include "quotients.hpp"
 #include "relevance.hpp"
 #include "selections.hpp"
@@ -78,7 +79,102 @@ struct Candidates {
     }
 };
 
+// Recognize a common factor on either side. The other product may
+// have reduced to the common factor itself or to zero.
+std::optional<std::pair<k::Term, k::Term>> product_factors(const k::Eq& equality) {
+    constexpr auto z = k::kMathInteger;
+    const auto product = [](const k::Term& term) {
+        const auto* op = std::get_if<k::Prim>(&term.node);
+        return op && op->op == k::PrimOp::MulWrap && op->type == k::kMathInteger && op->arguments.size() == 2 ? op
+                                                                                                              : nullptr;
+    };
+    for (const bool reverse : {false, true}) {
+        const auto* lhs = product(reverse ? equality.rhs : equality.lhs);
+        if (!lhs)
+            continue;
+        const auto& rhs = reverse ? equality.lhs : equality.rhs;
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto& c = lhs->arguments[i];
+            const auto& a = lhs->arguments[1 - i];
+            if (rhs == c)
+                return std::pair{c, minus(z, a, literal(z, 1))};
+            if (rhs == literal(z, 0))
+                return std::pair{c, a};
+            if (const auto* other = product(rhs)) {
+                for (std::size_t j = 0; j < 2; ++j) {
+                    if (other->arguments[j] == c)
+                        return std::pair{c, minus(z, a, other->arguments[1 - j])};
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
+
+// SPEC: CXXTYPE-005, PROOF-002, INDUCT-001. A premise c*a = c*b
+// suggests two factors c and a-b whose product is zero. The search
+// never assumes this factorization. Each branch has to close from the
+// original premise and an instance of the checked natural product lemma.
+std::optional<k::ProofTerm> Prover::by_product_cancellation(const k::Proposition& goal) {
+    constexpr auto z = k::kMathInteger;
+    constexpr std::size_t max_attempts = 12;
+    if (induction_at_ || operand_depth_ != 0 || cancellation_attempts_ >= max_attempts ||
+        (!std::holds_alternative<k::Or>(goal.node) && !std::holds_alternative<k::Eq>(goal.node)))
+        return std::nullopt;
+    const auto zero = literal(z, 0);
+    const auto one = literal(z, 1);
+    Lemmas lemmas(refuter_);
+    EvidenceBudget kept{kMaxKeptEvidence};
+    const auto with_magnitude = [&](const k::Term& value, const auto& use) {
+        const auto sign = k::Term::primitive(k::PrimOp::LessEqual, z, {zero, value});
+        return branches(goal, sign, [&] { return use(value); }, [&] { return use(minus(z, zero, value)); });
+    };
+    // With |factor| >= 1, (|factor|-1)*|other| >= 0. Polynomial
+    // normalization and linear arithmetic must close all four signs.
+    const auto close = [&](const k::Term& magnitude, const k::Term& distance) -> std::optional<k::ProofTerm> {
+        const auto* lemma = lemmas.natural_product();
+        if (!lemma)
+            return std::nullopt;
+        auto bound = instance_of(lemma->statement, lemma->proof, {minus(z, magnitude, one), distance});
+        if (!bound || !std::holds_alternative<k::Eq>(bound->proposition.node))
+            return std::nullopt;
+        auto body = under_premise(bound->proposition, [&] { return discharged(goal); });
+        if (!body || !kept.take(evidence_size(bound->evidence, kMaxKeptEvidence)) ||
+            !kept.take(evidence_size(*body, kMaxKeptEvidence)))
+            return std::nullopt;
+        return k::ProofTerm::implication_elimination(k::Proposition::implication(bound->proposition, goal),
+                                                     std::move(*body), std::move(bound->evidence));
+    };
+    const auto known = facts();
+    for (const auto& fact : *known) {
+        const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+        if (!eq || eq->type != k::Type{z} || proposition_size(fact.proposition, 256) >= 256)
+            continue;
+        const auto pair = product_factors(*eq);
+        if (!pair)
+            continue;
+        for (const bool swap : {false, true}) {
+            if (++cancellation_attempts_ > max_attempts)
+                return std::nullopt;
+            const auto& factor = swap ? pair->second : pair->first;
+            const auto& other = swap ? pair->first : pair->second;
+            const auto is_zero = k::Term::primitive(k::PrimOp::Equal, z, {factor, zero});
+            const auto nonzero = [&] {
+                return with_magnitude(factor, [&](const k::Term& magnitude) {
+                    return with_magnitude(other, [&](const k::Term& distance) { return close(magnitude, distance); });
+                });
+            };
+            auto proof = by_arithmetic(k::predicate(is_zero, false))
+                             ? nonzero()
+                             : branches(goal, is_zero, [&] { return discharged(goal); }, nonzero);
+            if (proof)
+                return proof;
+        }
+    }
+    return std::nullopt;
+}
 
 // SPEC: EQ-007, PROOF-002. A product in a premise is opaque to
 // linear arithmetic. When a factor vanishes, transport that premise
