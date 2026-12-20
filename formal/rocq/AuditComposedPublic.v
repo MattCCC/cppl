@@ -1,0 +1,6 @@
+From CppL Require NativeKernelComposedPublic.
+Print Assumptions NativeKernelComposedPublic.composed_public.
+Print Assumptions NativeKernelComposedPublic.composed_batch.
+Print Assumptions NativeKernelComposedPublic.composed_uniform.
+Print Assumptions NativeKernelComposedPublic.composed_checked.
+Print Assumptions NativeKernelComposedPublic.composed_publishes.
