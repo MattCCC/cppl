@@ -1,0 +1,12 @@
+From CppL Require NativeKernelCellTickets.
+Print Assumptions NativeKernelCellTickets.ticket_blocks.
+Print Assumptions NativeKernelCellTickets.ticket_ids.
+Print Assumptions NativeKernelCellTickets.booked_inventory.
+Print Assumptions NativeKernelCellTickets.booked_unique.
+Print Assumptions NativeKernelCellTickets.booked_alive.
+Print Assumptions NativeKernelCellTickets.tickets_untouched.
+Print Assumptions NativeKernelCellTickets.insert_permutation.
+Print Assumptions NativeKernelCellTickets.remove_permutation.
+Print Assumptions NativeKernelCellTickets.book_insert.
+Print Assumptions NativeKernelCellTickets.book_remove.
+Print Assumptions NativeKernelCellTickets.book_release.

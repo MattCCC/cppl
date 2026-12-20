@@ -1,0 +1,8 @@
+From CppL Require NativeKernelScopedRecovery.
+Print Assumptions NativeKernelScopedRecovery.scoped_cost.
+Print Assumptions NativeKernelScopedRecovery.scoped_prefix.
+Print Assumptions NativeKernelScopedRecovery.scoped_keeps.
+Print Assumptions NativeKernelScopedRecovery.scoped_dispose.
+Print Assumptions NativeKernelScopedRecovery.scoped_retirement.
+Print Assumptions NativeKernelScopedRecovery.scoped_image.
+Print Assumptions NativeKernelScopedRecovery.scoped_recovery.

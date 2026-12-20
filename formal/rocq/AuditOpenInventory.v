@@ -1,0 +1,6 @@
+From CppL Require NativeKernelOpenInventory.
+Print Assumptions NativeKernelOpenInventory.open_log_replay.
+Print Assumptions NativeKernelOpenInventory.open_log_serial.
+Print Assumptions NativeKernelOpenInventory.open_log_older.
+Print Assumptions NativeKernelOpenInventory.granted_cell_new.
+Print Assumptions NativeKernelOpenInventory.charge_new_cell.

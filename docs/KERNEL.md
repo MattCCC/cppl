@@ -2756,6 +2756,25 @@ interrupted prefix in reverse order. `repeated_reservations` restores
 the same active list and owner image across temporary node batches
 while counting only the successful grants.
 
+`recorded_subtract_account` starts with a checked image, matching
+source trees and a checker donor. If the modeled local copy returns,
+the proof distinguishes a failed placement from a fully booked copy.
+A failed placement gives a maximal prefix of grants and its cleanup.
+On a full placement, `clone_booking` numbers the nodes in copy order
+and `paid_rows` threads one arena through the subtraction. A key hit
+does not request memory. A successful miss adds one grant and erasing
+a zero releases the lifetime number of that cell.
+
+`delivery_clock` equates the increase since the copy with the number
+of checker row requests that succeeded. `denial_diagnosis` uses the
+arena before cleanup to explain the final refusal. If the platform
+permits that request, no address can accommodate another node.
+`delivery_success` identifies the tickets of the exact result rows.
+On failure, including constant overflow, the exit releases the copy.
+`account_run` preserves the caller image at every prefix and recovers
+its original reservations after disposing of the result in any order.
+`restored_stale` covers even tickets erased during the traversal.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

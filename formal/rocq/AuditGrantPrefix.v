@@ -1,0 +1,7 @@
+From CppL Require NativeKernelGrantPrefix.
+Print Assumptions NativeKernelGrantPrefix.prefix_member.
+Print Assumptions NativeKernelGrantPrefix.prefix_drop.
+Print Assumptions NativeKernelGrantPrefix.prefix_step.
+Print Assumptions NativeKernelGrantPrefix.prefix_trace.
+Print Assumptions NativeKernelGrantPrefix.prefix_at_cut.
+Print Assumptions NativeKernelGrantPrefix.prefix_unwind.

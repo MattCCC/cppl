@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTableLedger.
+Print Assumptions NativeKernelTableLedger.trail_origin.
+Print Assumptions NativeKernelTableLedger.trail_destination.
+Print Assumptions NativeKernelTableLedger.trail_replay.
+Print Assumptions NativeKernelTableLedger.count_append.
+Print Assumptions NativeKernelTableLedger.drop_count_bound.
+Print Assumptions NativeKernelTableLedger.addition_count.
+Print Assumptions NativeKernelTableLedger.history_balance.
+Print Assumptions NativeKernelTableLedger.trail_balance.

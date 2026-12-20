@@ -1,0 +1,6 @@
+From CppL Require NativeKernelDenialRecovery.
+Print Assumptions NativeKernelDenialRecovery.failed_request.
+Print Assumptions NativeKernelDenialRecovery.delivery_clock.
+Print Assumptions NativeKernelDenialRecovery.denial_clock.
+Print Assumptions NativeKernelDenialRecovery.denial_diagnosis.
+Print Assumptions NativeKernelDenialRecovery.denial_recovered.

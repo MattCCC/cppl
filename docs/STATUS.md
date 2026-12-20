@@ -447,8 +447,10 @@ The registry reached 11,002 names.
 Another 150 results cover independent choices at nested direct calls,
 preservation of trial checks and exceptional exits. The registry
 reached 11,152 names.
-The host must
-still supply a complete log and the correspondence with recorded inputs.
+A further 176 results track the same node lifetimes from copy placement
+through subtraction and cleanup. They cover terminal refusals, checker
+request counts, result ownership and stale releases. The registry
+reached 11,328 names. The host must still supply a complete log and the correspondence with recorded inputs.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

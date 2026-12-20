@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCloneLog.
+Print Assumptions NativeKernelCloneLog.exact_exhaustion.
+Print Assumptions NativeKernelCloneLog.booking_ready.
+Print Assumptions NativeKernelCloneLog.booked_allocation.
+Print Assumptions NativeKernelCloneLog.exhausted_allocation.

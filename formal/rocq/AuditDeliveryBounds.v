@@ -1,0 +1,4 @@
+From CppL Require NativeKernelDeliveryBounds.
+Print Assumptions NativeKernelDeliveryBounds.paired_contents.
+Print Assumptions NativeKernelDeliveryBounds.delivery_success.
+Print Assumptions NativeKernelDeliveryBounds.delivery_bounds.

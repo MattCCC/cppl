@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCellGrants.
+Print Assumptions NativeKernelCellGrants.next_number.
+Print Assumptions NativeKernelCellGrants.ticket_tail.
+Print Assumptions NativeKernelCellGrants.number_head.
+Print Assumptions NativeKernelCellGrants.number_range.
+Print Assumptions NativeKernelCellGrants.number_at.
+Print Assumptions NativeKernelCellGrants.grant_book.
+Print Assumptions NativeKernelCellGrants.planned_book.
+Print Assumptions NativeKernelCellGrants.close_planned.

@@ -1,0 +1,9 @@
+From CppL Require NativeKernelCloneInventory.
+Print Assumptions NativeKernelCloneInventory.reorder_physical.
+Print Assumptions NativeKernelCloneInventory.reorder_placement.
+Print Assumptions NativeKernelCloneInventory.chosen_addresses.
+Print Assumptions NativeKernelCloneInventory.clone_placement.
+Print Assumptions NativeKernelCloneInventory.table_order.
+Print Assumptions NativeKernelCloneInventory.clone_prefix.
+Print Assumptions NativeKernelCloneInventory.clone_tables.
+Print Assumptions NativeKernelCloneInventory.clone_ticket.

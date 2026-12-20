@@ -1,0 +1,11 @@
+From CppL Require NativeKernelGrantOwnership.
+Print Assumptions NativeKernelGrantOwnership.owns_empty.
+Print Assumptions NativeKernelGrantOwnership.owns_inventory.
+Print Assumptions NativeKernelGrantOwnership.owns_blocks.
+Print Assumptions NativeKernelGrantOwnership.owns_reorder.
+Print Assumptions NativeKernelGrantOwnership.owns_keys.
+Print Assumptions NativeKernelGrantOwnership.owns_bound.
+Print Assumptions NativeKernelGrantOwnership.owns_separation.
+Print Assumptions NativeKernelGrantOwnership.owns_grant.
+Print Assumptions NativeKernelGrantOwnership.take_under.
+Print Assumptions NativeKernelGrantOwnership.owns_drop.

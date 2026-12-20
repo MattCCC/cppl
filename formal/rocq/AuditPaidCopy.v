@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPaidCopy.
+Print Assumptions NativeKernelPaidCopy.charge_copy.
+Print Assumptions NativeKernelPaidCopy.paid_booking.
+Print Assumptions NativeKernelPaidCopy.recorded_paid_copy.

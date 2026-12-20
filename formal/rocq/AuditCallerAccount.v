@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCallerAccount.
+Print Assumptions NativeKernelCallerAccount.account_run.
+Print Assumptions NativeKernelCallerAccount.account_retry.
+Print Assumptions NativeKernelCallerAccount.account_refusal.

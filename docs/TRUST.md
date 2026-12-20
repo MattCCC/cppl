@@ -707,6 +707,17 @@ or equate the modeled allocator's choices with the linked allocator.
 The separate temporary node replay counts successful reservations
 before interruption. Its cleanup theorem assumes reverse-order release.
 
+`recorded_subtract_account` relates an abstract local copy to node
+placement, the loop, diagnostics and the caller's lifetime log.
+It requires matching source trees, donor storage and a checker map.
+The abstract copy can return even when placement fails. In this case
+the proof covers a maximal prefix and its cleanup. On full placement
+the log follows grants and releases for the modeled loop. Every
+prefix preserves the selected owners. Result disposal restores the
+external reservations in any release order. These results leave open
+how host allocation failures, other library objects and enclosing
+frames produce a complete log.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

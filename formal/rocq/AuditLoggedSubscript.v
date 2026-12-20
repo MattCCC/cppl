@@ -1,0 +1,3 @@
+From CppL Require NativeKernelLoggedSubscript.
+Print Assumptions NativeKernelLoggedSubscript.subscript_transition.
+Print Assumptions NativeKernelLoggedSubscript.logged_subscript.

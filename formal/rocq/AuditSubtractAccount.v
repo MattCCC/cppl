@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSubtractAccount.
+Print Assumptions NativeKernelSubtractAccount.account_pair.
+Print Assumptions NativeKernelSubtractAccount.account_copy.
+Print Assumptions NativeKernelSubtractAccount.recorded_subtract_account.

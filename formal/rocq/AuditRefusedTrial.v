@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRefusedTrial.
+Print Assumptions NativeKernelRefusedTrial.denial_distinct.
+Print Assumptions NativeKernelRefusedTrial.no_refusal_count.
+Print Assumptions NativeKernelRefusedTrial.last_refusal.
+Print Assumptions NativeKernelRefusedTrial.refusal_cost.
+Print Assumptions NativeKernelRefusedTrial.refusal_capacity.
+Print Assumptions NativeKernelRefusedTrial.request_gap.
+Print Assumptions NativeKernelRefusedTrial.refusal_iff.

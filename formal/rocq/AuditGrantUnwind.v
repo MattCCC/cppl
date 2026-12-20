@@ -1,0 +1,12 @@
+From CppL Require NativeKernelGrantUnwind.
+Print Assumptions NativeKernelGrantUnwind.no_local_blocks.
+Print Assumptions NativeKernelGrantUnwind.release_serial.
+Print Assumptions NativeKernelGrantUnwind.release_selected.
+Print Assumptions NativeKernelGrantUnwind.release_all.
+Print Assumptions NativeKernelGrantUnwind.release_order_independent.
+Print Assumptions NativeKernelGrantUnwind.unwind_keeps_lower.
+Print Assumptions NativeKernelGrantUnwind.unwind_retired.
+Print Assumptions NativeKernelGrantUnwind.unwind_stale.
+Print Assumptions NativeKernelGrantUnwind.join_frames.
+Print Assumptions NativeKernelGrantUnwind.resume_parent.
+Print Assumptions NativeKernelGrantUnwind.release_audited.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPaidReport.
+Print Assumptions NativeKernelPaidReport.paid_report.
+Print Assumptions NativeKernelPaidReport.paid_managed.
+Print Assumptions NativeKernelPaidReport.paid_origin.
