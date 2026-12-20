@@ -82,6 +82,17 @@ class Evaluator {
         return exhausted_;
     }
 
+    // Measure physical enumeration separately from logical budget charges.
+    // Counters observe work only and never participate in a verdict.
+    struct Work {
+        std::uint64_t domains;
+        std::uint64_t assignments;
+        std::uint64_t charged;
+    };
+    [[nodiscard]] Work work() const noexcept {
+        return {domains_, assignments_, spent_};
+    }
+
   private:
     class TruthEvaluation;
 
@@ -94,6 +105,8 @@ class Evaluator {
     const kernel::Context& context_;
     Model model_;
     std::uint64_t spent_ = 0;
+    std::uint64_t domains_ = 0;
+    std::uint64_t assignments_ = 0;
     bool exhausted_ = false;
 };
 

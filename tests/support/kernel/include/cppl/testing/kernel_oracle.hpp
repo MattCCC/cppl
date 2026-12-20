@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <variant>
@@ -36,6 +37,12 @@ struct Statistics {
     std::uint64_t terms = 0;
     std::uint64_t term_assignments = 0;
 };
+
+// For generated, structurally intact proof trees. Only commit a strictly
+// smaller tree if the caller reproduces the same failure on the same goal.
+using Reproduces = std::function<bool(const kernel::ProofTerm&)>;
+[[nodiscard]] kernel::ProofTerm minimize_proof(kernel::ProofTerm proof, const Reproduces& reproduces,
+                                               std::size_t trials = 64);
 
 // Checks one sample: determinism, that an acceptance carries the goal, and
 // that an accepted goal is not false in any of the model's interpretations.

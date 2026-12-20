@@ -13,6 +13,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" USES_TERMINAL VERBATIM)
 endif()
 
+add_custom_target(proof-performance
+    COMMAND "${CMAKE_COMMAND}" "-Dbuild=${CMAKE_BINARY_DIR}" "-Dconfig=$<CONFIG>"
+            "-Dbinary=$<TARGET_FILE:kernel_model_oracle_test>"
+            "-Dplatform=${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}"
+            "-Dcompiler=${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/../kernel/proof_history.cmake"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    DEPENDS kernel_model_oracle_test USES_TERMINAL VERBATIM)
+
 add_test(NAME architecture_coq_replay_boundary
     COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_SOURCE_DIR}/tests/architecture/coq_replay_boundary.sh"
             "${CMAKE_SOURCE_DIR}")

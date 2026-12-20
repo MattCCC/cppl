@@ -606,6 +606,7 @@ class Evaluator::TruthEvaluation {
         auto [position, fresh] = frames_.try_emplace(&binder);
         auto& frame = position->second;
         if (fresh) {
+            ++evaluator_.domains_;
             frame.values = evaluator_.domain(binder, frame.exhaustive);
             frame.independent = frame.values.size() > 1 && !reads(body, 0);
         }
@@ -613,6 +614,7 @@ class Evaluator::TruthEvaluation {
         std::ranges::copy(environment, frame.extended.begin());
         bool certain = frame.exhaustive;
         for (std::size_t i = 0; i < frame.values.size(); ++i) {
+            ++evaluator_.assignments_;
             frame.extended.back() = frame.values[i];
             const auto before = evaluator_.spent_;
             const auto result = truth(body, frame.extended);
