@@ -713,13 +713,14 @@ and floating environment access.
 | Capability                                   | Status        |
 | -------------------------------------------- | ------------- |
 | Explicit V1 verified subset (RFC 0022)       | `IMPLEMENTED` |
-| Annex X constructs verified in a body        | `PARTIAL`     |
+| Annex X constructs verified in a body        | `IMPLEMENTED` |
 
 The [Annex X manifest](../tests/fixtures/subset/manifest.tsv) classifies
 151 constructs. The [subset tests](evidence/storage.md#annex-x-and-refused-programs)
-cover 142 constructs with verified forms and 9 explicit refusals.
-The remaining rows cover allocation, deletion and placement construction
-(`075–077`), coroutine operations (`082–084`) and modules (`137–139`).
+exercise a verified form and a refused twin for each of the 151 constructs.
+The scope follows RFC 0022. It includes confined scalar lifetimes,
+coroutines with immediate resumption and named modules with explicit
+verification interfaces. Other uses still require a matching semantic model.
 
 # Unsafe and trusted boundary status
 
