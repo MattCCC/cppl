@@ -21,6 +21,10 @@ function cond(a,b,c){
 }
 function plus(a,b){return a=="@N(0)"?b:(b=="@N(0)"?a:bin(a,"+",b))}
 function minus(a,b){return cond(bin(a,"<",b),"@N(0)",bin(a,"-",b))}
+function remainder(a,b){
+    if(b=="@N(0)")return a
+    return cond(bin(b,"==","@N(0)"),a,bin(a,"%",b))
+}
 function nat(d,    a,b,f,k,n){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/)return value("n")
@@ -35,6 +39,17 @@ function nat(d,    a,b,f,k,n){
         return "@N(" substr(n,3) ")"
     }
     if(k=="a:1" && f=="c:Nat.succ")return plus(nat(d+1),"@N(1)")
+    if(k=="a:4" && f=="c:Min.min@[0]"){
+        need("c:Nat");need("c:instMinNat")
+        a=nat(d+1);b=nat(d+1)
+        return cond(bin(a,"<",b),a,b)
+    }
+    if(k=="a:6" && f=="c:HMod.hMod@[0%2C%200%2C%200]"){
+        need("c:Nat");need("c:Nat");need("c:Nat");need("a:2")
+        need("c:instHMod@[0]");need("c:Nat");need("c:Nat.instMod")
+        a=nat(d+1);b=nat(d+1)
+        return remainder(a,b)
+    }
     if(k=="a:6" && (f=="c:HAdd.hAdd@[0%2C%200%2C%200]" || f=="c:HSub.hSub@[0%2C%200%2C%200]")){
         need("c:Nat");need("c:Nat");need("c:Nat");need("a:2")
         n=substr(f,4,3)
@@ -60,6 +75,10 @@ function append(a,b,   i){
     if(len[b]=="@N(0)")return a
     i=bin("INDEX","-",len[a])
     return make(plus(len[a],len[b]),cond(bin("INDEX","<",len[a]),body[a],get(b,i)))
+}
+function rotate(a,i){
+    if(len[a]=="@N(0)")return a
+    return make(len[a],get(a,remainder(plus("INDEX",i),len[a])))
 }
 function getInstance(){
     listtype();need("c:Nat");carrier()
@@ -119,6 +138,16 @@ function seq(d,   k,f,a,b,v,l,i){
     if(k=="a:3" && f=="c:List.concat" lo){
         a=seq(d+1);v=element(d+1)
         return make(plus(len[a],"@N(1)"),cond(bin("INDEX","==",len[a]),v,body[a]))
+    }
+    if(k=="a:3" && f=="c:List.rotate" lo){
+        a=seq(d+1);i=nat(d+1)
+        return rotate(a,i)
+    }
+    if(k=="a:3" && f=="c:List.tailD" lo){
+        a=seq(d+1);b=seq(d+1)
+        i=bin(len[a],"==","@N(0)")
+        l=cond(i,len[b],bin(len[a],"-","@N(1)"))
+        return make(l,cond(i,body[b],get(a,plus("@N(1)","INDEX"))))
     }
     if((k=="a:2" && f=="c:List.reverse" lo) || (k=="a:3" && f=="c:List.reverseAux" lo)){
         a=seq(d+1)
@@ -191,7 +220,27 @@ function distinct(a,top,   i,j,x,y){
     args=args ", @N first, @N second"
     return y
 }
-function prop(d,top,  k,f,a,b,c,x,y,idx,sign){
+function infix(a,b,   fits,point){
+    fits=bin(plus("offset",len[a]),"<=",len[b])
+    point=bin(get(a,"j"),"==",get(b,plus("offset","j")))
+    point=bin(bin("j","<",len[a]),"->",point)
+    return "(exists (@N offset) { " bin(fits,"&&","(forall (@N j) { " point " })") " })"
+}
+# An embedding picks a distinct target position for each source position.
+# Order is required for Sublist. Equal finite lengths make an injection
+# bijective for Perm. Subperm preserves multiplicities without order.
+function embedding(a,b,relation,   sizes,bounds,matchAt,distinctAt,positions,bodyAt){
+    sizes=bin("size(positions)","==",len[a])
+    if(relation=="c:List.Perm" lo)sizes=bin(sizes,"&&",bin(len[a],"==",len[b]))
+    bounds=bin("at(positions, i)","<",len[b])
+    matchAt=bin(get(a,"i"),"==",get(b,"at(positions, i)"))
+    bodyAt=bin(bin("i","<",len[a]),"->",bin(bounds,"&&",matchAt))
+    distinctAt=bin("at(positions, i)",relation=="c:List.Sublist" lo?"<":"!=","at(positions, j)")
+    positions=bin(bin(bin("i","<","j"),"&&",bin("j","<",len[a])),"->",distinctAt)
+    return "(exists (@Seq<@N> positions) { " bin(sizes,"&&",bin("(forall (@N i) { " bodyAt " })","&&",
+        "(forall (@N i, @N j) { " positions " })")) " })"
+}
+function prop(d,top,  k,f,a,b,x,y,sign){
     if(d>20 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
@@ -231,6 +280,15 @@ function prop(d,top,  k,f,a,b,c,x,y,idx,sign){
         return x
     }
     if(k!="a:3")return fail("proposition")
+    if(f=="c:List.Sublist" lo || f=="c:List.Perm" lo || f=="c:List.Subperm" lo){
+        carrier();a=seq(d+1);b=seq(d+1)
+        return embedding(a,b,f)
+    }
+    if(f=="c:List.IsInfix" lo || f=="c:List.IsRotated" lo){
+        carrier();a=seq(d+1);b=seq(d+1)
+        if(f=="c:List.IsInfix" lo)return infix(a,b)
+        return "(exists (@N offset) { " compareLists(rotate(a,"offset"),b,"==",0) " })"
+    }
     if(f=="c:List.IsPrefix" lo || f=="c:List.IsSuffix" lo){
         carrier();a=seq(d+1);b=seq(d+1)
         return segment(a,b,f=="c:List.IsSuffix" lo,top)
@@ -247,6 +305,9 @@ function prop(d,top,  k,f,a,b,c,x,y,idx,sign){
     if(!d && !top && x~/^v:/ && sign=="!=" && t[pos]=="a:1" && t[pos+1]=="c:List.nil" lo)
         proof["P" (bound+1)]=reference("s",x)
     b=seq(d+1)
+    return compareLists(a,b,sign,top)
+}
+function compareLists(a,b,sign,top,   c,idx,x,y){
     if(len[a]==len[b] && body[a]==body[b])return fail("reflexive")
     if(len[a]=="@N(0)" || len[b]=="@N(0)" || body[a]==body[b])return bin(len[a],sign,len[b])
     # A universal index must stay inside the negated equality.
