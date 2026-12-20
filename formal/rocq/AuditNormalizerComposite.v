@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNormalizerComposite.
+Print Assumptions NativeKernelNormalizerComposite.normalize_invocation.
+Print Assumptions NativeKernelNormalizerComposite.normalize_projection.
+Print Assumptions NativeKernelNormalizerComposite.normalize_element.
+Print Assumptions NativeKernelNormalizerComposite.normalize_layer.
