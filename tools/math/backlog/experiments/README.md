@@ -4,6 +4,21 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Incremental retries
+
+`b626ef49.tsv.gz` records the 250 additional kernel rejections at b626ef49
+compared with ef108f55. Each has seven diagnostic outcomes. Of the 250,
+42 passed at least one presentation, 58 had no alternative presentation
+and 150 failed. These results have no proof status in the public library.
+For reproduction use the b626ef49 replay with the retry-delta.sh command
+below and the scripts in this revision.
+
+```sh
+db=tools/math/backlog/experiments
+delta=$(CPPL_MATH_JOBS=4 CPPL_MATH_SECONDS=25 bash tools/math/retry-delta.sh "$replay" "$db/ef108f55.tsv.gz")
+bash tools/math/retry-merge.sh "$replay" "$db/ef108f55.tsv.gz" "$delta/outcomes.tsv.gz"
+```
+
 ## Seven proof presentations
 
 `ef108f55.tsv.gz` uses the 2,318 kernel rejections from the ef108f55

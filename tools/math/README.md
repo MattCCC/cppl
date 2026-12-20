@@ -1,15 +1,15 @@
 # C++L mathematical laws
 
-The twenty headers contain 2,749 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,749
+The twenty headers contain 2,768 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,768
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
 | algebra.hpp | 228 | Integer cancellation, inequalities and sign rules |
-| algebra_order.hpp | 151 | Integer lattice laws and absolute differences |
+| algebra_order.hpp | 163 | Integer lattice laws and absolute differences |
 | natural_algebra.hpp | 78 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 94 | Natural subtraction and extrema |
+| natural_algebra_order.hpp | 100 | Natural subtraction and extrema |
 | integers.hpp | 244 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 37 | Positive binary arithmetic, predecessor and subtraction |
 | naturals.hpp | 256 | Cancellation, bounded and saturating subtraction, division and parity |
@@ -23,7 +23,7 @@ obligations without trusted premises. Proof evidence is generated locally.
 | indices.hpp | 62 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 192 | Integer interval endpoints, intersections, splits and translations |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
-| sequences_2.hpp | 33 | Pairwise relations, search, concatenation and subsequence membership |
+| sequences_2.hpp | 34 | Pairwise relations, search, concatenation and subsequence membership |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 

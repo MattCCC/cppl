@@ -415,6 +415,10 @@ law math_GenericInt_rewrite_AddCommGroup_dmodEq_usub_uiff_uadd_umodEq(@Z p, @Z a
 law math_GenericInt_rewrite_AddCommGroup_dsub_umodEq_uiff_umodEq_uadd(@Z p, @Z a, @Z b, @Z c)
     proves (((((p == 0) ? ((c - (a - b)) == 0) : (((c - (a - b)) % p) == 0)) -> ((p == 0) ? (((c + b) - a) == 0) : ((((c + b) - a) % p) == 0))) && (((p == 0) ? (((c + b) - a) == 0) : ((((c + b) - a) % p) == 0)) -> ((p == 0) ? ((c - (a - b)) == 0) : (((c - (a - b)) % p) == 0)))));
 
+law math_GenericInt_rewrite_Associated_disUnit_uiff(@Z a, @Z b)
+    expects ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)))
+    proves (((((a == 1) || (a == (0 - @Z(1)))) ? ((b == 1) || (b == (0 - @Z(1)))) : true) && (((b == 1) || (b == (0 - @Z(1)))) ? ((a == 1) || (a == (0 - @Z(1)))) : true)));
+
 law math_GenericInt_rewrite_Associated_dneg_uleft_uiff(@Z a, @Z b)
     proves ((((@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == @N((b < 0) ? (0 - b) : b)) -> (@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b))) && ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) -> (@N(((0 - a) < 0) ? (0 - (0 - a)) : (0 - a)) == @N((b < 0) ? (0 - b) : b)))));
 
@@ -445,6 +449,14 @@ law math_GenericInt_rewrite_Nat_dlt_ufloor_uadd_uone(@Z a)
 
 law math_GenericInt_rewrite_Nat_done_ule_ufloor_uiff(@Z x)
     proves ((((1 <= @N((x < 0) ? @Z(0) : x)) -> (1 <= x)) && ((1 <= x) -> (1 <= @N((x < 0) ? @Z(0) : x)))));
+
+law math_GenericInt_rewrite_WCovBy_dle_uand_ule_uiff(@Z a, @Z b, @Z c)
+    expects (((a == b) || ((a + 1) == b)))
+    proves ((((!((a <= c) ? (c <= b) : false)) || ((c == a) ? true : (c == b))) ? ((!((c == a) ? true : (c == b))) || ((a <= c) ? (c <= b) : false)) : false));
+
+law math_GenericInt_rewrite_WCovBy_dof_ule_uof_ule(@Z a, @Z b, @Z c)
+    expects (((a == c) || ((a + 1) == c)) && (a <= b) && (b <= c))
+    proves (((b == c) ? true : ((b + 1) == c)));
 
 law math_GenericInt_rewrite_associated_uisUnit_umul_uright_uiff(@Z a, @Z u, @Z b)
     expects (((u == 1) || (u == (0 - @Z(1)))))
@@ -500,6 +512,14 @@ law math_GenericInt_sup_lt_sup_of_lt_of_inf_le_inf(@Z x, @Z y, @Z z)
 law math_GenericInt_sup_sup_distrib_left(@Z a, @Z b, @Z c)
     proves ((((a >= ((b >= c) ? b : c)) ? a : ((b >= c) ? b : c)) == ((((a >= b) ? a : b) >= ((a >= c) ? a : c)) ? ((a >= b) ? a : b) : ((a >= c) ? a : c))));
 
+law math_GenericInt_unfold_Lean_dGrind_dOrderedAdd_dzsmul_ult_uzsmul_uiff(@Z k, @Z a, @Z b)
+    expects ((a < b))
+    proves ((((!((k * a) < (k * b))) || (0 < k)) ? ((!(0 < k)) || ((k * a) < (k * b))) : false));
+
+law math_GenericInt_unfold_Lean_dGrind_dOrderedAdd_dzsmul_uneg_uiff(@Z k, @Z a)
+    expects ((a < 0))
+    proves ((((!((k * a) < 0)) || (0 < k)) ? ((!(0 < k)) || ((k * a) < 0)) : false));
+
 law math_GenericInt_unfold_abs_uzsmul_ueq_uzero(@Z a, @Z n)
     proves (((((((n < 0) ? (0 - n) : n) * a) == 0) -> ((n * a) == 0)) && (((n * a) == 0) -> ((((n < 0) ? (0 - n) : n) * a) == 0))));
 
@@ -518,6 +538,34 @@ law math_GenericInt_unfold_min_ule_uof_uadd_ule_utwo_unsmul(@Z a, @Z b, @Z c)
 law math_GenericInt_unfold_min_ult_uof_uadd_ult_utwo_unsmul(@Z a, @Z b, @Z c)
     expects (((a + b) < (@Z(2) * c)))
     proves ((((a <= b) ? a : b) < c));
+
+law math_GenericInt_unfold_nsmul_ule_unsmul_uiff_uleft(@Z a, @N m, @N n)
+    expects ((0 < a))
+    proves ((((!((@Z(m) * a) <= (@Z(n) * a))) || (m <= n)) ? ((!(m <= n)) || ((@Z(m) * a) <= (@Z(n) * a))) : false));
+
+law math_GenericInt_unfold_nsmul_ule_unsmul_uiff_uright(@Z a, @Z b, @N n)
+    expects ((!(n == 0)))
+    proves ((((!((@Z(n) * a) <= (@Z(n) * b))) || (a <= b)) ? ((!(a <= b)) || ((@Z(n) * a) <= (@Z(n) * b))) : false));
+
+law math_GenericInt_unfold_nsmul_ult_unsmul_uiff_uleft(@Z a, @N m, @N n)
+    expects ((0 < a))
+    proves ((((!((@Z(m) * a) < (@Z(n) * a))) || (m < n)) ? ((!(m < n)) || ((@Z(m) * a) < (@Z(n) * a))) : false));
+
+law math_GenericInt_unfold_nsmul_uneg_uiff(@Z x, @N n)
+    expects ((!(n == 0)))
+    proves ((((!((@Z(n) * x) < 0)) || (x < 0)) ? ((!(x < 0)) || ((@Z(n) * x) < 0)) : false));
+
+law math_GenericInt_unfold_nsmul_unonneg_uiff(@Z x, @N n)
+    expects ((!(n == 0)))
+    proves ((((!(0 <= (@Z(n) * x))) || (0 <= x)) ? ((!(0 <= x)) || (0 <= (@Z(n) * x))) : false));
+
+law math_GenericInt_unfold_nsmul_unonpos_uiff(@Z x, @N n)
+    expects ((!(n == 0)))
+    proves ((((!((@Z(n) * x) <= 0)) || (x <= 0)) ? ((!(x <= 0)) || ((@Z(n) * x) <= 0)) : false));
+
+law math_GenericInt_unfold_nsmul_upos_uiff(@Z x, @N n)
+    expects ((!(n == 0)))
+    proves ((((!(0 < (@Z(n) * x))) || (0 < x)) ? ((!(0 < x)) || (0 < (@Z(n) * x))) : false));
 
 law math_GenericInt_unfold_two_unsmul_uinf_ueq_uadd_usub_uabs_usub(@Z a, @Z b)
     proves (((@Z(2) * ((a <= b) ? a : b)) == ((a + b) - (((b - a) < 0) ? (0 - (b - a)) : (b - a)))));

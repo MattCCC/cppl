@@ -34,6 +34,7 @@ for (const row of rows) {
   if (!old) kind = 'new';
   else if (old.digest !== digest) kind = 'changed';
   else {
+    if (group === 'matching') console.log([source, id, digest, ...old.results].join('\t'));
     const passed = old.results.includes('passed');
     const limited = old.results.includes('resource-limit');
     kind = passed ? 'review' : limited ? 'timeout' :
@@ -42,11 +43,12 @@ for (const row of rows) {
   }
   const pos = counts.get(kind) ?? 0;
   counts.set(kind, pos + 1);
+  if (group === 'delta' && (kind === 'new' || kind === 'changed')) console.log(key);
   if (kind === group && pos >= +offset && pos < +offset + +limit)
     console.log(key + '\t' + (modes.join(',') || '-'));
 }
 if (!group) {
   for (const [kind, n] of [...counts].sort()) console.log(kind + '\t' + n);
 } else {
-  assert(['new', 'changed', 'review', 'timeout', 'no-form', 'failed'].includes(group));
+  assert(['matching', 'delta', 'new', 'changed', 'review', 'timeout', 'no-form', 'failed'].includes(group));
 }

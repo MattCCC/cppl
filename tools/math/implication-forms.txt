@@ -17,6 +17,7 @@ GenericBool.symmDiff_eq_iff_sdiff_eq
 GenericInt.mul_ne_zero_iff_left
 GenericInt.mul_nonneg_iff_pos_imp_nonneg
 GenericInt.one_le_sq_iff_one_le_abs
+GenericInt.rewrite_Associated_disUnit_uiff
 GenericNat.one_le_mul_self_iff
 GenericSet.bihimp_def
 GenericSet.symmDiff_sdiff
