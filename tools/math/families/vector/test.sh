@@ -114,7 +114,17 @@ grep -F 'law math_List_vector_flatten_2eeq_5f1(' out/candidates.tsv |
     grep -qF '(pos1 < (n3 * n2)) -> (at(at(rows4, ((n2 == @N(0)) ? @N(0) : (pos1 / n2)))'
 grep -F 'law math_List_vector_flatMap_5fmk(' out/candidates.tsv |
     grep -qF 'contains(blocks5, key5) -> (size(at(blocks5, key5)) == n3)'
+grep -F 'law math_List_vector_compareLex_5feq_5fcompareLex_5ftoArray(' out/candidates.tsv |
+    grep -qF '(hit1 <= n2)) && ((hit1 < n2) -> ((contains(cmpFn3, at(s4, hit1))'
+grep -F 'law math_List_vector_compare_5feq_5fcompare_5ftoList(' out/candidates.tsv |
+    grep -qF 'at(at(cmpOrd3, left3), right3) : @N(0)) : @N(0)) < @N(3)'
+grep -F 'law math_List_vector_instReflOrd(' out/candidates.tsv |
+    grep -qF 'at(at(cmpOrd2, self3), self3) : @N(0)) : @N(0)) == @N(0)'
 awk -F '\t' 'BEGIN {OFS=FS}
+    $3=="Vector.compareLex_eq_compareLex_toArray"{if(!sub(/c:Ordering/,"c:Bool",$5))exit 2;print}
+    $3=="Vector.compare_eq_compare_toList"{if(!sub(/List.instOrd/,"Array.instOrd",$5))exit 2;print}
+    $3=="Vector.instReflOrd"{if(!sub(/Std.ReflOrd/,"Unknown",$5))exit 2;print}
+    $3=="Vector.instReflCmpCompareLex"{if(!sub(/Vector.compareLex/,"Vector.lex",$5))exit 2;print}
     $3=="Vector.foldlM_push"{if(!sub(/Monad.toBind/,"Unknown",$5))exit 2;print}
     $3=="Vector.foldrM_push"{if(!sub(/Bind.bind/,"Functor.map",$5))exit 2;print}
     $3=="Vector.foldlM_append"{if(!sub(/LawfulMonad/,"Unknown",$5))exit 2;print}
@@ -176,7 +186,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.any_eq_true"{$5="a:999999999 c:Eq";print}
     $3=="Vector.all_congr"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 59 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 63 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.vector_mem_5fappend\tVector.mem_append' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

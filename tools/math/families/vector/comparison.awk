@@ -1,3 +1,59 @@
+# Ordering codes are eq = 0, lt = 1, gt = 2. A missing entry denotes
+# eq. An Ord dictionary alone supplies no reflexivity or symmetry law.
+function orderParameter(n,d,k,    m,x,y){
+    if(d!=outerDepth)reject("nested-comparator")
+    m=k (d+1);x="left" (d+1);y="right" (d+1)
+    orderCarrier[m]=ref(n,d,"T")
+    if(k=="cmpOrd")parameter(sortOf[k],m)
+    premise(quant("forall","@Z",x,quant("forall","@Z",y,bin(orderAt(m,x,y),"<","@N(3)"))))
+    return k
+}
+function orderAt(m,x,y,    row){
+    row="at(" m ", " x ")"
+    return cond("contains(" m ", " x ")",mapValue(row,y,zero),zero)
+}
+function orderPremise(n,d,    m,x){
+    m=ref(arg(n,2),d,op[n]=="Std.ReflOrd"?"cmpOrd":"cmpFn")
+    if(orderCarrier[m]!=ref(arg(n,1),d,"T") || orderRefl[m])reject("comparator-instance")
+    x="self" (d+1)
+    premise(quant("forall","@Z",x,bin(orderAt(m,x,x),"==",zero)))
+    orderRefl[m]=1
+    return "reflCmp"
+}
+function orderConclusion(n,d,top,    v,t,m,l,s){
+    if(!top)reject("nested-comparator")
+    v=arg(n,1);check(v,"Vector");t=arg(n,2)
+    requireOp(t,op[n]=="Std.ReflOrd"?"Vector.instOrd":"Vector.compareLex")
+    m=ref(arg(t,3),d,op[n]=="Std.ReflOrd"?"cmpOrd":"cmpFn")
+    l=natural(arg(v,2),d)
+    if(!orderRefl[m] || orderCarrier[m]!=ref(arg(v,1),d,"T") ||
+       !identicalTerm(arg(t,1),arg(v,1)) || natural(arg(t,2),d)!=l)reject("comparator-instance")
+    parameter("@Seq<@Z>","input")
+    premise(bin("size(input)","==",l))
+    s=make(l,"at(input, ~)")
+    return bin(compareLexValue(m,s,s,d),"==",zero)
+}
+function orderValue(n,d,    f,t,m,c,a,b){
+    f=op[n];t=arg(n,1)
+    if(f=="Ord.compare"){
+        if(op[t]!~/^(Vector|Array|List)$/)reject("order-type")
+        c=arg(n,2);requireOp(c,op[t] ".instOrd")
+        m=ref(last(c,0),d,"cmpOrd")
+        if(!identicalTerm(arg(c,1),arg(t,1)))reject("order-type")
+        t=arg(t,1)
+    }else if(f~/^(Vector|Array|List)\.compareLex$/)m=ref(last(n,2),d,"cmpFn")
+    else reject("order-comparison")
+    if(ref(t,d,"T")!=orderCarrier[m])reject("order-carrier")
+    a=sequence(last(n,1),d);b=sequence(last(n,0),d)
+    return compareLexValue(m,a,b,d)
+}
+function compareLexValue(m,a,b,d,    v,i){
+    if(len[a]!=len[b])reject("compare-length")
+    v=make(len[a],orderAt(m,body[a],body[b]))
+    i=first(v,bin(body[v],"!=",zero),d)
+    return cond(bin(i,"<",len[v]),readAt(v,i),zero)
+}
+
 # A partial equivalence relation need not be reflexive. Symmetry and
 # transitivity are hypotheses of the supplied instance.
 function relationInstance(n,d,    m,x,y,z,s,t){
