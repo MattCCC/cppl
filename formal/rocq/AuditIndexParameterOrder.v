@@ -1,0 +1,4 @@
+From CppL Require NativeKernelIndexParameterOrder.
+Print Assumptions NativeKernelIndexParameterOrder.index_signature.
+Print Assumptions NativeKernelIndexParameterOrder.index_forward_body.
+Print Assumptions NativeKernelIndexParameterOrder.index_reversed_spec.
