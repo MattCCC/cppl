@@ -1,0 +1,2 @@
+From CppL Require NativeKernelIndexOrderExact.
+Print Assumptions NativeKernelIndexOrderExact.index_order_exact.
