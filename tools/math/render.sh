@@ -22,7 +22,8 @@ awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" > translated
 for source in finset bitvec list fin interval; do
     awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" |
-        awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" >> translated
+        awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
+        awk -v manifest="$here/guard-forms.txt" -f "$here/guard-form.awk" >> translated
 done
 for err in "$run"/*.err; do
     if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi

@@ -46,6 +46,9 @@ law math_BitVec_allOnes_or(unsigned x2)
 law math_BitVec_and_comm(unsigned x2, unsigned x3)
     proves (((x2 & x3) == (x3 & x2)));
 
+law math_BitVec_and_eq_allOnes_iff(unsigned x2, unsigned x3)
+    proves ((((x2 & x3) == (~0u)) == ((x2 == (~0u)) ? (x3 == (~0u)) : false)));
+
 law math_BitVec_and_zero(unsigned x2)
     proves (((x2 & 0u) == 0u));
 
@@ -165,6 +168,9 @@ law math_BitVec_not_sub_one_eq_not_add_one(unsigned x2)
 
 law math_BitVec_or_comm(unsigned x2, unsigned x3)
     proves (((x2 | x3) == (x3 | x2)));
+
+law math_BitVec_or_eq_zero_iff(unsigned x2, unsigned x3)
+    proves ((((x2 | x3) == 0u) == ((x2 == 0u) ? (x3 == 0u) : false)));
 
 law math_BitVec_or_zero(unsigned x2)
     proves (((x2 | 0u) == x2));

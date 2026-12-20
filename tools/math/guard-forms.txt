@@ -1,0 +1,16 @@
+List.dropLast_reverse
+List.dropSlice_eq
+List.drop_cons
+List.drop_modifyHead_of_pos
+List.drop_modify_of_lt
+List.drop_suffix
+List.drop_suffix_drop_left
+List.eraseIdx_modify_of_eq
+List.exists_mem_of_length_pos
+List.rdrop_eq_reverse_drop_reverse
+List.reverse_drop
+List.tail_modifyHead
+List.tail_reverse
+List.tail_suffix
+List.take_append_getElem
+List.take_reverse

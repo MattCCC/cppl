@@ -491,6 +491,9 @@ law math_GenericBool_min_eq_iff(bool a, bool b, bool c)
 law math_GenericBool_min_lt_min_left_iff(bool a, bool b, bool c)
     proves (((((a && c) < (b && c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> ((a && c) < (b && c)))));
 
+law math_GenericBool_neg_add_eq_neg_add_iff_add_eq_add(bool a, bool b, bool c, bool d)
+    proves ((((b != a) == (d != c)) == ((a != d) == (c != b))));
+
 law math_GenericBool_sdiff_eq_bot_iff(bool a, bool b)
     proves (((((a && (!b)) == false) -> (a <= b)) && ((a <= b) -> ((a && (!b)) == false))));
 

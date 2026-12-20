@@ -6,7 +6,7 @@ BEGIN {
     FS=OFS="\t"
     if(!trial) {
         while((getline key < manifest)>0)
-            if(key!~/^(Set|GenericSet|Finset|GenericInt|GenericNat|GenericBool|Bool|Nat|Z|Pos)\.[a-zA-Z0-9_]+$/ || enabled[key]++)exit 2
+            if(key!~/^(Set|GenericSet|Finset|GenericInt|GenericNat|GenericBool|Bool|BitVec|Nat|Z|Pos)\.[a-zA-Z0-9_]+$/ || enabled[key]++)exit 2
         close(manifest)
         if(!length(enabled))exit 2
     }
@@ -30,6 +30,10 @@ function atom(text,    k){
 function scalar(d,    s,l,r,op){
     if(d>32 || pos>n)return ""
     s=tok[pos++]
+    if(type[s]=="unsigned" || s=="0u")return s
+    if(s=="(" && tok[pos]=="~0u" && tok[pos+1]==")"){
+        pos+=2;return "(~0u)"
+    }
     if(type[s]=="@Z" || type[s]=="@N" || s~/^[012]$/)return s
     if(s=="@Z" || s=="@N"){
         if(tok[pos++]!="(")return ""
@@ -38,9 +42,25 @@ function scalar(d,    s,l,r,op){
         return s "(" l ")"
     }
     if(s!="(")return ""
+    # Absolute value on mathematical integers only. Keep the entire
+    # expression inside its comparison atom.
+    if(tok[pos]=="(" && type[tok[pos+1]]=="@Z"){
+        l=tok[pos+1]
+        r=tok[pos]
+        for(op=1;op<14;op++)r=r " " tok[pos+op]
+        if(r=="( " l " < 0 ) ? ( 0 - " l " ) : " l " )"){
+            pos+=14
+            return "((" l " < 0) ? (0 - " l ") : " l ")"
+        }
+    }
     l=scalar(d+1)
     if(l=="")return ""
     op=tok[pos++]
+    if((op=="&" || op=="|") && type[l]=="unsigned"){
+        r=tok[pos++]
+        if(type[r]!="unsigned" || tok[pos++]!=")")return ""
+        return "(" l " " op " " r ")"
+    }
     if(op!="+" && op!="*" && op!="%" && op!="/" && !(op=="-" && signedOnly))return ""
     r=scalar(d+1)
     if(r=="" || ((op=="%" || op=="/") && r!="2") || tok[pos++]!=")")return ""
@@ -131,7 +151,7 @@ function rewrite(law,    start,head,tail,params,i,num,f,p,q,p2,newGoal,bits,out)
     sub(/^[^(]*\(/,"",params);sub(/\).*/,"",params)
     num=split(params,f,/, /)
     for(i=1;i<=num;i++){
-        if(split(f[i],p," ")!=2 || p[1]!~/^(@Z|@N|bool|@Set<@Z>)$/ ||
+        if(split(f[i],p," ")!=2 || p[1]!~/^(@Z|@N|bool|unsigned|@Set<@Z>)$/ ||
             p[2]!~/^(item|[a-z][0-9]*)$/ || (p[2] in type))return fail("parameter")
         if(p[1]!="@Z")signedOnly=0
         type[p[2]]=p[1]
