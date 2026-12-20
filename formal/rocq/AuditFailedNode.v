@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFailedNode.
+Print Assumptions NativeKernelFailedNode.failed_node_exact.
+Print Assumptions NativeKernelFailedNode.failed_node_info.
+Print Assumptions NativeKernelFailedNode.failed_node_binding.
