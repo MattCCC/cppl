@@ -19,7 +19,7 @@ bool scalar(const N& type) {
 }
 
 bool decidable(const N& n, const Telescope& context, bool membership) {
-    if (n.tag == "top" || n.tag == "bottom" || n.tag == "lt" || n.tag == "holds")
+    if (n.tag == "top" || n.tag == "bottom" || n.tag == "lt" || n.tag == "le" || n.tag == "holds")
         return true;
     if (n.tag == "eq" || n.tag == "heq")
         return scalar(infer_type(n.parts.front(), context));

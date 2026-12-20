@@ -1,14 +1,16 @@
-// SPEC: SCHEMA-012, SCHEMA-031, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
+// SPEC: SCHEMA-012, SCHEMA-031, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067, SCHEMA-068.
 // Rebuild first-order goals without a producer-supplied list of side conditions.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "evidence_definitions.hpp"
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -340,7 +342,123 @@ struct Concrete {
         return close(scope, std::move(goal));
     }
 };
+// The original sequent has already been checked in this exact scope.
+// A slot stands for an arbitrary scalar value, never for a carrier label.
+// Its source valuation is the value of the *whole* observed expression.
+struct Observations {
+    const Telescope& context;
+    std::map<std::string, std::size_t> slots{};
+    N types{"context"};
+    N given{"given"};
+    struct Point {
+        std::size_t function;
+        std::vector<N> arguments;
+        N result;
+    };
+    std::vector<Point> calls{};
+    std::size_t budget{kNodes * 4};
+
+    void charge(const N& n) {
+        require(budget > 0, "observation expansion limit");
+        --budget;
+        for (const auto& child : n.parts)
+            charge(child);
+    }
+
+    void congruence(const Point& point) {
+        for (const auto& prior : calls) {
+            if (prior.function != point.function)
+                continue;
+            require(given.parts.size() < kSlots, "observation pair limit");
+            N equal{"top"};
+            for (std::size_t j = 0; j < point.arguments.size(); ++j) {
+                const auto& left = prior.arguments.at(j);
+                const auto& right = point.arguments[j];
+                if (left == right)
+                    continue;
+                charge(left);
+                charge(right);
+                N pair{"eq", 0, {left, right}};
+                equal = equal.tag == "top" ? std::move(pair) : N{"and", 0, {std::move(equal), std::move(pair)}};
+            }
+            given.parts.push_back({"imp", 0, {std::move(equal), N{"eq", 0, {prior.result, point.result}}}});
+        }
+    }
+
+    N observe(const N& n, const N& type) {
+        require(scalar(type), "expected a scalar observation");
+        const auto key = encode_schema(n);
+        require(!key.empty(), "invalid observation identity");
+        if (const auto it = slots.find(key); it != slots.end())
+            return {"ref", it->second};
+        std::vector<N> args;
+        if (n.tag == "call" && context.at(n.slot).tag == "fn") {
+            const auto& signature = context.at(n.slot).parts;
+            bool comparable = true;
+            for (std::size_t j = 0; j < n.parts.size(); ++j)
+                comparable &= scalar(signature.at(j));
+            if (comparable)
+                for (const auto& arg : n.parts)
+                    args.push_back(value(arg));
+        }
+        require(types.parts.size() < kSlots, "scalar observation limit");
+        N result{"ref", types.parts.size()};
+        slots.emplace(key, result.slot);
+        types.parts.push_back(type);
+        if (!args.empty()) {
+            Point point{n.slot, std::move(args), result};
+            congruence(point);
+            calls.push_back(std::move(point));
+        }
+        return result;
+    }
+
+    N value(const N& n) {
+        if (n.tag == "nat_lit" || n.tag == "int_lit")
+            return n;
+        if (n.tag == "toInt")
+            return {"toInt", 0, {value(n.parts[0])}};
+        if (n.tag == "decide")
+            return {"decide", 0, {formula(n.parts[0])}};
+        if (n.tag == "add" || n.tag == "sub" || n.tag == "mul")
+            return {n.tag, 0, {value(n.parts[0]), value(n.parts[1])}};
+        // In particular do not hoist either arm of a choice, which
+        // might have a definedness witness only in its own branch.
+        return observe(n, infer_type(n, context));
+    }
+
+    N formula(const N& n) {
+        if (n.tag == "top" || n.tag == "bottom")
+            return n;
+        if (n.tag == "contains")
+            return {"holds", 0, {observe(n, N{"boolean"})}};
+        if (n.tag == "holds")
+            return {"holds", 0, {value(n.parts[0])}};
+        if (n.tag == "imp" || n.tag == "iff" || n.tag == "and" || n.tag == "or")
+            return {n.tag, 0, {formula(n.parts[0]), formula(n.parts[1])}};
+        require(n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le",
+                "expected a scalar proposition under observation");
+        return {n.tag == "heq" ? "eq" : n.tag, 0, {value(n.parts[0]), value(n.parts[1])}};
+    }
+};
 } // namespace
+
+kernel::Proposition observed_goal(const Telescope& context, const Telescope& guards, const Telescope& hypotheses,
+                                  const SchemaNode& body) {
+    Observations replay{context};
+    for (const auto& guard : guards) {
+        auto condition = replay.formula(guard);
+        replay.given.parts.push_back(std::move(condition));
+    }
+    for (const auto& premise : hypotheses) {
+        auto condition = replay.formula(premise);
+        replay.given.parts.push_back(std::move(condition));
+    }
+    auto goal = replay.formula(body);
+    const std::vector<SchemaClaim> empty;
+    return Concrete{empty}.theorem(
+        {"theorem", 0, {std::move(replay.types), std::move(replay.given), std::move(goal), N{"direct"}}});
+}
 
 // Equivalence evidence is a contiguous group in the typed prefix. No
 // theorem or end of document may appear in the middle of a group.

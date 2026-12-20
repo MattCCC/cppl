@@ -105,7 +105,8 @@ struct Search {
 
 bool structural(const Node& n) {
     if (n.form == Form::Binary && n.text != "==" && n.text != "!=" && n.text != "&&" && n.text != "||" &&
-        n.text != "==>" && n.text != "->" && n.text != "<==>" && n.text != "<")
+        n.text != "==>" && n.text != "->" && n.text != "<==>" && n.text != "<" && n.text != "<=" && n.text != ">" &&
+        n.text != ">=" && n.text != "+" && n.text != "-" && n.text != "*")
         return false;
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&
         n.text != "@Z" && n.text != "@Level" && n.text != "@Instance" && n.text != "@Seq" && n.text != "@Map" &&
@@ -115,6 +116,10 @@ bool structural(const Node& n) {
     if (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z")
         return false;
     return std::ranges::all_of(n.parts, structural);
+}
+
+bool numeric(const N& n) {
+    return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "le" || std::ranges::any_of(n.parts, numeric);
 }
 
 struct Helpers {
@@ -423,6 +428,8 @@ struct Encode {
         }
         if (n.form == Form::Unary && n.text == "!")
             return {"imp", 0, {expr(n[0]), N{"bottom"}}};
+        if (n.form == Form::Unary && n.text == "-")
+            return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
         check(n.form == Form::Binary, n, "unsupported typed expression");
         auto a = expr(n[0]);
         auto b = expr(n[1]);
@@ -430,8 +437,12 @@ struct Encode {
             return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
         if (n.text == "==")
             return {"eq", 0, {a, b}};
-        if (n.text == "<")
-            return {"lt", 0, {a, b}};
+        if (n.text == "<" || n.text == "<=")
+            return {n.text == "<" ? "lt" : "le", 0, {a, b}};
+        if (n.text == ">" || n.text == ">=")
+            return {n.text == ">" ? "lt" : "le", 0, {b, a}};
+        if (n.text == "+" || n.text == "-" || n.text == "*")
+            return {n.text == "+" ? "add" : n.text == "-" ? "sub" : "mul", 0, {a, b}};
         if (n.text == "<==>")
             return {"iff", 0, {a, b}};
         if (n.text == "&&")
@@ -458,9 +469,10 @@ void import_candidate(obligations::Obligation& law, const obligations::ImportedL
     auto& entry = doc->obligations.front();
     // reduce_schema has already reconstructed the typed declaration
     // against this unit's prefix. The kernel still checks the candidate.
-    if (entry.schema != law.schema || entry.id != "typed:" + law.id.digest.to_hex() ||
+    if (entry.schema != law.schema || entry.id != artifact::schema_id(law.schema, law.id.digest.to_hex()) ||
         entry.subject != candidate.record.name || entry.origin != "law proposition" || !entry.premises.empty() ||
-        entry.goal != law.goal || !entry.proof || !artifact::uniform_schema_proof(law.goal, *entry.proof))
+        entry.goal != law.goal || !entry.proof ||
+        (!law.schema.starts_with("schema1 (numeric ") && !artifact::uniform_schema_proof(law.goal, *entry.proof)))
         throw ProofFailure("typed Law interface does not match local declaration");
     law.schema_origin = candidate.origin;
     law.evidence = std::move(entry.proof);
@@ -564,6 +576,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     N statement{"law", 0, {context, given, goal, edge}};
     if (!helpers.declarations.parts.empty())
         statement.parts.push_back(std::move(helpers.declarations));
+    if (numeric(statement))
+        statement.tag = "numeric";
     result.schema = artifact::encode_schema(statement);
     check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
     available -= result.schema.size();
@@ -581,9 +595,9 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     const auto candidate = candidates.find(claim->identity);
     if (!result.local_schema && candidate != candidates.end())
         import_candidate(result, *candidate->second);
-    else
+    else if (statement.tag == "law")
         result.evidence = Search{}.prove(result.goal);
-    if (!result.evidence) {
+    if (statement.tag == "law" && !result.evidence) {
         auto reason = std::string("typed Law is not proven");
         if (goal.tag == "all" || goal.tag == "some")
             reason += " (quantified parametric goal)";

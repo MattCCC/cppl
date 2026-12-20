@@ -241,6 +241,13 @@ N infer(const N& term, const std::vector<N>& context) {
         return detail::match_type(term, context);
     if (shape(term, "decide", 1))
         return detail::decision_type(term.parts[0], context);
+    if (shape(term, "add", 2) || shape(term, "sub", 2) || shape(term, "mul", 2)) {
+        const auto operand = infer(term.parts[0], context);
+        require((operand.tag == "integer" || (operand.tag == "natural" && term.tag != "sub")) &&
+                    operand == infer(term.parts[1], context),
+                "expected equal numeric operands");
+        return operand;
+    }
     if (shape(term, "toInt", 1)) {
         require(infer(term.parts[0], context).tag == "natural", "expected natural");
         return {"integer"};
@@ -371,7 +378,7 @@ void proposition(const N& p, std::vector<N>& context) {
         require(infer(p.parts[0], context).tag == "boolean", "expected a Boolean value");
         return;
     }
-    if (shape(p, "lt", 2)) {
+    if (shape(p, "lt", 2) || shape(p, "le", 2)) {
         const auto left = infer(p.parts[0], context);
         require((left.tag == "natural" || left.tag == "integer") && left == infer(p.parts[1], context),
                 "expected equal numeric domains");
@@ -819,7 +826,8 @@ SchemaNode detail::rebase(const SchemaNode& expression, std::size_t prefix, std:
 }
 
 std::string schema_id(std::string_view certificate, const std::string& digest) {
-    return (certificate.starts_with("schema1 (scalar ") ? "typed:scalar:" : "typed:") + digest;
+    const bool scalar = certificate.starts_with("schema1 (scalar ") || certificate.starts_with("schema1 (numeric ");
+    return (scalar ? "typed:scalar:" : "typed:") + digest;
 }
 
 std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
@@ -835,6 +843,9 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             identity.update_field(certificate);
             return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
         }
+        const bool numeric = law.tag == "numeric";
+        if (numeric)
+            law.tag = "law";
         require(shape(law, "law", 4) || shape(law, "law", 5));
         detail::check_nominals(law);
         detail::TypedDefinitions definitions;
@@ -893,6 +904,14 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         proposition(body, context);
         for (const auto& hypothesis : hypotheses)
             proposition(hypothesis, context);
+        source::Hasher identity;
+        identity.update_field(kernel::kKernelVersion);
+        identity.update_field(kernel::kFormalCoreVersion);
+        identity.update_field(certificate);
+        if (numeric) {
+            auto goal = detail::observed_goal(context, guards, hypotheses, body);
+            return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
+        }
         auto goal = reduction.formula(body, true);
         for (auto it = hypotheses.rbegin(); it != hypotheses.rend(); ++it)
             goal = P::implication(reduction.formula(*it, false), std::move(goal));
@@ -901,10 +920,6 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         if (!reduction.atoms.empty())
             for (std::size_t i = 0; i <= reduction.atoms.size(); ++i)
                 goal = P::for_all(Reduction::token(), std::move(goal));
-        source::Hasher identity;
-        identity.update_field(kernel::kKernelVersion);
-        identity.update_field(kernel::kFormalCoreVersion);
-        identity.update_field(certificate);
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
     } catch (const Invalid& error) {
         return std::unexpected(std::string(error.message));
@@ -938,9 +953,9 @@ std::expected<void, std::string> validate_reductions(const EvidenceDocument& doc
         auto claim = reduce_schema(entry.schema, schemas);
         if (!claim)
             return std::unexpected(claim.error());
-        if (claim->statement.tag == "scalar") {
-            if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" ||
-                claim->statement.parts[0].tag != "name_" + entry.subject ||
+        if (claim->statement.tag == "scalar" || entry.schema.starts_with("schema1 (numeric ")) {
+            if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" || entry.subject.empty() ||
+                (claim->statement.tag == "scalar" && claim->statement.parts[0].tag != "name_" + entry.subject) ||
                 entry.id != schema_id(entry.schema, claim->identity) || claim->goal != entry.goal)
                 return std::unexpected("scalar Law goal, proof or identity mismatch");
         } else if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" ||

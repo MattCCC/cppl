@@ -43,3 +43,8 @@ Print Assumptions TypedLawReplay.natural_cut.
 Print Assumptions TypedLawReplay.decide_holds.
 Print Assumptions TypedLawReplay.scoped_choice_defined.
 Print Assumptions TypedLawReplay.scoped_choice_substitution.
+Print Assumptions TypedLawReplay.observation_slot.
+Print Assumptions TypedLawReplay.observation_substitution.
+Print Assumptions TypedLawReplay.observation_tuple.
+Print Assumptions TypedLawReplay.observation_coverage.
+Print Assumptions TypedLawReplay.observation_replay.
