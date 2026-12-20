@@ -9,6 +9,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/source/digest.hpp"
+#include "evidence_quantifiers.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -28,13 +29,11 @@ namespace cppl::artifact {
 namespace {
 using N = SchemaNode;
 using P = kernel::Proposition;
-constexpr std::size_t kSlots = 64;
-constexpr std::size_t kNodes = 1024;
+using detail::Invalid;
+using detail::kNodes;
+using detail::kSlots;
 constexpr std::size_t kDepth = 32;
 
-struct Invalid {
-    const char* message;
-};
 void require(bool ok, const char* message = "invalid typed Law certificate") {
     if (!ok)
         throw Invalid{message};
@@ -820,6 +819,16 @@ bool structural(const kernel::ProofTerm& proof, std::size_t depth) {
 }
 } // namespace
 
+SchemaNode detail::rebase(const SchemaNode& expression, std::size_t prefix, std::size_t target,
+                          const SchemaNode* argument) {
+    const std::vector<N> empty;
+    Substitution substitution{empty, empty, {}, {}, {}};
+    std::map<std::size_t, N> binding;
+    if (argument)
+        binding.emplace(prefix, *argument);
+    return substitution.rewrite(expression, {prefix, prefix + binding.size(), target, &binding}, 0, 0);
+}
+
 std::string encode_schema(const SchemaNode& statement) {
     std::string out = "schema1";
     try {
@@ -873,15 +882,16 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         witnesses.resolve(law.parts[3]);
         proposition(law.parts[2], context);
         const auto& edge = law.parts[3];
-        const auto* body = &law.parts[2];
-        while (shape(edge, "direct", 0) && body->tag == "all") {
-            domain(guards, body->parts[0], N{"ref", context.size()});
-            context.push_back(body->parts[0]);
-            body = &body->parts[1];
-        }
-        auto goal = shape(edge, "direct", 0) ? reduction.formula(*body, true)
-                                             : reduction.formula(instantiate(law, edge, prefix), true);
-        for (auto it = given.parts.rbegin(); it != given.parts.rend(); ++it)
+        auto body = shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
+        auto hypotheses = given.parts;
+        detail::quantify(context, hypotheses, body);
+        for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)
+            domain(guards, context[i], N{"ref", i});
+        proposition(body, context);
+        for (const auto& hypothesis : hypotheses)
+            proposition(hypothesis, context);
+        auto goal = reduction.formula(body, true);
+        for (auto it = hypotheses.rbegin(); it != hypotheses.rend(); ++it)
             goal = P::implication(reduction.formula(*it, false), std::move(goal));
         for (auto it = guards.rbegin(); it != guards.rend(); ++it)
             goal = P::implication(reduction.formula(*it, false), std::move(goal));

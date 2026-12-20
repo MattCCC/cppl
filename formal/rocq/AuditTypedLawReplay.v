@@ -21,3 +21,7 @@ Print Assumptions TypedLawReplay.restricted_replay.
 Print Assumptions TypedLawReplay.dependent_beta.
 Print Assumptions TypedLawReplay.family_composition.
 Print Assumptions TypedLawReplay.dependent_instantiation.
+Print Assumptions TypedLawReplay.universal_instances.
+Print Assumptions TypedLawReplay.existential_instances.
+Print Assumptions TypedLawReplay.eliminate_fresh.
+Print Assumptions TypedLawReplay.quantify_right.

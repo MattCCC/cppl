@@ -1183,6 +1183,11 @@ typed-law-fiber	compiler/artifact/src/evidence_schema.cpp	domain == level, "diff
 typed-law-family-index	compiler/artifact/src/evidence_schema.cpp	infer(index, context) == domain	!infer(index, context).tag.empty()	^e2e_typed_laws$
 typed-law-family-body	compiler/artifact/src/evidence_schema.cpp	require(ordinary(body), "expected a family of value types")	require(!body.tag.empty(), "expected a family of value types")	^e2e_typed_laws$
 typed-law-family-closure	compiler/artifact/src/evidence_schema.cpp	"rigid" : "ref", actual.size()}}, 0);	"rigid" : "ref", actual.size()}}, actual.size());	^e2e_typed_laws$
+typed-law-witness-domain	compiler/artifact/src/evidence_quantifiers.cpp	context[i] == n.parts[0]	!context[i].tag.empty()	^unit_evidence_test$
+typed-law-witness-fresh	compiler/artifact/src/evidence_quantifiers.cpp	scopes[i] = context.size();	scopes[i] = context.size() - 1;	^e2e_typed_laws$
+typed-law-quantifier-side	compiler/artifact/src/evidence_quantifiers.cpp	n.tag != (positive ? "some" : "all")	n.tag != (positive ? "all" : "some")	^e2e_typed_laws$
+typed-law-intro-kind	compiler/artifact/src/evidence_quantifiers.cpp	goal.tag == "all" || goal.tag == "imp"	goal.tag == "some" || goal.tag == "imp"	^e2e_typed_laws$
+typed-law-quantifier-or	compiler/artifact/src/evidence_quantifiers.cpp	N pair{positive ? "or" : "and"};	N pair{positive ? "and" : "or"};	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

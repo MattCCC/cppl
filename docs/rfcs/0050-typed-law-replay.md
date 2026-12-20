@@ -55,6 +55,15 @@ They introduce no surface language rules.
   No injectivity, extensionality, decision or inverse implication follows.
   Preserve premises exactly. Leading universal goals extend the arbitrary
   valuation. Quantified subterms cannot be treated as finitely sampled calls.
+* Open a leading existential premise at a fresh position and shift all
+  later local binders. The requested goal cannot contain that fresh slot.
+  Specialize universal hypotheses at available values of the exact type.
+  Retain the universal itself together with each consequence. Conversely
+  add a disjunct for each sufficient existential introduction, retaining
+  the original existential. Natural and integer zero are available at
+  their respective types. An abstract domain has no implicit witness.
+  The caller checks the resulting formula and the ordinary kernel checks
+  the actual choices in the proof. A failed search establishes nothing.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

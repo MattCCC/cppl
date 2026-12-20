@@ -434,3 +434,47 @@ refuse 'escaped domain parameter' <<'CPP'
 law base(@Family<@N> F) proves(true);
 law wrong(@N i) proves(true) { exact base(family(@N k){@Sized<@N,i>}); }
 CPP
+
+# FORALL-001, EXISTS-001, EXISTS-004, EXISTS-005, SCHEMA-026
+cat > quantified.cpp <<'CPP'
+law witness(@Type T,@Fn<T,@Prop> p,T x) expects(p(x)) proves(exists (T y){p(y)});
+law reuseWitness(@Type U,@Fn<U,@Prop> q,U x) expects(q(x)) proves(exists (U y){q(y)})
+    { exact witness(q,x); }
+law every(@Type T,@Fn<T,@Prop> p,T x) expects(forall (T y){p(y)}) proves(p(x));
+law allToAll(@Type T,@Fn<T,@Prop> p) expects(forall (T y){p(y)}) proves(forall (T z){p(z)});
+law unpack(@Type T,@Prop P,@Fn<T,@Prop> p)
+    expects(exists (T x){p(x)},forall (T x){p(x) ==> P}) proves(P);
+law local(@Type T,@Fn<T,@Prop> p)
+    proves((exists (T x){p(x)}) ==> (exists (T y){p(y)}));
+law repeat(@Type T,@Fn<T,T,@Prop> p,T a,T b)
+    expects(p(b,a)) proves(exists(T x,T y){p(x,y)});
+law underArrow(@Type A,@Fn<A,@Prop> q)
+    proves((forall (A y){q(y)}) ==> (forall (A z){q(z)}));
+law indexedWitness(@N n,@Sized<@N,n> xs) proves(exists (@Sized<@N,n> t){size(t)==n});
+law scalarWitness(@Prop P) proves(exists (@N n){n==@N(0)});
+CPP
+"$cppl" -std=c++20 -fsyntax-only quantified.cpp --cppl-emit-evidence=quantified.ev
+"$recheck" quantified.ev > quantified.log
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations' quantified.log
+test "$(grep -c '(forall_elim ' quantified.ev)" = 1
+grep -Fq '(some 0 (rigid 0)' quantified.ev
+grep -Fq '(all 0 (rigid 0)' quantified.ev
+refuse 'typed Law is not proven' <<'CPP'
+law emptyType(@Type A) proves(exists (A x){x==x});
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law escape(@Type A,@Fn<A,@Prop> p,A x) expects(exists(A y){p(y)}) proves(p(x));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law independent(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q)
+    expects(exists(A x){p(x)},exists(A y){q(y)}) proves(exists(A z){p(z)&&q(z)});
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law stale(@N n,@N m,@Sized<@Z,n> x) proves(exists(@Sized<@Z,m> y){size(y)==m});
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law fake(@Type A,@Type B,B x) proves(exists(A y){y==y});
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law wrong(@Type A,@Fn<A,@Prop> p) expects(exists(A x){p(x)}) proves(forall(A x){p(x)});
+CPP

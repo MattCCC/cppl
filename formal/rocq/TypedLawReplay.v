@@ -306,3 +306,39 @@ Theorem dependent_instantiation : forall
     Q (s j) (a j) (specialize_pi f s a j).
 Proof. intros H Q f law s a j. exact (law (s j) (a j)). Qed.
 End DependentCalls.
+
+(* SCHEMA-026, EXISTS-004/005. Instantiations are consequences of a
+   universal, never its justification. A supplied witness is sufficient
+   for an existential, including when there are no other actuals. *)
+Theorem universal_instances : forall (A : Type) (P : A -> Prop) (xs : list A),
+    (forall x, P x) <-> (forall x, P x) /\ Forall P xs.
+Proof.
+  intros A P xs. split.
+  - intro H. split; [exact H|]. apply Forall_forall. intros x _. apply H.
+  - intros [H _]. exact H.
+Qed.
+
+Theorem existential_instances : forall (A : Type) (P : A -> Prop) (xs : list A),
+    (exists x, P x) <-> (exists x, P x) \/ Exists P xs.
+Proof.
+  intros A P xs. split.
+  - now left.
+  - intros [H|H]; [exact H|]. apply Exists_exists in H.
+    destruct H as [x [_ H]]. now exists x.
+Qed.
+
+Theorem eliminate_fresh : forall (A : Type) (D P : A -> Prop) (Q : Prop),
+    ((exists x, D x /\ P x) -> Q) <-> (forall x, D x -> P x -> Q).
+Proof.
+  intros A D P Q. split.
+  - intros H x d p. apply H. exists x. auto.
+  - intros H [x [d p]]. exact (H x d p).
+Qed.
+
+Theorem quantify_right : forall (A : Type) (D Q : A -> Prop) (P : Prop),
+    (P -> forall x, D x -> Q x) <-> (forall x, D x -> P -> Q x).
+Proof.
+  intros A D Q P. split.
+  - intros H x d p. exact (H p x d).
+  - intros H p x d. exact (H x d p).
+Qed.
