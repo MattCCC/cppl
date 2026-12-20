@@ -1,0 +1,9 @@
+From CppL Require NativeKernelInteriorImage.
+Print Assumptions NativeKernelInteriorImage.match_segment.
+Print Assumptions NativeKernelInteriorImage.segment_parts.
+Print Assumptions NativeKernelInteriorImage.disjoint_segment.
+Print Assumptions NativeKernelInteriorImage.single_image.
+Print Assumptions NativeKernelInteriorImage.located_image.
+Print Assumptions NativeKernelInteriorImage.read_path_image.
+Print Assumptions NativeKernelInteriorImage.path_block_interval.
+Print Assumptions NativeKernelInteriorImage.path_byte_interval.
