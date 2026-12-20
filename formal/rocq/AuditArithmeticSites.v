@@ -1,0 +1,6 @@
+From CppL Require NativeKernelArithmeticSites.
+Print Assumptions NativeKernelArithmeticSites.arithmetic_partition.
+Print Assumptions NativeKernelArithmeticSites.arithmetic_inventory.
+Print Assumptions NativeKernelArithmeticSites.last_counts.
+Print Assumptions NativeKernelArithmeticSites.last_callers.
+Print Assumptions NativeKernelArithmeticSites.no_integer_caller.
