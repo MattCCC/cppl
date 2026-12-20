@@ -403,6 +403,12 @@ Another 78 results cover moves, spans and scheduling across recursive
 calls. The registry reached 9,218 entries at `339d1fd1`.
 Another 39 results separate entry refusal from execution of the body at
 23 direct call sites. The registry reached 9,257 entries at `8ce67d65`.
+The next 156 results cover immediate values, binary returns and exact
+arithmetic guards for the modeled two-parameter `int` function. Another
+47 cover `checked_index_add`, its five direct calls and recursive
+substitution plans. The checked value or substitution exception agrees
+with the source interpreter when neither side has a storage failure.
+The registry reached 9,460 entries at `cf6a99d0`.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

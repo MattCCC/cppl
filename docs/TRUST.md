@@ -581,6 +581,25 @@ local name conditions. The result is a necessary condition. It does
 not imply that every reachable caller satisfies the check or that the
 body is free of undefined behavior.
 
+The parameter exchange results depend on the behavior of the body.
+`address_order_observable` gives different raw pointer values when
+the first parameter's address escapes. Both local cells have expired.
+For the binary return theorem the names must be distinct, the
+arguments must convert immediately and the selected result conversion
+must be independent of the other cells. The signed arithmetic test
+assumes representable inputs to the modeled function.
+
+The separate proof for `checked_index_add` covers the five direct
+calls in substitution. `plans_correct` allows well-founded choices
+at nested entries with source execution at the leaves. The arguments
+must encode the stated terms, propositions and indices, satisfy their
+size bounds and have live storage below the fresh counter.
+`request_faults` excludes undefined behavior and termination by
+`noexcept` for the resulting stable modeled observations. Storage
+failures can still differ. The plan selects the order of the two
+parameter bindings for index addition. Other operand orders and
+the host's execution of these calls remain open.
+
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
 the entry counter bound and argument representations and excludes
