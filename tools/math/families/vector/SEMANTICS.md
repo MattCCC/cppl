@@ -90,6 +90,17 @@ the replacement paired with the unchanged vector outside the bound.
 describe the pinned logical definitions only. They give no guarantee
 about executing an out-of-bounds operation at runtime.
 
+Prefix comparison checks the length bound and calls the supplied
+Boolean comparator with the prefix element first. The predicate in
+`DecidablePred` must match the predicate applied at the same element.
+Its finite set representation supplies truth values for both membership
+quantification and the corresponding `any` or `all` traversal.
+
+An array obtained by projecting equal-width vector rows retains the
+common width. The decoder only flattens such projections or the arrays
+returned by a fixed-width vector function. It uses row-major indexing
+within the product of the dimensions. Width zero gives an empty range.
+
 See `Bridges.lean`, `Higher.lean`, `Comparison.lean` and `Effects.lean`
 for the correspondence checks.
 The Lean proofs do not check the implementation of the decoder. Every

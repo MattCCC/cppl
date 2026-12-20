@@ -3,6 +3,49 @@ set_option autoImplicit false
 namespace CPPLVectorComparison
 
 variable {α β : Type} {n m : ℕ} (s t : Vector α n) (x y : α) (i : ℕ)
+example (p : α → Prop) [DecidablePred p] :
+    decide (∀ a ∈ s, p a) = s.all (fun a => decide (p a)) := Vector.decide_forall_mem
+example (p : α → Prop) [DecidablePred p] :
+    decide (∃ a ∈ s, p a) = s.any (fun a => decide (p a)) := Vector.decide_exists_mem
+
+private theorem prefixFrom [BEq α] (a b : Array α) (h : a.size ≤ b.size) (k : ℕ) :
+    a.isPrefixOfAux b h k = true ↔
+      ∀ j, k ≤ j → ∀ hj : j < a.size, (a[j] == b[j]'(lt_of_lt_of_le hj h)) = true := by
+  rw [Array.isPrefixOfAux.eq_1]
+  split
+  · rename_i hk
+    dsimp
+    split
+    · rename_i he
+      rw [prefixFrom a b h (k+1)]
+      constructor
+      · intro rest j lo hj
+        by_cases e : k = j
+        · subst j
+          exact he
+        · exact rest j (by omega) hj
+      · exact fun all j lo => all j (by omega)
+    · rename_i he
+      exact iff_of_false (by decide) (fun all => he (all k le_rfl hk))
+  · exact iff_of_true rfl (fun j lo hj => by omega)
+termination_by a.size - k
+
+example [BEq α] (u : Vector α m) :
+    s.isPrefixOf u = true ↔ ∃ h : n ≤ m, ∀ j, ∀ hj : j < n,
+      (s[j] == u[j]'(lt_of_lt_of_le hj h)) = true := by
+  rw [Vector.isPrefixOf.eq_1, Array.isPrefixOf.eq_1]
+  split
+  · rename_i h
+    rw [prefixFrom]
+    have h' : n ≤ m := by simpa using h
+    constructor
+    · exact fun all => ⟨h', fun j hj => all j (Nat.zero_le j) (by simpa)⟩
+    · rintro ⟨_, all⟩ j _ hj
+      exact all j (by simpa using hj)
+  · rename_i h
+    simp at h
+    exact iff_of_false (by decide) (by rintro ⟨hle, _⟩; omega)
+
 section
 variable [BEq α] (lt : α → α → Bool)
 example : (s == t) = decide (∀ j (_ : j < n), s[j] == t[j]) :=
