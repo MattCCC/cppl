@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRelativeOrder.
+Print Assumptions NativeKernelRelativeOrder.constant_maintains.
+Print Assumptions NativeKernelRelativeOrder.constants_only.
+Print Assumptions NativeKernelRelativeOrder.select_relative.
+Print Assumptions NativeKernelRelativeOrder.relative_first.
+Print Assumptions NativeKernelRelativeOrder.relative_order.
