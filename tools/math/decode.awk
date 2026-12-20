@@ -242,10 +242,25 @@ function quantifiedScalar(depth,kind,    sort,var,body) {
     return "(" kind sort " " var " " body ")"
 }
 # Only the exact concrete structures in ScalarBridges.lean are supported.
-function scalarPredicate(f,arity,depth,    ty,x,y,isNat,rel) {
+function scalarPredicate(f,arity,depth,    ty,x,y,isNat,rel,eq,mul) {
     predicateView=1
     ty=tokens[cursor++];isNat=ty=="c:Nat"
     if(!isNat && ty!="c:Int")return reject("predicate-carrier")
+    if(arity==3 && f~/^c:(IsSquare|IsIdempotentElem|Is(Left|Right)?Regular)@\[0\]$/){
+        take(isNat?"c:instMulNat":"c:Int.instMul")
+        x=expr(depth+1)
+        if(length(x)>650)return reject("predicate-size")
+        eq=isNat?"(@eq nat ":"(@eq Z "
+        mul=isNat?"(Nat.mul ":"(Z.mul "
+        if(f=="c:IsSquare@[0]"){
+            if(++witnesses>12)return reject("quantifier-count")
+            y="witness" witnesses
+            return "(some" (isNat?"N":"Z") " " y " " eq x " " mul y " " y ")))"
+        }
+        if(f=="c:IsIdempotentElem@[0]")return eq mul x " " x ") " x ")"
+        # ScalarBridges checks both cancellation directions on both carriers.
+        return "(not " eq x (isNat?" O))":" Z0))")
+    }
     if(arity==3 && f=="c:IsAddUnit@[0]" && isNat){
         take("c:Nat.instAddMonoid")
         return "(@eq nat " expr(depth+1) " O)"
@@ -362,7 +377,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         n=expr(depth+1);l=expr(depth+1);r=expr(depth+1)
         return "(dvd " n " (Z.sub " r " " l "))"
     }
-    if(lean && f~/^c:(IsAddUnit|Irreducible|Prime|IsCoprime|IsRelPrime|Associated)@\[0\]$/)
+    if(lean && f~/^c:(IsSquare|IsIdempotentElem|Is(Left|Right)?Regular|IsAddUnit|Irreducible|Prime|IsCoprime|IsRelPrime|Associated)@\[0\]$/)
         return scalarPredicate(f,arity,depth)
     if(lean && arity==4 && (f=="c:CovBy@[0]" || f=="c:WCovBy@[0]")){
         predicateView=1

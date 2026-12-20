@@ -1,12 +1,12 @@
 # C++L mathematical laws
 
-The twenty-four headers contain 3,272 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 3,272
+The twenty-four headers contain 3,276 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 3,276
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
-| algebra.hpp | 257 | Integer cancellation, inequalities and sign rules |
+| algebra.hpp | 259 | Integer cancellation, inequalities and sign rules |
 | algebra_order.hpp | 170 | Integer lattice laws and absolute differences |
 | natural_algebra.hpp | 113 | Natural arithmetic and order |
 | natural_algebra_order.hpp | 111 | Natural subtraction and extrema |
@@ -27,7 +27,7 @@ obligations without trusted premises. Proof evidence is generated locally.
 | intervals.hpp | 211 | Integer interval endpoints, intersections, splits and translations |
 | intervals_2.hpp | 86 | Natural bounds, finite intervals, predecessor, union and disjointness |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
-| sequences_2.hpp | 130 | Pairwise relations, search, array slices and swaps |
+| sequences_2.hpp | 132 | Pairwise relations, search, array slices and swaps |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 

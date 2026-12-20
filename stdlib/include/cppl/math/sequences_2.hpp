@@ -163,6 +163,10 @@ law math_List_idxOf_eq_length(@Z e2, @Seq<@Z> s5)
     expects ((!(exists (@N j) { ((j < size(s5)) && (at(s5, j) == e2)) })))
     proves ((!(exists (@N aux1) { (!(((aux1 <= size(s5)) && (((aux1 < size(s5)) -> (at(s5, aux1) == e2)) && (!(exists (@N j) { (!((j < aux1) -> (at(s5, j) != e2))) })))) -> (aux1 == size(s5)))) })));
 
+law math_List_infix_antisymm(@Seq<@Z> s2, @Seq<@Z> s3, @N item, @N startIndex)
+    expects (((((startIndex + size(s2)) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, (startIndex + j)))) })) && (exists (@N offset) { (((offset + size(s3)) <= size(s2)) && (forall (@N j) { ((j < size(s3)) -> (at(s3, j) == at(s2, (offset + j)))) })) })))
+    proves (((size(s2) == size(s3)) && (((item < size(s2)) && (item < size(s3))) -> (at(s2, item) == at(s3, item)))));
+
 law math_List_infix_append_right(@Seq<@Z> s2, @Seq<@Z> s3)
     proves ((exists (@N offset) { (((offset + size(s2)) <= (size(s3) + size(s2))) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == (((offset + j) < size(s3)) ? at(s3, (offset + j)) : at(s2, ((offset + j) - size(s3)))))) })) }));
 
@@ -214,6 +218,10 @@ law math_List_natural_not_umem_uappend(@N n1, @Seq<@N> s2, @Seq<@N> s3)
 law math_List_not_mem_cons_of_ne_of_not_mem(@Z e2, @Z e3, @Seq<@Z> s4)
     expects (((e2 != e3) && (!(exists (@N j) { ((j < size(s4)) && (at(s4, j) == e2)) }))))
     proves ((!(!(forall (@N j) { (!((j < (@N(1) + size(s4))) && (((j < @N(1)) ? e3 : at(s4, (j - @N(1)))) == e2))) }))));
+
+law math_List_qualified_IsInfix_2eeq_5fof_5flength_5fle(@Seq<@Z> s2, @Seq<@Z> s3, @N item, @N startIndex)
+    expects (((((startIndex + size(s2)) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, (startIndex + j)))) })) && (size(s3) <= size(s2))))
+    proves (((size(s2) == size(s3)) && (((item < size(s2)) && (item < size(s3))) -> (at(s2, item) == at(s3, item)))));
 
 law math_List_qualified_IsInfix_2elength_5fle(@Seq<@Z> s2, @Seq<@Z> s3)
     expects ((exists (@N offset) { (((offset + size(s2)) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, (offset + j)))) })) }))

@@ -1,5 +1,5 @@
 # Re-express only complete, parenthesized propositions from the generated
-# grammar. Never distribute, erase or move a premise. Leave atoms intact.
+# grammar. The offset form opens a leading existential in place.
 BEGIN{
     FS=OFS="\t"
     if(!trial){
@@ -12,8 +12,8 @@ function readForms(path,mode,    key,n,status,fields,kind){
     while((status=getline key < path)>0){
         kind=mode
         if(!kind){
-            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual|quantified|ordered)$/)exit 2
-            kind=fields[2]=="disjunction"?3:(fields[2]=="dual"?4:(fields[2]=="quantified"?5:6))
+            if(split(key,fields,"\t")!=2 || fields[2]!~/^(disjunction|dual|quantified|ordered|offset)$/)exit 2
+            kind=fields[2]=="disjunction"?3:(fields[2]=="dual"?4:(fields[2]=="quantified"?5:(fields[2]=="ordered"?6:7)))
             key=fields[1]
         }
         if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Fin|IntervalInt|Finset|Set|Function|Option|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
@@ -45,6 +45,35 @@ function splitProp(s,p,    i,c,n,k,op,depth,width){
     if(!k || depth!=0)return 0
     p[1]=substr(s,2,k-2);p[2]=substr(s,k+1,2);p[3]=substr(s,k+width,n-k-width)
     return 1
+}
+# ((exists n, P n) && H) -> Q iff forall n, (P n && H) -> Q.
+# Only descend the left spine of conjunctions. Never open under negation,
+# implication or another binder. Keep the remaining conjuncts byte-exact.
+function openOffset(line,    start,end,s,p,body,tail,decl,i,c,depth,prefix){
+    if(line!~/^law math_List_/ || line~/startIndex/)return ""
+    start=index(line,") expects (")
+    end=index(line,") proves (")
+    if(!start || end<=start)return ""
+    start+=length(") expects (")
+    s=substr(line,start,end-start)
+    while(splitProp(s,p)){
+        if(p[2]!="&&")return ""
+        tail=" && " p[3] ")" tail
+        decl=decl "("
+        s=p[1]
+    }
+    if(s!~/^\(exists \(@N offset\) \{ .* \}\)$/)return ""
+    prefix=length("(exists (@N offset) { ")
+    body=substr(s,1+prefix,length(s)-prefix-length(" })"))
+    if(body~/[a-zA-Z0-9_]offset|offset[a-zA-Z0-9_]| offset,| offset\) *\{/ || !index(body,"offset"))return ""
+    for(i=1;i<=length(body);i++){
+        c=substr(body,i,1)
+        if(c=="{")depth++
+        if(c=="}" && --depth<0)return ""
+    }
+    if(depth)return ""
+    gsub(/offset/,"startIndex",body)
+    return substr(line,1,start-1-length(") expects (")) ", @N startIndex) expects (" decl body tail substr(line,end)
 }
 # These are short-circuit identities. The same guard controls the same
 # right operand. In particular, never turn an equivalence into eager
@@ -102,6 +131,13 @@ function convert(s,d,    p,a,b,i){
         dual=enabled[id]==4
         quantified=enabled[id]==5
         ordered=enabled[id]==6
+        exposeOffset=enabled[id]==7
+    }
+    if(exposeOffset){
+        out=openOffset($NF)
+        if(out!="" && length(out)<=2048){$NF=out;print}
+        else if(!trial)exit 2
+        next
     }
     if(ordered && ($NF!~/^law math_(GenericInt|GenericNat|Nat|Z|Pos|Fin)_[A-Za-z0-9_]+\(@[ZN] [a-zA-Z0-9_]+(, @[ZN] [a-zA-Z0-9_]+)*\) / ||
                    $NF~/forall|exists|at\(/)){

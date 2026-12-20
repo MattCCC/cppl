@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 592 Stdlib records,
-60 MathComp records, 715 Lean Init records, 8 Lean Std records, 8 Batteries records and 1822 Mathlib module records.
+60 MathComp records, 716 Lean Init records, 8 Lean Std records, 8 Batteries records and 1825 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -355,6 +355,10 @@ translating repeated addition as multiplication. A natural acting on an
 integer is explicitly converted to an integer. It recognizes the two
 identity casts only with their standard instances. Integer modular equality
 requires divisibility of the difference, including at modulus zero.
+On integers and naturals the square predicate uses an existential
+witness of the same type. Idempotence means `x * x == x`. Left, right
+and two-sided regularity all require `x != 0` for standard multiplication
+on these carriers. Other instances are rejected.
 `ScalarBridges.lean` checks the corresponding equations.
 The decoder counts proof binders in
 de Bruijn references and rejects uses of proof slots as data. Each local
@@ -427,7 +431,7 @@ the same operand order. Short circuiting therefore still evaluates the
 second operand exactly when the original expression did.
 The quantified mode replaces each complete `forall` by a negated
 `exists` with a negated body and conversely. Domains, binder order and
-guards around lookups stay in place. All modes preserve the text of the
+guards around lookups stay in place. These modes preserve the text of the
 hypotheses. The original form also participates in duplicate checking.
 The ordered mode uses antisymmetry for equality, strict comparison
 in either direction for inequality and the negated reverse comparison
@@ -435,6 +439,17 @@ for bounds. It accepts only the selected mathematical scalar families
 with integer or natural parameters. The operands remain whole, including
 any conditionals that guard arithmetic. The checker must prove definedness
 and the resulting conclusion with the original premises.
+
+The `offset` form exposes the starting position of a contiguous segment
+as an extra natural parameter. It only opens the first existential on
+the left branch of a conjunction in a list precondition. This uses
+`((∃ n, P n) ∧ H → Q) ↔ (∀ n, P n ∧ H → Q)`, checked in
+`ScalarBridges.lean`. Each subsequent guard and the conclusion remain
+unchanged. The pass rejects name collisions, shadowing and negative
+occurrences. To try it on a two-column translation table run
+`LC_ALL=C awk -v trial=1 -v exposeOffset=1 -f tools/math/guard-form.awk translated`.
+Use an explicit manifest entry and run intake to reconstruct the proof.
+The ordinary retry sweep only considers changes to conclusions.
 
 ### Retry a page of rejected proofs
 
@@ -635,7 +650,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 8,235 of 11,970 |
+| Candidate translations that passed independent kernel replay | 8,247 of 11,997 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -655,7 +670,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 8,235 entries in `review` and 3,735 in `rejected`. They include
+yielded 8,247 entries in `review` and 3,750 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
