@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMovedPartition.
+Print Assumptions NativeKernelMovedPartition.split_moved.
+Print Assumptions NativeKernelMovedPartition.moved_partition.
+Print Assumptions NativeKernelMovedPartition.moved_counts.
+Print Assumptions NativeKernelMovedPartition.moved_ready.
+Print Assumptions NativeKernelMovedPartition.moved_result.
