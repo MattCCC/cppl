@@ -110,6 +110,14 @@ example (a b : Set Int) (x : Int) : x ∈ bihimp a b ↔ (x ∈ a ↔ x ∈ b) :
   simp
   tauto
 
+-- Limit the extra search to modules containing supported scalar operations.
+-- Module membership is only a scheduling hint. Instance synthesis, type
+-- checking and the decoder's operator checks are still required.
+def scalarModule (src : Name) : Bool :=
+  ["Init.", "Std.", "Batteries.", "Mathlib.Algebra.", "Mathlib.Order.",
+   "Mathlib.Data.", "Mathlib.Logic.", "Mathlib.Tactic.", "Mathlib.RingTheory.",
+   "Mathlib.NumberTheory.", "Mathlib.Combinatorics."].any src.toString.startsWith
+
 set_option maxHeartbeats 0 in
 run_meta do
   let some path ← IO.getEnv "CPPL_OUTPUT" | throwError "output"
@@ -118,10 +126,14 @@ run_meta do
   let sets := (← IO.getEnv "CPPL_LATTICE") == some "1"
   let booleans := (← IO.getEnv "CPPL_BOOLEAN") == some "1"
   let intervals := (← IO.getEnv "CPPL_INTERVALS") == some "1"
+  let nested := (← IO.getEnv "CPPL_NESTED") == some "1"
   let mut names : Array Name := #[]
   for (n, ci) in env.constants do
     if n.isInternalOrNum then continue
-    if intervals then
+    if nested then
+      if n.getPrefix.isAnonymous then continue
+      if !n.toString.toList.all (fun c => c.isAlphanum || "_.'@".toList.contains c) then continue
+    else if intervals then
       if n.getPrefix != ``Set then continue
     else if !n.getPrefix.isAnonymous then continue
     let .thmInfo info := ci | continue
@@ -134,13 +146,15 @@ run_meta do
     let some (.thmInfo info) := env.find? n | throwError "missing"
     let some idx := env.getModuleIdxFor? n | continue
     let src := env.header.moduleNames[idx.toNat]!
+    if nested && !scalarModule src then continue
     for carrier in (if intervals || sets then [``Int] else if booleans then [``Bool] else [``Int, ``Nat]) do
       let concrete := if sets then mkApp (mkConst ``Set [.zero]) (mkConst ``Int) else mkConst carrier
       let value ← withoutModifyingState do
         try return some (← instantiate info concrete)
         catch _ => return none
       let some result := value | continue
-      let id := if intervals then "IntervalInt." ++ n.getString!
+      let id := if nested then "Nested" ++ carrier.toString ++ "." ++ n.toString
+        else if intervals then "IntervalInt." ++ n.getString!
         else if sets then "GenericSet." ++ n.toString
         else "Generic" ++ carrier.toString ++ "." ++ n.toString
       out.putStrLn (String.intercalate "\t" ["D1", "lean", id, atom src.toString,

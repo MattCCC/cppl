@@ -232,6 +232,18 @@ grep -q ' instance$' instance.err
 awk -F '\t' 'BEGIN {OFS=FS} $3~/^GenericInt\./ {$7="other"; print; exit}' "$here/library.ir" > origin.ir
 awk -v rejected=origin.err -f "$here/decode.awk" origin.ir > origin.out
 grep -q ' specialization$' origin.err
+for mutation in origin carrier; do
+    awk -F '\t' -v mutation="$mutation" 'BEGIN {OFS=FS}
+        $3~/^Nested(Int|Nat)\./ {
+            if(mutation=="origin") $7="other"
+            else if($3~/^NestedInt\./) sub(/^NestedInt/,"NestedNat",$3)
+            else sub(/^NestedNat/,"NestedInt",$3)
+            print; exit
+        }' "$here/library.ir" > nested.ir
+    awk -v rejected=nested.err -f "$here/direct.awk" -f "$here/decode.awk" nested.ir > nested.out
+    [[ -s nested.ir && ! -s nested.out ]] || fail "nested specialization $mutation"
+    grep -q ' namespace$' nested.err
+done
 [[ ! -s origin.out ]]
 awk -F '\t' '$3=="BitVec.add_comm" {sub(/c:BitVec v:1 /,"c:BitVec v:0 "); print}' bitvec.ir > width.ir
 awk -v rejected=width.err -f "$here/bitvec.awk" width.ir > width.out

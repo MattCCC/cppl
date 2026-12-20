@@ -130,6 +130,14 @@ law math_GenericInt_eq_or_eq_neg_of_abs_eq(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) == b))
     proves (((a == b) || (a == (0 - b))));
 
+law math_GenericInt_ext_EuclideanDomain_dmul_udiv_ucancel_p(@Z a, @Z b)
+    expects ((!(b == 0)) && ((b == 0) ? (a == 0) : ((a % b) == 0)))
+    proves (((b * ((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b)))) == a));
+
+law math_GenericInt_ext_IsUnit_ddvd(@Z a, @Z u)
+    expects (((u == 1) || (u == (0 - @Z(1)))))
+    proves (((u == 0) ? (a == 0) : ((a % u) == 0)));
+
 law math_GenericInt_inf_add_sup(@Z a, @Z b)
     proves (((((a <= b) ? a : b) + ((a >= b) ? a : b)) == (a + b)));
 

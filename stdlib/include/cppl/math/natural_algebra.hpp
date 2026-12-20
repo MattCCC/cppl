@@ -20,6 +20,61 @@ law math_GenericNat_add_one_le_two_mul(@N a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
 
+law math_GenericNat_ext_Even_dadd(@N a, @N b)
+    expects (((a % 2) == 0) && ((b % 2) == 0))
+    proves ((((a + b) % 2) == 0));
+
+law math_GenericNat_ext_Even_dadd_uself(@N r)
+    proves ((((r + r) % 2) == 0));
+
+law math_GenericNat_ext_Even_dmul_uleft(@N a, @N b)
+    expects (((a % 2) == 0))
+    proves ((((b * a) % 2) == 0));
+
+law math_GenericNat_ext_IsLocalRing_disUnit_uor_uisUnit_uof_uisUnit_uadd(@N a, @N b)
+    expects (((a + b) == 1))
+    proves (((a == 1) || (b == 1)));
+
+law math_GenericNat_ext_LE_dle_dge_uiff_ueq(@N a, @N b)
+    expects ((a <= b))
+    proves ((((b <= a) -> (a == b)) && ((a == b) -> (b <= a))));
+
+law math_GenericNat_ext_LE_dle_dgt_uiff_une(@N a, @N b)
+    expects ((a <= b))
+    proves ((((a < b) -> (!(b == a))) && ((!(b == a)) -> (a < b))));
+
+law math_GenericNat_ext_LT_dlt_dgt_uor_ult(@N a, @N b, @N c)
+    expects ((a < b))
+    proves (((a < c) || (c < b)));
+
+law math_GenericNat_ext_Left_dmul_ule_uone(@N a, @N b)
+    expects ((a <= 1) && (b <= 1))
+    proves (((a * b) <= 1));
+
+law math_GenericNat_ext_Left_done_ult_umul_p(@N a, @N b)
+    expects ((1 < a) && (1 < b))
+    proves ((1 < (a * b)));
+
+law math_GenericNat_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(@N a, @N b)
+    expects ((!(a < b)) && (!(b < a)))
+    proves ((a == b));
+
+law math_GenericNat_ext_Mathlib_dTactic_dLinearCombination_dadd_ueq_ult(@N x0, @N x1, @N x2, @N x3)
+    expects ((x0 == x1) && (x2 < x3))
+    proves (((x0 + x2) < (x1 + x3)));
+
+law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_ugt(@N a, @N x1, @N c, @N x3)
+    expects (((a + x1) == c))
+    proves (((a + (x3 + x1)) == (x3 + c)));
+
+law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_uoverlap(@N x0, @N x1, @N x2, @N x3, @N x4, @N x5)
+    expects (((x0 + x2) == x4) && ((x1 + x3) == x5))
+    proves ((((x0 + x1) + (x2 + x3)) == (x4 + x5)));
+
+law math_GenericNat_ext_Ne_dle_uiff_ult(@N a, @N b)
+    expects ((!(a == b)))
+    proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
+
 law math_GenericNat_le_mul_iff_one_le_right(@N a, @N b)
     expects ((0 < a))
     proves (((a <= (a * b)) == (1 <= b)));

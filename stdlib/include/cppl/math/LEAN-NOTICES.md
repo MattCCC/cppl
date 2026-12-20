@@ -3,6 +3,79 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Divisibility.Units
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Amelia Livingston, Yury Kudryashov,
+> Neil Strickland, Aaron Anderson
+
+### Mathlib.Algebra.EuclideanDomain.Basic
+
+> Copyright (c) 2018 Louis Carlin. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Louis Carlin, Mario Carneiro
+
+### Mathlib.Algebra.Group.Even
+
+> Copyright (c) 2022 Damiano Testa. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Damiano Testa
+
+### Mathlib.Algebra.Group.Units.Defs
+
+> Copyright (c) 2017 Kenny Lau. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kenny Lau, Mario Carneiro, Johannes Hölzl, Chris Hughes, Jens Wagemaker, Jon Eugster
+
+### Mathlib.Algebra.GroupWithZero.Units.Basic
+
+> Copyright (c) 2020 Johan Commelin. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johan Commelin
+
+### Mathlib.Algebra.Ring.Units
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Yury Kudryashov, Neil Strickland
+
+### Mathlib.RingTheory.LocalRing.Basic
+
+> Copyright (c) 2018 Kenny Lau. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kenny Lau, Chris Hughes, Mario Carneiro
+
+### Mathlib.Tactic.Abel
+
+> Copyright (c) 2018 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Kim Morrison
+
+### Mathlib.Tactic.CancelDenoms.Core
+
+> Copyright (c) 2020 Robert Y. Lewis. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Robert Y. Lewis
+
+### Mathlib.Tactic.Linarith.Lemmas
+
+> Copyright (c) 2020 Robert Y. Lewis. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Robert Y. Lewis
+
+### Mathlib.Tactic.LinearCombination.Lemmas
+
+> Copyright (c) 2022 Abby J. Goldberg. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Abby J. Goldberg, Mario Carneiro, Heather Macbeth
+
+### Mathlib.Tactic.Ring.Basic
+
+> Copyright (c) 2018 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Aurélien Saue, Anne Baanen
+
 ### Init.Data.List.Nat.Sublist
 
 > Copyright (c) 2024 Lean FRO. All rights reserved.

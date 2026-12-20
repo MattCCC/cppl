@@ -7,11 +7,22 @@ function directScalar(name,ty,    a,dom) {
     split(substr(ty,1,160),a," ")
     if(a[2]!~/^c:(Nat|Int|Bool)$/)return ""
     dom=a[2]=="c:Int"?"Z":substr(a[2],3)
+    return dom ".ext_" escapeScalar(name)
+}
+function escapeScalar(name) {
     gsub(/_/,"_u",name)
     gsub(/\./,"_d",name)
     gsub(/'/,"_p",name)
     gsub(/@/,"_a",name)
-    return dom ".ext_" name
+    return name
+}
+function nestedScalar(name,ty,origin,    carrier) {
+    if(name !~ /^Nested(Int|Nat)\.[A-Za-z0-9_.'@]+$/ ||
+       origin !~ /^[A-Za-z0-9_.'@]+\.[A-Za-z0-9_.'@]+$/)return ""
+    carrier=substr(name,7,3)
+    if(name!="Nested" carrier "." origin ||
+       ty !~ ("^[phs]:[^ ]+ c:" carrier " "))return ""
+    return "Generic" carrier ".ext_" escapeScalar(origin)
 }
 function directStdlib(name,ty,    a,dom) {
     if(name !~ /^Stdlib\.[A-Za-z0-9_.]+$/ || name ~ /\.Private/ ||
@@ -28,6 +39,8 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
+    if($1=="D1" && $2=="lean" && $3~/^Nested(Int|Nat)\./)
+        directID=nestedScalar($3,$5,$7)
     if($1=="D1" && $2=="rocq")directID=directStdlib($3,$5)
     if(dispatch){
         originSource=$2=="lean"?"lean":"stdlib"
