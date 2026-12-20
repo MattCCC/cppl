@@ -322,8 +322,15 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
         if (++operand_branches_ > max_branches) {
             return std::nullopt;
         }
-        const auto sign =
+        auto sign =
             k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {k::Term::literal(k::kMathInteger, 0), factor});
+        // SPEC: ARITH-006, INDUCT-001. A nonnegative factor can
+        // vanish. Separate that endpoint when the product must bound
+        // another term, so the positive branch can use the distance
+        // from one in the natural product lemma.
+        if (observations_ && by_arithmetic(k::predicate(sign, true))) {
+            sign = k::Term::primitive(k::PrimOp::Less, k::kMathInteger, {k::Term::literal(k::kMathInteger, 0), factor});
+        }
         if (by_arithmetic(k::predicate(sign, true)) || by_arithmetic(k::predicate(sign, false))) {
             continue;
         }

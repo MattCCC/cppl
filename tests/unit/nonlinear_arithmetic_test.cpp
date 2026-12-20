@@ -183,6 +183,26 @@ CPPL_TEST(signed_product_corners_hold_when_a_translated_range_would_overflow) {
     CPPL_CHECK(refused(over_two(kI32, guards, le(kI32, lit(kI32, -2147395599), product))));
 }
 
+// SPEC: ARITH-006, INDUCT-001. Over the integers the distance
+// from one gives a lower bound only on the strictly positive arm.
+// Both 0 and 1 refute the corresponding strict inequality.
+CPPL_TEST(integer_square_bounds_its_factor_including_zero) {
+    constexpr auto z = k::kMathInteger;
+    const auto square = mul(z, var(0), var(0));
+    const auto at_least = [&](const k::Term& bound) {
+        return k::Proposition::for_all(k::Type{z}, le(z, bound, square));
+    };
+    const auto goal = at_least(var(0));
+    const auto strict = at_least(k::Term::primitive(k::PrimOp::AddWrap, z, {var(0), lit(z, 1)}));
+    const k::Context context;
+    const auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, strict, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(strict));
+    CPPL_CHECK(proven(at_least(k::Term::primitive(k::PrimOp::SubWrap, z, {lit(z, 0), var(0)}))));
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},
