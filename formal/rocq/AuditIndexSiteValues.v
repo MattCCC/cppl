@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexSiteValues.
+Print Assumptions NativeKernelIndexSiteValues.arrange_two.
+Print Assumptions NativeKernelIndexSiteValues.offset_values.
+Print Assumptions NativeKernelIndexSiteValues.binder_values.
+Print Assumptions NativeKernelIndexSiteValues.offset_arguments.
+Print Assumptions NativeKernelIndexSiteValues.binder_arguments.
