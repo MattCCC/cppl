@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTruthTargets.
+Print Assumptions NativeKernelTruthTargets.original_product.
+Print Assumptions NativeKernelTruthTargets.original_truth.
+Print Assumptions NativeKernelTruthTargets.truth_wrong_arity.
