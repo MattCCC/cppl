@@ -1,0 +1,4 @@
+From CppL Require NativeKernelDivisionOrders.
+Print Assumptions NativeKernelDivisionOrders.original_division.
+Print Assumptions NativeKernelDivisionOrders.routed_division.
+Print Assumptions NativeKernelDivisionOrders.arithmetic_orders_ok.
