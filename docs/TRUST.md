@@ -1218,7 +1218,7 @@ structural counts only. There is no archive-to-proof admission path.
 Any future consumer must independently establish source correspondence,
 scope, permissions, assumptions and kernel acceptance.
 
-The [portable scalar profile](../tools/cppl-vir/README.md) adds its JSON
+The [portable VIR profile](../tools/cppl-vir/README.md) adds its JSON
 decoder, type and scope validation, linkage, inventory and result mapping
 to the correspondence and reporting TCB for `cppl-vir` only. These establish
 which proposition was submitted and which declaration a verdict describes
@@ -1226,6 +1226,17 @@ which proposition was submitted and which declaration a verdict describes
 an inaccurate model. Source correspondence, including any C, C++ or
 TypeScript adapter, is reported `UNVERIFIED`. Location and frontend labels
 are supplied data. No result binds an executable or authorizes erasure.
+
+The same boundary covers the sum signature, constructor state, binder
+scope, lexical loop targets and assignment of carried versions. Portable
+sum inputs select abstract states from the existing structural provider.
+No native library layout, state transition or payload lifetime follows
+from them. A payload is visible only under the matching discriminator.
+The residual is the complement of all named states, including for repeated
+variant payload types. Break paths carry their own facts into the exit.
+Only a false condition edge contributes the negated guard. Continuing
+paths owe preservation and any requested descent (LOOP-002, LOOP-006).
+These translations add no kernel rule, runtime operation or trusted Law.
 
 Package digests pin inputs without authenticating a producer. The reader
 reconstructs provider and consumer questions, checks closed portable proofs

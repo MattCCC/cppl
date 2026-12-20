@@ -134,9 +134,11 @@ model execute the same operations. Both correspondence fields stay
   permissions, storage generations, control-flow edges and exceptional exits
   to both the VIR operations and resource steps. A digest alone cannot
   establish that relation.
-- General recursion, nested loops with jumps, tagged sums and optional
-  values require explicit lowering and definedness rules for each path.
-  Kernel questions support the existing value and indexed types.
+- [Structured loops and sum values](../README.md#sum-values) use the
+  existing case and control-flow models. TypeScript producers can use
+  `StructuredLoop`, `Control`, `Sum`, `make`, `isCase`, `when` and `match`.
+  General recursion, labeled jumps, nested sum payloads and native
+  payload lifetime transitions remain outside this transport profile.
 - Source translation claims require a checked mapping from the frontend's
   typed operations and semantic configuration to each emitted node. General
   native linking requires the driver's validated interface and input

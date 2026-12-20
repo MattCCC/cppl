@@ -952,13 +952,23 @@ proof cache nor its kernel uses an archive as evidence.
 ### Portable scalar VIR
 
 [`cppl-vir`](../tools/cppl-vir/README.md) is a separate entry point. Its
-versioned JSON profile carries resolved scalar domains, operations, conditional
-returns, scalar loops, logical binders, contracts, calls and locations.
+versioned JSON profile carries resolved scalar domains, optional and
+indexed alternatives, value/error sums, operations, conditional returns,
+nested loops, logical binders, contracts, calls and locations.
 The decoder assigns fresh unit-local IDs, creates versions for each loop
 initializer, head and update, resolves qualified names and constructs
 `vir::Module`. It supplies the module and its Law symbol map directly to
 `obligations::generate_from_vir`. The C++L adapter also passes the original
 definition refusals and refused proofs through `GenerationInputs`.
+
+The portable decoder derives a sum identity from the ordered type
+description. The existing decomposition provider supplies state predicates
+and guarded payload projections. The decoder lowers exhaustive matches to
+`vir::CaseSplit`. A structured loop carries a lexical exit continuation.
+A continuing edge binds all new values and emits `vir::Iterate` for the
+active head. A break expands the continuation with the exit versions and
+the enclosing jump target. Both forms use the existing path walker and
+archive format. Neither accepts caller-selected version numbers.
 
 The `CPPL_VIR_ONLY` build omits the Clang bridge, parser, elaborator and
 compiler driver. Both configurations use the same generator and evidence
