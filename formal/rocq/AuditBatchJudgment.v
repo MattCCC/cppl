@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBatchJudgment.
+Print Assumptions NativeKernelBatchJudgment.batch_position.
+Print Assumptions NativeKernelBatchJudgment.batch_views.
+Print Assumptions NativeKernelBatchJudgment.batch_publication.
+Print Assumptions NativeKernelBatchJudgment.batch_refuses_countermodel.
+Print Assumptions NativeKernelBatchJudgment.batch_agreement.
