@@ -107,9 +107,9 @@ class Translator {
         const auto& b = scope[scope.size() - 1 - offset];
         if (b.role == "expects")
             throw Gap{"proof-reference", i};
-        // A bag crossing an unmodelled boundary is not its raw map.
-        // Keep the unresolved source dependency even for concrete keys.
-        if (b.model == "multiplicities")
+        // A raw count map or Boolean decision function cannot stand in for
+        // the source object at an operation with no checked observation.
+        if (b.model == "multiplicities" || b.model == "decidable-predicate")
             reference(law[b.domain.value()][0]);
         return b;
     }

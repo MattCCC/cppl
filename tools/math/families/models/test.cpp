@@ -38,6 +38,8 @@ struct Example {
                 check(domain.starts_with("@Instance<AddCommMonoid<"), "missing additive dictionary");
             if (model == "multiplicities")
                 check(domain.starts_with("@Map<"), "missing count map");
+            if (model == "decidable-predicate")
+                check(domain.starts_with("@Fn<") && domain.ends_with(",bool>"), "missing decision function");
             slots.push_back({"x" + std::to_string(slots.size()), b.role, model, b.domain});
         }
     }
@@ -52,8 +54,10 @@ struct Example {
         return Collections(law, slots).expression(i, features, [&](size_t k) { return law.raw(k); }, &guards);
     }
     void reject(const string& operation, const string& head, const string& replacement) {
-        const auto i = find(operation);
-        check(!render(i).empty(), "unrecognized positive " + operation);
+        reject(find(operation), head, replacement);
+    }
+    void reject(size_t i, const string& head, const string& replacement) {
+        check(!render(i).empty(), "unrecognized application before mutating " + head);
         auto& token = law.nodes.at(law[find(head)][0]).token;
         const auto saved = token;
         token = replacement;
@@ -107,6 +111,31 @@ void test(std::map<string, Example>& examples) {
     auto& count = examples.at("Multiset.count_add");
     count.slots.at(1).role = "parameter";
     check(count.render(count.law[count.law.result][2]).empty(), "ordinary parameter as decision procedure");
+    auto& filter = examples.at("Multiset.mem_filter");
+    const auto filtered = filter.law[filter.law.result][1];
+    check(filter.guards == Strings{"forall (x0 argument2){(holds(x2(argument2)) <==> x1(argument2))}"} &&
+              filter.render(filtered).find("holds(x2(x3)) ? branch(contains(x4, x3)") != string::npos,
+          "filtered membership loses predicate or count");
+    filter.reject(filtered, "c:DecidablePred", "c:DecidablePred@[0]");
+    filter.reject(filtered, "c:Multiset.filter", "c:Multiset.filter@[0]");
+    filter.slots.at(1).role = "parameter";
+    check(filter.render(filtered).empty(), "ordinary value as predicate");
+    auto& commute = examples.at("Multiset.filter_comm");
+    const auto statement = commute.law.result;
+    const auto nested = commute.render(statement);
+    check(commute.guards.size() == 2 &&
+              nested.find("holds(x2(occurrence6)) ? (holds(x4(occurrence6))") != string::npos &&
+              nested.find("holds(x4(occurrence6)) ? (holds(x2(occurrence6))") != string::npos,
+          "filter composition lost one of its decisions");
+    const auto outer = commute.law[statement][2];
+    const auto inner = commute.law[outer][4];
+    auto& outside = commute.law.nodes.at(outer).args;
+    auto& inside = commute.law.nodes.at(inner).args;
+    std::swap(outside.at(3), inside.at(3));
+    check(commute.render(statement).empty(), "swapped decisions of the same type");
+    std::swap(outside.at(3), inside.at(3));
+    std::swap(outside.at(2), inside.at(2));
+    check(commute.render(statement).empty(), "swapped predicates of the same type");
     auto& subset = examples.at("Multiset.subset_iff");
     check(subset.render(subset.find("c:HasSubset.Subset")).find(" ==> ") != string::npos, "subset by presence");
     auto& disjoint = examples.at("Multiset.disjoint_left");

@@ -161,7 +161,32 @@ theorem unionDistinct : (s.ndunion t).count a = if a ∈ t then t.count a else i
 theorem imageMember {B : Type*} (f : A → B) (y : B) :
     y ∈ s.map f ↔ ∃ x, 0 < s.count x ∧ f x = y := by
   simp only [Multiset.mem_map, Multiset.count_pos]
+theorem filterCount (p : A → Prop) [DecidablePred p] :
+    (s.filter p).count a = if decide (p a) = true then s.count a else 0 := by
+  simp [Multiset.count_filter]
 end Bags
+
+section Decisions
+variable (p : A → Prop)
+
+def bits (d : DecidablePred p) (x : A) : Bool := @decide (p x) (d x)
+theorem bitsValid (d : DecidablePred p) (x : A) : bits p d x = true ↔ p x := by
+  letI : DecidablePred p := d
+  exact decide_eq_true_iff
+
+def decisions (b : A → Bool) (h : ∀ x, b x = true ↔ p x) : DecidablePred p :=
+  fun x => if e : b x = true then isTrue ((h x).mp e) else isFalse (fun g => e ((h x).mpr g))
+
+theorem bitsBack (b : A → Bool) (h : ∀ x, b x = true ↔ p x) :
+    bits p (decisions p b h) = b := by
+  funext x
+  apply Bool.eq_iff_iff.mpr
+  exact (bitsValid p _ x).trans (h x).symm
+
+theorem decisionsBack (d : DecidablePred p) : decisions p (bits p d) (bitsValid p d) = d := by
+  funext x
+  exact Subsingleton.elim _ _
+end Decisions
 
 section Dictionaries
 -- Preserve all data fields, including the user-provided power operation.
@@ -244,7 +269,8 @@ run_cmd do
     ``replicate, ``add, ``sub, ``union, ``inter, ``dedup, ``scale, ``valid, ``fieldsBack,
     ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember,
     ``positionMember, ``arrayMember, ``listMember, ``mappedMember,
-    ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale]
+    ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale,
+    ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

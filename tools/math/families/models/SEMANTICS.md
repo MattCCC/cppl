@@ -51,6 +51,17 @@ keeps dependencies on an unresolved operation, a non-scalar map key
 or an unsupported equality instance. The cardinality of a multiset
 cannot be inferred from the size of a map's domain.
 
+For a predicate `p` on a carrier `T`, the binder `DecidablePred p`
+has a Boolean function `d` of type `@Fn<T,bool>` with the exact condition
+`holds(d(x)) <==> p(x)` for every `x`. The two conversions and their
+inverses are checked in Lean by `bitsValid`, `bitsBack` and
+`decisionsBack`. The filter keeps the original count at a key when
+that decision is true and gives zero otherwise. The bridge `filterCount`
+checks this observation. Both the predicate and its decision must resolve
+to the original binder slots, even for nested filters on one carrier.
+Passing a decision outside a supported operation preserves a named
+dependency on the source definition.
+
 ## Commutative monoids
 
 Each source instance binds its own explicit dictionary. The ordered

@@ -39,6 +39,7 @@ class Collections {
     bool app(size_t i, const string& head, size_t arity) const;
     bool instance(size_t i, const Carrier& a, string_view head) const;
     void decision(size_t i, const Carrier& a) const;
+    size_t predicateOf(size_t domain, size_t depth, const Carrier& a) const;
     string field(size_t i, const Carrier& a, string_view member) const;
     string projection(const Node& n) const;
     string vector(size_t i, Strings* bounds) const;

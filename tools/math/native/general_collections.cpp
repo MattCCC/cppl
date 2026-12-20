@@ -81,8 +81,34 @@ string Collections::natural(size_t i, size_t depth) const {
     throw Unsupported{};
 }
 
+// A DecidablePred dictionary refers to one particular earlier predicate.
+// Compare the resolved slots even when two predicates have the same type.
+size_t Collections::predicateOf(size_t domain, size_t depth, const Carrier& a) const {
+    need(app(domain, "c:DecidablePred@[" + a.up() + "]", 2) && carrier(law[domain][1], depth) == a);
+    const auto p = position(law[domain][2], depth);
+    const auto& predicate = scope[p];
+    need(predicate.role == "function" && predicate.domain);
+    const auto& signature = law[*predicate.domain];
+    need(signature.product() && carrier(signature[0], p) == a && law.raw(signature[1]) == "u:0");
+    return p;
+}
+
 string Collections::domain(const Binder& b, const Render& dependency, Strings& conditions, string& model) const {
     const auto& n = law[b.domain];
+    if (b.role == "instance" && n.kind == "apply" && n.args.size() == 3 && bare(law.raw(n[0])) == "c:DecidablePred") {
+        try {
+            const auto depth = scope.size();
+            const auto a = carrier(n[1], depth);
+            const auto& p = scope[predicateOf(b.domain, depth, a)];
+            const auto x = "argument" + to_string(depth);
+            conditions.push_back("forall (" + a.type + " " + x + "){(holds(x" + to_string(depth) + "(" + x +
+                                 ")) <==> " + p.name + "(" + x + "))}");
+            model = "decidable-predicate";
+            return "@Fn<" + a.type + ",bool>";
+        } catch (const Unsupported&) {
+            return {};
+        }
+    }
     if (n.kind != "apply" || n.args.size() != 2)
         return {};
     const auto op = bare(law.raw(n[0]));
@@ -242,6 +268,13 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
     }
     if (app(i, a.at("Multiset.replicate"), 3) && same(1))
         return "((" + value(n[3], a) + " == " + key + ") ? " + natural(n[2], scope.size()) + " : @N(0))";
+    if (app(i, a.at("Multiset.filter"), 4) && same(1)) {
+        const auto d = position(n[3], scope.size());
+        const auto& dict = scope[d];
+        need(dict.role == "instance" && dict.model == "decidable-predicate" && dict.domain &&
+             predicateOf(*dict.domain, d, a) == position(n[2], scope.size()));
+        return "(holds(" + dict.name + "(" + key + ")) ? " + read(4) + " : @N(0))";
+    }
     if (app(i, a.at("Multiset.dedup"), 3) && same(1)) {
         decision(n[2], a);
         return "((@N(0) < " + read(3) + ") ? @N(1) : @N(0))";

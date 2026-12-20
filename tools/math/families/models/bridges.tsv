@@ -49,3 +49,7 @@ CPPLCollections.addSourceBack	-
 CPPLCollections.addUnit	-
 CPPLCollections.addOp	-
 CPPLCollections.addScale	-
+CPPLCollections.filterCount	Classical.choice,Quot.sound,propext
+CPPLCollections.bitsValid	propext
+CPPLCollections.bitsBack	Quot.sound,propext
+CPPLCollections.decisionsBack	Quot.sound,propext
