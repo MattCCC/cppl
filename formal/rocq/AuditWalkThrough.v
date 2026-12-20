@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkThrough.
+Print Assumptions NativeKernelWalkThrough.prefix_finished.
+Print Assumptions NativeKernelWalkThrough.execution_values.
+Print Assumptions NativeKernelWalkThrough.scanned_coefficients.
+Print Assumptions NativeKernelWalkThrough.scanned_last.

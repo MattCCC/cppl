@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkExternal.
+Print Assumptions NativeKernelWalkExternal.caller_octets.
+Print Assumptions NativeKernelWalkExternal.dispatch_external.
+Print Assumptions NativeKernelWalkExternal.terminal_outside.
+Print Assumptions NativeKernelWalkExternal.terminal_external_word.
+Print Assumptions NativeKernelWalkExternal.direct_external_word.

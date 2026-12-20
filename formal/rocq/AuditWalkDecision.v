@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWalkDecision.
+Print Assumptions NativeKernelWalkDecision.row_decision_exact.
+Print Assumptions NativeKernelWalkDecision.decision_reply.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkDiagnosis.
+Print Assumptions NativeKernelWalkDiagnosis.all_negatable_search.
+Print Assumptions NativeKernelWalkDiagnosis.negative_rows_fit.
+Print Assumptions NativeKernelWalkDiagnosis.last_row_index.
+Print Assumptions NativeKernelWalkDiagnosis.first_unrepresentable.

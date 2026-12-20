@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWalkOriginal.
+Print Assumptions NativeKernelWalkOriginal.nonempty_original.
+Print Assumptions NativeKernelWalkOriginal.guarded_original.

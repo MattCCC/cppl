@@ -1,0 +1,4 @@
+From CppL Require NativeKernelContainerPublication.
+Print Assumptions NativeKernelContainerPublication.container_witness.
+Print Assumptions NativeKernelContainerPublication.checked_containers.
+Print Assumptions NativeKernelContainerPublication.snapshot_containers.

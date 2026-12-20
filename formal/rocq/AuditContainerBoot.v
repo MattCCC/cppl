@@ -1,0 +1,5 @@
+From CppL Require NativeKernelContainerBoot.
+Print Assumptions NativeKernelContainerBoot.layout_accepted.
+Print Assumptions NativeKernelContainerBoot.run_resident.
+Print Assumptions NativeKernelContainerBoot.exhausted_request.
+Print Assumptions NativeKernelContainerBoot.boot_decides.

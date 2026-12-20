@@ -1,0 +1,2 @@
+From CppL Require NativeKernelContainerAgreement.
+Print Assumptions NativeKernelContainerAgreement.boot_agreement.

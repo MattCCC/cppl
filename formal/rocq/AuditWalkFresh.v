@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkFresh.
+Print Assumptions NativeKernelWalkFresh.row_checked.
+Print Assumptions NativeKernelWalkFresh.fresh_offers_exact.
+Print Assumptions NativeKernelWalkFresh.screened_inserts.
+Print Assumptions NativeKernelWalkFresh.fresh_delta.
+Print Assumptions NativeKernelWalkFresh.inserted_pair.

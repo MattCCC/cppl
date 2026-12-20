@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkProtected.
+Print Assumptions NativeKernelWalkProtected.unchanged_chain.
+Print Assumptions NativeKernelWalkProtected.protected_exact.
+Print Assumptions NativeKernelWalkProtected.protected_services_exact.
+Print Assumptions NativeKernelWalkProtected.protected_safe.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkFreshStep.
+Print Assumptions NativeKernelWalkFreshStep.fresh_overflow.
+Print Assumptions NativeKernelWalkFreshStep.fresh_removal.
+Print Assumptions NativeKernelWalkFreshStep.fresh_nonzero.
+Print Assumptions NativeKernelWalkFreshStep.advance_in_range.
+Print Assumptions NativeKernelWalkFreshStep.stopped_out_of_range.
+Print Assumptions NativeKernelWalkFreshStep.waiting_after_insert.

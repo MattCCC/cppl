@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkResult.
+Print Assumptions NativeKernelWalkResult.loop_constant_bytes.
+Print Assumptions NativeKernelWalkResult.direct_constant_bytes.
+Print Assumptions NativeKernelWalkResult.protected_constant_bytes.

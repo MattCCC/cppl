@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkKeptWords.
+Print Assumptions NativeKernelWalkKeptWords.row_keeps_words.
+Print Assumptions NativeKernelWalkKeptWords.cycle_keeps_words.
+Print Assumptions NativeKernelWalkKeptWords.loop_keeps_words.
+Print Assumptions NativeKernelWalkKeptWords.table_keeps_words.

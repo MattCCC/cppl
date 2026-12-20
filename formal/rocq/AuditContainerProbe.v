@@ -1,0 +1,4 @@
+From CppL Require NativeKernelContainerProbe.
+Print Assumptions NativeKernelContainerProbe.check_header_exact.
+Print Assumptions NativeKernelContainerProbe.stack_site_exact.
+Print Assumptions NativeKernelContainerProbe.run_probe.
