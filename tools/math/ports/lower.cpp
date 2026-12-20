@@ -9,7 +9,8 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
-    if (argc != 2)
+    const bool project = argc == 3 && std::string_view(argv[2]) == "general";
+    if (argc != 2 && !project)
         return 2;
     std::ofstream diagnostics(argv[1]);
     if (!diagnostics)
@@ -25,7 +26,12 @@ int main(int argc, char** argv) {
             return 2;
         const auto key = line.substr(0, second + 1);
         try {
-            auto text = math::elaborate(math::parse(std::string_view(line).substr(second + 1)));
+            const auto unit = math::parse(std::string_view(line).substr(second + 1));
+            if (project && (unit.parts.size() != 1 || unit[0].form != math::Form::Schema))
+                return 2;
+            // Only for scalar screening. The proof driver always receives the
+            // original declaration, including any quantified parameters.
+            auto text = project ? math::general_law(unit[0]) + "\n" : math::elaborate(unit);
             if (text.empty() || text.find('\n') != text.size() - 1)
                 return 2;
             if (text.size() > 2049) {
