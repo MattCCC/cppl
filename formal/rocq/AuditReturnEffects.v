@@ -1,0 +1,8 @@
+From CppL Require NativeKernelReturnEffects.
+Print Assumptions NativeKernelReturnEffects.blind_after.
+Print Assumptions NativeKernelReturnEffects.cast_flat.
+Print Assumptions NativeKernelReturnEffects.blind_direct_result.
+Print Assumptions NativeKernelReturnEffects.integer_return.
+Print Assumptions NativeKernelReturnEffects.enum_return.
+Print Assumptions NativeKernelReturnEffects.concat_success.
+Print Assumptions NativeKernelReturnEffects.concat_return.
