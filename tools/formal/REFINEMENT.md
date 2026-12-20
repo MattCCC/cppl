@@ -202,6 +202,12 @@ unguarded table before publication. The snapshot records the expanded
 terms and the definitions. Native interfaces retain the owner and physical
 offset of runtime checks. The version 5 scalar projection does not use
 those site keys. It requires the runtime dependency lists to be empty.
+Version 5 has no fields for typed Law reductions or trusted memory
+applications. Capture refuses these units before publication. Use the
+ordinary evidence and independent replay for typed Laws. Unused memory
+declarations remain visible in the snapshot. The schema check accounts
+for the additional C++ members, including the guarded index callee
+whose separate record the scalar decoder refuses.
 The writer adds recorded Laws only when the list is nonempty. The typed
 reader preserves that distinction and rejects an empty extended record.
 The test then

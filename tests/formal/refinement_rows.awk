@@ -35,7 +35,19 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     check = ""
     if (type == "obligations::ProofUse") members = members auxiliary("law", "bool")
     if (type == "vir::InductionStep") members = members auxiliary("predecessor", "std::string")
-    if (type == "obligations::Obligation") members = members auxiliary("written_in", "std::optional<vir::ProofId>")
+    # Guarded calls have a distinct, non-scalar tag. No ordinary BoundIndex
+    # relies on callee. Version 5 cannot express typed reductions or memory
+    # dependencies, which capture checks before writing the compilation.
+    if (type == "source::BoundIndex") members = members auxiliary("callee", "std::string")
+    if (type == "obligations::Obligation") {
+        members = members auxiliary("schema", "std::string")
+        members = members auxiliary("local_schema", "bool")
+        members = members auxiliary("schema_origin", "std::string")
+        members = members auxiliary("written_in", "std::optional<vir::ProofId>")
+    }
+    if (type == "obligations::TrustedMemoryAssumption") members = members auxiliary("used", "bool")
+    if (type == "obligations::ContractVerification")
+        sub(/m_unsafe_regions/, "&" auxiliary("memory_uses", "std::vector<obligations::MemoryDependency>"), members)
     # The unguarded definition check consumes the expansion dependencies
     # before publication. Version 5 records the bound terms and definitions.
     if (type == "clangbridge::TranslationUnit") {
@@ -57,18 +69,22 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     # and type just like the unprojected elaboration data above.
     if (type == "clangbridge::Function")
         sub(/m_resource_refusal/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
-    if (type == "vir::Function")
+    if (type == "vir::Function") {
         sub(/m_linkage_name/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
+        sub(/m_library_models/, "&" auxiliary("memory_uses", "std::vector<vir::MemoryUse>"), members)
+    }
     if (type == "obligations::ObligationResult")
         members = members auxiliary("search", "std::optional<diagnostics::CounterexampleSearch>")
     if (type == "obligations::ClaimUse") members = members auxiliary("symbol", "std::string")
     if (type == "obligations::ClaimClosure") {
         members = members auxiliary("evidence_indices", "std::vector<std::size_t>")
         members = members auxiliary("function", "std::optional<vir::FunctionId>")
+        members = members auxiliary("memory_uses", "std::vector<obligations::MemoryDependency>")
     }
     if (type == "obligations::Program") {
         sub(/m_obligations/, "&" auxiliary("observations", "obligations::Observations"), members)
         sub(/m_guarded/, "&" auxiliary("law_statements", "std::vector<obligations::LawStatement>"), members)
+        sub(/m_memory_assumptions/, "&" auxiliary("memory_rules", "std::vector<vir::MemoryAssumption>"), members)
         # The extended form writes recorded_laws last, after the common prefix.
         if (field[1] != "\"OProgram\"" && !sub(/, m_recorded_laws$/, "", members)) exit 1
         sub(/m_proofs/, "&" auxiliary("recorded_laws", "std::vector<obligations::RecordedLaw>"), members)

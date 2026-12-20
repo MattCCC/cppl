@@ -10,6 +10,25 @@ mkdir -p "$work"
 awk -f "$root/tests/formal/refinement_schema.awk" "$work/schema.written" "$root/formal/rocq/CompilationSnapshotSchema.v"
 bash "$root/tests/formal/refinement_laws.sh" "$root" "$compiler" "$checker" "$work/laws"
 
+# Version 5 cannot express these dependencies. A capture must not publish
+# the reduced goal alone or leave a stale wire file for the next replay.
+refuse_projection() {
+    local status=0
+    printf 'stale\n' > "$work/unsupported.refinement.wire"
+    CPPL_CAPTURE_REFINEMENT=1 "$compiler" -std=c++23 -fsyntax-only "$1" \
+        "--cppl-emit-evidence=$work/unsupported" > "$work/unsupported.out" 2>&1 || status=$?
+    if [[ $status != 1 || -e "$work/unsupported" || -e "$work/unsupported.refinement.wire" ]] ||
+        ! grep -Fq "error [unsupported-semantics]: $2" "$work/unsupported.out"; then
+        cat "$work/unsupported.out" >&2
+        exit 1
+    fi
+}
+printf 'law same(@Type T,T x) proves(x==x);\n' > "$work/typed.cpp"
+refuse_projection "$work/typed.cpp" "refinement capture cannot represent typed Law same"
+# The standalone evidence check runs before snapshot capture.
+refuse_projection "$root/tests/fixtures/trusted_memory_use.cpp" \
+    "standalone proof artifacts cannot preserve trusted memory requests"
+
 capture() {
     local unit
     unit=$(basename "$1" .cpp)

@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <expected>
 #include <ios>
 #include <locale>
 #include <map>
@@ -749,7 +750,7 @@ inline std::vector<std::vector<std::string>> proof_probe_rows(const frontend::Sy
     return rows;
 }
 
-[[nodiscard]] inline std::optional<std::string> capture(
+[[nodiscard]] inline std::expected<std::string, std::string> capture(
     std::string_view source_path, std::string_view target, const std::vector<std::string>& arguments,
     std::string_view source, std::string_view analysis, std::string_view runtime, const vir::Module& module,
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
@@ -758,6 +759,21 @@ inline std::vector<std::vector<std::string>> proof_probe_rows(const frontend::Sy
     std::string_view clang, const std::vector<std::string>& analysis_arguments, std::uint32_t language,
     std::uint32_t profile, const ErasurePlan& plan, const clangbridge::TranslationUnit& resolved,
     const frontend::Syntax& syntax, const frontend::Projection& projection) {
+    // Wire v5 records ordinary kernel goals and declared memory rules. A
+    // reduced goal alone loses its typed statement. A declaration alone
+    // cannot identify the applications on which a claim depends.
+    for (const auto& obligation : program.obligations) {
+        if (!obligation.schema.empty() || obligation.local_schema || !obligation.schema_origin.empty())
+            return std::unexpected("refinement capture cannot represent typed Law " + obligation.subject);
+    }
+    const auto uses_memory = [](const auto& row) {
+        return !row.memory_uses.empty();
+    };
+    if (std::ranges::any_of(module.functions, uses_memory) || std::ranges::any_of(program.contracts, uses_memory) ||
+        std::ranges::any_of(closure.claims, uses_memory) ||
+        std::ranges::any_of(program.memory_assumptions, &obligations::TrustedMemoryAssumption::used) ||
+        std::ranges::any_of(closure.memory_assumptions, &obligations::TrustedMemoryAssumption::used))
+        return std::unexpected("refinement capture cannot represent trusted memory applications");
     std::ostringstream stream;
     stream.imbue(std::locale::classic());
     Writer writer(stream);
@@ -768,7 +784,7 @@ inline std::vector<std::vector<std::string>> proof_probe_rows(const frontend::Sy
                   law_probe_rows(syntax, projection, resolved), proof_probe_rows(syntax, projection, resolved));
     stream << '\n';
     if (!stream)
-        return std::nullopt;
+        return std::unexpected("refinement capture exceeded its representation limits");
     return std::move(stream).str();
 }
 
