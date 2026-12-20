@@ -1,0 +1,8 @@
+From CppL Require NativeKernelArgumentPlacement.
+Print Assumptions NativeKernelArgumentPlacement.contained_twice.
+Print Assumptions NativeKernelArgumentPlacement.nested_images.
+Print Assumptions NativeKernelArgumentPlacement.subimage_contained.
+Print Assumptions NativeKernelArgumentPlacement.borrowed_contained.
+Print Assumptions NativeKernelArgumentPlacement.argument_contained.
+Print Assumptions NativeKernelArgumentPlacement.argument_placement.
+Print Assumptions NativeKernelArgumentPlacement.argument_exhausted.
