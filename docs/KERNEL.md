@@ -2362,6 +2362,35 @@ reference after such a sequence. The image contains the integer fields
 and storage blocks of the model. Relating them and the caller history
 to every reachable host execution remains open.
 
+A second entry path reconstructs storage from allocation events.
+A grant must use the next lifetime number and fit between the live
+blocks. A release must match both the lifetime number and the base.
+`surviving_grants` characterizes the live list by the complete input
+log. A freed address can be used again with a fresh number. Even
+equal zero-length blocks are tracked separately.
+
+`recorded_image` takes the owner's lifetime numbers in storage order,
+checks the recorded bytes, extent, alignment and string limits and
+returns every unselected block as a reservation. The optional
+`complete_ledger` check instead requires an exhaustive list.
+`recorded_after` shows that for an accepted extension of the log,
+the original owner image can be recovered with the same bytes and
+numbers exactly when no selected allocation was released.
+
+`subtract_after` puts these reservations into the subtraction replay.
+`capacity_is_maximal` shows that a failed search filled as many node
+slots as any valid placement could fill. `prefix_unwind` releases an
+interrupted prefix in reverse order. `repeated_reservations` restores
+the same active list and owner image across temporary node batches
+while counting only the successful grants.
+
+`recorded_publications` relates repeated public calls to one allocation
+log. Caller changes between calls can release and replace objects.
+During each call the log must preserve the selected lifetimes. Under
+this condition the proof recovers storage at both boundaries, proves
+the modeled exit guarantees and interprets each published acceptance
+in every model of the corresponding context.
+
 `check_caller` validates the live cell stack and then the argument
 temporaries in occurrence order. It checks all four slots against
 the requested values. `checked_view` recovers the original bytes and
