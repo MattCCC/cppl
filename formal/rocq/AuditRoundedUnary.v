@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRoundedUnary.
+Print Assumptions NativeKernelRoundedUnary.nan_rounded.
+Print Assumptions NativeKernelRoundedUnary.inf_rounded.
+Print Assumptions NativeKernelRoundedUnary.finite_rounded.
+Print Assumptions NativeKernelRoundedUnary.signbit_rounded.
+Print Assumptions NativeKernelRoundedUnary.truncation_rounded.
+Print Assumptions NativeKernelRoundedUnary.convert_rounded.
