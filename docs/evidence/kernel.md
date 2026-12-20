@@ -318,8 +318,8 @@ invalidates the bundle before replay.
 
 ## Reference checker
 
-**Reference checker (M5):** `PARTIAL`, with the executable and test
-integration implemented. `tools/formal/build-replay.sh` audits the existing
+**Reference checker (M5)** is [implemented](m5-m6.md).
+`tools/formal/build-replay.sh` audits the existing
 model and the replay theorems in `ReplayAudit.v`, then extracts the checker
 into OCaml and links Zarith. `ReplayExecution.v` composes the existing M7
 normalizer, type admission, checker frames, arithmetic builder and certificate
@@ -328,9 +328,9 @@ stated fuel. This is a modeled execution, not a proof of C++ source execution.
 The native kernel and proof calculus are unchanged by replay.
 The differential suite uses the existing generator and kernel fuzz corpora,
 canonical evidence fixtures, all proof rule and certificate constructors,
-lemma rows, boundary cases and replay mutations. Eight default stress shards
-add at least 236,000 inputs to the 13,500 baseline generator inputs; these
-are configured cases, not a record of successful execution.
+lemma rows, boundary cases and replay mutations. The
+[integration run](m5-m6.md#model-and-reference-checker) compared 260,110
+samples, including 241,871 from eight stress shards.
 
 The opt-in observation build (`CPPL_BUILD_COQ_REPLAY`) additionally records
 final judgments in `automation::verify`, including rejected candidates,
@@ -347,14 +347,14 @@ The formation check in the derived library discards the proof of the closed
 identity and leaves the membership goal to the kernel.
 Private typed observation can retain a
 nonrepresentable canonical claim without publishing it as M6 evidence.
-The coverage review still requires a successful observed suite. An obligation
-with no candidate is accounted for,
-not claimed to be a rejected proof or an independently proven proposition.
+The [observed suite and path review](m5-m6.md#observed-suite) distinguish
+candidate checks from direct written and auxiliary judgments. Obligations
+without a candidate count toward the total and have no proof verdict.
 
 ## Evidence publication and erasure
 
-**Re-checkable evidence (M6):** `PARTIAL`, with single-unit and explicit
-build-plan replay implemented. The evidence recorder checks result count,
+**Re-checkable evidence (M6)** is [implemented](m5-m6.md#independent-build-replay)
+for single units and explicit build plans. The evidence recorder checks result count,
 identity, goal and trust classification against the generated obligations.
 Every requested evidence publication compares a separate generated claim
 inventory to the round-tripped canonical document. Manifest v5 binds the
