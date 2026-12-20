@@ -216,8 +216,32 @@ void test(std::map<string, Example>& examples) {
     check(get.render(getId).starts_with("at(x2, value(x3), vectorBound") && get.guards.size() == 1 &&
               get.guards.front().ends_with("(value(x3) < size(x2))"),
           "dependent bound");
+    const auto getElem = get.find("c:GetElem.getElem");
+    check(get.render(getElem) == get.render(getId) && get.guards.size() == 1, "same finite index and bound");
+    get.reject(getElem, "c:Fin.val_lt_of_le", "c:unknown");
+    get.reject(getElem, "c:Nat.le_refl._simp_1", "c:unknown");
+    get.reject(getElem, "c:LE.le", "c:LE.le@[1]");
+    const auto lt = get.find("c:Fin.val_lt_of_le");
+    auto& witnessIndex = get.law.nodes.at(lt).args.at(3);
+    witnessIndex = get.law[lt][1];
+    check(get.render(getElem).empty(), "proof for a different finite index");
     get.slots.at(3).domain = get.slots.at(1).domain;
     check(get.render(getId).empty(), "wrong index type");
+    for (const string id : {"Vector.get_map", "Vector.getElem_map"}) {
+        auto& e = examples.at(id);
+        const auto lhs = e.law[e.law.result][2], rhs = e.law[e.law.result][3];
+        const auto read = e.render(lhs);
+        check(read.starts_with("x4(at(") && read == "x4(" + e.render(e.law[rhs][1]) + ")" && e.guards.size() == 1,
+              "mapping preserves the index and its witness in " + id);
+        e.reject(lhs, "c:Vector.map", "c:Vector.map@[u_2%2C%20u_1]");
+        const auto source = e.find("c:Vector.map");
+        auto& args = e.law.nodes.at(source).args;
+        std::swap(args.at(1), args.at(2));
+        check(e.render(lhs).empty(), "wrong mapped read result type");
+        std::swap(args.at(1), args.at(2));
+        args.at(3) = args.at(5);
+        check(e.render(lhs).empty(), "wrong mapped read length");
+    }
     auto& access = examples.at("Vector.getElem_cast");
     const auto k = access.law[access.law.result][2];
     check(access.render(k).starts_with("at(transport("), "bound on transported vector");

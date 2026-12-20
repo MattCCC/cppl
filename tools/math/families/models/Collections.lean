@@ -26,6 +26,15 @@ theorem index (i : Nat) (h : i < n) :
 theorem bound (i : Nat) : i < v.toList.length ↔ i < n := by simp
 theorem finBound (i : Fin n) : i.val < v.toList.length := by simp
 
+theorem finiteRead (i : Fin n) : v.get i = v[i.val]'(Fin.val_lt_of_le i (Nat.le_refl n)) :=
+  Vector.get_eq_getElem v i
+
+theorem mappedGet {B : Type*} (f : A → B) (i : Fin n) : (v.map f).get i = f (v.get i) :=
+  Vector.get_map v f i
+
+theorem mappedIndex {B : Type*} (f : A → B) (i : Nat) (h : i < n) :
+    (v.map f)[i] = f (v[i]'h) := Vector.getElem_map f h
+
 theorem cast (h : n = m) : (Vector.cast h v).toList = v.toList := by
   subst m
   rfl
@@ -270,7 +279,7 @@ run_cmd do
     ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember,
     ``positionMember, ``arrayMember, ``listMember, ``mappedMember,
     ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale,
-    ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack]
+    ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack, ``finiteRead, ``mappedGet, ``mappedIndex]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

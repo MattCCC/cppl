@@ -449,6 +449,57 @@ string Collections::vectorValue(size_t i, const Carrier& a, const string& length
     return "transport(" + vectorValue(n[5], a, from, depth + 1) + ", " + length + ", " + witness.name + ")";
 }
 
+// Validate a mapped read against the original input and output types.
+// The same rule applies at an explicit index and at a membership witness.
+string Collections::vectorSource(size_t i, size_t type, size_t length, string& map) const {
+    const auto depth = scope.size();
+    const auto& xs = law[i];
+    auto a = carrier(type, depth);
+    if (xs.token == "a:5" && bare(law.raw(xs[0])) == "c:Vector.map") {
+        const auto from = carrier(xs[1], depth);
+        need(xs[2] == type && xs[3] == length &&
+             law.raw(xs[0]) == "c:Vector.map@[" + from.level + "%2C%20" + a.level + "]");
+        map = unary(xs[4], from, a);
+        a = from;
+        i = xs[5];
+    }
+    return vectorValue(i, a, natural(length, depth), 0);
+}
+
+string Collections::finiteIndex(size_t i, const string& length) const {
+    const auto p = position(i, scope.size());
+    const auto& fin = scope[p];
+    need(fin.role == "parameter" && fin.domain && app(*fin.domain, "c:Fin", 1) &&
+         natural(law[*fin.domain][1], p) == length);
+    return "value(" + fin.name + ")";
+}
+
+string Collections::indexBound(size_t i, size_t proof, size_t length) const {
+    const auto depth = scope.size();
+    const auto size = natural(length, depth);
+    if (app(i, "c:Fin.val", 2)) {
+        // The pinned elaborator widens Fin n to the same n via n <= n.
+        // Require the full derivation and the very same index throughout.
+        const auto& val = law[i];
+        const auto& lt = law[proof];
+        need(val[1] == length && app(proof, "c:Fin.val_lt_of_le", 4) && lt[1] == length && lt[2] == length &&
+             lt[3] == val[2] && app(lt[4], "c:of_eq_true", 2));
+        const auto& eq = law[lt[4]];
+        need(app(eq[1], "c:LE.le@[0]", 4) && app(eq[2], "c:Nat.le_refl._simp_1", 1) && law[eq[2]][1] == length);
+        const auto& le = law[eq[1]];
+        need(law.raw(le[1]) == "c:Nat" && law.raw(le[2]) == "c:instLENat" && le[3] == length && le[4] == length);
+        return finiteIndex(val[2], size);
+    }
+    const auto index = natural(i, depth);
+    const auto p = position(proof, depth);
+    const auto& h = scope[p];
+    need(h.role == "expects" && h.domain && app(*h.domain, "c:LT.lt@[0]", 4));
+    const auto& bound = law[*h.domain];
+    need(law.raw(bound[1]) == "c:Nat" && law.raw(bound[2]) == "c:instLTNat" && natural(bound[3], p) == index &&
+         natural(bound[4], p) == size);
+    return index;
+}
+
 // SCHEMA-030,032. Membership has an index witness local to the observation.
 // The bound is required even if the value in the inaccessible arm equals
 // the target. In particular no position can witness membership at size zero.
@@ -474,20 +525,13 @@ string Collections::vectorMember(const Node& n) const {
         input = view[3];
     }
     const auto& xs = law[input];
-    auto from = a;
     string map;
-    auto target = n[5];
-    if (xs.token == "a:5" && bare(law.raw(xs[0])) == "c:Vector.map") {
-        from = carrier(xs[1], depth);
-        need(xs[2] == n[1] && xs[3] == length &&
-             law.raw(xs[0]) == "c:Vector.map@[" + from.level + "%2C%20" + a.level + "]");
-        map = unary(xs[4], from, a);
-        input = xs[5];
-    }
+    const auto source = vectorSource(input, n[1], length, map);
+    const auto target = n[5];
     const auto& item = law[target];
-    const auto y = !map.empty() && item.token == "a:1" && item[0] == xs[4] ? map + "(" + value(item[1], from) + ")"
-                                                                           : value(target, a);
-    const auto source = vectorValue(input, from, natural(length, depth), 0);
+    const auto y = !map.empty() && item.token == "a:1" && item[0] == xs[4]
+                       ? map + "(" + value(item[1], carrier(xs[1], depth)) + ")"
+                       : value(target, a);
     const auto j = "position" + to_string(depth);
     const auto h = "inRange" + to_string(depth);
     const auto valid = "(" + j + " < size(" + source + "))";
@@ -535,17 +579,12 @@ string Collections::vector(size_t i, Strings* bounds) const {
     }
     if (!bounds || depth != law.binders.size())
         return {};
-    string source, index;
+    string source, index, map;
     if (head == "c:Vector.get" && n.args.size() == 5) {
         const auto a = carrier(n[1], depth);
-        const auto length = natural(n[2], depth);
         need(raw == a.at("Vector.get"));
-        source = vectorValue(n[3], a, length, 0);
-        const auto p = position(n[4], depth);
-        const auto& fin = scope[p];
-        need(fin.role == "parameter" && fin.domain && app(*fin.domain, "c:Fin", 1) &&
-             natural(law[*fin.domain][1], p) == length);
-        index = "value(" + fin.name + ")";
+        source = vectorSource(n[3], n[1], n[2], map);
+        index = finiteIndex(n[4], natural(n[2], depth));
     } else if (head == "c:GetElem.getElem" && n.args.size() == 9) {
         const auto a = carrier(n[3], depth);
         const auto& ty = law[n[1]];
@@ -560,24 +599,22 @@ string Collections::vector(size_t i, Strings* bounds) const {
         const auto& lt = law[idx[1]];
         need(lt[1] == n[2] && law.raw(lt[2]) == "c:instLTNat" && law.raw(lt[3]) == "v:0" && law[ty[2]].kind == "ref" &&
              law[lt[4]].kind == "ref" && law[lt[4]].index() >= 2 && law[lt[4]].index() - 2 == law[ty[2]].index());
-        const auto length = natural(ty[2], depth);
-        source = vectorValue(n[6], a, length, 0);
-        index = natural(n[7], depth);
-        const auto p = position(n[8], depth);
-        const auto& proof = scope[p];
-        need(proof.role == "expects" && proof.domain && app(*proof.domain, "c:LT.lt@[0]", 4));
-        const auto& bound = law[*proof.domain];
-        need(bound[1] == n[2] && bound[2] == lt[2] && natural(bound[3], p) == index && natural(bound[4], p) == length);
+        source = vectorSource(n[6], n[3], ty[2], map);
+        index = indexBound(n[7], n[8], ty[2]);
     } else {
         return {};
     }
     // The guard is a checked consequence of the Fin or LT binder and the
     // exact size. Keep both original binders. Never hoist out of a lambda.
-    const auto h = "vectorBound" + to_string(i);
-    const auto fact = h + " : (" + index + " < size(" + source + "))";
-    if (std::find(bounds->begin(), bounds->end(), fact) == bounds->end())
-        bounds->push_back(fact);
-    return "at(" + source + ", " + index + ", " + h + ")";
+    const auto bound = " : (" + index + " < size(" + source + "))";
+    const auto earlier = std::find_if(bounds->begin(), bounds->end(), [&](const string& fact) {
+        return fact.starts_with("vectorBound") && fact.ends_with(bound);
+    });
+    const auto h = earlier == bounds->end() ? "vectorBound" + to_string(i) : earlier->substr(0, earlier->find(' '));
+    if (earlier == bounds->end())
+        bounds->push_back(h + bound);
+    const auto read = "at(" + source + ", " + index + ", " + h + ")";
+    return map.empty() ? read : map + "(" + read + ")";
 }
 
 string Collections::expression(size_t i, Set& features, const Render& term, Strings* bounds) const {
