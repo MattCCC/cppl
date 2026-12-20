@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFloatFactoryTypes.
+Print Assumptions NativeKernelFloatFactoryTypes.float_build_fits.
+Print Assumptions NativeKernelFloatFactoryTypes.float_build_factory.
