@@ -111,7 +111,7 @@ The conditional has lower precedence than the binary operators. Implication
 and the conditional associate to the right. All other binary operators
 associate to the left. The relative precedence follows §33.
 
-Static Law parameters precede value parameters. The expected kind decides
+Static arguments follow the order of the static parameters. The expected kind decides
 an argument's interpretation. The last function type argument is its result.
 Level zero is the default type level. A family has one type or natural index.
 The instance argument is a structure name applied to its fields.
@@ -120,6 +120,27 @@ for the latter. An enumeration has nullary constructors. The natural chain
 has a nullary constructor followed by a unary self constructor. A constructor
 application has its declared arity. Types and expressions are checked at
 specialization. See SPEC.md §10.7 for all obligations.
+
+RFC 0046 extends the math unit with the following productions.
+
+```text
+declaration += "@quotient" id params "=" expr ";"
+             | "@lift" id params ":" type "=" expr ";"
+type        += "@Fin" "<" expr ">"
+             | "@Subtype" "(" binder ")" "{" expr "}"
+             | "@Sigma" "(" binder ")" "{" type "}"
+             | "@Pi" params "{" type "}"
+```
+
+Use these four type forms directly on Law parameters. A subtype restricts
+a scalar binder. The Sigma binder names the first component in the second
+type. Pi takes one or more value parameters. The local operations are
+`fst(p)`, `snd(p)`, `value(x)` for a subtype or index, `toInt(n)`,
+`decide(p)`, `holds(b)`, `branch(p,h,a,b)`, `transport(s,j,h)`,
+`heq(x,y)`, `up(x,i,j)` and `down(x,i,j)`. The second argument to branch
+is a fresh name scoped separately in the two arms. The quotient takes two
+scalar parameters. A lift takes one quotient parameter, named as its
+representative in the lift body, and returns a scalar.
 
 ## 4. Proof declaration
 

@@ -6,7 +6,7 @@ Status: Normative trust specification
 
 ## Mathematical schema correspondence
 
-For RFC 0045, the mapping from schema text and explicit arguments to
+For RFCs 0045 and 0046, the mapping from schema text and explicit arguments to
 a concrete Law depends on the math elaborator. Inspect the emitted
 statement to audit that mapping. Evidence replay attests only the concrete
 obligation. Neither an uninstantiated schema nor a user-supplied dictionary

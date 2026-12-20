@@ -6,7 +6,7 @@ Status: Target implementation architecture
 
 ## Mathematical Law input
 
-The explicit RFC 0045 math mode elaborates a proof-only unit before
+The explicit math mode of RFCs 0045 and 0046 elaborates a proof-only unit before
 entering the ordinary driver. A closed set of tokens and lexical bindings
 produces concrete Laws in a private scratch file. The driver applies its
 normal verification, evidence and projection pipeline. No math unit can
