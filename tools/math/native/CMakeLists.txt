@@ -8,7 +8,7 @@ add_executable(cppl-math-import
     screen.cpp
     words.cpp
     parse.cpp shortlist.cpp signature.cpp collection.cpp
-    history.cpp
+    history.cpp curate.cpp
     schema.cpp scan.cpp release.cpp general.cpp general_scan.cpp general_models.cpp
     general_naturals.cpp general_sets.cpp general_functions.cpp general_collections.cpp
     "${root}/compiler/driver/src/math_parser.cpp"
