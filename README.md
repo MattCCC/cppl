@@ -1569,3 +1569,5 @@ C++L
   <strong>C++L is C++ with Laws.</strong><br>
   <strong>State it. Prove it. Erase it. Ship C++.</strong>
 </p>
+
+Copyright 2026 Mateusz Czapliński · [Apache License 2.0](LICENSE.md) · [Notices](NOTICE.md)

@@ -143,3 +143,5 @@ C++L's words take the grammar's proof-keyword scope,
 already colors. That includes proof statements spelled like C++ declarations,
 such as `exact h;` and `contradiction name;`, which the grammar cannot tell
 from ordinary C++.
+
+Copyright 2026 Mateusz Czapliński · Apache License 2.0 (see LICENSE.txt).
