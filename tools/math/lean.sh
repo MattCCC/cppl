@@ -9,6 +9,13 @@ run=$(mktemp -d "$scratch/lean.XXXXXXXX")
 git diff --quiet HEAD -- Mathlib Mathlib.lean lean-toolchain lake-manifest.json
 [[ $(lean --githash) == 797c613eb9b6d4ec95db23e3e00af9ac6657f24b ]]
 cp "$here/Extract.lean" "$run/"
-lean -R "$run" -c "$run/Extract.c" "$run/Extract.lean"
+lean -R "$run" -o "$run/Extract.olean" -c "$run/Extract.c" "$run/Extract.lean"
 leanc -O2 -o "$run/extract" "$run/Extract.c"
-lake env "$run/extract"
+case ${2:-} in
+    "") lake env "$run/extract" ;;
+    --replay)
+        cp "$here/AuditTests.lean" "$run/"
+        LEAN_PATH="$run" lean -R "$run" "$run/AuditTests.lean" >&2
+        lake env "$run/extract" Mathlib --replay ;;
+    *) exit 2 ;;
+esac
