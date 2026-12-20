@@ -25,8 +25,13 @@ cannot be restricted to those representations.
 First-match searches constrain a witness at or below the length, require
 a hit below that length and exclude every earlier position. Reverse search
 uses the reversed domain. Replacement changes only the first matching
-position. Equality-based operations require a recognized decision instance
-or evidence of lawful Boolean equality. Folds expose the initial value and
+position. Only recognized decision instances or lawful Boolean equality
+permit using mathematical equality. A plain BEq parameter specializes to
+a separate binary relation per instance. It may be asymmetric. The needle
+is the left operand in contains and the right operand in count, finIdxOf?
+and vector replacement. Summing counts over a rectangle uses one prefix
+per row and a separate prefix for the row totals.
+Folds expose the initial value and
 every step. A right fold traverses from the end with arguments swapped.
 A subtype input retains its predicate at every position. Projecting
 proofs away relies on the checked typed term and proof irrelevance.

@@ -13,7 +13,7 @@ BEGIN {
 }
 function resetFamily(){
     fresh=serial=0
-    delete lengthAt;delete lawful;delete body;delete len;delete pushed
+    delete lengthAt;delete lawful;delete comparisons;delete body;delete len;delete pushed
     delete totals;delete hits;delete folds;delete localValue;delete width
     natMode=($5!~/ u:(1|[^ ]+\+1) /)
     sortOf["s"]=natMode?"@Seq<@N>":"@Seq<@Z>"
@@ -53,17 +53,30 @@ function instance(n,d,   i,t){
     if(op[n]=="DecidableEq"){ref(arg(n,1),d,"T");return "D"}
     if(op[n]=="BEq"){ref(arg(n,1),d,"T");return "B"}
     if(op[n]=="LawfulBEq"){
-        i=ref(arg(n,2),d,"B");lawful[i]=1;return "L"
+        i=ref(arg(n,2),d,"B")
+        if(i in comparisons)reject("late-lawfulness")
+        lawful[i]=1;return "L"
     }
     unsupported(n)
 }
-function equality(n,d,   i){
+function comparison(n,d,   i){
     if(op[n]=="instBEqOfDecidableEq"){
         if(natMode){requireOp(arg(n,2),"instDecidableEqNat");return}
         ref(arg(n,2),d,"D");return
     }
     i=ref(n,d,"B")
-    if(!lawful[i])reject("unlawful-equality")
+    if(lawful[i])return ""
+    if(!(i in comparisons)){
+        comparisons[i]="cmp" slot(n,d)
+        parameter(sortOf["rel"],comparisons[i])
+    }
+    return comparisons[i]
+}
+function equality(n,d){
+    if(comparison(n,d)!="")reject("unlawful-equality")
+}
+function compareAt(m,x,y){
+    return m!=""?related(m,x,y):bin(x,"==",y)
 }
 function carrier(n,d){
     if(natMode)check(n,"Nat")
@@ -277,6 +290,7 @@ function sumSteps(n,d,    f,i,s,l,k,c,x,y,v,z){
 }
 function otherNat(n,d,   f,s){
     f=op[n]
+    if(f=="Vector.sum" && !natMode)return rowSum(n,d)
     if(f~/^Vector\.fold[lr]$/ || (natMode && f~/^(Vector|Array)\.sum$/))return sumSteps(n,d)
     if(f=="Prod.snd"){check(arg(n,2),"Nat");return component(arg(n,3),d,1)}
     if(f=="HDiv.hDiv" || f=="HMod.hMod"){
@@ -317,13 +331,39 @@ function testAt(n,d,x,    f){
     if(f=="Function.comp")return testAt(arg(n,4),d,app(arg(n,5),d,x))
     return "contains(" ref(n,d,"p") ", " x ")"
 }
+# Summing a mapped count uses a fresh prefix witness per row. The row
+# domain can be empty, and no column is read at width zero.
+function rowSum(n,d,   i,t,l,a,s,f,x,p,c,r,y){
+    if(d!=outerDepth)reject("nested-sum")
+    check(arg(n,1),"Nat");requireOp(last(n,2),"instAddNat")
+    i=last(n,1);requireOp(i,"Zero.ofOfNat0");requireOp(arg(i,2),"instOfNatNat")
+    t=last(n,0);check(t,"Vector.map");l=natural(arg(t,3),d)
+    f=arg(t,4);a=arg(t,5);r="row" ++fresh
+    if(op[f]=="Function.comp"){
+        s=block(arg(f,5),d,readAt(sequence(a,d),r))
+        f=arg(f,4)
+    }else s=row(a,d,r)
+    x=readAt(s,"j")
+    if(op[f]=="Vector.countP")p=testAt(last(f,0),d,x)
+    else{
+        check(f,"Vector.count")
+        p=compareAt(comparison(last(f,1),d),x,scalar(last(f,0),d))
+    }
+    c="sum" ++fresh;i="part" fresh
+    parameter("@Seq<@N>",c)
+    premise(bin("size(" c ")","==",bin(l,"+",one)))
+    premise(bin("at(" c ", " zero ")","==",zero))
+    y=bin("at(" c ", (" r " + " one "))","==",bin("at(" c ", " r ")","+","at(" i ", " len[s] ")"))
+    y=quant("exists","@Seq<@N>",i,bin(countSteps(len[s],i,p),"&&",y))
+    premise(quant("forall","@N",r,bin(bin(r,"<",l),"->",y)))
+    return "at(" c ", " l ")"
+}
 function tally(n,d,    f,s,l,x,p,k,c){
     if(d!=outerDepth)reject("nested-count")
     f=op[n];s=sequence(last(n,0),d);l=len[s];x=readAt(s,"j")
     if(f~/countP$/)p=testAt(last(n,1),d,x)
     else {
-        equality(last(n,2),d)
-        p=bin(x,"==",scalar(last(n,1),d))
+        p=compareAt(comparison(last(n,2),d),x,scalar(last(n,1),d))
     }
     k=l "|" p
     if(!(k in totals)){
@@ -578,6 +618,7 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
     }
     if(f=="var"){
         if(ar[n]==1)return block(arg(n,0),d,element(arg(n,1),d))
+        if(role[slot(n,d)]=="row")return localValue[slot(n,d)]
         v=ref(n,d,"s")
         return make(lengthAt[slot(n,d)],"at(" v ", ~)")
     }
@@ -633,9 +674,12 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
     }
     if(t=="replicate")return make(natural(arg(n,2),d),scalar(arg(n,3),d))
     if(t=="replace"){
-        equality(last(n,3),d)
+        m=comparison(last(n,3),d)
         a=sequence(last(n,2),d)
-        i=first(a,bin(body[a],"==",scalar(last(n,1),d)),d)
+        x=scalar(last(n,1),d)
+        # List.replace uses b == a on a :: as. Array.replace uses finIdxOf?.
+        y=(f=="List.replace" && m!="")?related(m,x,body[a]):compareAt(m,body[a],x)
+        i=first(a,y,d)
         return make(len[a],cond(bin("~","==",i),scalar(last(n,0),d),body[a]))
     }
     if(t=="mapIdx" || t=="mapFinIdx"){
@@ -730,9 +774,9 @@ function search(n,d,k,    f,s,i,p,x,u,m){
 function option(n,d,    f,s,i,k,a,b,c){
     f=op[n];k=++fresh
     if(f~/^(Vector|Array|List)\.find(Rev|Some|SomeRev|FinIdx)?[?]$/)search(n,d,k)
-    else if(f=="Vector.finIdxOf?"){
-        equality(arg(n,3),d);s=sequence(arg(n,4),d)
-        i=first(s,bin(body[s],"==",scalar(arg(n,5),d)),d)
+    else if(f=="Vector.finIdxOf?" || f=="Array.finIdxOf?"){
+        s=sequence(last(n,1),d)
+        i=first(s,compareAt(comparison(last(n,2),d),body[s],scalar(last(n,0),d)),d)
         has[k]=bin(i,"<",len[s]);val[k]=i
     }
     else if(f=="Option.none"){has[k]="false";val[k]=op[arg(n,1)]=="Fin"?zero:empty}
@@ -813,8 +857,7 @@ function boolean(n,d,    f,s,i,b,m,t){
     if(f=="Bool.and" || f=="Bool.or")return bin(boolean(arg(n,1),d),f=="Bool.and"?"&&":"||",boolean(arg(n,2),d))
     if(f=="Bool.not")return neg(boolean(arg(n,1),d))
     if(f=="BEq.beq"){
-        equality(arg(n,2),d)
-        return bin(scalar(arg(n,3),d),"==",scalar(arg(n,4),d))
+        return compareAt(comparison(arg(n,2),d),scalar(arg(n,3),d),scalar(arg(n,4),d))
     }
     if(f=="ite"){
         b=testCondition(arg(n,2),d)
@@ -822,15 +865,27 @@ function boolean(n,d,    f,s,i,b,m,t){
     }
     if(f=="var" && ar[n]==1)return "contains(" ref(arg(n,0),d,"p") ", " scalar(arg(n,1),d) ")"
     if(f~/^(Vector|Array|List)\.(any|all)$/){
+        if(f~/^Vector/ && op[arg(n,1)]=="Vector"){
+            m=arg(n,4);check(m,"lambda");check(arg(m,1),"Vector")
+            i="pos" ++fresh;s=natural(arg(n,2),d)
+            role[d+1]="row";localValue[d+1]=row(arg(n,3),d,i)
+            b=boolean(arg(m,2),d+1)
+            return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",s),f~/any$/?"&&":"->",b))
+        }
         s=sequence(arg(n,f~/^Vector/?3:2),d)
         if(f~/^Array/ && (natural(arg(n,4),d)!=zero || natural(arg(n,5),d)!=len[s]))reject("array-range")
         m=arg(n,f~/^Vector/?4:3);i="pos" ++fresh
         b=testAt(m,d,readAt(s,i))
         return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",len[s]),f~/any$/?"&&":"->",b))
     }
-    if(f=="Vector.contains"){
-        equality(arg(n,3),d)
-        return member(sequence(arg(n,4),d),scalar(arg(n,5),d))
+    if(f=="Vector.contains" || f=="Array.contains"){
+        m=comparison(last(n,2),d)
+        s=sequence(last(n,1),d);b=scalar(last(n,0),d)
+        if(m=="")return member(s,b)
+        # contains compares the needle on the left. count and finIdxOf?
+        # compare it on the right, and symmetry is not a BEq law.
+        i="pos" ++fresh
+        return quant("exists","@N",i,bin(bin(i,"<",len[s]),"&&",related(m,b,readAt(s,i))))
     }
     unsupported(n)
 }

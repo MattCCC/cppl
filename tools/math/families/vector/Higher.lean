@@ -135,4 +135,33 @@ example : s.all p = decide (∀ j (_ : j < n), p s[j] = true) := Vector.all_eq
 example : s.any p = decide (∃ j, ∃ h : j < n, p s[j] = true) := Vector.any_eq
 example (a b : ℕ) : s.foldl (fun x _ => x + a) b = b + a*n := Vector.foldl_add_const
 example (a b : ℕ) : s.foldr (fun _ x => x + a) b = b + a*n := Vector.foldr_add_const
+
+section Comparison
+variable {α : Type} [BEq α] (v : Vector α n) (w : Array α) (x y : α)
+
+-- A BEq instance may be asymmetric, even on a two-element domain.
+example : v.contains x = v.any (fun z => x == z) := Vector.contains_eq_any_beq
+example : w.contains x = w.any (fun z => x == z) := Array.contains_eq_any_beq
+example : v.count x = v.countP (fun z => z == x) := Vector.count_eq_countP
+example : w.count x = w.countP (fun z => z == x) := Array.count_eq_countP
+example (l : List α) : l.count x = l.countP (fun z => z == x) := List.count_eq_countP
+example : v.finIdxOf? x = v.findFinIdx? (fun z => z == x) := rfl
+example : w.finIdxOf? x = w.findFinIdx? (fun z => z == x) := rfl
+example (j : Fin w.size) : w.finIdxOf? x = some j ↔
+    (w[j] == x) = true ∧ ∀ k : Fin w.size, k < j → ¬(w[k] == x) = true :=
+  Array.findFinIdx?_eq_some_iff (xs := w) (i := j) (p := fun z => z == x)
+example : w.replace x y = match w.finIdxOf? x with
+  | none => w
+  | some j => w.set j y := rfl
+example : (v.replace x y).toArray = v.toArray.replace x y := Vector.replace_toArray.symm
+example (l : List α) (z : α) : (z :: l).replace x y =
+    match x == z with | true => y :: l | false => z :: l.replace x y := List.replace_cons
+example (rows : Vector (Vector α n) m) :
+    rows.flatten.count x = (rows.map (Vector.count x)).sum := Vector.count_flatten
+example (rows : Vector (Vector α n) m) (q : α → Bool) :
+    rows.flatten.countP q = (rows.map (Vector.countP q)).sum := Vector.countP_flatten
+example :
+    letI : BEq Bool := ⟨fun u v => u && !v⟩
+    (#v[false].contains true, #v[false].count true) = (true, 0) := by decide
+end Comparison
 end CPPLVectorHigher
