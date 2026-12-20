@@ -39,3 +39,7 @@ CPPLCollections.insertDistinct	Classical.choice,Quot.sound,propext
 CPPLCollections.intersectDistinct	Classical.choice,Quot.sound,propext
 CPPLCollections.unionDistinct	Classical.choice,Quot.sound,propext
 CPPLCollections.imageMember	Quot.sound,propext
+CPPLCollections.positionMember	propext
+CPPLCollections.arrayMember	-
+CPPLCollections.listMember	propext
+CPPLCollections.mappedMember	Quot.sound,propext

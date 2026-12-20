@@ -35,6 +35,33 @@ theorem arrayEq (w : Vector A n) : v = w ↔ v.toArray = w.toArray := by
   cases v
   cases w
   simp
+
+theorem positionMember (x : A) :
+    x ∈ v ↔ ∃ i : Nat, i < v.toList.length ∧
+      (if h : i < v.toList.length then v.toList[i] else x) = x := by
+  rw [← Vector.mem_toList_iff, List.mem_iff_getElem]
+  constructor
+  · rintro ⟨i, hi, hx⟩
+    exact ⟨i, hi, by rw [dif_pos hi, hx]⟩
+  · rintro ⟨i, hi, hx⟩
+    rw [dif_pos hi] at hx
+    exact ⟨i, hi, hx⟩
+
+theorem arrayMember (x : A) : x ∈ v.toArray ↔ x ∈ v := Vector.mem_toArray_iff x v
+theorem listMember (x : A) : x ∈ v.toList ↔ x ∈ v := Vector.mem_toList_iff
+
+theorem mappedMember {B : Type*} (f : A → B) (y : B) :
+    y ∈ v.map f ↔ ∃ i : Nat, i < v.toList.length ∧
+      (if h : i < v.toList.length then f v.toList[i] else y) = y := by
+  rw [Vector.mem_map]
+  constructor
+  · rintro ⟨x, hx, rfl⟩
+    obtain ⟨i, hi, he⟩ := (positionMember v x).mp hx
+    rw [dif_pos hi] at he
+    exact ⟨i, hi, by rw [dif_pos hi, he]⟩
+  · rintro ⟨i, hi, he⟩
+    rw [dif_pos hi] at he
+    exact ⟨v.toList[i], Vector.mem_toList_iff.mp (List.getElem_mem hi), he⟩
 end Vectors
 
 section Bags
@@ -179,7 +206,8 @@ run_cmd do
     ``arrayEq, ``independent, ``equal, ``included, ``strict, ``member, ``subset, ``disjoint,
     ``distinct, ``zero, ``empty, ``erase, ``single, ``cons,
     ``replicate, ``add, ``sub, ``union, ``inter, ``dedup, ``scale, ``valid, ``fieldsBack,
-    ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember]
+    ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember,
+    ``positionMember, ``arrayMember, ``listMember, ``mappedMember]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

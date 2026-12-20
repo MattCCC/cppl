@@ -122,6 +122,32 @@ void test(std::map<string, Example>& examples) {
     auto& len = examples.at("Vector.length_toList");
     check(len.render(len.find("c:List.length")) == "size(x2)", "size");
     len.reject("c:List.length", "c:Vector.toList", "c:Vector.toList@[0]");
+    for (const string id : {"Vector.mem_map", "Vector.mem_toArray_iff", "Vector.mem_toList_iff", "Vector.mem_cast"}) {
+        auto& e = examples.at(id);
+        const auto lhs = e.law[e.law.result][1];
+        const auto text = e.render(lhs);
+        check(text.starts_with("exists (@N position") && text.find(" && (branch(") != string::npos &&
+                  text.find("inRange") != string::npos,
+              "missing guarded observation " + id);
+        if (id == "Vector.mem_map")
+            check(text.find("x4(at(x5, position6, inRange6))") != string::npos, "lost map argument");
+        if (id == "Vector.mem_cast")
+            check(text.find("at(transport(x4, x2, x5)") != string::npos, "lost transport");
+        const auto instance = e.law[lhs][3];
+        auto& head = e.law.nodes.at(e.law[instance][0]).token;
+        const auto saved = head;
+        head = "c:unknown";
+        check(e.render(lhs).empty(), "unknown vector membership " + id);
+        head = saved;
+    }
+    auto& mapped = examples.at("Vector.mem_map");
+    const auto memberIndex = mapped.law[mapped.law.result][1];
+    auto& mapArgs = mapped.law.nodes.at(mapped.law[memberIndex][4]).args;
+    std::swap(mapArgs.at(1), mapArgs.at(2));
+    check(mapped.render(memberIndex).empty(), "reversed vector map carriers");
+    std::swap(mapArgs.at(1), mapArgs.at(2));
+    mapped.law.nodes.at(mapped.law[memberIndex][3]).args.at(2) = mapArgs.at(1);
+    check(mapped.render(memberIndex).empty(), "changed membership length");
     auto& cast = examples.at("Vector.toArray_cast");
     check(cast.render(cast.find("c:Vector.cast")) == "transport(x3, x2, x4)", "transport witness");
     auto& witness = cast.law.nodes.at(cast.slots.at(4).domain.value()).args;
