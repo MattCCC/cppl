@@ -14,6 +14,16 @@ Rectangular vectors constrain every row width. Flattening divides by the
 width for the row and uses the remainder for the column. Width zero has
 no valid output position. Both arithmetic expressions remain total there.
 
+Insertion and erasure through the bang operations require the original
+index premise. Swapping conditionally checks both indices and preserves
+the entire vector if either is out of bounds. A full-range filter can be
+observed by quantifying over the surviving input positions. The decoder
+checks the exact range of both operations before doing this. A failed
+optional map has no payload and leaves a fold accumulator unchanged.
+Left and right folds keep their own argument and traversal orders.
+Indexed composition keeps the source index in both functions. On the
+right of an append the second function receives the shifted index.
+
 Polymorphic value parameters specialize to mathematical integers.
 Universal predicates use finite sets. Unary functions use finite overrides
 of identity. Binary functions use nested maps and return the second argument

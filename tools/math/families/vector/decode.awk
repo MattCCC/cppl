@@ -253,10 +253,61 @@ function app(n,d,x,    f,a,b){
     if(f=="Function.comp")return app(arg(n,4),d,app(arg(n,5),d,x))
     unsupported(n)
 }
-function binary(n,d,kind,x,y,    v,t,b){
+# Evaluate the index expression in a map lambda. Keep its lexical index
+# separate from the element and (for mapFinIdx) the proof argument.
+function lambdaIndex(n,d,idx,x,    f,a,b){
+    if(token[n]=="v:" idx)return x
+    f=op[n]
+    if(f!="HAdd.hAdd" && f!="HSub.hSub")return natural(n,d)
+    check(arg(n,1),"Nat");check(arg(n,2),"Nat");check(arg(n,3),"Nat")
+    requireOp(arg(n,4),f=="HAdd.hAdd"?"instHAdd":"instHSub")
+    check(arg(arg(n,4),1),"Nat")
+    requireOp(arg(arg(n,4),2),f=="HAdd.hAdd"?"instAddNat":"instSubNat")
+    a=lambdaIndex(arg(n,5),d,idx,x);b=lambdaIndex(arg(n,6),d,idx,x)
+    return f=="HAdd.hAdd"?bin(a,"+",b):minus(a,b)
+}
+function binary(n,d,kind,x,y,    v,t,b,j){
     if(op[n]=="lambda"){
-        t=arg(n,2);check(t,"lambda");b=arg(t,2)
+        t=arg(n,2)
+        if(kind=="idx" && op[t]=="Function.comp"){
+            check(arg(n,1),"Nat")
+            v=arg(t,4);b=arg(t,5)
+            if(ar[v]!=1 || ar[b]!=1 || token[arg(v,1)]!="v:0" || token[arg(b,1)]!="v:0")
+                reject("index-composition")
+            return binary(arg(v,0),d+1,"idx",x,binary(arg(b,0),d+1,"idx",x,y))
+        }
+        if(kind=="idx" && op[t]=="var" && ar[t]==1){
+            check(arg(n,1),"Nat");role[d+1]="index"
+            return binary(arg(t,0),d+1,"idx",lambdaIndex(arg(t,1),d+1,0,x),y)
+        }
+        check(t,"lambda");b=arg(t,2)
         if(kind=="dep"){check(b,"lambda");b=arg(b,2)}
+        if(kind=="dep" && op[b]=="var"){
+            check(arg(n,1),"Nat");v=arg(arg(t,2),1)
+            check(v,"LT.lt");requireOp(arg(v,2),"instLTNat")
+            if(token[arg(v,3)]!="v:1")reject("dependent-index")
+            role[d+1]="index";role[d+2]="local";role[d+3]="proof"
+            if(ar[b]==2 && token[arg(b,1)]=="v:2" && token[arg(b,2)]=="v:1")
+                return binary(arg(b,0),d+3,"idx",x,y)
+            if(ar[b]!=3)reject("dependent-arity")
+            j=arg(b,3)
+            if(token[j]!="v:0" && op[j]!~/^Vector\.(mapFinIdx_append\._proof_[24]|mapFinIdx_(reverse|push)\._proof_2|(mapFinIdx_mk|getElem_toArray|getElem_toList)\._proof_1)$/)
+                reject("index-witness")
+            if(token[j]!="v:0" && token[last(j,0)]!="v:0")reject("index-witness")
+            if(op[j]=="Vector.mapFinIdx_append._proof_4")check(arg(b,1),"HAdd.hAdd")
+            else if(op[j]=="Vector.mapFinIdx_reverse._proof_2")check(arg(b,1),"HSub.hSub")
+            else if(token[arg(b,1)]!="v:2")reject("index-witness")
+            localValue[d+2]=y
+            v=arg(b,2)
+            if(op[v]=="var" && ar[v]==3 && token[arg(v,1)]=="v:2" && token[arg(v,2)]=="v:1" && token[arg(v,3)]=="v:0")
+                return binary(arg(b,0),d+3,"dep",x,binary(arg(v,0),d+3,"dep",x,y))
+            return binary(arg(b,0),d+3,"dep",lambdaIndex(arg(b,1),d+3,2,x),element(arg(b,2),d+3))
+        }
+        if(kind=="pair" && (op[b]=="var" || op[b]=="Vector.foldl_filterMap.match_1")){
+            carrier(arg(n,1),d);carrier(arg(t,1),d+1)
+            role[d+1]=role[d+2]="local";localValue[d+1]=x;localValue[d+2]=y
+            return element(b,d+2)
+        }
         if(kind=="pair" && op[b]=="Id.run")b=arg(b,2)
         if(kind=="pair" && op[b]=="Pure.pure"){
             requireOp(arg(b,1),"Id");v=arg(b,2);requireOp(v,"Applicative.toPure")
@@ -266,8 +317,6 @@ function binary(n,d,kind,x,y,    v,t,b){
         if(op[b]!="var" || ar[b]!=(kind=="dep"?3:2))reject("binary-lambda")
         if(kind=="pair" && token[arg(b,1)]=="v:1" && token[arg(b,2)]=="v:0")
             return binary(arg(b,0),d+2,kind,x,y)
-        if(kind=="dep" && token[arg(b,1)]=="v:2" && token[arg(b,2)]=="v:1")
-            return binary(arg(b,0),d+3,kind,x,y)
         if(kind=="pair" && token[arg(b,1)]=="v:0" && token[arg(b,2)]=="v:1")
             return binary(arg(b,0),d+2,kind,y,x)
         if(kind=="pair" && token[arg(b,1)]=="v:1" && op[arg(b,2)]=="var" && ar[arg(b,2)]==1 && token[arg(arg(b,2),1)]=="v:0")
@@ -448,24 +497,37 @@ function first(s,p,d,    l,k,i,c,q){
     premise(quant("forall","@N","j",c))
     return i
 }
-function fold(n,d,    a,f,s,l,r,init,v,x,z,k,c,step){
+function foldStep(f,d,r,x,z,filter,    item,step){
+    item=filter?"at(" filter ", " x ")":x
+    step=binary(f,d,"pair",r?item:z,r?z:item)
+    return filter?cond("contains(" filter ", " x ")",step,z):step
+}
+function fold(n,d,    a,f,s,l,r,init,v,x,z,k,c,step,src,filter,hi){
     if(d!=outerDepth)reject("nested-fold")
     r=op[n]~/foldrM?$/;a=op[n]~/^Vector/?4:3
     if(op[n]~/fold[lr]M$/){
         requireOp(arg(n,1),"Id");requireOp(arg(n,5),"Id.instMonad");a=6
     }
-    f=arg(n,a);init=scalar(arg(n,a+1),d);s=sequence(arg(n,a+2),d);l=len[s]
-    if(op[n]~/^Array/ && (natural(arg(n,r?7:6),d)!=zero || natural(arg(n,r?6:7),d)!=l))
-        reject("array-range")
+    f=arg(n,a);init=scalar(arg(n,a+1),d);src=arg(n,a+2)
+    if(op[n]~/^Array/ && op[src]=="Array.filterMap"){
+        filter=ref(arg(src,3),d,"partial")
+        s=sequence(arg(src,4),d);l=len[s];hi=arg(n,r?6:7)
+        if(natural(arg(src,5),d)!=zero || natural(arg(src,6),d)!=l || natural(arg(n,r?7:6),d)!=zero ||
+           op[hi]!="Array.size" || !identicalTerm(src,arg(hi,2)))reject("array-range")
+    }else{
+        s=sequence(src,d);l=len[s]
+        if(op[n]~/^Array/ && (natural(arg(n,r?7:6),d)!=zero || natural(arg(n,r?6:7),d)!=l))
+            reject("array-range")
+    }
     x=readAt(s,r?minus(minus(l,one),"j"):"j")
-    k=l "|" init "|" binary(f,d,"pair",r?x:"acc",r?"acc":x)
+    k=l "|" init "|" foldStep(f,d,r,x,"acc",filter)
     if(!(k in folds)){
         c="fold" ++fresh;folds[k]=c
         parameter("@Seq<@Z>",c)
         premise(bin("size(" c ")","==",bin(l,"+",one)))
         premise(bin("at(" c ", " zero ")","==",init))
         z="at(" c ", j)"
-        v=binary(f,d,"pair",r?x:z,r?z:x)
+        v=foldStep(f,d,r,x,z,filter)
         step=bin("at(" c ", (j + " one "))","==",v)
         premise(quant("forall","@N","j",bin(bin("j","<",l),"->",step)))
     }
@@ -501,6 +563,15 @@ function arithmetic(n,d,vector,    f,i,t,a,b,s,x,y){
 }
 function element(n,d,    f,s,i,a,b,c){
     f=op[n]
+    if(f=="Vector.foldl_filterMap.match_1"){
+        check(arg(n,2),"lambda");check(arg(n,4),"lambda");check(arg(n,5),"lambda")
+        check(arg(arg(n,5),1),"Unit")
+        i=option(arg(n,3),d)
+        role[d+1]="local";localValue[d+1]=val[i]
+        a=element(arg(arg(n,4),2),d+1)
+        role[d+1]="unit"
+        return cond(has[i],a,element(arg(arg(n,5),2),d+1))
+    }
     if(f~/^Vector\.(attach_push|attachWith_map|reverse_attach|find[?]_pmap)\.match_1$/)return unpack(n,d,0)
     if(f=="Id.run"){
         i=arg(n,2)
@@ -741,7 +812,7 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         l=len[a]==len[b]?len[a]:cond(x,len[a],len[b])
         return make(l,cond(x,body[a],body[b]))
     }
-    if(f~/^(Vector\.to(Array|List)|Array\.toList|List\.toArray|Array\.mk)$/)
+    if(f~/^(Vector\.to(Array|List)|Array\.to(List|Vector)|List\.toArray|Array\.mk)$/)
         return sequence(last(n,0),d)
     if(f=="Vector.mk" || f=="Vector.cast"){
         a=sequence(arg(n,f=="Vector.mk"?3:5),d)
@@ -808,7 +879,7 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         if(t=="take")return make(minmax(i,len[a],"min"),body[a])
         return make(minus(len[a],i),readAt(a,bin(i,"+","~")))
     }
-    if(t!~/^(push|pop|dropLast|reverse|tail|extract|set|setIfInBounds|swap|insertIdx|eraseIdx)$/)unsupported(n)
+    if(t!~/^(push|pop|dropLast|reverse|tail|extract|set|setIfInBounds|swap|swapIfInBounds|insertIdx!?|eraseIdx!?)$/)unsupported(n)
     m=v?3:2
     a=sequence(arg(n,m),d);l=len[a]
     if(t=="push"){
@@ -826,12 +897,21 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
     }
     if(t=="set" || t=="setIfInBounds")
         return make(l,cond(bin(i,"==","~"),scalar(arg(n,m+2),d),body[a]))
-    if(t=="swap"){
+    if(t=="swap" || t=="swapIfInBounds"){
         j=natural(arg(n,m+2),d)
-        return make(l,cond(bin("~","==",i),readAt(a,j),cond(bin("~","==",j),readAt(a,i),body[a])))
+        x=cond(bin("~","==",i),readAt(a,j),cond(bin("~","==",j),readAt(a,i),body[a]))
+        if(t=="swapIfInBounds"){
+            if(f~/^List\./ || ar[n]!=m+2)reject("swap-domain")
+            x=cond(bin(bin(i,"<",l),"&&",bin(j,"<",l)),x,body[a])
+        }
+        return make(l,x)
     }
-    # List insertion and erasure also admit out-of-bounds inputs.
-    if(!v && f~/^List\./)reject("total-list-edit")
+    # Bang edits may panic. List edits are total but the same index
+    # equations apply only inside the original explicit domain.
+    if(t~/!$/ || f~/^List\./){
+        sub(/!$/,"",t)
+        if(!(bin(i,t=="insertIdx"?"<=":"<",l) in facts))reject("edit-bound")
+    }
     if(t=="eraseIdx")return make(minus(l,one),cond(bin("~","<",i),body[a],readAt(a,bin("~","+",one))))
     x=scalar(arg(n,m+2),d)
     return make(bin(l,"+",one),cond(bin("~","<",i),body[a],cond(bin("~","==",i),x,readAt(a,bin("~","-",one)))))
@@ -942,8 +1022,59 @@ function decidedBool(n,d,    f){
 function related(m,x,y){
     return bin("contains(" m ", " x ")","&&","contains(at(" m ", " x "), " y ")")
 }
+# Membership, all and any depend only on surviving positions. This is
+# not an indexing model for the filtered result. Both ranges must cover
+# the whole array and each optional payload is read only under its guard.
+function filteredTest(n,d,    f,c,a,mapped,s,fn,k,x,p,v,q,any,full,hi){
+    f=op[n];c=f=="Array.contains";a=arg(n,c?3:2)
+    mapped=op[a]=="Array.filterMap"
+    if(!mapped && op[a]!="Array.filter")return ""
+    if(ar[a]!=(mapped?6:5) || ar[n]!=(c?4:5))reject("filter-arity")
+    s=sequence(last(a,2),d)
+    if(natural(last(a,1),d)!=zero || natural(last(a,0),d)!=len[s])reject("filter-range")
+    if(!c){
+        hi=arg(n,5)
+        if(natural(arg(n,4),d)!=zero || op[hi]!="Array.size")reject("array-range")
+        # Compare prefix subtrees in this one binder context, including
+        # the range operands and function identity.
+        full=arg(hi,2)
+        if(!identicalTerm(a,full))reject("array-range")
+    }
+    fn=last(a,3);k="pos" ++fresh;x=readAt(s,k)
+    if(mapped){
+        fn=ref(fn,d,"partial")
+        p="contains(" fn ", " x ")";v="at(" fn ", " x ")"
+    }else{
+        p=testAt(fn,d,x);v=x
+    }
+    q=c?compareAt(comparison(arg(n,2),d),scalar(arg(n,4),d),v):testAt(arg(n,3),d,v)
+    any=f!="Array.all"
+    return quant(any?"exists":"forall","@N",k,bin(bin(k,"<",len[s]),any?"&&":"->",bin(p,any?"&&":"->",q)))
+}
+function identicalTerm(a,b,    i){
+    if(token[a]!=token[b])return 0
+    for(i=((a,0) in child)?0:1;(a,i) in child;i++)
+        if(!identicalTerm(arg(a,i),arg(b,i)))return 0
+    return 1
+}
 function boolean(n,d,    f,s,i,b,m,t){
     f=op[n]
+    if(f~/^Array\.(any|all|contains)$/){
+        b=filteredTest(n,d)
+        if(b!="")return b
+    }
+    if(f=="Option.any"){
+        i=option(arg(n,3),d)
+        return bin(has[i],"&&",testAt(arg(n,2),d,val[i]))
+    }
+    if(f=="Vector.foldl_filterMap.match_1"){
+        check(arg(n,2),"lambda");check(arg(arg(n,2),2),"Bool")
+        check(arg(n,5),"lambda");check(arg(arg(n,5),1),"Unit")
+        b=arg(arg(n,5),2)
+        if(op[b]!~/^Bool\.(true|false)$/)reject("filter-default")
+        i=option(arg(n,3),d)
+        return bin(has[i],op[b]=="Bool.true"?"->":"&&",testAt(arg(n,4),d,val[i]))
+    }
     if(f~/^Vector\.(attach_push|attachWith_map|find[?]_pmap)\.match_1$/)return unpack(n,d,1)
     if(f~/^(Vector|Array|List)\.lex$/)return lexBool(n,d)
     if(f=="Decidable.decide"){decidedBool(arg(n,2),d);return prop(arg(n,1),d,0)}

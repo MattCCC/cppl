@@ -112,4 +112,47 @@ example (a : Array α) (h : i < min k a.size - j) :
     (a.extract j k)[i]'(by simpa) = a[j+i] := by simp
 example (d : ℕ) : optParam ℕ d = ℕ := rfl
 
+-- The unchecked entry points are used only with an incoming bound.
+example (h : i ≤ n) : s.insertIdx! i x = s.insertIdx i x h := by
+  simp [Vector.insertIdx!, h]
+example (h : i < n) : s.eraseIdx! i = s.eraseIdx i h := by
+  simp [Vector.eraseIdx!, h]
+example (h : i ≤ n) : (s.insertIdx i x h).toList = s.toList.insertIdx i x :=
+  Vector.toList_insertIdx h
+example (h : i < n) : (s.eraseIdx i h).toList = s.toList.eraseIdx i :=
+  Vector.toList_eraseIdx h
+example (h : i ≤ n) : (s.insertIdx! i x).toArray = s.toArray.insertIdx! i x :=
+  Vector.toArray_insertIdx! h
+example (h : i < n) : (s.eraseIdx! i).toArray = s.toArray.eraseIdx! i :=
+  Vector.toArray_eraseIdx! h
+example (a : Array α) : a.toVector.toArray = a := rfl
+example : (s.swapIfInBounds i j).toArray =
+    if hi : i < n then (if hj : j < n then (s.swap i j hi hj).toArray else s.toArray)
+    else s.toArray := by
+  rw [Vector.toArray_swapIfInBounds]
+  unfold Array.swapIfInBounds
+  have size := s.size_toArray
+  split_ifs <;> first | rfl | omega
+
+example (a : Array α) (p q : α → Bool) :
+    (a.filter p).all q = a.all (fun z => !p z || q z) := Array.all_filter
+example (a : Array α) (p q : α → Bool) :
+    (a.filter p).any q = a.any (fun z => p z && q z) := Array.any_filter
+example [BEq α] (a : Array α) (p : α → Bool) :
+    (a.filter p).contains x = a.any (fun z => x == z && p z) := Array.contains_filter
+example (a : Array α) (f : α → Option β) (p : β → Bool) :
+    (a.filterMap f).all p = a.all (fun z => (f z).elim true p) := by
+  rw [Array.all_filterMap]
+  congr 1
+  funext z
+  cases f z <;> rfl
+example (a : Array α) (f : α → Option β) (p : β → Bool) :
+    (a.filterMap f).any p = a.any (fun z => (f z).elim false p) := by
+  rw [Array.any_filterMap]
+  congr 1
+  funext z
+  cases f z <;> rfl
+example [BEq β] (a : Array α) (f : α → Option β) (y : β) :
+    (a.filterMap f).contains y = a.any (fun z => (f z).any (y == ·)) := Array.contains_filterMap
+
 end CPPLVector
