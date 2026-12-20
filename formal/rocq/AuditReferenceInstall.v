@@ -1,0 +1,5 @@
+From CppL Require NativeKernelReferenceInstall.
+Print Assumptions NativeKernelReferenceInstall.reference_chain.
+Print Assumptions NativeKernelReferenceInstall.reference_declaration.
+Print Assumptions NativeKernelReferenceInstall.check_location.
+Print Assumptions NativeKernelReferenceInstall.inspect_continue.
