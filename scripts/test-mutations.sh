@@ -2426,7 +2426,7 @@ refinement-source-probe-publication	compiler/driver/src/refinement_snapshot.hpp	
 refinement-law-probe-symbol	compiler/driver/src/refinement_snapshot.hpp	std::vector<std::string> row{declaration.name, named->usr, proposition->usr};	std::vector<std::string> row{declaration.name, proposition->usr, named->usr};	^formal_coq_refinement$
 refinement-proof-probe	compiler/driver/src/refinement_snapshot.hpp	rows.push_back({declaration.name, probe->usr});	rows.push_back({declaration.name, declaration.name});	^formal_coq_refinement$
 refinement-source-probe-owner	compiler/driver/src/refinement_snapshot.hpp	std::vector<std::string> row{function->usr, post_probe->usr};	std::vector<std::string> row{post_probe->usr, function->usr};	^formal_coq_refinement$
-recorded-law-source	formal/rocq/CompilationReplay.v	if recording_target id goal && eqd fuel source strategy && negb (existsb (locally_proved id) written)	if recording_target id goal && true && negb (existsb (locally_proved id) written)	^formal_coq_refinement$
+recorded-law-source	formal/rocq/CompilationReplay.v	if recording_target id goal && eqd fuel source strategy && negb (existsb (locally_proved id) written)	if recording_target id goal && (let _ : datum := strategy in true) && negb (existsb (locally_proved id) written)	^formal_coq_refinement$
 recorded-law-proof	formal/rocq/CompilationReplay.v	if proof_matches fuel a proof then	if true then	^formal_coq_refinement$
 recorded-law-premise-order	formal/rocq/CompilationReplay.v	if WireEquality.equal_list (eqd fuel) (auth_premises a) result_ps &&	if true &&	^formal_coq_refinement$
 REPLAY
