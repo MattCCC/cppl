@@ -1,0 +1,8 @@
+From CppL Require NativeKernelTruthAgreement.
+Print Assumptions NativeKernelTruthAgreement.target_truth.
+Print Assumptions NativeKernelTruthAgreement.condition_terminates.
+Print Assumptions NativeKernelTruthAgreement.completed_condition.
+Print Assumptions NativeKernelTruthAgreement.agreement_after_strip.
+Print Assumptions NativeKernelTruthAgreement.completed_allocation.
+Print Assumptions NativeKernelTruthAgreement.completed_error.
+Print Assumptions NativeKernelTruthAgreement.success_after_negations.
