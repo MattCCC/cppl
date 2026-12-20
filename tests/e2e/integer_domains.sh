@@ -162,7 +162,7 @@ for standard in c++17 c++20 c++23 c++26; do
     grep -Eq '^Unresolved obligations: +0$' "$run/report"
     grep -Eq '^Trusted solvers: +0$' "$run/report"
     grep -Eq '^Trusted external axioms: +0$' "$run/report"
-    grep -Eq '^Formal core version: +cppl-core-0\.17\.0$' "$run/report"
+    grep -Eq '^Formal core version: +cppl-core-0\.18\.0$' "$run/report"
     "$run/program"
     # Line markers name source files, whose paths may contain any word.
     program=$(grep -v '^# [0-9]' "$run/runtime.cpp")
