@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNormalChecks.
+Print Assumptions NativeKernelNormalChecks.live_equality.
+Print Assumptions NativeKernelNormalChecks.equality_tag_exact.
+Print Assumptions NativeKernelNormalChecks.normal_case.
+Print Assumptions NativeKernelNormalChecks.enter_normal.
+Print Assumptions NativeKernelNormalChecks.all_normal_frames.
