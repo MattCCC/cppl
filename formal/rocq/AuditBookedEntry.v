@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBookedEntry.
+Print Assumptions NativeKernelBookedEntry.booking_ready_entry.
+Print Assumptions NativeKernelBookedEntry.generation_injective.
+Print Assumptions NativeKernelBookedEntry.matching_open.
+Print Assumptions NativeKernelBookedEntry.diagnose_open.
+Print Assumptions NativeKernelBookedEntry.open_booked.

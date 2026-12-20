@@ -1,0 +1,8 @@
+From CppL Require NativeKernelErasedInventory.
+Print Assumptions NativeKernelErasedInventory.split_survivors.
+Print Assumptions NativeKernelErasedInventory.no_duplicate_cells.
+Print Assumptions NativeKernelErasedInventory.retired_members.
+Print Assumptions NativeKernelErasedInventory.retire_cells.
+Print Assumptions NativeKernelErasedInventory.shrink_inventory.
+Print Assumptions NativeKernelErasedInventory.erased_capacity.
+Print Assumptions NativeKernelErasedInventory.logged_erasure.

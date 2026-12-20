@@ -1,0 +1,7 @@
+From CppL Require NativeKernelTicketDelta.
+Print Assumptions NativeKernelTicketDelta.keep_ticket.
+Print Assumptions NativeKernelTicketDelta.refund_ticket.
+Print Assumptions NativeKernelTicketDelta.refund_serial.
+Print Assumptions NativeKernelTicketDelta.refund_size.
+Print Assumptions NativeKernelTicketDelta.settled_result.
+Print Assumptions NativeKernelTicketDelta.paid_delta.

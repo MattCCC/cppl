@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTableInventory.
+Print Assumptions NativeKernelTableInventory.two_tables_ok.
+Print Assumptions NativeKernelTableInventory.two_inventory.
+Print Assumptions NativeKernelTableInventory.two_release.
+Print Assumptions NativeKernelTableInventory.two_active.
+Print Assumptions NativeKernelTableInventory.two_insert.
+Print Assumptions NativeKernelTableInventory.two_remove.
+Print Assumptions NativeKernelTableInventory.two_reorder.
+Print Assumptions NativeKernelTableInventory.two_grant.
+Print Assumptions NativeKernelTableInventory.two_capacity.
+Print Assumptions NativeKernelTableInventory.two_reservation.

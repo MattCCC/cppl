@@ -1,0 +1,8 @@
+From CppL Require NativeKernelTrialCharges.
+Print Assumptions NativeKernelTrialCharges.total_split.
+Print Assumptions NativeKernelTrialCharges.charge_replay.
+Print Assumptions NativeKernelTrialCharges.served_charge.
+Print Assumptions NativeKernelTrialCharges.history_charge.
+Print Assumptions NativeKernelTrialCharges.trail_charges.
+Print Assumptions NativeKernelTrialCharges.checker_serial.
+Print Assumptions NativeKernelTrialCharges.checker_balance.

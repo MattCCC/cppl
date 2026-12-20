@@ -1,0 +1,6 @@
+From CppL Require NativeKernelEventCosts.
+Print Assumptions NativeKernelEventCosts.replay_conservation.
+Print Assumptions NativeKernelEventCosts.local_conservation.
+Print Assumptions NativeKernelEventCosts.return_count.
+Print Assumptions NativeKernelEventCosts.grant_budget.
+Print Assumptions NativeKernelEventCosts.prefix_cost.

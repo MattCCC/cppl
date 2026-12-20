@@ -1,0 +1,6 @@
+From CppL Require NativeKernelEntryHistory.
+Print Assumptions NativeKernelEntryHistory.history_end.
+Print Assumptions NativeKernelEntryHistory.exit_entry.
+Print Assumptions NativeKernelEntryHistory.history_serial.
+Print Assumptions NativeKernelEntryHistory.history_charge.
+Print Assumptions NativeKernelEntryHistory.logged_entry.

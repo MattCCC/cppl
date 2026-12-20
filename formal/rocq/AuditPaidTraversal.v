@@ -1,0 +1,2 @@
+From CppL Require NativeKernelPaidTraversal.
+Print Assumptions NativeKernelPaidTraversal.paid_rows.

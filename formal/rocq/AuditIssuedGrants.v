@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIssuedGrants.
+Print Assumptions NativeKernelIssuedGrants.issued_seq.
+Print Assumptions NativeKernelIssuedGrants.issued_range.
+Print Assumptions NativeKernelIssuedGrants.issued_unique.
+Print Assumptions NativeKernelIssuedGrants.restored_retired.
+Print Assumptions NativeKernelIssuedGrants.restored_stale.
+Print Assumptions NativeKernelIssuedGrants.issued_separate.

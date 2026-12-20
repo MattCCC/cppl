@@ -1,0 +1,5 @@
+From CppL Require NativeKernelLoggedClone.
+Print Assumptions NativeKernelLoggedClone.copy_with_log.
+Print Assumptions NativeKernelLoggedClone.recorded_copy.
+Print Assumptions NativeKernelLoggedClone.live_during.
+Print Assumptions NativeKernelLoggedClone.live_after_unwind.

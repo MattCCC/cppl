@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPaidLoop.
+Print Assumptions NativeKernelPaidLoop.paid_loop.
+Print Assumptions NativeKernelPaidLoop.close_log.
+Print Assumptions NativeKernelPaidLoop.close_ownership.
+Print Assumptions NativeKernelPaidLoop.trail_closed.

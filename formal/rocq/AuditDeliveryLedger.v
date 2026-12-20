@@ -1,0 +1,7 @@
+From CppL Require NativeKernelDeliveryLedger.
+Print Assumptions NativeKernelDeliveryLedger.trail_run.
+Print Assumptions NativeKernelDeliveryLedger.trail_cost.
+Print Assumptions NativeKernelDeliveryLedger.walk_limit.
+Print Assumptions NativeKernelDeliveryLedger.delivery_exists.
+Print Assumptions NativeKernelDeliveryLedger.delivered_run.
+Print Assumptions NativeKernelDeliveryLedger.delivered_failed.

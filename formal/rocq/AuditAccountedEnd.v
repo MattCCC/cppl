@@ -1,0 +1,4 @@
+From CppL Require NativeKernelAccountedEnd.
+Print Assumptions NativeKernelAccountedEnd.account_delivery.
+Print Assumptions NativeKernelAccountedEnd.success_count.
+Print Assumptions NativeKernelAccountedEnd.success_cost.
