@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatBinaryOrders.
+Print Assumptions NativeKernelFloatBinaryOrders.add_with_orders.
+Print Assumptions NativeKernelFloatBinaryOrders.multiply_with_orders.
+Print Assumptions NativeKernelFloatBinaryOrders.subtract_with_orders.
+Print Assumptions NativeKernelFloatBinaryOrders.divide_with_orders.
