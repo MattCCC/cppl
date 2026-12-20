@@ -890,8 +890,16 @@ The post-comparison heap must still contain the target rows and satisfy
 the image check, including after any value construction. The physical
 layout proof for replacement permits reuse after release. It does not
 establish an in-place assignment by the host. Preservation of the tree
-representation through these changes, copying, the history of requests
-and exclusion of stale uses on all reachable paths remain open.
+representation through these changes, the history of requests and
+exclusion of stale uses on all reachable paths remain open.
+
+For a map copy, `borrowed_copy_entry` preserves prior views of the
+caller. The placement proof assumes supplied blocks for the contents
+of keys and values. The physical node search is complete for equal
+node sizes and fixed live blocks. The link to the interpreter requires
+a copyable value, sufficient room for actual child requests and the
+platform's allocation decisions. Source tree allocation and unwinding
+at every call site and correspondence to host allocation remain open.
 
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object
