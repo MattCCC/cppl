@@ -96,16 +96,17 @@ fi
 if [ -n "${docker_reason}" ]; then
     record_skip "ci-linux-gcc" "${docker_reason}"
     record_skip "ci-linux-clang" "${docker_reason}"
+    record_skip "ci-linux-interop" "${docker_reason}"
     if [ "${host}" != "Linux" ]; then
         record_skip "ci-quality" "${docker_reason}"
     fi
-elif [ "${host}" = "Linux" ]; then
-    # Already covered natively above; a container would retest the same ABI.
-    run "ci-linux-gcc (docker)" ./tools/ci/linux.sh gcc
 else
     run "ci-linux-gcc (docker)" ./tools/ci/linux.sh gcc
-    run "ci-linux-clang (docker)" ./tools/ci/linux.sh clang
-    run "ci-quality (docker)" ./tools/ci/linux.sh quality
+    run "ci-linux-interop (docker)" ./tools/ci/linux.sh interop
+    if [ "${host}" != "Linux" ]; then
+        run "ci-linux-clang (docker)" ./tools/ci/linux.sh clang
+        run "ci-quality (docker)" ./tools/ci/linux.sh quality
+    fi
 fi
 
 # -----------------------------------------------------------------------------

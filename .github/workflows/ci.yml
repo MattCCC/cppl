@@ -99,6 +99,10 @@ jobs:
             os: ubuntu-24.04
             preset: ci-linux-clang
 
+          - name: Linux C++ integration
+            os: ubuntu-24.04
+            preset: ci-linux-interop
+
           - name: macOS LLVM
             os: macos-latest
             preset: ci-macos-llvm
@@ -133,9 +137,17 @@ jobs:
           sudo apt-get install -y \
             "llvm-${CPPL_LLVM_MAJOR}-dev" \
             "libclang-${CPPL_LLVM_MAJOR}-dev" \
+            "libc++-${CPPL_LLVM_MAJOR}-dev" \
+            "libc++abi-${CPPL_LLVM_MAJOR}-dev" \
             "clang-format-${CPPL_LLVM_MAJOR}" \
             "clang-tidy-${CPPL_LLVM_MAJOR}"
           echo "LLVM_ROOT=/usr/lib/llvm-${CPPL_LLVM_MAJOR}" >> "$GITHUB_ENV"
+
+      - name: Install C++ runtime test dependencies
+        if: matrix.preset == 'ci-linux-interop'
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            "lld-${CPPL_LLVM_MAJOR}" libobjc4 openjdk-21-jdk-headless nodejs libnode-dev
 
       - name: Install LLVM/Clang and Ninja / macOS
         if: runner.os == 'macOS'
@@ -196,6 +208,8 @@ jobs:
           sudo apt-get install -y \
             "llvm-${CPPL_LLVM_MAJOR}-dev" \
             "libclang-${CPPL_LLVM_MAJOR}-dev" \
+            "libc++-${CPPL_LLVM_MAJOR}-dev" \
+            "libc++abi-${CPPL_LLVM_MAJOR}-dev" \
             "clang-format-${CPPL_LLVM_MAJOR}" \
             "clang-tidy-${CPPL_LLVM_MAJOR}"
           echo "LLVM_ROOT=/usr/lib/llvm-${CPPL_LLVM_MAJOR}" >> "$GITHUB_ENV"

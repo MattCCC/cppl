@@ -694,6 +694,7 @@ name the same one.
 | `ci-quality` | Quality | Linux, or Docker; macOS for a native preview |
 | `ci-linux-gcc` | Build & test / Linux GCC | Linux, or Docker |
 | `ci-linux-clang` | Build & test / Linux Clang | Linux, or Docker |
+| `ci-linux-interop` | Build & test / Linux C++ integration | Linux x86-64 with runtimes, or Docker on x86-64 |
 | `ci-macos-llvm` | Build & test / macOS LLVM | macOS |
 | `ci-windows-clang-cl` | Build & test / Windows Clang-CL | Windows |
 | `ci-asan-ubsan` | AddressSanitizer and UndefinedBehaviorSanitizer | Linux, macOS |
@@ -829,6 +830,7 @@ only -- it says nothing about macOS or Windows.
 ```sh
 make ci-linux-gcc
 make ci-linux-clang
+make ci-linux-interop
 make ci-quality
 ```
 
@@ -845,9 +847,9 @@ cmake --build --preset ci-linux-gcc
 ctest --preset ci-linux-gcc
 ```
 
-`docker/ci/Dockerfile` installs the toolchain and nothing else. The LLVM major
-version is pinned there so a local run does not test a materially different
-compiler than the runner does.
+`docker/ci/Dockerfile` pins the same LLVM major version as the runner.
+The `interop` stage adds the test runtimes and SDKs for the
+[C++ integration release check](#c-integration-release-check).
 
 The Linux build tree lives in a named Docker volume, not in the checkout, so it
 cannot collide with the host's own `build/ci`. Each run has a volume of its own,

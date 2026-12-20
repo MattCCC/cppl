@@ -6,6 +6,7 @@
 #
 #   tools/ci/linux.sh gcc
 #   tools/ci/linux.sh clang
+#   tools/ci/linux.sh interop
 #   tools/ci/linux.sh quality
 #   tools/ci/linux.sh asan
 #   tools/ci/linux.sh formal [jobs] [stress-shards]
@@ -27,6 +28,7 @@ profile="${1:-}"
 case "${profile}" in
     gcc)     preset=ci-linux-gcc ;;
     clang|proof-mutations) preset=ci-linux-clang ;;
+    interop) preset=ci-linux-interop ;;
     quality) preset=ci-quality ;;
     asan)    preset=ci-asan ;;
     ubsan)   preset=ci-ubsan ;;
@@ -35,7 +37,7 @@ case "${profile}" in
     fuzz)    preset=ci-fuzz ;;
     formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel) preset=ci-formal ;;
     "")
-        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|asan-ubsan|tsan|fuzz|proof-mutations|formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel> [jobs] [stress-shards|module]" >&2
+        echo "usage: tools/ci/linux.sh <gcc|clang|interop|quality|asan|ubsan|asan-ubsan|tsan|fuzz|proof-mutations|formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel> [jobs] [stress-shards|module]" >&2
         exit 2
         ;;
     *)
@@ -119,6 +121,10 @@ if [ "${preset}" = ci-formal ]; then
     if [ -n "${OCAMLRUNPARAM:-}" ]; then
         set -- "$@" --env "OCAMLRUNPARAM=$OCAMLRUNPARAM"
     fi
+elif [ "$profile" = interop ]; then
+    image=cppl-ci-linux-interop
+    build_target=interop
+    set --
 elif [ "$profile" = proof-mutations ]; then
     jobs="${2:-4}"
     case "$jobs" in ''|0*|*[!0-9]*) echo 'jobs must be a positive integer' >&2; exit 2 ;; esac
