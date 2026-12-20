@@ -10,7 +10,8 @@ echo "$run"
 cd "$run"
 touch trace.tsv
 awk -v OFS='\t' -v trace=trace.tsv -v rejected=unsupported -f "$here/backlog/route.awk" \
-    -f "$here/decode.awk" ../scalar.ir > trees
+    -f "$here/decode.awk" ../scalar.ir |
+    awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" > trees
 awk -v rejected=refused -v exact="$here/exact-subtraction.txt" \
     -f "$here/translate.awk" trees > translations
 awk -F '\t' 'BEGIN{OFS=FS}
