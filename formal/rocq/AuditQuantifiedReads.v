@@ -1,0 +1,8 @@
+From CppL Require NativeKernelQuantifiedReads.
+Print Assumptions NativeKernelQuantifiedReads.quant_body_field.
+Print Assumptions NativeKernelQuantifiedReads.quant_binder_field.
+Print Assumptions NativeKernelQuantifiedReads.quant_parameter.
+Print Assumptions NativeKernelQuantifiedReads.under_reads.
+Print Assumptions NativeKernelQuantifiedReads.under_roles.
+Print Assumptions NativeKernelQuantifiedReads.under_last.
+Print Assumptions NativeKernelQuantifiedReads.under_orders.
