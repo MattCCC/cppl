@@ -307,3 +307,27 @@ awk -v rejected=interval.err -f "$here/interval.awk" interval.ir > interval.out
 [[ $(wc -l < interval.out) == 1 ]]
 grep -Fq '(exists (@Z z) { (((a1 <= z) && (z <= a2)) || ((a2 <= z) && (z <= a1))) })' interval.out
 grep -Fxq 'IntervalInt.wrong type-or-instance' interval.err
+
+# The index has Sort v, so v must be 1 when specialized to integers.
+awk 'BEGIN {
+    OFS="\t"
+    bind="h:A u:u+1 h:I u:v p:r p:i v:0 a:1 c:Set@[u] v:2 p:x v:2 "
+    mem="a:5 c:Membership.mem@[u%2C%20u] v:3 a:1 c:Set@[u] v:3 a:1 c:Set.instMembership@[u] v:3 "
+    un="a:3 c:Set.iUnion@[u%2C%20v] v:3 v:2 v:1 v:0"
+    print "D1","lean","Set.family","Test",bind mem un,"-","-"
+    print "D1","lean","Set.indexRole","Test",bind mem "a:3 c:Set.iInter@[u%2C%20v] v:3 v:2 v:0 v:0","-","-"
+    sub("u:v ","u:u ",bind)
+    print "D1","lean","Set.conflict","Test",bind mem un,"-","-"
+    bind="h:A u:a+1 h:B u:b+1 h:C u:c+1 p:g p:i v:2 p:j v:2 v:2 p:x v:3 p:y v:3 p:z v:3 "
+    op="a:3 c:Eq@[c+1] v:4 a:2 v:3 v:2 v:1 v:0"
+    print "D1","lean","Set.binary","Test",bind op,"-","-"
+    sub("p:j v:2","p:j v:0",bind)
+    print "D1","lean","Set.dependent","Test",bind op,"-","-"
+}' > family.ir
+awk -v rejected=family.err -f "$here/finset.awk" family.ir > family.out
+[[ $(wc -l < family.out) == 2 ]]
+grep -Fq '(exists (@Z e5) { (contains(r3, e5) && contains(at(r3, e5), e4)) })' family.out
+grep -Fq 'contains(b4, e5) && contains(at(b4, e5), e6)' family.out
+grep -Fxq 'Set.conflict universe' family.err
+grep -Fxq 'Set.indexRole role' family.err
+grep -q '^Set.dependent ' family.err

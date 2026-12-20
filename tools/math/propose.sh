@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 [[ ! -e proposals && ! -e candidates ]] || exit 2
-touch stdlib.later lean.later
+touch stdlib.later lean.later boolean.later lattice.later
 for source in stdlib mathcomp lean; do
     awk -v rejected="$source.unsupported" -v postpone="$source.later" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
     awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
@@ -26,14 +26,15 @@ awk -v rejected=binary.refused -f "$here/translate.awk" binary.trees |
     awk '{print "stdlib\t" $0}' >> proposals
 awk -v rejected=interval.unsupported -f "$here/interval.awk" interval.ir |
     awk '{print "lean\t" $0}' >> proposals
-awk -v rejected=boolean.unsupported -f "$here/decode.awk" boolean.ir > boolean.trees
+awk -v rejected=boolean.unsupported -v postpone=boolean.later -f "$here/decode.awk" boolean.ir > boolean.trees
 awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
-awk -v rejected=lattice.unsupported -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
+awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
-# Prefer established names when a newly routed Stdlib module restates a law.
+cat boolean.later lattice.later >> lean.later
+# Prefer established names when a new translation restates a law.
 awk -F '\t' 'FILENAME!=ARGV[3] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
     ($1,$2) in postpone {delayed[++v]=$0;next}
     $2~/^List\.(rocq|natural)_/ {native[++u]=$0;next}

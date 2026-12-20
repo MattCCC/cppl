@@ -74,3 +74,15 @@ Set.inter_subset_ite
 Set.ite_eq_of_subset_right
 Set.ite_left
 Set.ite_mono
+Set.preimage_congr
+Set.qualified_EqOn_2einter_5fpreimage_5feq
+Set.qualified_EqOn_2emono
+Set.qualified_EqOn_2etrans
+Set.qualified_EqOn_2eunion
+Set.qualified_LeftInvOn_2econgr_5fleft
+Set.qualified_MapsTo_2einter
+Set.qualified_MapsTo_2einter_5finter
+Set.qualified_MapsTo_2emono
+Set.qualified_MapsTo_2emono_5fright
+Set.qualified_MapsTo_2eunion
+Set.qualified_MapsTo_2eunion_5funion

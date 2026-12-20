@@ -4,6 +4,20 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Indices and intervals
+
+`indices.tsv.gz` covers 65 additional rejections at 6dc75d93. One
+alternative passed, 62 failed all applicable rewrites and two had
+no applicable form. None passed the selection filters.
+
+## Sets, maps and list applications
+
+`maps.tsv.gz` records 218 changed or new rejections through 419892fa,
+before the additional guard and quantifier selections. Seven proof
+presentations produced 1,526 outcomes. At least one presentation passed
+for 26 declarations. Five had no applicable rewrite, three timed out
+without a success and 184 failed every applicable presentation.
+
 ## Scalar quantifiers and parity
 
 `scalar-quantifiers.tsv.gz` contains 276 additional kernel rejections
