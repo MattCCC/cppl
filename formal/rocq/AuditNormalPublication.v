@@ -1,0 +1,3 @@
+From CppL Require NativeKernelNormalPublication.
+Print Assumptions NativeKernelNormalPublication.normal_execution.
+Print Assumptions NativeKernelNormalPublication.normal_publication.
