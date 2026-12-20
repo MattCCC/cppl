@@ -1,0 +1,5 @@
+From CppL Require NativeKernelScopedCopy.
+Print Assumptions NativeKernelScopedCopy.next_frame.
+Print Assumptions NativeKernelScopedCopy.typed_copy_entry.
+Print Assumptions NativeKernelScopedCopy.typed_copy_refusal.
+Print Assumptions NativeKernelScopedCopy.typed_empty_entry.
