@@ -1,0 +1,3 @@
+From CppL Require NativeKernelEqualityFrame.
+Print Assumptions NativeKernelEqualityFrame.original_equality_frame.
+Print Assumptions NativeKernelEqualityFrame.equality_frame_refl.
