@@ -127,6 +127,14 @@ file, and drives the language server through `initialize`, a refused document,
 paths, time zones and input timestamps, compares both archives and checksum
 files byte for byte, and checks the contents against the install.
 
+Binary packages include the project license and notice, mathematics notices
+and the listed public headers, schemas and SDK files. Update the file lists in
+`CMakeLists.txt` and `tools/cppl-vir/CMakeLists.txt` when adding shipped files.
+The separate CPack `package_source` target requires Git. It archives the
+committed revision at `HEAD` using the paths in `cmake/SourceArchive.cmake`.
+Review those paths and the revision before distributing the archive. Local
+edits and untracked files are excluded.
+
 ## Verifying a downloaded release
 
 A published release carries, for each archive, its `.sha256` and a

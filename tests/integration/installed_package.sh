@@ -56,6 +56,15 @@ done
 [ -f "$prefix/share/doc/cppl/INSTALL.md" ] || fail "the install holds no installation guide"
 [ -f "$prefix/share/cppl/cmake/CpplVerification.cmake" ] || fail "the incremental verification module is missing"
 
+for name in LICENSE.md NOTICE.md; do
+    cmp "$SOURCE/$name" "$prefix/share/doc/cppl/$name" || fail "missing or altered $name"
+done
+for name in NOTICE.md LEAN-NOTICES.md third_party/Apache-2.0.txt third_party/CeCILL-B.txt third_party/LGPL-2.1.txt; do
+    cmp "$SOURCE/stdlib/include/cppl/math/$name" "$prefix/include/cppl/math/$name" || fail "missing math notice $name"
+done
+[ -f "$prefix/share/cppl/vir/sdk/c/cppl_vir.h" ] || fail "missing VIR C API"
+[ -f "$prefix/share/cppl/vir/schema/module.json" ] || fail "missing VIR module schema"
+
 # Nothing installed names the tree it was built from, so nothing installed can
 # read a file of it: a style, a header, a model, a script. A sanitizer writes
 # the path of every instrumented file into the binary, which stripping keeps,

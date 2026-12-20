@@ -384,6 +384,7 @@ if(CPPL_BUILD_FUZZERS)
     )
 endif()
 
+include(PublicFiles)
 option(CPPL_VIR_ONLY "Build the VIR verifier and rechecker without source adapters or LibClang" OFF)
 if(CPPL_VIR_ONLY)
     if(CPPL_BUILD_FUZZERS OR CPPL_BUILD_COQ_REPLAY)
@@ -408,6 +409,7 @@ if(CPPL_VIR_ONLY)
     endif()
     add_subdirectory(tools/cppl-vir)
     include(GNUInstallDirs)
+    cppl_public_files("${PROJECT_SOURCE_DIR}" "${CMAKE_INSTALL_DOCDIR}" LICENSE.md NOTICE.md)
     install(TARGETS cppl-recheck RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     return()
 endif()
@@ -593,19 +595,45 @@ if(NOT WIN32)
     )
 endif()
 
-install(
-    FILES
-        README.md
-        LICENSE.md
-        docs/INSTALL.md
-    DESTINATION "${CMAKE_INSTALL_DOCDIR}"
+cppl_public_files("${PROJECT_SOURCE_DIR}" "${CMAKE_INSTALL_DOCDIR}" README.md LICENSE.md NOTICE.md)
+cppl_public_files("${PROJECT_SOURCE_DIR}/docs" "${CMAKE_INSTALL_DOCDIR}" INSTALL.md)
+cppl_public_files("${PROJECT_SOURCE_DIR}/cmake" "${CMAKE_INSTALL_DATADIR}/cppl/cmake" CpplVerification.cmake)
+set(math_headers
+    math/LEAN-NOTICES.md
+    math/NOTICE.md
+    math/algebra.hpp
+    math/algebra_order.hpp
+    math/binary.hpp
+    math/bits.hpp
+    math/boolean.hpp
+    math/boolean_2.hpp
+    math/collections.hpp
+    math/conversions.hpp
+    math/finite_sets.hpp
+    math/finite_sets_2.hpp
+    math/indices.hpp
+    math/integers.hpp
+    math/intervals.hpp
+    math/intervals_2.hpp
+    math/maps.hpp
+    math/multisets.hpp
+    math/natural_algebra.hpp
+    math/natural_algebra_order.hpp
+    math/naturals.hpp
+    math/naturals_2.hpp
+    math/order.hpp
+    math/ranks.hpp
+    math/sequences.hpp
+    math/sequences_2.hpp
+    math/third_party/Apache-2.0.txt
+    math/third_party/CeCILL-B.txt
+    math/third_party/LGPL-2.1.txt
+    math/unsigned.hpp
+    math/vectors.hpp
 )
-install(FILES cmake/CpplVerification.cmake DESTINATION "${CMAKE_INSTALL_DATADIR}/cppl/cmake")
-install(FILES stdlib/include/cppl/integer.hpp stdlib/include/cppl/integer_operations.hpp
-              stdlib/include/cppl/wrapping.hpp stdlib/include/cppl/checked.hpp
-              stdlib/include/cppl/saturating.hpp
-        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/cppl")
-install(DIRECTORY stdlib/include/cppl/math DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/cppl")
+cppl_public_files("${PROJECT_SOURCE_DIR}/stdlib/include/cppl" "${CMAKE_INSTALL_INCLUDEDIR}/cppl"
+    integer.hpp integer_operations.hpp wrapping.hpp checked.hpp saturating.hpp
+    ${math_headers})
 
 # -----------------------------------------------------------------------------
 # Packaging
@@ -668,7 +696,7 @@ else()
         CPACK_GENERATOR
         "TGZ"
     )
-    set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ReleaseArchive.cmake")
 endif()
+set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ReleaseArchive.cmake")
 
 include(CPack)
