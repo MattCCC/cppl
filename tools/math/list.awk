@@ -1,21 +1,22 @@
-# List at mathematical integer elements. A term has a length and an
+# List at mathematical integer or natural elements. A term has a length and an
 # index function. Use the latter only below the corresponding length.
 BEGIN { FS="\t" }
 function fail(r){ if (!bad) bad=r;return "" }
 function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
 function typeAt(x,depth,   k){
+    if(natList)return 0
     if(x!~/^v:(0|[1-9][0-9]*)$/)return 0
     k=bound+depth-substr(x,3)
     return k>=1 && k<=bound && role[k]=="T"?k:0
 }
 function useType(k){
-    domain=k;u=universe[k];lo="@[" u "]";hi="@[" u "+1]"
+    domain=k;u=natList?"0":universe[k];lo="@[" u "]";hi=natList?"@[1]":"@[" u "+1]"
 }
-function carrier(){ need("v:" (bound-domain)) }
+function carrier(){ need(natList?"c:Nat":"v:" (bound-domain)) }
 function listtype(){need("a:1");need("c:List" lo);carrier()}
 function reference(kind,x,   k){
     k=bound-substr(x,3)
-    if(x!~/^v:(0|[1-9][0-9]*)$/ || k<2 || k>bound || role[k]!=kind)return fail("variable")
+    if(x!~/^v:(0|[1-9][0-9]*)$/ || k<1 || k>bound || role[k]!=kind)return fail("variable")
     if(kind~/^[esqmrBDL]$/ && resultType[k]!=domain)return fail("variable-type")
     return kind k
 }
@@ -27,6 +28,7 @@ function equalityInstance(){
         if(!lawful || value("B")!=beq)return fail("equality-instance")
     }else{
         need("a:2");need("c:instBEqOfDecidableEq" lo);carrier()
+        if(natList && t[pos]=="c:instDecidableEqNat"){pos++;return}
         if(value("D")!=decision)return fail("equality-instance")
     }
 }
@@ -100,13 +102,27 @@ function filtered(a,p,   ranks,size,point,result){
     result=localValue("@Seq<@Z>",bin(size,"&&","(forall (@N j) { " point " })"))
     return make("size(" result ")","at(" result ", INDEX)")
 }
-function nat(d,    a,b,f,k,n,outer,ty){
+function nat(d,    a,b,f,k,n,outer,ty,start,end,i){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/)return value("n")
     k=t[pos++];f=t[pos++]
+    if(natList && (f~/^c:List\.(head|getLast|headD|getLastD|getD)@/ || f~/^c:GetElem\.getElem@/)){
+        pos-=2
+        return element(d+1,1)
+    }
+    if(k=="a:5" && f=="c:ite@[1]" && t[pos]=="c:Nat" && t[pos+2]=="c:LT.lt@[0]"){
+        pos++;need("a:4");need("c:LT.lt@[0]");need("c:Nat");need("c:instLTNat")
+        start=pos;a=nat(d+1);b=nat(d+1);end=pos
+        need("a:2");need("c:Nat.decLt")
+        for(i=start;i<end;i++)need(t[i])
+        if(bad)return ""
+        n=nat(d+1)
+        return cond(bin(a,"<",b),n,nat(d+1))
+    }
     ty=typeAt(t[pos])
-    if(k=="a:2" && ty && f=="c:List.length@[" universe[ty] "]"){
-        outer=domain;useType(ty)
+    if(k=="a:2" && ((ty && f=="c:List.length@[" universe[ty] "]") ||
+                     (natList && f=="c:List.length@[0]"))){
+        outer=domain;useType(natList?1:ty)
         carrier(); a=seq(d+1)
         useType(outer)
         return len[a]
@@ -179,7 +195,8 @@ function getInstance(){
     listtype()
     if(t[pos++]!~/^l:/)fail("type-or-instance")
     need("c:Nat");need("a:4");need("c:LT.lt@[0]");need("c:Nat");need("c:instLTNat")
-    need("v:0");need("a:2");need("c:List.length" lo);need("v:" (bound+2-domain));need("v:1")
+    need("v:0");need("a:2");need("c:List.length" lo)
+    need(natList?"c:Nat":"v:" (bound+2-domain));need("v:1")
     need("a:1");need("c:List.instGetElemNatLtLength" lo);carrier()
 }
 # Function parameters can only be applied at finitely many input values.
@@ -188,7 +205,20 @@ function getInstance(){
 function applyMap(m,x){
     return cond("contains(" m ", " x ")","at(" m ", " x ")","@Z(0)")
 }
-function element(d,   k,f,a,i,v,outer){
+# Identify the actual list and index, not just their computed length or
+# value. Absolute binder levels stay stable when a premise is introduced.
+# Terms with local binders need a separate scope walk and are not keys.
+function operandKey(start,end,    i,x,key){
+    for(i=start;i<end;i++){
+        x=t[i]
+        if(x~/^[phsjl]:/)return ""
+        if(x~/^v:/)x="level:" (bound-substr(x,3))
+        key=key " " x
+    }
+    return key
+}
+function element(d,lookup,   k,f,a,i,v,outer,start,key,indexKey){
+    if(natList && !lookup)return nat(d+1)
     if(t[pos]~/^v:/)return value("e")
     if(d>22 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
@@ -202,15 +232,16 @@ function element(d,   k,f,a,i,v,outer){
     }
     if(k=="a:8" && f=="c:GetElem.getElem@[" u "%2C%200%2C%20" u "]"){
         getInstance()
-        a=value("s");i=value("n")
-        if(proof[value("P")]!=a " " i)return fail("bound-proof")
-        return "at(" a ", " i ")"
+        start=pos;a=seq(d+1);key=operandKey(start,pos)
+        start=pos;i=nat(d+1);indexKey=operandKey(start,pos)
+        if(!key || !indexKey || proof[value("P")]!=key "|" indexKey)return fail("bound-proof")
+        return get(a,i)
     }
     if(k=="a:3" && (f=="c:List.head" lo || f=="c:List.getLast" lo)){
-        carrier();a=value("s")
-        if(proof[value("P")]!=a)return fail("nonempty-proof")
-        i=f=="c:List.head" lo?"@N(0)":bin("size(" a ")","-","@N(1)")
-        return "at(" a ", " i ")"
+        carrier();start=pos;a=seq(d+1);key=operandKey(start,pos)
+        if(!key || proof[value("P")]!=key)return fail("nonempty-proof")
+        i=f=="c:List.head" lo?"@N(0)":bin(len[a],"-","@N(1)")
+        return get(a,i)
     }
     if((k=="a:4" && f=="c:List.getD" lo) ||
        (k=="a:3" && (f=="c:List.headD" lo || f=="c:List.getLastD" lo))){
@@ -228,6 +259,16 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty){
         return make("size(" v ")","at(" v ", INDEX)")
     }
     k=t[pos++];f=t[pos++]
+    if(natList && k=="a:1" && f=="c:List.range")return make(nat(d+1),"INDEX")
+    if(natList && k=="a:3" && f=="c:List.range'"){
+        a=nat(d+1);l=nat(d+1);b=nat(d+1)
+        return make(l,plus(a,b=="@N(1)"?"INDEX":bin(b,"*","INDEX")))
+    }
+    if(natList && k=="a:4" && f=="c:List.map@[0%2C%200]"){
+        carrier();carrier();need("c:Nat.succ")
+        a=seq(d+1)
+        return make(len[a],plus(body[a],"@N(1)"))
+    }
     if(k=="a:4" && f~/^c:List\.map@/){
         ty=typeAt(t[pos])
         if(!ty || f!="c:List.map@[" universe[ty] "%2C%20" u "]")return fail("map-type")
@@ -247,7 +288,7 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty){
     }
     carrier()
     if(bad)return ""
-    if(k=="a:1" && f=="c:List.nil" lo)return make("@N(0)","@Z(0)")
+    if(k=="a:1" && f=="c:List.nil" lo)return make("@N(0)",natList?"@N(0)":"@Z(0)")
     if(k=="a:3" && f=="c:List.cons" lo){
         v=element(d+1);b=seq(d+1)
         return append(make("@N(1)",v),b)
@@ -379,7 +420,7 @@ function pairs(a,top,r,adjacent,   i,j,x,y){
     if(adjacent)j=plus(i,"@N(1)")
     x=bin(j,"<",len[a])
     if(!adjacent)x=bin(bin(i,"<",j),"&&",x)
-    y=r?related(r,get(a,i),get(a,j)):bin(get(a,i),"!=",get(a,j))
+    y=r~/^r/?related(r,get(a,i),get(a,j)):bin(get(a,i),r?r:"!=",get(a,j))
     y=bin(x,"->",y)
     if(!top)return "(forall (@N i" (adjacent?"":", @N j") ") { " y " })"
     args=args ", @N first" (adjacent?"":", @N second")
@@ -474,8 +515,8 @@ function quantified(d,exists,   begin,end,k,sort,ty,i,bodyProp,premise){
     }else{
         if((ty=typeAt(t[pos]))){
             k="e";sort="@Z";pos++
-        }else if(t[pos]=="a:1" && t[pos+1]~/^c:List@/ && (ty=typeAt(t[pos+2]))){
-            useType(ty);listtype();k="s";sort="@Seq<@Z>"
+        }else if(t[pos]=="a:1" && t[pos+1]~/^c:List@/ && (ty=(natList?1:typeAt(t[pos+2])))){
+            useType(ty);listtype();k="s";sort=sequenceSort
         }else{
             if(exists)return fail("quantifier-type")
             premise=prop(d+1,0)
@@ -485,7 +526,7 @@ function quantified(d,exists,   begin,end,k,sort,ty,i,bodyProp,premise){
             bound--
             return bin(premise,"->",bodyProp)
         }
-        if(exists && exists!="c:Exists@[" universe[ty] "+1]")return fail("quantifier-type")
+        if(exists && exists!="c:Exists" (natList?"@[1]":"@[" universe[ty] "+1]"))return fail("quantifier-type")
         # A quantified element or list could observe an unbounded part
         # of a function. Do not silently restrict that function to a map.
         for(i=1;i<=bound;i++)if(role[i]~/^[qmr]$/)return fail("quantifier-function")
@@ -502,7 +543,7 @@ function quantified(d,exists,   begin,end,k,sort,ty,i,bodyProp,premise){
     bound--
     return "(" (exists?"exists":"forall") " (" sort " " k ") { " bodyProp " })"
 }
-function readProp(d,top,  k,f,a,b,x,y,sign){
+function readProp(d,top,  k,f,a,b,x,y,sign,start,key,indexKey){
     if(d>20 || bad)return fail("depth")
     if(t[pos]~/^[phs]:/){pos++;return quantified(d)}
     k=t[pos++];f=t[pos++]
@@ -522,13 +563,14 @@ function readProp(d,top,  k,f,a,b,x,y,sign){
     }
     if(k=="a:4" && (f=="c:LT.lt@[0]" || f=="c:LE.le@[0]")){
         need("c:Nat");need(f=="c:LT.lt@[0]"?"c:instLTNat":"c:instLENat")
-        # Capture only a direct premise i < xs.length with two variables.
-        x=t[pos]~/^v:/
-        a=nat(d+1)
-        if(!d && !top && x && f=="c:LT.lt@[0]" && t[pos]=="a:2" &&
-           t[pos+1]=="c:List.length" lo && t[pos+3]~/^v:/)
-            proof["P" (bound+1)]=reference("s",t[pos+3]) " " a
-        b=nat(d+1)
+        start=pos;a=nat(d+1);indexKey=operandKey(start,pos)
+        x=t[pos]=="a:2" && t[pos+1]=="c:List.length" lo
+        start=pos+3;b=nat(d+1)
+        # A local search witness cannot be reused in another proposition.
+        if(!d && !top && x && !locals && f=="c:LT.lt@[0]" && indexKey){
+            key=operandKey(start,pos)
+            if(key)proof["P" (bound+1)]=key "|" indexKey
+        }
         return bin(a,(f=="c:LT.lt@[0]"?"<":"<="),b)
     }
     if(k=="a:2" && f=="c:List.Nodup" lo){
@@ -536,7 +578,16 @@ function readProp(d,top,  k,f,a,b,x,y,sign){
         return pairs(seq(d+1),top)
     }
     if(k=="a:3" && (f=="c:List.IsChain" lo || f=="c:List.Pairwise" lo || f=="c:List.Sorted" lo)){
-        carrier();x=value("r");a=seq(d+1)
+        carrier()
+        if(natList && t[pos]~/^l:/){
+            pos++;carrier()
+            if(t[pos++]!~/^l:/)return fail("relation")
+            carrier();need("a:4")
+            x=t[pos]=="c:LT.lt@[0]"?"<":"<="
+            need(x=="<"?"c:LT.lt@[0]":"c:LE.le@[0]");carrier()
+            need(x=="<"?"c:instLTNat":"c:instLENat");need("v:1");need("v:0")
+        }else x=value("r")
+        a=seq(d+1)
         return pairs(a,top,x,f=="c:List.IsChain" lo)
     }
     if(k=="a:5" && f=="c:Membership.mem@[" u "%2C%20" u "]"){
@@ -550,8 +601,8 @@ function readProp(d,top,  k,f,a,b,x,y,sign){
         a=seq(d+1);b=seq(d+1)
         y=member(b,"z")
         x=bin(member(a,"z"),"->",k=="a:4"?y:"(!" y ")")
-        if(!top)return "(forall (@Z z) { " x " })"
-        args=args ", @Z z"
+        if(!top)return "(forall (" elementSort " z) { " x " })"
+        args=args ", " elementSort " z"
         return x
     }
     if(k!="a:3")return fail("proposition")
@@ -582,10 +633,10 @@ function readProp(d,top,  k,f,a,b,x,y,sign){
     }
     if(f!="c:Eq" hi && f!="c:Ne" hi)return fail("equality")
     sign=f=="c:Eq" hi?"==":"!="
-    if(t[pos]~/^v:/){carrier();a=element(d+1);b=element(d+1);return bin(a,sign,b)}
-    listtype();x=t[pos];a=seq(d+1)
-    if(!d && !top && x~/^v:/ && sign=="!=" && t[pos]=="a:1" && t[pos+1]=="c:List.nil" lo)
-        proof["P" (bound+1)]=reference("s",x)
+    if(!natList && t[pos]~/^v:/){carrier();a=element(d+1);b=element(d+1);return bin(a,sign,b)}
+    listtype();start=pos;a=seq(d+1)
+    if(!d && !top && !locals && sign=="!=" && t[pos]=="a:1" && t[pos+1]=="c:List.nil" lo)
+        proof["P" (bound+1)]=operandKey(start,pos)
     b=seq(d+1)
     return compareLists(a,b,sign,top)
 }
@@ -625,9 +676,18 @@ function decode(  hyp,k,a,goal,ty,target){
     if(length($5)>16384)return fail("size")
     total=split($5,t," ")
     if(incomplete())return fail("truncated")
-    if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
-    role[1]="T";universe[1]=substr(t[2],3,length(t[2])-4);useType(1)
-    pos=3;bound=1;num=0;args="";locals=0;beq=lawful=decision=""
+    if(t[1]!~/^[phs]:/)return fail("domain")
+    # Concrete Nat has no implicit type parameter. Its first value is
+    # de Bruijn level one, and can denote both an index and an element.
+    natList=t[2]=="c:Nat" || (t[2]=="a:1" && t[3]=="c:List@[0]" && t[4]=="c:Nat")
+    elementSort=natList?"@N":"@Z";sequenceSort="@Seq<" elementSort ">"
+    if(natList){pos=1;bound=0}
+    else{
+        if(t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
+        role[1]="T";universe[1]=substr(t[2],3,length(t[2])-4)
+        pos=3;bound=1
+    }
+    useType(1);num=0;args="";locals=0;beq=lawful=decision=""
     while(!bad && t[pos]~/^[phsj]:/){
         useType(1)
         if(t[pos]~/^j:/){
@@ -637,7 +697,7 @@ function decode(  hyp,k,a,goal,ty,target){
             pos++;instanceBinder();continue
         }
         pos++
-        if(!hyp && t[pos]~/^u:[a-zA-Z0-9_]+\+1$/){
+        if(!natList && !hyp && t[pos]~/^u:[a-zA-Z0-9_]+\+1$/){
             role[++bound]="T";universe[bound]=substr(t[pos],3,length(t[pos])-4)
             pos++;continue
         }
@@ -668,7 +728,7 @@ function decode(  hyp,k,a,goal,ty,target){
         # Later universal data arguments remain parameters. Earlier
         # premises cannot refer to them and retain their original scope.
         if(t[pos]=="c:Nat"){pos++;k="n"}
-        else if(t[pos]=="v:" (bound-domain)){carrier();k="e"}
+        else if(!natList && t[pos]=="v:" (bound-domain)){carrier();k="e"}
         else if(t[pos]=="a:1" && t[pos+1]=="c:List" lo){listtype();k="s"}
         else{
             proof["P" (bound+1)]=""
@@ -678,7 +738,7 @@ function decode(  hyp,k,a,goal,ty,target){
         }
         role[++bound]=k
         resultType[bound]=domain
-        args=args (args?", ":"") (k=="e"?"@Z ":(k=="n"?"@N ":"@Seq<@Z> ")) k bound
+        args=args (args?", ":"") (k=="e"?"@Z ":(k=="n"?"@N ":sequenceSort " ")) k bound
     }
     if(!args)return fail("binder")
     if(beq && !lawful)return fail("equality-instance")
