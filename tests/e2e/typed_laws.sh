@@ -86,6 +86,16 @@ bad_interface 's/(rigid%201)/(rigid%200)/' 'typed Law interface does not match l
 bad_interface 's/(forall_elim%200/(forall_elim%201/' 'typed Law interface does not match local declaration'
 bad_interface 's/(hyp%200)/(hyp%201)/' 'kernel-rejection'
 
+# A differential mismatch (70), signal or tool error cannot count as a refusal.
+reject_artifact() {
+    local status=0
+    "$recheck" "$2" > "$3" 2>&1 || status=$?
+    if cmp -s "$1" "$2" || test "$status" != 1 || grep -q '^PROVEN ' "$3"; then
+        cat "$3" >&2
+        exit 1
+    fi
+}
+
 mutate() {
     local status=0
     sed "$1" one.ev > bad.ev
@@ -501,7 +511,7 @@ test "$(grep -c '(forall_elim ' definitions.ev)" = 1
 test "$(grep -c '(definitions 0' definitions.ev)" = 5
 grep -Fq '(definition 0 (name_doubleOp 0)' definitions.ev
 sed 's/(use 0 /(use 9 /' definitions.ev > missing-def.ev
-if cmp -s definitions.ev missing-def.ev || "$recheck" missing-def.ev > missing-def.log 2>&1; then exit 1; fi
+reject_artifact definitions.ev missing-def.ev missing-def.log
 grep -Fq 'missing or recursive definition' missing-def.log
 refuse 'different choice arm types' <<'CPP'
 @def wrong(@Type T,T x) : T = true ? x : @N(0);
@@ -552,7 +562,7 @@ grep -Fq '12 proven assumption-free, 0 proven relative to trusted premises, 0 tr
 test "$(grep -c '(forall_elim ' inductives.ev)" = 3
 grep -Fq '(step 1 (name_Succ 0)' inductives.ev
 sed 's/(arm 1 (name_Blue 0)/(arm 0 (name_Blue 0)/' inductives.ev > wrong-arm.ev
-if cmp -s inductives.ev wrong-arm.ev || "$recheck" wrong-arm.ev > wrong-arm.log 2>&1; then exit 1; fi
+reject_artifact inductives.ev wrong-arm.ev wrong-arm.log
 grep -Fq 'constructor does not belong to scrutinee' wrong-arm.log
 refuse 'equality operands have different types' <<'CPP'
 @inductive A { Red; Blue; }
@@ -708,7 +718,7 @@ test "$(grep -c '^PROVEN obligation typed:scalar:' models.log)" = 14
 test "$(grep -c '(specialize ' models.ev)" = 1
 grep -Fq '(euclidMod 0' models.ev
 sed 's/(euclidDiv 0/(euclidMod 0/' models.ev > wrong-model.ev
-if cmp -s models.ev wrong-model.ev || "$recheck" wrong-model.ev > wrong-model.log 2>&1; then exit 1; fi
+reject_artifact models.ev wrong-model.ev wrong-model.log
 grep -Fq 'scalar Law goal, proof or identity mismatch' wrong-model.log
 refuse 'wrong model operand type' <<'CPP'
 law bad(@N n) proves(truncDiv(n,n)==n);
@@ -746,7 +756,7 @@ grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 tru
 test "$(grep -c '(forall_elim ' branches.ev)" = 1
 grep -Fq '(case_witness 1)' branches.ev
 sed 's/(case_witness 1)/(case_witness 0)/' branches.ev > mixed-branches.ev
-if cmp -s branches.ev mixed-branches.ev || "$recheck" mixed-branches.ev > mixed-branches.log 2>&1; then exit 1; fi
+reject_artifact branches.ev mixed-branches.ev mixed-branches.log
 grep -Fq 'mismatched index proof' mixed-branches.log
 refuse 'mismatched index proof' <<'CPP'
 law bad(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,@Z(0),at(s,i,h))==@Z(0));
@@ -802,8 +812,7 @@ grep -Fq '12 proven assumption-free' caller.log
 test "$(grep -c 'typed Law imported from' caller.ev)" = 12
 for edit in '6s/(add 0/(sub 0/' '11s/(call 1/(call 0/' '15s/(forall_elim 8/(forall_elim 1/' '6d'; do
     sed "$edit" observations.ev > changed.ev
-    if cmp -s observations.ev changed.ev || "$recheck" changed.ev > changed.log 2>&1 ||
-        grep -q '^PROVEN ' changed.log; then exit 1; fi
+    reject_artifact observations.ev changed.ev changed.log
     grep -Eq 'identity mismatch|missing or cyclic typed Law dependency' changed.log
 done
 refuse 'kernel-rejection' <<'CPP'
@@ -854,7 +863,7 @@ grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 tru
 test "$(grep -c '(typed_law ' relations.ev)" = 9
 grep -Fq '(forall_elim 0 (d' relations.ev
 sed '9s/(ref 4)/(ref 3)/' relations.ev > altered.ev
-if cmp -s altered.ev relations.ev || "$recheck" altered.ev > altered.log 2>&1; then exit 1; fi
+reject_artifact relations.ev altered.ev altered.log
 grep -Fq 'identity mismatch' altered.log
 refuse kernel-rejection <<'CPP'
 law bad(@Seq<@Z> a,@Seq<@Z> b) expects(size(a)==size(b)) proves(a==b);
@@ -911,7 +920,7 @@ CPP
 grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' predicates.log
 test "$(grep -c '(forall_elim ' predicates.ev)" = 2
 sed '8s/(field_at 0)/(field_at 1)/' predicates.ev > changed.ev
-if cmp -s predicates.ev changed.ev || "$recheck" changed.ev > changed.log 2>&1; then exit 1; fi
+reject_artifact predicates.ev changed.ev changed.log
 grep -Fq 'identity mismatch' changed.log
 refuse kernel-rejection <<'CPP'
 law bad(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q,A x) expects(p(x)) proves(q(x));
@@ -933,4 +942,38 @@ CPP
 refuse kernel-rejection <<'CPP'
 law bad(@Type T,@Fn<T,T> f,@Fn<T,@Prop> p,T x)
     expects(p(f(x))) proves(forall (T y){p(y)});
+CPP
+
+# Rules 6 and 13. Neither branch may supply evidence to its sibling.
+cat > cases.cpp <<'CPP'
+law flip(@Prop P,@Prop Q) expects(P || Q) proves(Q || P);
+law forwarded(@Prop A,@Prop B) expects(B || A) proves(A || B) { exact flip(B,A); }
+law common(@Prop P,@Prop Q,@Prop R) expects(P || Q,P ==> R,Q ==> R) proves(R);
+law nestedCases(@Prop P,@Prop Q,@Prop R) expects(P || (Q || R)) proves((R || Q) || P);
+law applyTwice(@Prop P,@Prop Q,@Prop R) expects(P ==> Q ==> R,P,Q) proves(R);
+law projectAfter(@Prop P,@Prop Q,@Prop R) expects(P ==> (Q && R),P) proves(R);
+law derivedSplit(@Prop P,@Prop Q,@Prop R) expects(P ==> (Q || R),P) proves(R || Q);
+law contradiction(@Prop P,@Prop Q) expects(P,!P) proves(Q);
+CPP
+"$cppl" -std=c++20 -fsyntax-only cases.cpp --cppl-emit-evidence=cases.ev
+"$recheck" cases.ev > cases.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' cases.log
+grep -Fq '(forall_elim 0 (d' cases.ev
+test "$(grep -c '(or_elim ' cases.ev)" -ge 4
+grep -Fq '(implies_elim ' cases.ev
+for edit in '6s/(hyp 0) right/(hyp 0) left/' '6s/(hyp 0) left/(hyp 0) right/' '6s/(hyp 0)/(hyp 1)/'; do
+    sed "$edit" cases.ev > damaged-case.ev
+    reject_artifact cases.ev damaged-case.ev reject.log
+done
+refuse kernel-rejection <<'CPP'
+law bad(@Prop P,@Prop Q,@Prop R) expects(P || Q,P ==> R) proves(R);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Prop P,@Prop Q,@Prop R) expects(P ==> Q ==> R,P) proves(R);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Prop P,@Prop Q) expects(P || Q) proves(P);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Prop P,@Prop Q) expects(P ==> Q,Q ==> P) proves(P);
 CPP

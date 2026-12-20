@@ -10,6 +10,7 @@ Fixpoint structural (e : evid certificate) : bool :=
   | @EHyp _ _ => true
   | @EImpI _ _ a | @EAndE _ _ a _ | @EOrI _ a _ | @EFalseE _ a => structural a
   | @EImpE _ _ a b | @EAndI _ a b => structural a && structural b
+  | @EOrE _ _ d l r => structural d && structural l && structural r
   | _ => false
   end.
 
@@ -47,7 +48,7 @@ Theorem structural_substitution : forall e G H p,
 Proof.
   fix IH 1.
   intros e G H p S E D.
-  destruct e as [| | |k|a u|r u v| | | |u v|r u side|u side| |u| | | | |];
+  destruct e as [| | |k|a u|r u v| | | |u v|r u side|u side|r d u v|u| | | | |];
     cbn [structural] in S; try discriminate; cbn [chk] in E.
   - destruct (nth_error H k) as [[q n]|] eqn:N; try discriminate.
     destruct (D k q n N) as [-> HQ].
@@ -74,6 +75,13 @@ Proof.
     cbn [interpret]. destruct side.
     + right. exact (IH u G H _ S E D).
     + left. exact (IH u G H _ S E D).
+  - apply andb_true_iff in E as [_ E].
+    destruct r as [| | | | |a b|]; try discriminate.
+    repeat rewrite andb_true_iff in S, E.
+    destruct S as [[SD SU] SV]. destruct E as [[ED EU] EV].
+    destruct (IH d G H _ SD ED D) as [A | B].
+    + exact ((IH u G H _ SU EU D) A).
+    + exact ((IH v G H _ SV EV D) B).
   - exact (False_rect _ (IH u G H PFalse S E D)).
 Qed.
 
@@ -127,6 +135,11 @@ Proof. intros G D H P s proof d h. exact (proof (s d) h). Qed.
 
 Example refused_refl : structural (@ERefl certificate) = false.
 Proof. reflexivity. Qed.
+
+Theorem structural_cases : forall q d l r,
+    structural (@EOrE certificate q d l r) = true <->
+    structural d = true /\ structural l = true /\ structural r = true.
+Proof. intros. simpl. rewrite !andb_true_iff. tauto. Qed.
 
 (* SCHEMA-068. Take an arbitrary source valuation. Each entry is the
    denotation of a checked scalar occurrence, including the complete

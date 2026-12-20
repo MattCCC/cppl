@@ -39,6 +39,16 @@ using detail::reject;
 struct Search {
     std::size_t fuel{4096};
     std::deque<P> hypotheses;
+    std::vector<const P*> active;
+
+    std::optional<E> introduce(const P& premise, const P& goal, std::size_t depth) {
+        hypotheses.push_back(premise);
+        auto proof = prove(goal, depth + 1);
+        hypotheses.pop_back();
+        if (proof)
+            return E::implication_introduction(premise, std::move(*proof));
+        return {};
+    }
 
     // Project from a conjunction, or use an implication only after
     // constructing evidence of its premise in this invocation's context.
@@ -57,10 +67,33 @@ struct Search {
             return use(*both->right, E::conjunction_elimination(fact, std::move(proof), true), goal, depth + 1,
                        eliminate);
         }
-        if (const auto* arrow = std::get_if<kernel::Implies>(&fact.node);
-            eliminate && arrow && *arrow->conclusion == goal) {
-            if (auto premise = prove(*arrow->premise, depth + 1))
-                return E::implication_elimination(fact, std::move(proof), std::move(*premise));
+        if (!eliminate || std::ranges::find(active, &fact) != active.end())
+            return {};
+        if (const auto* arrow = std::get_if<kernel::Implies>(&fact.node)) {
+            const auto& result = *arrow->conclusion;
+            if (result != goal && !std::holds_alternative<kernel::Implies>(result.node) &&
+                !std::holds_alternative<kernel::And>(result.node) && !std::holds_alternative<kernel::Or>(result.node) &&
+                !std::holds_alternative<kernel::Falsity>(result.node))
+                return {};
+            active.push_back(&fact);
+            auto premise = prove(*arrow->premise, depth + 1);
+            std::optional<E> conclusion;
+            if (premise) {
+                auto applied = E::implication_elimination(fact, std::move(proof), std::move(*premise));
+                conclusion = use(result, std::move(applied), goal, depth + 1, true);
+            }
+            active.pop_back();
+            return conclusion;
+        }
+        if (const auto* disjunction = std::get_if<kernel::Or>(&fact.node)) {
+            // Both implications start in the original environment. The
+            // split itself remains in scope but cannot trigger a cycle.
+            active.push_back(&fact);
+            auto left = introduce(*disjunction->left, goal, depth + 1);
+            auto right = left ? introduce(*disjunction->right, goal, depth + 1) : std::nullopt;
+            active.pop_back();
+            if (left && right)
+                return E::disjunction_elimination(fact, std::move(proof), std::move(*left), std::move(*right));
         }
         return {};
     }
@@ -81,13 +114,8 @@ struct Search {
                     return found;
             }
         }
-        if (const auto* arrow = std::get_if<kernel::Implies>(&goal.node)) {
-            hypotheses.push_back(*arrow->premise);
-            auto proof = prove(*arrow->conclusion, depth + 1);
-            hypotheses.pop_back();
-            if (proof)
-                return E::implication_introduction(*arrow->premise, std::move(*proof));
-        }
+        if (const auto* arrow = std::get_if<kernel::Implies>(&goal.node))
+            return introduce(*arrow->premise, *arrow->conclusion, depth);
         if (const auto* both = std::get_if<kernel::And>(&goal.node)) {
             if (auto left = prove(*both->left, depth + 1))
                 if (auto right = prove(*both->right, depth + 1))

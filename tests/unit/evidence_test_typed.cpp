@@ -1,6 +1,10 @@
 // SPEC: SCHEMA-007, SCHEMA-031, SCHEMA-032, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/kernel/version.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
@@ -320,4 +324,41 @@ CPPL_TEST(typed_quantified_candidates_use_only_closed_applications_of_the_exact_
     CPPL_CHECK(!observe(N{"call", 2, {N{"ref", 6}}}, gx, gx));
     CPPL_CHECK(!observe(gx, fx, fx));
     CPPL_CHECK(!observe(fx, gx, fx));
+}
+
+CPPL_TEST(typed_disjunction_elimination_checks_the_fact_and_each_implication) {
+    using E = cppl::kernel::ProofTerm;
+    using P = cppl::kernel::Proposition;
+    using T = cppl::kernel::Term;
+    const auto token = cppl::kernel::Type::value("cppl:typed-law-atom");
+    const auto atom = P::equality(token, T::variable({1}), T::variable({0}));
+    const auto both = P::disjunction(atom, atom);
+    const auto ref = E::hypothesis({0});
+    const auto identity = E::implication_introduction(atom, ref);
+    const std::string source =
+        "schema1 (law 0 (context 0 (prop 0)) (given 0 (or 0 (ref 0) (ref 0))) (ref 0) (direct 0))";
+    const auto claim = cppl::artifact::reduce_schema(source, {});
+    CPPL_CHECK(claim);
+    const auto check = [&](const E& fact, const E& left, const E& right) {
+        const auto cases = E::disjunction_elimination(both, fact, left, right);
+        const auto proof =
+            E::forall_introduction(token, E::forall_introduction(token, E::implication_introduction(both, cases)));
+        cppl::artifact::EvidenceDocument document;
+        document.kernel = cppl::kernel::kKernelVersion;
+        document.core = cppl::kernel::kFormalCoreVersion;
+        document.obligations.push_back(
+            {"typed:" + claim->identity, "law proposition", "cases", {}, {}, claim->goal, {}, proof, source});
+        return cppl::artifact::recheck(document).passed();
+    };
+    CPPL_CHECK(check(ref, identity, identity));
+    CPPL_CHECK(!check(E::hypothesis({1}), identity, identity));
+    CPPL_CHECK(!check(ref, ref, identity));
+    CPPL_CHECK(!check(ref, identity, ref));
+    const auto uniform = [&](const E& fact, const E& left, const E& right) {
+        return cppl::artifact::uniform_schema_proof(atom, E::disjunction_elimination(both, fact, left, right));
+    };
+    CPPL_CHECK(uniform(ref, identity, identity));
+    CPPL_CHECK(!uniform(E::reflexivity(), identity, identity));
+    CPPL_CHECK(!uniform(ref, E::reflexivity(), identity));
+    CPPL_CHECK(!uniform(ref, identity, E::reflexivity()));
 }

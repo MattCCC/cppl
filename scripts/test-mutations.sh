@@ -1256,6 +1256,11 @@ typed-law-predicate-bind	compiler/artifact/src/evidence_quantifiers.cpp	return n
 typed-law-predicate-type	compiler/artifact/src/evidence_quantifiers.cpp	if (type == n.parts[0])	if (type.tag == n.parts[0].tag)	^unit_evidence_test$
 typed-law-predicate-nested	compiler/artifact/src/evidence_quantifiers.cpp	closed = false;	closed = true;	^unit_evidence_test$
 typed-law-predicate-actual	compiler/artifact/src/evidence_quantifiers.cpp	add(term);	add(N{term.tag,term.slot});	^unit_evidence_test$
+typed-law-cases-evidence	compiler/artifact/src/evidence_schema.cpp	structural(*cases->evidence, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-left-case	compiler/artifact/src/evidence_schema.cpp	structural(*cases->left_case, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-right-case	compiler/artifact/src/evidence_schema.cpp	structural(*cases->right_case, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-split	compiler/driver/src/math_typed.cpp	introduce(*disjunction->right, goal, depth + 1)	introduce(*disjunction->left, goal, depth + 1)	^e2e_typed_laws$
+typed-law-cases-premise	compiler/driver/src/math_typed.cpp	std::move(*premise)	E::hypothesis({0})	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
