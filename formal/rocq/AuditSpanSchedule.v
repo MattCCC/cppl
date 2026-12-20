@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSpanSchedule.
+Print Assumptions NativeKernelSpanSchedule.leading_position.
+Print Assumptions NativeKernelSpanSchedule.try_span_exact.
+Print Assumptions NativeKernelSpanSchedule.span_or_move_exact.
