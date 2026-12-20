@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBatchBoundary.
+Print Assumptions NativeKernelBatchBoundary.records_join.
+Print Assumptions NativeKernelBatchBoundary.records_cut.
+Print Assumptions NativeKernelBatchBoundary.records_length.
+Print Assumptions NativeKernelBatchBoundary.records_boundary.
+Print Assumptions NativeKernelBatchBoundary.records_boundary_storage.
