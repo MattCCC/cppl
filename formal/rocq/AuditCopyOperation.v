@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCopyOperation.
+Print Assumptions NativeKernelCopyOperation.borrow_read_value.
+Print Assumptions NativeKernelCopyOperation.obtain_empty_map.
+Print Assumptions NativeKernelCopyOperation.obtain_rows.
+Print Assumptions NativeKernelCopyOperation.obtain_copy_success.
+Print Assumptions NativeKernelCopyOperation.obtain_copy_refusal.
+Print Assumptions NativeKernelCopyOperation.obtain_copy_defined.
