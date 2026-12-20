@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFloatSchedule.
+Print Assumptions NativeKernelFloatSchedule.normalize_source.
+Print Assumptions NativeKernelFloatSchedule.negate_with_orders.
