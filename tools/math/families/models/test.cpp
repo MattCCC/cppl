@@ -34,6 +34,8 @@ struct Example {
                               .domain(b, [&](size_t i) { return math::bare(law.raw(i)).substr(2); }, guards, model);
             if (model == "comm-monoid")
                 check(domain.starts_with("@Instance<CommMonoid<"), "missing dictionary");
+            if (model == "add-comm-monoid")
+                check(domain.starts_with("@Instance<AddCommMonoid<"), "missing additive dictionary");
             if (model == "multiplicities")
                 check(domain.starts_with("@Map<"), "missing count map");
             slots.push_back({"x" + std::to_string(slots.size()), b.role, model, b.domain});
@@ -119,6 +121,33 @@ void test(std::map<string, Example>& examples) {
     check(power.render(power.find("c:HPow.hPow")).empty(), "unrelated dictionary");
     auto& unit = examples.at("Multiset.prod_zero");
     check(unit.render(unit.law[unit.law.result][3]) == "x1.one", "unit projection");
+    auto& sum = examples.at("Multiset.sum_cons");
+    check(sum.guards.size() == 6 && sum.guards.at(3).find("x1.nsmul(@N(0), cmA) == x1.zero") != string::npos &&
+              sum.guards.at(4).find("x1.add(x1.nsmul(cmN, cmA), cmA)") != string::npos,
+          "additive equations");
+    const auto add = sum.find("c:HAdd.hAdd");
+    check(sum.render(add).starts_with("x1.add(v:1,"), "addition projection");
+    sum.reject("c:HAdd.hAdd", "c:AddCommMonoid.toAddMonoid", "c:CommMonoid.toMonoid@[u_3]");
+    sum.reject("c:HAdd.hAdd", "c:AddZero.toAdd", "c:AddZero.toZero@[u_3]");
+    sum.reject("c:HAdd.hAdd", "c:instHAdd", "c:instHAdd@[0]");
+    sum.slots.at(1).model = "comm-monoid";
+    check(sum.render(add).empty(), "multiplicative dictionary for addition");
+    auto& scale = examples.at("Multiset.sum_replicate");
+    const auto smul = scale.find("c:HSMul.hSMul");
+    check(scale.render(smul) == "x1.nsmul(v:1, v:0)", "natural scalar argument order");
+    scale.reject("c:HSMul.hSMul", "c:AddMonoid.toNatSMul", "c:Monoid.toNatPow@[u_3]");
+    scale.reject("c:HSMul.hSMul", "c:instHSMul", "c:instHSMul@[u_3%2C%200]");
+    auto& scalarArgs = scale.law.nodes.at(smul).args;
+    std::swap(scalarArgs.at(5), scalarArgs.at(6));
+    check(scale.render(smul).empty(), "reversed natural scalar and carrier arguments");
+    std::swap(scalarArgs.at(5), scalarArgs.at(6));
+    scale.slots.at(1).role = "parameter";
+    check(scale.render(smul).empty(), "ordinary parameter as additive dictionary");
+    auto& zero = examples.at("Multiset.sum_zero");
+    const auto neutral = zero.law[zero.law.result][3];
+    check(zero.render(neutral) == "x1.zero", "zero projection");
+    zero.law.nodes.at(zero.law[neutral][2]).token = "n:1";
+    check(zero.render(neutral).empty(), "nonzero additive identity");
     auto& len = examples.at("Vector.length_toList");
     check(len.render(len.find("c:List.length")) == "size(x2)", "size");
     len.reject("c:List.length", "c:Vector.toList", "c:Vector.toList@[0]");
