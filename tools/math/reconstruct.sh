@@ -30,11 +30,25 @@ replay_batch() {
     (
         cd "$batch.work"
         cp "../$batch" pending
+        attempt=0
+        if [[ ${CPPL_MATH_TRACE:-0} == 1 ]]; then
+            "$cppl" --cppl-version > version
+            sha256sum "$cppl" "$recheck" > binaries.sha256
+            printf '%q ' "${limit[@]}" "$cppl" -std=c++20 -ferror-limit=0 -fsyntax-only batch.cpp \
+                --cppl-emit-evidence=batch.ev --cppl-trust-report > command
+            printf '\n' >> command
+        fi
         while [[ -s pending ]]; do
             cut -f3 pending > batch.cpp
             code=0
             "${limit[@]}" "$cppl" -std=c++20 -ferror-limit=0 -fsyntax-only batch.cpp \
                 --cppl-emit-evidence=batch.ev --cppl-trust-report > report 2> diagnostics || code=$?
+            if [[ ${CPPL_MATH_TRACE:-0} == 1 ]]; then
+                attempt=$((attempt+1))
+                mkdir "attempt-$attempt"
+                cp pending batch.cpp diagnostics report command version binaries.sha256 "attempt-$attempt/"
+                printf '%d\n' "$code" > "attempt-$attempt/status"
+            fi
             if [[ $code == 124 && ${#limit[@]} != 0 ]]; then
                 count=$(wc -l < pending)
                 if ((count == 1)); then
@@ -51,7 +65,17 @@ replay_batch() {
                 count=$(wc -l < pending | tr -d ' ')
                 grep -Eq "^Laws proven: +$count$" report
                 grep -Eq '^Laws trusted: +0$' report
-                "$recheck" batch.ev > replay
+                if [[ ${CPPL_MATH_TRACE:-0} == 1 ]]; then
+                    cp batch.ev "attempt-$attempt/"
+                    printf '%q ' "$recheck" batch.ev > "attempt-$attempt/recheck-command"
+                    "$recheck" batch.ev > replay 2>recheck.log || {
+                        cp replay recheck.log "attempt-$attempt/"
+                        exit 1
+                    }
+                    cp replay recheck.log "attempt-$attempt/"
+                else
+                    "$recheck" batch.ev > replay
+                fi
                 grep -Fq "cppl-recheck: $count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," replay
                 awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' replay | sort > proven
                 awk -F'[ (]' '{print $2}' batch.cpp | sort | cmp - proven
