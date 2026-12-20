@@ -20,10 +20,12 @@ echo "Evidence directory $run"
 fail() { echo "$*" >&2; exit 1; }
 
 bash "$here/render.sh" "$here/library.ir" "$run"
-sort -cu "$here/proof-forms.txt"
 cut -f1 translated | sort > selected.ids
-comm -23 "$here/proof-forms.txt" selected.ids > unused.forms
-[[ ! -s unused.forms ]] || fail "stale proof presentation"
+for forms in proof-forms guard-forms; do
+    sort -cu "$here/$forms.txt"
+    comm -23 "$here/$forms.txt" selected.ids > unused.forms
+    [[ ! -s unused.forms ]] || fail "stale proof presentation"
+done
 awk -F '\t' '
     NR==FNR {live[$1]=1;next}
     NF!=2 || retired[$1]++ || ($1 in live) || ($2!="-" && !($2 in live)) {exit 2}
@@ -89,6 +91,14 @@ done
 echo "Replayed $count assumption-free laws twice across ${#headers[@]} headers"
 
 # Mutation controls. A missing executable or unrelated diagnostic must fail.
+printf 'List.test\n' > guard.ids
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) -> ((at(s, i) == 1) && (i == 0))));\n' > guard.tsv
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((!(i < size(s))) || ((at(s, i) == 1) ? (i == 0) : false)));\n' > expected.tsv
+awk -v manifest=guard.ids -f "$here/guard-form.awk" guard.tsv | cmp - expected.tsv
+printf 'List.test\tlaw math_List_test(@N i) proves ((i == 0));\n' > no-guard.tsv
+if awk -v manifest=guard.ids -f "$here/guard-form.awk" no-guard.tsv > changed.tsv; then
+    fail "guarded form without a connective"
+fi
 printf 'Finset.test\tlaw math_Finset_test(@Set<@Z> s1, @Z item) proves ((contains(s1, item) && false));\n' > form.tsv
 printf 'Finset.test\n' > form.ids
 awk -v manifest=form.ids -f "$here/proof-form.awk" form.tsv | grep -Fq '? false : false'

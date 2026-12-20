@@ -3,6 +3,30 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.List.BasicAux
+
+> Copyright (c) 2019 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Author: Leonardo de Moura
+
+### Init.Data.List.Nat.Basic
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Mathlib.Data.Finset.SymmDiff
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Minchao Wu, Mario Carneiro
+
+### Mathlib.Data.Set.Subsingleton
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
 ### Init.Data.Nat.Mod
 
 > Copyright (c) 2024 Lean FRO, LLC. All rights reserved.

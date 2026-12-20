@@ -1,3 +1,5 @@
+BitVec.and_eq_allOnes_iff
+BitVec.or_eq_zero_iff
 Finset.erase_eq_of_notMem
 Finset.erase_insert
 Finset.erase_sdiff_distrib
@@ -18,13 +20,21 @@ Finset.union_congr_left
 Finset.union_eq_sdiff_union_sdiff_union_inter
 Finset.union_subset
 Finset.union_subset_union
+GenericBool.neg_add_eq_neg_add_iff_add_eq_add
+GenericInt.abs_le_one_iff_mul_self_le_one
 GenericInt.mul_lt_iff_lt_one_right
+GenericInt.mul_neg_iff
 GenericInt.mul_nonneg_iff_neg_imp_nonpos
 GenericInt.mul_nonpos_iff_pos_imp_nonpos
+GenericInt.mul_pos_iff
 GenericInt.mul_self_pos
 GenericInt.neg_iff_neg_of_mul_pos
 GenericInt.neg_iff_pos_of_mul_neg
+GenericInt.one_lt_sq_iff_one_lt_abs
+GenericInt.pos_iff_pos_of_mul_pos
 GenericInt.sq_nonpos_iff
+GenericNat.le_mul_iff_one_le_right
+GenericNat.mul_lt_iff_lt_one_right
 GenericNat.mul_self_add_mul_self_eq_zero
 GenericNat.mul_self_le_one_iff
 GenericNat.mul_self_lt_one_iff
@@ -94,6 +104,7 @@ Set.subset_diff_singleton
 Set.subset_diff_union
 Set.subset_inter_union_compl_left
 Set.union_eq_compl_compl_inter_compl
+Z.abs_le_one_iff
 Z.eq_square_0
 Z.le_mul_diag_l
 Z.le_mul_diag_r

@@ -332,6 +332,10 @@ law math_GenericInt_one_sub_le_one_add_mul_one_sub(@Z a, @Z b, @Z c)
 law math_GenericInt_pos_add_self_iff(@Z a)
     proves ((((0 < (a + a)) -> (0 < a)) && ((0 < a) -> (0 < (a + a)))));
 
+law math_GenericInt_pos_iff_pos_of_mul_pos(@Z a, @Z b)
+    expects ((0 < (a * b)))
+    proves (((0 < a) == (0 < b)));
+
 law math_GenericInt_pow_two_pos_of_ne_zero(@Z a)
     expects ((!(a == 0)))
     proves ((0 < (a * a)));

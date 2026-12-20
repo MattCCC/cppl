@@ -17,6 +17,10 @@ law math_GenericNat_add_one_le_two_mul(@N a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
 
+law math_GenericNat_le_mul_iff_one_le_right(@N a, @N b)
+    expects ((0 < a))
+    proves (((a <= (a * b)) == (1 <= b)));
+
 law math_GenericNat_le_mul_of_le_of_one_le(@N a, @N b, @N c)
     expects ((b <= c) && (1 <= a))
     proves ((b <= (c * a)));
@@ -52,6 +56,10 @@ law math_GenericNat_mul_le_of_le_of_le_one(@N a, @N b, @N c)
 law math_GenericNat_mul_le_of_one_le_left(@N a, @N b)
     expects ((b <= 0) && (1 <= a))
     proves (((a * b) <= b));
+
+law math_GenericNat_mul_lt_iff_lt_one_right(@N a, @N b)
+    expects ((0 < a))
+    proves ((((a * b) < a) == (b < 1)));
 
 law math_GenericNat_mul_lt_mul_of_pos_left(@N a, @N b, @N c)
     expects ((b < c) && (0 < a))

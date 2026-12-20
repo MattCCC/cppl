@@ -212,6 +212,9 @@ law math_Z_abs_idemp(@Z n)
 law math_Z_abs_le(@Z a, @Z b)
     proves ((((((a < 0) ? (0 - a) : a) <= b) -> (((0 - b) <= a) && (a <= b))) && ((((0 - b) <= a) && (a <= b)) -> (((a < 0) ? (0 - a) : a) <= b))));
 
+law math_Z_abs_le_one_iff(@Z a)
+    proves (((((a < 0) ? (0 - a) : a) <= 1) == ((a == 0) ? true : ((a == 1) ? true : (a == (0 - @Z(1)))))));
+
 law math_Z_abs_lt(@Z a, @Z b)
     proves ((((((a < 0) ? (0 - a) : a) < b) -> (((0 - b) < a) && (a < b))) && ((((0 - b) < a) && (a < b)) -> (((a < 0) ? (0 - a) : a) < b))));
 
