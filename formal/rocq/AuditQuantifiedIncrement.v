@@ -1,0 +1,6 @@
+From CppL Require NativeKernelQuantifiedIncrement.
+Print Assumptions NativeKernelQuantifiedIncrement.increment_parameter.
+Print Assumptions NativeKernelQuantifiedIncrement.increment_invocation.
+Print Assumptions NativeKernelQuantifiedIncrement.increment_pure.
+Print Assumptions NativeKernelQuantifiedIncrement.increment_return.
+Print Assumptions NativeKernelQuantifiedIncrement.increment_preserves.
