@@ -1,0 +1,7 @@
+From CppL Require NativeKernelReferenceOrder.
+Print Assumptions NativeKernelReferenceOrder.reference_check.
+Print Assumptions NativeKernelReferenceOrder.reference_inspections.
+Print Assumptions NativeKernelReferenceOrder.reference_sequence.
+Print Assumptions NativeKernelReferenceOrder.reference_permutation.
+Print Assumptions NativeKernelReferenceOrder.reference_selection.
+Print Assumptions NativeKernelReferenceOrder.selected_references_defined.
