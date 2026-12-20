@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="556" viewBox="0 0 720 556" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Diagnostic producers, shared structured record and output adapters</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <rect x="8" y="8" width="704" height="140" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="24" y="33" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">DIAGNOSTIC PRODUCERS</text>
+  <rect x="22" y="54" width="214" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="129" y="82" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Frontend</text>
+  <text x="129" y="105" text-anchor="middle" font-size="15" fill="#143856">Clang and projection</text>
+  <rect x="253" y="54" width="214" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="360" y="82" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Analysis</text>
+  <text x="360" y="105" text-anchor="middle" font-size="15" fill="#143856">Elaboration, VIR, effects</text>
+  <rect x="484" y="54" width="214" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="591" y="82" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Verification</text>
+  <text x="591" y="105" text-anchor="middle" font-size="15" fill="#143856">Goals, search, kernel</text>
+  <path d="M129 122V212" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M360 122V212" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M591 122V212" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="52" y="212" width="616" height="170" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="68" y="237" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">STRUCTURED DIAGNOSTIC   /   SHARED ACROSS OUTPUTS</text>
+  <path d="M70 254h264l14 14v54h-278Z M334 254v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="209" y="282" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Source provenance</text>
+  <text x="209" y="305" text-anchor="middle" font-size="15" fill="#493985">Range, symbol and trace</text>
+  <path d="M372 254h264l14 14v54h-278Z M636 254v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="511" y="282" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Verification context</text>
+  <text x="511" y="305" text-anchor="middle" font-size="15" fill="#493985">Obligation, status and trust</text>
+  <rect x="164" y="343" width="392" height="22" rx="4" fill="#eff4f9"/>
+  <text x="360" y="359" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">Code · failed premise · counterexample · fix-it</text>
+  <path d="M96 382V472" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="18" y="472" width="156" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="96" y="500" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">CLI</text>
+  <text x="96" y="523" text-anchor="middle" font-size="15" fill="#dcebf9">Terminal</text>
+  <path d="M272 382V472" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="194" y="472" width="156" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="272" y="500" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">LSP</text>
+  <text x="272" y="523" text-anchor="middle" font-size="15" fill="#dcebf9">Editor</text>
+  <path d="M448 382V472" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="370" y="472" width="156" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="448" y="500" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">JSON</text>
+  <text x="448" y="523" text-anchor="middle" font-size="15" fill="#dcebf9">Tooling</text>
+  <path d="M624 382V472" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="546" y="472" width="156" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="624" y="500" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">SARIF</text>
+  <text x="624" y="523" text-anchor="middle" font-size="15" fill="#dcebf9">CI reports</text>
+  <rect x="292" y="414" width="136" height="22" rx="4" fill="#eff4f9"/>
+  <text x="360" y="430" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">output adapters</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="618" viewBox="0 0 720 618" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">The original obligation and proposed evidence meet at the proof kernel</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <path d="M198 6h310l14 14v54h-324Z M508 6v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="360" y="34" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Proof obligation</text>
+  <text x="360" y="57" text-anchor="middle" font-size="15" fill="#493985">Goal and explicit premises</text>
+  <rect x="12" y="122" width="420" height="244" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="28" y="147" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">PROOF PRODUCERS</text>
+  <path d="M360 74V98H300V164" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="36" y="164" width="372" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="222" y="192" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Untrusted automation</text>
+  <text x="222" y="215" text-anchor="middle" font-size="15" fill="#143856">Rewriting, tactics, arithmetic, SMT / SAT</text>
+  <path d="M222 232V280" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M36 280h358l14 14v34h-372Z M394 280v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="222" y="310" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Candidate proof or certificate</text>
+  <path d="M222 328V422" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M522 40H582V222H704V402H450V422" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="522" y="211" width="120" height="22" rx="4" fill="#eff4f9"/>
+  <text x="582" y="227" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">original goal</text>
+  <rect x="124" y="422" width="472" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="360" y="450" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Proof kernel</text>
+  <text x="360" y="473" text-anchor="middle" font-size="15" fill="#07594f">Checks the candidate against the stated obligation</text>
+  <path d="M250 490V520H180V544" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M470 490V520H540V544" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="20" y="544" width="320" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="180" y="572" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Evidence accepted</text>
+  <text x="180" y="595" text-anchor="middle" font-size="15" fill="#07594f">Retain assumption provenance</text>
+  <rect x="380" y="544" width="320" height="68" rx="5" fill="#fff1dc" stroke="#b77729" stroke-width="1.5"/>
+  <text x="540" y="572" text-anchor="middle" font-size="18" fill="#874c0a" font-weight="bold">Evidence rejected</text>
+  <text x="540" y="595" text-anchor="middle" font-size="15" fill="#874c0a">No proof from this candidate</text>
+  <path d="M408 198H470V292" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="450" y="292" width="244" height="68" rx="5" fill="#fff1dc" stroke="#b77729" stroke-width="1.5"/>
+  <text x="572" y="320" text-anchor="middle" font-size="18" fill="#874c0a" font-weight="bold">UNRESOLVED</text>
+  <text x="572" y="343" text-anchor="middle" font-size="15" fill="#874c0a">Search budget exhausted</text>
+</svg>

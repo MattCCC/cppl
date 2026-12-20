@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1050" viewBox="0 0 720 1050" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">A shared frontend feeds verification and native compilation. Dashed arrows authorize code generation.</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <path d="M210 8h286l14 14v34h-300Z M496 8v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="360" y="38" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">C++ / C++L source</text>
+  <rect x="12" y="86" width="696" height="234" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="28" y="111" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">01   FRONTEND</text>
+  <path d="M360 56V126" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="154" y="126" width="412" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="360" y="156" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Preprocess and recognize C++L</text>
+  <path d="M360 174V198H180V228" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M360 198H540V228" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M34 228h278l14 14v54h-292Z M312 228v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="180" y="256" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Analysis projection</text>
+  <text x="180" y="279" text-anchor="middle" font-size="15" fill="#493985">C++ with semantic probes</text>
+  <path d="M394 228h278l14 14v54h-292Z M672 228v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="540" y="256" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Runtime projection</text>
+  <text x="540" y="279" text-anchor="middle" font-size="15" fill="#493985">Canonical C++ without probes</text>
+  <rect x="12" y="354" width="336" height="574" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="28" y="379" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">02   ANALYSIS</text>
+  <rect x="372" y="354" width="336" height="574" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="388" y="379" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">03   BUILD</text>
+  <path d="M180 296V404" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="34" y="404" width="292" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="180" y="432" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Clang bridge</text>
+  <text x="180" y="455" text-anchor="middle" font-size="15" fill="#143856">Resolved C++ semantics</text>
+  <path d="M180 472V508" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="34" y="508" width="292" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="180" y="536" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">C++L elaboration</text>
+  <text x="180" y="559" text-anchor="middle" font-size="15" fill="#143856">VIR, storage and effects</text>
+  <path d="M180 576V612" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M34 612h278l14 14v54h-292Z M312 612v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="180" y="640" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Proof obligations</text>
+  <text x="180" y="663" text-anchor="middle" font-size="15" fill="#493985">Goals and explicit premises</text>
+  <path d="M180 680V716" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="34" y="716" width="240" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="154" y="746" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Proof producers</text>
+  <path d="M154 764V836" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="74" y="788" width="160" height="22" rx="4" fill="#eff4f9"/>
+  <text x="154" y="804" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">candidate evidence</text>
+  <path d="M300 680V836" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="34" y="836" width="292" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="180" y="864" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Proof kernel</text>
+  <text x="180" y="887" text-anchor="middle" font-size="15" fill="#07594f">Checks evidence against goals</text>
+  <rect x="394" y="836" width="292" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="540" y="864" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Build policy</text>
+  <text x="540" y="887" text-anchor="middle" font-size="15" fill="#143856">Evaluates status and assumptions</text>
+  <path d="M326 870H394" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M540 296V612" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="394" y="612" width="292" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="540" y="640" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Clang / LLVM</text>
+  <text x="540" y="663" text-anchor="middle" font-size="15" fill="#dcebf9">Compile approved runtime C++</text>
+  <path d="M540 836V680" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <rect x="496" y="746" width="88" height="22" rx="4" fill="#eff4f9"/>
+  <text x="540" y="762" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">authorize</text>
+  <path d="M686 646H698V954H540V982" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M394 982h278l14 14v34h-292Z M672 982v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="540" y="1012" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Native binary</text>
+</svg>

@@ -176,15 +176,7 @@ C++L separates four things that ordinary software development often mixes togeth
 
 Then:
 
-```mermaid
-flowchart TD
-    A["C++L source"] --> B["Proof obligations"]
-    B --> C["Checked evidence"]
-    C --> D["Proof erasure"]
-    D --> E["Ordinary C++"]
-    E --> F["Clang / LLVM"]
-    F --> G["Native binary"]
-```
+![The kernel checks evidence for C++L obligations before erasure and native compilation](docs/diagrams/verification.svg)
 
 The proof layer is allowed to decide whether compilation succeeds.
 
@@ -1013,17 +1005,7 @@ Success by an untrusted search procedure is useful only when it produces evidenc
 
 The proofs are checked at compile time and then erased. What remains is an ordinary native object file, with the symbols, calling convention and data layout the native compiler gives it. A function with C linkage can therefore be called from C, Objective-C, Swift, Rust, or anything else with a C foreign-function interface. The caller does not need C++L installed.
 
-```mermaid
-flowchart LR
-    SRC["verified C++L function<br/>with C linkage"] --> CHECK["proof checked<br/>by the kernel"]
-    CHECK --> ERASE["proofs erased"]
-    ERASE --> OBJ["ordinary native object<br/>no C++L runtime"]
-    OBJ --> C["C"]
-    OBJ --> OBJC["Objective-C"]
-    OBJ --> SWIFT["Swift"]
-    OBJ --> RUST["Rust"]
-    OBJ --> MORE["other languages<br/>through native bindings"]
-```
+![A verified function with C linkage exposes a native C ABI to foreign callers](docs/diagrams/native-abi.svg)
 
 ```cpp cppl-example
 // half.cpp, compiled with cppl
@@ -1168,40 +1150,7 @@ It is intended to add a guarantee those tools do not provide on their own:
 
 # Verification without a theorem runtime
 
-```mermaid
-flowchart TD
-    CPP["ordinary C++ runtime code"]
-    SPEC["Laws / contracts / refinements"]
-    PROOF["proofs / ghost / mathematical models"]
-
-    SRC["C++L source"]
-
-    CPP --> SRC
-    SPEC --> SRC
-    PROOF --> SRC
-
-    SRC --> VERIFY["verification"]
-
-    VERIFY --> O1["contracts"]
-    VERIFY --> O2["Laws"]
-    VERIFY --> O3["refinements"]
-    VERIFY --> O4["invariants"]
-    VERIFY --> O5["termination"]
-    VERIFY --> O6["defined behavior"]
-    VERIFY --> O7["memory / capability obligations"]
-
-    O1 --> ERASE["proof erasure"]
-    O2 --> ERASE
-    O3 --> ERASE
-    O4 --> ERASE
-    O5 --> ERASE
-    O6 --> ERASE
-    O7 --> ERASE
-
-    ERASE --> OUT["ordinary C++"]
-    OUT --> CLANG["Clang / LLVM"]
-    CLANG --> BIN["native binary"]
-```
+![Verification checks specifications and runtime behavior before proof erasure leaves ordinary C++](docs/diagrams/erasure.svg)
 
 C++L requires no mandatory:
 

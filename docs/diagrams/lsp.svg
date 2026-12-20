@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="622" viewBox="0 0 720 622" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Editor requests and source mapping through cppl-lsp</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <rect x="114" y="8" width="492" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="360" y="36" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Editor client</text>
+  <text x="360" y="59" text-anchor="middle" font-size="15" fill="#dcebf9">VS Code, JetBrains, Neovim or another LSP client</text>
+  <rect x="14" y="138" width="692" height="472" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="30" y="163" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">cppl-lsp</text>
+  <path d="M180 76V184" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="96" y="95" width="168" height="22" rx="4" fill="#eff4f9"/>
+  <text x="180" y="111" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">buffer and requests</text>
+  <rect x="60" y="184" width="600" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="360" y="212" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Compiler services</text>
+  <text x="360" y="235" text-anchor="middle" font-size="15" fill="#143856">Recognize C++L and project the open document</text>
+  <path d="M180 252V316" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M540 252V316" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="96" y="274" width="168" height="22" rx="4" fill="#eff4f9"/>
+  <text x="180" y="290" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">analysis projection</text>
+  <rect x="464" y="274" width="152" height="22" rx="4" fill="#eff4f9"/>
+  <text x="540" y="290" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">formal constructs</text>
+  <rect x="38" y="316" width="284" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="180" y="344" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Clang editor unit</text>
+  <text x="180" y="367" text-anchor="middle" font-size="15" fill="#143856">libclang · per open document</text>
+  <rect x="398" y="316" width="284" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="540" y="344" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">C++L verification</text>
+  <text x="540" y="367" text-anchor="middle" font-size="15" fill="#07594f">Obligations and assurance status</text>
+  <path d="M180 384V444" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M540 384V444" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="108" y="404" width="144" height="22" rx="4" fill="#eff4f9"/>
+  <text x="180" y="420" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">projected ranges</text>
+  <rect x="500" y="404" width="80" height="22" rx="4" fill="#eff4f9"/>
+  <text x="540" y="420" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">findings</text>
+  <rect x="38" y="444" width="284" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="180" y="472" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Source mapping</text>
+  <text x="180" y="495" text-anchor="middle" font-size="15" fill="#143856">Written location or no match</text>
+  <rect x="398" y="444" width="284" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="540" y="472" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Formal diagnostics</text>
+  <text x="540" y="495" text-anchor="middle" font-size="15" fill="#143856">Trust dependencies and goals</text>
+  <path d="M180 512V566H694V104H540V76" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M540 512V566" stroke="#627c96" fill="none" stroke-width="2"/>
+  <rect x="228" y="554" width="264" height="22" rx="4" fill="#eff4f9"/>
+  <text x="360" y="570" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">LSP responses and notifications</text>
+</svg>
