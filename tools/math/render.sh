@@ -18,7 +18,8 @@ awk -F '\t' '
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$library" > arithmetic.ir
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
-awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > original
+awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" trees |
+    awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" > original
 for source in finset bitvec list fin interval; do
     extra=(-v routeCollections=1 -v routeSet=1 -f "$here/direct.awk")
     awk -v rejected="$run/$source.err" "${extra[@]}" -f "$here/$source.awk" "$source.ir" >> original

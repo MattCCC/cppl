@@ -1,4 +1,4 @@
-alias	duplicate	4097
+alias	duplicate	4150
 alias	name-collision	23
 decode	arity	15557
 decode	binder	316
@@ -40,13 +40,13 @@ decode	type-or-instance	6731
 decode	variable	181
 decode	word-operation	71
 deferred	namespace	260991
-proof	kernel-rejection	2379
-published	duplicate	26
-published	replayed	2300
-review	replayed	3372
+proof	kernel-rejection	2318
+published	duplicate	27
+published	replayed	2299
+review	replayed	3375
 translate	balanced-size	25
 translate	comparison	6
 translate	exponent	393
-translate	reflexive	103
+translate	reflexive	108
 translate	size	10
 translate	total-division	21

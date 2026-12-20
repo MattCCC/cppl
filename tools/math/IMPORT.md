@@ -331,6 +331,10 @@ All these operations guard zero divisors before evaluating / or %.
 The zero branch returns quotient zero and the original dividend as
 remainder. Lean natural division and signed tdiv also return zero
 at a zero divisor. The corresponding remainder returns the dividend.
+`truncation.awk` applies these same cases to decoded Rocq Nat.div,
+Nat.modulo, Z.quot and Z.rem. The pinned Rocq extraction checks both
+zero cases and audits their assumptions. The reviewed declarations in
+`direct-truncation.txt` retain direct operators under existing premises.
 The translator emits both cases unless the divisor is a positive literal
 or the reviewed premises establish a nonzero divisor. Natural subtraction
 and predecessor clamp negative results to zero. The reviewed IDs in
@@ -401,7 +405,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,672 of 8,051 |
+| Candidate translations that passed independent kernel replay | 5,674 of 7,992 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -421,7 +425,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,672 entries in `review` and 2,379 in `rejected`. They include
+yielded 5,674 entries in `review` and 2,318 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
