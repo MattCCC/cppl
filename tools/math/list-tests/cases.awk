@@ -93,7 +93,37 @@ BEGIN{
     mutate("leadingZero",mem,"v:0$","v:00","variable")
     reject("trailing",mem " v:0","trailing")
     reject("truncated",substr(mem,1,length(mem)-4),"element-operation")
-    reject("instanceBinder","j:eq a:1 c:BEq@[u] v:5 " mem,"proposition")
+    reject("instanceBinder","j:eq a:1 c:BEq@[u] v:5 " mem,"equality-instance")
+    inst="j:b a:1 c:BEq@[u] v:5 j:l a:2 c:LawfulBEq@[u] v:6 v:0 "
+    truth="a:3 c:Eq@[1] c:Bool "
+    test=inst truth "a:4 c:List.contains@[u] v:7 v:1 v:6 v:2 c:Bool.true"
+    accept("contains",test,"(exists (@N j) { ((j < size(s2)) && (at(s2, j) == e6)) })")
+    mutate("otherBEq",test,"v:7 v:1","v:7 v:0","variable")
+    mutate("notLawful",test,"LawfulBEq","ReflBEq","instance")
+    mutate("notThisInstance",test,"v:6 v:0","v:6 v:1","variable")
+    accept("empty",truth "a:2 c:List.isEmpty@[u] v:5 v:4 c:Bool.false","(!(size(s2) == @N(0)))")
+    dec="j:d a:1 c:DecidableEq@[u+1] v:5 "
+    derived="a:2 c:instBEqOfDecidableEq@[u] v:6 v:0 "
+    test=dec truth "a:4 c:List.elem@[u] v:6 " derived "v:1 v:5 c:Bool.true"
+    accept("elem",test,"(exists (@N j) { ((j < size(s2)) && (at(s2, j) == e6)) })")
+    mutate("wrongDecision",test,"instBEqOfDecidableEq","instBEqOfOrd","type-or-instance")
+    mutate("wrongDecisionType",test,"DecidableEq@.u[+]1","DecidableEq@[u","instance")
+    indexOf="a:4 c:List.idxOf@[u] v:7 v:1 v:2 v:6"
+    first="((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (at(s2, aux1) == e6)) && (forall (@N j) { ((j < aux1) -> (at(s2, j) != e6)) })))"
+    accept("search",inst "a:1 c:Not " natEq indexOf " v:4",
+           "(!(forall (@N aux1) { (" first " -> (aux1 == n4)) }))")
+    prefix="((size(aux1) == (size(s2) + @N(1))) && ((at(aux1, @N(0)) == @N(0)) && (forall (@N j) { ((j < size(s2)) -> (at(aux1, (j + @N(1))) == (at(aux1, j) + ((at(s2, j) == e6) ? @N(1) : @N(0))))) })))"
+    accept("count",inst natEq "a:4 c:List.count@[u] v:7 v:1 v:2 v:6 v:4",
+           "(forall (@Seq<@N> aux1) { (" prefix " -> (at(aux1, size(s2)) == n4)) })")
+    lengthEq=inst natEq "a:2 c:List.length@[u] v:7 "
+    accept("eraseFirst",lengthEq "a:4 c:List.erase@[u] v:7 v:1 v:6 v:2 v:4",
+           "(forall (@N aux1) { (" first " -> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == n4)) })")
+    accept("insertIfAbsent",lengthEq "a:4 c:List.insert@[u] v:7 v:1 v:2 v:6 v:4",
+           "(forall (@N aux1) { (" first " -> (((aux1 < size(s2)) ? size(s2) : (@N(1) + size(s2))) == n4)) })")
+    replace=inst "a:3 c:Eq@[u+1] v:7 a:4 c:List.getD@[u] v:7 a:5 c:List.replace@[u] v:7 v:1 v:6 v:2 v:2 v:4 v:2 v:2"
+    accept("replaceFirst",replace,
+           "(forall (@N aux1) { (" first " -> (((n4 < size(s2)) ? ((n4 == aux1) ? e6 : at(s2, n4)) : e6) == e6)) })")
+    mutate("replaceProof",replace,"v:1 v:6 v:2 v:2","v:0 v:6 v:2 v:2","variable")
     subset="a:4 c:HasSubset.Subset@[u] " list "v:5 a:1 c:List.instHasSubset@[u] v:5 v:4 v:3"
     left="(exists (@N j) { ((j < size(s2)) && (at(s2, j) == z)) })"
     right="(exists (@N j) { ((j < size(s3)) && (at(s3, j) == z)) })"
