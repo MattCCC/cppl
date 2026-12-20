@@ -885,17 +885,18 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             outcome.failed = true;
             return outcome;
         }
-        refinement = refinement_snapshot::capture(
+        auto captured = refinement_snapshot::capture(
             request.original_path, unit.target, request.clang_arguments, stream.text(), projection.analysis,
             erased.runtime, elaborated.module, program, results, accepted, outcome.counters.closure, outcome.exported,
             refinement_abi, erased.report, clangbridge::clang_version(), parse_request.arguments,
             static_cast<std::uint32_t>(request.language), static_cast<std::uint32_t>(request.profile),
             refinement_snapshot::erasure_plan(stream, syntax), unit, syntax, projection);
-        if (!refinement) {
-            report(engine, diagnostics::Category::Internal, "refinement capture exceeded its representation limits");
+        if (!captured) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, captured.error());
             outcome.failed = true;
             return outcome;
         }
+        refinement = std::move(*captured);
     }
     outcome.runtime_path = runtime_path.string();
     outcome.runtime_digest = source::hash_bytes(erased.runtime).to_hex();
@@ -927,9 +928,8 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
     }
     std::optional<std::string> evidence, inventory, refinement;
     PipelineOutcome outcome = run_stages(request, engine, evidence, inventory, refinement);
-    if (outcome.failed) {
+    if (outcome.failed)
         return outcome;
-    }
     // A unit with C++L in it that verified has its evidence recorded; one
     // without has nothing to verify and an empty document says so.
     if (outcome.has_cppl && !evidence.has_value()) {

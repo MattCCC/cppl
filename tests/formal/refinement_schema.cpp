@@ -5,6 +5,7 @@
 #include "cppl/clang/ast.hpp"              // IWYU pragma: keep
 #include "cppl/diagnostics/diagnostic.hpp" // IWYU pragma: keep
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/contracts.hpp"  // IWYU pragma: keep
 #include "cppl/obligations/obligation.hpp" // IWYU pragma: keep
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp" // IWYU pragma: keep
