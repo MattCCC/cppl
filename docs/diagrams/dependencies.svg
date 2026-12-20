@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1232" viewBox="0 0 720 1232" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Direct dependencies. Each arrow points from a component to a component it uses.</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <rect x="8" y="8" width="704" height="714" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="24" y="33" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">01   FRONTEND   /   ARROWS POINT TO DEPENDENCIES</text>
+  <rect x="30" y="52" width="272" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="166" y="82" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Editors / integrations</text>
+  <rect x="418" y="140" width="266" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="551" y="170" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Driver / CLI</text>
+  <path d="M166 100V140" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="30" y="140" width="272" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="166" y="170" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">cppl-lsp</text>
+  <path d="M166 188V228" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M418 164H360V252H302" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="30" y="228" width="272" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="166" y="258" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Compiler services</text>
+  <path d="M551 188V228" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M418 228h252l14 14v34h-266Z M670 228v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="551" y="258" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Verification interface</text>
+  <path d="M166 276V324" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M270 276V300H551V324" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M418 252H392V291Q403 300 392 309V348H302" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="30" y="324" width="272" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="166" y="354" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Source and projection</text>
+  <rect x="418" y="324" width="266" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="551" y="354" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Clang bridge</text>
+  <path d="M166 372V402H360V430" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M551 372V402H360V430" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="230" y="430" width="260" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="360" y="460" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Elaboration</text>
+  <path d="M360 478V516" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="230" y="516" width="260" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="360" y="546" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">VIR, storage and effects</text>
+  <path d="M230 540H166V614" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M360 564V638H418" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="26" y="614" width="280" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="166" y="644" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Decomposition providers</text>
+  <path d="M306 638H418" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="418" y="614" width="266" height="48" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="551" y="644" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Obligations</text>
+  <rect x="8" y="752" width="704" height="468" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="24" y="777" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">02   PROOF SERVICES   /   DIRECT DEPENDENCIES</text>
+  <rect x="28" y="796" width="246" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="151" y="826" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Clang bridge</text>
+  <rect x="402" y="796" width="282" height="48" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="543" y="826" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Obligations</text>
+  <path d="M151 844V892" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M402 820H328V916H274" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="28" y="892" width="246" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="151" y="922" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Resource checker</text>
+  <path d="M543 844V892" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="402" y="892" width="282" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="543" y="922" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Automation</text>
+  <path d="M402 916H356V1014H274" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M543 940V990" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="28" y="990" width="246" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="151" y="1020" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Refutation search</text>
+  <rect x="402" y="990" width="282" height="48" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="543" y="1020" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Proof kernel</text>
+  <path d="M151 1038V1080H284V1134" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M543 1038V1080H436V1134" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M28 916H18V1158H214" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M684 820H702V1158H506" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M684 916H692V1110H482V1134" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M424 844V865H337Q328 854 319 865H310V907Q299 916 310 925V1014H274" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="214" y="1134" width="292" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="360" y="1164" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Formal core</text>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="528" viewBox="0 0 720 528" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Proof inputs stop at verification. Runtime code continues to native compilation.</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <rect x="8" y="8" width="704" height="156" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="24" y="33" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">C++L SOURCE</text>
+  <path d="M24 56h302l14 14v54h-316Z M326 56v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="182" y="84" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Proof-only constructs</text>
+  <text x="182" y="107" text-anchor="middle" font-size="15" fill="#493985">Laws, ghost state and proofs</text>
+  <path d="M380 56h302l14 14v54h-316Z M682 56v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="538" y="84" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Runtime constructs</text>
+  <text x="538" y="107" text-anchor="middle" font-size="15" fill="#493985">C++ data and operations</text>
+  <path d="M182 124V218" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M538 124V184H302V218" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="24" y="218" width="316" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="182" y="246" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Verification obligations</text>
+  <text x="182" y="269" text-anchor="middle" font-size="15" fill="#143856">Contracts, refinements, invariants</text>
+  <path d="M182 286V348" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="24" y="348" width="316" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="182" y="376" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Kernel checks</text>
+  <text x="182" y="399" text-anchor="middle" font-size="15" fill="#07594f">Evidence for program obligations</text>
+  <path d="M538 124V348" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="438" y="226" width="200" height="22" rx="4" fill="#eff4f9"/>
+  <text x="538" y="242" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">erase proof-only syntax</text>
+  <path d="M380 348h302l14 14v54h-316Z M682 348v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="538" y="376" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Ordinary C++</text>
+  <text x="538" y="399" text-anchor="middle" font-size="15" fill="#493985">Preserved runtime behavior</text>
+  <path d="M538 416V470" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="482" y="431" width="112" height="22" rx="4" fill="#eff4f9"/>
+  <text x="538" y="447" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">Clang / LLVM</text>
+  <rect x="380" y="470" width="316" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="538" y="500" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Native binary</text>
+  <path d="M182 416V494H380" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <rect x="94" y="446" width="176" height="22" rx="4" fill="#eff4f9"/>
+  <text x="182" y="462" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">build authorization</text>
+  <rect x="18" y="304" width="328" height="22" rx="4" fill="#eff4f9"/>
+  <text x="182" y="320" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">memory · termination · defined behavior</text>
+</svg>

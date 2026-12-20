@@ -81,43 +81,11 @@ ordinary native C++ ABI and code generation
 The compiler must not require a theorem VM, proof garbage collector, alternate
 runtime, mandatory wrapper ABI, or second runtime implementation.
 
-The core pipeline is:
+The frontend produces two projections from the same source. Solid arrows
+show data flow. The dashed arrow shows build authorization. Clang compiles
+the runtime projection, while semantic probes stay on the analysis path.
 
-```mermaid
-flowchart TD
-    SRC["C++ / C++L source"]
-    PP["Selected C++ preprocessing"]
-    REC["C++L recognition"]
-    PROJ["Canonical projection + semantic probes"]
-    CLANG["Clang semantic authority"]
-    ELAB["C++L elaboration"]
-    VIR["Verification IR"]
-    OBL["Obligation construction"]
-    AUTO["Automation / proof producers"]
-    CHECK["Independent checkers"]
-    POLICY["Build policy"]
-    RUNTIME["Canonical runtime projection"]
-    CODEGEN["Clang / LLVM"]
-    BIN["Native binary"]
-
-    SRC --> PP
-    PP --> REC
-    REC --> PROJ
-    PROJ --> CLANG
-    REC --> ELAB
-    CLANG --> ELAB
-    ELAB --> VIR
-    VIR --> OBL
-    OBL --> AUTO
-    AUTO --> CHECK
-    OBL --> CHECK
-    CHECK --> POLICY
-    REC --> RUNTIME
-    PROJ --> RUNTIME
-    POLICY -->|accepted| CODEGEN
-    RUNTIME --> CODEGEN
-    CODEGEN --> BIN
-```
+![Clang semantics inform verification while the canonical runtime projection feeds approved native builds](diagrams/pipeline.svg)
 
 The architecture is built around one principle:
 
@@ -266,26 +234,7 @@ makes a deliberate architecture decision.
 
 C++L sits between normal developer/build tooling and the native C++ toolchain.
 
-```mermaid
-flowchart LR
-    HUMAN["Developer / AI agent"]
-    IDE["Editor / IDE"]
-    BUILD["CMake / Ninja / build system"]
-    CPPL["C++L compiler services"]
-    CLANGD["clangd"]
-    CLANG["Clang / LLVM"]
-    DEPS["Existing C / C++ libraries"]
-    BIN["Native binary"]
-
-    HUMAN --> IDE
-    HUMAN --> BUILD
-    IDE --> CPPL
-    IDE --> CLANGD
-    BUILD --> CPPL
-    CPPL --> CLANG
-    CLANG --> DEPS
-    CLANG --> BIN
-```
+![Editors and build systems invoke compiler services, with native libraries linked into the binary](diagrams/context.svg)
 
 C++L integrates with existing build systems; it does not require a proprietary
 project model.
@@ -2520,26 +2469,7 @@ Possible producers include:
 
 Automation should be modular and replaceable.
 
-```mermaid
-flowchart LR
-    O["Obligation"]
-    R["Rewriter"]
-    A["Arithmetic"]
-    S["SMT/SAT"]
-    T["Tactics"]
-    E["Evidence / certificate"]
-    K["Checker"]
-
-    O --> R
-    O --> A
-    O --> S
-    O --> T
-    R --> E
-    A --> E
-    S --> E
-    T --> E
-    E --> K
-```
+![Rewriting, arithmetic, tactics and solver search propose evidence for the kernel to check](diagrams/automation.svg)
 
 **[ARCH-AUTO-001]** Search strategy may evolve independently of formal proof
 meaning.
@@ -3598,33 +3528,7 @@ build configuration when relevant.
 
 Diagnostics are structured semantic data rendered into multiple surfaces.
 
-```mermaid
-flowchart TD
-    C["Clang/C++ diagnostics"]
-    P["Projection/correspondence diagnostics"]
-    E["Elaboration diagnostics"]
-    V["VIR/storage/effect diagnostics"]
-    O["Obligation diagnostics"]
-    A["Automation/counterexamples"]
-    K["Checker diagnostics"]
-    D["Unified diagnostic model"]
-    CLI["CLI"]
-    LSP["LSP"]
-    JSON["JSON"]
-    SARIF["SARIF/CI"]
-
-    C --> D
-    P --> D
-    E --> D
-    V --> D
-    O --> D
-    A --> D
-    K --> D
-    D --> CLI
-    D --> LSP
-    D --> JSON
-    D --> SARIF
-```
+![Compiler and verification diagnostics share one model for CLI, LSP, JSON and SARIF output](diagrams/diagnostics.svg)
 
 Structured fields include, as applicable:
 
@@ -3746,19 +3650,7 @@ not duplicated editor semantics.
 `cppl-lsp` owns C++L-specific language-server behavior for the whole source file
 while delegating ordinary C++ intelligence to Clang/clangd where practical.
 
-```mermaid
-flowchart TD
-    EDITORS["VS Code / JetBrains / Neovim / other LSP clients"]
-    LSP["cppl-lsp"]
-    SERVICES["C++L compiler services"]
-    CLANGD["clangd / C++ services"]
-    VERIFY["C++L verification services"]
-
-    EDITORS --> LSP
-    LSP --> SERVICES
-    SERVICES --> CLANGD
-    SERVICES --> VERIFY
-```
+![cppl-lsp maps libclang results back to written source and returns C++L verification diagnostics to the editor](diagrams/lsp.svg)
 
 C++L-specific services include:
 
@@ -4311,54 +4203,12 @@ scanning, but these mechanisms do not replace proof checking.
 
 # 95. Component dependency direction
 
-Dependencies flow from orchestration/UI toward semantic foundations, not the
-reverse.
+Each arrow points from a component to a component it uses. The Clang bridge
+and obligations appear in both views to connect frontend dependencies to
+proof services. The proof kernel depends on the formal core and has no
+dependency on automation.
 
-```mermaid
-flowchart TD
-    EDIT["Editors / integrations"]
-    LSP["cppl-lsp"]
-    CLI["Driver / CLI"]
-    SERVICES["Compiler services"]
-    SOURCE["Source + projection"]
-    CLANG["Clang bridge"]
-    ELAB["Elaboration"]
-    VIR["VIR + storage/effects"]
-    DECOMP["Decomposition providers"]
-    OBL["Obligations"]
-    AUTO["Automation"]
-    REFUTE["Refutation search"]
-    CORE["Formal core"]
-    KERNEL["Kernel/checkers"]
-    RESOURCE["Resource calculus/checker"]
-    ARTIFACT["Verification-interface format"]
-
-    EDIT --> LSP
-    LSP --> SERVICES
-    CLI --> SERVICES
-    SERVICES --> SOURCE
-    SERVICES --> CLANG
-    SOURCE --> ELAB
-    CLANG --> ELAB
-    ELAB --> VIR
-    VIR --> DECOMP
-    VIR --> OBL
-    DECOMP --> OBL
-    OBL --> AUTO
-    OBL --> CORE
-    OBL --> REFUTE
-    AUTO --> CORE
-    AUTO --> KERNEL
-    AUTO --> REFUTE
-    REFUTE --> CORE
-    KERNEL --> CORE
-    OBL --> RESOURCE
-    CLANG --> RESOURCE
-    RESOURCE --> CORE
-    CLI --> ARTIFACT
-    OBL --> ARTIFACT
-    ARTIFACT --> SOURCE
-```
+![Component dependencies from editor and driver through verification services to the formal core](diagrams/dependencies.svg)
 
 Forbidden reverse dependencies include:
 

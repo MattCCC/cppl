@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="648" viewBox="0 0 720 648" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">External tools, C++L services and the native toolchain</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <rect x="214" y="6" width="292" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="360" y="36" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Developer or AI agent</text>
+  <path d="M360 54V76H180V104" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M360 76H540V104" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="24" y="104" width="312" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="180" y="132" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Editor / IDE</text>
+  <text x="180" y="155" text-anchor="middle" font-size="15" fill="#dcebf9">Source edits and navigation</text>
+  <rect x="384" y="104" width="312" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="540" y="132" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Build system</text>
+  <text x="540" y="155" text-anchor="middle" font-size="15" fill="#dcebf9">CMake, Ninja or another driver</text>
+  <rect x="12" y="224" width="696" height="238" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="28" y="249" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">C++L SERVICES</text>
+  <path d="M180 172V268" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="160" y="189" width="40" height="22" rx="4" fill="#eff4f9"/>
+  <text x="180" y="205" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">LSP</text>
+  <path d="M540 172V268" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="456" y="189" width="168" height="22" rx="4" fill="#eff4f9"/>
+  <text x="540" y="205" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">compiler invocation</text>
+  <rect x="44" y="268" width="272" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="180" y="298" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">cppl-lsp</text>
+  <rect x="404" y="268" width="272" height="48" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="540" y="298" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Command-line driver</text>
+  <path d="M180 316V340H360V372" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M540 316V340H360V372" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="132" y="372" width="456" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="360" y="400" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Compiler services</text>
+  <text x="360" y="423" text-anchor="middle" font-size="15" fill="#07594f">Projection, Clang analysis and verification</text>
+  <path d="M360 440V486H180V526" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="124" y="479" width="112" height="22" rx="4" fill="#eff4f9"/>
+  <text x="180" y="495" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">approved C++</text>
+  <rect x="24" y="526" width="312" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="180" y="554" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Clang / LLVM</text>
+  <text x="180" y="577" text-anchor="middle" font-size="15" fill="#dcebf9">Native compilation and linking</text>
+  <path d="M384 526h298l14 14v54h-312Z M682 526v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="540" y="554" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">C / C++ libraries</text>
+  <text x="540" y="577" text-anchor="middle" font-size="15" fill="#493985">Existing link inputs</text>
+  <path d="M384 560H336" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M180 594V622H384" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M384 598h298l14 14v34h-312Z M682 598v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="540" y="628" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Native binary</text>
+</svg>

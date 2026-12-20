@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="494" viewBox="0 0 720 494" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Build artifacts and the direction of calls through a C ABI</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#627c96"/>
+    </marker>
+  </defs>
+  <rect x="8" y="6" width="704" height="220" rx="10" stroke="#92a8bd" stroke-dasharray="6 4" fill="#eff4f9"/>
+  <text x="24" y="31" text-anchor="start" font-size="14" fill="#49647e" font-weight="bold">BUILD TIME   /   C++L TOOLCHAIN</text>
+  <path d="M26 56h290l14 14v54h-304Z M316 56v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="178" y="84" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Function with C linkage</text>
+  <text x="178" y="107" text-anchor="middle" font-size="15" fill="#493985">C++L source</text>
+  <path d="M330 90H390" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="390" y="56" width="304" height="68" rx="5" fill="#d8f6ee" stroke="#168273" stroke-width="1.5"/>
+  <text x="542" y="84" text-anchor="middle" font-size="18" fill="#07594f" font-weight="bold">Verification</text>
+  <text x="542" y="107" text-anchor="middle" font-size="15" fill="#07594f">Kernel checks proof evidence</text>
+  <path d="M542 124V178H330" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="374" y="149" width="152" height="22" rx="4" fill="#eff4f9"/>
+  <text x="450" y="165" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">erase and compile</text>
+  <path d="M26 154h290l14 14v34h-304Z M316 154v14h14" fill="#f0edff" stroke="#8875bf" stroke-width="1.5"/>
+  <text x="178" y="184" text-anchor="middle" font-size="18" fill="#493985" font-weight="bold">Native object file</text>
+  <path d="M178 202V280" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="154" y="235" width="48" height="22" rx="4" fill="#eff4f9"/>
+  <text x="178" y="251" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">link</text>
+  <rect x="26" y="280" width="304" height="68" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="178" y="308" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Exported function</text>
+  <text x="178" y="331" text-anchor="middle" font-size="15" fill="#dcebf9">Target C ABI</text>
+  <path d="M390 314H330" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="390" y="280" width="304" height="68" rx="5" fill="#fff" stroke="#6884a2" stroke-width="1.5"/>
+  <text x="542" y="308" text-anchor="middle" font-size="18" fill="#143856" font-weight="bold">Foreign binding</text>
+  <text x="542" y="331" text-anchor="middle" font-size="15" fill="#143856">Matching signature and layout</text>
+  <path d="M178 416V386H542V348" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M542 416V348" stroke="#627c96" fill="none" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="26" y="416" width="304" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="178" y="446" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">C / Objective-C</text>
+  <rect x="390" y="416" width="304" height="48" rx="5" fill="#233d58" stroke="#486788" stroke-width="1.5"/>
+  <text x="542" y="446" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="bold">Swift / Rust / other FFI</text>
+  <rect x="304" y="359" width="112" height="22" rx="4" fill="#eff4f9"/>
+  <text x="360" y="375" text-anchor="middle" font-size="14" fill="#304f6c" font-weight="bold">native calls</text>
+</svg>
