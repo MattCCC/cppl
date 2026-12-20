@@ -1,5 +1,7 @@
 # License
 
+Copyright 2026 Mateusz Czapliński
+
 C++L's source repository is licensed under the Apache License, Version 2.0. Read the complete license for the legal terms that apply to your use.
 
 ## What does that generally allow?
