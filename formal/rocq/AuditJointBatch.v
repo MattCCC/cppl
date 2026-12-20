@@ -1,0 +1,6 @@
+From CppL Require NativeKernelJointBatch.
+Print Assumptions NativeKernelJointBatch.dispatch_joint.
+Print Assumptions NativeKernelJointBatch.revised_unique.
+Print Assumptions NativeKernelJointBatch.revised_agreement.
+Print Assumptions NativeKernelJointBatch.revised_execution.
+Print Assumptions NativeKernelJointBatch.revised_from_completion.
