@@ -243,6 +243,32 @@ if grep -q 'UNVERIFIED .* local ' "$run/two.report"; then
     fail "a local definition was classified as foreign"
 fi
 
+# SPEC: FFI-008, FFI-011. A C linkage declaration alone is not an
+# entry. Report the definition once and keep scanning inside it.
+cat > "$run/entries.cpp" <<'CPP'
+extern "C" int device() noexcept;
+extern "C" int read_device();
+extern "C" int read_device() { return device(); }
+namespace api {
+extern "C" {
+static unsigned internal(unsigned x) { return x; }
+verified unsigned echo(unsigned x) ensures (result == x) { return x; }
+}
+unsigned wrapper(unsigned x) { return internal(x); }
+}
+int main() { return api::echo(api::wrapper(0u)) == 0u ? 0 : 1; }
+CPP
+for standard in c++17 c++20 c++23; do
+    compile entries -std="$standard" -c "$run/entries.cpp" -o "$run/entries.o"
+    grep -Fq 'UNVERIFIED native_entry api::echo ' "$run/entries.report" || fail "missing checked C export"
+    grep -Fq 'UNVERIFIED native_entry read_device ' "$run/entries.report" || fail "missing native C export"
+    grep -Fq 'UNVERIFIED external_call device ' "$run/entries.report" || fail "missing call inside native entry"
+    [ "$(grep -c 'UNVERIFIED native_entry ' "$run/entries.report")" = 2 ] || fail "unexpected native entry"
+    [ "$(grep -c '"kind": "native_entry"' "$run/entries.json")" = 2 ] || fail "wrong native entry count"
+    [ "$(grep -c '"status": "UNVERIFIED"' "$run/entries.json")" = 3 ] || fail "wrong entry or call status"
+    [ "$(json_count "$run/entries.json" assumption_free_claims)" = 1 ] || fail "lost checked contract"
+done
+
 compile unsafe -std=c++20 "$FIXTURES/unsafe_boundary.cpp" -o "$run/unsafe"
 [ "$(json_count "$run/unsafe.json" unsafe_dependent_claims)" -gt 0 ] || fail "unsafe_boundary.cpp rests on no unsafe code"
 grep -q '^      "kind": "block",$' "$run/unsafe.json" || fail "no unsafe block is reported as one"

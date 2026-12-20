@@ -255,6 +255,27 @@ CPPL_TEST(a_partial_boundary_scan_keeps_its_observations_and_scope) {
     CPPL_CHECK(array(report, "claims").empty());
 }
 
+// SPEC: FFI-008, FFI-011. The same definition has a checked contract
+// and an entry through which a caller can supply unchecked arguments.
+CPPL_TEST(a_proven_contract_does_not_verify_native_callers) {
+    d::TrustSummary summary;
+    summary.claims.push_back(claim("clamp", 7));
+    summary.boundary_scans.push_back(
+        {"unit.cpp", true, {{cppl::clangbridge::BoundaryKind::NativeEntry, at(7), "clamp", "c:@F@clamp"}}});
+    const auto report = document(summary);
+    const auto& sites = array(array(report, "boundary_scans").at(0), "sites");
+    CPPL_CHECK_EQ(sites.size(), std::size_t{1});
+    const auto& entry = sites.at(0);
+    CPPL_CHECK(member(entry, "kind").as_string() == "native_entry");
+    CPPL_CHECK(member(entry, "name").as_string() == "clamp");
+    CPPL_CHECK(member(entry, "symbol").as_string() == "c:@F@clamp");
+    CPPL_CHECK(member(entry, "status").as_string() == "UNVERIFIED");
+    CPPL_CHECK_EQ(array(report, "claims").size(), std::size_t{1});
+    const auto& contract = claim_named(report, "clamp");
+    CPPL_CHECK(member(contract, "status").as_string() == "PROVEN");
+    CPPL_CHECK(member(contract, "assumption_free").as_boolean());
+}
+
 // TRUST.md Annex C.5 -- whether a PROVEN claim's trusted closure is empty is
 // stated outright, and assumption-free means resting on nothing at all.
 CPPL_TEST(each_claim_says_whether_it_rests_on_anything) {
