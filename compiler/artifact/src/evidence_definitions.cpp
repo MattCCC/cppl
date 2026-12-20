@@ -3,6 +3,7 @@
 
 #include "cppl/artifact/evidence.hpp"
 #include "evidence_quantifiers.hpp"
+#include "evidence_schema_reader.hpp"
 
 #include <cstddef>
 #include <set>
@@ -17,15 +18,15 @@ bool scalar(const N& type) {
     return type.tag == "natural" || type.tag == "integer" || type.tag == "boolean";
 }
 
-bool decidable(const N& n, const Telescope& context) {
-    if (n.tag == "top" || n.tag == "bottom" || n.tag == "lt")
+bool decidable(const N& n, const Telescope& context, bool membership) {
+    if (n.tag == "top" || n.tag == "bottom" || n.tag == "lt" || n.tag == "holds")
         return true;
     if (n.tag == "eq" || n.tag == "heq")
         return scalar(infer_type(n.parts.front(), context));
     if (n.tag == "contains")
-        return true;
+        return membership;
     if (n.tag == "and" || n.tag == "or" || n.tag == "imp" || n.tag == "iff")
-        return decidable(n.parts.front(), context) && decidable(n.parts.back(), context);
+        return decidable(n.parts.front(), context, membership) && decidable(n.parts.back(), context, membership);
     return false;
 }
 
@@ -35,9 +36,57 @@ bool value(const N& t) {
 }
 } // namespace
 
+void Witnesses::charge(const SchemaNode& n, std::size_t depth) {
+    if (!remaining || depth > kDepth)
+        throw Invalid{"witness expansion limit"};
+    --remaining;
+    for (const auto& child : n.parts)
+        charge(child, depth + 1);
+}
+
+void Witnesses::resolve(SchemaNode& n, std::size_t depth) {
+    if (n.tag == "branch") {
+        if (n.slot || n.parts.size() != 3 || path.size() >= kDepth)
+            throw Invalid{"malformed branch"};
+        resolve(n.parts[0], depth + 1);
+        charge(n.parts[0], depth + 1);
+        path.push_back(n.parts[0]);
+        resolve(n.parts[1], depth + 1);
+        path.back() = N{"imp", 0, {n.parts[0], N{"bottom"}}};
+        resolve(n.parts[2], depth + 1);
+        path.pop_back();
+        n.tag = "choice";
+        return;
+    }
+    for (auto& child : n.parts)
+        resolve(child, depth + 1);
+    if (n.tag != "at" && n.tag != "transport")
+        return;
+    if (n.parts.size() != 3 || !n.parts[2].parts.empty())
+        throw Invalid{"missing lexical witness"};
+    auto& witness = n.parts[2];
+    const auto index = witness.slot;
+    const auto find = [&]() -> const N& {
+        if (witness.tag == "case_witness" && index < path.size())
+            return path[index];
+        if (witness.tag == "witness" && index < kDepth && known.contains(index))
+            return known.at(index);
+        throw Invalid{"missing lexical witness"};
+    };
+    const auto& condition = find();
+    charge(condition, depth + 1);
+    witness = condition;
+}
+
+SchemaNode decision_type(const SchemaNode& condition, const Telescope& context) {
+    if (infer_type(condition, context).tag != "prop" || !decidable(condition, context, false))
+        throw Invalid{"unsupported decision"};
+    return {"boolean"};
+}
+
 SchemaNode choice_type(const SchemaNode& choice, const Telescope& context) {
     const auto& parts = choice.parts;
-    if (infer_type(parts[0], context).tag != "prop" || !decidable(parts[0], context))
+    if (infer_type(parts[0], context).tag != "prop" || !decidable(parts[0], context, true))
         throw Invalid{"expected a decidable guard"};
     const auto result = infer_type(parts[1], context);
     if (!value(result) || result != infer_type(parts[2], context))

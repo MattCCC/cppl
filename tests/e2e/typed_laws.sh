@@ -725,3 +725,48 @@ CPP
 refuse 'kernel-rejection' <<'CPP'
 law bad(@N n) proves(natMod(n,@N(0))==@N(0));
 CPP
+
+# SCHEMA-005, SCHEMA-010, SCHEMA-028, SCHEMA-030, SCHEMA-032.
+cat > branches.cpp <<'CPP'
+@def readOrZero(@Seq<@Z> s,@N i) : @Z = branch(i<size(s),h,at(s,i,h),@Z(0));
+law read(@Seq<@Z> s,@N i)
+    proves(readOrZero(s,i)==branch(i<size(s),p,at(s,i,p),@Z(0)));
+law forward(@N i,@Seq<@Z> s)
+    proves(readOrZero(s,i)==branch(i<size(s),q,at(s,i,q),@Z(0))) { exact read(s,i); }
+law nested(@Map<@N,@Z> m,@Seq<@Z> s,@N k)
+    proves(branch(contains(m,k),h,branch(k<size(s),p,at(s,k,p),at(m,k,h)),@Z(0))==
+           branch(contains(m,k),a,branch(k<size(s),b,at(s,k,b),at(m,k,a)),@Z(0)));
+law decision(@Prop P,@N i,@N j) expects(i<j) proves(holds(decide(i<j)));
+law reflected(@Prop P,bool b) expects(holds(b)) proves(holds(decide(holds(b))));
+law promotion(@Type T,@N n) proves(toInt(n)==toInt(n));
+CPP
+"$cppl" -std=c++20 -fsyntax-only branches.cpp --cppl-emit-evidence=branches.ev
+"$recheck" branches.ev > branches.log
+grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' branches.log
+test "$(grep -c '(forall_elim ' branches.ev)" = 1
+grep -Fq '(case_witness 1)' branches.ev
+sed 's/(case_witness 1)/(case_witness 0)/' branches.ev > mixed-branches.ev
+if cmp -s branches.ev mixed-branches.ev || "$recheck" mixed-branches.ev > mixed-branches.log 2>&1; then exit 1; fi
+grep -Fq 'mismatched index proof' mixed-branches.log
+refuse 'mismatched index proof' <<'CPP'
+law bad(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,@Z(0),at(s,i,h))==@Z(0));
+CPP
+refuse 'missing lexical witness' <<'CPP'
+law bad(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,at(s,i,h),@Z(0))==at(s,i,h));
+CPP
+refuse 'mismatched membership proof' <<'CPP'
+law bad(@Map<@N,@Z> m,@N i,@N j)
+    proves(branch(contains(m,i),h,at(m,j,h),@Z(0))==@Z(0));
+CPP
+refuse 'unsupported decision' <<'CPP'
+law bad(@Prop P) proves(holds(decide(P))==>P);
+CPP
+refuse 'unsupported decision' <<'CPP'
+law bad(@Prop P,@Set<@N> s,@N i) proves(holds(decide(contains(s,i)))==>P);
+CPP
+refuse 'expected a Boolean value' <<'CPP'
+law bad(@Prop P) proves(holds(P));
+CPP
+refuse 'expected natural' <<'CPP'
+law bad(@Type A,@Z n) proves(toInt(n)==n);
+CPP

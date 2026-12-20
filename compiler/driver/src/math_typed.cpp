@@ -131,6 +131,7 @@ struct Encode {
     const std::map<std::string, const Node*>* structures{};
     std::map<std::string, const Node*> dictionaries;
     std::map<std::string, std::size_t> witnesses;
+    std::map<std::string, std::size_t> cases;
     std::map<std::string, std::size_t> parameters;
     std::map<std::string, bool> families;
     std::size_t index(const Node& n) const {
@@ -297,6 +298,16 @@ struct Encode {
     }
 
     N expr(const Node& n) {
+        if (n.form == Form::Apply && n.text == "branch") {
+            const auto& args = n[0];
+            check(!names.contains(n.text) && args.parts.size() == 4 && args[1].form == Form::Name, n,
+                  "expected branch proof binder");
+            auto guard = expr(args[0]);
+            auto scoped = *this;
+            detail::bind_name(scoped.names, args[1], {});
+            scoped.cases.emplace(args[1].text, cases.size());
+            return {"branch", 0, {std::move(guard), scoped.expr(args[2]), scoped.expr(args[3])}};
+        }
         if ((n.form == Form::Name || n.form == Form::Apply) && helpers && helpers->unit.constructors.contains(n.text)) {
             const auto& [parent, ordinal] = helpers->unit.constructors.at(n.text);
             const bool field = !(*parent)[ordinal].parts.empty();
@@ -381,13 +392,16 @@ struct Encode {
             return {n.text == "@N" ? "nat_lit" : "int_lit", number(n[0])};
         if (n.form == Form::Apply &&
             (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" || n.text == "contains" ||
-             n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" || n.text == "down")) {
+             n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" || n.text == "down" ||
+             n.text == "holds" || n.text == "decide" || n.text == "toInt")) {
             check(!slots.contains(n.text) && !parameters.contains(n.text), n, "ambiguous intrinsic");
             N node{n.text};
             for (const auto& arg : n[0].parts) {
                 if (node.parts.size() == 2 && (n.text == "at" || n.text == "transport")) {
-                    check(arg.form == Form::Name && witnesses.contains(arg.text), arg, "missing lexical witness");
-                    node.parts.push_back({"witness", witnesses.at(arg.text)});
+                    check(arg.form == Form::Name && (witnesses.contains(arg.text) || cases.contains(arg.text)), arg,
+                          "missing lexical witness");
+                    node.parts.push_back(cases.contains(arg.text) ? N{"case_witness", cases.at(arg.text)}
+                                                                  : N{"witness", witnesses.at(arg.text)});
                 } else if (!node.parts.empty() && (n.text == "up" || n.text == "down"))
                     node.parts.push_back({"numeral", numeral(arg)});
                 else
@@ -470,7 +484,7 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
     if (proof && proof->statements.size() == 1 && positions.contains(proof->statements.front().reference))
         return true;
     const auto uses = [&](const auto& self, const Node& n) -> bool {
-        if (n.form == Form::Apply && definitions.contains(n.text))
+        if (n.form == Form::Apply && (definitions.contains(n.text) || n.text == "branch"))
             return true;
         if ((n.form == Form::Name || n.form == Form::Apply) &&
             (inductives.contains(n.text) || constructors.contains(n.text)))

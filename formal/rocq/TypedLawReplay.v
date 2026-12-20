@@ -509,3 +509,22 @@ Section ExactModels.
       (b = true <-> P) -> (if b then True else False) <-> P.
   Proof. intros P [] H; simpl in *; intuition discriminate. Qed.
 End ExactModels.
+
+(* A local witness is an argument to one arm. It cannot be returned
+   as a proof of the guard independently of the selected path. *)
+Definition scoped_choice {T : Type} {P : Prop} (d : {P} + {~ P})
+    (yes : P -> T) (no : ~ P -> T) : T :=
+  match d with left h => yes h | right h => no h end.
+
+Theorem scoped_choice_defined : forall (T : Type) (P : Prop)
+    (d : {P} + {~ P}) (yes : P -> T) (no : ~ P -> T) (Q : T -> Prop),
+    (forall h, Q (yes h)) -> (forall h, Q (no h)) ->
+    Q (scoped_choice d yes no).
+Proof. intros T P [h|h] y n Q Y N; [apply Y|apply N]. Qed.
+
+Theorem scoped_choice_substitution : forall (G D T : Type) (P : G -> Prop)
+    (d : forall g, {P g} + {~ P g}) (yes : forall g, P g -> T)
+    (no : forall g, ~ P g -> T) (s : D -> G) i,
+    scoped_choice (d (s i)) (yes (s i)) (no (s i)) =
+    (fun j => scoped_choice (d (s j)) (fun h => yes (s j) h) (fun h => no (s j) h)) i.
+Proof. reflexivity. Qed.

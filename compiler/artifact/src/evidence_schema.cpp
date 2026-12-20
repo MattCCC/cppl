@@ -33,6 +33,7 @@ using detail::Invalid;
 using detail::kDepth;
 using detail::kNodes;
 using detail::kSlots;
+using detail::Witnesses;
 
 void require(bool ok, const char* message = "invalid typed Law certificate") {
     if (!ok)
@@ -238,6 +239,12 @@ N infer(const N& term, const std::vector<N>& context) {
         return detail::constructor_type(term, context);
     if (term.tag == "match")
         return detail::match_type(term, context);
+    if (shape(term, "decide", 1))
+        return detail::decision_type(term.parts[0], context);
+    if (shape(term, "toInt", 1)) {
+        require(infer(term.parts[0], context).tag == "natural", "expected natural");
+        return {"integer"};
+    }
     if (shape(term, "choice", 3))
         return detail::choice_type(term, context);
     const auto& args = term.parts;
@@ -358,6 +365,10 @@ void proposition(const N& p, std::vector<N>& context) {
     if (shape(p, "imp", 2) || shape(p, "and", 2) || shape(p, "or", 2) || shape(p, "iff", 2)) {
         for (const auto& part : p.parts)
             proposition(part, context);
+        return;
+    }
+    if (shape(p, "holds", 1)) {
+        require(infer(p.parts[0], context).tag == "boolean", "expected a Boolean value");
         return;
     }
     if (shape(p, "lt", 2)) {
@@ -645,32 +656,6 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     return result;
 }
 
-// Resolve evidence strictly from earlier, explicitly named premises.
-// Retain the checked condition (not its local ordinal) during substitution.
-struct Witnesses {
-    std::map<std::size_t, N> known;
-    std::size_t remaining{kNodes * 4};
-
-    void charge(const N& n, std::size_t depth) {
-        require(remaining && depth <= kDepth, "witness expansion limit");
-        --remaining;
-        for (const auto& child : n.parts)
-            charge(child, depth + 1);
-    }
-
-    void resolve(N& n, std::size_t depth = 0) {
-        for (auto& child : n.parts)
-            resolve(child, depth + 1);
-        if (n.tag != "at" && n.tag != "transport")
-            return;
-        require(n.parts.size() == 3 && slot(n.parts[2], "witness", kDepth) && known.contains(n.parts[2].slot),
-                "missing lexical witness");
-        const auto& condition = known.at(n.parts[2].slot);
-        charge(condition, depth + 1);
-        n.parts[2] = condition;
-    }
-};
-
 void domain(std::vector<N>& guards, const N& t, const N& v) {
     if (t.tag == "fin")
         guards.push_back({"lt", 0, {N{"value", 0, {v}}, t.parts.front()}});
@@ -759,6 +744,8 @@ struct Reduction {
             return truth();
         if (n.tag == "bottom")
             return P::falsity();
+        if (n.tag == "holds" && n.parts[0].tag == "decide")
+            return formula(n.parts[0].parts[0], positive);
         if (n.tag == "eq" || n.tag == "heq")
             return equality(n.parts[0], n.parts[1], positive);
         if (n.tag == "lt" && shape(n.parts[1], "nat_lit", 0))

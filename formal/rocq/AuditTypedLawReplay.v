@@ -41,3 +41,5 @@ Print Assumptions TypedLawReplay.models_at_zero.
 Print Assumptions TypedLawReplay.corrected_pair_exact.
 Print Assumptions TypedLawReplay.natural_cut.
 Print Assumptions TypedLawReplay.decide_holds.
+Print Assumptions TypedLawReplay.scoped_choice_defined.
+Print Assumptions TypedLawReplay.scoped_choice_substitution.
