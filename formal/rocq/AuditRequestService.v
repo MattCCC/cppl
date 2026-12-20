@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRequestService.
+Print Assumptions NativeKernelRequestService.meets_request_exact.
+Print Assumptions NativeKernelRequestService.final_ask_bounds.
+Print Assumptions NativeKernelRequestService.final_ask_append.
+Print Assumptions NativeKernelRequestService.serve_split.
+Print Assumptions NativeKernelRequestService.first_refusal.
+Print Assumptions NativeKernelRequestService.serve_prefix.
+Print Assumptions NativeKernelRequestService.fitting_service.
