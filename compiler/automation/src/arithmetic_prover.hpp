@@ -231,6 +231,7 @@ class Prover {
                                                     const std::vector<k::ArithmeticFact>& known) const;
 
     std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal, bool latest_only = false);
+    std::optional<k::ProofTerm> by_index_equality(const k::Proposition& goal);
     std::optional<k::ProofTerm> by_derived_selection(const k::Proposition& goal);
     std::optional<k::ProofTerm> by_overflow_premise(const k::Proposition& goal);
 

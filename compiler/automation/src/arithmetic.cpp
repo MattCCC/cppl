@@ -304,6 +304,10 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
             if (auto prefix = by_prefix_induction(goal))
                 return prefix;
         }
+        if (rewriting_ && !decided_first_ && searching_ == 1) {
+            if (auto selected = by_index_equality(goal))
+                return selected;
+        }
         if (auto selected = by_premise_selection(goal))
             return selected;
         if (auto derived = by_derived_selection(goal))
@@ -680,6 +684,76 @@ std::optional<k::ProofTerm> Prover::by_arithmetic_alone(const k::Proposition& go
         return k::ProofTerm::conjunction_introduction(std::move(*left), std::move(*right));
     }
     return by_arithmetic(goal, known);
+}
+
+// SPEC: EQ-007, PROOF-002. In a conditional update the index test
+// can also determine the keys of other reads. Transport the entire
+// equality arm before splitting any guards on those reads. The
+// disequality arm still has to prove the other value at the original key.
+std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal) {
+    if (splits_.cases >= kMaxCaseSplits || !std::holds_alternative<k::Eq>(goal.node) ||
+        proposition_size(goal, 513) > 512)
+        return std::nullopt;
+    const auto reads = [](const auto& self, const k::Term& term, const k::Term& index) -> bool {
+        if (const auto* element = std::get_if<k::Element>(&term.node))
+            return element->arguments.size() == 2 && element->arguments[1] == index;
+        if (const auto* op = std::get_if<k::Prim>(&term.node))
+            return std::ranges::any_of(op->arguments, [&](const auto& arg) { return self(self, arg, index); });
+        return false;
+    };
+    for (const auto& selection : decidable_selections(goal)) {
+        const auto& operation = std::get<k::Prim>(selection.node);
+        const auto& condition = operation.arguments[0];
+        const auto* test = std::get_if<k::Prim>(&condition.node);
+        if (!test || test->type != k::kMathInteger || test->arguments.size() != 2 ||
+            (test->op != k::PrimOp::Equal && test->op != k::PrimOp::NotEqual))
+            continue;
+        const bool same = test->op == k::PrimOp::Equal;
+        const auto& left = test->arguments[0];
+        const auto& right = test->arguments[1];
+        auto motive = obligations::rewrite_context(goal, selection);
+        if (left == right || !motive || !can_instantiate(*motive, operation.arguments[1]) ||
+            !can_instantiate(*motive, operation.arguments[2]))
+            continue;
+        const auto child = k::instantiate(*motive, operation.arguments[same ? 1 : 2]);
+        const auto& eq = std::get<k::Eq>(child.node);
+        const bool reverse = !reads(reads, eq.lhs, left) && !reads(reads, eq.rhs, left);
+        if (reverse && !reads(reads, eq.lhs, right) && !reads(reads, eq.rhs, right))
+            continue;
+        const auto& source = reverse ? right : left;
+        const auto& target = reverse ? left : right;
+        auto context = obligations::rewrite_context(child, source);
+        if (!context || !can_instantiate(*context, target))
+            continue;
+        ++splits_.cases;
+        auto equal = under_premise(k::predicate(condition, same), [&]() -> std::optional<k::ProofTerm> {
+            auto proof = prove(k::instantiate(*context, target));
+            if (!proof)
+                return std::nullopt;
+            const k::Type type{test->type};
+            auto assumption = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
+            if (reverse) {
+                auto symmetry = k::Proposition::equality(type, k::shift(right, 1), k::Term::variable(k::VarIndex{0}));
+                assumption = k::ProofTerm::equality_elimination(type, left, right, std::move(symmetry),
+                                                                std::move(assumption), k::ProofTerm::reflexivity());
+            }
+            return k::ProofTerm::equality_elimination(type, source, target, std::move(*context), std::move(assumption),
+                                                      std::move(*proof));
+        });
+        if (!equal)
+            return std::nullopt;
+        auto different = under_premise(k::predicate(condition, !same), [&] {
+            return prove(k::instantiate(*motive, operation.arguments[same ? 2 : 1]));
+        });
+        if (!different)
+            return std::nullopt;
+        if (!same)
+            std::swap(equal, different);
+        return k::ProofTerm::conditional_elimination(k::Type{operation.type}, condition, operation.arguments[1],
+                                                     operation.arguments[2], std::move(*motive), std::move(*equal),
+                                                     std::move(*different));
+    }
+    return std::nullopt;
 }
 
 // Evidence for `goal` by taking cases on a selection a premise states
