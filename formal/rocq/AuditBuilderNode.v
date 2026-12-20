@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBuilderNode.
+Print Assumptions NativeKernelBuilderNode.window_hit.
+Print Assumptions NativeKernelBuilderNode.mapped_position.
+Print Assumptions NativeKernelBuilderNode.builder_node_at.
