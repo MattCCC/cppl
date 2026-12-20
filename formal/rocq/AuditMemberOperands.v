@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMemberOperands.
+Print Assumptions NativeKernelMemberOperands.member_place.
+Print Assumptions NativeKernelMemberOperands.place_direct.
+Print Assumptions NativeKernelMemberOperands.local_member.
+Print Assumptions NativeKernelMemberOperands.path_shape.
+Print Assumptions NativeKernelMemberOperands.path_operand.
