@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTraversalResults.
+Print Assumptions NativeKernelTraversalResults.checked_walk_result.
+Print Assumptions NativeKernelTraversalResults.returned_pair.
+Print Assumptions NativeKernelTraversalResults.returned_quantified.

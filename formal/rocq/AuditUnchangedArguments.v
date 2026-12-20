@@ -1,0 +1,4 @@
+From CppL Require NativeKernelUnchangedArguments.
+Print Assumptions NativeKernelUnchangedArguments.traversal_roles.
+Print Assumptions NativeKernelUnchangedArguments.traversal_clean.
+Print Assumptions NativeKernelUnchangedArguments.unchanged_order.

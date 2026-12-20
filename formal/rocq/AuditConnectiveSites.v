@@ -1,0 +1,5 @@
+From CppL Require NativeKernelConnectiveSites.
+Print Assumptions NativeKernelConnectiveSites.pairs_split.
+Print Assumptions NativeKernelConnectiveSites.paired_exact.
+Print Assumptions NativeKernelConnectiveSites.paired_counts.
+Print Assumptions NativeKernelConnectiveSites.paired_shape.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPairedFailures.
+Print Assumptions NativeKernelPairedFailures.lifted_absence.
+Print Assumptions NativeKernelPairedFailures.pair_failure_reason.
+Print Assumptions NativeKernelPairedFailures.pair_raised.
+Print Assumptions NativeKernelPairedFailures.pair_failed.

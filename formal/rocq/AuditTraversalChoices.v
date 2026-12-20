@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTraversalChoices.
+Print Assumptions NativeKernelTraversalChoices.child_exists.
+Print Assumptions NativeKernelTraversalChoices.child_spent.
+Print Assumptions NativeKernelTraversalChoices.chosen_operand.
+Print Assumptions NativeKernelTraversalChoices.branch_unspent.
+Print Assumptions NativeKernelTraversalChoices.term_unspent.

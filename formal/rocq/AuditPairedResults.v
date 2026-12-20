@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPairedResults.
+Print Assumptions NativeKernelPairedResults.paired_body.
+Print Assumptions NativeKernelPairedResults.paired_specification.
+Print Assumptions NativeKernelPairedResults.paired_site_result.
+Print Assumptions NativeKernelPairedResults.paired_site_safety.
+Print Assumptions NativeKernelPairedResults.paired_site_return.

@@ -2310,6 +2310,25 @@ initial allocation counters. If one returns normally, the other must
 return the same value with the same caller heap or raise a storage
 exception. The counters may differ.
 
+For the other eight substitution sites, `paired_exact` identifies six
+connective constructors with boxed proposition arguments and two
+equality constructors with a type and two terms. Each child may use
+source order or a separate permutation of its arguments. The outer
+call may also use source order, including trials, or any permutation.
+Under `walk_scope` and the input frame, `pair_executes` checks the
+result against `checked_pwalk`. `returned_pair` identifies a successful
+value with the corresponding mathematical shift or instantiation.
+If a child computation overflows, `pair_failed` permits a substitution
+exception or a storage failure. A successful alternative rules out
+substitution failure by `pair_agreement`. The two executions may still
+differ in storage failures and allocation counters.
+
+`substitution_safe` excludes eventual undefined and terminated exits
+at all 16 substitution sites under their typed premises. Across the
+950 direct calls, `paired_total` counts 813 with conditional normal
+return agreement, 82 with nested row classifications, eight with
+paired substitution results and 47 outside these groups.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

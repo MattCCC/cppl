@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIndependentPair.
+Print Assumptions NativeKernelIndependentPair.original_pair.
+Print Assumptions NativeKernelIndependentPair.selected_pair_orders.
+Print Assumptions NativeKernelIndependentPair.pair_executes.
+Print Assumptions NativeKernelIndependentPair.pair_agreement.

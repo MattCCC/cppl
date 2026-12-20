@@ -575,9 +575,13 @@ shared undefined outcome. Eight additional sites have conditional agreement for
 quantified substitution. At these sites `quantified_defined` excludes
 undefined and terminated outcomes under the stronger typed input and
 heap conditions. It concerns eventual interpreter outcomes. It does
-not establish those conditions on reachable host frames. The remaining
-55 sites, deeper argument choices and general host correspondence
-still require proof.
+not establish those conditions on reachable host frames. At eight further sites, `paired_site_result` and
+`pair_agreement` classify results and exceptions with independently
+chosen orders in both branches of a connective or equality. The
+argument frames have to supply encoded terms or boxed propositions,
+a valid traversal parameter and a fitting depth. Establishing these conditions
+at every reachable call, covering the other 47 sites and establishing correspondence
+for deeper argument choices and host execution remain open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPairPartition.
+Print Assumptions NativeKernelPairPartition.split_pairs.
+Print Assumptions NativeKernelPairPartition.paired_partition.
+Print Assumptions NativeKernelPairPartition.paired_total.
+Print Assumptions NativeKernelPairPartition.no_prop_remainder.
+Print Assumptions NativeKernelPairPartition.recursive_body_partition.
+Print Assumptions NativeKernelPairPartition.substitution_counts.
+Print Assumptions NativeKernelPairPartition.substitution_member.
+Print Assumptions NativeKernelPairPartition.substitution_permuted.
+Print Assumptions NativeKernelPairPartition.substitution_safe.
