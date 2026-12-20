@@ -24,6 +24,10 @@ git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mat
   cd tmp/mathlib
   bash ../../tools/math/specialize.sh ../math-input
 ) > tmp/math-input/math-special.ir
+(
+  cd tmp/mathlib
+  bash ../../tools/math/specialize.sh ../math-input intervals
+) > tmp/math-input/math-interval.ir
 ```
 
 The cache is a build convenience. A local
@@ -80,7 +84,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 485 Stdlib records,
-33 MathComp records, 277 Lean Init records and 380 Mathlib module records.
+33 MathComp records, 277 Lean Init records and 540 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -90,8 +94,13 @@ standard operations. Ordinary premises remain binders. The derived D1
 key prefixes the upstream name with GenericInt or GenericNat. Column 7
 points to the original declaration, whose body references are in the
 public dump. Discovery verifies the name, module and both dump hashes.
-The 7,157 successful specializations add zero declarations to the
-upstream inventory. Unavailable instances and incompatible types leave
+The interval pass specializes Set theorems mentioning interval constructors
+to Int. IntervalInt keys point to Set declarations in column 7. The
+decoder checks the order instance and evaluates membership at an arbitrary
+integer point. It preserves each strict and inclusive endpoint and keeps
+universal quantifiers inside nested relations. Neither the 7,157 arithmetic
+applications nor the 776 interval applications increase the upstream
+inventory. Unavailable instances and incompatible types leave
 the original record in the inventory without a derived application.
 
 ## Batch workflow
@@ -156,7 +165,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 2,914 of 3,822 |
+| Candidate translations that passed independent kernel replay | 3,153 of 4,085 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -176,7 +185,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 2,914 entries in `review` and 908 in `rejected`. They include
+yielded 3,153 entries in `review` and 932 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

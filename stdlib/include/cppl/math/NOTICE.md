@@ -27,7 +27,7 @@ and [Mathlib v4.24.0](https://github.com/leanprover-community/mathlib4/tree/f897
 selections are under the [Apache License 2.0](third_party/Apache-2.0.txt).
 See [additional module notices](LEAN-NOTICES.md) for the specialized
 algebra, order, natural divisibility, finite sets, lists, indices and bit
-vectors. GenericInt and GenericNat
+vectors and intervals. GenericInt, GenericNat and IntervalInt
 identify applications of generic upstream declarations to concrete types.
 The following notices cover the selected modules. All rights reserved.
 

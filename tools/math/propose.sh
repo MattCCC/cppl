@@ -18,4 +18,6 @@ done
 awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
 awk -v rejected=binary.refused -f "$here/translate.awk" binary.trees |
     awk '{print "stdlib\t" $0}' >> proposals
+awk -v rejected=interval.unsupported -f "$here/interval.awk" interval.ir |
+    awk '{print "lean\t" $0}' >> proposals
 awk -v queue=aliases -f "$here/header.awk" proposals > candidates

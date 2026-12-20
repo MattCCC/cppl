@@ -6,11 +6,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 db=$here/backlog
 cache=$root/tmp/math-backlog
-families=(stdlib mathcomp lean finset bitvec list fin set binary)
+families=(stdlib mathcomp lean finset bitvec list fin set binary interval)
 fail() { echo "$*" >&2; exit 2; }
 snapshot() {
     local dir=$1
-    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir)
+    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir)
 }
 install_snapshot() {
     local dir=$1 path=$2 staging
@@ -44,7 +44,7 @@ case ${1:-summary} in
         # are checked separately against the derived environment stream.
         awk 'NR==FNR {if ($1=="declarations") n=$2;next}
             NF!=6 || seen[$3,$4]++ {exit 2}
-            $4!~/^Generic(Int|Nat)\./ {total++}
+            $4!~/^(GenericInt|GenericNat|IntervalInt)\./ {total++}
             END {if(!n || n!=total)exit 2}' counts FS='\t' "$work/records.tsv" "$work/deferred.tsv"
         cut -f1,2 "$work/records.tsv" "$work/deferred.tsv" |
             sort | uniq -c | awk 'BEGIN{OFS="\t"} {print $2,$3,$1}' > "$work/counts.tsv"
@@ -107,7 +107,7 @@ case ${1:-summary} in
         [[ $(gzip -dc "$cache/$hash.ir.gz" | sha256sum | cut -d' ' -f1) == "$hash" ]] || fail 'corrupt snapshot'
         gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' '
             NR==FNR {
-                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary)$/) exit 2
+                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval)$/) exit 2
                 wanted[($3=="lean"?"lean":"rocq"),$4]=$5; count++; next
             }
             ($2,$3) in wanted {print > (wanted[$2,$3] ".ir");delete wanted[$2,$3];count--}

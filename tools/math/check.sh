@@ -26,11 +26,12 @@ awk -F '\t' '
     $3~/^(Finset|Set)\./ {print > "finset.ir"; next}
     $3~/^Fin\./ {print > "fin.ir"; next}
     $3~/^List\./ {print > "list.ir"; next}
+    $3~/^IntervalInt\./ {print > "interval.ir"; next}
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$here/library.ir" > arithmetic.ir
 awk -v rejected="$run/domain.err" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
-for source in finset bitvec list fin; do
+for source in finset bitvec list fin interval; do
     awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> translated
 done
 for err in "$run"/*.err; do
@@ -111,6 +112,10 @@ awk -F '\t' '$3=="Fin.rev_rev" {sub(/c:Fin.rev /,"c:Other.rev "); print}' fin.ir
 awk -v rejected=rev.err -f "$here/fin.awk" rev.ir > rev.out
 grep -q ' term$' rev.err
 [[ ! -s rev.out ]]
+awk -F '\t' '$3=="IntervalInt.Icc_inter_Icc" {sub(/c:instLatticeInt /,"c:Other.order "); print}' interval.ir > lattice.ir
+awk -v rejected=lattice.err -f "$here/interval.awk" lattice.ir > lattice.out
+grep -q ' type-or-instance$' lattice.err
+[[ ! -s lattice.out ]]
 grep -Fq 'math_Nat_sub_0_le(@N n, @N m) proves ((((((n < m) ? @N(0) : (n - m)) == 0)' laws
 grep -Fq 'math_Z_lt_toNat(@N m, @Z n) proves ((((m < @N((n < 0) ? @Z(0) : n))' laws
 grep -Fq 'math_Bool_xorb_comm(bool b, bool x1) proves (((b != x1) == (x1 != b)))' laws

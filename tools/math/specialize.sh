@@ -3,6 +3,11 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
+case ${2:-arithmetic} in
+    arithmetic) export CPPL_INTERVALS=0 ;;
+    intervals) export CPPL_INTERVALS=1 ;;
+    *) exit 2 ;;
+esac
 scratch=$(cd "${1:?scratch directory}" && pwd)
 run=$(mktemp -d "$scratch/specialize.XXXXXXXX")
 [[ $(git rev-parse HEAD) == f897ebcf72cd16f89ab4577d0c826cd14afaafc7 ]]
