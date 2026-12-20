@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRemainingShapes.
+Print Assumptions NativeKernelRemainingShapes.group_count.
+Print Assumptions NativeKernelRemainingShapes.nested_pair_count.
+Print Assumptions NativeKernelRemainingShapes.move_read_split.
+Print Assumptions NativeKernelRemainingShapes.move_read_counts.
