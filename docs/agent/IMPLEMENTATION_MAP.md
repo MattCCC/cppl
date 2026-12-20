@@ -336,7 +336,7 @@ headers, has recognized claims.
 
 Manifest: `features/trust-propagation.yaml`
 
-Normative sources: `TRUSTED-001`–`TRUSTED-009` (SPEC §27), `PROOFSRC-005`,
+Normative sources: `TRUSTED-001`–`TRUSTED-010` (SPEC §27), `PROOFSRC-005`,
 `PROOFSRC-006` (Annex H), `STATUS-002`, `STATUSPROMO-002` (SPEC §38, §39),
 `INTERACT-020` (Annex V.14); `TRUST.md` §25, §35, §36.
 

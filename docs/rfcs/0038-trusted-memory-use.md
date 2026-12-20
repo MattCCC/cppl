@@ -2,10 +2,9 @@
 
 ## Status
 
-Draft for a future language version. C++L 1.2.0 has no such statement.
-This proposal leaves its frozen [specification](../SPEC.md) and
-[grammar](../GRAMMAR.md) intact. All examples marked proposed require
-a language revision.
+The unreleased draft adopts the function-entry form (TRUSTED-010) with
+named parameter arguments. General program points, local expressions as
+arguments and nested scopes below remain proposed extensions.
 
 ## Decision
 

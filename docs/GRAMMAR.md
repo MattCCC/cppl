@@ -438,7 +438,16 @@ combined with `verified` or `pure` to bypass checks, and has no expression form.
 
 Only `trusted law` is a trusted declaration. It always ends with `;`, never a
 proof body. The assumption and its dependent evidence retain trust provenance.
-A proof statement uses one by naming it as evidence (§5); nothing else does.
+A proof statement names logical evidence (§5). A verified function can name
+memory evidence in a contiguous prefix of its outer compound statement.
+
+```ebnf
+memory-use ::= ("readable" | "writable") "(" identifier ["," specification-expression] ")"
+               "by" identifier "(" identifier {"," identifier} ")" ";"
+```
+
+Only the complete form introduces a request (SPEC.md TRUSTED-010).
+Ordinary C++ calls retain their meaning.
 
 ## 25. Loop clauses
 
