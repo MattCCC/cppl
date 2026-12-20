@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPremiseBox.
+Print Assumptions NativeKernelPremiseBox.get_live_box.
+Print Assumptions NativeKernelPremiseBox.star_live_box.
+Print Assumptions NativeKernelPremiseBox.box_read_depth.
