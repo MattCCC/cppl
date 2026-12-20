@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifiedSafety.
+Print Assumptions NativeKernelQuantifiedSafety.typed_ready.
+Print Assumptions NativeKernelQuantifiedSafety.typed_source.
+Print Assumptions NativeKernelQuantifiedSafety.typed_ordered.
+Print Assumptions NativeKernelQuantifiedSafety.quantified_defined.
