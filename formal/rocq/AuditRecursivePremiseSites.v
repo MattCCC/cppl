@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRecursivePremiseSites.
+Print Assumptions NativeKernelRecursivePremiseSites.split_premises.
+Print Assumptions NativeKernelRecursivePremiseSites.premise_calls_exact.
+Print Assumptions NativeKernelRecursivePremiseSites.premise_owners.
+Print Assumptions NativeKernelRecursivePremiseSites.premise_residual_count.
+Print Assumptions NativeKernelRecursivePremiseSites.premise_shape.
