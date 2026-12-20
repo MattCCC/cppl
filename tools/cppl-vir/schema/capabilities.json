@@ -42,6 +42,8 @@
         "branches": { "$ref": "#/$defs/count" },
         "calls": { "$ref": "#/$defs/count" },
         "loopState": { "$ref": "#/$defs/count" },
+        "loopDepth": { "$ref": "#/$defs/count" },
+        "expandedControlNodes": { "$ref": "#/$defs/count" },
         "variantAlternatives": { "$ref": "#/$defs/count" },
         "loopInvariants": { "$ref": "#/$defs/count" },
         "certificateBytes": { "$ref": "#/$defs/count" },

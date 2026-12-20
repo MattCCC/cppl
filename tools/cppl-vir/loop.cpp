@@ -15,6 +15,25 @@
 
 namespace cppl::interchange::detail {
 
+// Each right-hand side already refers to the previous versions. Keep
+// even unused writes on the path so they owe their own definedness.
+vir::Expr Decoder::bind_values(vir::Expr continuation, std::vector<vir::Expr>& values,
+                               const std::vector<vir::PlaceRef>& references) {
+    require(values.size() == references.size(), "incomplete loop binding");
+    const auto result_type = continuation.type;
+    for (auto i = values.size(); i > 0; --i) {
+        const auto index = i - 1;
+        const auto& target = references[index];
+        vir::PlaceVersion write{target.version, target.place, {}, values[index].type};
+        write.operands.push_back(std::move(values[index]));
+        write.operands.push_back(std::move(continuation));
+        continuation = fresh(result_type);
+        continuation.provenance.range = write.operands.front().provenance.range;
+        continuation.node = std::move(write);
+    }
+    return continuation;
+}
+
 // A tail loop over a tuple of scalar values. Allocate all versions locally.
 // External producers cannot choose a place, version, back edge or proof flag.
 vir::Expr Decoder::loop(const Value& body) {
@@ -27,15 +46,6 @@ vir::Expr Decoder::loop(const Value& body) {
     const auto& invariants = field(body, "invariants").as_array();
     require(!state.empty() && state.size() <= 8 && !invariants.empty() && invariants.size() <= 8,
             "loop needs one to eight state values and invariants");
-
-    const auto fresh = [&](const vir::Type& type) {
-        require(expressions < 2048, "expression budget exhausted");
-        vir::Expr expr;
-        expr.id = vir::ExprId{++expressions};
-        expr.provenance.range.begin = at;
-        expr.type = type;
-        return expr;
-    };
 
     std::vector<vir::PlaceRef> before;
     std::vector<vir::PlaceRef> after;
@@ -81,7 +91,7 @@ vir::Expr Decoder::loop(const Value& body) {
     executable = true;
     auto condition = expression(field(body, "while"));
     require(condition.type.is_boolean(), "expected Boolean loop condition");
-    auto exit = expression(field(body, "return"));
+    auto exit = expression(field(body, "return"), 0, true);
     const auto result_type = exit.type;
     require(!result_type.is_proposition(), "expected loop result value");
 
@@ -100,32 +110,18 @@ vir::Expr Decoder::loop(const Value& body) {
     }
     locals.clear();
 
-    const auto bind = [&](vir::Expr continuation, std::vector<vir::Expr>& values,
-                          const std::vector<vir::PlaceRef>& references) {
-        for (auto i = values.size(); i > 0; --i) {
-            const auto index = i - 1;
-            const auto& target = references[index];
-            vir::PlaceVersion write{target.version, target.place, {}, values[index].type};
-            write.operands.push_back(std::move(values[index]));
-            write.operands.push_back(std::move(continuation));
-            continuation = fresh(result_type);
-            continuation.provenance.range = write.operands.front().provenance.range;
-            continuation.node = std::move(write);
-        }
-        return continuation;
-    };
     auto back = fresh(result_type);
     back.node = std::move(next);
     vir::Conditional branch;
     branch.operands.push_back(std::move(condition));
-    branch.operands.push_back(bind(std::move(back), updates, after));
+    branch.operands.push_back(bind_values(std::move(back), updates, after));
     branch.operands.push_back(std::move(exit));
     auto head = fresh(result_type);
     head.node = std::move(branch);
     cycle.operands.push_back(std::move(head));
     auto loop_node = fresh(result_type);
     loop_node.node = std::move(cycle);
-    return bind(std::move(loop_node), initial, before);
+    return bind_values(std::move(loop_node), initial, before);
 }
 
 } // namespace cppl::interchange::detail

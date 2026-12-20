@@ -1,6 +1,6 @@
 # The wire codec is also the fuzz target's entry point. Keep the existing
 # compiler independent of both this transport and its command line.
-add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp sums.cpp)
+add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp sums.cpp control.cpp)
 
 # Native compiler interfaces have no JSON decoder. Extend their semantic
 # identity only for the interchange protocol. Both builds hash the same

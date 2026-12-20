@@ -36,7 +36,7 @@ bool same_signature(const std::vector<vir::Parameter>& a, const std::vector<vir:
 const std::set<std::string>& features() {
     static const std::set<std::string> supported{"math",      "machine", "floating",     "branches",    "calls",
                                                  "contracts", "laws",    "quantifiers",  "assumptions", "foreign",
-                                                 "imports",   "loops",   "lawArguments", "sums"};
+                                                 "imports",   "loops",   "lawArguments", "sums",        "loopControl"};
     return supported;
 }
 
@@ -286,7 +286,10 @@ void Decoder::function(const Value& entry, const std::string& name, bool externa
     executable = true;
     branches = calls = 0;
     const auto& body = field(entry, "body");
-    function.returned_value = body.is_object() ? loop(body) : expression(body, 0, true);
+    if (body.is_object() && body.find("body"))
+        function.returned_value = structured_loop(body, function.result);
+    else
+        function.returned_value = body.is_object() ? loop(body) : expression(body, 0, true);
     executable = false;
     require(function.result == function.returned_value->type, "function result type mismatch");
     result.module.functions.push_back(std::move(function));
