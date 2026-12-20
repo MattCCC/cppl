@@ -13,7 +13,7 @@ cd "$root/tmp/lean-mathlib"
 git diff --quiet HEAD -- Mathlib Mathlib.lean lean-toolchain lake-manifest.json
 export LEAN_PATH="$(lake env printenv LEAN_PATH)"
 failure=0
-for bridge in multiset/{Bridges,Order,Observations,Divisibility,Composition} vector/{Bridges,Higher,Comparison}; do
+for bridge in multiset/{Bridges,Order,Observations,Divisibility,Composition} vector/{Bridges,Higher,Comparison,Effects}; do
     lean -DwarningAsError=true "$root/tools/math/families/$bridge.lean" \
         > "$out/${bridge//\//-}.log" 2>&1 || failure=1
 done
