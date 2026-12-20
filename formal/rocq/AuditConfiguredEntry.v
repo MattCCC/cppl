@@ -1,0 +1,4 @@
+From CppL Require NativeKernelConfiguredEntry.
+Print Assumptions NativeKernelConfiguredEntry.configured_execution.
+Print Assumptions NativeKernelConfiguredEntry.configured_original.
+Print Assumptions NativeKernelConfiguredEntry.configured_acceptance.
