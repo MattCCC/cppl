@@ -119,6 +119,65 @@ case ${1:-summary} in
             index(tolower($0),tolower(q)) {
                 if(++n>offset && n<=offset+12)print $1,$2,$3,$4
             } END{print n+0,"records";if(n>offset+12)print "Next page --offset",offset+12}' ;;
+    survey-build|survey-check)
+        input=$(cd "${2:?frontier directory}" && pwd)
+        run=$(bash "$here/survey.sh" "$input")
+        sha256sum < "$input/scalar.ir" | cut -d' ' -f1 > "$run/scalar.sha256"
+        hash=$(cat "$run/scalar.sha256")
+        if [[ $1 == survey-build ]]; then
+            gzip -n -9 < "$run/queue.tsv" > "$run/survey.tsv.gz"
+            cp "$run/survey.tsv.gz" "$run/scalar.sha256" "$db/"
+            (cd "$db" && sha256sum survey.tsv.gz scalar.sha256 > survey.sha256)
+            gzip -n -6 < "$input/scalar.ir" > "$cache/$hash.scalar.gz"
+        else
+            (cd "$db" && sha256sum --quiet -c survey.sha256)
+            cmp "$db/scalar.sha256" "$run/scalar.sha256"
+            gzip -dc "$db/survey.tsv.gz" | cmp - "$run/queue.tsv"
+        fi
+        echo "$run" ;;
+    survey)
+        (cd "$db" && sha256sum --quiet -c survey.sha256)
+        if [[ $# == 1 ]]; then
+            gzip -dc "$db/survey.tsv.gz" | cut -f1-3 | sort | uniq -c | sort -rn | sed -n '1,12p'
+            exit 0
+        fi
+        limit=${4:-32}
+        offset=${5:-0}
+        [[ $limit =~ ^[1-9][0-9]{0,2}$ && $offset =~ ^[0-9]{1,8}$ ]] || exit 2
+        hash=$(cat "$db/scalar.sha256")
+        [[ $hash =~ ^[0-9a-f]{64}$ ]] || exit 2
+        if [[ ! -f $cache/$hash.scalar.gz ]]; then
+            dir=$(bash "$here/backlog.sh" frontier)
+            gzip -n -6 < "$dir/scalar.ir" > "$cache/$hash.scalar.gz"
+        fi
+        [[ $(gzip -dc "$cache/$hash.scalar.gz" | sha256sum | cut -d' ' -f1) == "$hash" ]] || fail 'scalar snapshot mismatch'
+        run=$(mktemp -d "$cache/scalar.XXXXXXXX")
+        cd "$run"
+        gzip -dc "$db/survey.tsv.gz" | awk -F '\t' -v why="$2" -v src="${3:-}" -v limit="$limit" -v off="$offset" -v token="${6:-}" '
+            $2==why && (src=="" || $3==src) && (token=="" || token==$7) {if(++n>off && n<=off+limit)print}' > selected
+        [[ -s selected ]] || fail 'no matching survey records'
+        gzip -dc "$cache/$hash.scalar.gz" | awk -F '\t' '
+            NR==FNR {wanted[($3=="lean"?"lean":"rocq"),$4]=1;next}
+            ($2,$3) in wanted {print;delete wanted[$2,$3]}
+            END{if(length(wanted))exit 2}' selected - > scalar.ir
+        sha256sum scalar.ir > index.sha256
+        bash "$here/survey.sh" "$run" ;;
+    frontier)
+        verify
+        load_snapshot
+        input=$(cd "${CPPL_MATH_INPUT:-$root/tmp/math-input}" && pwd)
+        run=$(mktemp -d "$cache/frontier.XXXXXXXX")
+        cd "$run"
+        echo "$run"
+        (cd "$input" && sha256sum --quiet -c "$here/environments.sha256")
+        gzip -dc "$db/records.tsv.gz" "$db/deferred.tsv.gz" > queue
+        gzip -dc "$cache/$hash.ir.gz" |
+            awk -f "$db/frontier.awk" queue - "$input/math-rocq.ir" "$input/math-boot.ir" "$input/math-public.ir"
+        cut -f1-4 frontier.tsv | sort | uniq -c | sort -rn > groups
+        awk -F '\t' '{n[$1,$3]++} END{for(k in n){split(k,a,SUBSEP);print a[1],a[2],n[k]}}' frontier.tsv |
+            sort >&2
+        sha256sum frontier.tsv scalar.ir groups > index.sha256
+        ;;
     gaps)
         verify
         load_snapshot
@@ -158,5 +217,5 @@ case ${1:-summary} in
         else
             echo "No translated candidates. See *.unsupported and *.refused." >&2
         fi ;;
-    *) fail 'expected summary, plan, gaps, symbol, query, build, check, verify or retry' ;;
+    *) fail 'expected summary, plan, frontier, survey, survey-build, survey-check, gaps, symbol, query, build, check, verify or retry' ;;
 esac
