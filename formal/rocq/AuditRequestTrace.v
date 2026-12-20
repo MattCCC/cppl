@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRequestTrace.
+Print Assumptions NativeKernelRequestTrace.request_block_bound.
+Print Assumptions NativeKernelRequestTrace.request_split.
+Print Assumptions NativeKernelRequestTrace.request_site_covered.
+Print Assumptions NativeKernelRequestTrace.rejection_exact.
+Print Assumptions NativeKernelRequestTrace.ask_index_bound.
+Print Assumptions NativeKernelRequestTrace.grants_exact.
