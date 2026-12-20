@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAllocationRetirement.
+Print Assumptions NativeKernelAllocationRetirement.dropping_retires.
+Print Assumptions NativeKernelAllocationRetirement.retired_step.
+Print Assumptions NativeKernelAllocationRetirement.retired_forever.
+Print Assumptions NativeKernelAllocationRetirement.no_second_release.
+Print Assumptions NativeKernelAllocationRetirement.block_reusable.
+Print Assumptions NativeKernelAllocationRetirement.displaced_address.
