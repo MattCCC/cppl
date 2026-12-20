@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSignedDivideCall.
+Print Assumptions NativeKernelSignedDivideCall.quotient_undefined.
+Print Assumptions NativeKernelSignedDivideCall.modulo_undefined.
+Print Assumptions NativeKernelSignedDivideCall.quotient_exact.
+Print Assumptions NativeKernelSignedDivideCall.modulo_exact.
+Print Assumptions NativeKernelSignedDivideCall.reconstruct_signed.
+Print Assumptions NativeKernelSignedDivideCall.division_total.
