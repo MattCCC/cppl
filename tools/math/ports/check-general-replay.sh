@@ -18,6 +18,29 @@ bash "$here/general-replay.sh" run "$bin" first
 printf 'positive\n' | cmp - <(cut -f1 first/replayed)
 printf 'negative\n' | cmp - <(cut -f2 first/rejected)
 printf 'missing\trequires-model\n' | cmp - first/models.tsv
+# Exercise the same inventory check as full archives on synthetic evidence.
+mkdir proofs
+for part in first/*.work; do
+    [[ -s $part/replay ]] || continue
+    batch=proofs/$(sha256sum "$part/batch.ev" | cut -d' ' -f1)
+    mkdir "$batch"
+    cp "$part/batch.ev" "$part/names" "$batch/"
+done
+bash "$here/recheck-batches.sh" proofs "$bin/cppl-recheck"
+expect_batch_rejection() {
+    if bash "$here/recheck-batches.sh" proofs "$bin/cppl-recheck" > rejected-batch.log 2>&1; then
+        echo 'accepted a mismatched batch' >&2
+        exit 1
+    fi
+}
+cp "$batch/names" expected
+printf '%s\n' math_Lean_negative > "$batch/names"
+expect_batch_rejection
+cat expected expected > "$batch/names"
+expect_batch_rejection
+cp expected "$batch/names"
+printf '%s\n' truncated > "$batch/batch.ev"
+expect_batch_rejection
 bash "$here/general-replay.sh" run "$bin" delta first
 cmp first/all delta/skipped
 test ! -s delta/replayed
