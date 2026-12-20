@@ -416,7 +416,8 @@ void solved_terms(const k::Proposition& proposition, const k::Type& binder, std:
 } // namespace
 
 std::vector<k::Term> witness_candidates(const k::Context& context, const std::vector<k::Type>& scope,
-                                        const k::Exists& goal, const std::vector<k::Proposition>& premises) {
+                                        const k::Exists& goal, const std::vector<k::Proposition>& premises,
+                                        bool match_indices) {
     std::vector<k::Term> stated;
     // The body is stated under the goal's own binder. A term there that does
     // not mention it names a value at this depth once that binder is removed,
@@ -424,6 +425,36 @@ std::vector<k::Term> witness_candidates(const k::Context& context, const std::ve
     std::vector<k::Term> inner;
     std::size_t equation_budget = 512;
     std::vector<DivisionPart> parts;
+    // SPEC: EXISTS-003. If the goal reads s[i - n] and a premise
+    // reads s[j], try i = j + n. Solve only for the key. Neither
+    // injectivity of s nor validity of the resulting read is assumed.
+    if (match_indices && goal.binder == k::Type{k::kMathInteger}) {
+        std::vector<k::Term> targets;
+        std::vector<k::Term> known;
+        stated_terms(*goal.body, targets);
+        for (const auto& premise : premises) {
+            if (known.size() >= 512)
+                break;
+            stated_terms(premise, known);
+        }
+        std::size_t budget = 128;
+        for (const auto& target : targets) {
+            const auto* read = std::get_if<k::Element>(&target.node);
+            if (!read || read->arguments.size() != 2 || !mentions(read->arguments[1], 0) || budget == 0)
+                continue;
+            for (const auto& fact : known) {
+                if (budget == 0)
+                    break;
+                const auto* other = std::get_if<k::Element>(&fact.node);
+                if (!other || other->arguments.size() != 2)
+                    continue;
+                --budget;
+                if (k::shift(other->arguments[0], 1) == read->arguments[0])
+                    isolate_impl(k::kMathInteger, read->arguments[1], k::shift(other->arguments[1], 1), inner, budget,
+                                 0);
+            }
+        }
+    }
     solved_terms(*goal.body, goal.binder, inner, parts, equation_budget);
     stated_terms(*goal.body, inner);
     for (const k::Term& term : inner) {

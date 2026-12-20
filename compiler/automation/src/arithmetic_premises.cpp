@@ -509,8 +509,20 @@ std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
     auto stated = premises_in_scope();
     if (observations_)
         std::ranges::reverse(stated);
-    auto candidates = witness_candidates(context_, binders_, existential, stated);
+    auto candidates = witness_candidates(context_, binders_, existential, stated, observations_ && !decided_first_);
     if (observations_) {
+        // A nonempty sequence supplies an element at zero. Try that
+        // value early in one pass. The bounds still have to follow.
+        if (decided_first_) {
+            const auto zero = k::Term::literal(k::kMathInteger, 0);
+            const auto boundary = [&](const k::Term& candidate) {
+                const auto* read = std::get_if<k::Element>(&candidate.node);
+                return read && read->arguments.size() == 2 && read->arguments[1] == zero;
+            };
+            const auto first = std::ranges::find_if(candidates, boundary);
+            if (first != candidates.end())
+                std::rotate(candidates.begin(), first, first + 1);
+        }
         // SPEC: EXISTS-003. After splitting an observed equality, try the
         // actual keys of the active arm before generic interval endpoints.
         // Reorder only candidates already checked at this binder depth.

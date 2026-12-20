@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -161,8 +162,23 @@ std::vector<GroundInstance> Prover::ground_instances(const k::Proposition& goal)
             // SPEC: FORALL-001, PROOF-002. Search the terms already in scope
             // first. Extra boundary instances can displace an index supplied
             // by an existential premise. Keep them for the retry passes.
-            tuples =
-                premise_matching::argument_tuples(context_, binders_, proposition, terms, rewriting_ || decided_first_);
+            // A contradiction has no free terms to match. The key that
+            // refutes a universally quantified equality can instead be
+            // a bound variable of the enclosing theorem.
+            const auto* equation = std::get_if<k::Eq>(&goal.node);
+            if (observations_ && (std::holds_alternative<k::Falsity>(goal.node) ||
+                                  (equation && std::holds_alternative<k::Literal>(equation->lhs.node) &&
+                                   std::holds_alternative<k::Literal>(equation->rhs.node)))) {
+                const auto& type = std::get<k::Forall>(proposition.node).binder;
+                for (std::size_t i = 0; i < binders_.size() && tuples.size() < premise_matching::kMaxTuples; ++i) {
+                    if (type != binders_[binders_.size() - i - 1])
+                        continue;
+                    tuples.push_back({k::Term::variable(k::VarIndex{static_cast<std::uint32_t>(i)})});
+                }
+            } else {
+                tuples = premise_matching::argument_tuples(context_, binders_, proposition, terms,
+                                                           rewriting_ || decided_first_);
+            }
             // SPEC: FORALL-001, EXISTS-003. The witness itself can be
             // hidden under a binder. Instantiate the premise at the
             // current variable and at keys in scope. Only elimination
