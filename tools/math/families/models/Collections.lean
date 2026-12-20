@@ -94,6 +94,46 @@ theorem inter : (s ∩ t).count a = min (s.count a) (t.count a) := Multiset.coun
 theorem dedup : s.dedup.count a = if 0 < s.count a then 1 else 0 := by
   simp only [Multiset.count_dedup, Multiset.count_pos]
 theorem scale : (n • s).count a = n * s.count a := Multiset.count_nsmul _ _ _
+
+-- Generalize the concrete bridges in ../multiset/Bridges.lean. These
+-- operations are asymmetric even though their support can be symmetric.
+theorem insertDistinct : (s.ndinsert b).count a = if a = b ∧ s.count a = 0 then 1 else s.count a := by
+  by_cases h : b ∈ s
+  · rw [Multiset.ndinsert_of_mem h]
+    by_cases e : a = b
+    · subst b
+      simp [Multiset.count_eq_zero, h]
+    · simp [e]
+  · rw [Multiset.ndinsert_of_notMem h, Multiset.count_cons]
+    by_cases e : a = b
+    · subst b
+      simp [Multiset.count_eq_zero.mpr h]
+    · simp [e]
+theorem intersectDistinct : (s.ndinter t).count a = if a ∈ t then s.count a else 0 := by
+  rw [Multiset.ndinter.eq_1, Multiset.count_filter]
+theorem unionDistinct : (s.ndunion t).count a = if a ∈ t then t.count a else if a ∈ s then 1 else 0 := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | @cons b s ih =>
+    rw [Multiset.cons_ndunion]
+    by_cases h : a = b
+    · subst b
+      by_cases e : a ∈ s.ndunion t
+      · rw [Multiset.ndinsert_of_mem e, ih]
+        simp only [Multiset.mem_ndunion] at e
+        by_cases f : a ∈ t <;> simp_all
+      · rw [Multiset.ndinsert_of_notMem e, Multiset.count_cons, Multiset.count_eq_zero.mpr e]
+        simp only [Multiset.mem_ndunion, not_or] at e
+        simp [e.2]
+    · by_cases e : b ∈ s.ndunion t
+      · rw [Multiset.ndinsert_of_mem e, ih]
+        simp [h]
+      · rw [Multiset.ndinsert_of_notMem e, Multiset.count_cons, ih]
+        simp [h]
+
+theorem imageMember {B : Type*} (f : A → B) (y : B) :
+    y ∈ s.map f ↔ ∃ x, 0 < s.count x ∧ f x = y := by
+  simp only [Multiset.mem_map, Multiset.count_pos]
 end Bags
 
 section Dictionaries
@@ -139,7 +179,7 @@ run_cmd do
     ``arrayEq, ``independent, ``equal, ``included, ``strict, ``member, ``subset, ``disjoint,
     ``distinct, ``zero, ``empty, ``erase, ``single, ``cons,
     ``replicate, ``add, ``sub, ``union, ``inter, ``dedup, ``scale, ``valid, ``fieldsBack,
-    ``sourceBack, ``unit, ``mul, ``pow]
+    ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

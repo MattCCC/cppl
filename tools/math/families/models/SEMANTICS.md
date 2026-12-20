@@ -1,0 +1,79 @@
+# Collection models for the general Lean importer
+
+The importer uses the pinned D1 application tree, its ordered binder roles,
+symbol signatures and nested product classifications. The original D1 range,
+universe list, binder positions, dependencies and result stage stay in the
+[general scan](../../ports/general.sh). Keep those files with every exported
+Law. SCHEMA-041 through SCHEMA-056 distinguish the source correspondence,
+the candidate and the independent target proof.
+
+## Vectors
+
+A vector has type `@Sized<T,(n)>`. Array size and list length of its views
+both observe `size`. Equality of two views uses vector equality only for
+identical element types and length indices. Transport checks the source
+and destination in order against an earlier natural equality. Access
+checks the precise dictionary and its bound predicate, or the `Fin`
+domain of the index. The original bound and type remain in scope.
+The derived named witness `vectorBound` is the same bound at the size of
+the represented vector. The Lean bridges `bound` and `finBound` establish
+this consequence. The importer introduces it only at the direct goal
+with no inner or trailing binders. A proof under a different binder
+cannot be moved to that scope.
+
+## Multisets
+
+A finite map to natural counts represents a multiset. The lookup is
+guarded by membership of the key. An absent key has count zero and
+a stored zero contributes nothing. Pointwise count equality identifies
+these representations. The bridges `encode`, `decode` and `independent`
+establish coverage in both directions and independence of list order.
+
+Membership tests positivity. Subset compares membership, while the
+multiset order compares counts. Addition sums counts, subtraction
+truncates, erasure removes one occurrence, union takes the maximum
+and intersection the minimum. The distinct operations have their own
+rules. In particular `ndinter` retains the left count for keys on the
+right and `ndunion` retains the right count, adding one for a missing
+key present on the left. Membership in an image requires a preimage
+with positive count. It makes no injectivity assumption. The importer
+keeps dependencies on an unresolved operation, a non-scalar map key
+or an unsupported equality instance. The cardinality of a multiset
+cannot be inferred from the size of a map's domain.
+
+## Commutative monoids
+
+Each source instance binds its own explicit dictionary. The ordered
+fields are multiplication, unit and natural power with exponent first.
+The six premises record associativity, left and right identity, both
+power equations and commutativity. The Lean bridges `valid`,
+`fieldsBack` and `sourceBack` check the two directions of this
+correspondence. Only the exact projection paths ending in the captured
+instance are recognized. An unresolved class remains a dependency.
+SCHEMA-023 requires a level-zero structure carrier. The importer
+preserves symbolic levels and never chooses zero for them.
+
+`dictionaries.sh SCAN OUT` records all represented source instances
+and materializes units whose only named dependency is CommMonoid.
+The template takes the exact alias from the signature table. Each unit
+retains the original candidate line. A ready unit still requires
+type checking, proof construction and independent replay.
+
+## Validation
+
+Run `bash tools/math/families/models/test.sh INPUT ROLES OUT` in the
+repository with the pinned input directory, the directory containing
+`lean.roles` from `ports/attach.sh` and a fresh scratch path.
+The tests decode both full partitions and mutate edges in memory.
+Run `bash /path/to/tools/math/families/models/check.sh` from the compiled
+pinned Mathlib checkout with its Lean on PATH. The check compares the
+source theorem assumption closures against `bridges.tsv`. These entries
+grant no authority to the C++L kernel. Use the existing
+[general replay](../../ports/GENERAL-REPLAY.md) for target proofs.
+
+Keep the [Vector](../vector/NOTICES.md), [Multiset](../multiset/NOTICES.md)
+and [source notices](../../../../stdlib/include/cppl/math/NOTICE.md)
+with the source records and the pinned Mathlib and Lean
+[Apache 2.0 license](../../../../stdlib/include/cppl/math/third_party/Apache-2.0.txt).
+Preserve the general scan's module notices for declarations outside those
+two namespaces.

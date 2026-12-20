@@ -35,3 +35,7 @@ CPPLCollections.sourceBack	-
 CPPLCollections.unit	-
 CPPLCollections.mul	-
 CPPLCollections.pow	-
+CPPLCollections.insertDistinct	Classical.choice,Quot.sound,propext
+CPPLCollections.intersectDistinct	Classical.choice,Quot.sound,propext
+CPPLCollections.unionDistinct	Classical.choice,Quot.sound,propext
+CPPLCollections.imageMember	Quot.sound,propext
