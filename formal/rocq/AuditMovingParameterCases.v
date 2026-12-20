@@ -1,0 +1,8 @@
+From CppL Require NativeKernelMovingParameterCases.
+Print Assumptions NativeKernelMovingParameterCases.scalar_rule_misses.
+Print Assumptions NativeKernelMovingParameterCases.new_rule_accepts.
+Print Assumptions NativeKernelMovingParameterCases.changed_source_kept.
+Print Assumptions NativeKernelMovingParameterCases.new_rule_rejects.
+Print Assumptions NativeKernelMovingParameterCases.earlier_position_valid.
+Print Assumptions NativeKernelMovingParameterCases.preserved_after_rejection.
+Print Assumptions NativeKernelMovingParameterCases.invalid_after_move.
