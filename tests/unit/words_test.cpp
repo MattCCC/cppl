@@ -55,8 +55,10 @@ CPPL_TEST(every_word_the_specification_lists_is_a_cppl_word) {
         CPPL_CHECK(!words.empty());
         expected.insert(words.begin(), words.end());
     }
-    // WORD-010 names its two words in its sentence.
-    CPPL_CHECK(text.find("[WORD-010] `omit` and `by` have special meaning") != std::string::npos);
+    // WORD-010 names both uses of by and the case-omission spelling.
+    CPPL_CHECK(text.find("[WORD-010] `by` also separates a memory request from its evidence (TRUSTED-010).\n"
+                         "Otherwise `omit` and `by` have special meaning only in a case omission") !=
+               std::string::npos);
     expected.insert({"omit", "by"});
 
     std::set<std::string> listed;
