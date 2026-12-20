@@ -4,16 +4,20 @@
 
 ## Safety obligations
 
-What is implemented is a set of obligations inside verified bodies, each owed
-where the operation stands and proved by the kernel, and nothing outside them:
-signed overflow, division by zero, the least value over `-1` and conversions a
-signed target cannot hold (RFC 0019, [Machine arithmetic
-status](../STATUS.md#machine-arithmetic-status)); `index < extent` at every modeled
-subscript of an array, a capability region and a standard container (RFC 0014,
-RFC 0016, RFC 0020); and, for the container subset, that a span or element
-reference is used only at the storage generation it was formed at and a span is
-formed only over a container that outlives it. That last is the whole of
-reference validity checked today. Shifts owe the count, operand and signed
+Run `ctest --test-dir build/dev -L '^cpp_safety$' --output-on-failure`
+after a development build. The label includes both accepted and rejected
+programs, the Annex X matrix and the refused twins.
+
+The verifier generates obligations at the operation in a verified body.
+They cover signed overflow, division by zero, the least signed value divided
+by `-1` and conversions a signed target cannot hold (RFC 0019,
+[Machine arithmetic status](../STATUS.md#machine-arithmetic-status)).
+Every modeled subscript of an array, capability region or standard
+container requires `0 <= index < extent` (RFC 0014, RFC 0016, RFC 0020).
+A span or element reference must still designate its original storage
+generation. The underlying container must outlive the span. A reference local can also
+designate tracked object storage or a lifetime-extended temporary.
+Shifts owe the count, operand and signed
 left-shift obligations of `ARITH-005`, `DEFINEDBEHAVIOR-004` and
 `DEFINEDBEHAVIOR-005` in the language mode Clang compiles in (`ARITH-014`). A
 read of a local declared without an initializer -- a scalar, or a member or
@@ -39,6 +43,24 @@ verified subset (DEFINEDBEHAVIOR-008, RFC 0035, [Memory model
 status](../STATUS.md#memory-model-status)). A comparison alone grants no access.
 Unverified code stays outside this analysis and an unmodeled cast is
 refused in a verified body.
+
+The following checks depend on Clang's identification of objects and
+operations. The bridge tracks storage and access rights. The kernel checks
+the resulting value and bounds propositions.
+
+| Safety property | What the verifier checks | Regression coverage |
+| --- | --- | --- |
+| Lifetime and reference validity | An object reference follows its original storage. A returned reference must have a supported source. A view cannot survive invalidation. | `object_references`, `reference_results`, `sequence_generations` |
+| Pointer arithmetic and provenance | A direct offset uses its original array or pointer grant and version. A read or write at the end of the range fails. A grant on another pointer cannot authorize access. | `pointer_updates`, `memory_capabilities` |
+| Aliasing | A possible alias loses its old observations on a write. Two spellings of the same element share a version. | `verified_storage`, `pointer_updates` |
+| Moves and destruction | The selected overload determines ownership transfer. Replacing the last strong owner expires observers. A destructor sees the state left by writes through references on each exit. | `standard_library`, `destructors`, `object_lifetimes` |
+| Cast validity | Clang resolves the conversion. The bridge checks object identity and the dynamic type evidence required for supported downcasts. Removing qualifiers grants no write permission. | `downcasts`, `negative_casts`, `negative_subset_boundaries` |
+| Data races | A function-local thread instance must stay confined. Calls in array initializers, implicit class destruction and escaping references prevent the confinement argument. | `static_storage`, `concurrency` |
+
+These checks do not establish synchronization between threads, provenance
+after an integer round trip, or validity after arbitrary placement
+construction. See [the trust boundaries](../TRUST.md) for TCB-CAP-006,
+TCB-AGGREGATE-007, TCB-LIB-021 and TCB-CONCUR-002.
 
 ## Indirection and access rights
 
@@ -273,8 +295,8 @@ written, described under [Refinement status](../STATUS.md#refinement-status); me
 functions and the container subset use it and add no mutation rule of their
 own. The memory verifier is `PARTIAL`: memory capabilities over pointer and span
 parameters, bounds at every modeled subscript and the container generations are
-checked; ownership, provenance, destruction and moves beyond a container's are
-not.
+checked. Local smart pointers also track ownership transfers and expiration
+on the normal continuation. General allocation and deallocation remain open.
 
 Aliasing here concerns invalidation in the verified storage model
 (VERIFIED-039, VERIFIED-040). A direct write, a loop iteration and a
@@ -312,7 +334,8 @@ container subset (see [Standard library verification
 status](../STATUS.md#standard-library-verification-status)) end every view and element
 reference of a container's storage where the storage may be reallocated,
 replaced or moved, and a view is formed only over a container that outlives
-it. Lifetimes outside that subset are still refused or unmodeled.
+it. The verifier also checks scoped destruction and access through live
+local owners. It does not track arbitrary reuse of storage.
 
 ## Bit-fields
 
@@ -566,8 +589,8 @@ also checks that the manifest names every Annex X construct exactly once.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`. It compiles 179 twins beside their fixtures,
-including any imported units. Another 186 fixtures have counterparts
+`negative_refused_twins`. It compiles 183 twins beside their fixtures,
+including any imported units. Another 188 fixtures have counterparts
 checked by their own scripts. Twelve fixtures are themselves the refused
 half of a pair and 24 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them

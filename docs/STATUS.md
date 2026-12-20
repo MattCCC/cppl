@@ -619,28 +619,37 @@ requires termination of dependencies. See [measures and partial correctness](evi
 
 # C++ safety status
 
-| Capability                            | Status        |
-| ------------------------------------- | ------------- |
-| Signed-overflow reasoning             | `IMPLEMENTED` |
-| Division-by-zero reasoning            | `IMPLEMENTED` |
-| Shift validity                        | `IMPLEMENTED` |
-| Bounds checking                       | `IMPLEMENTED` |
-| Nullability reasoning                 | `IMPLEMENTED` |
-| Object lifetime model                 | `PARTIAL`     |
-| Reference validity                    | `PARTIAL`     |
-| Pointer arithmetic                    | `SPECIFIED`   |
-| Pointer provenance                    | `SPECIFIED`   |
-| Aliasing                              | `SPECIFIED`   |
-| Move semantics                        | `SPECIFIED`   |
-| Destruction                           | `SPECIFIED`   |
-| Uninitialized reads                   | `IMPLEMENTED` |
-| Cast validity                         | `SPECIFIED`   |
-| Data race reasoning                   | `SPECIFIED`   |
-| Implementation of C++ safety analysis | `PROTOTYPE`   |
+These rows cover modeled operations in verified bodies, the scope of
+[the G10 safety gate](evidence/v1.md#v1-closure-c-safety-semantics-g10).
+[Safety obligations and regression tests](evidence/storage.md#safety-obligations)
+describe what each check establishes.
 
-[Safety obligations](evidence/storage.md#safety-obligations) cover
-modeled operations in verified bodies. Ordinary C++ outside those bodies
-has no such guarantee.
+| Capability                            | Status        | Checked in the verified subset |
+| ------------------------------------- | ------------- | ------------------------------ |
+| Signed-overflow reasoning             | `IMPLEMENTED` | Representability after promotion, including signed minimum divided by −1 |
+| Division-by-zero reasoning            | `IMPLEMENTED` | Nonzero divisors for both division and remainder |
+| Shift validity                        | `IMPLEMENTED` | Count, promoted operands and language-mode rules |
+| Bounds checking                       | `IMPLEMENTED` | Array, capability region and container extents |
+| Nullability reasoning                 | `IMPLEMENTED` | Null observations, guarded grants and literal null arguments |
+| Object lifetime model                 | `IMPLEMENTED` | Tracked locals, temporaries, live owners and container storage generations |
+| Reference validity                    | `IMPLEMENTED` | Binding, selected elements, supported return sources and invalidation |
+| Pointer arithmetic                    | `IMPLEMENTED` | Built-in subscripts and dereferenced sums in either operand order |
+| Pointer provenance                    | `IMPLEMENTED` | Original array or pointer root, version, extent and access grant |
+| Aliasing                              | `IMPLEMENTED` | Shared versions and invalidation of possibly overlapping storage |
+| Move semantics                        | `IMPLEMENTED` | Memberwise moves, owner transfer and sequence invalidation |
+| Destruction                           | `IMPLEMENTED` | Preconditions and order at modeled scope exits and during unwinding |
+| Uninitialized reads                   | `IMPLEMENTED` | Definite assignment along every evaluated path |
+| Cast validity                         | `IMPLEMENTED` | Selected conversions, same-type reference identity and checked class casts |
+| Data race reasoning                   | `IMPLEMENTED` | Confinement of thread-local state and exclusion of unmodeled interference |
+| Implementation of C++ safety analysis | `IMPLEMENTED` | Definedness obligations and rejection of unsupported operations |
+
+A pointer offset still needs the original access grant. The verifier
+rejects a one-past dereference and cannot establish general provenance
+through arbitrary pointer computations or storage reuse. The data race
+check establishes confinement for supported thread-local accesses.
+[Shared-memory concurrency](#concurrency-status), including synchronization
+and atomic ordering, remains outside the verified subset. Ordinary C++
+outside verified bodies has no such safety guarantee.
 
 # Memory model status
 
