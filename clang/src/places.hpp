@@ -447,6 +447,7 @@ Expr unsupported_expression(CXCursor cursor, std::string reason);
 source::ParameterPassing passing_of(CXType written);
 CXCursor designated_object(CXCursor expression);
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor);
+std::optional<std::size_t> owned_scalar(const Locals& state, CXCursor declaration);
 std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals);
 std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declaration,
                                         const std::vector<PlaceStep>& path = {},

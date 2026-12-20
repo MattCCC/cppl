@@ -365,6 +365,8 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
                           "user-provided destructor, which is not modeled (SPEC.md STDMODEL-023)");
         }
     }
+    if (scalar_lifetimes && (kind == CXCursor_CXXNewExpr || kind == CXCursor_CXXDeleteExpr))
+        return lifetime_statement(statement, next, locals, depth);
     if (const auto input = empty_assembly_input(statement)) {
         // The register value is discarded, but computing it owes every
         // ordinary defined-behavior obligation on this path.

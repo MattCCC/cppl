@@ -3,12 +3,14 @@
 #include "closures.hpp"
 #include "constructors.hpp"
 #include "continuation.hpp"
+#include "coroutines.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "decompositions.hpp"
+#include "expressions.hpp"
 #include "function_try.hpp"
 #include "ghost.hpp"
 #include "lowering.hpp"
@@ -52,7 +54,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                   const std::vector<StatedCapability>* capabilities, UnsafeEffects& unsafe_effects,
                   const std::vector<Selection::InvariantForm>& invariant_forms) {
     const std::vector<CXCursor>& parameters = signature.parameters;
-    const std::vector<CXCursor> members = children_of(cursor);
+    std::vector<CXCursor> members = children_of(cursor);
 
     // A constructor's or a destructor's body may be a function-try-block: the
     // block it tries is then what runs, and its handlers what an exception
@@ -63,6 +65,17 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         if (clang_getCursorKind(members[index]) == CXCursor_CompoundStmt ||
             (tried.has_value() && clang_equalCursors(members[index], *tried) != 0)) {
             body_index = index;
+        }
+    }
+    std::optional<Coroutine> coroutine;
+    if (body_index == members.size() && executable_state) {
+        for (std::size_t index = 0; index < members.size(); ++index) {
+            coroutine = immediate_coroutine(cursor, members[index], signature);
+            if (coroutine) {
+                body_index = index;
+                members[index] = coroutine->block;
+                break;
+            }
         }
     }
     if (body_index == members.size()) {
@@ -78,6 +91,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         function.written_effect = specification_effect(members[body_index]);
     }
     function.hidden_state = hidden_effect_in(members[body_index]);
+    if (coroutine)
+        function.hidden_state = "it allocates a coroutine frame (SPEC.md PURE-002, EXPR-030)";
     const std::vector<CXCursor> tried_parts = tried.has_value() ? children_of(*tried) : std::vector<CXCursor>{};
     if (tried.has_value()) {
         if (!executable_state || !signature.receiver.has_value() || tried_parts.empty()) {
@@ -112,6 +127,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                           .capabilities = capabilities};
     routed.chosen = &lowering.chosen_arms;
     lowering.function = cursor;
+    lowering.scalar_lifetimes =
+        executable_state && !tried && !signature.receiver && lowering.closed_scalar_lifetimes(statements);
     lowering.invariant_forms = &invariant_forms;
     lowering.completion_location = presumed_location(clang_getRangeEnd(clang_getCursorExtent(entered)));
     // A constructor runs its mem-initializers before its body, so what either
@@ -201,6 +218,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.unsafe_throwing =
         lowering.unsafe_throwing(uncaught_unsafe_blocks(cursor, members[body_index], invariant_prefix), true);
     function.throwing_sites = lowering.body_throwing_sites(scanned);
+    if (coroutine)
+        function.throwing_sites.push_back(
+            Function::ExposedCall{"", "coroutine frame allocation", "", function.location});
     std::ranges::move(lowering.unwritten_sites(construction), std::back_inserter(function.throwing_sites));
     // Ghost state is decided for the whole body before any path is lowered: a
     // use by code that runs is an error wherever it stands, reached or not.
@@ -595,8 +615,19 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             return;
         }
     }
-    function.returned_value = constructing ? lowering.lower_construction(construction, 0, body, entry)
-                                           : lowering.lower_statements(body, entry, 0);
+    if (coroutine) {
+        // The promise's return object is independent of the completion
+        // operand. Bind each evaluation once in the order of the user block.
+        auto value = lowering.give_back(build_expression(coroutine->result, routed, entry, 0), entry, cursor);
+        for (auto it = coroutine->operands.rbegin(); value && it != coroutine->operands.rend(); ++it) {
+            value = lowering.bind(lowering.next_version++, BodyLowering::anonymous_place("coroutine operand"),
+                                  build_expression(*it, routed, entry, 0), std::move(*value), *it);
+        }
+        function.returned_value = std::move(value);
+    } else {
+        function.returned_value = constructing ? lowering.lower_construction(construction, 0, body, entry)
+                                               : lowering.lower_statements(body, entry, 0);
+    }
     std::erase(lowering.tries, &frame);
     if (function.returned_value) {
         for (std::size_t index = entry.size(); index > 0; --index) {

@@ -676,6 +676,11 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     const CXType written = clang_getCursorType(declaration);
     const auto canonical = clang_getCanonicalType(written);
+    if (scalar_lifetimes && canonical.kind == CXType_Pointer) {
+        return allocate_scalar(declaration, locals, [&](const Locals& declaring) {
+            return lower_declaration(declared, index + 1, next, declaring, depth);
+        });
+    }
     if (fixed_function_target(declaration)) {
         // The initializer only forms a function address. Each call resolves
         // the immutable binding by declaration identity (CLASS-007).

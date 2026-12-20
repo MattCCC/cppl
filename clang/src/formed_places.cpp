@@ -239,6 +239,12 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     if (!access->dereferenced) {
         return find_local(state, declaration, access->path);
     }
+    if (scalar_lifetimes && access->path.empty() && clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
+        if (const auto allocation = bridge::owned_scalar(state, declaration))
+            return allocation;
+        rejection = "a scalar dereference requires a live allocation (SPEC.md CONSTRUCT-076)";
+        return std::nullopt;
+    }
     const std::string spelled = take(clang_getCursorSpelling(declaration));
     // The pointer must be a parameter the contract can name, because a
     // capability is stated about a parameter. A pointer that is a local has
