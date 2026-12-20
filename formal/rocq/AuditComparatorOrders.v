@@ -1,0 +1,6 @@
+From CppL Require NativeKernelComparatorOrders.
+Print Assumptions NativeKernelComparatorOrders.original_terms.
+Print Assumptions NativeKernelComparatorOrders.original_factors.
+Print Assumptions NativeKernelComparatorOrders.term_order_step.
+Print Assumptions NativeKernelComparatorOrders.factor_order_step.
+Print Assumptions NativeKernelComparatorOrders.direct_list_order.
