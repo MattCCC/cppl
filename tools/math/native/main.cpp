@@ -46,6 +46,10 @@ void dispatch(const string& task, const Strings& args) {
         return retry_report(args);
     if (task == "handoff")
         return handoff(args);
+    if (task == "batch-keys")
+        return batch_keys(args);
+    if (task == "curate")
+        return curate(args);
     if (task == "shortlist")
         return shortlist(args);
     if (task == "review-tests")
