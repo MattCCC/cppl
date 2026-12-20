@@ -1,0 +1,10 @@
+From CppL Require NativeKernelImageRollback.
+Print Assumptions NativeKernelImageRollback.splice_same.
+Print Assumptions NativeKernelImageRollback.splice_cancel.
+Print Assumptions NativeKernelImageRollback.splice_overwrite.
+Print Assumptions NativeKernelImageRollback.splice_restore.
+Print Assumptions NativeKernelImageRollback.suffix_empty.
+Print Assumptions NativeKernelImageRollback.erase_restore.
+Print Assumptions NativeKernelImageRollback.cursor_prefix.
+Print Assumptions NativeKernelImageRollback.undo_insert_at.
+Print Assumptions NativeKernelImageRollback.undo_remove_at.
