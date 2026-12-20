@@ -1,0 +1,12 @@
+From CppL Require NativeKernelTaskCardinality.
+Print Assumptions NativeKernelTaskCardinality.positive_factorial.
+Print Assumptions NativeKernelTaskCardinality.positive_internal.
+Print Assumptions NativeKernelTaskCardinality.remove_action_factor.
+Print Assumptions NativeKernelTaskCardinality.amount_app.
+Print Assumptions NativeKernelTaskCardinality.sum_positions.
+Print Assumptions NativeKernelTaskCardinality.count_children.
+Print Assumptions NativeKernelTaskCardinality.sum_weighted.
+Print Assumptions NativeKernelTaskCardinality.count_routes.
+Print Assumptions NativeKernelTaskCardinality.schedules_count.
+Print Assumptions NativeKernelTaskCardinality.schedules_upper.
+Print Assumptions NativeKernelTaskCardinality.schedules_nonzero.

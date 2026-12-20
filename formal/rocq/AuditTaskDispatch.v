@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTaskDispatch.
+Print Assumptions NativeKernelTaskDispatch.dispatch.
+Print Assumptions NativeKernelTaskDispatch.after_budget.
+Print Assumptions NativeKernelTaskDispatch.after_slots.
+Print Assumptions NativeKernelTaskDispatch.stage_budget.
+Print Assumptions NativeKernelTaskDispatch.stage_slots.
+Print Assumptions NativeKernelTaskDispatch.issued_bounded.
+Print Assumptions NativeKernelTaskDispatch.issued_legal.
+Print Assumptions NativeKernelTaskDispatch.issue_prefix.
+Print Assumptions NativeKernelTaskDispatch.issued_success.
+Print Assumptions NativeKernelTaskDispatch.staged_action_count.

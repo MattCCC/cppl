@@ -1,0 +1,12 @@
+From CppL Require NativeKernelDelayedSchedules.
+Print Assumptions NativeKernelDelayedSchedules.delayed_characterization.
+Print Assumptions NativeKernelDelayedSchedules.delayed_distinct.
+Print Assumptions NativeKernelDelayedSchedules.schedule_partition.
+Print Assumptions NativeKernelDelayedSchedules.delayed_count.
+Print Assumptions NativeKernelDelayedSchedules.immediate_factor.
+Print Assumptions NativeKernelDelayedSchedules.delayed_nonempty.
+Print Assumptions NativeKernelDelayedSchedules.field_count_add.
+Print Assumptions NativeKernelDelayedSchedules.field_plan_partition.
+Print Assumptions NativeKernelDelayedSchedules.ref_pair_count.
+Print Assumptions NativeKernelDelayedSchedules.ref_triple_count.
+Print Assumptions NativeKernelDelayedSchedules.field_plan_counts.

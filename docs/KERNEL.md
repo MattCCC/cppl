@@ -2725,6 +2725,24 @@ names in the same store. The body can still give `Undefined`.
 `preflight_memory` preserves this classification when the environment
 and heap are unchanged, even if the allocation counter advanced.
 
+The staged model splits evaluation of each argument from binding its
+reference. A policy can choose the next available step from the current
+state and the history. It can defer a binding while another argument
+runs. `staged_property` reduces such choices at a given depth to a
+finite list of schedules. A failed stage ends the attempt trace, so
+different schedules can have the same observed prefix.
+
+For the 23 field sites, `preflight_task_execution` gives the same
+entry test and guarded body for every policy under the name check.
+`preflight_task_fault` identifies an offending operand if entry fails.
+Once entry succeeds, `field_issue_replay` reproduces each schedule in
+full, even when the body later fails. `field_plan_counts` counts 390
+site and schedule pairs across 20 two-argument and three three-argument
+sites. In 58 pairs each evaluation is immediately followed by its
+binding. The other 332 defer at least one binding. These counts describe
+the modeled choices. Matching native lifetimes, effects and ordering
+rules remains open.
+
 For two immediate value conversions, `eager_exchange` compares the
 parameter cells in both initialization orders when a binary expression
 reads the two local names. The operation must be independent of the

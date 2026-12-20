@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTaskVector.
+Print Assumptions NativeKernelTaskVector.inspect_task_ok.
+Print Assumptions NativeKernelTaskVector.inspect_task_bad.
+Print Assumptions NativeKernelTaskVector.task_vector_spec.
+Print Assumptions NativeKernelTaskVector.task_vector_length.
+Print Assumptions NativeKernelTaskVector.task_vector_failure.
+Print Assumptions NativeKernelTaskVector.vector_invalid.
+Print Assumptions NativeKernelTaskVector.vector_serial.
+Print Assumptions NativeKernelTaskVector.vector_staged.
+Print Assumptions NativeKernelTaskVector.staging_invalid.
+Print Assumptions NativeKernelTaskVector.vector_realization.

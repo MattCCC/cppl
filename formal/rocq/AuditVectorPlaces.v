@@ -1,0 +1,8 @@
+From CppL Require NativeKernelVectorPlaces.
+Print Assumptions NativeKernelVectorPlaces.check_place_result.
+Print Assumptions NativeKernelVectorPlaces.place_failure.
+Print Assumptions NativeKernelVectorPlaces.place_deterministic.
+Print Assumptions NativeKernelVectorPlaces.verified_later.
+Print Assumptions NativeKernelVectorPlaces.check_place_later.
+Print Assumptions NativeKernelVectorPlaces.ref_result_iff.
+Print Assumptions NativeKernelVectorPlaces.ref_error_iff.

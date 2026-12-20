@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTaskPreflight.
+Print Assumptions NativeKernelTaskPreflight.entry_vector.
+Print Assumptions NativeKernelTaskPreflight.entry_ready.
+Print Assumptions NativeKernelTaskPreflight.entry_failure.
+Print Assumptions NativeKernelTaskPreflight.entry_depths.
+Print Assumptions NativeKernelTaskPreflight.entry_extension.
+Print Assumptions NativeKernelTaskPreflight.entry_names.
+Print Assumptions NativeKernelTaskPreflight.preflight_run.
+Print Assumptions NativeKernelTaskPreflight.preflight_reject.
+Print Assumptions NativeKernelTaskPreflight.preflight_no_entry.
+Print Assumptions NativeKernelTaskPreflight.preflight_routes.

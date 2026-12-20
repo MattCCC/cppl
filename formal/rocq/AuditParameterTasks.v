@@ -1,0 +1,13 @@
+From CppL Require NativeKernelParameterTasks.
+Print Assumptions NativeKernelParameterTasks.task_total_app.
+Print Assumptions NativeKernelParameterTasks.task_count.
+Print Assumptions NativeKernelParameterTasks.task_complete.
+Print Assumptions NativeKernelParameterTasks.task_finish.
+Print Assumptions NativeKernelParameterTasks.task_advance.
+Print Assumptions NativeKernelParameterTasks.split_nth.
+Print Assumptions NativeKernelParameterTasks.task_position_bound.
+Print Assumptions NativeKernelParameterTasks.task_split.
+Print Assumptions NativeKernelParameterTasks.task_select.
+Print Assumptions NativeKernelParameterTasks.focus_permutation.
+Print Assumptions NativeKernelParameterTasks.replace_permutation.
+Print Assumptions NativeKernelParameterTasks.focus_count.

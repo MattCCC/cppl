@@ -1,0 +1,11 @@
+From CppL Require NativeKernelSerialTasks.
+Print Assumptions NativeKernelSerialTasks.stage_read.
+Print Assumptions NativeKernelSerialTasks.single_stage.
+Print Assumptions NativeKernelSerialTasks.stage_continuation.
+Print Assumptions NativeKernelSerialTasks.compound_stage.
+Print Assumptions NativeKernelSerialTasks.stage_pack.
+Print Assumptions NativeKernelSerialTasks.pack_all.
+Print Assumptions NativeKernelSerialTasks.stage_split.
+Print Assumptions NativeKernelSerialTasks.serial_first.
+Print Assumptions NativeKernelSerialTasks.serial_finish.
+Print Assumptions NativeKernelSerialTasks.serial_resume.

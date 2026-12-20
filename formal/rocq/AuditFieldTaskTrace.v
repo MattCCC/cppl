@@ -1,0 +1,9 @@
+From CppL Require NativeKernelFieldTaskTrace.
+Print Assumptions NativeKernelFieldTaskTrace.guarded_return.
+Print Assumptions NativeKernelFieldTaskTrace.task_signature.
+Print Assumptions NativeKernelFieldTaskTrace.field_remaining.
+Print Assumptions NativeKernelFieldTaskTrace.field_attempted_prefix.
+Print Assumptions NativeKernelFieldTaskTrace.field_script_prefix.
+Print Assumptions NativeKernelFieldTaskTrace.field_serial_return.
+Print Assumptions NativeKernelFieldTaskTrace.field_schedule_realized.
+Print Assumptions NativeKernelFieldTaskTrace.field_all_attempts.

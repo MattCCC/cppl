@@ -1,0 +1,11 @@
+From CppL Require NativeKernelFieldScheduleAudit.
+Print Assumptions NativeKernelFieldScheduleAudit.field_sizes.
+Print Assumptions NativeKernelFieldScheduleAudit.field_population.
+Print Assumptions NativeKernelFieldScheduleAudit.attainable_iff.
+Print Assumptions NativeKernelFieldScheduleAudit.attainable_stable.
+Print Assumptions NativeKernelFieldScheduleAudit.attempted_size.
+Print Assumptions NativeKernelFieldScheduleAudit.field_issue_replay.
+Print Assumptions NativeKernelFieldScheduleAudit.field_replay_exact.
+Print Assumptions NativeKernelFieldScheduleAudit.immediate_attainable.
+Print Assumptions NativeKernelFieldScheduleAudit.delayed_attainable.
+Print Assumptions NativeKernelFieldScheduleAudit.delayed_field_witness.

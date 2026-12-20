@@ -1,0 +1,8 @@
+From CppL Require NativeKernelTaskLivePlan.
+Print Assumptions NativeKernelTaskLivePlan.result_plan.
+Print Assumptions NativeKernelTaskLivePlan.successful_plan.
+Print Assumptions NativeKernelTaskLivePlan.entry_plan.
+Print Assumptions NativeKernelTaskLivePlan.entry_rebinding.
+Print Assumptions NativeKernelTaskLivePlan.entry_caller_independent.
+Print Assumptions NativeKernelTaskLivePlan.staged_rebinding.
+Print Assumptions NativeKernelTaskLivePlan.entry_retains_references.

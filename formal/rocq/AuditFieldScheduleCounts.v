@@ -1,0 +1,11 @@
+From CppL Require NativeKernelFieldScheduleCounts.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_positive.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_actions.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_internal.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_factorial.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_plan_length.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_step.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_strict.
+Print Assumptions NativeKernelFieldScheduleCounts.ref_shape_actual.
+Print Assumptions NativeKernelFieldScheduleCounts.field_slots.
+Print Assumptions NativeKernelFieldScheduleCounts.field_distribution.
