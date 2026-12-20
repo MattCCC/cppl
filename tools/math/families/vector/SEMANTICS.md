@@ -77,6 +77,19 @@ Payload comparison requires success on both sides and two hits. The
 specialization makes no claim about other monads or effectful callbacks
 outside the represented domain.
 
+The input bound of a `Fin` variable is checked before computing
+`succ`, `castSucc` or `rev`. The last index of a vector of length
+`n + 1` is `n`. Shrinking takes a prefix of length `min i n`.
+Padding inserts exactly `i - n` copies with truncated subtraction.
+An empty array with reserved capacity has logical length zero.
+
+The checked `swapAt` requires the index bound and returns the original
+element paired with the updated vector. Lean's logical `swapAt!` returns
+the replacement paired with the unchanged vector outside the bound.
+`set!` likewise leaves the logical vector unchanged there. These facts
+describe the pinned logical definitions only. They give no guarantee
+about executing an out-of-bounds operation at runtime.
+
 See `Bridges.lean`, `Higher.lean`, `Comparison.lean` and `Effects.lean`
 for the correspondence checks.
 The Lean proofs do not check the implementation of the decoder. Every

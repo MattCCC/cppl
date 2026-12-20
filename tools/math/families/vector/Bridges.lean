@@ -12,6 +12,50 @@ example (a : Array α) (h : a.size = n) : (Vector.mk a h).toList = a.toList := r
 example (u : Vector α n) : s = u ↔ ∀ i (h : i < n), s[i] = u[i] := Vector.ext_iff
 example (e : n = m) (h : i < m) : (s.cast e)[i] = s[i] := Vector.getElem_cast h
 example (a : Fin n) : s.get a = s[a.val] := Vector.get_eq_getElem s a
+example (a : Fin n) : (s.push x).get a.castSucc = s.get a := Vector.get_push_castSucc s x a
+example : (s.push x).get (Fin.last n) = x := Vector.get_push_last s x
+example (a : Fin n) : s.reverse.get a = s.get a.rev := Vector.get_reverse s a
+example (a : Fin n) : a.rev.val = n - 1 - a.val := by simp [Fin.rev]; omega
+example (u : Vector α (n + 1)) (a : Fin n) : u.tail.get a = u.get a.succ := Vector.get_tail u a
+example (a : Fin n) : a.succ.val = a.val + 1 ∧ a.castSucc.val = a.val := ⟨rfl, rfl⟩
+example : (Fin.last n).val = n := rfl
+
+example : (Vector.emptyWithCapacity (α := α) i).toList = [] := Vector.toList_emptyWithCapacity
+example : (Array.emptyWithCapacity (α := α) i).toList = [] := rfl
+example : (s.shrink i).toList = s.toList.take i := by
+  rw [Vector.shrink_eq_take, Vector.toList_take]
+example (a : Array α) : (a.shrink i).toList = a.toList.take i := Array.toList_shrink
+example : (s.set! i x).toArray = s.toArray.setIfInBounds i x := by
+  rw [Vector.toArray_set!, Array.set!_eq_setIfInBounds]
+example (a : Array α) : (a.set! i x).toList = a.toList.set i x := by
+  rw [Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds]
+example (a : Array α) (h : i < a.size) : a.swapAt i x h = (a[i], a.set i x h) :=
+  Array.swapAt.eq_1 a i x h
+example (a : Array α) : a.swapAt! i x =
+    if h : i < a.size then (a[i], a.set i x h) else (x, a) := by
+  rw [Array.swapAt!.eq_1]
+  split
+  · exact Array.swapAt.eq_1 _ _ _ _
+  · rfl
+example (h : i < n) :
+    ((s.swapAt i x h).1, (s.swapAt i x h).2.toArray) = s.toArray.swapAt i x (by simpa) := by
+  rw [Vector.swapAt.eq_1]
+example : ((s.swapAt! i x).1, (s.swapAt! i x).2.toArray) = s.toArray.swapAt! i x := by
+  rw [Vector.swapAt!.eq_1]
+example (a : Array α) : (Array.leftpad i x a).toList =
+    List.replicate (i - a.size) x ++ a.toList := by
+  rw [Array.leftpad.eq_1, Array.toList_append, Array.toList_replicate]
+example (a : Array α) : (Array.rightpad i x a).toList =
+    a.toList ++ List.replicate (i - a.size) x := by
+  rw [Array.rightpad.eq_1, Array.toList_append, Array.toList_replicate]
+private theorem castList {a b : ℕ} (h : a = b) (v : Vector α a) :
+    (Vector.cast h v).toList = v.toList := by
+  subst b
+  rfl
+example : (Vector.leftpad i x s).toList = List.replicate (i - n) x ++ s.toList := by
+  rw [Vector.leftpad.eq_1, castList, Vector.toList_append, Vector.toList_replicate]
+example : (Vector.rightpad i x s).toList = s.toList ++ List.replicate (i - n) x := by
+  rw [Vector.rightpad.eq_1, castList, Vector.toList_append, Vector.toList_replicate]
 example : x ∈ s ↔ ∃ i, ∃ h : i < n, s[i] = x := Vector.mem_iff_getElem
 example (h : i < n) : s.toArray[i]'(by simpa) = s[i] := by simp
 example (h : i < n) : s.toList[i]'(by simpa) = s[i] := by simp
