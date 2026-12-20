@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIntegerFactoryFrame.
+Print Assumptions NativeKernelIntegerFactoryFrame.close_pure_cell.
+Print Assumptions NativeKernelIntegerFactoryFrame.int_locals_clear.
+Print Assumptions NativeKernelIntegerFactoryFrame.int_locals_ready.
+Print Assumptions NativeKernelIntegerFactoryFrame.close_int_locals.
+Print Assumptions NativeKernelIntegerFactoryFrame.run_int_locals.
