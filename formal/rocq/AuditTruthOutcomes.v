@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTruthOutcomes.
+Print Assumptions NativeKernelTruthOutcomes.condition_exit.
+Print Assumptions NativeKernelTruthOutcomes.condition_completed.
+Print Assumptions NativeKernelTruthOutcomes.condition_success.
+Print Assumptions NativeKernelTruthOutcomes.restored_argument.
+Print Assumptions NativeKernelTruthOutcomes.condition_keeps_inputs.
+Print Assumptions NativeKernelTruthOutcomes.condition_result_unique.
+Print Assumptions NativeKernelTruthOutcomes.translated_suffix.
+Print Assumptions NativeKernelTruthOutcomes.impossible_condition.
