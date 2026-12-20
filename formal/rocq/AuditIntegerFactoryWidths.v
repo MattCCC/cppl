@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIntegerFactoryWidths.
+Print Assumptions NativeKernelIntegerFactoryWidths.proposition_shape.
+Print Assumptions NativeKernelIntegerFactoryWidths.build_shape.
+Print Assumptions NativeKernelIntegerFactoryWidths.build_congruent.
+Print Assumptions NativeKernelIntegerFactoryWidths.scan_args_shape.
+Print Assumptions NativeKernelIntegerFactoryWidths.scan_shape.
+Print Assumptions NativeKernelIntegerFactoryWidths.integer_site_all_widths.
