@@ -48,6 +48,42 @@ const k::Term kX = var(1);
 
 } // namespace
 
+// SPEC: EQ-007, FORALL-001. A fresh key can be inserted once without
+// raising any multiplicity above one. The support and counts are
+// separate reads. The count outside the support is unconstrained.
+CPPL_TEST(conditional_insertion_transports_the_key_and_preserves_the_other_counts) {
+    constexpr auto z = k::kMathInteger;
+    const auto support = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto counts = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto count = [&](const k::Term& index, bool bound) {
+        const auto present = k::Term::element(support, var(bound ? 4 : 3), index);
+        const auto value = k::Term::element(counts, var(bound ? 3 : 2), index);
+        return select(z, present, value, lit(z, 0));
+    };
+    const auto small = k::Proposition::for_all(type(z), holds(k::PrimOp::LessEqual, z, count(var(0), true), lit(z, 1)));
+    const auto fresh = equal(z, count(var(1), false), lit(z, 0));
+    const k::Context context;
+    for (const bool reverse : {true, false}) {
+        const auto test =
+            reverse ? compare(k::PrimOp::NotEqual, z, var(1), var(0)) : compare(k::PrimOp::Equal, z, var(0), var(1));
+        const auto extra = select(z, test, lit(z, reverse ? 0 : 1), lit(z, reverse ? 1 : 0));
+        const auto total = add(z, count(var(0), false), extra);
+        const auto claim = [&](std::vector<k::Proposition> premises) {
+            return quantify({support, counts, type(z), type(z)},
+                            imply_all(std::move(premises), holds(k::PrimOp::LessEqual, z, total, lit(z, 1))));
+        };
+        const auto goal = claim({small, fresh});
+        const auto proof = proposal(context, goal);
+        CPPL_CHECK(proof.has_value());
+        CPPL_CHECK(accepted(context, goal, proof->proof));
+        for (const auto& only : {small, fresh}) {
+            const auto incomplete = claim({only});
+            CPPL_CHECK(!accepted(context, incomplete, proof->proof));
+            CPPL_CHECK(not_accepted_from_automation(incomplete));
+        }
+    }
+}
+
 // SPEC: ARITH-015, EQ-007. The guard can be reached through a pure
 // definition and the promoted value of a verified call's return flag.
 CPPL_TEST(checked_call_flag_replays_only_with_the_same_definition_and_guard) {
