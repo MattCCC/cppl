@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNestedHistory.
+Print Assumptions NativeKernelNestedHistory.nested_clock.
+Print Assumptions NativeKernelNestedHistory.nested_history.
+Print Assumptions NativeKernelNestedHistory.retries_exist.
+Print Assumptions NativeKernelNestedHistory.nested_payload.
+Print Assumptions NativeKernelNestedHistory.nested_replay_at.
