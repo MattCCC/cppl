@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkRows.
+Print Assumptions NativeKernelWalkRows.order_index.
+Print Assumptions NativeKernelWalkRows.order_rows_length.
+Print Assumptions NativeKernelWalkRows.next_cell.
+Print Assumptions NativeKernelWalkRows.final_cell.
+Print Assumptions NativeKernelWalkRows.indexed_cell.
+Print Assumptions NativeKernelWalkRows.indexed_row.

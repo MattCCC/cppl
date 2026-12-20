@@ -1,0 +1,10 @@
+From CppL Require NativeKernelWalkServiceTests.
+Print Assumptions NativeKernelWalkServiceTests.trimmed.
+Print Assumptions NativeKernelWalkServiceTests.leaf_continue.
+Print Assumptions NativeKernelWalkServiceTests.leaf_erase.
+Print Assumptions NativeKernelWalkServiceTests.leaf_blocked_erase.
+Print Assumptions NativeKernelWalkServiceTests.leaf_overflow.
+Print Assumptions NativeKernelWalkServiceTests.leaf_alias.
+Print Assumptions NativeKernelWalkServiceTests.leaf_corrupt_link.
+Print Assumptions NativeKernelWalkServiceTests.leaf_clobber_cursor.
+Print Assumptions NativeKernelWalkServiceTests.leaf_out_of_fuel.

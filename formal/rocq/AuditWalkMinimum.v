@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkMinimum.
+Print Assumptions NativeKernelWalkMinimum.height_bounded.
+Print Assumptions NativeKernelWalkMinimum.height_positive.
+Print Assumptions NativeKernelWalkMinimum.minimum_left.
+Print Assumptions NativeKernelWalkMinimum.minimum_first.
+Print Assumptions NativeKernelWalkMinimum.minimum_nonzero.
+Print Assumptions NativeKernelWalkMinimum.first_depth.

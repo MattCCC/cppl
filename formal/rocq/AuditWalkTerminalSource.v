@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkTerminalSource.
+Print Assumptions NativeKernelWalkTerminalSource.final_helper.
+Print Assumptions NativeKernelWalkTerminalSource.last_source_replay.
+Print Assumptions NativeKernelWalkTerminalSource.last_error_value.
+Print Assumptions NativeKernelWalkTerminalSource.last_success_value.

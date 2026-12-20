@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkFirst.
+Print Assumptions NativeKernelWalkFirst.first_path.
+Print Assumptions NativeKernelWalkFirst.first_regs_exact.
+Print Assumptions NativeKernelWalkFirst.first_leaf.
+Print Assumptions NativeKernelWalkFirst.first_link.
+Print Assumptions NativeKernelWalkFirst.first_reenters.
+Print Assumptions NativeKernelWalkFirst.insert_entry.
+Print Assumptions NativeKernelWalkFirst.insert_arguments.

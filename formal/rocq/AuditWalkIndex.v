@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkIndex.
+Print Assumptions NativeKernelWalkIndex.unique_index.
+Print Assumptions NativeKernelWalkIndex.place_unique_index.
+Print Assumptions NativeKernelWalkIndex.linked_injective.
+Print Assumptions NativeKernelWalkIndex.address_source.
+Print Assumptions NativeKernelWalkIndex.scan_index.
+Print Assumptions NativeKernelWalkIndex.scan_recovers_cell.

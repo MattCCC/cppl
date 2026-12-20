@@ -478,9 +478,14 @@ relative offsets. This depends on symbol resolution, an accessible stack,
 a stable thread guard and valid return targets. Actual loader behavior,
 faults and control-flow protection are outside the instruction model.
 The proof does not derive the ABI conditions from an invocation of `check`.
-The replay counts a stop before a nonempty clone or table loop as
-pending. A taken overflow records the temporary stack bytes before the
-handler. The caller supplies usable entry states on repeated calls.
+The direct replay stops at a nonempty clone or table loop. The extended
+replay follows a linked right tree for an empty left table. It checks
+registers, right-node words and destination separation on offered service
+returns. The model assumes readable 64-bit words and a valid initial tree
+placement. It leaves calls with no acceptable return pending. It cannot
+establish the effects or exception behavior of the real insert, remove
+and clone implementations. The constant overflow path records the
+temporary stack bytes before the handler. The caller supplies usable entry states on repeated calls.
 The observation test establishes existence of a modeled history and
 cannot authenticate a trace or establish pointer provenance.
 Nonempty trees and their correspondence to source rows, insertion,

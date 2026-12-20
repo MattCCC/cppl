@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkRowKinds.
+Print Assumptions NativeKernelWalkRowKinds.row_overflow_exact.
+Print Assumptions NativeKernelWalkRowKinds.row_remove_exact.
+Print Assumptions NativeKernelWalkRowKinds.row_advance_exact.
+Print Assumptions NativeKernelWalkRowKinds.row_remove_arguments.
+Print Assumptions NativeKernelWalkRowKinds.row_advance_registers.

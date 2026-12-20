@@ -1,0 +1,11 @@
+From CppL Require NativeKernelWalkTargets.
+Print Assumptions NativeKernelWalkTargets.decode_first_path.
+Print Assumptions NativeKernelWalkTargets.decode_seed_path.
+Print Assumptions NativeKernelWalkTargets.decode_insert_path.
+Print Assumptions NativeKernelWalkTargets.decode_erase_test_path.
+Print Assumptions NativeKernelWalkTargets.decode_remove_path.
+Print Assumptions NativeKernelWalkTargets.decode_sibling_path.
+Print Assumptions NativeKernelWalkTargets.decode_descent_path.
+Print Assumptions NativeKernelWalkTargets.decode_parent_path.
+Print Assumptions NativeKernelWalkTargets.decode_climb_path.
+Print Assumptions NativeKernelWalkTargets.decode_reentry.

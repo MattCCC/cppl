@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkDecode.
+Print Assumptions NativeKernelWalkDecode.short_displacement.
+Print Assumptions NativeKernelWalkDecode.short_encoding.
+Print Assumptions NativeKernelWalkDecode.walk_partition.
+Print Assumptions NativeKernelWalkDecode.walk_octets.

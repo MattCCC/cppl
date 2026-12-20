@@ -1,0 +1,3 @@
+From CppL Require NativeKernelWalkFullReport.
+Print Assumptions NativeKernelWalkFullReport.table_resume_report.
+Print Assumptions NativeKernelWalkFullReport.nonempty_replay.

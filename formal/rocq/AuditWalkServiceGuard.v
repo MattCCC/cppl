@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkServiceGuard.
+Print Assumptions NativeKernelWalkServiceGuard.saved_registers_exact.
+Print Assumptions NativeKernelWalkServiceGuard.usable_field_exact.
+Print Assumptions NativeKernelWalkServiceGuard.separated_nodes_exact.
+Print Assumptions NativeKernelWalkServiceGuard.service_guard_exact.

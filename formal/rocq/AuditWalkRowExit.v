@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkRowExit.
+Print Assumptions NativeKernelWalkRowExit.row_zero_call.
+Print Assumptions NativeKernelWalkRowExit.row_nonzero_no_call.
+Print Assumptions NativeKernelWalkRowExit.row_exit_exact.
+Print Assumptions NativeKernelWalkRowExit.row_execution.
+Print Assumptions NativeKernelWalkRowExit.row_output.

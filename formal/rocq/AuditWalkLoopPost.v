@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkLoopPost.
+Print Assumptions NativeKernelWalkLoopPost.prefix_refl.
+Print Assumptions NativeKernelWalkLoopPost.prefix_one.
+Print Assumptions NativeKernelWalkLoopPost.prefix_prepend.
+Print Assumptions NativeKernelWalkLoopPost.prefix_distinct.
+Print Assumptions NativeKernelWalkLoopPost.loop_post_lift.
+Print Assumptions NativeKernelWalkLoopPost.loop_post_wait.
+Print Assumptions NativeKernelWalkLoopPost.loop_post_error.

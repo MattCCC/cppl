@@ -1,0 +1,8 @@
+From CppL Require NativeKernelWalkMachine.
+Print Assumptions NativeKernelWalkMachine.replay_needs_clone.
+Print Assumptions NativeKernelWalkMachine.replay_direct_exit.
+Print Assumptions NativeKernelWalkMachine.replay_right_loop.
+Print Assumptions NativeKernelWalkMachine.resume_table_exact.
+Print Assumptions NativeKernelWalkMachine.finish_constant.
+Print Assumptions NativeKernelWalkMachine.finish_waiting.
+Print Assumptions NativeKernelWalkMachine.finish_row_error.

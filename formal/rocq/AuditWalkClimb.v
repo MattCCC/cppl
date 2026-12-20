@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkClimb.
+Print Assumptions NativeKernelWalkClimb.reaches_more.
+Print Assumptions NativeKernelWalkClimb.reaches_prepend.
+Print Assumptions NativeKernelWalkClimb.escape_root.
+Print Assumptions NativeKernelWalkClimb.escape_left.
+Print Assumptions NativeKernelWalkClimb.escape_right.
+Print Assumptions NativeKernelWalkClimb.follow_climb.

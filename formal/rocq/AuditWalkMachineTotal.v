@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkMachineTotal.
+Print Assumptions NativeKernelWalkMachineTotal.finish_defined.
+Print Assumptions NativeKernelWalkMachineTotal.resume_defined.
+Print Assumptions NativeKernelWalkMachineTotal.subtraction_total.
+Print Assumptions NativeKernelWalkMachineTotal.replay_clock_exact.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelWalkProjection.
+Print Assumptions NativeKernelWalkProjection.dispatch_loop_state.
+Print Assumptions NativeKernelWalkProjection.dispatch_loop_tree.
+Print Assumptions NativeKernelWalkProjection.replay_cursor_exact.

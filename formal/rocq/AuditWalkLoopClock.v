@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkLoopClock.
+Print Assumptions NativeKernelWalkLoopClock.cursor_boundary.
+Print Assumptions NativeKernelWalkLoopClock.loop_clock.
+Print Assumptions NativeKernelWalkLoopClock.loop_minimum.
+Print Assumptions NativeKernelWalkLoopClock.loop_results_unique.
+Print Assumptions NativeKernelWalkLoopClock.loop_short.

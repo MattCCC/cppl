@@ -1,0 +1,5 @@
+From CppL Require NativeKernelWalkDispatch.
+Print Assumptions NativeKernelWalkDispatch.dispatch_external.
+Print Assumptions NativeKernelWalkDispatch.dispatch_node.
+Print Assumptions NativeKernelWalkDispatch.links_preserved.
+Print Assumptions NativeKernelWalkDispatch.payload_preserved.

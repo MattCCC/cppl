@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkReplayScan.
+Print Assumptions NativeKernelWalkReplayScan.replay_cursor_all.
+Print Assumptions NativeKernelWalkReplayScan.replay_cursor_rows.
+Print Assumptions NativeKernelWalkReplayScan.replay_cursor_source.
+Print Assumptions NativeKernelWalkReplayScan.replay_first_insert.
+Print Assumptions NativeKernelWalkReplayScan.replay_preserves_right.

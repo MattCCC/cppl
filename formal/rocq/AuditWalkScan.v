@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkScan.
+Print Assumptions NativeKernelWalkScan.start_cursor_ready.
+Print Assumptions NativeKernelWalkScan.next_cursor_ready.
+Print Assumptions NativeKernelWalkScan.scan_end.
+Print Assumptions NativeKernelWalkScan.scan_head.
+Print Assumptions NativeKernelWalkScan.scan_chain.

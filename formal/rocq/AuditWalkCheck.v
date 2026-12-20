@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkCheck.
+Print Assumptions NativeKernelWalkCheck.slots_exact.
+Print Assumptions NativeKernelWalkCheck.match_words_exact.
+Print Assumptions NativeKernelWalkCheck.check_extent_exact.
+Print Assumptions NativeKernelWalkCheck.frame_check_exact.
+Print Assumptions NativeKernelWalkCheck.checked_links.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkStep.
+Print Assumptions NativeKernelWalkStep.table_relocation_exact.
+Print Assumptions NativeKernelWalkStep.walk_add.
+Print Assumptions NativeKernelWalkStep.walk_join.
+Print Assumptions NativeKernelWalkStep.walk_split.
+Print Assumptions NativeKernelWalkStep.call_stops_walk.
+Print Assumptions NativeKernelWalkStep.walk_cannot_skip_failure.

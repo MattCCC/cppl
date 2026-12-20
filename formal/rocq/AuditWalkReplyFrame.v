@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkReplyFrame.
+Print Assumptions NativeKernelWalkReplyFrame.updated_tree.
+Print Assumptions NativeKernelWalkReplyFrame.row_exit_addresses.
+Print Assumptions NativeKernelWalkReplyFrame.row_call_keeps.
+Print Assumptions NativeKernelWalkReplyFrame.row_move_keeps.
+Print Assumptions NativeKernelWalkReplyFrame.insert_remove_keeps.
+Print Assumptions NativeKernelWalkReplyFrame.insert_move_keeps.

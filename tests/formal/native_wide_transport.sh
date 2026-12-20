@@ -5,10 +5,15 @@ symbol=$1
 clone=$2
 listing=$(cat)
 matches() {
-    awk -v symbol="$symbol" -v clone="$clone" -f tools/formal/native_wide.awk |
-        cmp -s - formal/rocq/NativeX86Bytes.v
+    local candidate
+    candidate=$(cat) || return 1
+    awk -v symbol="$symbol" -v clone="$clone" -f tools/formal/native_wide.awk <<< "$candidate" |
+        cmp -s - formal/rocq/NativeX86Bytes.v || return 1
+    awk -v symbol="$symbol" -v clone="$clone" -v tree=1 -f tools/formal/native_wide.awk <<< "$candidate" |
+        cmp -s - formal/rocq/NativeX86Traversal.v
 }
 matches <<< "$listing" || { echo "native wide: unmodified object failed" >&2; exit 1; }
+rejected=0
 reject_edit() {
     local mutant
     mutant=$(sed "$1" <<< "$listing")
@@ -17,6 +22,7 @@ reject_edit() {
         echo "native wide: accepted mutation $1" >&2
         exit 1
     fi
+    rejected=$((rejected + 1))
 }
 reject_edit 's/5cloneER/5cloneXX/'
 reject_edit 's/0f 84 32 01/0f 84 33 01/'
@@ -30,10 +36,22 @@ reject_edit 's/49 8b 47 10/49 8b 47 18/'
 reject_edit 's/0f 84 85 00/0f 84 84 00/'
 reject_edit 's/49 1b 57 18/49 2b 57 18/'
 reject_edit 's/0f 81 8e 00/0f 80 8e 00/'
-reject_edit 's/linear.cpp:847$/linear.cpp:854/'
+reject_edit 's/linear.cpp:867$/linear.cpp:874/'
+reject_edit 's/linear.cpp:874$/linear.cpp:867/'
+reject_edit 's/6insertIRKj/6insertIRKl/'
+reject_edit 's/6removeER/6removeEX/'
+reject_edit '/R_X86_64_PLT32.*6insertIRKj/d'
+reject_edit '/R_X86_64_PLT32.*6removeER/p'
+reject_edit 's/48 8b 52 20/48 8b 52 28/'
+reject_edit 's/48 09 d1/48 21 d1/'
+reject_edit 's/49 8b 47 28/49 8b 47 20/'
+reject_edit 's/4c 8b 79 30/4c 8b 79 28/'
+reject_edit 's/74 ee/75 ee/'
+reject_edit 's/eb 94/eb 95/'
 reject_edit '/48 89 50 18/d'
 reject_edit '/49 1b 4e 18/p'
 reject_edit 's/elf64-x86-64/elf32-i386/'
 reject_edit '/linear.cpp:49$/p'
 reject_edit '/49 2b 46 10/s/49 2b 46 10/R_X86_64_32/'
-printf '%s\n' 'Wide byte transport rejected all eighteen mutations.'
+[[ $rejected == 29 ]] || { echo "native wide: missing transport check" >&2; exit 1; }
+printf 'Wide byte transport rejected all %d mutations.\n' "$rejected"

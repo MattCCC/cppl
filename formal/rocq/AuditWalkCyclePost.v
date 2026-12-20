@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkCyclePost.
+Print Assumptions NativeKernelWalkCyclePost.cycle_progress.
+Print Assumptions NativeKernelWalkCyclePost.cycle_exact.
+Print Assumptions NativeKernelWalkCyclePost.cycle_frame.
+Print Assumptions NativeKernelWalkCyclePost.cycle_waiting.
+Print Assumptions NativeKernelWalkCyclePost.cycle_failed.

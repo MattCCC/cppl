@@ -1954,11 +1954,33 @@ every admissible stack and destination.
 `replay_machine` follows the decoded prologues, branch targets, stores
 and epilogues. `replay_classified` distinguishes a nonempty left root at
 offset 46 in the helper, a nonempty right root at offset 89 in the
-builder and direct subtraction. At either unmodeled target it retains
+builder and direct subtraction. At either pending target it retains
 the machine state for a continuation. `byte_call_source` starts with
 caller bytes and relates the direct execution to the interpreted
 method. A normal return restores the saved registers and returns to
 the address read from the stack. Overflow stops at offset 246.
+
+For an empty left table, `NativeKernelWalkMachine.replay_subtraction`
+continues from offset 89 using the bytes in `NativeX86Traversal.v`.
+It descends the left spine, follows the parent and sibling links and
+visits source cells in order. Each search has a bound of six times the
+tree height plus seven decoded transitions. One unit of loop fuel per
+source row suffices. A request at offset 112 needs a normal insertion
+return. A zero coefficient requests removal at offset 158. The machine
+records coefficient overflow at 442, or continues to constant subtraction
+at 212 after the last row.
+
+`guarded_subtraction` checks offered returns for preserved registers and
+eight aligned words per live right node. An insertion also needs aligned,
+in-range and separate coefficient storage. A missing or rejected return
+leaves the request pending. `guarded_total` proves that every modeled
+entry with a linked right tree outside the frames and enough search fuel
+reaches a classified stop. `guarded_completion` matches all visits on the
+constant path to source heap rows. The caller still supplies the tree
+placement and 64-bit memory reads. The guard cannot establish that the
+inserted key or previous coefficient is correct. The nonempty left clone,
+callee bodies, allocation, unwinding and overflow handlers still need
+machine proofs.
 
 `recover_fields` reads the exact mathematical difference from the branch
 and the payload. On overflow, a negative wrapped value identifies

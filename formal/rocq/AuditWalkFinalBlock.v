@@ -1,0 +1,7 @@
+From CppL Require NativeKernelWalkFinalBlock.
+Print Assumptions NativeKernelWalkFinalBlock.final_branch.
+Print Assumptions NativeKernelWalkFinalBlock.run_final.
+Print Assumptions NativeKernelWalkFinalBlock.final_exact.
+Print Assumptions NativeKernelWalkFinalBlock.final_preserves_root.
+Print Assumptions NativeKernelWalkFinalBlock.final_frame.
+Print Assumptions NativeKernelWalkFinalBlock.final_data.

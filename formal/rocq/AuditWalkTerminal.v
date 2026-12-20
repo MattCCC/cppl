@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkTerminal.
+Print Assumptions NativeKernelWalkTerminal.final_stores.
+Print Assumptions NativeKernelWalkTerminal.last_return.
+Print Assumptions NativeKernelWalkTerminal.loop_success.
+Print Assumptions NativeKernelWalkTerminal.loop_guard_failure.
+Print Assumptions NativeKernelWalkTerminal.loop_overflow.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelWalkTerminalExact.
+Print Assumptions NativeKernelWalkTerminalExact.last_exit_total.
+Print Assumptions NativeKernelWalkTerminalExact.last_exit_exact.
+Print Assumptions NativeKernelWalkTerminalExact.last_overflow_iff.
+Print Assumptions NativeKernelWalkTerminalExact.last_guard_iff.
+Print Assumptions NativeKernelWalkTerminalExact.last_back_iff.
