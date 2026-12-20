@@ -211,6 +211,9 @@ mathcomp.boot.ssrnat, Lean Z means Int. Review the proposed diff,
 replace tools/math/library.ir with the approved selection and rerun
 the native assumption audit, discovery, generation and CTest. Review
 changed headers and update counts and notices. Never hand-edit evidence.
+Refresh the [import queue](backlog/README.md) with
+`bash tools/math/backlog.sh build REPLAY` after updating the published
+results. Check it with `bash tools/math/backlog.sh check REPLAY`.
 
 ```sh
 bash tests/support/bounded.sh bash tools/math/check.sh \

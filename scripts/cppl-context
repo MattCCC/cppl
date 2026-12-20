@@ -10,6 +10,7 @@ shift || :
 budget=0
 detail_row=0
 replay=''
+backlog=0
 offset=0
 case $mode in
     math|locks|mutations)
@@ -27,6 +28,8 @@ esac
 view=summary
 while (($#)); do
     case $1 in
+        --backlog) [[ $mode == math ]] || exit 2
+            backlog=1 ;;
         --replay) shift; [[ $mode == math && -f ${1:?missing replay directory}/review && -f $1/accounted ]] || exit 2
             replay=$1 ;;
         --offset) shift; [[ $mode == math && ${1:?missing offset} =~ ^[0-9]{1,8}$ ]] || exit 2
@@ -121,6 +124,12 @@ catalog() {
 generate() {
     case $mode in
         math)
+            if ((backlog)); then
+                [[ -z $replay && $detail_row == 0 ]] || exit 2
+                if [[ -z $name ]]; then bash tools/math/backlog.sh summary
+                else bash tools/math/backlog.sh query "$name" "$offset"; fi
+                return
+            fi
             awk -v topic="$name" -v detail="$detail_row" -v offset="$offset" \
                 -v replay="$replay" -f scripts/math-context.awk \
                 stdlib/include/cppl/math/*.hpp ${replay:+"$replay/review"} ;;

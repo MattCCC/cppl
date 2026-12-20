@@ -33,6 +33,10 @@ A recursive function still owes its own termination proof.
 
 ## Offline verification
 
+The [import queue](backlog/README.md) records failed translations and
+proof attempts by reason. It also distinguishes aliases and candidates
+that passed replay but still need review.
+
 From the repository root with the dev driver and standalone checker built,
 run either command.
 

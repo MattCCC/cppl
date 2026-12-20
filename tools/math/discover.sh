@@ -54,16 +54,5 @@ awk -F '\t' '
     }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir"
 sort matched | cmp - "$here/library.ir"
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
-for source in stdlib mathcomp lean; do
-    awk -v rejected="$source.unsupported" -f "$here/decode.awk" "$source.ir" > "$source.trees"
-    awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" "$source.trees" |
-        awk -v source="$source" '{print source "\t" $0}' >> proposals
-done
-for source in finset bitvec list fin set; do
-    decoder=$source
-    if [[ $source == set ]]; then decoder=finset; fi
-    awk -v rejected="$source.unsupported" -f "$here/$decoder.awk" "$source.ir" |
-        awk '{print "lean\t" $0}' >> proposals
-done
-awk -v queue=aliases -f "$here/header.awk" proposals > candidates
+bash "$here/propose.sh"
 wc -l other *.unsupported *.refused aliases candidates >&2

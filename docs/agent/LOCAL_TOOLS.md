@@ -22,6 +22,8 @@ bash scripts/cppl-context math
 bash scripts/cppl-context math div --offset 12
 bash scripts/cppl-context math math_Z_square_nonneg --detail
 bash scripts/cppl-context math parity --replay REPLAY_DIR
+bash scripts/cppl-context math --backlog
+bash scripts/cppl-context math kernel-rejection --backlog --offset 12
 ```
 
 Omit the topic for counts per file. Both commands search literal, case-sensitive
