@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMapStorage.
+Print Assumptions NativeKernelMapStorage.fetch_offsets.
+Print Assumptions NativeKernelMapStorage.read_storage_at.
+Print Assumptions NativeKernelMapStorage.map_storage.
+Print Assumptions NativeKernelMapStorage.map_resident.
