@@ -1,0 +1,6 @@
+From CppL Require NativeKernelArgumentMemory.
+Print Assumptions NativeKernelArgumentMemory.loaded_scalar.
+Print Assumptions NativeKernelArgumentMemory.argument_memory.
+Print Assumptions NativeKernelArgumentMemory.argument_kept.
+Print Assumptions NativeKernelArgumentMemory.fits_bound.
+Print Assumptions NativeKernelArgumentMemory.bound_fits.
