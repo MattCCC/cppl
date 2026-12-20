@@ -6,6 +6,12 @@ covered	invariant_units/provider.cpp	negative/invariant_unit_conflict.cpp	e2e/co
 covered	invariant_units/client.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
 covered	array_algorithms.cpp	negative/array_algorithms.cpp	negative/standard_library.sh	-	-
 covered	library_predicates.cpp	negative/library_predicates.cpp	negative/standard_library.sh	-	-
+covered	guarded_refinements.cpp	negative/guarded_refinements.cpp	e2e/smt.sh	-	-
+covered	lambda_routes.cpp	negative/lambda_routes.cpp	negative/lambdas.sh	-	-
+twin	domain_literal_signs.cpp	negative/twins/domain_literal_signs.cpp	law 'machine_negation' is not proven	-	-
+twin	collection_bound_calls.cpp	negative/twins/collection_bound_calls.cpp	verified function 'skipped' does not satisfy its contract	-	-
+twin	foundation_judgments.cpp	negative/twins/foundation_judgments.cpp	verified function 'advance' does not satisfy its contract	-	-
+twin	trusted_memory_use.cpp	negative/twins/trusted_memory_use.cpp	law 'first element index' is not proven	-	-
 covered	owner_transfers.cpp	negative/owner_transfers.cpp	negative/standard_library.sh	-	-
 covered	sum_comparisons.cpp	negative/sum_comparisons.cpp	negative/standard_library.sh	-	-
 twin	conditional_contracts.cpp	negative/twins/conditional_contracts.cpp	error \[proof-failure\]: verified function 'caller' does not satisfy its contract	-	-
