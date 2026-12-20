@@ -4,6 +4,20 @@ open Lean Meta
 
 namespace CPPLSpecialize
 
+-- Check the concrete operations used by the Boolean decoder in this environment.
+example (a b : Bool) : a + b = Bool.xor a b := by decide +revert
+example (a b : Bool) : a - b = Bool.xor a b := by decide +revert
+example (a b : Bool) : a * b = (a && b) := by decide +revert
+example (a : Bool) : -a = a := by decide +revert
+example (a b : Bool) : min a b = (a && b) := by decide +revert
+example (a b : Bool) : max a b = (a || b) := by decide +revert
+example (a b : Bool) : HImp.himp a b = (!a || b) := by decide +revert
+example (a : Bool) : HasCompl.compl a = (!a) := by decide +revert
+example : (⊤ : Bool) = true := rfl
+example : (⊥ : Bool) = false := rfl
+example : (0 : Bool) = false := rfl
+example : (1 : Bool) = true := rfl
+
 -- Recover the standard instance at the concrete type. Never discard an
 -- instance argument just because the head symbol has a familiar name.
 partial def canonical (e : Expr) : MetaM Expr := do
@@ -53,6 +67,7 @@ run_meta do
   let some path ← IO.getEnv "CPPL_OUTPUT" | throwError "output"
   let out ← IO.FS.Handle.mk path .write
   let env ← getEnv
+  let booleans := (← IO.getEnv "CPPL_BOOLEAN") == some "1"
   let intervals := (← IO.getEnv "CPPL_INTERVALS") == some "1"
   let mut names : Array Name := #[]
   for (n, ci) in env.constants do
@@ -70,7 +85,7 @@ run_meta do
     let some (.thmInfo info) := env.find? n | throwError "missing"
     let some idx := env.getModuleIdxFor? n | continue
     let src := env.header.moduleNames[idx.toNat]!
-    for carrier in (if intervals then [``Int] else [``Int, ``Nat]) do
+    for carrier in (if intervals then [``Int] else if booleans then [``Bool] else [``Int, ``Nat]) do
       let value ← withoutModifyingState do
         try return some (← instantiate info carrier)
         catch _ => return none

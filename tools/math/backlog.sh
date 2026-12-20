@@ -6,11 +6,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 db=$here/backlog
 cache=$root/tmp/math-backlog
-families=(stdlib mathcomp lean finset bitvec list fin set binary interval)
+families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean)
 fail() { echo "$*" >&2; exit 2; }
 snapshot() {
     local dir=$1
-    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir)
+    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir)
 }
 install_snapshot() {
     local dir=$1 path=$2 staging
@@ -29,6 +29,21 @@ case ${1:-summary} in
         gzip -dc "$db/records.tsv.gz" "$db/deferred.tsv.gz" |
             awk -F '\t' 'NF!=6 || seen[$3,$4]++ {exit 2} {print $1 "\t" $2}' |
             sort | uniq -c | awk 'BEGIN{OFS="\t"} {print $2,$3,$1}' | cmp - "$db/counts.tsv"
+        bash "$here/backlog.sh" plan 128 |
+            awk -F '\t' '
+                NR==FNR {
+                    if ($1~/^(decode|translate|proof)$/) left[$1,$2,$5]++
+                    next
+                }
+                {
+                    k=$1 SUBSEP $2 SUBSEP $5
+                    if (NF!=6 || $3!=128 || $4!=offset[k]+0 ||
+                        $6<1 || $6!=(left[k]<128 ? left[k] : 128)) exit 2
+                    left[k]-=$6
+                    offset[k]+=$6
+                }
+                END {for(k in left) if(left[k]) exit 2}
+            ' <(gzip -dc "$db/records.tsv.gz") -
         ;;
     build|check)
         replay=$(cd "${2:?replay directory}" && pwd)
@@ -44,7 +59,7 @@ case ${1:-summary} in
         # are checked separately against the derived environment stream.
         awk 'NR==FNR {if ($1=="declarations") n=$2;next}
             NF!=6 || seen[$3,$4]++ {exit 2}
-            $4!~/^(GenericInt|GenericNat|IntervalInt)\./ {total++}
+            $4!~/^(GenericInt|GenericNat|GenericBool|IntervalInt)\./ {total++}
             END {if(!n || n!=total)exit 2}' counts FS='\t' "$work/records.tsv" "$work/deferred.tsv"
         cut -f1,2 "$work/records.tsv" "$work/deferred.tsv" |
             sort | uniq -c | awk 'BEGIN{OFS="\t"} {print $2,$3,$1}' > "$work/counts.tsv"
@@ -69,6 +84,17 @@ case ${1:-summary} in
             (cd "$db" && sha256sum "${files[@]}" ../library.ir ../environments.sha256 > inputs.sha256)
         fi
         ;;
+    plan)
+        verify
+        limit=${2:-128}
+        [[ $limit =~ ^[1-9][0-9]{0,2}$ ]] || exit 2
+        # Largest groups first. Emit retry arguments, never shell commands.
+        gzip -dc "$db/records.tsv.gz" |
+            awk -F '\t' '$1~/^(decode|translate|proof)$/ {print $1,$2,$5}' |
+            sort | uniq -c | sort -k1,1nr -k2,4 |
+            awk -v size="$limit" 'BEGIN{OFS="\t"} {
+                for(i=0;i<$1;i+=size) print $2,$3,size,i,$4,($1-i<size?$1-i:size)
+            }' ;;
     summary)
         awk '{n[$1]+=$3}END{for(k in n)print k,n[k]}' "$db/counts.tsv" | sort ;;
     query)
@@ -98,8 +124,9 @@ case ${1:-summary} in
         cd "$run"
         echo "$run" >&2
         gzip -dc "$db/records.tsv.gz" |
-            awk -F '\t' -v stage="$stage" -v why="$reason" -v limit="$limit" -v off="$offset" -v term="${6:-}" '
-                $1==stage && $2==why && index($4,term) {
+            awk -F '\t' -v stage="$stage" -v why="$reason" -v limit="$limit" -v off="$offset" \
+                -v term="${6:-}" -v partition="${7:-}" '
+                $1==stage && $2==why && index($4,term) && (partition=="" || $5==partition) {
                     if(++n>off && n<=off+limit) print
                 }' > selected
         [[ -s selected ]] || fail 'no matching records'
@@ -107,7 +134,7 @@ case ${1:-summary} in
         [[ $(gzip -dc "$cache/$hash.ir.gz" | sha256sum | cut -d' ' -f1) == "$hash" ]] || fail 'corrupt snapshot'
         gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' '
             NR==FNR {
-                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval)$/) exit 2
+                if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval|boolean)$/) exit 2
                 wanted[($3=="lean"?"lean":"rocq"),$4]=$5; count++; next
             }
             ($2,$3) in wanted {print > (wanted[$2,$3] ".ir");delete wanted[$2,$3];count--}
@@ -119,5 +146,5 @@ case ${1:-summary} in
         else
             echo "No translated candidates. See *.unsupported and *.refused." >&2
         fi ;;
-    *) fail 'expected summary, query, build, check, verify or retry' ;;
+    *) fail 'expected summary, plan, query, build, check, verify or retry' ;;
 esac

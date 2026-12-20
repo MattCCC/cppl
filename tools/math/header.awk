@@ -65,7 +65,7 @@ function key(line,    n,i,w,a,b,k,ty,id,values,used,serial) {
         file=($0 ~ /^law math_GenericInt_/ ? "algebra" : "natural_algebra")
         if ($0 ~ /[?]/) file=file "_order"
     }
-    else if ($0 ~ /^law math_Bool_/) file="boolean"
+    else if ($0 ~ /^law math_(GenericBool|Bool)_/) file="boolean"
     else if ($0 ~ /^law math_(Nat2Z|Z2Nat|Zabs2Nat)_/ || ($0 ~ /^law math_Z_/ && $0 ~ /@N/)) file="conversions"
     else if ($0 ~ /^law math_(Nat|MC)_/ && $0 ~ /@N\(0\)/) file="naturals"
     else if ($0 ~ /[?]/) file="order"
