@@ -1,0 +1,3 @@
+From CppL Require NativeKernelNestedCopy.
+Print Assumptions NativeKernelNestedCopy.placed_nested_run.
+Print Assumptions NativeKernelNestedCopy.successful_nested_subtraction.
