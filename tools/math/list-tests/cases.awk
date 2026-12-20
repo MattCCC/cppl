@@ -92,7 +92,7 @@ BEGIN{
     mutate("overflow",mem,"v:0$","v:99999999999999999999999","variable")
     mutate("leadingZero",mem,"v:0$","v:00","variable")
     reject("trailing",mem " v:0","trailing")
-    reject("truncated",substr(mem,1,length(mem)-4),"element-operation")
+    reject("truncated",substr(mem,1,length(mem)-4),"truncated")
     reject("instanceBinder","j:eq a:1 c:BEq@[u] v:5 " mem,"equality-instance")
     inst="j:b a:1 c:BEq@[u] v:5 j:l a:2 c:LawfulBEq@[u] v:6 v:0 "
     truth="a:3 c:Eq@[1] c:Bool "
@@ -247,6 +247,25 @@ BEGIN{
     mutate("relationSort",pair,"u:0","c:Bool","proposition")
     mutate("relationVariable",pair,"v:0 v:5$","v:1 v:5","variable")
     mutate("relationList",pair,"v:0 v:5$","v:0 v:1","variable")
+    witness="a:2 c:Exists@[u+1] v:5 l:y v:5 a:3 c:Eq@[u+1] v:6 v:0 v:1"
+    accept("witness",witness,"(exists (@Z e7) { (e7 == e6) })")
+    accept("negativeWitness","a:1 c:Not " witness,"(!(exists (@Z e7) { (e7 == e6) }))")
+    mutate("witnessLevel",witness,"Exists@\\[u","Exists@[v","quantifier-type")
+    mutate("witnessDomain",witness,"l:y v:5","l:y v:4","type-or-instance")
+    mutate("witnessLambda",witness,"l:y","p:y","quantifier-lambda")
+    mutate("witnessEscape",witness,"v:0 v:1$","v:0 v:7","variable")
+    reject("escapedSibling","a:2 c:And " witness " " elem "v:0 v:6","variable")
+    listWitness="a:2 c:Exists@[u+1] " list "v:5 l:t " list "v:5 "
+    accept("listWitness",listWitness natEq "a:2 c:List.length@[u] v:6 v:0 v:3",
+           "(exists (@Seq<@Z> s7) { (size(s7) == n4) })")
+    accept("naturalWitness","a:2 c:Exists@[1] c:Nat l:i c:Nat " natEq "v:0 v:3",
+           "(exists (@N n7) { (n7 == n4) })")
+    nested="a:1 c:Not p:y v:5 p:h a:3 c:Eq@[u+1] v:6 v:0 v:1 a:3 c:Eq@[u+1] v:7 v:2 v:1"
+    accept("scopedImplication",nested,"(!(forall (@Z e7) { ((e7 == e6) -> (e6 == e7)) }))")
+    mutate("proofAsElement",nested,"v:2 v:1$","v:2 v:0","variable")
+    accept("afterPremise","p:h " elem "v:0 v:0 p:y v:6 a:3 c:Eq@[u+1] v:7 v:0 v:2",
+           "(e8 == e6)",", @Z e8","(e6 == e6)")
+    reject("unboundedPredicate",pred "a:2 c:Exists@[u+1] v:6 l:y v:6 a:3 c:Eq@[1] c:Bool a:1 v:1 v:0 c:Bool.true","quantifier-function")
     for(i=0;i<24;i++)mem="a:1 c:Not " mem
     reject("depth",mem,"depth")
     oversized="x"

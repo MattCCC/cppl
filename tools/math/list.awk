@@ -464,9 +464,49 @@ function prop(d,top,   start,result,rule,name,outer,ty){
     }
     return result
 }
+# Quantifier domains are read at the current de Bruijn depth. Exists
+# repeats the entire domain in its lambda, before introducing the witness.
+function quantified(d,exists,   begin,end,k,sort,ty,i,bodyProp,premise){
+    begin=pos
+    if(t[pos]=="c:Nat"){
+        ty=1;k="n";sort="@N";pos++
+        if(exists && exists!="c:Exists@[1]")return fail("quantifier-type")
+    }else{
+        if((ty=typeAt(t[pos]))){
+            k="e";sort="@Z";pos++
+        }else if(t[pos]=="a:1" && t[pos+1]~/^c:List@/ && (ty=typeAt(t[pos+2]))){
+            useType(ty);listtype();k="s";sort="@Seq<@Z>"
+        }else{
+            if(exists)return fail("quantifier-type")
+            premise=prop(d+1,0)
+            if(bad)return ""
+            role[++bound]="P";proof["P" bound]=""
+            bodyProp=prop(d+1,0)
+            bound--
+            return bin(premise,"->",bodyProp)
+        }
+        if(exists && exists!="c:Exists@[" universe[ty] "+1]")return fail("quantifier-type")
+        # A quantified element or list could observe an unbounded part
+        # of a function. Do not silently restrict that function to a map.
+        for(i=1;i<=bound;i++)if(role[i]~/^[qmr]$/)return fail("quantifier-function")
+    }
+    if(exists){
+        end=pos
+        if(t[pos++]!~/^l:/)return fail("quantifier-lambda")
+        for(i=begin;i<end;i++)need(t[i])
+    }
+    if(bad)return ""
+    role[++bound]=k;resultType[bound]=ty
+    bodyProp=prop(d+1,0)
+    k=k bound
+    bound--
+    return "(" (exists?"exists":"forall") " (" sort " " k ") { " bodyProp " })"
+}
 function readProp(d,top,  k,f,a,b,x,y,sign){
     if(d>20 || bad)return fail("depth")
+    if(t[pos]~/^[phs]:/){pos++;return quantified(d)}
     k=t[pos++];f=t[pos++]
+    if(k=="a:2" && f~/^c:Exists@/)return quantified(d,f)
     if(k=="a:2" && f~/^v:/){
         x=typeAtRelation(f)
         if(!x)return fail("relation")
@@ -569,9 +609,22 @@ function typeAtRelation(x,   k){
     k=bound-substr(x,3)
     return k>=2 && k<=bound && role[k]=="r"?resultType[k]:0
 }
+# Check token prefixes before descending into an incomplete application.
+# Binders take a type and body, applications take a head plus their arguments.
+function incomplete(    i,slots){
+    slots=1
+    for(i=1;i<=total && slots>0;i++){
+        if(t[i]~/^a:[0-9]+$/)slots+=substr(t[i],3)
+        else if(t[i]~/^[phsjl]:/)slots++
+        else if(t[i]~/^[cvnu]:/)slots--
+        else return 0
+    }
+    return slots>0
+}
 function decode(  hyp,k,a,goal,ty,target){
     if(length($5)>16384)return fail("size")
     total=split($5,t," ")
+    if(incomplete())return fail("truncated")
     if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
     role[1]="T";universe[1]=substr(t[2],3,length(t[2])-4);useType(1)
     pos=3;bound=1;num=0;args="";locals=0;beq=lawful=decision=""
@@ -612,9 +665,11 @@ function decode(  hyp,k,a,goal,ty,target){
                 continue
             }
         }
-        if(!hyp && t[pos]=="c:Nat"){pos++;k="n"}
-        else if(!hyp && t[pos]=="v:" (bound-domain)){carrier();k="e"}
-        else if(!hyp && t[pos]=="a:1" && t[pos+1]=="c:List" lo){listtype();k="s"}
+        # Later universal data arguments remain parameters. Earlier
+        # premises cannot refer to them and retain their original scope.
+        if(t[pos]=="c:Nat"){pos++;k="n"}
+        else if(t[pos]=="v:" (bound-domain)){carrier();k="e"}
+        else if(t[pos]=="a:1" && t[pos+1]=="c:List" lo){listtype();k="s"}
         else{
             proof["P" (bound+1)]=""
             a=prop(0,0)
