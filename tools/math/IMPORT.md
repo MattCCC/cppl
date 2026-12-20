@@ -91,8 +91,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 551 Stdlib records,
-31 MathComp records, 476 Lean Init records, 8 Lean Std records, 2 Batteries records and 1089 Mathlib module records.
+is required for translation. The selected set has 556 Stdlib records,
+35 MathComp records, 490 Lean Init records, 8 Lean Std records, 2 Batteries records and 1105 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -140,7 +140,12 @@ shortlist contains source and ID pairs for review. It includes local C++L
 declarations in duplicate detection. The audit flags matching structures
 under typed argument permutations, commutativity and reversed inequalities.
 The broader similarity check also folds some constants and Boolean
-expressions. Its matches require manual inspection. Neither check grants
+expressions. For natural parameters it compares successor inequalities,
+Boolean equality versus converse implications, and truncated subtraction
+where an explicit bound rules out underflow. Run
+`bash tools/math/check-shortlist.sh DISCOVERY_DIRECTORY` to exercise these
+comparisons on real translations, including different hypotheses.
+Similarity matches require manual inspection. Neither check grants
 proof status. `render.sh` only regenerates candidate text in a fresh
 directory. `check.sh` independently reconstructs and checks every selected
 law before publication.

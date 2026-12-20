@@ -112,6 +112,9 @@ law math_BitVec_neg_add_mul_eq_mul_not(unsigned x2, unsigned x3)
 law math_BitVec_neg_eq_iff_eq_neg(unsigned x2, unsigned x3)
     proves (((((0u - x2) == x3) -> (x2 == (0u - x3))) && ((x2 == (0u - x3)) -> ((0u - x2) == x3))));
 
+law math_BitVec_neg_eq_neg_one_mul(unsigned x2)
+    proves (((0u - x2) == ((0u - 1u) * x2)));
+
 law math_BitVec_neg_eq_not_add(unsigned x2)
     proves (((0u - x2) == ((~x2) + 1u)));
 

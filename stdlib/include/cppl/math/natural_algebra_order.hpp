@@ -31,10 +31,6 @@ law math_GenericNat_add_tsub_tsub_cancel(@N a, @N b, @N c)
     expects ((c <= a))
     proves (((((a + b) < ((a < c) ? @N(0) : (a - c))) ? @N(0) : ((a + b) - ((a < c) ? @N(0) : (a - c)))) == (b + c)));
 
-law math_GenericNat_eq_tsub_iff_add_eq_of_le(@N a, @N b, @N c)
-    expects ((c <= b))
-    proves ((((a == ((b < c) ? @N(0) : (b - c))) -> ((a + c) == b)) && (((a + c) == b) -> (a == ((b < c) ? @N(0) : (b - c))))));
-
 law math_GenericNat_inf_eq_and_sup_eq_iff(@N a, @N b, @N c)
     proves (((((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)) -> ((a == c) && (b == c))) && (((a == c) && (b == c)) -> ((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)))));
 
@@ -47,6 +43,10 @@ law math_GenericNat_inf_eq_sup(@N a, @N b)
 law math_GenericNat_inf_lt_inf_of_lt_of_sup_le_sup(@N x, @N y, @N z)
     expects ((x < y) && (((y >= z) ? y : z) <= ((x >= z) ? x : z)))
     proves ((((x <= z) ? x : z) < ((y <= z) ? y : z)));
+
+law math_GenericNat_inf_lt_left_or_right(@N a, @N b)
+    expects ((!(a == b)))
+    proves (((((a <= b) ? a : b) < a) || (((a <= b) ? a : b) < b)));
 
 law math_GenericNat_inf_lt_sup(@N a, @N b)
     proves ((((((a <= b) ? a : b) < ((a >= b) ? a : b)) -> (!(a == b))) && ((!(a == b)) -> (((a <= b) ? a : b) < ((a >= b) ? a : b)))));
@@ -65,13 +65,9 @@ law math_GenericNat_le_mul_iff_one_le_left(@N a, @N b)
 law math_GenericNat_le_mul_tsub(@N a, @N b, @N c)
     proves (((((a * b) < (a * c)) ? @N(0) : ((a * b) - (a * c))) <= (a * ((b < c) ? @N(0) : (b - c)))));
 
-law math_GenericNat_le_tsub_iff_le_tsub(@N a, @N b, @N c)
-    expects ((a <= b) && (c <= b))
-    proves ((((a <= ((b < c) ? @N(0) : (b - c))) -> (c <= ((b < a) ? @N(0) : (b - a)))) && ((c <= ((b < a) ? @N(0) : (b - a))) -> (a <= ((b < c) ? @N(0) : (b - c))))));
-
-law math_GenericNat_le_tsub_iff_left(@N a, @N b, @N c)
-    expects ((a <= c))
-    proves ((((b <= ((c < a) ? @N(0) : (c - a))) -> ((a + b) <= c)) && (((a + b) <= c) -> (b <= ((c < a) ? @N(0) : (c - a))))));
+law math_GenericNat_left_or_right_lt_sup(@N a, @N b)
+    expects ((!(a == b)))
+    proves (((a < ((a >= b) ? a : b)) || (b < ((a >= b) ? a : b))));
 
 law math_GenericNat_lt_tsub_comm(@N a, @N b, @N c)
     proves ((((a < ((b < c) ? @N(0) : (b - c))) -> (c < ((b < a) ? @N(0) : (b - a)))) && ((c < ((b < a) ? @N(0) : (b - a))) -> (a < ((b < c) ? @N(0) : (b - c))))));
@@ -138,6 +134,9 @@ law math_GenericNat_mul_self_add_mul_self_eq_zero(@N a, @N b)
 law math_GenericNat_one_le_mul_self_iff(@N a)
     proves ((((1 <= (a * a)) ? (1 <= a) : true) && ((1 <= a) ? (1 <= (a * a)) : true)));
 
+law math_GenericNat_sup_eq_iff_inf_eq(@N a, @N b)
+    proves ((((((a >= b) ? a : b) == b) -> (((a <= b) ? a : b) == a)) && ((((a <= b) ? a : b) == a) -> (((a >= b) ? a : b) == b))));
+
 law math_GenericNat_sup_eq_sup_iff_left(@N a, @N b, @N c)
     proves ((((((a >= b) ? a : b) == ((a >= c) ? a : c)) -> ((b <= ((a >= c) ? a : c)) && (c <= ((a >= b) ? a : b)))) && (((b <= ((a >= c) ? a : c)) && (c <= ((a >= b) ? a : b))) -> (((a >= b) ? a : b) == ((a >= c) ? a : c)))));
 
@@ -160,23 +159,12 @@ law math_GenericNat_tsub_eq_tsub_of_add_eq_add(@N a, @N b, @N c, @N d)
     expects (((a + d) == (c + b)))
     proves ((((a < b) ? @N(0) : (a - b)) == ((c < d) ? @N(0) : (c - d))));
 
-law math_GenericNat_tsub_le_iff_tsub_le(@N a, @N b, @N c)
-    proves ((((((a < b) ? @N(0) : (a - b)) <= c) -> (((a < c) ? @N(0) : (a - c)) <= b)) && ((((a < c) ? @N(0) : (a - c)) <= b) -> (((a < b) ? @N(0) : (a - b)) <= c))));
-
 law math_GenericNat_tsub_le_tsub_add_tsub(@N a, @N b, @N c)
     proves ((((a < c) ? @N(0) : (a - c)) <= (((a < b) ? @N(0) : (a - b)) + ((b < c) ? @N(0) : (b - c)))));
 
 law math_GenericNat_tsub_left_inj(@N a, @N b, @N c)
     expects ((c <= a) && (c <= b))
     proves ((((((a < c) ? @N(0) : (a - c)) == ((b < c) ? @N(0) : (b - c))) -> (a == b)) && ((a == b) -> (((a < c) ? @N(0) : (a - c)) == ((b < c) ? @N(0) : (b - c))))));
-
-law math_GenericNat_tsub_lt_iff_right(@N a, @N b, @N c)
-    expects ((b <= a))
-    proves ((((((a < b) ? @N(0) : (a - b)) < c) -> (a < (c + b))) && ((a < (c + b)) -> (((a < b) ? @N(0) : (a - b)) < c))));
-
-law math_GenericNat_tsub_lt_iff_tsub_lt(@N a, @N b, @N c)
-    expects ((b <= a) && (c <= a))
-    proves ((((((a < b) ? @N(0) : (a - b)) < c) -> (((a < c) ? @N(0) : (a - c)) < b)) && ((((a < c) ? @N(0) : (a - c)) < b) -> (((a < b) ? @N(0) : (a - b)) < c))));
 
 law math_GenericNat_tsub_lt_self(@N a, @N b)
     expects ((0 < a) && (0 < b))

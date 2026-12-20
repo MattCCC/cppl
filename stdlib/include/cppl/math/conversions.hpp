@@ -192,6 +192,10 @@ law math_Z_natAbs_inj_of_nonneg_of_nonpos(@Z a, @Z b)
     expects ((0 <= a) && (b <= 0))
     proves ((((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) -> (a == (0 - b))) && ((a == (0 - b)) -> (@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)))));
 
+law math_Z_natAbs_inj_of_nonpos_of_nonpos(@Z a, @Z b)
+    expects ((a <= 0) && (b <= 0))
+    proves ((((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) -> (a == b)) && ((a == b) -> (@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)))));
+
 law math_Z_natAbs_lt_natAbs_of_nonneg_of_lt(@Z a, @Z b)
     expects ((0 <= a) && (a < b))
     proves ((@N((a < 0) ? (0 - a) : a) < @N((b < 0) ? (0 - b) : b)));
@@ -205,6 +209,10 @@ law math_Z_natAbs_neg(@Z a)
 
 law math_Z_natAbs_negSucc(@N n)
     proves ((@N(((0 - (@Z(n) + 1)) < 0) ? (0 - (0 - (@Z(n) + 1))) : (0 - (@Z(n) + 1))) == (n + 1)));
+
+law math_Z_natAbs_of_nonneg(@Z a)
+    expects ((0 <= a))
+    proves ((@Z(@N((a < 0) ? (0 - a) : a)) == a));
 
 law math_Z_natAbs_pos(@Z a)
     proves ((((0 < @N((a < 0) ? (0 - a) : a)) -> (!(a == 0))) && ((!(a == 0)) -> (0 < @N((a < 0) ? (0 - a) : a)))));
@@ -224,6 +232,10 @@ law math_Z_natCast_eq_zero(@N n)
 
 law math_Z_natCast_pos(@N n)
     proves ((((0 < @Z(n)) -> (0 < n)) && ((0 < n) -> (0 < @Z(n)))));
+
+law math_Z_natCast_pred_of_pos(@N n)
+    expects ((0 < n))
+    proves ((@Z(((n < 1) ? @N(0) : (n - 1))) == (@Z(n) - 1)));
 
 law math_Z_natCast_tdiv_eq_ediv(@N a, @Z b)
     proves ((((b == 0) ? @Z(0) : (@Z(a) / b)) == ((b == 0) ? @Z(0) : (((@Z(a) % b) < 0) ? ((b < 0) ? ((@Z(a) / b) + 1) : ((@Z(a) / b) - 1)) : (@Z(a) / b)))));
@@ -294,17 +306,33 @@ law math_Z_toNat_lt(@N n, @Z z)
     expects ((0 <= z))
     proves ((((@N((z < 0) ? @Z(0) : z) < n) -> (z < @Z(n))) && ((z < @Z(n)) -> (@N((z < 0) ? @Z(0) : z) < n))));
 
+law math_Z_toNat_lt_of_ne_zero(@Z m, @N n)
+    expects ((!(n == 0)))
+    proves ((((@N((m < 0) ? @Z(0) : m) < n) -> (m < @Z(n))) && ((m < @Z(n)) -> (@N((m < 0) ? @Z(0) : m) < n))));
+
+law math_Z_toNat_lt_toNat(@Z n, @Z m)
+    expects ((0 < m))
+    proves ((((@N((n < 0) ? @Z(0) : n) < @N((m < 0) ? @Z(0) : m)) -> (n < m)) && ((n < m) -> (@N((n < 0) ? @Z(0) : n) < @N((m < 0) ? @Z(0) : m)))));
+
 law math_Z_toNat_negSucc(@N n)
     proves ((@N(((0 - (@Z(n) + 1)) < 0) ? @Z(0) : (0 - (@Z(n) + 1))) == 0));
 
 law math_Z_toNat_neg_nat(@N n)
     proves ((@N(((0 - @Z(n)) < 0) ? @Z(0) : (0 - @Z(n))) == 0));
 
+law math_Z_toNat_pred_coe_of_pos(@Z i)
+    expects ((0 < i))
+    proves ((@Z(((@N((i < 0) ? @Z(0) : i) < 1) ? @N(0) : (@N((i < 0) ? @Z(0) : i) - 1))) == (i - 1)));
+
 law math_Z_toNat_sub(@N m, @N n)
     proves ((@N(((@Z(m) - @Z(n)) < 0) ? @Z(0) : (@Z(m) - @Z(n))) == ((m < n) ? @N(0) : (m - n))));
 
 law math_Z_toNat_sub_max_self(@Z a)
     proves ((@N(((a - ((a >= @Z(0)) ? a : @Z(0))) < 0) ? @Z(0) : (a - ((a >= @Z(0)) ? a : @Z(0)))) == 0));
+
+law math_Z_toNat_sub_of_le(@Z a, @Z b)
+    expects ((b <= a))
+    proves ((@Z(@N(((a - b) < 0) ? @Z(0) : (a - b))) == (a - b)));
 
 law math_Z_toNat_sub_toNat_neg(@Z n)
     proves (((@Z(@N((n < 0) ? @Z(0) : n)) - @Z(@N(((0 - n) < 0) ? @Z(0) : (0 - n)))) == n));
@@ -319,12 +347,24 @@ law math_Zabs2Nat_abs_nat_spec(@Z n)
 law math_Zabs2Nat_id(@N n)
     proves ((@N((@Z(n) < 0) ? (0 - @Z(n)) : @Z(n)) == n));
 
+law math_Zabs2Nat_inj_add(@Z n, @Z m)
+    expects ((0 <= n) && (0 <= m))
+    proves ((@N(((n + m) < 0) ? (0 - (n + m)) : (n + m)) == (@N((n < 0) ? (0 - n) : n) + @N((m < 0) ? (0 - m) : m))));
+
 law math_Zabs2Nat_inj_add_abs(@Z n, @Z m)
     proves ((@N(((((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m)) < 0) ? (0 - (((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m))) : (((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m))) == (@N((n < 0) ? (0 - n) : n) + @N((m < 0) ? (0 - m) : m))));
 
 law math_Zabs2Nat_inj_compare(@Z n, @Z m)
     expects ((0 <= n) && (0 <= m))
     proves ((((@N((n < 0) ? (0 - n) : n) < @N((m < 0) ? (0 - m) : m)) ? (0 - @Z(1)) : ((@N((m < 0) ? (0 - m) : m) < @N((n < 0) ? (0 - n) : n)) ? @Z(1) : @Z(0))) == ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0)))));
+
+law math_Zabs2Nat_inj_le(@Z n, @Z m)
+    expects ((0 <= n) && (0 <= m))
+    proves ((((n <= m) -> (@N((n < 0) ? (0 - n) : n) <= @N((m < 0) ? (0 - m) : m))) && ((@N((n < 0) ? (0 - n) : n) <= @N((m < 0) ? (0 - m) : m)) -> (n <= m))));
+
+law math_Zabs2Nat_inj_lt(@Z n, @Z m)
+    expects ((0 <= n) && (0 <= m))
+    proves ((((n < m) -> (@N((n < 0) ? (0 - n) : n) < @N((m < 0) ? (0 - m) : m))) && ((@N((n < 0) ? (0 - n) : n) < @N((m < 0) ? (0 - m) : m)) -> (n < m))));
 
 law math_Zabs2Nat_inj_max(@Z n, @Z m)
     expects ((0 <= n) && (0 <= m))
@@ -341,6 +381,10 @@ law math_Zabs2Nat_inj_pred(@Z n)
 law math_Zabs2Nat_inj_sub(@Z n, @Z m)
     expects (((0 <= m) && (m <= n)))
     proves ((@N(((n - m) < 0) ? (0 - (n - m)) : (n - m)) == ((@N((n < 0) ? (0 - n) : n) < @N((m < 0) ? (0 - m) : m)) ? @N(0) : (@N((n < 0) ? (0 - n) : n) - @N((m < 0) ? (0 - m) : m)))));
+
+law math_Zabs2Nat_inj_succ(@Z n)
+    expects ((0 <= n))
+    proves ((@N(((n + 1) < 0) ? (0 - (n + 1)) : (n + 1)) == (@N((n < 0) ? (0 - n) : n) + 1)));
 
 law math_Zabs2Nat_inj_succ_abs(@Z n)
     proves ((@N(((((n < 0) ? (0 - n) : n) + 1) < 0) ? (0 - (((n < 0) ? (0 - n) : n) + 1)) : (((n < 0) ? (0 - n) : n) + 1)) == (@N((n < 0) ? (0 - n) : n) + 1)));
