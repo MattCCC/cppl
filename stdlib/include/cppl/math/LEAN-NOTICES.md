@@ -3,6 +3,24 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Data.Int.Basic
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad
+
+### Mathlib.NumberTheory.Bertrand
+
+> Copyright (c) 2020 Patrick Stevens. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Patrick Stevens, Bolton Bailey
+
+### Mathlib.Order.Max
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Yury Kudryashov, Yaël Dillies
+
 ### Init.Grind.Ordered.Module
 
 > Copyright (c) 2025 Lean FRO, LLC. or its affiliates. All Rights Reserved.

@@ -31,6 +31,14 @@ law math_GenericNat_add_tsub_tsub_cancel(@N a, @N b, @N c)
     expects ((c <= a))
     proves (((((a + b) < ((a < c) ? @N(0) : (a - c))) ? @N(0) : ((a + b) - ((a < c) ? @N(0) : (a - c)))) == (b + c)));
 
+law math_GenericNat_eq_max(@N a, @N b, @N c)
+    expects ((a <= c) && (b <= c) && (forall (@N witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (c <= witness1))) }))
+    proves ((c == ((a >= b) ? a : b)));
+
+law math_GenericNat_eq_min(@N a, @N b, @N c)
+    expects ((c <= a) && (c <= b) && (forall (@N witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= c))) }))
+    proves ((c == ((a <= b) ? a : b)));
+
 law math_GenericNat_eq_of_inf_eq_sup_eq(@N a, @N b, @N c)
     expects ((((b <= a) ? b : a) == ((c <= a) ? c : a)) && (((b >= a) ? b : a) == ((c >= a) ? c : a)))
     proves ((b == c));
@@ -312,6 +320,9 @@ law math_GenericNat_tsub_tsub_tsub_cancel_left(@N a, @N b, @N c)
 law math_GenericNat_tsub_tsub_tsub_le_tsub(@N a, @N b, @N c)
     proves ((((((c < a) ? @N(0) : (c - a)) < ((c < b) ? @N(0) : (c - b))) ? @N(0) : (((c < a) ? @N(0) : (c - a)) - ((c < b) ? @N(0) : (c - b)))) <= ((b < a) ? @N(0) : (b - a))));
 
+law math_GenericNat_unfold_Int_dnatAbs_usurjective(@N b)
+    proves ((exists (@Z witness1) { (@N((witness1 < 0) ? (0 - witness1) : witness1) == b) }));
+
 law math_GenericNat_unfold_Lean_dGrind_dOrderedAdd_dnsmul_ult_unsmul_uiff(@N k, @N a, @N b)
     expects ((a < b))
     proves ((((!((k * a) < (k * b))) || (0 < k)) ? ((!(0 < k)) || ((k * a) < (k * b))) : false));
@@ -328,6 +339,10 @@ law math_GenericNat_unfold_Order_dpred_ule_ule_uiff(@N a, @N b)
 law math_GenericNat_unfold_add_usub_uone_unsmul(@N n, @N a)
     expects ((!(n == 0)))
     proves ((((((n < 1) ? @N(0) : (n - 1)) * a) + a) == (n * a)));
+
+law math_GenericNat_unfold_isRelPrime_uof_uno_unonunits_ufactors(@N x, @N y, @N d)
+    expects ((!((x == 0) && (y == 0))) && (forall (@N witness1) { ((!(!(witness1 == 1))) || ((!(!(witness1 == 0))) || ((!((witness1 == 0) ? (x == 0) : ((x % witness1) == 0))) || (!((witness1 == 0) ? (y == 0) : ((y % witness1) == 0)))))) }) && ((d == 0) ? (x == 0) : ((x % d) == 0)) && ((d == 0) ? (y == 0) : ((y % d) == 0)))
+    proves ((d == 1));
 
 law math_GenericNat_unfold_le_umax_uof_utwo_unsmul_ule_uadd(@N a, @N b, @N c)
     expects (((2 * a) <= (b + c)))

@@ -122,6 +122,14 @@ law math_GenericInt_abs_sub_sq(@Z a, @Z b)
 law math_GenericInt_add_abs_nonneg(@Z a)
     proves ((0 <= (a + ((a < 0) ? (0 - a) : a))));
 
+law math_GenericInt_eq_max(@Z a, @Z b, @Z c)
+    expects ((a <= c) && (b <= c) && (forall (@Z witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (c <= witness1))) }))
+    proves ((c == ((a >= b) ? a : b)));
+
+law math_GenericInt_eq_min(@Z a, @Z b, @Z c)
+    expects ((c <= a) && (c <= b) && (forall (@Z witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= c))) }))
+    proves ((c == ((a <= b) ? a : b)));
+
 law math_GenericInt_eq_of_abs_sub_eq_zero(@Z a, @Z b)
     expects (((((a - b) < 0) ? (0 - (a - b)) : (a - b)) == 0))
     proves ((a == b));

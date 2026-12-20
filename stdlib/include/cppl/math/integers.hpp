@@ -5,6 +5,14 @@ law math_MC_addnABC(@N m, @N n, @N p)
     expects ((p <= m) && (p <= n))
     proves (((m + (n - p)) == ((m - p) + n)));
 
+law math_MC_contra_leq(@N m, @N n, @N p, @N q)
+    expects (((!((q + 1) <= p)) || ((n + 1) <= m)) && (m <= n))
+    proves ((p <= q));
+
+law math_MC_contra_ltn(@N m, @N n, @N p, @N q)
+    expects (((!(q <= p)) || (n <= m)) && ((m + 1) <= n))
+    proves (((p + 1) <= q));
+
 law math_MC_geq_half_double(@N m, @N n)
     proves (((m <= (n / 2)) == ((2 * m) <= n)));
 
@@ -68,6 +76,10 @@ law math_Omega_OMEGA15(@Z v, @Z c1, @Z c2, @Z l1, @Z l2, @Z k2)
 law math_Omega_OMEGA16(@Z v, @Z c, @Z l, @Z k)
     proves (((((v * c) + l) * k) == ((v * (c * k)) + (l * k))));
 
+law math_Omega_OMEGA4(@Z x, @Z y, @Z z)
+    expects ((0 < x) && (x < y))
+    proves ((!(((z * y) + x) == 0)));
+
 law math_Omega_OMEGA5(@Z x, @Z y, @Z z)
     expects ((x == 0) && (y == 0))
     proves (((x + (y * z)) == 0));
@@ -75,6 +87,10 @@ law math_Omega_OMEGA5(@Z x, @Z y, @Z z)
 law math_Omega_OMEGA6(@Z x, @Z y, @Z z)
     expects ((0 <= x) && (y == 0))
     proves ((0 <= (x + (y * z))));
+
+law math_Omega_OMEGA7(@Z x, @Z y, @Z z, @Z t)
+    expects ((0 < z) && (0 < t) && (0 <= x) && (0 <= y))
+    proves ((0 <= ((x * z) + (y * t))));
 
 law math_Omega_OMEGA8(@Z x, @Z y)
     expects ((0 <= x) && (0 <= y) && (x == (0 - y)))
@@ -205,6 +221,14 @@ law math_Z_add_two_le_iff_lt_of_even_sub(@Z m, @Z n)
     expects ((((n - m) % 2) == 0))
     proves (((((m + 2) <= n) -> (m < n)) && ((m < n) -> ((m + 2) <= n))));
 
+law math_Z_double_above(@Z n, @Z m)
+    expects ((n < m))
+    proves ((((@Z(2) * n) + 1) < (@Z(2) * m)));
+
+law math_Z_double_below(@Z n, @Z m)
+    expects ((n <= m))
+    proves (((@Z(2) * n) < ((@Z(2) * m) + 1)));
+
 law math_Z_eq_iff_le_and_ge(@Z x, @Z y)
     proves ((((x == y) -> ((x <= y) && (y <= x))) && (((x <= y) && (y <= x)) -> (x == y))));
 
@@ -213,6 +237,9 @@ law math_Z_eq_mul_0(@Z n, @Z m)
 
 law math_Z_eq_square_0(@Z n)
     proves ((((n * n) == 0) == (n == 0)));
+
+law math_Z_even_add_mul_2(@Z n, @Z m)
+    proves (((((n + (@Z(2) * m)) % 2) == 0) == ((n % 2) == 0)));
 
 law math_Z_even_opp(@Z n)
     proves (((((0 - n) % 2) == 0) == ((n % 2) == 0)));
@@ -243,6 +270,10 @@ law math_Z_ext_Stdlib_dZArith_dZorder_dZle_usucc_ule(@Z n, @Z m)
 law math_Z_ext_Stdlib_dZArith_dZorder_dZlt_usucc_upred(@Z n, @Z m)
     expects (((n + 1) < m))
     proves ((n < (m - 1)));
+
+law math_Z_ext_Stdlib_dZArith_dauxiliary_dZle_umult_uapprox(@Z n, @Z m, @Z p)
+    expects ((0 < n) && (0 < p) && (0 <= m))
+    proves ((0 <= ((m * n) + p)));
 
 law math_Z_ext_Stdlib_dmicromega_dZMicromega_deq_ule_uiff(@Z x)
     proves ((((0 == x) -> ((0 <= x) && (x <= 0))) && (((0 <= x) && (x <= 0)) -> (0 == x))));
@@ -283,6 +314,10 @@ law math_Z_le_add_of_neg_le_sub_left(@Z a, @Z b, @Z c)
 law math_Z_le_antisymm(@Z n, @Z m)
     expects ((n <= m) && (m <= n))
     proves ((n == m));
+
+law math_Z_le_exists_sub(@Z n, @Z m)
+    expects ((n <= m))
+    proves ((exists (@Z witness1) { ((m == (witness1 + n)) && (0 <= witness1)) }));
 
 law math_Z_le_le_add_le(@Z n, @Z m, @Z p, @Z q)
     expects ((n <= m) && ((p + m) <= (q + n)))
@@ -384,6 +419,10 @@ law math_Z_lt_asymm(@Z n, @Z m)
 
 law math_Z_lt_eq_cases(@Z n, @Z m)
     proves ((((n <= m) -> ((n < m) || (n == m))) && (((n < m) || (n == m)) -> (n <= m))));
+
+law math_Z_lt_exists_pred(@Z z, @Z n)
+    expects ((z < n))
+    proves ((exists (@Z witness1) { ((n == (witness1 + 1)) && (z <= witness1)) }));
 
 law math_Z_lt_iff_le_not_le(@Z a, @Z b)
     proves ((((a < b) -> ((a <= b) && (!(b <= a)))) && (((a <= b) && (!(b <= a))) -> (a < b))));
@@ -611,6 +650,9 @@ law math_Z_negb_even(@Z n)
 
 law math_Z_not_even_two_mul_add_one(@Z n)
     proves ((!((((2 * n) + 1) % 2) == 0)));
+
+law math_Z_odd_add_mul_2(@Z n, @Z m)
+    proves (((((n + (@Z(2) * m)) % 2) != 0) == ((n % 2) != 0)));
 
 law math_Z_opp_add_distr(@Z n, @Z m)
     proves (((0 - (n + m)) == ((0 - n) + (0 - m))));

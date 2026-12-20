@@ -298,6 +298,14 @@ law math_Nat_even_succ(@N n)
 law math_Nat_even_succ_succ(@N n)
     proves ((((((n + 1) + 1) % 2) == 0) == ((n % 2) == 0)));
 
+law math_Nat_exists_eq_add_of_lt(@N m, @N n)
+    expects ((m < n))
+    proves ((exists (@N witness1) { (n == ((m + witness1) + 1)) }));
+
+law math_Nat_exists_prime_lt_and_le_two_mul_succ(@N n, @N q, @N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (p <= (2 * q)) && ((!(n < q)) || (exists (@N witness1) { (((2 <= witness1) && (forall (@N factor) { ((witness1 <= (factor + 2)) || ((witness1 % (factor + 2)) != 0)) })) && ((n < witness1) && (witness1 <= (2 * n)))) })) && (n < p))
+    proves ((exists (@N witness2) { (((2 <= witness2) && (forall (@N factor) { ((witness2 <= (factor + 2)) || ((witness2 % (factor + 2)) != 0)) })) && ((n < witness2) && (witness2 <= (2 * n)))) }));
+
 law math_Nat_ext_Lean_dGrind_dNat_dle_uro(@N u, @N w, @N v, @N k)
     expects ((u <= w) && (w <= (v + k)))
     proves ((u <= (v + k)));
@@ -333,6 +341,10 @@ law math_Nat_ext_Nat_dPrime_deven_usub_uone(@N p)
     expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (!(p == 2)))
     proves (((((p < 1) ? @N(0) : (p - 1)) % 2) == 0));
 
+law math_Nat_ext_Nat_dPrime_dfive_ule_uof_une_utwo_uof_une_uthree(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (!(p == 2)) && (!(p == @N(3))))
+    proves ((@N(5) <= p));
+
 law math_Nat_ext_Nat_dSimproc_dadd_ueq_uadd_ule(@N a, @N c, @N b, @N d)
     expects ((b <= d))
     proves (((((a + b) == (c + d)) -> (a == (c + ((d < b) ? @N(0) : (d - b))))) && ((a == (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) == (c + d)))));
@@ -340,6 +352,9 @@ law math_Nat_ext_Nat_dSimproc_dadd_ueq_uadd_ule(@N a, @N c, @N b, @N d)
 law math_Nat_ext_Nat_dSimproc_dadd_ule_uadd_ule(@N a, @N c, @N b, @N d)
     expects ((b <= d))
     proves (((((a + b) <= (c + d)) -> (a <= (c + ((d < b) ? @N(0) : (d - b))))) && ((a <= (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) <= (c + d)))));
+
+law math_Nat_ext_Nat_deven_uor_uodd_p(@N n)
+    proves ((exists (@N witness1) { ((n == (2 * witness1)) || (n == ((2 * witness1) + 1))) }));
 
 law math_Nat_ext_Stdlib_dArith_dArith_ubase_dmult_uS_ult_ucompat_ul_ustt(@N n, @N m, @N p)
     expects ((m < p))
@@ -375,6 +390,10 @@ law math_Nat_le_div_two_iff_mul_two_le(@N n, @N m)
 law math_Nat_le_div_two_of_div_two_lt_sub(@N a, @N b)
     expects (((a / 2) < ((a < b) ? @N(0) : (a - b))))
     proves ((b <= (a / 2)));
+
+law math_Nat_le_exists_sub(@N n, @N m)
+    expects ((n <= m))
+    proves ((exists (@N witness1) { ((m == (witness1 + n)) && (0 <= witness1)) }));
 
 law math_Nat_le_le_add_le(@N n, @N m, @N p, @N q)
     expects ((n <= m) && ((p + m) <= (q + n)))
@@ -480,6 +499,10 @@ law math_Nat_lt_div_mul_self(@N k, @N x)
 
 law math_Nat_lt_eq_cases(@N n, @N m)
     proves ((((n <= m) -> ((n < m) || (n == m))) && (((n < m) || (n == m)) -> (n <= m))));
+
+law math_Nat_lt_exists_pred(@N z, @N n)
+    expects ((z < n))
+    proves ((exists (@N witness1) { ((n == (witness1 + 1)) && (z <= witness1)) }));
 
 law math_Nat_lt_iff_le_not_le(@N m, @N n)
     proves ((((m < n) -> ((m <= n) && (!(n <= m)))) && (((m <= n) && (!(n <= m))) -> (m < n))));
@@ -631,6 +654,9 @@ law math_Nat_negb_even(@N n)
 
 law math_Nat_neq_0_lt_0(@N n)
     proves ((((!(n == 0)) -> (0 < n)) && ((0 < n) -> (!(n == 0)))));
+
+law math_Nat_neq_0_r(@N n)
+    proves ((((!(n == 0)) -> (exists (@N witness1) { (n == (witness1 + 1)) })) && ((exists (@N witness1) { (n == (witness1 + 1)) }) -> (!(n == 0)))));
 
 law math_Nat_odd_odd(@N n)
     proves ((((((2 * n) + 1) % 2) != 0) == true));
