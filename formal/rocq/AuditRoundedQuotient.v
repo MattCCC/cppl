@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedQuotient.
+Print Assumptions NativeKernelRoundedQuotient.captured_rounded_quotient.
+Print Assumptions NativeKernelRoundedQuotient.scheduled_rounded_quotient.
