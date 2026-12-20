@@ -1,0 +1,9 @@
+From CppL Require NativeKernelNestedDelivery.
+Print Assumptions NativeKernelNestedDelivery.family_adaptive.
+Print Assumptions NativeKernelNestedDelivery.family_uniform.
+Print Assumptions NativeKernelNestedDelivery.family_granted.
+Print Assumptions NativeKernelNestedDelivery.family_defined.
+Print Assumptions NativeKernelNestedDelivery.family_frame.
+Print Assumptions NativeKernelNestedDelivery.family_agreement.
+Print Assumptions NativeKernelNestedDelivery.family_observable.
+Print Assumptions NativeKernelNestedDelivery.family_hidden.

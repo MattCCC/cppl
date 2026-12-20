@@ -1,0 +1,10 @@
+From CppL Require NativeKernelSlotProfiles.
+Print Assumptions NativeKernelSlotProfiles.compiled_slots.
+Print Assumptions NativeKernelSlotProfiles.slots_arrangement.
+Print Assumptions NativeKernelSlotProfiles.slots_answers.
+Print Assumptions NativeKernelSlotProfiles.slots_policy.
+Print Assumptions NativeKernelSlotProfiles.slots_pick_profile.
+Print Assumptions NativeKernelSlotProfiles.slots_failure.
+Print Assumptions NativeKernelSlotProfiles.slots_depth_check.
+Print Assumptions NativeKernelSlotProfiles.slots_ready.
+Print Assumptions NativeKernelSlotProfiles.slots_scan.

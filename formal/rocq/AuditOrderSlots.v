@@ -1,0 +1,11 @@
+From CppL Require NativeKernelOrderSlots.
+Print Assumptions NativeKernelOrderSlots.slots_sym.
+Print Assumptions NativeKernelOrderSlots.slots_trans.
+Print Assumptions NativeKernelOrderSlots.slots_length.
+Print Assumptions NativeKernelOrderSlots.slots_steady.
+Print Assumptions NativeKernelOrderSlots.slot_split.
+Print Assumptions NativeKernelOrderSlots.slot_choice.
+Print Assumptions NativeKernelOrderSlots.slot_tail.
+Print Assumptions NativeKernelOrderSlots.slot_read_plan.
+Print Assumptions NativeKernelOrderSlots.slot_partition.
+Print Assumptions NativeKernelOrderSlots.slot_computed.

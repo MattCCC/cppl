@@ -1,0 +1,10 @@
+From CppL Require NativeKernelOrderProfiles.
+Print Assumptions NativeKernelOrderProfiles.profile_to_arranged.
+Print Assumptions NativeKernelOrderProfiles.profile_to_adaptive.
+Print Assumptions NativeKernelOrderProfiles.profile_ballots.
+Print Assumptions NativeKernelOrderProfiles.profile_uniform.
+Print Assumptions NativeKernelOrderProfiles.profile_exact.
+Print Assumptions NativeKernelOrderProfiles.profile_member.
+Print Assumptions NativeKernelOrderProfiles.respects_eventual.
+Print Assumptions NativeKernelOrderProfiles.observed_answers.
+Print Assumptions NativeKernelOrderProfiles.adaptive_observation.

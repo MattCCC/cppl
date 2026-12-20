@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTraceTransport.
+Print Assumptions NativeKernelTraceTransport.trace_probes.
+Print Assumptions NativeKernelTraceTransport.trace_stops.
+Print Assumptions NativeKernelTraceTransport.trace_values.
+Print Assumptions NativeKernelTraceTransport.trace_completion.
+Print Assumptions NativeKernelTraceTransport.trace_touched.
+Print Assumptions NativeKernelTraceTransport.trace_computed.
+Print Assumptions NativeKernelTraceTransport.trace_parameters.
+Print Assumptions NativeKernelTraceTransport.trace_first_stop.
+Print Assumptions NativeKernelTraceTransport.slot_traces.
+Print Assumptions NativeKernelTraceTransport.slot_traces_both.

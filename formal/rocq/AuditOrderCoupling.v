@@ -1,0 +1,13 @@
+From CppL Require NativeKernelOrderCoupling.
+Print Assumptions NativeKernelOrderCoupling.coupled_scripted.
+Print Assumptions NativeKernelOrderCoupling.coupled_state.
+Print Assumptions NativeKernelOrderCoupling.observed_actions.
+Print Assumptions NativeKernelOrderCoupling.coupled_observed.
+Print Assumptions NativeKernelOrderCoupling.coupled_sym.
+Print Assumptions NativeKernelOrderCoupling.slots_refl.
+Print Assumptions NativeKernelOrderCoupling.coupled_trans.
+Print Assumptions NativeKernelOrderCoupling.coupled_remaining.
+Print Assumptions NativeKernelOrderCoupling.coupled_order.
+Print Assumptions NativeKernelOrderCoupling.coupled_attempts.
+Print Assumptions NativeKernelOrderCoupling.coupled_itinerary.
+Print Assumptions NativeKernelOrderCoupling.coupled_probe.
