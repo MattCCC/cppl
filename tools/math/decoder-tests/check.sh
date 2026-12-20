@@ -276,3 +276,34 @@ grep -Fxq 'Set.badMap role' map.err
 grep -Fxq 'Set.badLevel map-signature' map.err
 [[ $(wc -l < map.out) == 1 ]]
 grep -Fq '(!contains(s4, item)) || contains(s5, (contains(m3, item) ? at(m3, item) : @Z(0)))' map.out
+
+# Quantifier domains use the enclosing context. Their bodies shift both
+# the bound and the outer index by one de Bruijn slot.
+awk 'BEGIN {
+    OFS="\t"
+    bind="p:n c:Nat p:i a:1 c:Fin v:0 "
+    quant="a:2 c:Exists@[1] a:1 c:Fin v:1 l:j a:1 c:Fin "
+    body=" a:3 c:Eq@[1] a:1 c:Fin v:2 v:1 v:0"
+    print "D1","lean","Fin.witness","Test",bind quant "v:1" body,"-","-"
+    print "D1","lean","Fin.mismatch","Test",bind quant "v:0" body,"-","-"
+    print "D1","lean","Fin.escape","Test",bind quant "v:1" body " v:0","-","-"
+    prop="a:3 c:Eq@[1] a:1 c:Fin v:1 v:0 a:3 c:Fin.ofNat v:1 v:0 v:1"
+    print "D1","lean","Fin.badInstance","Test",bind prop,"-","-"
+}' > fin.ir
+awk -v rejected=fin.err -f "$here/fin.awk" fin.ir > fin.out
+[[ $(wc -l < fin.out) == 1 ]]
+grep -Fq '(exists (@N w3) { ((w3 < n1) && (i2 == w3)) })' fin.out
+grep -Fxq 'Fin.mismatch quantifier' fin.err
+grep -Fxq 'Fin.escape trailing' fin.err
+grep -Fxq 'Fin.badInstance type-or-instance' fin.err
+
+awk 'BEGIN {
+    OFS="\t"
+    p="p:a c:Int p:b c:Int a:2 c:Set.Nonempty@[0] c:Int a:4 c:Set.uIcc@[0] c:Int "
+    print "D1","lean","IntervalInt.unordered","Test",p "c:instLatticeInt v:1 v:0","-","Set.unordered"
+    print "D1","lean","IntervalInt.wrong","Test",p "c:instLatticeNat v:1 v:0","-","Set.wrong"
+}' > interval.ir
+awk -v rejected=interval.err -f "$here/interval.awk" interval.ir > interval.out
+[[ $(wc -l < interval.out) == 1 ]]
+grep -Fq '(exists (@Z z) { (((a1 <= z) && (z <= a2)) || ((a2 <= z) && (z <= a1))) })' interval.out
+grep -Fxq 'IntervalInt.wrong type-or-instance' interval.err

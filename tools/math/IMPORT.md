@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 581 Stdlib records,
-51 MathComp records, 609 Lean Init records, 8 Lean Std records, 8 Batteries records and 1550 Mathlib module records.
+51 MathComp records, 611 Lean Init records, 8 Lean Std records, 8 Batteries records and 1570 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -182,11 +182,23 @@ totals. A type referencing a temporary local simplifier theorem cannot
 enter the selected library. The C++L checker receives only the translated
 statement and reconstructs its proof independently.
 
+Run `lake env lean ../../tools/math/IndexBridges.lean` inside the pinned
+Mathlib checkout to check the index interpretation. A quantifier over
+`Fin n` ranges over naturals strictly below `n`. The bound guards the
+body by conjunction for existence and implication for universality.
+The decoder retains proof binder positions, requires the lambda domain
+to match and checks the nonzero instance before translating natural casts
+to a remainder. A cast between equal sizes requires the equality premise.
+
 The interval pass specializes Set theorems mentioning interval constructors
 to Int. IntervalInt keys point to Set declarations in column 7. The
 decoder checks the order instance and evaluates membership at an arbitrary
 integer point. It preserves each strict and inclusive endpoint and keeps
-universal quantifiers inside nested relations. GenericBool uses the Boolean
+universal quantifiers inside nested relations. For unordered closed
+intervals it tests both endpoint orders. Nonemptiness requires an integer
+witness. Order connectivity requires membership of every integer between
+two members. `SetBridges.lean` checks these interpretations.
+GenericBool uses the Boolean
 ring and order instances checked in Specialize.lean. The optional shortlist
 enumerates Boolean inputs to exclude impossible or redundant premises.
 Discovery counts each upstream declaration once, regardless of the
@@ -502,7 +514,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 6,825 of 9,791 |
+| Candidate translations that passed independent kernel replay | 6,862 of 9,898 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -522,7 +534,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 6,825 entries in `review` and 2,966 in `rejected`. They include
+yielded 6,862 entries in `review` and 3,036 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

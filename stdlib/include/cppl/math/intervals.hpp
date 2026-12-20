@@ -52,6 +52,9 @@ law math_IntervalInt_Icc_inter_Icc_eq_singleton(@Z a1, @Z a2, @Z a3, @Z item)
     expects (((a1 <= a2) && (a2 <= a3)))
     proves ((((((a1 <= item) && (item <= a2)) && ((a2 <= item) && (item <= a3))) -> (item == a2)) && ((item == a2) -> (((a1 <= item) && (item <= a2)) && ((a2 <= item) && (item <= a3))))));
 
+law math_IntervalInt_Icc_min_max(@Z a1, @Z a2, @Z item)
+    proves (((((((a1 <= a2) ? a1 : a2) <= item) && (item <= ((a1 >= a2) ? a1 : a2))) -> (((a1 <= item) && (item <= a2)) || ((a2 <= item) && (item <= a1)))) && ((((a1 <= item) && (item <= a2)) || ((a2 <= item) && (item <= a1))) -> ((((a1 <= a2) ? a1 : a2) <= item) && (item <= ((a1 >= a2) ? a1 : a2))))));
+
 law math_IntervalInt_Icc_sub_one_right_eq_Ico(@Z a1, @Z a2, @Z item)
     proves (((((a1 <= item) && (item <= (a2 - @Z(1)))) -> ((a1 <= item) && (item < a2))) && (((a1 <= item) && (item < a2)) -> ((a1 <= item) && (item <= (a2 - @Z(1)))))));
 
@@ -97,6 +100,9 @@ law math_IntervalInt_Icc_subset_Ioo(@Z a1, @Z a2, @Z a3, @Z a4, @Z item)
 law math_IntervalInt_Icc_subset_Ioo_iff(@Z a1, @Z a2, @Z a3, @Z a4)
     expects ((a1 <= a3))
     proves ((((forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 < j) && (j < a4))) }) -> ((a2 < a1) && (a3 < a4))) && (((a2 < a1) && (a3 < a4)) -> (forall (@Z j) { (((a1 <= j) && (j <= a3)) -> ((a2 < j) && (j < a4))) }))));
+
+law math_IntervalInt_Icc_subset_uIcc(@Z a1, @Z a2, @Z item)
+    proves ((((a1 <= item) && (item <= a2)) -> (((a1 <= item) && (item <= a2)) || ((a2 <= item) && (item <= a1)))));
 
 law math_IntervalInt_Icc_union_Icc_eq_Icc(@Z a1, @Z a2, @Z a3, @Z item)
     expects (((a1 <= a2) && (a2 <= a3)))
@@ -295,6 +301,9 @@ law math_IntervalInt_Iio_inj(@Z a1, @Z a2)
 law math_IntervalInt_Iio_inter_Ioo(@Z a1, @Z a2, @Z a3, @Z item)
     proves (((((item < a1) && ((a2 < item) && (item < a3))) -> ((a2 < item) && (item < ((a1 <= a3) ? a1 : a3)))) && (((a2 < item) && (item < ((a1 <= a3) ? a1 : a3))) -> ((item < a1) && ((a2 < item) && (item < a3))))));
 
+law math_IntervalInt_Iio_nonempty(@Z a1)
+    proves ((((exists (@Z z) { (z < a1) }) -> (!(forall (@Z y) { (a1 <= y) }))) && ((!(forall (@Z y) { (a1 <= y) })) -> (exists (@Z z) { (z < a1) }))));
+
 law math_IntervalInt_Iio_subset_Iic(@Z a1, @Z a2, @Z item)
     expects ((a1 <= a2))
     proves (((item < a1) -> (item <= a2)));
@@ -452,6 +461,9 @@ law math_IntervalInt_Ioi_inj(@Z a1, @Z a2)
 law math_IntervalInt_Ioi_inter_Ioo(@Z a1, @Z a2, @Z a3, @Z item)
     proves (((((a1 < item) && ((a2 < item) && (item < a3))) -> ((((a1 >= a2) ? a1 : a2) < item) && (item < a3))) && (((((a1 >= a2) ? a1 : a2) < item) && (item < a3)) -> ((a1 < item) && ((a2 < item) && (item < a3))))));
 
+law math_IntervalInt_Ioi_nonempty(@Z a1)
+    proves ((((exists (@Z z) { (a1 < z) }) -> (!(forall (@Z y) { (a1 >= y) }))) && ((!(forall (@Z y) { (a1 >= y) })) -> (exists (@Z z) { (a1 < z) }))));
+
 law math_IntervalInt_Ioi_sub_one_eq_Ici(@Z a1, @Z item)
     proves (((((a1 - @Z(1)) < item) -> (a1 <= item)) && ((a1 <= item) -> ((a1 - @Z(1)) < item))));
 
@@ -605,6 +617,21 @@ law math_IntervalInt_neg_mem_Ioc_iff(@Z a1, @Z a2, @Z a3)
 law math_IntervalInt_neg_mem_Ioo_iff(@Z a1, @Z a2, @Z a3)
     proves (((((a2 < (0 - a1)) && ((0 - a1) < a3)) -> (((0 - a3) < a1) && (a1 < (0 - a2)))) && ((((0 - a3) < a1) && (a1 < (0 - a2))) -> ((a2 < (0 - a1)) && ((0 - a1) < a3)))));
 
+law math_IntervalInt_nonempty_Icc(@Z a1, @Z a2)
+    proves ((((exists (@Z z) { ((a1 <= z) && (z <= a2)) }) -> (a1 <= a2)) && ((a1 <= a2) -> (exists (@Z z) { ((a1 <= z) && (z <= a2)) }))));
+
+law math_IntervalInt_nonempty_Ici(@Z a1)
+    proves ((exists (@Z z) { (a1 <= z) }));
+
+law math_IntervalInt_nonempty_Ico(@Z a1, @Z a2)
+    proves ((((exists (@Z z) { ((a1 <= z) && (z < a2)) }) -> (a1 < a2)) && ((a1 < a2) -> (exists (@Z z) { ((a1 <= z) && (z < a2)) }))));
+
+law math_IntervalInt_nonempty_Iic(@Z a1)
+    proves ((exists (@Z z) { (z <= a1) }));
+
+law math_IntervalInt_nonempty_Ioc(@Z a1, @Z a2)
+    proves ((((exists (@Z z) { ((a1 < z) && (z <= a2)) }) -> (a1 < a2)) && ((a1 < a2) -> (exists (@Z z) { ((a1 < z) && (z <= a2)) }))));
+
 law math_IntervalInt_notMem_Icc_of_gt(@Z a1, @Z a2, @Z a3)
     expects ((a2 < a3))
     proves ((!((a1 <= a3) && (a3 <= a2))));
@@ -636,6 +663,30 @@ law math_IntervalInt_notMem_Ioo_of_ge(@Z a1, @Z a2, @Z a3)
 law math_IntervalInt_notMem_Ioo_of_le(@Z a1, @Z a2, @Z a3)
     expects ((a3 <= a1))
     proves ((!((a1 < a3) && (a3 < a2))));
+
+law math_IntervalInt_ordConnected_Icc(@Z a1, @Z a2)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { (((((a1 <= x) && (x <= a2)) && ((a1 <= y) && (y <= a2))) && ((x <= z) && (z <= y))) -> ((a1 <= z) && (z <= a2))) }) }) }));
+
+law math_IntervalInt_ordConnected_Ici(@Z a1)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { ((((a1 <= x) && (a1 <= y)) && ((x <= z) && (z <= y))) -> (a1 <= z)) }) }) }));
+
+law math_IntervalInt_ordConnected_Ico(@Z a1, @Z a2)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { (((((a1 <= x) && (x < a2)) && ((a1 <= y) && (y < a2))) && ((x <= z) && (z <= y))) -> ((a1 <= z) && (z < a2))) }) }) }));
+
+law math_IntervalInt_ordConnected_Iic(@Z a1)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { ((((x <= a1) && (y <= a1)) && ((x <= z) && (z <= y))) -> (z <= a1)) }) }) }));
+
+law math_IntervalInt_ordConnected_Iio(@Z a1)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { ((((x < a1) && (y < a1)) && ((x <= z) && (z <= y))) -> (z < a1)) }) }) }));
+
+law math_IntervalInt_ordConnected_Ioc(@Z a1, @Z a2)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { (((((a1 < x) && (x <= a2)) && ((a1 < y) && (y <= a2))) && ((x <= z) && (z <= y))) -> ((a1 < z) && (z <= a2))) }) }) }));
+
+law math_IntervalInt_ordConnected_Ioi(@Z a1)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { ((((a1 < x) && (a1 < y)) && ((x <= z) && (z <= y))) -> (a1 < z)) }) }) }));
+
+law math_IntervalInt_ordConnected_Ioo(@Z a1, @Z a2)
+    proves ((forall (@Z x) { (forall (@Z y) { (forall (@Z z) { (((((a1 < x) && (x < a2)) && ((a1 < y) && (y < a2))) && ((x <= z) && (z <= y))) -> ((a1 < z) && (z < a2))) }) }) }));
 
 law math_IntervalInt_sub_mem_Icc_iff_left(@Z a1, @Z a2, @Z a3, @Z a4)
     proves (((((a3 <= (a1 - a2)) && ((a1 - a2) <= a4)) -> (((a3 + a2) <= a1) && (a1 <= (a4 + a2)))) && ((((a3 + a2) <= a1) && (a1 <= (a4 + a2))) -> ((a3 <= (a1 - a2)) && ((a1 - a2) <= a4)))));
@@ -672,3 +723,11 @@ law math_IntervalInt_sub_mem_Ioo_iff_right(@Z a1, @Z a2, @Z a3, @Z a4)
 
 law math_IntervalInt_sub_mem_Ioo_zero_iff_right(@Z a1, @Z a2)
     proves (((((@Z(0) < (a2 - a1)) && ((a2 - a1) < a2)) -> ((@Z(0) < a1) && (a1 < a2))) && (((@Z(0) < a1) && (a1 < a2)) -> ((@Z(0) < (a2 - a1)) && ((a2 - a1) < a2)))));
+
+law math_IntervalInt_uIcc_of_ge(@Z a1, @Z a2, @Z item)
+    expects ((a2 <= a1))
+    proves ((((((a1 <= item) && (item <= a2)) || ((a2 <= item) && (item <= a1))) -> ((a2 <= item) && (item <= a1))) && (((a2 <= item) && (item <= a1)) -> (((a1 <= item) && (item <= a2)) || ((a2 <= item) && (item <= a1))))));
+
+law math_IntervalInt_uIcc_subset_Icc(@Z a1, @Z a2, @Z a3, @Z a4, @Z item)
+    expects ((((a2 <= a1) && (a1 <= a4)) && ((a2 <= a3) && (a3 <= a4))))
+    proves (((((a1 <= item) && (item <= a3)) || ((a3 <= item) && (item <= a1))) -> ((a2 <= item) && (item <= a4))));

@@ -90,6 +90,11 @@ function membership(d,x,    a,b,k,f,cls){
         if(cls=="SDiff")b="(!" b ")"
         return bin(a,(cls=="Union"?"||":"&&"),b)
     }
+    if(k=="a:4" && f=="c:Set.uIcc@[0]"){
+        take("c:Int c:instLatticeInt")
+        a=number(d+1);b=number(d+1)
+        return bin(bin(bin(a,"<=",x),"&&",bin(x,"<=",b)),"||",bin(bin(b,"<=",x),"&&",bin(x,"<=",a)))
+    }
     if(f!~/^c:Set\.I[coi][coi]@\[0\]$/)return fail("set-operation")
     need("c:Int");take(order)
     cls=substr(f,8,2)
@@ -98,9 +103,20 @@ function membership(d,x,    a,b,k,f,cls){
     if(substr(cls,2,1)!="i")b=bin(x,(substr(cls,2,1)=="c"?"<=":"<"),number(d+1))
     return (a&&b)?bin(a,"&&",b):(a?a:b)
 }
-function prop(d,top,    k,f,a,b,x,op){
+function prop(d,top,    k,f,a,b,x,op,c){
     if(d>22 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
+    if(k=="a:2" && f=="c:Set.Nonempty@[0]"){
+        need("c:Int")
+        return "(exists (@Z z) { " membership(d+1,"z") " })"
+    }
+    if(k=="a:3" && f=="c:Set.OrdConnected@[0]"){
+        need("c:Int");take(order)
+        c=membership(d+1,"z")
+        a=c;b=c;gsub(/z/,"x",a);gsub(/z/,"y",b)
+        a=bin(bin(a,"&&",b),"&&","((x <= z) && (z <= y))")
+        return "(forall (@Z x) { (forall (@Z y) { (forall (@Z z) { " bin(a,"->",c) " }) }) })"
+    }
     if(k=="a:3" && (f=="c:IsMin@[0]" || f=="c:IsMax@[0]")){
         take("c:Int c:Int.instLEInt")
         a=number(d+1)

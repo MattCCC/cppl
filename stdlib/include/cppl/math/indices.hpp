@@ -17,6 +17,18 @@ law math_Fin_castSucc_lt_or_lt_succ(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
     proves (((i3 < i2) || (i2 < (i3 + 1))));
 
+law math_Fin_eq_zero_or_eq_succ(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)))
+    proves (((i2 == 0) || (exists (@N w3) { ((w3 < n1) && (i2 == (w3 + 1))) })));
+
+law math_Fin_exists_castSucc_eq(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)))
+    proves ((((exists (@N w3) { ((w3 < n1) && (w3 == i2)) }) -> (i2 != n1)) && ((i2 != n1) -> (exists (@N w3) { ((w3 < n1) && (w3 == i2)) }))));
+
+law math_Fin_exists_succ_eq(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)))
+    proves ((((exists (@N w3) { ((w3 < n1) && ((w3 + 1) == i2)) }) -> (i2 != 0)) && ((i2 != 0) -> (exists (@N w3) { ((w3 < n1) && ((w3 + 1) == i2)) }))));
+
 law math_Fin_last_le_iff(@N n1, @N i2)
     expects ((i2 < (n1 + 1)))
     proves ((((n1 <= i2) -> (i2 == n1)) && ((i2 == n1) -> (n1 <= i2))));

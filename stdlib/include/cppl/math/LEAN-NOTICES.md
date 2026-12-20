@@ -3,6 +3,18 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Order.Interval.Set.OrdConnected
+
+> Copyright (c) 2020 Yury Kudryashov. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yury Kudryashov
+
+### Mathlib.Order.Interval.Set.UnorderedInterval
+
+> Copyright (c) 2020 Zhouhang Zhou. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Zhouhang Zhou
+
 ### Mathlib.Data.Set.Function
 
 > Copyright (c) 2014 Jeremy Avigad. All rights reserved.

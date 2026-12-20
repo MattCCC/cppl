@@ -11,4 +11,8 @@ example : Set.SurjOn f s t ↔ ∀ ⦃z⦄, z ∈ t → ∃ y ∈ s, f y = z := 
 example : Set.BijOn f s t ↔ Set.MapsTo f s t ∧ Set.InjOn f s ∧ Set.SurjOn f s t := Iff.rfl
 example : Set.LeftInvOn g f s ↔ ∀ ⦃y⦄, y ∈ s → g (f y) = y := Iff.rfl
 example : Set.RightInvOn g f s ↔ ∀ ⦃y⦄, y ∈ s → f (g y) = y := Iff.rfl
+example (a b : Int) : x ∈ Set.uIcc a b ↔ (a ≤ x ∧ x ≤ b) ∨ (b ≤ x ∧ x ≤ a) := Set.mem_uIcc
+example : s.Nonempty ↔ ∃ z, z ∈ s := Iff.rfl
+example : s.OrdConnected ↔ ∀ ⦃a⦄, a ∈ s → ∀ ⦃b⦄, b ∈ s → ∀ ⦃z⦄, a ≤ z ∧ z ≤ b → z ∈ s :=
+  Set.ordConnected_def
 end CPPLSets
