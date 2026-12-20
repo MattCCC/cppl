@@ -317,6 +317,38 @@ CPPL_TEST(integer_quotient_order_checks_divisor_and_dividend_signs) {
     CPPL_CHECK(refused(over_two(z, {positive}, le(z, product, var(1)))));
 }
 
+// SPEC: CXXTYPE-011, EQ-007. Congruent values have the same remainder
+// when they are on the same side of zero. Truncation permits different
+// results if the sum and the reduced sum have opposite signs.
+CPPL_TEST(integer_remainder_congruence_preserves_sign_and_both_operands) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto d = var(0);
+    const auto x = var(2);
+    const auto y = var(1);
+    const auto rem = [&](const k::Term& value) {
+        return k::Term::primitive(k::PrimOp::Remainder, z, {value, d});
+    };
+    const k::Context context;
+    for (const auto op : {k::PrimOp::AddWrap, k::PrimOp::MulWrap}) {
+        const auto combined = [&](const k::Term& a, const k::Term& b) {
+            return rem(k::Term::primitive(op, z, {a, b}));
+        };
+        const auto claim = [&](const k::Term& lower, const k::Term& rhs) {
+            return k::Proposition::for_all(
+                type, over_two(z, {le(z, lower, x), le(z, lit(z, 0), y), le(z, lit(z, 1), d)},
+                               k::Proposition::equality(type, combined(x, y), combined(rem(x), rem(rhs)))));
+        };
+        const auto goal = claim(lit(z, 0), y);
+        const auto evidence = cppl::automation::propose(context, goal);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        const auto changed = op == k::PrimOp::AddWrap ? claim(lit(z, -4), y) : claim(lit(z, 0), x);
+        CPPL_CHECK(!k::check(context, changed, evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(refused(changed));
+    }
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},
