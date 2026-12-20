@@ -94,6 +94,17 @@ verified bool offset_update(unsigned* p, std::size_t n, std::size_t i)
     return *(i + p) == before + 1u && p[i] == before + 1u;
 }
 
+// SPEC: MEM-004, STORAGE-005. Binding captures the index before it changes.
+verified unsigned offset_reference(unsigned* p, std::size_t n, std::size_t i, unsigned x)
+    expects (readable(p, n) && writable(p, n) && i < n)
+    ensures (result == x)
+{
+    unsigned& slot = *(p + i);
+    i = 0;
+    slot = x;
+    return slot;
+}
+
 verified unsigned offset_array(unsigned x)
     ensures (result == x)
 {
@@ -133,6 +144,9 @@ int main() {
     }
     if (!offset_update(cells, 3, 2) || cells[2] != 1u || cells[0] != ordinary[0]) {
         return 6;
+    }
+    if (offset_reference(cells, 3, 1, 23u) != 23u || cells[1] != 23u || cells[0] != ordinary[0]) {
+        return 8;
     }
     short small = 0;
     Gauge gauge{0u, 0u};
