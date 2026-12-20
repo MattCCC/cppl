@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReferenceGather.
+Print Assumptions NativeKernelReferenceGather.gather_exact.
+Print Assumptions NativeKernelReferenceGather.gather_length.
+Print Assumptions NativeKernelReferenceGather.gather_places.
+Print Assumptions NativeKernelReferenceGather.gather_kinds.
+Print Assumptions NativeKernelReferenceGather.gather_missing.
