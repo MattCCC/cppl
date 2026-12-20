@@ -27,6 +27,14 @@ if [[ $# == 4 ]]; then
     elif [[ -f $4/completed.sha256 ]]; then
         (cd "$4" && sha256sum --quiet -c completed.sha256)
         cp "$4/all" "$out/previous"
+    elif [[ -f $4/partitioned ]]; then
+        # Work in flight has no completion marker. Reschedule it.
+        shopt -s nullglob
+        for marker in "$4"/*.work/complete; do
+            dir=${marker%/*}
+            if [[ -s $dir/accepted ]]; then cat "$dir/accepted" >> "$out/previous"; fi
+            if [[ -s $dir/diagnosed ]]; then cut -f2- "$dir/diagnosed" >> "$out/previous"; fi
+        done
     else
         cat "$4/replayed" > "$out/previous"
         cut -f2- "$4/rejected" >> "$out/previous"
@@ -75,6 +83,8 @@ fi
 touch skipped models.tsv replayed rejected
 size=${CPPL_MATH_BATCH_SIZE:-32}
 seconds=${CPPL_MATH_SECONDS:-3}
+workers=${CPPL_MATH_REPLAY_JOBS:-2}
+[[ $workers =~ ^[1-8]$ ]]
 [[ $size =~ ^[1-9][0-9]{0,2}$ && $size -le 128 && $seconds =~ ^([1-9][0-9]{0,3}|0\.[1-9][0-9]?)$ ]]
 split -d -a 6 -l "$size" queue part-
 shopt -s nullglob
@@ -99,12 +109,12 @@ batch() {
                 grep -q "^cppl-recheck: $n proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $n obligations," replay
                 awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' replay | sort > names
                 cut -f2 pending | sort | cmp - names
-                cat pending >> ../replayed
+                cat pending > accepted
                 break
             fi
             if [[ $rc == 124 ]]; then
                 if ((n==1)); then
-                    awk '{print "resource-limit\t" $0}' pending >> ../rejected
+                    awk '{print "resource-limit\t" $0}' pending >> diagnosed
                 else
                     # Do not keep rescheduling a slow model in overlapping
                     # halves. Bound the total cost to one retry per row.
@@ -120,16 +130,42 @@ batch() {
                     }
                     next
                 }
-                FNR in reason {print reason[FNR] "\t" $0 >> "../rejected"; removed++; next}
+                FNR in reason {print reason[FNR] "\t" $0 >> "diagnosed"; removed++; next}
                 {print}
                 END{if(!removed)exit 2}' "diagnostics.$i" pending > remaining
             mv remaining pending
         done
     )
-    local next
-    for next in "$file"-???; do batch "$next"; done
+    : > "$file.work/complete"
 }
-for part in part-??????; do batch "$part"; done
+# Keep batches isolated. A timeout only schedules singleton jobs for the
+# remaining rows, distributed across the same bounded number of workers.
+run_wave() {
+    local files=("$@") pids=() lane i pid failed=0
+    for ((lane=0; lane<workers && lane<${#files[@]}; ++lane)); do
+        (
+            for ((i=lane; i<${#files[@]}; i+=workers)); do
+                batch "${files[i]}"
+            done
+        ) &
+        pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do
+        wait "$pid" || failed=1
+    done
+    ((failed==0))
+}
+: > partitioned
+run_wave part-??????
+run_wave part-??????-???
+# Join by batch index, never by process completion order.
+for file in part-?????? part-??????-???; do
+    test -f "$file.work/complete"
+done
+passed=(*.work/accepted)
+denied=(*.work/diagnosed)
+if ((${#passed[@]})); then printf '%s\0' "${passed[@]}" | xargs -0 cat > replayed; fi
+if ((${#denied[@]})); then printf '%s\0' "${denied[@]}" | xargs -0 cat > rejected; fi
 { cat replayed skipped; cut -f2- rejected; } | sort > accounted
 sort all | cmp - accounted
 sha256sum --quiet -c binaries.sha256
