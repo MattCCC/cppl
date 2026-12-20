@@ -68,6 +68,59 @@ law given_zero(unsigned x)
 }
 ```
 
+## 3.1 Mathematical Law units
+
+RFC 0045 units are selected only by `cppl --cppl-math FILE`. They are
+self-contained. All words below are local to this grammar. An identifier
+is an ASCII letter followed by ASCII letters, digits or underscores.
+Whitespace and line comments beginning with `//` separate tokens.
+The notation below uses brackets for optional text and braces for repetition.
+
+```text
+unit         = declaration { declaration }
+declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" ";"
+             | "@instantiate" id "(" [args] ")" "as" id ";"
+             | "@def" id params ":" type "=" expr ";"
+             | "@structure" id "(" "@Type" id ")" "{" field { field } "}"
+             | "@inductive" id "{" constructor { constructor } "}"
+params       = "(" [ binder { "," binder } ] ")"
+binder       = type id
+field        = binder ";"
+constructor  = id [ "(" id ")" ] ";"
+premises     = [id ":"] expr { "," [id ":"] expr }
+type         = "@N" | "@Z" | "bool" | "@Prop" | "@Level"
+             | "@Type" [ "<" level ">" ] | "@Seq" "<" type ">"
+             | "@Fn" "<" type "," type { "," type } ">"
+             | "@Family" "<" type ">" | "@Instance" "<" id "<" type ">" ">"
+             | "@Sized" "<" type "," expr ">" | id [ "(" arg ")" ]
+level        = ( numeral | id ) [ "+" numeral ]
+args         = arg { "," arg }
+arg          = type | numeral | expr
+expr         = id | "true" | "false" | "(" expr ")" | unary expr
+             | expr binary expr | expr "?" expr ":" expr
+             | (id ["." id] | "@N" | "@Z") "(" [args] ")" | id "." id
+             | ("lambda" | "family" | "forall" | "exists") params "{" arg "}"
+             | "match" "(" expr ")" "{" arm { "," arm } "}"
+arm          = id [ "(" id ")" ] "=>" expr
+```
+
+A numeral is an unsigned decimal integer. The scalar constructors take a
+numeral. Unary operators are `!` and signed `-`. Binary operators are
+`*`, `+`, signed `-`, comparisons, equality, `&&`, `||`, `->` and `<->`.
+The conditional has lower precedence than the binary operators. Implication
+and the conditional associate to the right. All other binary operators
+associate to the left. The relative precedence follows §33.
+
+Static Law parameters precede value parameters. The expected kind decides
+an argument's interpretation. The last function type argument is its result.
+Level zero is the default type level. A family has one type or natural index.
+The instance argument is a structure name applied to its fields.
+`size(s)` and `at(s,i,h)` denote sequence observations with a named bound
+for the latter. An enumeration has nullary constructors. The natural chain
+has a nullary constructor followed by a unary self constructor. A constructor
+application has its declared arity. Types and expressions are checked at
+specialization. See SPEC.md §10.7 for all obligations.
+
 ## 4. Proof declaration
 
 ```ebnf
@@ -367,7 +420,8 @@ anything else, the spelling is ordinary C++ (SPEC.md WORD-013).
 ## 17. Data types
 
 Use ordinary C++ enums, classes, structs and standard-library types. C++L
-introduces no second algebraic data declaration or template system.
+introduces no second runtime data declaration or template system. The
+proof-only unit in §3.1 is separate from ordinary C++ input.
 
 ## 18. Decomposition labels
 

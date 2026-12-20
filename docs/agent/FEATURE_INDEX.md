@@ -41,6 +41,7 @@ section numbers move and rule IDs do not.
 | Specification expressions | `SPECEXPR-*`, `ADMISSIBLE-*` | §14, Annex U | §6 | — | — |
 | Proof declarations | `PROOF-*`, `PROOFSRC-*` | §15, Annex H | §4, §5 | Curry–Howard | §4, §13 |
 | Written proofs and Law applications (`written-proofs`) | `LAW-*`, `PROOF-*`, `PROOFSRC-*`, `FORALL-*`, `REFL-*`, `PROP-*`, `BOOL-*` | §5–8, §10, §15, Annex H | §3–5 | §28–31 | §5, §6 |
+| Mathematical Law schemas (`math-schemas`) | `SCHEMA-*` | §10.7 | §3.1 | Substitution and propositions | Mathematical schema correspondence |
 | Case analysis | `CASE-*` | §20 | §5.7, §5.9, §18 | Abstract nominal values, structural case analysis, product decomposition | §4, §19 |
 | Checked contradiction, case omission and impossible runtime paths | `CASE-004`, `CASE-005`, `CASE-011`–`CASE-016`, `VERIFIED-023`, `VERIFIED-045`, `WORD-002`, `WORD-010`, `WORD-011`, `ERASE-016` | §20.2, §20.6, §12.7, §3, §36 | §1, §5.6, §5.7 | Contradiction and explosion | §5.1, §6, §19 |
 | Induction | `INDUCT-*` | §21 | — | Induction | §4 |

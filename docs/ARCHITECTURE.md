@@ -4,6 +4,14 @@
 
 Status: Target implementation architecture
 
+## Mathematical Law input
+
+The explicit RFC 0045 math mode elaborates a proof-only unit before
+entering the ordinary driver. A closed set of tokens and lexical bindings
+produces concrete Laws in a private scratch file. The driver applies its
+normal verification, evidence and projection pipeline. No math unit can
+contribute an object file or intercept a C++ source file.
+
 This document defines the implementation architecture of C++L.
 
 It describes the component boundaries, dependency direction, data flow,

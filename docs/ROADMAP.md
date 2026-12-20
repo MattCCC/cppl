@@ -75,6 +75,10 @@ profile is in this release only as far as its reports claim coverage; its full s
 1.3.0. The explicit checked, wrapping and saturating integer types use
 the existing checked builtins and pure definitions within this subset.
 
+[RFC 0045](rfcs/0045-mathematical-law-schemas.md) targets this release
+for mathematical schemas, their explicit specializations and erasure.
+Generic proof coverage must be reported separately from instance coverage.
+
 ## Release criteria
 
 A box is ticked on the release candidate, the commit the release would tag, when the
