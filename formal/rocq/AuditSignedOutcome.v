@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSignedOutcome.
+Print Assumptions NativeKernelSignedOutcome.guarded_arith.
+Print Assumptions NativeKernelSignedOutcome.signed_width.
+Print Assumptions NativeKernelSignedOutcome.signed_ready.
+Print Assumptions NativeKernelSignedOutcome.signed_outcome.
+Print Assumptions NativeKernelSignedOutcome.signed_undefined.
+Print Assumptions NativeKernelSignedOutcome.signed_defined.
+Print Assumptions NativeKernelSignedOutcome.signed_exact.
