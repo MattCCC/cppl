@@ -1176,6 +1176,13 @@ typed-law-sequence	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"lt", 
 typed-law-map	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"contains", 0, {args[0], args[1]}}	args[2].tag == "contains"	^e2e_typed_laws$
 typed-law-finite	compiler/artifact/src/evidence_schema.cpp	shape(n.parts[1], "nat_lit", 0)	n.parts.size() == 2	^e2e_typed_laws$
 typed-law-iff	compiler/artifact/src/evidence_schema.cpp	std::move(ab), std::move(ba)	std::move(ab), truth()	^e2e_typed_laws$
+typed-law-pi-call	compiler/artifact/src/evidence_schema.cpp	infer(arg, context) == expected	infer(arg, context).tag == expected.tag	^unit_evidence_test$
+typed-law-pi-lambda	compiler/artifact/src/evidence_schema.cpp	part == domain, "dependent lambda type mismatch"	part.tag == domain.tag, "dependent lambda type mismatch"	^e2e_typed_laws$
+typed-law-pi-ref	compiler/artifact/src/evidence_schema.cpp	expected == actual[arg.slot]	expected.tag == actual[arg.slot].tag	^e2e_typed_laws$
+typed-law-fiber	compiler/artifact/src/evidence_schema.cpp	domain == level, "different family universe"	domain.tag == level.tag, "different family universe"	^e2e_typed_laws$
+typed-law-family-index	compiler/artifact/src/evidence_schema.cpp	infer(index, context) == domain	!infer(index, context).tag.empty()	^e2e_typed_laws$
+typed-law-family-body	compiler/artifact/src/evidence_schema.cpp	require(ordinary(body), "expected a family of value types")	require(!body.tag.empty(), "expected a family of value types")	^e2e_typed_laws$
+typed-law-family-closure	compiler/artifact/src/evidence_schema.cpp	"rigid" : "ref", actual.size()}}, 0);	"rigid" : "ref", actual.size()}}, actual.size());	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

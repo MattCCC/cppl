@@ -18,3 +18,6 @@ Print Assumptions TypedLawReplay.second_sized.
 Print Assumptions TypedLawReplay.sequence_witness.
 Print Assumptions TypedLawReplay.membership_witness.
 Print Assumptions TypedLawReplay.restricted_replay.
+Print Assumptions TypedLawReplay.dependent_beta.
+Print Assumptions TypedLawReplay.family_composition.
+Print Assumptions TypedLawReplay.dependent_instantiation.

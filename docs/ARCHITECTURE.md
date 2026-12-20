@@ -3230,6 +3230,10 @@ refer to a dictionary slot and a field position. Substitution shifts
 local positions beneath binders while keeping captured positions fixed.
 The first component of a dependent pair is substituted into the second
 component type. A subtype predicate uses the same local parameter mechanism.
+Dependent call signatures open each domain with just its earlier arguments
+and open the result with the complete tuple. A family application preserves
+its declaration slot and typed index until a checked family body is supplied.
+Family parameters can be natural values or types at a specified level.
 Each named observation refers to a strictly earlier premise by position.
 Before substitution the reader checks that position and retains the actual
 condition, so a caller can supply its own witness at a different position.
