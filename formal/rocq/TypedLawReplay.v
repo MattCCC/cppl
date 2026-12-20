@@ -227,6 +227,24 @@ Section CollectionObservations.
     - f_equal. apply IH. intro i. exact (H (S i)).
   Qed.
 End CollectionObservations.
+
+Theorem predicate_transport : forall (A B : Type) (P : A -> B -> Prop) x x' y y',
+    P x y -> x = x' -> y = y' -> P x' y'.
+Proof. intros A B P x x' y y' H -> ->. exact H. Qed.
+
+(* A common-context application has a value before extending the
+   telescope. A bound argument that only exists under the quantifier
+   cannot provide this function. The codomain can depend on g. *)
+Theorem applied_witness : forall (G : Type) (T : G -> Type)
+    (f : forall g, T g) (P : forall g, T g -> Prop),
+    (forall g, P g (f g)) -> forall g, exists x, P g x.
+Proof. intros G T f P H g. exists (f g). apply H. Qed.
+
+Theorem applied_universal : forall (G : Type) (T : G -> Type)
+    (f : forall g, T g) (P : forall g, T g -> Prop),
+    (forall g x, P g x) -> forall g, P g (f g).
+Proof. intros G T f P H g. apply H. Qed.
+
 Example accepted_identity :
   structural (@EImpI certificate PFalse (@EHyp certificate 0)) = true.
 Proof. reflexivity. Qed.

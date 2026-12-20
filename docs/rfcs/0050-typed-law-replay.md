@@ -62,6 +62,12 @@ They introduce no surface language rules.
   add a disjunct for each sufficient existential introduction, retaining
   the original existential. Natural and integer zero are available at
   their respective types. An abstract domain has no implicit witness.
+  A fully applied, typed operation can supply a value when every free
+  reference belongs to the common telescope. Do not select candidates
+  from a branch, lambda or match arm. Retain the predicate's actual
+  operation or dictionary and field. Substitution along an equality
+  path requires the original application and equality of every argument.
+  This transports the proposition without inspecting its truth value.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.
