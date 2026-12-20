@@ -2,6 +2,7 @@
 // are retained as keys and cannot inject tokens into a mathematical unit.
 #include "schema.hpp"
 
+#include "commands.hpp"
 #include "io.hpp"
 #include "law.hpp"
 
@@ -44,6 +45,42 @@ const std::map<string, string> tags{
 const string ordering = "MathOrdering", enumDecl = "@inductive MathOrdering { Smaller; Same; Greater; }";
 const std::map<string, string> order{{"c:LE.le", "<="}, {"c:LT.lt", "<"}, {"c:GE.ge", ">="}, {"c:GT.gt", ">"}};
 const std::map<string, string> scalarOps{{"Add", "+"}, {"Mul", "*"}, {"Sub", "-"}};
+// Exact heads in the pinned environments. Floor division (Rocq Z.div)
+// cannot be dispatched as either Euclidean or truncating division.
+struct ScalarOp {
+    string symbol, domain;
+    bool relation = false;
+};
+const std::map<string, ScalarOp> operations = [] {
+    std::map<string, ScalarOp> table;
+    auto register_ops = [&](const string& prefix, const string& domain, const std::map<string, string>& operators) {
+        for (const auto& [suffix, symbol] : operators)
+            table.emplace(prefix + suffix, ScalarOp{symbol, domain});
+    };
+    const string z = "c:Stdlib.ZArith.BinInt.Z.";
+    for (const string prefix : {"c:Nat.", "c:Corelib.Init.Nat.", "c:Stdlib.Arith.PeanoNat.Nat."})
+        register_ops(prefix, nat,
+                     {{"add", "+"},
+                      {"mul", "*"},
+                      {"sub", "natSub"},
+                      {"div", "natDiv"},
+                      {prefix == "c:Nat." ? "mod" : "modulo", "natMod"}});
+    register_ops(z, integer, {{"add", "+"}, {"mul", "*"}, {"sub", "-"}, {"quot", "truncDiv"}, {"rem", "truncMod"}});
+    register_ops("c:Int.", integer,
+                 {{"add", "+"},
+                  {"mul", "*"},
+                  {"sub", "-"},
+                  {"tdiv", "truncDiv"},
+                  {"tmod", "truncMod"},
+                  {"ediv", "euclidDiv"},
+                  {"emod", "euclidMod"}});
+    for (auto& [name, symbol] : std::map<string, string>{{"le", "<="}, {"lt", "<"}, {"ge", ">="}, {"gt", ">"}}) {
+        table.emplace(z + name, ScalarOp{symbol, integer, true});
+        table.emplace(name == "le" ? "i:Corelib.Init.Peano.le:0" : "c:Corelib.Init.Peano." + name,
+                      ScalarOp{symbol, nat, true});
+    }
+    return table;
+}();
 bool identifier(const string& s) {
     constexpr string_view letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_";
     return !s.empty() && letters.find(s[0]) != string_view::npos &&
@@ -138,6 +175,13 @@ class Schema {
             return carriers.at(n.token);
         if (phase >= 2 && n.kind == "apply") {
             const auto cls = base(n[0]);
+            if (phase >= 4 && cls == "c:Finset" && n.args.size() == 2) {
+                const auto element = type(n[1]);
+                if (element != nat && element != integer && element != "bool" && !element.starts_with('x'))
+                    model("finset-element", i);
+                features.insert("finite-set");
+                return "@Set<" + element + ">";
+            }
             if (cls == "c:Fin" && n.args.size() == 2) {
                 features.insert("finite-index");
                 return "@Fin<" + render(n[1], nat) + ">";
@@ -257,6 +301,9 @@ class Schema {
         if (n.kind != "apply")
             return false;
         const auto op = base(n[0]);
+        if (phase >= 4 && ((operations.contains(op) && operations.at(op).relation) || op == "c:Membership.mem" ||
+                           op == "c:Corelib.Init.Datatypes.is_true" || op == "c:Corelib.Init.Logic.not"))
+            return true;
         return logic.contains(op) || eq.contains(op) || op == "c:Not" ||
                (law[n[0]].kind == "ref" && resolve(n[0]).output == prop);
     }
@@ -320,6 +367,57 @@ class Schema {
             return demand(v.id + "(" + join(args, ", ") + ")", v.output);
         }
         const auto op = base(n[0]);
+        if (phase >= 4) {
+            auto invoke = [&](const string& fn, const string& domain, size_t l, size_t r) {
+                features.insert("total-arithmetic");
+                auto left = render(l, domain);
+                return demand(fn + "(" + left + ", " + render(r, domain) + ")", domain);
+            };
+            if (count == 2 && operations.contains(op)) {
+                const auto& spec = operations.at(op);
+                if (spec.symbol.starts_with("nat") || spec.symbol.starts_with("trunc") ||
+                    spec.symbol.starts_with("euclid"))
+                    return invoke(spec.symbol, spec.domain, n[1], n[2]);
+                features.insert("scalar-operation");
+                return binary(n[1], spec.symbol, n[2], spec.domain, spec.relation ? prop : spec.domain);
+            }
+            if (count == 1 && op == "c:Corelib.Init.Datatypes.is_true") {
+                features.insert("boolean-proposition");
+                return demand("holds(" + render(n[1], "bool") + ")", prop);
+            }
+            if (count == 2 && op == "c:mathcomp.boot.ssrnat.leq") {
+                features.insert("ssrnat-order");
+                auto left = render(n[1], nat);
+                return demand("decide((" + left + " <= " + render(n[2], nat) + "))", "bool");
+            }
+            if (count == 1 && (op == "c:Stdlib.ZArith.BinInt.Z.of_nat" || op == "c:Stdlib.ZArith.BinInt.Z.opp")) {
+                const bool cast = op.ends_with("of_nat");
+                return demand(cast ? "toInt(" + render(n[1], nat) + ")" : "(-" + render(n[1], integer) + ")", integer);
+            }
+            if (count == 5 && op == "c:Membership.mem") {
+                auto& set = law[n[2]];
+                auto& instance = law[n[3]];
+                if (set.token != "a:1" || base(set[0]) != "c:Finset" || set[1] != n[1] || instance.token != "a:1" ||
+                    base(instance[0]) != "c:Finset.instMembership" || instance[1] != n[1])
+                    model("membership-instance", i);
+                const auto collection = render(n[4], type(n[2]));
+                return demand("contains(" + collection + ", " + render(n[5], type(n[1])) + ")", prop);
+            }
+            if (count == 6 && (op == "c:HDiv.hDiv" || op == "c:HMod.hMod" || op == "c:HSub.hSub")) {
+                const string cls = op.substr(3, 3);
+                const auto& dict = law[n[4]];
+                const bool natural = raw(n[1]) == "c:Nat";
+                if ((natural || raw(n[1]) == "c:Int") && (natural || cls != "Sub")) {
+                    const string prefix =
+                        natural ? (cls == "Sub" ? "c:instSubNat" : "c:Nat.inst" + cls) : "c:Int.inst" + cls;
+                    if (n[1] != n[2] || n[1] != n[3] || raw(n[0]) != op + "@[0%2C%200%2C%200]" || dict.token != "a:2" ||
+                        dict[1] != n[1] || raw(dict[0]) != "c:instH" + cls + "@[0]" || raw(dict[2]) != prefix)
+                        block("scalar-instance", i);
+                    features.insert("scalar-instance");
+                    return invoke((natural ? "nat" : "euclid") + cls, natural ? nat : integer, n[5], n[6]);
+                }
+            }
+        }
         if (phase >= 3) {
             if (op == "c:OfNat.ofNat" && count == 3 && law[n[2]].kind == "number" && law[n[3]].kind == "apply" &&
                 law[n[3]].args.size() == 2 && law[n[3]][1] == n[2]) {
@@ -477,5 +575,43 @@ Translation schema(const Record& r, size_t phase) {
     } catch (const Translation& reason) {
         return reason;
     }
+}
+// Exercise real, isolated D1 records. Never submit the mutations for proof.
+void check_models(const Strings& args) {
+    check(args.size() == 1, "check-models DIR");
+    auto read = [&](const string& name) {
+        auto path = Path(args.front()) / name;
+        auto r = parse_record(contents(path / "records"));
+        check(r.name == name && r.source == "lean" && r.original() + "\n" == contents(path / "original"),
+              "wrong test input " + name);
+        return r;
+    };
+    auto expect = [](const Record& r, const string& part) {
+        auto t = schema(r, 4);
+        check(t.complete() && t.text.find(part) != string::npos,
+              r.name + " " + t.stage + " " + t.reason + " missing " + part);
+    };
+    auto corrupt = [](Record r, string_view from, const string& to) {
+        bool changed = false;
+        for (auto& n : r.law.nodes)
+            if (bare(n.token) == from) {
+                n.token = to;
+                changed = true;
+            }
+        auto t = schema(r, 4);
+        check(changed && !t.complete() && t.stage != "open", "accepted model mutation " + r.name);
+    };
+    auto natural = read("Nat.mod_zero");
+    expect(natural, "natMod(x0, @N(0))");
+    corrupt(natural, "c:Nat.instMod", "c:Int.instMod");
+    corrupt(natural, "c:instHMod", "c:instHDiv@[0]");
+    auto integer_rem = read("Int.tmod_zero");
+    expect(integer_rem, "truncMod(x0, @Z(0))");
+    corrupt(integer_rem, "c:Int.tmod", "c:Nat.mod");
+    auto finset = read("Finset.ext");
+    expect(finset, "@Set<x0>");
+    expect(finset, "contains(x1, ");
+    corrupt(finset, "c:Finset.instMembership", "c:Set.instMembership");
+    corrupt(finset, "c:Finset", "c:Set");
 }
 } // namespace math
