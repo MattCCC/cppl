@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRoundingPublication.
+Print Assumptions NativeKernelRoundingPublication.rounding_float_api.
+Print Assumptions NativeKernelRoundingPublication.round_normalize_api.
+Print Assumptions NativeKernelRoundingPublication.rounding_execution.
+Print Assumptions NativeKernelRoundingPublication.rounding_publication.
