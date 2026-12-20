@@ -556,10 +556,18 @@ A declared vector type alone cannot exclude a map insertion.
 
 `grouped_publication` preserves the returned state, value and published
 verdict under recursive permutations of consecutive direct reference
-bindings. The proof uses a checked caller image. Other routes to
-normalization, interleaving argument evaluation with binding, orders
-across value conversions and unrestricted exceptional interleavings
-still need proofs.
+bindings. `crossed_publication` also permits one non-span value amid
+live references, with a heap counter check and restrictions on moves.
+Both proofs use a checked caller image. A failed scheduling check
+retains source order across the conversion. The model's example of a
+reference to a future cell shows why that check matters. It does not
+establish that native code can reach this state.
+
+Immediate reference binding during evaluation is covered separately
+for noninterfering direct inspections in saturated free and static
+calls. Other routes to normalization, general interleavings of argument
+evaluation and binding, multiple value conversions and unrestricted
+exceptional interleavings still need proofs.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
