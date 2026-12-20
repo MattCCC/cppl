@@ -1,0 +1,4 @@
+From CppL Require NativeKernelComparisonPublication.
+Print Assumptions NativeKernelComparisonPublication.comparison_api.
+Print Assumptions NativeKernelComparisonPublication.comparison_execution.
+Print Assumptions NativeKernelComparisonPublication.comparison_publication.
