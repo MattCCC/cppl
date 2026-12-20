@@ -115,7 +115,8 @@ function binder(n,d,    f,i,t,a,b,c,h){
     if(f=="Subtype"){constraint=subtype(n,d,"e" i);return "e"}
     if(natMode && f=="pi" && op[arg(n,1)]=="Nat" && op[arg(n,2)]=="Bool")return "p"
     if(f=="Fin"){
-        constraint=bin("i" i,"<",natural(arg(n,1),d))
+        lengthAt[i]=natural(arg(n,1),d)
+        constraint=bin("i" i,"<",lengthAt[i])
         return "i"
     }
     if(token[n]~/^v:/ && role[slot(n,d)]=="T")return "e"
@@ -328,8 +329,16 @@ function binary(n,d,kind,x,y,    v,t,b,j){
     v=ref(n,d,kind)
     return cond("contains(" v ", " x ")",mapValue("at(" v ", " x ")",y,y),y)
 }
-function fin(n,d){
+function fin(n,d,    f,x){
     if(op[n]=="var")return ref(n,d,"i")
+    f=op[n]
+    if(f=="Fin.last" && ar[n]==1)return natural(arg(n,1),d)
+    if(f=="Fin.succ" || f=="Fin.castSucc" || f=="Fin.rev"){
+        if(ar[n]!=2)reject("finite-index")
+        x=ref(arg(n,2),d,"i")
+        if(lengthAt[slot(arg(n,2),d)]!=natural(arg(n,1),d))reject("finite-bound")
+        return app(n,d,x)
+    }
     if(op[n]=="GetElem.getElem" && op[arg(n,3)]=="Fin")
         return readAt(indexing(n,d,0),natural(arg(n,7),d))
     if(op[n]=="Fin.mk")return natural(arg(n,2),d)
@@ -684,6 +693,7 @@ function row(n,d,i,    f,t,l,a,b,x){
 # A pair has two projections. Membership must use one common position.
 function component(n,d,right,    f,a,x){
     f=op[n]
+    if(!right && f~/^(Vector|Array)\.swapAt!?$/)return swapPart(n,d,0)
     if(f=="var"){
         x=ref(n,d,"tuple");return right?"second" slot(n,d):x
     }
@@ -731,9 +741,35 @@ function part(n,d,right,    f,t,a,b,v,l,i){
     unsupported(n)
 }
 function project(n,d,right){
+    if(right && op[n]~/^(Vector|Array)\.swapAt!?$/)return swapPart(n,d,1)
     if(op[n]=="Prod.mk")return sequence(arg(n,3+right),d)
     if(op[n]=="Vector.unzip" || op[n]=="Array.unzip")return part(last(n,0),d,right)
     unsupported(n)
+}
+function swapPart(n,d,right,    f,m,a,i,x,h,l,v){
+    f=op[n];m=f~/^Vector\./?3:2
+    if(ar[n]!=m+(f~/!$/?2:3))reject("swap-arity")
+    carrier(arg(n,1),d)
+    a=sequence(arg(n,m),d)
+    i=natural(arg(n,m+1),d);x=scalar(arg(n,m+2),d)
+    if(f!~/!$/){
+        h=arg(n,m+3)
+        if(m==3){
+            ref(h,d,"proof");l=len[a]
+        }else{
+            v=arg(n,2)
+            if(op[h]=="Vector.getElem_mk._proof_2" && ar[h]==6)ref(arg(h,4),d,"proof")
+            else if(op[h]=="Vector.toArray_eraseIdx._proof_1" && ar[h]==5){
+                check(v,"Vector.toArray");v=arg(v,3)
+            }else reject("swap-proof")
+            if(!identicalTerm(v,arg(h,3)) || !identicalTerm(arg(n,3),last(h,1)))reject("swap-proof")
+            l=natural(arg(h,2),d)
+            ref(last(h,0),d,"proof")
+        }
+        if(!(bin(i,"<",l) in facts))reject("swap-bound")
+    }
+    if(right)return make(len[a],cond(bin(i,"==","~"),x,body[a]))
+    return f~/!$/?cond(bin(i,"<",len[a]),readAt(a,i),x):readAt(a,i)
 }
 function samePair(t,a,b,d,top,    x,y){
     if(t=="scalar"){
@@ -776,6 +812,10 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         return make(lengthAt[slot(n,d)],"at(" v ", ~)")
     }
     if(f=="List.nil")return make(zero,empty)
+    if(f=="Vector.emptyWithCapacity" || f=="Array.emptyWithCapacity"){
+        carrier(arg(n,1),d);natural(arg(n,2),d)
+        return make(zero,empty)
+    }
     if(f=="List.cons"){
         a=sequence(arg(n,3),d)
         return make(bin(one,"+",len[a]),cond(bin("~","==",zero),scalar(arg(n,2),d),readAt(a,bin("~","-",one))))
@@ -873,13 +913,21 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         a=sequence(last(n,0),d)
         return make(len[a],app(last(n,1),d,body[a]))
     }
-    if(t=="take" || t=="drop"){
+    if(t=="leftpad" || t=="rightpad"){
+        if(f~/^List\./ || ar[n]!=(v?5:4))reject("pad-arity")
+        a=sequence(last(n,0),d)
+        i=natural(last(n,2),d);x=scalar(last(n,1),d)
+        b=make(minus(i,len[a]),x)
+        k=t=="leftpad"?append(b,a):append(a,b)
+        return make(minmax(i,len[a],"max"),body[k])
+    }
+    if(t=="take" || t=="drop" || t=="shrink"){
         a=sequence(arg(n,f~/^List\./?3:ar[n]-1),d)
         i=natural(arg(n,f~/^List\./?2:ar[n]),d)
-        if(t=="take")return make(minmax(i,len[a],"min"),body[a])
+        if(t!="drop")return make(minmax(i,len[a],"min"),body[a])
         return make(minus(len[a],i),readAt(a,bin(i,"+","~")))
     }
-    if(t!~/^(push|pop|dropLast|reverse|tail|extract|set|setIfInBounds|swap|swapIfInBounds|insertIdx!?|eraseIdx!?)$/)unsupported(n)
+    if(t!~/^(push|pop|dropLast|reverse|tail|extract|set!?|setIfInBounds|swap|swapIfInBounds|insertIdx!?|eraseIdx!?)$/)unsupported(n)
     m=v?3:2
     a=sequence(arg(n,m),d);l=len[a]
     if(t=="push"){
@@ -895,7 +943,7 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         j=natural(arg(n,m+2),d)
         return make(minus(minmax(j,l,"min"),i),readAt(a,bin(i,"+","~")))
     }
-    if(t=="set" || t=="setIfInBounds")
+    if(t=="set" || t=="set!" || t=="setIfInBounds")
         return make(l,cond(bin(i,"==","~"),scalar(arg(n,m+2),d),body[a]))
     if(t=="swap" || t=="swapIfInBounds"){
         j=natural(arg(n,m+2),d)
@@ -1201,6 +1249,11 @@ function otherProp(n,d,top,    f,t,a,b,x,y,r){
         x="rowPos" ++fresh;y=natural(arg(arg(n,1),2),d)
         r=same(row(a,d,x),row(b,d,x),0)
         r=quant("forall","@N",x,bin(bin(x,"<",y),"->",r))
+    }else if(t=="Prod" && op[arg(arg(n,1),2)]~/^(Array|Vector)$/ && op[arg(arg(n,1),1)]=="var"){
+        carrier(arg(arg(n,1),1),d)
+        x=bin(component(a,d,0),"==",component(b,d,0))
+        y=same(project(a,d,1),project(b,d,1),top && f=="Eq")
+        r=bin(x,"&&",y)
     }else if(t=="Prod")
         r=samePair(op[arg(arg(n,1),1)]~/^(Vector|Array)$/?"Prod":"scalar",a,b,d,top && f=="Eq")
     else if(t~/^(Vector|List|Array)$/ && op[arg(arg(n,1),1)]=="Prod")
