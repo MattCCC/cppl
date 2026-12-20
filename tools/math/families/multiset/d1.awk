@@ -149,7 +149,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             if(ar[n]==4)requireOp(arg(n,2),f=="LT.lt"?"instLTNat":"instLENat")
             return bin(natural(a,d),r,natural(b,d))
         }
-        if(op[t]=="var" && ar[n]==3){
+        if(op[t]=="var" && ar[n]==3 && !divMode){
             ref(t,d,"T")
             return bin(element(a,d),r,element(b,d))
         }
