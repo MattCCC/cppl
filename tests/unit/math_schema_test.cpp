@@ -226,6 +226,15 @@ law divides(@N d,@N n) proves(holds(decide(natMod(n,d)==@N(0))));
 @instantiate divides() as dividesCase;
 )");
     CPPL_CHECK(law.find("schemaV1 % schemaV0") != std::string::npos);
+    auto observed = lower(R"(
+law bound(@Subtype(@N n){@N(0)<n} p,@Seq<@Z> s)
+ proves(holds(decide(value(p)<=size(s))));
+@instantiate bound() as sizeOrder;
+)");
+    CPPL_CHECK(observed.find("expects (((@N(0) < schemaV0)))") != std::string::npos);
+    CPPL_CHECK(observed.find("(schemaV0 <= size(schemaV1))") != std::string::npos);
+    CPPL_CHECK(refuses("law f(@N n) proves(holds(decide(value(n)==n))); @instantiate f() as y;"));
+    CPPL_CHECK(refuses("law f(@N n) proves(holds(decide(size(n)==n))); @instantiate f() as y;"));
     CPPL_CHECK(refuses("law f(@Set<@N> s, @N x) proves(holds(decide(contains(s,x)))); @instantiate f() as y;"));
     CPPL_CHECK(refuses("law f(@N x) proves(holds(decide(natSub(x,(forall (@N y){y==x} ? @N(1) : @N(0)))==x))); "
                        "@instantiate f() as y;"));
