@@ -12,7 +12,7 @@ add_executable(cppl-math-import
     schema.cpp scan.cpp release.cpp general.cpp general_scan.cpp general_models.cpp
     general_naturals.cpp general_sets.cpp general_functions.cpp general_collections.cpp
     "${root}/compiler/driver/src/math_parser.cpp"
-    terms.cpp proof_pages.cpp general_results.cpp
+    terms.cpp proof_pages.cpp general_results.cpp correspond.cpp
     details.cpp select.cpp
     main.cpp io.cpp law.cpp emit.cpp surface.cpp build.cpp
     "${root}/src/json/src/json.cpp"
