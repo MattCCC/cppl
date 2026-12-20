@@ -68,18 +68,30 @@ jobs:
           grep -Fxq "Source revision:             ${GITHUB_SHA}" record
           grep -Fxq "Source tag:                  ${GITHUB_REF_NAME}" record
           grep -Fxq "Source tree:                 clean" record
-          cd build/release/packages && sha256sum -c ./*.sha256
+          [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+          archive="cppl-${BASH_REMATCH[1]}-Linux-x86_64.tar.gz"
+          cd build/release/packages
+          test -f "$archive"
+          test ! -L "$archive"
+          test -f "$archive.sha256"
+          test ! -L "$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
       - name: Attest artifacts
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-path: build/release/packages/cppl-*
+          subject-path: |
+            build/release/packages/${{ env.ARCHIVE }}
+            build/release/packages/${{ env.ARCHIVE }}.sha256
 
       - name: Upload artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: linux-x86_64
-          path: build/release/packages/cppl-*
+          path: |
+            build/release/packages/${{ env.ARCHIVE }}
+            build/release/packages/${{ env.ARCHIVE }}.sha256
           if-no-files-found: error
 
   release:
@@ -100,18 +112,23 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           path: dist
-          merge-multiple: true
+          name: linux-x86_64
 
       - name: Create checksums
         working-directory: dist
-        run: sha256sum * > SHA256SUMS
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+          archive="cppl-${BASH_REMATCH[1]}-Linux-x86_64.tar.gz"
+          sha256sum -c "$archive.sha256"
+          sha256sum "$archive" "$archive.sha256" > SHA256SUMS
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
-            dist/* \
+            "dist/$ARCHIVE" "dist/$ARCHIVE.sha256" dist/SHA256SUMS \
             --verify-tag \
             --generate-notes \
             --draft \

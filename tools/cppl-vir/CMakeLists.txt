@@ -59,8 +59,40 @@ endif()
 
 include(GNUInstallDirs)
 install(TARGETS cppl-vir RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(DIRECTORY schema DESTINATION "${CMAKE_INSTALL_DATADIR}/cppl/vir")
-install(DIRECTORY sdk DESTINATION "${CMAKE_INSTALL_DATADIR}/cppl/vir")
+set(vir_files
+    schema/archive-info.json
+    schema/binding.json
+    schema/bundle.json
+    schema/capabilities.json
+    schema/contracts.json
+    schema/ffi.json
+    schema/goals.json
+    schema/graph.json
+    schema/module.json
+    schema/package.json
+    schema/proven-goals.json
+    schema/request.json
+    schema/resource-exports.json
+    schema/resource-graph.json
+    schema/resource-link.json
+    schema/resources.json
+    schema/result.json
+    schema/unit-result.json
+    schema/unit.json
+    sdk/README.md
+    sdk/bench.ts
+    sdk/c/cppl_vir.h
+    sdk/c/submit.c
+    sdk/c/symbols.map
+    sdk/conformance.sh
+    sdk/conformance.ts
+    sdk/rust/Cargo.toml
+    sdk/rust/examples/submit.rs
+    sdk/rust/src/lib.rs
+    sdk/typescript/libraries.ts
+    sdk/typescript/vir.ts
+)
+cppl_public_files("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_INSTALL_DATADIR}/cppl/vir" ${vir_files})
 if(CPPL_VIR_ONLY AND CMAKE_POSITION_INDEPENDENT_CODE)
     target_compile_definitions(cppl_vir_service PRIVATE CPPL_VIR_BUILD_DLL)
     add_library(cppl-vir-api SHARED)
@@ -71,7 +103,7 @@ if(CPPL_VIR_ONLY AND CMAKE_POSITION_INDEPENDENT_CODE)
         set_property(TARGET cppl-vir-api APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sdk/c/symbols.map")
     endif()
     install(TARGETS cppl-vir-api)
-    install(FILES sdk/c/cppl_vir.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    cppl_public_files("${CMAKE_CURRENT_SOURCE_DIR}/sdk/c" "${CMAKE_INSTALL_INCLUDEDIR}" cppl_vir.h)
 endif()
 
 if(CPPL_VIR_ONLY AND CPPL_BUILD_TESTS)
