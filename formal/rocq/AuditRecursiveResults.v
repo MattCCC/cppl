@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRecursiveResults.
+Print Assumptions NativeKernelRecursiveResults.recursive_order.
+Print Assumptions NativeKernelRecursiveResults.recursive_result.
+Print Assumptions NativeKernelRecursiveResults.exact_split.
+Print Assumptions NativeKernelRecursiveResults.exact_partition.
+Print Assumptions NativeKernelRecursiveResults.exact_counts.
+Print Assumptions NativeKernelRecursiveResults.recursive_count.
