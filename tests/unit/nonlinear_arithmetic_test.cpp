@@ -109,6 +109,46 @@ CPPL_TEST(refutation_checks_literal_inputs_against_the_entire_context) {
     CPPL_CHECK(!refuter.fails(binders, facts, false_goal));
 }
 
+// SPEC: ARITH-006, INDUCT-001. Changing an endpoint, a direction,
+// or a sign invalidates the comparison of the two products.
+CPPL_TEST(products_with_independent_factors_use_both_orders_and_signs) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto ordered = [&](bool strict, bool reverse, bool signed_factor) {
+        const auto step = [&](k::Term small, k::Term large) {
+            return le(z, small, strict ? d::minus(z, large, one) : large);
+        };
+        auto claim = step(mul(z, var(3), var(2)), mul(z, var(0), var(1)));
+        auto goal = over_two(z,
+                             {le(z, signed_factor ? lit(z, -2) : zero, var(3)), le(z, zero, var(2)),
+                              step(var(3), var(1)), reverse ? step(var(0), var(2)) : step(var(2), var(0))},
+                             std::move(claim));
+        return k::Proposition::for_all(k::Type{z}, k::Proposition::for_all(k::Type{z}, std::move(goal)));
+    };
+    const k::Context context;
+    for (const bool strict : {false, true}) {
+        const auto goal = ordered(strict, false, false);
+        const auto evidence = cppl::automation::propose(context, goal);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        for (const auto& invalid : {ordered(strict, true, false), ordered(strict, false, true)}) {
+            CPPL_CHECK(!k::check(context, invalid, evidence->proof, k::CoreLimits{}));
+            CPPL_CHECK(refused(invalid));
+        }
+    }
+}
+
+CPPL_TEST(product_bounds_sum_from_two_onwards) {
+    constexpr auto z = k::kMathInteger;
+    const auto claim = [&](int low) {
+        const auto sum = k::Term::primitive(k::PrimOp::AddWrap, z, {var(1), var(0)});
+        return over_two(z, {le(z, lit(z, low), var(1)), le(z, lit(z, 2), var(0))}, le(z, sum, mul(z, var(1), var(0))));
+    };
+    CPPL_CHECK(proven(claim(2)));
+    CPPL_CHECK(refused(claim(1)));
+}
+
 CPPL_TEST(product_of_bounded_unsigned_values_is_bounded) {
     CPPL_CHECK(proven(over_two(kU32, both_within(kU32, 0, 99), le(kU32, mul(kU32, var(1), var(0)), lit(kU32, 9801)))));
 }
