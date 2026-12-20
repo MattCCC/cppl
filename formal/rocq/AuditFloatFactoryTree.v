@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFloatFactoryTree.
+Print Assumptions NativeKernelFloatFactoryTree.infer_parts_exact.
+Print Assumptions NativeKernelFloatFactoryTree.infer_parts_mono.
+Print Assumptions NativeKernelFloatFactoryTree.infer_tree_stable.
+Print Assumptions NativeKernelFloatFactoryTree.correct_parts.
+Print Assumptions NativeKernelFloatFactoryTree.inferred_tree_correct.
+Print Assumptions NativeKernelFloatFactoryTree.inferred_parts_correct.
