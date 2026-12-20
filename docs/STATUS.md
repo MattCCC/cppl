@@ -697,7 +697,9 @@ and floating environment access.
 
 The [Annex X manifest](../tests/fixtures/subset/manifest.tsv) classifies
 151 constructs. The [subset tests](evidence/storage.md#annex-x-and-refused-programs)
-cover 128 verified constructs and 23 explicit refusals.
+cover 142 constructs with verified forms and 9 explicit refusals.
+The remaining rows cover allocation, deletion and placement construction
+(`075–077`), coroutine operations (`082–084`) and modules (`137–139`).
 
 # Unsafe and trusted boundary status
 
