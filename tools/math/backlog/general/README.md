@@ -52,32 +52,32 @@ supplies proof evidence.
 ## Target proof checks
 
 The compiler attempted all 2,833 declarations whose referenced operations
-had target models. The independent kernel replayed proofs of **1,410**
+had target models. The independent kernel replayed proofs of **1,515**
 exact C++L statements without trusted premises. In a separate check,
-Lean confirmed **1,010** by definitional equality and **400** by proofs
-of model equivalence. All 1,410 remain unpublished.
+Lean confirmed **1,099** by definitional equality and **416** by proofs
+of model equivalence. All 1,515 remain unpublished.
 
 | Disposition | Targets |
 | --- | ---: |
-| Independent replay succeeded | 1,410 |
-| Kernel rejection | 705 |
-| Resource limit | 351 |
+| Independent replay succeeded | 1,515 |
+| Kernel rejection | 564 |
+| Resource limit | 225 |
 | C++ semantic diagnostics | 190 |
-| C++L syntax diagnostics | 175 |
+| C++L syntax diagnostics | 337 |
 | Unsupported semantics | 2 |
 
 Comparison with 4,427 published Laws found 184 matching statement shapes
-and 185 additional matches to earlier drafts. Another 147 proofs fall
-outside the comparison grammar. The remaining 894 passed this first
-screen. All 894 have [correspondence certificates](correspondence/totals.tsv).
+and 187 additional matches to earlier drafts. Another 230 proofs fall
+outside the comparison grammar. The remaining 914 passed this first
+screen. All 914 have [correspondence certificates](correspondence/totals.tsv).
 Shape comparison alone cannot establish that two definitions are
 equivalent or distinct.
 
 The [second screen](../../ports/GENERAL-REPLAY.md#redundancy-review)
-retained **605** candidates for review. Of these, 509 come from Lean
-Init, 92 from Mathlib modules and four from Batteries. Across the 1,410
-certificates the screen flagged 549 possible duplicates, 85 reflexive
-cases and 24 parameter-use cases. It could not compare 124 expressions
+retained **625** candidates for review. Of these, 528 come from Lean
+Init, 93 from Mathlib modules and four from Batteries. Across the 1,515
+certificates the screen flagged 551 possible duplicates, 85 reflexive
+cases and 24 parameter-use cases. It could not compare 207 expressions
 without a projection and 23 with unsupported parameters. See the
 [review totals](correspondence/review-totals.tsv).
 

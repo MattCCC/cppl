@@ -55,8 +55,8 @@ when tool binaries match. Omit the fourth argument to retry everything.
 ## Correspondence with Lean
 
 The [comparison ledger](../backlog/general/correspondence/totals.tsv)
-covers the 1,410 exact target replays. Lean checked 1,010 types by
-conversion and 400 with explicit equality proofs. These are unpublished
+covers the 1,515 exact target replays. Lean checked 1,099 types by
+conversion and 416 with explicit equality proofs. These are unpublished
 candidates, including possible duplicates. No Lean proof is a C++L proof.
 
 Use the compiled Mathlib checkout at `f897ebcf72cd16f89ab4577d0c826cd14afaafc7`
@@ -74,6 +74,10 @@ cmp tmp/comparison/comparison.sha256 tools/math/backlog/general/correspondence/c
 Append a file of distinct upstream IDs as the fifth argument of
 `correspond.sh` for a smaller Lean run. Unknown or unreplayed IDs fail.
 The subset keeps snapshot order. Its manifest covers only that subset.
+The driver checks the local import headers, loads Mathlib once and
+elaborates the local model files in separate sections. It visits only
+the imported modules named in the selected D1 records. It never loads
+a cached proof verdict.
 
 1. [The reverse reader](../native/correspond.cpp) binds each replay to its
    exact declaration digest and the upstream byte range. It parses the
@@ -150,9 +154,12 @@ counts, and submits each evidence file to the independent checker. The
 checker validates the obligations in the evidence. Reconstruct from the
 original source to check the compiler translation afresh.
 
-The archive retains complete successful batches from the original run
-and subsequent deltas. Fourteen older batch members were superseded or
-became aliases. Only the exact 1,410 matches in the current snapshot are
+The checker replays 977 evidence batches independently. Set
+`CPPL_MATH_RECHECK_JOBS` from 1 to 8 to control parallelism (default 2).
+One inventory pass requires a complete, duplicate-free match of all
+proven names and zero failed, trusted or conditional obligations in
+each batch. The archive retains 1,529 batch members. Fourteen older
+members were superseded or became aliases. Only the 1,515 exact matches are
 counted. No consumer may use these development records to import a Law.
 
 The seven fields of `checks/results.tsv.gz` are upstream ID, declaration
