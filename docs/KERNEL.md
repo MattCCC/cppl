@@ -2312,6 +2312,35 @@ names in the same store. The body can still give `Undefined`.
 `preflight_memory` preserves this classification when the environment
 and heap are unchanged, even if the allocation counter advanced.
 
+For two immediate value conversions, `eager_exchange` compares the
+parameter cells in both initialization orders when a binary expression
+reads the two local names. The operation must be independent of the
+other heap cells. Its outcome can still depend on the allocation
+counter and the depth. `both_integer_orders` extends this calculation
+to a direct return in a free or static function, including short
+circuiting, result conversion, cell release and `noexcept`.
+`signed_safe_iff` gives the exact definedness test for the modeled
+two-argument `int` function and its 18 integer-result operators.
+The comparison category from `<=>` is outside that result type.
+
+For the parsed `checked_index_add` in `kernel/src/substitution.cpp`,
+`index_only_result` fixes the eventual outcome in either parameter
+order. It restores the input heap, advances the allocation counter by
+two and either returns the sum or raises `SubstitutionFailure`. This
+uses readable index arguments and a fresh counter. The direct calls
+occur once in term shifting and twice in each proposition traversal,
+when entering a universal or existential binder.
+
+`plans_correct` composes those choices across the four recursive
+`shift` and `instantiate` bodies. Each entry can select an order and
+a child plan from the function identifier, argument handles and state.
+Plans are well founded. A leaf resumes the source interpreter.
+`clock_plan_unbounded` exhibits a plan with no uniform bound on the
+number of choices over all possible input counters.
+`plan_source_agreement` compares the eventual returned value or
+exception with the original interpreter when neither computation
+encounters a storage failure. It does not compare the final counters.
+
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
 storage blocks in ownership order. Blocks need not occur in address
