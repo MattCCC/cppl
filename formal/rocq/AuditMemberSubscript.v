@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMemberSubscript.
+Print Assumptions NativeKernelMemberSubscript.member_subscript_insert.
+Print Assumptions NativeKernelMemberSubscript.member_subscript_hit.
