@@ -3,6 +3,30 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.SInt.Bitwise
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel
+
+### Init.Data.SInt.Lemmas
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel
+
+### Init.Data.UInt.Bitwise
+
+> Copyright (c) 2024 Lean FRO, LLC. All Rights Reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel, Mac Malone
+
+### Init.Data.UInt.Lemmas
+
+> Copyright (c) 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, François G. Dorais, Mario Carneiro, Mac Malone, Markus Himmel
+
 ### Init.Data.Array.InsertIdx
 
 > Copyright (c) 2025 Lean FRO, LLC. All rights reserved.

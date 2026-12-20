@@ -611,6 +611,7 @@ set(math_headers
     math/conversions.hpp
     math/finite_sets.hpp
     math/finite_sets_2.hpp
+    math/fixed_integers.hpp
     math/indices.hpp
     math/integers.hpp
     math/intervals.hpp
