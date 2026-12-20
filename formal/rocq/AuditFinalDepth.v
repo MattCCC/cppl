@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFinalDepth.
+Print Assumptions NativeKernelFinalDepth.single_after_reads.
+Print Assumptions NativeKernelFinalDepth.final_order_at.
+Print Assumptions NativeKernelFinalDepth.final_order_from.
