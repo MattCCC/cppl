@@ -74,16 +74,16 @@ CONSTRUCT-071	alignof	verified	x071_alignof.cpp	error \[proof-failure\]: verifie
 CONSTRUCT-072	decltype	verified	x072_decltype.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-073	noexcept expression	verified	x073_noexcept_expression.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-074	typeid	verified	x074_type_identity.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
-CONSTRUCT-076	delete expression	refused	x076_delete_expression.cpp	found a 'delete', .*\(SPEC\.md EXPR-027, CLASS-015\)
-CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	it is initialized by a placement new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-077, EXPR-026\)
+CONSTRUCT-075	new expression	verified	x075_owned_scalar.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-076	delete expression	verified	x076_release_scalar.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-077	placement construction	verified	x077_replace_scalar.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-078	lambda expression	verified	x078_lambda_expression.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-079	fold expression	verified	x079_fold_expression.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: signed overflow: '\(0 \+ values\.\.\.\[0\]\) \+ values\.\.\.\[1\]' on the signed type 'int'
 CONSTRUCT-080	requires expression	verified	x080_requires_expression.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-081	pack expansion	verified	x081_pack_expansion.cpp	error \[proof-failure\]: call-site precondition for 'probe -> sum' is not proven
-CONSTRUCT-082	co_await	refused	x082_co_await.cpp	it is a coroutine: the 'co_await' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-082, EXPR-030\)
-CONSTRUCT-083	co_yield	refused	x083_co_yield.cpp	it is a coroutine: the 'co_yield' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-083, EXPR-030\)
-CONSTRUCT-084	co_return	refused	x084_co_return.cpp	it is a coroutine: the 'co_return' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-084, EXPR-030\)
+CONSTRUCT-082	co_await	verified	x082_immediate_resume.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
+CONSTRUCT-083	co_yield	verified	x083_yield_operand.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: division by zero
+CONSTRUCT-084	co_return	verified	x084_completion_operand.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: division by zero
 CONSTRUCT-085	expression statement	verified	x085_expression_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-086	null statement	verified	x086_null_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-087	compound statement	verified	x087_compound_statement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
@@ -136,9 +136,9 @@ CONSTRUCT-133	template specialization	verified	x133_template_specialization.cpp	
 CONSTRUCT-134	explicit instantiation	verified	x134_explicit_instantiation.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-135	concept declaration	verified	x135_concept_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-136	deduction guide	verified	x136_deduction_guide.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-137	module declaration	refused	x137_module_declaration.cpp	error: unknown type name 'verified'
-CONSTRUCT-138	module import	refused	x138_module_import.cpp	fatal error: module 'probe_module' not found
-CONSTRUCT-139	module export	refused	x139_module_export.cpp	error \[unsupported-semantics\]: 'verified' is applied outside namespace scope
+CONSTRUCT-137	module declaration	verified	x137_named_interface.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-138	module import	verified	x138_import_contract.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
+CONSTRUCT-139	module export	verified	x139_export_block.cpp	error \[proof-failure\]: verified function 'step' does not satisfy its contract
 CONSTRUCT-140	constructor	verified	x140_constructor.cpp	error \[kernel-rejection\]: return path 'Meter::Meter path [0-9]+' does not satisfy its contract
 CONSTRUCT-141	destructor	verified	x141_destructor.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Meter::~Meter' is not proven
 CONSTRUCT-142	copy constructor	verified	x142_copy_constructor.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract

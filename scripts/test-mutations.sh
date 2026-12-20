@@ -394,6 +394,11 @@ cast-integer-identity	clang/src/refused_casts.cpp	!clang_equalTypes(clang_getUnq
 union-active-field	clang/src/aggregate_values.cpp	members.empty() || !clang_equalCursors(members.front(), field)	members.empty()	^negative_subset_boundaries$
 asm-clobber-refusal	clang/src/refused_constructs.cpp	clang_Cursor_getGCCAssemblyNumClobbers(statement) != 0	false	^negative_subset_boundaries$
 asm-volatile-purity	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_GCCAsmStmt)	if (false)	^negative_subset_boundaries$
+scalar-delete-kind	clang/src/scalar_lifetimes.cpp	return count == i + 2 && at(i) == "delete" && clang_getTokenKind(tokens[i + 1]) == CXToken_Identifier;	return at(i) == "delete";	^negative_subset_boundaries$
+scalar-placement-overload	clang/src/scalar_lifetimes.cpp	!standard_placement(statement)	(static_cast<void>(standard_placement(statement)), false)	^negative_subset_boundaries$
+coroutine-suspend	clang/src/coroutines.cpp	!returns_false(method_body(suspend, record, "await_suspend", 1, signature))	false	^negative_subset_boundaries$
+coroutine-completion	clang/src/coroutines.cpp	!children_of(*body).empty() ||	false ||	^negative_subset_boundaries$
+module-bmi-evidence	clang/src/bridge.cpp	local ? definition : cursor	(local || !clang_Cursor_isNull(definition)) ? definition : cursor	^negative_subset_boundaries$
 rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
 contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
 contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$

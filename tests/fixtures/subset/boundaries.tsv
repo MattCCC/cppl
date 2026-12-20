@@ -23,3 +23,22 @@ CONSTRUCT-060	recursive	refused	x060_recursive.cpp	it calls itself and states no
 CONSTRUCT-066	volatile	refused	x066_volatile.cpp	has a parameter of type 'const volatile unsigned int', which is not modeled
 CONSTRUCT-067	cross_type	refused	x067_cross_type.cpp	a reinterpret_cast at line 5: .*proves no alignment
 CONSTRUCT-121	inactive	refused	x121_inactive.cpp	a union requires an independently justified active-member model
+CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
+CONSTRUCT-076	delete expression	refused	x076_delete_expression.cpp	found a 'delete', .*\(SPEC\.md EXPR-027, CLASS-015\)
+CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	it is initialized by a placement new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-077, EXPR-026\)
+CONSTRUCT-082	co_await	refused	x082_co_await.cpp	it is a coroutine: the 'co_await' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-082, EXPR-030\)
+CONSTRUCT-083	co_yield	refused	x083_co_yield.cpp	it is a coroutine: the 'co_yield' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-083, EXPR-030\)
+CONSTRUCT-084	co_return	refused	x084_co_return.cpp	it is a coroutine: the 'co_return' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-084, EXPR-030\)
+CONSTRUCT-137	module declaration	refused	x137_module_declaration.cpp	error: unknown type name 'verified'
+CONSTRUCT-138	module import	refused	x138_module_import.cpp	fatal error: module 'probe_module' not found
+CONSTRUCT-139	module export	refused	x139_module_export.cpp	error \[unsupported-semantics\]: 'verified' is applied outside namespace scope
+CONSTRUCT-076	after_delete	refused	x076_after_delete.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
+CONSTRUCT-076	double_delete	refused	x076_double_delete.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
+CONSTRUCT-076	array_delete	refused	x076_array_delete.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
+CONSTRUCT-075	escape	refused	x075_escape.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
+CONSTRUCT-077	expired_read	refused	x077_expired_read.cpp	found a placement new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-077, EXPR-026\)
+CONSTRUCT-077	custom_placement	refused	x077_custom_placement.cpp	found a placement new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-077, EXPR-026\)
+CONSTRUCT-082	suspended	refused	x082_suspended.cpp	it is a coroutine: the 'co_await' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-082, EXPR-030\)
+CONSTRUCT-083	yield_effect	refused	x083_yield_effect.cpp	it is a coroutine: the 'co_yield' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-083, EXPR-030\)
+CONSTRUCT-084	completion_effect	refused	x084_completion_effect.cpp	it is a coroutine: the 'co_return' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-084, EXPR-030\)
+CONSTRUCT-084	result_effect	refused	x084_result_effect.cpp	it is a coroutine: the 'co_return' at line [0-9]+ .*\(SPEC\.md CONSTRUCT-084, EXPR-030\)
