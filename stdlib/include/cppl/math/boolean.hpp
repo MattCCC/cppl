@@ -278,9 +278,34 @@ law math_GenericBool_eq_iff_not_lt_of_le(bool a, bool b)
     expects ((a <= b))
     proves ((((a == b) -> (!(a < b))) && ((!(a < b)) -> (a == b))));
 
+law math_GenericBool_eq_max(bool a, bool b, bool c)
+    expects ((a <= c) && (b <= c) && (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (c <= witness1))) }))
+    proves ((c == (a || b)));
+
+law math_GenericBool_eq_min(bool a, bool b, bool c)
+    expects ((c <= a) && (c <= b) && (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= c))) }))
+    proves ((c == (a && b)));
+
+law math_GenericBool_eq_of_forall_ge_iff(bool a, bool b)
+    expects ((forall (bool witness1) { (((a <= witness1) -> (b <= witness1)) && ((b <= witness1) -> (a <= witness1))) }))
+    proves ((a == b));
+
+law math_GenericBool_eq_of_forall_lt_iff(bool a, bool b)
+    expects ((forall (bool witness1) { (((witness1 < a) -> (witness1 < b)) && ((witness1 < b) -> (witness1 < a))) }))
+    proves ((a == b));
+
 law math_GenericBool_eq_or_gt_of_le(bool a, bool b)
     expects ((a <= b))
     proves (((b == a) || (a < b)));
+
+law math_GenericBool_exists_ge_ge(bool a, bool b)
+    proves ((exists (bool witness1) { ((a <= witness1) && (b <= witness1)) }));
+
+law math_GenericBool_exists_le_le(bool a, bool b)
+    proves ((exists (bool witness1) { ((witness1 <= a) && (witness1 <= b)) }));
+
+law math_GenericBool_exists_ne(bool x)
+    proves ((exists (bool witness1) { (!(witness1 == x)) }));
 
 law math_GenericBool_ext_BooleanRing_dle_usup_uinf_uaux(bool a, bool b, bool c)
     proves (((((a != b) != (a && b)) && ((a != c) != (a && c))) == ((a != (b && c)) != (a && (b && c)))));
@@ -337,6 +362,12 @@ law math_GenericBool_ext_Ne_dnot_ule_uor_unot_uge(bool a, bool b)
     expects ((!(a == b)))
     proves (((!(a <= b)) || (!(b <= a))));
 
+law math_GenericBool_forall_ge_iff_le(bool a, bool b)
+    proves ((((forall (bool witness1) { ((!(a <= witness1)) || (b <= witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (bool witness1) { ((!(a <= witness1)) || (b <= witness1)) }))));
+
+law math_GenericBool_forall_gt_iff_le(bool a, bool b)
+    proves ((((forall (bool witness1) { ((!(a < witness1)) || (b < witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (bool witness1) { ((!(a < witness1)) || (b < witness1)) }))));
+
 law math_GenericBool_himp_bihimp(bool a, bool b, bool c)
     proves ((((!a) || (b == c)) == (((!(a && c)) || b) && ((!(a && b)) || c))));
 
@@ -379,6 +410,9 @@ law math_GenericBool_himp_le_himp_left(bool a, bool b, bool c)
 law math_GenericBool_himp_le_himp_right(bool a, bool b, bool c)
     expects ((a <= b))
     proves ((((!b) || c) <= ((!a) || c)));
+
+law math_GenericBool_himp_le_iff(bool a, bool b, bool c)
+    proves ((((((!a) || b) <= c) -> (forall (bool witness1) { ((!((witness1 && a) <= b)) || (witness1 <= c)) })) && ((forall (bool witness1) { ((!((witness1 && a) <= b)) || (witness1 <= c)) }) -> (((!a) || b) <= c))));
 
 law math_GenericBool_himp_left_comm(bool a, bool b, bool c)
     proves ((((!a) || ((!b) || c)) == ((!b) || ((!a) || c))));
@@ -668,6 +702,14 @@ law math_GenericBool_min_lt_min_left_iff(bool a, bool b, bool c)
 law math_GenericBool_neg_add_eq_neg_add_iff_add_eq_add(bool a, bool b, bool c, bool d)
     proves ((((b != a) == (d != c)) == ((a != d) == (c != b))));
 
+law math_GenericBool_rewrite_IsCompl_deq_ucompl(bool a, bool b)
+    expects (((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) && (forall (bool witness2) { ((!(a <= witness2)) || ((!(b <= witness2)) || (true <= witness2))) })))
+    proves ((a == (!b)));
+
+law math_GenericBool_rewrite_IsCompl_dof_ule(bool x, bool y)
+    expects (((x && y) <= false) && (true <= (x || y)))
+    proves (((forall (bool witness1) { ((!(witness1 <= x)) || ((!(witness1 <= y)) || (witness1 <= false))) }) && (forall (bool witness2) { ((!(x <= witness2)) || ((!(y <= witness2)) || (true <= witness2))) })));
+
 law math_GenericBool_sdiff_eq_bot_iff(bool a, bool b)
     proves (((((a && (!b)) == false) -> (a <= b)) && ((a <= b) -> ((a && (!b)) == false))));
 
@@ -793,6 +835,82 @@ law math_GenericBool_symmDiff_sdiff_inf(bool a, bool b)
 law math_GenericBool_symmDiff_triangle(bool a, bool b, bool c)
     proves (((a != c) <= ((a != b) || (b != c))));
 
+law math_GenericBool_unfold_Codisjoint_dbihimp_ueq_uinf(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
+    proves (((a == b) == (a && b)));
+
+law math_GenericBool_unfold_Codisjoint_dbihimp_uinf_ubihimp_ule_uleft(bool a, bool b, bool c)
+    expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
+    proves ((((a == c) && (b == c)) <= c));
+
+law math_GenericBool_unfold_Codisjoint_deq_uiff(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
+    proves ((((a == b) -> ((a == true) && (b == true))) && (((a == true) && (b == true)) -> (a == b))));
+
+law math_GenericBool_unfold_Codisjoint_dhimp_uinf_ucancel_uleft(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
+    proves ((((!b) || (a && b)) == a));
+
+law math_GenericBool_unfold_Codisjoint_dhimp_ule_uof_uright_ule(bool a, bool b, bool c)
+    expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }) && (b <= a))
+    proves ((((!c) || b) <= a));
+
+law math_GenericBool_unfold_Codisjoint_dleft_ule_uof_ule_uinf_uleft(bool a, bool b, bool c)
+    expects (((b && a) <= c) && (forall (bool witness1) { ((!(b <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }))
+    proves ((a <= c));
+
+law math_GenericBool_unfold_Codisjoint_dmono(bool a, bool b, bool c, bool d, bool x)
+    expects ((a <= b) && (c <= d) && (forall (bool witness1) { ((!(a <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }) && (b <= x) && (d <= x))
+    proves ((true <= x));
+
+law math_GenericBool_unfold_Codisjoint_dne_uiff(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
+    proves ((((!(a == b)) -> ((!(a == true)) || (!(b == true)))) && (((!(a == true)) || (!(b == true))) -> (!(a == b)))));
+
+law math_GenericBool_unfold_Disjoint_deq_uiff(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
+    proves ((((a == b) -> ((a == false) && (b == false))) && (((a == false) && (b == false)) -> (a == b))));
+
+law math_GenericBool_unfold_Disjoint_dle_ucompl_uleft(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(witness1 <= b)) || ((!(witness1 <= a)) || (witness1 <= false))) }))
+    proves ((a <= (!b)));
+
+law math_GenericBool_unfold_Disjoint_dle_uof_ucodisjoint(bool a, bool b, bool c)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) && (forall (bool witness2) { ((!(b <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }))
+    proves ((a <= c));
+
+law math_GenericBool_unfold_Disjoint_dle_usdiff_uof_ule_uleft(bool a, bool b, bool c)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= c)) || (witness1 <= false))) }) && (a <= b))
+    proves ((a <= (b && (!c))));
+
+law math_GenericBool_unfold_Disjoint_dle_usymmDiff_usup_usymmDiff_uleft(bool a, bool b, bool c)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
+    proves ((c <= ((a != c) || (b != c))));
+
+law math_GenericBool_unfold_Disjoint_dleft_ule_uof_ule_usup_uleft(bool a, bool b, bool c)
+    expects ((a <= (c || b)) && (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= c)) || (witness1 <= false))) }))
+    proves ((a <= b));
+
+law math_GenericBool_unfold_Disjoint_dmono(bool a, bool b, bool c, bool d, bool x)
+    expects ((a <= b) && (c <= d) && (forall (bool witness1) { ((!(witness1 <= b)) || ((!(witness1 <= d)) || (witness1 <= false))) }) && (x <= a) && (x <= c))
+    proves ((x <= false));
+
+law math_GenericBool_unfold_Disjoint_dne_uiff(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
+    proves ((((!(a == b)) -> ((!(a == false)) || (!(b == false)))) && (((!(a == false)) || (!(b == false))) -> (!(a == b)))));
+
+law math_GenericBool_unfold_Disjoint_dsdiff_ueq_uleft(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
+    proves (((a && (!b)) == a));
+
+law math_GenericBool_unfold_Disjoint_dsup_usdiff_ucancel_uleft(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
+    proves ((((a || b) && (!a)) == b));
+
+law math_GenericBool_unfold_Disjoint_dsymmDiff_ueq_usup(bool a, bool b)
+    expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
+    proves (((a != b) == (a || b)));
+
 law math_GenericBool_unfold_SemiconjBy_dadd_uleft(bool a, bool b, bool x, bool y)
     expects (((a && x) == (y && a)) && ((b && x) == (y && b)))
     proves ((((a != b) && x) == (y && (a != b))));
@@ -813,9 +931,37 @@ law math_GenericBool_unfold_SemiconjBy_dmul_uright(bool a, bool x, bool y, bool 
     expects (((a && x) == (y && a)) && ((a && x3) == (x4 && a)))
     proves (((a && (x && x3)) == ((y && x4) && a)));
 
+law math_GenericBool_unfold_bihimp_ule_uiff_uleft(bool a, bool b)
+    proves (((((a == b) <= a) -> (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) })) && ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }) -> ((a == b) <= a))));
+
 law math_GenericBool_unfold_codisjoint_ubihimp_usup(bool a, bool b, bool x)
     expects (((a == b) <= x) && ((a || b) <= x))
     proves ((true <= x));
+
+law math_GenericBool_unfold_codisjoint_uiff(bool a, bool b)
+    proves ((((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }) -> ((a || b) == true)) && (((a || b) == true) -> (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))));
+
+law math_GenericBool_unfold_codisjoint_uinf_uleft(bool a, bool b, bool c)
+    proves ((((forall (bool witness1) { ((!((a && b) <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }) -> ((forall (bool witness2) { ((!(a <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }) && (forall (bool witness3) { ((!(b <= witness3)) || ((!(c <= witness3)) || (true <= witness3))) }))) && (((forall (bool witness2) { ((!(a <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }) && (forall (bool witness3) { ((!(b <= witness3)) || ((!(c <= witness3)) || (true <= witness3))) })) -> (forall (bool witness1) { ((!((a && b) <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }))));
+
+law math_GenericBool_unfold_codisjoint_uself(bool a)
+    proves ((((forall (bool witness1) { ((!(a <= witness1)) || ((!(a <= witness1)) || (true <= witness1))) }) -> (a == true)) && ((a == true) -> (forall (bool witness1) { ((!(a <= witness1)) || ((!(a <= witness1)) || (true <= witness1))) }))));
+
+law math_GenericBool_unfold_compl_usurjective(bool b)
+    proves ((exists (bool witness1) { ((!witness1) == b) }));
+
+law math_GenericBool_unfold_disjoint_uiff(bool a, bool b)
+    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) -> ((a && b) == false)) && (((a && b) == false) -> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))));
+
+law math_GenericBool_unfold_disjoint_uof_ule_uiff_uleft_ueq_ubot(bool a, bool b)
+    expects ((a <= b))
+    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) -> (a == false)) && ((a == false) -> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))));
+
+law math_GenericBool_unfold_disjoint_uself(bool a)
+    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= a)) || (witness1 <= false))) }) -> (a == false)) && ((a == false) -> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= a)) || (witness1 <= false))) }))));
+
+law math_GenericBool_unfold_disjoint_usup_uleft(bool a, bool b, bool c)
+    proves ((((forall (bool witness1) { ((!(witness1 <= (a || b))) || ((!(witness1 <= c)) || (witness1 <= false))) }) -> ((forall (bool witness2) { ((!(witness2 <= a)) || ((!(witness2 <= c)) || (witness2 <= false))) }) && (forall (bool witness3) { ((!(witness3 <= b)) || ((!(witness3 <= c)) || (witness3 <= false))) }))) && (((forall (bool witness2) { ((!(witness2 <= a)) || ((!(witness2 <= c)) || (witness2 <= false))) }) && (forall (bool witness3) { ((!(witness3 <= b)) || ((!(witness3 <= c)) || (witness3 <= false))) })) -> (forall (bool witness1) { ((!(witness1 <= (a || b))) || ((!(witness1 <= c)) || (witness1 <= false))) }))));
 
 law math_GenericBool_unfold_disjoint_usymmDiff_uinf(bool a, bool b, bool x)
     expects ((x <= (a != b)) && (x <= (a && b)))

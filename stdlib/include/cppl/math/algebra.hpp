@@ -744,6 +744,14 @@ law math_GenericInt_unfold_AddSemiconjBy_dfunction_usemiconj_uadd_uleft(@Z a, @Z
     expects (((a + b) == (c + a)))
     proves (((a + (b + x)) == (c + (a + x))));
 
+law math_GenericInt_unfold_AddSemiconjBy_dnsmul_uright(@Z a, @Z x, @Z y, @N n)
+    expects (((a + x) == (y + a)))
+    proves (((a + (@Z(n) * x)) == ((@Z(n) * y) + a)));
+
+law math_GenericInt_unfold_AddSemiconjBy_dzsmul_uright(@Z a, @Z x, @Z y, @Z m)
+    expects (((a + x) == (y + a)))
+    proves (((a + (m * x)) == ((m * y) + a)));
+
 law math_GenericInt_unfold_CovBy_dle_uiff_ult_uleft(@Z x, @Z y, @Z z)
     expects (((x < y) && (forall (@Z witness1) { ((!(x < witness1)) || (!(witness1 < y))) })))
     proves ((((z <= x) -> (z < y)) && ((z < y) -> (z <= x))));

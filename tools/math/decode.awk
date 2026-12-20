@@ -226,9 +226,13 @@ function positiveConstant(depth,    token,bit,value){
     value=positiveConstant(depth+1)
     return 2*value+(bit=="k:" numbers "positive:0:1")
 }
+function quantifiedSort(tok){
+    if(boolean)return tok==(lean?"c:Bool":booltype)?"B":""
+    return scalarSort(tok)
+}
 function quantifiedScalar(depth,kind,    sort,var,body) {
-    sort=scalarSort(tokens[cursor])
-    if(!sort || boolean || id~/^(BN|Pos)\./)return reject("quantifier-domain")
+    sort=quantifiedSort(tokens[cursor])
+    if(!sort || id~/^(BN|Pos)\./)return reject("quantifier-domain")
     if(++witnesses>12)return reject("quantifier-count")
     var="witness" witnesses
     symbol[++bound]=var
@@ -266,6 +270,31 @@ function scalarPredicate(f,arity,depth,    ty,x,y,isNat,rel) {
     rel=f=="c:Associated@[0]"?"@eq nat":"coprime"
     return "(" rel " " x " " y ")"
 }
+function intAddGroup(){
+    take("a:2");take("c:AddGroup.toSubNegMonoid@[0]");take("c:Int")
+    if(tokens[cursor]=="c:Int.instAddGroup"){cursor++;return}
+    take("a:2");take("c:AddCommGroup.toAddGroup@[0]");take("c:Int");take("c:Int.instAddCommGroup")
+}
+function scalarMultiple(depth,   scalar,ty,x,y){
+    predicateView=1
+    scalar=tokens[cursor++];ty=tokens[cursor++]
+    if(ty!~/^c:(Nat|Int)$/ || (scalar!="c:Nat" && !(scalar==ty && ty=="c:Int")))
+        return reject("smul-domain")
+    take(ty);take("a:3");take("c:instHSMul@[0%2C%200]");take(scalar);take(ty)
+    if(scalar=="c:Int"){
+        take("a:2");take("c:SubNegMonoid.toZSMul@[0]");take(ty);intAddGroup()
+        x=expr(depth+1)
+    }else{
+        take("a:2");take("c:AddMonoid.toNatSMul@[0]");take(ty)
+        if(ty=="c:Int" && tokens[cursor]=="a:2"){
+            take("a:2");take("c:SubNegMonoid.toAddMonoid@[0]");take(ty);intAddGroup()
+        }else take(ty ".instAddMonoid")
+        x=natural(depth+1)
+        if(ty=="c:Int")x="(toZ " x ")"
+    }
+    y=expr(depth+1)
+    return "(" (ty=="c:Int"?"Z":"Nat") ".mul " x " " y ")"
+}
 function divisorOp(ty,token,f,    prefix){
     if(token!="a:2")return ""
     if(lean){
@@ -294,7 +323,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if(token in ordering)return ordering[token]
     if (token~/^p:/ || (lean && token~/^[hs]:/)) {
         if(token~/^s:/)predicateView=1
-        if(scalarSort(tokens[cursor]))return quantifiedScalar(depth,"all")
+        if(quantifiedSort(tokens[cursor]))return quantifiedScalar(depth,"all")
         # A nondependent nested implication. An actual use of the bound
         # proof is rejected by the variable case below.
         l=expr(depth+1)
@@ -326,6 +355,13 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (token!~/^a:[1-6]$/) return reject("term")
     arity=substr(token,3)+0
     f=tokens[cursor++]
+    if(lean && arity==6 && f=="c:HSMul.hSMul@[0%2C%200%2C%200]")
+        return scalarMultiple(depth)
+    if(lean && arity==3 && f=="c:Int.ModEq"){
+        predicateView=1
+        n=expr(depth+1);l=expr(depth+1);r=expr(depth+1)
+        return "(dvd " n " (Z.sub " r " " l "))"
+    }
     if(lean && f~/^c:(IsAddUnit|Irreducible|Prime|IsCoprime|IsRelPrime|Associated)@\[0\]$/)
         return scalarPredicate(f,arity,depth)
     if(lean && arity==4 && (f=="c:CovBy@[0]" || f=="c:WCovBy@[0]")){
@@ -366,7 +402,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     }
     if(arity==2 && f==(lean?"c:Exists@[1]":"i:Corelib.Init.Logic.ex:0")){
         ty=tokens[cursor++]
-        if(!scalarSort(ty) || tokens[cursor++]!~/^l:/ || tokens[cursor]!=ty)
+        if(!quantifiedSort(ty) || tokens[cursor++]!~/^l:/ || tokens[cursor]!=ty)
             return reject("existential-predicate")
         return quantifiedScalar(depth,"some")
     }
@@ -431,6 +467,13 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if(arity==3 && f=="c:IsUnit@[0]" && tokens[cursor]~/^c:(Nat|Int)$/){
         ty=tokens[cursor++];take(ty ".instMonoid")
         return "(" (ty=="c:Nat"?"Nat":"Z") ".unit " expr(depth+1) ")"
+    }
+    if(lean && arity==3 && ((f=="c:Nat.cast@[0]" && tokens[cursor]=="c:Nat") ||
+       (f=="c:Int.cast@[0]" && tokens[cursor]=="c:Int"))){
+        predicateView=1
+        ty=tokens[cursor++]
+        take(ty=="c:Nat"?"c:instNatCastNat":"c:instIntCastInt")
+        return expr(depth+1)
     }
     if (arity==3 && f=="c:Nat.cast@[0]") {
         take("c:Int"); take("c:instNatCastInt")

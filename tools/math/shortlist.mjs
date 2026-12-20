@@ -31,10 +31,21 @@ function boolFilter({types, statement, goal}) {
   const vars = [...types.keys()];
   if (vars.length > 8 || [...types.values()].some(t => t !== 'bool')) return 'domain';
   const env = new Map([['true',true],['false',false]]);
+  let depth = 0;
   function value(tree) {
     if (env.has(tree)) return env.get(tree);
     if (!Array.isArray(tree)) throw Error('boolean literal');
     const [op,l,r] = tree;
+    if (op === 'forallbool' || op === 'existsbool') {
+      const slot = '#bound' + depth++;
+      env.set(slot,false);
+      const low = value(l);
+      env.set(slot,true);
+      const high = value(l);
+      env.delete(slot);
+      depth--;
+      return op === 'forallbool' ? low && high : low || high;
+    }
     const a = value(l);
     if (op === '!') return !a;
     const b = value(r);
@@ -93,7 +104,7 @@ function parse(line) {
         do {
           if (sorts.length) take(',');
           const sort = input[pos++], id = input[pos++];
-          if (!['@Z','@N','@Seq<@N>','@Seq<@Z>'].includes(sort) || !id || !/^\w+$/.test(id))
+          if (!['@Z','@N','bool','@Seq<@N>','@Seq<@Z>'].includes(sort) || !id || !/^\w+$/.test(id))
             throw Error('quantifier');
           if (types.has(id) || bound.includes(id)) throw Error('shadowing');
           bound.push(id);

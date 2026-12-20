@@ -210,7 +210,7 @@ function applyMap(m,x){
 # Terms with local binders need a separate scope walk and are not keys.
 function operandKey(start,end,    i,x,key){
     for(i=start;i<end;i++){
-        x=t[i]
+        x=arrayView?originalToken[i]:t[i]
         if(x~/^[phsjl]:/)return ""
         if(x~/^v:/)x="level:" (bound-substr(x,3))
         key=key " " x
@@ -252,7 +252,7 @@ function element(d,lookup,   k,f,a,i,v,outer,start,key,indexKey){
     }
     return fail("element-operation")
 }
-function seq(d,   k,f,a,b,v,l,i,outer,ty){
+function seq(d,   k,f,a,b,v,l,i,outer,ty,start,key,indexKey,j,jKey){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/){
         v=value("s")
@@ -288,6 +288,31 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty){
     }
     carrier()
     if(bad)return ""
+    if(arrayView && k=="a:2"){
+        if(f=="c:Array.toList" lo || f=="c:List.toArray" lo || f=="c:Array.mk" lo)
+            return seq(d+1)
+        if(f=="c:Array.emptyWithCapacity" lo){
+            i=nat(d+1)
+            return make("@N(0)",natList?"@N(0)":"@Z(0)")
+        }
+    }
+    if(k=="a:4" && (f=="c:List.extract" lo || (arrayView && f=="c:Array.extract" lo))){
+        a=seq(d+1);i=nat(d+1);j=nat(d+1)
+        l=cond(bin(j,"<",len[a]),j,len[a])
+        return make(minus(l,i),get(a,plus(i,"INDEX")))
+    }
+    if(arrayView && ((k=="a:5" && f=="c:Array.set" lo) ||
+       (k=="a:6" && f=="c:Array.swap" lo) || (k=="a:4" && f=="c:Array.eraseIdx" lo))){
+        start=pos;a=seq(d+1);key=operandKey(start,pos)
+        start=pos;i=nat(d+1);indexKey=operandKey(start,pos)
+        if(k=="a:5")v=element(d+1)
+        if(k=="a:6"){start=pos;j=nat(d+1);jKey=operandKey(start,pos)}
+        if(!key || !indexKey || proof[value("P")]!=key "|" indexKey)return fail("bound-proof")
+        if(k=="a:5")return make(len[a],cond(bin("INDEX","==",i),v,body[a]))
+        if(k=="a:4")return make(minus(len[a],"@N(1)"),cond(bin("INDEX","<",i),body[a],get(a,plus("INDEX","@N(1)"))))
+        if(!jKey || proof[value("P")]!=key "|" jKey)return fail("bound-proof")
+        return make(len[a],cond(bin("INDEX","==",i),get(a,j),cond(bin("INDEX","==",j),get(a,i),body[a])))
+    }
     if(k=="a:1" && f=="c:List.nil" lo)return make("@N(0)",natList?"@N(0)":"@Z(0)")
     if(k=="a:3" && f=="c:List.cons" lo){
         v=element(d+1);b=seq(d+1)
@@ -672,9 +697,29 @@ function incomplete(    i,slots){
     }
     return slots>0
 }
+# The projection to lists preserves argument positions for these constants.
+# Keep the original tokens for checking proof references. Array-only
+# operations with extra index proofs are parsed separately above.
+function arrayTokens(    i,at,op){
+    for(i=1;i<=total;i++){
+        originalToken[i]=t[i]
+        if(t[i]!~/^c:Array[.@]/ || !(at=index(t[i],"@[")))continue
+        op=substr(t[i],1,at-1)
+        if(op=="c:Array.size")op="c:List.length"
+        else if(op=="c:Array.instGetElemNatLtSize")op="c:List.instGetElemNatLtLength"
+        else if(op=="c:Array.push")op="c:List.concat"
+        else if(op=="c:Array.pop")op="c:List.dropLast"
+        else if(op~/^c:Array(\.(map|replicate|reverse|instMembership|instAppend))?$/)
+            sub(/^c:Array/,"c:List",op)
+        else continue
+        t[i]=op substr(t[i],at)
+    }
+}
 function decode(  hyp,k,a,goal,ty,target){
     if(length($5)>16384)return fail("size")
     total=split($5,t," ")
+    arrayView=id~/^array_/
+    if(arrayView)arrayTokens()
     if(incomplete())return fail("truncated")
     if(t[1]!~/^[phs]:/)return fail("domain")
     # Concrete Nat has no implicit type parameter. Its first value is

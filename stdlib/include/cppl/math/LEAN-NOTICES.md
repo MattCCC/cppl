@@ -3,6 +3,60 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Array.Erase
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Array.Extract
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.Array.Lemmas
+
+> Copyright (c) 2022 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Kim Morrison
+
+### Mathlib.Algebra.Group.Semiconj.Basic
+
+> Copyright (c) 2019 Yury Kudryashov. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yury Kudryashov
+
+### Mathlib.Data.Array.Extract
+
+> Copyright (c) 2024 Jiecheng Zhao. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jiecheng Zhao
+
+### Mathlib.Data.Nat.Cast.Commute
+
+> Copyright (c) 2014 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Logic.Nontrivial.Defs
+
+> Copyright (c) 2020 Sébastien Gouëzel. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Sébastien Gouëzel
+
+### Mathlib.NumberTheory.PellMatiyasevic
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Order.CompleteBooleanAlgebra
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Yaël Dillies
+
 ### Init.Data.Int.Gcd
 
 > Copyright (c) 2022 Mario Carneiro. All rights reserved.

@@ -351,3 +351,44 @@ grep -Fq 'contains(b4, e5) && contains(at(b4, e5), e6)' family.out
 grep -Fxq 'Set.conflict universe' family.err
 grep -Fxq 'Set.indexRole role' family.err
 grep -q '^Set.dependent ' family.err
+
+awk 'BEGIN {
+    OFS="\t"
+    bind="h:A u:u+1 p:s a:1 c:Array@[u] v:0 p:t a:1 c:Array@[u] v:1 p:i c:Nat "
+    lt="p:h a:4 c:LT.lt@[0] c:Nat c:instLTNat v:0 a:2 c:Array.size@[u] v:3 v:2 "
+    eq="a:3 c:Eq@[1] c:Nat a:2 c:Array.size@[u] v:4 "
+    erase="a:4 c:Array.eraseIdx@[u] v:4 v:3 v:1 v:0 "
+    rhs="a:2 c:Array.size@[u] v:4 v:3"
+    print "D1","lean","Array.erase","Test",bind lt eq erase rhs,"-","-"
+    sub("v:3 v:1","v:2 v:1",erase)
+    print "D1","lean","Array.wrongSource","Test",bind lt eq erase rhs,"-","-"
+    sub("Array.eraseIdx","Array.eraseIdxUnsafe",erase)
+    print "D1","lean","Array.wrongOp","Test",bind lt eq erase rhs,"-","-"
+}' > arrays.ir
+awk -v routeCollections=1 -v rejected=arrays.err -f "$here/direct.awk" -f "$here/list.awk" arrays.ir > arrays.out
+[[ $(wc -l < arrays.out) == 1 ]]
+grep -Fq 'math_List_array_erase(' arrays.out
+grep -Fxq 'List.array_wrongSource bound-proof' arrays.err
+grep -q '^List.array_wrongOp ' arrays.err
+
+awk 'BEGIN {
+    OFS="\t"
+    bind="p:n c:Nat p:x c:Int "
+    scale="a:6 c:HSMul.hSMul@[0%2C%200%2C%200] c:Nat c:Int c:Int a:3 c:instHSMul@[0%2C%200] c:Nat c:Int "
+    op="a:2 c:AddMonoid.toNatSMul@[0] c:Int c:Int.instAddMonoid v:1 v:0"
+    prefix=bind "a:3 c:Eq@[1] c:Int v:0 " scale
+    print "D1","lean","Nat.scaled","Test",prefix op,"-","-"
+    sub("Int.instAddMonoid","Int.instMonoid",op)
+    print "D1","lean","Nat.badScale","Test",prefix op,"-","-"
+    q="p:a c:Bool a:2 c:Exists@[1] c:Bool l:b c:Bool a:3 c:Ne@[1] c:Bool v:1 v:0"
+    print "D1","lean","Bool.quant","Test",q,"-","-"
+    sub("l:b c:Bool","l:b c:Nat",q)
+    print "D1","lean","Bool.badQuant","Test",q,"-","-"
+}' > scale.ir
+awk -v rejected=scale.err -f "$here/decode.awk" scale.ir > scale.trees
+grep -Fxq 'lean Nat.badScale instance' scale.err
+grep -Fxq 'lean Bool.badQuant existential-predicate' scale.err
+awk -v rejected=scale.refused -f "$here/translate.awk" scale.trees > scale.out
+[[ ! -s scale.refused && $(wc -l < scale.out) == 2 ]]
+grep -Fq '(@Z(n) * x)' scale.out
+grep -Fq '(exists (bool witness1)' scale.out

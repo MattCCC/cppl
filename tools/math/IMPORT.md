@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 583 Stdlib records,
-53 MathComp records, 624 Lean Init records, 8 Lean Std records, 8 Batteries records and 1659 Mathlib module records.
+53 MathComp records, 644 Lean Init records, 8 Lean Std records, 8 Batteries records and 1706 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -332,8 +332,17 @@ specifications include `Z.gcd_unique`, `Z.lcm_unique`,
 `Z.gcd_divide_iff` and `Z.lcm_divide_iff`. Divisibility by zero means
 equality with zero. These expansions have no privileged proof status.
 
-Nested products and existential predicates over full natural or integer
-carriers keep their original scope. The decoder counts proof binders in
+Nested products and existential predicates over full natural, integer
+or Boolean carriers keep their original scope. Strict implicit binders
+are universal just like ordinary parameters. Boolean review enumerates
+both truth values for each local binder, respecting nesting.
+The scalar decoder checks additive monoid and group projections before
+translating repeated addition as multiplication. A natural acting on an
+integer is explicitly converted to an integer. It recognizes the two
+identity casts only with their standard instances. Integer modular equality
+requires divisibility of the difference, including at modulus zero.
+`ScalarBridges.lean` checks the corresponding equations.
+The decoder counts proof binders in
 de Bruijn references and rejects uses of proof slots as data. Each local
 witness gets a fresh name. The adapter limits the combined number of
 quantifiers to twelve and accepts literal magnitudes up to 999999 for
@@ -502,6 +511,16 @@ covers also permit equality. The set predicates for atoms and coatoms
 use singletons and their complements. These identities describe the
 full powerset even though a C++L set parameter itself is finite.
 
+The Array route uses the list view of a finite Lean array. Run
+`lake env lean ../../tools/math/ArrayBridges.lean` inside the pinned
+Mathlib checkout for the projection equations. Push appends an element,
+pop drops the last one and extraction takes the prefix ending at the
+exclusive stop before dropping the start. Proofs for indexed reads,
+updates, erasures and both swap indices must refer to the original
+operand and index trees. Capacity has no sequence content. The original
+D1 record retains its Array name. The reversible `List.array_` identifier
+routes it to the sequence headers after existing list translations.
+
 The native sequence adapter reads Stdlib.Lists.List and mathcomp.boot.seq
 products directly. It specializes one element type to Z, rechecks that
 application in Rocq and keeps preceding natural indices universally bound.
@@ -556,7 +575,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 7,275 of 10,768 |
+| Candidate translations that passed independent kernel replay | 7,627 of 11,215 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -576,7 +595,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 7,275 entries in `review` and 3,493 in `rejected`. They include
+yielded 7,627 entries in `review` and 3,588 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

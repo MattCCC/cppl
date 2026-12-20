@@ -253,6 +253,9 @@ law math_Z_even_succ(@Z n)
 law math_Z_even_succ_succ(@Z n)
     proves ((((((n + 1) + 1) % 2) == 0) == ((n % 2) == 0)));
 
+law math_Z_ext_Pell_dx_usub_uy_udvd_upow_ulem(@Z y2, @Z y1, @Z y0, @Z x3, @Z x4, @Z x5, @Z x6, @Z x7, @Z a2)
+    proves (((((((a2 * x3) - x4) * x7) + y2) - ((a2 * x5) - x6)) == ((((y2 - (a2 * y1)) + y0) + (a2 * (((x3 * x7) + y1) - x5))) - (((x4 * x7) + y0) - x6))));
+
 law math_Z_ext_Stdlib_dZArith_dBinInt_dZpred_usucc(@Z n)
     proves ((n == ((n + 1) - 1)));
 

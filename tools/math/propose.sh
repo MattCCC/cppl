@@ -37,6 +37,7 @@ cat boolean.later lattice.later >> lean.later
 # Prefer established names when a new translation restates a law.
 awk -F '\t' 'FILENAME!=ARGV[3] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
     ($1,$2) in postpone {delayed[++v]=$0;next}
+    $2~/^List\.array_/ {arrays[++w]=$0;next}
     $2~/^List\.(rocq|natural)_/ {native[++u]=$0;next}
     $1=="lean" && $2~/^GenericBool\.logic_/ {logic[++l]=$0;next}
     $1=="lean" && $2~/^Generic(Int|Nat|Bool)\.unfold_/ {exposed[++e]=$0;next}
@@ -47,7 +48,7 @@ awk -F '\t' 'FILENAME!=ARGV[3] {split(FILENAME,source,".");postpone[source[1],$1
     {print} END {for(i=1;i<=n;i++)print later[i];for(i=1;i<=m;i++)print nested[i]
         for(i=1;i<=q;i++)print qualified[i];for(i=1;i<=l;i++)print logic[i]
         for(i=1;i<=e;i++)print exposed[i];for(i=1;i<=r;i++)print rewritten[i];for(i=1;i<=u;i++)print native[i]
-        for(i=1;i<=v;i++)print delayed[i]}' stdlib.later lean.later proposals |
+        for(i=1;i<=v;i++)print delayed[i];for(i=1;i<=w;i++)print arrays[i]}' stdlib.later lean.later proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
         -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |
