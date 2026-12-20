@@ -1461,6 +1461,20 @@ function(cppl_grammar_tests table)
 endfunction()
 cppl_grammar_tests("${CMAKE_SOURCE_DIR}/docs/agent/GRAMMAR_COVERAGE.tsv")
 
+# The C++ safety table in STATUS.md. Keep the existing labels, limits,
+# scratch directories and resource budgets of each suite.
+foreach(suite IN ITEMS
+        signed_arithmetic quotient_bounds bit_bounds uninitialized_locals
+        memory_capabilities nullable_capabilities pointer_updates verified_storage
+        object_references selected_references reference_results destructors
+        destructor_casts_adversarial downcasts enum_casts standard_library
+        sequence_attacks sequence_generations sequence_boundaries
+        static_storage concurrency)
+    set_property(TEST e2e_${suite} negative_${suite} APPEND PROPERTY LABELS cpp_safety)
+endforeach()
+set_property(TEST e2e_safety_subset negative_subset_boundaries negative_refused_twins
+                  e2e_object_lifetimes negative_casts APPEND PROPERTY LABELS cpp_safety)
+
 add_test(NAME architecture_dependency_boundaries
          COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/dependency_boundaries.sh"
                  "${CMAKE_SOURCE_DIR}/kernel" "$<TARGET_FILE:cppl_kernel>" "$<TARGET_FILE:cppl_kernel_derived>")
