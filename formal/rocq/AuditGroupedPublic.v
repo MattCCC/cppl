@@ -1,0 +1,6 @@
+From CppL Require NativeKernelGroupedPublic.
+Print Assumptions NativeKernelGroupedPublic.grouped_public_depth.
+Print Assumptions NativeKernelGroupedPublic.grouped_matches_rebound.
+Print Assumptions NativeKernelGroupedPublic.grouped_public_ends.
+Print Assumptions NativeKernelGroupedPublic.grouped_stack_exit.
+Print Assumptions NativeKernelGroupedPublic.grouped_publication.
