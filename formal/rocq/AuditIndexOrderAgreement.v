@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexOrderAgreement.
+Print Assumptions NativeKernelIndexOrderAgreement.indexed_body_ends.
+Print Assumptions NativeKernelIndexOrderAgreement.index_stabilizes.
+Print Assumptions NativeKernelIndexOrderAgreement.index_independent.
+Print Assumptions NativeKernelIndexOrderAgreement.index_only_result.
+Print Assumptions NativeKernelIndexOrderAgreement.index_return_iff.
+Print Assumptions NativeKernelIndexOrderAgreement.index_exception_iff.
