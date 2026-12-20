@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedProduct.
+Print Assumptions NativeKernelRoundedProduct.captured_rounded_product.
+Print Assumptions NativeKernelRoundedProduct.scheduled_rounded_product.
