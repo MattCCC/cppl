@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMemberErase.
+Print Assumptions NativeKernelMemberErase.member_iterator_erase.
+Print Assumptions NativeKernelMemberErase.member_erase_end.
+Print Assumptions NativeKernelMemberErase.old_field_unreadable.
+Print Assumptions NativeKernelMemberErase.member_erase_stale.
+Print Assumptions NativeKernelMemberErase.member_erase_foreign.
