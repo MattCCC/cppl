@@ -30,6 +30,12 @@ struct TypedLaws {
     std::set<std::size_t> used_definitions;
     void remember_definition(std::size_t index, const Node& definition);
     std::map<std::string, std::size_t> positions;
+    std::map<std::string, std::pair<std::size_t, std::size_t>> quotients, lifts;
+    std::map<std::string, std::size_t> scalar_laws;
+    bool scalar_declaration(const Node& n, const frontend::ProofDeclaration* proof) const;
+    void add_scalar(std::size_t index, const frontend::TokenStream& stream, const Node& n,
+                    const frontend::ProofDeclaration* proof, const source::SourceLocation& location,
+                    source::ByteSpan& span, std::vector<obligations::Obligation>& obligations);
     std::vector<artifact::SchemaClaim> claims;
     std::size_t available{16 * 1024 * 1024};
     bool accepts(const Node& law, const frontend::ProofDeclaration* proof) const;

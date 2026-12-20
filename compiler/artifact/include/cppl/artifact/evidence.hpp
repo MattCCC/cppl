@@ -102,6 +102,8 @@ struct SchemaClaim {
 
 // Reconstruct the sufficient obligation at issuance and again on replay.
 [[nodiscard]] std::string encode_schema(const SchemaNode& statement);
+[[nodiscard]] std::string schema_id(std::string_view certificate, const std::string& digest);
+[[nodiscard]] bool scalar_theorem(std::string_view certificate);
 [[nodiscard]] std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
                                                                     const std::vector<SchemaClaim>& prefix);
 [[nodiscard]] bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof);

@@ -1206,6 +1206,18 @@ typed-law-arm-all	compiler/artifact/src/evidence_inductive.cpp	type.parts.size()
 typed-law-arm-type	compiler/artifact/src/evidence_inductive.cpp	i > 1 && result != branch	i > 1 && branch.tag.empty()	^unit_evidence_test$
 typed-law-arm-id	compiler/artifact/src/evidence_inductive.cpp	identity &= body == rebuilt;	identity |= body == rebuilt;	^e2e_typed_laws$
 typed-law-arm-position	compiler/artifact/src/evidence_inductive.cpp	if (arm.slot == subject.slot)	if (i == subject.slot + 1)	^e2e_typed_laws$
+typed-law-quotient-order	compiler/artifact/src/evidence_scalar.cpp	!r || (r->tag != "symmetric" && r->tag != "transitive")	!r || r->tag != "transitive"	^unit_evidence_test$
+typed-law-quotient-group	compiler/artifact/src/evidence_scalar.cpp	before->parts == r->parts	before->parts.size() == r->parts.size()	^unit_evidence_test$
+typed-law-quotient-role	compiler/artifact/src/evidence_scalar.cpp	law.parts.front().tag == d[0].tag + std::string(suffix)	!suffix.empty()	^unit_evidence_test$
+typed-law-quotient-id	compiler/artifact/src/evidence_scalar.cpp	shape(digest, "d" + claim.identity)	digest.tag.starts_with("d")	^unit_evidence_test$
+typed-law-quotient-slot	compiler/artifact/src/evidence_scalar.cpp	n.slot < scope.size()	n.slot == 0 && n.slot < scope.size()	^unit_evidence_test$
+typed-law-quotient-arity	compiler/artifact/src/evidence_scalar.cpp	q.parts.size() == 3	q.parts.size() >= 3	^unit_evidence_test$
+typed-law-quotient-lift	compiler/artifact/src/evidence_scalar.cpp	out.type == decl.parts[2]	scalar(out.type)	^unit_evidence_test$
+typed-law-quotient-instance	compiler/artifact/src/evidence_scalar.cpp	decl.parts[1] == arg.type	arg.type.tag == "quot"	^e2e_typed_laws$
+typed-law-quotient-goal	compiler/artifact/src/evidence_scalar.cpp	substitute(prior[2], edge) == d[2]	substitute(prior[2], edge).tag == d[2].tag	^e2e_typed_laws$
+typed-law-quotient-premise	compiler/artifact/src/evidence_scalar.cpp	goal = P::conjunction(std::move(goal), formula(substitute(premise, edge), scope));	(void)formula(substitute(premise, edge), scope);	^e2e_typed_laws$
+typed-law-quotient-independence	compiler/artifact/src/evidence_scalar.cpp	replay.equal(left, right)	replay.equal(left, left)	^e2e_typed_laws$
+typed-law-quotient-export	compiler/obligations/src/law_exchange.cpp	? artifact::scalar_theorem(law.schema)	? true	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

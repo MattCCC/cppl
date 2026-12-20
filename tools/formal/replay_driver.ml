@@ -174,7 +174,11 @@ let status_name = function
 let typed_proven (ReplayObligation (id, premises, goal, candidate)) result =
   if not (Stdlib.String.starts_with ~prefix:"typed:" id) then true
   else match premises, candidate, result with
-  | [], ReplayProof e, ReplayProven -> uniform goal e
+  | [], ReplayProof e, ReplayProven ->
+      (* Scalar goals have no abstract tokens. The emitter has rebuilt
+         the entire concrete sequent from its checked prerequisites. *)
+      if Stdlib.String.starts_with ~prefix:"typed:scalar:" id
+      then scalar_goal goal else uniform goal e
   | _ -> false
 let report output obligations = function
   | None -> Stdlib.Buffer.add_string output "REFUSED\n"; 1

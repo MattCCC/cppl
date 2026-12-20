@@ -92,4 +92,13 @@ SchemaNode detail::read_schema(std::string_view certificate) {
     require(cursor.text.empty() && encode_schema(law) == certificate);
     return law;
 }
+
+bool scalar_theorem(std::string_view certificate) {
+    try {
+        const auto law = detail::read_schema(certificate);
+        return law.tag == "scalar" && !law.slot && law.parts.size() == 2 && law.parts[1].tag == "theorem";
+    } catch (const Invalid&) {
+        return false;
+    }
+}
 } // namespace cppl::artifact
