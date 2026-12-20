@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundedAll.
+Print Assumptions NativeKernelRoundedAll.all_rounded.
+Print Assumptions NativeKernelRoundedAll.rounded_contract.
+Print Assumptions NativeKernelRoundedAll.rounded_other.
