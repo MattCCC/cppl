@@ -1,0 +1,5 @@
+@structure LeanCommMonoid(@Type T) {
+    @Fn<T,T,T> mul;
+    T one;
+    @Fn<@N,T,T> npow;
+}
