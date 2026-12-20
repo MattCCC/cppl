@@ -1,0 +1,6 @@
+From CppL Require NativeKernelQuantifiedCalls.
+Print Assumptions NativeKernelQuantifiedCalls.split_quantify.
+Print Assumptions NativeKernelQuantifiedCalls.quantify_exact.
+Print Assumptions NativeKernelQuantifiedCalls.under_shape.
+Print Assumptions NativeKernelQuantifiedCalls.quantify_shape.
+Print Assumptions NativeKernelQuantifiedCalls.quantify_counts.
