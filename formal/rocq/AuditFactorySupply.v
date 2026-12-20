@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFactorySupply.
+Print Assumptions NativeKernelFactorySupply.supplied_arguments.
+Print Assumptions NativeKernelFactorySupply.supplied_call_moves.
+Print Assumptions NativeKernelFactorySupply.factory_orders.
+Print Assumptions NativeKernelFactorySupply.factory_supplies.
+Print Assumptions NativeKernelFactorySupply.supplied_permutations.
