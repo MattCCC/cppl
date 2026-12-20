@@ -38,8 +38,8 @@ Array and list views retain the same vector and index. For a mapped vector
 the importer checks both universe arguments, the full function signature
 and the unchanged length before applying the function to the read.
 `positionMember`, `arrayMember`, `listMember` and `mappedMember` establish
-these observations in Lean. SCHEMA-031 still restricts the sequence
-carrier. A translated open element type can fail C++L elaboration.
+these observations in Lean. SCHEMA-031 preserves a rigid sequence
+element and its level, including for a vector of length zero.
 
 ## Multisets
 
@@ -57,8 +57,10 @@ rules. In particular `ndinter` retains the left count for keys on the
 right and `ndunion` retains the right count, adding one for a missing
 key present on the left. Membership in an image requires a preimage
 with positive count. It makes no injectivity assumption. The importer
-keeps dependencies on an unresolved operation, a non-scalar map key
-or an unsupported equality instance. The cardinality of a multiset
+keeps dependencies on an unresolved operation or an unsupported equality
+instance. For a rigid key type the decoder requires an earlier explicit
+equality decision on the same carrier at the same level. Without it the
+map retains a dependency on `Multiset`. The cardinality of a multiset
 cannot be inferred from the size of a map's domain.
 
 For a predicate `p` on a carrier `T`, the binder `DecidablePred p`
@@ -82,8 +84,16 @@ the predicate, operands and decision must match at the same binder
 depth. The bridge `decisionChoice` checks the Boolean guard. An
 application with an unmodeled use of the dictionary still depends
 on its source definition. A statement without an equality dictionary
-acquires no additional binder. Its abstract equality guards may remain
-outside SCHEMA-028.
+acquires no additional binder. The guarded counts allowed by SCHEMA-028
+then have only their positive threshold interpretation. Their comparison
+does not supply a Boolean equality decision for a map lookup.
+The source threshold at a positive natural `k` means that `k` copies
+of the key form a submultiset. The bridges `reaches`, `reachesOne`
+and `reachesZero` establish this for repetitions, membership and zero.
+`thresholdOrder` and `thresholdEquality` prove inclusion and equality
+of the thresholds for repetitions without a decision parameter.
+`thresholdDecision` checks agreement with an actual count when the
+decision is available.
 
 ## Commutative monoids
 

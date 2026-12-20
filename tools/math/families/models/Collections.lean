@@ -175,6 +175,56 @@ theorem filterCount (p : A → Prop) [DecidablePred p] :
   simp [Multiset.count_filter]
 end Bags
 
+section Thresholds
+-- SCHEMA-028. The comparison-only interpretation does not require
+-- deciding equality on A, even to observe a single occurrence.
+variable (x y : A) (m n k : Nat)
+
+theorem reaches (hk : 0 < k) :
+    Multiset.replicate k x ≤ Multiset.replicate n y ↔ x = y ∧ k ≤ n := by
+  constructor
+  · intro h
+    have hx : x ∈ Multiset.replicate k x := Multiset.mem_replicate.mpr ⟨hk.ne', rfl⟩
+    have e := Multiset.eq_of_mem_replicate (Multiset.mem_of_le h hx)
+    exact ⟨e, by simpa only [Multiset.card_replicate] using Multiset.card_le_card h⟩
+  · rintro ⟨rfl, h⟩
+    exact Multiset.replicate_mono _ h
+
+theorem reachesOne (s : Multiset A) : Multiset.replicate 1 x ≤ s ↔ x ∈ s := by
+  rw [Multiset.replicate_one, Multiset.singleton_le]
+
+theorem reachesZero : Multiset.replicate k x ≤ (0 : Multiset A) ↔ k = 0 := by
+  simpa only [Multiset.replicate_zero, Nat.le_zero] using
+    (Multiset.replicate_le_replicate x (k := k) (n := 0))
+
+theorem thresholdOrder :
+    Multiset.replicate m x ≤ Multiset.replicate n y ↔
+      ∀ a : A, ∀ j : Nat, 0 < j → (a = x ∧ j ≤ m) → (a = y ∧ j ≤ n) := by
+  constructor
+  · intro h a j hj ha
+    exact (reaches a y n j hj).mp (((reaches a x m j hj).mpr ha).trans h)
+  · intro h
+    cases Nat.eq_zero_or_pos m with
+    | inl hm =>
+      rw [hm, Multiset.replicate_zero]
+      exact Multiset.zero_le _
+    | inr hm => exact (reaches x y n m hm).mpr (h x m hm ⟨rfl, le_rfl⟩)
+
+theorem thresholdEquality :
+    Multiset.replicate m x = Multiset.replicate n y ↔
+      ∀ a : A, ∀ j : Nat, 0 < j → ((a = x ∧ j ≤ m) ↔ (a = y ∧ j ≤ n)) := by
+  rw [le_antisymm_iff, thresholdOrder, thresholdOrder]
+  exact ⟨fun h a j hj => ⟨h.1 a j hj, h.2 a j hj⟩,
+    fun h => ⟨fun a j hj => (h a j hj).mp, fun a j hj => (h a j hj).mpr⟩⟩
+
+theorem thresholdDecision [DecidableEq A] (hk : 0 < k) :
+    k ≤ (Multiset.replicate n y).count x ↔ x = y ∧ k ≤ n := by
+  rw [Multiset.count_replicate]
+  by_cases e : y = x
+  · simp [e]
+  · simp [e, Ne.symm e, hk.ne']
+end Thresholds
+
 section Decisions
 variable (p : A → Prop)
 
@@ -303,7 +353,8 @@ run_cmd do
     ``positionMember, ``arrayMember, ``listMember, ``mappedMember,
     ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale,
     ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack, ``finiteRead, ``mappedGet, ``mappedIndex,
-    ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice]
+    ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice,
+    ``reaches, ``reachesOne, ``reachesZero, ``thresholdOrder, ``thresholdEquality, ``thresholdDecision]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
