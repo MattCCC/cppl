@@ -319,8 +319,16 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
     // only after replacing a version by what the premise says it equals.
     // Prove both arms with the existing case budget before replaying every
     // equality elimination back to the original goal.
-    if (!proof && !induction_at_ && current != goal) {
+    if (!proof && !induction_at_ && current != goal && splitting_rewrites_.size() < kMaxCaseSplits &&
+        std::ranges::none_of(splitting_rewrites_, [&](const auto& active) {
+            return active.first == binders_.size() && active.second == current;
+        })) {
+        // A branch can rewrite its own value back to the same selection.
+        // Let that branch try other strategies instead of splitting it
+        // recursively until the process stack is exhausted.
+        splitting_rewrites_.emplace_back(binders_.size(), current);
         proof = by_conditional(current);
+        splitting_rewrites_.pop_back();
     }
     // SPEC: EQ-007, PROOF-002. A chain may introduce a value on either
     // side of an equation. If the original orientation failed, try replacing
