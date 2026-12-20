@@ -13,6 +13,7 @@ const listSources = new Set();
 function listSource(id) {
   if (!id.startsWith('List.') || id.startsWith('List.rocq_')) return '';
   const name = id.slice(5);
+  if (name.startsWith('array_nat_')) return 'array_' + name.slice(10);
   if (name.startsWith('natural_'))
     return name.slice(8).replace(/_([dupa])/g, (_, c) => ({d:'.', u:'_', p:"'", a:'@'})[c]);
   if (name.startsWith('qualified_'))
@@ -382,6 +383,7 @@ function inspect(source, id, law, published) {
     }
   }
   names.add(parsed.name);
+  if (!published && origin) listSources.add(origin);
   seen.set(key.best,id);
   const [op,l,r] = parsed.goal;
   if (op === '&&' && l[0] === '->' && r[0] === '->') {

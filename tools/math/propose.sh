@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 [[ ! -e proposals && ! -e candidates ]] || exit 2
-touch stdlib.later lean.later boolean.later lattice.later
+touch stdlib.later mathcomp.later lean.later boolean.later lattice.later
 for source in stdlib mathcomp lean; do
     awk -v rejected="$source.unsupported" -v postpone="$source.later" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
     awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
@@ -35,7 +35,7 @@ awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "
     awk '{print "lean\t" $0}' >> proposals
 cat boolean.later lattice.later >> lean.later
 # Prefer established names when a new translation restates a law.
-awk -F '\t' 'FILENAME!=ARGV[3] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
+awk -F '\t' 'FILENAME!=ARGV[4] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
     ($1,$2) in postpone {delayed[++v]=$0;next}
     $2~/^List\.array_/ {arrays[++w]=$0;next}
     $2~/^List\.(rocq|natural)_/ {native[++u]=$0;next}
@@ -48,7 +48,7 @@ awk -F '\t' 'FILENAME!=ARGV[3] {split(FILENAME,source,".");postpone[source[1],$1
     {print} END {for(i=1;i<=n;i++)print later[i];for(i=1;i<=m;i++)print nested[i]
         for(i=1;i<=q;i++)print qualified[i];for(i=1;i<=l;i++)print logic[i]
         for(i=1;i<=e;i++)print exposed[i];for(i=1;i<=r;i++)print rewritten[i];for(i=1;i<=u;i++)print native[i]
-        for(i=1;i<=v;i++)print delayed[i];for(i=1;i<=w;i++)print arrays[i]}' stdlib.later lean.later proposals |
+        for(i=1;i<=v;i++)print delayed[i];for(i=1;i<=w;i++)print arrays[i]}' stdlib.later lean.later mathcomp.later proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
         -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |

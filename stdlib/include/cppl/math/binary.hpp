@@ -28,6 +28,10 @@ law math_Pos_ext_Stdlib_dPArith_dPnat_dPos2Nat_dinj_upred(@N p)
     expects ((0 < p) && (1 < p))
     proves ((((p <= 1) ? @N(1) : (p - 1)) == ((p == 0) ? @N(0) : (p - 1))));
 
+law math_Pos_ext_Stdlib_dPArith_dPnat_dPos2Nat_dinj_upred_umax(@N p)
+    expects ((0 < p))
+    proves ((((p <= 1) ? @N(1) : (p - 1)) == ((@N(1) >= ((p == 0) ? @N(0) : (p - 1))) ? @N(1) : ((p == 0) ? @N(0) : (p - 1)))));
+
 law math_Pos_ext_Stdlib_dPArith_dPnat_dPos2Nat_dinj_usub(@N p, @N q)
     expects ((0 < p) && (0 < q) && (q < p))
     proves ((((p <= q) ? @N(1) : (p - q)) == ((p < q) ? @N(0) : (p - q))));
