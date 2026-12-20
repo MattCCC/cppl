@@ -9,7 +9,7 @@ add_executable(cppl-math-import
     words.cpp
     parse.cpp shortlist.cpp signature.cpp collection.cpp
     history.cpp
-    schema.cpp scan.cpp
+    schema.cpp scan.cpp release.cpp
     terms.cpp
     details.cpp select.cpp
     main.cpp io.cpp law.cpp emit.cpp surface.cpp build.cpp

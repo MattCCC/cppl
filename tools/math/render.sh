@@ -10,7 +10,22 @@ mkdir "$run/math"
 fail() { echo "$*" >&2; exit 1; }
 sort -cu "$library"
 awk -f "$here/dependencies.awk" "$library" > dependency-order
+# The offline renderer needs no importer toolchain. Pin the exact D1
+# selection together with its roles and text. check-release.sh regenerates
+# these from the formal environments. Every target still requires replay.
 awk -F '\t' '
+    FILENAME==ARGV[1] {
+        if (NF!=3 || $1!~/^(Stdlib|mathcomp)\./ || $2!~/^[vh]+$/ ||
+            $3!~/^law math_Rocq_[a-zA-Z0-9_]+\(/ || $1 in selected) exit 1
+        selected[$1]=$3
+        next
+    }
+    $2=="rocq" && ($3 in selected) {
+        print > "schema.ir"
+        print $3 "\t" selected[$3] > "schema.laws"
+        delete selected[$3]
+        next
+    }
     $3~/^(Finset|Set|GenericSet|NestedSet)\./ {print > "finset.ir"; next}
     $3~/^Fin\./ {print > "fin.ir"; next}
     $3~/^(Array|List|NestedNat\.(Array|List)|Stdlib\.Lists\.List|mathcomp\.boot\.seq)\./ {print > "list.ir"; next}
@@ -21,7 +36,10 @@ awk -F '\t' '
     $3~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./ {print > "dictionary.ir"; next}
     $3~/^Multiset\./ {print > "multiset.ir"; next}
     $3~/^Vector\./ {print > "vector.ir"; next}
-    {print}' "$library" > arithmetic.ir
+    {print}
+    END {for (id in selected) {print "missing schema input " id > "/dev/stderr"; exit 1}}
+' "$here/ports/release.tsv" "$library" > arithmetic.ir
+cat schema.ir "$here/ports/release.tsv" | sha256sum | cmp - "$here/ports/release.sha256"
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" trees |
     awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" > original
@@ -38,9 +56,11 @@ for source in finset bitvec list fin interval maps; do
     if [[ $source == list ]]; then extra+=(-f "$here/rocq-list.awk"); fi
     awk -v rejected="$run/$source.err" "${extra[@]}" -f "$here/$source.awk" "$source.ir" >> original
 done
+cat schema.laws >> original
 awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" original > unguarded
 awk -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
     -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" unguarded > translated
+awk -F '\t' '$2~/^law math_Rocq_/' translated | cmp - schema.laws
 for err in "$run"/*.err; do
     if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi
 done

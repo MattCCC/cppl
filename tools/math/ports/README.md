@@ -343,3 +343,50 @@ and `<==>` in a temporary copy. It requires the complete remaining text
 to match. It never transfers proof status. Reproduce earlier failures
 against the original bytes before testing the current spelling. Later
 passes can compare against the cumulative P5 directory directly.
+
+### Publishing a reviewed selection
+
+The pinned P5 scan classified 296,619 declarations. It produced 1,434
+concrete units and 94 specializations. Of those 1,528 units, 18 exceeded
+the text limit, 495 had previous inputs and 563 were aliases. This left
+452 new candidates. Independent replay accepted 432. A separate retry of
+224 historical failures accepted 221 unchanged inputs. See the
+[schema queue](../backlog/schemas/README.md) for all remaining routes
+and failed inputs.
+
+The release review combined successful Rocq and MathComp candidates
+across the passes. It considered 810 source declarations. Structural review
+retained 472, then the premise check set aside two contradictory domains.
+The stricter public-name review removed 92 conclusions already covered
+with fewer assumptions. The final 378 comprise 196 from the new pass,
+134 from retried proofs and 48 from earlier discovery. None of the
+intermediate totals are added to the published count.
+
+[The manifest](release.tsv) records the source name, ordered roles
+(`v` for a value and `h` for a premise) and closed C++L declaration.
+The original D1 record remains in [library.ir](../library.ir), including
+its proof dependency list. Only concrete propositions without unsolved
+levels or model gaps can use this route. Names are shortened at module
+boundaries before elaboration. The formula is never patched for replay.
+
+```sh
+# Rebuild from the committed D1 selection and role manifest.
+bash tools/math/ports/check-release.sh tmp
+# Also compare every selected row against the pinned full inputs.
+bash tools/math/ports/check-release.sh tmp "$run" tmp/math-input
+# Stage a different set of reviewed names, one per line in C byte order.
+bash tools/math/ports/check-release.sh tmp "$run" tmp/math-input tmp/reviewed.ids
+```
+
+The last command prints a fresh directory. It only stages files.
+Inspect its `schema.ir`, `release.tsv` and `release.sha256`. Merge the
+selected records into the sorted library, preserving all other inputs.
+The digest binds the exact D1 subset and rendered declarations in order.
+The offline renderer rejects missing declarations, changed roles and text
+drift. The native checker also reconstructs every selected statement,
+rejects mutated roles and screens the results against both presentations
+of the other laws. These checks do not authorize any proof.
+
+Use [incremental checking](../IMPORT.md#checking-only-changed-laws)
+while iterating. Before publication run [the full check](../README.md)
+including the combined client and both independent per-header passes.

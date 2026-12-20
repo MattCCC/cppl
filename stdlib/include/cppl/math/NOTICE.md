@@ -6,13 +6,20 @@ records in `tools/math/library.ir` identify every source module and name.
 The original implementations and proof terms are not distributed here.
 C++L reconstructs the evidence independently.
 
+The schema selection in `tools/math/ports/release.tsv` links 316 Stdlib
+and 62 Mathematical Components declarations to their C++L names and
+binder roles. The corresponding records, module paths and dependency
+lists are preserved in `tools/math/library.ir`. C++L contributors translated
+the statements into the natural, positive and signed arithmetic headers.
+
 ## Rocq Standard Library
 
 [Stdlib V9.2.0](https://github.com/rocq-prover/stdlib/tree/8dd155bc10529814202f8f4c643e5ae6c2c88fa6)
 is copyright INRIA, CNRS and contributors. See the [GNU Lesser General
 Public License version 2.1](third_party/LGPL-2.1.txt). The selected
 signatures are from Arith.Arith_base, Arith.PeanoNat, Bool.Bool, Lists.List,
-NArith.BinNat, PArith.BinPos, PArith.Pnat, ZArith.BinInt, ZArith.Zabs,
+NArith.BinNat, PArith.BinPos, PArith.Pnat, PArith.POrderedType,
+ZArith.BinInt, ZArith.Zabs, ZArith.Zmax, ZArith.Zmin,
 ZArith.auxiliary, ZArith.Zcompare, ZArith.Zdiv,
 ZArith.Zdivisibility, ZArith.Znat, ZArith.Znumtheory, ZArith.Zorder,
 micromega.ZMicromega and omega.OmegaLemmas. The exact declaration names
@@ -21,7 +28,8 @@ and dependency edges are recorded in tools/math/library.ir.
 ## Mathematical Components
 
 [MathComp 2.6.0](https://github.com/math-comp/math-comp/tree/7cde45afa55ead3410e17081d9ab4bdd53def3e7)
-boot/ssrnat.v and boot/seq.v are copyright 2006-2016 Microsoft Corporation and Inria.
+boot/ssrnat.v, boot/seq.v, boot/div.v and boot/fintype.v are copyright
+2006-2016 Microsoft Corporation and Inria.
 See the [CeCILL-B license](third_party/CeCILL-B.txt).
 
 ## Lean and Mathlib
