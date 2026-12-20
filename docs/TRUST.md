@@ -566,8 +566,10 @@ establish that native code can reach this state.
 Immediate reference binding during evaluation is covered separately
 for noninterfering direct inspections in saturated free and static
 calls. Other routes to normalization, general interleavings of argument
-evaluation and binding, multiple value conversions and unrestricted
-exceptional interleavings still need proofs.
+evaluation and binding, permutations of value conversions and
+unrestricted exceptional interleavings still need proofs.
+`divided_publication` permits multiple groups, each subject to the
+checks above. Value conversions keep their relative order.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
