@@ -92,7 +92,8 @@ function term(depth,    f,l,r,a,z) {
     }
     if (f=="dvd") {
         l=term(depth+1); r=term(depth+1)
-        if (length(l)+length(r)>360 || l=="0") return fail("divisor")
+        if (length(l)+length(r)>360) return fail("divisor")
+        if (l=="0") return "(" r " == 0)"
         return "((" l " == 0) ? (" r " == 0) : ((" r " % " l ") == 0))"
     }
     if (f=="power") {
@@ -160,7 +161,10 @@ function term(depth,    f,l,r,a,z) {
     if (f=="max" || f=="min") {
         l=term(depth+1)
         r=term(depth+1)
-        if (l ~ /^[01]$/ || r ~ /^[01]$/) return fail("mixed-conditional")
+        if (l ~ /^[01]$/ || r ~ /^[01]$/) {
+            # Use the operator's domain even in a mixed Nat/Int theorem.
+            l=numeral(l,z); r=numeral(r,z)
+        }
         if (length(l)+length(r)>384) return fail("size")
         return "((" l (f=="max"?" >= ":" <= ") r ") ? " l " : " r ")"
     }
@@ -184,7 +188,10 @@ function term(depth,    f,l,r,a,z) {
     if (z && (f=="div" || f=="modulo")) return fail("floor-division")
     if (f=="tdiv" || f=="tmod") {
         l=term(depth+1); r=term(depth+1)
-        if (r=="0" || length(l)+length(r)>384) return fail("total-division")
+        if (length(l)+length(r)>384) return fail("total-division")
+        # A known zero modulus must not leave a partial C++L operation,
+        # even inside an unreachable arm of a conditional.
+        if (r=="0") return f=="tmod"?numeral(l,z):numeral("0",z)
         if (f=="tmod" && r!="1" && r!="2") l=numeral(l,z)
         a="(" l (f=="tdiv"?" / ":" % ") r ")"
         if (r=="1" || r=="2" || id=="Nat.eq_zero_of_le_div" ||

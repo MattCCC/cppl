@@ -125,6 +125,23 @@ grep -Fq '(@Z(1) * 1)' scalar.out
 grep -Fxq 'Z.invalid total-division' scalar.err
 [[ $(wc -l < scalar.out) == 5 ]]
 
+printf '%s\n' \
+    'Nat.bottom: forall n : nat, @eq nat (Nat.min n O) O' \
+    'Z.floor: forall z : Z, Z.le Z0 (Z.max Z0 z)' \
+    'Z.mixed: forall z n@nat : Z, @eq Z (toZ (Nat.max n O)) (toZ n)' \
+    'Nat.divide: forall n : nat, @eq nat (Nat.tdiv n O) O' \
+    'Z.modulus: forall z : Z, @eq Z (Z.tmod z Z0) (Z.add z Z0)' \
+    'Nat.divides: forall n : nat, iff (dvd O n) (@eq nat n O)' > zero.trees
+awk -v rejected=zero.err -f "$here/translate.awk" zero.trees > zero.out
+[[ ! -s zero.err && $(wc -l < zero.out) == 6 ]]
+grep -Fq '((n <= @N(0)) ? n : @N(0))' zero.out
+grep -Fq '((@Z(0) >= z) ? @Z(0) : z)' zero.out
+grep -Fq '@Z(((n >= @N(0)) ? n : @N(0)))' zero.out
+grep -Fq 'math_Nat_divide(@N n) proves ((@N(0) == 0));' zero.out
+grep -Fq 'math_Z_modulus(@Z z) proves ((z == (z + 0)));' zero.out
+grep -Fq '((n == 0) -> (n == 0))' zero.out
+if grep -Eq '[/%]' zero.out; then exit 1; fi
+
 # Formal application spines. In the first theorem the Nat binder moves
 # past a proof. Its de Bruijn level must still count that proof.
 awk 'BEGIN {
