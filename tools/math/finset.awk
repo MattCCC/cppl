@@ -86,7 +86,7 @@ function setexpr(d,  a,b,s,f,x,name) {
         return bin(a,"&&",bin("X","!=",x))
     }
     if(s=="a:4" && f=="c:Singleton.singleton" two) {
-        carrier(); settype(); inst("Singleton",0)
+        carrier(); settype(); inst(family=="Set"?"SingletonSet":"Singleton",0)
         return bin("X","==",value("e"))
     }
     if(s=="a:5" && f=="c:Insert.insert" two) {
@@ -102,14 +102,88 @@ function setexpr(d,  a,b,s,f,x,name) {
     }
     return lattice?latticeOp(f,s,d):fail("set-operation")
 }
+function setOrder(){
+    projection("SemilatticeInf.toPartialOrder")
+    projection("Lattice.toSemilatticeInf")
+    projection("DistribLattice.toLattice")
+    inst("DistribLattice",0)
+}
+function completeOrder(){
+    projection("CompletePartialOrder.toPartialOrder")
+    projection("CompleteLattice.toCompletePartialOrder")
+    projection("CompleteBooleanAlgebra.toCompleteLattice")
+    projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
+    inst("CompleteAtomicBooleanAlgebra",0)
+}
+function disjointOrder(){
+    settype()
+    if(family=="Finset"){
+        need("a:1");need("c:Finset.partialOrder" lo);carrier()
+        inst("OrderBot",0)
+    }else if(lattice){
+        completeOrder()
+        projection("HeytingAlgebra.toOrderBot")
+        projection("Order.Frame.toHeytingAlgebra")
+        projection("CompleteDistribLattice.toFrame")
+        projection("CompleteBooleanAlgebra.toCompleteDistribLattice")
+        projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
+        inst("CompleteAtomicBooleanAlgebra",0)
+    }else{
+        setOrder()
+        need("a:3");need("c:BoundedOrder.toOrderBot" lo);settype()
+        projection("Preorder.toLE")
+        projection("PartialOrder.toPreorder")
+        setOrder()
+        inst("BoundedOrder",0)
+    }
+}
+function every(a){return "(forall (@Z k) { " point(a,"k") " })"}
 function prop(d,top,    s,f,a,b,x,eq,le) {
     if(bad || d>18) return fail("depth")
+    if(t[pos]~/^[phs]:/){
+        pos++
+        if(!lattice && t[pos]==atvar(1)){
+            carrier();role[++bound]="e"
+            x="e" bound
+            a=prop(d+1,0);bound--
+            return "(forall (@Z " x ") { " a " })"
+        }
+        a=prop(d+1,0);role[++bound]="P"
+        b=prop(d+1,0);bound--
+        return bin("(!" a ")","||",b)
+    }
     s=t[pos++];f=t[pos++]
     if(s=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
     if(s=="a:2" && (f=="c:Or" || f=="c:And" || f=="c:Iff")){
         a=prop(d+1,0);b=prop(d+1,0)
         if(f=="c:Iff") return iff(a,b)
         return bin(a,(f=="c:And"?"&&":"||"),b)
+    }
+    if(lattice && s=="a:5" && f=="c:Codisjoint" lo){
+        settype();completeOrder();inst("OrderTop",0)
+        a=setexpr(d+1);b=setexpr(d+1);a=bin(a,"||",b)
+        if(!top)return every(a)
+        args=args ", @Z item";return point(a,"item")
+    }
+    if(s=="a:5" && f=="c:Disjoint" lo){
+        disjointOrder()
+        a=setexpr(d+1);b=setexpr(d+1)
+        a="(!" bin(a,"&&",b) ")"
+        if(!top)return every(a)
+        args=args ", @Z item";return point(a,"item")
+    }
+    if(s=="a:2" && f=="c:" family ".Nonempty" lo){
+        carrier()
+        return "(!" every("(!" setexpr(d+1) ")") ")"
+    }
+    if(s=="a:4" && (f=="c:HasSSubset.SSubset" lo || (lattice && f=="c:LT.lt" lo))){
+        settype()
+        if(f=="c:LT.lt" lo){
+            projection("Preorder.toLT");projection("PartialOrder.toPreorder");completeOrder()
+        }else inst("HasSSubset",0)
+        a=setexpr(d+1);b=setexpr(d+1)
+        if(a==b)return fail("reflexive")
+        return bin(every(bin("(!" a ")","||",b)),"&&","(!" every(bin("(!" b ")","||",a)) ")")
     }
     if(s=="a:5" && f=="c:Membership.mem" two) {
         carrier(); settype(); inst("Membership",0)
@@ -120,6 +194,10 @@ function prop(d,top,    s,f,a,b,x,eq,le) {
     if((eq || (s=="a:3" && f=="c:Ne" hi)) && t[pos]==atvar(1)){
         carrier();a=value("e");b=value("e")
         return bin(a,eq?"==":"!=",b)
+    }
+    if(s=="a:3" && f=="c:Ne" hi && t[pos]=="a:1"){
+        settype();a=setexpr(d+1);b=setexpr(d+1)
+        return "(!" every(iff(a,b)) ")"
     }
     le=lattice && s=="a:4" && f=="c:LE.le" lo
     if(eq || le || (s=="a:4" && f=="c:HasSubset.Subset" lo)){

@@ -43,32 +43,58 @@ cat "$here/local.txt" >> "$run/laws"
 sort "$run/laws" | awk -v dir="$run/math" -f "$here/header.awk"
 awk -F'[ (]' '{print $2}' "$run/laws" | sort > "$run/names"
 count=$(wc -l < "$run/names" | tr -d ' ')
-for file in math/*.hpp; do
+sort -cu names
+headers=(math/*.hpp)
+for file in "${headers[@]}"; do
     [[ $(wc -l < "$file") -le 1000 ]] || fail "split oversized header $file"
     printf '#include "%s"\n' "$file" >> "$run/client.cpp"
 done
 
+# Check cross-header interactions in one translation unit. Only the
+# independently replayed proof documents below need to be partitioned.
+"$cppl" -std=c++20 -fsyntax-only client.cpp --cppl-emit-projection="$run/all.cpp" \
+    --cppl-trust-report > all.report
+grep -Eq "^Laws proven: +$count$" all.report
+grep -Eq '^Laws trusted: +0$' all.report
+awk '!/^#/ && /[^[:space:]]/ {exit 1}' all.cpp || fail "law leaked into combined projection"
+
 verify_batch() {
-    "$cppl" -std=c++20 -fsyntax-only client.cpp --cppl-emit-evidence="$run/$1.ev" \
+    local count
+    count=$(wc -l < "$2.names" | tr -d ' ')
+    ((count>0)) || fail "empty proof batch $2"
+    "$cppl" -std=c++20 -fsyntax-only "$2.client.cpp" --cppl-emit-evidence="$run/$1.ev" \
         --cppl-emit-projection="$run/$1.cpp" --cppl-trust-report > "$run/$1.report"
     grep -Eq "^Laws proven: +$count$" "$run/$1.report"
     grep -Eq '^Laws trusted: +0$' "$run/$1.report"
     "$recheck" "$run/$1.ev" > "$run/$1.replay"
-    grep -F "cppl-recheck: $count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," "$run/$1.replay"
-    awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' "$run/$1.replay" | sort > "$run/checked"
-    cmp "$run/names" "$run/checked"
+    grep -Fq "cppl-recheck: $count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," "$run/$1.replay"
+    awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' "$run/$1.replay" | sort > "$1.checked"
+    cmp "$2.names" "$1.checked"
     awk '!/^#/ && /[^[:space:]]/ {exit 1}' "$run/$1.cpp" || fail "law leaked into projection"
 }
-verify_batch first
-verify_batch second
-cmp "$run/first.ev" "$run/second.ev"
+# Keep each serialized document below the kernel's form limit. Each header
+# must stand alone, and both passes must account for the entire manifest.
+for file in "${headers[@]}"; do
+    batch=${file##*/}
+    printf '#include "%s"\n' "$file" > "$batch.client.cpp"
+    awk -F'[ (]' '/^law / {print $2}' "$file" | sort > "$batch.names"
+    verify_batch "$batch.first" "$batch"
+    verify_batch "$batch.second" "$batch"
+    cmp "$batch.first.ev" "$batch.second.ev"
+done
+for pass in first second; do
+    sort *.hpp."$pass".checked | cmp names -
+done
+echo "Replayed $count assumption-free laws twice across ${#headers[@]} headers"
 
 # Mutation controls. A missing executable or unrelated diagnostic must fail.
 printf '%s\n' 'law math_false(@Z x) proves (x + 1 == x);' > "$run/false.cpp"
 if "$cppl" -fsyntax-only "$run/false.cpp" 2> "$run/false.log"; then fail "false law"; fi
 grep -q 'kernel-rejection' "$run/false.log"
-awk '!edited {edited=sub(/\(refl\)/,"(hyp 0)")} {print}' "$run/first.ev" > "$run/edited.ev"
-if cmp -s "$run/first.ev" "$run/edited.ev"; then fail "missing proof mutation"; fi
+original=$(grep -l '(refl)' *.hpp.first.ev | sed -n '1p')
+[[ -n $original ]] || fail "missing proof mutation target"
+awk '!edited {edited=sub(/\(refl\)/,"(hyp 0)")} {print}' "$original" > "$run/edited.ev"
+if cmp -s "$original" "$run/edited.ev"; then fail "missing proof mutation"; fi
 if "$recheck" "$run/edited.ev" > "$run/edited.log" 2>&1; then fail "edited proof"; fi
 grep -q 'REJECTED' "$run/edited.log"
 printf '%s\n' 'law math_bad(@Z a) proves (a < a + 1);' 'law math_again(@Z b) proves (b < b + 1);' > "$run/dup"
@@ -90,6 +116,19 @@ awk -F '\t' '$3=="GenericSet.inf_inf_sdiff" {sub(/c:Set.instCompleteAtomicBoolea
 awk -v rejected=wrong-set.err -f "$here/finset.awk" wrong-set.ir > wrong-set.out
 grep -q 'type-or-instance' wrong-set.err
 [[ ! -s wrong-set.out ]]
+awk -F '\t' '$3=="GenericSet.lt_asymm" {sub(/c:Preorder.toLT/, "c:Wrong.toLT"); print}' finset.ir > strict-order.ir
+awk -v rejected=strict-order.err -f "$here/finset.awk" strict-order.ir > strict-order.out
+grep -q 'type-or-instance' strict-order.err
+[[ ! -s strict-order.out ]]
+awk -F '\t' '$3=="Finset.disjoint_insert_right" {sub(/c:Finset.partialOrder/, "c:Wrong.order"); print}' finset.ir > disjoint.ir
+awk -v rejected=disjoint.err -f "$here/finset.awk" disjoint.ir > disjoint.out
+grep -q 'type-or-instance' disjoint.err
+[[ ! -s disjoint.out ]]
+awk -F '\t' '$3=="IntervalInt.Icc_diff_left" {sub(/c:Set.instSingletonSet/, "c:Wrong.singleton");print}' interval.ir > singleton.ir
+awk -v rejected=singleton.err -f "$here/interval.awk" singleton.ir > singleton.out
+grep -q 'type-or-instance' singleton.err
+[[ ! -s singleton.out ]]
+bash "$here/list-tests/check.sh"
 grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 grep -F 'math_Z_emod_lt_of_pos(' laws | grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))'
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$6="-"; print; exit}' "$here/library.ir" > missing.ir

@@ -25,9 +25,14 @@ See the [CeCILL-B license](third_party/CeCILL-B.txt).
 The [Lean 4.24.0](https://github.com/leanprover/lean4/tree/797c613eb9b6d4ec95db23e3e00af9ac6657f24b)
 and [Mathlib v4.24.0](https://github.com/leanprover-community/mathlib4/tree/f897ebcf72cd16f89ab4577d0c826cd14afaafc7)
 selections are under the [Apache License 2.0](third_party/Apache-2.0.txt).
+The same license applies to two translated statements from
+[Batteries.Data.List.Lemmas](https://github.com/leanprover-community/batteries/blob/8da40b72fece29b7d3fe3d768bac4c8910ce9bee/Batteries/Data/List/Lemmas.lean),
+pinned by the Mathlib Lake manifest. They describe the length of a tail
+and the decomposition of a list update. C++L expresses them using sequence
+lengths and indexed access and reconstructs their proofs locally.
 See [additional module notices](LEAN-NOTICES.md) for the specialized
 algebra, order, natural divisibility, finite sets, lists, indices and bit
-vectors and intervals. GenericInt, GenericNat and IntervalInt
+vectors and intervals. GenericInt, GenericNat, GenericBool, GenericSet and IntervalInt
 identify applications of generic upstream declarations to concrete types.
 The following notices cover the selected modules. All rights reserved.
 

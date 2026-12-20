@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The eighteen headers contain 1,585 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 1,585
+The eighteen headers contain 1,713 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 1,713
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -18,10 +18,10 @@ obligations without trusted premises. Proof evidence is generated locally.
 | boolean.hpp | 134 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
-| finite_sets.hpp | 103 | Membership after insertion, removal, union, intersection and difference |
+| finite_sets.hpp | 120 | Membership, disjointness, strict inclusion and set operations |
 | indices.hpp | 17 | Bounds and reversing indices |
-| intervals.hpp | 160 | Integer interval endpoints, intersections, splits and translations |
-| sequences.hpp | 34 | Concatenation, reversal, prefix and suffix identities |
+| intervals.hpp | 172 | Integer interval endpoints, intersections, splits and translations |
+| sequences.hpp | 133 | Concatenation, slicing, membership, indexing and updates |
 | unsigned.hpp | 64 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 
@@ -47,12 +47,15 @@ ctest --test-dir build/dev -R '^e2e_math_library$' --output-on-failure
 bash tests/support/bounded.sh bash tools/math/check.sh
 ```
 
-The second command retains the displayed scratch directory. Replay
-`first.ev` with `build/dev/bin/cppl-recheck`. Two compilations use stable
-relative paths. Each verifies all headers in one unit, checks the trust
-report and empty projection, replays the evidence with the kernel alone
-and matches every obligation name. Evidence must match byte for byte on
-the same toolchain. A separate consumer exercises an explicit application.
+The second command retains the displayed scratch directory. Replay any
+`*.hpp.first.ev` file with `build/dev/bin/cppl-recheck`. The test compiles
+all headers together and checks the trust report and empty projection.
+The combined evidence exceeds the kernel's
+document form limit, so the script emits a separate proof file per header.
+It replays every file with the kernel alone, matches each obligation name
+and checks both complete passes against the library manifest. Each file
+must match byte for byte on the same toolchain. A separate consumer
+exercises an explicit application.
 Controls cover a missing dependency, a dependency cycle, an altered instance,
 a false claim, edited evidence, a renamed duplicate, a trusted declaration
 and incorrect signed division or lattice instances.
