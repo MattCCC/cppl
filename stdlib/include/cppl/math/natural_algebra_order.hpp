@@ -176,6 +176,40 @@ law math_GenericNat_ne_zero_of_dvd_ne_zero(@N p, @N q)
 law math_GenericNat_one_le_mul_self_iff(@N a)
     proves ((((1 <= (a * a)) ? (1 <= a) : true) && ((1 <= a) ? (1 <= (a * a)) : true)));
 
+law math_GenericNat_rewrite_Order_dle_upred_uiff_uisMin(@N a)
+    proves ((((a <= ((a == 0) ? @N(0) : (a - 1))) -> (a == 0)) && ((a == 0) -> (a <= ((a == 0) ? @N(0) : (a - 1))))));
+
+law math_GenericNat_rewrite_Order_dpred_ueq_upred_uiff_uof_unot_uisMin(@N a, @N b)
+    expects ((!(a == 0)) && (!(b == 0)))
+    proves ((((((a == 0) ? @N(0) : (a - 1)) == ((b == 0) ? @N(0) : (b - 1))) -> (a == b)) && ((a == b) -> (((a == 0) ? @N(0) : (a - 1)) == ((b == 0) ? @N(0) : (b - 1))))));
+
+law math_GenericNat_rewrite_Order_dpred_ule_uof_uwcovBy(@N a, @N b)
+    expects (((a == b) || ((a + 1) == b)))
+    proves ((((b == 0) ? @N(0) : (b - 1)) <= a));
+
+law math_GenericNat_rewrite_Order_dpred_ule_upred_uiff_uof_unot_uisMin(@N a, @N b)
+    expects ((!(a == 0)) && (!(b == 0)))
+    proves ((((((a == 0) ? @N(0) : (a - 1)) <= ((b == 0) ? @N(0) : (b - 1))) -> (a <= b)) && ((a <= b) -> (((a == 0) ? @N(0) : (a - 1)) <= ((b == 0) ? @N(0) : (b - 1))))));
+
+law math_GenericNat_rewrite_Order_dpred_ult_uiff_ueq_uor_ult_uof_unot_uisMin(@N a, @N b)
+    expects ((!(a == 0)))
+    proves ((((((a == 0) ? @N(0) : (a - 1)) < b) -> ((a == b) || (a < b))) && (((a == b) || (a < b)) -> (((a == 0) ? @N(0) : (a - 1)) < b))));
+
+law math_GenericNat_rewrite_Order_dpred_ult_upred_uiff_uof_unot_uisMin(@N a, @N b)
+    expects ((!(a == 0)) && (!(b == 0)))
+    proves ((((((a == 0) ? @N(0) : (a - 1)) < ((b == 0) ? @N(0) : (b - 1))) -> (a < b)) && ((a < b) -> (((a == 0) ? @N(0) : (a - 1)) < ((b == 0) ? @N(0) : (b - 1))))));
+
+law math_GenericNat_rewrite_Order_dpred_uwcovBy(@N a)
+    proves (((((a == 0) ? @N(0) : (a - 1)) == a) || ((((a == 0) ? @N(0) : (a - 1)) + 1) == a)));
+
+law math_GenericNat_rewrite_covBy_usup_uof_uinf_ucovBy_uleft(@N a, @N b)
+    expects (((((a <= b) ? a : b) + 1) == a))
+    proves (((b + 1) == ((a >= b) ? a : b)));
+
+law math_GenericNat_rewrite_inf_ucovBy_uof_ucovBy_usup_uleft(@N a, @N b)
+    expects (((a + 1) == ((a >= b) ? a : b)))
+    proves (((((a <= b) ? a : b) + 1) == b));
+
 law math_GenericNat_sq_nonpos_iff(@N r)
     proves ((((!((r * r) <= 0)) || (r == 0)) ? ((!(r == 0)) || ((r * r) <= 0)) : false));
 

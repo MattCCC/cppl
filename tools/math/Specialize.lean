@@ -141,7 +141,29 @@ example (n a : Nat) : n • a = n * a := rfl
 example (n a : Int) : n • a = n * a := rfl
 example (n : Nat) (a : Int) : n • a = Int.ofNat n * a := rfl
 
-def expose (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
+-- The optional pass uses only explicit Mathlib equivalences. Keep the
+-- equality proof and transport the theorem before checking the result.
+def rules : List (Name × Bool) :=
+  [(``Int.isCoprime_iff_nat_coprime,false), (``Nat.isCoprime_iff,false),
+   (``Nat.coprime_iff_isRelPrime,true), (``Nat.prime_iff,true),
+   (``Int.associated_iff_natAbs,false), (``Int.isUnit_iff,false),
+   (``Nat.isUnit_iff,false), (``isMin_iff_eq_bot,false), (``isMax_iff_eq_top,false),
+   (``Order.covBy_iff_add_one_eq,false), (``wcovBy_iff_eq_or_covBy,false),
+   (``Nat.coprime_iff_gcd_eq_one,true), (``Nat.isAddUnit_iff,false),
+   (``AddCommGroup.modEq_iff_int_modEq,false), (``isCompl_iff,false), (``Int.modEq_iff_dvd,false)]
+
+def triggers : List Name :=
+  [``CovBy, ``WCovBy, ``Nat.gcd, ``IsAddUnit, ``AddCommGroup.ModEq,
+   ``Prime, ``IsCoprime, ``IsRelPrime, ``IsUnit, ``Associated, ``IsMin, ``IsMax,
+   ``IsCompl, ``Int.ModEq, ``Int.floor, ``Int.ceil, ``Nat.floor, ``Nat.ceil]
+
+def simpCtx : MetaM Simp.Context := do
+  let mut thms : SimpTheorems := {}
+  for (decl, inv) in rules do
+    thms ← thms.addConst decl (inv := inv)
+  Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+
+def expose (ctx : Option Simp.Context) (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
   let mut proof := mkConst info.name (info.levelParams.map fun _ => .zero)
   let mut ty ← inferType proof
   let mut fuels := 0
@@ -158,9 +180,26 @@ def expose (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
     fuels := fuels + 1
   -- Keep the earlier predicate applications byte-stable, including any
   -- top and bottom values that appear while unfolding disjointness.
-  let expandScalars := !info.type.getUsedConstants.any (fun k => wrappers.contains k)
+  if let some ctx := ctx then
+    let (r, _) ← Meta.simp ty ctx
+    let shape := fun (t : Expr) => forallTelescope t fun xs _ => xs.mapM fun x => do
+      let d ← x.fvarId!.getDecl
+      return (d.binderInfo, ← isProp d.type)
+    unless (← shape ty) == (← shape r.expr) do throwError "changed telescope"
+    proof ← instantiateMVars (← mkEqMP (← r.getProof) proof)
+    if proof.hasMVar || proof.hasFVar || proof.hasLooseBVars then throwError "open proof"
+    ty := r.expr
+  let expandScalars := ctx.isSome || !info.type.getUsedConstants.any (fun k => wrappers.contains k)
   let unfolded ← Meta.transform ty (pre := fun e => do
     if e.isHeadBetaTarget then return .visit e.headBeta
+    if ctx.isSome && e.isApp then
+      let f := e.getAppFn.constName
+      if f == ``Int.floor || f == ``Int.ceil || f == ``Nat.floor || f == ``Nat.ceil then
+        let a := e.appArg!
+        if ← isDefEq e a then return .visit a
+        if (← inferType a) == mkConst ``Int then
+          let b := mkApp (mkConst ``Int.toNat) a
+          if ← isDefEq e b then return .visit b
     if expandScalars && e.isApp && scalarWrappers.contains e.getAppFn.constName then
       let f := e.getAppFn.constName
       if f == ``HSMul.hSMul || f == ``SMul.smul then
@@ -199,13 +238,16 @@ def expose (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
   unless ← isDefEq (← inferType proof) result do throwError "mismatch"
   return result
 
-def emitExposed (env : Environment) (out : IO.FS.Handle) : MetaM Unit := do
+def emitExposed (env : Environment) (out : IO.FS.Handle) (rewrite : Bool) : MetaM Unit := do
+  let ctx ← if rewrite then some <$> simpCtx else pure none
+  let keyPrefix := if rewrite then "Rewritten" else "Exposed"
+  let eligible := if rewrite then triggers else wrappers ++ scalarWrappers
   let mut names : Array Name := #[]
   for (n, ci) in env.constants do
     if n.isInternalOrNum then continue
     let .thmInfo info := ci | continue
     if !n.toString.toList.all (fun c => c.isAlphanum || "_.'@".toList.contains c) then continue
-    if info.type.getUsedConstants.any (fun k => wrappers.contains k || scalarWrappers.contains k) then
+    if info.type.getUsedConstants.any (fun k => eligible.contains k) then
       names := names.push n
   for n in names.qsort Name.lt do
     let some (.thmInfo info) := env.find? n | throwError "missing"
@@ -214,10 +256,10 @@ def emitExposed (env : Environment) (out : IO.FS.Handle) : MetaM Unit := do
     if !scalarModule src then continue
     for carrier in [``Int, ``Nat, ``Bool] do
       let val ← withoutModifyingState do
-        try return some (← expose info (mkConst carrier))
+        try return some (← expose ctx info (mkConst carrier))
         catch _ => return none
       let some result := val | continue
-      out.putStrLn (String.intercalate "\t" ["D1", "lean", "Exposed" ++ carrier.toString ++ "." ++ n.toString,
+      out.putStrLn (String.intercalate "\t" ["D1", "lean", keyPrefix ++ carrier.toString ++ "." ++ n.toString,
         atom src.toString, encode result, deps result, atom n.toString])
 
 set_option maxHeartbeats 0 in
@@ -225,8 +267,9 @@ run_meta do
   let some path ← IO.getEnv "CPPL_OUTPUT" | throwError "output"
   let out ← IO.FS.Handle.mk path .write
   let env ← getEnv
-  if (← IO.getEnv "CPPL_EXPOSE") == some "1" then
-    emitExposed env out
+  let rewrite := (← IO.getEnv "CPPL_REWRITE") == some "1"
+  if rewrite || (← IO.getEnv "CPPL_EXPOSE") == some "1" then
+    emitExposed env out rewrite
     out.flush
     return
   let sets := (← IO.getEnv "CPPL_LATTICE") == some "1"

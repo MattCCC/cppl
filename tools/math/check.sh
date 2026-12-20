@@ -258,6 +258,13 @@ grep -q '^missing dependency' deps.log
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$7=$3; print; exit}' "$here/library.ir" > loop.ir
 if awk -f "$here/dependencies.awk" loop.ir 2> cycle.log; then fail "dependency cycle"; fi
 grep -q '^cycle' cycle.log
+awk -F '\t' 'BEGIN {OFS=FS} $3~/^Rewritten/ {
+    $6=$6 ",_private.Specialize.0._simp_1"; print; exit
+}' "$here/library.ir" > temporary.ir
+if awk -f "$here/dependencies.awk" temporary.ir 2> temporary.log; then
+    fail "local simplifier dependency accepted"
+fi
+grep -q '^temporary simplifier dependency' temporary.log
 awk -F '\t' '$2=="lean" && /c:instAddNat / {sub(/c:instAddNat /,"c:Other.add "); print; exit}' arithmetic.ir > instance.ir
 awk -v rejected=instance.err -f "$here/direct.awk" -f "$here/decode.awk" instance.ir > instance.out
 grep -q ' instance$' instance.err

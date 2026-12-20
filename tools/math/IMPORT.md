@@ -46,6 +46,10 @@ git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mat
 ) > tmp/math-input/math-exposed.ir
 (
   cd tmp/mathlib
+  bash ../../tools/math/specialize.sh ../math-input rewritten
+) > tmp/math-input/math-rewritten.ir
+(
+  cd tmp/mathlib
   bash ../../tools/math/specialize.sh ../math-input intervals
 ) > tmp/math-input/math-interval.ir
 (
@@ -112,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 559 Stdlib records,
-36 MathComp records, 590 Lean Init records, 8 Lean Std records, 7 Batteries records and 1418 Mathlib module records.
+36 MathComp records, 590 Lean Init records, 8 Lean Std records, 7 Batteries records and 1463 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -164,6 +168,19 @@ multiplication. A natural scalar acting on an integer is converted by
 casts and supported order bounds are reduced only when the inferred
 theorem type passes Lean's definitional equality check. Applications
 already handled by the predicate pass keep its reduction rules.
+
+The separate `rewritten` pass uses the explicit list of Mathlib
+equivalences in `Specialize.lean`. It builds a simplifier context with
+only those rules and transports the original theorem along the resulting
+equality proof. Lean checks the transported proof and its type. The pass
+rejects changes in the number, order of binder kinds or proposition
+status of the arguments. It also checks reductions of floor and ceiling
+on integral arguments by definitional equality. `RewrittenInt.`,
+`RewrittenNat.` and `RewrittenBool.` record the original theorem in
+column 7. These 3,749 derived applications stay outside the declaration
+totals. A type referencing a temporary local simplifier theorem cannot
+enter the selected library. The C++L checker receives only the translated
+statement and reconstructs its proof independently.
 
 The interval pass specializes Set theorems mentioning interval constructors
 to Int. IntervalInt keys point to Set declarations in column 7. The
@@ -442,7 +459,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 6,145 of 8,473 |
+| Candidate translations that passed independent kernel replay | 6,380 of 8,846 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -462,7 +479,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 6,145 entries in `review` and 2,328 in `rejected`. They include
+yielded 6,380 entries in `review` and 2,466 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

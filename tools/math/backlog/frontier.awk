@@ -62,7 +62,7 @@ END {
     for(key in stage){
         if(stage[key]!="deferred" && !(key in seen))stop("missing snapshot row")
         split(key,a,SUBSEP)
-        if(a[2]!~/^(ExposedInt|ExposedNat|ExposedBool|LogicBool|NestedInt|NestedNat|NestedSet|NestedBool|GenericInt|GenericNat|GenericBool|GenericSet|IntervalInt)\./ &&
+        if(a[2]!~/^((Exposed|Rewritten)(Int|Nat|Bool)|LogicBool|NestedInt|NestedNat|NestedSet|NestedBool|GenericInt|GenericNat|GenericBool|GenericSet|IntervalInt)\./ &&
            !(key in original))stop("missing original")
     }
 }
