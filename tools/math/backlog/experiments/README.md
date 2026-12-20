@@ -1,0 +1,40 @@
+# Historical proof attempts
+
+These files contain diagnostic results only. They are never input to
+the renderer, the proof driver or the kernel. A timeout does not say
+whether the law is provable. Every new import needs fresh proof evidence.
+
+## Seven proof presentations
+
+`ef108f55.tsv.gz` uses the 2,318 kernel rejections from the ef108f55
+intake as its baseline. The seven transformations are those available
+at 3309ffeb. Each transformation ran on that same baseline with four
+workers and a 25 second timeout per batch. The quantified and ordered
+passes used batches of 16, the others 128. To rerun, follow the intake
+instructions at ef108f55, then use the seven modes of `retry.sh` from
+3309ffeb with limit 10000 and offset 0. Pass the original replay path
+and all seven result directories to `node tools/math/retry-index.mjs`.
+Times and resource limits can vary by machine. The index contains
+neither scratch paths nor shortlist decisions.
+
+The 16,226 cells cover 9,409 unchanged inputs, two duplicate candidates,
+4,892 kernel rejections, 991 unsupported expressions, 17 timeouts and
+915 successful trials. Multiple successes can refer to a single law.
+The [comparison command](../README.md#retry-all-proof-presentations)
+uses exact source, ID and statement hashes to compare with later runs.
+
+## Curried implications
+
+`curried.tsv.gz` records 352 unsuccessful alternatives from the library
+at c2fee6c9. For a conclusion containing `(A && B) -> C` the experiment
+tried `A -> (B -> C)` with the original guard order. Each row gives the
+source, candidate ID, SHA-256 of the original C++L statement, SHA-256 of
+the alternative statement and the outcome. Both hashes exclude the line
+terminator. No hypotheses were rewritten. The driver rejected 339 rows
+and 13 reached the ten-second limit after batch subdivision. The sweep
+used four workers and batches of at most twelve declarations.
+
+```sh
+gzip -dc tools/math/backlog/experiments/curried.tsv.gz |
+    awk -F '\t' '$5=="resource-limit" {print $1, $2}'
+```

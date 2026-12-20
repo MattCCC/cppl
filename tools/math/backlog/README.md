@@ -2,6 +2,9 @@
 
 ## Retry all proof presentations
 
+[Historical attempts](experiments/README.md) include a complete sweep
+and a separate log of unsuccessful experiments.
+
 Use the replay path from intake. This sweep reruns only kernel rejections
 and writes diagnostics under the replay directory. It does not update
 published laws, admission manifests or the main queue.
