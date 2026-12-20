@@ -1313,9 +1313,12 @@ Incrementality is an execution strategy, not a different definition of the langu
 
 ### Measured
 
-`tools/cppl-lsp/bench.py` drives any language server over stdio as an editor
-would: it opens one file of a workspace and times each request (see its
-docstring). Measured on 2026-09-24 on an Apple M3 Max (16 cores, 48 GiB, macOS
+The C++20 tool `cppl-lsp-bench` runs a language server over stdio on Linux
+and macOS. It opens one file, requests a hover immediately, then reports
+the median, 95th percentile and number of nonempty replies for each method.
+Use `--json FILE` to append one JSON object per run. See `--help` for options.
+
+The figures below come from the original benchmark on 2026-09-24 on an Apple M3 Max (16 cores, 48 GiB, macOS
 26.6), against clangd 22.1.8, the server Clang itself provides. The workspace
 was this repository at `e0287f0`, configured so that `build/` holds its
 compilation database of 209 commands. The file was `src/lsp/src/server.cpp`,
@@ -1358,15 +1361,17 @@ Microsoft's C/C++ extension is not in the table. Its language server,
 `cpptools`, answers `initialize`, then refuses to run outside Microsoft's
 products, so it can only be measured inside VS Code itself.
 
-To measure again:
+To measure again with a fresh workspace, run the following from the repository root.
 
 ```sh
+cmake --build build/dev --target cppl-lsp cppl-lsp-bench
+mkdir -p /tmp/ws
 git archive HEAD | tar -x -C /tmp/ws
 cmake -S /tmp/ws -B /tmp/ws/build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCPPL_BUILD_TESTS=ON
-python3 tools/cppl-lsp/bench.py --name cppl-lsp --workspace /tmp/ws --file src/lsp/src/server.cpp \
+build/dev/bin/cppl-lsp-bench --name cppl-lsp --workspace /tmp/ws --file src/lsp/src/server.cpp \
     --at 'view_for(id.uri)' --at 'documents_.get(' --at 'index_->mentions' \
-    --complete-after 'documents_.' --query Server -- build/dev/bin/cppl-lsp
-python3 tools/cppl-lsp/bench.py --name clangd --workspace /tmp/ws --file src/lsp/src/server.cpp \
+    --complete-after 'documents_.' --query Server -- "$PWD/build/dev/bin/cppl-lsp"
+build/dev/bin/cppl-lsp-bench --name clangd --workspace /tmp/ws --file src/lsp/src/server.cpp \
     --at 'view_for(id.uri)' --at 'documents_.get(' --at 'index_->mentions' \
     --complete-after 'documents_.' --query Server -- clangd --compile-commands-dir=/tmp/ws/build
 ```

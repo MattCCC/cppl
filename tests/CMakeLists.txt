@@ -1277,6 +1277,14 @@ set_tests_properties(e2e_math_schemas PROPERTIES LABELS "e2e;script" TIMEOUT ${C
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)
+
+if(TARGET cppl-lsp-bench)
+    add_test(NAME e2e_lsp_bench
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_lsp_bench"
+                     bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/lsp_bench.sh"
+                     $<TARGET_FILE:cppl-lsp-bench> $<TARGET_FILE:cppl-lsp> "${CPPL_TEST_WORK}/e2e_lsp_bench")
+    set_tests_properties(e2e_lsp_bench PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
 # A command that compiles and links in one step validates the link it runs
 # (SPEC.md BIND-004).
 cppl_add_script_test(e2e_one_step_link e2e/one_step_link.sh)
