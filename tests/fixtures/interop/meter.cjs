@@ -18,7 +18,12 @@ for (const path of process.argv.slice(2)) {
     assert.deepEqual([0, 1, 2, 3].map(bounded), [0, 41, 100, 100])
     assert.throws(() => bounded(4), RangeError)
     assert.equal(calls, 5)
+    // The host exception must propagate without a retry. The instance
+    // must accept the next independent call.
+    assert.equal(bounded(1), 41)
+    assert.equal(calls, 6)
     assert.equal(next(-1), 0)
     assert.equal(next(0), 1)
     assert.equal(next(2147483647), -2147483648)
+    assert.equal(calls, 6)
 }

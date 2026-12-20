@@ -93,6 +93,21 @@ int main() {
 }
 CPP
 
+# A derived-to-base dynamic_cast needs no runtime type lookup. Clang
+# accepts it with RTTI disabled, even in a unit with a checked contract.
+cat > upcast.cpp <<'CPP'
+#include "classes.hpp"
+verified bool up(Square item)
+    ensures (result)
+{
+    return dynamic_cast<const Edge*>(&item) != nullptr;
+}
+int main() {
+    Square square{};
+    return up(square) ? 0 : 1;
+}
+CPP
+
 cat > wrong.cpp <<'CPP'
 #include "classes.hpp"
 verified bool wrong_target(Circle item)
@@ -118,6 +133,20 @@ verified bool pointer_type(Square item)
     ensures (result)
 {
     return typeid(item) == typeid(Square*);
+}
+verified bool array_type(Square item)
+    ensures (result)
+{
+    return typeid(item) == typeid(Square[2]);
+}
+struct Redirect final : Shape {
+    unsigned side;
+    Shape* operator&() noexcept { return nullptr; }
+};
+verified bool overloaded_address(Redirect item)
+    ensures (result)
+{
+    return dynamic_cast<Redirect*>(&item) != nullptr;
 }
 verified bool dereference(const Shape* item)
     ensures (result)
@@ -146,6 +175,12 @@ for standard in c++17 c++20 c++23; do
     ./program
     "$4" "-std=$standard" -O2 runtime.cpp caller.o -o erased
     ./erased
+    "$1" "-std=$standard" -fno-rtti --cppl-trust-report --cppl-emit-projection=upcast.runtime.cpp \
+        upcast.cpp -o upcast > upcast.report
+    grep -Eq '^Function contracts proven: +1$' upcast.report
+    ./upcast
+    "$4" "-std=$standard" -fno-rtti -O2 upcast.runtime.cpp -o upcast.erased
+    ./upcast.erased
     for test in wrong unsupported disabled; do
         source="$test.cpp"
         flags=(-frtti)
@@ -163,10 +198,10 @@ for standard in c++17 c++20 c++23; do
     for name in wrong_target wrong_identity; do
         grep -F "verified function '$name' does not satisfy its contract" wrong.log
     done
-    for name in unknown inaccessible; do
+    for name in unknown inaccessible overloaded_address; do
         grep -E "$name.*dynamic_cast" unsupported.log
     done
-    for name in pointer_type dereference; do
+    for name in pointer_type array_type dereference; do
         grep -E "$name.*typeid" unsupported.log
     done
     grep -Ei 'rtti|typeid|dynamic_cast' disabled.log
