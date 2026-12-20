@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSubscriptInventory.
+Print Assumptions NativeKernelSubscriptInventory.caller_partition.
+Print Assumptions NativeKernelSubscriptInventory.indexed_partition.
+Print Assumptions NativeKernelSubscriptInventory.subscript_inventory.
+Print Assumptions NativeKernelSubscriptInventory.actual_indexed_arguments.
+Print Assumptions NativeKernelSubscriptInventory.fold_locals_checked.
+Print Assumptions NativeKernelSubscriptInventory.fold_locals_valid.
