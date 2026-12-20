@@ -22,6 +22,14 @@ bash "$here/general-replay.sh" run "$bin" delta first
 cmp first/all delta/skipped
 test ! -s delta/replayed
 test ! -s delta/queue
+printf 'negative\n' > ids
+bash "$here/general-replay.sh" run "$bin" subset ids
+cmp ids <(cut -f2 subset/rejected)
+test ! -s subset/replayed
+printf 'missing\n' > ids
+if bash "$here/general-replay.sh" run "$bin" unresolved ids; then exit 1; fi
+printf 'positive\npositive\n' > ids
+if bash "$here/general-replay.sh" run "$bin" duplicate ids; then exit 1; fi
 # A changed proposition with the same name must be scheduled again.
 sed -i 's/==> x0/==> (!x1)/' run/laws.tsv
 awk -F '\t' 'BEGIN{OFS=FS} NR==FNR{bytes[$1]=length($0)+1;next} {$5=p+0;$6=bytes[$1];p+=$6;print}' \

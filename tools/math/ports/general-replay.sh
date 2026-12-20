@@ -3,7 +3,7 @@
 # replay does not validate the mapping from the source theorem or publish it.
 set -euo pipefail
 export LC_ALL=C
-[[ $# == 3 || $# == 4 ]] || { echo "general-replay.sh RUN BIN OUT [PREVIOUS]" >&2; exit 2; }
+[[ $# == 3 || $# == 4 ]] || { echo "general-replay.sh RUN BIN OUT [PREVIOUS|IDS]" >&2; exit 2; }
 src=$(realpath -e "$1")
 bin=$(realpath -e "$2")
 (cd "$src" && sha256sum --quiet -c snapshot.sha256)
@@ -13,7 +13,10 @@ touch "$out/previous"
 if [[ $# == 4 ]]; then
     # A stopped job may have finished only some batches. Use just the
     # rows already attempted, never an incomplete job's entire input.
-    if [[ -f $4/snapshot.sha256 ]]; then
+    if [[ -f $4 ]]; then
+        test -s "$4"
+        cp "$4" "$out/ids"
+    elif [[ -f $4/snapshot.sha256 ]]; then
         # Another process can already be checking a disjoint snapshot.
         # Its matching rows remain explicitly skipped in this result.
         (cd "$4" && sha256sum --quiet -c snapshot.sha256)
@@ -60,7 +63,15 @@ awk -F '\t' 'BEGIN{OFS=FS}
     END{if(length(stage) || length(deps))exit 2}
 ' "$src/references.tsv" "$src/index.tsv" "$src/laws.tsv" > all
 # Delta mode schedules only changed text. No prior proof status is inherited.
-awk 'FILENAME==ARGV[1]{old[$0];next} $0 in old{print > "skipped";next} {print}' previous all > queue
+if [[ -f ids ]]; then
+    awk -F '\t' '
+        FILENAME==ARGV[1]{if(NF!=1 || !length($1) || ($1 in want))exit 2;want[$1];next}
+        $1 in want{print;delete want[$1];next}
+        {print > "skipped"}
+        END{if(length(want))exit 2}' ids all > queue
+else
+    awk 'FILENAME==ARGV[1]{old[$0];next} $0 in old{print > "skipped";next} {print}' previous all > queue
+fi
 touch skipped models.tsv replayed rejected
 size=${CPPL_MATH_BATCH_SIZE:-32}
 seconds=${CPPL_MATH_SECONDS:-3}
