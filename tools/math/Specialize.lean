@@ -118,11 +118,78 @@ def scalarModule (src : Name) : Bool :=
    "Mathlib.Data.", "Mathlib.Logic.", "Mathlib.Tactic.", "Mathlib.RingTheory.",
    "Mathlib.NumberTheory.", "Mathlib.Combinatorics."].any src.toString.startsWith
 
+-- Unfold only designated predicates. The source theorem applied to
+-- concrete arguments must still have the resulting type definitionally.
+def wrappers : List Name :=
+  [``Function.Injective, ``Function.LeftInverse, ``Function.RightInverse,
+   ``Function.Involutive, ``Function.Semiconj, ``Function.Commute,
+   ``Monotone, ``StrictMono, ``Antitone, ``StrictAnti, ``MonotoneOn, ``AntitoneOn,
+   ``StrictMonoOn, ``StrictAntiOn, ``Set.EqOn, ``Set.InjOn, ``Function.comp,
+   ``Function.const, ``id, ``Function.update, ``Function.IsFixedPt,
+   ``Commute, ``AddCommute, ``SemiconjBy, ``AddSemiconjBy, ``AddLECancellable,
+   ``IsRelPrime, ``CovBy, ``WCovBy, ``IsGreatest, ``IsLeast, ``IsMax, ``IsMin,
+   ``Function.Surjective, ``Function.Bijective, ``Set.SurjOn, ``Set.BijOn,
+   ``Set.MapsTo, ``Function.swap, ``Function.onFun,
+   ``IsSquare, ``IsIdempotentElem, ``IsLeftRegular, ``IsRightRegular, ``IsRegular,
+   ``IsCoprime, ``IsCompl, ``Disjoint, ``Codisjoint]
+
+def expose (info : TheoremVal) (carrier : Expr) : MetaM Expr := do
+  let mut proof := mkConst info.name (info.levelParams.map fun _ => .zero)
+  let mut ty ← inferType proof
+  let mut fuels := 0
+  while ty.isForall && fuels < 12 do
+    let dom := ty.bindingDomain!
+    if dom == mkSort (.succ .zero) then
+      proof := mkApp proof carrier
+      ty := ty.bindingBody!.instantiate1 carrier
+    else if ty.binderInfo.isInstImplicit then
+      let inst ← synthInstance dom
+      proof := mkApp proof inst
+      ty := ty.bindingBody!.instantiate1 inst
+    else break
+    fuels := fuels + 1
+  let unfolded ← Meta.transform ty (pre := fun e => do
+    if e.isHeadBetaTarget then return .visit e.headBeta
+    if wrappers.contains e.getAppFn.constName then
+      if let some v ← unfoldDefinition? e then return .visit v
+    return .continue)
+  if !unfolded.isForall || unfolded.bindingDomain! != carrier then throwError "domain"
+  let result ← canonical unfolded
+  if result.hasMVar || result.hasFVar || result.hasLooseBVars then throwError "open"
+  check proof
+  check result
+  unless ← isDefEq (← inferType proof) result do throwError "mismatch"
+  return result
+
+def emitExposed (env : Environment) (out : IO.FS.Handle) : MetaM Unit := do
+  let mut names : Array Name := #[]
+  for (n, ci) in env.constants do
+    if n.isInternalOrNum then continue
+    let .thmInfo info := ci | continue
+    if !n.toString.toList.all (fun c => c.isAlphanum || "_.'@".toList.contains c) then continue
+    if info.type.getUsedConstants.any (fun k => wrappers.contains k) then names := names.push n
+  for n in names.qsort Name.lt do
+    let some (.thmInfo info) := env.find? n | throwError "missing"
+    let some idx := env.getModuleIdxFor? n | continue
+    let src := env.header.moduleNames[idx.toNat]!
+    if !scalarModule src then continue
+    for carrier in [``Int, ``Nat, ``Bool] do
+      let val ← withoutModifyingState do
+        try return some (← expose info (mkConst carrier))
+        catch _ => return none
+      let some result := val | continue
+      out.putStrLn (String.intercalate "\t" ["D1", "lean", "Exposed" ++ carrier.toString ++ "." ++ n.toString,
+        atom src.toString, encode result, deps result, atom n.toString])
+
 set_option maxHeartbeats 0 in
 run_meta do
   let some path ← IO.getEnv "CPPL_OUTPUT" | throwError "output"
   let out ← IO.FS.Handle.mk path .write
   let env ← getEnv
+  if (← IO.getEnv "CPPL_EXPOSE") == some "1" then
+    emitExposed env out
+    out.flush
+    return
   let sets := (← IO.getEnv "CPPL_LATTICE") == some "1"
   let booleans := (← IO.getEnv "CPPL_BOOLEAN") == some "1"
   let intervals := (← IO.getEnv "CPPL_INTERVALS") == some "1"

@@ -72,7 +72,7 @@ case ${1:-summary} in
         # are checked separately against the derived environment stream.
         awk 'NR==FNR {if ($1=="declarations") n=$2;next}
             NF!=6 || seen[$3,$4]++ {exit 2}
-            $4!~/^(LogicBool|NestedInt|NestedNat|NestedSet|NestedBool|GenericInt|GenericNat|GenericBool|GenericSet|IntervalInt)\./ {total++}
+            $4!~/^(ExposedInt|ExposedNat|ExposedBool|LogicBool|NestedInt|NestedNat|NestedSet|NestedBool|GenericInt|GenericNat|GenericBool|GenericSet|IntervalInt)\./ {total++}
             END {if(!n || n!=total)exit 2}' counts FS='\t' "$work/records.tsv" "$work/deferred.tsv"
         cut -f1,2 "$work/records.tsv" "$work/deferred.tsv" |
             sort | uniq -c | awk 'BEGIN{OFS="\t"} {print $2,$3,$1}' > "$work/counts.tsv"

@@ -249,7 +249,7 @@ awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$7=$3; print; exit}' "$here/library.ir" > loo
 if awk -f "$here/dependencies.awk" loop.ir 2> cycle.log; then fail "dependency cycle"; fi
 grep -q '^cycle' cycle.log
 awk -F '\t' '$2=="lean" && /c:instAddNat / {sub(/c:instAddNat /,"c:Other.add "); print; exit}' arithmetic.ir > instance.ir
-awk -v rejected=instance.err -f "$here/decode.awk" instance.ir > instance.out
+awk -v rejected=instance.err -f "$here/direct.awk" -f "$here/decode.awk" instance.ir > instance.out
 grep -q ' instance$' instance.err
 [[ ! -s instance.out ]]
 awk -F '\t' 'BEGIN {OFS=FS} $3~/^GenericInt\./ {$7="other"; print; exit}' "$here/library.ir" > origin.ir
@@ -290,6 +290,15 @@ awk -v rejected=forged-prop.err -f "$here/direct.awk" -f "$here/decode.awk" \
     forged-prop.ir > forged-prop.out
 grep -q ' namespace$' forged-prop.err
 [[ ! -s forged-prop.out ]] || fail "altered propositional instance"
+awk -F '\t' 'BEGIN {OFS=FS} $3~/^ExposedInt\./ {
+    original=$3
+    sub(/^ExposedInt/,"ExposedNat",$3); print
+    $3=original; $7=$7 "_other"; print; exit
+}' "$here/library.ir" > forged-exposed.ir
+awk -v rejected=forged-exposed.err -f "$here/direct.awk" -f "$here/decode.awk" \
+    forged-exposed.ir > forged-exposed.out
+[[ ! -s forged-exposed.out && $(grep -c ' namespace$' forged-exposed.err) == 2 ]] ||
+    fail "altered unfolded instance or proof edge"
 awk -F '\t' '$3=="BitVec.add_comm" {sub(/c:BitVec v:1 /,"c:BitVec v:0 "); print}' bitvec.ir > width.ir
 awk -v rejected=width.err -f "$here/bitvec.awk" width.ir > width.out
 grep -q ' type-or-instance$' width.err

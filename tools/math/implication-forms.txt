@@ -20,6 +20,7 @@ GenericInt.one_le_sq_iff_one_le_abs
 GenericNat.one_le_mul_self_iff
 GenericSet.bihimp_def
 GenericSet.symmDiff_sdiff
+List.qualified_Pairwise_2echain
 List.take_succ_eq_append_getElem
 Nat.eq_mul_0
 Nat.eq_square_0

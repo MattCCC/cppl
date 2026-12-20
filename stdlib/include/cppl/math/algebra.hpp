@@ -30,6 +30,10 @@ law math_GenericInt_add_le_mul_two_add(@Z a, @Z b)
     expects ((2 <= a) && (0 <= b))
     proves (((a + (2 + b)) <= (a * (2 + b))));
 
+law math_GenericInt_add_le_of_add_le_left(@Z a, @Z b, @Z c, @Z d)
+    expects (((a + b) <= c) && (d <= b))
+    proves (((a + d) <= c));
+
 law math_GenericInt_add_le_of_le_of_nonpos(@Z a, @Z b, @Z c)
     expects ((b <= c) && (a <= 0))
     proves (((b + a) <= c));
@@ -47,6 +51,10 @@ law math_GenericInt_add_lt_add_iff_of_le_of_le(@Z x0, @Z x1, @Z x2, @Z x3)
 
 law math_GenericInt_add_lt_iff_neg_left(@Z a, @Z b)
     proves (((((a + b) < a) -> (b < 0)) && ((b < 0) -> ((a + b) < a))));
+
+law math_GenericInt_add_lt_of_add_lt_left(@Z a, @Z b, @Z c, @Z d)
+    expects (((a + b) < c) && (d <= b))
+    proves (((a + d) < c));
 
 law math_GenericInt_add_lt_of_le_of_neg(@Z a, @Z b, @Z c)
     expects ((b <= c) && (a < 0))
@@ -224,6 +232,14 @@ law math_GenericInt_ext_LE_dle_dge_uiff_ueq(@Z a, @Z b)
     expects ((a <= b))
     proves ((((b <= a) -> (a == b)) && ((a == b) -> (b <= a))));
 
+law math_GenericInt_ext_Mathlib_dTactic_dAbel_dsubst_uinto_uadd(@Z l, @Z r, @Z x2, @Z x3, @Z t)
+    expects ((l == x2) && (r == x3) && ((x2 + x3) == t))
+    proves (((l + r) == t));
+
+law math_GenericInt_ext_Mathlib_dTactic_dAbel_dsubst_uinto_unegg(@Z a, @Z x1, @Z t)
+    expects ((a == x1) && ((0 - x1) == t))
+    proves (((0 - a) == t));
+
 law math_GenericInt_ext_Mathlib_dTactic_dAbel_dunfold_usub(@Z a, @Z b, @Z c)
     expects (((a + (0 - b)) == c))
     proves (((a - b) == c));
@@ -263,6 +279,14 @@ law math_GenericInt_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_uoverlap(@Z x0, @Z x
 law math_GenericInt_ext_Mathlib_dTactic_dRing_dinv_uadd(@Z x0, @Z x1, @N x2, @N x3)
     expects ((@Z(x2) == x0) && (@Z(x3) == x1))
     proves ((@Z((x2 + x3)) == (x0 + x1)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dle_ucongr(@Z a, @Z b, @Z c, @Z d)
+    expects ((a == b) && (b <= c) && (d == c))
+    proves ((a <= d));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dlt_ucongr(@Z a, @Z b, @Z c, @Z d)
+    expects ((a == b) && (b < c) && (d == c))
+    proves ((a < d));
 
 law math_GenericInt_ext_Mathlib_dTactic_dRing_dmul_ucongr(@Z a, @Z x1, @Z b, @Z x3, @Z c)
     expects ((a == x1) && (b == x3) && ((x1 * x3) == c))
@@ -319,6 +343,10 @@ law math_GenericInt_le_add_tsub(@Z a, @Z b)
 law math_GenericInt_le_imp_le_of_le_of_le(@Z a, @Z b, @Z c, @Z d)
     expects ((c <= a) && (b <= d) && (a <= b))
     proves ((c <= d));
+
+law math_GenericInt_le_mul_of_le_mul_of_nonneg_right(@Z a, @Z b, @Z c, @Z d)
+    expects ((a <= (b * c)) && (b <= d) && (0 <= c))
+    proves ((a <= (d * c)));
 
 law math_GenericInt_le_mul_of_le_one_left(@Z a, @Z b)
     expects ((b <= 0) && (a <= 1))
@@ -377,6 +405,10 @@ law math_GenericInt_lt_add_of_lt_of_pos(@Z a, @Z b, @Z c)
 law math_GenericInt_lt_imp_lt_of_le_of_le(@Z a, @Z b, @Z c, @Z d)
     expects ((c <= a) && (b <= d) && (a < b))
     proves ((c < d));
+
+law math_GenericInt_lt_mul_of_lt_mul_of_nonneg_right(@Z a, @Z b, @Z c, @Z d)
+    expects ((a < (b * c)) && (b <= d) && (0 <= c))
+    proves ((a < (d * c)));
 
 law math_GenericInt_lt_neg_iff_add_neg(@Z a, @Z b)
     proves ((((a < (0 - b)) -> ((a + b) < 0)) && (((a + b) < 0) -> (a < (0 - b)))));
@@ -632,3 +664,51 @@ law math_GenericInt_tsub_tsub_le_tsub_add(@Z a, @Z b, @Z c)
 law math_GenericInt_tsub_tsub_tsub_cancel_right(@Z a, @Z b, @Z c)
     expects ((c <= b))
     proves ((((a - c) - (b - c)) == (a - b)));
+
+law math_GenericInt_unfold_AddSemiconjBy_dadd_uleft(@Z a, @Z b, @Z x, @Z y, @Z z)
+    expects (((a + y) == (z + a)) && ((b + x) == (y + b)))
+    proves ((((a + b) + x) == (z + (a + b))));
+
+law math_GenericInt_unfold_AddSemiconjBy_dadd_uright(@Z a, @Z x, @Z y, @Z x3, @Z x4)
+    expects (((a + x) == (y + a)) && ((a + x3) == (x4 + a)))
+    proves (((a + (x + x3)) == ((y + x4) + a)));
+
+law math_GenericInt_unfold_AddSemiconjBy_dfunction_usemiconj_uadd_uleft(@Z a, @Z b, @Z c, @Z x)
+    expects (((a + b) == (c + a)))
+    proves (((a + (b + x)) == (c + (a + x))));
+
+law math_GenericInt_unfold_IsIdempotentElem_dadd_uiff(@Z a, @Z b)
+    expects (((a * a) == a) && ((b * b) == b))
+    proves ((((((a + b) * (a + b)) == (a + b)) -> (((a * b) + (b * a)) == 0)) && ((((a * b) + (b * a)) == 0) -> (((a + b) * (a + b)) == (a + b)))));
+
+law math_GenericInt_unfold_IsIdempotentElem_done_usub_uiff(@Z a)
+    proves ((((((1 - a) * (1 - a)) == (1 - a)) -> ((a * a) == a)) && (((a * a) == a) -> (((1 - a) * (1 - a)) == (1 - a)))));
+
+law math_GenericInt_unfold_IsIdempotentElem_dsub_uiff(@Z p, @Z q)
+    expects (((p * p) == p) && ((q * q) == q))
+    proves ((((((q - p) * (q - p)) == (q - p)) -> (((p * q) == p) && ((q * p) == p))) && ((((p * q) == p) && ((q * p) == p)) -> (((q - p) * (q - p)) == (q - p)))));
+
+law math_GenericInt_unfold_SemiconjBy_dadd_uleft(@Z a, @Z b, @Z x, @Z y)
+    expects (((a * x) == (y * a)) && ((b * x) == (y * b)))
+    proves ((((a + b) * x) == (y * (a + b))));
+
+law math_GenericInt_unfold_SemiconjBy_dadd_uright(@Z a, @Z x, @Z y, @Z x3, @Z x4)
+    expects (((a * x) == (y * a)) && ((a * x3) == (x4 * a)))
+    proves (((a * (x + x3)) == ((y + x4) * a)));
+
+law math_GenericInt_unfold_SemiconjBy_dneg_uleft_uiff(@Z a, @Z x, @Z y)
+    proves ((((((0 - a) * x) == (y * (0 - a))) -> ((a * x) == (y * a))) && (((a * x) == (y * a)) -> (((0 - a) * x) == (y * (0 - a))))));
+
+law math_GenericInt_unfold_SemiconjBy_dneg_uright_uiff(@Z a, @Z x, @Z y)
+    proves (((((a * (0 - x)) == ((0 - y) * a)) -> ((a * x) == (y * a))) && (((a * x) == (y * a)) -> ((a * (0 - x)) == ((0 - y) * a)))));
+
+law math_GenericInt_unfold_SemiconjBy_dsub_uleft(@Z a, @Z b, @Z x, @Z y)
+    expects (((a * x) == (y * a)) && ((b * x) == (y * b)))
+    proves ((((a - b) * x) == (y * (a - b))));
+
+law math_GenericInt_unfold_SemiconjBy_dsub_uright(@Z a, @Z x, @Z y, @Z x3, @Z x4)
+    expects (((a * x) == (y * a)) && ((a * x3) == (x4 * a)))
+    proves (((a * (x - x3)) == ((y - x4) * a)));
+
+law math_GenericInt_unfold_isIdempotentElem_uiff_umul_uone_usub_uself(@Z a)
+    proves (((((a * a) == a) -> ((a * (1 - a)) == 0)) && (((a * (1 - a)) == 0) -> ((a * a) == a))));

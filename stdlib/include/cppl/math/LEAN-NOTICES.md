@@ -3,6 +3,42 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Group.Commute.Basic
+
+> Copyright (c) 2019 Neil Strickland. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Neil Strickland, Yury Kudryashov
+
+### Mathlib.Algebra.Group.Idempotent
+
+> Copyright (c) 2022 Christopher Hoskin. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Christopher Hoskin
+
+### Mathlib.Algebra.Group.Semiconj.Defs
+
+> Copyright (c) 2019 Yury Kudryashov. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yury Kudryashov
+
+### Mathlib.Algebra.Ring.Idempotent
+
+> Copyright (c) 2022 Christopher Hoskin. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Christopher Hoskin
+
+### Mathlib.Algebra.Ring.Semiconj
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Yury Kudryashov, Neil Strickland
+
+### Mathlib.Tactic.Ring.Compare
+
+> Copyright (c) 2024 Heather Macbeth. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Heather Macbeth
+
 ### Mathlib.Algebra.Group.Units.Basic
 
 > Copyright (c) 2017 Kenny Lau. All rights reserved.
