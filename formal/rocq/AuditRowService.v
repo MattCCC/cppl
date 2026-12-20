@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRowService.
+Print Assumptions NativeKernelRowService.row_only_stored.
+Print Assumptions NativeKernelRowService.row_only_needs.
+Print Assumptions NativeKernelRowService.row_service_step.
+Print Assumptions NativeKernelRowService.row_ask_count.
+Print Assumptions NativeKernelRowService.row_service_grants.
+Print Assumptions NativeKernelRowService.row_service_denial.
+Print Assumptions NativeKernelRowService.first_denial_unique.
