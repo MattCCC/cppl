@@ -15,8 +15,20 @@ cat "$out/counts.tsv"
 gzip -dc "$out/outcomes.tsv.gz" | awk -F '\t' '$4=="passed"{print $1,$2}' | head
 ```
 
-To skip previous attempts, use a diagnostic history file. For a first
-incremental run use `tools/math/backlog/experiments/ef108f55.tsv.gz`.
+Start with a combined history of matching attempts across the archived
+seven-presentation sweeps. This avoids repeating work after a decoder
+change. The last matching record in the checksum manifest wins as a whole.
+
+```sh
+set -o pipefail
+history=$(mktemp "$PWD/tmp/history.XXXXXXXX")
+node tools/math/retry-history.mjs "$replay" tools/math/backlog/experiments |
+    gzip -n -9 > "$history"
+node tools/math/retry-report.mjs "$history" "$replay"
+```
+
+For fast supplementary diagnostics, use the
+[CPU and GPU counterexample search](../screen/README.md).
 The delta selects new IDs and changed statement hashes. Merge keeps only
 exact matches for this replay. Missing or overlapping outcomes fail the
 merge. Save the resulting path as the next history input.

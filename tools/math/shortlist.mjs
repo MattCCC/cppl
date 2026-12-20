@@ -2,6 +2,7 @@
 // Input: current translated TSV, replay/review. Only parse generated expressions.
 import { readFileSync } from 'node:fs';
 import { collectionShape } from './families/review-shape.mjs';
+import { parse } from './parse-law.mjs';
 const projected = new Set();
 const [base, review, local, audit] = process.argv.slice(2);
 const lines = path => {
@@ -23,11 +24,6 @@ function listSource(id) {
     return name.slice(10).replace(/_([0-9a-f]{2})/g, (_, n) => String.fromCharCode(parseInt(n, 16)));
   return name;
 }
-
-const precedence = new Map([
-  ['->'], ['||'], ['&&'], ['|'], ['^'], ['&'], ['==','!='],
-  ['<','>','<=','>='], ['<<','>>'], ['+','-'], ['*','/','%']
-].flatMap((ops,i) => ops.map(op => [op,i+1])));
 
 // Specializing a generic order can make hypotheses impossible or redundant.
 // Check small Boolean instances exhaustively as a review filter only.
@@ -81,81 +77,6 @@ function boolFilter({types, statement, goal}) {
   if (!witnesses) return 'impossible';
   if (witnesses === 1) return 'single-assignment';
   if (needed.size !== premises.length) return 'redundant';
-}
-
-function parse(line) {
-  const match = /^law math_(\w+)\(([^)]*)\) (?:expects (.*) )?proves (.*);$/.exec(line);
-  if (!match) throw Error('syntax');
-  const [, name, args, expects, proves] = match;
-  const types = new Map();
-  for (const arg of args.replace(/, +(?=@[NZ]>)/g, ',').split(', ')) {
-    const [ty,id,extra] = arg.split(' ');
-    if (!id || extra || types.has(id)) throw Error('parameter');
-    types.set(id,ty);
-  }
-  function tree(s) {
-    const bound = [];
-    const input = s.match(/Eq<@(?:Seq|Set|Map)<@[NZ](?:, *@[NZ])?>>|@Seq<@[NZ]>|@?[a-zA-Z0-9_]+|<<|>>|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
-    let pos = 0;
-    function take(expected) {
-      if (input[pos++] !== expected) throw Error('delimiter');
-    }
-    function atom() {
-      const t = input[pos++];
-      if (t === 'forall' || t === 'exists') {
-        take('(');
-        const sorts = [];
-        do {
-          if (sorts.length) take(',');
-          const sort = input[pos++], id = input[pos++];
-          if (!['@Z','@N','bool','@Seq<@N>','@Seq<@Z>'].includes(sort) || !id || !/^\w+$/.test(id))
-            throw Error('quantifier');
-          if (types.has(id) || bound.includes(id)) throw Error('shadowing');
-          bound.push(id);
-          sorts.push(sort);
-        } while (input[pos] === ',');
-        take(')'); take('{');
-        const body = expr();
-        take('}');
-        bound.length -= sorts.length;
-        return [t + sorts.join(','), body];
-      }
-      if (bound.includes(t)) return '#bound' + bound.indexOf(t);
-      if (types.has(t) || /^[0-9]+u?$/.test(t) || t === 'true' || t === 'false') return t;
-      if (['!', '~', '@Z', '@N', 'size'].includes(t)) return [t,atom()];
-      if (t === 'contains' || t === 'at' || t?.startsWith('Eq<')) {
-        take('(');
-        const set = expr();
-        take(',');
-        const item = expr();
-        take(')');
-        return [t,set,item];
-      }
-      if (t !== '(') throw Error('token');
-      const body = expr();
-      take(')');
-      return body;
-    }
-    function expr(min = 0) {
-      let lhs = atom();
-      while (precedence.get(input[pos]) >= min) {
-        const op = input[pos++];
-        lhs = [op,lhs,expr(precedence.get(op) + (op === '->' ? 0 : 1))];
-      }
-      if (min === 0 && input[pos] === '?') {
-        pos++;
-        const yes = expr();
-        take(':');
-        lhs = ['?',lhs,yes,expr()];
-      }
-      return lhs;
-    }
-    const result = expr();
-    if (pos !== input.length) throw Error('trailing');
-    return result;
-  }
-  const goal = tree(proves);
-  return {name, types, goal, statement: expects ? ['->',tree(expects),goal] : goal};
 }
 
 function* permutations(xs) {
