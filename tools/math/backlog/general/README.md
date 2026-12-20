@@ -75,6 +75,47 @@ D1 names. Byte offsets are zero-based and lengths include the newline.
   pins the compressed files. [Attribution and revisions](NOTICE.md)
   accompany the candidate text.
 
+## Find related proof terms
+
+`roots.tsv.gz` joins each parsed declaration to its stage, missing symbol
+count, outer proof shape and [source dependency mask](../../ports/README.md#native-proof-terms).
+These are scheduling hints. None of the recorded dependencies grant
+access to a proof rule. A zero mask does not establish constructivity.
+
+For example, 11,677 bodies have `Eq.mpr` at the head after stripping
+leading lambdas and following the function side of applications.
+281 of these lack a named model dependency. The index never reduces a
+term, and an outer cast says nothing about the difficulty of its subproof.
+
+```sh
+bash tools/math/ports/general-proofs.sh select native-syntax constant:Eq.mpr 25 0 tmp/general tmp/casts
+```
+
+To retrieve the original terms, first prepare the audited T1 export and
+the `terms.tsv` file from the linked instructions. Set `audit` to the
+directory containing that summary. The index operation needs about
+2.5 GB of scratch space. It checks the complete T1 and summary hashes.
+Each subsequent selection verifies the pinned page table and the digest,
+module and name of each requested body. Use a fresh destination.
+
+```sh
+bash tools/math/ports/general-proofs.sh index tmp/terms/lean.t1.gz tmp/general "$audit/terms.tsv" tmp/pages
+head -12 tmp/pages/plan/priority.tsv
+bash tools/math/ports/general-proofs.sh take tmp/pages tmp/casts/ids tmp/casts/proofs
+```
+
+The priority columns give the outer shape, the number with native syntax
+and the total number of drafts. The output contains exact T1 records in
+`selected.t1` and their index rows in `selected.tsv`, both in the order
+of the input IDs. The selection reads only the requested body ranges.
+These files are input for subsequent
+proof reconstruction. Never pass them to the kernel as C++L evidence.
+
+To refresh the scheduling metadata after a new scan, run
+`general-proofs.sh plan PAGES GENERAL_RUN NEW_PLAN` and compress
+`NEW_PLAN/roots.tsv` with `gzip -n -9`. Recompute `metadata.sha256`
+over `roots.tsv.gz` and `module-notices.txt.gz` in that order.
+
 ## Reproduce
 
 Follow the [pinned environments](../../IMPORT.md) and [port archive](../../ports/README.md)

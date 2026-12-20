@@ -11,7 +11,7 @@ add_executable(cppl-math-import
     history.cpp
     schema.cpp scan.cpp release.cpp general.cpp general_scan.cpp general_models.cpp
     "${root}/compiler/driver/src/math_parser.cpp"
-    terms.cpp
+    terms.cpp proof_pages.cpp
     details.cpp select.cpp
     main.cpp io.cpp law.cpp emit.cpp surface.cpp build.cpp
     "${root}/src/json/src/json.cpp"
