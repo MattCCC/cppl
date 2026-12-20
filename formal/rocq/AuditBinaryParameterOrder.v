@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBinaryParameterOrder.
+Print Assumptions NativeKernelBinaryParameterOrder.binary_independent.
+Print Assumptions NativeKernelBinaryParameterOrder.eager_names.
+Print Assumptions NativeKernelBinaryParameterOrder.object_local.
+Print Assumptions NativeKernelBinaryParameterOrder.binary_locals.
+Print Assumptions NativeKernelBinaryParameterOrder.eager_exchange.
