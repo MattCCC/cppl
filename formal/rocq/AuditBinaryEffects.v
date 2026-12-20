@@ -1,0 +1,8 @@
+From CppL Require NativeKernelBinaryEffects.
+Print Assumptions NativeKernelBinaryEffects.blind_integer.
+Print Assumptions NativeKernelBinaryEffects.blind_compare.
+Print Assumptions NativeKernelBinaryEffects.blind_equality_int.
+Print Assumptions NativeKernelBinaryEffects.blind_binary_int.
+Print Assumptions NativeKernelBinaryEffects.blind_equality_text.
+Print Assumptions NativeKernelBinaryEffects.blind_binary_text.
+Print Assumptions NativeKernelBinaryEffects.blind_binary_enum.
