@@ -816,6 +816,21 @@ an ordinary C++ subexpression. Parentheses may be used to make that boundary
 explicit. The grammar MUST disambiguate the two without changing runtime C++
 semantics.
 
+[FORALL-003] The input grammar fixes arrow interpretation. In the two
+mathematical entry points of SCHEMA-015 there are no C++ postfix member
+expressions. Every `->` in a proposition is right-associative implication.
+A contiguous `<->` is one equivalence operator. An arm separator `=>`
+cannot stand for implication. The distinction survives elaboration and
+projection, including a Boolean consequent.
+
+In a mixed C++L unit apply [GRAMMAR.md §29](GRAMMAR.md#29-implication)
+before discarding grouping parentheses. A complete parenthesized
+postfix member expression stays a C++ expression. At a proposition
+boundary outside that exception a top-level arrow denotes implication.
+Once an operand is an ordinary C++ subexpression, Clang owns its member
+access, overloads and evaluation. A type error under the selected grammar
+cannot trigger reinterpretation under another grammar.
+
 ---
 
 # 9. Existential quantification
@@ -1046,6 +1061,21 @@ verification interface seen by its users.
 
 ## 10.7 Mathematical Law schemas
 
+Read this section together with [implication](#82-implication),
+[the two mathematical grammars](GRAMMAR.md#31-mathematical-law-units)
+and [the mixed C++ boundary](GRAMMAR.md#29-implication).
+See [RFC 0048](rfcs/0048-mathematical-correspondence.md) for examples
+and [STATUS.md](STATUS.md) for implementation coverage.
+
+| Scope | Rules |
+| --- | --- |
+| [Entry points and preservation of the claim](#1071-entry-points-and-correspondence) | SCHEMA-015 through SCHEMA-017 |
+| [Binding, type formation and specialization](#1072-formation-and-specialization) | SCHEMA-018 through SCHEMA-026 |
+| [Operations, equality and definedness](#1073-expressions-and-evidence) | SCHEMA-027 through SCHEMA-036 |
+| [Arithmetic and quotient obligations](#1074-exact-arithmetic-and-quotient-obligations) | SCHEMA-037 through SCHEMA-040 |
+| [Import, evidence and accounting](#1075-correspondence-for-imported-laws) | SCHEMA-041 through SCHEMA-048 |
+| [Model and proof requirements](#1076-obligations-for-models-and-proof-reconstruction) | SCHEMA-049 through SCHEMA-065 |
+
 [SCHEMA-001] A math unit (RFC 0045) is a separate proof-only input. It
 MUST contain at least one concrete Law application. Each schema MUST be
 instantiated. A schema has no proof status. Each application denotes exactly
@@ -1077,11 +1107,13 @@ specified types. It provides no implicit facts. A required algebraic
 property must be an explicit premise or a separately proved goal.
 
 [SCHEMA-005] Named premises bind evidence in subsequent premises and
-the conclusion. A proof index into a sequence requires a preceding named
-premise with precisely the instantiated strict bound on that sequence
-and index. Lowering may erase the evidence argument only while retaining
-the premise and the ordinary CXXTYPE-006 obligation. Proofs cannot be
-compared as values or used to select runtime control flow.
+the conclusion. An indexed sequence observation requires in-scope
+named evidence of precisely the instantiated strict bound on that
+sequence and index. The evidence comes from an earlier checked premise
+or the active arm of SCHEMA-010. Lowering may erase the evidence name
+only while retaining its condition on that path and the ordinary
+CXXTYPE-006 obligation. Proofs cannot be compared as values or used
+to select runtime control flow.
 
 [SCHEMA-006] A mathematical definition expands a typed expression over
 its arguments and earlier declarations only. Its result type must agree.
@@ -1155,6 +1187,644 @@ the exact element or key type. The third argument of a map lookup MUST
 name evidence of membership for that exact map and key in scope. Retain
 that condition in the concrete obligation. A finite set cannot represent
 an unrestricted source predicate without a separate finiteness argument.
+
+### 10.7.1 Entry points and correspondence
+
+[SCHEMA-015] There are two disjoint mathematical input kinds in
+[GRAMMAR.md §3.1](GRAMMAR.md#31-mathematical-law-units). The schema
+entry point consumes a `unit` under SCHEMA-001. The concrete entry point
+consumes one or more already specialized `concrete-law` declarations.
+It gives each declaration exactly the obligations of LAW-001, with
+no implicit application, default proof, external declaration or trusted
+form. The input kind is part of the compilation request. Inferring it
+from the filename, presence of a Law, an identifier, a parse failure or
+proof success is forbidden. A file cannot change its own input kind.
+
+[SCHEMA-016] A grammar derivation determines the operator at each source
+span before elaboration. Parsing, diagnostic rendering, specialization,
+serialization, projection, proof search and replay MUST preserve that
+operator, operand order, grouping, types and binding identities. This
+includes the distinction between equivalence, implication, member access
+and the match-arm separator. A mathematical arrow cannot become a C++
+postfix operation. A text round trip MUST reproduce the same typed
+proposition up to renaming of bound variables and the explicit reductions
+in this section. If correspondence cannot be established, reject the
+translation. Never attempt a second parse based on a proof result.
+
+[SCHEMA-017] A concrete declaration can be transported without rewriting its source
+bytes by retaining the mathematical input kind. If a separate rendering
+for mixed C++L is requested, emit each implication with a delimited
+consequent, as in `(P -> (Q))`, and preserve its antecedent subtree.
+The opening parenthesis after the arrow cannot name a C++ member.
+A rendering is a separate artifact. It cannot replace the original
+declaration, its digest, an earlier rejection or a replay input.
+Reject export if the target grammar cannot represent the same tree.
+
+### 10.7.2 Formation and specialization
+
+[SCHEMA-018] A declaration introduces its name after its definition.
+Constructor identities belong to their declared inductive type. A
+constructor's self field under SCHEMA-007 is the only recursive type
+occurrence in this grammar. A field name belongs to one structure.
+Declaration names, constructors, application names and generated
+auxiliary Law names must be distinct in the unit. A binder is visible
+after its own type, in later binders of that list and inside its body.
+No simultaneously visible binding may be shadowed. Local names may be
+reused in disjoint scopes. Each free occurrence must resolve to one
+earlier declaration, a binding in scope or a specified intrinsic.
+Reject a reference to an undeclared name, a forward reference, an
+ambiguous intrinsic or an unused auxiliary declaration. An auxiliary
+declaration is used if reachable from an application through its schema,
+explicit arguments, types, bodies or required side obligations. Constructor
+coverage is checked per match, including unreachable arms. Each schema
+requires an explicit application even when the static argument list is
+empty. A concrete Law is a root and needs no application.
+
+[SCHEMA-019] The following table classifies binders after substituting
+earlier arguments. A static argument has no concrete parameter slot.
+A value parameter retains every value permitted by its domain. No
+successful instance changes the quantifier over a remaining parameter.
+
+| Binder class | Input at application | Concrete contribution |
+| --- | --- | --- |
+| `@Level` | A closed level numeral | A level assignment |
+| `@Type<i>` | A type inhabiting level i | A type substitution |
+| `@Prop` | A closed proposition | The proposition, with no evidence of its truth |
+| `@Fn<A,…,B>` | A closed typed lambda | Calls reduced with their actual arguments |
+| `@Family<I>` | A closed one-binder family | Type substitution at the actual index |
+| `@Instance<S<T>>` | An application of S to its fields | Checked projections on T |
+| `@Pi` | A closed lambda with the stated telescope | Substitution at each dependent call |
+| Scalar, collection, inductive, quotient | No argument | One universally quantified carrier and its guards |
+| `@Fin`, `@Subtype`, `@Sized` | No argument | One carrier plus its domain condition |
+| `@Sigma` | No argument | The two components, in dependency order, and all their guards |
+
+[SCHEMA-020] A closed argument may refer to earlier unit declarations.
+It cannot capture a universally quantified value of the application.
+Its expected type may depend on earlier binders as SCHEMA-009 specifies.
+A function passed between definitions may capture already bound lexical
+values. Substitute its defining scope, never the caller's spelling.
+All static binders precede the first value binder except `@Fn` and
+`@Pi`. Check the exact number and order of arguments. There is no
+implicit proof search for an omitted field, instance, level or premise.
+
+[SCHEMA-021] `@Type` abbreviates `@Type<0>`. Levels use exact natural
+addition and equality. A reference in a level expression must name an
+earlier level parameter. A concrete carrier inhabits level zero.
+`@Type<i>` inhabits level i+1. There is no self-typing universe and no
+implicit change of universe. A family index is either `@N` or a universe.
+Check its argument against that exact index type. Reduce a family
+application to its body at that argument and require a value type.
+Checking at a sample index cannot justify another index. No level,
+universe, family, dictionary, function object or proposition variable
+can escape as a concrete carrier. These static forms add no mathematical
+domains to the closed list in CXXTYPE-005.
+
+[SCHEMA-022] For every concrete application, check definitions, lambdas,
+families and fields against the stated types at every use. Only fully
+saturated, type-correct calls reduce. A function type lists one or
+more argument types followed by one result type. Each position accepts
+a value type, proposition or function type. An actual lambda must match
+the arity, argument types and result of the expected function. Passing
+a function as an argument retains its lexical bindings. A higher-order
+result can be used only where its static type is expected. No implicit
+currying, partial application, type inference from proofs or recursive
+fixed point is available. A call to an earlier definition supplies
+all parameters, including its value parameters. A definition returns
+an ordinary value, proposition or function. Its result type is checked
+in the scope of all its formals. The omission of value arguments in
+SCHEMA-019 applies only to schema instantiation.
+
+[SCHEMA-023] A structure has one level-zero carrier parameter and a
+nonempty ordered list of value or function fields. Field names are
+unique within a structure. Field types are checked in the scope of
+the carrier parameter and earlier declarations. A field cannot assume
+another field or its algebraic properties. Check each supplied field
+after carrier substitution. An application `S(a₁,…,aₙ)` in a position
+of type `@Instance<S<T>>` forms the dictionary. For that dictionary d,
+`d.f` selects its field f and `d.f(args)` applies a function field to
+all its arguments. Other member access is unavailable. Constructor
+arguments, function arguments, dictionary fields and type indices cannot
+be permuted on the basis of names or type coincidence. The static
+reduction order must terminate. Divergence, an unsolved constraint or
+an implementation limit cannot discharge an obligation.
+
+[SCHEMA-024] Type identity requires the same type constructor or nominal
+declaration and structurally identical arguments after capture-free
+substitution, reduction of fully applied lambdas,
+expansion of earlier definitions, family reduction, field projection
+and level evaluation. Bound names may differ. Index identity uses the
+same typed expressions under those reductions. An arithmetic theorem,
+a sampled equality, equal runtime representation or the availability
+of a coercion is insufficient. SCHEMA-011 specifies explicit transport.
+
+[SCHEMA-025] Write G for the ordered list of binder domain conditions,
+H for the ordered explicit premises after substitution, and Q for the
+conclusion. A concrete application with carrier list V denotes
+
+```text
+∀ V. (G₁ ∧ … ∧ Gₘ ∧ H₁ ∧ … ∧ Hₙ) → Q
+```
+
+[SCHEMA-026] Omit the implication when both lists are empty. Omit an
+empty quantifier prefix. Preserve the order and scope of all
+conditions, including those needed to form later
+types and observations. A named premise becomes available only after
+its own proposition is checked. An obligation arising while forming
+a premise cannot use that premise or a later one. For each nested
+universal binder restrict by implication. For each existential binder
+conjoin its domain conditions with the witness property. An empty
+restricted domain supplies no existential witness. A specialization
+cannot fabricate an inhabitant or silently require the domain to be
+nonempty. A contradictory source hypothesis must remain visible.
+
+### 10.7.3 Expressions and evidence
+
+[SCHEMA-027] The following signatures are exhaustive for scalar and
+logical operations in schema source. Here S is either `@N` or `@Z`, T
+is a single value type, P and Q are propositions, and b is Boolean.
+The same metavariable in two positions requires the same type.
+There is no implicit Boolean, integer, natural or proof coercion.
+
+| Expression | Preconditions | Result |
+| --- | --- | --- |
+| `@N(n)`, `@Z(n)` | n is an unsigned decimal numeral | The exact value of the indicated type |
+| `-x`, `x - y` | Integer operands | `@Z` |
+| `x + y`, `x * y` | Both operands of S | S |
+| `x < y`, `x <= y`, `x > y`, `x >= y` | Both operands of S | `@Prop` |
+| `x == y`, `x != y` | T has equality under SCHEMA-029 | `@Prop` |
+| `true`, `false`, `!P`, `P && Q`, `P \|\| Q`, `P -> Q`, `P <-> Q` | All logical operands are propositions | `@Prop` |
+| `P ? x : y` | Decidable P and both arms of T | Selected value of T |
+| `toInt(n)` | n of `@N` | Its exact embedding in `@Z` |
+| `decide(P)` | Decidable quantifier-free scalar condition | `bool` true exactly when P |
+| `holds(b)` | b of `bool` | The proposition that b is true |
+| `forall`, `exists` | Nonempty list of value binders and a proposition body | `@Prop` under SCHEMA-025 |
+
+[SCHEMA-028] A condition is decidable here when its expanded form
+is built from truth constants, Boolean observations, equality of
+unrestricted scalars, numeric order and their logical combinations.
+All scalar operands must be defined under SCHEMA-032 and SCHEMA-033.
+Defined scalar observations such as `size(s)` can occur in an order
+comparison. A guard for choice or `branch` can additionally test
+membership of a finite set or map with decidable element or key
+equality. This additional guard form does not extend `decide`. Check
+guards inside operands recursively. There is no decision
+by proof search failure, excluded middle, inspection of evidence, finite
+sampling, an opaque abstract predicate or a hidden quantifier. Checking
+a named expression must include its dependencies. The general Boolean
+lifting rule BOOL-001 remains available in concrete Laws. The schema
+boundary makes the distinction explicit with `holds` and `decide`.
+
+[SCHEMA-029] Equality of scalar values has its ordinary mathematical
+meaning. Inductive equality compares inhabitants of one nominal type.
+Collections use CXXTYPE-016. The equality of quotient arguments is the
+declared equivalence relation of SCHEMA-012. A dependent pair can be
+observed through its projections, a finite index or subtype through
+`value`. Equality of their underlying components does not grant automatic
+transport, predicate equivalence or a cast. `heq(x,y)` requires identical
+substituted value types and denotes their equality. An inequality is
+negation of that equality. Proposition equivalence uses `<->`.
+Evidence, universe expressions, lifted handles, functions, families
+and dictionaries do not acquire a general equality operation.
+Compare finite indices and subtypes through their projected values and
+dependent pairs through their projections. Direct equality of those
+three forms is unavailable. Two sized sequences with the same element
+type and identical index have the equality of their sequence carrier.
+`heq` requires this same equality operation. In particular it cannot
+compare raw representatives of a quotient.
+
+[SCHEMA-030] The observation and evidence forms below are checked before
+erasure. A required witness is a lexical name whose proposition matches
+the stated condition after the reductions of SCHEMA-024. It cannot be
+a Boolean, an unbound token, an arbitrary expression or a proof of
+a condition with a different value, domain, key, index or orientation.
+
+| Form | Domain or required witness | Result and retained condition |
+| --- | --- | --- |
+| `size(s)` | Sequence s with element type T, including a sized sequence | `@N`, the length |
+| `at(s,i,h)` | Sequence s, natural i, h proving `i < size(s)` | T with the same bound |
+| `contains(s,k)` | Finite set and element, or finite map and key | Membership proposition |
+| `at(m,k,h)` | Map m of K to V, key k of K, h proving `contains(m,k)` | V with membership |
+| `value(i)` | `@Fin<n>` | `@N` with `value(i) < n` |
+| `value(x)` | `@Subtype(T a){P}` | T with P at this value |
+| `fst(p)`, `snd(p)` | `@Sigma(T a){U}` | T and U at the first projection |
+| `transport(s,j,h)` | `@Sized<T,i>`, natural j, h proving `i == j` | `@Sized<T,j>` with the original equality and size condition |
+| `up(x,0,j)` | Value x at level zero and positive j | A lifted handle retaining both levels and x's type |
+| `down(y,0,j)` | Matching handle from the same lift | Its underlying value, unchanged |
+| `branch(P,h,x,y)` | Decidable P and a fresh name h | A common value type under h proving P in x and h proving `!P` in y |
+
+[SCHEMA-031] An unrestricted scalar is `bool`, `@N` or `@Z`. A sequence
+element is an unrestricted scalar or another such sequence. Set elements,
+map keys and map values are unrestricted scalars. A sized sequence has an
+unrestricted sequence carrier and a fixed natural length index. The
+subtype binder is scalar. Call an unrestricted scalar, such a collection,
+a sized sequence or a declared inductive type an ordinary value type
+in this profile. These are the value types admitted in quantifiers,
+dictionary fields, type substitutions at level zero, family results,
+function signatures and pair components. The second component of a
+pair may depend on the first. Only direct schema parameters may also
+bind finite indices, subtypes, dependent pairs, quotient values and
+dependent functions. SCHEMA-036 specifies a lift's special binding.
+A dependent callable takes one or more ordinary value binders and
+returns an ordinary value or proposition. Its lambda must have the
+same arity and agree at each binder and at the result after identifying
+corresponding bound variables. Substitute every earlier actual into
+every later domain. A successful symbolic check alone is insufficient.
+
+[SCHEMA-032] A partial operation incurs a definedness obligation under
+the exact path condition of its evaluation. Both arms are type checked.
+For choice and `branch`, the then arm adds P and the else arm adds its
+negation. A choice, branch or match returns one ordinary value type
+under SCHEMA-031, identical in every arm. The result type cannot refer
+to a branch-local witness or field. A match scrutinee must have a
+declared inductive type. Use the arm of its constructor regardless of
+the order of the arms. The pattern of a nullary constructor binds
+nothing. A unary pattern binds one fresh name. Arms add only the
+selected constructor condition and fields. In the chain
+successor arm, the tag is positive before subtracting one. The predecessor
+retains the chain type. No default branch is inferred. A partial
+observation under a false guard cannot produce a value outside that arm.
+An erased formal argument, unused definition argument or simplification
+cannot remove a required check.
+
+[SCHEMA-033] In these two inputs, form the left operand in the incoming context.
+In `P && Q` and `P -> Q`, check definedness of Q assuming P. In
+`P || Q` check it assuming the negation of P. For `P <-> Q` check
+both implications independently, so each antecedent must be well
+defined in the incoming context. Negation contributes no assumption.
+Strict operations require all operands in the incoming context. Check
+a quantifier body for an arbitrary value satisfying the binder domains,
+including for an existential. No logical connective introduces a named
+witness usable by a schema observation. The explicit witness forms of
+SCHEMA-005 and SCHEMA-030 remain necessary.
+
+[SCHEMA-034] In concrete Laws, `at` takes a collection and index or key.
+The original CXXTYPE-006 obligation remains. Concrete arithmetic also
+admits partial natural subtraction, division and remainder and explicit
+conversions under CXXTYPE-011 and CXXTYPE-012. A negative natural result
+or a zero divisor on an executed path is a verification failure.
+No such operation gains the total semantics of a similarly named model.
+
+[SCHEMA-035] The concrete entry point retains the scalar and logical signatures in
+SCHEMA-027 for the operators present in its grammar, with these precise
+differences. Numeric binary operands must agree in domain, including for
+`-`, `/` and `%`. Unary minus still requires an integer. A numeral
+inside `@N` or `@Z` is a literal. For a nonliteral argument require a
+numeric value and embed it exactly in the indicated domain, proving
+nonnegativity when targeting `@N`. Boolean literals have type `bool`.
+At a proposition position interpret a Boolean value as asserting its
+truth. At a value position a logical expression has a Boolean
+interpretation only if it meets the decision condition for `decide` in SCHEMA-028.
+Its value is true exactly when that expression holds. A connective,
+a quantifier body, the guard of a choice, an `expects` clause and a
+`proves` clause require propositions. Arguments of observations, numeric
+operations, equality, order and the arms of a choice require values.
+Parentheses preserve the required category. There is no conversion
+from evidence. Equality needs two values of the same carrier. It
+compares Boolean decisions by truth value and never compares proofs.
+A conditional takes a decidable condition and two values of the same
+carrier. An ill-typed or ambiguous conversion is a refusal.
+
+[SCHEMA-036] Specialization erases `holds` only at a proposition position and
+`decide` only with its Boolean result interpretation preserved. It
+preserves the value of every projection and the exact quantified
+domain. An enumeration with k constructors uses tags 0 through k−1 in
+source order. For the chain require a nullary base followed by its one
+unary self constructor, represented by 0 and n+1 on natural n. A nullary
+constructor is named without arguments. A successor takes exactly one
+argument of that chain. No other constructor shapes are available.
+For a quotient lift `@lift f(Q x) : U = F;`, check F with x bound to
+the unrestricted scalar representative of Q. Require an unrestricted
+scalar result U. Outside F, f accepts Q and never exposes that binding.
+
+### 10.7.4 Exact arithmetic and quotient obligations
+
+[SCHEMA-037] `natSub`, `natDiv` and `natMod` have type `(@N,@N) → @N`.
+`truncDiv`, `truncMod`, `euclidDiv` and `euclidMod` have type
+`(@Z,@Z) → @Z`. These names denote total mathematical operations.
+For `natSub(a,b)`, select zero if a < b and subtract only otherwise.
+For each division pair at b = 0 return (0,a) before forming a quotient
+or remainder. For b ≠ 0, let q and r be the CXXTYPE-011 quotient and
+remainder. The natural and truncating pairs return (q,r). The Euclidean
+pair returns (q,r) for r ≥ 0 and (q − sign(b), r + |b|) for r < 0.
+Here sign(b) is 1 for positive b and −1 for negative b.
+
+[SCHEMA-038] For the corrected pair, b times sign(b) equals |b|, so the two
+corrections cancel in bq + r. From −|b| < r < 0 the corrected remainder
+lies strictly between 0 and |b|. In particular a negative dividend
+divisible by b requires no correction. All calculations are exact.
+CXXTYPE-014 permits refusal on a magnitude limit. Neither wrapping nor
+saturation at a machine limit is permitted.
+
+| a | b | Truncating (q,r) | Euclidean (q,r) |
+| ---: | ---: | ---: | ---: |
+| 7 | 3 | (2,1) | (2,1) |
+| 7 | −3 | (−2,1) | (−2,1) |
+| −7 | 3 | (−2,−1) | (−3,2) |
+| −7 | −3 | (2,−1) | (3,2) |
+| −6 | −3 | (2,0) | (2,0) |
+| −7 | 0 | (0,−7) | (0,−7) |
+| 0 | 0 | (0,0) | (0,0) |
+
+[SCHEMA-039] For a quotient Q of scalar T by R and a lift f with
+representative body F, generate the following separate universally
+quantified obligations. All displayed variables have domain T.
+
+```text
+Q.Reflexive      ∀ a. R(a,a)
+Q.Symmetric      ∀ a b. R(a,b) → R(b,a)
+Q.Transitive     ∀ a b c. (R(a,b) ∧ R(b,c)) → R(a,c)
+f.Independent    ∀ a b. R(a,b) → F(a) = F(b)
+```
+
+[SCHEMA-040] These labels identify mathematical roles. The concrete generated names
+are the declaration name concatenated with the suffix after the dot.
+A collision is an error. Check R with two fresh representatives, F
+with one, and their domain and result types at every use. Discharge
+equivalence independently of any lift. A lift cannot justify its own
+independence. A failed side obligation prevents success of the unit.
+No implicit canonical representative, section, choice operator or
+assumption of proof irrelevance is available.
+
+### 10.7.5 Correspondence for imported Laws
+
+[SCHEMA-041] An upstream statement, a mathematical schema, a concrete
+application and a checked proof are four distinct objects. An import
+claim requires an immutable source identity, a typed translation and
+an independently checkable concrete proof. The source identity includes
+the library and revision, proof-assistant environment, declaration name,
+universe context, elaborated type, ordered binders, premises and dependencies.
+Retain the source byte range or an equivalent lossless reference. Record
+opaque and unavailable parts explicitly. A printed name, declaration
+count, dependency graph or body digest alone supplies no evidence.
+
+[SCHEMA-042] For each source binder record its source domain and role,
+target representation, substitution if fixed, and retained constraints.
+A correspondence must specify the relation between represented values,
+their equality and observations. It must cover the quantified source
+domain and justify any extra target values or prove their exclusion.
+For an existential result a target witness must give a source witness.
+When the relation identifies representatives, prove all observed
+operations independent of that choice. Verify operation results and
+definedness on every represented input, including exceptional and empty
+cases. An additional hypothesis is permitted only as the exact
+translation of a source restriction or as a separately checked consequence
+of the original context. A stronger premise, a dropped restriction,
+a weaker goal or an arbitrary default on an undefined path invalidates
+the correspondence.
+
+[SCHEMA-043] An imported type, implicit argument, class argument,
+coercion or universe may be fixed only by an explicit, recorded
+substitution checked in the source environment. Record any resulting
+specialization separately from a proof for all substitutions. Keep
+implicit hypotheses that survive substitution. A source proof
+using extensionality, choice, classical reasoning, a quotient rule,
+an opaque theorem or an external assumption must retain that provenance.
+No such dependency becomes a C++L axiom or a proof rule. A separate
+assumption-free C++L reconstruction establishes only its own target.
+
+[SCHEMA-044] The following are correspondence obligations when the indicated
+source model is used. Each row is conditional on a supported typed
+representation. It grants no operator, notation, conversion or kernel
+rule beyond this specification.
+
+| Source model | Required correspondence |
+| --- | --- |
+| Naturals and binary naturals | Exact bijection with nonnegative integers. Preserve zero, successor, addition, multiplication, order, truncated subtraction and the declared quotient and remainder at every divisor. |
+| Strictly positive binary numbers | Exact bijection with n > 0. Preserve positivity on all binders and results. The binary constructors represent 1, 2n and 2n+1. Subtraction bounded below by one denotes max(1,a−b). |
+| Signed integers | Preserve the sign and magnitude, exact embedding from naturals and the specified rounding law. A floor quotient has remainder zero or of divisor sign. It differs from both rules in SCHEMA-037 on some inputs. |
+| Divisibility | Establish the source factorization predicate including zero. For exact integer or natural multiplication, d divides n iff some k in the specified domain gives n = k·d. For d = 0 this is n = 0. A remainder test needs the corresponding zero and nonzero equivalences. |
+| Fixed-width numbers and bit operations | Preserve width, signedness, bit numbering, shifts including out-of-range counts, overflow and narrowing. State whether each operation wraps, is partial or has a specified exceptional result. Preserve the signed minimum divided by −1 case. |
+| Orders and algebraic structures | Identify each operation, unit, relation and class instance. Preserve strictness, duality and carriers. Require exactly the source algebraic and order laws used. A preorder does not supply antisymmetry and a semigroup supplies no unit. |
+| Finite indices, sequences and vectors | Preserve length, order, indices, bounds and the element at each valid index. Distinguish a default-returning operation from a proof-indexed or optional one. Preserve the empty case. |
+| Finite sets, multisets and permutations | Show membership for a set, multiplicities for a multiset and equal multiplicities for a permutation of finite sequences. Establish decidable equality when used for executable counting. A set representation cannot discard a required multiplicity or order. |
+| Finite maps | Preserve domain membership, key equality, present values and collision policy. An absent key has no value under CXXTYPE-006. Model a total function or an explicit default separately. |
+| Finite sums and products | Preserve the index domain, endpoints, order, repetitions, fold direction and identity on the empty domain. Permuting or regrouping a fold requires the corresponding checked laws on its actual operands. |
+| Infinite sets and functions | Specify the full predicate domain and pointwise observations. Require the precise extensionality principle for equality when needed. A finite sample, finite support without proof or a finite-map carrier cannot discharge this obligation. |
+| Real and complex numbers | Require exact carriers, equality, embeddings and source operations including division conventions. For real completeness, justify the exact bound and nonemptiness hypotheses. Complex observations must preserve both coordinates. Machine floating point and an arbitrary rational subset cannot represent the full domains. |
+| Topological and analytic structures | Retain the space, topology, neighborhood or filter, direction of convergence, quantifiers and all side conditions. An order or metric topology needs its own correspondence. Finite tests, tolerances and numerical convergence do not establish limits or continuity. |
+
+[SCHEMA-045] Recursion or induction in an upstream term requires the
+actual eliminator and its motive, each branch with the substituted
+indices, and the termination justification of each recursive edge.
+For mutual definitions check every edge of the group against a common
+well-founded relation or a justified equivalent measure. Structural
+descent is only on a proper recursive subobject. Preserve impossible-case
+obligations, constructor coverage, equality transports and dependent
+results. A cycle of theorem references, incomplete unfolding or a
+recursion depth limit supplies no induction hypothesis. SCHEMA-006
+still prohibits general recursive definitions in a schema unit.
+
+[SCHEMA-046] Proof reconstruction may follow supported source term steps
+or invoke ordinary automation on the same concrete target. For a translated
+step, resolve its binders by identity and scope, check its type after
+substitution, discharge each premise, and match the exact target at the
+point of application. Reject dangling references and circular evidence.
+An unavailable body cannot be described as a translated proof. A failed
+step cannot become a trusted premise. Preserve the input kind and the
+original concrete statement separately from any generated proof body.
+Each route used is subject to LAW-001. An import reported as independently
+verified requires successful kernel replay for that same obligation, with
+no missing, rejected, trusted or assumption-relative obligations in its
+dependency closure.
+
+[SCHEMA-047] Import accounting must distinguish source declarations,
+definitions, open schemas, concrete targets, specializations, aliases,
+failed attempts and independently verified reusable Laws. Count a
+reusable Law once. Retain every original identity behind an alias.
+A duplicate decision used to share proof evidence requires a checked
+identity of the entire typed obligation including binders, premises,
+definedness, substitutions and assumption provenance. A heuristic match
+can withhold a review candidate but cannot justify sharing evidence.
+Auxiliary obligations, tautological test cases and repeated applications
+do not increase the reusable Law count.
+
+[SCHEMA-048] Reuse of a previous result requires the same source and
+target identities, input kind, semantics, model and dependency identities,
+trust policy and evidence compatibility. A change must invalidate every
+affected result. Skipping an identical input in a later discovery batch
+is a scheduling decision only. A timeout, missing artifact, unsupported
+model, unverified correspondence, failed elaboration, failed proof search
+or rejected evidence retains its own diagnostic and cannot be promoted by
+a cache hit, successful sample, solver answer or GPU result. A refusal
+must identify the source declaration or unit location, failed stage and
+reason, and retain the failing obligation and its context when one exists.
+
+### 10.7.6 Obligations for models and proof reconstruction
+
+[SCHEMA-049] The remaining rules constrain any import that claims the
+indicated semantics. They do not add syntax, value carriers, constants,
+extensionality principles, eliminators or proof rules. An unavailable
+representation, bridge or evidence rule leaves the corresponding claim
+unsupported. A narrow specialization must identify what was fixed and
+cannot stand for the full source declaration.
+
+[SCHEMA-050] For each type A let R_A(s,t) mean that target t represents source s.
+At a binder check the relation in the context of all related earlier
+assignments. For a representation by restricted values prove both
+
+```text
+∀ s ∈ A. ∃ t. guard_A(t) ∧ R_A(s,t)
+∀ t. guard_A(t) → ∃ s ∈ A. R_A(s,t)
+```
+
+[SCHEMA-051] For a function result on related inputs, establish both directions of
+definedness and the result relation where defined. For a proposition
+establish equivalence in the corresponding context. For observed
+equality on related pairs require source equality exactly when target
+equality holds, including quotients. For a dependent result compare in
+the related fibers at those actual inputs. A narrowing to a proved
+subdomain uses these obligations over that subdomain and must be
+entailed by the source domain and premises in scope. Retain the bridge
+statement, its environment, checked derivation, dependency and assumption
+closure, and its application to the actual arguments. A bridge for one
+operation, encoding or domain cannot be reused for a different one by
+spelling alone. Checking a target proof does not check this bridge.
+
+[SCHEMA-052] Resolve a source application from the elaborated declaration
+and its ordered arguments in the pinned environment. Record the
+instantiated universe assignment, every implicit argument, the exact
+instance including its parameters and projections, and every coercion
+in application order. Substitute each argument in the remainder of the
+telescope. Check domain, codomain and totality for each coercion. An
+unresolved metavariable, ambiguous instance, missing body needed for
+reduction or different coercion path requires refusal unless the source
+environment establishes the required identity. An instance label alone
+provides no algebraic property.
+
+[SCHEMA-053] Retain the original term through normalization. A beta step substitutes
+a typed argument without capture. A local definition unfolds to its
+bound term in the binding environment. A projection selects its field
+from the actual constructor. A case reduces on a known constructor using
+that constructor's arguments and indices. A declaration may unfold only
+at its instantiated type under the source transparency rules. Recursive
+unfolding also requires SCHEMA-045. Any other conversion needs a checked
+source equality or source conversion and its target justification.
+Conversion in one calculus alone cannot authorize conversion in the
+other. Preserve side conditions even when a normal form omits an argument.
+
+[SCHEMA-054] On a carrier A with operation ⊙, associativity means
+(x ⊙ y) ⊙ z = x ⊙ (y ⊙ z) for all x,y,z in A. A two-sided unit e
+requires e ⊙ x = x and x ⊙ e = x. Commutativity requires x ⊙ y = y ⊙ x.
+A group inverse requires both inverse equations. A ring interpretation
+requires its additive group, multiplicative structure and each
+distributive law required by the source. Preserve any nontriviality
+requirement, zero absorption, domains of inverses and the value or
+partiality of division at zero. Cancellation needs its own justification.
+
+[SCHEMA-055] For a preorder require reflexivity and transitivity of ≤. A partial
+order also requires x ≤ y and y ≤ x to imply equality. A linear order
+also requires x ≤ y or y ≤ x. If strict order is defined by x ≤ y and
+not y ≤ x, preserve that definition even on incomparable inputs. Check
+the actual source definition before using this characterization.
+A dual reverses arguments. A monotone map must preserve the indicated
+relation on its whole domain. A comparison decision must reflect that
+relation. Each required law is a checked obligation or an original
+explicit hypothesis at the correct instance.
+
+[SCHEMA-056] A finite sequence of length n has positions 0 ≤ i < n.
+For a permutation require a bijection of positions preserving the
+corresponding elements, or a proved equivalent characterization by
+multiplicities. For a multiset the multiplicity of x is the number of
+positions equal to x. For a set each present element contributes once.
+For a map count distinct present keys. An enumeration used for a set
+or map must cover exactly these members or keys without repetition.
+Map equality compares associated values only at present keys.
+
+[SCHEMA-057] Given a list with head x and tail xs, a binary operation ⊙ and seed e,
+the ordered folds satisfy
+
+```text
+left([],e)      = e                  right([],e)      = e
+left(x::xs,e)   = left(xs,e ⊙ x)     right(x::xs,e)   = x ⊙ right(xs,e)
+```
+
+[SCHEMA-058] Apply the summand or factor at each position before folding. A finite
+sum uses the specified additive zero and a product the multiplicative
+one. For unordered inputs establish independence of enumeration. For
+an interval record both endpoints and their inclusion separately.
+A natural half-open interval [a,b) is empty for b ≤ a and otherwise
+contains exactly a through b−1. Never form b−1 on the empty path.
+No infinite sum is justified by this finite rule.
+
+[SCHEMA-059] For an unbounded natural n its bit i at natural i is
+⌊n / 2ⁱ⌋ modulo 2. For signed unbounded two's-complement operations
+use mathematical floor and the nonnegative residue, including for
+negative n. For width w > 0 compare residues modulo 2ʷ at positions
+0 ≤ i < w. An unsigned value is its residue r. Its signed two's-complement
+interpretation is r for r < 2^(w−1) and r−2ʷ otherwise. Preserve the
+source interpretation separately if it differs. Bitwise conjunction,
+disjunction, exclusive disjunction and complement act pointwise on the
+specified positions. A logical right shift fills high positions with
+zero. An arithmetic right shift repeats the sign bit. Establish the
+source rule for negative or excessive counts and for discarded bits
+before any shift or conversion. A residue identity never justifies
+undefined C++ arithmetic.
+
+[SCHEMA-060] A predicate set denotes membership on its entire domain.
+Subset means membership implication at every point. Set equality by
+mutual inclusion, function equality from pointwise equality and
+structure equality from projections each require the corresponding
+justified extensionality rule. For dependent functions relate outputs
+in the fiber at each input. A selection from an existential requires
+a checked witness with the required scope or a separately justified
+selection principle. Neither the existence of an element at each point
+nor a finite selection constructs an unrestricted choice function.
+
+[SCHEMA-061] A real model must interpret the actual source ordered field and its
+embeddings exactly. For least-upper-bound completeness on a nonempty
+bounded-above subset S, exhibit u with (∀ x ∈ S. x ≤ u) and
+(∀ v. (∀ x ∈ S. x ≤ v) → u ≤ v). Preserve any specified result
+outside those hypotheses. For complex numbers use related real pairs
+with coordinate equality, componentwise addition, product
+(a,b)(c,d) = (ac−bd,ad+bc), conjugate (a,−b) and real embedding
+a ↦ (a,0), or prove equivalent observations. For a nonzero pair the
+inverse is (a,−b)/(a²+b²). Check the zero case separately. An ordered
+field alone supplies no real completeness and no complex order.
+
+[SCHEMA-062] A topology contains the empty and whole sets and is closed under
+arbitrary unions and finite intersections. A neighborhood of x contains
+an open set containing x. For a filter F on X preserve the whole set,
+upward closure, finite intersections and the source convention for
+the improper filter. For f from X to Y and filter G on Y, convergence
+from F to G means every member of G has inverse image in F. Continuity
+at x uses the neighborhood filters at x and f(x). Preserve restrictions
+to subsets, punctures and direction. An alternative characterization
+needs a checked equivalence under its precise hypotheses.
+
+[SCHEMA-063] A well-founded induction step at x may use the motive at y
+only with evidence of R(y,x) for the stated well-founded relation R.
+Require a proof of well-foundedness on the entire indicated domain.
+For natural induction check the motive at zero and the successor step
+from the motive at an arbitrary natural. For indexed induction the
+motive ranges over the indices and inhabitant of the stated family.
+At each constructor substitute its result indices and require the
+motive there, with hypotheses only for permitted recursive arguments
+at their own indices. For mutual induction check all motives and
+branches together. A quotient eliminator must also respect the
+relation in every result fiber. An upstream recursion annotation or
+an unchecked decrease is insufficient evidence.
+
+[SCHEMA-064] For a reconstructed proof retain an ordered mapping from
+source local references to live target binders and evidence. A proof
+application checks the instantiated dependency's conclusion against
+the required proposition and discharges each hypothesis in scope.
+Introduction extends only its subproof. Elimination discharges all
+required branches. Rewriting requires the proved equality, its direction,
+the target occurrence and any required dependent transport. Conversion
+retains definedness. No local reference may escape a discharged branch.
+A translated prefix followed by automation records both routes and
+the exact residual obligations. A classification label, proof head,
+opaque body reference or list of dependencies cannot act as a proof step.
+
+[SCHEMA-065] A replay for an independently verified import must bind the
+actual claim, context, derivation and closure of required obligations. Reject a
+changed conclusion, removed hypothesis, unbound evidence, missing edge,
+unexplained dependency, stale identity or invalid derivation. Report
+target proof status, correspondence status and coverage of the original
+declaration independently. Full coverage requires correspondence over
+every source parameter and the whole statement. It cannot be inferred
+from any number of closed specializations without a checked exhaustive
+argument.
 
 ---
 

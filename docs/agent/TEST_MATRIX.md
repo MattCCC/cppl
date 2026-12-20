@@ -261,11 +261,18 @@ See `features/counterexamples.yaml`.
 
 ### math-schemas
 
-SCHEMA-001 through SCHEMA-014 require total arithmetic, map membership,
-checked quotient lifts, branch
-scope, indexed transport, dependent applications, positive specializations, capture
-and wrong-kind refusals, exhaustive matches, evidence replay, projection
-and C++ compatibility. See `features/math-schemas.yaml`.
+See `features/math-schemas.yaml` for current tests. The required cases
+below include planned coverage. See the [decision table](../rfcs/0048-mathematical-correspondence.md#parsing-decisions)
+and [test procedure](../rfcs/0048-mathematical-correspondence.md#testing-strategy).
+
+| Rules | Positive and refusal cases |
+| --- | --- |
+| FORALL-003 and SCHEMA-015 through SCHEMA-017 | Check schema and concrete entry grammars for conflicts. Compare grouped and ungrouped arrows, named consequents, ordinary C++ member chains, overloaded comparisons, nested choices and named premises. Reject mixed selectors, wrong profiles and operator drift on replay. |
+| SCHEMA-001 through SCHEMA-014 and SCHEMA-018 through SCHEMA-036 | Specialize in order. Check capture, wrong kinds, empty domains, dependent applications, missing fields, nominal matches, branch scope, membership, swapped bounds and reversed transport. Compare every quantified domain and guard. |
+| SCHEMA-037 through SCHEMA-040 | Check zero and all sign pairs including exact multiples, partial operations on executed paths, false equivalence and representative-dependent lifts. |
+| SCHEMA-041 through SCHEMA-053 | Reconcile source keys, assumptions and aliases. Reject missing or cyclic dependencies, unsupported conversions, stronger guards, changed instances, substituted evidence and stale cache identities. |
+| SCHEMA-054 through SCHEMA-062 | Check each used model over its full domain. Include incomparable inputs, empty folds, repeated members, absent keys, width boundaries and unsupported infinite domains. |
+| SCHEMA-063 through SCHEMA-065 | Check motives, descent and each branch, require independent replay, mutate target, premise and proof separately. Verify native erasure and that replay of a target alone never establishes correspondence. |
 
 ### written-proofs
 

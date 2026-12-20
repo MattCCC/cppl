@@ -28,6 +28,14 @@ It specifies:
 This document is normative for compatibility classification and supported
 compatibility profiles.
 
+The proof-only inputs described by [RFC 0048](rfcs/0048-mathematical-correspondence.md) are explicitly
+selected. Their tokens and grouping rules cannot change an ordinary
+C++ translation unit or the meaning of an existing mixed C++L member
+expression. No input extension or file contents select a profile.
+The proposed concrete entry point is tracked in [STATUS.md](STATUS.md).
+Proof artifacts for different input grammars are not interchangeable
+on the basis of source bytes alone.
+
 It does **not** define:
 
 - C++L language meaning — see `SPEC.md`;

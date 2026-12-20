@@ -81,6 +81,8 @@ for mathematical schemas, their explicit specializations and erasure.
 specialization and checked quotient operations.
 [RFC 0047](rfcs/0047-mathematical-arithmetic-models.md) covers total
 arithmetic and finite collections in math units.
+[RFC 0048](rfcs/0048-mathematical-correspondence.md) proposes preserving the input grammar and checking
+source correspondence separately from concrete proof replay.
 Generic proof coverage must be reported separately from instance coverage.
 
 ## Release criteria

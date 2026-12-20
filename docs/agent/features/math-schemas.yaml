@@ -1,18 +1,22 @@
 feature: math-schemas
 
 summary: >
-  A separate mathematical unit specializes higher-order schemas into
-  ordinary concrete Laws. No declaration or specialization grants evidence.
+  Separate mathematical inputs preserve the claim through specialization
+  and replay. No declaration, model or specialization grants evidence.
 
 normative_sources:
   spec:
     - "§10.7 Mathematical Law schemas"
+    - "§8.2 Implication (FORALL-003)"
   grammar:
     - "§3.1 Mathematical Law units"
+    - "§29 Implication"
+    - "§33 Precedence"
   rfc:
     - "docs/rfcs/0045-mathematical-law-schemas.md"
     - "docs/rfcs/0046-dependent-schema-specialization.md"
     - "docs/rfcs/0047-mathematical-arithmetic-models.md"
+    - "docs/rfcs/0048-mathematical-correspondence.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -34,6 +38,57 @@ rules:
   - SCHEMA-012
   - SCHEMA-013
   - SCHEMA-014
+  - SCHEMA-015
+  - SCHEMA-016
+  - SCHEMA-017
+  - SCHEMA-018
+  - SCHEMA-019
+  - SCHEMA-020
+  - SCHEMA-021
+  - SCHEMA-022
+  - SCHEMA-023
+  - SCHEMA-024
+  - SCHEMA-025
+  - SCHEMA-026
+  - SCHEMA-027
+  - SCHEMA-028
+  - SCHEMA-029
+  - SCHEMA-030
+  - SCHEMA-031
+  - SCHEMA-032
+  - SCHEMA-033
+  - SCHEMA-034
+  - SCHEMA-035
+  - SCHEMA-036
+  - SCHEMA-037
+  - SCHEMA-038
+  - SCHEMA-039
+  - SCHEMA-040
+  - SCHEMA-041
+  - SCHEMA-042
+  - SCHEMA-043
+  - SCHEMA-044
+  - SCHEMA-045
+  - SCHEMA-046
+  - SCHEMA-047
+  - SCHEMA-048
+  - SCHEMA-049
+  - SCHEMA-050
+  - SCHEMA-051
+  - SCHEMA-052
+  - SCHEMA-053
+  - SCHEMA-054
+  - SCHEMA-055
+  - SCHEMA-056
+  - SCHEMA-057
+  - SCHEMA-058
+  - SCHEMA-059
+  - SCHEMA-060
+  - SCHEMA-061
+  - SCHEMA-062
+  - SCHEMA-063
+  - SCHEMA-064
+  - SCHEMA-065
 
 depends_on:
   - mathematical-integers
@@ -49,14 +104,24 @@ implementation:
   - compiler/driver/src/math_inductive.cpp
   - compiler/driver/src/math_dependent.cpp
   - compiler/driver/src/math_quotient.cpp
+  - compiler/frontend/src/formal_projection.cpp
+  - tools/math/native/law.cpp
+  - tools/math/native/terms.cpp
+  - tools/cppl-recheck/main.cpp
 
 tests:
   unit:
     - tests/unit/math_schema_test.cpp
+    - tests/unit/projection_test.cpp
   end_to_end:
     - tests/e2e/math_schemas.sh
+    - tests/e2e/called_implications.sh
+    - tests/negative/called_implications.sh
 
 completion_requires:
   - Concrete Laws retain all domains and proof obligations.
   - Unsupported and false applications fail closed.
   - No schema can change native execution or confer an assumption.
+  - Input selection and typed operator identity survive projection and replay.
+  - Source coverage requires checked correspondence and independent evidence.
+  - Preserve original refusals, aliases and assumption closure across retries.

@@ -8,10 +8,13 @@ summary: >
 normative_sources:
   spec:
     - "Laws"
+    - "§8.2 Implication"
     - "Proof declarations"
     - "Annex H"
   grammar:
     - "Law declaration"
+    - "§29 Implication"
+    - "§33 Precedence"
     - "Proof declarations and proof statements"
   foundations:
     - "Laws as universally quantified propositions"

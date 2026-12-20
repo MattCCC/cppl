@@ -230,9 +230,16 @@ See `features/counterexamples.yaml` for the rules and tests.
 
 ## math-schemas
 
-See `features/math-schemas.yaml`. SCHEMA-001 through SCHEMA-014 cover
-the separate unit parser, typed substitutions and driver entry point in
-`compiler/driver/src/math_*.cpp`. The output follows the written Law path.
+See `features/math-schemas.yaml` and [RFC 0048](../rfcs/0048-mathematical-correspondence.md).
+The following paths locate existing components and future obligations.
+They do not certify coverage.
+
+| Rules | Component and responsibility |
+| --- | --- |
+| SCHEMA-001 through SCHEMA-014 and SCHEMA-018 through SCHEMA-040 | `compiler/driver/src/math_*.cpp` parses schema inputs, specializes arguments and emits guarded concrete Laws. Audit the entire formation and definedness contract at that boundary. |
+| FORALL-003 and SCHEMA-015 through SCHEMA-017 | `compiler/driver/src/math_mode.cpp` currently passes text to the ordinary driver. The proposed concrete input and preservation of the resolved operators through `compiler/frontend/src/formal_projection.cpp` are open. |
+| SCHEMA-041 through SCHEMA-062 | `tools/math/` owns extraction, provenance, candidates and model work. Each source representation needs its own checked bridge. |
+| SCHEMA-063 through SCHEMA-065 | `tools/math/native/terms.cpp` locates proof material. Existing independent replay in `tools/cppl-recheck/main.cpp` checks concrete evidence. General reconstruction and end-to-end binding to source declarations remain open. |
 
 ## written-proofs
 
