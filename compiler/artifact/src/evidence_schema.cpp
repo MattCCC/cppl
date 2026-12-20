@@ -767,6 +767,9 @@ struct Reduction {
         if (positive && n.tag == "contains")
             if (auto facts = relations.membership(n))
                 return formula(*facts, false);
+        if (positive && (n.tag == "call" || n.tag == "invoke" || n.tag == "holds"))
+            if (auto facts = relations.predicate(n))
+                return formula(*facts, false);
         if (n.tag == "eq" || n.tag == "heq")
             return equality(n.parts[0], n.parts[1], positive);
         if (n.tag == "lt" && shape(n.parts[1], "nat_lit", 0))

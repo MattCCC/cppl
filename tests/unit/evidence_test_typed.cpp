@@ -300,3 +300,24 @@ CPPL_TEST(typed_equality_paths_retain_the_whole_conjunction_and_bound_their_dept
     const auto too_long = claim(long_path, eq(0, 33));
     CPPL_CHECK(!too_long && too_long.error() == "typed equality path limit");
 }
+
+CPPL_TEST(typed_quantified_candidates_use_only_closed_applications_of_the_exact_domain) {
+    const N t{"rigid", 0}, u{"rigid", 1};
+    const N context{"context", 0, {N{"sort"}, N{"sort"}, N{"fn", 0, {t, t}}, N{"fn", 0, {t, u}}, t}};
+    const N x{"ref", 4}, local{"ref", 5}, fx{"call", 2, {x}}, gx{"call", 3, {x}};
+    const auto observe = [&](N term, N value, N extra) {
+        const N goal{"some", 0, {t, N{"eq", 0, {local, std::move(term)}}}};
+        const N given{"given", 0, {N{"eq", 0, {std::move(value), std::move(extra)}}}};
+        return cppl::artifact::reduce_schema(
+            cppl::artifact::encode_schema({"law", 0, {context, given, goal, N{"direct"}}}), {});
+    };
+    const auto closed = observe(fx, gx, gx);
+    CPPL_CHECK(closed);
+    // f(local) is well typed *inside* the binder. It cannot provide
+    // a witness to the same binder in the enclosing telescope.
+    const auto under = observe(N{"call", 2, {local}}, gx, gx);
+    CPPL_CHECK(under && closed->goal != under->goal);
+    CPPL_CHECK(!observe(N{"call", 2, {N{"ref", 6}}}, gx, gx));
+    CPPL_CHECK(!observe(gx, fx, fx));
+    CPPL_CHECK(!observe(fx, gx, fx));
+}

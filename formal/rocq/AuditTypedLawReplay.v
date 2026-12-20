@@ -52,3 +52,6 @@ Print Assumptions TypedLawReplay.path_sound.
 Print Assumptions TypedLawReplay.membership_transfer.
 Print Assumptions TypedLawReplay.read_transfer.
 Print Assumptions TypedLawReplay.size_transfer.
+Print Assumptions TypedLawReplay.predicate_transport.
+Print Assumptions TypedLawReplay.applied_witness.
+Print Assumptions TypedLawReplay.applied_universal.

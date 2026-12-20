@@ -4,7 +4,9 @@
 #include "evidence_quantifiers.hpp"
 
 #include "cppl/artifact/evidence.hpp"
+#include "evidence_definitions.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -16,6 +18,35 @@ using N = SchemaNode;
 struct Instances {
     const std::vector<N>& context;
     std::size_t fuel{kNodes * 4};
+    std::vector<std::pair<N, N>> terms{};
+
+    // Collect only terms defined in the common context. An occurrence
+    // below a quantifier may use an outer variable but never its local.
+    bool collect(const N& n) {
+        if (n.tag == "lambda" || n.tag == "match" || n.tag == "choice" || n.tag == "at" || n.tag == "transport" ||
+            n.tag == "ctor")
+            return false;
+        if (n.tag == "all" || n.tag == "some") {
+            collect(n.parts[1]);
+            return false;
+        }
+        if (n.tag == "ref")
+            return n.slot < context.size();
+        const bool call = n.tag == "call" || n.tag == "invoke" || n.tag == "member";
+        bool closed = !call || n.slot < context.size();
+        for (const auto& child : n.parts)
+            if (!collect(child))
+                closed = false;
+        if (call && closed && std::ranges::none_of(terms, [&](const auto& entry) { return entry.second == n; })) {
+            auto type = infer_type(n, context);
+            if (type.tag != "fn" && type.tag != "prop") {
+                if (terms.size() >= kSlots)
+                    throw Invalid{"quantified term limit"};
+                terms.emplace_back(std::move(type), n);
+            }
+        }
+        return closed;
+    }
 
     // Keep the universal itself alongside consequences of elimination.
     // Keep an existential alongside sufficient introduction obligations.
@@ -38,6 +69,9 @@ struct Instances {
         for (std::size_t i = 0; i < context.size(); ++i)
             if (context[i] == n.parts[0])
                 add({"ref", i});
+        for (const auto& [type, term] : terms)
+            if (type == n.parts[0])
+                add(term);
         if (n.parts[0].tag == "natural" || n.parts[0].tag == "integer")
             add({n.parts[0].tag == "natural" ? "nat_lit" : "int_lit"});
         while (choices.size() > 1) {
@@ -98,11 +132,22 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
     // A witness is fresh even when the goal already binds a variable of
     // the same type. Relocate all inner binders before comparing atoms.
     weaken(goal, goal_scope, context.size());
-    Instances instances{context};
-    goal = instances.expand(goal, true);
-    for (std::size_t i = 0; i < premises.size(); ++i) {
+    for (std::size_t i = 0; i < premises.size(); ++i)
         weaken(premises[i], scopes[i], context.size());
-        premises[i] = instances.expand(premises[i], false);
+    const auto quantified = [](const auto& self, const N& n) -> bool {
+        if (n.tag == "all" || n.tag == "some")
+            return true;
+        return std::ranges::any_of(n.parts, [&](const auto& child) { return self(self, child); });
+    };
+    Instances instances{context};
+    if (quantified(quantified, goal) ||
+        std::ranges::any_of(premises, [&](const N& p) { return quantified(quantified, p); })) {
+        instances.collect(goal);
+        for (const auto& premise : premises)
+            instances.collect(premise);
     }
+    goal = instances.expand(goal, true);
+    for (auto& premise : premises)
+        premise = instances.expand(premise, false);
 }
 } // namespace cppl::artifact::detail

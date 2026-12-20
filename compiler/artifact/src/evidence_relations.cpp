@@ -49,6 +49,8 @@ void Relations::collect(const SchemaNode& premise) {
         }
     } else if (premise.tag == "contains")
         memberships_.push_back(&premise);
+    else if (premise.tag == "call" || premise.tag == "invoke" || premise.tag == "holds")
+        predicates_.push_back(&premise);
 }
 
 std::optional<SchemaNode> Relations::path(const SchemaNode& from, const SchemaNode& to) {
@@ -98,6 +100,32 @@ std::optional<SchemaNode> Relations::membership(const SchemaNode& target) {
         auto element = path(fact->parts[1], target.parts[1]);
         if (element)
             return both(*fact, both(std::move(*carrier), std::move(*element)));
+    }
+    return {};
+}
+
+// No comparison on predicates. Transport an existing fact only along
+// checked equations at one fixed operation, including the field ordinal.
+std::optional<SchemaNode> Relations::predicate(const SchemaNode& target) {
+    for (const auto* fact : predicates_) {
+        charge();
+        if (fact->tag != target.tag || fact->slot != target.slot || fact->parts.size() != target.parts.size())
+            continue;
+        const bool projection = target.tag == "invoke";
+        if (projection && fact->parts.front() != target.parts.front())
+            continue;
+        N result = *fact;
+        bool matches = true;
+        for (std::size_t i = projection ? 1 : 0; i < target.parts.size(); ++i) {
+            auto equality = path(fact->parts[i], target.parts[i]);
+            if (!equality) {
+                matches = false;
+                break;
+            }
+            result = both(std::move(result), std::move(*equality));
+        }
+        if (matches)
+            return result;
     }
     return {};
 }

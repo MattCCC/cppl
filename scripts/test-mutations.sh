@@ -1249,6 +1249,13 @@ typed-law-relation-key	compiler/artifact/src/evidence_relations.cpp	path(fact->p
 typed-law-relation-collection	compiler/artifact/src/evidence_relations.cpp	path(fact->parts[0], target.parts[0])	path(fact->parts[0], fact->parts[0])	^e2e_typed_laws$
 typed-law-relation-lookup	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[1], b.parts[1], true));	equality(a.parts[1], a.parts[1], true));	^e2e_typed_laws$
 typed-law-relation-size	compiler/artifact/src/evidence_schema.cpp	positive && (a.tag == "size" || a.tag == "at")	(a.tag == "size" || (positive && a.tag == "at"))	^e2e_typed_laws$
+typed-law-predicate-slot	compiler/artifact/src/evidence_relations.cpp	fact->slot != target.slot ||	fact->tag.empty() ||	^e2e_typed_laws$
+typed-law-predicate-field	compiler/artifact/src/evidence_relations.cpp	projection && fact->parts.front() != target.parts.front()	projection && fact->parts.front() == target.parts.front()	^e2e_typed_laws$
+typed-law-predicate-argument	compiler/artifact/src/evidence_relations.cpp	matches = false;	matches = true;	^e2e_typed_laws$
+typed-law-predicate-bind	compiler/artifact/src/evidence_quantifiers.cpp	return n.slot < context.size();	return n.slot <= context.size();	^unit_evidence_test$
+typed-law-predicate-type	compiler/artifact/src/evidence_quantifiers.cpp	if (type == n.parts[0])	if (type.tag == n.parts[0].tag)	^unit_evidence_test$
+typed-law-predicate-nested	compiler/artifact/src/evidence_quantifiers.cpp	closed = false;	closed = true;	^unit_evidence_test$
+typed-law-predicate-actual	compiler/artifact/src/evidence_quantifiers.cpp	add(term);	add(N{term.tag,term.slot});	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

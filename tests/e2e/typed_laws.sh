@@ -885,3 +885,52 @@ CPP
 refuse kernel-rejection <<'CPP'
 law bad(@Type A,A x,A y,A z,A w) expects(x==y && z==w) proves(x==w);
 CPP
+
+# SCHEMA-004, SCHEMA-025, SCHEMA-026, SCHEMA-066. Function results
+# can witness an existential, including one with no bound value of T.
+cat > predicates.cpp <<'CPP'
+@structure Tests(@Type T) { @Fn<T,@Prop> p; @Fn<T,@Prop> q; T unit; }
+law predicate(@Type T,@Fn<T,@Prop> p,T x,T y) expects(p(x) && y==x) proves(p(y));
+law project(@Type A,@Instance<Tests<A>> d,A a,A b) expects(d.p(a) && a==b) proves(d.p(b))
+    { exact predicate(d.p,a,b); }
+law sameField(@Type T,@Instance<Tests<T>> d,T x,T y) expects(d.p(x) && x==y) proves(d.p(y));
+law tuple(@Type T,@Fn<T,T,@Prop> f,T x,T y,T z) expects(x==z && y==z && f(x,y)) proves(f(y,x));
+law boolEq(@Prop P,bool a,bool b) expects(a==b && holds(b)) proves(holds(a));
+law image(@Type A,@Type T,@Fn<A,T> f,A x) proves(exists (T y){y==f(x)});
+law imageUse(@Type T,@Fn<T,T> f,T x) proves(exists (T y){y==f(x)}) { exact image(f,x); }
+law result(@Type A,@Type T,@Fn<A,T> f,@Fn<T,@Prop> p,A x)
+    expects(forall (T y){p(y)}) proves(p(f(x)));
+law step(@Type T,@Fn<T,T> f,@Fn<T,@Prop> p,T x)
+    expects(forall (T a){p(a)==>p(f(a))},p(f(x))) proves(p(f(f(x))));
+law witness(@Type A,@Type T,@Fn<A,T> f,@Fn<T,@Prop> p,A x)
+    expects(p(f(x))) proves(exists (T y){p(y)});
+law member(@Type T,@Instance<Tests<T>> d) proves(exists(T x){x==d.unit});
+CPP
+"$cppl" -std=c++20 -fsyntax-only predicates.cpp --cppl-emit-evidence=predicates.ev
+"$recheck" predicates.ev > predicates.log
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' predicates.log
+test "$(grep -c '(forall_elim ' predicates.ev)" = 2
+sed '8s/(field_at 0)/(field_at 1)/' predicates.ev > changed.ev
+if cmp -s predicates.ev changed.ev || "$recheck" changed.ev > changed.log 2>&1; then exit 1; fi
+grep -Fq 'identity mismatch' changed.log
+refuse kernel-rejection <<'CPP'
+law bad(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q,A x) expects(p(x)) proves(q(x));
+CPP
+refuse kernel-rejection <<'CPP'
+@structure Tests(@Type T) { @Fn<T,@Prop> p; @Fn<T,@Prop> q; }
+law bad(@Type T,@Instance<Tests<T>> d,T x) expects(d.p(x)) proves(d.q(x));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Type A,@Fn<A,A,@Prop> p,A x,A y) expects(p(x,y)) proves(p(x,x));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Type T,@Fn<T,T> f) proves(exists(T x){x==f(x)});
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Type T,@Type U,@Fn<T,U> f,@Fn<U,@Prop> p,T x,T y)
+    expects(p(f(x))) proves(p(f(y)));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Type T,@Fn<T,T> f,@Fn<T,@Prop> p,T x)
+    expects(p(f(x))) proves(forall (T y){p(y)});
+CPP
