@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReferenceEvaluation.
+Print Assumptions NativeKernelReferenceEvaluation.direct_operands.
+Print Assumptions NativeKernelReferenceEvaluation.inspect_defer.
+Print Assumptions NativeKernelReferenceEvaluation.check_inspection.
+Print Assumptions NativeKernelReferenceEvaluation.initial_inspection.
+Print Assumptions NativeKernelReferenceEvaluation.initialized_inspections.
