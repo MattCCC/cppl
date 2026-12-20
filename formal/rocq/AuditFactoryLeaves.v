@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFactoryLeaves.
+Print Assumptions NativeKernelFactoryLeaves.timed_supply.
+Print Assumptions NativeKernelFactoryLeaves.variable_supply.
+Print Assumptions NativeKernelFactoryLeaves.literal_supply.
+Print Assumptions NativeKernelFactoryLeaves.format_supply.
+Print Assumptions NativeKernelFactoryLeaves.named_supply.
+Print Assumptions NativeKernelFactoryLeaves.yields_factory.
