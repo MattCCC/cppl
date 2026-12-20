@@ -1229,6 +1229,7 @@ cppl_add_script_test(e2e_selected_references e2e/selected_references.sh)
 cppl_add_script_test(e2e_range_elements e2e/range_elements.sh)
 cppl_add_script_test(e2e_refined_references e2e/refined_references.sh)
 cppl_add_script_test(e2e_downcasts e2e/downcasts.sh)
+cppl_add_script_test(e2e_rtti e2e/rtti.sh)
 cppl_add_script_test(e2e_contract_boundaries e2e/contract_boundaries.sh)
 # Whole struct values initialized, passed, returned and assigned
 # (TRUST.md TCB-AGGREGATE-001).

@@ -430,7 +430,7 @@ bool most_derived_object(CXCursor origin);
 // The original pointer parameter of a field access through a checked
 // sequence of base conversions. This supplies no dereference capability.
 std::optional<CXCursor> base_pointer_origin(CXCursor cursor);
-// A comparison of the dynamic classes of two known complete objects.
+// A type_info comparison or a dynamic pointer cast tested against nullptr.
 std::optional<bool> type_identity_comparison(CXCursor cursor);
 std::optional<CXCursor> downcast_origin(CXCursor cast);
 CXCursor strip_parens(CXCursor cursor);
