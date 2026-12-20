@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTruthSites.
+Print Assumptions NativeKernelTruthSites.condition_partition.
+Print Assumptions NativeKernelTruthSites.condition_inventory.
+Print Assumptions NativeKernelTruthSites.remaining_occurrences.
+Print Assumptions NativeKernelTruthSites.remaining_callers.
+Print Assumptions NativeKernelTruthSites.no_remaining_builder.
