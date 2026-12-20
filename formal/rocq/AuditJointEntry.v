@@ -1,0 +1,5 @@
+From CppL Require NativeKernelJointEntry.
+Print Assumptions NativeKernelJointEntry.joint_api.
+Print Assumptions NativeKernelJointEntry.joint_execution.
+Print Assumptions NativeKernelJointEntry.joint_publication.
+Print Assumptions NativeKernelJointEntry.joint_original_agreement.
