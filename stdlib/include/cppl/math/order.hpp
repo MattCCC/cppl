@@ -22,6 +22,37 @@ law math_Nat_add_max_distr_r(@N n, @N m, @N p)
 law math_Nat_add_min_distr_r(@N n, @N m, @N p)
     proves (((((n + p) <= (m + p)) ? (n + p) : (m + p)) == (((n <= m) ? n : m) + p)));
 
+law math_Nat_dist_add_add_left(@N k, @N n, @N m)
+    proves (((((k + n) < (k + m)) ? ((k + m) - (k + n)) : ((k + n) - (k + m))) == ((n < m) ? (m - n) : (n - m))));
+
+law math_Nat_dist_comm(@N n, @N m)
+    proves ((((n < m) ? (m - n) : (n - m)) == ((m < n) ? (n - m) : (m - n))));
+
+law math_Nat_dist_eq_intro(@N n, @N m, @N k, @N l)
+    expects (((n + m) == (k + l)))
+    proves ((((n < k) ? (k - n) : (n - k)) == ((l < m) ? (m - l) : (l - m))));
+
+law math_Nat_dist_eq_zero(@N n, @N m)
+    expects ((n == m))
+    proves ((((n < m) ? (m - n) : (n - m)) == 0));
+
+law math_Nat_dist_mul_left(@N k, @N n, @N m)
+    proves (((((k * n) < (k * m)) ? ((k * m) - (k * n)) : ((k * n) - (k * m))) == (k * ((n < m) ? (m - n) : (n - m)))));
+
+law math_Nat_dist_pos_of_ne(@N i, @N j)
+    expects ((!(i == j)))
+    proves ((0 < ((i < j) ? (j - i) : (i - j))));
+
+law math_Nat_dist_tri_left(@N n, @N m)
+    proves ((m <= (((n < m) ? (m - n) : (n - m)) + n)));
+
+law math_Nat_dist_zero_left(@N n)
+    proves ((((0 < n) ? (n - 0) : (0 - n)) == n));
+
+law math_Nat_eq_of_dist_eq_zero(@N n, @N m)
+    expects ((((n < m) ? (m - n) : (n - m)) == 0))
+    proves ((n == m));
+
 law math_Nat_max_assoc(@N m, @N n, @N p)
     proves ((((m >= ((n >= p) ? n : p)) ? m : ((n >= p) ? n : p)) == ((((m >= n) ? m : n) >= p) ? ((m >= n) ? m : n) : p)));
 
@@ -144,6 +175,9 @@ law math_Z_abs_le(@Z a, @Z b)
 law math_Z_abs_lt(@Z a, @Z b)
     proves ((((((a < 0) ? (0 - a) : a) < b) -> (((0 - b) < a) && (a < b))) && ((((0 - b) < a) && (a < b)) -> (((a < 0) ? (0 - a) : a) < b))));
 
+law math_Z_abs_lt_one_iff(@Z a)
+    proves ((((((a < 0) ? (0 - a) : a) < 1) -> (a == 0)) && ((a == 0) -> (((a < 0) ? (0 - a) : a) < 1))));
+
 law math_Z_abs_max(@Z n)
     proves ((((n < 0) ? (0 - n) : n) == ((n >= (0 - n)) ? n : (0 - n))));
 
@@ -165,6 +199,10 @@ law math_Z_abs_pos(@Z n)
 law math_Z_abs_sgn(@Z n)
     proves (((((n < 0) ? (0 - n) : n) * ((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1)))) == n));
 
+law math_Z_abs_sign_of_ne_zero(@Z z)
+    expects ((!(z == 0)))
+    proves ((((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) < 0) ? (0 - ((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1)))) : ((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1)))) == 1));
+
 law math_Z_abs_spec(@Z n)
     proves ((((0 <= n) && (((n < 0) ? (0 - n) : n) == n)) || ((n < 0) && (((n < 0) ? (0 - n) : n) == (0 - n)))));
 
@@ -182,6 +220,9 @@ law math_Z_add_max_distr_r(@Z n, @Z m, @Z p)
 
 law math_Z_add_min_distr_r(@Z n, @Z m, @Z p)
     proves (((((n + p) <= (m + p)) ? (n + p) : (m + p)) == (((n <= m) ? n : m) + p)));
+
+law math_Z_even_sign_iff(@Z z)
+    proves (((((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) == 0) -> (z == 0)) && ((z == 0) -> ((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) == 0))));
 
 law math_Z_lt_tmod_of_pos(@Z a, @Z b)
     expects ((0 < b))
@@ -305,6 +346,10 @@ law math_Z_mul_tdiv_self_le(@Z x, @Z k)
     expects ((0 <= x))
     proves (((k * ((k == 0) ? @Z(0) : (x / k))) <= x));
 
+law math_Z_one_le_abs(@Z z)
+    expects ((!(z == 0)))
+    proves ((1 <= ((z < 0) ? (0 - z) : z)));
+
 law math_Z_opp_max_distr(@Z n, @Z m)
     proves (((0 - ((n >= m) ? n : m)) == (((0 - n) <= (0 - m)) ? (0 - n) : (0 - m))));
 
@@ -348,6 +393,15 @@ law math_Z_sgn_sgn(@Z x)
 law math_Z_sgn_spec(@Z n)
     proves ((((0 < n) && (((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1))) == 1)) || (((0 == n) && (((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1))) == 0)) || ((n < 0) && (((n < 0) ? (0 - @Z(1)) : ((n == 0) ? @Z(0) : @Z(1))) == (0 - @Z(1)))))));
 
+law math_Z_sign_mul_abs(@Z a)
+    proves (((((a < 0) ? (0 - @Z(1)) : ((a == 0) ? @Z(0) : @Z(1))) * ((a < 0) ? (0 - a) : a)) == a));
+
+law math_Z_sign_mul_self_eq_abs(@Z a)
+    proves (((((a < 0) ? (0 - @Z(1)) : ((a == 0) ? @Z(0) : @Z(1))) * a) == ((a < 0) ? (0 - a) : a)));
+
+law math_Z_sign_trichotomy(@Z a)
+    proves (((((a < 0) ? (0 - @Z(1)) : ((a == 0) ? @Z(0) : @Z(1))) == 1) || ((((a < 0) ? (0 - @Z(1)) : ((a == 0) ? @Z(0) : @Z(1))) == 0) || (((a < 0) ? (0 - @Z(1)) : ((a == 0) ? @Z(0) : @Z(1))) == (0 - @Z(1))))));
+
 law math_Z_sub_max_distr_l(@Z n, @Z m, @Z p)
     proves (((((p - n) >= (p - m)) ? (p - n) : (p - m)) == (p - ((n <= m) ? n : m))));
 
@@ -365,6 +419,9 @@ law math_Z_succ_max_distr(@Z n, @Z m)
 
 law math_Z_succ_min_distr(@Z n, @Z m)
     proves (((((n <= m) ? n : m) + 1) == (((n + 1) <= (m + 1)) ? (n + 1) : (m + 1))));
+
+law math_Z_tdiv_sign(@Z a, @Z b)
+    proves ((((((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))) == 0) ? @Z(0) : (a / ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))))) == (a * ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))))));
 
 law math_Z_tmod_lt_of_pos(@Z a, @Z b)
     expects ((0 < b))

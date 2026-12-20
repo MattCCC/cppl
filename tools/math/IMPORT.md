@@ -75,8 +75,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 399 Stdlib records,
-12 MathComp records, 141 Lean Init records and 21 Mathlib module records.
+is required for translation. The selected set has 430 Stdlib records,
+33 MathComp records, 151 Lean Init records and 52 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 ## Batch workflow
@@ -106,6 +106,9 @@ and predecessor clamp negative results to zero. The reviewed IDs in
 already proved. Natural casts of signed values clamp at zero for toNat
 and take the magnitude for natAbs. Extrema, sign and absolute value use
 explicit conditional terms. Boolean order puts false before true.
+Natural distance subtracts the smaller operand from the larger. Parity
+tests compare the remainder modulo two with zero, so negative odd values
+also satisfy the odd predicate.
 Equivalence becomes two implications. Review the nested products and
 definedness before selecting a new import. In particular reject a total
 upstream operation whose partial C++L version would exclude an input,
@@ -120,7 +123,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 1,434 of 1,853 |
+| Candidate translations that passed independent kernel replay | 1,605 of 2,047 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -140,7 +143,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 1,434 entries in `review` and 419 in `rejected`. They include
+yielded 1,605 entries in `review` and 442 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
@@ -148,6 +151,9 @@ to compare the root README and this table with the discovery counts, candidate a
 and generated header totals. Use the offline CTest separately to reprove
 the published library.
 
+Use `bash scripts/cppl-context math TOPIC --replay REPLAY` to see up to
+12 unpublished names. Replace TOPIC with one exact math_ identifier
+and add `--detail` to inspect its translation.
 For an expansion, save the first two tab-separated fields of reviewed
 rows in a request file. Run `bash tools/math/select.sh REPLAY REQUESTS`
 with the printed replay directory and that file. It resolves identifiers

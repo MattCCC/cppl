@@ -51,6 +51,11 @@ The following notices cover the selected modules. All rights reserved.
 * Mathlib.Tactic.IntervalCases is copyright (c) 2019 Kim Morrison.
   Authors Kim Morrison and Mario Carneiro.
 * Mathlib.Algebra.Ring.Parity is copyright (c) 2022 Damiano Testa.
+* Mathlib.Algebra.Group.Int.Even, Mathlib.Algebra.Order.Ring.Int and
+  Mathlib.Algebra.Ring.Int.Parity are copyright (c) 2016 Jeremy Avigad.
+  Authors include Jeremy Avigad, Emirhan Duysak, Adem Alp Gök and Junyan Xu.
+* Mathlib.Data.Nat.Dist is copyright (c) 2014 Floris van Doorn.
+  Authors Floris van Doorn and Jeremy Avigad.
 
 The C++L versions change binder notation, specialize operations to
 mathematical domains, lower logical equivalence to paired implications
