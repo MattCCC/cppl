@@ -1,0 +1,7 @@
+From CppL Require NativeKernelReturnCallCases.
+Print Assumptions NativeKernelReturnCallCases.wrap_return.
+Print Assumptions NativeKernelReturnCallCases.bool_return.
+Print Assumptions NativeKernelReturnCallCases.overflow_before_return.
+Print Assumptions NativeKernelReturnCallCases.text_exit.
+Print Assumptions NativeKernelReturnCallCases.text_failure.
+Print Assumptions NativeKernelReturnCallCases.text_termination.
