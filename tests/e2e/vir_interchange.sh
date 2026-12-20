@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPEC: VERIFIED-001, VERIFIED-003, FORALL-001, PROOF-002, TU-004, LAW-007,
 # TRUSTED-002, TRUSTED-004, UNSAFE-003, CONTRACT-001, CONTRACT-002
-# SPEC: LOOP-005, LOOP-006, LOOP-007, TERMINATION-004, TERMINATION-006
+# SPEC: LOOP-002, LOOP-005, LOOP-006, LOOP-007, LOOP-008, LOOP-009, TERMINATION-004, TERMINATION-006
 # SPEC: CASE-003, CASE-004, CASE-005, CASE-006, CASE-008, CASE-017, STDMODEL-003, STDMODEL-004, STDMODEL-005
 # SPEC: MEM-020, MEM-021, MEM-022
 set -euo pipefail
@@ -276,6 +276,38 @@ sed 's/"alternative<1>","right"/"alternative<0>","right"/' "$sums" | refuse 'dup
 sed 's/"alternative<1>","right"/"alternative<2>","right"/' "$sums" | refuse 'unknown sum case' verify
 sed 's/"alternatives":\["u32","u32"\]/"alternatives":["u32","u32","u32"]/' "$sums" |
     refuse 'non-exhaustive' verify
+nested="$examples/nested.json"
+"$tool" verify < "$nested" > "$work/nested.result"
+grep -Fq '"name":"cycles/nested"' "$work/nested.result"
+grep -Fq '"origin":"loop measure descent"' "$work/nested.result"
+grep -Fq '"total":true' "$work/nested.result"
+if grep -Fq '"total":false' "$work/nested.result"; then exit 1; fi
+"$tool" canonical < "$nested" > "$work/nested.canonical"
+"$tool" bundle < "$work/nested.canonical" > "$work/nested.bundle"
+"$tool" replay < "$work/nested.bundle" > "$work/nested.replay"
+cmp "$work/nested.result" "$work/nested.replay"
+"$tool" evidence < "$nested" > "$work/nested.proof"
+"$(dirname "$1")/cppl-recheck" "$work/nested.proof"
+# Break exits on a true condition. It cannot inherit the false edge.
+sed 's/"le","result",\["literal","u32","1"\]/"eq","result",["literal","u32","0"]/' "$nested" |
+    refuse UNRESOLVED verify
+# Both normal and break exits of the inner loop must preserve the outer state.
+sed 's/"values":\[\["literal","u32","0"\]\]/"values":[["literal","u32","1"]]/' "$nested" |
+    refuse UNRESOLVED verify
+sed 's/"values":\[\["literal","u32","0"\]\]/"values":[["div","j",["literal","u32","0"]]]/' "$nested" |
+    refuse UNRESOLVED verify
+sed 's/\["sub","j",\["literal","u32","1"\]\]/"j"/' "$nested" | refuse UNRESOLVED verify
+sed 's/\["sub","i",\["literal","u32","1"\]\]/"i"/' "$nested" | refuse UNRESOLVED verify
+sed 's/"decreases":"j"/"decreases":null/' "$nested" | "$tool" verify > "$work/nested.partial"
+grep -Fq '"total":false' "$work/nested.partial"
+sed 's/,"loopControl"//' "$nested" | refuse 'missing frontend capability loopControl' verify
+sed 's/"j","u32","i"/"i","u32","i"/' "$nested" | refuse 'shadowed loop state' verify
+sed 's/"value":"last"/"value":"j"/' "$nested" | refuse 'unbound variable' verify
+sed 's/"kind":"return","at":\["stop.src","6","3"\],"value":"k"/"kind":"continue","at":["stop.src","6","3"]/' "$nested" |
+    refuse 'jump outside loop' verify
+sed 's/"values":\[\["literal","u32","0"\]\]/"values":[]/' "$nested" | refuse 'jump state arity' verify
+sed 's/"values":\[\["literal","u32","0"\]\]/"values":[["literal","bool","0"]]/' "$nested" |
+    refuse 'jump state type mismatch' verify
 loop="$examples/countdown.json"
 "$tool" verify < "$loop" > "$work/loop-result"
 grep -Fq '"origin":"loop invariant on entry"' "$work/loop-result"

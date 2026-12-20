@@ -58,6 +58,9 @@ struct Decoder {
     vir::Expr fresh(const vir::Type& type);
     vir::Expr sum_expression(const json::Array& items, std::size_t depth, bool tail);
     vir::Expr loop(const Value& body);
+    vir::Expr structured_loop(const Value& body, const vir::Type& returned);
+    vir::Expr bind_values(vir::Expr continuation, std::vector<vir::Expr>& values,
+                          const std::vector<vir::PlaceRef>& references);
     vir::Expr expression(const Value& value, std::size_t depth = 0, bool tail = false);
     vir::Expr predicate(const Value& value);
     std::vector<vir::Parameter> parameters(const Value& value) const;

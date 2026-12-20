@@ -85,6 +85,8 @@ Output capabilities() {
                                  {"branches", "8"},
                                  {"calls", "8"},
                                  {"loopState", "8"},
+                                 {"loopDepth", "4"},
+                                 {"expandedControlNodes", "64"},
                                  {"variantAlternatives", "8"},
                                  {"loopInvariants", "8"},
                                  {"certificateBytes", std::to_string(artifact::kMaxCertificateBytes)},
