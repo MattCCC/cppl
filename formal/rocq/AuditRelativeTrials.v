@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRelativeTrials.
+Print Assumptions NativeKernelRelativeTrials.trial_identity.
+Print Assumptions NativeKernelRelativeTrials.operands_without_moves.
+Print Assumptions NativeKernelRelativeTrials.harmless_stable.
