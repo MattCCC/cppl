@@ -1,0 +1,7 @@
+From CppL Require NativeKernelNodeRetry.
+Print Assumptions NativeKernelNodeRetry.cycle_preserves.
+Print Assumptions NativeKernelNodeRetry.cycles_preserve.
+Print Assumptions NativeKernelNodeRetry.consumed_bound.
+Print Assumptions NativeKernelNodeRetry.consumed_all.
+Print Assumptions NativeKernelNodeRetry.same_live_image.
+Print Assumptions NativeKernelNodeRetry.repeated_reservations.
