@@ -99,6 +99,21 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     domain=tokens[cursor]
     z=domain=="c:Int"
     boolean=domain=="c:Bool"
+    if(id~/^GenericBool[.]/ && boolean && arity==4 && (f=="c:Min.min@[0]" || f=="c:Max.max@[0]")){
+        take(domain); take("c:Bool.inst" substr(f,3,3))
+        return f=="c:Min.min@[0]"?"and":"or"
+    }
+    if(id~/^GenericBool[.]/ && boolean && arity==4 && f=="c:HImp.himp@[0]"){
+        take(domain); take("a:2");take("c:BooleanAlgebra.toHImp@[0]"); take(domain);take("c:Bool.instBooleanAlgebra")
+        return "implies"
+    }
+    if(id~/^GenericBool[.]/ && boolean && arity==6 && f~/^c:H(Add|Sub|Mul)\./){
+        cls=substr(f,4,3)
+        if(f!="c:H" cls ".h" cls "@[0%2C%200%2C%200]")return reject("operator")
+        take(domain);take(domain);take(domain);take("a:2");take("c:instH" cls "@[0]");take(domain)
+        take("c:inst" cls "Bool_mathlib")
+        return cls=="Mul"?"and":"xor"
+    }
     if (!z && !boolean && domain!="c:Nat") return reject("instance")
     if (!boolean && arity==4 && f=="c:Dvd.dvd@[0]") {
         take(domain); take(z?"c:Int.instDvd":"c:Nat.instDvd")
@@ -159,6 +174,25 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (token!~/^a:[1-6]$/) return reject("term")
     arity=substr(token,3)+0
     f=tokens[cursor++]
+    if(id~/^GenericBool[.]/ && boolean && arity==2 && (f=="c:Top.top@[0]" || f=="c:Bot.bot@[0]")){
+        take(domain);take("a:2");take("c:BooleanAlgebra.to" substr(f,3,3) "@[0]");take(domain);take("c:Bool.instBooleanAlgebra")
+        return f=="c:Top.top@[0]"?"true":"false"
+    }
+    if(id~/^GenericBool[.]/ && boolean && arity==3 && f=="c:HasCompl.compl@[0]"){
+        take(domain);take("a:2");take("c:BooleanAlgebra.toHasCompl@[0]");take(domain);take("c:Bool.instBooleanAlgebra")
+        return "(not " expr(depth+1) ")"
+    }
+    if(id~/^GenericBool[.]/ && boolean && arity==3 && f=="c:Neg.neg@[0]"){
+        take(domain);take("c:instNegBool_mathlib")
+        return expr(depth+1)
+    }
+    if(id~/^GenericBool[.]/ && boolean && arity==3 && f=="c:OfNat.ofNat@[0]" && tokens[cursor]=="c:Bool"){
+        take(domain); n=tokens[cursor++]
+        if(n!="n:0" && n!="n:1")return reject("literal")
+        take("a:2");take(n=="n:0"?"c:Zero.toOfNat0@[0]":"c:One.toOfNat1@[0]");take(domain)
+        take(n=="n:0"?"c:instZeroBool_mathlib":"c:instOneBool_mathlib")
+        return n=="n:0"?"false":"true"
+    }
     if (arity==4 && f=="c:abs@[0]") {
         take("c:Int"); take("c:instLatticeInt"); take("c:Int.instAddGroup")
         return "(Z.abs " expr(depth+1) ")"
@@ -230,7 +264,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     domain=tokens[2]
     boolean=domain==(lean?"c:Bool":booltype)
     z=domain==ztype || domain=="c:Int"
-    if (boolean!=(id~/^Bool\./)) return reject("domain")
+    if (boolean!=(id~/^(GenericBool|Bool)\./)) return reject("domain")
     if (id~/^BN\./ && domain!=binType) return reject("domain")
     if (id~/^Pos\./ && domain!=posType) return reject("domain")
     if (id!~/^(BN|Pos)\./ && !boolean && domain!=(lean?(z?"c:Int":"c:Nat"):(z?ztype:nat))) return reject("domain")
@@ -274,6 +308,12 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     else if (!lean && sub(/^Stdlib\.ZArith\.Znat\./,"",id)) {
         if (id!~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) {print $2,$3,"namespace" > rejected; next}
     }
+    else if (lean && id~/^GenericBool\./) {
+        if (substr(id,13)!=$7 || $5!~/^[phs]:[^ ]+ c:Bool /) {
+            print $2,$3,"specialization" > rejected
+            next
+        }
+    }
     else if (lean && id~/^Generic(Int|Nat)\./) {
         origin=id
         sub(/^[^.]+\./,"",origin)
@@ -286,7 +326,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     else if (lean && id~/^(Nat|Int|Bool)\./) sub(/^Int\./,"Z.",id)
     else { print $2,$3,"namespace" > rejected; next }
     error=""
-    if (length($5)>8192 || id!~/^(Omega|BN|Pos|GenericNat|GenericInt|Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
+    if (length($5)>8192 || id!~/^(Omega|BN|Pos|GenericBool|GenericNat|GenericInt|Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
         error="signature"
     if (!error) {
         total=split($5,tokens," ")

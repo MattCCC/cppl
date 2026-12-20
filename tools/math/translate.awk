@@ -158,13 +158,13 @@ function translate(    group,v,args,hyp,goal,ty) {
 {
     id=$1
     sub(/:$/,"",id)
-    if (id !~ /^(Omega|BN|Pos|GenericNat|GenericInt|Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
+    if (id !~ /^(Omega|BN|Pos|GenericBool|GenericNat|GenericInt|Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
         print id, "signature" > rejected
         next
     }
     saturate=!(id in guarded)
     z=($0~/ : Z[),]/)
-    boolean=id~/^Bool\./
+    boolean=id~/^(GenericBool|Bool)\./
     type=boolean?"bool":(z?"Z":"nat")
     name=id
     sub(/\./,"_",name)

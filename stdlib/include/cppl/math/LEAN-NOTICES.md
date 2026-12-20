@@ -3,6 +3,18 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Order.Defs.PartialOrder
+
+> Copyright (c) 2016 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+
+### Mathlib.Order.Heyting.Basic
+
+> Copyright (c) 2022 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
 ### Mathlib.Algebra.Order.Interval.Set.Group
 
 > Copyright (c) 2017 Johannes Hölzl. All rights reserved.

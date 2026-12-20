@@ -112,6 +112,10 @@ awk -F '\t' '$3=="Fin.rev_rev" {sub(/c:Fin.rev /,"c:Other.rev "); print}' fin.ir
 awk -v rejected=rev.err -f "$here/fin.awk" rev.ir > rev.out
 grep -q ' term$' rev.err
 [[ ! -s rev.out ]]
+awk -F '\t' '$3=="GenericBool.add_add_add_comm" {sub(/c:instAddBool_mathlib /,"c:Other.add "); print}' arithmetic.ir > wrong-add.ir
+awk -v rejected=wrong-add.err -f "$here/decode.awk" wrong-add.ir > wrong-add.out
+grep -q 'instance' wrong-add.err
+[[ ! -s wrong-add.out ]]
 awk -F '\t' '$3=="IntervalInt.Icc_inter_Icc" {sub(/c:instLatticeInt /,"c:Other.order "); print}' interval.ir > lattice.ir
 awk -v rejected=lattice.err -f "$here/interval.awk" lattice.ir > lattice.out
 grep -q ' type-or-instance$' lattice.err

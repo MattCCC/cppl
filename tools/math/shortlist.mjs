@@ -8,6 +8,49 @@ const seen = new Map(), names = new Set(), counts = new Map();
 const record = reason => counts.set(reason, (counts.get(reason) ?? 0) + 1);
 const binary = new Set([...commutative, '<', '>', '<=', '>=', '/', '%', '-', '->']);
 
+// Specializing a generic order can make hypotheses impossible or redundant.
+// Check small Boolean instances exhaustively as a review filter only.
+function boolFilter({types, statement, goal}) {
+  const vars = [...types.keys()];
+  if (vars.length > 8 || [...types.values()].some(t => t !== 'bool')) return 'domain';
+  const env = new Map([['true',true],['false',false]]);
+  function value(tree) {
+    if (env.has(tree)) return env.get(tree);
+    if (!Array.isArray(tree)) throw Error('boolean literal');
+    const [op,l,r] = tree;
+    const a = value(l);
+    if (op === '!') return !a;
+    const b = value(r);
+    switch (op) {
+      case '&&': return a && b;
+      case '||': return a || b;
+      case '==': return a === b;
+      case '!=': return a !== b;
+      case '<': return a < b;
+      case '>': return a > b;
+      case '<=': case '->': return !a || b;
+      case '>=': return a || !b;
+      case '?': return a ? b : value(tree[3]);
+      default: throw Error('boolean operator');
+    }
+  }
+  const split = t => t[0] === '&&' ? [...split(t[1]), ...split(t[2])] : [t];
+  const premises = statement === goal ? [] : split(statement[1]);
+  const needed = new Set();
+  let witnesses = 0;
+  for (let i=0; i < 2 ** vars.length; i++) {
+    vars.forEach((v,j) => env.set(v,!!(i & (1 << j))));
+    const missing = premises.map(value).flatMap((b,j) => b ? [] : [j]);
+    if (!missing.length) {
+      if (!value(goal)) throw Error('Boolean counterexample');
+      witnesses++;
+    } else if (missing.length === 1 && !value(goal)) needed.add(missing[0]);
+  }
+  if (!witnesses) return 'impossible';
+  if (witnesses === 1) return 'single-assignment';
+  if (needed.size !== premises.length) return 'redundant';
+}
+
 function parse(line) {
   const match = /^law math_(\w+)\(([^)]*)\) (?:expects (.*) )?proves (.*);$/.exec(line);
   if (!match) throw Error('syntax');
@@ -112,6 +155,10 @@ function inspect(source, id, law, published) {
     if (names.has(parsed.name)) return record('published');
     if (key.trivial) return record('reflexive');
     if (seen.has(key.best)) return record('equivalent');
+    if (id.startsWith('GenericBool.')) {
+      const skip = boolFilter(parsed);
+      if (skip) return record(skip);
+    }
     for (const v of parsed.types.keys())
       if (!JSON.stringify(parsed.goal).includes(JSON.stringify(v))) return record('premise-only');
   }
