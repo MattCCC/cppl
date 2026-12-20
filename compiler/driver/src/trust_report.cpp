@@ -692,9 +692,10 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     json.key("version");
     const bool uses_memory =
         std::ranges::any_of(summary.claims, [](const auto& claim) { return !claim.memory_uses.empty(); });
-    json.number(uses_memory                         ? kMemoryUseTrustReportVersion
-                : summary.memory_safety.has_value() ? kProfileTrustReportVersion
-                                                    : kTrustReportVersion);
+    if (uses_memory)
+        json.number(kMemoryUseTrustReportVersion);
+    else
+        json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);
     json.key("string_encoding");
     json.string("percent");
     json.key("build");

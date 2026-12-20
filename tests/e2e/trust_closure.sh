@@ -153,7 +153,7 @@ Assumption-free claims:      3
   contract of add_zero (trust_closure.cpp:217)
 Unused trusted laws:         2
   unused:                  never_used (trust_closure.cpp:34)
-  unused:                  device_window (trust_closure.cpp:40), no statement can use a memory proposition
+  unused:                  device_window (trust_closure.cpp:40), no memory request names this Law
 Library-model-dependent claims: 0
 
 REPORT

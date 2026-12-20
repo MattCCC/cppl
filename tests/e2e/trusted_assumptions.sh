@@ -213,4 +213,162 @@ refuse an_assumption_inside_a_function 'namespace scope' <<'CPP'
 void f() { trusted law local(unsigned x) proves (x + 0u == x); }
 CPP
 
+# SPEC: TRUSTED-002, TRUSTED-007, TRUSTED-010, VERIFIED-038, VERIFIED-047
+# A request is local, follows verified calls and is absent from the native program.
+# shellcheck source=../support/equivalence.sh
+source "$(dirname "$0")/../support/equivalence.sh"
+cat > "$run/plain.cpp" <<'CPP'
+unsigned first(unsigned count, const unsigned* data) { return data[0] & 255u; }
+unsigned wrapper(const unsigned* data) { return first(1u, data); }
+void clear(unsigned* p) { *p = 0u; }
+void reset(unsigned* p) { clear(p); }
+int readable(unsigned x) { return x == 0u ? 0 : 1; }
+int main() {
+    unsigned x = 257;
+    if (wrapper(&x) != 1u)
+        return 2;
+    reset(&x);
+    return readable(x);
+}
+CPP
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$2/trusted_memory_use.cpp" -o "$run/use" --cppl-trust-report \
+        "--cppl-emit-trust-report=$run/use.json" "--cppl-emit-projection=$run/erased.cpp" > "$run/use.log"
+    "$run/use"
+    reports use '^Trust-dependent claims: +3$'
+    reports use '^Unused trusted laws: +0$'
+    reports use 'by source\(data, count\).*named directly'
+    reports use 'by source\(data, count\).*through a proof or verified call'
+    reports use 'by sink\(p\).*named directly'
+    grep -q '"version": 3' "$run/use.json"
+    test "$(grep -c '"request":' "$run/use.json")" -eq 3
+    assembly "$run/plain" "$4" "-std=$standard" -O2 "$run/plain.cpp"
+    assembly "$run/native" "$CPPL" "-std=$standard" -O2 "$2/trusted_memory_use.cpp"
+    same_code "trusted memory erasure $standard" "$run/plain" "$run/native"
+    if grep -Eq 'by (source|sink)|trusted law|writable\(' "$run/erased.cpp"; then
+        exit 1
+    fi
+    grep -Fq 'return readable(x)' "$run/erased.cpp"
+done
+
+# SPEC: TUBOUND-006. Each re-export keeps the use and declaration identity.
+"$CPPL" -std=c++20 -c "$2/trusted_memory_use.cpp" -o "$run/use.o" "--cppl-emit-interface=$run/use.cppli"
+cat > "$run/middle.cpp" <<'CPP'
+verified unsigned wrapper(const unsigned* data) ensures (result <= 255u);
+verified unsigned middle(const unsigned* data) ensures (result <= 255u) { return wrapper(data); }
+CPP
+"$CPPL" -std=c++20 -c "$run/middle.cpp" -o "$run/middle.o" "--cppl-import-interface=$run/use.cppli" \
+    "--cppl-emit-interface=$run/middle.cppli"
+cat > "$run/client.cpp" <<'CPP'
+verified unsigned middle(const unsigned* data) ensures (result <= 255u);
+verified unsigned client(const unsigned* data) ensures (result <= 255u) { return middle(data); }
+CPP
+"$CPPL" -std=c++20 -c "$run/client.cpp" -o "$run/client.o" "--cppl-import-interface=$run/use.cppli" \
+    "--cppl-import-interface=$run/middle.cppli" --cppl-trust-report > "$run/client.log"
+reports client 'rests on readable.*by source.*through the imported'
+reports client '^Trust-dependent claims: +1$'
+
+for profile in memory-safe memory-safe-strict; do
+    if "$CPPL" -std=c++20 "--cppl-profile=$profile" -c "$2/trusted_memory_use.cpp" \
+        -o "$run/forbidden.o" > "$run/profile.log" 2>&1; then
+        exit 1
+    fi
+    grep -q 'cannot certify a trusted memory request' "$run/profile.log"
+done
+
+refuse missing_premise 'by window premise' <<'CPP'
+trusted law window(unsigned* q, unsigned n) expects (n < 4u) proves (readable(q, n));
+verified unsigned f(unsigned* p, unsigned n) ensures (result == 1u) {
+    readable(p, n) by window(p, n);
+    return 1u;
+}
+CPP
+refuse overdraw 'by window extent' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p) ensures (result == 1u) {
+    readable(p, 2u) by window(p);
+    return 1u;
+}
+CPP
+refuse zero_grant 'element index' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    readable(p, 0u) by window(p);
+    return *p & 255u;
+}
+CPP
+refuse wrong_subject 'does not match the permission' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p, unsigned* q) ensures (result <= 255u) {
+    readable(p) by window(q);
+    return *p & 255u;
+}
+CPP
+refuse wrong_direction 'does not match the permission' <<'CPP'
+trusted law window(unsigned* q) proves (writable(q));
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    readable(p) by window(p);
+    return *p & 255u;
+}
+CPP
+refuse wrong_type 'identical by-value type' <<'CPP'
+trusted law window(const unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    readable(p) by window(p);
+    return *p & 255u;
+}
+CPP
+refuse logical_law 'requires one trusted memory Law' <<'CPP'
+trusted law window(unsigned x) proves (x == x);
+verified unsigned f(unsigned* p, unsigned x) ensures (result <= 255u) {
+    readable(p) by window(x);
+    return *p & 255u;
+}
+CPP
+refuse late_law 'unambiguous earlier trusted memory Law' <<'CPP'
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    readable(p) by window(p);
+    return *p & 255u;
+}
+trusted law window(unsigned* q) proves (readable(q));
+CPP
+
+refuse unsafe_revocation 'no longer holds after the unsafe block' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+void release(unsigned*) {}
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    readable(p) by window(p);
+    unsafe { release(p); }
+    return *p & 255u;
+}
+CPP
+refuse no_implicit_grant 'which was not established' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    return *p & 255u;
+}
+CPP
+refuse wrong_arity 'matching arity' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p) ensures (result <= 255u) {
+    readable(p) by window(p, p);
+    return *p & 255u;
+}
+CPP
+refuse negative_prefix 'by window extent' <<'CPP'
+trusted law window(unsigned* q) proves (readable(q));
+verified unsigned f(unsigned* p) ensures (result == 1u) {
+    readable(p, -1) by window(p);
+    return 1u;
+}
+CPP
+refuse call_overdraw 'not proven' <<'CPP'
+trusted law window(unsigned* q) proves (writable(q, 4u));
+verified void clear(unsigned* p) expects (writable(p, 2u)) { *p = 0u; }
+verified void f(unsigned* p) ensures (true) {
+    writable(p) by window(p);
+    clear(p);
+}
+CPP
+
 echo 'trusted assumptions: recorded, never proven'

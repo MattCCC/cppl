@@ -16,6 +16,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 #include "cppl/vir/ids.hpp"
@@ -563,6 +564,35 @@ CPPL_TEST(a_contract_proven_through_a_call_to_an_unknown_function_is_a_fault) {
     unit.total_contract(40, statement, {41});
 
     CPPL_CHECK(faulted(unit.close(), "has an unresolved or unknown transitive dependency: f41"));
+}
+
+// SPEC: TRUSTED-002, TRUSTED-010. Reaching the same application via a
+// recursive edge neither drops it nor creates another direct application.
+CPPL_TEST(memory_requests_keep_their_declaration_through_recursive_calls) {
+    Builder unit;
+    unit.partial_contract(90, {unit.proven(o::Origin::ReturnPath, "outer")}, {1});
+    unit.partial_contract(91, {unit.proven(o::Origin::ReturnPath, "inner")}, {0});
+    const auto identity = cppl::source::hash_bytes("window");
+    unit.program.memory_assumptions.push_back({"window", {identity}, {"lib.cpp", 1, 1}, "readable(p)"});
+    auto& uses = unit.program.contracts.back().memory_uses;
+    uses.push_back({"window", identity, {"lib.cpp", 5, 5}, "readable(p) by window(p)"});
+    const auto closure = unit.close();
+    CPPL_CHECK(closure.faults.empty());
+    CPPL_CHECK(closure.memory_assumptions.at(0).used);
+    const auto* outer = claim(closure, o::ClaimKind::Contract, "f90");
+    const auto* inner = claim(closure, o::ClaimKind::Contract, "f91");
+    CPPL_CHECK(outer && inner);
+    CPPL_CHECK_EQ(outer->memory_uses.size(), 1U);
+    CPPL_CHECK_EQ(inner->memory_uses.size(), 1U);
+    CPPL_CHECK(inner->memory_uses.front().direct);
+    CPPL_CHECK(!outer->memory_uses.front().direct);
+    CPPL_CHECK(o::rests_on_trusted_laws(*outer));
+    CPPL_CHECK(outer->premises.empty());
+    uses.front().identity = cppl::source::hash_bytes("substitute");
+    CPPL_CHECK(faulted(unit.close(), "unattributable trusted memory request"));
+    uses.front().identity = identity;
+    unit.program.memory_assumptions.clear();
+    CPPL_CHECK(faulted(unit.close(), "unattributable trusted memory request"));
 }
 
 CPPL_TEST(an_obligation_claimed_by_two_contracts_is_a_fault) {

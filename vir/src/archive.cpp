@@ -309,7 +309,7 @@ std::expected<Module, std::string> deserialize(std::string_view archive) {
         const bool memory = archive.starts_with(memory_magic);
         const auto header = memory ? memory_magic : magic;
         require(archive.size() <= kMaxArchiveBytes && archive.size() >= header.size() + trailer &&
-                    archive.starts_with(header) && archive.ends_with('\n'),
+                    (memory || archive.starts_with(magic)) && archive.ends_with('\n'),
                 "invalid VIR archive version, size or framing");
         const auto payload = archive.substr(0, archive.size() - trailer);
         require(source::hash_bytes(payload).to_hex() == archive.substr(payload.size(), 64),
