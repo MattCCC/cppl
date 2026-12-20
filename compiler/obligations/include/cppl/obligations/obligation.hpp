@@ -281,8 +281,8 @@ struct RefinementPredicate {
 //
 // It is an explicit assumption like any trusted law, TRUSTED and never proven,
 // but it states no proposition the kernel checks, so it is carried here rather
-// than as an obligation: nothing can suppose it as a premise, and no claim can
-// rest on it (TRUSTED-008). Its identity is derived from what it states.
+// than as an obligation. An explicit entry request records its identity
+// separately from logical premises (TRUSTED-010).
 struct TrustedMemoryAssumption {
     std::string name;
     ObligationId identity;

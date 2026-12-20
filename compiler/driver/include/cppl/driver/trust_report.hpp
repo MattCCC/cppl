@@ -97,7 +97,7 @@ struct TrustSummary {
     std::vector<obligations::ClaimClosure> claims;
     std::vector<ProofNode> proof_graph;
     std::vector<BoundaryScan> boundary_scans;
-    // Trusted laws admitting a memory proposition, which nothing can rest on.
+    // Trusted memory Laws, including declarations no request names.
     std::vector<obligations::TrustedMemoryAssumption> memory_trusted;
     // Every unsafe boundary written, whether or not a proven claim rests on it.
     std::vector<UnsafeBoundary> unsafe;
@@ -161,7 +161,7 @@ inline constexpr std::uint32_t kTrustReportVersion = 1;
 
 // Version 2 is version 1 with a `memory_safety` member: the claim of a build
 // under a memory safety profile (RFC 0031 MSP-038). Only such a build writes
-// it; every other build writes version 1, byte for byte as before (MSP-004).
+// it. Ordinary builds without memory requests retain version 1 (MSP-004).
 inline constexpr std::uint32_t kProfileTrustReportVersion = 2;
 
 // Version 3 records explicit memory requests alongside logical dependencies.
