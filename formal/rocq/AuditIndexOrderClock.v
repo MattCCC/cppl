@@ -1,0 +1,2 @@
+From CppL Require NativeKernelIndexOrderClock.
+Print Assumptions NativeKernelIndexOrderClock.index_order_clock.
