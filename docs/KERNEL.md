@@ -2289,6 +2289,27 @@ execution. `exact_counts` partitions the 950 occurrences into 805 with
 conditional normal return agreement, 82 with the nested outcome
 classification and 63 outside both groups.
 
+`binder_partition` takes eight more occurrences from the last group.
+Four call `shift` or `instantiate` recursively under a universal or
+existential quantifier. Four construct the enclosing proposition.
+`final_trial_source` shows why a trial of the checked increment or
+recursive argument may raise the same exception as source evaluation.
+It uses exact preservation of the input state by the preceding reads.
+The counts in `binder_counts` are 813, 82 and 55.
+
+Under `typed_quantified` and the heap bound, `typed_ordered` gives a
+common checked result for every order. `quantified_defined` excludes
+undefined and terminated outcomes in the sense of `ends`. The inputs
+include a live boxed body, a fitting index and a fitting shift amount
+or argument. The constructors additionally require a typed binder.
+`independent_refinement` permits separate orders at the recursive
+call and its enclosing constructor. For a shift it requires a nonzero
+amount because the zero case returns before visiting a binder.
+`quantify_agreement` compares two such executions, even with different
+initial allocation counters. If one returns normally, the other must
+return the same value with the same caller heap or raise a storage
+exception. The counters may differ.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

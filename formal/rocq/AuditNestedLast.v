@@ -1,0 +1,4 @@
+From CppL Require NativeKernelNestedLast.
+Print Assumptions NativeKernelNestedLast.child_maintains.
+Print Assumptions NativeKernelNestedLast.prefix_replacement.
+Print Assumptions NativeKernelNestedLast.independent_last.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelQuantifiedRefinement.
+Print Assumptions NativeKernelQuantifiedRefinement.zero_avoids_body.
+Print Assumptions NativeKernelQuantifiedRefinement.quantified_shift.
+Print Assumptions NativeKernelQuantifiedRefinement.quantified_inst.
+Print Assumptions NativeKernelQuantifiedRefinement.entered_traversal.
+Print Assumptions NativeKernelQuantifiedRefinement.quantify_refines.
+Print Assumptions NativeKernelQuantifiedRefinement.independent_refinement.
