@@ -162,6 +162,103 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
     return searched;
 }
 
+// SPEC: INDUCT-001, INDUCT-005, FORALL-001. A recurrence may only hold
+// below the length n. Keep that length and every input fixed while
+// proving the observation at each i <= n. Specializing the result back
+// at n requires both range proofs and the original goal, verbatim.
+std::optional<k::ProofTerm> Prover::by_prefix_induction(const k::Proposition& goal) {
+    constexpr auto z = k::kMathInteger;
+    const auto* eq = std::get_if<k::Eq>(&goal.node);
+    if (!eq || premises_.empty() || proposition_size(goal, 513) > 512)
+        return std::nullopt;
+    const auto observed = [](const k::Term& term) -> const k::Element* {
+        if (const auto* element = std::get_if<k::Element>(&term.node))
+            return element;
+        if (const auto* op = std::get_if<k::Prim>(&term.node)) {
+            for (const auto& arg : op->arguments)
+                if (const auto* element = std::get_if<k::Element>(&arg.node))
+                    return element;
+        }
+        return nullptr;
+    };
+    const auto* left = observed(eq->lhs);
+    const auto* right = observed(eq->rhs);
+    const auto* read = left ? left : right;
+    if (!read || read->arguments.size() != 2 || !std::holds_alternative<k::Var>(read->arguments[1].node))
+        return std::nullopt;
+    const auto& end = read->arguments[1];
+    if (k::type_of(context_, binders_, end) != k::Type{z})
+        return std::nullopt;
+
+    // This match selects a search strategy only. Every equation and
+    // side condition used in the step must follow in the step's scope.
+    const auto subject = k::shift(read->arguments.front(), 1);
+    std::size_t remaining = 128;
+    const auto advances = [&](auto&& self, const k::Proposition& p) -> bool {
+        if (remaining == 0)
+            return false;
+        --remaining;
+        if (const auto* guard = std::get_if<k::Implies>(&p.node))
+            return self(self, *guard->conclusion);
+        if (const auto* both = std::get_if<k::And>(&p.node))
+            return self(self, *both->left) || self(self, *both->right);
+        const auto* fact = std::get_if<k::Eq>(&p.node);
+        const auto* next = fact ? std::get_if<k::Element>(&fact->lhs.node) : nullptr;
+        if (!next || next->arguments.size() != 2 || next->arguments.front() != subject)
+            return false;
+        const auto* add = std::get_if<k::Prim>(&next->arguments[1].node);
+        return add && add->op == k::PrimOp::AddWrap && add->type == z && add->arguments.size() == 2 &&
+               add->arguments.front() == k::Term::variable(k::VarIndex{0});
+    };
+    const auto available = scope().available;
+    if (std::ranges::none_of(*available, [&](const InScope& premise) {
+            const auto* all = std::get_if<k::Forall>(&premise.proposition.node);
+            return all && all->binder == k::Type{z} && advances(advances, *all->body);
+        }))
+        return std::nullopt;
+
+    // Two tables may use distinct names for the same endpoint.
+    // Transport the conclusion only after proving the actual equality.
+    if (left && right && right->arguments.size() == 2 && end != right->arguments[1]) {
+        const auto& other = right->arguments[1];
+        if (k::type_of(context_, binders_, other) == k::Type{z}) {
+            auto equality = by_arithmetic(k::Proposition::equality(k::Type{z}, other, end));
+            auto context = obligations::rewrite_context(goal, other);
+            if (equality && context && can_instantiate(*context, end)) {
+                if (auto proof = prove_prefix(k::instantiate(*context, end), end))
+                    return k::ProofTerm::equality_elimination(k::Type{z}, other, end, *context, std::move(*equality),
+                                                              std::move(*proof));
+            }
+        }
+    }
+    return prove_prefix(goal, end);
+}
+
+std::optional<k::ProofTerm> Prover::prove_prefix(const k::Proposition& goal, const k::Term& end) {
+    constexpr auto z = k::kMathInteger;
+    const auto body = obligations::rewrite_context(goal, end);
+    if (!body)
+        return std::nullopt;
+    const auto i = k::Term::variable(k::VarIndex{0});
+    const auto le = [](const k::Term& x, const k::Term& y) {
+        return k::predicate(k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {x, y}), true);
+    };
+    const auto motive = k::Proposition::implication(le(i, k::shift(end, 1)), *body);
+    const auto guarded = k::Proposition::implication(le(k::Term::literal(z, 0), i), motive);
+    const auto lemma = k::Proposition::for_all(k::Type{z}, guarded);
+    auto base = prove(k::induction_base(z, motive));
+    if (!base)
+        return std::nullopt;
+    auto step = prove(k::induction_step(z, motive));
+    if (!step)
+        return std::nullopt;
+    auto induction = k::ProofTerm::unsigned_induction(k::Type{z}, std::move(*base), std::move(*step));
+    auto result = instance_of(lemma, std::move(induction), {end});
+    if (result && result->proposition == goal)
+        return std::move(result->evidence);
+    return std::nullopt;
+}
+
 // Evidence for a goal that is not a quantifier, an implication or a
 // conjunction.
 std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
@@ -195,6 +292,10 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
     if (observations_) {
         if (auto closed = by_arithmetic(goal))
             return closed;
+        if (searching_ == 1 && rewriting_ && decided_first_) {
+            if (auto prefix = by_prefix_induction(goal))
+                return prefix;
+        }
         if (auto selected = by_premise_selection(goal))
             return selected;
         if (auto derived = by_derived_selection(goal))

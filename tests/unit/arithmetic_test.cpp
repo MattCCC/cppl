@@ -570,6 +570,74 @@ CPPL_TEST(existential_quotient_and_remainder_are_checked_together) {
     }
 }
 
+// SPEC: INDUCT-001, FORALL-001, EQ-007. The table and its extent stay
+// fixed as induction advances the index. The endpoint needs its own
+// nonnegativity proof, the base value and the entire last step.
+CPPL_TEST(induction_on_observed_index_keeps_every_recurrence_guard) {
+    const auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto table = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto at = [&](std::uint32_t slot, const k::Term& index) {
+        return k::Term::element(table, var(slot), index);
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, zero, var(0));
+    const auto base = equal(z, at(1, zero), zero);
+    const auto step = [&](const k::Term& limit) {
+        const auto bound = holds(k::PrimOp::Less, z, var(0), limit);
+        const auto next = add(z, var(0), one);
+        return closed(z, 1, {natural, bound}, equal(z, at(2, next), add(z, at(2, var(0)), one)));
+    };
+    const auto claim = [&](std::vector<k::Proposition> premises) {
+        return quantify({table, type(z)}, imply_all(std::move(premises), equal(z, at(1, var(0)), var(0))));
+    };
+    const auto recurrence = step(var(1));
+    const auto goal = claim({natural, base, recurrence});
+    const k::Context context;
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    for (const auto& invalid :
+         {claim({base, recurrence}), claim({natural, recurrence}), claim({natural, base, step(sub(z, var(1), one))})}) {
+        CPPL_CHECK(!accepted(context, invalid, evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, invalid));
+    }
+}
+
+// SPEC: INDUCT-001, EQ-007. Equal updates on two tables only give
+// equal endpoint values after the two indices have been identified.
+CPPL_TEST(induction_transports_only_proved_endpoint_equalities) {
+    const auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto t = type(z);
+    const auto table = k::Type::value("cppl:math:lookup", {t, t});
+    const auto at = [&](std::uint32_t slot, const k::Term& index) {
+        return k::Term::element(table, var(slot), index);
+    };
+    const auto natural = [&](const k::Term& n) {
+        return holds(k::PrimOp::LessEqual, z, zero, n);
+    };
+    const auto step = [&](std::uint32_t slot, const k::Term& bound) {
+        return closed(z, 1, {natural(var(0)), holds(k::PrimOp::Less, z, var(0), bound)},
+                      equal(z, at(slot, add(z, var(0), one)), add(z, at(slot, var(0)), one)));
+    };
+    const auto claim = [&](const k::Proposition& relation) {
+        return quantify({table, table, t, t},
+                        imply_all({natural(var(1)), natural(var(0)), relation, equal(z, at(3, zero), zero),
+                                   equal(z, at(2, zero), zero), step(4, var(2)), step(3, var(1))},
+                                  equal(z, at(3, var(1)), at(2, var(0)))));
+    };
+    const k::Context context;
+    const auto goal = claim(equal(z, var(1), var(0)));
+    const auto invalid = claim(holds(k::PrimOp::LessEqual, z, var(1), var(0)));
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    CPPL_CHECK(!accepted(context, invalid, evidence->proof));
+    CPPL_CHECK(not_accepted_from_automation(context, invalid));
+}
+
 // SPEC: INDUCT-001, INDUCT-005, EXISTS-004. After choosing the witness
 // the universal still requires both the zero and successor cases.
 CPPL_TEST(induction_in_a_witness_body_checks_the_whole_instance) {
