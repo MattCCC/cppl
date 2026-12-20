@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 584 Stdlib records,
-60 MathComp records, 689 Lean Init records, 8 Lean Std records, 8 Batteries records and 1811 Mathlib module records.
+60 MathComp records, 708 Lean Init records, 8 Lean Std records, 8 Batteries records and 1814 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -530,6 +530,24 @@ covers also permit equality. The set predicates for atoms and coatoms
 use singletons and their complements. These identities describe the
 full powerset even though a C++L set parameter itself is finite.
 
+The maps partition uses the Option and Function declarations from the
+public Lean environment. Each Option Int argument is the result of a
+lookup in an independent integer map at an arbitrary key. A missing
+key represents none. A present key represents some of its stored value,
+including zero. A partial function uses the same lookup at its argument.
+Total functions use the identity at absent keys. A Boolean predicate is
+membership in an integer set. These are concrete instances of the source
+theorems. No quantification over arbitrary functions is inferred.
+
+The decoder checks universe constraints, function domains and codomains
+before assigning the integer representation. It checks every binder
+reference before composing functions. Universal variables at the outer
+conclusion can become law parameters. Quantified premises and existential
+witnesses remain in scope. From the pinned Mathlib checkout run
+`lake env lean ../../tools/math/OptionBridges.lean` for the option
+and function equations. Injectivity, surjectivity and bijectivity are
+also checked by `SetBridges.lean`.
+
 The Array route uses the list view of a finite Lean array. Run
 `lake env lean ../../tools/math/ArrayBridges.lean` inside the pinned
 Mathlib checkout for the projection equations. Push appends an element,
@@ -617,7 +635,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 8,160 of 11,878 |
+| Candidate translations that passed independent kernel replay | 8,212 of 11,970 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -637,7 +655,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 8,160 entries in `review` and 3,718 in `rejected`. They include
+yielded 8,212 entries in `review` and 3,758 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

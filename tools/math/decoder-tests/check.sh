@@ -450,6 +450,53 @@ grep -Fxq 'GenericNat.ext_Finset_dcast type-or-instance' intervals.err
 grep -Fxq 'GenericNat.ext_Finset_dorder type-or-instance' intervals.err
 grep -Fxq 'GenericNat.ext_Finset_dmix set-operation' intervals.err
 
+# Instantiate two distinct type variables in different universes.
+# If an operation asks for the wrong slot the shared C++L carrier
+# must not conceal the mismatch.
+awk 'BEGIN {
+    OFS="\t"
+    bind="h:A u:u+1 h:B u:v+1 p:x v:1 p:m p:a v:2 a:1 c:Option@[v] v:2 "
+    eq="a:3 c:Eq@[v+1] a:1 c:Option@[v] v:2 "
+    call="a:1 v:0 v:1 "
+    none="a:1 c:Option.none@[v] v:2"
+    print "D1","lean","Option.missing","Test",bind eq call none,"-","-"
+    print "D1","lean","Option.wrongInput","Test",bind eq "a:1 v:0 v:0 " none,"-","-"
+    sub("v:2$","v:3",none)
+    print "D1","lean","Option.wrongOutput","Test",bind eq call none,"-","-"
+    sub("v[+]1","u+1",eq)
+    print "D1","lean","Option.wrongLevel","Test",bind eq call none,"-","-"
+}' > lookup.ir
+awk -v rejected=lookup.err -f "$here/maps.awk" lookup.ir > lookup.out
+[[ $(wc -l < lookup.out) == 1 && $(wc -l < lookup.err) == 3 ]]
+grep -Fq 'math_Option_missing(@Z x3, @Map<@Z,@Z> g4) proves ((!contains(g4, x3)));' lookup.out
+grep -Fxq 'Option.wrongInput role' lookup.err
+grep -Fxq 'Option.wrongOutput carrier' lookup.err
+grep -Fxq 'Option.wrongLevel option-type' lookup.err
+
+awk 'BEGIN {
+    OFS="\t"
+    bind="h:A u:u h:B u:v h:C u:w p:g p:x v:1 v:1 p:f p:x v:3 v:3 "
+    test="a:3 c:Function.Injective@[u%2C%20w] v:4 v:2 "
+    comp="a:5 c:Function.comp@[u%2C%20v%2C%20w] v:4 v:3 v:2 "
+    print "D1","lean","Function.chain","Test",bind test comp "v:1 v:0","-","-"
+    print "D1","lean","Function.reverse","Test",bind test comp "v:0 v:1","-","-"
+    sub("u:v ","u:u+1 ",bind)
+    print "D1","lean","Function.conflict","Test",bind test comp "v:1 v:0","-","-"
+}' > functions.ir
+awk -v rejected=functions.err -f "$here/maps.awk" functions.ir > functions.out
+[[ $(wc -l < functions.out) == 1 ]]
+grep -Fq 'contains(f4, (contains(f5, arg1) ? at(f5, arg1) : arg1))' functions.out
+grep -Fxq 'Function.reverse role' functions.err
+grep -Fxq 'Function.conflict universe-conflict' functions.err
+# A previous decoder crashed only on mixed batches. Check both orders,
+# including state after a rejected declaration and before a valid record.
+for pair in "functions lookup" "lookup functions"; do
+    read -r first second <<< "$pair"
+    awk -v rejected=mixed.err -f "$here/maps.awk" "$first.ir" "$second.ir" > mixed.out
+    cat "$first.err" "$second.err" | cmp - mixed.err
+    cat "$first.out" "$second.out" | cmp - mixed.out
+done
+
 awk 'BEGIN {
     OFS="\t"
     bind="p:n c:Nat p:x c:Int "

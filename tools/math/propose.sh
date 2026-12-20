@@ -12,7 +12,7 @@ for source in stdlib mathcomp lean; do
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
         awk -v source="$source" '{print source "\t" $0}' >> proposals
 done
-for source in finset bitvec list fin set; do
+for source in finset bitvec list fin set maps; do
     decoder=$source
     if [[ $source == set ]]; then decoder=finset; fi
     extra=()

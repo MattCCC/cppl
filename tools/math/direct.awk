@@ -5,7 +5,7 @@ BEGIN {
 }
 # LC_ALL=C makes each non-alphanumeric byte an unambiguous ASCII escape.
 function collectionName(name,    dot,key,i,c){
-    if(name!~/^Array\./ && (name!~/^(List|Fin|BitVec|Finset|Set)\./ || name~/^[A-Za-z0-9]+\.[A-Za-z0-9_]+$/))return ""
+    if(name!~/^Array\./ && (name!~/^(Function|Option|List|Fin|BitVec|Finset|Set)\./ || name~/^[A-Za-z0-9]+\.[A-Za-z0-9_]+$/))return ""
     dot=index(name,".")
     key=name~/^Array\./?"List.array_":substr(name,1,dot) "qualified_"
     for(i=dot+1;i<=length(name);i++){
@@ -63,7 +63,7 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
-    if($1=="D1" && $2=="lean" && $3~/^(Array|List|Fin|BitVec|Finset|Set)\./){
+    if($1=="D1" && $2=="lean" && $3~/^(Function|Option|Array|List|Fin|BitVec|Finset|Set)\./){
         directID=collectionName($3)
         if(routeCollections && directID!="")$3=directID
     }

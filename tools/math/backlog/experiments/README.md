@@ -4,6 +4,20 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Partial lookups and composition
+
+The first two sweeps used different presentations of lookup results.
+The last two added composition and exposed universal conclusion variables
+as law parameters. All had a five-second split batch limit. Counts describe
+separate attempts and can overlap across sweeps.
+
+| Archive | Tried | Passed | No applicable change | Timeout | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lookup.tsv.gz | 12 | 4 | 2 | 0 | 6 |
+| lookup-iff.tsv.gz | 10 | 0 | 6 | 0 | 4 |
+| map-functions.tsv.gz | 24 | 2 | 7 | 1 | 14 |
+| map-points.tsv.gz | 10 | 1 | 2 | 2 | 5 |
+
 ## Finite intervals
 
 The interval decoder sweep after f34df8bb retried 36 additional rejections
