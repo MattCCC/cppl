@@ -3,6 +3,18 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Data.Set.Function
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Andrew Zipperer, Haitao Zhang, Minchao Wu, Yury Kudryashov
+
+### Mathlib.Data.Set.Image
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
 ### Mathlib.Order.Directed
 
 > Copyright (c) 2017 Johannes Hölzl. All rights reserved.

@@ -257,3 +257,22 @@ if awk -v routeCollections=1 -v rejected=wrong-list.err -f "$here/direct.awk" \
     exit 1
 fi
 [[ ! -s wrong-list.out ]]
+
+# Function arguments cross two distinct universe slots. A term slot
+# cannot be passed as a type or substituted for the function binder.
+awk 'BEGIN {
+    OFS="\t"
+    args="h:A u:u+1 h:B u:v+1 p:f p:x v:1 v:1 p:s a:1 c:Set@[u] v:2 p:t a:1 c:Set@[v] v:2 "
+    op="a:5 c:Set.MapsTo@[u%2C%20v] "
+    print "D1","lean","Set.mapOK","Test",args op "v:4 v:3 v:2 v:1 v:0","-","-"
+    print "D1","lean","Set.badType","Test",args op "v:4 v:2 v:2 v:1 v:0","-","-"
+    print "D1","lean","Set.badMap","Test",args op "v:4 v:3 v:1 v:1 v:0","-","-"
+    sub("20v","20z",op)
+    print "D1","lean","Set.badLevel","Test",args op "v:4 v:3 v:2 v:1 v:0","-","-"
+}' > map.ir
+awk -v rejected=map.err -f "$here/finset.awk" map.ir > map.out
+grep -Fxq 'Set.badType type-or-instance' map.err
+grep -Fxq 'Set.badMap role' map.err
+grep -Fxq 'Set.badLevel map-signature' map.err
+[[ $(wc -l < map.out) == 1 ]]
+grep -Fq '(!contains(s4, item)) || contains(s5, (contains(m3, item) ? at(m3, item) : @Z(0)))' map.out
