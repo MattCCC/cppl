@@ -18,3 +18,16 @@ awk -F '\t' 'BEGIN{OFS=FS}
 node "$here/shortlist.mjs" base review > result 2> counts
 printf 'mathcomp\tMC.leq_psubRL\n' | cmp - result
 grep -q '"equivalent":2' counts
+# Two differently named and ordered versions of Euler's four-square
+# identity. The interval statement and transitivity have distinct shapes.
+awk -F '\t' 'BEGIN{OFS=FS}
+    $2=="GenericInt.euler_four_squares" {print $2,$3 > "wide"; base++}
+    $2=="GenericInt.sum_four_sq_mul_sum_four_sq" ||
+    $2=="IntervalInt.Ioo_subset_Ioo_union_Ioo" || $2=="GenericSet.ge_trans" {
+        print > "more"; rows++
+    }
+    END{if(base!=1 || rows!=3)exit 2}' "$input/candidates"
+node "$here/shortlist.mjs" wide more > result 2> counts
+printf 'lean\tGenericSet.ge_trans\nlean\tIntervalInt.Ioo_subset_Ioo_union_Ioo\n' |
+    cmp - <(sort result)
+grep -q '"equivalent":1' counts

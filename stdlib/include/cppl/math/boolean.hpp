@@ -289,6 +289,10 @@ law math_GenericBool_ext_CancelDenoms_dadd_usubst(bool n, bool e1, bool e2, bool
     expects (((n && e1) == t1) && ((n && e2) == t2))
     proves (((n && (e1 != e2)) == (t1 != t2)));
 
+law math_GenericBool_ext_CancelDenoms_dmul_usubst(bool n1, bool n2, bool k, bool e1, bool e2, bool t1, bool t2)
+    expects (((n1 && e1) == t1) && ((n2 && e2) == t2) && ((n1 && n2) == k))
+    proves (((k && (e1 && e2)) == (t1 && t2)));
+
 law math_GenericBool_ext_IsModularLattice_dinf_usup_uinf_uassoc(bool x, bool y, bool z)
     proves ((((x && z) || (y && z)) == (((x && z) || y) && z)));
 
@@ -308,6 +312,10 @@ law math_GenericBool_ext_LE_dle_dge_uiff_ueq(bool a, bool b)
 law math_GenericBool_ext_LT_dlt_dgt_uor_ult(bool a, bool b, bool c)
     expects ((a < b))
     proves (((a < c) || (c < b)));
+
+law math_GenericBool_ext_Mathlib_dTactic_dFieldSimp_dsubst_uadd(bool x0, bool x1, bool x2, bool x3, bool x4, bool y, bool a)
+    expects ((x0 == (a && x2)) && (x1 == (a && x3)) && ((x2 != x3) == x4) && ((a && x4) == y))
+    proves (((x0 != x1) == y));
 
 law math_GenericBool_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(bool a, bool b)
     expects ((!(a < b)) && (!(b < a)))
@@ -498,8 +506,20 @@ law math_GenericBool_left_lt_sup(bool a, bool b)
 law math_GenericBool_logic_Decidable_diff_ucongr_uright(bool a, bool b, bool c)
     proves ((((((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) && ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))) -> (((b == true) -> (c == true)) && ((c == true) -> (b == true)))) && ((((b == true) -> (c == true)) && ((c == true) -> (b == true))) -> (((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) && ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))))));
 
+law math_GenericBool_logic_Iff_dtrans(bool a, bool b, bool c)
+    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((b == true) -> (c == true)) && ((c == true) -> (b == true))))
+    proves ((((a == true) -> (c == true)) && ((c == true) -> (a == true))));
+
 law math_GenericBool_logic_Lean_dOmega_dDecidable_dnot_uiff_uiff_uand_unot_uor_unot_uand(bool a, bool b)
     proves ((((!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))) -> (((a == true) && (!(b == true))) || ((!(a == true)) && (b == true)))) && ((((a == true) && (!(b == true))) || ((!(a == true)) && (b == true))) -> (!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))))));
+
+law math_GenericBool_logic_Or_delim(bool a, bool b, bool c)
+    expects (((a == true) || (b == true)) && ((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true)))
+    proves ((c == true));
+
+law math_GenericBool_logic_Or_dimp(bool a, bool b, bool c, bool d)
+    expects (((!(a == true)) || (b == true)) && ((!(c == true)) || (d == true)) && ((a == true) || (c == true)))
+    proves (((b == true) || (d == true)));
 
 law math_GenericBool_logic_and_ucongr(bool a, bool b, bool c, bool d)
     expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
