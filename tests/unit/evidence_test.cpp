@@ -927,3 +927,42 @@ CPPL_TEST(typed_dependent_calls_recheck_domains_and_result_at_the_actual_index) 
     CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 0) (ref 1)", "(ref 1) (ref 0)"), {*claim}));
     CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 2) (ref 3)", "(ref 3) (ref 2)"), {*claim}));
 }
+
+CPPL_TEST(typed_existential_introduction_needs_an_actual_in_the_required_domain) {
+    auto doc = accepted();
+    doc.definitions.clear();
+    doc.obligations.resize(1);
+    auto& law = doc.obligations.front();
+    law.origin = "law proposition";
+    law.subject = "inhabited";
+    const auto set_statement = [&](const std::string& context) {
+        law.schema = "schema1 (law 0 (context 0 (sort 0) " + context +
+                     ") (given 0) (some 0 (rigid 0) (eq 0 (ref 2) (ref 2))) (direct 0))";
+        const auto claim = artifact::reduce_schema(law.schema, {});
+        CPPL_CHECK(claim);
+        law.goal = claim->goal;
+        law.id = "typed:" + claim->identity;
+    };
+    const auto token = Type::value("cppl:typed-law-atom");
+    const auto proof = [&](bool right) {
+        return ProofTerm::forall_introduction(
+            token,
+            ProofTerm::forall_introduction(
+                token,
+                ProofTerm::disjunction_introduction(
+                    ProofTerm::implication_introduction(Proposition::falsity(), ProofTerm::hypothesis({0})), right)));
+    };
+    set_statement("(rigid 0)");
+    law.proof = proof(true);
+    CPPL_CHECK(artifact::recheck(doc).passed());
+    law.proof = proof(false);
+    CPPL_CHECK(!artifact::recheck(doc).passed());
+    law.proof = proof(true);
+    set_statement("(integer 0)");
+    CPPL_CHECK(!artifact::recheck(doc).passed());
+    set_statement("(sort 0)");
+    CPPL_CHECK(!artifact::recheck(doc).passed());
+    CPPL_CHECK(!artifact::reduce_schema(replaced(law.schema, "(some 0", "(some 1"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(law.schema, "(some 0 (rigid 0)", "(some 0 (prop 0)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(law.schema, "(eq 0 (ref 2)", "(eq 0 (ref 3)"), {}));
+}
