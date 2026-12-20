@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRowSplice.
+Print Assumptions NativeKernelRowSplice.row_fields_app.
+Print Assumptions NativeKernelRowSplice.row_storage_app.
+Print Assumptions NativeKernelRowSplice.read_row_app.
+Print Assumptions NativeKernelRowSplice.row_image_cut.
+Print Assumptions NativeKernelRowSplice.row_image_join.
+Print Assumptions NativeKernelRowSplice.image_boundaries.
+Print Assumptions NativeKernelRowSplice.image_join_assoc.
