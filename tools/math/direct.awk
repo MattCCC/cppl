@@ -69,6 +69,12 @@ function directStdlib(name,ty,    a,dom) {
     }
     if($1=="D1" && $2=="lean" && $3~/^Nested(Int|Nat|Bool|Set)\./)
         directID=nestedScalar($3,$5,$7)
+    if($1=="D1" && $2=="lean" && $3~/^NestedNat\.Array\./){
+        if(directID!~/^GenericNat\.ext_Array_d/ || $3!="NestedNat." $7)exit 2
+        directID=collectionName($7)
+        sub(/^List\.array_/,"List.array_nat_",directID)
+        if(routeCollections)$3=directID
+    }
     if($1=="D1" && $2=="lean" && $3~/^NestedNat\.List\./){
         if(directID!~/^GenericNat\.ext_List_d/ || $3!="NestedNat." $7)exit 2
         directID="List.natural_" escapeScalar(substr($7,6))

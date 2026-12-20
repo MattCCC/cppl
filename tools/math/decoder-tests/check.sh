@@ -392,3 +392,25 @@ awk -v rejected=scale.refused -f "$here/translate.awk" scale.trees > scale.out
 [[ ! -s scale.refused && $(wc -l < scale.out) == 2 ]]
 grep -Fq '(@Z(n) * x)' scale.out
 grep -Fq '(exists (bool witness1)' scale.out
+
+awk 'BEGIN {
+    OFS="\t"
+    nat="i:Corelib.Init.Datatypes.nat:0 "
+    mc="mathcomp.boot.ssrnat."
+    op="a:4 c:Corelib.ssr.ssrfun.left_distributive " nat nat "c:" mc "subn c:" mc "maxn"
+    print "D1","rocq",mc "left","opaque",op,"-","-"
+    print "D1","rocq",mc "extra","opaque",op " v:0","-","-"
+    sub("left_distributive","right_distributive",op)
+    print "D1","rocq",mc "right","opaque",op,"-","-"
+    sub("maxn","leq",op)
+    print "D1","rocq",mc "relation","opaque",op,"-","-"
+    sub("nat:0","bool:0",op)
+    print "D1","rocq",mc "domain","opaque",op,"-","-"
+}' > operators.ir
+awk -v rejected=operators.err -f "$here/decode.awk" operators.ir > operators.out
+[[ $(wc -l < operators.out) == 2 ]]
+grep -Fxq 'MC.left: forall x y z : nat, (@eq nat (Nat.sub (Nat.max x y) z) (Nat.max (Nat.sub x z) (Nat.sub y z)))' operators.out
+grep -Fxq 'MC.right: forall x y z : nat, (@eq nat (Nat.sub x (Nat.max y z)) (Nat.max (Nat.sub x y) (Nat.sub x z)))' operators.out
+grep -Fxq 'rocq mathcomp.boot.ssrnat.extra ssrfun-signature' operators.err
+grep -Fxq 'rocq mathcomp.boot.ssrnat.relation ssrfun-operation' operators.err
+grep -Fxq 'rocq mathcomp.boot.ssrnat.domain ssrfun-domain' operators.err

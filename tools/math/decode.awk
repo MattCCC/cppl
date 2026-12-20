@@ -51,7 +51,7 @@ BEGIN {
     binary["c:" nn "div"]="Nat.div"
     binary["c:" nn "modulo"]="Nat.modulo"
     binary["c:" zn "quot"]="Z.quot"
-    binary["c:" nn "divide"]=binary["c:" zn "divide"]="dvd"
+    binary["c:" bn "divide"]=binary["c:" nn "divide"]=binary["c:" zn "divide"]="dvd"
     binary["c:" nn "pow"]=binary["c:" zn "pow"]="power"
     binary["c:" zn "rem"]="Z.rem"
     binary["c:Int.tdiv"]="Z.tdiv"
@@ -75,7 +75,7 @@ BEGIN {
     for (i in ops) unary["c:" zn ops[i]]="Z." ops[i]
     binary["c:And"]="and"; binary["c:Or"]="or"; binary["c:Iff"]="iff"
     unary["c:Not"]="not"; unary["c:Nat.succ"]="S"
-    unary["c:" nn "pred"]="Nat.pred"
+    unary["c:" core "Nat.pred"]=unary["c:" nn "pred"]="Nat.pred"
     unary["c:Nat.pred"]="Nat.pred"
     unary["c:" nn "div2"]="half"
     unary["c:" mc "half"]="half"
@@ -503,7 +503,10 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         if (tokens[cursor]!="a:2" || tokens[cursor+1]!="c:" mc "leq") return reject("boolean")
         return expr(depth+1)
     }
-    if (arity==1 && f in unary) return "(" unary[f] " " expr(depth+1) ")"
+    if (arity==1 && f in unary) {
+        if(f=="c:" core "Nat.pred")predicateView=1
+        return "(" unary[f] " " expr(depth+1) ")"
+    }
     if (lean && arity==4 && f=="c:Ord.compare@[0]"){
         ty=tokens[cursor++]
         if(ty!="c:Int" && ty!="c:Nat")return reject("comparison-domain")
@@ -530,8 +533,47 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     l="(" op " " l " " r ")"
     return f=="c:Ne@[1]"?"(not " l ")":l
 }
+# These closed MathComp theorems use ssrfun definitions as their
+# entire type. Expand only concrete homogeneous nat instances.
+function mcOp(x){
+    if(index(x,"c:" mc)!=1 || binary[x]!~/^Nat\.(add|sub|mul|max|min)$/)
+        return reject("ssrfun-operation")
+    return "(" binary[x] " "
+}
+function ssrLaw(    law,f,g,left,right,vars){
+    law=tokens[2];sub(/^c:Corelib\.ssr\.ssrfun\./,"",law)
+    if(tokens[3]!=nat)return reject("ssrfun-domain")
+    predicateView=1
+    vars="x y z"
+    if(law=="associative" && tokens[1]=="a:2" && total==4){
+        f=mcOp(tokens[4])
+        left=f "x " f "y z))"; right=f f "x y) z)"
+    }else if(law=="interchange" && tokens[1]=="a:3" && total==5){
+        f=mcOp(tokens[4]);g=mcOp(tokens[5]);vars=vars " t"
+        left=f g "x y) " g "z t))"; right=g f "x z) " f "y t))"
+    }else if(tokens[4]!=nat)return reject("ssrfun-domain")
+    else if(law~/^(left_|right_)?commutative$/ && tokens[1]=="a:3" && total==5){
+        f=mcOp(tokens[5])
+        if(law=="commutative"){
+            vars="x y";left=f "x y)";right=f "y x)"
+        }else if(law=="left_commutative"){
+            left=f "x " f "y z))"; right=f "y " f "x z))"
+        }else{
+            left=f f "x y) z)"; right=f f "x z) y)"
+        }
+    }else if(law~/^(left|right)_distributive$/ && tokens[1]=="a:4" && total==6){
+        f=mcOp(tokens[5]);g=mcOp(tokens[6])
+        if(law=="left_distributive"){
+            left=f g "x y) z)"; right=g f "x z) " f "y z))"
+        }else{
+            left=f "x " g "y z))"; right=g f "x y) " f "x z))"
+        }
+    }else return reject("ssrfun-signature")
+    return id ": forall " vars " : nat, (@eq nat " left " " right ")"
+}
 function decode(    args,hyp,v,a,b,goal,ty) {
     cursor=1; bound=0; witnesses=0; reversedOrder=predicateView=0
+    if(!lean && id~/^MC\./ && tokens[2]~/^c:Corelib\.ssr\.ssrfun\./)return ssrLaw()
     domain=tokens[2]
     boolean=domain==(lean?"c:Bool":booltype)
     z=domain==ztype || domain=="c:Int"

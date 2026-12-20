@@ -4,6 +4,13 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Arrays and Boolean order
+
+The sweep at ceccef8f retried 94 additional rejections with a five-second
+limit per split batch. In `arrays.tsv.gz`, 21 had a passing presentation,
+23 had no applicable change, three timed out without a success and 47
+failed. A successful presentation can still duplicate a published law.
+
 ## Order and divisibility
 
 `ordered-sets.tsv.gz` records 164 rejected translations at d13ea9b1.

@@ -5,6 +5,10 @@ law math_List_append_inj_left(@Seq<@Z> s2, @Seq<@Z> s3, @Seq<@Z> s4, @Seq<@Z> s5
     expects (((((size(s2) + size(s3)) == (size(s4) + size(s5))) && (forall (@N j) { (((j < (size(s2) + size(s3))) && (j < (size(s4) + size(s5)))) -> (((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))) == ((j < size(s4)) ? at(s4, j) : at(s5, (j - size(s4)))))) })) && (size(s2) == size(s4))))
     proves (((size(s2) == size(s4)) && ((!((item < size(s2)) && (item < size(s4)))) || (at(s2, item) == at(s4, item)))));
 
+law math_List_array_eq_5for_5fne_5fmem_5fof_5fmem(@Z e2, @Z e3, @Seq<@Z> s4)
+    expects ((exists (@N j) { ((j < (size(s4) + @N(1))) && (((j == size(s4)) ? e3 : at(s4, j)) == e2)) }))
+    proves ((!((!(e2 == e3)) && (!(!((!(e2 != e3)) || (!(exists (@N j) { (!((!(j < size(s4))) || (!(at(s4, j) == e2)))) }))))))));
+
 law math_List_array_eraseIdx_5fappend_5fof_5flt_5fsize(@Seq<@Z> s2, @N n3, @Seq<@Z> s5, @N item)
     expects (((n3 < size(s2)) && (n3 < (size(s2) + size(s5)))))
     proves ((((((size(s2) + size(s5)) < @N(1)) ? @N(0) : ((size(s2) + size(s5)) - @N(1))) == (((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) + size(s5))) && (((item < (((size(s2) + size(s5)) < @N(1)) ? @N(0) : ((size(s2) + size(s5)) - @N(1)))) && (item < (((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) + size(s5)))) -> (((item < n3) ? ((item < size(s2)) ? at(s2, item) : at(s5, (item - size(s2)))) : (((item + @N(1)) < size(s2)) ? at(s2, (item + @N(1))) : at(s5, ((item + @N(1)) - size(s2))))) == ((item < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) ? ((item < n3) ? at(s2, item) : at(s2, (item + @N(1)))) : at(s5, (item - ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))))))))));
@@ -30,6 +34,9 @@ law math_List_array_extract_5feq_5fpop(@Seq<@Z> s2, @N n3)
     expects ((n3 == ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))))
     proves ((((((n3 < size(s2)) ? n3 : size(s2)) < @N(0)) ? @N(0) : (((n3 < size(s2)) ? n3 : size(s2)) - @N(0))) == ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))));
 
+law math_List_array_extract_5feq_5fself_5fiff(@N n2, @N n3, @Seq<@Z> s4)
+    proves ((!((!(!((!((!(((((n3 < size(s4)) ? n3 : size(s4)) < n2) ? @N(0) : (((n3 < size(s4)) ? n3 : size(s4)) - n2)) == size(s4))) || (!(forall (@N j) { (!((!((!(j < ((((n3 < size(s4)) ? n3 : size(s4)) < n2) ? @N(0) : (((n3 < size(s4)) ? n3 : size(s4)) - n2)))) || (!(j < size(s4))))) && (!(at(s4, (n2 + j)) == at(s4, j))))) })))) && (!(!((!(size(s4) == @N(0))) && (!(!((!(n2 == @N(0))) || (!(size(s4) <= n3))))))))))) || (!(!((!((!(size(s4) == @N(0))) && (!(!((!(n2 == @N(0))) || (!(size(s4) <= n3))))))) && (!(!((!(((((n3 < size(s4)) ? n3 : size(s4)) < n2) ? @N(0) : (((n3 < size(s4)) ? n3 : size(s4)) - n2)) == size(s4))) || (!(forall (@N j) { (!((!((!(j < ((((n3 < size(s4)) ? n3 : size(s4)) < n2) ? @N(0) : (((n3 < size(s4)) ? n3 : size(s4)) - n2)))) || (!(j < size(s4))))) && (!(at(s4, (n2 + j)) == at(s4, j))))) })))))))))));
+
 law math_List_array_extract_5feq_5fself_5fof_5fle(@N n2, @Seq<@Z> s3)
     expects ((size(s3) <= n2))
     proves ((((((n2 < size(s3)) ? n2 : size(s3)) < @N(0)) ? @N(0) : (((n2 < size(s3)) ? n2 : size(s3)) - @N(0))) == size(s3)));
@@ -54,6 +61,10 @@ law math_List_array_lt_5fof_5fextract_5fne_5fempty(@N n2, @N n3, @Seq<@Z> s4)
     expects ((((((n3 < size(s4)) ? n3 : size(s4)) < n2) ? @N(0) : (((n3 < size(s4)) ? n3 : size(s4)) - n2)) != @N(0)))
     proves ((n2 < ((n3 < size(s4)) ? n3 : size(s4))));
 
+law math_List_array_mem_5fof_5fmem_5fpush_5fof_5fmem(@Z e2, @Z e3, @Seq<@Z> s4)
+    expects (((exists (@N j) { ((j < (size(s4) + @N(1))) && (((j == size(s4)) ? e3 : at(s4, j)) == e2)) }) && (exists (@N j) { ((j < size(s4)) && (at(s4, j) == e3)) })))
+    proves ((!(forall (@N j) { (!((j < size(s4)) && (at(s4, j) == e2))) })));
+
 law math_List_array_mem_5fof_5fne_5fof_5fmem(@Z e2, @Z e3, @Seq<@Z> s4)
     expects (((e2 != e3) && (exists (@N j) { ((j < (size(s4) + @N(1))) && (((j == size(s4)) ? e3 : at(s4, j)) == e2)) })))
     proves ((exists (@N j) { ((j < size(s4)) && (at(s4, j) == e2)) }));
@@ -64,6 +75,43 @@ law math_List_array_mem_5fpush_5fof_5fmem(@Seq<@Z> s2, @Z e3, @Z e4)
 
 law math_List_array_mem_5fpush_5fself(@Seq<@Z> s2, @Z e3)
     proves ((exists (@N j) { ((j < (size(s2) + @N(1))) && (((j == size(s2)) ? e3 : at(s2, j)) == e3)) }));
+
+law math_List_array_nat_append_5fsingleton(@N n1, @Seq<@N> s2, @N item)
+    proves (((item < (size(s2) + @N(1))) -> (((item < size(s2)) ? at(s2, item) : n1) == ((item == size(s2)) ? n1 : at(s2, item)))));
+
+law math_List_array_nat_append_5fsingleton_5fassoc(@N n1, @Seq<@N> s2, @Seq<@N> s3, @N item)
+    proves ((((size(s2) + (@N(1) + size(s3))) == ((size(s2) + @N(1)) + size(s3))) && (((item < (size(s2) + (@N(1) + size(s3)))) && (item < ((size(s2) + @N(1)) + size(s3)))) -> (((item < size(s2)) ? at(s2, item) : (((item - size(s2)) < @N(1)) ? n1 : at(s3, ((item - size(s2)) - @N(1))))) == ((item < (size(s2) + @N(1))) ? ((item == size(s2)) ? n1 : at(s2, item)) : at(s3, (item - (size(s2) + @N(1)))))))));
+
+law math_List_array_nat_extract_5feq_5fempty_5fof_5fle(@N n1, @N n2, @Seq<@N> s3)
+    expects ((((n1 < size(s3)) ? n1 : size(s3)) <= n2))
+    proves ((((((n1 < size(s3)) ? n1 : size(s3)) < n2) ? @N(0) : (((n1 < size(s3)) ? n1 : size(s3)) - n2)) == @N(0)));
+
+law math_List_array_nat_extract_5feq_5fnil_5fof_5fstart_5feq_5fend(@N n1, @Seq<@N> s2)
+    proves ((((((n1 < size(s2)) ? n1 : size(s2)) < n1) ? @N(0) : (((n1 < size(s2)) ? n1 : size(s2)) - n1)) == @N(0)));
+
+law math_List_array_nat_extract_5fsize_5fleft(@N n1, @Seq<@N> s2)
+    proves ((((((n1 < size(s2)) ? n1 : size(s2)) < size(s2)) ? @N(0) : (((n1 < size(s2)) ? n1 : size(s2)) - size(s2))) == @N(0)));
+
+law math_List_array_nat_extract_5fzero(@N n1, @Seq<@N> s2)
+    proves ((((((@N(0) < size(s2)) ? @N(0) : size(s2)) < n1) ? @N(0) : (((@N(0) < size(s2)) ? @N(0) : size(s2)) - n1)) == @N(0)));
+
+law math_List_array_nat_getElem_5fappend_5fleft(@N n1, @Seq<@N> s2, @Seq<@N> s3)
+    expects (((n1 < (size(s2) + size(s3))) && (n1 < size(s2))))
+    proves ((((n1 < size(s2)) ? at(s2, n1) : at(s3, (n1 - size(s2)))) == at(s2, n1)));
+
+law math_List_array_nat_ne_5fpush_5fself(@N n1, @Seq<@N> s2)
+    proves ((!((size(s2) == (size(s2) + @N(1))) && (forall (@N j) { (((j < size(s2)) && (j < (size(s2) + @N(1)))) -> (at(s2, j) == ((j == size(s2)) ? n1 : at(s2, j)))) }))));
+
+law math_List_array_nat_not_5fmem_5fof_5fnot_5fmem_5fpush(@N n1, @N n2, @Seq<@N> s3)
+    expects ((!(exists (@N j) { ((j < (size(s3) + @N(1))) && (((j == size(s3)) ? n2 : at(s3, j)) == n1)) })))
+    proves ((!(exists (@N j) { ((j < size(s3)) && (at(s3, j) == n1)) })));
+
+law math_List_array_nat_push_5fappend(@N n1, @Seq<@N> s2, @Seq<@N> s3, @N item)
+    proves (((((size(s2) + size(s3)) + @N(1)) == (size(s2) + (size(s3) + @N(1)))) && (((item < ((size(s2) + size(s3)) + @N(1))) && (item < (size(s2) + (size(s3) + @N(1))))) -> (((item == (size(s2) + size(s3))) ? n1 : ((item < size(s2)) ? at(s2, item) : at(s3, (item - size(s2))))) == ((item < size(s2)) ? at(s2, item) : (((item - size(s2)) == size(s3)) ? n1 : at(s3, (item - size(s2)))))))));
+
+law math_List_array_not_5fmem_5fpush_5fof_5fne_5fof_5fnot_5fmem(@Z e2, @Z e3, @Seq<@Z> s4)
+    expects (((e2 != e3) && (!(exists (@N j) { ((j < size(s4)) && (at(s4, j) == e2)) }))))
+    proves ((!(!(forall (@N j) { (!((j < (size(s4) + @N(1))) && (((j == size(s4)) ? e3 : at(s4, j)) == e2))) }))));
 
 law math_List_array_pop_5fpush(@Seq<@Z> s2, @Z e3, @N item)
     proves ((((((size(s2) + @N(1)) < @N(1)) ? @N(0) : ((size(s2) + @N(1)) - @N(1))) == size(s2)) && (((item < (((size(s2) + @N(1)) < @N(1)) ? @N(0) : ((size(s2) + @N(1)) - @N(1)))) && (item < size(s2))) -> (((item == size(s2)) ? e3 : at(s2, item)) == at(s2, item)))));
@@ -82,6 +130,10 @@ law math_List_array_swap_5fcomm(@Seq<@Z> s2, @N n3, @N n4, @N item)
     expects (((n3 < size(s2)) && (n4 < size(s2))))
     proves (((item < size(s2)) -> (((item == n3) ? at(s2, n4) : ((item == n4) ? at(s2, n3) : at(s2, item))) == ((item == n4) ? at(s2, n3) : ((item == n3) ? at(s2, n4) : at(s2, item))))));
 
+law math_List_array_toList_5feraseIdx(@Seq<@Z> s2, @N n3, @N item)
+    expects ((n3 < size(s2)))
+    proves (((((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1))) == ((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2))) && ((!((item < ((size(s2) < @N(1)) ? @N(0) : (size(s2) - @N(1)))) && (item < ((n3 < size(s2)) ? (size(s2) - @N(1)) : size(s2))))) || (((item < n3) ? at(s2, item) : at(s2, (item + @N(1)))) == at(s2, ((item < n3) ? item : (item + @N(1))))))));
+
 law math_List_eq_or_mem_of_mem_insertIdx(@Seq<@Z> s2, @N n3, @Z e4, @Z e5)
     expects ((exists (@N j) { ((j < ((n3 <= size(s2)) ? (size(s2) + @N(1)) : size(s2))) && (((j < n3) ? at(s2, j) : ((j == n3) ? e5 : at(s2, (j - @N(1))))) == e4)) }))
     proves ((!((!(e4 == e5)) && (!(exists (@N j) { (!((!(j < size(s2))) || (!(at(s2, j) == e4)))) })))));
@@ -93,6 +145,9 @@ law math_List_idxOf_cons_eq(@Z e3, @Z e4, @Seq<@Z> s5)
 law math_List_idxOf_eq_length(@Z e2, @Seq<@Z> s5)
     expects ((!(exists (@N j) { ((j < size(s5)) && (at(s5, j) == e2)) })))
     proves ((!(exists (@N aux1) { (!(((aux1 <= size(s5)) && (((aux1 < size(s5)) -> (at(s5, aux1) == e2)) && (!(exists (@N j) { (!((j < aux1) -> (at(s5, j) != e2))) })))) -> (aux1 == size(s5)))) })));
+
+law math_List_infix_append_right(@Seq<@Z> s2, @Seq<@Z> s3)
+    proves ((exists (@N offset) { (((offset + size(s2)) <= (size(s3) + size(s2))) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == (((offset + j) < size(s3)) ? at(s3, (offset + j)) : at(s2, ((offset + j) - size(s3)))))) })) }));
 
 law math_List_natural_disjoint_utake_udrop(@N n1, @N n2, @Seq<@N> s3, @N z)
     expects (((forall (@N i, @N j) { (((i < j) && (j < size(s3))) -> (at(s3, i) != at(s3, j))) }) && (n1 <= n2)))
