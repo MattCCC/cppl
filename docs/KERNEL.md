@@ -2266,7 +2266,28 @@ without a binding for it. `int_locals_value` restores the outer heap
 on success and exceptional exit for a modeled frame containing the
 type and zero. The returned operand is a value.
 `nested_row_exits` gives a common result classification for these 16
-and the 52 floating sites. The partition now has 802, 68 and 80 sites.
+and the 52 floating sites.
+
+At 14 further sites in `float_row_at`, `mono_results` covers the
+construction of zero, one or two premises. Elements of a braced list
+remain in source order. The order of arguments within each element
+may vary independently. With a readable format and unshadowed operator
+names, `classified_total` extends the outcome classification to 82 sites.
+
+`recursive_count` locates all 24 direct calls to `check_under` in
+the conditional return group. The last three build a base case, a
+step case or an existential premise. `check_setup` requires live
+parameter objects, the corresponding encoded inputs, a readable depth
+and a boxed certificate. Under those conditions and the heap bound,
+`recursive_orders` gives one interpreter depth threshold for every
+permutation of the seven arguments. The threshold accounts for
+dereferencing the box and for both possible isolated trials.
+`premise_site_exits` gives agreement in both directions for every
+outcome at these three sites, including exceptions and undefined
+execution. Equality of outcomes alone cannot rule out undefined
+execution. `exact_counts` partitions the 950 occurrences into 805 with
+conditional normal return agreement, 82 with the nested outcome
+classification and 63 outside both groups.
 
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
