@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReferenceEntry.
+Print Assumptions NativeKernelReferenceEntry.admission_exact.
+Print Assumptions NativeKernelReferenceEntry.refused_plan.
+Print Assumptions NativeKernelReferenceEntry.reference_entry.
+Print Assumptions NativeKernelReferenceEntry.entry_survives.
+Print Assumptions NativeKernelReferenceEntry.admitted_probe.
