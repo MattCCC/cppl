@@ -23,6 +23,19 @@ install_snapshot() {
 verify() {
     (cd "$db" && sha256sum --quiet -c inputs.sha256)
 }
+load_snapshot() {
+    hash=$(cat "$db/snapshot.sha256")
+    [[ $hash =~ ^[0-9a-f]{64}$ ]] || exit 2
+    if [[ ! -f $cache/$hash.ir.gz ]]; then
+        dir=$(bash "$here/discover.sh" "${CPPL_MATH_INPUT:-$root/tmp/math-input}")
+        install_snapshot "$dir" "$hash"
+    fi
+    [[ $(gzip -dc "$cache/$hash.ir.gz" | sha256sum | cut -d' ' -f1) == "$hash" ]] || fail 'corrupt snapshot'
+}
+single_gaps() {
+    gzip -dc "$cache/$hash.ir.gz" |
+        awk -v partition="$1" -v symbol="$2" -f "$db/gaps.awk" <(gzip -dc "$db/records.tsv.gz") -
+}
 case ${1:-summary} in
     verify)
         verify
@@ -106,32 +119,31 @@ case ${1:-summary} in
             index(tolower($0),tolower(q)) {
                 if(++n>offset && n<=offset+12)print $1,$2,$3,$4
             } END{print n+0,"records";if(n>offset+12)print "Next page --offset",offset+12}' ;;
-    retry)
+    gaps)
         verify
-        stage=${2:?decode, translate, proof or review}
-        reason=${3:?reason from counts.tsv}
+        load_snapshot
+        single_gaps "${2:-}" "" | sort -k1,1nr -k2,3 | sed -n '1,12p' ;;
+    retry|symbol)
+        verify
+        stage=${2:?stage or partition}
+        reason=${3:?reason or symbol}
         limit=${4:-32}
         offset=${5:-0}
-        [[ $stage =~ ^(decode|translate|proof|review)$ &&
+        [[ ($1 == symbol || $stage =~ ^(decode|translate|proof|review)$) &&
             $limit =~ ^[1-9][0-9]{0,2}$ && $offset =~ ^[0-9]{1,8}$ ]] || exit 2
-        hash=$(cat "$db/snapshot.sha256")
-        [[ $hash =~ ^[0-9a-f]{64}$ ]] || exit 2
-        if [[ ! -f $cache/$hash.ir.gz ]]; then
-            dir=$(bash "$here/discover.sh" "${CPPL_MATH_INPUT:-$root/tmp/math-input}")
-            install_snapshot "$dir" "$hash"
-        fi
+        load_snapshot
         run=$(mktemp -d "$cache/retry.XXXXXXXX")
         cd "$run"
         echo "$run" >&2
-        gzip -dc "$db/records.tsv.gz" |
-            awk -F '\t' -v stage="$stage" -v why="$reason" -v limit="$limit" -v off="$offset" \
-                -v term="${6:-}" -v partition="${7:-}" '
-                $1==stage && $2==why && index($4,term) && (partition=="" || $5==partition) {
-                    if(++n>off && n<=off+limit) print
-                }' > selected
+        if [[ $1 == symbol ]]; then
+            single_gaps "$stage" "$reason" | sort
+        else
+            gzip -dc "$db/records.tsv.gz" |
+                awk -F '\t' -v stage="$stage" -v why="$reason" -v term="${6:-}" -v partition="${7:-}" '
+                    $1==stage && $2==why && index($4,term) && (partition=="" || $5==partition)'
+        fi | awk -v limit="$limit" -v off="$offset" 'NR>off && NR<=off+limit' > selected
         [[ -s selected ]] || fail 'no matching records'
         for family in "${families[@]}"; do : > "$family.ir"; done
-        [[ $(gzip -dc "$cache/$hash.ir.gz" | sha256sum | cut -d' ' -f1) == "$hash" ]] || fail 'corrupt snapshot'
         gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' '
             NR==FNR {
                 if ($5!~/^(stdlib|mathcomp|lean|bitvec|finset|fin|set|list|binary|interval|boolean|lattice)$/) exit 2
@@ -146,5 +158,5 @@ case ${1:-summary} in
         else
             echo "No translated candidates. See *.unsupported and *.refused." >&2
         fi ;;
-    *) fail 'expected summary, plan, query, build, check, verify or retry' ;;
+    *) fail 'expected summary, plan, gaps, symbol, query, build, check, verify or retry' ;;
 esac

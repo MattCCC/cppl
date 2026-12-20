@@ -3,6 +3,87 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Batteries.Data.List.Lemmas
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Init.Data.List.Erase
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro,
+>   Yury Kudryashov
+
+### Init.Data.List.Nat.Erase
+
+> Copyright (c) 2024 Kim Morrison. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.Data.List.Nat.InsertIdx
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Init.Data.List.Sublist
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro,
+>   Kim Morrison
+
+### Init.GetElem
+
+> Copyright (c) 2020 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Mario Carneiro
+
+### Mathlib.Data.Finset.Disjoint
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Minchao Wu, Mario Carneiro
+
+### Mathlib.Data.List.DropRight
+
+> Copyright (c) 2022 Yakov Pechersky. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yakov Pechersky
+
+### Mathlib.Data.List.Flatten
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Sébastien Gouëzel, Floris van Doorn, Mario Carneiro, Martin Dvorak
+
+### Mathlib.Data.List.GetD
+
+> Copyright (c) 2024 Bolton Bailey. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Bolton Bailey, Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn,
+> Mario Carneiro
+
+### Mathlib.Data.List.Infix
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.List.Nodup
+
+> Copyright (c) 2018 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Kenny Lau
+
+### Mathlib.Data.Set.Disjoint
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
 ### Init.Data.Dyadic.Basic
 
 > Copyright (c) 2025 Lean FRO, LLC. All rights reserved.

@@ -40,7 +40,10 @@ if [[ ! -s retained/review ]]; then
     bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" "$input"
 elif [[ ! -s delta/candidates ]]; then
     cmp current retained/accounted
-    echo "$run/retained"
+    # stats.sh and select.sh resolve discovery inputs via the parent.
+    output=$(mktemp -d "$input/replay.XXXXXXXX")
+    mv retained/* "$output/"
+    echo "$output"
 else
     bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" delta > delta/log
     bash "$here/combine.sh" "$input" retained "$run"/delta/replay.*

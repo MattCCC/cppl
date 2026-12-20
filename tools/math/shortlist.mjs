@@ -57,7 +57,7 @@ function parse(line) {
   const [, name, args, expects, proves] = match;
   const types = new Map(args.split(', ').map(a => a.split(' ').reverse()));
   function tree(s) {
-    let bound;
+    const bound = [];
     const input = s.match(/@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
     let pos = 0;
     function take(expected) {
@@ -65,19 +65,24 @@ function parse(line) {
     }
     function expr() {
       const t = input[pos++];
-      if (t === 'forall') {
+      if (t === 'forall' || t === 'exists') {
         take('(');
-        const sort = input[pos++];
-        if (bound || !['@Z','@N'].includes(sort)) throw Error('quantifier');
-        bound = input[pos++];
-        if (types.has(bound)) throw Error('shadowing');
+        const sorts = [];
+        do {
+          if (sorts.length) take(',');
+          const sort = input[pos++], id = input[pos++];
+          if (!['@Z','@N'].includes(sort) || !/^\w+$/.test(id)) throw Error('quantifier');
+          if (types.has(id) || bound.includes(id)) throw Error('shadowing');
+          bound.push(id);
+          sorts.push(sort);
+        } while (input[pos] === ',');
         take(')'); take('{');
         const body = expr();
         take('}');
-        bound = undefined;
-        return ['forall' + sort, body];
+        bound.length -= sorts.length;
+        return [t + sorts.join(','), body];
       }
-      if (bound && t === bound) return '#bound';
+      if (bound.includes(t)) return '#bound' + bound.indexOf(t);
       if (types.has(t) || ['0','1','2','0u','1u','2u','true','false'].includes(t)) return t;
       if (t === '!' || t === '~' || t === '@Z' || t === '@N') return [t,expr()];
       if (t === 'size') return [t,expr()];
@@ -126,6 +131,9 @@ function signature({types, statement}) {
     if (typeof t === 'string') return vars.get(t) ?? t;
     let [op,...terms] = t;
     let a = terms.map(x => normalize(x,vars));
+    // Conservative review filter. Typed literals and coerced numerals
+    // may name the same constant in an otherwise identical statement.
+    if ((op === '@Z' || op === '@N') && /^[012]$/.test(a[0])) return a[0];
     if (op === '->') {
       if (a[0] === a[1]) trivial = true;
       const negated = a[0].startsWith('!( ') ? a[0].slice(3,-1) : '!( ' + a[0] + ')';

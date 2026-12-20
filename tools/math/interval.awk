@@ -37,6 +37,12 @@ function number(d,    a,b,k,f,cls,n){
         if(n!~/^n:[012]$/)return fail("literal")
         return "@Z(" substr(n,3) ")"
     }
+    if(k=="a:4" && (f=="c:Order.succ@[0]" || f=="c:Order.pred@[0]")){
+        need("c:Int");take(order)
+        cls=f=="c:Order.succ@[0]"?"Succ":"Pred"
+        need("c:Int.inst" cls "Order")
+        return bin(number(d+1),(cls=="Succ"?"+":"-"),"@Z(1)")
+    }
     if(k=="a:3" && f=="c:Neg.neg@[0]"){
         take("c:Int c:Int.instNegInt")
         return bin("0","-",number(d+1))
@@ -66,7 +72,7 @@ function membership(d,x,    a,b,k,f,cls){
         settype();inst("EmptyCollection");return "false"
     }
     if(k=="a:4" && f=="c:Singleton.singleton@[0%2C%200]"){
-        need("c:Int");settype();inst("Singleton")
+        need("c:Int");settype();inst("SingletonSet")
         return bin(x,"==",number(d+1))
     }
     if(k=="a:5" && f=="c:Insert.insert@[0%2C%200]"){
@@ -95,6 +101,11 @@ function membership(d,x,    a,b,k,f,cls){
 function prop(d,top,    k,f,a,b,x,op){
     if(d>22 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
+    if(k=="a:3" && (f=="c:IsMin@[0]" || f=="c:IsMax@[0]")){
+        take("c:Int c:Int.instLEInt")
+        a=number(d+1)
+        return "(forall (@Z y) { " bin(a,(f=="c:IsMin@[0]"?"<=":">="),"y") " })"
+    }
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
     if(k=="a:2" && f~/^c:(Or|And|Iff)$/){
         a=prop(d+1,0);b=prop(d+1,0)
@@ -132,7 +143,7 @@ function decode(  hyp,a,goal){
     total=split($5,t," ");pos=1;bound=0;args=""
     while(!bad && t[pos]~/^[phs]:/){
         pos++
-        if(t[pos]=="c:Int" && !hyp){
+        if(t[pos]=="c:Int"){
             pos++;role[++bound]="integer"
             args=args (args?", ":"") "@Z a" bound
         }else{

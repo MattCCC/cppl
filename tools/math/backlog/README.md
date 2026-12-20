@@ -21,6 +21,20 @@ Use the printed replay directory for select.sh. Review changes and
 rerun full library validation before publishing. Retrying never changes
 the published library or the baseline queue.
 
+## Find likely decoder extensions
+
+`bash tools/math/backlog.sh gaps` prints twelve groups ranked by count.
+Pass a decoder partition such as `list` to restrict the ranking. Each
+group contains failed decodes whose formal type has exactly one dependency
+absent from all decoded types in the same partition. The columns give the
+count, partition and missing symbol. A missing symbol is a clue. Instance
+arguments, binder structure or other restrictions can still block a row.
+
+Use the partition and exact symbol to rerun just that group. For example,
+`bash tools/math/backlog.sh symbol lean Int.gcd 16 0` retries the first
+16 matching declarations. The limit and offset work like `retry`.
+Both commands check the pinned snapshot before reading type dependencies.
+
 ## Batch plan
 
 `bash tools/math/backlog.sh plan 128 > tmp/retry.tsv` groups all failures
