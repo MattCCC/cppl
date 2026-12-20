@@ -124,6 +124,14 @@ struct Applications {
     std::size_t premises = 0;
 };
 
+struct MemoryDependency {
+    std::string name;
+    source::Digest identity;
+    source::SourceLocation location;
+    std::string request;
+    bool direct = true;
+};
+
 struct ContractVerification {
     std::string name;
     // The function's resolved identity, Clang's USR, which separates overloads,
@@ -176,6 +184,7 @@ struct ContractVerification {
     // does every contract that calls this one (SPEC.md 26, TRUST.md
     // TCB-REPORT-005). A body with an unsafe block is always partial.
     std::vector<source::SourceLocation> unsafe_regions;
+    std::vector<MemoryDependency> memory_uses = {};
 
     // Loops a path of the body enters that state no measure, each once. Where
     // one stands, the body's termination is not established.

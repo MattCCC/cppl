@@ -861,6 +861,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         // resolved. A partial law cannot leave a misleading proof inventory.
         for (auto& extent_goal : extent_obligations)
             program.obligations.push_back(std::move(extent_goal));
+        program.memory_rules.push_back(assumption);
         program.memory_assumptions.push_back(TrustedMemoryAssumption{assumption.name, ObligationId{hasher.finish()},
                                                                      assumption.range.begin, std::move(statement)});
     }

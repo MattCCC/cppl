@@ -164,7 +164,10 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
                        candidate.place.root.version == 0 && candidate.place.path.empty() &&
                        candidate.extent.size() <= 1 && candidate.origin == vir::CapabilityOrigin::Contract;
             });
-            if (found == held.end()) {
+            const auto local = std::ranges::find_if(function_.memory_uses, [&](const vir::MemoryUse& use) {
+                return use.requested.kind == required.kind && use.requested.place.root.id == passed->parameter;
+            });
+            if (found == held.end() && local == function_.memory_uses.end()) {
                 const bool nullable = std::ranges::any_of(held, [&](const vir::Capability& candidate) {
                     return candidate.nullable && candidate.kind == required.kind &&
                            candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
@@ -177,7 +180,7 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
                                           : "' states no such capability, and 'p != nullptr' does not imply it"),
                             location);
             }
-            holding = &*found;
+            holding = found == held.end() ? &local->requested : &*found;
         }
         // A span's capability with no count covers the view's own elements,
         // none for an empty one, and the argument is that same view.

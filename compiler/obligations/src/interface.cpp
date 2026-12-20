@@ -10,6 +10,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
@@ -487,6 +488,17 @@ std::vector<artifact::Entry> exported_contracts(const Program& program, const Tr
         for (const TrustedPremise& premise : claim.premises) {
             entry.premises.push_back(
                 artifact::Premise{premise.identity.digest, premise.name, premise.location.file, premise.location.line});
+        }
+        for (const auto& use : claim.memory_uses) {
+            // The interface hashes premise identities, not display text. Bind
+            // this application as well as the declaration it instantiates.
+            source::Hasher application;
+            application.update_field("trusted-memory-application-v1");
+            application.update_field(use.identity.to_hex());
+            application.update_field(use.request);
+            application.update_field(source::describe(use.location));
+            entry.premises.push_back({application.finish(), use.request + " [Law " + use.identity.to_hex() + "]",
+                                      use.location.file, use.location.line});
         }
         // Every model the contract rests on, its own body's and contract's and
         // those of what it calls, as the trust closure computed them (SPEC.md

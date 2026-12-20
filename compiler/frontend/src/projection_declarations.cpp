@@ -6,6 +6,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/profile.hpp"
 #include "formal_projection.hpp"
 #include "indexed_binders.hpp"
 #include "projector.hpp"
@@ -435,6 +436,19 @@ void Projector::project_contracts() {
         const VerifiedFunction& verified = syntax.verified_functions[index];
         blank(projection.runtime, verified.keyword, stream);
         blank(projection.runtime, verified.clause_region, stream);
+        for (const auto& request : verified.memory_requests) {
+            if (options.profile != source::MemoryProfile::Ordinary) {
+                diagnostics::Diagnostic diagnostic;
+                diagnostic.severity = diagnostics::Severity::Error;
+                diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+                diagnostic.location = request.access.location;
+                diagnostic.message = "the memory safety profile cannot certify a trusted memory request";
+                projection.diagnostics.push_back(std::move(diagnostic));
+            }
+            blank(projection.runtime, request.erased, stream);
+            edits.push_back(
+                Edit{request.erased, projection.runtime.substr(request.erased.offset, request.erased.length)});
+        }
         edits.push_back(Edit{verified.keyword, std::string(verified.keyword.length, ' ')});
         edits.push_back(Edit{verified.clause_region,
                              projection.runtime.substr(verified.clause_region.offset, verified.clause_region.length)});

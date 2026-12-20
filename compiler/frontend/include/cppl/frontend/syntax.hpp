@@ -295,11 +295,20 @@ struct DeclaratorSuffix {
     std::size_t requires_end = 0; // past the `requires` of its requires-clause, or 0
 };
 
+// Body-local permission with explicit evidence (GRAMMAR.md 24).
+struct MemoryRequest {
+    Clause access;
+    source::ByteSpan erased;
+    std::string law;
+    std::vector<std::string> arguments;
+};
+
 // verified [pure] T f(params) [expects (P)] ensures (Q) { body }  (GRAMMAR.md 6)
 //
 // The contract is carried here as spans. What it means is decided once Clang
 // has resolved it, like every other specification expression.
 struct VerifiedFunction {
+    std::vector<MemoryRequest> memory_requests = {};
     source::ByteSpan keyword; // the `verified` specifier itself
     source::SourceLocation keyword_location;
     std::string function_name;

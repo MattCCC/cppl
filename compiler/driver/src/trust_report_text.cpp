@@ -234,6 +234,10 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
             std::cout << "    rests on " << declared_at(premise) << ", "
                       << (premise.direct ? "named directly" : reached_through(claim.kind)) << "\n";
         }
+        for (const auto& use : claim.memory_uses)
+            std::cout << "    rests on " << use.request << " (" << use.location.file << ":" << use.location.line
+                      << "), identity " << use.identity.to_short_hex(16) << ", "
+                      << (use.direct ? "named directly" : reached_through(claim.kind)) << "\n";
         // Another unit's trusted laws, which its proof of a contract this claim
         // was proven through rests on (SPEC.md TUBOUND-006, TRUST.md TCB-PROV-004).
         for (const obligations::ImportedDependency& imported : claim.imported) {
@@ -277,18 +281,18 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
         }
     }
     const auto unused = std::ranges::count_if(summary.trusted, [](const ReportedAssumption& law) { return !law.used; });
-    std::cout << "Unused trusted laws:         " << static_cast<std::size_t>(unused) + summary.memory_trusted.size()
+    std::cout << "Unused trusted laws:         "
+              << unused + std::ranges::count_if(summary.memory_trusted, [](const auto& law) { return !law.used; })
               << "\n";
     for (const ReportedAssumption& assumption : summary.trusted) {
         if (!assumption.used) {
             std::cout << "  unused:                  " << declared_at(assumption.premise) << "\n";
         }
     }
-    // No statement can use a memory proposition, so each is unused, and the
-    // report says why rather than leave an audit to wonder.
     for (const obligations::TrustedMemoryAssumption& assumption : summary.memory_trusted) {
-        std::cout << "  unused:                  " << declared_at(assumption)
-                  << ", no statement can use a memory proposition\n";
+        if (!assumption.used)
+            std::cout << "  unused:                  " << declared_at(assumption)
+                      << ", no memory request names this Law\n";
     }
     // Each claim proven with a standard container's operations taken from its
     // model holds only if the library the program runs with behaves as the

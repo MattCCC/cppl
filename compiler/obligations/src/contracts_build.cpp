@@ -785,6 +785,13 @@ std::expected<source::Digest, Failure> fill_conditions(const vir::Function& func
     }
     plan.conditions = std::move(generated.conditions);
     plan.unsafe_regions = std::move(generated.unsafe_regions);
+    plan.memory_uses = std::move(generated.memory_uses);
+    for (const auto& use : plan.memory_uses) {
+        hasher.update_field("trusted-memory-use-v1");
+        hasher.update_field(use.identity.to_hex());
+        hasher.update_field(use.request);
+        hasher.update_field(source::describe(use.location));
+    }
     plan.unmeasured_loops = std::move(generated.unmeasured_loops);
     plan.validations = std::move(generated.validations);
     plan.returns = generated.returning_paths != 0;

@@ -10,8 +10,10 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/math_domain.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
@@ -254,6 +256,22 @@ inline std::size_t count_conditions(const vir::Expr& expr, const Declarations& d
     return (has_definedness(expr, declarations) ? 1U : 0U) + (membership_required(expr.type) ? 1U : 0U);
 }
 
+inline const vir::Capability* held_permission(const vir::Function& caller, const vir::Capability& required,
+                                              std::uint32_t parameter) {
+    const auto matches = [&](const vir::Capability& candidate) {
+        return candidate.kind == required.kind && candidate.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
+               candidate.place.root.id == parameter && (!candidate.nullable || required.nullable);
+    };
+    if (caller.contract)
+        for (const auto& candidate : caller.contract->capabilities)
+            if (matches(candidate))
+                return &candidate;
+    for (const auto& use : caller.memory_uses)
+        if (matches(use.requested))
+            return &use.requested;
+    return nullptr;
+}
+
 // Each declared capability and each actual storage region supplies its
 // own bound. The default count for an omitted extent is one.
 inline std::size_t capability_counts(const Declarations& declarations, const vir::Function& callee,
@@ -288,15 +306,11 @@ inline std::size_t capability_counts(const Declarations& declarations, const vir
             ++count;
         if (!passed)
             continue;
-        for (const auto& held : caller.contract->capabilities) {
-            if (held.kind == required.kind && held.place.root.kind == vir::PlaceRoot::Kind::Parameter &&
-                held.place.root.id == passed->parameter && (!held.nullable || required.nullable)) {
-                if (!held.extent.empty())
-                    count += 1 + count_conditions(held.extent.front(), declarations);
-                else if (!region)
-                    ++count;
-                break; // the declared capability order is significant
-            }
+        if (const auto* held = held_permission(caller, required, passed->parameter)) {
+            if (!held->extent.empty())
+                count += 1 + count_conditions(held->extent.front(), declarations);
+            else if (!region)
+                ++count;
         }
     }
     return count;

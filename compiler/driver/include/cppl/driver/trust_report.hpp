@@ -164,6 +164,9 @@ inline constexpr std::uint32_t kTrustReportVersion = 1;
 // it; every other build writes version 1, byte for byte as before (MSP-004).
 inline constexpr std::uint32_t kProfileTrustReportVersion = 2;
 
+// Version 3 records explicit memory requests alongside logical dependencies.
+inline constexpr std::uint32_t kMemoryUseTrustReportVersion = 3;
+
 // The report as a JSON document (RFC 8259), deterministic byte for byte for a
 // given summary and build. Every string is shown as a report shows text read
 // from outside: printable ASCII other than `%` as itself, and every other byte

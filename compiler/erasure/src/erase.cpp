@@ -86,6 +86,35 @@ class Boundary {
         return parenthesized({start, site.call_end - start - 1});
     }
 
+    // TRUSTED-010. Check the balanced request and the evidence tokens
+    // independently. An ordinary call with the same name must survive.
+    bool memory_request(const frontend::MemoryRequest& use) {
+        if (remaining_.size() < 9 || !at(use.erased.offset) ||
+            (!word(use.access.keyword, "readable") && !word(use.access.keyword, "writable")))
+            return false;
+        const auto start = remaining_.front().span.end();
+        const auto end = use.access.expression.end();
+        if (end <= start || !parenthesized({start, end - start - 1}) || remaining_.size() < 6 ||
+            !remaining_[0].is_identifier("by") || !remaining_[1].is_identifier(use.law) ||
+            !remaining_[2].is_punctuator("(") || use.arguments.empty())
+            return false;
+        remaining_ = remaining_.subspan(3);
+        bool first = true;
+        for (const auto& name : use.arguments) {
+            if (!first) {
+                if (remaining_.empty() || !remaining_.front().is_punctuator(","))
+                    return false;
+                remaining_ = remaining_.subspan(1);
+            }
+            if (remaining_.empty() || !remaining_.front().is_identifier(name))
+                return false;
+            remaining_ = remaining_.subspan(1);
+            first = false;
+        }
+        return remaining_.size() >= 2 && remaining_[0].is_punctuator(")") && remaining_[1].is_punctuator(";") &&
+               remaining_[1].span.offset == use.erased.end();
+    }
+
     bool ends_law(std::size_t end) const {
         if (remaining_.empty())
             return false;
@@ -151,6 +180,12 @@ bool detail::checked_boundaries(const frontend::TokenStream& stream, const front
         for (const auto& clause : function.clauses)
             if (!cursor.clause(clause))
                 return false;
+        for (const auto& use : function.memory_requests) {
+            Boundary statement(stream, use.erased.offset);
+            if (!within(use.erased, stream.text().size()) || use.erased.offset < function.body_open ||
+                use.erased.end() >= function.body_end || !statement.memory_request(use))
+                return false;
+        }
         if (!cursor.at(function.clause_region.end()))
             return false;
     }
@@ -299,6 +334,8 @@ std::vector<source::ByteSpan> proof_only_spans(const frontend::Syntax& syntax) {
     for (const frontend::VerifiedFunction& verified : syntax.verified_functions) {
         spans.push_back(verified.keyword);
         spans.push_back(verified.clause_region);
+        for (const auto& use : verified.memory_requests)
+            spans.push_back(use.erased);
     }
     // A loop stays in the program; its specification clauses do not.
     for (const frontend::LoopSpecification& loop : syntax.loops) {

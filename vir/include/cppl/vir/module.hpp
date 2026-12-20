@@ -63,6 +63,11 @@ struct Contract {
     source::SourceRange measure_range;
 };
 
+struct MemoryUse {
+    Capability requested;
+    std::vector<std::uint32_t> arguments;
+};
+
 struct Function {
     FunctionId id;
     SymbolId symbol;
@@ -149,6 +154,8 @@ struct Function {
     // model states is a trusted assumption, so every claim resting on this
     // function's contract names these in its trust closure.
     std::vector<source::RepresentationKind> library_models;
+    // TRUSTED-010. Body evidence never enters the public contract.
+    std::vector<MemoryUse> memory_uses = {};
 
     source::SourceRange range;
 };

@@ -276,6 +276,8 @@ void validate(const Module& module) {
 
 std::expected<Archive, std::string> serialize(const Module& module) {
     try {
+        for (const auto& function : module.functions)
+            require(function.memory_uses.empty(), "VIR archive v1 cannot preserve trusted memory uses");
         Writer writer;
         Codec codec(writer);
         codec(module);

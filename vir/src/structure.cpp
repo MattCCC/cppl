@@ -170,6 +170,15 @@ class Check {
                 !std::ranges::all_of(function.redeclared_contracts,
                                      [&](const Contract& stated) { return contract(stated); }))
                 return error("invalid contract or capability");
+            for (const auto& use : function.memory_uses) {
+                const auto& grant = use.requested;
+                if (!function.contract || !function.returned_value || function.definition ||
+                    function.defined_elsewhere || grant.origin != CapabilityOrigin::TrustedLaw ||
+                    grant.trusted_law.empty() || grant.nullable || grant.place.root.id >= function.parameters.size() ||
+                    grant.extent.size() > 1 || !expressions(grant.extent) ||
+                    std::ranges::any_of(use.arguments, [&](auto index) { return index >= function.parameters.size(); }))
+                    return error("invalid trusted memory request");
+            }
             if (!expressions(function.object_premises) || !optional(function.returned_value) ||
                 !optional(function.definition))
                 return error("invalid function body or definition");
