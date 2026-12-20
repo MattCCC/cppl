@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Materialize the declaration only for exact CommMonoid dependencies.
+# Materialize the declarations only for exact CommMonoid and AddCommMonoid dependencies.
 # Keep the entire Law byte-for-byte, including its universe arguments.
 set -euo pipefail
 export LC_ALL=C
@@ -13,29 +13,57 @@ cd "$out"
 touch instances.tsv ready.tsv
 awk -F '\t' '
 BEGIN {OFS=FS}
-FILENAME==ARGV[1] {template=template $0 "\n";next}
-FILENAME==ARGV[2] {
-    if($7~/(^|,)comm-monoid(,|$)/) {
+FILENAME==ARGV[1] {template["CommMonoid"]=template["CommMonoid"] $0 "\n";next}
+FILENAME==ARGV[2] {template["AddCommMonoid"]=template["AddCommMonoid"] $0 "\n";next}
+FILENAME==ARGV[3] {
+    if($7~/(^|,)(add-)?comm-monoid(,|$)/) {
         if(NF!=7 || $2!="requires-model" || $3!~/^[1-9][0-9]*$/ || $1 in used)exit 2
         used[$1]=$3
+        if($7~/(^|,)comm-monoid(,|$)/)wanted[$1,"CommMonoid"]=1
+        if($7~/(^|,)add-comm-monoid(,|$)/)wanted[$1,"AddCommMonoid"]=1
     }
     next
 }
-FILENAME==ARGV[3] {
+FILENAME==ARGV[4] {
     if(!($1 in used))next
-    if($3!~/^c:CommMonoid@\[/) {other[$1]=1;next}
-    if(NF!=4 || $2!~/^LeanCommMonoid_L(u)?[0-9]+$/ || $4!="class" || seen[$1,$2]++)exit 2
-    decl=template
-    if(sub(/@structure LeanCommMonoid\(/,"@structure " $2 "(",decl)!=1)exit 2
+    if(NF!=4 || $1 in levels)exit 2
+    levels[$1]=$2
+    next
+}
+FILENAME==ARGV[5] {
+    if(!($1 in used))next
+    cls=substr($3,3);sub(/@\[.*$/,"",cls)
+    if(!(($1,cls) in wanted)) {other[$1]=1;next}
+    if(NF!=4 || !($1 in levels) || $3!~/^c:(Add)?CommMonoid@\[[a-zA-Z0-9_]+\]$/ ||
+       $4!="class" || seen[$1,$2]++)exit 2
+    level=$3;sub(/^.*@\[/,"",level);sub(/\]$/,"",level)
+    if(level~/^[0-9]+$/)suffix=level
+    else {
+        suffix=""
+        n=split(levels[$1],params,",")
+        for(j=1;j<=n;j++)if(params[j]==level)suffix="u" (j-1)
+        if(suffix=="")exit 2
+    }
+    if($2!=("Lean" cls "_L" suffix))exit 2
+    decl=template[cls]
+    if(sub("@structure Lean" cls "[(]","@structure " $2 "(",decl)!=1)exit 2
+    matched[$1,cls]=matched[$1,cls] $2 ","
     prefix[$1]=prefix[$1] decl
     print $1,$2,$3 > "instances.tsv"
     next
 }
 $1 in used {
     if(NF!=2 || !($1 in prefix) || $2!~/^law math_Lean(Esc)?_[[:alnum:]_]+\(/ ||
-       $2!~/\);$/ || $2~/;.|[[:cntrl:]#]/ || !index($2,"@Instance<LeanCommMonoid_L"))exit 2
+       $2!~/\);$/ || $2~/;.|[[:cntrl:]#]/)exit 2
+    kinds=0
+    for(cls in template)if(($1,cls) in wanted){
+        if(!(($1,cls) in matched))exit 2
+        n=split(matched[$1,cls],aliases,",")
+        for(j=1;j<n;j++)if(!index($2,"@Instance<" aliases[j] "<"))other[$1]=1
+        kinds++
+    }
     if(!other[$1]) {
-        if(used[$1]!=1)exit 2
+        if(used[$1]!=kinds)exit 2
         file=sprintf("unit-%06d.cpp",++count)
         printf "%s%s\n",prefix[$1],$2 > file
         if(close(file)!=0)exit 2
@@ -44,5 +72,5 @@ $1 in used {
     delete used[$1]
 }
 END{if(length(used))exit 2}
-' "$here/CommMonoid.cppl" "$src/index.tsv" "$src/references.tsv" "$src/laws.tsv"
+' "$here/CommMonoid.cppl" "$here/AddCommMonoid.cppl" "$src/index.tsv" "$src/binders.tsv" "$src/references.tsv" "$src/laws.tsv"
 wc -l instances.tsv ready.tsv

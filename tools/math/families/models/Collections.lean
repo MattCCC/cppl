@@ -198,6 +198,42 @@ theorem sourceBack (m : CommMonoid A) : rebuild (fields m) (valid m) = m := rfl
 theorem unit [m : CommMonoid A] : (1 : A) = (fields m).one := rfl
 theorem mul [m : CommMonoid A] (a b : A) : a * b = (fields m).mul a b := rfl
 theorem pow [m : CommMonoid A] (a : A) (n : Nat) : a ^ n = (fields m).npow n a := rfl
+
+-- Natural scalar multiplication takes its scalar first in both languages.
+-- Reconstruct the original additive class with its own nsmul field.
+structure AddFields (T : Type u) where
+  add : T → T → T
+  zero : T
+  nsmul : Nat → T → T
+
+structure AddValid (d : AddFields A) : Prop where
+  assoc : ∀ a b c, d.add (d.add a b) c = d.add a (d.add b c)
+  left : ∀ a, d.add d.zero a = a
+  right : ∀ a, d.add a d.zero = a
+  zero : ∀ a, d.nsmul 0 a = d.zero
+  succ : ∀ n a, d.nsmul (n+1) a = d.add (d.nsmul n a) a
+  comm : ∀ a b, d.add a b = d.add b a
+
+def addFields (m : AddCommMonoid A) : AddFields A := ⟨m.add, m.zero, m.nsmul⟩
+theorem addValid (m : AddCommMonoid A) : AddValid (addFields m) :=
+  ⟨m.add_assoc, m.zero_add, m.add_zero, m.nsmul_zero, m.nsmul_succ, m.add_comm⟩
+
+def rebuildAdd (d : AddFields A) (h : AddValid d) : AddCommMonoid A where
+  add := d.add
+  zero := d.zero
+  nsmul := d.nsmul
+  add_assoc := h.assoc
+  zero_add := h.left
+  add_zero := h.right
+  nsmul_zero := h.zero
+  nsmul_succ := h.succ
+  add_comm := h.comm
+
+theorem addFieldsBack (d : AddFields A) (h : AddValid d) : addFields (rebuildAdd d h) = d := rfl
+theorem addSourceBack (m : AddCommMonoid A) : rebuildAdd (addFields m) (addValid m) = m := rfl
+theorem addUnit [m : AddCommMonoid A] : (0 : A) = (addFields m).zero := rfl
+theorem addOp [m : AddCommMonoid A] (a b : A) : a + b = (addFields m).add a b := rfl
+theorem addScale [m : AddCommMonoid A] (n : Nat) (a : A) : n • a = (addFields m).nsmul n a := rfl
 end Dictionaries
 
 open Lean in
@@ -207,7 +243,8 @@ run_cmd do
     ``distinct, ``zero, ``empty, ``erase, ``single, ``cons,
     ``replicate, ``add, ``sub, ``union, ``inter, ``dedup, ``scale, ``valid, ``fieldsBack,
     ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember,
-    ``positionMember, ``arrayMember, ``listMember, ``mappedMember]
+    ``positionMember, ``arrayMember, ``listMember, ``mappedMember,
+    ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

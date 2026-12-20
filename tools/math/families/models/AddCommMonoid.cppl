@@ -1,0 +1,5 @@
+@structure LeanAddCommMonoid(@Type T) {
+    @Fn<T,T,T> add;
+    T zero;
+    @Fn<@N,T,T> nsmul;
+}

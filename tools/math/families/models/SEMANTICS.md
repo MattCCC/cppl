@@ -63,11 +63,24 @@ instance are recognized. An unresolved class remains a dependency.
 SCHEMA-023 requires a level-zero structure carrier. The importer
 preserves symbolic levels and never chooses zero for them.
 
+The additive dictionary has its own `add`, `zero` and `nsmul` fields.
+The six analogous equations use those fields. A natural scalar stays
+first in `nsmul`, whereas the exponent in `a ^ n` moves to the first
+argument of `npow`. The two projection chains are disjoint. Lean checks
+`addValid`, `addFieldsBack` and `addSourceBack` as well as the three
+field observations. An additive action on a multiset still multiplies
+counts, independently of any dictionary on its elements.
+
 `dictionaries.sh SCAN OUT` records all represented source instances
-and materializes units whose only named dependency is CommMonoid.
-The template takes the exact alias from the signature table. Each unit
+and materializes units whose only named dependencies are CommMonoid
+or AddCommMonoid. It checks the source universe against its position
+in the declaration and requires the exact alias in the instance binder.
+The two templates keep their own field order. Each unit
 retains the original candidate line. A ready unit still requires
 type checking, proof construction and independent replay.
+Run `bash tools/math/families/models/test-dictionaries.sh SCAN OUT`
+to check byte preservation and changes to a class, alias, level or
+declaration category.
 
 ## Validation
 

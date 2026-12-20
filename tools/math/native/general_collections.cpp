@@ -86,7 +86,8 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
     if (n.kind != "apply" || n.args.size() != 2)
         return {};
     const auto op = bare(law.raw(n[0]));
-    if (op != "c:CommMonoid" && op != "c:Multiset")
+    const bool additive = op == "c:AddCommMonoid";
+    if (!additive && op != "c:CommMonoid" && op != "c:Multiset")
         return {};
     Carrier a;
     try {
@@ -102,14 +103,15 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
         model = "multiplicities";
         return "@Map<" + a.type + ",@N>";
     }
-    if (op != "c:CommMonoid" || b.role != "instance" || law.raw(n[0]) != a.at("CommMonoid"))
+    if (b.role != "instance" || law.raw(n[0]) != a.at(additive ? "AddCommMonoid" : "CommMonoid"))
         return {};
-    // The declaration in CommMonoid.cppl must be provided explicitly.
+    // Both structure declarations must be provided explicitly when used.
     // Preserve the actual class, universe and dictionary slot in the index.
     const auto name = dependency(n[0]);
-    model = "comm-monoid";
+    model = additive ? "add-comm-monoid" : "comm-monoid";
     const auto d = "x" + to_string(scope.size());
-    const auto m = d + ".mul", e = d + ".one", p = d + ".npow";
+    const auto m = d + (additive ? ".add" : ".mul"), e = d + (additive ? ".zero" : ".one");
+    const auto p = d + (additive ? ".nsmul" : ".npow");
     const auto x = a.type + " cmA", y = a.type + " cmB", z = a.type + " cmC";
     const auto all = "forall (" + x;
     conditions.push_back(all + ", " + y + ", " + z + "){" + m + "(" + m + "(cmA, cmB), cmC) == " + m + "(cmA, " + m +
@@ -128,17 +130,26 @@ string Collections::field(size_t i, const Carrier& a, string_view member) const 
         need(app(i, a.at(name), 2) && carrier(law[i][1], scope.size()) == a);
         i = law[i][2];
     };
-    if (member == "npow") {
+    const bool additive = member == "add" || member == "zero" || member == "nsmul";
+    if (member == "nsmul") {
+        parent("AddMonoid.toNatSMul");
+    } else if (additive) {
+        parent(member == "add" ? "AddZero.toAdd" : "AddZero.toZero");
+        parent("AddZeroClass.toAddZero");
+        parent("AddMonoid.toAddZeroClass");
+    } else if (member == "npow") {
         parent("Monoid.toNatPow");
     } else {
+        need(member == "mul" || member == "one");
         parent(member == "mul" ? "MulOne.toMul" : "MulOne.toOne");
         parent("MulOneClass.toMulOne");
         parent("Monoid.toMulOneClass");
     }
-    parent("CommMonoid.toMonoid");
+    parent(additive ? "AddCommMonoid.toAddMonoid" : "CommMonoid.toMonoid");
     const auto p = position(i, scope.size());
     const auto& slot = scope[p];
-    need(slot.model == "comm-monoid" && slot.domain && app(*slot.domain, a.at("CommMonoid"), 1) &&
+    need(slot.role == "instance" && slot.model == (additive ? "add-comm-monoid" : "comm-monoid") && slot.domain &&
+         app(*slot.domain, a.at(additive ? "AddCommMonoid" : "CommMonoid"), 1) &&
          carrier(law[*slot.domain][1], p) == a);
     return slot.name + "." + string(member);
 }
@@ -148,13 +159,25 @@ string Collections::projection(const Node& n) const {
     const auto& head = law.raw(n[0]);
     if (count != 3 && count != 6)
         return {};
+    if (count == 6 && bare(head) == "c:HSMul.hSMul") {
+        const auto a = carrier(n[2], scope.size());
+        const auto& d = law[n[4]];
+        need(head == "c:HSMul.hSMul@[0%2C%20" + a.level + "%2C%20" + a.level + "]" && law.raw(n[1]) == "c:Nat" &&
+             n[2] == n[3] && app(n[4], "c:instHSMul@[0%2C%20" + a.level + "]", 3) && d[1] == n[1] && d[2] == n[2]);
+        return field(d[3], a, "nsmul");
+    }
     const auto a = carrier(n[1], scope.size());
+    if (count == 3 && head == a.at("OfNat.ofNat") && law.raw(n[2]) == "n:0" && app(n[3], a.at("Zero.toOfNat0"), 2) &&
+        law[n[3]][1] == n[1])
+        return field(law[n[3]][2], a, "zero");
     if (count == 3 && head == a.at("OfNat.ofNat") && law.raw(n[2]) == "n:1" && app(n[3], a.at("One.toOfNat1"), 2) &&
         law[n[3]][1] == n[1])
         return field(law[n[3]][2], a, "one");
     if (count != 6 || n[1] != n[3])
         return {};
     const auto& d = law[n[4]];
+    if (head == a.many("HAdd.hAdd", 3) && n[1] == n[2] && app(n[4], a.at("instHAdd"), 2) && d[1] == n[1])
+        return field(d[2], a, "add");
     if (head == a.many("HMul.hMul", 3) && n[1] == n[2] && app(n[4], a.at("instHMul"), 2) && d[1] == n[1])
         return field(d[2], a, "mul");
     if (head == "c:HPow.hPow@[" + a.level + "%2C%200%2C%20" + a.level + "]" && law.raw(n[2]) == "c:Nat" &&
@@ -528,18 +551,18 @@ string Collections::expression(size_t i, Set& features, const Render& term, Stri
     const auto& n = law[i];
     const auto op = bare(law.raw(n[0]));
     try {
-        if (op == "c:HMul.hMul" || op == "c:HPow.hPow" || op == "c:OfNat.ofNat") {
+        if (op == "c:HMul.hMul" || op == "c:HPow.hPow" || op == "c:HAdd.hAdd" || op == "c:HSMul.hSMul" ||
+            op == "c:OfNat.ofNat") {
             auto f = projection(n);
             if (!f.empty()) {
                 if (n.args.size() == 4) {
                     features.insert("monoid-field");
                     return f;
                 }
-                const auto a = carrier(n[1], scope.size());
                 if (law[n[5]].kind == "ref")
-                    value(n[5], a);
+                    value(n[5], carrier(n[1], scope.size()));
                 if (law[n[6]].kind == "ref")
-                    value(n[6], op == "c:HPow.hPow" ? Carrier{"@N", "0"} : a);
+                    value(n[6], carrier(n[2], scope.size()));
                 const auto x = term(n[5]), y = term(n[6]);
                 features.insert("monoid-field");
                 return op == "c:HPow.hPow" ? f + "(" + y + ", " + x + ")" : f + "(" + x + ", " + y + ")";

@@ -43,3 +43,9 @@ CPPLCollections.positionMember	propext
 CPPLCollections.arrayMember	-
 CPPLCollections.listMember	propext
 CPPLCollections.mappedMember	Quot.sound,propext
+CPPLCollections.addValid	-
+CPPLCollections.addFieldsBack	-
+CPPLCollections.addSourceBack	-
+CPPLCollections.addUnit	-
+CPPLCollections.addOp	-
+CPPLCollections.addScale	-
