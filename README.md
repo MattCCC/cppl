@@ -12,11 +12,17 @@
 <p align="center">
   <a href="https://github.com/MattCCC/cppl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/ci.yml?style=flat-square&amp;label=CI&amp;logo=githubactions&amp;logoColor=white" alt="CI workflow status"></a>
   <a href="https://github.com/MattCCC/cppl/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/codeql.yml?style=flat-square&amp;label=CodeQL" alt="CodeQL workflow status"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/Tests-600%2B-2563EB?style=flat-square" alt="600+ registered tests"></a>
+  <a href="tests/" title="Includes C++, script, fuzz replay and math importer cases"><img src="https://img.shields.io/badge/Tests-8%2C500%2B-2563EB?style=flat-square" alt="8,500+ test cases"></a>
   <a href="tools/math/NATIVE.md"><img src="https://img.shields.io/badge/Math_Index-296%2C619-2563EB?style=flat-square" alt="296,619 indexed mathematical declarations"></a>
   <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Verified_Laws-5%2C796-7047C2?style=flat-square" alt="5,796 independently verified math laws"></a>
   <a href="https://github.com/MattCCC/cppl/releases/latest"><img src="https://img.shields.io/github/v/release/MattCCC/cppl?style=flat-square&amp;label=Release&amp;color=007F73" alt="Latest release"></a>
 </p>
+
+<!-- The Tests badge rounds the case count down to the nearest hundred.
+     Of 663 CTest entries, keep 508 and expand 125 unit suites into 2,034 CPPL_TEST cases,
+     12 scripts into 236 top-level case_run calls and 18 fuzz suites into 129 saved inputs.
+     tools/math/families adds 2,718 D1 round trips, 2,718 corpus mutations, 106 targeted
+     mutations, 58 bridge dependency checks and 6 dictionary cases. -->
 
 # C++L - Provable C++ for the AI Era
 
