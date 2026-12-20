@@ -49,7 +49,10 @@ candidate names. Avoid dumping library.ir, environment dumps, generated
 headers, replay tables or their raw diffs. Compare batches with counts,
 IDs and bounded samples. Always validate full inputs.
 For failed imports use `bash scripts/cppl-context math --backlog` for
-counts or `math TOPIC --backlog` for up to 12 IDs. Retry by reason with
+counts or `math TOPIC --backlog` for up to 12 IDs. For decoder work use
+`bash tools/math/backlog.sh gaps PARTITION` to rank missing symbols and
+`bash tools/math/backlog.sh symbol PARTITION SYMBOL LIMIT OFFSET` to retry.
+Retry by reason with
 `bash tools/math/backlog.sh retry STAGE REASON LIMIT OFFSET`. Keep compressed
 queues out of context. See tools/math/backlog/README.md.
 

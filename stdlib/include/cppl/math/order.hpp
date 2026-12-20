@@ -284,6 +284,45 @@ law math_Z_even_iff(@Z n)
 law math_Z_even_sign_iff(@Z z)
     proves (((((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) == 0) -> (z == 0)) && ((z == 0) -> ((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) == 0))));
 
+law math_Z_fdiv_eq_ediv_of_dvd(@Z a, @Z b)
+    expects (((b == 0) ? (a == 0) : ((a % b) == 0)))
+    proves ((((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))) == ((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b)))));
+
+law math_Z_fdiv_eq_ediv_of_nonneg(@Z a, @Z b)
+    expects ((0 <= b))
+    proves ((((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))) == ((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b)))));
+
+law math_Z_fdiv_eq_tdiv_of_nonneg(@Z a, @Z b)
+    expects ((0 <= a) && (0 <= b))
+    proves ((((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))) == ((b == 0) ? @Z(0) : (a / b))));
+
+law math_Z_fdiv_mul_cancel(@Z a, @Z b)
+    expects (((b == 0) ? (a == 0) : ((a % b) == 0)))
+    proves (((((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))) * b) == a));
+
+law math_Z_fmod_eq_emod_of_nonneg(@Z a, @Z b)
+    expects ((0 <= b))
+    proves ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == ((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b)))));
+
+law math_Z_fmod_eq_tmod_of_nonneg(@Z a, @Z b)
+    expects ((0 <= a) && (0 <= b))
+    proves ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == ((b == 0) ? a : (a % b))));
+
+law math_Z_fmod_eq_zero_of_dvd(@Z a, @Z b)
+    expects (((a == 0) ? (b == 0) : ((b % a) == 0)))
+    proves ((((a == 0) ? b : ((((b % a) != 0) && (((b % a) < 0) != (a < 0))) ? ((b % a) + a) : (b % a))) == 0));
+
+law math_Z_fmod_lt_of_pos(@Z a, @Z b)
+    expects ((0 < b))
+    proves ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) < b));
+
+law math_Z_fmod_nonneg(@Z a, @Z b)
+    expects ((0 <= a) && (0 <= b))
+    proves ((0 <= ((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b)))));
+
+law math_Z_fmod_two_eq(@Z x)
+    proves (((((2 == 0) ? x : ((((x % 2) != 0) && (((x % 2) < 0) != (2 < 0))) ? ((x % 2) + 2) : (x % 2))) == 0) || (((2 == 0) ? x : ((((x % 2) != 0) && (((x % 2) < 0) != (2 < 0))) ? ((x % 2) + 2) : (x % 2))) == 1)));
+
 law math_Z_lt_ediv_mul(@Z a, @Z b)
     expects ((0 < b))
     proves (((a - b) < (((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b))) * b)));
@@ -291,6 +330,10 @@ law math_Z_lt_ediv_mul(@Z a, @Z b)
 law math_Z_lt_mul_ediv_self_add(@Z x, @Z k)
     expects ((0 < k))
     proves ((x < ((k * ((k == 0) ? @Z(0) : (((x % k) < 0) ? ((k < 0) ? ((x / k) + 1) : ((x / k) - 1)) : (x / k)))) + k)));
+
+law math_Z_lt_mul_fdiv_self_add(@Z x, @Z k)
+    expects ((0 < k))
+    proves ((x < ((k * ((k == 0) ? @Z(0) : ((((x % k) != 0) && (((x % k) < 0) != (k < 0))) ? ((x / k) - 1) : (x / k)))) + k)));
 
 law math_Z_lt_mul_tdiv_self_add(@Z x, @Z k)
     expects ((0 < k))

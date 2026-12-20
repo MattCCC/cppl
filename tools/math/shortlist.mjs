@@ -58,7 +58,7 @@ function parse(line) {
   const types = new Map(args.split(', ').map(a => a.split(' ').reverse()));
   function tree(s) {
     const bound = [];
-    const input = s.match(/@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
+    const input = s.match(/@Seq<@N>|@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
     let pos = 0;
     function take(expected) {
       if (input[pos++] !== expected) throw Error('delimiter');
@@ -71,7 +71,7 @@ function parse(line) {
         do {
           if (sorts.length) take(',');
           const sort = input[pos++], id = input[pos++];
-          if (!['@Z','@N'].includes(sort) || !/^\w+$/.test(id)) throw Error('quantifier');
+          if (!['@Z','@N','@Seq<@N>'].includes(sort) || !id || !/^\w+$/.test(id)) throw Error('quantifier');
           if (types.has(id) || bound.includes(id)) throw Error('shadowing');
           bound.push(id);
           sorts.push(sort);
@@ -181,8 +181,23 @@ function inspect(source, id, law, published) {
       const skip = boolFilter(parsed);
       if (skip) return record(skip);
     }
-    for (const v of parsed.types.keys())
-      if (!JSON.stringify(parsed.goal).includes(JSON.stringify(v))) return record('premise-only');
+    const goalText = JSON.stringify(parsed.goal);
+    for (const v of parsed.types.keys()) {
+      if (goalText.includes(JSON.stringify(v))) continue;
+      // Fin n translates to a value with a strict upper bound. The size
+      // parameter may occur only there even for useful index operations.
+      if (id.startsWith('Fin.') && /^n\d+$/.test(v) && /[?%]/.test(law) &&
+          parsed.statement[0] === '->') {
+        function boundsUsedIndex(t) {
+          if (!Array.isArray(t)) return false;
+          if (t[0] === '&&') return boundsUsedIndex(t[1]) || boundsUsedIndex(t[2]);
+          return t[0] === '<' && /^i\d+$/.test(t[1]) && goalText.includes(JSON.stringify(t[1])) &&
+            JSON.stringify(t[2]).includes(JSON.stringify(v));
+        }
+        if (boundsUsedIndex(parsed.statement[1])) continue;
+      }
+      return record('premise-only');
+    }
   }
   names.add(parsed.name);
   seen.set(key.best,id);

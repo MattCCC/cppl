@@ -3,6 +3,30 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.List.Perm
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
+
+### Mathlib.Data.List.Rotate
+
+> Copyright (c) 2019 Chris Hughes. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Chris Hughes, Yakov Pechersky
+
+### Mathlib.Order.Fin.Basic
+
+> Copyright (c) 2017 Robert Y. Lewis. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Robert Y. Lewis, Keeley Hoek
+
+### Mathlib.Order.SymmDiff
+
+> Copyright (c) 2021 Bryan Gin-ge Chen. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Adam Topaz, Bryan Gin-ge Chen, Yaël Dillies
+
 ### Batteries.Data.List.Lemmas
 
 > Copyright (c) 2014 Parikshit Khanna. All rights reserved.

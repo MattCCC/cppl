@@ -92,7 +92,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 493 Stdlib records,
-33 MathComp records, 371 Lean Init records, 2 Batteries records and 747 Mathlib module records.
+33 MathComp records, 400 Lean Init records, 2 Batteries records and 815 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -137,7 +137,8 @@ including the exact Lean operator instances and MathComp boolean leq
 when coerced by is_true. Unsupported nodes reject the entire record.
 The internal prefix form in *.trees is emitted by decode.awk only.
 
-C++L signed division truncates toward zero. For Rocq Z.div and Z.modulo,
+C++L signed division truncates toward zero. For Rocq Z.div and Z.modulo
+and Lean Int.fdiv and Int.fmod,
 the translator subtracts one from the quotient and adds the divisor to
 the remainder when the nonzero remainder and divisor have opposite signs.
 For Lean Int.ediv and Int.emod, a negative remainder is increased by
@@ -168,6 +169,9 @@ Complements and the universal set occur only as membership predicates.
 Disjoint sets have no shared member. Strict inclusion combines inclusion
 with the negation of the reverse inclusion. Nonemptiness negates universal
 absence. Nested membership implications preserve the scope of each binder.
+Symmetric difference uses unequal membership bits and Boolean equivalence
+uses equal bits. Lean checks the corresponding set and Boolean operations
+in Specialize.lean.
 List terms become a length and a function of an index. Extensional equality
 requires equal lengths and equal values at each index within both lengths.
 Only a top-level conclusion can introduce an arbitrary index parameter.
@@ -176,8 +180,17 @@ lengths before indexing. Defaulted lookups select the fallback outside
 the list, and partial lookups require the bound proof for the same list
 and index. Erasing or updating beyond the end preserves the input.
 Insertion at the end appends one element.
+An infix has a bounded starting offset. A sublist has a strictly increasing
+sequence of matching positions. For a permutation the positions are distinct
+and the lengths agree. This preserves repeated elements. First occurrence
+uses an index at most the sequence length, a matching element if in bounds
+and no earlier match. The length itself represents an unsuccessful search.
 Fin parameters become natural numbers with explicit strict upper bounds.
 Reversal maps an index i in a range of size n to n minus (i plus one).
+Fin.succAbove skips the pivot by incrementing indices at or above it.
+Fin.predAbove decrements indices strictly above the pivot. Fin.pred
+requires the original nonzero proof for its operand. A different proof
+or a value in the proof slot is rejected.
 Rocq positive numbers are represented by naturals with a strict positive
 bound for each parameter. Positive subtraction and predecessor clamp
 at one. The binary constructors encode twice the argument, twice the
@@ -196,7 +209,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 4,073 of 5,645 |
+| Candidate translations that passed independent kernel replay | 4,321 of 6,167 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -216,7 +229,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 4,073 entries in `review` and 1,572 in `rejected`. They include
+yielded 4,321 entries in `review` and 1,846 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

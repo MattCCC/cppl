@@ -128,6 +128,18 @@ awk -F '\t' '$3=="IntervalInt.Icc_diff_left" {sub(/c:Set.instSingletonSet/, "c:W
 awk -v rejected=singleton.err -f "$here/interval.awk" singleton.ir > singleton.out
 grep -q 'type-or-instance' singleton.err
 [[ ! -s singleton.out ]]
+awk -F '\t' '$3=="GenericBool.bihimp_triangle" {sub(/c:BooleanAlgebra.toHImp/,"c:Wrong.imp");print}' arithmetic.ir > wrong-imp.ir
+awk -v rejected=wrong-imp.err -f "$here/decode.awk" wrong-imp.ir > wrong-imp.out
+grep -q 'instance' wrong-imp.err
+[[ ! -s wrong-imp.out ]]
+# A value binder cannot replace the proof required by Fin.pred.
+awk -F '\t' '$3=="Fin.succAbove_pred_of_le" {
+    sub(/c:Fin.pred v:4 v:2 v:0/,"c:Fin.pred v:4 v:2 v:2");print
+}' fin.ir > pred-proof.ir
+awk -v rejected=pred-proof.err -f "$here/fin.awk" pred-proof.ir > pred-proof.out
+grep -q 'bound-proof' pred-proof.err
+[[ ! -s pred-proof.out ]]
+grep -F 'math_Z_fdiv_eq_ediv_of_dvd(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 bash "$here/list-tests/check.sh"
 grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 grep -F 'math_Z_emod_lt_of_pos(' laws | grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))'
