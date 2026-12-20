@@ -548,6 +548,44 @@ std::vector<Equality> Prover::derive(const k::Proposition& current, const std::v
     return derived;
 }
 
+// SPEC: FORALL-001, ARITH-007. The two endpoints may contain
+// divisions with many independent sign cases. Prove antisymmetry
+// on two fresh integers, then instantiate it at the exact endpoints.
+// Both assumptions about their difference must be in scope or proved.
+std::optional<k::ProofTerm> Prover::equal_by_gap(const k::Proposition& goal, const k::Term& gap) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto* eq = std::get_if<k::Eq>(&goal.node);
+    if (!eq || eq->type != type)
+        return std::nullopt;
+    const bool reverse = minus(z, eq->rhs, eq->lhs) == gap;
+    if (!reverse && minus(z, eq->lhs, eq->rhs) != gap)
+        return std::nullopt;
+    const auto a = variable(1);
+    const auto b = variable(0);
+    const auto zero = literal(z, 0);
+    const auto delta = reverse ? minus(z, b, a) : minus(z, a, b);
+    const auto nonpositive = k::predicate(k::Term::primitive(k::PrimOp::Less, z, {zero, delta}), false);
+    const auto nonnegative = k::predicate(k::Term::primitive(k::PrimOp::Less, z, {delta, zero}), false);
+    const auto same = k::Proposition::equality(type, a, b);
+    const std::vector<Known> signs{{nonpositive, k::ProofTerm::hypothesis(k::HypothesisIndex{1})},
+                                   {nonnegative, k::ProofTerm::hypothesis(k::HypothesisIndex{0})}};
+    auto body = linear(refuter_, std::vector{type, type}, signs, same);
+    if (!body)
+        return std::nullopt;
+    const auto statement = k::Proposition::for_all(
+        type, k::Proposition::for_all(
+                  type, k::Proposition::implication(nonpositive, k::Proposition::implication(nonnegative, same))));
+    auto proof = k::ProofTerm::forall_introduction(
+        type, k::ProofTerm::forall_introduction(
+                  type, k::ProofTerm::implication_introduction(
+                            nonpositive, k::ProofTerm::implication_introduction(nonnegative, std::move(*body)))));
+    auto instance = instance_of(statement, std::move(proof), {eq->lhs, eq->rhs});
+    if (!instance || instance->proposition != goal)
+        return std::nullopt;
+    return std::move(instance->evidence);
+}
+
 // For a positive exact dividend, x = d*q implies d <= x when
 // d >= 0. If q <= 0 the product d*(-q) would be negative.
 std::optional<GroundInstance> Prover::exact_divisor_bound(const k::Term& q, EvidenceBudget& kept) {

@@ -384,6 +384,8 @@ std::optional<k::ProofTerm> Prover::prove_gap(const k::Proposition& goal, const 
     const auto equal = [&]() -> std::optional<k::ProofTerm> {
         if (auto proof = close())
             return proof;
+        if (auto proof = equal_by_gap(goal, gap))
+            return proof;
         return with_equality(goal, scaled_zero(gap, d), close, kept);
     };
     const auto positive = k::Term::primitive(k::PrimOp::Less, z, {zero, gap});

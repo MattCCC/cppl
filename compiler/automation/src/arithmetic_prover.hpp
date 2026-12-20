@@ -166,6 +166,7 @@ class Prover {
     static constexpr std::size_t kMaxDivisionGaps = 16;
     std::optional<k::ProofTerm> prove_gap(const k::Proposition& goal, const k::Term& divisor, const k::Term& gap,
                                           EvidenceBudget& kept);
+    std::optional<k::ProofTerm> equal_by_gap(const k::Proposition& goal, const k::Term& gap);
     std::optional<k::ProofTerm> with_equality(const k::Proposition& goal, std::optional<GroundInstance> fact,
                                               const Branch& use, EvidenceBudget& kept);
     std::optional<k::ProofTerm> by_division_order(const k::Proposition& goal);
