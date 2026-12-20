@@ -1,0 +1,10 @@
+From CppL Require NativeKernelSiblingOrder.
+Print Assumptions NativeKernelSiblingOrder.span_add.
+Print Assumptions NativeKernelSiblingOrder.span_reserve.
+Print Assumptions NativeKernelSiblingOrder.span_empty.
+Print Assumptions NativeKernelSiblingOrder.inside_layout.
+Print Assumptions NativeKernelSiblingOrder.pair_width.
+Print Assumptions NativeKernelSiblingOrder.field_order.
+Print Assumptions NativeKernelSiblingOrder.element_order.
+Print Assumptions NativeKernelSiblingOrder.row_order.
+Print Assumptions NativeKernelSiblingOrder.step_order.
