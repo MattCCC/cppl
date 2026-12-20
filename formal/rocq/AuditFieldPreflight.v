@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFieldPreflight.
+Print Assumptions NativeKernelFieldPreflight.field_entry.
+Print Assumptions NativeKernelFieldPreflight.field_decline.
+Print Assumptions NativeKernelFieldPreflight.decline_terminal.
+Print Assumptions NativeKernelFieldPreflight.field_enters.
+Print Assumptions NativeKernelFieldPreflight.field_completion.
