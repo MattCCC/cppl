@@ -7,6 +7,7 @@ BEGIN {
     sortOf["shift"]="@Z";sortOf["weight"]=sortOf["f"]
     sortOf["tuple"]="@Z";sortOf["bags"]="@Seq<@Map<@Z,@N>>"
     sortOf["kernelMap"]="@Map<@Z,@Map<@Z,@N>>"
+    sortOf["tagged"]="@Z";sortOf["sumFn"]=sortOf["f"]
 }
 function resetFamily(    i){
     fresh=0
@@ -24,6 +25,12 @@ function resetFamily(    i){
     representatives=($6~/(^|,)Multiset\.(map|filterMap|pmap|sum|prod|fold[lr]?)(,|$)/)
     composing=($6~/(^|,)Multiset\.(bind|join)(,|$)/)
     products=($6~/(^|,)(Multiset\.product|Multiset\.instSProd)(,|$)/)
+    tagged=($6~/(^|,)Multiset\.disjSum(,|$)/)
+    if(tagged){
+        representatives=0
+        for(i=1;i<=total;i++)
+            if(op[i]=="Multiset.map" && ar[i]==4 && op[arg(i,1)]=="Sum")representatives=1
+    }
     if(products)representatives=0
     if(composing)representatives=1
     delete orientation;delete operation;delete weighted
@@ -89,6 +96,19 @@ function instance(n,d,    f,i){
 }
 function binder(n,d,    t,b,c){
     constraint=""
+    if(tagged && op[n]=="Sum"){
+        if(d!=outerDepth)reject("nested-sum")
+        ref(arg(n,1),d,"T");ref(arg(n,2),d,"T")
+        parameter("bool","isRight" (d+1))
+        return "tagged"
+    }
+    if(tagged && op[n]=="pi" && op[arg(n,1)]=="Sum"){
+        if(d!=outerDepth || !representatives)reject("nested-sum-function")
+        ref(arg(arg(n,1),1),d,"T");ref(arg(arg(n,1),2),d,"T")
+        ref(arg(n,2),d+1,"T")
+        parameter(sortOf["sumFn"],"rightFn" (d+1))
+        return "sumFn"
+    }
     if(op[n]=="Multiset"){
         if(composing && op[arg(n,1)]=="Multiset"){
             if(d!=outerDepth)reject("nested-bags")
@@ -351,6 +371,17 @@ function predPattern(n,d,    x){
 function evalPred(p,x){return p~/^p[0-9]+$/?"contains(" p ", " x ")":plug(p,x)}
 function totalOf(n,d,p,    f,x,y,s,c,v,i){
     f=op[n]
+    if(f=="Multiset.disjSum" && !p){
+        ref(arg(n,1),d,"T");ref(arg(n,2),d,"T")
+        return bin(totalOf(arg(n,3),d,""),"+",totalOf(arg(n,4),d,""))
+    }
+    if((f=="Multiset.attach" || f=="Multiset.toList") && !p)
+        return totalOf(arg(n,2),d,"")
+    if(f=="Multiset.ndinsert" && !p){
+        decision(arg(n,2),d)
+        x=element(arg(n,3),d);s=arg(n,4)
+        return bin(totalOf(s,d,""),"+",cond(positive(countAt(s,d,x)),zero,one))
+    }
     if(f=="SProd.sprod" && !p){
         requireOp(arg(n,4),"Multiset.instSProd")
         return bin(totalOf(arg(n,5),d,""),"*",totalOf(arg(n,6),d,""))
@@ -549,6 +580,10 @@ function supportSize(n,d,    k,v,key,c,x,y){
 }
 function otherProp(n,d,top,    f,x,y,i,k,b){
     f=op[n]
+    if(tagged){
+        b=taggedProp(n,d,top)
+        if(b!="")return b
+    }
     if(products && f=="Membership.mem" && op[arg(n,1)]=="Prod"){
         requireOp(arg(n,3),"Multiset.instMembership");i=arg(n,5)
         return positive(pairCount(arg(n,4),d,coordinate(i,d,0),coordinate(i,d,1)))
@@ -574,6 +609,15 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
         return quant("forall","@Z",x,quant("forall","@Z",y,bin(b,"->",bin(x,"==",y))))
     }
     if(f=="Eq" && op[arg(n,1)]=="List"){
+        if(op[arg(n,2)]=="Multiset.toList"){
+            i=arg(arg(n,2),2);b=arg(n,3);k="key" ++fresh
+            if(op[b]=="List.nil")y=zero
+            else{
+                check(b,"List.cons");check(arg(b,3),"List.nil")
+                y=cond(bin(k,"==",element(arg(b,2),d)),one,zero)
+            }
+            return every(k,bin(countAt(i,d,k),"==",y),top)
+        }
         x=ref(arg(n,2),d,"list");b=arg(n,3)
         if(op[b]=="List.nil")return bin("size(" x ")","==",zero)
         check(b,"List.cons");check(arg(b,3),"List.nil")
@@ -581,6 +625,10 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
     }
     if(f=="Eq" && op[arg(n,1)]=="Bool"){
         check(arg(n,2),"List.isEmpty");check(arg(n,3),"Bool.true")
+        if(op[arg(arg(n,2),2)]=="Multiset.toList"){
+            k="key" ++fresh
+            return every(k,bin(countAt(arg(arg(arg(n,2),2),2),d,k),"==",zero),top)
+        }
         return bin("size(" ref(arg(arg(n,2),2),d,"list") ")","==",zero)
     }
     if(f=="List.Nodup" || f=="List.Perm" || f=="List.Subperm" || f=="List.Disjoint" ||
@@ -616,7 +664,11 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
     }
     k="key" ++fresh
     if(f=="Finset.Nonempty")return quant("exists","@Z",k,inSet(arg(n,2),d,k))
-    if(f=="Multiset.Nodup")return every(k,bin(countAt(arg(n,2),d,k),"<=",one),top)
+    if(f=="Multiset.Nodup"){
+        i=arg(n,2)
+        if(op[i]=="Multiset.attach")i=arg(i,2)
+        return every(k,bin(countAt(i,d,k),"<=",one),top)
+    }
     if(f!~/^(Eq|Ne|LE\.le|LT\.lt|HasSubset\.Subset|HasSSubset\.SSubset|Disjoint)$/)unsupported(n)
     if(op[arg(n,1)]=="Finset")return setRelation(n,d,k,top)
     if(op[arg(n,1)]=="var" && (f=="LT.lt" || f=="LE.le")){
@@ -711,6 +763,37 @@ function decided(n,d,    b){
 # observed value *inside* the premise so a local key never escapes.
 function imageCount(n,d,k,g,guard,    f,s,t,v,id,m,c,i,x,y){
     f=op[n]
+    if(f=="Multiset.map" && op[arg(n,1)]=="Subtype" && op[arg(n,4)]=="Multiset.attach"){
+        if(guard)reject("nested-attach")
+        i=arg(n,3)
+        if(op[i]=="Subtype.val" && ar[i]==2)t=g
+        else{
+            check(i,"lambda");check(arg(i,1),"Subtype")
+            i=arg(i,2);check(i,"var")
+            if(ar[i]!=1)reject("attachment-function")
+            x=arg(i,1);check(x,"Subtype.val")
+            if(token[arg(x,3)]!="v:0")reject("attachment-projection")
+            t=plug(g,transform(arg(i,0),d+1,"~"))
+        }
+        return imageCount(arg(arg(n,4),2),d,k,t)
+    }
+    if(tagged && f=="Multiset.map" && op[arg(n,1)]=="Sum"){
+        if(guard)reject("nested-sum-function")
+        s=arg(n,4);check(s,"Multiset.disjSum")
+        i=arg(n,3);m=ref(i,d,"sumFn")
+        x=imageCount(arg(s,3),d,k,plug(g,mapValue(m,"~","~")))
+        y=imageCount(arg(s,4),d,k,plug(g,mapValue("rightFn" slot(i,d),"~","~")))
+        return bin(x,"+",y)
+    }
+    if(tagged && f=="Multiset.map" && op[arg(n,3)]=="lambda"){
+        t=arg(arg(n,3),2);check(t,"var")
+        if(ar[t]!=1)reject("tag-map")
+        i=arg(t,0);m=ref(i,d+1,"sumFn")
+        t=arg(t,1)
+        if(op[t]!~/^Sum\.in[lr]$/ || token[arg(t,3)]!="v:0")reject("tag-map")
+        if(op[t]=="Sum.inr")m="rightFn" slot(i,d+1)
+        return imageCount(arg(n,4),d,k,plug(g,mapValue(m,"~","~")),guard)
+    }
     if(f=="Multiset.pmap" || f=="List.pmap"){
         if(guard)reject("nested-partial")
         return imageCount(arg(n,5),d,k,plug(g,proofMap(arg(n,4),d,"~")))
@@ -796,6 +879,7 @@ function imageCount(n,d,k,g,guard,    f,s,t,v,id,m,c,i,x,y){
 # preserves each final result and all observations of a multiset.
 function aggregate(n,d,m,g,    f,s,u,id,c,t,x,y,v,b){
     f=op[n];s=m?"*":"+";u=m?"@Z(1)":"@Z(0)"
+    if(f=="Multiset.toList")return aggregate(arg(n,2),d,m,g)
     if(f=="Multiset.map" || f=="List.map"){
         t=plug(g,transform(arg(n,3),d,"~"))
         return aggregate(arg(n,4),d,m,t)

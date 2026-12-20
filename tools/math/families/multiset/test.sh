@@ -42,8 +42,25 @@ grep -F 'law math_List_multiset_join_5fcons(' out/candidates.tsv |
     grep -qF 'contains(at(bags3, j), point3)'
 grep -F 'law math_List_multiset_mem_5fbind(' out/candidates.tsv |
     grep -qF 'at(total1, j) + (contains(kernelMap5, at(m4, j))'
+grep -F 'law math_List_multiset_mem_5fdisjSum(' out/candidates.tsv |
+    grep -qF '(isRight5 ? (contains(m4, tagged5) ? at(m4, tagged5) : @N(0)) : (contains(m3, tagged5)'
+grep -F 'law math_List_multiset_map_5fdisjSum(' out/candidates.tsv |
+    grep -qF '@Map<@Z,@Z> rightFn6, @Map<@Z,@Z> sumFn6'
+grep -F 'law math_List_multiset_disjSum_5fstrictMono_5fleft(' out/candidates.tsv |
+    grep -qF '(!(forall (@Z item) { (((contains(larger, item)'
+grep -F 'law math_List_multiset_length_5fndinsert_5fof_5fmem(' out/candidates.tsv |
+    grep -qF '? @N(0) : @N(1))) == size(items4)'
+grep -F 'law math_List_multiset_prod_5ftoList(' out/candidates.tsv |
+    grep -qF '(at(acc1, j) * at(m3, j))'
+grep -F 'law math_List_multiset_attach_5fmap_5fval(' out/candidates.tsv |
+    grep -qF '(at(m2, j) == point2)'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_cons"{print}
+    $3=="Multiset.mem_disjSum"{if(!sub(/Sum\.inl/,"Sum.inr",$5))exit 2;print}
+    $3=="Multiset.disjSum_mono"{if(!sub(/Multiset\.instPartialOrder/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.length_ndinsert_of_mem"{if(!sub(/DecidableEq/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.prod_toList"{if(!sub(/CommMonoid\.toMonoid/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.attach_map_val"{if(!sub(/Subtype\.val/,"Unknown",$5))exit 2;print}
     $3=="Multiset.pair_comm"{if(!sub(/Multiset.instInsert/,"Finset.instInsert",$5))exit 2;print}
     $3=="Multiset.mem_powersetCard"{if(!sub(/Multiset.powersetCard/,"Multiset.powerset",$5))exit 2;print}
     $3=="Multiset.dvd_gcd"{if(!sub(/semigroupDvd/,"Unknown",$5))exit 2;print}
@@ -69,7 +86,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 24 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 29 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none
