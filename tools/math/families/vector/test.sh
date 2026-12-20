@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# SPEC CXXTYPE-006, CXXTYPE-012, CXXTYPE-015, CXXTYPE-016
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../../.." && pwd)
+mkdir -p "$root/tmp/families"
+work=$(mktemp -d "$root/tmp/families/test-v.XXXXXXXX")
+echo "$work"
+export CPPL_MATH_INPUT=$work
+cp "$1" "$work/math-public.ir"
+cd "$work"
+bash "$here/run.sh" math-public.ir out
+[[ $(wc -l < out/origins.tsv) -eq $(wc -l < out/candidates.tsv) ]]
+cut -f3 math-public.ir | sort > names
+{ cut -f2 out/origins.tsv; cut -f1 out/rejected.tsv; } | sort | cmp - names
+grep -Fq $'List.vector_mem_5frange_27\tVector.mem_range\047' out/origins.tsv
+grep -Fq $'List.vector_mem_5fiff_5fgetElem_3f\tVector.mem_iff_getElem?' out/origins.tsv
+grep -Fq $'Vector.contains_push\tdecode\tunlawful-equality' out/rejected.tsv
+grep -Fq $'Vector.count_push\tdecode\tunlawful-equality' out/rejected.tsv
+grep -F 'law math_List_vector_get_5fcast(' out/candidates.tsv |
+    grep -qF '(size(s4) == n2) && (n2 == n3)) && (i6 < n3)'
+grep -F 'law math_List_vector_getElem_5fappend(' out/candidates.tsv |
+    grep -qF '(size(s5) == n2) && (size(s6) == n3)) && (n4 < (n2 + n3))'
+grep -F 'law math_List_vector_getElem_5fset(' out/candidates.tsv |
+    grep -qF '(n4 < n2)) && (n7 < n2)'
+grep -F 'law math_List_vector_getElem_5fextract(' out/candidates.tsv |
+    grep -qF 'at(s4, (n5 + n3))'
+grep -F 'law math_List_vector_push_5finj_5fright(' out/candidates.tsv |
+    grep -qF '(forall (@N pos1) { ((pos1 < n2)'
+grep -F 'law math_List_vector_mem_5fofFn(' out/candidates.tsv |
+    grep -qF '((i5 < n2) && (at(s3, i5) == e4))'
+awk -F '\t' 'BEGIN {OFS=FS}
+    $3=="Vector.mem_append"{print}
+    $3=="Vector.getElem_reverse"{sub("Vector.instGetElemNatLt","Unknown.instGetElemNatLt",$5);print}
+    $3=="Vector.getElem_append"{sub("c:Nat","c:Int",$5);print}
+    $3=="Vector.getElem_set"{sub("v:2 v:1 v:0","v:1 v:1 v:0",$5);print}
+    $3=="Vector.get_cast"{if(!sub("c:Fin ","c:Nat ",$5))exit 2;print}
+    $3=="Vector.getElem_extract"{sub("instMinNat","Nat.instMax",$5);print}
+    $3=="Vector.getElem_cast"{sub("c:Eq","c:Ne",$5);print}
+    $3=="Vector.cast_cast"{$5=$5 " v:0";print}
+    $3=="Vector.push_eq_push"{$5=substr($5,1,length($5)-1);print}
+    $3=="Vector.count_eq_zero"{$7="-";print}
+    $3=="Vector.any_eq_true"{$5="a:999999999 c:Eq";print}
+    $3=="Vector.all_congr"{$5="";print}' math-public.ir > mutations
+bash "$here/run.sh" mutations negative
+[[ $(wc -l < negative/rejected.tsv) == 11 && $(wc -l < negative/origins.tsv) == 1 ]]
+grep -Fxq $'List.vector_mem_5fappend\tVector.mem_append' negative/origins.tsv
+: > empty
+bash "$here/run.sh" empty none
+[[ ! -s none/candidates.tsv && ! -s none/rejected.tsv && ! -s none/origins.tsv ]]
+cat mutations mutations > duplicate
+if bash "$here/run.sh" duplicate bad; then exit 1; fi

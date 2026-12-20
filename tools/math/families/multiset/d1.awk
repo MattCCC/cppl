@@ -35,7 +35,6 @@ function parse(d,   n,t,k,i,h){
     else if(k=="u:")op[n]="sort"
     else if(k=="n:")op[n]="literal"
     else reject("syntax")
-    endAt[n]=pos
     return n
 }
 function arg(n,i){if(!((n,i) in child))reject("arity");return child[n,i]}
@@ -59,7 +58,11 @@ function bin(x,s,y){
     return wrap(x " " s " " y)
 }
 function neg(x){return wrap("!" x)}
-function iff(x,y){return bin(bin(x,"->",y),"&&",bin(y,"->",x))}
+function iff(x,y){
+    if(x=="true" || y=="true")return x=="true"?y:x
+    if(x=="false" || y=="false")return neg(x=="false"?y:x)
+    return bin(bin(x,"->",y),"&&",bin(y,"->",x))
+}
 function cond(c,x,y){return wrap(c " ? " x " : " y)}
 function minus(x,y){return cond(bin(x,"<",y),zero,bin(x,"-",y))}
 function minmax(x,y,m){return cond(bin(x,m=="min"?"<":">",y),x,y)}
@@ -84,7 +87,8 @@ function natural(n,d,    f,x,y,v){
     }
     if(f=="Nat.succ")return bin(natural(arg(n,1),d),"+",one)
     if(f~/^(HAdd.hAdd|HSub.hSub|HMul.hMul|Min.min|Max.max)$/){
-        check(arg(n,1),"Nat")
+        if(op[arg(n,1)]=="optParam")check(arg(arg(n,1),1),"Nat")
+        else check(arg(n,1),"Nat")
         x=natural(last(n,1),d);y=natural(last(n,0),d)
         if(f=="Min.min" || f=="Max.max"){
             requireOp(arg(n,2),f=="Min.min"?"instMinNat":"Nat.instMax")
@@ -106,7 +110,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             y=prop(arg(n,2),d+1,top)
             return bin(x,"->",y)
         }
-        if(k=="p" || (k=="m" && withCard))reject("nested-domain")
+        if(k=="p" || k=="f" || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(n,2),d+1,top)
         return quant("forall",sortOf[k],k (d+1),guard?bin(guard,"->",y):y)
@@ -118,7 +122,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             x=prop(t,d,0);role[d+1]="proof"
             return bin(x,"&&",prop(arg(a,2),d+1,0))
         }
-        if(k=="p" || (k=="m" && withCard))reject("nested-domain")
+        if(k=="p" || k=="f" || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(a,2),d+1,0)
         return quant("exists",sortOf[k],k (d+1),guard?bin(guard,"&&",y):y)
@@ -148,6 +152,7 @@ function decode(n,   d,t,k,x,goal,name,law){
     delete role
     resetFamily()
     while(op[n]=="pi"){
+        outerDepth=d
         t=arg(n,1)
         if(op[t]=="sort" && token[t]~/^u:[A-Za-z0-9_]+\+1$/)k="T"
         else if(substr(token[n],1,2)=="j:")k=instance(t,d)
@@ -163,6 +168,7 @@ function decode(n,   d,t,k,x,goal,name,law){
         }
         role[++d]=k;n=arg(n,2)
     }
+    outerDepth=d
     goal=prop(n,d,1)
     if(goal=="" || args=="")reject("empty")
     name=id;sub(/\./,"_",name)
