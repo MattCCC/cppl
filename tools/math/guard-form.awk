@@ -16,7 +16,7 @@ function readForms(path,mode,    key,n,status,fields,kind){
             kind=fields[2]=="disjunction"?3:(fields[2]=="dual"?4:(fields[2]=="quantified"?5:6))
             key=fields[1]
         }
-        if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Fin|IntervalInt|Finset|Set|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
+        if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Fin|IntervalInt|Finset|Set|Function|Option|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
            (key in enabled))exit 2
         enabled[key]=kind
         n++

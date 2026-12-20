@@ -9,6 +9,10 @@ law math_Function_qualified_LeftInverse_2erightInverse_5fof_5finjective(@Map<@Z,
     expects (((forall (@Z arg1) { ((contains(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) ? at(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) : (contains(f4, arg1) ? at(f4, arg1) : arg1)) == arg1) }) && (forall (@Z arg3) { (forall (@Z arg4) { (((contains(f3, arg3) ? at(f3, arg3) : arg3) == (contains(f3, arg4) ? at(f3, arg4) : arg4)) -> (arg3 == arg4)) }) })))
     proves (((contains(f4, (contains(f3, arg5) ? at(f3, arg5) : arg5)) ? at(f4, (contains(f3, arg5) ? at(f3, arg5) : arg5)) : (contains(f3, arg5) ? at(f3, arg5) : arg5)) == arg5));
 
+law math_Function_qualified_LeftInverse_2esurjective(@Map<@Z,@Z> f3, @Map<@Z,@Z> f4, @Z arg4)
+    expects ((forall (@Z arg1) { ((contains(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) ? at(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) : (contains(f4, arg1) ? at(f4, arg1) : arg1)) == arg1) }))
+    proves ((!(forall (@Z arg3) { (!((contains(f3, arg3) ? at(f3, arg3) : arg3) == arg4)) })));
+
 law math_Function_qualified_Surjective_2eof_5fcomp(@Map<@Z,@Z> f4, @Map<@Z,@Z> f5, @Z arg4)
     expects ((forall (@Z arg2) { (exists (@Z arg1) { ((contains(f4, (contains(f5, arg1) ? at(f5, arg1) : arg1)) ? at(f4, (contains(f5, arg1) ? at(f5, arg1) : arg1)) : (contains(f5, arg1) ? at(f5, arg1) : arg1)) == arg2) }) }))
     proves ((exists (@Z arg3) { ((contains(f4, arg3) ? at(f4, arg3) : arg3) == arg4) }));

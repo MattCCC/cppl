@@ -466,6 +466,10 @@ law math_GenericInt_rewrite_WCovBy_dof_ule_uof_ule(@Z a, @Z b, @Z c)
     expects (((a == c) || ((a + 1) == c)) && (a <= b) && (b <= c))
     proves (((b == c) ? true : ((b + 1) == c)));
 
+law math_GenericInt_rewrite_WCovBy_dof_ule_uof_ule_p(@Z a, @Z b, @Z c)
+    expects (((a == c) || ((a + 1) == c)) && (a <= b) && (b <= c))
+    proves (((a == b) ? true : ((a + 1) == b)));
+
 law math_GenericInt_rewrite_associated_uisUnit_umul_uright_uiff(@Z a, @Z u, @Z b)
     expects (((u == 1) || (u == (0 - @Z(1)))))
     proves ((((@N((a < 0) ? (0 - a) : a) == @N(((u * b) < 0) ? (0 - (u * b)) : (u * b))) -> (@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b))) && ((@N((a < 0) ? (0 - a) : a) == @N((b < 0) ? (0 - b) : b)) -> (@N((a < 0) ? (0 - a) : a) == @N(((u * b) < 0) ? (0 - (u * b)) : (u * b))))));

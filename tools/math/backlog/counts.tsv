@@ -62,11 +62,11 @@ decode	variable	358
 decode	word-operation	71
 deferred	namespace	255419
 proof	cpp-semantic	2
-proof	kernel-rejection	3733
+proof	kernel-rejection	3710
 proof	resource-limit	12
 proof	unsupported-semantics	11
 published	duplicate	27
-published	replayed	3155
+published	replayed	3178
 review	replayed	5057
 translate	balanced-size	35
 translate	comparison	6

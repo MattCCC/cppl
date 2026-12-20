@@ -297,6 +297,9 @@ law math_GenericNat_rewrite_WCovBy_dle_uof_ult(@N a, @N b, @N c)
     expects (((a == b) || ((a + 1) == b)) && (c < b))
     proves ((c <= a));
 
+law math_GenericNat_rewrite_covBy_uiff_ule_uiff_ult_uleft(@N x, @N y)
+    proves ((!((!(!(((x + 1) == y) && (!(forall (@N witness1) { (!((!(!((witness1 <= x) && (!(witness1 < y))))) || (!(!((witness1 < y) && (!(witness1 <= x))))))) }))))) || (!(!((forall (@N witness1) { (!((!(!((witness1 <= x) && (!(witness1 < y))))) || (!(!((witness1 < y) && (!(witness1 <= x))))))) }) && (!((x + 1) == y))))))));
+
 law math_GenericNat_rewrite_covBy_uiff_ule_uiff_ult_uright(@N x, @N y)
     proves (((((x + 1) == y) -> (forall (@N witness1) { (((y <= witness1) -> (x < witness1)) && ((x < witness1) -> (y <= witness1))) })) && ((forall (@N witness1) { (((y <= witness1) -> (x < witness1)) && ((x < witness1) -> (y <= witness1))) }) -> ((x + 1) == y))));
 

@@ -103,6 +103,14 @@ law math_Nat_ext_Nat_dModEq_dtrans(@N n, @N a, @N b, @N c)
 law math_Nat_ext_Nat_ddist_dtriangle_uinequality(@N n, @N m, @N k)
     proves ((((n < k) ? (k - n) : (n - k)) <= (((n < m) ? (m - n) : (n - m)) + ((m < k) ? (k - m) : (m - k)))));
 
+law math_Nat_ext_Stdlib_dArith_dPeanoNat_dNat_dLcm0_dlcm_uunique(@N n, @N m, @N p)
+    expects (((n == 0) ? (p == 0) : ((p % n) == 0)) && ((m == 0) ? (p == 0) : ((p % m) == 0)) && (forall (@N witness1) { ((!((n == 0) ? (witness1 == 0) : ((witness1 % n) == 0))) || ((!((m == 0) ? (witness1 == 0) : ((witness1 % m) == 0))) || ((p == 0) ? (witness1 == 0) : ((witness1 % p) == 0)))) }))
+    proves (((((n == 0) ? (p == 0) : ((p % n) == 0)) && ((m == 0) ? (p == 0) : ((p % m) == 0))) && (forall (@N divisor) { ((!(((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0)))) || ((p == 0) ? (divisor == 0) : ((divisor % p) == 0))) })));
+
+law math_Nat_gcd_unique(@N n, @N m, @N p)
+    expects (((p == 0) ? (n == 0) : ((n % p) == 0)) && ((p == 0) ? (m == 0) : ((m % p) == 0)) && (forall (@N witness1) { ((!((witness1 == 0) ? (n == 0) : ((n % witness1) == 0))) || ((!((witness1 == 0) ? (m == 0) : ((m % witness1) == 0))) || ((witness1 == 0) ? (p == 0) : ((p % witness1) == 0)))) }))
+    proves (((((p == 0) ? (n == 0) : ((n % p) == 0)) && ((p == 0) ? (m == 0) : ((m % p) == 0))) && (forall (@N divisor) { ((!(((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0)))) || ((divisor == 0) ? (p == 0) : ((p % divisor) == 0))) })));
+
 law math_Nat_le_and_le_add_one_iff(@N n, @N m)
     proves ((((n <= m) ? (m <= (n + 1)) : false) == ((m == n) ? true : (m == (n + 1)))));
 
@@ -206,6 +214,9 @@ law math_Nat_mul_max_distr_r(@N n, @N m, @N p)
 
 law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n <= m) ? n : m) * p)));
+
+law math_Nat_neq_mul_0(@N n, @N m)
+    proves ((((!((!(n == 0)) ? (!(m == 0)) : false)) || (!((n * m) == 0))) ? ((!(!((n * m) == 0))) || ((!(n == 0)) ? (!(m == 0)) : false)) : false));
 
 law math_Nat_odd_mod_four_iff(@N n)
     proves ((((!((n % 2) == 1)) || ((((@N(4) == 0) ? n : (n % @N(4))) == 1) ? true : (((@N(4) == 0) ? n : (n % @N(4))) == @N(3)))) ? ((!((((@N(4) == 0) ? n : (n % @N(4))) == 1) ? true : (((@N(4) == 0) ? n : (n % @N(4))) == @N(3)))) || ((n % 2) == 1)) : false));
@@ -419,8 +430,16 @@ law math_Z_ext_Stdlib_dZArith_dZcompare_dZmult_ucompare_ucompat_ul(@Z n, @Z m, @
     expects ((0 < p))
     proves ((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (((p * n) < (p * m)) ? (0 - @Z(1)) : (((p * m) < (p * n)) ? @Z(1) : @Z(0)))));
 
+law math_Z_ext_Stdlib_dZArith_dZdiv_dZ_udiv_uexact_ufull_u1(@Z a, @Z b)
+    expects ((a == (b * ((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))))))
+    proves (((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) <= 0) && (0 <= ((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))))));
+
 law math_Z_ext_Stdlib_dZArith_dZdiv_dZ_udiv_umod_ueq_ufull(@Z a, @Z b)
     proves ((a == ((b * ((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b)))) + ((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))))));
+
+law math_Z_ext_Stdlib_dZArith_dZdiv_dZdiv_ule_ucompat_ul(@Z p, @Z q, @Z r)
+    expects ((0 <= p) && ((0 < q) && (q < r)))
+    proves ((!(((q == 0) ? @Z(0) : ((((p % q) != 0) && (((p % q) < 0) != (q < 0))) ? ((p / q) - 1) : (p / q))) < ((r == 0) ? @Z(0) : ((((p % r) != 0) && (((p % r) < 0) != (r < 0))) ? ((p / r) - 1) : (p / r))))));
 
 law math_Z_ext_Stdlib_dZArith_dZdiv_dZmod_ueq_ufull(@Z a, @Z b)
     expects ((!(b == 0)))
@@ -485,8 +504,16 @@ law math_Z_fmod_nonneg(@Z a, @Z b)
 law math_Z_fmod_two_eq(@Z x)
     proves (((((2 == 0) ? x : ((((x % 2) != 0) && (((x % 2) < 0) != (2 < 0))) ? ((x % 2) + 2) : (x % 2))) == 0) || (((2 == 0) ? x : ((((x % 2) != 0) && (((x % 2) < 0) != (2 < 0))) ? ((x % 2) + 2) : (x % 2))) == 1)));
 
+law math_Z_gcd_unique(@Z n, @Z m, @Z p)
+    expects ((0 <= p) && ((p == 0) ? (n == 0) : ((n % p) == 0)) && ((p == 0) ? (m == 0) : ((m % p) == 0)) && (forall (@Z witness1) { ((!((witness1 == 0) ? (n == 0) : ((n % witness1) == 0))) || ((!((witness1 == 0) ? (m == 0) : ((m % witness1) == 0))) || ((witness1 == 0) ? (p == 0) : ((p % witness1) == 0)))) }))
+    proves ((((p >= 0) && ((p == 0) ? (n == 0) : ((n % p) == 0)) && ((p == 0) ? (m == 0) : ((m % p) == 0))) && (forall (@Z divisor) { ((!(((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0)))) || ((divisor == 0) ? (p == 0) : ((p % divisor) == 0))) })));
+
 law math_Z_isUnit_iff_abs_eq(@Z x)
     proves (((((x == 1) || (x == (0 - @Z(1)))) -> (((x < 0) ? (0 - x) : x) == 1)) && ((((x < 0) ? (0 - x) : x) == 1) -> ((x == 1) || (x == (0 - @Z(1)))))));
+
+law math_Z_lcm_unique(@Z n, @Z m, @Z p)
+    expects ((0 <= p) && ((n == 0) ? (p == 0) : ((p % n) == 0)) && ((m == 0) ? (p == 0) : ((p % m) == 0)) && (forall (@Z witness1) { ((!((n == 0) ? (witness1 == 0) : ((witness1 % n) == 0))) || ((!((m == 0) ? (witness1 == 0) : ((witness1 % m) == 0))) || ((p == 0) ? (witness1 == 0) : ((witness1 % p) == 0)))) }))
+    proves ((((p >= 0) && ((n == 0) ? (p == 0) : ((p % n) == 0)) && ((m == 0) ? (p == 0) : ((p % m) == 0))) && (forall (@Z divisor) { ((!(((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0)))) || ((p == 0) ? (divisor == 0) : ((divisor % p) == 0))) })));
 
 law math_Z_lt_0_mul(@Z n, @Z m)
     proves (((0 < (n * m)) == (((0 < n) ? (0 < m) : false) ? true : ((m < 0) ? (n < 0) : false))));
