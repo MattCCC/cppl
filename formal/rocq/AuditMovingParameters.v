@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMovingParameters.
+Print Assumptions NativeKernelMovingParameters.accepted_before.
+Print Assumptions NativeKernelMovingParameters.old_attempt_kept.
+Print Assumptions NativeKernelMovingParameters.attempt_move_exact.
+Print Assumptions NativeKernelMovingParameters.checked_moves_exact.
