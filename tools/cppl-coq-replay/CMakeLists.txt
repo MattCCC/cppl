@@ -11,6 +11,10 @@ if(CPPL_BUILD_COQ_REPLAY)
     find_program(CPPL_ROCQ_EXECUTABLE NAMES rocq REQUIRED)
     get_filename_component(rocq_bin "${CPPL_ROCQ_EXECUTABLE}" DIRECTORY)
     find_program(CPPL_ROCQ_OCAMLFIND NAMES ocamlfind HINTS "${rocq_bin}" REQUIRED NO_DEFAULT_PATH)
+    # rocq -config includes OCAMLFIND in the audited toolchain identity.
+    # Resolve the selected switch's symlink just as Rocq does when run
+    # directly, so extraction and the model audit use the same path.
+    file(REAL_PATH "${CPPL_ROCQ_OCAMLFIND}" CPPL_ROCQ_OCAMLFIND)
     execute_process(COMMAND "${CPPL_ROCQ_OCAMLFIND}" query zarith RESULT_VARIABLE zarith_status
                     OUTPUT_QUIET ERROR_QUIET)
     if(NOT zarith_status EQUAL 0)
