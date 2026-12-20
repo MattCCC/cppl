@@ -80,7 +80,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 452 Stdlib records,
-33 MathComp records, 237 Lean Init records and 349 Mathlib module records.
+33 MathComp records, 277 Lean Init records and 380 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -131,6 +131,13 @@ and in premises keep the universal quantifier in place. The BitVec
 decoder specializes an arbitrary width to the target width of unsigned.
 It checks every width reference, instance and literal. Signed arithmetic,
 width changes, shifts and division are outside this decoder.
+The Set fragment instantiates set parameters with finite sets of integers.
+Complements and the universal set occur only as membership predicates.
+List terms become a length and a function of an index. Extensional equality
+requires equal lengths and equal values at each index within both lengths.
+Only a top-level conclusion can introduce an arbitrary index parameter.
+Fin parameters become natural numbers with explicit strict upper bounds.
+Reversal maps an index i in a range of size n to n minus (i plus one).
 Equivalence becomes two implications. Review the nested products and
 definedness before selecting a new import. In particular reject a total
 upstream operation whose partial C++L version would exclude an input,
@@ -145,7 +152,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 2,577 of 3,372 |
+| Candidate translations that passed independent kernel replay | 2,736 of 3,604 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -165,7 +172,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 2,577 entries in `review` and 795 in `rejected`. They include
+yielded 2,736 entries in `review` and 868 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

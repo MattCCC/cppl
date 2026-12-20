@@ -12,10 +12,11 @@ function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
 function atvar(v){ return "v:" (bound-v) }
 function carrier(){ need(atvar(1)) }
 function decision(){ if(!dec) fail("no-decision"); need(atvar(dec)) }
-function settype(){ need("a:1"); need("c:Finset" lo); carrier() }
+function settype(){ need("a:1"); need("c:" family lo); carrier() }
 function inst(name,eq){
+    if(family=="Set") eq=0
     need(eq?"a:2":"a:1")
-    need("c:Finset.inst" name lo); carrier()
+    need("c:" family ".inst" name lo); carrier()
     if(eq) decision()
 }
 function bin(a,s,b){
@@ -39,6 +40,13 @@ function setexpr(d,  a,b,s,f,x,name) {
     if(bad || d>22) return fail("depth")
     if(t[pos]~/^v:/) return "contains(" value("s") ", X)"
     s=t[pos++]; f=t[pos++]
+    if(family=="Set" && s=="a:1" && f=="c:Set.univ" lo) {
+        carrier(); return "true"
+    }
+    if(family=="Set" && s=="a:3" && f=="c:HasCompl.compl" lo) {
+        settype(); inst("HasCompl",0)
+        return "(!" setexpr(d+1) ")"
+    }
     if(s=="a:2" && f=="c:EmptyCollection.emptyCollection" lo) {
         settype(); inst("EmptyCollection",0); return "false"
     }
@@ -109,7 +117,7 @@ function decode(  u,kind,hyp,goal,a){
             need("a:1");need("c:DecidableEq" hi);carrier()
             dec=++bound;role[bound]="D";continue
         }
-        if(!hyp && (t[pos]==atvar(1) || (t[pos]=="a:1" && t[pos+1]=="c:Finset" lo))) {
+        if(!hyp && (t[pos]==atvar(1) || (t[pos]=="a:1" && t[pos+1]=="c:" family lo))) {
             if(t[pos]==atvar(1)) { carrier();kind="e" }
             else { settype();kind="s" }
             role[++bound]=kind
@@ -123,11 +131,11 @@ function decode(  u,kind,hyp,goal,a){
     if(!args) return fail("binder")
     goal=prop(0,1)
     if(pos!=total+1) return fail("trailing")
-    return "law math_Finset_" id "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
+    return "law math_" family "_" id "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
 }
 {
-    if($2!="lean" || $3!~/^Finset\.[A-Za-z0-9_]+$/ || NF!=7 || $1!="D1") exit 2
-    id=substr($3,8);bad=""
+    if($2!="lean" || $3!~/^(Finset|Set)\.[A-Za-z0-9_]+$/ || NF!=7 || $1!="D1") exit 2
+    split($3,path,".");family=path[1];id=path[2];bad=""
     line=decode()
     if(length(line)>2000)bad="size"
     if(bad) print $3,bad > rejected

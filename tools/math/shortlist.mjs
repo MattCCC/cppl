@@ -23,7 +23,8 @@ function parse(line) {
       const t = input[pos++];
       if (types.has(t) || ['0','1','2','0u','1u','2u','true','false'].includes(t)) return t;
       if (t === '!' || t === '~' || t === '@Z' || t === '@N') return [t,expr()];
-      if (t === 'contains') {
+      if (t === 'size') return [t,expr()];
+      if (t === 'contains' || t === 'at') {
         take('(');
         const set = expr();
         take(',');
