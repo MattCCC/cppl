@@ -1,0 +1,8 @@
+From CppL Require NativeKernelRowAssembly.
+Print Assumptions NativeKernelRowAssembly.plan_order.
+Print Assumptions NativeKernelRowAssembly.plan_split.
+Print Assumptions NativeKernelRowAssembly.checked_head.
+Print Assumptions NativeKernelRowAssembly.assembled_scan.
+Print Assumptions NativeKernelRowAssembly.join_live_disjoint.
+Print Assumptions NativeKernelRowAssembly.live_prefix.
+Print Assumptions NativeKernelRowAssembly.assemble_checked.
