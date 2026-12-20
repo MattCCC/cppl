@@ -54,8 +54,18 @@ grep -F 'law math_List_multiset_prod_5ftoList(' out/candidates.tsv |
     grep -qF '(at(acc1, j) * at(m3, j))'
 grep -F 'law math_List_multiset_attach_5fmap_5fval(' out/candidates.tsv |
     grep -qF '(at(m2, j) == point2)'
+grep -F 'law math_List_multiset_Nat_2eantidiagonal_5fsucc_5fsucc_27(' out/candidates.tsv |
+    grep -qF '((@N(0) < first1) && (@N(0) < second1))'
+grep -F 'law math_List_multiset_Nat_2emem_5fantidiagonal(' out/candidates.tsv |
+    grep -qF '((tuple2 + snd2) == n1) ? @N(1) : @N(0)'
+grep -F 'law math_List_multiset_Nat_2emap_5fswap_5fantidiagonal(' out/candidates.tsv |
+    grep -qF '((second1 + first1) == n1)'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_cons"{print}
+    $3=="Multiset.Nat.antidiagonal_succ"{if(!sub(/Nat\.succ/,"Nat.pred",$5))exit 2;print}
+    $3=="Multiset.Nat.antidiagonal_zero"{if(!sub(/Multiset\.instSingleton/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.Nat.mem_antidiagonal"{if(!sub(/c:Nat /,"c:Int ",$5))exit 2;print}
+    $3=="Multiset.Nat.map_swap_antidiagonal"{if(!sub(/Prod\.swap/,"Prod.fst",$5))exit 2;print}
     $3=="Multiset.mem_disjSum"{if(!sub(/Sum\.inl/,"Sum.inr",$5))exit 2;print}
     $3=="Multiset.disjSum_mono"{if(!sub(/Multiset\.instPartialOrder/,"Unknown",$5))exit 2;print}
     $3=="Multiset.length_ndinsert_of_mem"{if(!sub(/DecidableEq/,"Unknown",$5))exit 2;print}
@@ -86,7 +96,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 29 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 33 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

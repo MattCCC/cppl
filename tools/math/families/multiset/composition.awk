@@ -106,12 +106,57 @@ function taggedProp(n,d,top,    f,t,k,a,b,l,r,x,y,i,j,p,q,rel){
 }
 
 # Product multiplicities count all choices of one occurrence on each side.
+function natPair(n){
+    check(n,"Prod");check(arg(n,1),"Nat");check(arg(n,2),"Nat")
+}
+function diagonalStep(n){
+    if(op[n]=="Nat.succ" && !ar[n])return 1
+    check(n,"id");check(arg(n,1),"Nat")
+    if(ar[n]!=1)reject("diagonal-function")
+    return 0
+}
+# The three coordinate shifts are injective. A predecessor only contributes
+# when each shifted coordinate is positive. Swapping reverses the lookup.
+function diagonalCount(n,d,x,y,    f,t,p,q,i,j,a,b,g){
+    f=op[n]
+    if(f=="Multiset.ofList"){
+        natPair(arg(n,1));n=arg(n,2);check(n,"List.Nat.antidiagonal")
+    }else if(f=="Multiset.cons" || f=="Singleton.singleton"){
+        natPair(arg(n,1))
+        if(f=="Singleton.singleton"){
+            check(arg(n,2),"Multiset");natPair(arg(arg(n,2),1))
+            requireOp(arg(n,3),"Multiset.instSingleton");natPair(arg(arg(n,3),1))
+            p=arg(n,4)
+        }else p=arg(n,2)
+        a=bin(x,"==",coordinate(p,d,0));b=bin(y,"==",coordinate(p,d,1))
+        t=cond(bin(a,"&&",b),one,zero)
+        return f=="Multiset.cons"?bin(diagonalCount(arg(n,3),d,x,y),"+",t):t
+    }else if(f=="Multiset.map"){
+        natPair(arg(n,1));natPair(arg(n,2));p=arg(n,3);q=arg(n,4)
+        if(op[p]=="Prod.swap"){
+            check(arg(p,1),"Nat");check(arg(p,2),"Nat")
+            return diagonalCount(q,d,y,x)
+        }
+        check(p,"Prod.map")
+        for(i=1;i<=4;i++)check(arg(p,i),"Nat")
+        i=diagonalStep(arg(p,5));j=diagonalStep(arg(p,6))
+        if(!i && !j)reject("diagonal-function")
+        g=i && j?bin(positive(x),"&&",positive(y)):(i?positive(x):positive(y))
+        return cond(g,diagonalCount(q,d,i?minus(x,one):x,j?minus(y,one):y),zero)
+    }else check(n,"Multiset.Nat.antidiagonal")
+    return cond(bin(bin(x,"+",y),"==",natural(arg(n,1),d)),one,zero)
+}
 function coordinate(n,d,right,    pair){
+    if(diagonal && op[n]=="Prod.mk"){
+        check(arg(n,1),"Nat");check(arg(n,2),"Nat")
+        return natural(arg(n,right?4:3),d)
+    }
     if(op[n]=="Prod.mk")return element(arg(n,right?4:3),d)
     pair=ref(n,d,"tuple")
     return right?"snd" slot(n,d):pair
 }
 function pairCount(n,d,x,y,    f,i,a,b,z,t){
+    if(diagonal)return diagonalCount(n,d,x,y)
     f=op[n]
     if(f=="SProd.sprod" || f=="Multiset.product"){
         if(f=="SProd.sprod"){
@@ -148,6 +193,7 @@ function pairCount(n,d,x,y,    f,i,a,b,z,t){
     return cond(bin(y,"==",b),countAt(arg(n,4),d,x),zero)
 }
 function productProp(n,d,top,    x,y,a,b,p){
+    if(diagonal)natPair(op[n]=="Multiset.Nodup"?arg(n,1):arg(arg(n,1),1))
     x="first" ++fresh;y="second" fresh
     a=pairCount(arg(n,2),d,x,y)
     if(op[n]=="Multiset.Nodup")p=bin(a,"<=",one)
