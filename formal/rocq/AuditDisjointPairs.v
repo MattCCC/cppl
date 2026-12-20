@@ -1,0 +1,7 @@
+From CppL Require NativeKernelDisjointPairs.
+Print Assumptions NativeKernelDisjointPairs.count_cons.
+Print Assumptions NativeKernelDisjointPairs.count_step.
+Print Assumptions NativeKernelDisjointPairs.greatest_pairing.
+Print Assumptions NativeKernelDisjointPairs.realized_pairing.
+Print Assumptions NativeKernelDisjointPairs.pair_bound.
+Print Assumptions NativeKernelDisjointPairs.zero_pairs.
