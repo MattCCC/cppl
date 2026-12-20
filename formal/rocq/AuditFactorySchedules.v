@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFactorySchedules.
+Print Assumptions NativeKernelFactorySchedules.ordered_node.
+Print Assumptions NativeKernelFactorySchedules.schedules_sound.
+Print Assumptions NativeKernelFactorySchedules.every_node_order.
+Print Assumptions NativeKernelFactorySchedules.source_and_schedule.
