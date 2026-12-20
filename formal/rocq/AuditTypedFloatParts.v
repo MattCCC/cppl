@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTypedFloatParts.
+Print Assumptions NativeKernelTypedFloatParts.type_slot_supply.
+Print Assumptions NativeKernelTypedFloatParts.typed_atom_sound.
+Print Assumptions NativeKernelTypedFloatParts.strip_exact.
+Print Assumptions NativeKernelTypedFloatParts.plain_inputs.
