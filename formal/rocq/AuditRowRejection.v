@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRowRejection.
+Print Assumptions NativeKernelRowRejection.row_rejection_exact.
+Print Assumptions NativeKernelRowRejection.rejection_index.
+Print Assumptions NativeKernelRowRejection.row_rejection_unique.
+Print Assumptions NativeKernelRowRejection.denied_row_exists.
+Print Assumptions NativeKernelRowRejection.service_rejected_block.
