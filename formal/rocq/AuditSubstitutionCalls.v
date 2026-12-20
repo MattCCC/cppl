@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSubstitutionCalls.
+Print Assumptions NativeKernelSubstitutionCalls.base_correct.
+Print Assumptions NativeKernelSubstitutionCalls.layer_literal.
+Print Assumptions NativeKernelSubstitutionCalls.lift_literal.
+Print Assumptions NativeKernelSubstitutionCalls.dispatch_external.
