@@ -1,0 +1,6 @@
+From CppL Require NativeKernelAdjacentReferences.
+Print Assumptions NativeKernelAdjacentReferences.consecutive_exact.
+Print Assumptions NativeKernelAdjacentReferences.adjacent_body.
+Print Assumptions NativeKernelAdjacentReferences.all_group_is_adjacent.
+Print Assumptions NativeKernelAdjacentReferences.adjacent_classification.
+Print Assumptions NativeKernelAdjacentReferences.adjacent_inventory.
