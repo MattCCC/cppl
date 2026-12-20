@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 639 Stdlib records,
-79 MathComp records, 964 Lean Init records, 51 Lean Std records, 9 Batteries records and 2106 Mathlib module records.
+79 MathComp records, 1098 Lean Init records, 51 Lean Std records, 9 Batteries records and 2106 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -506,6 +506,27 @@ and in premises keep the universal quantifier in place. The BitVec
 decoder specializes an arbitrary width to the target width of unsigned.
 It checks every width reference, instance and literal. Signed arithmetic,
 width changes, shifts and division are outside this decoder.
+
+The same partition routes Lean Init fixed-width declarations through
+`word.awk`. It checks instances, widths, binder references and bound proofs
+before emitting bounded mathematical integer laws. Addition, subtraction
+and multiplication wrap at the declared width. Signed division truncates
+toward zero and returns the minimum on minimum divided by −1. A zero
+divisor yields quotient zero and leaves the dividend as remainder.
+Conversions preserve signed values when representable and use modular
+reduction for narrowing. The library selects one representative per
+operation and conversion direction across widths.
+
+Run this additional differential check against BigInt arithmetic for
+all signed and unsigned byte pairs and wider boundary cases.
+
+```sh
+awk -f tools/math/word.awk -f tools/math/word-tests/operations.awk /dev/null | node tools/math/word-tests/semantics.mjs
+```
+
+The check suite also mutates references, instances and bounds in the
+selected input. Only the normal kernel replay checks the resulting laws.
+
 The Set fragment instantiates set parameters with finite sets of integers.
 Complements and the universal set occur only as membership predicates.
 Disjoint sets have no shared member. Strict inclusion combines inclusion
@@ -753,7 +774,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 9,305 of 13,522 |
+| Candidate translations that passed independent kernel replay | 10,317 of 14,744 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -773,7 +794,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 9,305 entries in `review` and 4,217 in `rejected`. They include
+yielded 10,317 entries in `review` and 4,427 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
