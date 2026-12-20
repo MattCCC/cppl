@@ -1,0 +1,9 @@
+From CppL Require NativeKernelNormalizerFrames.
+Print Assumptions NativeKernelNormalizerFrames.frames_for_limits.
+Print Assumptions NativeKernelNormalizerFrames.last_guard.
+Print Assumptions NativeKernelNormalizerFrames.next_level.
+Print Assumptions NativeKernelNormalizerFrames.wrong_receiver.
+Print Assumptions NativeKernelNormalizerFrames.stale_budget.
+Print Assumptions NativeKernelNormalizerFrames.missing_limits.
+Print Assumptions NativeKernelNormalizerFrames.frames_valid.
+Print Assumptions NativeKernelNormalizerFrames.normalization_from_limits.
