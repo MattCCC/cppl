@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPayloadSplit.
+Print Assumptions NativeKernelPayloadSplit.child_scalars.
+Print Assumptions NativeKernelPayloadSplit.child_allocations.
+Print Assumptions NativeKernelPayloadSplit.slices_length.
+Print Assumptions NativeKernelPayloadSplit.child_slices.
+Print Assumptions NativeKernelPayloadSplit.checked_copy_payload.
