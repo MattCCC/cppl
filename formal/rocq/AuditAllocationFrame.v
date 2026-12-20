@@ -1,0 +1,6 @@
+From CppL Require NativeKernelAllocationFrame.
+Print Assumptions NativeKernelAllocationFrame.selected_included.
+Print Assumptions NativeKernelAllocationFrame.gather_included.
+Print Assumptions NativeKernelAllocationFrame.kept_live.
+Print Assumptions NativeKernelAllocationFrame.still_live_not_dropped.
+Print Assumptions NativeKernelAllocationFrame.reservations_kept.
