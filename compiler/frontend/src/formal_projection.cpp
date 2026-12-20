@@ -268,7 +268,10 @@ bool member_access(const std::vector<Token>& tokens, std::size_t begin, std::siz
             if (member < end && (tokens[member].is_identifier("template") || tokens[member].is_punctuator("~"))) {
                 ++member;
             }
-            if (member >= end || !tokens[member].is(TokenKind::Identifier)) {
+            // FORALL-002. The preprocessing lexer also classifies C++ Boolean
+            // literals as identifiers. Neither can name a pointer member.
+            if (member >= end || !tokens[member].is(TokenKind::Identifier) || tokens[member].is_identifier("true") ||
+                tokens[member].is_identifier("false")) {
                 return false;
             }
             arrow = arrow || token.is_punctuator("->");

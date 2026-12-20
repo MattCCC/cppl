@@ -53,3 +53,10 @@ reject coverage 'duplicate match arm'
 if "$cppl" --cppl-math "$work/good.math" -Dtrue=false; then exit 1; fi
 printf '%s\n' 'int lambda, family, match, law, proves, expects;' > "$work/words.cpp"
 "$cppl" -std=c++20 -fsyntax-only "$work/words.cpp"
+# FORALL-002. Preserve the exact rejected specialization of Lean Ne.intro.
+printf '%s\n' 'law math_schema_lean_4e652e696e74726f(@Z schemaV0, @Z schemaV1) expects ((((schemaV0 == schemaV1) -> false))) proves ((schemaV0 != schemaV1));' > "$work/arrow.cpp"
+"$cppl" -std=c++20 -fsyntax-only "$work/arrow.cpp" --cppl-emit-evidence="$work/arrow.ev"
+"$recheck" "$work/arrow.ev" | grep -F '1 proven assumption-free'
+sed 's/-> false/-> true/' "$work/arrow.cpp" > "$work/mutant.cpp"
+if "$cppl" -std=c++20 -fsyntax-only "$work/mutant.cpp" 2> "$work/mutant.log"; then exit 1; fi
+grep -Fq 'kernel-rejection' "$work/mutant.log"
