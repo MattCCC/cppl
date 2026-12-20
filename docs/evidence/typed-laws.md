@@ -7,7 +7,7 @@ not close a row. A dash means no independently verified result recorded.
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 SCHEMA-001,066 | Nominal slots with distinct codomains | math_typed.cpp, evidence_schema.cpp | scope and signature check | other, renamed | different | typed-law-identity | more.ev | Structural fragment |
-| A2 SCHEMA-003 | level u+1 refused | checked level expressions | successor | successor | self type | wrap | — | Open |
+| A2 SCHEMA-003,021 | Scoped natural offset and exact successor | Encode::type, Substitution::universe, bind_sort | level_substitution, universe_successor | forward, numeral, successor | swapped base, self type, overflow | typed-law-base, typed-law-successor, typed-law-offset | levels.ev | Checked offsets 0–255 |
 | A3 SCHEMA-004,066 | Opaque proposition tokens | evidence_schema.cpp | structural_substitution | prop_compose | undecided | typed-law-structural | one.ev | Structural fragment |
 | A4 SCHEMA-002 | Substitution through a binder | Substitution::apply | instantiate_checked | typed_application_reconstructs_a_simultaneous_substitution_without_capture | escaped slot | typed-law-depth | one.ev | Partial |
 | B1 SCHEMA-004,066 | All coordinates required | Reduction::equality | binary_congruence | binary_congruence | invalid_identity, wrong_tail | typed-law-argument | one.ev | Structural fragment |

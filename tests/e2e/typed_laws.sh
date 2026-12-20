@@ -169,3 +169,40 @@ CPP
 grep -Fq '7 proven assumption-free' more.log
 test "$(awk 'NR==5 {print $3}' more.log)" = "$(awk 'NR==6 {print $3}' more.log)"
 test "$(awk 'NR==5 {print $3}' more.log)" != "$(awk 'NR==7 {print $3}' more.log)"
+
+# SCHEMA-003, SCHEMA-020, SCHEMA-021. No level is a term or a proof.
+cat > levels.cpp <<'CPP'
+law lifted(@Level u, @Type<u+1> T, T x) proves (x==x);
+law forward(@Level v, @Type<v+1> S, S y) proves (y==y) { exact lifted(v,y); }
+law numeral(@Type<3> T, T x) proves (x==x) { exact lifted(2,x); }
+law static_argument(@Level n, @Type<n+1> U) proves (true);
+law successor(@Level u) proves (true) { exact static_argument(u,@Type<u>); }
+law last(@Type<254+1> T, T x) proves (x==x) { exact lifted(254,x); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only levels.cpp --cppl-emit-evidence=levels.ev
+"$recheck" levels.ev > levels.log
+grep -Fq '6 proven assumption-free' levels.log
+test "$(grep -c '(forall_elim ' levels.ev)" = 4
+grep -Fq '(sort 1 (base 0))' levels.ev
+grep -Fq '(numeral 2)' levels.ev
+refuse 'expected an earlier level parameter' <<'CPP'
+law bad(@Type A, @Type<A> T, T x) proves(x==x);
+CPP
+refuse 'universe level overflow' <<'CPP'
+law overflow(@Type<255+1> T) proves(true);
+CPP
+refuse 'static parameter used as a term' <<'CPP'
+law escape(@Level u) proves (u == u);
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law lifted(@Level u, @Type<u+1> T, T x) proves (x==x);
+law wrong(@Level v, @Level w, @Type<v+1> T, T x) proves (x==x) { exact lifted(w,x); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law ground(@Type U) proves (true);
+law bad(@Prop P) proves (P ==> P) { exact ground(@Type); }
+CPP
+refuse 'universe successor overflow' <<'CPP'
+law ground(@Type U) proves (true);
+law bad(@Level i) proves (true) { exact ground(@Type<255>); }
+CPP

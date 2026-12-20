@@ -120,3 +120,39 @@ Proof. reflexivity. Qed.
 Example accepted_identity :
   structural (@EImpI certificate PFalse (@EHyp certificate 0)) = true.
 Proof. reflexivity. Qed.
+
+(* SCHEMA-021. The bound is on the encoded offset. The arbitrary
+   valuation itself is a natural, including for a symbolic successor. *)
+Definition level_value (rho : nat -> nat) (base : option nat) (offset : nat) :=
+  match base with
+  | Some i => rho i + offset
+  | None => offset
+  end.
+
+Definition level_add (i j : nat) :=
+  if Nat.leb (i + j) 255 then Some (i + j) else None.
+
+Theorem level_substitution : forall rho b i j k,
+  level_add i j = Some k ->
+  k <= 255 /\ level_value rho b k = level_value rho b i + j.
+Proof.
+  intros rho b i j k E. unfold level_add in E.
+  destruct (Nat.leb (i+j) 255) eqn:B; try discriminate.
+  inversion E. subst k. split.
+  - now apply Nat.leb_le.
+  - destruct b; cbn [level_value]; auto using Nat.add_assoc.
+Qed.
+
+Theorem universe_successor : forall rho b i k,
+  level_add i 1 = Some k ->
+  level_value rho b k = S (level_value rho b i) /\
+  level_value rho b k <> level_value rho b i.
+Proof.
+  intros rho b i k E.
+  destruct (level_substitution rho b i 1 k E) as [_ R].
+  rewrite R, Nat.add_1_r. split; [reflexivity|].
+  intro H. exact (Nat.neq_succ_diag_r _ (eq_sym H)).
+Qed.
+
+Example refused_level_overflow : level_add 255 1 = None.
+Proof. reflexivity. Qed.

@@ -89,8 +89,17 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         require(context[t.slot].tag == "sort", "expected an earlier type slot");
         return;
     }
-    if (binder && slot(t, "sort", 256))
+    if (binder && shape(t, "level", 0))
         return;
+    if (binder && t.tag == "sort") {
+        require(t.slot <= 255 && t.parts.size() <= 1, "invalid universe level");
+        if (!t.parts.empty()) {
+            const auto& base = t.parts.front();
+            require(slot(base, "base", context.size()) && context[base.slot].tag == "level",
+                    "expected an earlier level parameter");
+        }
+        return;
+    }
     if (shape(t, "prop", 0) || shape(t, "integer", 0) || shape(t, "natural", 0) || shape(t, "boolean", 0))
         return;
     require(t.tag == "fn" && t.slot == 0 && t.parts.size() >= 2, "invalid typed signature");
@@ -101,7 +110,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
 const N& infer(const N& term, const std::vector<N>& context) {
     const auto& t = lookup(context, term.slot);
     if (slot(term, "ref", context.size())) {
-        require(t.tag != "sort", "type used as a term");
+        require(t.tag != "sort" && t.tag != "level", "static parameter used as a term");
         return t;
     }
     require(term.tag == "call" && t.tag == "fn" && t.parts.size() == term.parts.size() + 1,
@@ -143,15 +152,42 @@ struct Substitution {
     const std::vector<N>& actual;
     std::map<std::size_t, N> sorts;
     std::map<std::size_t, std::size_t> values;
+    std::map<std::size_t, N> levels;
     std::size_t fuel{kNodes * 4};
+
+    N universe(const N& sort) const {
+        if (sort.parts.empty())
+            return sort;
+        const auto i = sort.parts.front().slot;
+        require(levels.contains(i), "unresolved universe level");
+        auto level = levels.at(i);
+        require(level.slot <= 255 - sort.slot, "universe level overflow");
+        level.slot += sort.slot;
+        return level;
+    }
+
+    void bind_sort(std::size_t index, const N& to) {
+        N level{"sort"};
+        if (to.tag == "rigid") {
+            type(to, actual, false);
+            level = actual[to.slot];
+        } else if (to.tag == "sort") {
+            type(to, actual, true);
+            require(to.slot < 255, "universe successor overflow");
+            level = to;
+            ++level.slot;
+        } else {
+            require(shape(to, "integer", 0) || shape(to, "natural", 0) || shape(to, "boolean", 0),
+                    "expected a type argument");
+        }
+        require(universe(lookup(formal, index)) == level && sorts.emplace(index, to).first->second == to,
+                "incompatible parametric Law application");
+    }
 
     void match(const N& from, const N& to) {
         if (from.tag == "rigid") {
-            require(to.tag == "rigid" || to.tag == "integer" || to.tag == "natural" || to.tag == "boolean",
-                    "incompatible parametric Law application");
-            const auto level = to.tag == "rigid" ? lookup(actual, to.slot).slot : 0;
-            require(lookup(formal, from.slot).slot == level && sorts.emplace(from.slot, to).first->second == to,
-                    "incompatible parametric Law application");
+            require(to.tag != "sort" && to.tag != "level", "expected a value argument");
+            bind_sort(from.slot, to);
             return;
         }
         require(from.tag == to.tag && from.slot == to.slot && from.parts.size() == to.parts.size(),
@@ -192,23 +228,45 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     const auto& prior = earlier.statement.parts;
     const auto& formals = prior[0].parts;
     const auto& actuals = law.parts[0].parts;
-    Substitution substitution{formals, actuals, {}, {}};
+    Substitution substitution{formals, actuals, {}, {}, {}};
+    const bool explicit_types = edge.parts.size() == formals.size() + 1;
     std::size_t argument = 1;
     for (std::size_t i = 0; i < formals.size(); ++i) {
-        if (formals[i].tag == "sort")
+        if (formals[i].tag == "sort" && !explicit_types)
             continue;
-        require(argument < edge.parts.size() && slot(edge.parts[argument], "ref", actuals.size()),
-                "incompatible parametric Law application");
-        const auto position = edge.parts[argument++].slot;
+        require(argument < edge.parts.size(), "incompatible parametric Law application");
+        const auto& arg = edge.parts[argument++];
+        const auto position = arg.slot;
+        if (formals[i].tag == "level") {
+            if (slot(arg, "numeral", 256))
+                substitution.levels.emplace(i, N{"sort", position});
+            else {
+                require(slot(arg, "ref", actuals.size()) && actuals[position].tag == "level",
+                        "expected a level argument");
+                substitution.levels.emplace(i, N{"sort", 0, {N{"base", position}}});
+            }
+            continue;
+        }
+        if (formals[i].tag == "sort") {
+            if (slot(arg, "ref", actuals.size()))
+                substitution.bind_sort(i, N{"rigid", position});
+            else
+                substitution.bind_sort(i, arg);
+            continue;
+        }
+        require(slot(arg, "ref", actuals.size()), "incompatible parametric Law application");
         substitution.match(formals[i], actuals[position]);
         substitution.values.emplace(i, position);
     }
-    require(argument == edge.parts.size() && substitution.sorts.size() + substitution.values.size() == formals.size(),
+    require(argument == edge.parts.size() &&
+                substitution.sorts.size() + substitution.levels.size() + substitution.values.size() == formals.size(),
             "incompatible parametric Law application");
     require(substitution.apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
     N result{"top"};
+    auto context = actuals;
     for (const auto& premise : prior[1].parts)
         result = N{"and", 0, {std::move(result), substitution.apply(premise)}};
+    proposition(result, context);
     return result;
 }
 
@@ -317,8 +375,9 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         bool value = false;
         for (const auto& binder : ctx.parts) {
             type(binder, context, true);
-            require(!value || (binder.tag != "sort" && binder.tag != "prop"), "static binder after value");
-            value |= binder.tag != "sort" && binder.tag != "prop" && binder.tag != "fn";
+            const bool fixed = binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop";
+            require(!value || !fixed, "static binder after value");
+            value |= !fixed && binder.tag != "fn";
             context.push_back(binder);
         }
         for (const auto& premise : given.parts)
