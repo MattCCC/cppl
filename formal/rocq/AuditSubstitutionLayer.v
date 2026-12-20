@@ -1,0 +1,2 @@
+From CppL Require NativeKernelSubstitutionLayer.
+Print Assumptions NativeKernelSubstitutionLayer.raise_term_shift.
