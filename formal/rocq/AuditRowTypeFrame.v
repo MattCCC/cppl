@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRowTypeFrame.
+Print Assumptions NativeKernelRowTypeFrame.with_type_read.
+Print Assumptions NativeKernelRowTypeFrame.with_type_clear.
+Print Assumptions NativeKernelRowTypeFrame.with_type_format.
+Print Assumptions NativeKernelRowTypeFrame.with_reference_frame.
+Print Assumptions NativeKernelRowTypeFrame.live_type_frame.
+Print Assumptions NativeKernelRowTypeFrame.full_row_frame.
