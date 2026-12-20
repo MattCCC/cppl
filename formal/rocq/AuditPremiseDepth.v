@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPremiseDepth.
+Print Assumptions NativeKernelPremiseDepth.check_increment.
+Print Assumptions NativeKernelPremiseDepth.depth_read.
