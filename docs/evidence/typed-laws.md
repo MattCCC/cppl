@@ -27,6 +27,7 @@ not close a row. A dash means no independently verified result recorded.
 | C4 SCHEMA-005,014,030, CXXTYPE-016 | Preserve the earlier evidence for this observation | Witnesses::resolve, infer | sequence_witness, membership_witness | lookup, lookupUse, key | wrong key, different sequence, later premise | typed-law-witness, typed-law-sequence, typed-law-map | domains.ev | Named observations |
 | C4 SCHEMA-029,030, CXXTYPE-016 | Prove equality paths and transfer individual defined observations | Relations, Reduction::equality | path_sound, membership_transfer, read_transfer, size_transfer | mapKey, mapValue, readValue, sequenceUse | unequal keys, different sets, equal lengths, matching samples, missing link | typed-law-relation-* | relations.ev | Positive congruence and transitivity |
 | C4 SCHEMA-013,027,028,034,037,038 | Recover total operations without changing partial C++L operations | Concrete::model, decide, value | models_at_zero, corrected_pair_exact, natural_cut, decide_holds | natCut, natZero, intZero, signs0–5, decision | wrong domain, implicit coercion, model swap, negative exact multiple | typed-law-model-* | models.ev | Scalar fragment, bounded expansion |
+| C4 SCHEMA-002,028,035,036,067 | Explicit truth and decision conversions in concrete Boolean Laws | BooleanCalls, Scalar::expr, Concrete::decide | decide_holds, scalar_execution_sound | reflect, applied, recall, choice, ordinary-bool.cpp | missing premise, shadowed call, dangling Boolean reference, implication in place of equivalence | typed-law-bool-scope, typed-law-bool-exact, typed-law-bool-binder, typed-law-bool-truth, typed-law-bool-value | booleans.ev, consumer-bool.ev | Concrete Boolean fragment |
 | D1 SCHEMA-001,067 | One earlier proof and a typed substitution | instantiate | instantiate_checked | binary_reordered | missing, swapped | typed-law-result, typed-law-guard | one.ev | Structural fragment |
 | D2 SCHEMA-067, TU-004, LAW-007 | Recheck a matching record against the consumer's declaration and prefix | law_exchange.cpp, math_typed.cpp, portable.cpp | instantiate_checked | provider.cpp and consumer.cpp | resealed dependency, wrong proof, local namespace | typed-law-interface, typed-law-local, typed-law-portable | consumer.ev | Structural fragment |
 | D3 SCHEMA-068,069 | Structural reduction for pure congruence | Reduction::formula | typed_replay_sound | nested | injective | typed-law-polarity | more.ev | Structural fragment |
@@ -44,6 +45,13 @@ SCHEMA-041–048 concern correspondence and accounting. SCHEMA-049–062
 concern model obligations. SCHEMA-063–065 require proof reconstruction
 and binding to the original input. The importing tools own those checks.
 No kernel replay here counts an upstream declaration or modifies intake.
+
+The first 12 unchanged `cpp-semantic` statements in the general translation
+snapshot replayed with zero assumptions after Boolean elaboration. The
+registered Boolean test also exercises an imported application, rejection
+of a missing premise and differential replay. A prior potential C++ binding
+of an unqualified intrinsic conservatively leaves ordinary calls to Clang.
+An ambiguous call in an explicit mathematical application is refused.
 
 ## Measurements
 

@@ -788,6 +788,70 @@ refuse 'kernel-rejection' <<'CPP'
 law bad(@N n) proves(natMod(n,@N(0))==@N(0));
 CPP
 
+# SCHEMA-002, SCHEMA-028, SCHEMA-035, SCHEMA-036, SCHEMA-067.
+cat > booleans.cpp <<'CPP'
+law reflect(bool b) proves(holds(decide(b)) <==> b);
+law applied() proves(holds(decide(decide(true))) <==> decide(true))
+    { exact reflect(decide(true)); }
+law literal() proves(holds(true));
+law recall(bool b) expects(h : b) proves(b);
+law complement(bool b) expects(h : !(b==decide(true))) proves(b==false);
+law choice(bool x,bool y) proves(holds(x ? y : false) <==> (x && y));
+law compare(bool x,bool y) proves(decide(x && y) == (y && x));
+law through(bool x) expects(h : holds(x)) proves(x);
+CPP
+"$cppl" -std=c++20 -c booleans.cpp -o booleans.o --cppl-emit-evidence=booleans.ev \
+    --cppl-emit-interface=booleans.cppli --cppl-emit-projection=booleans.ii
+if grep -Eq 'reflect|complement|holds|decide' booleans.ii; then exit 1; fi
+"$recheck" booleans.ev > booleans.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' booleans.log
+test "$(grep -c '^PROVEN obligation typed:scalar:' booleans.log)" = 8
+test "$(grep -c '(specialize 0 (d' booleans.ev)" = 1
+grep -Fq '(given 0 (holds 0 (ref 0)))' booleans.ev
+sed '6s/(holds 0 (ref 0))/(holds 0 (ref 1))/' booleans.ev > dangling-bool.ev
+reject_artifact booleans.ev dangling-bool.ev dangling-bool.log
+sed '6s/(iff 0/(imp 0/' booleans.ev > changed-bool.ev
+reject_artifact booleans.ev changed-bool.ev changed-bool.log
+cp booleans.cpp consumer-bool.cpp
+cat >> consumer-bool.cpp <<'CPP'
+law again(bool c) expects(c) proves(c) { exact recall(c); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only consumer-bool.cpp --cppl-import-interface=booleans.cppli \
+    --cppl-emit-evidence=consumer-bool.ev
+test "$(grep -c 'typed Law imported from .*booleans.cppli' consumer-bool.ev)" = 8
+grep -Fq '(specialize 3 (d' consumer-bool.ev
+"$recheck" consumer-bool.ev | grep -F '9 proven assumption-free'
+refuse kernel-rejection <<'CPP'
+law invalid(bool b) proves(holds(b));
+CPP
+refuse kernel-rejection <<'CPP'
+law needs(bool b) expects(h : b) proves(b);
+law missing(bool b) proves(b) { exact needs(b); }
+CPP
+refuse 'ambiguous intrinsic' <<'CPP'
+law ambiguous(bool holds,bool b) proves(holds(b) ==> holds(b));
+CPP
+refuse 'ambiguous Boolean intrinsic' <<'CPP'
+law base(bool b) proves(holds(b) ==> holds(b));
+constexpr bool decide(bool b) { return !b; }
+law shadow(bool b) proves(holds(decide(b)) ==> holds(decide(b))) { exact base(decide(b)); }
+CPP
+refuse "'holds' is not available to the formal core" <<'CPP'
+constexpr bool holds(bool b) { return !b; }
+law ordinary(bool b) proves(holds(b)==b);
+CPP
+refuse "'N::decide' is not available to the formal core" <<'CPP'
+namespace N { constexpr bool decide(bool b) { return !b; } }
+law qualified(bool b) proves(N::decide(b)==b);
+CPP
+cat > ordinary-bool.cpp <<'CPP'
+pure bool decide(bool b) { return !b; }
+law ordinary(bool b) proves(decide(b) == !b);
+CPP
+"$cppl" -std=c++20 -fsyntax-only ordinary-bool.cpp --cppl-emit-evidence=ordinary-bool.ev
+if grep -Fq 'typed:scalar:' ordinary-bool.ev; then exit 1; fi
+"$recheck" ordinary-bool.ev | grep -F '1 proven assumption-free'
+
 # SCHEMA-005, SCHEMA-010, SCHEMA-028, SCHEMA-030, SCHEMA-032.
 cat > branches.cpp <<'CPP'
 @def readOrZero(@Seq<@Z> s,@N i) : @Z = branch(i<size(s),h,at(s,i,h),@Z(0));

@@ -85,19 +85,61 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
     return found;
 }
 
-bool mathematical(const frontend::TokenStream& stream, const frontend::LawDeclaration& decl,
-                  const std::set<std::string, std::less<>>& names) {
+// A bool-only Law has no @-binder to distinguish a schema intrinsic
+// from an ordinary C++ call. Leave a possible prior C++ binding to Clang.
+// Scan each prefix at most once, excluding earlier proof-only Laws.
+struct BooleanCalls {
+    std::size_t next{};
+    std::size_t law{};
+    std::size_t proof{};
+    bool holds{};
+    bool decide{};
+
+    bool available(const frontend::TokenStream& stream, const frontend::Syntax& syntax, std::size_t before,
+                   std::string_view name) {
+        const auto& tokens = stream.tokens();
+        while (next < tokens.size() && tokens[next].span.offset < before) {
+            const auto& t = tokens[next++];
+            while (law < syntax.laws.size() && syntax.laws[law].range.span.end() <= t.span.offset)
+                ++law;
+            if (law < syntax.laws.size() && syntax.laws[law].range.span.offset <= t.span.offset)
+                continue;
+            while (proof < syntax.proofs.size() && syntax.proofs[proof].body.end() <= t.span.offset)
+                ++proof;
+            if (proof < syntax.proofs.size() && syntax.proofs[proof].body.offset <= t.span.offset)
+                continue;
+            holds |= t.is_identifier("holds");
+            decide |= t.is_identifier("decide");
+        }
+        return name == "holds" ? !holds : !decide;
+    }
+};
+
+bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
+                  const frontend::LawDeclaration& decl, const std::set<std::string, std::less<>>& names,
+                  BooleanCalls& calls, const frontend::ProofDeclaration* application) {
     const auto& tokens = stream.tokens();
     const auto params = decl.parameters;
     auto it = std::lower_bound(tokens.begin(), tokens.end(), params.offset,
                                [](const frontend::Token& t, std::size_t offset) { return t.span.offset < offset; });
     bool domain = false, collection = false;
+    bool booleans = !decl.owner && !decl.trusted;
+    std::size_t position = 0;
+    bool intrinsic = false;
     std::set<std::string_view> collection_parameters;
-    for (; it != tokens.end() && it->span.offset < decl.range.span.end(); ++it) {
+    const auto end = application ? application->body.end() : decl.range.span.end();
+    for (; it != tokens.end() && it->span.offset < end; ++it) {
         if (it + 1 == tokens.end())
             break;
         const auto& next = *(it + 1);
         if (it->span.offset < params.end()) {
+            if (position == 0)
+                booleans &= it->is_identifier("bool");
+            else if (position == 1)
+                booleans &= it->is(frontend::TokenKind::Identifier);
+            else
+                booleans &= it->is_punctuator(",");
+            position = (position + 1) % 3;
             if (next.is(frontend::TokenKind::Identifier) && names.contains(it->text))
                 return true;
             if (collection && it->is(frontend::TokenKind::Identifier) && it != tokens.begin() &&
@@ -115,7 +157,7 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::LawDeclar
         }
         if ((domain || next.is_punctuator("(")) && names.contains(it->text))
             return true;
-        if (!domain)
+        if (!domain && (!booleans || position == 1))
             continue;
         // A comparison of actual collection binders needs the formal
         // extensional relation. Scalar observations keep ordinary typing.
@@ -124,15 +166,31 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::LawDeclar
         // A named premise starts after '(' or ','. Do not intercept the
         // colon of a conditional or ordinary two-argument at and contains.
         if (it->is(frontend::TokenKind::Identifier) && next.is_punctuator(":") && it != tokens.begin() &&
-            ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(",")))
-            return true;
+            ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(","))) {
+            if (domain)
+                return true;
+            intrinsic = true;
+        }
+        if (!domain) {
+            if ((it->is_identifier("holds") || it->is_identifier("decide")) && next.is_punctuator("(") &&
+                it != tokens.begin() && !(it - 1)->is_punctuator("::") && !(it - 1)->is_punctuator(".") &&
+                !(it - 1)->is_punctuator("->")) {
+                if (!calls.available(stream, syntax, decl.range.span.offset, it->text)) {
+                    if (application)
+                        throw Error(1, "ambiguous Boolean intrinsic in a mathematical application");
+                    return false;
+                }
+                intrinsic = true;
+            }
+            continue;
+        }
         if (next.is_punctuator("(") &&
             (it->text == "match" || it->text == "toInt" || it->text == "holds" || it->text == "decide" ||
              it->text == "heq" || it->text == "branch" || it->text == "transport" ||
              (it->text != "contains" && detail::model_operation(std::string(it->text)))))
             return true;
     }
-    return false;
+    return intrinsic || application;
 }
 
 // SCHEMA-067. Infer a uniform substitution for each rigid sort in an
@@ -258,6 +316,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             }
         };
         std::set<std::string> selected;
+        BooleanCalls calls;
         for (std::size_t i = 0; i < syntax.laws.size(); ++i) {
             const auto& decl = syntax.laws[i];
             const auto span = decl.range.span;
@@ -266,10 +325,10 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             const auto* proof = body == bodies.end() ? nullptr : body->second;
             const bool uses_general =
                 proof && proof->statements.size() == 1 && selected.contains(proof->statements.front().reference);
-            if (!uses_general && !mathematical(stream, decl, names))
-                continue;
             location = decl.keyword_location;
             subject = decl.name;
+            if (!mathematical(stream, syntax, decl, names, calls, uses_general ? proof : nullptr))
+                continue;
             if (decl.trusted || decl.owner || span.end() > stream.text().size())
                 throw Error(1, "expected a non-trusted namespace-scope parametric Law");
             const auto written = stream.spelling(span);
