@@ -1,0 +1,7 @@
+From CppL Require NativeKernelNestedCheck.
+Print Assumptions NativeKernelNestedCheck.same_expression_exact.
+Print Assumptions NativeKernelNestedCheck.read_nested_exact.
+Print Assumptions NativeKernelNestedCheck.shared_expression_read.
+Print Assumptions NativeKernelNestedCheck.expired_nested.
+Print Assumptions NativeKernelNestedCheck.check_nested_exact.
+Print Assumptions NativeKernelNestedCheck.nested_alias_exact.
