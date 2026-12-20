@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRowClasses.
+Print Assumptions NativeKernelRowClasses.typed_extra.
+Print Assumptions NativeKernelRowClasses.separate_row_classes.
+Print Assumptions NativeKernelRowClasses.both_row_classes.
+Print Assumptions NativeKernelRowClasses.classified_routes.
+Print Assumptions NativeKernelRowClasses.row_agreement.
+Print Assumptions NativeKernelRowClasses.row_storage_cases.
