@@ -1099,6 +1099,15 @@ an atomic proposition can be any proposition. The structural restriction
 on the actual derivation ensures this even when its encoding uses a
 first-order equality. See `formal/rocq/TypedLawReplay.v`.
 
+For SCHEMA-068, a scalar observation has a value under each valuation
+of the checked declaration. Assign each universally quantified slot that
+value. Equal tuples yield equal results for any one operation, making
+the reconstructed congruence premises true. The representation need
+not cover any other function arguments. See `observation_coverage`.
+Collection equality supplies equality at a common defined index and
+equivalent membership at a common key by CXXTYPE-016. Finitely many
+observations cannot establish the converse.
+
 For SCHEMA-012, representatives x and y denote the same class when
 R(z,x) and R(z,y) are equivalent for every z. Reflexivity, symmetry
 and transitivity suffice to show this is equivalent to R(x,y). The

@@ -1241,6 +1241,14 @@ typed-law-observe-args	compiler/artifact/src/evidence_scalar.cpp	comparable &= s
 typed-law-observe-premise	compiler/artifact/src/evidence_scalar.cpp	for (const auto& guard : guards)	for (const auto& guard : (guards.empty() ? guards : hypotheses))	^e2e_typed_laws$
 typed-law-observe-domain	compiler/artifact/src/evidence_schema.cpp	operand.tag == "natural" && term.tag != "sub"	operand.tag == "natural" && !term.tag.empty()	^e2e_typed_laws$
 typed-law-observe-export	compiler/obligations/src/law_exchange.cpp	law.schema.empty() && result.strategy	!law.local_schema && result.strategy	^e2e_typed_laws$
+typed-law-relation-chain	compiler/artifact/src/evidence_relations.cpp	result = both(*queue[j].premise, std::move(result));	result = both(N{"top"}, std::move(result));	^unit_evidence_test$
+typed-law-relation-direction	compiler/artifact/src/evidence_relations.cpp	edges_[b].push_back({a, &premise});	edges_[b].push_back({b, &premise});	^unit_evidence_test$
+typed-law-relation-limit	compiler/artifact/src/evidence_relations.cpp	++depth > kDepth	++depth > kDepth + 1	^unit_evidence_test$
+typed-law-relation-end	compiler/artifact/src/evidence_relations.cpp	step.to == end	step.to != end	^unit_evidence_test$
+typed-law-relation-key	compiler/artifact/src/evidence_relations.cpp	path(fact->parts[1], target.parts[1])	path(fact->parts[1], fact->parts[1])	^e2e_typed_laws$
+typed-law-relation-collection	compiler/artifact/src/evidence_relations.cpp	path(fact->parts[0], target.parts[0])	path(fact->parts[0], fact->parts[0])	^e2e_typed_laws$
+typed-law-relation-lookup	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[1], b.parts[1], true));	equality(a.parts[1], a.parts[1], true));	^e2e_typed_laws$
+typed-law-relation-size	compiler/artifact/src/evidence_schema.cpp	positive && (a.tag == "size" || a.tag == "at")	(a.tag == "size" || (positive && a.tag == "at"))	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

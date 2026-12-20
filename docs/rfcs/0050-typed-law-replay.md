@@ -121,6 +121,14 @@ They introduce no surface language rules.
   introduced. The resulting stronger core obligation may fail to prove
   a true statement. Its proof must hold for all assignments satisfying
   the reconstructed guards. Limit both observations and pair comparisons.
+* SCHEMA-029 and CXXTYPE-016 give a sufficient proof of a positive
+  observation from equality of its collection and key, provided both
+  observations have already passed their own witness checks. A path
+  through same-typed equations requires a conjunction of the original
+  equations. Membership also requires the original membership fact.
+  Build paths from conjunctions of available hypotheses. Never apply
+  the converse in a premise, infer a key from an element or compare
+  complete collections by the observations in a statement.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

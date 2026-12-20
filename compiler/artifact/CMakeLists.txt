@@ -35,6 +35,7 @@ add_library(cppl_artifact STATIC
     src/evidence_read.cpp
     src/evidence_read_formers.cpp
     src/evidence_recheck.cpp
+    src/evidence_relations.cpp
     src/evidence_scalar.cpp
     src/evidence_schema.cpp
     src/evidence_schema_io.cpp

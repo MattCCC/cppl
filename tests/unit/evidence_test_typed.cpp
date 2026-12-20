@@ -268,3 +268,35 @@ CPPL_TEST(typed_observations_reconstruct_every_scalar_coordinate_and_guard) {
     const auto limit = observe(pairs);
     CPPL_CHECK(!limit && limit.error() == "observation pair limit");
 }
+
+CPPL_TEST(typed_equality_paths_retain_the_whole_conjunction_and_bound_their_depth) {
+    const auto eq = [](std::size_t x, std::size_t y) {
+        return N{"eq", 0, {N{"ref", x}, N{"ref", y}}};
+    };
+    const N domain{"seq", 0, {N{"integer"}}};
+    const N context{"context", 0, std::vector<N>(34, domain)};
+    const auto claim = [&](N given, N goal) {
+        return cppl::artifact::reduce_schema(
+            cppl::artifact::encode_schema({"law", 0, {context, std::move(given), std::move(goal), N{"direct"}}}), {});
+    };
+    const N ab = eq(0, 1), cb = eq(2, 1), ac = eq(0, 2);
+    const N chain{"and", 0, {ab, cb}};
+    const N given{"given", 0, {chain}};
+    const auto expected = claim(given, chain);
+    const auto traversed = claim(given, ac);
+    CPPL_CHECK(expected && traversed && expected->goal == traversed->goal);
+    const auto unrelated = claim(given, eq(0, 3));
+    CPPL_CHECK(unrelated && unrelated->goal != traversed->goal);
+    const auto size = [](std::size_t x) {
+        return N{"size", 0, {N{"ref", x}}};
+    };
+    const auto sizes = claim(given, N{"eq", 0, {size(0), size(2)}});
+    CPPL_CHECK(sizes && sizes->goal == traversed->goal);
+    N long_path = given;
+    for (std::size_t i = 2; i < 32; ++i)
+        long_path.parts.push_back(eq(i, i + 1));
+    CPPL_CHECK(claim(long_path, eq(0, 32)));
+    long_path.parts.push_back(eq(32, 33));
+    const auto too_long = claim(long_path, eq(0, 33));
+    CPPL_CHECK(!too_long && too_long.error() == "typed equality path limit");
+}

@@ -1,13 +1,35 @@
 #pragma once
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "evidence_quantifiers.hpp"
 
 #include <cstddef>
+#include <map>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace cppl::artifact::detail {
 inline constexpr std::size_t kDepth = 32;
+
+// Only collect pointers to the immutable, scoped source assumptions.
+// A successful search returns the actual propositions to prove.
+class Relations {
+    struct Step {
+        std::string to;
+        const SchemaNode* equation;
+    };
+    std::map<std::string, std::vector<Step>> edges_;
+    std::vector<const SchemaNode*> memberships_;
+    std::size_t fuel_{kNodes * 16};
+    void charge();
+
+  public:
+    void collect(const SchemaNode& premise);
+    std::optional<SchemaNode> path(const SchemaNode& from, const SchemaNode& to);
+    std::optional<SchemaNode> membership(const SchemaNode& target);
+};
 
 bool identifier(const SchemaNode& n);
 SchemaNode read_schema(std::string_view certificate);

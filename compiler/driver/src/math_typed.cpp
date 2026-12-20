@@ -122,6 +122,19 @@ bool numeric(const N& n) {
     return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "le" || std::ranges::any_of(n.parts, numeric);
 }
 
+bool collection_goal(const N& goal, const N& context) {
+    if (goal.tag != "eq" && goal.tag != "heq")
+        return false;
+    for (const auto& operand : goal.parts) {
+        if (operand.tag != "ref" || operand.slot >= context.parts.size())
+            continue;
+        const auto& carrier = context.parts[operand.slot].tag;
+        if (carrier == "seq" || carrier == "sized" || carrier == "map" || carrier == "set")
+            return true;
+    }
+    return false;
+}
+
 struct Helpers {
     TypedLaws& unit;
     std::map<std::string, std::size_t> slots{};
@@ -507,8 +520,9 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
            (uses(uses, law) || std::ranges::any_of(law[1].parts, [](const Node& n) { return !n.text.empty(); }) ||
             std::ranges::any_of(law[0].parts, [](const Node& n) {
                 return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" || n[0].text == "@Level" ||
-                       n[0].text == "@Instance" || n[0].text == "@Fin" || n[0].text == "@Sized" ||
-                       n[0].text == "@Sigma" || n[0].text == "@Subtype" || n[0].text == "@Family" || n[0].text == "@Pi";
+                       n[0].text == "@Seq" || n[0].text == "@Map" || n[0].text == "@Set" || n[0].text == "@Instance" ||
+                       n[0].text == "@Fin" || n[0].text == "@Sized" || n[0].text == "@Sigma" ||
+                       n[0].text == "@Subtype" || n[0].text == "@Family" || n[0].text == "@Pi";
             }));
 }
 
@@ -576,7 +590,7 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     N statement{"law", 0, {context, given, goal, edge}};
     if (!helpers.declarations.parts.empty())
         statement.parts.push_back(std::move(helpers.declarations));
-    if (numeric(statement))
+    if (numeric(statement) && !collection_goal(goal, context))
         statement.tag = "numeric";
     result.schema = artifact::encode_schema(statement);
     check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");

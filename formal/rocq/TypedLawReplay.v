@@ -185,6 +185,48 @@ Section ScalarObservations.
       forall g, claim g.
   Proof. intros terms claim target verified reflect g. apply reflect, verified. Qed.
 End ScalarObservations.
+
+(* A path lists actual premises. Each edge can be used in either
+   direction. For a collection the relation is its extensional one. *)
+Section EqualityPaths.
+  Context {A : Type} (R : A -> A -> Prop).
+  Fixpoint path_facts (x : A) (middle : list A) (y : A) : Prop :=
+    match middle with
+    | [] => R x y \/ R y x
+    | z :: rest => (R x z \/ R z x) /\ path_facts z rest y
+    end.
+  Theorem path_sound :
+      (forall x y, R x y -> R y x) ->
+      (forall x y z, R x y -> R y z -> R x z) ->
+      forall middle x y, path_facts x middle y -> R x y.
+  Proof.
+    intros S T middle. induction middle as [|z rest IH]; simpl.
+    - intros x y [H|H]; auto.
+    - intros x y [E H]. apply (T x z y); [destruct E; auto | now apply IH].
+  Qed.
+End EqualityPaths.
+
+Section CollectionObservations.
+  Context {K V : Type}.
+  Definition maps_equivalent (m n : K -> option V) :=
+    forall k, m k = n k.
+  Theorem membership_transfer : forall (s t : K -> Prop) i j,
+      (forall k, s k <-> t k) -> i = j -> s i -> t j.
+  Proof. intros s t i j E ->. apply (proj1 (E j)). Qed.
+  Theorem read_transfer : forall (m n : K -> option V) i j x y,
+      maps_equivalent m n -> i = j -> m i = Some x -> n j = Some y -> x = y.
+  Proof.
+    intros m n i j x y E -> X Y. rewrite (E j), Y in X. now inversion X.
+  Qed.
+  Theorem size_transfer : forall (xs ys : list V),
+      (forall i, nth_error xs i = nth_error ys i) -> length xs = length ys.
+  Proof.
+    induction xs as [|x xs IH]; intros [|y ys] H; simpl; auto.
+    - specialize (H 0). discriminate.
+    - specialize (H 0). discriminate.
+    - f_equal. apply IH. intro i. exact (H (S i)).
+  Qed.
+End CollectionObservations.
 Example accepted_identity :
   structural (@EImpI certificate PFalse (@EHyp certificate 0)) = true.
 Proof. reflexivity. Qed.

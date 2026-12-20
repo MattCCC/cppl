@@ -111,6 +111,7 @@ implementation:
   - compiler/artifact/src/evidence_definitions.cpp
   - compiler/artifact/src/evidence_inductive.cpp
   - compiler/artifact/src/evidence_quantifiers.cpp
+  - compiler/artifact/src/evidence_relations.cpp
   - compiler/artifact/src/evidence_scalar.cpp
   - formal/rocq/TypedLawReplay.v
   - compiler/driver/src/pipeline.cpp

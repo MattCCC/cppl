@@ -681,6 +681,7 @@ void domain(std::vector<N>& guards, const N& t, const N& v) {
 // is an opaque equality token. No decision or equality rule may inspect it.
 struct Reduction {
     std::map<std::string, std::uint32_t> atoms;
+    detail::Relations relations;
     std::vector<N> context;
     std::size_t fuel{kNodes * 4};
     static kernel::Type token() {
@@ -701,6 +702,9 @@ struct Reduction {
     P equality(const N& a, const N& b, bool positive) {
         if (a == b)
             return truth();
+        if (positive)
+            if (auto path = relations.path(a, b))
+                return formula(*path, false);
         if (a.tag == "ctor" && b.tag == "ctor") {
             if (a.slot != b.slot)
                 return P::falsity();
@@ -722,6 +726,13 @@ struct Reduction {
                 return truth();
         }
         // Sufficient in positive position only. Congruence has no converse.
+        if (positive && (a.tag == "size" || a.tag == "at") && a.tag == b.tag &&
+            infer(a.parts[0], context) == infer(b.parts[0], context)) {
+            auto carrier = equality(a.parts[0], b.parts[0], true);
+            if (a.tag == "size")
+                return carrier;
+            return P::conjunction(std::move(carrier), equality(a.parts[1], b.parts[1], true));
+        }
         if (positive && a.tag == "invoke" && b.tag == "invoke" && a.slot == b.slot &&
             a.parts.front() == b.parts.front()) {
             require(a.parts.size() == b.parts.size() && a.parts.size() > 1);
@@ -753,6 +764,9 @@ struct Reduction {
             return P::falsity();
         if (n.tag == "holds" && n.parts[0].tag == "decide")
             return formula(n.parts[0].parts[0], positive);
+        if (positive && n.tag == "contains")
+            if (auto facts = relations.membership(n))
+                return formula(*facts, false);
         if (n.tag == "eq" || n.tag == "heq")
             return equality(n.parts[0], n.parts[1], positive);
         if (n.tag == "lt" && shape(n.parts[1], "nat_lit", 0))
@@ -912,6 +926,10 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             auto goal = detail::observed_goal(context, guards, hypotheses, body);
             return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
         }
+        for (const auto& assumption : guards)
+            reduction.relations.collect(assumption);
+        for (const auto& assumption : hypotheses)
+            reduction.relations.collect(assumption);
         auto goal = reduction.formula(body, true);
         for (auto it = hypotheses.rbegin(); it != hypotheses.rend(); ++it)
             goal = P::implication(reduction.formula(*it, false), std::move(goal));
