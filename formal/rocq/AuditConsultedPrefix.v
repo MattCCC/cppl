@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConsultedPrefix.
+Print Assumptions NativeKernelConsultedPrefix.successful_count.
+Print Assumptions NativeKernelConsultedPrefix.consulted_prefix.
+Print Assumptions NativeKernelConsultedPrefix.consulted_exact.
+Print Assumptions NativeKernelConsultedPrefix.consulted_rejection.
+Print Assumptions NativeKernelConsultedPrefix.consulted_index_unique.
