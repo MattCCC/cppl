@@ -108,6 +108,32 @@ reproducible pass above. The ledger records results. Regenerate the
 proofs to verify them. Any change to the pinned inputs requires another
 check before using those results.
 
+## Redundancy review
+
+Screen only the exact declarations with a correspondence certificate.
+The screen uses the existing scalar projection and compares it against
+both rendered forms of all 4,360 imported laws and the 67 local laws.
+Projection is for triage only. Every proof remains bound to its own
+original declaration.
+
+```sh
+bash tools/math/ports/correspond-review.sh tmp/general tmp/comparison tmp/comparison-review
+cmp tmp/comparison-review/review.sha256 tools/math/backlog/general/correspondence/review.sha256
+bash tools/math/backlog.sh correspondence
+bash tools/math/backlog.sh correspondence review 25 0 > tmp/review.ids
+bash tools/math/ports/correspond.sh tmp/general tmp/math-input tmp/mathlib tmp/subset tmp/review.ids
+```
+
+The query checks the archived digests, counts, ID join and evidence links.
+It accepts a Lean result or a review category, a limit and a zero-based
+offset. The compressed review table records the upstream ID, Lean result,
+decision and the reason and suggested match for each library presentation.
+A possible duplicate is held back even if only one presentation matches.
+The `premise-only` filter checks parameter use in the conclusion. The
+`parameter` and `no-projection` queues require a richer comparison.
+`review` is a shortlist. No decision establishes novelty, transfers
+another Law's proof, approves a public name or changes the library.
+
 ## Archived evidence
 
 Use the opened catalog from above. Supply a single upstream ID to replay
