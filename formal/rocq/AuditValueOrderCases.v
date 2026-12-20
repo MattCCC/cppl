@@ -1,0 +1,9 @@
+From CppL Require NativeKernelValueOrderCases.
+Print Assumptions NativeKernelValueOrderCases.subtract_order.
+Print Assumptions NativeKernelValueOrderCases.subtract_overflow.
+Print Assumptions NativeKernelValueOrderCases.text_order.
+Print Assumptions NativeKernelValueOrderCases.text_unwind.
+Print Assumptions NativeKernelValueOrderCases.text_noexcept.
+Print Assumptions NativeKernelValueOrderCases.address_left.
+Print Assumptions NativeKernelValueOrderCases.address_right.
+Print Assumptions NativeKernelValueOrderCases.address_order_observable.
