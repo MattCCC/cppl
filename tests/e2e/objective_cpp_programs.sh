@@ -155,7 +155,12 @@ for standard in c++17 c++20 c++23; do
     linkage="$out/linkage"
     mkdir -p "$linkage"
     source_dir="$FIXTURES/c_linkage"
-    "$CPPL" "-std=$standard" -I "$FIXTURES" -I "$source_dir" -c "$source_dir/checked.mm" -o "$linkage/mm.o"
+    "$CPPL" "-std=$standard" -I "$FIXTURES" -I "$source_dir" -c "$source_dir/checked.mm" -o "$linkage/mm.o" \
+        --cppl-trust-report > "$linkage/mm.report"
+    # SPEC: FFI-008, FFI-010, FFI-011. The same export has a checked
+    # definition and an unchecked entry point for Objective-C callers.
+    grep -Fq 'contract of linkage_clamp (' "$linkage/mm.report"
+    grep -Fq 'UNVERIFIED native_entry linkage_clamp ' "$linkage/mm.report"
     "$CLANG" "-std=$standard" -I "$FIXTURES" -I "$source_dir" -c "$source_dir/checked.reference.mm" \
         -o "$linkage/mm-native.o"
     "$CPPL" "-std=$standard" -I "$source_dir" -c "$source_dir/checked.cpp" -o "$linkage/cpp.o"

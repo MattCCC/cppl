@@ -73,6 +73,24 @@ bool is_function(CXCursorKind kind) {
            kind == CXCursor_Destructor || kind == CXCursor_ConversionFunction;
 }
 
+// SPEC: FFI-008, FFI-011. An external definition with a plain native
+// symbol can be entered without a checked call site. This observation is
+// about possible callers, independent of the status of the function body.
+// Match the target's linkage name, including the Mach-O prefix. No SDK
+// spelling or attribute is evidence of a particular calling environment.
+bool native_entry(CXCursor function) {
+    if (clang_getCursorLinkage(function) != CXLinkage_External || !clang_isCursorDefinition(function))
+        return false;
+    const auto scope = clang_getCursorKind(detail::bridge::enclosing_scope(function));
+    if (scope != CXCursor_TranslationUnit && scope != CXCursor_Namespace)
+        return false;
+    const auto name = take(clang_getCursorSpelling(function));
+    if (name.empty() || name == "main")
+        return false;
+    const auto symbol = take(clang_Cursor_getMangling(function));
+    return symbol == name || symbol == "_" + name;
+}
+
 // Inspect the runtime AST only. A reference to a pointer variable is not
 // a direct call to a function of the same spelling. A virtual call can
 // cross a boundary even when the static target has a visible definition.
@@ -93,6 +111,9 @@ CXChildVisitResult boundary_site(CXCursor cursor, CXCursor /*parent*/, CXClientD
             boundary = BoundaryKind::ExternalCall;
         else
             return CXChildVisit_Recurse;
+    } else if (kind == CXCursor_FunctionDecl && native_entry(cursor)) {
+        boundary = BoundaryKind::NativeEntry;
+        target = cursor;
     } else if (kind == CXCursor_ObjCMessageExpr) {
         boundary = BoundaryKind::ObjectiveCMessage;
         target = clang_getCursorReferenced(cursor);
@@ -744,6 +765,8 @@ std::string_view describe(BoundaryKind kind) {
             return "objective_c_message";
         case BoundaryKind::Assembly:
             return "assembly";
+        case BoundaryKind::NativeEntry:
+            return "native_entry";
     }
     return "unknown";
 }
