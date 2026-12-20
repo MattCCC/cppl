@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAllocationReconcile.
+Print Assumptions NativeKernelAllocationReconcile.gather_partition.
+Print Assumptions NativeKernelAllocationReconcile.gather_complete.
+Print Assumptions NativeKernelAllocationReconcile.gathered_keys.
+Print Assumptions NativeKernelAllocationReconcile.exhaustive_iff.
+Print Assumptions NativeKernelAllocationReconcile.missing_count.
+Print Assumptions NativeKernelAllocationReconcile.ticket_repeated.
