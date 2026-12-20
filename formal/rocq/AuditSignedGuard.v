@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSignedGuard.
+Print Assumptions NativeKernelSignedGuard.division_guard_correct.
+Print Assumptions NativeKernelSignedGuard.permitted_result.
+Print Assumptions NativeKernelSignedGuard.rejected_result.
+Print Assumptions NativeKernelSignedGuard.signed_decision.
+Print Assumptions NativeKernelSignedGuard.signed_safe_iff.
+Print Assumptions NativeKernelSignedGuard.signed_exact_iff.
