@@ -654,8 +654,9 @@ The compatibility contract covers ordinary source/header extensions including:
 
 where the selected platform/toolchain treats the extension as C++. Every source
 of these is read for C++L and verified when it holds C++L. Any other input, a
-`.c` source, an object or a library, is handed to Clang beside them unchanged,
-which compiles or links it as it would without C++L.
+`.c` source, an object or a library, is handed to Clang beside them.
+By default this preserves `clang++` input selection. For native C use
+`-x c` or select a C standard on a C build as described in section 56.
 
 The dedicated extension:
 
@@ -1542,6 +1543,15 @@ Verified code may rely on C behavior only through a justified interface.
 
 C++L does not require C code to understand proof metadata.
 
+Use `cppl -std=c17 -c client.c` for a native C object. A C standard on a
+native build selects Clang's C driver for implicit `.c` and preprocessed
+`.i` inputs. Explicit language and driver options retain precedence.
+Without a language or standard selection, the default `clang++` driver
+can treat `.c` as C++. In a mixed command, use `-x c client.c -x none`
+before the C++ inputs. For different standards compile the units separately.
+The [Linux x86-64 ABI checks](evidence/cpp.md#interoperability) cover
+Clang C90, C99, C11, C17 and C23 with C++17, C++20 and C++23.
+
 **[COMPAT-C-001]** C ABI compatibility MUST remain independent of proof metadata.
 
 A header shared with C, Objective-C, C++ or Objective-C++ code is used by it
@@ -1556,6 +1566,9 @@ It states no contract: a native caller is an unchecked caller, and C++L callers
 include the header itself and import the defining unit's verification
 interface. A header is erased for one configuration of macros and options; C++L
 on a line no language reads in it is refused, not passed through.
+For header erasure, `-std=c17 -std=c++20` selects C17 for C and Objective-C
+and C++20 for C++ and Objective-C++. The last standard for each pair applies
+independently. Omitting either leaves that pair at Clang's default.
 
 ---
 

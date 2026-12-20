@@ -4063,6 +4063,28 @@ nothing it does is counted as verified. C++L code includes `half.h` itself and i
 interface of the unit that defines `half` (15.4): the erased header states no
 contract, so a C++L caller that includes it instead cannot rely on `half`'s.
 
+To try a complete C17 client from the repository root, keep the installed
+header and client in the same directory. This keeps the original annotated
+header out of the client's quoted include search.
+
+```sh
+mkdir -p build/native-c
+cp tests/fixtures/c_interop/client.c build/native-c/
+cppl -std=c++20 -std=c17 --cppl-emit-erased-header=build/native-c/bridge.h tests/fixtures/c_interop/bridge.h
+cppl -std=c++20 -c tests/fixtures/c_interop/bridge.cpp -o build/native-c/bridge.o
+cppl -std=c17 -c build/native-c/client.c -o build/native-c/client.o
+cppl build/native-c/client.o build/native-c/bridge.o -o build/native-c/client
+build/native-c/client
+```
+
+The header command applies the last C standard to C and Objective-C and
+the last C++ standard to C++ and Objective-C++. Use the same target,
+macros and include paths as the consumers. Check any warning about a
+skipped language before distributing the header. The C object can also
+be built with `clang -std=c17` or `gcc -std=c17`. For C without a standard
+flag, pass `-x c` explicitly. A bare `.c` in a `clang++` build can be read
+as C++. Only the C++L implementation can supply verification evidence here.
+
 The header is erased for the macros and options the command gives, in each of
 the four languages Clang can preprocess it in; one it cannot is skipped with a
 warning, and C++ must read it. Refused, with the reason and nothing written:

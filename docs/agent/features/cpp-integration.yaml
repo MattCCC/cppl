@@ -11,6 +11,7 @@ normative_sources:
   spec:
     - "§35 Foreign code and §35.1 Objective-C++"
     - "§37 ABI semantics"
+    - "§44.1 Shared headers"
     - "Annex L.6 C and foreign ABIs"
     - "Annex L.7 Inline assembly and platform APIs"
   trust:
@@ -41,6 +42,14 @@ rules:
   - ABI-001
   - ABI-002
   - ARITH-014
+  - TU-005
+  - TU-006
+  - TU-007
+  - TU-008
+  - TU-009
+  - TU-010
+  - TU-011
+  - TUBOUND-002
   - TUBOUND-005
   - TUBOUND-013
   - TUBOUND-004
@@ -65,6 +74,9 @@ depends_on:
 implementation:
   driver:
     - compiler/driver/src/driver.cpp
+    - compiler/driver/src/options.cpp
+    - compiler/driver/src/header_erasure.cpp
+    - src/lsp/src/compile_commands.cpp
     - compiler/driver/src/target.cpp
     - compiler/driver/src/target.hpp
     - compiler/driver/src/interface_io.cpp
@@ -98,6 +110,10 @@ interactions:
 
 tests:
   positive:
+    - tests/fixtures/c_interop/bridge.h
+    - tests/fixtures/c_interop/bridge.cpp
+    - tests/fixtures/c_interop/client.c
+    - tests/fixtures/c_interop/consumer.cpp
     - tests/fixtures/objective_cpp/interfaces/caller.m
     - tests/fixtures/interop/jni.cpp
     - tests/fixtures/interop/addon.cpp
@@ -109,6 +125,8 @@ tests:
     - tools/cppl-vir/examples/ffi.h
     - tools/cppl-vir/examples/ffi.json
   negative:
+    - tests/fixtures/c_interop/invalid_c23.h
+    - tests/negative/c_interop.sh
     - tests/fixtures/negative/ffi_assembly_jump.cpp
     - tests/fixtures/negative/ffi_assembly_ms.cpp
     - tests/fixtures/negative/ffi_assembly_output.cpp
@@ -128,6 +146,8 @@ tests:
     - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/trust_report_test.cpp
   end_to_end:
+    - tests/e2e/c_interop.sh
+    - tests/integration/driver_inputs.sh
     - tests/e2e/ffi_platform.sh
     - tests/e2e/ffi_contracts.sh
     - tests/e2e/vir_interchange.sh
@@ -145,6 +165,7 @@ tests:
     - tests/e2e/objective_cpp_c_linkage.sh
 
 required_test_categories:
+  - Clang and GCC native C clients of static and shared libraries with independently selected header dialects
   - runtime comparisons with the erased projection in C++17, C++20 and C++23
   - foreign callers reported as unverified, independently of contracts
   - unguarded inputs, unsupported foreign expressions and stale interfaces refused

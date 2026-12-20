@@ -244,6 +244,8 @@ CPPL_TEST(shared_headers_follow_their_matching_source_but_other_sources_keep_the
                                               R"({"directory":")" +
                                               root.string() + R"(","file":"c.mm","command":"clang++ -c c.mm"}])");
     CompileCommands commands;
+    expect(commands.flags_for((root / "a.c").string()), {"--std", "c17", "-DAPI", "-x", "c"}, __LINE__);
+    expect(commands.flags_for((root / "a_other.c").string()), {"--std", "c17", "-DAPI", "-x", "c"}, __LINE__);
     expect(commands.flags_for((root / "a.h").string()), {"--std", "c17", "-DAPI", "-x", "c"}, __LINE__);
     expect(commands.flags_for((root / "b.h").string()), {"-x", "objective-c"}, __LINE__);
     expect(commands.flags_for((root / "c.h").string()), {"-x", "objective-c++"}, __LINE__);

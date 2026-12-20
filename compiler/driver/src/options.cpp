@@ -426,6 +426,19 @@ std::size_t separate_values(std::string_view argument) {
     return 0;
 }
 
+bool is_c_standard(std::string_view standard) {
+    // Clang 22 LangStandards.def, including the deprecated ISO aliases.
+    constexpr auto kStandards = std::to_array<std::string_view>({
+        "c89",   "c90", "iso9899:1990", "iso9899:199409", "gnu89", "gnu90",
+        "c99",   "c9x", "iso9899:1999", "iso9899:199x",   "gnu99", "gnu9x",
+        "c11",   "c1x", "iso9899:2011", "iso9899:201x",   "gnu11", "gnu1x",
+        "c17",   "c18", "iso9899:2017", "iso9899:2018",   "gnu17", "gnu18",
+        "c23",   "c2x", "iso9899:2024", "gnu23",          "gnu2x", "c2y",
+        "gnu2y",
+    });
+    return std::ranges::contains(kStandards, standard);
+}
+
 std::string selected_standard(const std::vector<std::string>& arguments) {
     std::string standard;
     for (std::size_t index = 0; index < arguments.size(); ++index) {

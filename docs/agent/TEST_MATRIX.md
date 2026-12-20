@@ -342,6 +342,7 @@ The [Linux release check](../CI.md#c-integration-release-check) runs the
 
 | Behavior | Categories | Evidence |
 | -------- | ---------- | -------- |
+| C clients | positive, negative, ABI, erasure, trust, mutation | `e2e_c_interop` runs Clang and GCC clients across C dialects and both ELF library forms. `negative_c_interop` refuses invalid C23 headers and native-only evidence. `integration_driver_inputs` checks default mixed builds. |
 | Runtime type information | positive, negative, ABI, erasure, mutation | `e2e_rtti` checks named identities, polymorphic views, cross-casts, failed and null casts, wrong contracts, unknown origins and disabled RTTI. `negative_objective_cpp_interfaces` rejects mode changes in either direction. Mutations `rtti-*`. |
 | Exception mode | positive, negative, mutation | `negative_objective_cpp_interfaces` checks matching settings, flag order and mismatches in both directions. `negative_cross_tu` rejects earlier semantics with the current source digest. Mutation `exceptions-effective-mode`. |
 | Objective-C++ | runtime, ABI, trust, mutation | `e2e_objective_cpp_libraries` exercises both ELF library forms and rejects substitution. `e2e_objective_cpp` checks scope in both reports. `negative_objective_cpp_interfaces` checks Apple deployment identity. Mutations `trust-json-objective-cpp-scope`, `apple-deployment-identity`, `apple-deployment-unique`. Foundation and both Swift tests require macOS. |

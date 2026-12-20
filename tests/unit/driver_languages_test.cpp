@@ -61,6 +61,17 @@ CPPL_TEST(a_name_selects_cpp_or_objective_cpp) {
     CPPL_CHECK(read({"unit.c"}).inputs.empty());
 }
 
+CPPL_TEST(native_c_standards_are_distinct_from_cpp_and_option_values) {
+    using cppl::driver::is_c_standard;
+    for (const auto* standard :
+         {"c89", "c90", "c99", "iso9899:199x", "gnu11", "iso9899:201x", "c17", "iso9899:2018", "gnu2x", "c23"})
+        CPPL_CHECK(is_c_standard(standard));
+    for (const auto* standard : {"", "c++17", "gnu++20", "c++23", "cl2.0", "c_invalid"})
+        CPPL_CHECK(!is_c_standard(standard));
+    CPPL_CHECK(!is_c_standard(read({"-I", "-std=c17", "source.c"}).standard));
+    CPPL_CHECK(is_c_standard(read({"--std", "c17", "source.c"}).standard));
+}
+
 // RFC 0032: CLI-001
 CPPL_TEST(an_explicit_language_is_read_in_every_spelling) {
     for (const std::vector<std::string>& command : {std::vector<std::string>{"-x", "objective-c++", "unit.txt"},

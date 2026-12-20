@@ -782,7 +782,7 @@ make ci                      # native clang
 
 ### C++ integration release check
 
-For the Linux x86-64 profile, install the GNU
+For the Linux x86-64 profile, install GCC with C2x or C23 support, the GNU
 Objective-C runtime, libc++, the JNI headers and tools from a JDK, Node
 with Node-API v8 headers, and Clang 22 with its WebAssembly backend and
 `wasm-ld`. See [runtime setup](DEVELOPER_GUIDE.md#jvm-node-and-webassembly-callers).
@@ -795,7 +795,10 @@ The preset builds the compiler, `cppl-vir` and the unit tests selected by
 `cppl_cpp_integration`. CTest runs the `cpp_integration` label, covering
 the [integration and standard mode tables](STATUS.md#c-integration-status)
 and [FFI checks](STATUS.md#ffi-status), including Linux assembly,
-POSIX reads and the native scalar contract checker. The Objective-C++
+POSIX reads and the native scalar contract checker. The C matrix runs
+Clang and GCC clients against static and shared libraries, including
+Clang C23 and GCC's C2x dialect where GCC lacks the C23 spelling.
+The Objective-C++
 programs and native Objective-C clients of static and shared ELF libraries
 must run with GNU libobjc. The profile also checks language selection in
 the editor, erased headers, interface integrity and library substitution.

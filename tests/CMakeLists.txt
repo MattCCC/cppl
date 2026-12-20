@@ -1309,6 +1309,8 @@ foreach(group IN ITEMS providers programs)
 endforeach()
 cppl_add_script_test(e2e_abi_equivalence e2e/abi_equivalence.sh)
 cppl_add_script_test(e2e_native_interop e2e/native_interop.sh)
+cppl_add_script_test(e2e_c_interop e2e/c_interop.sh)
+cppl_add_script_test(negative_c_interop negative/c_interop.sh)
 cppl_add_tool_test(e2e_ffi_contracts e2e/ffi_contracts.sh cppl-vir)
 cppl_add_script_test(e2e_ffi_platform e2e/ffi_platform.sh)
 cppl_add_script_test(e2e_jni e2e/foreign_runtime.sh jni)
@@ -1437,7 +1439,7 @@ cppl_add_script_test(integration_driver_inputs integration/driver_inputs.sh)
 # Linux x86-64 profile in STATUS.md. In the release preset every runtime
 # must run. Portable builds report missing SDKs and backends as skips.
 option(CPPL_REQUIRE_LINUX_INTEROP "Fail when a Linux integration runtime is unavailable" OFF)
-set(cppl_runtime_tests e2e_objective_cpp_libraries e2e_library_binding negative_library_binding
+set(cppl_runtime_tests e2e_c_interop e2e_objective_cpp_libraries e2e_library_binding negative_library_binding
     e2e_jni e2e_napi e2e_wasm e2e_wasm_runtime e2e_ffi_platform)
 if(NOT CPPL_REQUIRE_LINUX_INTEROP)
     set_tests_properties(${cppl_runtime_tests} PROPERTIES SKIP_RETURN_CODE 77)
@@ -1450,7 +1452,7 @@ endif()
 # tests in this profile all use the same driver.
 set(cppl_interop_units
     lsp_compile_commands_test lsp_fixtures_test unit_header_erasure_test
-    unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test
+    unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test unit_driver_options_test
     unit_lexer_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
 add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir ${cppl_interop_units})
 set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
@@ -1463,7 +1465,7 @@ set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_exception_handlers negative_exception_handlers negative_noexcept_bodies
     e2e_disjunction e2e_rtti e2e_downcasts negative_downcasts
     e2e_contract_boundaries negative_contract_boundaries e2e_native_interop e2e_abi_equivalence
-    e2e_ffi_contracts
+    e2e_ffi_contracts negative_c_interop integration_driver_inputs
     e2e_erased_headers negative_erased_headers e2e_erasure_source_mapping e2e_erasure_positions
     e2e_trust_report_json e2e_objective_cpp e2e_objective_cpp_arc e2e_objective_cpp_c_linkage
     negative_objective_cpp negative_objective_cpp_interfaces negative_objective_c_in_checked_code

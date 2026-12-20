@@ -393,6 +393,9 @@ std::vector<std::string> language_selection(const std::vector<std::string>& argu
     if (objective_cpp) {
         return {"-ObjC++"};
     }
+    if (file.extension() == ".c" && driver::is_c_standard(options.standard)) {
+        return {"-x", "c"};
+    }
     return {};
 }
 
@@ -550,7 +553,11 @@ std::vector<std::string> CompileCommands::flags_for(const std::string& path) {
     }
     if (normal(path) != entry->file) {
         if (path.ends_with(".c") || path.ends_with(".m")) {
-            return collect_flags(entry->arguments, entry->directory, Borrowing::C);
+            auto flags = collect_flags(entry->arguments, entry->directory, Borrowing::C);
+            if (path.ends_with(".c") && driver::is_c_standard(driver::selected_standard(flags))) {
+                flags.insert(flags.end(), {"-x", "c"});
+            }
+            return flags;
         }
         if (driver::is_source_path(path) || driver::is_objective_cpp_path(path)) {
             return collect_flags(entry->arguments, entry->directory, Borrowing::Cpp);
