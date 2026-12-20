@@ -37,11 +37,17 @@ See the [CeCILL-B license](third_party/CeCILL-B.txt).
 The [Lean 4.24.0](https://github.com/leanprover/lean4/tree/797c613eb9b6d4ec95db23e3e00af9ac6657f24b)
 and [Mathlib v4.24.0](https://github.com/leanprover-community/mathlib4/tree/f897ebcf72cd16f89ab4577d0c826cd14afaafc7)
 selections are under the [Apache License 2.0](third_party/Apache-2.0.txt).
-The same license applies to the nine selected declarations from
+The same license applies to the original nine selected declarations from
 [Batteries](https://github.com/leanprover-community/batteries/tree/8da40b72fece29b7d3fe3d768bac4c8910ce9bee/Batteries/Data),
 pinned by the Mathlib Lake manifest. They come from Batteries.Data.List.Lemmas,
 Batteries.Data.List.Perm and Batteries.Data.Vector.Lemmas. C++L specializes
 them to its sequence operations and reconstructs their proofs locally.
+The 577 later typed translations include 509 Lean Init and 64 Mathlib
+statements plus four from Batteries.Data.Nat.Bisect. C++L contributors
+translated the types and premises into ASCII declarations and proved
+the resulting statements in C++L. See the [typed module notices](third_party/Lean-typed-notices.txt)
+and the source links in `tools/math/ports/typed-release.tsv`.
+
 See [additional module notices](LEAN-NOTICES.md) for algebra, order,
 natural divisibility, finite sets, lists, maps, multisets, fixed-length vectors,
 indices, bit vectors and intervals. GenericInt, GenericNat, GenericBool, GenericSet and IntervalInt

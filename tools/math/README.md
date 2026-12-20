@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The 30 headers contain 4,427 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 4,427
+The 36 headers contain 5,004 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 5,004
 obligations without trusted premises. Proof evidence is generated locally.
 
 For rapid local checks of proposed changes, see
@@ -41,6 +41,12 @@ supports both CPU and OpenCL GPU execution.
 | vectors.hpp | 156 | Fixed lengths, indexing, extraction and updates |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
+| bounded_indices.hpp | 14 | Comparisons and order of finite indices |
+| integer_division.hpp | 115 | Signed quotients, remainders and divisibility |
+| integer_identities.hpp | 166 | Integer order, signs, embeddings and absolute values |
+| natural_division.hpp | 137 | Natural quotients, divisibility and common factors |
+| natural_identities.hpp | 122 | Natural arithmetic, inequalities and truncated subtraction |
+| propositional.hpp | 23 | Implication, congruence, equivalence and resolution |
 
 Use the C++L driver with `-Istdlib/include` in a checkout. Include the
 headers you need. [use.cpp.in](use.cpp.in) applies a named law in a written

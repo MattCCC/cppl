@@ -1,6 +1,7 @@
 # Join the discovery partitions by original environment key. A record must
 # occupy exactly one partition, even if its name was shortened for emission.
-BEGIN { FS=OFS="\t" }
+# In a candidate-only pass there is no library file to initialize this array.
+BEGIN { FS=OFS="\t"; delete published }
 function stop(msg){print msg, FILENAME, FNR > "/dev/stderr"; invalid=1; exit 2}
 function id(source,name,   key){
     key=source SUBSEP name

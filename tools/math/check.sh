@@ -19,6 +19,7 @@ cd "$run"
 echo "Evidence directory $run"
 fail() { echo "$*" >&2; exit 1; }
 
+bash "$here/ports/check-admission.sh"
 bash "$here/render.sh" "$here/library.ir" "$run"
 bash "$here/families/check.sh"
 bash "$here/word-tests/check.sh"

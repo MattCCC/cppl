@@ -15,7 +15,7 @@ mkdir "$3"
 out=$(realpath -e "$3")
 (
     cd "$root"
-    sha256sum tools/math/{library.ir,local.txt,ports/correspond-review.sh,ports/lower.cpp} \
+    sha256sum tools/math/{library.ir,local.txt,ports/correspond-review.sh,ports/typed-release.tsv,ports/lower.cpp} \
         tools/math/native/{shortlist,parse,signature,collection}.cpp
 ) > "$out/review-inputs.sha256"
 gzip -dc "$comp/outcomes.tsv.gz" > "$out/outcomes"
@@ -34,7 +34,10 @@ mkdir "$out/base"
 bash "$math/render.sh" "$math/library.ir" "$out/base"
 diff -qr --exclude='*.md' --exclude=third_party "$out/base/math" "$root/stdlib/include/cppl/math"
 for view in original translated; do
-    bash "$math/native.sh" shortlist "$out/base/$view" "$out/projected" "$math/local.txt" --decisions \
+    # Reconstruct the pre-selection comparison. The typed release is the
+    # output of this screen and must not disqualify itself on regeneration.
+    awk -F '\t' '$2!~/^law math_Lean(Esc)?_/' "$out/base/$view" > "$out/$view.base"
+    bash "$math/native.sh" shortlist "$out/$view.base" "$out/projected" "$math/local.txt" --decisions \
         > "$out/$view.tsv" 2> "$out/$view.log"
     cut -f1,2 "$out/$view.tsv" | cmp - <(cut -f1,2 "$out/projected")
 done

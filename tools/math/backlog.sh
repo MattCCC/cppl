@@ -20,8 +20,25 @@ install_snapshot() {
     [[ $(gzip -dc "$staging" | sha256sum | cut -d' ' -f1) == "$path" ]] || fail 'snapshot mismatch'
     mv "$staging" "$cache/$path.ir.gz"
 }
+# The historical discovery predates both schema releases. Check both
+# additions against their release receipts before reconstructing its
+# exact original library. A later selection must not erase a refusal.
+discovery_library() {
+    local manifest
+    for manifest in release typed-release; do
+        {
+            awk -F '\t' 'NR==FNR{if(seen[$1]++)exit 2;next}
+                $3 in seen {print;delete seen[$3]} END{if(length(seen))exit 2}' \
+                "$here/ports/$manifest.tsv" "$here/library.ir"
+            cat "$here/ports/$manifest.tsv"
+        } | sha256sum | cmp - "$here/ports/$manifest.sha256"
+    done
+    awk -F '\t' 'FILENAME!=ARGV[3]{if(added[$1]++)exit 2;next}
+        !($3 in added)' "$here/ports/release.tsv" "$here/ports/typed-release.tsv" "$here/library.ir"
+}
 verify() {
-    (cd "$db" && sha256sum --quiet -c inputs.sha256)
+    (cd "$db" && awk '$2!="../library.ir"' inputs.sha256 | sha256sum --quiet -c -)
+    discovery_library | sha256sum | cmp - <(awk '$2=="../library.ir"{print $1 "  -"}' "$db/inputs.sha256")
     (cd "$db/experiments" && sha256sum --quiet -c files.sha256)
 }
 load_snapshot() {
@@ -38,7 +55,54 @@ dependency_gaps() {
         awk -v partition="$1" -v symbol="$2" -v width="${3:-1}" \
             -f "$db/gaps.awk" <(gzip -dc "$db/records.tsv.gz") -
 }
+materialize_selection() {
+    for family in "${families[@]}"; do : > "$family.ir"; done
+    gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' -v families="${families[*]}" '
+        BEGIN {
+            n=split(families,names," ")
+            for(i=1;i<=n;i++)valid[names[i]]=1
+        }
+        NR==FNR {
+            if (!($5 in valid)) exit 2
+            wanted[($3=="lean"?"lean":"rocq"),$4]=$5; count++; next
+        }
+        ($2,$3) in wanted {print > (wanted[$2,$3] ".ir");delete wanted[$2,$3];count--}
+        END{if(count)exit 2}' selected -
+    bash "$here/propose.sh"
+}
 case ${1:-summary} in
+    proof-input)
+        [[ $# == 2 ]] || fail 'proof-input NEW_DIRECTORY'
+        verify
+        load_snapshot
+        mkdir "$2"
+        cd "$2"
+        gzip -dc "$db/records.tsv.gz" | awk -F '\t' '$1=="proof"' > selected
+        test -s selected
+        materialize_selection
+        # Reject any dropped, repeated or cross-environment declaration.
+        cut -f3,4 selected | sort > requested
+        sort -cu requested
+        awk -f "$here/direct.awk" -f "$db/index.awk" *.ir candidates > origins
+        cut -f3,4 origins | sort | cmp - requested
+        sha256sum selected requested origins candidates > input.sha256
+        wc -l selected candidates
+        ;;
+    admission)
+        dir=$db/general/admission
+        bash "$here/ports/check-admission.sh"
+        if [[ $# == 1 ]]; then
+            gzip -dc "$dir/status.tsv.gz" | cut -f2 | sort | uniq -c
+            exit 0
+        fi
+        [[ $# == 4 && $3 =~ ^[1-9][0-9]{0,4}$ && $4 =~ ^(0|[1-9][0-9]{0,6})$ ]] ||
+            fail 'admission RESULT LIMIT OFFSET'
+        file=status
+        case $2 in cppl-syntax|kernel-rejection|resource-limit|cpp-semantic|unsupported-semantics) file=trial ;; esac
+        gzip -dc "$dir/$file.tsv.gz" | awk -F '\t' -v key="$2" -v n="$3" -v start="$4" '
+            $2==key && ++i>start && i<=start+n{print $1}
+            END{if(i<=start)exit 2}'
+        ;;
     correspondence)
         dir=$db/general/correspondence
         bash "$here/ports/check-correspond.sh"
@@ -103,7 +167,8 @@ case ${1:-summary} in
         bash "$here/stats.sh" "$replay" >&2
         work=$(mktemp -d "$dir/queue.XXXXXXXX")
         cd "$dir"
-        awk -f "$here/direct.awk" -f "$db/index.awk" "$here/library.ir" *.ir *.unsupported *.refused aliases \
+        discovery_library > "$work/library.ir"
+        awk -f "$here/direct.awk" -f "$db/index.awk" "$work/library.ir" *.ir *.unsupported *.refused aliases \
             "$replay/review" "$replay/rejected" | sort > "$work/records.tsv"
         awk 'BEGIN{OFS="\t"} NF!=3 || $3!="namespace" {exit 2}
             {print "deferred","namespace",$1,$2,"-","-"}' other | sort > "$work/deferred.tsv"
@@ -133,7 +198,11 @@ case ${1:-summary} in
         else
             install_snapshot "$dir" "$hash"
             for file in "${files[@]}"; do cp "$work/$file" "$db/"; done
-            (cd "$db" && sha256sum "${files[@]}" ../library.ir ../environments.sha256 > inputs.sha256)
+            (cd "$db" && {
+                sha256sum "${files[@]}"
+                sha256sum < "$work/library.ir" | awk '{print $1 "  ../library.ir"}'
+                sha256sum ../environments.sha256
+            } > inputs.sha256)
         fi
         ;;
     plan)
@@ -247,19 +316,7 @@ case ${1:-summary} in
                     $1==stage && $2==why && index($4,term) && (partition=="" || $5==partition)'
         fi | awk -v limit="$limit" -v off="$offset" 'NR>off && NR<=off+limit' > selected
         [[ -s selected ]] || fail 'no matching records'
-        for family in "${families[@]}"; do : > "$family.ir"; done
-        gzip -dc "$cache/$hash.ir.gz" | awk -F '\t' -v families="${families[*]}" '
-            BEGIN {
-                n=split(families,names," ")
-                for(i=1;i<=n;i++)valid[names[i]]=1
-            }
-            NR==FNR {
-                if (!($5 in valid)) exit 2
-                wanted[($3=="lean"?"lean":"rocq"),$4]=$5; count++; next
-            }
-            ($2,$3) in wanted {print > (wanted[$2,$3] ".ir");delete wanted[$2,$3];count--}
-            END{if(count)exit 2}' selected -
-        bash "$here/propose.sh"
+        materialize_selection
         wc -l selected candidates >&2
         if [[ -s candidates ]]; then
             bash "$root/tests/support/bounded.sh" bash "$here/reconstruct.sh" "$run"

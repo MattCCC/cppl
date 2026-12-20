@@ -14,7 +14,7 @@
   <a href="https://github.com/MattCCC/cppl/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/codeql.yml?style=flat-square&amp;label=CodeQL" alt="CodeQL workflow status"></a>
   <a href="tests/"><img src="https://img.shields.io/badge/Tests-600%2B-2563EB?style=flat-square" alt="600+ registered tests"></a>
   <a href="tools/math/NATIVE.md"><img src="https://img.shields.io/badge/Math_Index-296%2C619-2563EB?style=flat-square" alt="296,619 indexed mathematical declarations"></a>
-  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Verified_Laws-4%2C427-7047C2?style=flat-square" alt="4,427 independently verified math laws"></a>
+  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Verified_Laws-5%2C004-7047C2?style=flat-square" alt="5,004 independently verified math laws"></a>
   <a href="https://github.com/MattCCC/cppl/releases/latest"><img src="https://img.shields.io/github/v/release/MattCCC/cppl?style=flat-square&amp;label=Release&amp;color=007F73" alt="Latest release"></a>
 </p>
 
@@ -90,9 +90,9 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-| [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**4,427 reusable laws**](tools/math/README.md) |
+| [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**5,004 reusable laws**](tools/math/README.md) |
 | :-------------------------------------------------------: | :-------------------------------------------------------------------: | :---------------------------------------------: |
-|                 Audited in Lean and Rocq                  |                         Awaiting verification                         |         Independently verified in C++L          |
+|                 Audited in Lean and Rocq                  |                         From the Lean corpus                          |         Independently verified in C++L          |
 
 Use the verified laws in your proofs at zero runtime cost.
 
