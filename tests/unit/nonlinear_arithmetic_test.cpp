@@ -203,6 +203,71 @@ CPPL_TEST(integer_square_bounds_its_factor_including_zero) {
     CPPL_CHECK(proven(at_least(k::Term::primitive(k::PrimOp::SubWrap, z, {lit(z, 0), var(0)}))));
 }
 
+// SPEC: CXXTYPE-005, PROOF-002, INDUCT-001. A common integer
+// factor may have either sign. Zero invalidates either cancellation.
+CPPL_TEST(integer_product_cancellation_needs_the_common_factor_to_be_nonzero) {
+    constexpr auto z = k::kMathInteger;
+    const k::Context context;
+    const auto factor = var(2);
+    const auto equal = k::Proposition::equality(k::Type{z}, var(1), var(0));
+    const auto nonzero = [&](const k::Term& value) {
+        return k::predicate(k::Term::primitive(k::PrimOp::Equal, z, {value, lit(z, 0)}), false);
+    };
+    for (const bool reverse : {false, true}) {
+        const auto lhs = mul(z, factor, var(1));
+        const auto rhs = mul(z, var(0), factor);
+        const auto claim = [&](const k::Term& guard, const k::Term& other) {
+            const auto products = k::Proposition::equality(k::Type{z}, reverse ? other : lhs, reverse ? lhs : other);
+            return k::Proposition::for_all(k::Type{z}, over_two(z, {nonzero(guard), products}, equal));
+        };
+        const auto goal = claim(factor, rhs);
+        const auto evidence = cppl::automation::propose(context, goal);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        for (const auto& mutation : {claim(var(1), rhs), claim(factor, mul(z, var(0), var(1)))}) {
+            CPPL_CHECK(!k::check(context, mutation, evidence->proof, k::CoreLimits{}).has_value());
+            CPPL_CHECK(refused(mutation));
+        }
+    }
+}
+
+// SPEC: CXXTYPE-005, ARITH-003. The alternative for zero is necessary.
+// The same reasoning is invalid for modular multiplication.
+CPPL_TEST(integer_fixed_products_retain_the_zero_alternative) {
+    constexpr auto z = k::kMathInteger;
+    const auto fixed = k::Proposition::equality(k::Type{z}, var(0), mul(z, var(1), var(0)));
+    const auto unit = k::Proposition::equality(k::Type{z}, var(1), lit(z, 1));
+    const auto zero = k::Proposition::equality(k::Type{z}, var(0), lit(z, 0));
+    const auto goal = over_two(z, {fixed}, k::Proposition::disjunction(unit, zero));
+    const auto missing = over_two(z, {fixed}, unit);
+    const k::Context context;
+    const auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, missing, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(missing));
+    const auto even = mul(kU32, var(1), lit(kU32, 2));
+    const auto wrapped = k::Proposition::equality(k::Type{kU32}, even, mul(kU32, lit(kU32, 2), var(0)));
+    CPPL_CHECK(refused(over_two(kU32, {wrapped}, k::Proposition::equality(k::Type{kU32}, var(1), var(0)))));
+}
+
+// SPEC: CXXTYPE-005, PROOF-002. In either orientation the zero
+// product can force the other operand to vanish, never both.
+CPPL_TEST(integer_zero_products_cancel_only_the_nonzero_operand) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto product = k::Proposition::equality(k::Type{z}, mul(z, var(0), var(1)), zero);
+    const auto left = k::Proposition::equality(k::Type{z}, var(0), zero);
+    const auto right = k::Proposition::equality(k::Type{z}, var(1), zero);
+    CPPL_CHECK(proven(over_two(z, {product}, k::Proposition::disjunction(right, left))));
+    CPPL_CHECK(refused(over_two(z, {product}, k::Proposition::conjunction(left, right))));
+    for (const bool reverse : {false, true}) {
+        const auto guard = k::predicate(k::Term::primitive(k::PrimOp::Equal, z, {var(reverse ? 1 : 0), zero}), false);
+        CPPL_CHECK(proven(over_two(z, {product, guard}, reverse ? left : right)));
+        CPPL_CHECK(refused(over_two(z, {product, guard}, reverse ? right : left)));
+    }
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},

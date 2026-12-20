@@ -404,6 +404,8 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         if (auto branch = by_conditional(goal)) {
             return branch;
         }
+        if (auto cancelled = by_product_cancellation(goal))
+            return cancelled;
         // Two floating values neither of which is a NaN are in one order or the
         // other, a row of the table that neither side is alone.
         if (rewriting_) {
@@ -422,6 +424,8 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
     if (auto settled = by_boolean_values(goal)) {
         return settled;
     }
+    if (auto cancelled = by_product_cancellation(goal))
+        return cancelled;
     // The nonlinear and quotient strategies build their own induction
     // proofs. Nesting those trees under each speculative induction branch
     // repeatedly duplicates subproofs before the search budget is charged.

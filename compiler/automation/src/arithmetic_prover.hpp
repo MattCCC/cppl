@@ -156,6 +156,8 @@ class Prover {
 
     std::optional<k::ProofTerm> by_zero_factor(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> by_product_cancellation(const k::Proposition& goal);
+
     std::optional<k::ProofTerm> by_prefix_induction(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> prove_prefix(const k::Proposition& goal, const k::Term& end);
@@ -277,6 +279,7 @@ class Prover {
     std::size_t product_splits_ = 0;
     std::size_t product_open_ = 0;
     std::size_t operand_branches_ = 0;
+    std::size_t cancellation_attempts_ = 0;
     bool bitvector_search_ = false;
     struct SmtBudget {
         std::size_t branches = 128;
