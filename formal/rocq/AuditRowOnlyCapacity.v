@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRowOnlyCapacity.
+Print Assumptions NativeKernelRowOnlyCapacity.row_only_room.
+Print Assumptions NativeKernelRowOnlyCapacity.row_only_capacity.
+Print Assumptions NativeKernelRowOnlyCapacity.row_only_exhaustion.
+Print Assumptions NativeKernelRowOnlyCapacity.borrowed_requests.
