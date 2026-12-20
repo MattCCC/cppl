@@ -3,6 +3,18 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Ring.BooleanRing
+
+> Copyright (c) 2021 Bryan Gin-ge Chen. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Bryan Gin-ge Chen, Yaël Dillies
+
+### Mathlib.Order.Atoms
+
+> Copyright (c) 2020 Aaron Anderson. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Aaron Anderson
+
 ### Mathlib.Algebra.Divisibility.Units
 
 > Copyright (c) 2014 Jeremy Avigad. All rights reserved.

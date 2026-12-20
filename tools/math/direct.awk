@@ -17,11 +17,13 @@ function escapeScalar(name) {
     return name
 }
 function nestedScalar(name,ty,origin,    carrier) {
-    if(name !~ /^Nested(Int|Nat)\.[A-Za-z0-9_.'@]+$/ ||
+    if(name !~ /^Nested(Int|Nat|Bool|Set)\.[A-Za-z0-9_.'@]+$/ ||
        origin !~ /^[A-Za-z0-9_.'@]+\.[A-Za-z0-9_.'@]+$/)return ""
-    carrier=substr(name,7,3)
-    if(name!="Nested" carrier "." origin ||
-       ty !~ ("^[phs]:[^ ]+ c:" carrier " "))return ""
+    carrier=substr(name,7,index(name,".")-7)
+    if(name!="Nested" carrier "." origin)return ""
+    if(carrier=="Set"){
+        if(ty !~ /^[phs]:[^ ]+ a:1 c:Set@\[0\] c:Int /)return ""
+    }else if(ty !~ ("^[phs]:[^ ]+ c:" carrier " "))return ""
     return "Generic" carrier ".ext_" escapeScalar(origin)
 }
 function directStdlib(name,ty,    a,dom) {
@@ -39,8 +41,15 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
-    if($1=="D1" && $2=="lean" && $3~/^Nested(Int|Nat)\./)
+    if($1=="D1" && $2=="lean" && $3~/^Nested(Int|Nat|Bool|Set)\./)
         directID=nestedScalar($3,$5,$7)
+    # The set decoder expects the local suffix as its origin. Only provide
+    # that view after checking the real qualified name and Set Int carrier.
+    if(routeSet && $3~/^NestedSet\./){
+        if(directID!~/^GenericSet\.ext_/)exit 2
+        $3=directID
+        $7=substr(directID,length("GenericSet.")+1)
+    }
     if($1=="D1" && $2=="rocq")directID=directStdlib($3,$5)
     if(dispatch){
         originSource=$2=="lean"?"lean":"stdlib"
