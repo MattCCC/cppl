@@ -1,0 +1,4 @@
+From CppL Require NativeKernelMagnitudeInputs.
+Print Assumptions NativeKernelMagnitudeInputs.magnitude_invoked.
+Print Assumptions NativeKernelMagnitudeInputs.magnitude_arg.
+Print Assumptions NativeKernelMagnitudeInputs.division_arguments.

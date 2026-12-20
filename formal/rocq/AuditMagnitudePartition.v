@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMagnitudePartition.
+Print Assumptions NativeKernelMagnitudePartition.split_magnitudes.
+Print Assumptions NativeKernelMagnitudePartition.magnitude_partition.
+Print Assumptions NativeKernelMagnitudePartition.magnitude_totals.
+Print Assumptions NativeKernelMagnitudePartition.division_member.
+Print Assumptions NativeKernelMagnitudePartition.magnitude_result.

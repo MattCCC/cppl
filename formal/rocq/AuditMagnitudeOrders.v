@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMagnitudeOrders.
+Print Assumptions NativeKernelMagnitudeOrders.division_body.
+Print Assumptions NativeKernelMagnitudeOrders.division_orders.

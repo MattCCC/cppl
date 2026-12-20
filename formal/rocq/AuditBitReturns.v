@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBitReturns.
+Print Assumptions NativeKernelBitReturns.bit_sites_exact.
+Print Assumptions NativeKernelBitReturns.bit_shape.
+Print Assumptions NativeKernelBitReturns.bit_roles.
+Print Assumptions NativeKernelBitReturns.bit_depth.

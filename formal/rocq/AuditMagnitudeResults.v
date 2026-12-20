@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMagnitudeResults.
+Print Assumptions NativeKernelMagnitudeResults.division_observed.
+Print Assumptions NativeKernelMagnitudeResults.division_other.
+Print Assumptions NativeKernelMagnitudeResults.decoded_division.
+Print Assumptions NativeKernelMagnitudeResults.division_final.
+Print Assumptions NativeKernelMagnitudeResults.division_all_orders.

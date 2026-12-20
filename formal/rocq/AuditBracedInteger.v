@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBracedInteger.
+Print Assumptions NativeKernelBracedInteger.obtain_integer.
+Print Assumptions NativeKernelBracedInteger.braced_integer_step.
+Print Assumptions NativeKernelBracedInteger.braced_integer_read.

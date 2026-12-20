@@ -1,0 +1,4 @@
+From CppL Require NativeKernelMagnitudeTiming.
+Print Assumptions NativeKernelMagnitudeTiming.magnitude_timed.
+Print Assumptions NativeKernelMagnitudeTiming.division_timed.
+Print Assumptions NativeKernelMagnitudeTiming.division_return.

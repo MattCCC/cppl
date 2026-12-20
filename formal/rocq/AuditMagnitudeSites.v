@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMagnitudeSites.
+Print Assumptions NativeKernelMagnitudeSites.split_division.
+Print Assumptions NativeKernelMagnitudeSites.division_exact.
+Print Assumptions NativeKernelMagnitudeSites.division_owners.
+Print Assumptions NativeKernelMagnitudeSites.division_shape.

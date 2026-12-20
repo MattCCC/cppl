@@ -1,0 +1,5 @@
+From CppL Require NativeKernelStaticMoveReturns.
+Print Assumptions NativeKernelStaticMoveReturns.cast_fixed.
+Print Assumptions NativeKernelStaticMoveReturns.cast_static.
+Print Assumptions NativeKernelStaticMoveReturns.cast_single.
+Print Assumptions NativeKernelStaticMoveReturns.cast_depth.

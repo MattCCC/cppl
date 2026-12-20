@@ -1,0 +1,4 @@
+From CppL Require NativeKernelMagnitudeLifetime.
+Print Assumptions NativeKernelMagnitudeLifetime.scope_normal.
+Print Assumptions NativeKernelMagnitudeLifetime.collected_values.
+Print Assumptions NativeKernelMagnitudeLifetime.division_unwind.

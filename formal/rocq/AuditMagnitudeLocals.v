@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMagnitudeLocals.
+Print Assumptions NativeKernelMagnitudeLocals.division_local_reads.
+Print Assumptions NativeKernelMagnitudeLocals.division_local_bound.
+Print Assumptions NativeKernelMagnitudeLocals.division_frame.
+Print Assumptions NativeKernelMagnitudeLocals.local_division_orders.

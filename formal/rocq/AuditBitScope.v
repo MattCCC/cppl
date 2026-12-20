@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBitScope.
+Print Assumptions NativeKernelBitScope.bit_owner_scope.
+Print Assumptions NativeKernelBitScope.bit_scope_sound.
+Print Assumptions NativeKernelBitScope.bit_fixed.
+Print Assumptions NativeKernelBitScope.bit_type_fixed.

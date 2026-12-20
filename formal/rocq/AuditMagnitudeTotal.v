@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMagnitudeTotal.
+Print Assumptions NativeKernelMagnitudeTotal.magnitude_no_failure.
+Print Assumptions NativeKernelMagnitudeTotal.magnitude_normal.
+Print Assumptions NativeKernelMagnitudeTotal.numerator_magnitude.
+Print Assumptions NativeKernelMagnitudeTotal.denominator_magnitude.
