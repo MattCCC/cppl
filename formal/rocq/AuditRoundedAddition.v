@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundedAddition.
+Print Assumptions NativeKernelRoundedAddition.add_finite_hook_member_spec.
+Print Assumptions NativeKernelRoundedAddition.captured_add_finite.
+Print Assumptions NativeKernelRoundedAddition.scheduled_add_finite.
