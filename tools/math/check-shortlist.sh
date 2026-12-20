@@ -43,3 +43,13 @@ awk -F '\t' 'BEGIN{OFS=FS}
 node "$here/shortlist.mjs" order duals > result 2> counts
 printf 'lean\tGenericInt.forall_ge_iff_le\n' | cmp - result
 grep -q '"equivalent":2' counts
+# Equal membership formulas at Int and Nat compete for a single place.
+# A predecessor clamped at zero remains eligible.
+awk -F '\t' '
+    $2=="IntervalInt.Icc_inter_Icc" {print $2 "\t" $3 > "integer";base++}
+    $2=="GenericNat.ext_Set_dIcc_uinter_uIcc" ||
+    $2=="GenericNat.ext_Finset_dIoc_upred_uright_ueq_uIoo" {print > "natural";rows++}
+    END{if(base!=1 || rows!=2)exit 2}' "$input/candidates"
+node "$here/shortlist.mjs" integer natural > result 2> counts
+printf 'lean\tGenericNat.ext_Finset_dIoc_upred_uright_ueq_uIoo\n' | cmp - result
+grep -q '"interval-variant":1' counts

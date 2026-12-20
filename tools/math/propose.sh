@@ -25,7 +25,7 @@ done
 awk -v rejected=binary.unsupported -f "$here/decode.awk" binary.ir > binary.trees
 awk -v rejected=binary.refused -f "$here/translate.awk" binary.trees |
     awk '{print "stdlib\t" $0}' >> proposals
-awk -v rejected=interval.unsupported -f "$here/interval.awk" interval.ir |
+awk -v rejected=interval.unsupported -v postpone=interval.later -f "$here/direct.awk" -f "$here/interval.awk" interval.ir |
     awk '{print "lean\t" $0}' >> proposals
 awk -v rejected=boolean.unsupported -v postpone=boolean.later -f "$here/decode.awk" boolean.ir > boolean.trees
 awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
@@ -34,7 +34,8 @@ awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
 awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
-cat boolean.later lattice.later finset.later >> lean.later
+touch interval.later
+cat boolean.later lattice.later finset.later interval.later >> lean.later
 # Prefer established names when a new translation restates a law.
 awk -F '\t' 'FILENAME==ARGV[4] {lateArray[$1]=1;next}
     FILENAME!=ARGV[5] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}

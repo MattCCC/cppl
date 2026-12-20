@@ -3,6 +3,36 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Order.Interval.Finset.SuccPred
+
+> Copyright (c) 2025 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
+### Mathlib.Order.Interval.Finset.Basic
+
+> Copyright (c) 2019 Kim Morrison. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison, Yaël Dillies
+
+### Mathlib.Order.Interval.Finset.SuccPred
+
+> Copyright (c) 2025 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
+### Mathlib.Order.Interval.Set.Disjoint
+
+> Copyright (c) 2019 Floris van Doorn. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Floris van Doorn, Yury Kudryashov
+
+### Mathlib.Order.Interval.Set.SuccPred
+
+> Copyright (c) 2025 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
 ### Mathlib.Algebra.Ring.Basic
 
 > Copyright (c) 2014 Jeremy Avigad. All rights reserved.

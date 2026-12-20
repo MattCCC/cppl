@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 584 Stdlib records,
-60 MathComp records, 689 Lean Init records, 8 Lean Std records, 8 Batteries records and 1725 Mathlib module records.
+60 MathComp records, 689 Lean Init records, 8 Lean Std records, 8 Batteries records and 1811 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -198,6 +198,20 @@ universal quantifiers inside nested relations. For unordered closed
 intervals it tests both endpoint orders. Nonemptiness requires an integer
 witness. Order connectivity requires membership of every integer between
 two members. `SetBridges.lean` checks these interpretations.
+
+The nested pass also supplies Nat Set and Nat or Int Finset intervals.
+It retains each original carrier and the selected decidable equality,
+order and local finiteness instances. Natural subtraction and predecessor
+clamp at zero. Lower rays of natural numbers are finite. The same
+construction at Int would have infinitely many members and is excluded
+from the Finset route. Unordered half-open intervals exclude the smaller
+endpoint. `lake env lean ../../tools/math/OrderBridges.lean` checks the
+membership equations in the pinned checkout.
+
+To avoid publishing a copy of the same endpoint rule for every carrier,
+the shortlist compares interval expressions after ignoring the distinction
+between Nat and Int in a temporary comparison key. Guards remain part of
+the key. The proof driver always receives the original typed expressions.
 GenericBool uses the Boolean
 ring and order instances checked in Specialize.lean. The optional shortlist
 enumerates Boolean inputs to exclude impossible or redundant premises.
@@ -603,7 +617,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 7,770 of 11,455 |
+| Candidate translations that passed independent kernel replay | 8,160 of 11,878 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -623,7 +637,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 7,770 entries in `review` and 3,685 in `rejected`. They include
+yielded 8,160 entries in `review` and 3,718 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

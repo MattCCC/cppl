@@ -10,6 +10,7 @@ const commutative = new Set(['==', '!=', '+', '*', '&&', '||', '&', '|', '^']);
 const seen = new Map(), names = new Set(), counts = new Map();
 const existing = new Map(), structural = new Map();
 const listSources = new Set();
+const intervalShapes = new Set();
 function listSource(id) {
   if (!id.startsWith('List.') || id.startsWith('List.rocq_')) return '';
   const name = id.slice(5);
@@ -331,10 +332,15 @@ function inspect(source, id, law, published) {
     if (listSources.has(origin)) throw Error('repeated List declaration ' + origin);
     listSources.add(origin);
   }
-  let parsed, key;
+  let parsed, key, interval;
   try {
     parsed = parse(law);
     key = signature(parsed);
+    // Review only. Suppress an endpoint rule with the same expression
+    // over another carrier. The original domain and guards are never
+    // changed for replay, and a saturating predecessor stays distinct.
+    if (/^(IntervalInt\.|Generic(Int|Nat)\.ext_(Set|Finset)_d)/.test(id))
+      interval = signature(parse(law.replaceAll('@N','@Z'))).best;
   } catch (e) {
     if (published) throw Error(id + ' ' + e.message);
     return record(e.message);
@@ -349,6 +355,7 @@ function inspect(source, id, law, published) {
   if (!published) {
     if (names.has(parsed.name)) return record('published');
     if (origin && listSources.has(origin)) return record('same-source');
+    if (interval && intervalShapes.has(interval)) return record('interval-variant');
     if (key.trivial) return record('reflexive');
     if (seen.has(key.best)) return record('equivalent');
     if (id.startsWith('GenericBool.')) {
@@ -383,6 +390,7 @@ function inspect(source, id, law, published) {
     }
   }
   names.add(parsed.name);
+  if (interval) intervalShapes.add(interval);
   if (!published && origin) listSources.add(origin);
   seen.set(key.best,id);
   const [op,l,r] = parsed.goal;

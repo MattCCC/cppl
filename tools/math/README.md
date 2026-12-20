@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The twenty-two headers contain 3,141 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 3,141
+The twenty-three headers contain 3,227 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 3,227
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -24,6 +24,7 @@ obligations without trusted premises. Proof evidence is generated locally.
 | finite_sets_2.hpp | 171 | Images, preimages, maps on sets, insertion and complements |
 | indices.hpp | 65 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 211 | Integer interval endpoints, intersections, splits and translations |
+| intervals_2.hpp | 86 | Natural bounds, finite intervals, predecessor, union and disjointness |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
 | sequences_2.hpp | 123 | Pairwise relations, search, array slices and swaps |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
