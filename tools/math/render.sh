@@ -11,7 +11,7 @@ fail() { echo "$*" >&2; exit 1; }
 sort -cu "$library"
 awk -f "$here/dependencies.awk" "$library" > dependency-order
 awk -F '\t' '
-    $3~/^(Finset|Set|GenericSet)\./ {print > "finset.ir"; next}
+    $3~/^(Finset|Set|GenericSet|NestedSet)\./ {print > "finset.ir"; next}
     $3~/^Fin\./ {print > "fin.ir"; next}
     $3~/^List\./ {print > "list.ir"; next}
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
@@ -20,7 +20,9 @@ awk -F '\t' '
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > original
 for source in finset bitvec list fin interval; do
-    awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> original
+    extra=()
+    if [[ $source == finset ]]; then extra=(-v routeSet=1 -f "$here/direct.awk"); fi
+    awk -v rejected="$run/$source.err" "${extra[@]}" -f "$here/$source.awk" "$source.ir" >> original
 done
 awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" original > unguarded
 awk -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \

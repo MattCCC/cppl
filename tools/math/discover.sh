@@ -24,11 +24,14 @@ awk -F '\t' '
         else if (index($3,"mathcomp.")==1) source="mathcomp"
         else source="stdlib"
         if (indexed[$2,$3]++) exit 4
-        if (FILENAME==ARGV[9]) {
+        if (FILENAME==ARGV[9] || FILENAME==ARGV[10] || FILENAME==ARGV[11]) {
             origin=$3
-            if ($2!="lean" || !sub(/^Nested(Int|Nat)\./,"",origin) ||
+            if (FILENAME==ARGV[9] && $3!~/^Nested(Int|Nat)\./)exit 9
+            if (FILENAME==ARGV[10] && $3!~/^NestedBool\./)exit 9
+            if (FILENAME==ARGV[11] && $3!~/^NestedSet\./)exit 9
+            if ($2!="lean" || !sub(/^Nested(Int|Nat|Bool|Set)\./,"",origin) ||
                 origin!=$7 || !(origin in modules) || modules[origin]!=$4) exit 9
-            print $0 > "lean.ir"
+            print $0 > (FILENAME==ARGV[11]?"lattice.ir":"lean.ir")
             next
         }
         if (FILENAME==ARGV[5]) {
@@ -85,7 +88,7 @@ awk -F '\t' '
         print "mathlib",mathlib > "counts"
         print "type_references",types > "counts"
         print "body_references",bodies > "counts"
-    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir" "$src/math-interval.ir" "$src/math-boolean.ir" "$src/math-lattice.ir" "$src/math-nested.ir"
+    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir" "$src/math-interval.ir" "$src/math-boolean.ir" "$src/math-lattice.ir" "$src/math-nested.ir" "$src/math-nested-bool.ir" "$src/math-nested-set.ir"
 sort matched | cmp - "$here/library.ir"
 awk -F '\t' -v dispatch=1 -f "$here/direct.awk" scalars.d1
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order

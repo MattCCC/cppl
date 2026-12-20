@@ -282,6 +282,45 @@ law math_GenericBool_eq_or_gt_of_le(bool a, bool b)
     expects ((a <= b))
     proves (((b == a) || (a < b)));
 
+law math_GenericBool_ext_BooleanRing_dle_usup_uinf_uaux(bool a, bool b, bool c)
+    proves (((((a != b) != (a && b)) && ((a != c) != (a && c))) == ((a != (b && c)) != (a && (b && c)))));
+
+law math_GenericBool_ext_CancelDenoms_dadd_usubst(bool n, bool e1, bool e2, bool t1, bool t2)
+    expects (((n && e1) == t1) && ((n && e2) == t2))
+    proves (((n && (e1 != e2)) == (t1 != t2)));
+
+law math_GenericBool_ext_IsModularLattice_dinf_usup_uinf_uassoc(bool x, bool y, bool z)
+    proves ((((x && z) || (y && z)) == (((x && z) || y) && z)));
+
+law math_GenericBool_ext_IsModularLattice_dsup_uinf_usup_uassoc(bool x, bool y, bool z)
+    proves ((((x || z) && (y || z)) == (((x || z) && y) || z)));
+
+law math_GenericBool_ext_IsSimpleOrder_dbot_ult_uiff_ueq_utop(bool a)
+    proves ((((false < a) -> (a == true)) && ((a == true) -> (false < a))));
+
+law math_GenericBool_ext_IsSimpleOrder_dlt_utop_uiff_ueq_ubot(bool a)
+    proves ((((a < true) -> (a == false)) && ((a == false) -> (a < true))));
+
+law math_GenericBool_ext_LE_dle_dge_uiff_ueq(bool a, bool b)
+    expects ((a <= b))
+    proves ((((b <= a) -> (a == b)) && ((a == b) -> (b <= a))));
+
+law math_GenericBool_ext_LT_dlt_dgt_uor_ult(bool a, bool b, bool c)
+    expects ((a < b))
+    proves (((a < c) || (c < b)));
+
+law math_GenericBool_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(bool a, bool b)
+    expects ((!(a < b)) && (!(b < a)))
+    proves ((a == b));
+
+law math_GenericBool_ext_Ne_dle_uiff_ult(bool a, bool b)
+    expects ((!(a == b)))
+    proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
+
+law math_GenericBool_ext_Ne_dnot_ule_uor_unot_uge(bool a, bool b)
+    expects ((!(a == b)))
+    proves (((!(a <= b)) || (!(b <= a))));
+
 law math_GenericBool_himp_bihimp(bool a, bool b, bool c)
     proves ((((!a) || (b == c)) == (((!(a && c)) || b) && ((!(a && b)) || c))));
 

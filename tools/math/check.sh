@@ -245,6 +245,21 @@ for mutation in origin carrier; do
     grep -q ' namespace$' nested.err
 done
 [[ ! -s origin.out ]]
+awk -F '\t' 'BEGIN {OFS=FS} $3~/^NestedSet\./ {$7="other"; print; exit}' \
+    "$here/library.ir" > forged-set.ir
+[[ -s forged-set.ir ]] || fail "missing nested set mutation target"
+if awk -v routeSet=1 -v rejected=set.err -f "$here/direct.awk" -f "$here/finset.awk" \
+        forged-set.ir > forged-set.out; then
+    fail "altered nested set origin"
+fi
+[[ ! -s forged-set.out ]] || fail "translated forged nested set"
+awk -F '\t' 'BEGIN {OFS=FS} $3~/^NestedBool\./ {
+    sub(/ c:Bool /," c:Int ",$5); print; exit
+}' "$here/library.ir" > forged-bool.ir
+awk -v rejected=forged-bool.err -f "$here/direct.awk" -f "$here/decode.awk" \
+    forged-bool.ir > forged-bool.out
+grep -q ' namespace$' forged-bool.err
+[[ ! -s forged-bool.out ]] || fail "altered Boolean carrier"
 awk -F '\t' '$3=="BitVec.add_comm" {sub(/c:BitVec v:1 /,"c:BitVec v:0 "); print}' bitvec.ir > width.ir
 awk -v rejected=width.err -f "$here/bitvec.awk" width.ir > width.out
 grep -q ' type-or-instance$' width.err

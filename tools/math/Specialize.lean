@@ -153,7 +153,8 @@ run_meta do
         try return some (← instantiate info concrete)
         catch _ => return none
       let some result := value | continue
-      let id := if nested then "Nested" ++ carrier.toString ++ "." ++ n.toString
+      let id := if nested && sets then "NestedSet." ++ n.toString
+        else if nested then "Nested" ++ carrier.toString ++ "." ++ n.toString
         else if intervals then "IntervalInt." ++ n.getString!
         else if sets then "GenericSet." ++ n.toString
         else "Generic" ++ carrier.toString ++ "." ++ n.toString
