@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAllocationTickets.
+Print Assumptions NativeKernelAllocationTickets.take_split.
+Print Assumptions NativeKernelAllocationTickets.take_perm.
+Print Assumptions NativeKernelAllocationTickets.take_missing.
+Print Assumptions NativeKernelAllocationTickets.take_origin.
+Print Assumptions NativeKernelAllocationTickets.take_member.
+Print Assumptions NativeKernelAllocationTickets.take_unique.
+Print Assumptions NativeKernelAllocationTickets.take_twice.
