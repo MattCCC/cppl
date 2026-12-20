@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNestedRowResults.
+Print Assumptions NativeKernelNestedRowResults.disjoint_builders.
+Print Assumptions NativeKernelNestedRowResults.nested_counts.
+Print Assumptions NativeKernelNestedRowResults.nested_partition.
+Print Assumptions NativeKernelNestedRowResults.nested_row_results.
+Print Assumptions NativeKernelNestedRowResults.nested_row_exits.
