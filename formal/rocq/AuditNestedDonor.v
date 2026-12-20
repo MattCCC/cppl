@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNestedDonor.
+Print Assumptions NativeKernelNestedDonor.nested_expression.
+Print Assumptions NativeKernelNestedDonor.reserve_interval.
+Print Assumptions NativeKernelNestedDonor.nested_resident.
+Print Assumptions NativeKernelNestedDonor.nested_table.
