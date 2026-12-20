@@ -1,0 +1,17 @@
+{
+  "module": "sensors",
+  "imports": {},
+  "contracts": [
+    {
+      "name": "minimum",
+      "requires": [],
+      "ensures": ["all", ["le", "result", "x"], ["le", "result", "y"]]
+    },
+    {
+      "name": "echo",
+      "requires": [["gt", "n", ["literal", "u64", "0"]]],
+      "ensures": ["eq", "result", "n"]
+    }
+  ],
+  "obligations": []
+}

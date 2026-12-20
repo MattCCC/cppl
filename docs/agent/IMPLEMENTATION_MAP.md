@@ -431,6 +431,8 @@ Manifest: `features/cpp-integration.yaml`
 | Clang bridge | `clang/src/runtime_domain.cpp` records possible native entry points separately from outgoing calls and Objective-C messages. Clang owns linkage, layout, calling conventions and foreign declarations. |
 | Proof automation | `compiler/automation/src/boolean_cases.cpp` can split a negated equality guarding a computed machine value of the same type. Each branch still needs kernel evidence. |
 | Runtime | `tests/fixtures/interop` uses installed JNI and Node-API headers or freestanding Wasm function imports and exports. Foreign handles stay in the unchecked glue. |
+| Assembly and OS APIs | `clang/src/unsafe.cpp` invalidates reachable storage and refuses untracked parameter changes and unmodeled assembly exits. The runtime domain records the operations as unchecked. |
+| FFI contract checker | `tools/cppl-vir/native.cpp` resolves prototypes and definitions with Clang. `binding.cpp` compares the complete request, replays the model and checks native bytes and symbols. |
 
 ---
 

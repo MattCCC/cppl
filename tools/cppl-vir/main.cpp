@@ -103,30 +103,32 @@ Output inspect() {
 
 Output run(std::span<char*> args) {
     if (args.empty() || std::string_view(args.front()) == "--help")
-        return {!args.empty(), "cppl-vir verify|canonical|evidence|graph [--import FILE]... < module.json\n"
-                               "cppl-vir pack [--import FILE]... [--select NAME]... | pack --evidence FILE\n"
+        return {!args.empty(),
+                "cppl-vir verify|canonical|evidence|graph [--import FILE]... < module.json\n"
+                "cppl-vir pack [--import FILE]... [--select NAME]... | pack --evidence FILE\n"
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
-                               "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
-                               "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
-                               "cppl-vir archive-cppl SOURCE_LABEL < source.cpp\n"
-                               "cppl-vir bind-c|bind-cpp [--import FILE]... [--shared LIB] LABEL CONTRACTS MODULE "
-                               "EVIDENCE OBJECT < source\n"
-                               "cppl-vir bind-cppl LABEL NAMESPACE MODULE EVIDENCE < source.cpp\n"
+                "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
+                "cppl-vir ffi-c|ffi-cpp [--import FILE]... LABEL CONTRACTS < prototypes\n"
+                "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
+                "cppl-vir archive-cppl SOURCE_LABEL < source.cpp\n"
+                "cppl-vir bind-c|bind-cpp [--import FILE]... [--shared LIB] [--ffi FILE] LABEL CONTRACTS MODULE "
+                "EVIDENCE OBJECT < source\n"
+                "cppl-vir bind-cppl LABEL NAMESPACE MODULE EVIDENCE < source.cpp\n"
 #endif
-                               "cppl-vir archive < standalone.json\n"
-                               "cppl-vir inspect-archive < module.vir\n"
-                               "cppl-vir verify-archive [--import FILE]... MODULE < module.vir\n"
-                               "cppl-vir bundle [--import FILE]... < module.json\n"
-                               "cppl-vir verify-unit < unit.json\n"
-                               "cppl-vir replay|unbundle [--expect DIGEST] < bundle.json\n"
-                               "cppl-vir resources --evidence FILE < certificate\n"
-                               "cppl-vir resource-exports --evidence FILE < certificate\n"
-                               "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
-                               "cppl-vir export-goals NAMESPACE < law.evidence\n"
-                               "cppl-vir prove-goals [--proof FILE]... < goals.json\n"
-                               "cppl-vir capabilities\n"
-                               "cppl-vir serve\n"
-                               "cppl-vir semantics"};
+                "cppl-vir archive < standalone.json\n"
+                "cppl-vir inspect-archive < module.vir\n"
+                "cppl-vir verify-archive [--import FILE]... MODULE < module.vir\n"
+                "cppl-vir bundle [--import FILE]... < module.json\n"
+                "cppl-vir verify-unit < unit.json\n"
+                "cppl-vir replay|unbundle [--expect DIGEST] < bundle.json\n"
+                "cppl-vir resources --evidence FILE < certificate\n"
+                "cppl-vir resource-exports --evidence FILE < certificate\n"
+                "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
+                "cppl-vir export-goals NAMESPACE < law.evidence\n"
+                "cppl-vir prove-goals [--proof FILE]... < goals.json\n"
+                "cppl-vir capabilities\n"
+                "cppl-vir serve\n"
+                "cppl-vir semantics"};
     const std::string_view command(args.front());
     args = args.subspan(1);
     if (command == "semantics" && args.empty())
@@ -182,8 +184,9 @@ Output run(std::span<char*> args) {
         return inspect();
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
     const bool bind = command == "bind-c" || command == "bind-cpp" || command == "bind-cppl";
-    const bool lower =
-        bind || command == "lower-c" || command == "lower-cpp" || command == "lower-cppl" || command == "archive-cppl";
+    const bool prototypes = command == "ffi-c" || command == "ffi-cpp";
+    const bool lower = bind || prototypes || command == "lower-c" || command == "lower-cpp" ||
+                       command == "lower-cppl" || command == "archive-cppl";
 #else
     constexpr bool lower = false;
 #endif
@@ -223,6 +226,11 @@ Output run(std::span<char*> args) {
             library = file(args[1], package_limit);
             args = args.subspan(2);
         }
+        std::optional<json::Value> ffi;
+        if (bind && command != "bind-cppl" && args.size() >= 2 && std::string_view(args.front()) == "--ffi") {
+            ffi = detail::parse(file(args[1], package_limit), package_limit);
+            args = args.subspan(2);
+        }
         const std::size_t count = command == "archive-cppl" ? 1 : command == "bind-cppl" ? 4 : bind ? 5 : 2;
         detail::require(args.size() == count && (command != "archive-cppl" || imports.empty()),
                         "expected source label and adapter arguments");
@@ -235,12 +243,15 @@ Output run(std::span<char*> args) {
                 std::ranges::all_of(
                     code, [](char c) { return (c >= ' ' && c <= '~') || c == '\n' || c == '\r' || c == '\t'; }),
             "source adapter requires standalone ASCII without preprocessing");
+        if (prototypes)
+            return ffi_contracts(code, label, detail::parse(file(args[1], module_limit), module_limit),
+                                 command == "ffi-cpp", imports);
         if (bind) {
             const bool cppl = command == "bind-cppl";
             return bind_source(command, code, label, cppl ? detail::identifier(args[1]) : file(args[1], module_limit),
                                detail::parse(file(args[2], module_limit), module_limit),
                                file(args[3], artifact::kMaxEvidenceBytes),
-                               cppl ? std::string{} : file(args[4], package_limit), imports, library);
+                               cppl ? std::string{} : file(args[4], package_limit), imports, library, ffi);
         }
         if (command == "archive-cppl")
             return archive(archive_module(code, label));

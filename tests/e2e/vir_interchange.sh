@@ -347,10 +347,12 @@ grep -Fq '"counterexample":[{' "$work/error"
 if [[ ${4:-} == --standalone ]]; then
     grep -Fq '"sourceAdapters":[]' "$work/info"
     refuse 'unknown command' bind-c a.c spec.json model.json proof a.o < "$examples/minimum.c"
+    refuse 'unknown command' ffi-c api.h "$examples/ffi.json" < "$examples/ffi.h"
+    refuse 'unknown command' ffi-cpp api.hpp "$examples/ffi.json" < "$examples/ffi.h"
     refuse 'unknown command' lower-cppl original.cpp test < "$examples/algebra.cpp"
     exit 0
 fi
-grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl","bind-c","bind-cpp","bind-cppl"]' "$work/info"
+grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl","bind-c","bind-cpp","bind-cppl","ffi-c","ffi-cpp"]' "$work/info"
 # The C++L source adapter still rejects this combination of loop and written proof.
 sed -n '1,15p' "$2/verified_loops.cpp" > "$work/loop.cpp"
 sed -n '6,21p' "$2/written_proof.cpp" >> "$work/loop.cpp"

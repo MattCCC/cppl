@@ -66,6 +66,16 @@
           }
         },
         "link": { "enum": ["UNVERIFIED", "REPRODUCED"] },
+        "ffi": {
+          "type": "object",
+          "properties": {
+            "format": { "const": "cppl-ffi-1" },
+            "digest": { "$ref": "module.json#/$defs/digest" },
+            "caller": { "const": "UNVERIFIED" }
+          },
+          "required": ["format", "digest", "caller"],
+          "additionalProperties": false
+        },
         "library": { "$ref": "module.json#/$defs/digest" },
         "assumptions": {
           "const": ["runtime-loads-bound-library", "no-external-symbol-interposition"]

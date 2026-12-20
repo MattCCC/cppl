@@ -125,6 +125,7 @@ mismatch or truncation as rejection. Never publish a failed artifact.
 | `export-goals NAMESPACE` | closed Law evidence | [Portable kernel questions](schema/goals.json) |
 | `prove-goals [--proof FILE]...` | [Questions](schema/goals.json) | [Closed proofs](schema/proven-goals.json) |
 | `bind-c`, `bind-cpp`, `bind-cppl` | source and explicit files described below | [Source and object replay report](schema/binding.json) |
+| `ffi-c`, `ffi-cpp` | native prototypes and contract sidecar | [FFI contract request](schema/ffi.json) for `bind-c` or `bind-cpp` |
 | `pack [--evidence FILE]` | standalone provider module | [Package](schema/package.json) containing statements, bodies and checked Law proofs |
 | `lower-cppl LABEL NAMESPACE` | C++L text | A module of supported elaborated Laws and verified functions |
 | `lower-c LABEL SIDECAR`, `lower-cpp LABEL SIDECAR` | C17 or C++20 text | A module constructed from Clang and [sidecar contracts](schema/contracts.json) |
@@ -302,7 +303,9 @@ The ordinary expression and archive limits also apply.
   Even a trusted contract leaves the implementation `UNVERIFIED`. These
   records cannot be called or used as logical premises.
 - The [C sidecar](examples/minimum.json) lists one contract per Clang
-  declaration in order. Only prototypes have `trust`. The native adapter
+  declaration in order. For `lower-c` and `lower-cpp`, only prototypes
+  have `trust`. The [FFI request commands](#check-an-ffi-contract) take
+  prototypes without a trust designation. The native adapter
   admits plain value parameters, Boolean and 32/64-bit native integer
   types, a single return, selected binary operators and a conditional.
   Clang resolves the host widths. Unsupported conversions, effects and
@@ -418,6 +421,57 @@ its own independently replayable proof and no premises. Each request and
 each proof file is bounded to 2 MiB. Up to eight proof files may be
 provided. The total proof output budget is 16 MiB. An unsuccessful search
 reports `UNRESOLVED` and publishes no partial answers.
+
+## Check an FFI contract
+
+Use the adapter build to check a caller's scalar API against a native
+provider. The consumer supplies [prototypes](examples/ffi.h) and a
+[contract sidecar](examples/ffi.json). The provider supplies its own
+sidecar, source, model, proof and object. This Linux x86-64 example uses
+the same sidecar on both sides. Use the Clang configured for this build.
+Check `cppl-vir capabilities` for `ffi-c` or `ffi-cpp` in `sourceAdapters`.
+
+~~~sh
+vir=build/dev/bin/cppl-vir
+examples=tools/cppl-vir/examples
+work=$(mktemp -d)
+"$vir" ffi-c ffi.h "$examples/ffi.json" < "$examples/ffi.h" > "$work/api.json"
+cp "$examples/ffi.c" "$work/input.c"
+"$vir" lower-c input.c "$examples/ffi.json" < "$work/input.c" > "$work/model"
+"$vir" evidence < "$work/model" > "$work/proof"
+clang --no-default-config -x c -std=c17 -nostdinc -Werror -O0 -c "$work/input.c" -o "$work/api.o"
+"$vir" bind-c --ffi "$work/api.json" input.c "$examples/ffi.json" \
+  "$work/model" "$work/proof" "$work/api.o" < "$work/input.c"
+~~~
+
+For C++20 use `ffi-cpp`, `lower-cpp`, `bind-cpp`, `input.cpp` and
+`-x c++ -std=c++20`. Supply any `--import FILE` options first. For a
+Linux shared library put `--shared LIB` before `--ffi FILE`.
+
+The [version 1 request](schema/ffi.json) describes one complete API of
+1 to 64 externally linked, non-inline functions in declaration order.
+The [source restrictions](#implement-a-producer) apply to both sides.
+Use named, by-value
+Boolean or integer parameters, with the same names on both sides.
+The consumer's sidecar lists the required preconditions and postcondition
+of each function, without a `trust` field, and an empty `obligations`
+array. Prototypes alone supply no evidence.
+
+The checker regenerates the entire request from the provider. It requires
+exact agreement after canonical JSON encoding, including ordered terms,
+module and import pins, frontend, target triple, verifier digest, native
+symbols and Clang's canonical signature digests. Two integer types of the
+same width can have different native signatures. A mismatch fails before
+any successful result is published. A matching request still requires all
+the [source and object checks](#reproduce-the-lowering-and-native-object).
+
+Require exit status zero and a `native.ffi` record with the digest of
+the canonical request. The digest excludes trailing whitespace. Without
+`--ffi` there is no consumer comparison. The report's `verification`
+section describes the model's proofs. The caller must meet each
+precondition. Its code, source correspondence and the implementation
+loaded at runtime stay `UNVERIFIED`. No request or report can be imported
+as a proof of an arbitrary foreign call.
 
 ## Reproduce the lowering and native object
 

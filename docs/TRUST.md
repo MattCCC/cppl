@@ -2720,6 +2720,29 @@ Changing either feature invalidates imports even when the target triple
 and standard match (TCB-XTU-008, COMPAT-EXC-001). The driver remains
 responsible for this correspondence. No kernel rule or axiom changes.
 
+Starting with `cppl-verification-26`, the Clang bridge rejects GNU
+`asm goto` and Microsoft assembly in an unsafe block on a checked path
+because it cannot enumerate their control transfers. An unversioned
+parameter named by opaque GNU assembly may be rebound. The block is
+refused in that case. The ordinary unsafe storage and capability rules
+apply to other operands and to OS calls (TCB-UNSAFE-002). They rely on
+the native ABI, valid operand and clobber declarations and ordinary
+defined execution. They establish no facts about instructions, OS state,
+buffer contents, success, blocking or interference. An unsafe dependency
+remains visible even when the wrapper checks the result.
+
+The [FFI contract check](../tools/cppl-vir/README.md#check-an-ffi-contract)
+extends the correspondence and reporting TCB of native source replay.
+It relies on Clang's canonical signature snapshot, symbol resolution,
+the scalar adapter and the complete request comparison. The compiler
+and target, generated object, optional library and loader retain the
+trust boundaries of the existing binding check. The request names the
+contract to check. Only the normal kernel replay can establish the
+model's obligations. No axiom, imported summary or caller precondition
+is supplied by the request. Its digest identifies content and does not
+authenticate a producer. The caller, source correspondence and loaded
+implementation remain `UNVERIFIED` (TCB-FFI-001 through TCB-FFI-004).
+
 ## 27.1 Environment assumptions
 
 Operating-system, hardware, device, protocol and deployment guarantees MAY appear as explicit trusted assumptions or compatibility/environment assumptions, but MUST NOT disappear from auditability when a theorem depends on them.

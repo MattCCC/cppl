@@ -1,7 +1,7 @@
 // SPEC: FFI-001, FFI-003, FFI-008, FFI-011
-#include <node_api.h>
 #include <cstddef>
 #include <cstdint>
+#include <node_api.h>
 
 verified std::uint32_t remaining(std::uint32_t used) noexcept
     expects (used <= 100u)

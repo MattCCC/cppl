@@ -2546,7 +2546,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-25",
+    "verification_semantics": "cppl-verification-26",
     "kernel": "cppl-kernel-0.17.0",
     "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",
@@ -4099,6 +4099,28 @@ Run the example from a build with an Objective-C runtime available.
 ```sh
 ctest --test-dir build/dev -R '^e2e_objective_cpp_programs$' --output-on-failure
 ```
+
+### Assembly, OS calls and native contracts
+
+The [Linux x86-64 example](../tests/fixtures/interop/platform.cpp)
+wraps a POSIX read and a GNU assembly operation. Put an unmodeled
+operation inside `unsafe`, then check the returned data on the path
+that uses it. Check the byte count as well as the byte. The example
+returns zero on EOF or error and clamps a successful read to 100.
+The [C caller](../tests/fixtures/interop/platform_caller.c) owns the
+descriptors. The wrapper borrows one descriptor for a synchronous call.
+
+For scalar C17 and C++20 implementations with source available, generate
+a [contract request](../tools/cppl-vir/README.md#check-an-ffi-contract)
+from the consumer's prototypes. Pass it to `cppl-vir bind-c` or
+`bind-cpp` with `--ffi` to check the provider. The caller still owes
+every precondition. A C++L caller using a checked C++L wrapper across
+translation units uses the regular `--cppl-import-interface` mechanism.
+
+~~~sh
+cmake --build build/dev --target cppl cppl-vir
+ctest --test-dir build/dev -R '^e2e_ffi_(platform|contracts)$' --output-on-failure
+~~~
 
 ### JVM, Node and WebAssembly callers
 

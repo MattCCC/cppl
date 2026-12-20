@@ -1,5 +1,5 @@
 # The last column of each implemented row names one or more CTest checks.
-# Only the integration and standard tables describe this release profile.
+# The Linux release profile also exercises each foreign boundary.
 BEGIN {
     FS = "[|]"
     n = split(selected, checks, ",")
@@ -10,10 +10,15 @@ BEGIN {
     table = 0
     if ($0 == "# C++ integration status") table = 1
     if ($0 == "# C++ standard compatibility") table = 2
+    if ($0 == "# FFI status") table = 3
 }
 table && /^\|/ && $3 ~ /IMPLEMENTED/ {
-    ++rows[table]
     sub(/[[:space:]]+$/, "", $2)
+    if (table == 3 && seen[$2]++) {
+        print "duplicate FFI boundary" $2
+        failed = 1
+    }
+    ++rows[table]
     if ($5 ~ /^[[:space:]]*$/) {
         print "missing cpp_integration test for" $2
         failed = 1
@@ -33,6 +38,10 @@ table && /^\|/ && $3 ~ /IMPLEMENTED/ {
 END {
     if (!rows[1] || !rows[2]) {
         print "expected implemented rows in both C++ status tables"
+        failed = 1
+    }
+    if (rows[3] < 11) {
+        print "expected all 11 implemented FFI boundaries"
         failed = 1
     }
     exit failed

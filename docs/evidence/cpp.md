@@ -318,6 +318,34 @@ General `std::type_info` values, throwing reference downcasts and arbitrary
 dynamic lifetimes remain outside this subset. The complete language goal
 in COVERAGE-029 remains open.
 
+## Assembly, OS calls and FFI contracts
+
+`e2e_ffi_platform` links a [C17 caller](../../tests/fixtures/interop/platform_caller.c)
+to [C++L wrappers](../../tests/fixtures/interop/platform.cpp) on Linux
+x86-64 in C++17, C++20 and C++23. It checks GNU register output with a
+memory clobber, simultaneous observation of the POSIX `read` return
+value and destination byte, a bound, an out-of-range byte, EOF and an
+invalid descriptor. Both the checked and erased builds run the same
+caller. All three contracts retain their unsafe dependency, including
+the indirect dependence through a verified call. The text and JSON
+reports identify the unchecked boundaries. Negative cases cover
+unmodeled assembly exits, an untracked parameter, stale register data
+and an unguarded byte. `negative_cross_tu` rejects interfaces from
+before the assembly checks.
+
+`e2e_ffi_contracts` compiles a [caller](../../tests/fixtures/interop/ffi_caller.c)
+against the same prototypes it uses to generate C17 and C++20 requests.
+It runs both clients, compares the request digest with an independent
+hash and checks that reordering JSON object fields leaves the report
+unchanged. It checks two definitions, replays evidence, compares object
+bytes and reproduces a Linux shared library. It changes a native signature,
+precondition, postcondition, verifier identity, target, request shape,
+proof, object and library separately. The [format and commands](../../tools/cppl-vir/README.md#check-an-ffi-contract)
+cover the scalar source adapter. An unchecked declaration in a VIR
+module remains an inventory item and cannot discharge a call obligation.
+`e2e_vir_interchange` checks adapter discovery. The standalone build
+refuses both request commands.
+
 ## JNI, Node-API and WebAssembly
 
 These are ordinary runtime boundaries (FFI-001 to FFI-003). An

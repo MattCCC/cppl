@@ -1,5 +1,7 @@
+#include "abi_snapshot.hpp"
 #include "binding.hpp"
 #include "cppl/json/json.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "decode.hpp"
 #include "places.hpp"
@@ -105,7 +107,7 @@ struct Body {
     }
 };
 
-Value declaration(CXCursor cursor, const Value& spec, const std::string& file, bool cpp) {
+Value declaration(CXCursor cursor, const Value& spec, const std::string& file, bool cpp, bool prototype) {
     require(clang_getCursorKind(cursor) == CXCursor_FunctionDecl && clang_Cursor_isVariadic(cursor) == 0 &&
                 clang_getCursorType(cursor).kind == CXType_FunctionProto,
             "expected a non-variadic native function prototype or definition");
@@ -134,15 +136,17 @@ Value declaration(CXCursor cursor, const Value& spec, const std::string& file, b
                                {"returns", scalar(clang_getCursorResultType(cursor))},
                                {"requires", field(spec, "requires")},
                                {"ensures", field(spec, "ensures")}};
-    if (definition) {
+    if (definition || prototype)
         detail::fields(spec, {"name", "requires", "ensures"});
+    else
+        detail::fields(spec, {"name", "requires", "ensures", "trust"});
+    if (definition) {
         entry.set("kind", "function");
         entry.set("body", returned);
     } else {
-        detail::fields(spec, {"name", "requires", "ensures", "trust"});
         entry.set("kind", "external");
         entry.set("abi", cpp ? "C++" : "C");
-        entry.set("trust", field(spec, "trust"));
+        entry.set("trust", prototype ? Value("unverified") : field(spec, "trust"));
     }
     return entry;
 }
@@ -168,20 +172,28 @@ json::Value native_module(const std::string& code, const std::string& file, cons
     if (identity) {
         const std::unique_ptr<CXTargetInfoImpl, decltype(&clang_TargetInfo_dispose)> target(
             clang_getTranslationUnitTargetInfo(unit.get()), clang_TargetInfo_dispose);
-        require(target && !functions.empty(), "missing native target or definitions");
+        require(target && !functions.empty(), "missing native target or functions");
         identity->target = take(clang_TargetInfo_getTriple(target.get()));
         identity->compiler = take(clang_getClangVersion());
         require(!identity->target.empty() && !identity->compiler.empty(), "unknown native compiler or target");
     }
+    const bool prototypes = identity && identity->role == NativeRole::Prototypes;
     for (const auto function : functions) {
-        entries.push_back(declaration(function, specs.at(entries.size()), file, cpp));
+        if (identity)
+            require((clang_isCursorDefinition(function) != 0) != prototypes,
+                    prototypes ? "FFI contracts require prototypes only" : "binding requires definitions");
+        entries.push_back(declaration(function, specs.at(entries.size()), file, cpp, prototypes));
         if (identity) {
-            require(clang_isCursorDefinition(function) != 0 && clang_getCursorLinkage(function) == CXLinkage_External &&
+            require(clang_getCursorLinkage(function) == CXLinkage_External &&
                         clang_Cursor_isFunctionInlined(function) == 0,
-                    "binding requires non-inline externally visible definitions");
+                    "expected non-inline externally visible functions");
             const auto symbol = take(clang_Cursor_getMangling(function));
             const auto name = field(contracts, "module").as_string() + "/" + field(entries.back(), "name").as_string();
-            require(!symbol.empty() && identity->symbols.emplace(name, symbol).second,
+            // FFI-001, TUBOUND-004. Clang's C linkage name does not
+            // distinguish prototypes, even for different return types.
+            const auto signature = clangbridge::detail::AbiSnapshot{}.interface_type(function);
+            require(!symbol.empty() && signature &&
+                        identity->symbols.emplace(name, NativeSymbol{symbol, signature->to_hex()}).second,
                     "missing or ambiguous native symbol");
         }
     }
