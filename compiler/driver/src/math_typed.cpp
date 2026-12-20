@@ -163,6 +163,19 @@ bool numeric(const N& n) {
            (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
 }
 
+bool includes_finite(const N& n) {
+    return n.tag == "fin" || std::ranges::any_of(n.parts, includes_finite);
+}
+
+bool witness_search(const N& goal) {
+    if (goal.tag == "all" || goal.tag == "imp")
+        return witness_search(goal.parts.back());
+    if (goal.tag != "some")
+        return false;
+    const auto& domain = goal.parts.front();
+    return domain.tag == "natural" || (domain.tag == "fin" && domain.parts.front() != N{"nat_lit"});
+}
+
 bool mixed_signature(const N& binder) {
     if (binder.tag != "fn")
         return false;
@@ -652,7 +665,11 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     N statement{"law", 0, {context, given, goal, edge}};
     if (!helpers.declarations.parts.empty())
         statement.parts.push_back(std::move(helpers.declarations));
-    if (numeric(statement) && !collection_goal(goal, context)) {
+    // Arithmetic in the bound alone does not make an arbitrary
+    // predicate on finite indices into a scalar predicate.
+    const bool finite = includes_finite(statement);
+    const bool arithmetic = numeric(statement) && !collection_goal(goal, context);
+    if (arithmetic && !finite) {
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
     }
@@ -678,8 +695,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         return claim;
     };
     auto claim = prepare();
-    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" && goal.tag == "some" &&
-        goal.parts.front().tag == "natural") {
+    if (statement.tag == "law" && !result.evidence &&
+        (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
         claim = prepare();

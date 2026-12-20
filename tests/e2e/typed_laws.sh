@@ -541,101 +541,100 @@ refuse 'typed Law is not proven' <<'CPP'
 law wrong(@Type A,@Fn<A,@Prop> p) expects(exists(A x){p(x)}) proves(forall(A x){p(x)});
 CPP
 
-# SCHEMA-031. Finite indices are restricted to direct parameters.
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+# SCHEMA-009, SCHEMA-010, SCHEMA-026, FORALL-001, EXISTS-001.
+cat > finite.cpp <<'CPP'
 law vacant(@Fn<@Fin<@N(0)>,@Prop> p) proves((forall(@Fin<@N(0)> i){p(i)}) <==> true);
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law noWitness(@Fn<@Fin<@N(0)>,@Prop> p) proves((exists(@Fin<@N(0)> i){p(i)}) <==> false);
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law impossibleFinite(@Prop P) expects(exists(@Fin<@N(0)> i){true}) proves(P);
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law specializeIndex(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> i) expects(forall(@Fin<n> j){p(j)}) proves(p(i));
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law supplyIndex(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> i) expects(p(i)) proves(exists(@Fin<n> j){p(j)});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law inBounds(@N n,@Fin<n> sample) proves(forall(@Fin<n> j){value(j)<n});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law pairFirst(@Sigma(@Fin<@N(0)> i){@N} pair) proves(true);
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law pairIndex(@Sigma(@N n){@Fin<n>} pair) proves(value(snd(pair)) < fst(pair));
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law applyIndex(@Pi(@N n,@Fin<n> i){@Prop} p,@N n,@Fin<n> i) expects(p(n,i)) proves(p(n,i));
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law nestedEmpty(@Prop P) proves(P <==> (P && (forall(@Fin<@N(0)> j){false})));
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law vacant(@Fn<@Fin<@N(0)>,@Prop> p) proves((forall(@Fin<@N(0)> i){p(i)}) <==> true);
+"$cppl" -std=c++20 -c finite.cpp -o finite.o --cppl-emit-interface=finite.cppli
+cp finite.cpp finite-use.cpp
+cat >> finite-use.cpp <<'CPP'
 law again(@Fn<@Fin<@N(0)>,@Prop> q) proves((forall(@Fin<@N(0)> k){q(k)}) <==> true) { exact vacant(q); }
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law supplyIndex(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> i) expects(p(i)) proves(exists(@Fin<n> j){p(j)});
 law caller(@N m,@Fn<@Fin<m>,@Prop> q,@Fin<m> j) expects(q(j)) proves(exists(@Fin<m> k){q(k)}) { exact supplyIndex(m,q,j); }
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+"$cppl" -std=c++20 -fsyntax-only finite-use.cpp --cppl-import-interface=finite.cppli \
+    --cppl-emit-evidence=finite.ev
+"$recheck" finite.ev > finite.log
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' finite.log
+test "$(grep -c 'typed Law imported from .*finite.cppli' finite.ev)" = 9
+grep -Fq '(forall_elim 0 (d' finite.ev
+grep -Fq '(forall_elim 4 (d' finite.ev
+for edit in '6s/(nat_lit 0)/(nat_lit 1)/g' '6s/(ref 1)/(ref 2)/' '6s/(all 0/(all 1/'; do
+    sed "$edit" finite.ev > bad-bound.ev
+    reject_artifact finite.ev bad-bound.ev reject.log
+done
+refuse 'typed Law is not proven' <<'CPP'
 law nonempty(@Prop P) proves(exists(@Fin<@N(0)> i){true});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'typed Law is not proven' <<'CPP'
 law wrong(@Fn<@Fin<@N(1)>,@Prop> p) proves((forall(@Fin<@N(1)> i){p(i)}) <==> true);
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'typed Law is not proven' <<'CPP'
 law wrong(@N n,@Fn<@Fin<n>,@Prop> p) proves(!(exists(@Fin<n> i){p(i)}));
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'argument has a different type' <<'CPP'
 law illTyped(@Fn<@Fin<@N(1)>,@Prop> p) proves(forall(@Fin<@N(0)> i){p(i)});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'expected natural finite bound' <<'CPP'
 law bad(@Prop P) proves(forall(@Fin<@Z(0)> i){true});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'compare projected values only' <<'CPP'
 law bad(@Prop P) proves(forall(@Fin<@N(0)> i){i==i});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'dependent call domain mismatch' <<'CPP'
 law bad(@Pi(@N k,@Fin<k> i){@Prop} p,@N n,@N m,@Fin<m> i) proves(p(n,i));
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law fresh(@N n,@Fin<n> x,@Fin<n> y) expects(two : @N(2)<n) proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law other(@N n,@Fin<n> x) expects(one : @N(1)<n) proves(exists(@Fin<n> i){value(x)!=value(i)});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law fromLimit(@N n) expects(positive : @N(0)<n) proves(exists(@Fin<n> i){value(i)==@N(0)});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+
+# EXISTS-003, EXISTS-004, SCHEMA-010, SCHEMA-026, SCHEMA-068.
+cat > finite-proof.cpp <<'CPP'
+law fresh(@N n,@Fin<n> x,@Fin<n> y) expects(two : @N(2)<n)
+    proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
+law other(@N n,@Fin<n> x) expects(one : @N(1)<n)
+    proves(exists(@Fin<n> i){value(x)!=value(i)});
+law fromLimit(@N n) expects(positive : @N(0)<n)
+    proves(exists(@Fin<n> i){value(i)==@N(0)});
 law inside() proves(exists(@Fin<@N(2)> i){value(i)==@N(1)});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law origin(@N n) expects(@N(0)<n) proves(exists(@Fin<n> i){value(i)==@N(0)});
-CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
 law reverse(@N n,@Fin<n> x) expects(@N(1)<n) proves(exists(@Fin<n> i){value(i)!=value(x)});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
-law fresh(@N n,@Fin<n> x,@Fin<n> y) expects(two : @N(2)<n) proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
-law reused(@N m,@Fin<m> a,@Fin<m> b) expects(m>@N(2)) proves(exists(@Fin<m> j){value(j)!=value(b) && value(j)!=value(a)}) { exact fresh(m,b,a); }
+"$cppl" -std=c++20 -c finite-proof.cpp -o finite-proof.o --cppl-emit-interface=finite-proof.cppli
+cp finite-proof.cpp finite-index.cpp
+cat >> finite-index.cpp <<'CPP'
+law reused(@N m,@Fin<m> a,@Fin<m> b) expects(m>@N(2))
+    proves(exists(@Fin<m> j){value(j)!=value(b) && value(j)!=value(a)}) { exact fresh(m,b,a); }
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+"$cppl" -std=c++20 -fsyntax-only finite-index.cpp --cppl-import-interface=finite-proof.cppli \
+    --cppl-emit-evidence=finite-index.ev
+"$recheck" finite-index.ev > finite-index.log
+grep -Fq '7 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 7 obligations' finite-index.log
+test "$(grep -c 'typed Law imported from .*finite-proof.cppli' finite-index.ev)" = 6
+test "$(grep -c '(exists_intro ' finite-index.ev)" = 6
+grep -Fq '(exists_intro (int 0 s) (prim select 0 s' finite-index.ev
+grep -Fq '(forall_elim 0 (d' finite-index.ev
+sed '6s/(lit 0 s 2) (lit 0 s 1)) (lit 0 s 0)) (and (and/(lit 0 s 1) (lit 0 s 1)) (lit 0 s 0)) (and (and/' finite-index.ev > forged-finite.ev
+reject_artifact finite-index.ev forged-finite.ev forged-finite.log
+sed '6s/(fin 0 (ref 0))/(fin 0 (ref 1))/' finite-index.ev > changed-finite.ev
+reject_artifact finite-index.ev changed-finite.ev changed-finite.log
+refuse 'kernel-rejection' <<'CPP'
 law noRoom(@N n,@Fin<n> x,@Fin<n> y) expects(@N(1)<n) proves(exists(@Fin<n> j){value(j)!=value(x) && value(j)!=value(y)});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'kernel-rejection' <<'CPP'
 law past(@N n) expects(h : @N(0)<n) proves(exists(@Fin<n> i){value(i)==n});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'kernel-rejection' <<'CPP'
 law negative(@N n) expects(h : @N(0)<n) proves(exists(@Fin<n> i){toInt(value(i)) == -@Z(1)});
 CPP
-refuse 'finite index requires a direct schema parameter' <<'CPP'
+refuse 'expected scalar finite index property' <<'CPP'
 law hidden(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(0)<n) proves(exists(@Fin<n> i){p(i)});
 CPP
 
@@ -680,6 +679,74 @@ law negativeNatural(@N n) expects(h : @N(0)<n) proves(exists(@N i){toInt(i) == -
 CPP
 refuse 'expected scalar natural witness property' <<'CPP'
 law hiddenNatural(@N n,@Fn<@N,@Prop> p) expects(@N(0)<n) proves(exists(@N i){i<n && p(i)});
+CPP
+
+# RFC 0052. Every ordinary position retains the bound after substitution.
+cat > fibers.cpp <<'CPP'
+@structure IndexOps(@Type T) { T start; @Fn<T,T> next; }
+@inductive IndexFlag { YesIndex; NoIndex; }
+@def stay(@N n,@Fin<n> x) : @Fin<n> = x;
+law finiteCall(@N n,@Fn<@Fin<n>,@Fin<n>> f,@Fin<n> x) proves(value(f(x))<n);
+law finitePi(@Pi(@N n,@Fin<n> i){@Fin<n>} f,@N m,@Fin<m> j) proves(value(f(m,j))<m);
+law finiteBeta(@N n,@Fin<n> x) proves(value(x)<n)
+    { exact finitePi(lambda(@N k,@Fin<k> i){i},n,x); }
+law finitePair(@N n,@Sigma(@Fin<n> i){@Fin<value(i)>} p)
+    proves(value(fst(p))<n && value(snd(p))<value(fst(p)));
+law finiteChoice(@N n,@Fin<n> x,@Fin<n> y)
+    proves(value(branch(value(x)<value(y),h,x,y))<n);
+law finiteMatch(@N n,@Fin<n> x,@Fin<n> y)
+    proves(value(match(YesIndex){YesIndex=>x,NoIndex=>y})<n);
+law finiteField(@Instance<IndexOps<@Fin<@N(3)>>> d)
+    proves(value(d.next(d.start))<@N(3));
+law finiteDef(@N n,@Fin<n> x) proves(value(stay(n,x))<n);
+law finiteFamily(@Family<@N> F,@Pi(@N k,F(k) a){@Prop} p,@N n,F(n) x) expects(p(n,x)) proves(p(n,x));
+law finiteInstance(@N n,@Fin<n> x) expects(value(x)<n) proves(value(x)<n)
+    { exact finiteFamily(family(@N j){@Fin<j>},lambda(@N k,@Fin<k> i){value(i)<k},n,x); }
+law finiteNested(@N n) proves(forall(@Fin<n> i){exists(@Fin<n> j){value(i)==value(j)}});
+law finiteFromPremise(@N n) expects(exists(@Fin<n> i){true}) proves(@N(0)<n);
+law finiteSuccessor(@N n) proves(exists(@Fin<n+@N(1)> i){value(i)==n});
+law finiteUnderAll(@N n) proves(forall(@N k){exists(@Fin<k+@N(1)> j){value(j)==k}});
+law finiteFunctionWitness(@N n,@Fn<@N,@Fin<n>> f,@Fn<@Fin<n>,@Prop> p)
+    expects(p(f(n))) proves(exists(@Fin<n> i){p(i)});
+law finiteTwo(@N n,@Fin<n> x) proves(value(x)+@N(1)<=n);
+law finiteScalar(@Pi(@N n,@Fin<n> i){@Fin<n>} f,@N n,@Fin<n> i)
+    proves(value(f(n,i))+@N(1)<=n);
+law finiteCompound(@N n,@Fn<@Fin<n+@N(1)>,@Prop> p,@Fin<n+@N(1)> x)
+    expects(p(x)) proves(exists(@Fin<n+@N(1)> j){p(j)});
+law finiteUnpack(@N n,@Fn<@Fin<n>,@Prop> p)
+    expects(exists(@Fin<n> i){p(i)}) proves(exists(@Fin<n> j){p(j)});
+law finiteAll(@N n) proves(forall(@Fin<n> i){value(i)<n});
+law finiteLocal(@N outer) proves(forall(@N k){exists(@Fin<@N(2)> j){value(j)==@N(1)}});
+CPP
+"$cppl" -std=c++20 -fsyntax-only fibers.cpp --cppl-emit-evidence=fibers.ev --cppl-emit-projection=fibers.ii
+"$recheck" fibers.ev > fibers.log
+grep -Fq '21 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 21 obligations' fibers.log
+test "$(grep -c '^PROVEN obligation typed:' fibers.log)" = 21
+test "$(grep -c '(forall_elim ' fibers.ev)" = 2
+if grep -Eq 'finitePi|finiteBeta|IndexOps|IndexFlag|@Fin' fibers.ii; then exit 1; fi
+sed '7s/(local 0)/(local 1)/' fibers.ev > wrong-fiber.ev
+reject_artifact fibers.ev wrong-fiber.ev wrong-fiber.log
+sed '9s/(local 0)/(local 1)/' fibers.ev > wrong-sigma.ev
+reject_artifact fibers.ev wrong-sigma.ev wrong-sigma.log
+refuse 'dependent call domain mismatch' <<'CPP'
+law swapped(@Pi(@N n,@N m,@Fin<n> i){@Prop} p,@N n,@N m,@Fin<m> j)
+    expects(n==m) proves(p(n,m,j));
+CPP
+refuse 'different choice arm types' <<'CPP'
+law wrongChoice(@N n,@N m,@Fin<n> x,@Fin<m> y)
+    proves(value(branch(true,h,x,y))<n);
+CPP
+refuse 'expected natural finite bound' <<'CPP'
+law wrongResult(@Pi(@N n){@Fin<@Z(2)>} f) proves(true);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law smaller(@N n,@N m,@Fn<@Fin<n>,@Fin<n>> f,@Fin<n> i) proves(value(f(i))<m);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law zeroIsEmpty(@N n) expects(n==@N(0)) proves(exists(@Fin<n> i){true});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law escape(@N n) expects(exists(@Fin<n> i){value(i)==@N(0)}) proves(n==@N(1));
 CPP
 
 # SCHEMA-006, SCHEMA-018, SCHEMA-022, SCHEMA-028, SCHEMA-032.

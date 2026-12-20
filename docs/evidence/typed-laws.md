@@ -12,8 +12,10 @@ not close a row. A dash means no independently verified result recorded.
 | A3 SCHEMA-004,066 | Opaque proposition tokens | evidence_schema.cpp | structural_substitution | prop_compose | undecided | typed-law-structural | one.ev | Structural fragment |
 | A3 SCHEMA-004,066 | Check both implications at a common conclusion | Search::use, structural | structural_cases, structural_substitution | flip, common, derivedSplit, applyTwice | missing branch, circular implications | typed-law-cases-evidence, typed-law-cases-left-case, typed-law-cases-right-case, typed-law-cases-split, typed-law-cases-premise | cases.ev | Structural fragment |
 | A4 SCHEMA-002,009,067 | Infer a closed sort under a binder and compare the entire signature | Substitution::infer_component, apply, dependent | component_weakening, component_inference, component_escape, instantiate_checked | renamedPair, named, anonymous, captured, outer, forwarded, compound | escaped local, changed carrier, wrong universe or arity | typed-law-depth, typed-law-component-* | inferred.ev | Checked Pi and Sigma components |
-| B5–B6 SCHEMA-009,010,026,031 | Restrict finite indices to direct parameters | type, domain | finite_empty, finite_index_projection | bounded, empty, reordered | vacant, pairIndex, applyIndex, nonempty, illTyped, stale | typed-law-finite-zero, -kind, -input, -type, -quantified, -pair, -pi | domains.ev | Direct parameters |
-| B6 SCHEMA-010,026,068, EXISTS-003,004 | Reconstruct the guarded natural existential and check a concrete selector | Observations::natural_goal, avoiding_witness, kernel rule 16 | natural_witness_projection, scalar_execution_sound | freshNatural, otherNatural, insideNatural, reusedNatural | noRoomNatural, negativeNatural, pastNatural, hiddenNatural, forged-index.ev | typed-law-index-lower, -upper, -shift, -outer, -local, -property, -existential, -quantify, -candidate, -select, -source | index-use.ev | Scalar natural properties |
+| B5–B6 SCHEMA-009,010,026,031 | Preserve finite domains and check the body even at zero | ordinary, type, domain, reduce_empty, quantify | finite_empty_quantifiers, finite_replay_empty | vacant, noWitness, pairIndex, applyIndex, caller | nonempty, illTyped, stale | typed-law-finite-*, typed-law-fiber-empty-body | finite.ev | Quantifier opening, introduction and elimination |
+| B5 SCHEMA-009,010,022,026,031 | Substitute the actual index in argument, result and projection types | open_domain, finite_bound, Observations::observe | finite_replay_substitution, finite_replay_pi, finite_replay_sigma | finiteCall, finitePi, finiteBeta, finitePair, finiteField, finiteInstance, finiteCompound, finiteScalar | swapped, wrongChoice, wrongResult, smaller, wrong-fiber.ev, wrong-sigma.ev | typed-law-fiber-* | fibers.ev | Ordinary positions under [RFC 0052](../rfcs/0052-finite-index-domains.md) |
+| B6 SCHEMA-010,026,068, EXISTS-003,004 | Reconstruct the lower and strict upper guards under the same existential | Observations::witness_goal, avoiding_witness, kernel rule 16 | finite_index_projection, finite_replay_guard, finite_replay_prefix, finite_replay_checked, finite_execution_sound | fresh, other, finiteUnderAll, finiteLocal, reused | noRoom, negative, past, zeroIsEmpty, forged-finite.ev, changed bound with recomputed identity | typed-law-fiber-strict, -binder, -conjunction, -fresh | finite-index.ev | Bounded scalar predicates |
+| B6 SCHEMA-010,026,068, EXISTS-003,004 | Reconstruct the guarded natural existential and check a concrete selector | Observations::witness_goal, avoiding_witness, kernel rule 16 | natural_witness_projection, scalar_execution_sound | freshNatural, otherNatural, insideNatural, reusedNatural | noRoomNatural, negativeNatural, pastNatural, hiddenNatural, forged-index.ev | typed-law-index-lower, -upper, -shift, -outer, -local, -property, -existential, -quantify, -candidate, -select, -source | index-use.ev | Scalar natural properties |
 | B1 SCHEMA-004,066 | All coordinates required | Reduction::equality | binary_congruence | binary_congruence | invalid_identity, wrong_tail | typed-law-argument | one.ev | Structural fragment |
 | B2 SCHEMA-004,022 | Typed lexical lambdas, predicate and function arguments | infer, Substitution::rewrite | weaken_lookup, beta_actual, beta_captured | composed, capture, higher, curry | changed captured variable, wrong arity, eta | typed-law-beta, typed-law-capture | closures.ev | Structural fragment |
 | B3 SCHEMA-004,023,024 | Explicit dictionaries and operations | Encode::bind, field_type, infer, instantiate | projection_typed, projected_congruence | forward, projected, supplied | wrong instance, wrong carrier, missing field | typed-law-dictionary, typed-law-field, typed-law-field-type | fields.ev | Structural fragment |
@@ -58,17 +60,18 @@ of an unqualified intrinsic conservatively leaves ordinary calls to Clang.
 An ambiguous call in an explicit mathematical application is refused.
 
 Of the 25 unmodified target statements grouped by `Eq.mpr` in the
-local casts sample, 22 replayed. SCHEMA-031 excludes the signature of
-`Fin.forall_fin_zero`. The two remaining refusals involved balanced
+local casts sample, 22 replayed before RFC 0052. Rechecking the original
+`Fin.forall_fin_zero` raised this to 23. The two remaining refusals involved balanced
 remainder identities. A source proof head only selects inputs.
 No Lean proof term, axiom or correspondence verdict enters the checker.
 
 The additional 15 statements selected by source ID from `Iff.intro`,
 local definitions and `of_eq_true` yielded seven independent proofs
 initially. Reusing local premises proved `iff_not_self` and
-`not_iff_self`, bringing the sample to nine. SCHEMA-031 excludes the
-quantifier of `Fin.exists_ne_and_ne_of_two_lt`. The separate tests of
-natural witnesses confer no status on either excluded declaration.
+`not_iff_self`, bringing the sample to nine. The bounded selector for
+`Fin.exists_ne_and_ne_of_two_lt` raised it to ten under RFC 0052.
+Both finite Laws were checked in their original form, separately
+from the natural existential tests.
 Four propositional refusals require principles unavailable for
 arbitrary propositions and one remainder identity remains unresolved.
 These are local diagnostic samples. Each proof is for the unmodified
@@ -80,6 +83,16 @@ families and one used unsupported nested formal syntax. The sample
 includes equality at proposition and function types. A proof of both
 implications or agreement at every argument would not by itself
 authorize either comparison under SCHEMA-029.
+
+## Finite index replay
+
+The scoped `AuditTypedLawReplay` build checked 80 closed statements.
+The extracted checker audit checked 102, including `finite_execution_sound`.
+This theorem uses the actual accepted sequent, opens only the supplied
+universal arguments and proven premises, and recovers a witness below
+the evaluated bound. It does not certify the C++ parser or the upstream
+translation. The native reader and the extracted execution path still
+require exact goal reconstruction at the typed certificate boundary.
 
 ## Measurements
 

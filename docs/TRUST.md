@@ -23,6 +23,15 @@ atom interpretations. It does not prove that the native decoder implements
 this judgment or that every source token was translated correctly.
 No solver result, digest or cache entry is proof authority.
 
+[RFC 0052](rfcs/0052-finite-index-domains.md) uses this same boundary.
+The reader checks each substituted bound and regenerates the lower
+and strict upper guards of a scalar index witness. The existing kernel
+checks the witness and the property at that witness. In the extracted
+execution model `finite_execution_sound` connects these checks to the
+finite domain after the actual premises have been discharged. The
+selector remains untrusted. Neither an empty domain nor a successful
+check of a different bound grants evidence.
+
 The typed certificate checks the natural offset and exact level of each
 instantiated sort, ordered dictionary projections and capture-avoiding
 beta substitution. Numeric offsets and closed levels are bounded at 255.

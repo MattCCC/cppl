@@ -22,6 +22,27 @@ Proof.
   intros C M p e _ E. exact (replay_execution_check_sound C M p e E).
 Qed.
 Print Assumptions scalar_execution_sound.
+
+(* SCHEMA-010,026,031. The execution checker must have accepted the
+   original sequent. Opening its prefix supplies no extra hypotheses. *)
+From Stdlib Require ZArith.
+Theorem finite_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    p e rho upper n property,
+    TypedLawReplay.scalar_goal p = true ->
+    replay_execution_check C p e = true ->
+    TypedLawReplay.finite_prefix (Linear.m_carrier C M) (Linear.m_interp C M)
+      nil p rho (TypedLawReplay.finite_exists upper property) ->
+    Semantics.eval (Linear.m_carrier C M) (Linear.m_interp C M) rho upper =
+      Semantics.VZ (BinInt.Z.of_nat n) ->
+    exists i : TypedLawReplay.finite_fiber n,
+      Semantics.holds (Linear.m_carrier C M) (Linear.m_interp C M)
+        (cons (Semantics.VZ (BinInt.Z.of_nat (proj1_sig i))) rho) property.
+Proof.
+  intros C M p e rho upper n property S E F B.
+  apply (proj1 (TypedLawReplay.finite_replay_guard _ _ _ _ _ property B)).
+  exact (TypedLawReplay.finite_replay_prefix _ _ _ _ _ _ F (scalar_execution_sound C M p e S E)).
+Qed.
+Print Assumptions finite_execution_sound.
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.

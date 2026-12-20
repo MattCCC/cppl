@@ -439,6 +439,17 @@ struct Observations {
         N result{"ref", types.parts.size()};
         slots.emplace(key, result.slot);
         types.parts.push_back(type);
+        // A call or branch can also return an index. Record the bound
+        // after substitution, without observing either branch in isolation.
+        if (n.tag == "value" && n.parts.front().tag != "ref") {
+            const auto domain = infer_type(n.parts.front(), context);
+            if (domain.tag == "fin") {
+                charge(domain);
+                auto upper = value(domain.parts.front());
+                require(given.parts.size() < kSlots, "finite observation limit");
+                given.parts.push_back({"lt", 0, {result, std::move(upper)}});
+            }
+        }
         if (!args.empty()) {
             Point point{n.slot, std::move(args), result};
             congruence(point);
@@ -464,11 +475,13 @@ struct Observations {
     // Inside this scalar property slot zero is the fresh natural. Only
     // projections of a single variable and scalar variables may become
     // outer observations. Never hoist an application on the hidden index.
-    N index_property(const N& n) {
+    N index_property(const N& n, bool finite) {
         if (n.tag == "top" || n.tag == "bottom" || n.tag == "nat_lit" || n.tag == "int_lit")
             return n;
         if (n.tag == "ref" || (n.tag == "value" && n.parts.front().tag == "ref")) {
             if (n.tag == "ref" && n.slot == context.size())
+                return {"ref", 0};
+            if (finite && n.tag == "value" && n.parts.front().slot == context.size())
                 return {"ref", 0};
             const auto outer = observe(n, infer_type(n, context));
             return {"ref", outer.slot + 1};
@@ -476,15 +489,18 @@ struct Observations {
         require(n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le" || n.tag == "and" || n.tag == "or" ||
                     n.tag == "imp" || n.tag == "iff" || n.tag == "holds" || n.tag == "decide" || n.tag == "toInt" ||
                     n.tag == "add" || n.tag == "sub" || n.tag == "mul" || !model_domain(n.tag).empty(),
-                "expected scalar natural witness property");
+                finite ? "expected scalar finite index property" : "expected scalar natural witness property");
         N out{n.tag == "heq" ? "eq" : n.tag};
         for (const auto& child : n.parts)
-            out.parts.push_back(index_property(child));
+            out.parts.push_back(index_property(child, finite));
         return out;
     }
 
-    P natural_goal(const N& body) {
-        const auto property = index_property(body.parts[1]);
+    P witness_goal(const N& body) {
+        const auto& domain = body.parts[0];
+        const bool finite = domain.tag == "fin";
+        const auto limit = finite ? value(domain.parts.front()) : N{"nat_lit"};
+        const auto property = index_property(body.parts[1], finite);
         const std::vector<SchemaClaim> empty;
         Concrete scalar_goal{empty};
         const auto outer = scalar_goal.variables(types.parts);
@@ -493,8 +509,15 @@ struct Observations {
         for (const auto& entry : outer)
             inner.push_back({entry.type, k::shift(entry.term, 1)});
         const auto low = Concrete::numeric(Op::LessEqual, Concrete::number(0), index);
-        auto goal = P::exists(k::Type{k::kMathInteger},
-                              P::conjunction(k::predicate(low, true), scalar_goal.formula(property, inner)));
+        auto range = k::predicate(low, true);
+        if (finite) {
+            const auto upper = scalar_goal.value(limit, outer);
+            require(upper.type.tag == "natural", "expected natural witness bound");
+            const auto high = Concrete::numeric(Op::Less, index, k::shift(upper.term, 1));
+            range = P::conjunction(std::move(range), k::predicate(high, true));
+        }
+        auto goal =
+            P::exists(k::Type{k::kMathInteger}, P::conjunction(std::move(range), scalar_goal.formula(property, inner)));
         for (const auto& premise : std::views::reverse(given.parts))
             goal = P::implication(scalar_goal.formula(premise, outer), std::move(goal));
         return scalar_goal.close(outer, std::move(goal));
@@ -540,8 +563,8 @@ kernel::Proposition observed_goal(const Telescope& context, const Telescope& gua
         auto condition = replay.formula(premise);
         replay.given.parts.push_back(std::move(condition));
     }
-    if (shape(body, "some", 2) && shape(body.parts.front(), "natural"))
-        return replay.natural_goal(body);
+    if (shape(body, "some", 2) && (shape(body.parts.front(), "natural") || shape(body.parts.front(), "fin", 1)))
+        return replay.witness_goal(body);
     auto goal = replay.formula(body);
     const std::vector<SchemaClaim> empty;
     return Concrete{empty}.theorem(
