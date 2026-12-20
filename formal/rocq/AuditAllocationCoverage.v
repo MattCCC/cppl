@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAllocationCoverage.
+Print Assumptions NativeKernelAllocationCoverage.scan_prefix.
+Print Assumptions NativeKernelAllocationCoverage.disjoint_transport.
+Print Assumptions NativeKernelAllocationCoverage.gathered_safe.
+Print Assumptions NativeKernelAllocationCoverage.all_reservations.
+Print Assumptions NativeKernelAllocationCoverage.separate_owners.
+Print Assumptions NativeKernelAllocationCoverage.ledger_sound.
+Print Assumptions NativeKernelAllocationCoverage.ledger_complete.
