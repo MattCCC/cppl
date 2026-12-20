@@ -12,7 +12,11 @@ fields. Join by the original D1 name in the second field of `origins.tsv`.
   Basic, Count, Defs, Filter, MapFold, Range, Replicate, UnionInter and
   ZeroCons, Copyright (c) 2015 Microsoft Corporation. All rights reserved.
   Author Mario Carneiro.
-* Mathlib.Data.Multiset.Dedup, FinsetOps and Fold, Copyright (c) 2017 Mario Carneiro.
+* Mathlib.Algebra.GCDMonoid.Multiset, Copyright (c) 2020 Aaron Anderson.
+  All rights reserved. Author Aaron Anderson.
+* Mathlib.Data.Multiset.Powerset, Copyright (c) 2018 Mario Carneiro.
+  All rights reserved. Author Mario Carneiro.
+* Mathlib.Data.Multiset.Bind, Dedup, FinsetOps and Fold, Copyright (c) 2017 Mario Carneiro.
   All rights reserved. Author Mario Carneiro.
 * Mathlib.Data.Multiset.Lattice and Mathlib.Data.Finset.Max,
   Copyright (c) 2018 Mario Carneiro. All rights reserved. Author Mario Carneiro.

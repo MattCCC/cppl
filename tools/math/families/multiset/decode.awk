@@ -5,23 +5,39 @@ BEGIN {
     sortOf["p"]=sortOf["u"]="@Set<@Z>"
     sortOf["list"]="@Seq<@Z>";sortOf["f"]=sortOf["pf"]=sortOf["partial"]="@Map<@Z,@Z>"
     sortOf["shift"]="@Z";sortOf["weight"]=sortOf["f"]
+    sortOf["tuple"]="@Z";sortOf["bags"]="@Seq<@Map<@Z,@N>>"
+    sortOf["kernelMap"]="@Map<@Z,@Map<@Z,@N>>"
 }
-function resetFamily(){
+function resetFamily(    i){
     fresh=0
+    # The pinned Multiset Insert instance is definitionally cons. Finset
+    # and List instances retain their own duplicate handling.
+    if($6~/(^|,)Multiset\.instInsert(,|$)/){
+        for(i=1;i<=total;i++)if(op[i]=="Insert.insert" && ar[i]==5 && op[arg(i,3)]=="Multiset.instInsert"){
+            check(arg(i,2),"Multiset")
+            op[i]="Multiset.cons";child[i,2]=arg(i,4);child[i,3]=arg(i,5);ar[i]=3
+        }
+    }
     withCard=($6~/(^|,)Multiset\.(card|countP)(,|$)/)
     # A representative suffices where all observations factor through Perm.
     # Never inspect its order. Counts of each image are defined separately.
     representatives=($6~/(^|,)Multiset\.(map|filterMap|pmap|sum|prod|fold[lr]?)(,|$)/)
-    delete orientation;delete operation
+    composing=($6~/(^|,)Multiset\.(bind|join)(,|$)/)
+    products=($6~/(^|,)(Multiset\.product|Multiset\.instSProd)(,|$)/)
+    if(products)representatives=0
+    if(composing)representatives=1
+    delete orientation;delete operation;delete weighted
     if(representatives)withCard=1
     sortOf["m"]=representatives?"@Seq<@Z>":"@Map<@Z,@N>"
     delete images;delete aggregates;delete maxima;delete supports
     ranges=($6~/(^|,)Multiset\.range(,|$)/)
     extrema=($6~/(^|,)Multiset\.(inf|sup)(,|$)/)
     dual=($6~/(^|,)Multiset\.inf(,|$)/)
-    domain=extrema || ranges?"@N":"@Z"
+    divMode=($6~/(^|,)Multiset\.(gcd|lcm)(,|$)/)
+    multiples=($6~/(^|,)Multiset\.lcm(,|$)/)
+    domain=extrema || ranges || divMode?"@N":"@Z"
     sortOf["e"]=domain
-    if(extrema || ranges){
+    if(extrema || ranges || divMode){
         representatives=withCard=0
         sortOf["m"]="@Map<@N,@N>"
     }
@@ -30,6 +46,13 @@ function resetFamily(){
 }
 function instance(n,d,    f,i){
     f=op[n]
+    if(divMode && (f=="CancelCommMonoidWithZero" || f=="Nontrivial")){
+        ref(arg(n,1),d,"T");return f
+    }
+    if(divMode && f=="NormalizedGCDMonoid"){
+        ref(arg(n,1),d,"T");ref(arg(n,2),d,"CancelCommMonoidWithZero")
+        return f
+    }
     if(f=="LeftCommutative" || f=="RightCommutative"){
         i=ref(arg(n,3),d,"weight")
         if(i in orientation)reject("fold-ambiguity")
@@ -67,6 +90,10 @@ function instance(n,d,    f,i){
 function binder(n,d,    t,b,c){
     constraint=""
     if(op[n]=="Multiset"){
+        if(composing && op[arg(n,1)]=="Multiset"){
+            if(d!=outerDepth)reject("nested-bags")
+            ref(arg(arg(n,1),1),d,"T");return "bags"
+        }
         if(ranges){check(arg(n,1),"Nat");return "m"}
         ref(arg(n,1),d,"T")
         if(withCard && !representatives){
@@ -76,9 +103,19 @@ function binder(n,d,    t,b,c){
         return "m"
     }
     if(op[n]=="Nat")return "n"
+    if(products && op[n]=="Prod"){
+        if(d!=outerDepth)reject("nested-pair")
+        ref(arg(n,1),d,"T");ref(arg(n,2),d,"T")
+        parameter("@Z","snd" (d+1));return "tuple"
+    }
     if(op[n]=="List"){ref(arg(n,1),d,"T");return "list"}
     if(op[n]=="pi" && token[arg(n,1)]~/^v:/){
         t=arg(n,2)
+        if(composing && op[t]=="Multiset"){
+            if(d!=outerDepth)reject("nested-bind-function")
+            ref(arg(n,1),d,"T");ref(arg(t,1),d+1,"T")
+            return "kernelMap"
+        }
         if(op[t]=="Option"){
             ref(arg(n,1),d,"T");ref(arg(t,1),d+1,"T")
             return "partial"
@@ -150,6 +187,8 @@ function bagFold(n,d,    f,v,i,r,g,u,k){
 }
 function element(n,d,    f,i,x,y,m){
     f=op[n]
+    if(products && (f=="Prod.fst" || f=="Prod.snd"))return coordinate(arg(n,3),d,f=="Prod.snd")
+    if(divMode)return divScalar(n,d)
     if(ranges)return natural(n,d)
     if(extrema && f==(dual?"Multiset.inf":"Multiset.sup")){
         order(arg(n,2),d,dual?"SemilatticeInf":"SemilatticeSup");ref(arg(n,3),d,"limit")
@@ -312,6 +351,10 @@ function predPattern(n,d,    x){
 function evalPred(p,x){return p~/^p[0-9]+$/?"contains(" p ", " x ")":plug(p,x)}
 function totalOf(n,d,p,    f,x,y,s,c,v,i){
     f=op[n]
+    if(f=="SProd.sprod" && !p){
+        requireOp(arg(n,4),"Multiset.instSProd")
+        return bin(totalOf(arg(n,5),d,""),"*",totalOf(arg(n,6),d,""))
+    }
     if(ranges && f=="Multiset.range" && !p)return natural(arg(n,1),d)
     if(f=="Multiset.dedup" && !p){
         decision(arg(n,2),d)
@@ -396,6 +439,11 @@ function otherNat(n,d){
 }
 function countAt(n,d,k,    f,x,y,v,b,i){
     f=op[n]
+    if(composing){
+        if(f=="Multiset.bind")return bindCount(arg(n,3),arg(n,4),d,k,"~")
+        if(f=="Multiset.join")return joinedCount(arg(n,2),d,k)
+        if(f=="var" && ar[n]==1)return mappedCount(arg(n,0),d,element(arg(n,1),d),k)
+    }
     if(ranges && f=="Multiset.range")return cond(bin(k,"<",natural(arg(n,1),d)),one,zero)
     if(ranges && f=="Multiset.map"){
         i=arg(n,3);check(i,"lambda");check(arg(i,1),"Nat")
@@ -501,6 +549,15 @@ function supportSize(n,d,    k,v,key,c,x,y){
 }
 function otherProp(n,d,top,    f,x,y,i,k,b){
     f=op[n]
+    if(products && f=="Membership.mem" && op[arg(n,1)]=="Prod"){
+        requireOp(arg(n,3),"Multiset.instMembership");i=arg(n,5)
+        return positive(pairCount(arg(n,4),d,coordinate(i,d,0),coordinate(i,d,1)))
+    }
+    if(products && ((f=="Multiset.Nodup" && op[arg(n,1)]=="Prod") ||
+       (f=="Eq" && op[arg(n,1)]=="Multiset" && op[arg(arg(n,1),1)]=="Prod")))
+        return productProp(n,d,top)
+    if(divMode && (f=="Dvd.dvd" || ((f=="Eq" || f=="Ne") && op[arg(n,1)]=="var")))
+        return divProp(n,d,top)
     if(f=="Eq" && token[arg(n,1)]=="u:0")return iff(prop(arg(n,2),d,0),prop(arg(n,3),d,0))
     if(f=="Eq" && op[arg(n,1)]=="Option"){
         i=arg(n,2);b=arg(n,3);check(i,"var")
@@ -546,6 +603,15 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
             return inSet(arg(n,4),d,element(arg(n,5),d))
         }
         requireOp(arg(n,3),"Multiset.instMembership")
+        i=arg(n,4)
+        if(op[i]=="Multiset.powerset" || op[i]=="Multiset.powersetCard"){
+            k="key" ++fresh;b=arg(n,5)
+            x=bin(countAt(b,d,k),"<=",countAt(last(i,0),d,k))
+            y=every(k,x,top)
+            if(op[i]=="Multiset.powerset")return y
+            if(!withCard)reject("powerset-card")
+            return bin(y,"&&",bin(totalOf(b,d,""),"==",natural(arg(i,2),d)))
+        }
         return positive(countAt(arg(n,4),d,element(arg(n,5),d)))
     }
     k="key" ++fresh

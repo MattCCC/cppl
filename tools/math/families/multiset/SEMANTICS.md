@@ -39,7 +39,23 @@ Supremum specializes to naturals with bottom zero. Infimum uses the dual
 order on naturals with top zero. In either case the encoded extremum is
 an upper bound in the ordinary order and either zero or attained.
 
-See `Bridges.lean`, `Order.lean` and `Observations.lean` for Lean checks.
+Natural gcd and lcm use divisors and multiples respectively. Their
+universal properties apply to every occurrence with positive count.
+Equality tests use both inclusions, and divisibility uses the inclusion
+in the corresponding direction. The remainder test guards a zero
+divisor explicitly. Natural normalization is the identity.
+
+Insertion adds one occurrence even on a hit. Membership in a powerset
+tests multiset inclusion, with an additional cardinality test for a
+fixed size. It makes no claim about the multiplicity of a submultiset.
+Product counts multiply the counts of both coordinates. For bind, a
+finite map of histograms denotes a function returning an empty bag on
+missing inputs. A join takes a representative of the outer bag of
+histograms. Both observe only the sum of all contributing counts at
+each key. Permuting either domain leaves the observation unchanged.
+
+See `Bridges.lean`, `Order.lean`, `Observations.lean`, `Divisibility.lean`
+and `Composition.lean` for Lean checks.
 They justify operation correspondences. The awk implementation itself
 is outside the proof kernel.
 

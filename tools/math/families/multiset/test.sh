@@ -30,8 +30,28 @@ grep -F 'law math_List_multiset_filterMap_5fcons_5fsome(' out/candidates.tsv |
     grep -qF 'contains(partial3, at(m5, j)) && (at(partial3, at(m5, j)) == point2)'
 grep -F 'law math_List_multiset_pmap_5fcons(' out/candidates.tsv | grep -qF 'contains(p3, e'
 grep -F 'law math_List_multiset_foldr_5fcons(' out/candidates.tsv | grep -qF 'contains(weight3, at(m7, j))'
+grep -F 'law math_List_multiset_gcd_5fcons(' out/candidates.tsv |
+    grep -qF '(probe1 == @N(0)) ? value2 : (value2 % probe1)'
+grep -F 'law math_List_multiset_lcm_5fcons(' out/candidates.tsv |
+    grep -qF '(value2 == @N(0)) ? probe1 : (probe1 % value2)'
+grep -F 'law math_List_multiset_pair_5fcomm(' out/candidates.tsv |
+    grep -qF '((key1 == e3) ? @N(1) : @N(0)) + ((key1 == e2)'
+grep -F 'law math_List_multiset_cons_5fproduct(' out/candidates.tsv |
+    grep -qF '* (contains(m5, second1)'
+grep -F 'law math_List_multiset_join_5fcons(' out/candidates.tsv |
+    grep -qF 'contains(at(bags3, j), point3)'
+grep -F 'law math_List_multiset_mem_5fbind(' out/candidates.tsv |
+    grep -qF 'at(total1, j) + (contains(kernelMap5, at(m4, j))'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_cons"{print}
+    $3=="Multiset.pair_comm"{if(!sub(/Multiset.instInsert/,"Finset.instInsert",$5))exit 2;print}
+    $3=="Multiset.mem_powersetCard"{if(!sub(/Multiset.powersetCard/,"Multiset.powerset",$5))exit 2;print}
+    $3=="Multiset.dvd_gcd"{if(!sub(/semigroupDvd/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.lcm_cons"{if(!sub(/GCDMonoid.lcm/,"GCDMonoid.gcd",$5))exit 2;print}
+    $3=="Multiset.gcd_singleton"{if(!sub(/MonoidWithZeroHom.funLike/,"Unknown",$5))exit 2;print}
+    $3=="Multiset.cons_product"{if(!sub(/Multiset.instSProd/,"List.instSProd",$5))exit 2;print}
+    $3=="Multiset.bind_cons"{if(!sub(/Multiset.bind/,"Multiset.join",$5))exit 2;print}
+    $3=="Multiset.join_add"{if(!sub(/Multiset.instAdd/,"Unknown",$5))exit 2;print}
     $3=="Multiset.foldr_cons"{if(!sub(/LeftCommutative/,"RightCommutative",$5))exit 2;print}
     $3=="Multiset.pmap_cons"{if(!sub(/Multiset.mem_cons_self/,"Unknown",$5))exit 2;print}
     $3=="Multiset.filterMap_cons_none"{if(!sub(/Option.none/,"Option.some",$5))exit 2;print}
@@ -49,7 +69,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 16 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 24 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none
