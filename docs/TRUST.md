@@ -2165,6 +2165,13 @@ survive resolution of array aliases (`e2e_range_elements`,
 
 **[TCB-AGGREGATE-007]** A reference local to an object of class or array type (`SPEC.md` 12.9) holds no storage of its own: C++ binds it once, where it is declared, and every later use names the object it was bound to (C++ [dcl.ref]). The Clang bridge therefore resolves a name of one to what its initializer names, in the one access resolver every read, write, call, write scan and effect walk uses (`bound_object` in `clang/src/access.cpp`), so both names reach one set of places and no second copy of them exists to fall out of date. For an element chosen by an index expression the bridge stores the index terms at binding and checks formation there. For a pointee, binding requires a capability and writes still require permission (`lower_selected_reference` in `clang/src/selected_references.cpp`). Recomputing the index after a write could select another object. Out-of-bounds bindings, an object chosen by a condition, a base subobject and storage of static or thread duration are refused. A reference bound to a prvalue keeps that temporary alive and is the only name it has (C++ [class.temporary]), so it is tracked as an object of its own, initialized as a local is. The object owes the refinement its own declaration states at a write through either name (`TCB-AGGREGATE-006`), and a reference stating one its object is not declared with is refused. An unsafe block or an effect inside an expression that names the reference names the object. Regressions: `e2e_object_references`, `negative_object_references`, `e2e_selected_references`, `negative_selected_references`; mutation entries `object-reference-resolved`, `object-reference-fixed`, `object-reference-own-type`, `object-reference-inside-extent`, `object-reference-refinement`, `object-reference-unsequenced`, `object-reference-unsafe`, `object-reference-read-whole` and `object-reference-member-written`.
 
+For a reference local initialized by a direct same-type reference cast,
+`binding_expression` also follows the named source checked by
+`named_reference_source`. This extends trusted object identification
+(MEM-004, MEM-006). The binding creates no place or destructor of its own.
+The original object's destructor sees writes through either name at each
+exit, including an early return (`e2e_destructors`, `negative_destructors`).
+
 Bit-fields add no kernel rule, no axiom and no logical assumption: the core's integer types of each width carry the range. They grow the correspondence TCB by the bridge's typing of a bit-field's storage, the widening of its reads, the conversion of its stores and the numbering that leaves an unnamed bit-field out, and the obligation layer by the store's bound.
 
 ## 21.1 Virtual dispatch
@@ -3827,10 +3834,12 @@ and included in each such group. The input ledger still records every
 claim, in order, and the extracted checker still checks each candidate.
 This changes neither M6 publication nor the proof cache.
 
-Whole-suite observation is a differential test, not a new verification
-judgment. It accounts for every obligation reaching `automation::verify` and
-records the direct written, induction, imported Law and composed-contract
-judgments. For an imported Law, admission checks the implication from
+Whole-suite observation compares native and extracted results. It accounts
+for every obligation reaching `automation::verify`. Direct written proofs,
+scoped premises, automatic induction, imported Laws, logical resource checks
+and standalone composition are recorded at the check itself, including
+refusals. Composed contracts within a verification share that call's immutable
+context. For an imported Law, admission checks the implication from
 the local premises. Verification records the claim and its premises separately.
 Absence of a candidate supplies no mathematical judgment. Speculative search
 is not an additional published claim. A private wire observation of a claim
@@ -3846,7 +3855,9 @@ and exit criteria remain in `STATUS.md`.
 **Build-plan replay (TCB-RECHECK-004).** `tools/formal/replay-build.sh`
 provides a separate practical integrity boundary for a captured build.
 The caller supplies the complete ordered unit plan and retains the returned
-manifest digest independently. Capture uses the native compiler, its existing
+manifest digest independently. Unit names are opaque identifiers. Names
+such as `1`, `01` and `1e0` bind distinct entries even when a numeric
+conversion would make them equal. Capture uses the native compiler, its existing
 verification interfaces and canonical proof evidence, and requires the
 extracted checker to accept each listed proof. Verify mode checks the anchored
 manifest and current artifact bytes, source and dependency digests from the
