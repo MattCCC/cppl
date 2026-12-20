@@ -948,16 +948,17 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // and parameter renaming. The public declaration supplies contract
             // metadata; the resolved definition supplies the executable body.
             const CXCursor definition = clang_getCursorDefinition(cursor);
-            const CXCursor body_cursor = clang_Cursor_isNull(definition) ? cursor : definition;
+            // MODULE-002. A BMI can expose a body without its verification
+            // metadata. Only definitions in this projection are local.
+            const bool local =
+                !clang_Cursor_isNull(definition) && clang_Location_isFromMainFile(clang_getCursorLocation(definition));
+            const CXCursor body_cursor = local ? definition : cursor;
             const auto stated = std::ranges::find_if(stated_capabilities, [&](const StatedContract& contract) {
                 return contract.offset == function.analysis_offset &&
                        contract.arguments ==
                            (explicit_specialization ? std::vector<TemplateArgument>{} : function.template_arguments);
             });
-            // A body a verified function states is lowered as a body; anything
-            // else selected here is a clause or a definition the formal core
-            // may use, which reads a member of the implicit object as the
-            // parameter it is.
+            // Formal clauses read the implicit object as a parameter.
             Signature lowered = in_language({parameters_of(body_cursor), std::move(standing.receiver), !executable,
                                              definitions.scope, executable ? &unsafe_effects : nullptr},
                                             request, &definitions);
