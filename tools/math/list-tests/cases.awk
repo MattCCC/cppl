@@ -249,5 +249,7 @@ BEGIN{
     mutate("relationList",pair,"v:0 v:5$","v:0 v:1","variable")
     for(i=0;i<24;i++)mem="a:1 c:Not " mem
     reject("depth",mem,"depth")
-    reject("size",sprintf("%17000s","x"),"size")
+    oversized="x"
+    while(length(oversized)<=16384)oversized=oversized oversized
+    reject("size",substr(oversized,1,17000),"size")
 }

@@ -246,6 +246,7 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty){
         return append(a,b)
     }
     carrier()
+    if(bad)return ""
     if(k=="a:1" && f=="c:List.nil" lo)return make("@N(0)","@Z(0)")
     if(k=="a:3" && f=="c:List.cons" lo){
         v=element(d+1);b=seq(d+1)
@@ -549,6 +550,7 @@ function readProp(d,top,  k,f,a,b,x,y,sign){
     return compareLists(a,b,sign,top)
 }
 function compareLists(a,b,sign,top,   c,idx,x,y){
+    if(bad)return ""
     if(len[a]==len[b] && body[a]==body[b])return fail("reflexive")
     if(len[a]=="@N(0)" || len[b]=="@N(0)" || body[a]==body[b])return bin(len[a],sign,len[b])
     # A universal index must stay inside the negated equality.

@@ -10,6 +10,12 @@ awk -v rejected="$run/rejected" -f "$here/../list.awk" "$run/input" > "$run/actu
 cmp "$run/expected" "$run/actual"
 cmp "$run/refusals" "$run/rejected"
 
+# A failed carrier or function check must stop before an invalid sequence
+# handle reaches the comparison, also in GNU awk's POSIX mode.
+POSIXLY_CORRECT=1 awk -v rejected="$run/posix-rejected" -f "$here/../list.awk" "$run/input" > "$run/posix"
+cmp "$run/expected" "$run/posix"
+cmp "$run/refusals" "$run/posix-rejected"
+
 # No proper token prefix of an accepted type may become a declaration.
 awk -F '\t' 'BEGIN {OFS=FS}
     NR==FNR {ok[$1]=1;next}
