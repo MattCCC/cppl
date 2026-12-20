@@ -23,7 +23,7 @@ fail() { echo "$*" >&2; exit 1; }
 sort -cu "$here/library.ir"
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
 awk -F '\t' '
-    $3~/^(Finset|Set)\./ {print > "finset.ir"; next}
+    $3~/^(Finset|Set|GenericSet)\./ {print > "finset.ir"; next}
     $3~/^Fin\./ {print > "fin.ir"; next}
     $3~/^List\./ {print > "list.ir"; next}
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
@@ -82,6 +82,16 @@ printf '%s\n' 'Z.bad: forall n : Z, @eq Z (Z.div n n) n' > floor
 awk -v rejected=floor.err -f "$here/translate.awk" floor > floor.out
 grep -Fxq 'Z.bad floor-division' floor.err
 [[ ! -s floor.out ]]
+awk -F '\t' '$3=="Int.ediv_sign" {sub(/c:Int.instDiv /,"c:Wrong.instDiv "); print}' arithmetic.ir > wrong-div.ir
+awk -v rejected=wrong-div.err -f "$here/decode.awk" wrong-div.ir > wrong-div.out
+grep -q 'instance' wrong-div.err
+[[ ! -s wrong-div.out ]]
+awk -F '\t' '$3=="GenericSet.inf_inf_sdiff" {sub(/c:Set.instCompleteAtomicBooleanAlgebra/, "c:Wrong.algebra"); print}' finset.ir > wrong-set.ir
+awk -v rejected=wrong-set.err -f "$here/finset.awk" wrong-set.ir > wrong-set.out
+grep -q 'type-or-instance' wrong-set.err
+[[ ! -s wrong-set.out ]]
+grep -F 'math_Z_div_mod(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
+grep -F 'math_Z_emod_lt_of_pos(' laws | grep -Fq '((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b))'
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$6="-"; print; exit}' "$here/library.ir" > missing.ir
 if awk -f "$here/dependencies.awk" missing.ir 2> deps.log; then fail "missing type dependency"; fi
 grep -q '^missing dependency' deps.log

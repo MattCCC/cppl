@@ -3,9 +3,10 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-export CPPL_BOOLEAN=0
+export CPPL_BOOLEAN=0 CPPL_LATTICE=0
 case ${2:-arithmetic} in
     arithmetic) export CPPL_INTERVALS=0 ;;
+    lattice) export CPPL_INTERVALS=0 CPPL_LATTICE=1 ;;
     boolean) export CPPL_INTERVALS=0 CPPL_BOOLEAN=1 ;;
     intervals) export CPPL_INTERVALS=1 ;;
     *) exit 2 ;;

@@ -32,6 +32,10 @@ git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mat
   cd tmp/mathlib
   bash ../../tools/math/specialize.sh ../math-input boolean
 ) > tmp/math-input/math-boolean.ir
+(
+  cd tmp/mathlib
+  bash ../../tools/math/specialize.sh ../math-input lattice
+) > tmp/math-input/math-lattice.ir
 ```
 
 The cache is a build convenience. A local
@@ -87,14 +91,17 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 485 Stdlib records,
-33 MathComp records, 277 Lean Init records and 617 Mathlib module records.
+is required for translation. The selected set has 493 Stdlib records,
+33 MathComp records, 297 Lean Init records and 695 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
 a leading type parameter. Lean checks applications to Int and Nat,
 synthesizes leading instances and checks definitional equality with
-standard operations. Ordinary premises remain binders. The derived D1
+standard operations. Lean also synthesizes instance arguments interleaved
+with scalar parameters and checks the resulting lambda. Ordinary premises
+remain binders. The decoder keeps their original binding indices when it
+moves independent scalar parameters before the premises. The derived D1
 key prefixes the upstream name with GenericInt or GenericNat. Column 7
 points to the original declaration, whose body references are in the
 public dump. Discovery verifies the name, module and both dump hashes.
@@ -106,7 +113,10 @@ universal quantifiers inside nested relations. GenericBool uses the Boolean
 ring and order instances checked in Specialize.lean. The optional shortlist
 enumerates Boolean inputs to exclude impossible or redundant premises.
 Discovery counts each upstream declaration once, regardless of the
-7,157 arithmetic, 776 interval and 2,860 Boolean applications.
+7,348 arithmetic, 776 interval, 2,860 Boolean and 953 set applications.
+GenericSet specializes root declarations to Set Int. The decoder checks
+the projections defining lattice operations and translates inclusion
+pointwise. Nested set relations keep their universal quantifier.
 Unavailable instances and incompatible types leave
 the original record in the inventory without a derived application.
 
@@ -127,8 +137,14 @@ including the exact Lean operator instances and MathComp boolean leq
 when coerced by is_true. Unsupported nodes reject the entire record.
 The internal prefix form in *.trees is emitted by decode.awk only.
 
-Signed quotient and remainder require truncation toward zero. Floor
-division is rejected. Lean natural division and signed tdiv return zero
+C++L signed division truncates toward zero. For Rocq Z.div and Z.modulo,
+the translator subtracts one from the quotient and adds the divisor to
+the remainder when the nonzero remainder and divisor have opposite signs.
+For Lean Int.ediv and Int.emod, a negative remainder is increased by
+the absolute divisor and the quotient decreased by the divisor sign.
+All these operations guard zero divisors before evaluating / or %.
+The zero branch returns quotient zero and the original dividend as
+remainder. Lean natural division and signed tdiv also return zero
 at a zero divisor. The corresponding remainder returns the dividend.
 The translator emits both cases unless the divisor is a positive literal
 or the reviewed premises establish a nonzero divisor. Natural subtraction
@@ -172,7 +188,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 3,440 of 4,378 |
+| Candidate translations that passed independent kernel replay | 3,799 of 5,159 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -192,13 +208,22 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 3,440 entries in `review` and 938 in `rejected`. They include
+yielded 3,799 entries in `review` and 1,360 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
 to compare the root README and this table with the discovery counts, candidate accounting
 and generated header totals. Use the offline CTest separately to reprove
 the published library.
+
+For independent workers, `bash tools/math/parallel.sh DIR 3` distributes
+the candidate TSV round-robin and checks the combined multiset. The
+worker count ranges from two to eight. Each worker keeps its own log.
+`bash tools/math/incremental.sh DIR PREVIOUS_REPLAY` can reuse complete
+groups from a previous run with the same toolchain. Removed or changed
+successes invalidate the whole group. Unchanged failures carry forward
+as diagnostics. Use a fresh replay after changing the prover. Both tools
+are for discovery. The library check always generates fresh evidence.
 
 For incremental discovery, partition the exact candidate TSV into
 disjoint directories, each with a file named `candidates`. Run

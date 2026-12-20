@@ -57,6 +57,7 @@ function parse(line) {
   const [, name, args, expects, proves] = match;
   const types = new Map(args.split(', ').map(a => a.split(' ').reverse()));
   function tree(s) {
+    let bound;
     const input = s.match(/@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
     let pos = 0;
     function take(expected) {
@@ -64,6 +65,19 @@ function parse(line) {
     }
     function expr() {
       const t = input[pos++];
+      if (t === 'forall') {
+        take('(');
+        const sort = input[pos++];
+        if (bound || !['@Z','@N'].includes(sort)) throw Error('quantifier');
+        bound = input[pos++];
+        if (types.has(bound)) throw Error('shadowing');
+        take(')'); take('{');
+        const body = expr();
+        take('}');
+        bound = undefined;
+        return ['forall' + sort, body];
+      }
+      if (bound && t === bound) return '#bound';
       if (types.has(t) || ['0','1','2','0u','1u','2u','true','false'].includes(t)) return t;
       if (t === '!' || t === '~' || t === '@Z' || t === '@N') return [t,expr()];
       if (t === 'size') return [t,expr()];
@@ -112,6 +126,11 @@ function signature({types, statement}) {
     if (typeof t === 'string') return vars.get(t) ?? t;
     let [op,...terms] = t;
     let a = terms.map(x => normalize(x,vars));
+    if (op === '->') {
+      if (a[0] === a[1]) trivial = true;
+      const negated = a[0].startsWith('!( ') ? a[0].slice(3,-1) : '!( ' + a[0] + ')';
+      return '||( ' + [negated,a[1]].sort().join(',') + ')';
+    }
     if (op === '?' && Array.isArray(terms[0]) &&
         ['<=','>=','<','>'].includes(terms[0][0])) {
       const [cmp,l,r] = terms[0];
@@ -138,11 +157,6 @@ function signature({types, statement}) {
 }
 
 function inspect(source, id, law, published) {
-  if (law.includes('forall (')) {
-    if (published) names.add(law.split('(')[0].slice('law math_'.length));
-    else record('quantified');
-    return;
-  }
   let parsed, key;
   try {
     parsed = parse(law);

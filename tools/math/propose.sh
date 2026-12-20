@@ -23,4 +23,6 @@ awk -v rejected=interval.unsupported -f "$here/interval.awk" interval.ir |
 awk -v rejected=boolean.unsupported -f "$here/decode.awk" boolean.ir > boolean.trees
 awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
     awk '{print "lean\t" $0}' >> proposals
+awk -v rejected=lattice.unsupported -f "$here/finset.awk" lattice.ir |
+    awk '{print "lean\t" $0}' >> proposals
 awk -v queue=aliases -f "$here/header.awk" proposals > candidates
