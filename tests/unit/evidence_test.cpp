@@ -904,3 +904,26 @@ CPPL_TEST(typed_transport_requires_the_original_ordered_indices_and_a_checked_li
     CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(numeral 1)) (", "(numeral 0)) ("), {}));
     CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(context 0 (natural 0)", "(context 0 (integer 0)"), {}));
 }
+
+CPPL_TEST(typed_dependent_calls_recheck_domains_and_result_at_the_actual_index) {
+    const std::string source = "schema1 (law 0 (context 0 (family 0 (natural 0)) "
+                               "(pi 0 (natural 0) (fiber 0 (local 0)) (sized 0 (integer 0) (local 0))) "
+                               "(natural 0) (natural 0) (fiber 0 (ref 2))) (given 0) "
+                               "(eq 0 (size 0 (call 1 (ref 2) (ref 4))) (ref 2)) (direct 0))";
+    const auto claim = artifact::reduce_schema(source, {});
+    CPPL_CHECK(claim);
+    for (const auto* bad : {"(fiber 0 (ref 3))", "(fiber 1 (ref 2))", "(fiber 0)", "(integer 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(fiber 0 (ref 2))", bad), {}));
+    for (const auto* bad : {"(local 1)", "(ref 1)", "(local 0 (top 0))"})
+        CPPL_CHECK(!artifact::reduce_schema(
+            replaced(source, "(fiber 0 (local 0))", std::string("(fiber 0 ") + bad + ")"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(family 0 (natural 0))", "(family 0 (integer 0))"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(call 1 (ref 2)", "(call 1 (ref 3)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(call 1 (ref 2)", "(call 1"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(sized 0 (integer 0) (local 0))", "(prop 0)"), {}));
+    const auto use = replaced(source, "(direct 0)",
+                              "(forall_elim 0 (d" + claim->identity + " 0) (ref 0) (ref 1) (ref 2) (ref 3) (ref 4))");
+    CPPL_CHECK(artifact::reduce_schema(use, {*claim}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 0) (ref 1)", "(ref 1) (ref 0)"), {*claim}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 2) (ref 3)", "(ref 3) (ref 2)"), {*claim}));
+}

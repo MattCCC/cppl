@@ -109,9 +109,10 @@ bool structural(const Node& n) {
         return false;
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&
         n.text != "@Z" && n.text != "@Level" && n.text != "@Instance" && n.text != "@Seq" && n.text != "@Map" &&
-        n.text != "@Set" && n.text != "@Fin" && n.text != "@Sized" && n.text != "@Subtype" && n.text != "@Sigma")
+        n.text != "@Set" && n.text != "@Fin" && n.text != "@Sized" && n.text != "@Subtype" && n.text != "@Sigma" &&
+        n.text != "@Family" && n.text != "@Pi")
         return false;
-    if (n.form == Form::Conditional || n.form == Form::Match || n.form == Form::Family ||
+    if (n.form == Form::Conditional || n.form == Form::Match ||
         (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z"))
         return false;
     return std::ranges::all_of(n.parts, structural);
@@ -124,6 +125,7 @@ struct Encode {
     std::map<std::string, const Node*> dictionaries;
     std::map<std::string, std::size_t> witnesses;
     std::map<std::string, std::size_t> parameters;
+    std::map<std::string, bool> families;
     std::size_t index(const Node& n) const {
         const auto it = slots.find(n.text);
         check(it != slots.end(), n, "unknown typed Law binder");
@@ -145,6 +147,25 @@ struct Encode {
     }
 
     N type(const Node& n) {
+        if (n.form == Form::Apply) {
+            check(families.contains(n.text) && n.parts.size() == 1, n, "expected a type family");
+            check(n[0].form != Form::List || n[0].parts.size() == 1, n, "family application arity");
+            const auto& argument = n[0].form == Form::List ? n[0][0] : n[0];
+            return {"fiber", index(n), {families.at(n.text) ? type(argument) : expr(argument)}};
+        }
+        if (n.text == "@Family")
+            return {"family", 0, {type(n[0])}};
+        if (n.text == "@Pi") {
+            N signature{"pi"};
+            auto scoped = *this;
+            for (const auto& formal : n[0].parts) {
+                signature.parts.push_back(scoped.type(formal[0]));
+                detail::bind_name(scoped.names, formal, {});
+                scoped.parameters.emplace(formal.text, scoped.parameters.size());
+            }
+            signature.parts.push_back(scoped.type(n[1]));
+            return signature;
+        }
         if (n.text == "@Fin")
             return {"fin", 0, {expr(n[0])}};
         if (n.text == "@Sized")
@@ -194,6 +215,8 @@ struct Encode {
         if (n.text == "bool")
             return {"boolean"};
         check(n.form == Form::Name, n, "expected a type slot");
+        if (parameters.contains(n.text))
+            return {"local", parameters.at(n.text)};
         return {"rigid", index(n)};
     }
 
@@ -218,11 +241,21 @@ struct Encode {
             t = type(spec);
         }
         detail::bind_name(names, binder, {});
+        if (spec.text == "@Family")
+            families.emplace(binder.text, spec[0].text == "@Type");
         slots.emplace(binder.text, slots.size());
         return t;
     }
 
     N expr(const Node& n) {
+        if (n.form == Form::Family) {
+            check(n[0].parts.size() == 1, n, "expected one family index");
+            const auto& formal = n[0][0];
+            auto scoped = *this;
+            detail::bind_name(scoped.names, formal, {});
+            scoped.parameters.emplace(formal.text, 0);
+            return {"family_body", 0, {type(formal[0]), scoped.type(n[1])}};
+        }
         if (n.form == Form::Forall || n.form == Form::Exists || n.form == Form::Lambda) {
             const auto prior = *this;
             std::vector<N> types;
@@ -351,7 +384,8 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
                                std::ranges::any_of(law[0].parts, [](const Node& n) {
                                    return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" ||
                                           n[0].text == "@Level" || n[0].text == "@Instance" || n[0].text == "@Fin" ||
-                                          n[0].text == "@Sized" || n[0].text == "@Sigma" || n[0].text == "@Subtype";
+                                          n[0].text == "@Sized" || n[0].text == "@Sigma" || n[0].text == "@Subtype" ||
+                                          n[0].text == "@Family" || n[0].text == "@Pi";
                                }));
 }
 

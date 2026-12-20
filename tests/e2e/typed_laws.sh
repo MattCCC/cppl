@@ -371,3 +371,66 @@ CPP
 refuse 'typed Law is not proven' <<'CPP'
 law bad(@Prop P,@Prop Q) expects(P ==> Q) proves(P <==> Q);
 CPP
+
+# SCHEMA-003, SCHEMA-009, SCHEMA-021, SCHEMA-031
+cat > dependent.cpp <<'CPP'
+law familyReflexive(@Family<@N> F,@N n,F(n) x) proves(x==x);
+law familyForward(@Family<@N> G,@N k,@N n,G(n) x) proves(x==x) { exact familyReflexive(G,n,x); }
+law familySized(@N n,@Sized<@Z,n> x) proves(x==x)
+    { exact familyReflexive(family(@N k){@Sized<@Z,k>},n,x); }
+law familyType(@Type A,@Family<@Type> F,F(A) x) proves(x==x);
+law inferType(@Type B,@Family<@Type> G,G(B) y) proves(y==y) { exact familyType; }
+law familyIdentity(@Type T,T x) proves(x==x) { exact familyType(T,family(@Type U){U},x); }
+law familyConcrete(@Z x) proves(x==x) { exact familyType(@Z,family(@Type U){U},x); }
+law applyPi(@Pi(@N k,@Sized<@Z,k> xs){@N} f,@N n,@Sized<@Z,n> s) proves(f(n,s)==f(n,s));
+law namedPi(@Pi(@N a,@Sized<@Z,a> z){@N} g,@N m,@Sized<@Z,m> t)
+    proves(g(m,t)==g(m,t)) { exact applyPi(g,m,t); }
+law betaPi(@N m,@Sized<@Z,m> t) proves(size(t)==size(t))
+    { exact applyPi(lambda(@N a,@Sized<@Z,a> z){size(z)},m,t); }
+law resultPi(@Pi(@N n){@Sized<@N,n>} f,@N i) proves(size(f(i))==i);
+law piPredicate(@Family<@N> F,@Pi(@N k,F(k) a){@Prop} p,@N n,F(n) x) expects(p(n,x)) proves(p(n,x));
+law piSpecialized(@N i,@Sized<@Z,i> t) expects(size(t)==i) proves(size(t)==i)
+    { exact piPredicate(family(@N j){@Sized<@Z,j>},lambda(@N k,@Sized<@Z,k> a){size(a)==k},i,t); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only dependent.cpp --cppl-emit-evidence=dependent.ev
+"$recheck" dependent.ev > dependent.log
+grep -Fq '13 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 13 obligations' dependent.log
+test "$(grep -c '(forall_elim ' dependent.ev)" = 8
+grep -Fq '(family_body 0 (natural 0) (sized 0 (integer 0) (local 0)))' dependent.ev
+grep -Fq '(pi 0 (natural 0) (fiber 0 (local 0)) (prop 0))' dependent.ev
+refuse 'dependent call domain mismatch' <<'CPP'
+law bad(@Pi(@N a,@Sized<@Z,a> z){@N} f,@N i,@N j,@Sized<@Z,j> x) proves(f(i,x)==f(i,x));
+CPP
+refuse 'dependent lambda type mismatch' <<'CPP'
+law base(@Pi(@N a,@Sized<@Z,a> z){@N} f) proves(true);
+law wrong(@N i) proves(true) { exact base(lambda(@N k,@Sized<@Z,i> s){size(s)}); }
+CPP
+refuse 'dependent function signature mismatch' <<'CPP'
+law base(@Pi(@N a){@Sized<@Z,a>} f) proves(true);
+law wrong(@N i,@Pi(@N a){@Sized<@Z,i>} g) proves(true) { exact base(g); }
+CPP
+refuse 'dependent argument index or domain mismatch' <<'CPP'
+law base(@Family<@N> F,@N n,F(n) x) proves(true);
+law wrong(@Family<@N> G,@N i,@N j,G(i) x) proves(true) { exact base(G,j,x); }
+CPP
+refuse 'different family universe' <<'CPP'
+law wrong(@Type<1> T,@Family<@Type> F,F(T) x) proves(true);
+CPP
+refuse 'different family index type' <<'CPP'
+law wrong(@Family<@N> F,@Z n,F(n) x) proves(true);
+CPP
+refuse 'different types' <<'CPP'
+law wrong(@Family<@N> F,@Family<@N> G,@N n,F(n) x,G(n) y) proves(x==y);
+CPP
+refuse 'family argument domain mismatch' <<'CPP'
+law base(@Family<@N> F) proves(true);
+law wrong(@N i) proves(true) { exact base(family(@Type U){@Z}); }
+CPP
+refuse 'expected a family of value types' <<'CPP'
+law base(@Family<@N> F) proves(true);
+law wrong(@N i) proves(true) { exact base(family(@N k){@Prop}); }
+CPP
+refuse 'escaped domain parameter' <<'CPP'
+law base(@Family<@N> F) proves(true);
+law wrong(@N i) proves(true) { exact base(family(@N k){@Sized<@N,i>}); }
+CPP

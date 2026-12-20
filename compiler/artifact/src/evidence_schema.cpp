@@ -121,29 +121,90 @@ bool scalar(const N& t) {
     return shape(t, "integer", 0) || shape(t, "natural", 0) || shape(t, "boolean", 0);
 }
 bool ordinary(const N& t) {
-    return scalar(t) || t.tag == "rigid" || t.tag == "seq" || t.tag == "set" || t.tag == "map" || t.tag == "sized";
+    return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
+           t.tag == "sized";
+}
+
+void charge_domain(const N& n, std::size_t& remaining, std::size_t depth) {
+    require(remaining && depth <= 2 * kDepth, "domain expansion limit");
+    --remaining;
+    for (const auto& child : n.parts)
+        charge_domain(child, remaining, depth + 1);
 }
 
 // Local domain parameters are distinct from telescope slots. In particular
 // no untrusted ref may address the temporary value used to check the body.
-N open_domain(const N& n, const std::vector<N>& parameters, std::size_t scope) {
+N open_domain(const N& n, const std::vector<N>& parameters, std::size_t scope, std::size_t& remaining,
+              std::size_t depth) {
     if (n.tag == "local") {
         require(slot(n, "local", parameters.size()), "unbound domain parameter");
+        charge_domain(parameters[n.slot], remaining, depth);
         return parameters[n.slot];
     }
-    if (n.tag == "ref" || n.tag == "call" || n.tag == "member" || n.tag == "invoke")
+    require(remaining && depth <= 2 * kDepth, "domain expansion limit");
+    --remaining;
+    if (n.tag == "ref" || n.tag == "call" || n.tag == "member" || n.tag == "invoke" || n.tag == "rigid" ||
+        n.tag == "fiber")
         require(n.slot < scope, "escaped domain parameter");
     require(n.tag != "lambda" && n.tag != "all" && n.tag != "some", "nested binding inside domain");
     N out{n.tag, n.slot};
     for (const auto& part : n.parts)
-        out.parts.push_back(open_domain(part, parameters, scope));
+        out.parts.push_back(open_domain(part, parameters, scope, remaining, depth + 1));
     return out;
+}
+
+N open_domain(const N& n, const std::vector<N>& parameters, std::size_t scope) {
+    std::size_t remaining = kNodes * 4;
+    return open_domain(n, parameters, scope, remaining, 0);
 }
 
 N infer(const N& term, const std::vector<N>& context);
 void proposition(const N& p, std::vector<N>& context);
 
 void type(const N& t, const std::vector<N>& context, bool binder) {
+    if (binder && shape(t, "family", 1)) {
+        const auto& domain = t.parts.front();
+        require(domain.tag == "sort" || domain.tag == "natural", "invalid family index type");
+        type(domain, context, true);
+        return;
+    }
+    if (t.tag == "fiber" && t.parts.size() == 1) {
+        const auto& family = lookup(context, t.slot);
+        require(family.tag == "family", "expected a type family");
+        const auto& domain = family.parts.front();
+        const auto& index = t.parts.front();
+        if (domain.tag == "natural") {
+            require(infer(index, context) == domain, "different family index type");
+        } else {
+            type(index, context, index.tag == "sort");
+            N level{"sort"};
+            if (index.tag == "rigid")
+                level = context[index.slot];
+            else if (index.tag == "sort") {
+                require(index.slot < 255, "family universe successor overflow");
+                level = index;
+                ++level.slot;
+            } else
+                require(ordinary(index), "invalid family type argument");
+            require(domain == level, "different family universe");
+        }
+        return;
+    }
+    if (binder && t.tag == "pi") {
+        require(!t.slot && t.parts.size() >= 2 && context.size() + t.parts.size() <= kSlots + 1,
+                "dependent function arity");
+        std::vector<N> locals;
+        auto inner = context;
+        for (const auto& part : t.parts) {
+            auto opened = open_domain(part, locals, context.size());
+            type(opened, inner, false);
+            require(ordinary(opened) || (&part == &t.parts.back() && opened.tag == "prop"),
+                    "invalid dependent function type");
+            locals.push_back({"ref", inner.size()});
+            inner.push_back(std::move(opened));
+        }
+        return;
+    }
     if (slot(t, "rigid", context.size())) {
         require(context[t.slot].tag == "sort", "expected an earlier type slot");
         return;
@@ -299,8 +360,19 @@ N infer(const N& term, const std::vector<N>& context) {
     }
     const auto& t = lookup(context, term.slot);
     if (slot(term, "ref", context.size())) {
-        require(t.tag != "sort" && t.tag != "level" && t.tag != "dict", "static parameter used as a term");
+        require(t.tag != "sort" && t.tag != "level" && t.tag != "dict" && t.tag != "family" && t.tag != "pi",
+                "static parameter used as a term");
         return t;
+    }
+    if (term.tag == "call" && t.tag == "pi") {
+        require(t.parts.size() == args.size() + 1, "dependent call arity mismatch");
+        std::vector<N> actuals;
+        for (const auto& arg : args) {
+            const auto expected = open_domain(t.parts[actuals.size()], actuals, term.slot);
+            require(infer(arg, context) == expected, "dependent call domain mismatch");
+            actuals.push_back(arg);
+        }
+        return open_domain(t.parts.back(), actuals, term.slot);
     }
     require(term.tag == "call" && t.tag == "fn" && t.parts.size() == term.parts.size() + 1,
             "function application arity mismatch");
@@ -389,7 +461,11 @@ struct Substitution {
     }
 
     void match(const N& from, const N& to) {
-        if (from.tag == "sized" || from.tag == "fin" || from.tag == "subtype" || from.tag == "sigma") {
+        if (from.tag == "fiber" && from.parts[0].tag == "rigid" && to.tag == "fiber" && values.contains(from.slot) &&
+            values.at(from.slot) == N{"ref", to.slot})
+            bind_sort(from.parts[0].slot, to.parts[0]);
+        if (from.tag == "sized" || from.tag == "fin" || from.tag == "subtype" || from.tag == "sigma" ||
+            from.tag == "fiber") {
             require(apply(from) == to, "dependent argument index or domain mismatch");
             return;
         }
@@ -426,7 +502,19 @@ struct Substitution {
                 ++inner;
             if (i == 1 && n.tag == "lambda")
                 inner += n.parts.front().parts.size();
+            if (n.tag == "params")
+                inner += i;
             out.parts.push_back(rewrite(n.parts[i], frame, inner, depth + 1));
+        }
+        if (n.tag == "fiber" && frame.terms == &values) {
+            require(values.contains(n.slot), "unresolved type family");
+            const auto& family = values.at(n.slot);
+            if (family.tag == "ref") {
+                out.slot = family.slot;
+                return out;
+            }
+            require(shape(family, "family_body", 2) && out.parts.size() == 1, "missing family body");
+            return open_domain(family.parts.back(), out.parts, actual.size(), fuel, depth);
         }
         const bool projection = n.tag == "member" || n.tag == "invoke";
         if ((!projection && n.tag != "ref" && n.tag != "call") || n.slot < frame.keep)
@@ -473,6 +561,40 @@ struct Substitution {
     N apply(const N& n) {
         return rewrite(n, {0, formal.size(), actual.size(), &values}, 0, 0);
     }
+
+    void family(const N& from, const N& arg) const {
+        auto index = from.parts.front();
+        if (index.tag == "sort")
+            index = universe(index);
+        if (slot(arg, "ref", actual.size())) {
+            require(actual[arg.slot] == N{"family", 0, {index}}, "different family index type");
+            return;
+        }
+        require(shape(arg, "family_body", 2) && arg.parts[0] == index && actual.size() < kSlots,
+                "family argument domain mismatch");
+        auto inner = actual;
+        inner.push_back(index);
+        auto body = open_domain(arg.parts[1], {N{index.tag == "sort" ? "rigid" : "ref", actual.size()}}, 0);
+        type(body, inner, false);
+        require(ordinary(body), "expected a family of value types");
+    }
+
+    void dependent(const N& from, const N& arg) {
+        const auto expected = apply(from);
+        if (slot(arg, "ref", actual.size())) {
+            require(expected == actual[arg.slot], "dependent function signature mismatch");
+            return;
+        }
+        require(shape(arg, "lambda", 2), "expected dependent lambda");
+        const auto signature = infer(arg, actual);
+        require(signature.parts.size() == expected.parts.size(), "dependent lambda arity mismatch");
+        std::vector<N> locals;
+        for (const auto& part : signature.parts) {
+            const auto domain = open_domain(expected.parts[locals.size()], locals, actual.size());
+            require(part == domain, "dependent lambda type mismatch");
+            locals.push_back({"ref", actual.size() + locals.size()});
+        }
+    }
 };
 
 N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefix) {
@@ -510,7 +632,11 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
                 substitution.bind_sort(i, arg);
             continue;
         }
-        if (formals[i].tag == "dict") {
+        if (formals[i].tag == "family")
+            substitution.family(formals[i], arg);
+        else if (formals[i].tag == "pi")
+            substitution.dependent(formals[i], arg);
+        else if (formals[i].tag == "dict") {
             const auto& dict = formals[i].parts;
             if (slot(arg, "ref", actuals.size())) {
                 const auto& other = actuals[position];
@@ -724,10 +850,10 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         bool value = false;
         for (const auto& binder : ctx.parts) {
             type(binder, context, true);
-            const bool fixed =
-                binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop" || binder.tag == "dict";
+            const bool fixed = binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop" ||
+                               binder.tag == "dict" || binder.tag == "family";
             require(!value || !fixed, "static binder after value");
-            value |= !fixed && binder.tag != "fn";
+            value |= !fixed && binder.tag != "fn" && binder.tag != "pi";
             domain(guards, binder, N{"ref", context.size()});
             context.push_back(binder);
         }

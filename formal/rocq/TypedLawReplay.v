@@ -278,3 +278,31 @@ Proof.
   apply (proj2 (domain_introduction A D Q)).
   exact (R (proj2 (typed_replay_sound atom C M p e U E))).
 Qed.
+
+(* SCHEMA-003,009. Each argument is typed in the already instantiated
+   telescope. There is no common carrier or observation-based cast. *)
+Section DependentCalls.
+Context {I J : Type} (F : I -> Type) (R : forall i, F i -> Type).
+
+Definition specialize_family (s : J -> I) (j : J) : Type := F (s j).
+
+Definition specialize_pi (f : forall i (x : F i), R i x)
+    (s : J -> I) (a : forall j, specialize_family s j) (j : J) :
+    R (s j) (a j) := f (s j) (a j).
+
+Theorem dependent_beta : forall f s a j,
+    specialize_pi f s a j = f (s j) (a j).
+Proof. reflexivity. Qed.
+
+Theorem family_composition : forall (K : Type) (s : J -> I) (t : K -> J) (k : K),
+    specialize_family s (t k) = F (s (t k)).
+Proof. reflexivity. Qed.
+
+Theorem dependent_instantiation : forall
+    (H Q : forall i (x : F i), R i x -> Prop) (f : forall i (x : F i), R i x),
+    (forall i x, H i x (f i x) -> Q i x (f i x)) ->
+    forall (s : J -> I) (a : forall j, specialize_family s j) j,
+    H (s j) (a j) (specialize_pi f s a j) ->
+    Q (s j) (a j) (specialize_pi f s a j).
+Proof. intros H Q f law s a j. exact (law (s j) (a j)). Qed.
+End DependentCalls.
