@@ -1,0 +1,9 @@
+From CppL Require NativeKernelRowPacking.
+Print Assumptions NativeKernelRowPacking.room_for_row.
+Print Assumptions NativeKernelRowPacking.row_space_weaken.
+Print Assumptions NativeKernelRowPacking.earliest_exchange.
+Print Assumptions NativeKernelRowPacking.earliest_capacity.
+Print Assumptions NativeKernelRowPacking.row_plan_exact.
+Print Assumptions NativeKernelRowPacking.row_capacity_exact.
+Print Assumptions NativeKernelRowPacking.row_capacity_exhausted.
+Print Assumptions NativeKernelRowPacking.row_plan_permutation.
