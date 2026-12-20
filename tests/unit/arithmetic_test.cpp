@@ -20,6 +20,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "selections.hpp"
 
 #include <array>
 #include <cstdint>
@@ -40,6 +41,7 @@ CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {
         return k::Term::element(lookup, var(3), std::move(index));
     };
     const auto selected = at(select(z, var(2), var(1), var(0)));
+    CPPL_CHECK(cppl::automation::selection_in(equal(z, selected, at(var(1))), {}).has_value());
     const auto claim = [&](bool reverse) {
         const auto value = select(z, var(2), at(var(reverse ? 0 : 1)), at(var(reverse ? 1 : 0)));
         return quantify({lookup, type(k::kBoolean), type(z), type(z)}, equal(z, selected, value));
@@ -52,6 +54,24 @@ CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {
     };
     CPPL_CHECK(proven(under_guard(true)));
     CPPL_CHECK(not_accepted_from_automation(under_guard(false)));
+}
+
+// SPEC: CXXTYPE-006, EQ-007. A membership test stays available to
+// quantified premises before splitting on the choice of key.
+CPPL_TEST(conditional_membership_keeps_the_key_for_the_decided_pass) {
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto key = select(z, var(2), var(1), var(0));
+    const auto goal = k::predicate(k::Term::element(lookup, var(3), key), true);
+    CPPL_CHECK(!cppl::automation::selection_in(goal, {}));
+    CPPL_CHECK(cppl::automation::decidable_selections(goal) == std::vector<k::Term>{key});
+    const auto claim = [&](bool guard) {
+        const auto present = k::predicate(k::Term::element(lookup, var(3), var(1)), true);
+        return quantify({lookup, type(k::kBoolean), type(z), type(z)},
+                        imply_all({k::predicate(var(2), guard), present}, goal));
+    };
+    CPPL_CHECK(proven(claim(true)));
+    CPPL_CHECK(not_accepted_from_automation(claim(false)));
 }
 
 namespace {
