@@ -1,0 +1,10 @@
+From CppL Require NativeKernelNonMapIndex.
+Print Assumptions NativeKernelNonMapIndex.vector_no_map.
+Print Assumptions NativeKernelNonMapIndex.expired_no_map.
+Print Assumptions NativeKernelNonMapIndex.read_not_map.
+Print Assumptions NativeKernelNonMapIndex.vector_plain.
+Print Assumptions NativeKernelNonMapIndex.ref_plain.
+Print Assumptions NativeKernelNonMapIndex.local_plain.
+Print Assumptions NativeKernelNonMapIndex.field_plain.
+Print Assumptions NativeKernelNonMapIndex.plain_index.
+Print Assumptions NativeKernelNonMapIndex.plain_move.
