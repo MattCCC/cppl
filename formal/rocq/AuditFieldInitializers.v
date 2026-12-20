@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFieldInitializers.
+Print Assumptions NativeKernelFieldInitializers.obtain_field.
+Print Assumptions NativeKernelFieldInitializers.copied_argument_list.
+Print Assumptions NativeKernelFieldInitializers.copied_list.
+Print Assumptions NativeKernelFieldInitializers.copied_term_field.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCheckPlans.
+Print Assumptions NativeKernelCheckPlans.post_membership.
+Print Assumptions NativeKernelCheckPlans.covers_every_plan.
+Print Assumptions NativeKernelCheckPlans.nested_plans.
+Print Assumptions NativeKernelCheckPlans.shared_posts.

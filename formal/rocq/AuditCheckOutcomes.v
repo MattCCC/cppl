@@ -1,0 +1,6 @@
+From CppL Require NativeKernelCheckOutcomes.
+Print Assumptions NativeKernelCheckOutcomes.check_site_orders.
+Print Assumptions NativeKernelCheckOutcomes.check_case_exception.
+Print Assumptions NativeKernelCheckOutcomes.last_permuted.
+Print Assumptions NativeKernelCheckOutcomes.pure_excludes_ub.
+Print Assumptions NativeKernelCheckOutcomes.last_defined.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCheckPayloads.
+Print Assumptions NativeKernelCheckPayloads.node_generation.
+Print Assumptions NativeKernelCheckPayloads.condition_payload.
+Print Assumptions NativeKernelCheckPayloads.quantified_payload.
+Print Assumptions NativeKernelCheckPayloads.motive_from_object.

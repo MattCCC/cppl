@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCheckNodeOrders.
+Print Assumptions NativeKernelCheckNodeOrders.elimination_node.
+Print Assumptions NativeKernelCheckNodeOrders.motive_node.
+Print Assumptions NativeKernelCheckNodeOrders.elimination_node_orders.

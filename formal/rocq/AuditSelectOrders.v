@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSelectOrders.
+Print Assumptions NativeKernelSelectOrders.select_contracts.
+Print Assumptions NativeKernelSelectOrders.select_unspent.
+Print Assumptions NativeKernelSelectOrders.select_orders.

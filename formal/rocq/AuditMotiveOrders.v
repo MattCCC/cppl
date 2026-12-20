@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMotiveOrders.
+Print Assumptions NativeKernelMotiveOrders.motive_fields.
+Print Assumptions NativeKernelMotiveOrders.motive_orders.
