@@ -10,6 +10,9 @@ law math_Bool_absorption_orb(bool b1, bool b2)
 law math_Bool_and_le_left(bool x, bool y)
     proves (((x && y) <= x));
 
+law math_Bool_and_not_eq_right_iff_and(bool a, bool b)
+    proves (((((a && (!b)) == b) ? (((!a) == true) && ((!b) == true)) : true) && ((((!a) == true) && ((!b) == true)) ? ((a && (!b)) == b) : true)));
+
 law math_Bool_and_or_inj_left_iff(bool m, bool x, bool y)
     proves ((((((m && x) == (m && y)) && ((m || x) == (m || y))) -> (x == y)) && ((x == y) -> (((m && x) == (m && y)) && ((m || x) == (m || y))))));
 
@@ -127,6 +130,9 @@ law math_Bool_left_le_or(bool x, bool y)
 law math_Bool_lt_iff(bool x, bool y)
     proves ((((x < y) -> ((x == false) && (y == true))) && (((x == false) && (y == true)) -> (x < y))));
 
+law math_Bool_ne_not(bool a, bool b)
+    proves ((((!(a == (!b))) ? (a == b) : true) && ((a == b) ? (!(a == (!b))) : true)));
+
 law math_Bool_negb_andb(bool b1, bool b2)
     proves (((!(b1 && b2)) == ((!b1) || (!b2))));
 
@@ -145,6 +151,12 @@ law math_Bool_negb_xorb_l(bool b, bool x1)
 
 law math_Bool_no_fixpoint_negb(bool b)
     proves ((!((!b) == b)));
+
+law math_Bool_not_eq_eq_eq_not(bool a, bool b)
+    proves (((((!a) == b) ? (a == (!b)) : true) && ((a == (!b)) ? ((!a) == b) : true)));
+
+law math_Bool_not_inj_iff(bool x, bool y)
+    proves (((((!x) == (!y)) ? (x == y) : true) && ((x == y) ? ((!x) == (!y)) : true)));
 
 law math_Bool_not_or_eq_left_iff_and(bool a, bool b)
     proves ((((((!a) || b) == a) -> ((a == true) && (b == true))) && (((a == true) && (b == true)) -> (((!a) || b) == a))));
@@ -213,6 +225,9 @@ law math_GenericBool_add_eq_left(bool a, bool b)
 
 law math_GenericBool_add_neg_cancel_comm(bool a, bool b)
     proves ((((a != b) != a) == b));
+
+law math_GenericBool_add_neg_eq_add_neg_iff_add_eq_add(bool a, bool b, bool c, bool d)
+    proves (((((a != b) == (c != d)) ? ((a != d) == (c != b)) : true) && (((a != d) == (c != b)) ? ((a != b) == (c != d)) : true)));
 
 law math_GenericBool_add_neg_eq_iff_eq_add(bool a, bool b, bool c)
     proves (((((a != b) == c) -> (a == (c != b))) && ((a == (c != b)) -> ((a != b) == c))));
@@ -394,6 +409,12 @@ law math_GenericBool_le_antisymm_iff(bool a, bool b)
 
 law math_GenericBool_le_bihimp_iff(bool a, bool b, bool c)
     proves ((((a <= (b == c)) -> (((a && b) <= c) && ((a && c) <= b))) && ((((a && b) <= c) && ((a && c) <= b)) -> (a <= (b == c)))));
+
+law math_GenericBool_le_compl_comm(bool a, bool b)
+    proves ((((a <= (!b)) ? (b <= (!a)) : true) && ((b <= (!a)) ? (a <= (!b)) : true)));
+
+law math_GenericBool_le_compl_self(bool a)
+    proves ((((a <= (!a)) ? (a == false) : true) && ((a == false) ? (a <= (!a)) : true)));
 
 law math_GenericBool_le_himp(bool a, bool b)
     proves ((a <= ((!b) || a)));
@@ -596,6 +617,10 @@ law math_GenericBool_sup_sdiff_left(bool a, bool b)
 
 law math_GenericBool_symmDiff_def(bool a, bool b)
     proves (((a != b) == ((a && (!b)) || (b && (!a)))));
+
+law math_GenericBool_symmDiff_eq_iff_sdiff_eq(bool a, bool b, bool c)
+    expects ((a <= c))
+    proves (((((a != b) == c) ? ((c && (!a)) == b) : true) && (((c && (!a)) == b) ? ((a != b) == c) : true)));
 
 law math_GenericBool_symmDiff_eq_sup_sdiff_inf(bool a, bool b)
     proves (((a != b) == ((a || b) && (!(a && b)))));

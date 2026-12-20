@@ -3,11 +3,18 @@
 BEGIN{
     FS=OFS="\t"
     if(!trial){
-        while((getline key < manifest)>0)
-            if(key!~/^List\.[a-zA-Z0-9_]+$/ || enabled[key]++)exit 2
-        close(manifest)
-        if(!length(enabled))exit 2
+        readForms(manifest,1)
+        if(implications!="")readForms(implications,2)
     }
+}
+function readForms(path,mode,    key,n,status){
+    while((status=getline key < path)>0){
+        if(key!~/^(List|Nat|Z|Bool|BitVec|Pos|Finset|Set|Generic(Int|Nat|Bool|Set))\.[a-zA-Z0-9_]+$/ ||
+           (key in enabled))exit 2
+        enabled[key]=mode
+        n++
+    }
+    if(status<0 || !n || close(path)!=0)exit 2
 }
 function splitProp(s,p,    i,c,n,k,op,depth){
     n=length(s)
@@ -44,16 +51,22 @@ function convert(s,d,    p,a,b,i){
         return s
     }
     a=convert(p[1],d+1);b=convert(p[3],d+1)
+    if(conditional){
+        if(p[2]=="->")return "(" a " ? " b " : true)"
+        return "(" a " " p[2] " " b ")"
+    }
     if(p[2]=="->")return "((!" a ") || " b ")"
     if(p[2]=="&&")return "(" a " ? " b " : false)"
     return "(" a " ? true : " b ")"
 }
 {
-    if(NF!=2)exit 2
-    if(!trial && !($1 in enabled)){print;next}
-    if(!match($2,/ proves \(/) || substr($2,length($2)-1)!=");")exit 2
+    if(NF!=(tagged?3:2))exit 2
+    id=$(NF-1)
+    if(!trial && !(id in enabled)){print;next}
+    if(!trial)conditional=enabled[id]==2
+    if(!match($NF,/ proves \(/) || substr($NF,length($NF)-1)!=");")exit 2
     pos=RSTART+RLENGTH
-    out=substr($2,1,pos-1) convert(substr($2,pos,length($2)-pos-1),0) ");"
-    if(out!=$2 && length(out)<=2048)print $1,out
+    out=substr($NF,1,pos-1) convert(substr($NF,pos,length($NF)-pos-1),0) ");"
+    if(out!=$NF && length(out)<=2048){$NF=out;print}
     else if(!trial)exit 2
 }

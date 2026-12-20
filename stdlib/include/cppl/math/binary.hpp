@@ -25,6 +25,14 @@ law math_Pos_mul_compare_mono_l(@N p, @N q, @N r)
     expects ((0 < p) && (0 < q) && (0 < r))
     proves (((((p * q) < (p * r)) ? (0 - @Z(1)) : (((p * r) < (p * q)) ? @Z(1) : @Z(0))) == ((q < r) ? (0 - @Z(1)) : ((r < q) ? @Z(1) : @Z(0)))));
 
+law math_Pos_mul_le_mono_l(@N p, @N q, @N r)
+    expects ((0 < p) && (0 < q) && (0 < r))
+    proves ((((q <= r) ? ((p * q) <= (p * r)) : true) && (((p * q) <= (p * r)) ? (q <= r) : true)));
+
+law math_Pos_mul_lt_mono_l(@N p, @N q, @N r)
+    expects ((0 < p) && (0 < q) && (0 < r))
+    proves ((((q < r) ? ((p * q) < (p * r)) : true) && (((p * q) < (p * r)) ? (q < r) : true)));
+
 law math_Pos_mul_sub_distr_l(@N p, @N q, @N r)
     expects ((0 < p) && (0 < q) && (0 < r) && (r < q))
     proves (((p * ((q <= r) ? @N(1) : (q - r))) == (((p * q) <= (p * r)) ? @N(1) : ((p * q) - (p * r)))));

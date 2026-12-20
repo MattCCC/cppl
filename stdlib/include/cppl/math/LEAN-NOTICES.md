@@ -3,6 +3,14 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.SimpLemmas
+
+> Copyright (c) 2021 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+>
+> notation, basic datatypes and type classes
+
 ### Init.Data.List.BasicAux
 
 > Copyright (c) 2019 Microsoft Corporation. All rights reserved.

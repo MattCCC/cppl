@@ -58,6 +58,10 @@ law math_GenericNat_inf_sup_assoc_of_le(@N x, @N y, @N z)
 law math_GenericNat_le_add_tsub_swap(@N a, @N b)
     proves ((a <= (((b + a) < b) ? @N(0) : ((b + a) - b))));
 
+law math_GenericNat_le_mul_iff_one_le_left(@N a, @N b)
+    expects ((0 < a))
+    proves ((((a <= (b * a)) ? (1 <= b) : true) && ((1 <= b) ? (a <= (b * a)) : true)));
+
 law math_GenericNat_le_mul_tsub(@N a, @N b, @N c)
     proves (((((a * b) < (a * c)) ? @N(0) : ((a * b) - (a * c))) <= (a * ((b < c) ? @N(0) : (b - c)))));
 
@@ -124,8 +128,15 @@ law math_GenericNat_min_lt_min(@N a, @N b, @N c, @N d)
 law math_GenericNat_min_lt_min_left_iff(@N a, @N b, @N c)
     proves ((((((a <= c) ? a : c) < ((b <= c) ? b : c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> (((a <= c) ? a : c) < ((b <= c) ? b : c)))));
 
+law math_GenericNat_mul_lt_iff_lt_one_left(@N a, @N b)
+    expects ((0 < b))
+    proves (((((a * b) < b) ? (a < 1) : true) && ((a < 1) ? ((a * b) < b) : true)));
+
 law math_GenericNat_mul_self_add_mul_self_eq_zero(@N a, @N b)
     proves (((((a * a) + (b * b)) == 0) == ((a == 0) ? (b == 0) : false)));
+
+law math_GenericNat_one_le_mul_self_iff(@N a)
+    proves ((((1 <= (a * a)) ? (1 <= a) : true) && ((1 <= a) ? (1 <= (a * a)) : true)));
 
 law math_GenericNat_sup_eq_sup_iff_left(@N a, @N b, @N c)
     proves ((((((a >= b) ? a : b) == ((a >= c) ? a : c)) -> ((b <= ((a >= c) ? a : c)) && (c <= ((a >= b) ? a : b)))) && (((b <= ((a >= c) ? a : c)) && (c <= ((a >= b) ? a : b))) -> (((a >= b) ? a : b) == ((a >= c) ? a : c)))));

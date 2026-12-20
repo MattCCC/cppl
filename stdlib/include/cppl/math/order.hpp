@@ -77,9 +77,15 @@ law math_Nat_emod_pos_of_not_dvd(@N a, @N b)
     expects ((!((a == 0) ? (b == 0) : ((b % a) == 0))))
     proves ((0 < ((a == 0) ? b : (b % a))));
 
+law math_Nat_eq_mul_0(@N n, @N m)
+    proves (((((n * m) == 0) ? ((n == 0) || (m == 0)) : true) && (((n == 0) || (m == 0)) ? ((n * m) == 0) : true)));
+
 law math_Nat_eq_of_dist_eq_zero(@N n, @N m)
     expects ((((n < m) ? (m - n) : (n - m)) == 0))
     proves ((n == m));
+
+law math_Nat_eq_square_0(@N n)
+    proves (((((n * n) == 0) ? (n == 0) : true) && ((n == 0) ? ((n * n) == 0) : true)));
 
 law math_Nat_ext_Lean_dOmega_dInt_demod_uofNat_unonneg(@N x, @Z y)
     proves ((0 <= ((y == 0) ? @Z(x) : (((@Z(x) % y) < 0) ? ((y < 0) ? ((@Z(x) % y) - y) : ((@Z(x) % y) + y)) : (@Z(x) % y)))));
@@ -181,11 +187,23 @@ law math_Nat_min_unicity(@N n, @N m, @N p)
     expects ((((n < m) && (p == n)) || ((m <= n) && (p == m))))
     proves ((p == ((n <= m) ? n : m)));
 
+law math_Nat_mul_le_mono_pos_l(@N n, @N m, @N p)
+    expects ((0 < p))
+    proves ((((n <= m) ? ((p * n) <= (p * m)) : true) && (((p * n) <= (p * m)) ? (n <= m) : true)));
+
+law math_Nat_mul_lt_mono_pos_l(@N p, @N n, @N m)
+    expects ((0 < p))
+    proves ((((n < m) ? ((p * n) < (p * m)) : true) && (((p * n) < (p * m)) ? (n < m) : true)));
+
 law math_Nat_mul_max_distr_r(@N n, @N m, @N p)
     proves (((((n * p) >= (m * p)) ? (n * p) : (m * p)) == (((n >= m) ? n : m) * p)));
 
 law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n <= m) ? n : m) * p)));
+
+law math_Nat_mul_pos_cancel_r(@N n, @N m)
+    expects ((0 < m))
+    proves ((((0 < (n * m)) ? (0 < n) : true) && ((0 < n) ? (0 < (n * m)) : true)));
 
 law math_Nat_one_lt_mul_iff(@N m, @N n)
     proves (((1 < (m * n)) == ((0 < m) ? ((0 < n) ? ((1 < m) ? true : (1 < n)) : false) : false)));
@@ -540,6 +558,22 @@ law math_Z_mul_ediv_add_emod(@Z a, @Z b)
 law math_Z_mul_ediv_self(@Z a, @Z b)
     proves (((b * ((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b)))) == (a - ((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b))))));
 
+law math_Z_mul_le_mono_neg_r(@Z n, @Z m, @Z p)
+    expects ((p < 0))
+    proves ((((n <= m) ? ((m * p) <= (n * p)) : true) && (((m * p) <= (n * p)) ? (n <= m) : true)));
+
+law math_Z_mul_le_mono_pos_r(@Z n, @Z m, @Z p)
+    expects ((0 < p))
+    proves ((((n <= m) ? ((n * p) <= (m * p)) : true) && (((n * p) <= (m * p)) ? (n <= m) : true)));
+
+law math_Z_mul_lt_mono_neg_r(@Z p, @Z n, @Z m)
+    expects ((p < 0))
+    proves ((((n < m) ? ((m * p) < (n * p)) : true) && (((m * p) < (n * p)) ? (n < m) : true)));
+
+law math_Z_mul_lt_mono_pos_l(@Z p, @Z n, @Z m)
+    expects ((0 < p))
+    proves ((((n < m) ? ((p * n) < (p * m)) : true) && (((p * n) < (p * m)) ? (n < m) : true)));
+
 law math_Z_mul_max_distr_nonneg_r(@Z n, @Z m, @Z p)
     expects ((0 <= p))
     proves (((((n * p) >= (m * p)) ? (n * p) : (m * p)) == (((n >= m) ? n : m) * p)));
@@ -555,6 +589,14 @@ law math_Z_mul_min_distr_nonneg_r(@Z n, @Z m, @Z p)
 law math_Z_mul_min_distr_nonpos_r(@Z n, @Z m, @Z p)
     expects ((p <= 0))
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n >= m) ? n : m) * p)));
+
+law math_Z_mul_nonneg_cancel_r(@Z n, @Z m)
+    expects ((0 < m))
+    proves ((((0 <= (n * m)) ? (0 <= n) : true) && ((0 <= n) ? (0 <= (n * m)) : true)));
+
+law math_Z_mul_pos_cancel_l(@Z n, @Z m)
+    expects ((0 < n))
+    proves ((((0 < (n * m)) ? (0 < m) : true) && ((0 < m) ? (0 < (n * m)) : true)));
 
 law math_Z_mul_succ_div_gt(@Z a, @Z b)
     expects ((0 < b))
@@ -577,6 +619,9 @@ law math_Z_mul_tdiv_self_le(@Z x, @Z k)
 
 law math_Z_neg_emod_two(@Z i)
     proves ((((2 == 0) ? (0 - i) : ((((0 - i) % 2) < 0) ? ((2 < 0) ? (((0 - i) % 2) - 2) : (((0 - i) % 2) + 2)) : ((0 - i) % 2))) == ((2 == 0) ? i : (((i % 2) < 0) ? ((2 < 0) ? ((i % 2) - 2) : ((i % 2) + 2)) : (i % 2)))));
+
+law math_Z_neq_mul_0(@Z n, @Z m)
+    proves (((((!(n == 0)) && (!(m == 0))) ? (!((n * m) == 0)) : true) && ((!((n * m) == 0)) ? ((!(n == 0)) && (!(m == 0))) : true)));
 
 law math_Z_odd_iff(@Z n)
     proves (((((n % 2) != 0) -> (((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1)) && ((((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1) -> ((n % 2) != 0))));

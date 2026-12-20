@@ -21,7 +21,7 @@ fail() { echo "$*" >&2; exit 1; }
 
 bash "$here/render.sh" "$here/library.ir" "$run"
 cut -f1 translated | sort > selected.ids
-for forms in proof-forms guard-forms; do
+for forms in proof-forms guard-forms implication-forms; do
     sort -cu "$here/$forms.txt"
     comm -23 "$here/$forms.txt" selected.ids > unused.forms
     [[ ! -s unused.forms ]] || fail "stale proof presentation"
@@ -95,6 +95,8 @@ printf 'List.test\n' > guard.ids
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) -> ((at(s, i) == 1) && (i == 0))));\n' > guard.tsv
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((!(i < size(s))) || ((at(s, i) == 1) ? (i == 0) : false)));\n' > expected.tsv
 awk -v manifest=guard.ids -f "$here/guard-form.awk" guard.tsv | cmp - expected.tsv
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) ? ((at(s, i) == 1) && (i == 0)) : true));\n' > branch.tsv
+awk -v trial=1 -v conditional=1 -f "$here/guard-form.awk" guard.tsv | cmp - branch.tsv
 printf 'List.test\tlaw math_List_test(@N i) proves ((i == 0));\n' > no-guard.tsv
 if awk -v manifest=guard.ids -f "$here/guard-form.awk" no-guard.tsv > changed.tsv; then
     fail "guarded form without a connective"

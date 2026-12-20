@@ -91,8 +91,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 537 Stdlib records,
-31 MathComp records, 472 Lean Init records, 8 Lean Std records, 2 Batteries records and 1024 Mathlib module records.
+is required for translation. The selected set has 551 Stdlib records,
+31 MathComp records, 476 Lean Init records, 8 Lean Std records, 2 Batteries records and 1089 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -213,12 +213,17 @@ without changing the manifest, run
 `LC_ALL=C awk -v trial=1 -f tools/math/proof-form.awk translated`.
 Review duplicates in both presentations before adding IDs.
 
-Lists use a separate path in `guard-form.awk`. It changes only complete
-parenthesized logical connectives in conclusions listed in
-`guard-forms.txt`. A guarded implication becomes a disjunction starting
+For guarded expressions, `guard-form.awk` changes only complete
+parenthesized logical connectives in conclusions. For IDs in
+`guard-forms.txt`, a guarded implication becomes a disjunction starting
 with the negated guard. For a conjunction the right operand stays on the
 true branch, and for a disjunction it stays on the false branch. This
-preserves the guard on each sequence or map lookup. The pass never turns
+preserves the guard on each sequence or map lookup. For IDs in
+`implication-forms.txt`, the pass rewrites only implications, replacing
+`A -> B` with `A ? B : true`. The two manifests must be disjoint.
+Probe a two-column TSV using `awk -v trial=1 -v conditional=1 -f tools/math/guard-form.awk`
+or omit `-v conditional=1` for the first form. Compare both the original and
+rewritten candidates against the library before selection. The pass never turns
 two implications into eager equality. Binder scope, arithmetic atoms and
 premises remain unchanged. The offline test compares the exact result for
 a guarded sequence lookup and rejects a stale entry without a connective.
@@ -306,7 +311,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,041 of 7,187 |
+| Candidate translations that passed independent kernel replay | 5,124 of 7,187 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -326,7 +331,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,041 entries in `review` and 2,146 in `rejected`. They include
+yielded 5,124 entries in `review` and 2,063 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
