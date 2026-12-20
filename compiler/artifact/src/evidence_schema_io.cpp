@@ -5,9 +5,12 @@
 
 #include <charconv>
 #include <cstddef>
+#include <expected>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 namespace cppl::artifact {
 namespace {
@@ -102,5 +105,39 @@ bool scalar_theorem(std::string_view certificate) {
     } catch (const Invalid&) {
         return false;
     }
+}
+
+std::expected<void, std::string> validate_reductions(const EvidenceDocument& document) {
+    std::vector<SchemaClaim> schemas;
+    std::size_t remaining = std::size_t{16} * 1024 * 1024;
+    for (const auto& entry : document.obligations) {
+        if (entry.schema.empty()) {
+            if (entry.id.starts_with("typed:"))
+                return std::unexpected("missing typed Law certificate");
+            continue;
+        }
+        if (entry.schema.size() > remaining)
+            return std::unexpected("typed Law reduction limit");
+        remaining -= entry.schema.size();
+        auto claim = reduce_schema(entry.schema, schemas);
+        if (!claim)
+            return std::unexpected(claim.error());
+        if (claim->statement.tag == "scalar" || entry.schema.starts_with("schema1 (numeric ")) {
+            if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" || entry.subject.empty() ||
+                (claim->statement.tag == "scalar" && claim->statement.parts[0].tag != "name_" + entry.subject) ||
+                entry.id != schema_id(entry.schema, claim->identity) || claim->goal != entry.goal)
+                return std::unexpected("scalar Law goal, proof or identity mismatch");
+        } else if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" ||
+                   entry.subject.empty() || entry.id != "typed:" + claim->identity || claim->goal != entry.goal ||
+                   !uniform_schema_proof(claim->goal, *entry.proof))
+            return std::unexpected("typed Law goal, proof or identity mismatch");
+        schemas.push_back(std::move(*claim));
+    }
+    try {
+        detail::complete_group(schemas, nullptr);
+    } catch (const Invalid& error) {
+        return std::unexpected(error.message);
+    }
+    return {};
 }
 } // namespace cppl::artifact

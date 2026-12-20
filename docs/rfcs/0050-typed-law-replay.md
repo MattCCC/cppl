@@ -36,6 +36,12 @@ They introduce no surface language rules.
   Substitution acts simultaneously. Under a binder map the fresh position
   to the fresh position of D, without reinterpreting a substituted slot.
   Conversion compares normalized typed trees, never integer encodings.
+  At a rigid type position in a pair or dependent function, infer an
+  omitted argument only from a component that is closed over D. Check
+  its universe and require every occurrence to give the same type.
+  An index local to the signature cannot escape into D. For a lambda
+  check each domain and the result after opening earlier parameters
+  in order. Compare every component even when inference is vacuous.
 * For SCHEMA-005 and SCHEMA-009–011, restrict a value by its finite
   bound, scalar predicate or length equation before the explicit premises.
   At a pair, open the second type with the actual first projection. A

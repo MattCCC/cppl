@@ -440,10 +440,30 @@ struct Substitution {
                 "incompatible parametric Law application");
     }
 
-    void match(const N& from, const N& to) {
+    // Infer only at type positions. A local index in a Pi or Sigma
+    // cannot be the value of an outer type parameter. Check candidates
+    // in the caller's telescope, then compare the entire substitution.
+    void infer_component(const N& from, const N& to) {
+        if (from.tag == "rigid") {
+            bind_sort(from.slot, open_domain(to, {}, actual.size()));
+            return;
+        }
         if (from.tag == "fiber" && from.parts[0].tag == "rigid" && to.tag == "fiber" && values.contains(from.slot) &&
             values.at(from.slot) == N{"ref", to.slot})
-            bind_sort(from.parts[0].slot, to.parts[0]);
+            bind_sort(from.parts[0].slot, open_domain(to.parts[0], {}, actual.size()));
+    }
+
+    void infer_components(const N& from, const N& signature) {
+        require(signature.parts.size() == from.parts.size(), "dependent signature arity mismatch");
+        for (std::size_t i = 0; i < from.parts.size(); ++i)
+            infer_component(from.parts[i], signature.parts[i]);
+    }
+
+    void match(const N& from, const N& to) {
+        if (from.tag == "sigma" && to.tag == "sigma")
+            infer_components(from, to);
+        if (from.tag == "fiber")
+            infer_component(from, to);
         if (from.tag == "sized" || from.tag == "fin" || from.tag == "subtype" || from.tag == "sigma" ||
             from.tag == "fiber") {
             require(apply(from) == to, "dependent argument index or domain mismatch");
@@ -560,14 +580,17 @@ struct Substitution {
     }
 
     void dependent(const N& from, const N& arg) {
-        const auto expected = apply(from);
         if (slot(arg, "ref", actual.size())) {
+            require(actual[arg.slot].tag == "pi", "dependent function signature mismatch");
+            infer_components(from, actual[arg.slot]);
+            const auto expected = apply(from);
             require(expected == actual[arg.slot], "dependent function signature mismatch");
             return;
         }
         require(shape(arg, "lambda", 2), "expected dependent lambda");
         const auto signature = infer(arg, actual);
-        require(signature.parts.size() == expected.parts.size(), "dependent lambda arity mismatch");
+        infer_components(from, signature);
+        const auto expected = apply(from);
         std::vector<N> locals;
         for (const auto& part : signature.parts) {
             const auto domain = open_domain(expected.parts[locals.size()], locals, actual.size());
@@ -963,38 +986,5 @@ bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTe
         p = &*intro->body;
     }
     return structural(*p, 0);
-}
-std::expected<void, std::string> validate_reductions(const EvidenceDocument& document) {
-    std::vector<SchemaClaim> schemas;
-    std::size_t remaining = std::size_t{16} * 1024 * 1024;
-    for (const auto& entry : document.obligations) {
-        if (entry.schema.empty()) {
-            if (entry.id.starts_with("typed:"))
-                return std::unexpected("missing typed Law certificate");
-            continue;
-        }
-        if (entry.schema.size() > remaining)
-            return std::unexpected("typed Law reduction limit");
-        remaining -= entry.schema.size();
-        auto claim = reduce_schema(entry.schema, schemas);
-        if (!claim)
-            return std::unexpected(claim.error());
-        if (claim->statement.tag == "scalar" || entry.schema.starts_with("schema1 (numeric ")) {
-            if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" || entry.subject.empty() ||
-                (claim->statement.tag == "scalar" && claim->statement.parts[0].tag != "name_" + entry.subject) ||
-                entry.id != schema_id(entry.schema, claim->identity) || claim->goal != entry.goal)
-                return std::unexpected("scalar Law goal, proof or identity mismatch");
-        } else if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" ||
-                   entry.subject.empty() || entry.id != "typed:" + claim->identity || claim->goal != entry.goal ||
-                   !uniform_schema_proof(claim->goal, *entry.proof))
-            return std::unexpected("typed Law goal, proof or identity mismatch");
-        schemas.push_back(std::move(*claim));
-    }
-    try {
-        detail::complete_group(schemas, nullptr);
-    } catch (const Invalid& error) {
-        return std::unexpected(error.message);
-    }
-    return {};
 }
 } // namespace cppl::artifact

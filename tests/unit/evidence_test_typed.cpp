@@ -30,6 +30,41 @@ N statement(const N& expression) {
 }
 } // namespace
 
+CPPL_TEST(typed_implicit_sorts_come_only_from_closed_signature_components) {
+    using cppl::artifact::encode_schema;
+    using cppl::artifact::reduce_schema;
+    const N a{"rigid", 0};
+    const N b{"rigid", 1};
+    const N nat{"natural"};
+    const N sized{"sized", 0, {N{"integer"}, N{"local", 0}}};
+    const auto specialize = [](const N& formal, const N& actual) {
+        const N first{"law", 0, {N{"context", 0, {N{"sort"}, formal}}, N{"given"}, N{"top"}, N{"direct"}}};
+        const auto prior = reduce_schema(encode_schema(first), {});
+        CPPL_CHECK(prior.has_value());
+        const N use{"forall_elim", 0, {N{"d" + prior->identity}, N{"ref", 2}}};
+        const N context{"context", 0, {N{"sort"}, N{"sort"}, actual}};
+        return reduce_schema(encode_schema(N{"law", 0, {context, N{"given"}, N{"top"}, use}}), {*prior});
+    };
+    for (const auto* tag : {"pi", "sigma"}) {
+        const N same{tag, 0, {a, a}};
+        CPPL_CHECK(specialize(same, N{tag, 0, {b, b}}));
+        CPPL_CHECK(!specialize(same, N{tag, 0, {a, b}}));
+        CPPL_CHECK(specialize(N{tag, 0, {nat, a}}, N{tag, 0, {nat, b}}));
+        CPPL_CHECK(specialize(N{tag, 0, {a, nat}}, N{tag, 0, {b, nat}}));
+        const auto escape = specialize(N{tag, 0, {nat, a}}, N{tag, 0, {nat, sized}});
+        CPPL_CHECK(!escape);
+        CPPL_CHECK(escape.error() == "unbound domain parameter");
+    }
+    const N pi{"pi", 0, {a, a}};
+    const auto kind = specialize(pi, N{"fn", 0, {b, b, b}});
+    CPPL_CHECK(!kind);
+    CPPL_CHECK(kind.error() == "dependent function signature mismatch");
+    const auto arity = specialize(pi, N{"pi", 0, {b, b, b}});
+    CPPL_CHECK(!arity);
+    CPPL_CHECK(arity.error() == "dependent signature arity mismatch");
+    CPPL_CHECK(!specialize(N{"pi", 0, {a, a, a}}, pi));
+}
+
 CPPL_TEST(typed_match_rejects_malformed_unselected_branches_before_reduction) {
     CPPL_CHECK(well_formed(statement(pattern)));
     auto check_field = [](const N& body) {

@@ -438,6 +438,42 @@ Theorem dependent_instantiation : forall
 Proof. intros H Q f law s a j. exact (law (s j) (a j)). Qed.
 End DependentCalls.
 
+(* A type argument inferred inside a Pi or Sigma may mention the
+   caller's slots, never an index introduced by that signature. Number
+   opened locals after the caller. The ordered references include
+   every occurrence, even indices below nested family applications. *)
+Definition outer_component (width : nat) (refs : list nat) : bool :=
+  forallb (fun i => i <? width) refs.
+
+Theorem component_weakening : forall (A : Type) (outer locals : list A) refs,
+    outer_component (length outer) refs = true ->
+    map (nth_error (outer ++ locals)) refs = map (nth_error outer) refs.
+Proof.
+  intros A outer locals refs H. unfold outer_component in H.
+  rewrite forallb_forall in H. apply map_ext_in. intros i Hi.
+  apply nth_error_app1. apply Nat.ltb_lt. exact (H i Hi).
+Qed.
+
+Theorem component_inference : forall (A : Type) (outer : list A) refs
+    (interpret_type : list (option A) -> Type)
+    (claim : Type -> Prop),
+    outer_component (length outer) refs = true ->
+    claim (interpret_type (map (nth_error outer) refs)) ->
+    forall locals, claim (interpret_type (map (nth_error (outer ++ locals)) refs)).
+Proof.
+  intros A outer refs T P scoped proof locals.
+  rewrite (component_weakening A outer locals refs scoped). exact proof.
+Qed.
+
+Theorem component_escape : forall width refs i,
+    In i refs -> width <= i -> outer_component width refs = false.
+Proof.
+  intros width refs i found local. unfold outer_component.
+  destruct (forallb _ _) eqn:E; [|reflexivity].
+  rewrite forallb_forall in E. specialize (E i found).
+  apply Nat.ltb_lt in E. lia.
+Qed.
+
 (* SCHEMA-026, EXISTS-004/005. Instantiations are consequences of a
    universal, never its justification. A supplied witness is sufficient
    for an existential, including when there are no other actuals. *)
