@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIntegerFactoryParts.
+Print Assumptions NativeKernelIntegerFactoryParts.integer_input_gives.
+Print Assumptions NativeKernelIntegerFactoryParts.integer_input_fits.
+Print Assumptions NativeKernelIntegerFactoryParts.cell_supplies.
+Print Assumptions NativeKernelIntegerFactoryParts.p2_factory.
