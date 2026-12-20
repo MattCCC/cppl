@@ -150,6 +150,10 @@ law math_GenericInt_eq_iff_not_lt_of_le(@Z a, @Z b)
     expects ((a <= b))
     proves ((((a == b) -> (!(a < b))) && ((!(a < b)) -> (a == b))));
 
+law math_GenericInt_eq_of_forall_le_iff(@Z a, @Z b)
+    expects ((forall (@Z witness1) { (((witness1 <= a) -> (witness1 <= b)) && ((witness1 <= b) -> (witness1 <= a))) }))
+    proves ((a == b));
+
 law math_GenericInt_eq_or_gt_of_not_lt(@Z a, @Z b)
     expects ((!(a < b)))
     proves (((a == b) || (b < a)));
@@ -340,6 +344,9 @@ law math_GenericInt_le_add_of_le_of_nonneg(@Z a, @Z b, @Z c)
 law math_GenericInt_le_add_tsub(@Z a, @Z b)
     proves ((a <= (b + (a - b))));
 
+law math_GenericInt_le_iff_forall_pos_lt_add(@Z a, @Z b)
+    proves ((((a <= b) -> (forall (@Z witness1) { ((!(0 < witness1)) || (a < (b + witness1))) })) && ((forall (@Z witness1) { ((!(0 < witness1)) || (a < (b + witness1))) }) -> (a <= b))));
+
 law math_GenericInt_le_imp_le_of_le_of_le(@Z a, @Z b, @Z c, @Z d)
     expects ((c <= a) && (b <= d) && (a <= b))
     proves ((c <= d));
@@ -365,6 +372,10 @@ law math_GenericInt_le_neg_self_iff(@Z a)
 law math_GenericInt_le_of_add_le_of_nonneg_left(@Z a, @Z b, @Z c)
     expects (((a + b) <= c) && (0 <= b))
     proves ((a <= c));
+
+law math_GenericInt_le_of_forall_le(@Z a, @Z b)
+    expects ((forall (@Z witness1) { ((!(witness1 <= a)) || (witness1 <= b)) }))
+    proves ((a <= b));
 
 law math_GenericInt_le_of_le_add_of_nonpos_left(@Z a, @Z b, @Z c)
     expects ((a <= (b + c)) && (c <= 0))
@@ -578,8 +589,19 @@ law math_GenericInt_rewrite_WCovBy_dle_uof_ult(@Z a, @Z b, @Z c)
     expects (((a == b) || ((a + 1) == b)) && (c < b))
     proves ((c <= a));
 
+law math_GenericInt_rewrite_covBy_uiff_ult_uiff_ule_uright(@Z x, @Z y)
+    proves (((((x + 1) == y) -> (forall (@Z witness1) { (((x < witness1) -> (y <= witness1)) && ((y <= witness1) -> (x < witness1))) })) && ((forall (@Z witness1) { (((x < witness1) -> (y <= witness1)) && ((y <= witness1) -> (x < witness1))) }) -> ((x + 1) == y))));
+
 law math_GenericInt_rewrite_covBy_uiff_uwcovBy_uand_une(@Z a, @Z b)
     proves (((((a + 1) == b) -> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) -> ((a + 1) == b))));
+
+law math_GenericInt_rewrite_exists_ult_ult_uof_unot_ucovBy(@Z a, @Z b)
+    expects ((a < b) && (!((a + 1) == b)))
+    proves ((exists (@Z witness1) { ((a < witness1) && (witness1 < b)) }));
+
+law math_GenericInt_rewrite_not_ucovBy_uiff(@Z a, @Z b)
+    expects ((a < b))
+    proves ((((!((a + 1) == b)) -> (exists (@Z witness1) { ((a < witness1) && (witness1 < b)) })) && ((exists (@Z witness1) { ((a < witness1) && (witness1 < b)) }) -> (!((a + 1) == b)))));
 
 law math_GenericInt_rewrite_not_ucovBy_uof_ult_uof_ult(@Z a, @Z b, @Z c)
     expects ((a < b) && (b < c))
@@ -754,6 +776,9 @@ law math_GenericInt_unfold_SemiconjBy_dsub_uleft(@Z a, @Z b, @Z x, @Z y)
 law math_GenericInt_unfold_SemiconjBy_dsub_uright(@Z a, @Z x, @Z y, @Z x3, @Z x4)
     expects (((a * x) == (y * a)) && ((a * x3) == (x4 * a)))
     proves (((a * (x - x3)) == ((y - x4) * a)));
+
+law math_GenericInt_unfold_even_uiff_uexists_utwo_unsmul(@Z a)
+    proves (((((a % 2) == 0) -> (exists (@Z witness1) { (a == (@Z(2) * witness1)) })) && ((exists (@Z witness1) { (a == (@Z(2) * witness1)) }) -> ((a % 2) == 0))));
 
 law math_GenericInt_unfold_isIdempotentElem_uiff_umul_uone_usub_uself(@Z a)
     proves (((((a * a) == a) -> ((a * (1 - a)) == 0)) && (((a * (1 - a)) == 0) -> ((a * a) == a))));

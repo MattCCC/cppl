@@ -28,6 +28,14 @@ law math_GenericNat_add_one_le_two_mul(@N a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
 
+law math_GenericNat_eq_of_forall_ge_iff(@N a, @N b)
+    expects ((forall (@N witness1) { (((a <= witness1) -> (b <= witness1)) && ((b <= witness1) -> (a <= witness1))) }))
+    proves ((a == b));
+
+law math_GenericNat_eq_of_forall_le_iff(@N a, @N b)
+    expects ((forall (@N witness1) { (((witness1 <= a) -> (witness1 <= b)) && ((witness1 <= b) -> (witness1 <= a))) }))
+    proves ((a == b));
+
 law math_GenericNat_eq_one_of_mul_le_one_left(@N a, @N b)
     expects ((1 <= a) && (1 <= b) && ((a * b) <= 1))
     proves ((a == 1));
@@ -119,6 +127,9 @@ law math_GenericNat_le_add_of_le_add_left(@N a, @N b, @N c, @N d)
     expects ((a <= (b + c)) && (c <= d))
     proves ((a <= (b + d)));
 
+law math_GenericNat_le_iff_exists_add(@N a, @N b)
+    proves ((((a <= b) -> (exists (@N witness1) { (b == (a + witness1)) })) && ((exists (@N witness1) { (b == (a + witness1)) }) -> (a <= b))));
+
 law math_GenericNat_le_imp_le_of_le_of_le(@N a, @N b, @N c, @N d)
     expects ((c <= a) && (b <= d) && (a <= b))
     proves ((c <= d));
@@ -138,6 +149,14 @@ law math_GenericNat_le_mul_of_le_of_one_le(@N a, @N b, @N c)
 law math_GenericNat_le_mul_of_le_one_right(@N a, @N b)
     expects ((a <= 0) && (b <= 1))
     proves ((a <= (a * b)));
+
+law math_GenericNat_le_of_forall_le(@N a, @N b)
+    expects ((forall (@N witness1) { ((!(witness1 <= a)) || (witness1 <= b)) }))
+    proves ((a <= b));
+
+law math_GenericNat_le_of_forall_lt(@N a, @N b)
+    expects ((forall (@N witness1) { ((!(witness1 < a)) || (witness1 < b)) }))
+    proves ((a <= b));
 
 law math_GenericNat_le_of_mul_le_of_one_le_left(@N a, @N b, @N c)
     expects (((a * b) <= c) && (1 <= b))
@@ -254,11 +273,25 @@ law math_GenericNat_rewrite_WCovBy_dle_uof_ult(@N a, @N b, @N c)
     expects (((a == b) || ((a + 1) == b)) && (c < b))
     proves ((c <= a));
 
+law math_GenericNat_rewrite_covBy_uiff_ule_uiff_ult_uright(@N x, @N y)
+    proves (((((x + 1) == y) -> (forall (@N witness1) { (((y <= witness1) -> (x < witness1)) && ((x < witness1) -> (y <= witness1))) })) && ((forall (@N witness1) { (((y <= witness1) -> (x < witness1)) && ((x < witness1) -> (y <= witness1))) }) -> ((x + 1) == y))));
+
 law math_GenericNat_rewrite_covBy_uiff_uwcovBy_uand_une(@N a, @N b)
     proves (((((a + 1) == b) -> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) -> ((a + 1) == b))));
 
+law math_GenericNat_rewrite_exists_ult_ult_uof_unot_ucovBy(@N a, @N b)
+    expects ((a < b) && (!((a + 1) == b)))
+    proves ((exists (@N witness1) { ((a < witness1) && (witness1 < b)) }));
+
 law math_GenericNat_rewrite_isAddUnit_unsmul_usucc_uiff(@N n, @N a)
     proves ((((((n + 1) * a) == 0) -> (a == 0)) && ((a == 0) -> (((n + 1) * a) == 0))));
+
+law math_GenericNat_rewrite_isMin_uiff_uforall_unot_ult(@N a)
+    proves ((((a == 0) -> (forall (@N witness1) { (!(witness1 < a)) })) && ((forall (@N witness1) { (!(witness1 < a)) }) -> (a == 0))));
+
+law math_GenericNat_rewrite_not_ucovBy_uiff(@N a, @N b)
+    expects ((a < b))
+    proves ((((!((a + 1) == b)) -> (exists (@N witness1) { ((a < witness1) && (witness1 < b)) })) && ((exists (@N witness1) { ((a < witness1) && (witness1 < b)) }) -> (!((a + 1) == b)))));
 
 law math_GenericNat_rewrite_not_ucovBy_uof_ult_uof_ult(@N a, @N b, @N c)
     expects ((a < b) && (b < c))
@@ -303,3 +336,6 @@ law math_GenericNat_unfold_SemiconjBy_dadd_uright(@N a, @N x, @N y, @N x3, @N x4
 law math_GenericNat_unfold_SemiconjBy_dfunction_usemiconj_umul_uleft(@N a, @N b, @N c, @N x)
     expects (((a * b) == (c * a)))
     proves (((a * (b * x)) == (c * (a * x))));
+
+law math_GenericNat_unfold_even_uiff_uexists_utwo_unsmul(@N a)
+    proves (((((a % 2) == 0) -> (exists (@N witness1) { (a == (2 * witness1)) })) && ((exists (@N witness1) { (a == (2 * witness1)) }) -> ((a % 2) == 0))));

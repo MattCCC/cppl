@@ -207,11 +207,42 @@ function natural(depth,    token,idx,f,op,l,r) {
     l=natural(depth+1); r=natural(depth+1)
     return "(" op " " l " " r ")"
 }
+# Nested binders keep their original scope, including proof slots.
+# Restrict the witness to a full mathematical carrier. Positive and
+# bounded subtypes would need explicit range predicates.
+function scalarSort(tok) {
+    if(tok==(lean?"c:Nat":nat))return "N"
+    if(tok==(lean?"c:Int":ztype))return "Z"
+    return ""
+}
+function positiveConstant(depth,    token,bit,value){
+    if(depth>19 || cursor>total)return reject("positive-literal")
+    token=tokens[cursor++]
+    if(token=="k:" numbers "positive:0:3")return 1
+    if(token!="a:1")return reject("positive-literal")
+    bit=tokens[cursor++]
+    if(bit!="k:" numbers "positive:0:1" && bit!="k:" numbers "positive:0:2")
+        return reject("positive-literal")
+    value=positiveConstant(depth+1)
+    return 2*value+(bit=="k:" numbers "positive:0:1")
+}
+function quantifiedScalar(depth,kind,    sort,var,body) {
+    sort=scalarSort(tokens[cursor])
+    if(!sort || boolean || id~/^(BN|Pos)\./)return reject("quantifier-domain")
+    if(++witnesses>12)return reject("quantifier-count")
+    var="witness" witnesses
+    symbol[++bound]=var
+    binderType[bound]=tokens[cursor++]
+    body=expr(depth+1)
+    bound--
+    return "(" kind sort " " var " " body ")"
+}
 function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (error || depth>32 || cursor>total) return reject("depth")
     token=tokens[cursor++]
     if(token in ordering)return ordering[token]
-    if (lean && token~/^p:/) {
+    if (token~/^p:/ || (lean && token~/^h:/)) {
+        if(scalarSort(tokens[cursor]))return quantifiedScalar(depth,"all")
         # A nondependent nested implication. An actual use of the bound
         # proof is rejected by the variable case below.
         l=expr(depth+1)
@@ -243,6 +274,18 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (token!~/^a:[1-6]$/) return reject("term")
     arity=substr(token,3)+0
     f=tokens[cursor++]
+    if(arity==2 && f==(lean?"c:Exists@[1]":"i:Corelib.Init.Logic.ex:0")){
+        ty=tokens[cursor++]
+        if(!scalarSort(ty) || tokens[cursor++]!~/^l:/ || tokens[cursor]!=ty)
+            return reject("existential-predicate")
+        return quantifiedScalar(depth,"some")
+    }
+    if(!lean && arity==2 && (f=="c:" zn "gt" || f=="c:" zn "ge" ||
+            f=="c:" core "Peano.gt" || f=="c:" core "Peano.ge")){
+        reversedOrder=1
+        l=expr(depth+1); r=expr(depth+1)
+        return "(" (f~/\.gt$/?"lt":"le") " " r " " l ")"
+    }
     if (lean && arity==1 && (f=="c:Nat.Prime" || f=="c:Int.negSucc"))
         return "(" (f=="c:Nat.Prime"?"prime":"negSucc") " " natural(depth+1) ")"
     if (lean && arity==2 && f=="c:Nat.Coprime") {
@@ -306,13 +349,11 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         take("c:Int"); take("c:Int.instNegInt")
         return "(Z.opp " expr(depth+1) ")"
     }
-    if (z && arity==1 && f=="k:Corelib.Numbers.BinNums.Z:0:3") {
-        take("k:Corelib.Numbers.BinNums.positive:0:3")
-        return "(Z.opp (Zpos xH))"
-    }
-    if (f=="k:Corelib.Numbers.BinNums.Z:0:2" && arity==1) {
-        take("k:Corelib.Numbers.BinNums.positive:0:3")
-        return "(Zpos xH)"
+    if (!lean && arity==1 && (f=="k:" numbers "Z:0:2" || f=="k:" numbers "Z:0:3")) {
+        n=positiveConstant(0)
+        if(error || n>999999)return reject("positive-literal")
+        l=n==1?"(Zpos xH)":("litZ" n)
+        return f=="k:" numbers "Z:0:3"?"(Z.opp " l ")":l
     }
     if (f=="c:OfNat.ofNat@[0]" && arity==3) {
         ty=tokens[cursor++]; n=tokens[cursor++]
@@ -321,6 +362,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         if (n=="n:0") return ty=="c:Int"?"Z0":"O"
         if (n=="n:1") return ty=="c:Int"?"(Zpos xH)":"(S O)"
         if (n=="n:2") return ty=="c:Int"?"(Z.succ (Zpos xH))":"(S (S O))"
+        if(n~/^n:[1-9][0-9]{0,5}$/)return (ty=="c:Int"?"litZ":"litN") substr(n,3)
         return reject("literal")
     }
     if (f=="c:Corelib.Init.Datatypes.is_true" && arity==1) {
@@ -355,7 +397,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     return f=="c:Ne@[1]"?"(not " l ")":l
 }
 function decode(    args,hyp,v,a,b,goal,ty) {
-    cursor=1; bound=0
+    cursor=1; bound=0; witnesses=0; reversedOrder=0
     domain=tokens[2]
     boolean=domain==(lean?"c:Bool":booltype)
     z=domain==ztype || domain=="c:Int"
@@ -370,8 +412,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
         binderType[bound+1]=tokens[cursor]
         # Move only closed scalar binders past premises. De Bruijn indices
         # still count every original binder, including proofs.
-        if ((lean || !hyp) && (tokens[cursor]==domain || (!boolean && (tokens[cursor]==nat ||
-            tokens[cursor]==ztype || tokens[cursor]=="c:Int" || tokens[cursor]=="c:Nat")))) {
+        if (tokens[cursor]==domain || (!boolean && scalarSort(tokens[cursor]))) {
             if(id~/^(BN|Pos)\./ && tokens[cursor]!=domain) return reject("mixed-domain")
             ty=(tokens[cursor]==ztype || tokens[cursor]=="c:Int")?"Z":"nat"
             cursor++
@@ -432,5 +473,8 @@ function decode(    args,hyp,v,a,b,goal,ty) {
         row=decode()
     }
     if (error) print $2,$3,error > rejected
-    else print row
+    else {
+        if(reversedOrder && postpone!="")print id > postpone
+        print row
+    }
 }

@@ -201,6 +201,14 @@ law math_Nat_mul_max_distr_r(@N n, @N m, @N p)
 law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n <= m) ? n : m) * p)));
 
+law math_Nat_odd_of_mod_four_eq_one(@N n)
+    expects ((((@N(4) == 0) ? n : (n % @N(4))) == 1))
+    proves (((n % 2) == 1));
+
+law math_Nat_odd_of_mod_four_eq_three(@N n)
+    expects ((((@N(4) == 0) ? n : (n % @N(4))) == @N(3)))
+    proves (((n % 2) == 1));
+
 law math_Nat_one_lt_mul_iff(@N m, @N n)
     proves (((1 < (m * n)) == ((0 < m) ? ((0 < n) ? ((1 < m) ? true : (1 < n)) : false) : false)));
 
@@ -394,6 +402,10 @@ law math_Z_ext_Stdlib_dZArith_dZcompare_dZcompare_usucc_uGt(@Z n)
 law math_Z_ext_Stdlib_dZArith_dZcompare_dZcompare_usucc_ucompat(@Z n, @Z m)
     proves (((((n + 1) < (m + 1)) ? (0 - @Z(1)) : (((m + 1) < (n + 1)) ? @Z(1) : @Z(0))) == ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0)))));
 
+law math_Z_ext_Stdlib_dZArith_dZcompare_dZmult_ucompare_ucompat_ul(@Z n, @Z m, @Z p)
+    expects ((0 < p))
+    proves ((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (((p * n) < (p * m)) ? (0 - @Z(1)) : (((p * m) < (p * n)) ? @Z(1) : @Z(0)))));
+
 law math_Z_ext_Stdlib_dZArith_dZdiv_dZ_udiv_umod_ueq_ufull(@Z a, @Z b)
     proves ((a == ((b * ((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b)))) + ((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))))));
 
@@ -401,12 +413,19 @@ law math_Z_ext_Stdlib_dZArith_dZdiv_dZmod_ueq_ufull(@Z a, @Z b)
     expects ((!(b == 0)))
     proves ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == (a - (((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))) * b))));
 
+law math_Z_ext_Stdlib_dZArith_dZdiv_dZodd_umod(@Z a)
+    proves ((((a % 2) != 0) == (((@Z(2) == 0) ? a : ((((a % @Z(2)) != 0) && (((a % @Z(2)) < 0) != (@Z(2) < 0))) ? ((a % @Z(2)) + @Z(2)) : (a % @Z(2)))) == 1)));
+
 law math_Z_ext_Stdlib_dZArith_dZdivisibility_dZ_ddivide_um1_ul(@Z a)
     proves ((((0 - @Z(1)) == 0) ? (a == 0) : ((a % (0 - @Z(1))) == 0)));
 
 law math_Z_ext_Stdlib_dZArith_dZnumtheory_dZdivide_uZdiv_ueq(@Z a, @Z b)
     expects ((0 < a) && ((a == 0) ? (b == 0) : ((b % a) == 0)))
     proves ((b == (a * ((a == 0) ? @Z(0) : ((((b % a) != 0) && (((b % a) < 0) != (a < 0))) ? ((b / a) - 1) : (b / a))))));
+
+law math_Z_ext_Stdlib_domega_dPreOmega_dZ_ddivide_ualt(@Z x, @Z y)
+    expects (((x == 0) ? (y == 0) : ((y % x) == 0)))
+    proves ((exists (@Z witness1) { (y == (x * witness1)) }));
 
 law math_Z_fdiv_eq_ediv_of_dvd(@Z a, @Z b)
     expects (((b == 0) ? (a == 0) : ((a % b) == 0)))

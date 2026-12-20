@@ -179,3 +179,36 @@ grep -Fq '(forall (@N factor) { (((x % (factor + 2)) != 0) || ((y % (factor + 2)
 grep -Fq '((x == 0) ? ((x + x) == x) : (((x + x) % x) == (x % x)))' natural.out
 grep -Fq 'math_Nat_mod_zero(@N x) proves ((x == (x + 0)));' natural.out
 grep -Fq '(!((0 - (@Z(x) + 1)) == @Z(x)))' natural.out
+
+# Nested quantifiers must bind their own de Bruijn slots. A proof still
+# occupies a slot but cannot be used as an arithmetic operand.
+awk 'BEGIN {
+    OFS="\t"
+    x="p:x c:Nat "
+    some="a:2 c:Exists@[1] c:Nat l:x c:Nat "
+    lt="a:4 c:LT.lt@[0] c:Nat c:instLTNat "
+    eq="a:3 c:Eq@[1] c:Nat "
+    tree=x some "p:x c:Nat p:h " lt "v:0 v:1 " lt "v:1 v:3"
+    print "D1","lean","Nat.bound","Test",tree,"-","-"
+    sub(/v:1 v:3$/,"v:0 v:3",tree)
+    print "D1","lean","Nat.badProof","Test",tree,"-","-"
+    sub(/l:x c:Nat/,"l:x c:Int",some)
+    print "D1","lean","Nat.badDomain","Test",x some eq "v:0 v:1","-","-"
+    lit="a:3 c:OfNat.ofNat@[0] c:Nat n:1000000 a:1 c:instOfNatNat n:1000000"
+    print "D1","lean","Nat.tooLarge","Test",x eq "v:0 " lit,"-","-"
+    z="p:x i:Corelib.Numbers.BinNums.Z:0 "
+    high="a:2 c:Stdlib.ZArith.BinInt.Z.gt v:0 "
+    two="a:1 k:Corelib.Numbers.BinNums.Z:0:2 a:1 k:Corelib.Numbers.BinNums.positive:0:2 k:Corelib.Numbers.BinNums.positive:0:3"
+    print "D1","rocq","Stdlib.ZArith.BinInt.Z.above","Test",z high two,"-","-"
+    sub(/positive:0:3$/,"positive:0:4",two)
+    print "D1","rocq","Stdlib.ZArith.BinInt.Z.invalid","Test",z high two,"-","-"
+}' > quantified.ir
+awk -v rejected=q.err -f "$here/decode.awk" quantified.ir > q.trees
+grep -Fxq 'lean Nat.badProof dependent-proof' q.err
+grep -Fxq 'lean Nat.badDomain existential-predicate' q.err
+grep -Fxq 'lean Nat.tooLarge literal' q.err
+grep -Fxq 'rocq Stdlib.ZArith.BinInt.Z.invalid positive-literal' q.err
+awk -v rejected=q.refused -f "$here/translate.awk" q.trees > q.out
+[[ ! -s q.refused && $(wc -l < q.out) == 2 ]]
+grep -Fq 'exists (@N witness1) { (forall (@N witness2) { ((!(witness2 < witness1)) || (witness2 < x))' q.out
+grep -Fq 'proves ((@Z(2) < x))' q.out

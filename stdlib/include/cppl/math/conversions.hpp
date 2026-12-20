@@ -110,8 +110,28 @@ law math_Z_dvd_iff_bmod_eq_zero(@N a, @Z b)
 law math_Z_eq_natCast_toNat(@Z a)
     proves ((((a == @Z(@N((a < 0) ? @Z(0) : a))) -> (0 <= a)) && ((0 <= a) -> (a == @Z(@N((a < 0) ? @Z(0) : a))))));
 
+law math_Z_eq_negSucc_of_lt_zero(@Z a)
+    expects ((a < 0))
+    proves ((exists (@N witness1) { (a == (0 - (@Z(witness1) + 1))) }));
+
+law math_Z_eq_ofNat_of_zero_le(@Z a)
+    expects ((0 <= a))
+    proves ((exists (@N witness1) { (a == @Z(witness1)) }));
+
+law math_Z_eq_succ_of_zero_lt(@Z a)
+    expects ((0 < a))
+    proves ((exists (@N witness1) { (a == (@Z(witness1) + 1)) }));
+
 law math_Z_even_coe_nat(@N n)
     proves (((((@Z(n) % 2) == 0) -> ((n % 2) == 0)) && (((n % 2) == 0) -> ((@Z(n) % 2) == 0))));
+
+law math_Z_exists_add_of_le(@Z a, @Z b)
+    expects ((a <= b))
+    proves ((exists (@N witness1) { (b == (a + @Z(witness1))) }));
+
+law math_Z_ext_Int_dlt_ddest(@Z a, @Z b)
+    expects ((a < b))
+    proves ((exists (@N witness1) { ((a + @Z((witness1 + 1))) == b) }));
 
 law math_Z_ext_Int_dtoNat_ult_p(@Z m, @N n)
     expects ((0 < n))
