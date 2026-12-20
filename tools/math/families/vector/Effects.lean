@@ -71,4 +71,68 @@ example : s.toArray.findM? p = s.toList.findM? p := by simp
 example : s.toArray.findSomeM? f = s.toList.findSomeM? f := by simp
 example : s.toArray.allM p = s.toList.allM p := Vector.allM_toArray.trans Vector.allM_toList.symm
 example : s.toArray.anyM p = s.toList.anyM p := Vector.anyM_toArray.trans Vector.anyM_toList.symm
+
+section Folds
+variable (step : ℤ → ℤ → Option ℤ) (init : ℤ)
+
+-- A state records the result on a prefix. A missing state or a missing
+-- transition yields none, independent of the remaining input.
+example (table : ℤ → Option (ℤ → Option ℤ)) (x : ℤ) (q : Option ℤ) :
+    (q.bind fun z => (table z).bind fun row => row x) =
+      match q with
+      | none => none
+      | some z => match table z with
+        | none => none
+        | some row => row x := by
+  cases q with
+  | none => rfl
+  | some z => cases ht : table z <;> simp [ht]
+
+private theorem foldPrefix (i : ℕ) (h : i < xs.length) :
+    (xs.take (i+1)).foldlM step init =
+      ((xs.take i).foldlM step init).bind fun z => step z xs[i] := by
+  rw [List.take_succ_eq_append_getElem h, List.foldlM_append]
+  cases he : (xs.take i).foldlM step init with
+  | none => rfl
+  | some z => simp
+
+example (state : ℕ → Option ℤ) (start : state 0 = some init)
+    (next : ∀ i, ∀ h : i < xs.length,
+      state (i+1) = (state i).bind fun z => step z xs[i]) :
+    state xs.length = xs.foldlM step init := by
+  have inv (i : ℕ) (hi : i ≤ xs.length) : state i = (xs.take i).foldlM step init := by
+    induction i with
+    | zero => simpa
+    | succ i ih =>
+      rw [next i hi, ih (by omega), foldPrefix xs step init i hi]
+  simpa using inv xs.length le_rfl
+
+example (state : ℕ → Option ℤ) (start : state 0 = none)
+    (next : ∀ i, ∀ h : i < xs.length,
+      state (i+1) = (state i).bind fun z => step z xs[i]) :
+    state xs.length = none := by
+  have inv (i : ℕ) (hi : i ≤ xs.length) : state i = none := by
+    induction i with
+    | zero => exact start
+    | succ i ih => rw [next i hi, ih (by omega)]; rfl
+  exact inv xs.length le_rfl
+
+example (q : ℤ → Prop) (h : ∀ a ∈ s, q a) (g : ℤ → { x // q x } → Option ℤ) :
+    (s.attachWith q h).foldlM g init =
+      s.attach.foldlM (fun acc a => g acc ⟨a.val, h a.val a.property⟩) init := by
+  exact Vector.foldlM_attachWith h
+example (q : ℤ → Prop) (h : ∀ a ∈ s, q a) (g : { x // q x } → ℤ → Option ℤ) :
+    (s.attachWith q h).foldrM g init =
+      s.attach.foldrM (fun a acc => g ⟨a.val, h a.val a.property⟩ acc) init :=
+  Vector.foldrM_attachWith h
+
+example : s.foldlM step init = s.toList.foldlM step init := by
+  cases s
+  rw [Vector.foldlM_mk, ← Array.foldlM_toList]
+  rfl
+example : s.foldrM step init = s.toList.reverse.foldlM (fun z x => step x z) init := by
+  cases s
+  rw [Vector.foldrM_mk, ← Array.foldrM_toList, List.foldlM_reverse]
+  rfl
+end Folds
 end CPPLVectorEffects
