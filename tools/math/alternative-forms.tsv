@@ -95,6 +95,7 @@ List.qualified_Perm_2esubset	quantified
 List.qualified_Sublist_2egetLast_5fmem	quantified
 List.qualified_Sublist_2esubset	quantified
 List.qualified_Subperm_2esubset	quantified
+List.qualified_getElem_3f_5fidxOf	dual
 List.qualified_replicate_5fright_5finj_27	dual
 List.rdropWhile_prefix	disjunction
 List.reverse_take	dual

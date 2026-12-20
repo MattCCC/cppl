@@ -373,6 +373,60 @@ grep -q '^List.array_wrongOp ' arrays.err
 
 awk 'BEGIN {
     OFS="\t"
+    args="h:A u:u+1 h:B u:v+1 p:f p:x v:1 v:1 "
+    one="a:3 c:Function.Injective@[u+1%2C%20v+1] "
+    print "D1","lean","Set.globalOK","Test",args one "v:2 v:1 v:0","-","-"
+    print "D1","lean","Set.badFunction","Test",args one "v:2 v:1 v:1","-","-"
+    sub("20v[+]1","20v",one)
+    print "D1","lean","Set.badUniverse","Test",args one "v:2 v:1 v:0","-","-"
+    args="h:A u:u+1 h:p p:x v:0 c:Bool h:s a:1 c:Array@[u] v:1 h:t a:1 c:Array@[u] v:2 "
+    all="a:3 c:Eq@[1] c:Bool a:5 c:Array.all@[u] v:3 v:1 v:2 "
+    start="a:3 c:OfNat.ofNat@[0] c:Nat n:0 a:1 c:instOfNatNat n:0 "
+    stop="a:2 c:Array.size@[u] v:3 "
+    print "D1","lean","Array.every","Test",args all start stop "v:1 c:Bool.true","-","-"
+    print "D1","lean","Array.other","Test",args all start stop "v:0 c:Bool.true","-","-"
+    gsub("n:0","n:1",start)
+    print "D1","lean","Array.suffix","Test",args all start stop "v:1 c:Bool.true","-","-"
+}' > new.ir
+grep 'Set\.' new.ir | awk -v rejected=global.err -f "$here/finset.awk" > global.out
+[[ $(wc -l < global.out) == 1 ]]
+grep -Fq 'contains(m3, arg1) ? at(m3, arg1) : arg1' global.out
+grep -Fxq 'Set.badFunction role' global.err
+grep -Fxq 'Set.badUniverse proposition' global.err
+grep 'Array\.' new.ir | awk -v routeCollections=1 -v rejected=ranges.err -f "$here/direct.awk" -f "$here/list.awk" > ranges.out
+[[ $(wc -l < ranges.out) == 1 ]]
+grep -Fq 'math_List_array_every(' ranges.out
+grep -Fxq 'List.array_other range' ranges.err
+grep -q '^List.array_suffix ' ranges.err
+
+# Absence is distinct from a present zero. An optional lookup must
+# carry the standard decision procedure for precisely its operands.
+awk 'BEGIN {
+    OFS="\t"
+    bind="h:A u:u+1 h:s a:1 c:List@[u] v:0 h:i c:Nat h:j c:Nat "
+    eq="a:3 c:Eq@[u+1] a:1 c:Option@[u] v:3 "
+    get="a:7 c:GetElem?.getElem?@[u%2C%200%2C%20u] a:1 c:List@[u] v:3 c:Nat v:3 "
+    get=get "l:s a:1 c:List@[u] v:3 l:i c:Nat a:4 c:LT.lt@[0] c:Nat c:instLTNat v:0 "
+    get=get "a:2 c:List.length@[u] v:5 v:1 a:1 c:List.instGetElem?NatLtLength@[u] v:3 v:2 v:1 "
+    none="a:1 c:Option.none@[u] v:3"
+    test="a:5 c:ite@[u+1] a:1 c:Option@[u] v:3 a:4 c:LT.lt@[0] c:Nat c:instLTNat v:1 v:0 "
+    test=test "a:2 c:Nat.decLt v:1 v:0 "
+    print "D1","lean","List.absent","Test",bind eq get none,"-","-"
+    print "D1","lean","List.branch","Test",bind eq get test get none,"-","-"
+    sub("decLt v:1 v:0","decLt v:0 v:1",test)
+    print "D1","lean","List.wrongDecision","Test",bind eq get test get none,"-","-"
+    sub("instGetElem[?]","instGetElem",get)
+    print "D1","lean","List.wrongLookup","Test",bind eq get none,"-","-"
+}' > options.ir
+awk -v rejected=options.err -v trace=options.trace -f "$here/list.awk" options.ir > options.out
+[[ $(wc -l < options.out) == 2 && $(wc -l < options.trace) == 2 ]]
+grep -Fq 'proves ((!(n3 < size(s2))));' options.out
+grep -Fq 'math_List_branch(' options.out
+grep -Fxq 'List.wrongDecision type-or-instance' options.err
+grep -Fxq 'List.wrongLookup type-or-instance' options.err
+
+awk 'BEGIN {
+    OFS="\t"
     bind="p:n c:Nat p:x c:Int "
     scale="a:6 c:HSMul.hSMul@[0%2C%200%2C%200] c:Nat c:Int c:Int a:3 c:instHSMul@[0%2C%200] c:Nat c:Int "
     op="a:2 c:AddMonoid.toNatSMul@[0] c:Int c:Int.instAddMonoid v:1 v:0"

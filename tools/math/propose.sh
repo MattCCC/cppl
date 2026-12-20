@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 [[ ! -e proposals && ! -e candidates ]] || exit 2
-touch stdlib.later mathcomp.later lean.later boolean.later lattice.later
+touch stdlib.later mathcomp.later lean.later boolean.later lattice.later finset.later list.later
 for source in stdlib mathcomp lean; do
     awk -v rejected="$source.unsupported" -v postpone="$source.later" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
     awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
@@ -16,7 +16,8 @@ for source in finset bitvec list fin set; do
     decoder=$source
     if [[ $source == set ]]; then decoder=finset; fi
     extra=()
-    if [[ $source == list ]]; then extra=(-f "$here/rocq-list.awk"); fi
+    if [[ $source == finset ]]; then extra=(-v postpone=finset.later); fi
+    if [[ $source == list ]]; then extra=(-v postpone=list.later -f "$here/rocq-list.awk"); fi
     awk -v rejected="$source.unsupported" -v routeCollections=1 -f "$here/direct.awk" "${extra[@]}" -f "$here/$decoder.awk" "$source.ir" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
         awk '{print ($1~/^List\.rocq_std_/?"stdlib":($1~/^List\.rocq_mc_/?"mathcomp":"lean")) "\t" $0}' >> proposals
@@ -33,9 +34,11 @@ awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
 awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
-cat boolean.later lattice.later >> lean.later
+cat boolean.later lattice.later finset.later >> lean.later
 # Prefer established names when a new translation restates a law.
-awk -F '\t' 'FILENAME!=ARGV[4] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
+awk -F '\t' 'FILENAME==ARGV[4] {lateArray[$1]=1;next}
+    FILENAME!=ARGV[5] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
+    $1=="lean" && ($2 in lateArray) {extra[++y]=$0;next}
     ($1,$2) in postpone {delayed[++v]=$0;next}
     $2~/^List\.array_/ {arrays[++w]=$0;next}
     $2~/^List\.(rocq|natural)_/ {native[++u]=$0;next}
@@ -48,7 +51,8 @@ awk -F '\t' 'FILENAME!=ARGV[4] {split(FILENAME,source,".");postpone[source[1],$1
     {print} END {for(i=1;i<=n;i++)print later[i];for(i=1;i<=m;i++)print nested[i]
         for(i=1;i<=q;i++)print qualified[i];for(i=1;i<=l;i++)print logic[i]
         for(i=1;i<=e;i++)print exposed[i];for(i=1;i<=r;i++)print rewritten[i];for(i=1;i<=u;i++)print native[i]
-        for(i=1;i<=v;i++)print delayed[i];for(i=1;i<=w;i++)print arrays[i]}' stdlib.later lean.later mathcomp.later proposals |
+        for(i=1;i<=v;i++)print delayed[i];for(i=1;i<=w;i++)print arrays[i]
+        for(i=1;i<=y;i++)print extra[i]}' stdlib.later lean.later mathcomp.later list.later proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
         -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |
