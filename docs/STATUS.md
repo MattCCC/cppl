@@ -401,6 +401,8 @@ Another 46 results cover parameter groups and unwind behavior. The
 registry reached 9,140 entries at `889e6d09`.
 Another 78 results cover moves, spans and scheduling across recursive
 calls. The registry reached 9,218 entries at `339d1fd1`.
+Another 39 results separate entry refusal from execution of the body at
+23 direct call sites. The registry reached 9,257 entries at `8ce67d65`.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

@@ -2302,6 +2302,16 @@ accesses rooted at such names. The partition counts 12 more sites,
 giving 23 of the 950 direct sites, all with at least two operands.
 These 23 can overlap the normal-return inventory.
 
+For these sites `field_entry` separates initialization from execution
+of the body at every positive depth. `refused_plan` distinguishes an
+undefined operand, an unresolved reference plan and a failed check of
+an actual binding. Under the local name conditions, `decline_terminal`
+shows that failure to obtain an entry plan gives `Undefined` for every
+platform. If the check succeeds, the body starts with the activated
+names in the same store. The body can still give `Undefined`.
+`preflight_memory` preserves this classification when the environment
+and heap are unchanged, even if the allocation counter advanced.
+
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
 storage blocks in ownership order. Blocks need not occur in address

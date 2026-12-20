@@ -575,6 +575,11 @@ and spans. The move check uses the heap after the source write for
 late references. The span check preserves any backing temporary.
 Neither check establishes that native code never dereferences a
 reference after its target becomes invalid.
+At the 23 covered direct calls, `field_enters` derives a live reference
+plan from a non-undefined result at positive depth, subject to the
+local name conditions. The result is a necessary condition. It does
+not imply that every reachable caller satisfies the check or that the
+body is free of undefined behavior.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
