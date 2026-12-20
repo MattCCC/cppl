@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMemberMap.
+Print Assumptions NativeKernelMemberMap.at_field.
+Print Assumptions NativeKernelMemberMap.store_field_image.
+Print Assumptions NativeKernelMemberMap.field_erase.
+Print Assumptions NativeKernelMemberMap.field_insert.
+Print Assumptions NativeKernelMemberMap.field_rebuild.
