@@ -37,6 +37,10 @@ awk -F '\t' '
         if (source=="lean" && index($4,"Mathlib.")==1) mathlib++
         if ($6!="-") types+=split($6,refs,",")
         if ($7!="-") bodies+=split($7,refs,",")
+        if ($2=="lean" && $3~/^(Finset|BitVec)\.[a-zA-Z0-9_]+$/) {
+            print $0 > ($3~/^Finset\./?"finset.ir":"bitvec.ir")
+            next
+        }
         if ($3~/^(Nat|Int|Bool|Stdlib\.Bool\.Bool|Stdlib\.Arith\.PeanoNat\.Nat|Stdlib\.ZArith\.Znat\.(Z2Nat|Zabs2Nat|Nat2Z)|Stdlib\.ZArith\.BinInt\.Z|mathcomp\.boot\.ssrnat)\.[a-zA-Z0-9_]+$/)
             print $0 > (source ".ir")
         else print source, $3, "namespace" > "other"
@@ -53,6 +57,10 @@ for source in stdlib mathcomp lean; do
     awk -v rejected="$source.unsupported" -f "$here/decode.awk" "$source.ir" > "$source.trees"
     awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" "$source.trees" |
         awk -v source="$source" '{print source "\t" $0}' >> proposals
+done
+for source in finset bitvec; do
+    awk -v rejected="$source.unsupported" -f "$here/$source.awk" "$source.ir" |
+        awk '{print "lean\t" $0}' >> proposals
 done
 awk -v queue=aliases -f "$here/header.awk" proposals > candidates
 wc -l other *.unsupported *.refused aliases candidates >&2

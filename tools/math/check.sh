@@ -22,8 +22,15 @@ fail() { echo "$*" >&2; exit 1; }
 
 sort -cu "$here/library.ir"
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
-awk -v rejected="$run/domain.err" -f "$here/decode.awk" "$here/library.ir" > trees
+awk -F '\t' '
+    $3~/^Finset\./ {print > "finset.ir"; next}
+    $3~/^BitVec\./ {print > "bitvec.ir"; next}
+    {print}' "$here/library.ir" > arithmetic.ir
+awk -v rejected="$run/domain.err" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
+for source in finset bitvec; do
+    awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> translated
+done
 for err in "$run"/*.err; do
     if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi
 done
@@ -86,6 +93,14 @@ awk -F '\t' 'BEGIN {OFS=FS} $3~/^GenericInt\./ {$7="other"; print; exit}' "$here
 awk -v rejected=origin.err -f "$here/decode.awk" origin.ir > origin.out
 grep -q ' specialization$' origin.err
 [[ ! -s origin.out ]]
+awk -F '\t' '$3=="BitVec.add_comm" {sub(/c:BitVec v:1 /,"c:BitVec v:0 "); print}' bitvec.ir > width.ir
+awk -v rejected=width.err -f "$here/bitvec.awk" width.ir > width.out
+grep -q ' type-or-instance$' width.err
+[[ ! -s width.out ]]
+awk -F '\t' '$3=="Finset.union_comm" {sub(/c:Finset.instUnion/,"c:Finset.instInter"); print}' finset.ir > union.ir
+awk -v rejected=union.err -f "$here/finset.awk" union.ir > union.out
+grep -q ' type-or-instance$' union.err
+[[ ! -s union.out ]]
 grep -Fq 'math_Nat_sub_0_le(@N n, @N m) proves ((((((n < m) ? @N(0) : (n - m)) == 0)' laws
 grep -Fq 'math_Z_lt_toNat(@N m, @Z n) proves ((((m < @N((n < 0) ? @Z(0) : n))' laws
 grep -Fq 'math_Bool_xorb_comm(bool b, bool x1) proves (((b != x1) == (x1 != b)))' laws

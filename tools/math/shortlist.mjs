@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 const [base, review] = process.argv.slice(2);
 const lines = path => readFileSync(path, 'utf8').trimEnd().split('\n');
-const commutative = new Set(['==', '!=', '+', '*', '&&', '||']);
+const commutative = new Set(['==', '!=', '+', '*', '&&', '||', '&', '|', '^']);
 const seen = new Map(), names = new Set(), counts = new Map();
 const record = reason => counts.set(reason, (counts.get(reason) ?? 0) + 1);
 const binary = new Set([...commutative, '<', '>', '<=', '>=', '/', '%', '-', '->']);
@@ -21,8 +21,16 @@ function parse(line) {
     }
     function expr() {
       const t = input[pos++];
-      if (types.has(t) || ['0','1','2','true','false'].includes(t)) return t;
-      if (t === '!' || t === '@Z' || t === '@N') return [t,expr()];
+      if (types.has(t) || ['0','1','2','0u','1u','2u','true','false'].includes(t)) return t;
+      if (t === '!' || t === '~' || t === '@Z' || t === '@N') return [t,expr()];
+      if (t === 'contains') {
+        take('(');
+        const set = expr();
+        take(',');
+        const item = expr();
+        take(')');
+        return [t,set,item];
+      }
       if (t !== '(') throw Error('token');
       let lhs = expr();
       while (binary.has(input[pos])) {
@@ -86,6 +94,11 @@ function signature({types, statement}) {
 }
 
 function inspect(source, id, law, published) {
+  if (law.includes('forall (')) {
+    if (published) names.add(law.split('(')[0].slice('law math_'.length));
+    else record('quantified');
+    return;
+  }
   let parsed, key;
   try {
     parsed = parse(law);

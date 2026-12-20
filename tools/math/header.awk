@@ -54,7 +54,9 @@ function key(line,    n,i,w,a,b,k,ty,id,values,used,serial) {
     }
     if (names[fields[2]]++ || statements[signature]++) stop("duplicate")
     file="integers"
-    if ($0 ~ /^law math_Generic(Int|Nat)_/) {
+    if ($0 ~ /^law math_Finset_/) file="finite_sets"
+    else if ($0 ~ /^law math_BitVec_/) file="unsigned"
+    else if ($0 ~ /^law math_Generic(Int|Nat)_/) {
         file=($0 ~ /^law math_GenericInt_/ ? "algebra" : "natural_algebra")
         if ($0 ~ /[?]/) file=file "_order"
     }

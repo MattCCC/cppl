@@ -16,7 +16,14 @@ touch review rejected
 # Only declarations in the same restricted syntax as the released library.
 awk -v queue=duplicates -f "$here/header.awk" "$input/candidates" > checked
 cmp checked "$input/candidates"
-split -l 128 checked group-
+batch_size=${CPPL_MATH_BATCH_SIZE:-128}
+[[ $batch_size =~ ^[1-9][0-9]{0,2}$ ]] && ((batch_size<=128)) || exit 2
+limit=()
+if [[ -n ${CPPL_MATH_SECONDS:-} ]]; then
+    [[ $batch_size == 1 && $CPPL_MATH_SECONDS =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
+    limit=(timeout --kill-after=5 "$CPPL_MATH_SECONDS")
+fi
+split -l "$batch_size" checked group-
 for batch in group-??; do
     mkdir "$batch.work"
     (
@@ -25,8 +32,13 @@ for batch in group-??; do
         while [[ -s pending ]]; do
             cut -f3 pending > batch.cpp
             code=0
-            "$cppl" -std=c++20 -ferror-limit=0 -fsyntax-only batch.cpp \
+            "${limit[@]}" "$cppl" -std=c++20 -ferror-limit=0 -fsyntax-only batch.cpp \
                 --cppl-emit-evidence=batch.ev --cppl-trust-report > report 2> diagnostics || code=$?
+            if [[ $code == 124 && ${#limit[@]} != 0 ]]; then
+                awk '{print "resource-limit\t" $0}' pending >> ../rejected
+                : > pending
+                break
+            fi
             if [[ $code == 0 ]]; then
                 count=$(wc -l < pending | tr -d ' ')
                 grep -Eq "^Laws proven: +$count$" report
