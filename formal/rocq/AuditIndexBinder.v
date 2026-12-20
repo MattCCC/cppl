@@ -1,0 +1,3 @@
+From CppL Require NativeKernelIndexBinder.
+Print Assumptions NativeKernelIndexBinder.ordered_proposition_shift.
+Print Assumptions NativeKernelIndexBinder.ordered_proposition_instantiate.
