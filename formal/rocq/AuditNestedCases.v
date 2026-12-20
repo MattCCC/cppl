@@ -1,0 +1,14 @@
+From CppL Require NativeKernelNestedCases.
+Print Assumptions NativeKernelNestedCases.sibling_offsets.
+Print Assumptions NativeKernelNestedCases.sibling_tables.
+Print Assumptions NativeKernelNestedCases.alias_across_versions.
+Print Assumptions NativeKernelNestedCases.truncated_table_clock.
+Print Assumptions NativeKernelNestedCases.same_contents_distinct_maps.
+Print Assumptions NativeKernelNestedCases.one_map_two_trees.
+Print Assumptions NativeKernelNestedCases.stale_nested.
+Print Assumptions NativeKernelNestedCases.wrong_member.
+Print Assumptions NativeKernelNestedCases.sibling_reservations.
+Print Assumptions NativeKernelNestedCases.missing_neighbor.
+Print Assumptions NativeKernelNestedCases.sibling_overlap.
+Print Assumptions NativeKernelNestedCases.missing_donor_storage.
+Print Assumptions NativeKernelNestedCases.neighbor_reservation_order.
