@@ -37,5 +37,11 @@ for standard in c++17 c++20 c++23; do
         "$(undefined narrow 'unrepresentable conversion')"
     refuse pointer_update_only_writable "$standard" "'readable(p)'"
     refuse pointer_update_only_readable "$standard" "'writable(p)'"
+    refuse pointer_offset_permission "$standard" "'readable(p)'"
+    refuse pointer_offset_subtract "$standard" "dereferencing this expression requires a pointer"
+    refuse pointer_offset_bounds "$standard" \
+        "law 'offset_end element index' is not proven" \
+        "law 'offset_write element index' is not proven" \
+        "return path 'offset_alias path 1' does not satisfy its contract"
 done
 echo 'updates through a pointer refused past the capabilities and extents stated'

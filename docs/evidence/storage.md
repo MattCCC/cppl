@@ -50,8 +50,10 @@ which the contract states as `readable(p)` or `writable(p, n)` and nothing else
 supplies: `p != nullptr` establishes neither, and a failed capability is a
 diagnostic rather than a silent assumption (`SPEC.md` 12.10 VERIFIED-037,
 VERIFIED-043). Under a capability with a count `n`, `*p` and `p->m` owe `0 < n` as
-`p[i]` owes `i < n`. A pointer computed by arithmetic or returned by a call names no
-place this implementation can identify and stays refused. Reading requires
+`p[i]` owes `i < n`. Built-in `*(p + i)` and `*(i + p)` select the same place
+as `p[i]` for a named pointer or fixed array. The index must designate an
+element even if forming the one-past pointer alone would be legal. Chained
+offsets and pointers returned by calls remain unsupported. Reading requires
 `readable` and writing requires `writable`; neither entails the other. Each
 access owes its own: a place a read formed is written again only under
 `writable`, one a write formed is read again only under `readable`, and after an

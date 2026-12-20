@@ -84,7 +84,28 @@ verified unsigned member(Gauge* gauge)
     return gauge->level * (gauge->step - 2u);
 }
 
+// SPEC: MEM-003, DEFINEDBEHAVIOR-007, VERIFIED-043
+verified bool offset_update(unsigned* p, std::size_t n, std::size_t i)
+    expects (readable(p, n) && writable(p, n) && i < n)
+    ensures (result)
+{
+    const unsigned before = p[i];
+    *(p + i) += 1u;
+    return *(i + p) == before + 1u && p[i] == before + 1u;
+}
+
+verified unsigned offset_array(unsigned x)
+    ensures (result == x)
+{
+    unsigned values[2] = {0u, 0u};
+    *(values + 1) = x;
+    return *(1 + values);
+}
+
 int main() {
+    if (offset_array(19u) != 19u) {
+        return 7;
+    }
     unsigned value = 6u;
     if (!bumped(&value) || value != 7u) {
         return 1;
@@ -109,6 +130,9 @@ int main() {
         if (cells[i] != ordinary[i]) {
             return 4;
         }
+    }
+    if (!offset_update(cells, 3, 2) || cells[2] != 1u || cells[0] != ordinary[0]) {
+        return 6;
     }
     short small = 0;
     Gauge gauge{0u, 0u};

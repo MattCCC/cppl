@@ -1704,6 +1704,7 @@ bool-update-converted-back	clang/src/conversions.cpp	return boolean_conversion(s
 narrow-increment-computed-at-int	clang/src/conversions.cpp	if (!lower_rank && !narrow) {	if (!narrow) {	^negative_bit_operations_adversarial$
 compound-computed-at-operand-type	clang/src/writes.cpp	computation = std::move(common);	(void)common;	^e2e_compound_integer_types$
 compound-result-converted-back	clang/src/writes.cpp	return converted(std::move(value), declared);	return value;	^(e2e|negative)_compound_integer_types$
+pointer-offset-addition	clang/src/access.cpp	clang_getCursorBinaryOperatorKind(pointer) == CXBinaryOperator_Add	clang_getCursorBinaryOperatorKind(pointer) != CXBinaryOperator_Mul	^negative_pointer_updates$
 pointer-update-place-bound	clang/src/writes.cpp	formed_derefs.push_back(state[formed]);	(void)formed;	^(e2e|negative)_pointer_updates$
 pointer-update-owes-readable	clang/src/writes.cpp	if (!resolve_storage(strip_parens(target), state, Capability::Kind::Readable)) {	if (!resolve_storage(strip_parens(target), state, Capability::Kind::Writable)) {	^negative_pointer_updates$
 narrow-increment-target-int	compiler/driver/src/target.cpp	target.int_width = int_width_of(*macros);	target.int_width = 32;	^negative_bit_operations_adversarial$

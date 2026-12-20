@@ -90,6 +90,10 @@ bool selects_element(CXCursor cursor) {
         if (kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr || iterated_array(cursor).has_value()) {
             return true;
         }
+        if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref) {
+            const auto children = children_of(cursor);
+            return children.size() == 1 && clang_getCursorKind(strip_parens(children.front())) == CXCursor_BinaryOperator;
+        }
         if (kind == CXCursor_DeclRefExpr) {
             const std::optional<BoundObject> bound = bound_object(clang_getCursorReferenced(cursor));
             return bound && bound->selected();
@@ -840,7 +844,7 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     // forms none at a term. A reference to such an object names the same places,
     // and so does the element a range-based `for` is at.
     if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr ||
-        kind == CXCursor_DeclRefExpr || iterated_array(cursor).has_value()) {
+        kind == CXCursor_DeclRefExpr || kind == CXCursor_UnaryOperator || iterated_array(cursor).has_value()) {
         const auto access =
             selects_element(cursor) && !selects_sequence_element(cursor) ? resolve_access(cursor) : std::nullopt;
         const bool at_term = access && !access->symbolic_indices.empty();
@@ -870,6 +874,8 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
                                });
             return value || form_elements(cursor, state, *access);
         }
+        if (access && kind == CXCursor_UnaryOperator && !access->path.empty() && !iterated_array(cursor).has_value())
+            return true;
     }
     // A member function called on the object a pointer designates forms
     // that object's places, under the pointer's capability (SPEC.md

@@ -597,10 +597,7 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                                      clang_getCanonicalType(clang_getCursorType(iterated->range)).kind == CXType_Record;
             return within(std::move(*reached));
         }
-        // A dereference roots the access in the pointee. Nothing may stand
-        // between it and the declaration holding the pointer: a pointer
-        // computed by arithmetic or returned by a call names storage this
-        // implementation cannot identify, so it is refused rather than guessed.
+        // A dereference roots the access in the pointee.
         if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref) {
             const auto children = children_of(cursor);
             if (children.size() != 1 || dereferenced) {
@@ -612,6 +609,34 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                 return finish_receiver(cursor, record);
             }
             const auto pointer = strip_parens(children[0]);
+            // SPEC: DEFINEDBEHAVIOR-007, MEM-003. Built-in *(p + i) and
+            // *(i + p) select exactly p[i]. Keep the original root and
+            // require the strict access bound even at the one-past address.
+            if (clang_getCursorKind(pointer) == CXCursor_BinaryOperator &&
+                clang_getCursorBinaryOperatorKind(pointer) == CXBinaryOperator_Add) {
+                const auto operands = children_of(pointer);
+                if (operands.size() != 2)
+                    return std::nullopt;
+                const CXType result = clang_getCanonicalType(clang_getCursorType(pointer));
+                if (result.kind != CXType_Pointer)
+                    return std::nullopt;
+                const std::size_t base =
+                    clang_getCanonicalType(clang_getCursorType(operands.front())).kind == CXType_Pointer ? 0 : 1;
+                const CXCursor root = strip_parens(operands[base]);
+                if (clang_getCursorKind(root) != CXCursor_DeclRefExpr)
+                    return std::nullopt;
+                const CXType type = clang_getCanonicalType(clang_getCursorType(root));
+                if (type.kind == CXType_ConstantArray &&
+                    clang_equalTypes(clang_getArrayElementType(type), clang_getPointeeType(result))) {
+                    element(operands[1 - base], element_count(type));
+                    return finish(root, false);
+                }
+                if (!clang_equalTypes(result, type))
+                    return std::nullopt;
+                region = path.size();
+                element(operands[1 - base], std::nullopt);
+                return finish(root, true);
+            }
             if (clang_getCursorKind(pointer) != CXCursor_DeclRefExpr) {
                 return std::nullopt;
             }
