@@ -3,6 +3,66 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.GCDMonoid.Nat
+
+> Copyright (c) 2018 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Jens Wagemaker, Aaron Anderson
+
+### Mathlib.Algebra.Group.Commute.Units
+
+> Copyright (c) 2019 Neil Strickland. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Neil Strickland, Yury Kudryashov
+
+### Mathlib.Algebra.GroupWithZero.Associated
+
+> Copyright (c) 2018 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Jens Wagemaker
+
+### Mathlib.Algebra.ModEq
+
+> Copyright (c) 2023 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
+### Mathlib.Algebra.Order.Floor.Semiring
+
+> Copyright (c) 2018 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Kevin Kappelmann
+
+### Mathlib.Algebra.Order.SuccPred
+
+> Copyright (c) 2024 Violeta Hernández Palacios. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Violeta Hernández Palacios, Yaël Dillies
+
+### Mathlib.Algebra.Ring.Associated
+
+> Copyright (c) 2018 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Jens Wagemaker
+
+### Mathlib.Data.Int.SuccPred
+
+> Copyright (c) 2021 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies
+
+### Mathlib.Order.Cover
+
+> Copyright (c) 2021 Yaël Dillies. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Yaël Dillies, Violeta Hernández Palacios, Grayson Burton, Floris van Doorn, Bhavik Mehta
+
+### Mathlib.RingTheory.Coprime.Basic
+
+> Copyright (c) 2020 Kenny Lau. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kenny Lau, Ken Lee, Chris Hughes
+
 ### Mathlib.Algebra.Module.Defs
 
 > Copyright (c) 2015 Nathaniel Thomas. All rights reserved.

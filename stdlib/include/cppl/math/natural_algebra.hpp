@@ -227,6 +227,43 @@ law math_GenericNat_one_lt_mul_of_lt_of_le(@N a, @N b)
 law math_GenericNat_one_lt_mul_self_iff(@N a)
     proves (((1 < (a * a)) == (1 < a)));
 
+law math_GenericNat_rewrite_CovBy_deq_uof_ubetween(@N a, @N b, @N c, @N x)
+    expects (((a + 1) == b) && ((b + 1) == c) && (a < x) && (x < c))
+    proves ((x == b));
+
+law math_GenericNat_rewrite_CovBy_dof_ule_uof_ult(@N a, @N b, @N c)
+    expects (((a + 1) == c) && (a <= b) && (b < c))
+    proves (((b + 1) == c));
+
+law math_GenericNat_rewrite_CovBy_dof_ult_uof_ule(@N a, @N b, @N c)
+    expects (((a + 1) == c) && (a < b) && (b <= c))
+    proves (((a + 1) == b));
+
+law math_GenericNat_rewrite_Int_dnatCast_ucovBy(@N a, @N b)
+    proves (((((@Z(a) + 1) == @Z(b)) -> ((a + 1) == b)) && (((a + 1) == b) -> ((@Z(a) + 1) == @Z(b)))));
+
+law math_GenericNat_rewrite_IsCoprime_dmul_uleft(@N x, @N y, @N z)
+    expects (((x == 1) || (z == 1)) && ((y == 1) || (z == 1)))
+    proves ((((x * y) == 1) || (z == 1)));
+
+law math_GenericNat_rewrite_WCovBy_dge_uof_ugt(@N a, @N b, @N c)
+    expects (((a == b) || ((a + 1) == b)) && (a < c))
+    proves ((b <= c));
+
+law math_GenericNat_rewrite_WCovBy_dle_uof_ult(@N a, @N b, @N c)
+    expects (((a == b) || ((a + 1) == b)) && (c < b))
+    proves ((c <= a));
+
+law math_GenericNat_rewrite_covBy_uiff_uwcovBy_uand_une(@N a, @N b)
+    proves (((((a + 1) == b) -> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) -> ((a + 1) == b))));
+
+law math_GenericNat_rewrite_isAddUnit_unsmul_usucc_uiff(@N n, @N a)
+    proves ((((((n + 1) * a) == 0) -> (a == 0)) && ((a == 0) -> (((n + 1) * a) == 0))));
+
+law math_GenericNat_rewrite_not_ucovBy_uof_ult_uof_ult(@N a, @N b, @N c)
+    expects ((a < b) && (b < c))
+    proves ((!((a + 1) == c)));
+
 law math_GenericNat_sq_pos_of_pos(@N a)
     expects ((0 < a))
     proves ((0 < (a * a)));

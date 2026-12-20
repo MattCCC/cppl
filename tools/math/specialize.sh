@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 script=Specialize.lean
-export CPPL_BOOLEAN=0 CPPL_LATTICE=0 CPPL_NESTED=0 CPPL_EXPOSE=0
+export CPPL_BOOLEAN=0 CPPL_LATTICE=0 CPPL_NESTED=0 CPPL_EXPOSE=0 CPPL_REWRITE=0
 case ${2:-arithmetic} in
     arithmetic) export CPPL_INTERVALS=0 ;;
     nested) export CPPL_INTERVALS=0 CPPL_NESTED=1 ;;
@@ -12,6 +12,7 @@ case ${2:-arithmetic} in
     nested-lattice) export CPPL_INTERVALS=0 CPPL_NESTED=1 CPPL_LATTICE=1 ;;
     logic) script=Logic.lean ;;
     exposed) export CPPL_EXPOSE=1 ;;
+    rewritten) export CPPL_REWRITE=1 ;;
     lattice) export CPPL_INTERVALS=0 CPPL_LATTICE=1 ;;
     boolean) export CPPL_INTERVALS=0 CPPL_BOOLEAN=1 ;;
     intervals) export CPPL_INTERVALS=1 ;;

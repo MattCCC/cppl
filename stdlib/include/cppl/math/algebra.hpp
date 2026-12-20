@@ -555,6 +555,36 @@ law math_GenericInt_pow_two_pos_of_ne_zero(@Z a)
     expects ((!(a == 0)))
     proves ((0 < (a * a)));
 
+law math_GenericInt_rewrite_CovBy_deq_uof_ubetween(@Z a, @Z b, @Z c, @Z x)
+    expects (((a + 1) == b) && ((b + 1) == c) && (a < x) && (x < c))
+    proves ((x == b));
+
+law math_GenericInt_rewrite_CovBy_dof_ule_uof_ult(@Z a, @Z b, @Z c)
+    expects (((a + 1) == c) && (a <= b) && (b < c))
+    proves (((b + 1) == c));
+
+law math_GenericInt_rewrite_CovBy_dof_ult_uof_ule(@Z a, @Z b, @Z c)
+    expects (((a + 1) == c) && (a < b) && (b <= c))
+    proves (((a + 1) == b));
+
+law math_GenericInt_rewrite_Order_dsub_uone_uwcovBy(@Z x)
+    proves ((((x - 1) == x) || (((x - 1) + 1) == x)));
+
+law math_GenericInt_rewrite_WCovBy_dge_uof_ugt(@Z a, @Z b, @Z c)
+    expects (((a == b) || ((a + 1) == b)) && (a < c))
+    proves ((b <= c));
+
+law math_GenericInt_rewrite_WCovBy_dle_uof_ult(@Z a, @Z b, @Z c)
+    expects (((a == b) || ((a + 1) == b)) && (c < b))
+    proves ((c <= a));
+
+law math_GenericInt_rewrite_covBy_uiff_uwcovBy_uand_une(@Z a, @Z b)
+    proves (((((a + 1) == b) -> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) -> ((a + 1) == b))));
+
+law math_GenericInt_rewrite_not_ucovBy_uof_ult_uof_ult(@Z a, @Z b, @Z c)
+    expects ((a < b) && (b < c))
+    proves ((!((a + 1) == c)));
+
 law math_GenericInt_sq_add_mul_sq_mul_sq_add_mul_sq(@Z x0, @Z x1, @Z x2, @Z x3, @Z n)
     proves (((((x0 * x0) + (n * (x1 * x1))) * ((x2 * x2) + (n * (x3 * x3)))) == ((((x0 * x2) - ((n * x1) * x3)) * ((x0 * x2) - ((n * x1) * x3))) + (n * (((x0 * x3) + (x1 * x2)) * ((x0 * x3) + (x1 * x2)))))));
 

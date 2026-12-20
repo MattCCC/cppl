@@ -23,6 +23,8 @@ function visit(key,    n,i,refs,dep) {
     lang[key]=$2
     n=split($6,refs,",")
     for (i=1;i<=n;i++) {
+        if ($2=="lean" && index(refs[i],"_private.Specialize.")==1)
+            fail("temporary simplifier dependency")
         if (listed[refs[i]]==NR) fail("duplicate reference")
         listed[refs[i]]=NR
     }
