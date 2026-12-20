@@ -1,0 +1,117 @@
+import Mathlib
+set_option autoImplicit false
+namespace CPPLVectorHigher
+variable {n : ℕ} (s t : Vector ℤ n) (i : ℕ) (p : ℤ → Bool)
+variable (a b : ℤ) (f : ℤ → ℤ → ℤ)
+
+-- A finite nested map uses the original second argument on either miss.
+example {ι : Type} (rows : ι → Option (ℤ → Option ℤ)) (j : ι) :
+    ((rows j).bind (· a)).getD a =
+      match rows j with | some row => (row a).getD a | none => a := by
+  cases h : rows j <;> rfl
+example (h : i < n) (g : ℕ → ℤ → ℤ) :
+    (s.mapIdx g)[i] = g i s[i] := Vector.getElem_mapIdx h
+example (h : i < n) (g : (j : ℕ) → ℤ → j < n → ℤ) :
+    (s.mapFinIdx g)[i] = g i s[i] h := Vector.getElem_mapFinIdx h
+example (h : i < n) : (s.zipWith f t)[i] = f s[i] t[i] := Vector.getElem_zipWith h
+example : s < t ↔ ∃ j, ∃ h : j < n, (∀ k (_ : k < j), s[k] = t[k]) ∧ s[j] < t[j] :=
+  Vector.lt_iff_exists
+example : s ≤ t ↔ ¬t < s := Vector.not_lt.symm
+example : s.toList < t.toList ↔ s < t := Vector.lt_toList
+example : s.toArray ≤ t.toArray ↔ s ≤ t := Vector.le_toArray
+example (h : i < n) : (s.replace a b)[i] =
+    if (s[i] == a) then if a ∈ s.take i then a else b else s[i] := Vector.getElem_replace h
+example : s.find? p = s.toList.find? p := Vector.find?_toList.symm
+example : s.findRev? p = s.reverse.find? p := Vector.findRev?_eq_find?_reverse
+example (g : ℤ → Option ℤ) : s.findSome? g = s.toList.findSome? g := Vector.findSome?_toList.symm
+example (g : ℤ → Option ℤ) : s.findSomeRev? g = s.reverse.findSome? g :=
+  Vector.findSomeRev?_eq_findSome?_reverse
+example : s.toList.findFinIdx? p = (s.findFinIdx? p).map (Fin.cast (by simp)) :=
+  Vector.findFinIdx?_toList
+example (j : Fin n) : s.finIdxOf? a = some j ↔ s.get j = a ∧ ∀ k < j, ¬s.get k = a :=
+  Vector.finIdxOf?_eq_some_iff
+
+variable (xs : List ℤ)
+-- The length sentinel and the first match are exhaustive and unique.
+example : xs.findIdx p = i ↔ i ≤ xs.length ∧
+    (∀ h : i < xs.length, p xs[i] = true) ∧
+    (∀ j, ∀ _ : j < i, ∀ hj : j < xs.length, p xs[j] = false) := by
+  by_cases hi : i < xs.length
+  · rw [List.findIdx_eq hi]
+    simp [hi.le, hi]
+    intro _
+    exact ⟨fun h j hj _ => h j hj, fun h j hj => h j hj (by omega)⟩
+  by_cases he : i = xs.length
+  · subst i
+    rw [List.findIdx_eq_length]
+    constructor
+    · exact fun h => ⟨le_rfl, fun hl => (Nat.lt_irrefl _ hl).elim,
+        fun j _ hj => h xs[j] (List.getElem_mem hj)⟩
+    · rintro ⟨_, _, h⟩ x hx
+      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hx
+      exact h j hj hj
+  · have := List.findIdx_le_length (xs := xs) (p := p)
+    have h : ¬ i ≤ xs.length := by omega
+    simp [h, show xs.findIdx p ≠ i by omega]
+
+-- Both search operations stop at the first successful result.
+example : xs.find? p = some a ↔ p a = true ∧
+    ∃ j, ∃ h : j < xs.length, xs[j] = a ∧ ∀ k (_ : k < j), (!p xs[k]) = true :=
+  List.find?_eq_some_iff_getElem
+example (g : ℤ → Option ℤ) : xs.findSome? g = some a ↔
+    ∃ l x r, xs = l ++ x :: r ∧ g x = some a ∧ ∀ y ∈ l, g y = none :=
+  List.findSome?_eq_some_iff
+example (g : ℤ → Option ℤ) : xs.findSome? g = none ↔ ∀ x ∈ xs, g x = none :=
+  List.findSome?_eq_none_iff
+example (j : Fin xs.length) : xs.findFinIdx? p = some j ↔
+    p xs[j] = true ∧ ∀ k : Fin xs.length, k < j → ¬p xs[k] = true :=
+  List.findFinIdx?_eq_some_iff
+example (x y : Option ℤ) : x.or y = if x.isSome then x else y := by cases x <;> rfl
+
+example (h : i < xs.length) :
+    (xs.take (i+1)).foldl f a = f ((xs.take i).foldl f a) xs[i] := by
+  rw [List.take_succ_eq_append_getElem h, List.foldl_append]
+  rfl
+example : xs.foldr f a = xs.reverse.foldl (fun x y => f y x) a := by
+  rw [← List.foldr_reverse, List.reverse_reverse]
+example : s.foldl f a = s.toList.foldl f a := by
+  cases s
+  rw [Vector.foldl_mk, ← Array.foldl_toList]
+  rfl
+example : s.foldr f a = s.toList.foldr f a := by
+  cases s
+  rw [Vector.foldr_mk, ← Array.foldr_toList]
+  rfl
+
+variable {m : ℕ} (u : Vector (Vector ℤ m) n) (g : ℤ → Vector ℤ m)
+example (hi : i < n*m) (hr : i/m < n) (hc : i%m < m) :
+    u.flatten[i] = u[i/m][i%m] := Vector.getElem_flatten hi
+example (hi : i < n*m) (hr : i/m < n) (hc : i%m < m) :
+    (s.flatMap g)[i] = (g s[i/m])[i%m] := Vector.getElem_flatMap hi
+example (hi : i < n*m) : 0 < m ∧ i/m < n ∧ i%m < m := by
+  have hm := Nat.pos_of_lt_mul_left hi
+  exact ⟨hm, (Nat.div_lt_iff_lt_mul hm).mpr hi, Nat.mod_lt _ hm⟩
+example : (if m = 0 then 0 else i/m) = i/m ∧ (if m = 0 then i else i%m) = i%m := by
+  by_cases hm : m = 0 <;> simp [hm]
+example (lookup : ℤ → Option (Vector ℤ m)) (hi : i < m) :
+    ((lookup a).getD (Vector.replicate m a))[i] =
+      match lookup a with | some v => v[i] | none => a := by
+  cases h : lookup a <;> simp
+
+variable (P : ℤ → Prop) (h : ∀ a ∈ s, P a) (ys : Vector {x // P x} n)
+example (hi : i < n) : s.attach[i].val = s[i] := by rw [Vector.getElem_attach]
+example (hi : i < n) : (s.attachWith P h)[i].val = s[i] := by rw [Vector.getElem_attachWith]
+example (hi : i < n) : ys.unattach[i] = ys[i].val := Vector.getElem_unattach i hi
+example (hi : i < n) : P ys.unattach[i] := by
+  rw [Vector.getElem_unattach]
+  exact ys[i].property
+example (hi : i < n) (f : ℤ → ℤ) :
+    (s.pmap (fun x (_ : P x) => f x) h)[i] = f s[i] := Vector.getElem_pmap _ h hi
+example (v w : {x // P x}) : v = w ↔ v.val = w.val := Subtype.ext_iff
+example (hi : i < n) : (s.zip t)[i] = (s[i], t[i]) := Vector.getElem_zip
+example (hi : i < n) (k : ℕ) : (s.zipIdx k)[i] = (s[i], k+i) := Vector.getElem_zipIdx
+example (ps : Vector (ℤ × ℤ) n) : ps.unzip.1.zip ps.unzip.2 = ps := Vector.zip_unzip _
+example : (s.zip t).unzip = (s, t) := Vector.unzip_zip
+example : (a,b) ∈ s.zip t ↔ ∃ j, ∃ h : j < n, s[j] = a ∧ t[j] = b := by
+  simp only [Vector.mem_iff_getElem, Vector.getElem_zip, Prod.mk.injEq]
+end CPPLVectorHigher

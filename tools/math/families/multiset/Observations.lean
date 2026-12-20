@@ -1,0 +1,102 @@
+import Mathlib
+set_option autoImplicit false
+namespace CPPLMultisetObservations
+open Multiset
+
+variable (s : Multiset ℤ) (xs ys : List ℤ) (a : ℤ) (f : ℤ → ℤ)
+
+-- A count of a mapped value counts all preimages with their multiplicities.
+example : (s.map f).count a = (s.filter fun x => a = f x).card :=
+  Multiset.count_map f s a
+example : (s.map f).card = s.card := Multiset.card_map _ _
+example : (xs : Multiset ℤ).map f = ↑(xs.map f) := map_coe _ _
+example : (xs : Multiset ℤ) = ↑ys ↔ xs.Perm ys := coe_eq_coe
+example : (xs : Multiset ℤ) ≤ ↑ys ↔ xs.Subperm ys := coe_le
+example : (xs : Multiset ℤ) ⊆ ↑ys ↔ xs ⊆ ys := coe_subset
+example : Disjoint (xs : Multiset ℤ) ↑ys ↔ xs.Disjoint ys := coe_disjoint _ _
+example : (xs : Multiset ℤ).Nodup ↔ xs.Nodup := coe_nodup
+example : (xs : Multiset ℤ) = {a} ↔ xs = [a] := coe_eq_singleton
+example : (xs : Multiset ℤ).ndunion ↑ys = ↑(xs ∪ ys) := coe_ndunion _ _
+example : (xs : Multiset ℤ).ndinter ↑ys = ↑(xs ∩ ys) := coe_ndinter _ _
+example : (xs : Multiset ℤ).ndinsert a = ↑(insert a xs) := coe_ndinsert _ _
+example : (xs : Multiset ℤ) ∩ ↑ys = ↑(xs.bagInter ys) := coe_inter _ _
+example : (xs : Multiset ℤ) - ↑ys = ↑(xs.diff ys) := coe_sub _ _
+example : (xs : Multiset ℤ).dedup = ↑xs.dedup := coe_dedup _
+example : (xs : Multiset ℤ).erase a = ↑(xs.erase a) := coe_erase _ _
+example : (s.toList : Multiset ℤ) = s := coe_toList s
+example : (xs.reverse : Multiset ℤ) = ↑xs := coe_reverse xs
+example : s.toFinset.card = s.dedup.card := card_toFinset s
+
+-- Prefix equations and independence of the representative, including
+-- maps that are not injective.
+variable (i : ℕ) (h : i < xs.length)
+include h in
+example : ((xs.take (i+1)).map f).count a =
+    ((xs.take i).map f).count a + if f xs[i] = a then 1 else 0 := by
+  rw [List.take_succ_eq_append_getElem h, List.map_append, List.count_append]
+  rw [List.map_singleton, List.count_cons]
+  simp
+include h in
+example : ((xs.take (i+1)).map f).sum = ((xs.take i).map f).sum + f xs[i] := by
+  rw [List.take_succ_eq_append_getElem h, List.map_append, List.sum_append]
+  simp
+include h in
+example : ((xs.take (i+1)).map f).prod = ((xs.take i).map f).prod * f xs[i] := by
+  rw [List.take_succ_eq_append_getElem h, List.map_append, List.prod_append]
+  simp
+example (hp : xs.Perm ys) :
+    (xs.map f).sum = (ys.map f).sum ∧ (xs.map f).prod = (ys.map f).prod ∧
+    ∀ x, (xs.map f).count x = (ys.map f).count x := by
+  have he : (xs.map f : Multiset ℤ) = ↑(ys.map f) := coe_eq_coe.mpr (hp.map f)
+  refine ⟨?_, ?_, fun x => ?_⟩
+  · rw [← sum_coe, ← sum_coe, he]
+  · rw [← prod_coe, ← prod_coe, he]
+  · rw [← coe_count, ← coe_count, he]
+
+example (n k : ℕ) : (range n).count k = if k < n then 1 else 0 := by
+  by_cases hk : k ∈ range n
+  · rw [if_pos (mem_range.mp hk)]
+    have := nodup_iff_count_le_one.mp (nodup_range n) k
+    have := count_pos.mpr hk
+    omega
+  · rw [if_neg (mt mem_range.mpr hk), count_eq_zero.mpr hk]
+
+example (t : Multiset ℕ) (b k : ℕ) :
+    (t.map (fun x => b + x)).count k = if k < b then 0 else t.count (k-b) := by
+  split
+  · apply count_eq_zero.mpr
+    intro hm
+    obtain ⟨x, _, he⟩ := mem_map.mp hm
+    omega
+  · have eq : b + (k-b) = k := by omega
+    have hc := count_map_eq_count' (fun x => b+x) t (fun _ _ h => Nat.add_left_cancel h) (k-b)
+    rw [eq] at hc
+    exact hc
+
+-- For infimum the carrier is the order dual of the naturals. Its top
+-- is zero and its meet is the ordinary maximum.
+example (t : Multiset ℕ) (b : ℕ) :
+    t.sup = b ↔ (∀ x ∈ t, x ≤ b) ∧ (b = 0 ∨ b ∈ t) := by
+  constructor
+  · rintro rfl
+    refine ⟨fun _ h => le_sup h, ?_⟩
+    induction t using Multiset.induction_on with
+    | empty => simp
+    | @cons a t ih =>
+      rw [sup_cons]
+      change max a t.sup = 0 ∨ max a t.sup ∈ a ::ₘ t
+      rcases le_total a t.sup with h | h
+      · rw [max_eq_right h, mem_cons]
+        tauto
+      · rw [max_eq_left h]; simp
+  · rintro ⟨h, rfl | hb⟩
+    · exact le_antisymm (sup_le.mpr h) (Nat.zero_le _)
+    · exact le_antisymm (sup_le.mpr h) (le_sup hb)
+example (t : Multiset ℕ) :
+    (show Multiset ℕᵒᵈ from t).inf = (show ℕᵒᵈ from t.sup) := by
+  induction t using Multiset.induction_on with
+  | empty => rfl
+  | @cons a t ih =>
+    rw [inf_cons, sup_cons, ih]
+    rfl
+end CPPLMultisetObservations

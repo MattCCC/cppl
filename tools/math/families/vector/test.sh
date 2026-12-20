@@ -18,6 +18,13 @@ grep -Fq $'List.vector_mem_5frange_27\tVector.mem_range\047' out/origins.tsv
 grep -Fq $'List.vector_mem_5fiff_5fgetElem_3f\tVector.mem_iff_getElem?' out/origins.tsv
 grep -Fq $'Vector.contains_push\tdecode\tunlawful-equality' out/rejected.tsv
 grep -Fq $'Vector.count_push\tdecode\tunlawful-equality' out/rejected.tsv
+grep -F 'law math_List_vector_getElem_5fmapFinIdx(' out/candidates.tsv | grep -qF '(n6 < n2)'
+grep -F 'law math_List_vector_getElem_5fflatten(' out/candidates.tsv | grep -qF 'size(at(rows4, row4)) == n2'
+grep -F 'law math_List_vector_mem_5fzipIdx(' out/candidates.tsv | grep -qF '(at(s5, pairPos1) == e3) && ((n6 + pairPos1) == n4)'
+grep -F 'law math_List_vector_unattach_5fpush(' out/candidates.tsv | grep -qF 'contains(p3, at(s5, sub5))'
+grep -F 'law math_List_vector_find_3f_5fpush(' out/candidates.tsv | grep -qF '(j < hit2) -> (!contains('
+grep -F 'law math_List_vector_foldl_5fpush(' out/candidates.tsv | grep -qF 'at(fold1, @N(0)) == e5'
+grep -F 'law math_List_vector_lt_5ftrans(' out/candidates.tsv | grep -qF '(pre1 < lex1) -> '
 grep -F 'law math_List_vector_get_5fcast(' out/candidates.tsv |
     grep -qF '(size(s4) == n2) && (n2 == n3)) && (i6 < n3)'
 grep -F 'law math_List_vector_getElem_5fappend(' out/candidates.tsv |
@@ -32,6 +39,11 @@ grep -F 'law math_List_vector_mem_5fofFn(' out/candidates.tsv |
     grep -qF '((i5 < n2) && (at(s3, i5) == e4))'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.mem_append"{print}
+    $3=="Vector.getElem_mapFinIdx"{if(!sub(/instLTNat/,"instLENat",$5))exit 2;print}
+    $3=="Vector.getElem_flatten"{if(!sub(/Nat.instDiv/,"Nat.instMod",$5))exit 2;print}
+    $3=="Vector.unattach_push"{if(!sub(/Subtype.val/,"Subtype.property",$5))exit 2;print}
+    $3=="Vector.find?_push"{if(!sub(/Option.or/,"Option.map",$5))exit 2;print}
+    $3=="Vector.lt_trans"{if(!sub(/Vector.instLT/,"Vector.instLE",$5))exit 2;print}
     $3=="Vector.getElem_reverse"{sub("Vector.instGetElemNatLt","Unknown.instGetElemNatLt",$5);print}
     $3=="Vector.getElem_append"{sub("c:Nat","c:Int",$5);print}
     $3=="Vector.getElem_set"{sub("v:2 v:1 v:0","v:1 v:1 v:0",$5);print}
@@ -44,7 +56,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.any_eq_true"{$5="a:999999999 c:Eq";print}
     $3=="Vector.all_congr"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 11 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 16 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.vector_mem_5fappend\tVector.mem_append' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

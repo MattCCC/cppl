@@ -19,8 +19,20 @@ grep -F 'law math_List_multiset_count_5ferase_5fself(' out/candidates.tsv | grep
 grep -F 'law math_List_multiset_cons_5fle_5fcons(' out/candidates.tsv | grep -qF ' <= '
 grep -F 'law math_List_multiset_cons_5fsubset_5fcons(' out/candidates.tsv | grep -qF ' -> '
 grep -F 'law math_List_multiset_card_5fcons(' out/candidates.tsv | grep -qF 'exists (@Seq<@N>'
+grep -F 'law math_List_multiset_mem_5fIco(' out/candidates.tsv | grep -qF '(e4 <= e6) && (e6 < e5)'
+grep -F 'law math_List_multiset_map_5fcons(' out/candidates.tsv | grep -qF '(at(tally2, j) + '
+grep -F 'law math_List_multiset_prod_5fmap_5fmul(' out/candidates.tsv | grep -qF 'at(acc1, @N(0)) == @Z(1)'
+grep -F 'law math_List_multiset_sum_5fmap_5fadd(' out/candidates.tsv | grep -qF 'at(acc1, @N(0)) == @Z(0)'
+grep -F 'law math_List_multiset_range_5fadd(' out/candidates.tsv | grep -qF '(key1 < n1) ? @N(0)'
+grep -F 'law math_List_multiset_card_5ftoFinset(' out/candidates.tsv | grep -qF 'exists (@Seq<@N> ones'
+grep -F 'law math_List_multiset_sup_5fcons(' out/candidates.tsv | grep -qF 'value1 <= peak1'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_cons"{print}
+    $3=="Multiset.mem_Ico"{if(!sub(/Multiset.Ico/,"Multiset.Ioc",$5))exit 2;print}
+    $3=="Multiset.prod_cons"{if(!sub(/CommMonoid.toMonoid/,"Bad.toMonoid",$5))exit 2;print}
+    $3=="Multiset.map_cons"{if(!sub(/Multiset.map/,"Multiset.filter",$5))exit 2;print}
+    $3=="Multiset.sup_cons"{if(!sub(/OrderBot/,"OrderTop",$5))exit 2;print}
+    $3=="Multiset.coe_ndinter"{if(!sub(/List.instInter/,"List.instUnion",$5))exit 2;print}
     $3=="Multiset.add_comm"{sub("Multiset.instAdd","Bogus.instAdd",$5);print}
     $3=="Multiset.count_cons"{sub("c:Nat","c:Int",$5);print}
     $3=="Multiset.count_erase_self"{sub(" v:2 "," v:99 ",$5);print}
@@ -30,7 +42,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Multiset.mem_add"{$5="a:999999999 c:Eq";print}
     $3=="Multiset.add_zero"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 8 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 13 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.multiset_mem_5fcons\tMultiset.mem_cons' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none
