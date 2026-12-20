@@ -168,6 +168,13 @@ BEGIN{
     accept("get",get,"(at(s2, n4) == e6)","","(n4 < size(s2))")
     mutate("indexProof",get,"v:3 v:0 v:1$","v:2 v:0 v:1","bound-proof")
     mutate("listProof",get,"v:5 v:3 v:0 v:1$","v:4 v:3 v:0 v:1","bound-proof")
+    # Equal computed lengths are insufficient to reuse a proof argument.
+    mutate("sameLengthList",get,"v:5 v:3 v:0 v:1$","a:2 c:List.reverse@[u] v:6 v:5 v:3 v:0 v:1","bound-proof")
+    mutate("sameLengthHead",head,"v:5 v:0 v:1$","a:2 c:List.reverse@[u] v:6 v:5 v:0 v:1","nonempty-proof")
+    composite=head
+    sub("v:4 a:1 c:List.nil","a:2 c:List.reverse@[u] v:5 v:4 a:1 c:List.nil",composite)
+    sub("v:5 v:0 v:1$","a:2 c:List.reverse@[u] v:6 v:5 v:0 v:1",composite)
+    accept("compositeHead",composite,"(at(s2, ((size(s2) - 1) - @N(0))) == e6)","","(size(s2) != @N(0))")
     mutate("proofRole",get,"v:0 v:1$","v:1 v:1","variable")
     mutate("lambdaIndex",get,"v:0 a:2","v:1 a:2","type-or-instance")
     mutate("lambdaCarrier",get,"v:8","v:7","type-or-instance")
@@ -271,4 +278,23 @@ BEGIN{
     oversized="x"
     while(length(oversized)<=16384)oversized=oversized oversized
     reject("size",substr(oversized,1,17000),"size")
+    env="p:n c:Nat p:k c:Nat "
+    args="@N n1, @N n2"
+    range="a:1 c:List.range v:1"
+    pairRange="a:3 c:List.Pairwise@[0] c:Nat l:x c:Nat l:y c:Nat " lt "v:1 v:0 " range
+    accept("pairRange",pairRange,"(((first < second) && (second < n1)) -> (first < second))",", @N first, @N second")
+    mutate("reverseRelation",pairRange,"v:1 v:0","v:0 v:1","type-or-instance")
+    mutate("otherOrder",pairRange,"instLTNat","instLENat","type-or-instance")
+    accept("rangeMembership","a:5 c:Membership.mem@[0%2C%200] c:Nat a:1 c:List@[0] c:Nat a:1 c:List.instMembership@[0] c:Nat " range " v:0",
+           "(exists (@N j) { ((j < n1) && (j == n2)) })")
+    accept("rangeSteps","a:3 c:Eq@[1] a:1 c:List@[0] c:Nat a:3 c:List.range' v:0 v:1 v:0 " range,
+           "((item < n1) -> ((n2 + (n2 * item)) == item))",", @N item")
+    decisionEq=natEq "a:5 c:ite@[1] c:Nat " lt "v:1 v:0 a:2 c:Nat.decLt v:1 v:0 v:1 v:0 v:1"
+    accept("decideLt",decisionEq,"(((n1 < n2) ? n1 : n2) == n1)")
+    mutate("decisionMismatch",decisionEq,"decLt v:1 v:0","decLt v:0 v:1","type-or-instance")
+    mutate("decisionInstance",decisionEq,"decLt","decLe","type-or-instance")
+    env="p:s a:1 c:List@[0] c:Nat "
+    args="@Seq<@N> s1"
+    accept("natSequence",natEq "a:2 c:List.length@[0] c:Nat v:0 a:1 c:Nat.succ a:2 c:List.length@[0] c:Nat v:0",
+           "(size(s1) == (size(s1) + @N(1)))")
 }
