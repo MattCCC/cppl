@@ -43,7 +43,7 @@ mode=="open" {
     if($5=="unsupported" || $5=="excluded")
         print $1,$6,$9,$7 > "blocked.tsv"
     if($5=="native-syntax" || $5=="requires-model"){
-        if($13!~/^law math_Lean_/)fail()
+        if($13!~/^law math_Lean(Esc)?_/)fail()
         print $1,$10,$11,$12 > "binders.tsv"
         print $1,$13 > "laws.tsv"
         bytes=length($1)+length($13)+2

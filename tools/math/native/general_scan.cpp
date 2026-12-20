@@ -96,7 +96,10 @@ struct Writer {
         try {
             auto target =
                 general::translate(law, levels(input.parameters.at(id)), input.symbols, input.products.at(id));
-            auto name = "math_Lean_" + general::identifier(id);
+            const auto encoded = general::identifier(id);
+            // A leading escape must not introduce a reserved double
+            // underscore. Separate it from the ordinary name space.
+            auto name = (encoded.starts_with('_') ? "math_LeanEsc" : "math_Lean_") + encoded;
             if (name.size() > 256)
                 throw Gap{"identifier-limit", law.root};
             auto text = "law " + name + target.statement;
