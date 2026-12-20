@@ -5,6 +5,9 @@ law math_MC_addnABC(@N m, @N n, @N p)
     expects ((p <= m) && (p <= n))
     proves (((m + (n - p)) == ((m - p) + n)));
 
+law math_MC_addn_gt0(@N m, @N n)
+    proves (((1 <= (m + n)) == ((1 <= m) || (1 <= n))));
+
 law math_MC_contra_leq(@N m, @N n, @N p, @N q)
     expects (((!((q + 1) <= p)) || ((n + 1) <= m)) && (m <= n))
     proves ((p <= q));
@@ -12,6 +15,18 @@ law math_MC_contra_leq(@N m, @N n, @N p, @N q)
 law math_MC_contra_ltn(@N m, @N n, @N p, @N q)
     expects (((!(q <= p)) || (n <= m)) && ((m + 1) <= n))
     proves (((p + 1) <= q));
+
+law math_MC_doubleD(@N m, @N n)
+    proves (((2 * (m + n)) == ((2 * m) + (2 * n))));
+
+law math_MC_doubleMl(@N m, @N n)
+    proves (((2 * (m * n)) == ((2 * m) * n)));
+
+law math_MC_doubleS(@N n)
+    proves (((2 * (n + 1)) == (((2 * n) + 1) + 1)));
+
+law math_MC_double_gt0(@N n)
+    proves (((1 <= (2 * n)) == (1 <= n)));
 
 law math_MC_geq_half_double(@N m, @N n)
     proves (((m <= (n / 2)) == ((2 * m) <= n)));
@@ -31,8 +46,19 @@ law math_MC_half_gt0(@N n)
 law math_MC_leq_Sdouble(@N m, @N n)
     proves ((((2 * m) <= ((2 * n) + 1)) == (m <= n)));
 
+law math_MC_leq_double(@N m, @N n)
+    proves ((((2 * m) <= (2 * n)) == (m <= n)));
+
 law math_MC_leq_half_double(@N m, @N n)
     proves ((((m / 2) <= n) == (m <= ((2 * n) + 1))));
+
+law math_MC_leq_pmul2l(@N m, @N n1, @N n2)
+    expects ((1 <= m))
+    proves ((((m * n1) <= (m * n2)) == (n1 <= n2)));
+
+law math_MC_leq_pmull(@N m, @N n)
+    expects ((1 <= n))
+    proves ((m <= (n * m)));
 
 law math_MC_leq_uphalf_double(@N m, @N n)
     proves (((((m + 1) / 2) <= n) == (m <= (2 * n))));
@@ -40,14 +66,28 @@ law math_MC_leq_uphalf_double(@N m, @N n)
 law math_MC_ltn_Sdouble(@N m, @N n)
     proves ((((((2 * m) + 1) + 1) <= (2 * n)) == ((m + 1) <= n)));
 
+law math_MC_ltn_addl(@N m, @N n, @N p)
+    expects (((m + 1) <= n))
+    proves (((m + 1) <= (p + n)));
+
+law math_MC_ltn_double(@N m, @N n)
+    proves (((((2 * m) + 1) <= (2 * n)) == ((m + 1) <= n)));
+
 law math_MC_ltn_half_double(@N m, @N n)
     proves (((((m / 2) + 1) <= n) == ((m + 1) <= (2 * n))));
 
 law math_MC_ltn_mul2r(@N m, @N n1, @N n2)
     proves (((((n1 * m) + 1) <= (n2 * m)) == ((1 <= m) && ((n1 + 1) <= n2))));
 
+law math_MC_ltn_pmul2l(@N m, @N n1, @N n2)
+    expects ((1 <= m))
+    proves (((((m * n1) + 1) <= (m * n2)) == ((n1 + 1) <= n2)));
+
 law math_MC_ltn_uphalf_double(@N m, @N n)
     proves ((((((m + 1) / 2) + 1) <= n) == (((m + 1) + 1) <= (2 * n))));
+
+law math_MC_muln_gt0(@N m, @N n)
+    proves (((1 <= (m * n)) == ((1 <= m) && (1 <= n))));
 
 law math_MC_subKn(@N m, @N n)
     expects ((m <= n))
@@ -169,6 +209,10 @@ law math_Z_add_neg_neg(@Z n, @Z m)
     expects ((n < 0) && (m < 0))
     proves (((n + m) < 0));
 
+law math_Z_add_neg_nonpos(@Z n, @Z m)
+    expects ((n < 0) && (m <= 0))
+    proves (((n + m) < 0));
+
 law math_Z_add_nonneg_cases(@Z n, @Z m)
     expects ((0 <= (n + m)))
     proves (((0 <= n) || (0 <= m)));
@@ -199,6 +243,9 @@ law math_Z_add_one_le_of_not_le(@Z a, @Z b)
 law math_Z_add_opp_diag_r(@Z n)
     proves (((n + (0 - n)) == 0));
 
+law math_Z_add_opp_l(@Z n, @Z m)
+    proves ((((0 - m) + n) == (n - m)));
+
 law math_Z_add_pos_cases(@Z n, @Z m)
     expects ((0 < (n + m)))
     proves (((0 < n) || (0 < m)));
@@ -206,6 +253,9 @@ law math_Z_add_pos_cases(@Z n, @Z m)
 law math_Z_add_pos_pos(@Z n, @Z m)
     expects ((0 < n) && (0 < m))
     proves ((0 < (n + m)));
+
+law math_Z_add_pred_l(@Z n, @Z m)
+    proves ((((n - 1) + m) == ((n + m) - 1)));
 
 law math_Z_add_shuffle1(@Z n, @Z m, @Z p, @Z q)
     proves ((((n + m) + (p + q)) == ((n + p) + (m + q))));
@@ -253,6 +303,15 @@ law math_Z_even_succ(@Z n)
 law math_Z_even_succ_succ(@Z n)
     proves ((((((n + 1) + 1) % 2) == 0) == ((n % 2) == 0)));
 
+law math_Z_ext_Int_deven_usub_p(@Z m, @Z n)
+    proves ((((((m - n) % 2) == 0) -> ((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0)))) && (((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0))) -> (((m - n) % 2) == 0))));
+
+law math_Z_ext_Int_dodd_uadd_p(@Z m, @Z n)
+    proves ((((((m + n) % 2) != 0) -> ((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0)))) && (((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0))) -> (((m + n) % 2) != 0))));
+
+law math_Z_ext_Int_dodd_usub_p(@Z m, @Z n)
+    proves ((((((m - n) % 2) != 0) -> ((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0)))) && (((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0))) -> (((m - n) % 2) != 0))));
+
 law math_Z_ext_Pell_dx_usub_uy_udvd_upow_ulem(@Z y2, @Z y1, @Z y0, @Z x3, @Z x4, @Z x5, @Z x6, @Z x7, @Z a2)
     proves (((((((a2 * x3) - x4) * x7) + y2) - ((a2 * x5) - x6)) == ((((y2 - (a2 * y1)) + y0) + (a2 * (((x3 * x7) + y1) - x5))) - (((x4 * x7) + y0) - x6))));
 
@@ -266,6 +325,10 @@ law math_Z_ext_Stdlib_dZArith_dZnumtheory_dZ_u0_u1_umore(@Z x)
     expects ((0 <= x))
     proves (((x == 0) || ((x == 1) || (1 < x))));
 
+law math_Z_ext_Stdlib_dZArith_dZorder_dZgt_usucc_ugt_uor_ueq(@Z n, @Z m)
+    expects ((m < (n + 1)))
+    proves (((m < n) || (m == n)));
+
 law math_Z_ext_Stdlib_dZArith_dZorder_dZle_usucc_ule(@Z n, @Z m)
     expects (((n + 1) <= m))
     proves ((n <= m));
@@ -274,9 +337,21 @@ law math_Z_ext_Stdlib_dZArith_dZorder_dZlt_usucc_upred(@Z n, @Z m)
     expects (((n + 1) < m))
     proves ((n < (m - 1)));
 
+law math_Z_ext_Stdlib_dZArith_dZorder_dZmult_ugt_u0_ule_u0_ucompat(@Z n, @Z m)
+    expects ((0 < n) && (0 <= m))
+    proves ((0 <= (m * n)));
+
+law math_Z_ext_Stdlib_dZArith_dZorder_dZmult_ult_u0_ule_ucompat_ur(@Z n, @Z m, @Z p)
+    expects ((0 < p) && (n <= m))
+    proves (((n * p) <= (m * p)));
+
 law math_Z_ext_Stdlib_dZArith_dauxiliary_dZle_umult_uapprox(@Z n, @Z m, @Z p)
     expects ((0 < n) && (0 < p) && (0 <= m))
     proves ((0 <= ((m * n) + p)));
+
+law math_Z_ext_Stdlib_dZArith_dauxiliary_dZlt_uleft(@Z n, @Z m)
+    expects ((n < m))
+    proves ((0 <= ((m + (0 - @Z(1))) + (0 - n))));
 
 law math_Z_ext_Stdlib_dmicromega_dZMicromega_deq_ule_uiff(@Z x)
     proves ((((0 == x) -> ((0 <= x) && (x <= 0))) && (((0 <= x) && (x <= 0)) -> (0 == x))));
@@ -325,6 +400,10 @@ law math_Z_le_exists_sub(@Z n, @Z m)
 law math_Z_le_le_add_le(@Z n, @Z m, @Z p, @Z q)
     expects ((n <= m) && ((p + m) <= (q + n)))
     proves ((p <= q));
+
+law math_Z_le_le_pred(@Z n, @Z m)
+    expects ((n <= m))
+    proves (((n - 1) <= m));
 
 law math_Z_le_le_sub_lt(@Z n, @Z m, @Z p, @Z q)
     expects ((n <= m) && ((p - n) <= (q - m)))
@@ -378,6 +457,9 @@ law math_Z_le_sub_nonneg(@Z n, @Z m)
 
 law math_Z_le_succ_l(@Z n, @Z m)
     proves (((((n + 1) <= m) -> (n < m)) && ((n < m) -> ((n + 1) <= m))));
+
+law math_Z_le_succ_le_pred(@Z n, @Z m)
+    proves (((((n + 1) <= m) -> (n <= (m - 1))) && ((n <= (m - 1)) -> ((n + 1) <= m))));
 
 law math_Z_le_succ_r(@Z n, @Z m)
     proves ((((n <= (m + 1)) -> ((n <= m) || (n == (m + 1)))) && (((n <= m) || (n == (m + 1))) -> (n <= (m + 1)))));
@@ -449,6 +531,14 @@ law math_Z_lt_le_trans(@Z n, @Z m, @Z p)
     expects ((n < m) && (m <= p))
     proves ((n < p));
 
+law math_Z_lt_lt_pred(@Z n, @Z m)
+    expects ((n < m))
+    proves (((n - 1) < m));
+
+law math_Z_lt_lt_succ_r(@Z n, @Z m)
+    expects ((n < m))
+    proves ((n < (m + 1)));
+
 law math_Z_lt_m1_r(@Z n, @Z m)
     expects ((n < m) && (m < 0))
     proves ((n < (0 - @Z(1))));
@@ -480,6 +570,9 @@ law math_Z_lt_sub_lt_add_r(@Z n, @Z m, @Z p)
 
 law math_Z_lt_sub_pos(@Z n, @Z m)
     proves ((((0 < m) -> ((n - m) < n)) && (((n - m) < n) -> (0 < m))));
+
+law math_Z_lt_succ_lt_pred(@Z n, @Z m)
+    proves (((((n + 1) < m) -> (n < (m - 1))) && ((n < (m - 1)) -> ((n + 1) < m))));
 
 law math_Z_lt_succ_r(@Z n, @Z m)
     proves ((((n < (m + 1)) -> (n <= m)) && ((n <= m) -> (n < (m + 1)))));
@@ -564,6 +657,9 @@ law math_Z_mul_nonneg_of_nonneg_or_nonpos(@Z a, @Z b)
 law math_Z_mul_nonpos_nonpos(@Z n, @Z m)
     expects ((n <= 0) && (m <= 0))
     proves ((0 <= (n * m)));
+
+law math_Z_mul_opp_comm(@Z n, @Z m)
+    proves ((((0 - n) * m) == (n * (0 - m))));
 
 law math_Z_mul_opp_opp(@Z n, @Z m)
     proves ((((0 - n) * (0 - m)) == (n * m)));
@@ -657,8 +753,14 @@ law math_Z_not_even_two_mul_add_one(@Z n)
 law math_Z_odd_add_mul_2(@Z n, @Z m)
     proves (((((n + (@Z(2) * m)) % 2) != 0) == ((n % 2) != 0)));
 
+law math_Z_odd_pred(@Z n)
+    proves (((((n - 1) % 2) != 0) == ((n % 2) == 0)));
+
 law math_Z_opp_add_distr(@Z n, @Z m)
     proves (((0 - (n + m)) == ((0 - n) + (0 - m))));
+
+law math_Z_opp_inj_wd(@Z n, @Z m)
+    proves (((((0 - n) == (0 - m)) -> (n == m)) && ((n == m) -> ((0 - n) == (0 - m)))));
 
 law math_Z_opp_involutive(@Z n)
     proves (((0 - (0 - n)) == n));
@@ -808,6 +910,9 @@ law math_Z_sub_lt_of_sub_lt(@Z a, @Z b, @Z c)
 law math_Z_sub_lt_self(@Z a, @Z b)
     expects ((0 < b))
     proves (((a - b) < a));
+
+law math_Z_sub_move_0_l(@Z n, @Z m)
+    proves (((((n - m) == 0) -> ((0 - m) == (0 - n))) && (((0 - m) == (0 - n)) -> ((n - m) == 0))));
 
 law math_Z_sub_move_0_r(@Z n, @Z m)
     proves (((((n - m) == 0) -> (n == m)) && ((n == m) -> ((n - m) == 0))));

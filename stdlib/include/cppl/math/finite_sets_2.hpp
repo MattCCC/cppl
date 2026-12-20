@@ -5,6 +5,9 @@ law math_Finset_cons_ne_empty(@Set<@Z> s2, @Z e3)
     expects ((!contains(s2, e3)))
     proves ((!(forall (@Z k) { (((!((k == e3) || contains(s2, k))) || false) && ((!false) || ((k == e3) || contains(s2, k)))) })));
 
+law math_Finset_disjoint_empty_left(@Set<@Z> s2, @Z item)
+    proves ((!(false && contains(s2, item))));
+
 law math_Finset_disjoint_iff_inter_eq_empty(@Set<@Z> s3, @Set<@Z> s4)
     proves ((((forall (@Z k) { (!(contains(s3, k) && contains(s4, k))) }) -> (forall (@Z k) { (((!(contains(s3, k) && contains(s4, k))) || false) && ((!false) || (contains(s3, k) && contains(s4, k)))) })) && ((forall (@Z k) { (((!(contains(s3, k) && contains(s4, k))) || false) && ((!false) || (contains(s3, k) && contains(s4, k)))) }) -> (forall (@Z k) { (!(contains(s3, k) && contains(s4, k))) }))));
 
@@ -20,6 +23,9 @@ law math_Finset_disjoint_of_subset_right(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, 
     expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) && (forall (@Z k) { (!(contains(s2, k) && contains(s4, k))) })))
     proves ((!(contains(s2, item) && contains(s3, item))));
 
+law math_Finset_empty_ssubset_singleton(@Z e2)
+    proves (((forall (@Z k) { ((!false) || (k == e2)) }) && (!(forall (@Z k) { ((!(k == e2)) || false) }))));
+
 law math_Finset_eq_empty_iff_forall_notMem(@Set<@Z> s2)
     proves ((((forall (@Z k) { (((!contains(s2, k)) || false) && ((!false) || contains(s2, k))) }) -> (forall (@Z e3) { (!contains(s2, e3)) })) && ((forall (@Z e3) { (!contains(s2, e3)) }) -> (forall (@Z k) { (((!contains(s2, k)) || false) && ((!false) || contains(s2, k))) }))));
 
@@ -34,6 +40,9 @@ law math_Finset_erase_subset_iff_of_mem(@Set<@Z> s3, @Set<@Z> s4, @Z e5)
 law math_Finset_insert_eq_of_mem(@Set<@Z> s3, @Z e4, @Z item)
     expects (contains(s3, e4))
     proves (((((item == e4) || contains(s3, item)) -> (contains(s3, item))) && (contains(s3, item) -> ((item == e4) || contains(s3, item)))));
+
+law math_Finset_inter_left_idem(@Set<@Z> s3, @Set<@Z> s4, @Z item)
+    proves ((((contains(s3, item) && (contains(s3, item) && contains(s4, item))) -> (contains(s3, item) && contains(s4, item))) && ((contains(s3, item) && contains(s4, item)) -> (contains(s3, item) && (contains(s3, item) && contains(s4, item))))));
 
 law math_Finset_mem_cons_of_mem(@Z e2, @Z e3, @Set<@Z> s4)
     expects (((!contains(s4, e3)) && contains(s4, e2)))
@@ -97,6 +106,9 @@ law math_Finset_union_eq_empty(@Set<@Z> s3, @Set<@Z> s4)
 law math_Finset_union_idempotent(@Set<@Z> s3, @Z item)
     proves ((((contains(s3, item) || contains(s3, item)) -> (contains(s3, item))) && (contains(s3, item) -> (contains(s3, item) || contains(s3, item)))));
 
+law math_Finset_union_left_idem(@Set<@Z> s3, @Set<@Z> s4, @Z item)
+    proves ((((contains(s3, item) || (contains(s3, item) || contains(s4, item))) -> (contains(s3, item) || contains(s4, item))) && ((contains(s3, item) || contains(s4, item)) -> (contains(s3, item) || (contains(s3, item) || contains(s4, item))))));
+
 law math_Finset_union_subset_iff(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5)
     proves ((((!(exists (@Z k) { (!((!(contains(s3, k) || contains(s4, k))) || contains(s5, k))) })) -> ((!(exists (@Z k) { (!((!contains(s3, k)) || contains(s5, k))) })) && (!(exists (@Z k) { (!((!contains(s4, k)) || contains(s5, k))) })))) && (((!(exists (@Z k) { (!((!contains(s3, k)) || contains(s5, k))) })) && (!(exists (@Z k) { (!((!contains(s4, k)) || contains(s5, k))) }))) -> (!(exists (@Z k) { (!((!(contains(s3, k) || contains(s4, k))) || contains(s5, k))) })))));
 
@@ -117,6 +129,12 @@ law math_GenericSet_codisjoint_hnot_left(@Set<@Z> s1, @Z item)
 
 law math_GenericSet_codisjoint_inf_left(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3)
     proves ((((!(exists (@Z k) { (!((contains(s1, k) && contains(s2, k)) || contains(s3, k))) })) -> ((!(exists (@Z k) { (!(contains(s1, k) || contains(s3, k))) })) && (!(exists (@Z k) { (!(contains(s2, k) || contains(s3, k))) })))) && (((!(exists (@Z k) { (!(contains(s1, k) || contains(s3, k))) })) && (!(exists (@Z k) { (!(contains(s2, k) || contains(s3, k))) }))) -> (!(exists (@Z k) { (!((contains(s1, k) && contains(s2, k)) || contains(s3, k))) })))));
+
+law math_GenericSet_compl_compl(@Set<@Z> s1, @Z item)
+    proves ((((!(!(!contains(s1, item)))) || contains(s1, item)) && ((!contains(s1, item)) || (!(!contains(s1, item))))));
+
+law math_GenericSet_disjoint_compl_right(@Set<@Z> s1, @Z item)
+    proves ((!(contains(s1, item) && (!contains(s1, item)))));
 
 law math_GenericSet_eq_of_le_of_inf_le_of_le_sup(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects ((((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (forall (@Z k) { ((!(contains(s2, k) && contains(s3, k))) || contains(s1, k)) })) && (forall (@Z k) { ((!contains(s2, k)) || (contains(s1, k) || contains(s3, k))) })))
@@ -272,6 +290,9 @@ law math_GenericSet_ge_trans(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s2, k)) })))
     proves (((!contains(s3, item)) || contains(s1, item)));
 
+law math_GenericSet_himp_compl(@Set<@Z> s1, @Z item)
+    proves (((((!contains(s1, item)) || (!contains(s1, item))) -> (!contains(s1, item))) && ((!contains(s1, item)) -> ((!contains(s1, item)) || (!contains(s1, item))))));
+
 law math_GenericSet_himp_eq_top_iff(@Set<@Z> s1, @Set<@Z> s2)
     proves ((((forall (@Z k) { (((!((!contains(s1, k)) || contains(s2, k))) || true) && ((!true) || ((!contains(s1, k)) || contains(s2, k)))) }) -> (forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) })) && ((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) -> (forall (@Z k) { (((!((!contains(s1, k)) || contains(s2, k))) || true) && ((!true) || ((!contains(s1, k)) || contains(s2, k)))) }))));
 
@@ -289,6 +310,10 @@ law math_GenericSet_inf_eq_top_iff(@Set<@Z> s1, @Set<@Z> s2)
 
 law math_GenericSet_inf_idem(@Set<@Z> s1, @Z item)
     proves ((((!(contains(s1, item) && contains(s1, item))) || contains(s1, item)) && ((!contains(s1, item)) || (contains(s1, item) && contains(s1, item)))));
+
+law math_GenericSet_inf_le_of_left_le(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((forall (@Z k) { ((!contains(s1, k)) || contains(s3, k)) }))
+    proves (((!(contains(s1, item) && contains(s2, item))) || contains(s3, item)));
 
 law math_GenericSet_inf_top_eq(@Set<@Z> s1, @Z item)
     proves ((((!(contains(s1, item) && true)) || contains(s1, item)) && ((!contains(s1, item)) || (contains(s1, item) && true))));
@@ -418,6 +443,10 @@ law math_Set_image_singleton(@Map<@Z,@Z> m3, @Z e4, @Z item)
 law math_Set_image_union(@Map<@Z,@Z> m3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     proves ((((exists (@Z pre1) { ((contains(s4, pre1) || contains(s5, pre1)) && ((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == item)) }) -> ((exists (@Z pre2) { (contains(s4, pre2) && ((contains(m3, pre2) ? at(m3, pre2) : @Z(0)) == item)) }) || (exists (@Z pre3) { (contains(s5, pre3) && ((contains(m3, pre3) ? at(m3, pre3) : @Z(0)) == item)) }))) && (((exists (@Z pre2) { (contains(s4, pre2) && ((contains(m3, pre2) ? at(m3, pre2) : @Z(0)) == item)) }) || (exists (@Z pre3) { (contains(s5, pre3) && ((contains(m3, pre3) ? at(m3, pre3) : @Z(0)) == item)) })) -> (exists (@Z pre1) { ((contains(s4, pre1) || contains(s5, pre1)) && ((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == item)) }))));
 
+law math_Set_injOn_of_eq_iff_eq(@Map<@Z,@Z> m3, @Set<@Z> s4)
+    expects ((forall (@Z e5) { (forall (@Z e6) { ((((contains(m3, e5) ? at(m3, e5) : @Z(0)) == (contains(m3, e6) ? at(m3, e6) : @Z(0))) -> (e5 == e6)) && ((e5 == e6) -> ((contains(m3, e5) ? at(m3, e5) : @Z(0)) == (contains(m3, e6) ? at(m3, e6) : @Z(0))))) }) }))
+    proves ((forall (@Z arg1) { (forall (@Z arg2) { (((contains(s4, arg1) && contains(s4, arg2)) && ((contains(m3, arg1) ? at(m3, arg1) : @Z(0)) == (contains(m3, arg2) ? at(m3, arg2) : @Z(0)))) -> (arg1 == arg2)) }) }));
+
 law math_Set_injOn_of_injective(@Map<@Z,@Z> m3, @Set<@Z> s5)
     expects ((forall (@Z arg1) { (forall (@Z arg2) { (((contains(m3, arg1) ? at(m3, arg1) : arg1) == (contains(m3, arg2) ? at(m3, arg2) : arg2)) -> (arg1 == arg2)) }) }))
     proves ((forall (@Z arg3) { (forall (@Z arg4) { (((contains(s5, arg3) && contains(s5, arg4)) && ((contains(m3, arg3) ? at(m3, arg3) : arg3) == (contains(m3, arg4) ? at(m3, arg4) : arg4))) -> (arg3 == arg4)) }) }));
@@ -448,6 +477,9 @@ law math_Set_ite_univ(@Set<@Z> s2, @Set<@Z> s3, @Z item)
 
 law math_Set_mapsTo_inter(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Map<@Z,@Z> m6)
     proves ((((!(exists (@Z k) { (!((!contains(s3, k)) || (contains(s4, (contains(m6, k) ? at(m6, k) : @Z(0))) && contains(s5, (contains(m6, k) ? at(m6, k) : @Z(0)))))) })) -> ((!(exists (@Z k) { (!((!contains(s3, k)) || contains(s4, (contains(m6, k) ? at(m6, k) : @Z(0))))) })) && (!(exists (@Z k) { (!((!contains(s3, k)) || contains(s5, (contains(m6, k) ? at(m6, k) : @Z(0))))) })))) && (((!(exists (@Z k) { (!((!contains(s3, k)) || contains(s4, (contains(m6, k) ? at(m6, k) : @Z(0))))) })) && (!(exists (@Z k) { (!((!contains(s3, k)) || contains(s5, (contains(m6, k) ? at(m6, k) : @Z(0))))) }))) -> (!(exists (@Z k) { (!((!contains(s3, k)) || (contains(s4, (contains(m6, k) ? at(m6, k) : @Z(0))) && contains(s5, (contains(m6, k) ? at(m6, k) : @Z(0)))))) })))));
+
+law math_Set_mapsTo_range(@Map<@Z,@Z> m3, @Set<@Z> s4, @Z item)
+    proves (((!contains(s4, item)) || (exists (@Z pre1) { ((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == (contains(m3, item) ? at(m3, item) : @Z(0))) })));
 
 law math_Set_mapsTo_singleton(@Set<@Z> s3, @Map<@Z,@Z> m4, @Z e5)
     proves ((!((!(!((forall (@Z k) { (!((!(!(k == e5))) && (!contains(s3, (contains(m4, k) ? at(m4, k) : @Z(0)))))) }) && (!(contains(s3, (contains(m4, e5) ? at(m4, e5) : @Z(0)))))))) || (!(!(contains(s3, (contains(m4, e5) ? at(m4, e5) : @Z(0))) && (!(forall (@Z k) { (!((!(!(k == e5))) && (!contains(s3, (contains(m4, k) ? at(m4, k) : @Z(0)))))) }))))))));
@@ -501,6 +533,9 @@ law math_Set_preimage_inter_range(@Map<@Z,@Z> m3, @Set<@Z> s4, @Z item)
 law math_Set_preimage_mono(@Map<@Z,@Z> m3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     expects ((forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) }))
     proves (((!contains(s4, (contains(m3, item) ? at(m3, item) : @Z(0)))) || contains(s5, (contains(m3, item) ? at(m3, item) : @Z(0)))));
+
+law math_Set_preimage_range(@Map<@Z,@Z> m3, @Z item)
+    proves ((((exists (@Z pre1) { ((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == (contains(m3, item) ? at(m3, item) : @Z(0))) }) -> (true)) && (true -> (exists (@Z pre1) { ((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == (contains(m3, item) ? at(m3, item) : @Z(0))) }))));
 
 law math_Set_preimage_singleton_nonempty(@Map<@Z,@Z> m3, @Z e4)
     proves ((((!(!(exists (@Z k) { (!(!((contains(m3, k) ? at(m3, k) : @Z(0)) == e4))) }))) -> (!(forall (@Z pre1) { (!((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == e4)) }))) && ((!(forall (@Z pre1) { (!((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == e4)) })) -> (!(!(exists (@Z k) { (!(!((contains(m3, k) ? at(m3, k) : @Z(0)) == e4))) }))))));
@@ -710,6 +745,9 @@ law math_Set_subsingleton_of_subsingleton_inter_left(@Set<@Z> s2, @Set<@Z> s3)
 
 law math_Set_subsingleton_singleton(@Z e2)
     proves ((forall (@Z i) { (forall (@Z j) { (((i == e2) && (j == e2)) -> (i == j)) }) }));
+
+law math_Set_surjOn_empty_iff(@Set<@Z> s3, @Map<@Z,@Z> m4)
+    proves ((((forall (@Z k) { ((!contains(s3, k)) || (exists (@Z pre1) { (false && ((contains(m4, pre1) ? at(m4, pre1) : @Z(0)) == k)) })) }) -> (forall (@Z k) { (((!contains(s3, k)) || false) && ((!false) || contains(s3, k))) })) && ((forall (@Z k) { (((!contains(s3, k)) || false) && ((!false) || contains(s3, k))) }) -> (forall (@Z k) { ((!contains(s3, k)) || (exists (@Z pre1) { (false && ((contains(m4, pre1) ? at(m4, pre1) : @Z(0)) == k)) })) }))));
 
 law math_Set_univ_subset_iff(@Set<@Z> s2)
     proves ((((forall (@Z k) { ((!true) || contains(s2, k)) }) -> (forall (@Z k) { ((contains(s2, k) -> (true)) && (true -> (contains(s2, k)))) })) && ((forall (@Z k) { ((contains(s2, k) -> (true)) && (true -> (contains(s2, k)))) }) -> (forall (@Z k) { ((!true) || contains(s2, k)) }))));

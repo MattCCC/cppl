@@ -24,6 +24,9 @@ law math_GenericNat_add_lt_of_add_lt_left(@N a, @N b, @N c, @N d)
 law math_GenericNat_add_mul_self_eq(@N a, @N b)
     proves ((((a + b) * (a + b)) == (((a * a) + ((2 * a) * b)) + (b * b))));
 
+law math_GenericNat_add_ne_zero(@N a, @N b)
+    proves ((((!((a + b) == 0)) -> ((!(a == 0)) || (!(b == 0)))) && (((!(a == 0)) || (!(b == 0))) -> (!((a + b) == 0)))));
+
 law math_GenericNat_add_one_le_two_mul(@N a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
