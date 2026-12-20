@@ -310,7 +310,8 @@ A trailing return type names its type first, so a clause word that begins it,
 after any cv-qualifier, or that `::` qualifies, is that type:
 `auto pick() -> ensures (&)[3]` returns a reference to an array of `ensures`.
 
-[WORD-010] `omit` and `by` have special meaning only in a case omission, `omit label by
+[WORD-010] `by` also separates a memory request from its evidence (TRUSTED-010).
+Otherwise `omit` and `by` have special meaning only in a case omission, `omit label by
 contradiction evidence;`, written directly inside a `cases` statement (§20.2).
 `omit` begins one only where a case label followed by `by` comes after it; a
 case label whose first name is `omit`, such as `omit::State::idle`, is an
@@ -1004,7 +1005,8 @@ A Law has no ordinary runtime callable identity.
 [LAW-008] A Law is not a C++ declaration. Ordinary C++ name lookup, overload resolution,
 argument-dependent lookup and template argument substitution never find a Law,
 so declaring one changes the meaning of no ordinary C++ construct, in the
-program verified as in the program run (ERASE-005). A Law's name is found only
+program verified as in the program run (ERASE-005). Apart from explicit evidence
+references (TRUSTED-006, TRUSTED-010), a Law's name is found only
 from the proposition of a Law or of a proof: there, a Law declared earlier in
 the same namespace is found before an ordinary declaration of that name in
 that namespace, and a Law of an enclosing namespace, or of an unnamed or inline
@@ -3784,6 +3786,23 @@ names.
 [TRUSTED-009] A name used as evidence that denotes more than one proof or trusted Law MUST be
 rejected, never resolved by preference, so that which assumptions a proof rests on
 is always what its statements name.
+
+[TRUSTED-010] A verified function may begin its body with explicit memory
+requests (GRAMMAR §24). Each names one earlier, unambiguous trusted memory
+Law in the same namespace. Bind its parameters to named by-value function
+parameters of identical type, including cv and refinements. Check membership,
+definedness and the instantiated premise at entry, even for an unused request.
+Require one unguarded conclusion of the same access kind on the same pointer
+parameter. Prove the requested count lies between zero and the supplied count
+inclusive (VERIFIED-047), with omitted counts denoting one.
+
+Only the requested permission enters the body's initial storage state.
+It expires at body exit or on invalidation (VERIFIED-038 through VERIFIED-043).
+It changes no caller requirement, establishes no logical premise and confers no
+permission on the caller. Every request contributes the named assumption to
+the contract's transitive trust closure (TRUSTED-002). Refuse uses under the
+memory safety profiles until the resource certificate supports this transition.
+Erase each request through the closing parenthesis, keeping the semicolon.
 
 ---
 
