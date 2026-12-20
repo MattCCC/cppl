@@ -77,7 +77,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     if (!executable_state) {
         function.written_effect = specification_effect(members[body_index]);
     }
-    function.hidden_state = thread_local_in(members[body_index]);
+    function.hidden_state = hidden_effect_in(members[body_index]);
     const std::vector<CXCursor> tried_parts = tried.has_value() ? children_of(*tried) : std::vector<CXCursor>{};
     if (tried.has_value()) {
         if (!executable_state || !signature.receiver.has_value() || tried_parts.empty()) {
