@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFactoryDisjunction.
+Print Assumptions NativeKernelFactoryDisjunction.disjunction_spec.
+Print Assumptions NativeKernelFactoryDisjunction.disjunction_factory.
