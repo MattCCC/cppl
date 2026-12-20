@@ -98,6 +98,12 @@ grep -q 'truth table mismatch' form.err
 sed 's/contains(/at(/' form.tsv > partial.tsv
 if awk -v manifest=form.ids -f "$here/proof-form.awk" partial.tsv 2> partial.err; then fail "partial lookup"; fi
 grep -q 'unexpected atom' partial.err
+for operation in '/' '%' '-'; do
+    printf 'Nat.test\tlaw math_Nat_test(@N x, @N y) proves (((x %s y) == 0));\n' "$operation" > partial.tsv
+    printf 'Nat.test\n' > form.ids
+    if awk -v manifest=form.ids -f "$here/proof-form.awk" partial.tsv 2> partial.err; then fail "partial arithmetic"; fi
+    [[ -s partial.err ]] || fail "missing diagnostic for partial arithmetic"
+done
 printf '%s\n' 'law math_false(@Z x) proves (x + 1 == x);' > "$run/false.cpp"
 if "$cppl" -fsyntax-only "$run/false.cpp" 2> "$run/false.log"; then fail "false law"; fi
 grep -q 'kernel-rejection' "$run/false.log"

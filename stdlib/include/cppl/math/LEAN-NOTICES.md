@@ -3,6 +3,30 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Nat.Mod
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Mathlib.Data.Int.Init
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad
+
+### Mathlib.Data.Nat.ModEq
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Nat.Prime.Basic
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
+
 ### Mathlib.Algebra.Order.Star.Basic
 
 > Copyright (c) 2023 Kim Morrison. All rights reserved.

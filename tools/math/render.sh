@@ -18,7 +18,8 @@ awk -F '\t' '
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$library" > arithmetic.ir
 awk -v rejected="$run/domain.err" -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
-awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
+awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees |
+    awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" > translated
 for source in finset bitvec list fin interval; do
     awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" >> translated

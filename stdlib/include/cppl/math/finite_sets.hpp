@@ -96,6 +96,10 @@ law math_Finset_erase_ssubset_insert(@Set<@Z> s3, @Z e4)
 law math_Finset_erase_subset(@Z e3, @Set<@Z> s4, @Z item)
     proves (((!(contains(s4, item) && (item != e3))) || contains(s4, item)));
 
+law math_Finset_erase_subset_erase(@Z e3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
+    expects ((forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) }))
+    proves (((!(contains(s4, item) ? (item != e3) : false)) ? true : (contains(s5, item) ? (item != e3) : false)));
+
 law math_Finset_erase_union_distrib(@Set<@Z> s3, @Set<@Z> s4, @Z e5, @Z item)
     proves (((((contains(s3, item) || contains(s4, item)) && (item != e5)) -> ((contains(s3, item) && (item != e5)) || (contains(s4, item) && (item != e5)))) && (((contains(s3, item) && (item != e5)) || (contains(s4, item) && (item != e5))) -> ((contains(s3, item) || contains(s4, item)) && (item != e5)))));
 
@@ -182,6 +186,10 @@ law math_Finset_inter_singleton_of_mem(@Z e3, @Set<@Z> s4, @Z item)
 law math_Finset_inter_singleton_of_notMem(@Z e3, @Set<@Z> s4, @Z item)
     expects ((!contains(s4, e3)))
     proves ((((!(contains(s4, item) && (item == e3))) || false) && ((!false) || (contains(s4, item) && (item == e3)))));
+
+law math_Finset_inter_subset_inter(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Set<@Z> s6, @Z item)
+    expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) && (forall (@Z k) { ((!contains(s5, k)) || contains(s6, k)) })))
+    proves (((!(contains(s3, item) ? contains(s5, item) : false)) ? true : (contains(s4, item) ? contains(s6, item) : false)));
 
 law math_Finset_inter_subset_inter_left(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     expects ((forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) }))
@@ -278,6 +286,10 @@ law math_Finset_sdiff_self(@Set<@Z> s3, @Z item)
 law math_Finset_sdiff_subset(@Set<@Z> s3, @Set<@Z> s4, @Z item)
     proves (((!(contains(s3, item) && (!contains(s4, item)))) || contains(s3, item)));
 
+law math_Finset_sdiff_subset_sdiff(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Set<@Z> s6, @Z item)
+    expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) && (forall (@Z k) { ((!contains(s6, k)) || contains(s5, k)) })))
+    proves (((!(contains(s3, item) ? (!contains(s5, item)) : false)) ? true : (contains(s4, item) ? (!contains(s6, item)) : false)));
+
 law math_Finset_sdiff_union_distrib(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     proves (((contains(s3, item) ? (!(contains(s4, item) ? true : contains(s5, item))) : false) == ((contains(s3, item) ? (!contains(s4, item)) : false) ? (contains(s3, item) ? (!contains(s5, item)) : false) : false)));
 
@@ -294,11 +306,19 @@ law math_Finset_subset_insert_iff_of_notMem(@Set<@Z> s3, @Set<@Z> s4, @Z e5)
     expects ((!contains(s3, e5)))
     proves ((((forall (@Z k) { ((!contains(s3, k)) || ((k == e5) || contains(s4, k))) }) -> (forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) })) && ((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) -> (forall (@Z k) { ((!contains(s3, k)) || ((k == e5) || contains(s4, k))) }))));
 
+law math_Finset_subset_inter(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
+    expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s5, k)) })))
+    proves (((!contains(s3, item)) ? true : (contains(s4, item) ? contains(s5, item) : false)));
+
 law math_Finset_union_assoc(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     proves (((((contains(s3, item) || contains(s4, item)) || contains(s5, item)) -> (contains(s3, item) || (contains(s4, item) || contains(s5, item)))) && ((contains(s3, item) || (contains(s4, item) || contains(s5, item))) -> ((contains(s3, item) || contains(s4, item)) || contains(s5, item)))));
 
 law math_Finset_union_comm(@Set<@Z> s3, @Set<@Z> s4, @Z item)
     proves ((((contains(s3, item) || contains(s4, item)) -> (contains(s4, item) || contains(s3, item))) && ((contains(s4, item) || contains(s3, item)) -> (contains(s3, item) || contains(s4, item)))));
+
+law math_Finset_union_congr_left(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
+    expects (((forall (@Z k) { ((!contains(s4, k)) || (contains(s3, k) || contains(s5, k))) }) && (forall (@Z k) { ((!contains(s5, k)) || (contains(s3, k) || contains(s4, k))) })))
+    proves (((contains(s3, item) ? true : contains(s4, item)) == (contains(s3, item) ? true : contains(s5, item))));
 
 law math_Finset_union_eq_sdiff_union_sdiff_union_inter(@Set<@Z> s3, @Set<@Z> s4, @Z item)
     proves (((contains(s3, item) ? true : contains(s4, item)) == (((contains(s3, item) ? (!contains(s4, item)) : false) ? true : (contains(s4, item) ? (!contains(s3, item)) : false)) ? true : (contains(s3, item) ? contains(s4, item) : false))));
@@ -313,9 +333,17 @@ law math_Finset_union_sdiff_distrib(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z it
 law math_Finset_union_sdiff_left(@Set<@Z> s3, @Set<@Z> s4, @Z item)
     proves (((((contains(s3, item) || contains(s4, item)) && (!contains(s3, item))) -> (contains(s4, item) && (!contains(s3, item)))) && ((contains(s4, item) && (!contains(s3, item))) -> ((contains(s3, item) || contains(s4, item)) && (!contains(s3, item))))));
 
+law math_Finset_union_subset(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
+    expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s5, k)) }) && (forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) })))
+    proves (((!(contains(s3, item) ? true : contains(s4, item))) ? true : contains(s5, item)));
+
 law math_Finset_union_subset_left(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     expects ((forall (@Z k) { ((!(contains(s3, k) || contains(s4, k))) || contains(s5, k)) }))
     proves (((!contains(s3, item)) || contains(s5, item)));
+
+law math_Finset_union_subset_union(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Set<@Z> s6, @Z item)
+    expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s5, k)) }) && (forall (@Z k) { ((!contains(s4, k)) || contains(s6, k)) })))
+    proves (((!(contains(s3, item) ? true : contains(s4, item))) ? true : (contains(s5, item) ? true : contains(s6, item))));
 
 law math_Finset_union_subset_union_right(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     expects ((forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) }))
@@ -358,6 +386,9 @@ law math_GenericSet_compl_bihimp_compl(@Set<@Z> s1, @Set<@Z> s2, @Z item)
 law math_GenericSet_compl_le_himp(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves (((!(!contains(s1, item))) ? true : ((!contains(s1, item)) ? true : contains(s2, item))));
 
+law math_GenericSet_compl_symmDiff_compl(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    proves ((((!contains(s1, item)) != (!contains(s2, item))) == (contains(s1, item) != contains(s2, item))));
+
 law math_GenericSet_disjoint_right_comm(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3)
     proves ((((forall (@Z k) { (!((contains(s1, k) && contains(s2, k)) && contains(s3, k))) }) -> (forall (@Z k) { (!((contains(s1, k) && contains(s3, k)) && contains(s2, k))) })) && ((forall (@Z k) { (!((contains(s1, k) && contains(s3, k)) && contains(s2, k))) }) -> (forall (@Z k) { (!((contains(s1, k) && contains(s2, k)) && contains(s3, k))) }))));
 
@@ -376,6 +407,10 @@ law math_GenericSet_himp_himp(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
 law math_GenericSet_himp_inf_distrib(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((((!contains(s1, item)) || (contains(s2, item) && contains(s3, item))) -> (((!contains(s1, item)) || contains(s2, item)) && ((!contains(s1, item)) || contains(s3, item)))) && ((((!contains(s1, item)) || contains(s2, item)) && ((!contains(s1, item)) || contains(s3, item))) -> ((!contains(s1, item)) || (contains(s2, item) && contains(s3, item))))));
 
+law math_GenericSet_himp_inf_himp_cancel(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s2, k)) })))
+    proves (((((!contains(s1, item)) ? true : contains(s2, item)) ? ((!contains(s2, item)) ? true : contains(s3, item)) : false) == ((!contains(s1, item)) ? true : contains(s3, item))));
+
 law math_GenericSet_himp_inf_himp_inf_le(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((!((((!contains(s2, item)) || contains(s3, item)) && ((!contains(s1, item)) || contains(s2, item))) && contains(s1, item))) || contains(s3, item)));
 
@@ -385,6 +420,10 @@ law math_GenericSet_himp_inf_le(@Set<@Z> s1, @Set<@Z> s2, @Z item)
 law math_GenericSet_himp_inf_self(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves ((((((!contains(s1, item)) || contains(s2, item)) && contains(s1, item)) -> (contains(s2, item) && contains(s1, item))) && ((contains(s2, item) && contains(s1, item)) -> (((!contains(s1, item)) || contains(s2, item)) && contains(s1, item)))));
 
+law math_GenericSet_himp_le_himp(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    expects (((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) })))
+    proves (((!((!contains(s2, item)) ? true : contains(s3, item))) ? true : ((!contains(s1, item)) ? true : contains(s4, item))));
+
 law math_GenericSet_himp_le_himp_himp_himp(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((!((!contains(s2, item)) ? true : contains(s3, item))) ? true : ((!((!contains(s1, item)) ? true : contains(s2, item))) ? true : ((!contains(s1, item)) ? true : contains(s3, item)))));
 
@@ -392,11 +431,18 @@ law math_GenericSet_himp_le_himp_left(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z 
     expects ((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }))
     proves (((!((!contains(s3, item)) || contains(s1, item))) || ((!contains(s3, item)) || contains(s2, item))));
 
+law math_GenericSet_himp_le_himp_right(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }))
+    proves (((!((!contains(s2, item)) ? true : contains(s3, item))) ? true : ((!contains(s1, item)) ? true : contains(s3, item))));
+
 law math_GenericSet_himp_left_comm(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((((!contains(s1, item)) || ((!contains(s2, item)) || contains(s3, item))) -> ((!contains(s2, item)) || ((!contains(s1, item)) || contains(s3, item)))) && (((!contains(s2, item)) || ((!contains(s1, item)) || contains(s3, item))) -> ((!contains(s1, item)) || ((!contains(s2, item)) || contains(s3, item))))));
 
 law math_GenericSet_himp_triangle(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((!(((!contains(s1, item)) ? true : contains(s2, item)) ? ((!contains(s2, item)) ? true : contains(s3, item)) : false)) ? true : ((!contains(s1, item)) ? true : contains(s3, item))));
+
+law math_GenericSet_inf_himp_bihimp(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    proves ((((!(contains(s1, item) == contains(s2, item))) ? true : (contains(s1, item) ? contains(s2, item) : false)) == (contains(s1, item) ? true : contains(s2, item))));
 
 law math_GenericSet_inf_inf_sdiff(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves ((((!((contains(s1, item) && contains(s2, item)) && (contains(s1, item) && (!contains(s2, item))))) || false) && ((!false) || ((contains(s1, item) && contains(s2, item)) && (contains(s1, item) && (!contains(s2, item)))))));
@@ -439,6 +485,9 @@ law math_GenericSet_le_himp_himp(@Set<@Z> s1, @Set<@Z> s2, @Z item)
 law math_GenericSet_le_himp_iff_left(@Set<@Z> s1, @Set<@Z> s2)
     proves ((((forall (@Z k) { ((!contains(s1, k)) || ((!contains(s1, k)) || contains(s2, k))) }) -> (forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) })) && ((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) -> (forall (@Z k) { ((!contains(s1, k)) || ((!contains(s1, k)) || contains(s2, k))) }))));
 
+law math_GenericSet_le_sup_sdiff(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    proves (((!contains(s1, item)) ? true : (contains(s2, item) ? true : (contains(s1, item) ? (!contains(s2, item)) : false))));
+
 law math_GenericSet_le_sup_sdiff_sup_sdiff(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((!contains(s1, item)) ? true : (contains(s2, item) ? true : ((contains(s1, item) ? (!contains(s3, item)) : false) ? true : (contains(s3, item) ? (!contains(s2, item)) : false)))));
 
@@ -452,6 +501,10 @@ law math_GenericSet_lt_asymm(@Set<@Z> s1, @Set<@Z> s2)
     expects (((forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) }) && (!(forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }))))
     proves ((!((forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }) && (!(forall (@Z k) { ((!contains(s1, k)) || contains(s2, k)) })))));
 
+law math_GenericSet_sdiff_le_sdiff_of_sup_le_sup_left(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects ((forall (@Z k) { ((!(contains(s3, k) || contains(s1, k))) || (contains(s3, k) || contains(s2, k))) }))
+    proves (((!(contains(s1, item) ? (!contains(s3, item)) : false)) ? true : (contains(s2, item) ? (!contains(s3, item)) : false)));
+
 law math_GenericSet_sdiff_sdiff_le(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves (((!(contains(s1, item) ? (!(contains(s1, item) ? (!contains(s2, item)) : false)) : false)) ? true : contains(s2, item)));
 
@@ -460,6 +513,10 @@ law math_GenericSet_sdiff_sdiff_sdiff_le_sdiff(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z
 
 law math_GenericSet_sdiff_sdiff_self(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves ((((!((contains(s1, item) && (!contains(s2, item))) && (!contains(s1, item)))) || false) && ((!false) || ((contains(s1, item) && (!contains(s2, item))) && (!contains(s1, item))))));
+
+law math_GenericSet_sdiff_sup_cancel(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    expects ((forall (@Z k) { ((!contains(s2, k)) || contains(s1, k)) }))
+    proves ((((!((contains(s1, item) ? (!contains(s2, item)) : false) ? true : contains(s2, item))) ? true : contains(s1, item)) ? ((!contains(s1, item)) ? true : ((contains(s1, item) ? (!contains(s2, item)) : false) ? true : contains(s2, item))) : false));
 
 law math_GenericSet_sdiff_symmDiff(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((contains(s3, item) ? (!(contains(s1, item) != contains(s2, item))) : false) == (((contains(s3, item) ? contains(s1, item) : false) ? contains(s2, item) : false) ? true : ((contains(s3, item) ? (!contains(s1, item)) : false) ? (contains(s3, item) ? (!contains(s2, item)) : false) : false))));
@@ -491,9 +548,16 @@ law math_GenericSet_sup_inf_sdiff(@Set<@Z> s1, @Set<@Z> s2, @Z item)
 law math_GenericSet_sup_le_inf(@Set<@Z> s1, @Set<@Z> s2)
     proves ((((forall (@Z k) { ((!(contains(s1, k) || contains(s2, k))) || (contains(s1, k) && contains(s2, k))) }) -> (forall (@Z k) { (((!contains(s1, k)) || contains(s2, k)) && ((!contains(s2, k)) || contains(s1, k))) })) && ((forall (@Z k) { (((!contains(s1, k)) || contains(s2, k)) && ((!contains(s2, k)) || contains(s1, k))) }) -> (forall (@Z k) { ((!(contains(s1, k) || contains(s2, k))) || (contains(s1, k) && contains(s2, k))) }))));
 
+law math_GenericSet_sup_le_of_le_sdiff_left(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { ((!contains(s2, k)) || (contains(s3, k) && (!contains(s1, k)))) }) && (forall (@Z k) { ((!contains(s1, k)) || contains(s3, k)) })))
+    proves (((!(contains(s1, item) ? true : contains(s2, item))) ? true : contains(s3, item)));
+
 law math_GenericSet_sup_sdiff_eq_sup(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects ((forall (@Z k) { ((!contains(s3, k)) || contains(s1, k)) }))
     proves ((((contains(s1, item) || (contains(s2, item) && (!contains(s3, item)))) -> (contains(s1, item) || contains(s2, item))) && ((contains(s1, item) || contains(s2, item)) -> (contains(s1, item) || (contains(s2, item) && (!contains(s3, item)))))));
+
+law math_GenericSet_sup_sdiff_inf(@Set<@Z> s1, @Set<@Z> s2, @Z item)
+    proves ((((!((contains(s1, item) ? (!contains(s2, item)) : false) ? true : (contains(s1, item) ? contains(s2, item) : false))) ? true : contains(s1, item)) ? ((!contains(s1, item)) ? true : ((contains(s1, item) ? (!contains(s2, item)) : false) ? true : (contains(s1, item) ? contains(s2, item) : false))) : false));
 
 law math_GenericSet_sup_sdiff_left(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves ((((!(contains(s1, item) ? true : (contains(s1, item) ? (!contains(s2, item)) : false))) ? true : contains(s1, item)) ? ((!contains(s1, item)) ? true : (contains(s1, item) ? true : (contains(s1, item) ? (!contains(s2, item)) : false))) : false));
@@ -503,6 +567,10 @@ law math_GenericSet_symmDiff_eq_sup(@Set<@Z> s1, @Set<@Z> s2)
 
 law math_GenericSet_symmDiff_eq_sup_sdiff_inf(@Set<@Z> s1, @Set<@Z> s2, @Z item)
     proves (((contains(s1, item) != contains(s2, item)) == ((contains(s1, item) ? true : contains(s2, item)) ? (!(contains(s1, item) ? contains(s2, item) : false)) : false)));
+
+law math_GenericSet_symmDiff_le(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
+    expects (((forall (@Z k) { ((!contains(s1, k)) || (contains(s2, k) || contains(s3, k))) }) && (forall (@Z k) { ((!contains(s2, k)) || (contains(s1, k) || contains(s3, k))) })))
+    proves (((!(contains(s1, item) != contains(s2, item))) ? true : contains(s3, item)));
 
 law math_GenericSet_symmDiff_left_comm(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((contains(s1, item) != (contains(s2, item) != contains(s3, item))) == (contains(s2, item) != (contains(s1, item) != contains(s3, item)))));
@@ -556,6 +624,10 @@ law math_Set_diff_insert_of_notMem(@Set<@Z> s2, @Set<@Z> s3, @Z e4, @Z item)
 
 law math_Set_diff_inter_distrib_right(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
     proves (((((contains(s3, item) && contains(s4, item)) && (!contains(s2, item))) -> ((contains(s3, item) && (!contains(s2, item))) && (contains(s4, item) && (!contains(s2, item))))) && (((contains(s3, item) && (!contains(s2, item))) && (contains(s4, item) && (!contains(s2, item)))) -> ((contains(s3, item) && contains(s4, item)) && (!contains(s2, item))))));
+
+law math_Set_diff_subset_diff_left(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    expects ((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }))
+    proves (((!(contains(s2, item) ? (!contains(s4, item)) : false)) ? true : (contains(s3, item) ? (!contains(s4, item)) : false)));
 
 law math_Set_diff_subset_diff_right(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
     expects ((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }))
@@ -620,11 +692,18 @@ law math_Set_pair_subset(@Set<@Z> s2, @Z e3, @Z e4, @Z item)
 law math_Set_subset_compl_comm(@Set<@Z> s2, @Set<@Z> s3)
     proves ((((forall (@Z k) { ((!contains(s2, k)) || (!contains(s3, k))) }) -> (forall (@Z k) { ((!contains(s3, k)) || (!contains(s2, k))) })) && ((forall (@Z k) { ((!contains(s3, k)) || (!contains(s2, k))) }) -> (forall (@Z k) { ((!contains(s2, k)) || (!contains(s3, k))) }))));
 
+law math_Set_subset_diff_singleton(@Set<@Z> s2, @Set<@Z> s3, @Z e4, @Z item)
+    expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }) && (!contains(s2, e4))))
+    proves (((!contains(s2, item)) ? true : (contains(s3, item) ? (!(item == e4)) : false)));
+
 law math_Set_subset_diff_union(@Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((!contains(s2, item)) ? true : ((contains(s2, item) ? (!contains(s3, item)) : false) ? true : contains(s3, item))));
 
 law math_Set_subset_inter_union_compl_left(@Set<@Z> s2, @Set<@Z> s3, @Z item)
     proves (((!contains(s3, item)) ? true : ((contains(s2, item) ? contains(s3, item) : false) ? true : (!contains(s2, item)))));
+
+law math_Set_union_eq_compl_compl_inter_compl(@Set<@Z> s2, @Set<@Z> s3, @Z item)
+    proves (((contains(s2, item) ? true : contains(s3, item)) == (!((!contains(s2, item)) ? (!contains(s3, item)) : false))));
 
 law math_Set_union_eq_self_of_subset_left(@Set<@Z> s2, @Set<@Z> s3, @Z item)
     expects ((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }))

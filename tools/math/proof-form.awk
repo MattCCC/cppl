@@ -1,4 +1,4 @@
-# Alternate proof presentation for total pointwise set predicates only.
+# Alternate proof presentation for total scalar and set predicates.
 # Input and output have two columns (ID, generated Law). The declaration
 # prefix including all premises is copied verbatim. Check the final text,
 # not a second rendering of the input tree, for Boolean equivalence.
@@ -6,7 +6,7 @@ BEGIN {
     FS=OFS="\t"
     if(!trial) {
         while((getline key < manifest)>0)
-            if(key!~/^(Set|GenericSet|Finset)\.[a-zA-Z0-9_]+$/ || enabled[key]++)exit 2
+            if(key!~/^(Set|GenericSet|Finset|GenericInt|GenericNat|GenericBool|Bool|Nat|Z|Pos)\.[a-zA-Z0-9_]+$/ || enabled[key]++)exit 2
         close(manifest)
         if(!length(enabled))exit 2
     }
@@ -25,10 +25,32 @@ function atom(text,    k){
     }
     return node("atom",text)
 }
-function parse(d,    t,l,r,op,s,e){
+# Only total arithmetic. Natural subtraction and variable divisors are
+# deliberately outside this grammar. A failed lookahead consumes nothing.
+function scalar(d,    s,l,r,op){
+    if(d>32 || pos>n)return ""
+    s=tok[pos++]
+    if(type[s]=="@Z" || type[s]=="@N" || s~/^[012]$/)return s
+    if(s=="@Z" || s=="@N"){
+        if(tok[pos++]!="(")return ""
+        l=tok[pos++]
+        if(l!~/^[012]$/ || tok[pos++]!=")")return ""
+        return s "(" l ")"
+    }
+    if(s!="(")return ""
+    l=scalar(d+1)
+    if(l=="")return ""
+    op=tok[pos++]
+    if(op!="+" && op!="*" && op!="%" && op!="/" && !(op=="-" && signedOnly))return ""
+    r=scalar(d+1)
+    if(r=="" || ((op=="%" || op=="/") && r!="2") || tok[pos++]!=")")return ""
+    return "(" l " " op " " r ")"
+}
+function parse(d,    t,l,r,op,s,e,beginAt){
     if(bad || d>48 || pos>n)return fail("depth")
     t=tok[pos++]
     if(t=="true" || t=="false")return node(t)
+    if(type[t]=="bool")return atom(t)
     if(t=="contains"){
         take("(");s=tok[pos++];take(",");e=tok[pos++];take(")")
         if(type[s]!="@Set<@Z>" || type[e]!="@Z")return fail("membership")
@@ -39,11 +61,14 @@ function parse(d,    t,l,r,op,s,e){
         pos++;l=parse(d+1);take(")")
         return node("!",l)
     }
-    if(type[tok[pos]]=="@Z"){
-        l=tok[pos++];op=tok[pos++];r=tok[pos++];take(")")
-        if((op!="==" && op!="!=") || type[r]!="@Z")return fail("integer relation")
+    beginAt=pos
+    l=scalar(d+1)
+    if(l!=""){
+        op=tok[pos++];r=scalar(d+1);take(")")
+        if(op!~/^(==|!=|<|>|<=|>=)$/ || r=="")return fail("integer relation")
         return atom("(" l " " op " " r ")")
     }
+    pos=beginAt
     l=parse(d+1)
     if(bad)return 0
     op=tok[pos++]
@@ -97,7 +122,7 @@ function value(i,bits,    op,a,b){
 }
 function rewrite(law,    start,head,tail,params,i,num,f,p,q,p2,newGoal,bits,out){
     delete type;delete mask
-    count=0;bad=""
+    count=0;bad="";signedOnly=(index(law,"@N(")==0)
     if(!match(law,/ proves \(/) || substr(law,length(law)-1)!=");")return fail("declaration")
     start=RSTART+RLENGTH
     head=substr(law,1,start-1)
@@ -106,8 +131,9 @@ function rewrite(law,    start,head,tail,params,i,num,f,p,q,p2,newGoal,bits,out)
     sub(/^[^(]*\(/,"",params);sub(/\).*/,"",params)
     num=split(params,f,/, /)
     for(i=1;i<=num;i++){
-        if(split(f[i],p," ")!=2 || (p[1]!="@Z" && p[1]!="@Set<@Z>") ||
-            p[2]!~/^(item|[se][0-9]+)$/ || (p[2] in type))return fail("parameter")
+        if(split(f[i],p," ")!=2 || p[1]!~/^(@Z|@N|bool|@Set<@Z>)$/ ||
+            p[2]!~/^(item|[a-z][0-9]*)$/ || (p[2] in type))return fail("parameter")
+        if(p[1]!="@Z")signedOnly=0
         type[p[2]]=p[1]
     }
     q=readTree(tail)
