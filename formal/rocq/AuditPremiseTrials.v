@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPremiseTrials.
+Print Assumptions NativeKernelPremiseTrials.check_no_moves.
+Print Assumptions NativeKernelPremiseTrials.check_trial_read.
+Print Assumptions NativeKernelPremiseTrials.premise_source.
