@@ -619,8 +619,13 @@ Correspondence between a source telescope and these atoms is a separate
 obligation of the certificate verifier. A reference to a prior typed Law
 requires the prior proof and the proof of its substituted premises.
 
-The concrete scalar variant has no abstract tokens. Rebuild the closed
-first-order sequent from the checked relation and lift declarations.
+The concrete scalar variants have no abstract tokens. Rebuild the closed
+first-order sequent from the checked relation and lift declarations or
+from arbitrary scalar observations of the checked source expressions.
+Applications of the same operation at comparable scalar tuples supply
+implications from equal arguments to equal results. For structural
+collection observations require the original equality and membership
+proofs together with the observation's own definedness checks.
 The kernel checks ordinary core evidence for each sequent. The extracted
 checker requires `TypedLawReplay.scalar_goal` and checks the same proof.
 SCHEMA-039 equivalence and independence are separate obligations.

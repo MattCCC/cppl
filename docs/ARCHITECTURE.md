@@ -3234,7 +3234,8 @@ Dependent call signatures open each domain with just its earlier arguments
 and open the result with the complete tuple. A family application preserves
 its declaration slot and typed index until a checked family body is supplied.
 Family parameters can be natural values or types at a specified level.
-Each named observation refers to a strictly earlier premise by position.
+Each named observation refers to a strictly earlier premise by position
+or to the appropriate lexical arm of a checked branch.
 Before substitution the reader checks that position and retains the actual
 condition, so a caller can supply its own witness at a different position.
 The checker reconstructs each instance independently and checks every
@@ -3246,7 +3247,9 @@ A match names its nominal constructors and carries each predecessor
 binder in its own arm. The reader checks all arms before substitution.
 For scalar quotients, `math_scalar.cpp` emits a consecutive triple of
 equivalence sequents. The `typed:scalar:` identifier is reserved for
-the concrete `scalar` variant. `evidence_scalar.cpp` reconstructs each
+the concrete `scalar` and `numeric` variants. The latter quantifies
+checked scalar observations, preserving the original typed telescope
+and application in the certificate. `evidence_scalar.cpp` reconstructs each
 obligation from typed operands. A quotient type refers to the first
 ordinal and all three identities. A lift application also refers to
 the earlier independence proof. The interface can supply a candidate

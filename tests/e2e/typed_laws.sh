@@ -828,3 +828,60 @@ CPP
 refuse 'expected a scalar proposition' <<'CPP'
 law bad(@Prop P,@N n) proves((n<=n) && (P || !P));
 CPP
+
+# CXXTYPE-016. Equal observations never justify the reverse implication.
+cat > relations.cpp <<'CPP'
+law sequence(@Seq<@Z> xs,@Seq<@Z> ys) expects(xs==ys) proves(size(xs)==size(ys));
+law sequenceUse(@Seq<@Z> a,@Seq<@Z> b) expects(a==b) proves(size(b)==size(a))
+    { exact sequence(b,a); }
+law chain(@Type T,T x,T y,T z,T w) expects(x==y && z==y && z==w) proves(w==x);
+law relation(@Set<@N> a,@Set<@N> b,@Set<@N> c,@N i,@N j)
+    expects(a==b && c==b && i==j && contains(a,i)) proves(contains(c,j));
+law mapKey(@Map<@N,@Z> a,@Map<@N,@Z> b,@N i,@N j)
+    expects(a==b && j==i && contains(a,i)) proves(contains(b,j));
+law mapValue(@Map<@N,@Z> a,@Map<@N,@Z> b,@N i,@N j)
+    expects(a==b && j==i, h:contains(a,i), k:contains(b,j)) proves(at(a,i,h)==at(b,j,k));
+law readValue(@Seq<@Z> a,@Seq<@Z> b,@N i,@N j)
+    expects(a==b && i==j, h:i<size(a), k:j<size(b)) proves(at(a,i,h)==at(b,j,k));
+law observed(@Type T,@Fn<T,T> f,T x,T y)
+    expects(f(x)==f(y)) proves(f(y)==f(x));
+law transitive(@Type A,@Type B,@Fn<A,B> f,A x,A y,A z)
+    expects(x==z && y==z) proves(f(x)==f(y));
+CPP
+"$cppl" -std=c++20 -fsyntax-only relations.cpp --cppl-emit-evidence=relations.ev
+"$recheck" relations.ev > relations.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' relations.log
+test "$(grep -c '(typed_law ' relations.ev)" = 9
+grep -Fq '(forall_elim 0 (d' relations.ev
+sed '9s/(ref 4)/(ref 3)/' relations.ev > altered.ev
+if cmp -s altered.ev relations.ev || "$recheck" altered.ev > altered.log 2>&1; then exit 1; fi
+grep -Fq 'identity mismatch' altered.log
+refuse kernel-rejection <<'CPP'
+law bad(@Seq<@Z> a,@Seq<@Z> b) expects(size(a)==size(b)) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Set<@N> a,@Set<@N> b,@N i,@N j)
+    expects(a==b && contains(a,i)) proves(contains(b,j));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Set<@N> a,@Set<@N> b,@N i)
+    expects(contains(a,i)) proves(contains(b,i));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Map<@N,@Z> a,@Map<@N,@Z> b,@N k)
+    expects(contains(a,k) && contains(b,k)) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Map<@N,@Z> a,@Map<@N,@Z> b,@N i,@N j)
+    expects(a==b, h:contains(a,i), k:contains(b,j)) proves(at(a,i,h)==at(b,j,k));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Seq<@Z> a,@Seq<@Z> b,@N i)
+    expects(h:i<size(a), k:i<size(b), at(a,i,h)==at(b,i,k)) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Type A,A x,A y,A z) expects(x==y || y==z) proves(x==z);
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Type A,A x,A y,A z,A w) expects(x==y && z==w) proves(x==w);
+CPP

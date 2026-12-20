@@ -48,3 +48,7 @@ Print Assumptions TypedLawReplay.observation_substitution.
 Print Assumptions TypedLawReplay.observation_tuple.
 Print Assumptions TypedLawReplay.observation_coverage.
 Print Assumptions TypedLawReplay.observation_replay.
+Print Assumptions TypedLawReplay.path_sound.
+Print Assumptions TypedLawReplay.membership_transfer.
+Print Assumptions TypedLawReplay.read_transfer.
+Print Assumptions TypedLawReplay.size_transfer.
