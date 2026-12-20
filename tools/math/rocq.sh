@@ -42,4 +42,13 @@ awk -F '\t' -v mode="${2:-}" '
 } | rocq top -quiet -I . > log 2>&1
 if grep -q 'Error:' log || [[ ! -s declarations ]]; then tail -20 log >&2; exit 1; fi
 [[ $(grep -c 'Closed under the global context' log) -eq $(($(wc -l < audit)+2)) ]]
+if [[ ${3:-} == --replay ]]; then
+    [[ ${2:-} == mathcomp ]]
+    rocqchk -o Stdlib.ZArith.ZArith Stdlib.Arith.PeanoNat Stdlib.Lists.List \
+        Stdlib.Sorting.Permutation mathcomp.boot.all_boot > checker.log 2>&1 ||
+        { tail -12 checker.log >&2; exit 1; }
+    bash "$here/check-rocq-coverage.sh" declarations checker.log >&2
+elif [[ -n ${3:-} ]]; then
+    exit 2
+fi
 cat declarations
