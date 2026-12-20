@@ -4,9 +4,32 @@ import { verify, type KeyObject } from "node:crypto";
 
 export type Language = "c" | "cpp" | "rust" | "typescript";
 export type Domain = "N" | "Z";
-export type Term = string | readonly Term[];
+export type Term = string | readonly (Term | null)[];
 export type KernelTerm = string | { bytes: string } | readonly KernelTerm[];
 export type Location = [string, string, string];
+export type Scalar = Domain | "bool" | "f32" | "f64" | `${"i" | "u"}${8 | 16 | 32 | 64}`;
+export type Sum =
+  | { kind: "optional"; value: Scalar }
+  | { kind: "expected"; value: Scalar; error: Scalar }
+  | { kind: "variant"; alternatives: Scalar[] };
+export type Label = "some" | "none" | "error" | "value" | "valueless" | `alternative<${number}>`;
+export type Arm = [Label, string | null, Term];
+export type StructuredLoop = {
+  kind: "loop"; at: Location; state: [string, string, Term][]; invariants: Term[];
+  decreases: Term | null; while: Term; body: Control; after: Control;
+};
+export type Control =
+  | StructuredLoop
+  | { kind: "if"; at: Location; condition: Term; then: Control; else: Control }
+  | { kind: "break" | "continue"; at: Location; values?: Term[] }
+  | { kind: "return"; at: Location; value: Term };
+
+export const isCase = (subject: string, label: Label): Term => ["is", subject, label];
+export const when = (subject: string, [label, binder, claim]: Arm): Term =>
+  ["when", subject, label, binder, claim];
+export const match = (subject: string, arms: Arm[]): Term => ["match", subject, arms];
+export const make = (type: string, label: Label, payload: Term | null): Term =>
+  ["make", type, label, payload];
 export type Law = {
   kind: "law" | "obligation"; at: Location; name: string;
   params: [string, string][]; requires: Term | null; claim: Term;
@@ -19,7 +42,7 @@ export type Provider = {
 export type Model = {
   format: "cppl-vir-1"; module: string; frontend: string;
   semantics: Record<string, string>; capabilities: string[]; unsupported: string[];
-  imports: Record<string, string>; types: Record<string, string>;
+  imports: Record<string, string>; types: Record<string, string | Sum>;
   declarations: (Law | Record<string, unknown>)[];
 };
 export type Profile = {
