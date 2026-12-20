@@ -537,9 +537,10 @@ in `fact` and `refuted`. Recursive Builder calls use the fuel in the
 represented receiver. `system_observation` requires caller history and
 observed inputs. Successful publications agree even when the schedules
 differ. The proof allows one schedule to fail to allocate while another
-succeeds. Calls through `truth`, other helper paths, the two normalizers
-and parameter initialization outside the public guards still need
-composition.
+succeeds. `ConditionOrder` handles `truth` separately in facts and
+the goal. This includes repeated product reads, `unbounded` and
+`outside`. Fourteen helper sites, five normalizer sites and parameter
+initialization outside the public guards still need composition.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives

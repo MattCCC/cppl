@@ -2162,16 +2162,22 @@ to `value` from `fact` and `refuted`. `recursive_builder` handles
 mutual recursion through variables, division and conversion. The
 receiver's remaining fuel bounds this recursion. The conversion
 arguments, the conversion type query and the bound arguments can use
-different selections. Boolean dispatch through `truth` retains the
-interpreter order.
+different selections. `ConditionOrder` also follows dispatch through
+`truth`. Facts and the goal carry separate plans. Each plan selects
+orders for direct reads, Boolean operands, exact tests and repeated
+product reads. `truth_from_calls` bounds recursive calls using the
+live term. The bound counts leading unary negations and one final
+frame. It does not replenish the receiver's translation budget.
 
 `system_observation` proves a unique completed outcome for each
 such schedule from observed inputs and caller history. `system_publication`
 identifies successful results across schedules. It permits different
 allocation failures. `translation_inventory` adds one site in `bound`
 and three in `define_conversion` to the 14 counted by `sites_with_typing`.
-Of the 39 sites, 16 in helpers and five in normalizers remain outside
-this composition. The normal-return count stays at 749 of 950.
+`condition_inventory` adds one site each in `unbounded` and `outside`.
+The composition now covers 20 of the 39 sites. The remaining 14 helper
+sites include nine in `fold`. Five sites belong to the two normalizers.
+The normal-return count stays at 749 of 950.
 
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
