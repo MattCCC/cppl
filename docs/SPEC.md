@@ -3795,7 +3795,6 @@ definedness and the instantiated premise at entry, even for an unused request.
 Require one unguarded conclusion of the same access kind on the same pointer
 parameter. Prove the requested count lies between zero and the supplied count
 inclusive (VERIFIED-047), with omitted counts denoting one.
-
 Only the requested permission enters the body's initial storage state.
 It expires at body exit or on invalidation (VERIFIED-038 through VERIFIED-043).
 It changes no caller requirement, establishes no logical premise and confers no
