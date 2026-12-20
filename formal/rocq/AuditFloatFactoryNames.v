@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatFactoryNames.
+Print Assumptions NativeKernelFloatFactoryNames.recognize_op_sound.
+Print Assumptions NativeKernelFloatFactoryNames.operator_clear_nil.
+Print Assumptions NativeKernelFloatFactoryNames.operator_clear_cons.
+Print Assumptions NativeKernelFloatFactoryNames.operator_format_binding.
