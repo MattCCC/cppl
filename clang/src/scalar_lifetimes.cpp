@@ -56,9 +56,10 @@ bool scalar_syntax(CXCursor cursor, bool placement) {
         if (at(i++) != "new")
             return false;
         if (placement) {
-            if (!global || at(i++) != "(" || at(i++) != "&" || i >= count ||
-                clang_getTokenKind(tokens[i++]) != CXToken_Identifier || at(i++) != ")")
+            if (!global || count - i < 4 || at(i) != "(" || at(i + 1) != "&" ||
+                clang_getTokenKind(tokens[i + 2]) != CXToken_Identifier || at(i + 3) != ")")
                 return false;
+            i += 4;
         }
         const unsigned first = i;
         while (i < count && i - first < 4 && clang_getTokenKind(tokens[i]) == CXToken_Keyword)
@@ -182,6 +183,11 @@ CXCursor deleted_handle(CXCursor statement) {
 
 bool BodyLowering::closed_scalar_lifetimes(const std::vector<CXCursor>& statements) const {
     if (statements.empty() || statements.size() > kMaxTrackedLeaves ||
+        std::ranges::none_of(statements,
+                             [](CXCursor statement) {
+                                 const auto kind = clang_getCursorKind(statement);
+                                 return kind == CXCursor_CXXNewExpr || kind == CXCursor_CXXDeleteExpr;
+                             }) ||
         !std::ranges::all_of(parameters, [](CXCursor p) { return integer(clang_getCursorType(p)); }))
         return false;
     const auto none = clang_getNullCursor();
