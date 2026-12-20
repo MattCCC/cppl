@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifiedFrame.
+Print Assumptions NativeKernelQuantifiedFrame.quantified_setup.
+Print Assumptions NativeKernelQuantifiedFrame.recursive_frame.
+Print Assumptions NativeKernelQuantifiedFrame.under_turn.
+Print Assumptions NativeKernelQuantifiedFrame.under_preserves.
