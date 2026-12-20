@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRowNodeRank.
+Print Assumptions NativeKernelRowNodeRank.row_prefix_index.
+Print Assumptions NativeKernelRowNodeRank.row_lookup_shift.
+Print Assumptions NativeKernelRowNodeRank.row_index_exact.
+Print Assumptions NativeKernelRowNodeRank.row_index_present.
