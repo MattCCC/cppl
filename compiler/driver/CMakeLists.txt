@@ -101,6 +101,7 @@ target_link_libraries(cppl_driver
 cppl_find_llvm_tool(CPPL_LLVM_NM llvm-nm)
 
 target_compile_definitions(cppl_driver PRIVATE
+    $<$<BOOL:${CPPL_BUILD_COQ_REPLAY}>:CPPL_CAPTURE_REPLAY=1>
     CPPL_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}"
     CPPL_DEFAULT_LLVM_NM="${CPPL_LLVM_NM}"
     CPPL_VERSION="${PROJECT_VERSION}")

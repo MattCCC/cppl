@@ -9,9 +9,9 @@
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #ifdef CPPL_CAPTURE_REPLAY
+#include "cppl/obligations/replay_capture.hpp"
 #include "cppl/obligations/replay_observation.hpp"
 #include "cppl/source/location.hpp"
-#include "replay_capture.hpp"
 
 #include <string_view>
 #endif
@@ -32,13 +32,13 @@ namespace cppl::automation {
 namespace {
 
 #ifdef CPPL_CAPTURE_REPLAY
-void observe_composition(detail::ReplayCapture* capture, const obligations::Program& program, std::string_view origin,
-                         const kernel::Proposition& goal, const kernel::ProofTerm& proof,
+void observe_composition(obligations::ReplayCapture* capture, const obligations::Program& program,
+                         std::string_view origin, const kernel::Proposition& goal, const kernel::ProofTerm& proof,
                          const source::SourceLocation& location, bool accepted) {
     if (capture != nullptr) {
         capture->composed(origin, goal, proof, location, accepted);
     } else {
-        obligations::observe_auxiliary_check(program, origin, program.context, goal, proof, location, accepted);
+        obligations::observe_auxiliary_check(origin, program.context, goal, proof, location, accepted);
     }
 }
 #endif
@@ -267,7 +267,7 @@ std::expected<void, std::string> Composition::spend(std::optional<std::size_t> d
     return {};
 }
 
-Composition::Composition(const obligations::Program& program, SearchCache* cache, detail::ReplayCapture* capture)
+Composition::Composition(const obligations::Program& program, SearchCache* cache, obligations::ReplayCapture* capture)
     : program_(program),
       cache_(cache),
       capture_(capture),

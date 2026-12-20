@@ -6,19 +6,14 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 
-#include <cstdlib>
-#include <string>
 #include <string_view>
 
 namespace cppl::obligations {
 
-inline void observe_auxiliary_check(const Program& program, std::string_view origin, const kernel::Context& context,
-                                    const kernel::Proposition& goal, const kernel::ProofTerm& proof,
-                                    const source::SourceLocation& location, bool accepted) {
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): nothing in this program writes the environment.
-    if (std::getenv("CPPL_REPLAY_CAPTURE_DIR") != nullptr)
-        program.replay_auxiliary_checks.push_back(
-            {context.definitions(), std::string(origin), goal, proof, location, accepted});
-}
+// Available only in the instrumented build. Each call records one original
+// judgment even if the caller never submits a program to automation::verify.
+void observe_written_check(const kernel::Context& context, const WrittenProof& proof, bool accepted);
+void observe_auxiliary_check(std::string_view origin, const kernel::Context& context, const kernel::Proposition& goal,
+                             const kernel::ProofTerm& proof, const source::SourceLocation& location, bool accepted);
 
 } // namespace cppl::obligations

@@ -15,17 +15,17 @@
 #include <set>
 #include <string>
 
-namespace cppl::automation {
-
-namespace detail {
+namespace cppl::obligations {
 class ReplayCapture;
 }
+
+namespace cppl::automation {
 
 class Composition {
   public:
     // `cache` is offered to every search composing evidence asks for (propose).
     explicit Composition(const obligations::Program& program, SearchCache* cache = nullptr,
-                         detail::ReplayCapture* capture = nullptr);
+                         obligations::ReplayCapture* capture = nullptr);
     [[nodiscard]] bool owns(std::size_t obligation) const;
     [[nodiscard]] std::expected<Evidence, std::string> propose(std::size_t obligation) const;
     [[nodiscard]] std::expected<void, std::string> accept(std::size_t obligation, const kernel::ProofTerm& proof,
@@ -77,7 +77,7 @@ class Composition {
 
     const obligations::Program& program_;
     SearchCache* cache_;
-    [[maybe_unused]] detail::ReplayCapture* capture_;
+    [[maybe_unused]] obligations::ReplayCapture* capture_;
     std::map<std::size_t, Stage> stages_;
     std::map<std::size_t, Condition> conditions_;
     std::set<std::size_t> proven_conditions_;

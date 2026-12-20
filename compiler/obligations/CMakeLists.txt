@@ -68,7 +68,9 @@ else()
 endif()
 
 if(CPPL_BUILD_COQ_REPLAY)
+    target_sources(cppl_obligations PRIVATE src/replay_capture.cpp)
     target_compile_definitions(cppl_obligations PRIVATE CPPL_CAPTURE_REPLAY=1)
+    target_link_libraries(cppl_obligations PRIVATE cppl_replay_wire)
 endif()
 
 add_library(cppl::obligations ALIAS cppl_obligations)

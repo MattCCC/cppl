@@ -40,6 +40,9 @@ for name in direct_true direct_false; do
             found=$((found+1))
             if [[ $name == direct_true ]]; then verdict=PROVEN; else verdict=REJECTED; fi
             grep -qx "$verdict 0" "${evidence%.evidence}.expected"
+            # A direct judgment must have its own context and completion,
+            # independent of whether verify is subsequently called.
+            grep -Fxq '0 0 0 0 1 0 1' "${evidence%/*}/complete"
         fi
     done
     [[ $found == 1 ]] || { echo "missing or duplicate original direct judgment: $name" >&2; exit 1; }
@@ -47,6 +50,7 @@ done
 
 "$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/induction.cpp"
 "$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/verified_calls.cpp"
+"$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/foundation_judgments.cpp"
 # Force more than one batch of composition checks on a single context.
 # Every return path and exported theorem must still reach the replay ledger.
 mkdir "$work/many"
@@ -79,7 +83,7 @@ laws="$root/tests/fixtures/law_exchange"
 "$compiler" -std=c++23 -c "$laws/relative.cpp" -o "$work/relative.o" "--cppl-emit-interface=$work/laws.cppli"
 "$compiler" -std=c++23 -c "$laws/relative_trusting.cpp" -o "$work/user.o" "--cppl-import-interface=$work/laws.cppli"
 grep -q '^RELATIVE ' "$work"/records/*/*.expected
-for origin in "recorded law admission" "automatic induction" "contract-only reasoning" "callee contract linkage"; do
+for origin in "recorded law admission" "automatic induction" "contract-only reasoning" "callee contract linkage" "scoped premise"; do
     grep -Fq "$origin" "$work"/records/*/*.evidence || { echo "missing auxiliary judgment: $origin" >&2; exit 1; }
 done
 unset CPPL_REPLAY_CAPTURE_DIR

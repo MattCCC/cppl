@@ -23,12 +23,12 @@ grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay
 # The driver rechecks generated and standalone written proofs at publication.
 # Both checks cover claims already counted by the inventory. The check in
 # arithmetic.cpp only filters an induction candidate that evidence.cpp then
-# checks, and resource_gate.cpp writes what it checked to the evidence
-# evidence_recheck.cpp checks again.
+# checks. The resource gate observes logical checks before deciding whether
+# to write them to the evidence that evidence_recheck.cpp checks again.
 # Law admission records the exact implication submitted for each imported
 # candidate, including rejections. Accepted evidence is checked again by
 # automation with the receiving obligation and its explicit premise list.
-sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(' compiler |
+sites=$(cd "$root" && grep -R -nE --include='*.cpp' --include='*.hpp' 'kernel::check[[:space:]]*\(' compiler |
     cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
 expected=$(cat <<'SITES'
 2 compiler/artifact/src/evidence_recheck.cpp
@@ -55,8 +55,10 @@ if [[ $derived != *'check(context, Proposition::implication(closed, closed), ide
     printf 'Unreviewed derived checking sites:\n%s\n' "$derived" >&2; exit 1
 fi
 grep -Fq 'replay_capture.candidate(' "$root/compiler/automation/src/evidence.cpp"
-grep -Fq 'replay_written_checks.push_back(' "$root/compiler/obligations/src/generate_written_proofs.cpp"
-grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/generate_cases.cpp"
+grep -Fq 'observe_written_check(' "$root/compiler/obligations/src/generate_written_proofs.cpp"
+grep -Fq 'observe_auxiliary_check(' "$root/compiler/driver/src/resource_gate.cpp"
+grep -Fq 'observe_auxiliary_check("scoped premise"' "$root/compiler/obligations/src/generate_cases.cpp"
+grep -Fq 'observe_auxiliary_check("automatic induction "' "$root/compiler/obligations/src/generate_cases.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/law_evidence.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/automation/src/composition.cpp"
 printf '%s\n' 'M5/M6 transport boundary verified'

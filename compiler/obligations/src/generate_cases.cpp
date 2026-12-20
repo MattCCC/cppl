@@ -58,11 +58,9 @@ std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context,
     // Exact standing hypotheses require no search. They have already been
     // shifted to the current binder depth by the scope owner. The enclosing
     // proof still checks the supplied hypothesis index independently.
-    if (!observe) {
-        for (const auto& premise : standing) {
-            if (premise.proposition == goal)
-                return premise.evidence;
-        }
+    for (const auto& premise : standing) {
+        if (premise.proposition == goal)
+            return premise.evidence;
     }
     if (automation == nullptr || !*automation || binders.size() > 128 || standing.size() > 128)
         return std::nullopt;
@@ -79,6 +77,10 @@ std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context,
     const bool accepted = checked && kernel::check(context, closed, *checked, kernel::CoreLimits{}).has_value();
     if (checked && observe)
         observe(closed, *checked, accepted);
+#ifdef CPPL_CAPTURE_REPLAY
+    if (checked && !observe)
+        observe_auxiliary_check("scoped premise", context, closed, *checked, {"<scoped premise>", 1, 1}, accepted);
+#endif
     if (!accepted)
         return std::nullopt;
 
@@ -407,8 +409,7 @@ std::optional<kernel::ProofTerm> automatic_case(const Body& body, const kernel::
     detail::generation::ScopedCheckObserver observe;
 #ifdef CPPL_CAPTURE_REPLAY
     observe = [&](const kernel::Proposition& closed, const kernel::ProofTerm& evidence, bool accepted) {
-        observe_auxiliary_check(body.program, "automatic induction " + label, body.context, closed, evidence, location,
-                                accepted);
+        observe_auxiliary_check("automatic induction " + label, body.context, closed, evidence, location, accepted);
     };
 #endif
     auto candidate = detail::generation::scoped_evidence(body.context, goal, body.binders, standing_assumptions(body),
