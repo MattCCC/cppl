@@ -1,0 +1,5 @@
+From CppL Require NativeKernelNormalizerTargets.
+Print Assumptions NativeKernelNormalizerTargets.normalize_body_source.
+Print Assumptions NativeKernelNormalizerTargets.original_depth.
+Print Assumptions NativeKernelNormalizerTargets.normalize_wrong_arity.
+Print Assumptions NativeKernelNormalizerTargets.empty_budget.
