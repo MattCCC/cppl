@@ -36,6 +36,17 @@ verified int after_release()
     return *p;
 }
 
+// SPEC: MEM-005, STDOBL-025
+using Shared = std::shared_ptr<unsigned>;
+
+verified unsigned cast_consumed(unsigned x)
+    ensures (result == x)
+{
+    Shared source = std::make_shared<unsigned>(x);
+    Shared target = static_cast<Shared&&>(source);
+    return *source;
+}
+
 verified int stale_owner()
     ensures (result == 7)
 {

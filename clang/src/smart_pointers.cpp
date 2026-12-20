@@ -8,6 +8,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "refused_casts.hpp"
 #include "sequences.hpp"
 #include "types.hpp"
 
@@ -205,8 +206,16 @@ bool scalar_tree(CXCursor cursor, unsigned depth) {
     }
 }
 
+// SPEC: MEM-004, MEM-005. A cast can designate the source handle.
+// Only the selected overload below determines whether it is consumed.
+std::optional<CXCursor> owner_operand(CXCursor argument) {
+    if (const auto cast = named_reference_source(strip_parens(argument)))
+        return cast;
+    return moved_operand_of(argument);
+}
+
 bool source_handle(CXCursor argument) {
-    return handle(moved_operand_of(argument).value_or(argument)).has_value();
+    return handle(owner_operand(argument).value_or(argument)).has_value();
 }
 
 bool owner_initializer(CXCursor written, K kind) {
@@ -264,7 +273,7 @@ std::int64_t strong_count(const Locals& locals, const Local::Owner& owner) {
 // A move is determined by the selected overload. In particular construction
 // of a weak_ptr from std::move(shared) can bind a const shared_ptr&.
 bool transfer(Local::Owner& target, CXCursor method, CXCursor argument, Locals& locals) {
-    const auto moved = moved_operand_of(argument);
+    const auto moved = owner_operand(argument);
     const auto declaration = handle(moved.value_or(argument));
     auto* source_owner = declaration ? find_owner(locals, *declaration) : nullptr;
     if (!source_owner || clang_Cursor_getNumArguments(method) != 1)

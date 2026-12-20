@@ -46,10 +46,10 @@ done
 diagnostic 'std::equal requires at least as many elements in its second range'
 
 refuse "$FIXTURES/negative/owner_transfers.cpp"
-for name in moved_from after_reset after_expiry after_release; do
+for name in moved_from after_reset after_expiry after_release cast_consumed; do
     diagnostic "error [unsupported-semantics]: verified function '$name'"
 done
-test "$(grep -c 'requires a live owned object' "$run/report")" = 4
+test "$(grep -c 'requires a live owned object' "$run/report")" = 5
 diagnostic "error [proof-failure]: verified function 'stale_owner' does not satisfy its contract"
 
 # The macros come from the verified unit, including changes after an include.
