@@ -392,6 +392,8 @@ base-pointer-origin	clang/src/base_subobjects.cpp	if (!base_upcast(target, objec
 fixed-function-immutable	clang/src/call_objects.cpp	pointer.kind != CXType_Pointer || !clang_isConstQualifiedType(pointer) ||	pointer.kind != CXType_Pointer ||	^negative_subset_boundaries$
 cast-integer-identity	clang/src/refused_casts.cpp	!clang_equalTypes(clang_getUnqualifiedType(origin), clang_getUnqualifiedType(target))	false	^negative_subset_boundaries$
 union-active-field	clang/src/aggregate_values.cpp	members.empty() || !clang_equalCursors(members.front(), field)	members.empty()	^negative_subset_boundaries$
+asm-clobber-refusal	clang/src/refused_constructs.cpp	clang_Cursor_getGCCAssemblyNumClobbers(statement) != 0	false	^negative_subset_boundaries$
+asm-volatile-purity	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_GCCAsmStmt)	if (false)	^negative_subset_boundaries$
 rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
 contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
 contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
@@ -2876,6 +2878,12 @@ build_mutation() {
         return
     fi
     if [ "$replay" = ON ]; then
+        case "${2:-}" in
+            formal/rocq/*.v|tools/formal/*.ml)
+                cmake --build "$build" -j "$jobs" --target coq-replay-native || return 1
+                sh "$source_copy/tests/formal/replay-mutant.sh" "$build"
+                return ;;
+        esac
         cmake --build "$build" -j "$jobs" --target coq-replay-tests
     else
         cmake --build "$build" -j "$jobs"
@@ -3042,7 +3050,7 @@ while IFS= read -r name <&3; do
     # stdin is redirected away from these because the loop reads the remaining
     # mutation names from it, and a child that consumes it ends the run early.
     outcome="unknown"
-    if ! build_mutation "$(spec_tests "$name")" > "$log_dir/build.log" 2>&1 < /dev/null; then
+    if ! build_mutation "$(spec_tests "$name")" "$file" > "$log_dir/build.log" 2>&1 < /dev/null; then
         outcome="build-error"
     else
         status=0
@@ -3077,6 +3085,14 @@ while IFS= read -r name <&3; do
     fi
 
     cp "$log_dir/original" "$target"
+    # Never carry a focused extraction into a normal build, even if a
+    # failed mutant left one checker behind or timestamps are coarse.
+    if [ "$replay" = ON ]; then
+        case "$file" in
+            formal/rocq/*.v|tools/formal/*.ml)
+                rm -f "$build/bin/cppl-coq-checker" "$build/bin/cppl-refinement-checker" ;;
+        esac
+    fi
     case "$outcome" in
         caught|killed*)
             caught=$((caught + 1))

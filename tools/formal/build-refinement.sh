@@ -25,12 +25,5 @@ rm -f "$output" "$output.tmp"
 find=$(command -v "${OCAMLFIND:-ocamlfind}") || { echo 'Missing ocamlfind' >&2; exit 1; }
 case "$find" in /*) ;; *) find="$PWD/$find" ;; esac
 "$root/tools/formal/check.sh" "$model"
-cp "$root/tools/formal/ExtractRefinement.v" "$root/tools/formal/refinement_driver.ml" \
-   "$root/tools/formal/replay_limits.ml" "$work/"
-cd "$work"
-rm -f cppl_refinement.ml cppl_refinement.mli replay_arithmetic.ml replay_arithmetic.mli
-"$COQC" -q -Q "$model" CppL ExtractRefinement.v
-"$find" ocamlopt -package zarith -linkpkg replay_arithmetic.mli replay_arithmetic.ml replay_limits.ml \
-    cppl_refinement.mli cppl_refinement.ml refinement_driver.ml -o "$output.tmp"
-"$root/tools/formal/test-refinement-transport.sh" "$output.tmp"
-mv "$output.tmp" "$output"
+. "$root/tools/formal/extract-checkers.sh"
+extract_refinement "$work" "$output" "$model"
