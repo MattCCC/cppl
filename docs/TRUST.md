@@ -857,9 +857,14 @@ successful check and a successful captured return. It no longer needs
 the caller to provide tree invariants. The result for repeated calls
 compares each success with a replay on the supplied heap snapshot.
 It leaves open the correspondence between that snapshot, the byte
-image and actual host memory across calls. For nested arguments the
-operand scan proves captured execution and preservation of the
-arguments. Reconstructing their enclosing source layout remains open.
+image and actual host memory across calls. For a borrowed interior expression,
+`borrowed_offsets` locates both the scalar observations and the allocation
+requests within the supplied stack. `check_nested` tests generation,
+full path, row order and tree ownership. `nested_replay` reconstructs
+the donor interval and surrounding reservations in that image.
+`nested_history` preserves these checks across repeated attempts.
+These results require an image of the supplied objects. Correspondence
+with all live native storage, including omitted objects, remains open.
 
 `stack_replay` includes other initialized caller cells in the image
 for two whole borrowed arguments. The proof derives the reservation

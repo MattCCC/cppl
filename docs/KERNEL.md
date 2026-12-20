@@ -2249,6 +2249,16 @@ with different valid images and starting states. `series_refuses_countermodel`
 uses a model of a compatible context where the requested proposition
 is false. Every normal return then refuses the request.
 
+`checked_mixed_batch` permits a different request, argument layout,
+failure policy and plan at each position. The interpreter checks the
+whole batch against the initial caller stack. If any check fails it
+returns no batch. Otherwise every sufficiently large interpreter depth
+yields the same trace and final store. `batch_publication` associates
+each Acceptance with the input at its index. `batch_refuses_countermodel`
+rules out a normal acceptance at that position in the presence of
+a compatible countermodel. These are models for repeated calls.
+They add no batch interface to the native checker.
+
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the
 structure of the proposition object. It never follows a pointer
@@ -2806,6 +2816,21 @@ image, including unrelated objects on either side of the arguments.
 found in that stack. If the blocks of one cell alone exhaust the
 available space, `cell_exhausted` rules out a plan for the whole stack.
 The image must cover all the supplied cells and pass the byte checks.
+
+`check_nested` also handles references to expressions inside these
+cells. The check validates each generation and path, then compares
+root and path to distinguish aliases from siblings. It checks row
+order, tree ownership and donor node capacity. `section_borrowed`
+locates the two sequences of scalar observations and allocations
+in the whole image. `row_intervals` proves that different expressions
+occupy disjoint intervals, even when they have identical rows.
+`reserved_left` puts all original left rows in the surrounding
+reservation when the operands are distinct. `interior_grant` checks
+each allocation against those rows as subtraction modifies a copy.
+`nested_execution` rechecks the observations after an exception or
+a return. `nested_replay_at` uses the actual entry clock of a
+successful attempt, including a retry after an earlier failure.
+All proofs start with the supplied stack and temporary objects.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
