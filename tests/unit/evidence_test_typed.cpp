@@ -523,6 +523,57 @@ CPPL_TEST(typed_finite_quantifiers_require_the_original_domain_and_a_checked_bod
     CPPL_CHECK(!reduce(empty, N{"fin"}, N{"top"}, true));
 }
 
+CPPL_TEST(typed_collections_preserve_levels_and_require_the_actual_equality_decision) {
+    const N t{"rigid", 0}, u{"rigid", 1}, x{"ref", 3}, y{"ref", 4};
+    const N nat{"natural"}, one{"nat_lit", 1};
+    const N signature{"fn", 0, {t, t, N{"boolean"}}};
+    const N context{"context", 0, {N{"sort", 1}, N{"sort", 1}, signature, t, t, N{"map", 0, {t, nat}}}};
+    const N lhs{"ref", 6}, rhs{"ref", 7};
+    const N holds{"holds", 0, {N{"call", 2, {lhs, rhs}}}};
+    const N equal{"eq", 0, {lhs, rhs}};
+    const N fact{"all", 0, {t, N{"all", 0, {t, N{"iff", 0, {holds, equal}}}}}};
+    const N member{"contains", 0, {N{"ref", 5}, x}};
+    const auto valid = [&](const N& premise, const N& goal) {
+        return well_formed({"law", 0, {context, N{"given", 0, {premise}}, goal, N{"direct"}}});
+    };
+    CPPL_CHECK(valid(fact, member));
+    CPPL_CHECK(!valid(N{"top"}, member));
+    auto changed = fact;
+    changed.parts[1].parts[1].tag = "imp";
+    CPPL_CHECK(!valid(changed, member));
+    changed = fact;
+    changed.parts[1].parts[1].parts[1].parts[0] = rhs;
+    CPPL_CHECK(!valid(changed, member));
+    changed = fact;
+    changed.parts[1].parts[1].parts[0].parts[0].parts[1] = lhs;
+    CPPL_CHECK(!valid(changed, member));
+    const N guard{"eq", 0, {x, y}};
+    const N choice{"choice", 0, {guard, one, N{"nat_lit"}}};
+    CPPL_CHECK(valid(N{"top"}, N{"lt", 0, {N{"nat_lit"}, choice}}));
+    CPPL_CHECK(!valid(N{"top"}, N{"holds", 0, {N{"decide", 0, {guard}}}}));
+    CPPL_CHECK(valid(fact, N{"holds", 0, {N{"decide", 0, {guard}}}}));
+    CPPL_CHECK(!valid(N{"top"}, N{"eq", 0, {N{"mul", 0, {one, choice}}, one}}));
+    auto wrong = choice;
+    wrong.parts[1] = N{"int_lit", 1};
+    CPPL_CHECK(!valid(N{"top"}, N{"le", 0, {N{"nat_lit"}, wrong}}));
+    wrong = choice;
+    wrong.parts[2] = one;
+    CPPL_CHECK(!valid(N{"top"}, N{"lt", 0, {N{"nat_lit"}, wrong}}));
+    wrong = choice;
+    wrong.parts[0].parts[1] = N{"ref", 6};
+    CPPL_CHECK(!valid(N{"top"}, N{"le", 0, {N{"nat_lit"}, wrong}}));
+    const auto value = [&](const N& type) {
+        auto ctx = context;
+        ctx.parts.push_back(type);
+        return well_formed({"law", 0, {ctx, N{"given"}, N{"top"}, N{"direct"}}});
+    };
+    CPPL_CHECK(value(N{"seq", 0, {u}}));
+    CPPL_CHECK(value(N{"sized", 0, {u, one}}));
+    CPPL_CHECK(!value(N{"map", 0, {u, N{"integer"}}}));
+    CPPL_CHECK(!value(N{"set", 0, {u}}));
+    CPPL_CHECK(!value(N{"seq", 0, {N{"rigid", 2}}}));
+}
+
 CPPL_TEST(typed_selector_specialization_requires_an_unconditional_fact_at_the_same_domain) {
     const N one{"fin", 0, {N{"nat_lit", 1}}};
     const N two{"fin", 0, {N{"nat_lit", 2}}};

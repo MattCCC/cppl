@@ -3,7 +3,6 @@
 // This reduction consumes typed slots, never source names, solver results
 // or a producer's account of which arguments happened to be equal.
 #include "cppl/artifact/evidence.hpp"
-#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -22,7 +21,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace cppl::artifact {
@@ -113,6 +111,16 @@ N open_domain(const N& n, const std::vector<N>& parameters, std::size_t scope) {
 N infer(const N& term, const std::vector<N>& context);
 void proposition(const N& p, std::vector<N>& context);
 
+// For already checked value types. Neither a collection constructor
+// nor length refinement lowers the universe of its rigid element.
+N value_level(const N& t, const std::vector<N>& context) {
+    if (t.tag == "rigid")
+        return lookup(context, t.slot);
+    if (t.tag == "seq" || t.tag == "sized" || t.tag == "map")
+        return value_level(t.parts.front(), context);
+    return {"sort"};
+}
+
 void type(const N& t, const std::vector<N>& context, bool binder) {
     if (t.tag == "data")
         return detail::check_inductive(t);
@@ -131,10 +139,8 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
             require(infer(index, context) == domain, "different family index type");
         } else {
             type(index, context, index.tag == "sort");
-            N level{"sort"};
-            if (index.tag == "rigid")
-                level = context[index.slot];
-            else if (index.tag == "sort") {
+            auto level = value_level(index, context);
+            if (index.tag == "sort") {
                 require(index.slot < 255, "family universe successor overflow");
                 level = index;
                 level.slot = index.slot + 1;
@@ -199,7 +205,9 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
     if (shape(t, "seq", 1) || shape(t, "sized", 2) || shape(t, "set", 1) || shape(t, "map", 2)) {
         const auto& element = t.parts.front();
         type(element, context, false);
-        require(scalar(element) || ((t.tag == "seq" || t.tag == "sized") && element.tag == "seq"),
+        require(scalar(element) ||
+                    ((t.tag == "seq" || t.tag == "sized") && (element.tag == "seq" || element.tag == "rigid")) ||
+                    (t.tag == "map" && element.tag == "rigid" && t.parts[1] == N{"natural"}),
                 "invalid collection element");
         if (t.tag == "map")
             require(scalar(t.parts.back()), "invalid map value");
@@ -280,7 +288,7 @@ N infer(const N& term, const std::vector<N>& context) {
             require(shape(args[0], "up", 3) && t.tag == "lift" && t.slot == args[2].slot, "mismatched lift");
             return t.parts.front();
         }
-        require(ordinary(t) && (t.tag != "rigid" || shape(context[t.slot], "sort", 0)), "expected level-zero value");
+        require(ordinary(t) && shape(value_level(t, context), "sort", 0), "expected level-zero value");
         return {"lift", args[2].slot, {t}};
     }
     if (shape(term, "size", 1) || shape(term, "at", 3) || shape(term, "transport", 3)) {
@@ -427,10 +435,7 @@ struct Substitution {
 
     void bind_sort(std::size_t index, const N& to) {
         N level{"sort"};
-        if (to.tag == "rigid") {
-            type(to, actual, false);
-            level = actual[to.slot];
-        } else if (to.tag == "sort") {
+        if (to.tag == "sort") {
             type(to, actual, true);
             require(to.slot < 255, "universe successor overflow");
             level = to;
@@ -438,6 +443,7 @@ struct Substitution {
         } else {
             require(ordinary(to), "expected a type argument");
             type(to, actual, false);
+            level = value_level(to, actual);
         }
         require(universe(lookup(formal, index)) == level && sorts.emplace(index, to).first->second == to,
                 "incompatible parametric Law application");
@@ -465,6 +471,8 @@ struct Substitution {
     void match(const N& from, const N& to) {
         if (from.tag == "sigma" && to.tag == "sigma")
             infer_components(from, to);
+        if (from.tag == "sized" && to.tag == "sized")
+            infer_component(from.parts[0], to.parts[0]);
         if (from.tag == "fiber")
             infer_component(from, to);
         if (from.tag == "sized" || from.tag == "fin" || from.tag == "subtype" || from.tag == "sigma" ||
@@ -826,29 +834,6 @@ struct Reduction {
     }
 };
 
-bool structural(const kernel::ProofTerm& proof, std::size_t depth) {
-    if (depth > 128)
-        return false;
-    const auto& node = proof.node;
-    if (std::holds_alternative<kernel::Hypothesis>(node))
-        return true;
-    if (const auto* intro = std::get_if<kernel::ImplicationIntroduction>(&node))
-        return structural(*intro->body, depth + 1);
-    if (const auto* elim = std::get_if<kernel::ImplicationElimination>(&node))
-        return structural(*elim->evidence, depth + 1) && structural(*elim->premise, depth + 1);
-    if (const auto* intro = std::get_if<kernel::ConjunctionIntroduction>(&node))
-        return structural(*intro->left, depth + 1) && structural(*intro->right, depth + 1);
-    if (const auto* elim = std::get_if<kernel::ConjunctionElimination>(&node))
-        return structural(*elim->evidence, depth + 1);
-    if (const auto* intro = std::get_if<kernel::DisjunctionIntroduction>(&node))
-        return structural(*intro->evidence, depth + 1);
-    if (const auto* cases = std::get_if<kernel::DisjunctionElimination>(&node))
-        return structural(*cases->evidence, depth + 1) && structural(*cases->left_case, depth + 1) &&
-               structural(*cases->right_case, depth + 1);
-    if (const auto* elim = std::get_if<kernel::FalsityElimination>(&node))
-        return structural(*elim->evidence, depth + 1);
-    return false;
-}
 } // namespace
 
 void detail::check_type(const SchemaNode& t, const Telescope& context, bool binder) {
@@ -919,7 +904,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             type(binder, context, true);
             const bool fixed = binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop" ||
                                binder.tag == "dict" || binder.tag == "family";
-            require(!value || !fixed, "static binder after value");
+            require(!value || !fixed || binder.tag == "sort", "static binder after value");
             value |= !fixed && binder.tag != "fn" && binder.tag != "pi";
             domain(guards, binder, N{"ref", context.size()});
             context.push_back(binder);
@@ -934,6 +919,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                 premise = std::move(body);
             }
             proposition(premise, context);
+            definitions.reflection(premise, context);
             if (named)
                 witnesses.known.emplace(i, premise);
         }
@@ -948,6 +934,11 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         const bool split = detail::split_requested(edge, numeric);
         auto body = split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
         auto hypotheses = given.parts;
+        if (!numeric) {
+            detail::collection_observations(body, context);
+            for (auto& h : hypotheses)
+                detail::collection_observations(h, context);
+        }
         detail::quantify(context, hypotheses, body, numeric);
         if (split)
             detail::constructor_cases(context, hypotheses, body);
@@ -981,16 +972,4 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
     }
 }
 
-bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof) {
-    auto* p = &proof;
-    auto* g = &goal;
-    while (const auto* q = std::get_if<kernel::Forall>(&g->node)) {
-        const auto* intro = std::get_if<kernel::ForallIntroduction>(&p->node);
-        if (!intro)
-            return false;
-        g = &*q->body;
-        p = &*intro->body;
-    }
-    return structural(*p, 0);
-}
 } // namespace cppl::artifact

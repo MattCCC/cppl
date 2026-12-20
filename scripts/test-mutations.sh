@@ -1350,6 +1350,21 @@ typed-law-selector-shift	compiler/automation/src/witnesses.cpp	auto value = k::i
 typed-law-selector-side	compiler/automation/src/arithmetic_premises.cpp	return self(self, full ? middle : start, keep);	return self(self, full ? start : middle, keep);	^unit_arithmetic_test$
 typed-law-selector-leaf	compiler/automation/src/arithmetic_premises.cpp	auto witness = k::Term::literal(z, start);	auto witness = k::Term::literal(z, start+1);	^unit_arithmetic_test$
 typed-law-selector-branch	compiler/automation/src/arithmetic_premises.cpp	return branches(goal, test, [&] { return follow(low); }, [&] { return follow(high); });	return branches(goal, test, [&] { return follow(high); }, [&] { return follow(low); });	^unit_arithmetic_test$
+typed-law-count-decision	compiler/artifact/src/evidence_collections.cpp	!form(inner.parts[1], "iff", 2)	!form(inner.parts[1], "imp", 2)	^unit_evidence_test$
+typed-law-count-pair	compiler/artifact/src/evidence_collections.cpp	d.parts == args && sides[1] == N{"eq", 0, args}	d.parts.size() == args.size() && sides[1] == N{"eq", 0, args}	^unit_evidence_test$
+typed-law-count-equality	compiler/artifact/src/evidence_collections.cpp	sides[1] == N{"eq", 0, args}	sides[1].tag == "eq"	^unit_evidence_test$
+typed-law-count-key	compiler/artifact/src/evidence_collections.cpp	key.tag == "rigid" && !decisions_.contains(key.slot)	key.tag == "rigid" && decisions_.contains(key.slot)	^unit_evidence_test$
+typed-law-count-base	compiler/artifact/src/evidence_collections.cpp	t.parts[2] != N{"nat_lit"}	t.parts[2].tag != "nat_lit"	^unit_evidence_test$
+typed-law-count-type	compiler/artifact/src/evidence_collections.cpp	if (infer_type(c.amount, context).tag != "natural")	if (infer_type(c.amount, context).tag == "boolean")	^unit_evidence_test$
+typed-law-count-positive	compiler/artifact/src/evidence_collections.cpp	return c.amount.slot ? c.condition : N{"bottom"};	return c.amount.slot ? N{"top"} : N{"bottom"};	^e2e_typed_laws$
+typed-law-count-order	compiler/artifact/src/evidence_collections.cpp	N{"le", 0, {left.amount, right.amount}}	N{"le", 0, {right.amount, left.amount}}	^e2e_typed_laws$
+typed-law-vector-domain	compiler/artifact/src/evidence_collections.cpp	return Image{seq, read, pick[1].slot};	return Image{seq, read, {}};	^e2e_typed_laws$
+typed-law-vector-position	compiler/artifact/src/evidence_collections.cpp	const N index{"ref", outer + 1};	const N index{"ref", outer};	^e2e_typed_laws$
+typed-law-vector-transport	compiler/artifact/src/evidence_collections.cpp	n = N{"eq", 0, {a, b}};	n = N{"eq", 0, {a, n.parts[1]}};	^e2e_typed_laws$
+typed-law-vector-empty	compiler/artifact/src/evidence_collections.cpp	N{"eq", 0, {length, N{"nat_lit"}}}	N{"eq", 0, {length, N{"nat_lit",1}}}	^e2e_typed_laws$
+typed-law-vector-level	compiler/artifact/src/evidence_schema.cpp	return value_level(t.parts.front(), context);	return {"sort"};	^e2e_typed_laws$
+typed-law-vector-interleave	compiler/artifact/src/evidence_schema.cpp	!value || !fixed || binder.tag == "sort"	!value || !fixed	^e2e_typed_laws$
+typed-law-count-branches	compiler/artifact/src/evidence_definitions.cpp	|| n.parts[1] == n.parts[2]) {	|| n.parts[1] != n.parts[2]) {	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

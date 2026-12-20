@@ -12,6 +12,7 @@ namespace cppl::artifact::detail {
 using Telescope = std::vector<SchemaNode>;
 
 bool ordinary(const SchemaNode& type);
+void collection_observations(SchemaNode& formula, Telescope& context);
 bool finite_bound(const SchemaNode& condition, const Telescope& context);
 void check_type(const SchemaNode& t, const Telescope& context, bool binder);
 SchemaNode infer_type(const SchemaNode& n, const Telescope& context);
@@ -35,6 +36,9 @@ struct Witnesses {
 };
 
 class TypedDefinitions {
+    std::map<std::size_t, std::size_t> decisions_;
+    void decision(SchemaNode& n, const Telescope& context) const;
+    bool multiplicity(SchemaNode& n, const Telescope& context);
     std::vector<SchemaNode> checked_;
     std::set<std::size_t> used_;
     std::size_t budget_{4096};
@@ -43,6 +47,7 @@ class TypedDefinitions {
 
   public:
     void read(SchemaNode& declarations);
+    void reflection(const SchemaNode& premise, const Telescope& context);
     void expand(SchemaNode& n, const Telescope& context);
     void finish() const;
 };

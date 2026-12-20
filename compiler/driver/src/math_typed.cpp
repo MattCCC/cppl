@@ -163,6 +163,10 @@ bool numeric(const N& n) {
            (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
 }
 
+bool conditional(const N& n) {
+    return n.tag == "choice" || std::ranges::any_of(n.parts, conditional);
+}
+
 bool includes_finite(const N& n) {
     return n.tag == "fin" || std::ranges::any_of(n.parts, includes_finite);
 }
@@ -669,7 +673,7 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     // predicate on finite indices into a scalar predicate.
     const bool finite = includes_finite(statement);
     const bool arithmetic = numeric(statement) && !collection_goal(goal, context);
-    if (arithmetic && !finite) {
+    if (arithmetic && !finite && !conditional(statement)) {
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
     }

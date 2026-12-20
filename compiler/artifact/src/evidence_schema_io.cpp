@@ -1,5 +1,7 @@
 // SPEC: SCHEMA-007, SCHEMA-067. Canonical and bounded certificate syntax.
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
 
@@ -10,6 +12,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::artifact {
@@ -144,5 +147,43 @@ std::expected<void, std::string> validate_reductions(const EvidenceDocument& doc
         return std::unexpected(error.message);
     }
     return {};
+}
+namespace {
+bool structural(const kernel::ProofTerm& proof, std::size_t depth) {
+    if (depth > 128)
+        return false;
+    const auto& node = proof.node;
+    if (std::holds_alternative<kernel::Hypothesis>(node))
+        return true;
+    if (const auto* intro = std::get_if<kernel::ImplicationIntroduction>(&node))
+        return structural(*intro->body, depth + 1);
+    if (const auto* elim = std::get_if<kernel::ImplicationElimination>(&node))
+        return structural(*elim->evidence, depth + 1) && structural(*elim->premise, depth + 1);
+    if (const auto* intro = std::get_if<kernel::ConjunctionIntroduction>(&node))
+        return structural(*intro->left, depth + 1) && structural(*intro->right, depth + 1);
+    if (const auto* elim = std::get_if<kernel::ConjunctionElimination>(&node))
+        return structural(*elim->evidence, depth + 1);
+    if (const auto* intro = std::get_if<kernel::DisjunctionIntroduction>(&node))
+        return structural(*intro->evidence, depth + 1);
+    if (const auto* cases = std::get_if<kernel::DisjunctionElimination>(&node))
+        return structural(*cases->evidence, depth + 1) && structural(*cases->left_case, depth + 1) &&
+               structural(*cases->right_case, depth + 1);
+    if (const auto* elim = std::get_if<kernel::FalsityElimination>(&node))
+        return structural(*elim->evidence, depth + 1);
+    return false;
+}
+} // namespace
+
+bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof) {
+    auto* p = &proof;
+    auto* g = &goal;
+    while (const auto* q = std::get_if<kernel::Forall>(&g->node)) {
+        const auto* intro = std::get_if<kernel::ForallIntroduction>(&p->node);
+        if (!intro)
+            return false;
+        g = &*q->body;
+        p = &*intro->body;
+    }
+    return structural(*p, 0);
 }
 } // namespace cppl::artifact
