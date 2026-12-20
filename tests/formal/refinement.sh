@@ -264,12 +264,29 @@ refuse_changed stated_propositions 'a withheld association of a Law' \
 # Units that together write most kinds of record. Every claim is replayed.
 for unit in refined_evidence_consumers unsafe_exits_adversarial entry_values trust_closure disjunction \
     mathematical_collections indexed_collections integer_domains feature_interactions uninitialized_locals ghost_state \
-    signed_arithmetic nonlinear_arithmetic dependent_signatures; do
+    signed_arithmetic nonlinear_arithmetic dependent_signatures collection_bound_calls; do
     capture "$root/tests/fixtures/$unit.cpp"
     result=$("$root/tools/formal/validate-refinement.sh" "$checker" --observe "$work/$unit.refinement.wire") || {
         echo "observation refused: $unit" >&2; exit 1; }
     printf '%s: %s\n' "$unit" "$result"
 done
+
+# RUNTIMECHECK-014/015. A real runtime dependency survives observation.
+# The strict scalar checker must refuse the unit before proposing goals.
+cat > "$work/validated.cpp" <<'SOURCE'
+type Positive = int where (self > 0);
+verified int validated(int input) ensures (result > 0) {
+    if (validate<Positive>(input)) return input;
+    return 1;
+}
+SOURCE
+capture "$work/validated.cpp"
+grep -Fq '(R ORuntimeCheck ' "$work/validated.refinement.wire"
+"$root/tools/formal/validate-refinement.sh" "$checker" --observe "$work/validated.refinement.wire"
+status=0
+"$checker" --goals "$work/validated.refinement.wire" > "$work/validated.goals" 2> "$work/validated.err" || status=$?
+[[ $status == 1 && ! -s "$work/validated.goals" ]] && grep -Fxq 'independent goals unavailable' "$work/validated.err" || {
+    echo "expected refusal of runtime-dependent scalar goals (exit $status)" >&2; exit 1; }
 
 # A malformed binder is not a constant and must not disappear on admission.
 sed -E 's/(R BoundIndex \(N [0-9]+\) \(N [0-9]+\) \(N )[0-9]+/\10/' \

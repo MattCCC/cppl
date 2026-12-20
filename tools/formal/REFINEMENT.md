@@ -197,6 +197,11 @@ writers record and compares it with `CompilationSnapshotSchema`: field names,
 sorts and order. The schema test counts aggregate members and checks the
 names and types of members outside the wire projection. These include
 diagnostic and elaboration data and the discriminator for a Law use.
+The compiler checks required collection-index definitions against its
+unguarded table before publication. The snapshot records the expanded
+terms and the definitions. Native interfaces retain the owner and physical
+offset of runtime checks. The version 5 scalar projection does not use
+those site keys. It requires the runtime dependency lists to be empty.
 The writer adds recorded Laws only when the list is nonempty. The typed
 reader preserves that distinction and rejects an empty extended record.
 The test then
