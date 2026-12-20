@@ -41,6 +41,17 @@ and the unchanged length before applying the function to the read.
 these observations in Lean. SCHEMA-031 preserves a rigid sequence
 element and its level, including for a vector of length zero.
 
+For a comparison with a Boolean literal, `any`, `all` and `contains`
+observe precisely the bounded positions. The read and predicate call
+share the scope of the positive branch. An empty vector therefore
+satisfies every universal test and no existential test. The bridges
+`anyPosition`, `allPositions`, `containsPosition` and `testFalse`
+check the two polarities. `contains` applies the actual `BEq` field
+to the search key first. `beqFields` and `beqSource` preserve an arbitrary
+binary Boolean function. `beqReflexive` checks just the reflexive law.
+Only a separate `LawfulBEq` premise supplies the reflection proved in
+`beqLawful`. A `DecidableEq` dictionary cannot replace a `BEq` field.
+
 ## Multisets
 
 A finite map to natural counts represents a multiset. The lookup is

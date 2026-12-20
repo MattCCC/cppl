@@ -59,6 +59,54 @@ theorem positionMember (x : A) :
 theorem arrayMember (x : A) : x ∈ v.toArray ↔ x ∈ v := Vector.mem_toArray_iff x v
 theorem listMember (x : A) : x ∈ v.toList ↔ x ∈ v := Vector.mem_toList_iff
 
+def guardedTest (p : A → Bool) (i : Nat) : Bool :=
+  if h : i < v.toList.length then p (v.toList[i]'h) else false
+
+theorem anyPosition (p : A → Bool) :
+    v.any p = true ↔ ∃ i, i < v.toList.length ∧ guardedTest v p i = true := by
+  rw [Vector.any_eq_true]
+  constructor
+  · rintro ⟨i, hi, h⟩
+    have h' := (bound v i).mpr hi
+    refine ⟨i, h', ?_⟩
+    simpa only [guardedTest, dif_pos h', ← index v i hi] using h
+  · rintro ⟨i, hi, h⟩
+    have h' := (bound v i).mp hi
+    refine ⟨i, h', ?_⟩
+    simpa only [guardedTest, dif_pos hi, ← index v i h'] using h
+
+theorem allPositions (p : A → Bool) :
+    v.all p = true ↔ ∀ i, i < v.toList.length → guardedTest v p i = true := by
+  rw [Vector.all_eq_true]
+  constructor
+  · intro h i hi
+    have h' := (bound v i).mp hi
+    simpa only [guardedTest, dif_pos hi, ← index v i h'] using h i h'
+  · intro h i hi
+    have h' := (bound v i).mpr hi
+    simpa only [guardedTest, dif_pos h', ← index v i hi] using h i h'
+
+theorem containsPosition [BEq A] (x : A) :
+    v.contains x = true ↔ ∃ i, i < v.toList.length ∧ guardedTest v (fun y => x == y) i = true := by
+  rw [← anyPosition, Vector.any_eq_true', Vector.contains_iff_exists_mem_beq]
+
+theorem testFalse (b : Bool) : b = false ↔ ¬ b = true := Bool.eq_false_iff
+
+theorem beqFields (f : A → A → Bool) : (BEq.mk f).beq = f := rfl
+theorem beqSource (d : BEq A) : BEq.mk d.beq = d := rfl
+
+theorem beqReflexive [BEq A] : ReflBEq A ↔ ∀ a : A, (a == a) = true :=
+  ⟨fun h _ => h.rfl, fun h => ⟨fun {a} => h a⟩⟩
+
+theorem beqLawful [BEq A] :
+    LawfulBEq A ↔ ∀ a b : A, ((a == b) = true ↔ a = b) := by
+  constructor
+  · intro h a b
+    exact beq_iff_eq
+  · intro h
+    letI : ReflBEq A := ⟨fun {a} => (h a a).mpr rfl⟩
+    exact ⟨fun {a b} => (h a b).mp⟩
+
 theorem mappedMember {B : Type*} (f : A → B) (y : B) :
     y ∈ v.map f ↔ ∃ i : Nat, i < v.toList.length ∧
       (if h : i < v.toList.length then f v.toList[i] else y) = y := by
@@ -354,7 +402,8 @@ run_cmd do
     ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale,
     ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack, ``finiteRead, ``mappedGet, ``mappedIndex,
     ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice,
-    ``reaches, ``reachesOne, ``reachesZero, ``thresholdOrder, ``thresholdEquality, ``thresholdDecision]
+    ``reaches, ``reachesOne, ``reachesZero, ``thresholdOrder, ``thresholdEquality, ``thresholdDecision,
+    ``anyPosition, ``allPositions, ``containsPosition, ``testFalse, ``beqFields, ``beqSource, ``beqReflexive, ``beqLawful]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
