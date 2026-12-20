@@ -150,7 +150,7 @@ class Prover {
 
     std::vector<GroundInstance> ground_instances(const k::Proposition& goal);
 
-    std::optional<k::ProofTerm> by_ground_instances(const k::Proposition& goal);
+    std::optional<k::ProofTerm> by_ground_instances(const k::Proposition& goal, const k::Term* cursor = nullptr);
 
     std::optional<k::ProofTerm> by_operand_cases(const k::Proposition& goal);
 

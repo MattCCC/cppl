@@ -625,6 +625,46 @@ CPPL_TEST(induction_on_observed_index_keeps_every_recurrence_guard) {
     }
 }
 
+// SPEC: INDUCT-005, EQ-007, FORALL-001. Count occurrences of zero
+// before and after extending a prefix by one zero. The two tables
+// have independent bases and the longer one needs one more step.
+CPPL_TEST(induction_on_two_prefixes_proves_only_the_guarded_extension) {
+    constexpr auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto table = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto at = [&](std::uint32_t slot, const k::Term& index) {
+        return k::Term::element(table, var(slot), index);
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, zero, var(0));
+    const auto recurrence = [&](std::uint32_t slot, const k::Term& end, const k::Term& item) {
+        const auto bound = holds(k::PrimOp::Less, z, var(0), end);
+        const auto amount = select(z, compare(k::PrimOp::Equal, z, item, zero), one, zero);
+        const auto next = add(z, var(0), one);
+        return closed(z, 1, {natural, bound}, equal(z, at(slot, next), add(z, at(slot, var(0)), amount)));
+    };
+    const auto within = compare(k::PrimOp::Less, z, var(0), var(1));
+    const auto item = at(4, var(0));
+    const auto short_step = recurrence(3, var(1), item);
+    const auto last = add(z, var(1), one);
+    const auto claim = [&](const k::Term& end, const k::Term& base, const k::Term& extra) {
+        const auto long_step = recurrence(2, end, select(z, within, item, extra));
+        const auto result = equal(z, at(1, add(z, var(0), one)), add(z, at(2, var(0)), one));
+        return quantify({table, table, table, type(z)}, imply_all({natural, equal(z, at(2, zero), zero),
+                                                                   equal(z, at(1, zero), base), short_step, long_step},
+                                                                  result));
+    };
+    const k::Context context;
+    const auto goal = claim(last, zero, zero);
+    const auto proof = proposal(context, goal);
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal, proof->proof));
+    for (const auto& changed : {claim(var(1), zero, zero), claim(last, one, zero), claim(last, zero, one)}) {
+        CPPL_CHECK(!accepted(context, changed, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, changed));
+    }
+}
+
 // SPEC: INDUCT-005, EQ-007. The extent is a field of an unchanged
 // value. A second field of the same type is not the same bound.
 CPPL_TEST(induction_keeps_the_exact_projected_bound) {

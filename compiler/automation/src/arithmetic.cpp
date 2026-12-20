@@ -184,10 +184,40 @@ std::optional<k::ProofTerm> Prover::by_prefix_induction(const k::Proposition& go
     };
     const auto* left = observed(eq->lhs);
     const auto* right = observed(eq->rhs);
+    if (const auto* relation = std::get_if<k::Prim>(&eq->lhs.node);
+        !right && relation && k::is_comparison(relation->op) && relation->arguments.size() == 2 &&
+        std::holds_alternative<k::Element>(relation->arguments[0].node))
+        right = std::get_if<k::Element>(&relation->arguments[1].node);
+    if (left && right && left->arguments.size() == 2 && right->arguments.size() == 2 &&
+        std::holds_alternative<k::Var>(left->arguments[1].node) &&
+        std::holds_alternative<k::Prim>(right->arguments[1].node))
+        std::swap(left, right);
     const auto* read = left ? left : right;
     if (!read || read->arguments.size() != 2)
         return std::nullopt;
     const auto& end = read->arguments[1];
+    // Two folds may agree up to i and continue on just one side.
+    // First prove equality at the shared position. The original
+    // offset and the update still have to follow from the recurrence.
+    if (const auto* offset = std::get_if<k::Prim>(&end.node);
+        offset && offset->op == k::PrimOp::AddWrap && offset->type == z && offset->arguments.size() == 2 && left &&
+        right && right->arguments.size() == 2 && offset->arguments.front() == right->arguments[1] &&
+        std::holds_alternative<k::Var>(right->arguments[1].node)) {
+        const auto& index = right->arguments[1];
+        auto a = k::Term::element(left->domain, left->arguments[0], index);
+        auto b = k::Term::element(right->domain, right->arguments[0], index);
+        if (k::type_of(context_, binders_, a) != k::Type{z} || k::type_of(context_, binders_, b) != k::Type{z})
+            return std::nullopt;
+        auto same = k::Proposition::equality(k::Type{z}, std::move(a), std::move(b));
+        auto prefix = by_prefix_induction(same);
+        if (!prefix)
+            return std::nullopt;
+        auto rest = under_premise(same, [&] { return by_ground_instances(goal, &index); });
+        if (!rest)
+            return std::nullopt;
+        return k::ProofTerm::implication_elimination(k::Proposition::implication(std::move(same), goal),
+                                                     std::move(*rest), std::move(*prefix));
+    }
     // A length can also be the integer field of a fixed input value.
     // Generalize the projection alone, keeping its subject unchanged.
     const auto* field = std::get_if<k::Projection>(&end.node);
@@ -239,31 +269,6 @@ std::optional<k::ProofTerm> Prover::by_prefix_induction(const k::Proposition& go
         }
     }
     return prove_prefix(goal, end);
-}
-
-std::optional<k::ProofTerm> Prover::prove_prefix(const k::Proposition& goal, const k::Term& end) {
-    constexpr auto z = k::kMathInteger;
-    const auto body = obligations::rewrite_context(goal, end);
-    if (!body)
-        return std::nullopt;
-    const auto i = k::Term::variable(k::VarIndex{0});
-    const auto le = [](const k::Term& x, const k::Term& y) {
-        return k::predicate(k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {x, y}), true);
-    };
-    const auto motive = k::Proposition::implication(le(i, k::shift(end, 1)), *body);
-    const auto guarded = k::Proposition::implication(le(k::Term::literal(z, 0), i), motive);
-    const auto lemma = k::Proposition::for_all(k::Type{z}, guarded);
-    auto base = prove(k::induction_base(z, motive));
-    if (!base)
-        return std::nullopt;
-    auto step = prove(k::induction_step(z, motive));
-    if (!step)
-        return std::nullopt;
-    auto induction = k::ProofTerm::unsigned_induction(k::Type{z}, std::move(*base), std::move(*step));
-    auto result = instance_of(lemma, std::move(induction), {end});
-    if (result && result->proposition == goal)
-        return std::move(result->evidence);
-    return std::nullopt;
 }
 
 // Evidence for a goal that is not a quantifier, an implication or a
@@ -785,8 +790,13 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
         const auto* equality = std::get_if<k::Eq>(&premise.node);
         if (!equality)
             continue;
-        const auto selection =
+        auto selection =
             observations_ ? outermost_selection(premise) : first_selection(*equality, rewriting_ || decided_first_);
+        if (selection && observations_ && decided_first_ && instance_rounds_ != 0) {
+            auto choices = decidable_selections(premise);
+            if (!choices.empty())
+                selection = choices.front();
+        }
         if (!selection) {
             continue;
         }

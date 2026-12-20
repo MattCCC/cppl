@@ -1,10 +1,12 @@
 #include "arithmetic_prover.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "premise_matching.hpp"
 #include "scope.hpp"
 
@@ -225,13 +227,32 @@ std::vector<GroundInstance> Prover::ground_instances(const k::Proposition& goal)
     return instances;
 }
 
-std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& goal) {
+std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& goal, const k::Term* cursor) {
     if (instance_rounds_ >= kMaxInstanceRounds || instance_searches_ >= kMaxInstanceSearches ||
         (!std::holds_alternative<k::Eq>(goal.node) && !std::holds_alternative<k::Falsity>(goal.node) &&
          !(observations_ && std::holds_alternative<k::Exists>(goal.node)))) {
         return std::nullopt;
     }
-    std::vector<GroundInstance> instances = ground_instances(goal);
+    std::vector<GroundInstance> instances;
+    if (cursor) {
+        // A recurrence only needs its instance at the current cursor.
+        // Do not reopen every index occurring in those instances.
+        const auto available = scope().available;
+        for (std::size_t n = 0; n < available->size() && instances.size() < kMaxRoundInstances; ++n) {
+            const auto& proposition = (*available)[n].proposition;
+            const auto* all = std::get_if<k::Forall>(&proposition.node);
+            if (!all || all->binder != k::Type{k::kMathInteger})
+                continue;
+            auto source = bounded_evidence_of(*available, n);
+            if (!source)
+                continue;
+            auto instance = instance_of(proposition, std::move(*source), {*cursor});
+            if (instance && states_equality(instance->proposition) && !by_assumption(instance->proposition))
+                instances.push_back(std::move(*instance));
+        }
+    } else {
+        instances = ground_instances(goal);
+    }
     if (instances.empty()) {
         return std::nullopt;
     }
@@ -257,8 +278,9 @@ std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& go
         if (auto rewritten = rewrite_then_close(goal)) {
             return rewritten;
         }
-        if (auto further = by_ground_instances(goal)) {
-            return further;
+        if (!cursor) {
+            if (auto further = by_ground_instances(goal))
+                return further;
         }
         if (instanced_goals_ >= kMaxInstancedGoals) {
             return std::nullopt;
@@ -293,6 +315,63 @@ std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& go
     }
     return k::ProofTerm::implication_elimination(k::Proposition::implication(supposed.proposition, goal),
                                                  std::move(*body), std::move(supposed.evidence));
+}
+
+// SPEC: INDUCT-001, INDUCT-005, FORALL-001. Keep the end fixed
+// and prove the requested observation at all positions through it.
+std::optional<k::ProofTerm> Prover::prove_prefix(const k::Proposition& goal, const k::Term& end) {
+    constexpr auto z = k::kMathInteger;
+    const auto body = obligations::rewrite_context(goal, end);
+    if (!body)
+        return std::nullopt;
+    const auto i = k::Term::variable(k::VarIndex{0});
+    const auto le = [](const k::Term& x, const k::Term& y) {
+        return k::predicate(k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {x, y}), true);
+    };
+    const auto motive = k::Proposition::implication(le(i, k::shift(end, 1)), *body);
+    const auto guarded = k::Proposition::implication(le(k::Term::literal(z, 0), i), motive);
+    const auto lemma = k::Proposition::for_all(k::Type{z}, guarded);
+    auto base = prove(k::induction_base(z, motive));
+    if (!base)
+        return std::nullopt;
+    // In the step, derive i <= end from i + 1 <= end before
+    // applying the guarded induction hypothesis at i. The new
+    // position is instantiated with capture-avoiding substitution.
+    const auto successor = k::Term::primitive(k::PrimOp::AddWrap, z, {i, k::Term::literal(z, 1)});
+    const auto next = k::instantiate(k::shift(*body, 1, 1), successor);
+    binders_.push_back(k::Type{z});
+    auto step = under_premise(le(k::Term::literal(z, 0), i), [&] {
+        return under_premise(motive, [&] {
+            return under_premise(le(successor, k::shift(end, 1)), [&]() -> std::optional<k::ProofTerm> {
+                auto bound = by_arithmetic(le(i, k::shift(end, 1)));
+                if (!bound)
+                    return std::nullopt;
+                auto hypothesis = k::ProofTerm::implication_elimination(
+                    motive, k::ProofTerm::hypothesis(k::HypothesisIndex{1}), std::move(*bound));
+                auto advanced = under_premise(*body, [&] {
+                    if (auto closed = by_arithmetic(next))
+                        return closed;
+                    if (auto proof = by_ground_instances(next, &i))
+                        return proof;
+                    return prove(next);
+                });
+                if (!advanced)
+                    return std::nullopt;
+                return k::ProofTerm::implication_elimination(k::Proposition::implication(*body, next),
+                                                             std::move(*advanced), std::move(hypothesis));
+            });
+        });
+    });
+    binders_.pop_back();
+    if (step)
+        step = k::ProofTerm::forall_introduction(k::Type{z}, std::move(*step));
+    if (!step)
+        return std::nullopt;
+    auto induction = k::ProofTerm::unsigned_induction(k::Type{z}, std::move(*base), std::move(*step));
+    auto result = instance_of(lemma, std::move(induction), {end});
+    if (result && result->proposition == goal)
+        return std::move(result->evidence);
+    return std::nullopt;
 }
 
 } // namespace cppl::automation::detail
