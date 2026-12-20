@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRecursiveExits.
+Print Assumptions NativeKernelRecursiveExits.same_tail_ends.
+Print Assumptions NativeKernelRecursiveExits.same_tail_wp.
+Print Assumptions NativeKernelRecursiveExits.recursive_orders.
+Print Assumptions NativeKernelRecursiveExits.premise_site_agreement.
+Print Assumptions NativeKernelRecursiveExits.premise_site_exits.
