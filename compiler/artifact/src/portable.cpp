@@ -304,6 +304,8 @@ std::expected<PortableEvidence, std::string> read_portable(std::string_view text
         return std::unexpected(std::string("it does not record exactly one proof"));
     }
     EvidenceObligation& recorded = document->obligations.front();
+    if (!recorded.schema.empty() || recorded.id.starts_with("typed:"))
+        return std::unexpected(std::string("a typed Law requires its complete evidence prefix"));
     if (!recorded.proof.has_value()) {
         return std::unexpected(std::string("it does not record exactly one proof"));
     }

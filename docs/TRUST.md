@@ -6,6 +6,17 @@ Status: Normative trust specification
 
 ## Mathematical schema correspondence
 
+[RFC 0050](rfcs/0050-typed-law-replay.md) adds the typed certificate
+decoder, scope, signature, substitution and sufficient-condition checks
+in `compiler/artifact/src/evidence_schema.cpp` to this boundary.
+Native and extracted replay use the same correspondence checks. A typed
+entry must be assumption-free. The reader reconstructs the obligation
+and checks the structural restriction before submitting the proof.
+The Rocq theorem uses the actual kernel proof judgment with arbitrary
+atom interpretations. It does not prove that the native decoder implements
+this judgment or that every source token was translated correctly.
+No solver result, digest or cache entry is proof authority.
+
 Under [RFC 0049](rfcs/0049-parametric-laws.md) the correspondence
 boundary includes the general Law elaborator. Rigid sort identity must
 be checked before any numerical labeling. For each source valuation

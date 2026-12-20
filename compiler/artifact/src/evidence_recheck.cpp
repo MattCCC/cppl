@@ -42,6 +42,10 @@ Recheck recheck(const EvidenceDocument& document) {
         }
     }
 
+    if (auto reductions = validate_reductions(document); !reductions) {
+        result.refused = reductions.error();
+        return result;
+    }
     result.obligations.reserve(document.obligations.size());
     for (const EvidenceObligation& obligation : document.obligations) {
         RecheckedObligation checked;
@@ -93,6 +97,10 @@ Recheck recheck(const EvidenceDocument& document) {
             checked.detail = "the kernel accepted a different proposition than the obligation states";
         } else {
             checked.status = obligation.premises.empty() ? RecheckStatus::Proven : RecheckStatus::ProvenRelative;
+        }
+        if (!obligation.schema.empty() && checked.status != RecheckStatus::Proven) {
+            result.refused = "kernel rejected a typed Law proof";
+            return result;
         }
         result.obligations.push_back(std::move(checked));
     }

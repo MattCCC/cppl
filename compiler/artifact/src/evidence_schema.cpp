@@ -1,0 +1,384 @@
+// SPEC: SCHEMA-001, SCHEMA-002, SCHEMA-004, SCHEMA-066 through SCHEMA-068.
+// This reduction consumes typed slots, never source names, solver results
+// or a producer's account of which arguments happened to be equal.
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/kernel/version.hpp"
+#include "cppl/source/digest.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <map>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::artifact {
+namespace {
+using N = SchemaNode;
+using P = kernel::Proposition;
+constexpr std::size_t kSlots = 64;
+constexpr std::size_t kNodes = 1024;
+constexpr std::size_t kDepth = 32;
+
+struct Invalid {
+    const char* message;
+};
+void require(bool ok, const char* message = "invalid typed Law certificate") {
+    if (!ok)
+        throw Invalid{message};
+}
+
+void emit(std::string& out, const N& node, std::size_t depth) {
+    require(depth <= kDepth && node.tag.size() <= 65 && node.parts.size() <= kSlots);
+    out += " (" + node.tag + " " + std::to_string(node.slot);
+    for (const auto& child : node.parts)
+        emit(out, child, depth + 1);
+    require(out.size() < kMaxEvidenceText);
+    out.push_back(')');
+}
+
+struct Cursor {
+    std::string_view text;
+    std::size_t remaining{kNodes};
+
+    N read(std::size_t depth) {
+        require(depth <= kDepth && remaining && text.starts_with(" ("), "malformed or excessive typed Law");
+        --remaining;
+        text.remove_prefix(2);
+        const auto end = text.find(' ');
+        require(end && end <= 65);
+        N node{std::string(text.substr(0, end))};
+        text.remove_prefix(end + 1);
+        const auto [last, error] = std::from_chars(text.data(), text.data() + text.size(), node.slot);
+        require(error == std::errc{});
+        text.remove_prefix(static_cast<std::size_t>(last - text.data()));
+        while (text.starts_with(" (")) {
+            require(node.parts.size() < kSlots);
+            node.parts.push_back(read(depth + 1));
+        }
+        require(text.starts_with(')'));
+        text.remove_prefix(1);
+        return node;
+    }
+};
+
+bool shape(const N& n, std::string_view tag, std::size_t size) {
+    return n.tag == tag && n.slot == 0 && n.parts.size() == size;
+}
+bool slot(const N& n, std::string_view tag, std::size_t size) {
+    return n.tag == tag && n.parts.empty() && n.slot < size;
+}
+
+const N& lookup(const std::vector<N>& context, std::size_t index) {
+    require(index < context.size(), "out of scope typed slot");
+    return context[index];
+}
+
+void type(const N& t, const std::vector<N>& context, bool binder) {
+    if (slot(t, "rigid", context.size())) {
+        require(context[t.slot].tag == "sort", "expected an earlier type slot");
+        return;
+    }
+    if (binder && slot(t, "sort", 256))
+        return;
+    if (shape(t, "prop", 0) || shape(t, "integer", 0) || shape(t, "natural", 0) || shape(t, "boolean", 0))
+        return;
+    require(t.tag == "fn" && t.slot == 0 && t.parts.size() >= 2, "invalid typed signature");
+    for (const auto& child : t.parts)
+        type(child, context, false);
+}
+
+const N& infer(const N& term, const std::vector<N>& context) {
+    const auto& t = lookup(context, term.slot);
+    if (slot(term, "ref", context.size())) {
+        require(t.tag != "sort", "type used as a term");
+        return t;
+    }
+    require(term.tag == "call" && t.tag == "fn" && t.parts.size() == term.parts.size() + 1,
+            "function application arity mismatch");
+    for (std::size_t i = 0; i < term.parts.size(); ++i)
+        require(infer(term.parts[i], context) == t.parts[i], "argument has a different type");
+    return t.parts.back();
+}
+
+void proposition(const N& p, std::vector<N>& context) {
+    if (shape(p, "bottom", 0) || shape(p, "top", 0))
+        return;
+    if (shape(p, "all", 2) || shape(p, "some", 2)) {
+        require(context.size() < kSlots);
+        type(p.parts[0], context, false);
+        context.push_back(p.parts[0]);
+        proposition(p.parts[1], context);
+        context.pop_back();
+        return;
+    }
+    if (shape(p, "imp", 2) || shape(p, "and", 2) || shape(p, "or", 2)) {
+        for (const auto& part : p.parts)
+            proposition(part, context);
+        return;
+    }
+    if (shape(p, "eq", 2)) {
+        const auto& left = infer(p.parts[0], context);
+        require(left == infer(p.parts[1], context), "equality operands have different types");
+        require(left.tag != "fn" && left.tag != "prop", "function or proposition comparison");
+        return;
+    }
+    require(infer(p, context).tag == "prop", "expected a formal proposition");
+}
+
+// Uniform matching accumulates substitutions only from checked occurrences
+// in the corresponding parameter types. No desired result participates.
+struct Substitution {
+    const std::vector<N>& formal;
+    const std::vector<N>& actual;
+    std::map<std::size_t, N> sorts;
+    std::map<std::size_t, std::size_t> values;
+    std::size_t fuel{kNodes * 4};
+
+    void match(const N& from, const N& to) {
+        if (from.tag == "rigid") {
+            require(to.tag == "rigid" || to.tag == "integer" || to.tag == "natural" || to.tag == "boolean",
+                    "incompatible parametric Law application");
+            const auto level = to.tag == "rigid" ? lookup(actual, to.slot).slot : 0;
+            require(lookup(formal, from.slot).slot == level && sorts.emplace(from.slot, to).first->second == to,
+                    "incompatible parametric Law application");
+            return;
+        }
+        require(from.tag == to.tag && from.slot == to.slot && from.parts.size() == to.parts.size(),
+                "incompatible parametric Law application");
+        for (std::size_t i = 0; i < from.parts.size(); ++i)
+            match(from.parts[i], to.parts[i]);
+    }
+
+    N apply(const N& n, std::size_t bound = 0) {
+        require(fuel != 0, "typed substitution budget");
+        --fuel;
+        if (n.tag == "rigid") {
+            require(sorts.contains(n.slot), "unresolved type parameter");
+            return sorts.at(n.slot);
+        }
+        N out{n.tag, n.slot};
+        if (n.tag == "ref" || n.tag == "call") {
+            if (n.slot < formal.size()) {
+                require(values.contains(n.slot), "unresolved value parameter");
+                out.slot = values.at(n.slot);
+            } else {
+                require(n.slot - formal.size() < bound && actual.size() + bound <= kSlots, "escaped binder");
+                out.slot = actual.size() + (n.slot - formal.size());
+            }
+        }
+        for (std::size_t i = 0; i < n.parts.size(); ++i)
+            out.parts.push_back(apply(n.parts[i], bound + ((n.tag == "all" || n.tag == "some") && i == 1 ? 1U : 0U)));
+        return out;
+    }
+};
+
+N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefix) {
+    require(edge.tag == "forall_elim" && edge.slot < prefix.size() && !edge.parts.empty(),
+            "missing or cyclic typed Law dependency");
+    const auto& earlier = prefix[edge.slot];
+    require(shape(earlier.statement, "law", 4) && earlier.identity.size() == 64);
+    require(shape(edge.parts[0], "d" + earlier.identity, 0), "typed Law dependency identity mismatch");
+    const auto& prior = earlier.statement.parts;
+    const auto& formals = prior[0].parts;
+    const auto& actuals = law.parts[0].parts;
+    Substitution substitution{formals, actuals, {}, {}};
+    std::size_t argument = 1;
+    for (std::size_t i = 0; i < formals.size(); ++i) {
+        if (formals[i].tag == "sort")
+            continue;
+        require(argument < edge.parts.size() && slot(edge.parts[argument], "ref", actuals.size()),
+                "incompatible parametric Law application");
+        const auto position = edge.parts[argument++].slot;
+        substitution.match(formals[i], actuals[position]);
+        substitution.values.emplace(i, position);
+    }
+    require(argument == edge.parts.size() && substitution.sorts.size() + substitution.values.size() == formals.size(),
+            "incompatible parametric Law application");
+    require(substitution.apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
+    N result{"top"};
+    for (const auto& premise : prior[1].parts)
+        result = N{"and", 0, {std::move(result), substitution.apply(premise)}};
+    return result;
+}
+
+// Interpret the structural proof uniformly at every valuation. An atom
+// is an opaque equality token. No decision or equality rule may inspect it.
+struct Reduction {
+    std::map<std::string, std::uint32_t> atoms;
+    static kernel::Type token() {
+        return kernel::Type::value("cppl:typed-law-atom");
+    }
+    static P truth() {
+        return P::implication(P::falsity(), P::falsity());
+    }
+
+    P atom(const N& n) {
+        const auto key = encode_schema(n);
+        require(!key.empty());
+        const auto [it, inserted] = atoms.emplace(key, static_cast<std::uint32_t>(atoms.size() + 1));
+        require(!inserted || atoms.size() <= kSlots, "typed atom limit");
+        return P::equality(token(), kernel::Term::variable({it->second}), kernel::Term::variable({0}));
+    }
+
+    P equality(const N& a, const N& b, bool positive) {
+        if (a == b)
+            return truth();
+        // Sufficient in positive position only. Congruence has no converse.
+        if (positive && a.tag == "call" && b.tag == "call" && a.slot == b.slot) {
+            require(!a.parts.empty() && a.parts.size() == b.parts.size());
+            auto out = equality(a.parts[0], b.parts[0], true);
+            for (std::size_t i = 1; i < a.parts.size(); ++i)
+                if (a.parts[i] != b.parts[i])
+                    out = P::conjunction(std::move(out), equality(a.parts[i], b.parts[i], true));
+            return out;
+        }
+        // Equality symmetry is constructive. No ordering of the source
+        // values is involved in this choice of a canonical direction.
+        return encode_schema(a) < encode_schema(b) ? atom(N{"eq", 0, {a, b}}) : atom(N{"eq", 0, {b, a}});
+    }
+
+    P formula(const N& n, bool positive) {
+        if (n.tag == "top")
+            return truth();
+        if (n.tag == "bottom")
+            return P::falsity();
+        if (n.tag == "eq")
+            return equality(n.parts[0], n.parts[1], positive);
+        if (n.tag == "imp") {
+            auto left = formula(n.parts[0], false);
+            return P::implication(std::move(left), formula(n.parts[1], positive));
+        }
+        if (n.tag == "and" || n.tag == "or") {
+            auto left = formula(n.parts[0], positive);
+            auto right = formula(n.parts[1], positive);
+            return n.tag == "and" ? P::conjunction(std::move(left), std::move(right))
+                                  : P::disjunction(std::move(left), std::move(right));
+        }
+        return atom(n);
+    }
+};
+
+bool structural(const kernel::ProofTerm& proof, std::size_t depth) {
+    if (depth > 128)
+        return false;
+    const auto& node = proof.node;
+    if (std::holds_alternative<kernel::Hypothesis>(node))
+        return true;
+    if (const auto* intro = std::get_if<kernel::ImplicationIntroduction>(&node))
+        return structural(*intro->body, depth + 1);
+    if (const auto* elim = std::get_if<kernel::ImplicationElimination>(&node))
+        return structural(*elim->evidence, depth + 1) && structural(*elim->premise, depth + 1);
+    if (const auto* intro = std::get_if<kernel::ConjunctionIntroduction>(&node))
+        return structural(*intro->left, depth + 1) && structural(*intro->right, depth + 1);
+    if (const auto* elim = std::get_if<kernel::ConjunctionElimination>(&node))
+        return structural(*elim->evidence, depth + 1);
+    if (const auto* intro = std::get_if<kernel::DisjunctionIntroduction>(&node))
+        return structural(*intro->evidence, depth + 1);
+    if (const auto* elim = std::get_if<kernel::FalsityElimination>(&node))
+        return structural(*elim->evidence, depth + 1);
+    return false;
+}
+} // namespace
+
+std::string encode_schema(const SchemaNode& statement) {
+    std::string out = "schema1";
+    try {
+        emit(out, statement, 0);
+    } catch (const Invalid&) {
+        return {};
+    }
+    return out;
+}
+
+std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
+                                                      const std::vector<SchemaClaim>& prefix) {
+    try {
+        require(certificate.size() <= kMaxEvidenceText && certificate.starts_with("schema1 "),
+                "typed Law version or size");
+        Cursor cursor{certificate.substr(7)};
+        auto law = cursor.read(0);
+        require(cursor.text.empty() && shape(law, "law", 4) && encode_schema(law) == certificate);
+        const auto& ctx = law.parts[0];
+        const auto& given = law.parts[1];
+        require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
+                given.parts.size() <= kDepth);
+        std::vector<N> context;
+        bool value = false;
+        for (const auto& binder : ctx.parts) {
+            type(binder, context, true);
+            require(!value || (binder.tag != "sort" && binder.tag != "prop"), "static binder after value");
+            value |= binder.tag != "sort" && binder.tag != "prop" && binder.tag != "fn";
+            context.push_back(binder);
+        }
+        for (const auto& premise : given.parts)
+            proposition(premise, context);
+        proposition(law.parts[2], context);
+        const auto& edge = law.parts[3];
+        Reduction reduction;
+        const auto* body = &law.parts[2];
+        while (body->tag == "all")
+            body = &body->parts[1];
+        auto goal = shape(edge, "direct", 0) ? reduction.formula(*body, true)
+                                             : reduction.formula(instantiate(law, edge, prefix), true);
+        for (auto it = given.parts.rbegin(); it != given.parts.rend(); ++it)
+            goal = P::implication(reduction.formula(*it, false), std::move(goal));
+        if (!reduction.atoms.empty())
+            for (std::size_t i = 0; i <= reduction.atoms.size(); ++i)
+                goal = P::for_all(Reduction::token(), std::move(goal));
+        source::Hasher identity;
+        identity.update_field(kernel::kKernelVersion);
+        identity.update_field(kernel::kFormalCoreVersion);
+        identity.update_field(certificate);
+        return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
+    } catch (const Invalid& error) {
+        return std::unexpected(std::string(error.message));
+    }
+}
+
+bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof) {
+    auto* p = &proof;
+    auto* g = &goal;
+    while (const auto* q = std::get_if<kernel::Forall>(&g->node)) {
+        const auto* intro = std::get_if<kernel::ForallIntroduction>(&p->node);
+        if (!intro)
+            return false;
+        g = &*q->body;
+        p = &*intro->body;
+    }
+    return structural(*p, 0);
+}
+std::expected<void, std::string> validate_reductions(const EvidenceDocument& document) {
+    std::vector<SchemaClaim> schemas;
+    std::size_t remaining = 16 * 1024 * 1024;
+    for (const auto& entry : document.obligations) {
+        if (entry.schema.empty()) {
+            if (entry.id.starts_with("typed:"))
+                return std::unexpected("missing typed Law certificate");
+            continue;
+        }
+        if (entry.schema.size() > remaining)
+            return std::unexpected("typed Law reduction limit");
+        remaining -= entry.schema.size();
+        auto claim = reduce_schema(entry.schema, schemas);
+        if (!claim)
+            return std::unexpected(claim.error());
+        if (!entry.proof || !entry.premises.empty() || entry.origin != "law proposition" || entry.subject.empty() ||
+            entry.id != "typed:" + claim->identity || claim->goal != entry.goal ||
+            !uniform_schema_proof(claim->goal, *entry.proof))
+            return std::unexpected("typed Law goal, proof or identity mismatch");
+        schemas.push_back(std::move(*claim));
+    }
+    return {};
+}
+} // namespace cppl::artifact

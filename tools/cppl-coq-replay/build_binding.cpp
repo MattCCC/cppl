@@ -74,6 +74,7 @@ int describe_build_unit(int argc, char** argv) {
         const auto evidence = artifact::read_evidence(read_text(argv[2], artifact::kMaxEvidenceBytes));
         const auto iface = artifact::parse(read_text(argv[3], artifact::kMaxBytes));
         require(evidence.has_value() && iface.has_value(), "invalid canonical build artifact");
+        require(artifact::validate_reductions(*evidence).has_value(), "invalid typed Law reduction");
         require(read_text(argv[7], artifact::kMaxEvidenceBytes) == artifact::replay_inventory(*evidence),
                 "evidence does not match the independently recorded claim inventory");
         require(!iface->library && iface->objects.size() == 1, "not a single compiled unit interface");

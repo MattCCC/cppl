@@ -47,7 +47,7 @@ std::optional<EvidenceDocument> Reader::document() {
     if (!version) {
         return std::nullopt;
     }
-    if (*version != kEvidenceVersion) {
+    if (*version != kEvidenceVersion && *version != kTypedEvidenceVersion) {
         fail("evidence format version " + std::to_string(*version) + " is not version " +
              std::to_string(kEvidenceVersion) + ", the one this reader reads");
         return std::nullopt;
@@ -89,6 +89,11 @@ std::optional<EvidenceDocument> Reader::document() {
             return std::nullopt;
         }
         read.obligations.push_back(std::move(*recorded));
+    }
+    if (*version == kTypedEvidenceVersion &&
+        std::ranges::none_of(read.obligations, [](const auto& entry) { return !entry.schema.empty(); })) {
+        fail("evidence format version 2 requires typed Laws");
+        return std::nullopt;
     }
     if (!close() || !close()) {
         return std::nullopt;
@@ -338,10 +343,18 @@ std::optional<EvidencePremise> Reader::premise(std::size_t implications) {
 }
 
 std::optional<EvidenceObligation> Reader::obligation() {
-    if (!open("obligation")) {
+    const auto tag = open_any();
+    if (!tag || (*tag != "obligation" && *tag != "typed_law")) {
+        fail("expected an obligation");
         return std::nullopt;
     }
     EvidenceObligation recorded;
+    if (*tag == "typed_law") {
+        auto schema = text();
+        if (!schema || schema->empty())
+            return std::nullopt;
+        recorded.schema = std::move(*schema);
+    }
     std::optional<std::string> id = text();
     std::optional<std::string> origin = id ? text() : std::nullopt;
     std::optional<std::string> subject = origin ? text() : std::nullopt;

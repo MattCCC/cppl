@@ -3216,6 +3216,16 @@ Artifacts should be:
 
 ## 68.1 Proof evidence and independent rechecking
 
+For [typed Laws](rfcs/0050-typed-law-replay.md), `math_typed.cpp` resolves
+lexical references to positions and proposes structural evidence.
+The generated obligation and the replay inventory retain the certificate.
+Each `typed_law` entry in evidence format 2 includes a counted `schema1`
+tree with ordered context, premises, conclusion and reduction. A use
+contains the earlier typed ordinal, its full identity and argument slots.
+The checker reconstructs each instance independently and checks every
+proof once per document. The token goals alone are insufficient for reuse.
+Units with only ordinary kernel entries continue to use format 1.
+
 The proof evidence of one compile is a checked proof artifact that a process
 holding only the kernel can validate again (`TRUST.md` 32.3).
 

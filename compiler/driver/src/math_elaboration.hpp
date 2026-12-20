@@ -121,7 +121,8 @@ class Elaborator {
   public:
     // A non-null projection receives one fragment per source declaration.
     // The offline expander instead emits only requested concrete instances.
-    std::string run(const Node& unit, std::vector<std::string>* projection = nullptr);
+    std::string run(const Node& unit, std::vector<std::string>* projection = nullptr,
+                    const std::set<std::size_t>& typed = {});
     std::string general(const Node& law);
 };
 

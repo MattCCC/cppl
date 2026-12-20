@@ -5,9 +5,11 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "math_elaboration.hpp"
 #include "math_schema.hpp"
+#include "math_typed.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -226,7 +228,8 @@ void application(const frontend::TokenStream& stream, Source& source, const Node
 } // namespace
 
 std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
-                                                 diagnostics::Engine& engine) {
+                                                 diagnostics::Engine& engine,
+                                                 std::vector<obligations::Obligation>& typed) {
     source::SourceLocation location;
     std::string subject;
     try {
@@ -280,9 +283,25 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         append_before(stream.text().size());
         if (sources.empty())
             return {};
+        TypedLaws checked;
+        std::set<std::size_t> indices;
+        for (std::size_t i = 0; i < sources.size(); ++i) {
+            auto& current = sources[i];
+            const auto uses_helper = [&](const auto& self, const Node& n) -> bool {
+                if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text))
+                    return true;
+                return std::ranges::any_of(n.parts, [&](const Node& child) { return self(self, child); });
+            };
+            if (checked.accepts(unit[i], current.proof) && !uses_helper(uses_helper, unit[i])) {
+                location = current.location;
+                subject = unit[i].text;
+                checked.add(stream, unit[i], current.proof, location, current.span, typed);
+                indices.insert(i);
+            }
+        }
         std::vector<std::string> fragments;
         try {
-            detail::Elaborator{}.run(unit, &fragments);
+            detail::Elaborator{}.run(unit, &fragments, indices);
         } catch (const Error&) {
             const auto index = fragments.empty() ? 0 : fragments.size() - 1;
             location = sources.at(index).location;
@@ -297,7 +316,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             location = current.location;
             subject = unit[i].text;
             auto& fragment = fragments.at(i);
-            if (unit[i].form == Form::Schema)
+            if (unit[i].form == Form::Schema && !indices.contains(i))
                 application(stream, current, unit[i], fragment, signatures);
             const auto span = current.span;
             if (span.offset < cursor || span.end() > stream.text().size())
@@ -312,6 +331,14 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         }
         result.append(stream.text().substr(cursor));
         return std::make_unique<const std::string>(std::move(result));
+    } catch (const ProofFailure& error) {
+        diagnostics::Diagnostic issue;
+        issue.severity = diagnostics::Severity::Error;
+        issue.category = diagnostics::Category::KernelRejection;
+        issue.location = location;
+        issue.message = "mathematical declaration '" + subject + "': " + error.what();
+        engine.report(std::move(issue));
+        return {};
     } catch (const Error& error) {
         diagnostics::Diagnostic issue;
         issue.severity = diagnostics::Severity::Error;
