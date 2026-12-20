@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTypedFloatBuilder.
+Print Assumptions NativeKernelTypedFloatBuilder.extra_build_sound.
+Print Assumptions NativeKernelTypedFloatBuilder.typed_build_sound.
+Print Assumptions NativeKernelTypedFloatBuilder.typed_scan_sound.
