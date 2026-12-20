@@ -1,0 +1,9 @@
+From CppL Require NativeKernelAllocationState.
+Print Assumptions NativeKernelAllocationState.initial_ok.
+Print Assumptions NativeKernelAllocationState.permit_block.
+Print Assumptions NativeKernelAllocationState.drop_block.
+Print Assumptions NativeKernelAllocationState.serial_absent.
+Print Assumptions NativeKernelAllocationState.grant_preserves.
+Print Assumptions NativeKernelAllocationState.take_separated.
+Print Assumptions NativeKernelAllocationState.drop_preserves.
+Print Assumptions NativeKernelAllocationState.step_preserves.
