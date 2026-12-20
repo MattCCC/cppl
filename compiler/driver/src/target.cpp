@@ -504,6 +504,19 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     target.language = *mode;
     target.wide_character = wide_character_of(*macros);
     target.int_width = int_width_of(*macros);
+    // SPEC: ARITH-014. Clang resolves types for the effective target.
+    // Also require its preprocessing environment to describe that same
+    // WebAssembly data model before checking a target-dependent claim.
+    if (effective->starts_with("wasm32-") || effective->starts_with("wasm64-")) {
+        const bool memory64 = effective->starts_with("wasm64-");
+        const std::string_view width = memory64 ? "64" : "32";
+        if (target.int_width != 32 || defined_value(*macros, "__LONG_WIDTH__") != width ||
+            defined_value(*macros, "__SIZE_WIDTH__") != width || defined_value(*macros, "__POINTER_WIDTH__") != width ||
+            defined_value(*macros, "__SIZEOF_POINTER__") != (memory64 ? "8" : "4"))
+            return std::unexpected("inconsistent WebAssembly data model for '" + *effective +
+                                   "': expected 32-bit int and " + std::string(width) +
+                                   "-bit long, size_t and pointers (SPEC.md ARITH-014)");
+    }
     target.floating = floating_target(clang, arguments, *macros, target.configuration_files, language);
     return target;
 }

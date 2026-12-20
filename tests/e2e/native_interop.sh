@@ -116,6 +116,17 @@ for unit in device caller; do
 done
 
 for standard in c++17 c++20 c++23; do
+    # These refusals need no SDK. Exercise both even on hosts that lack
+    # a JVM or Node, using the native scalar types on the Linux profile.
+    if "$CPPL" "-std=$standard" -c "$2/negative/foreign_scores.cpp" --cppl-trust-report \
+        -o "$run/invalid.o" > "$run/scores.log" 2>&1; then
+        exit 1
+    fi
+    test ! -f "$run/invalid.o"
+    grep -Fq "verified function 'unbounded_score' does not satisfy its contract" "$run/scores.log"
+    grep -Fq "call-site precondition for 'unchecked_score -> remaining' is not proven" "$run/scores.log"
+    grep -Fq "verified function 'unchecked_score' does not satisfy its contract" "$run/scores.log"
+    test "$(grep -c 'error \[' "$run/scores.log")" -eq 3
     for library in default libc++; do
         out="$run/$standard-$library"
         mkdir -p "$out"
@@ -139,6 +150,9 @@ for standard in c++17 c++20 c++23; do
         "$CPPL" "${flags[@]}" "$run/wrapper.cpp" "$run/caller.o" "$out/libdevice.a" "${link_flags[@]}" -o "$out/wrapper" \
             --cppl-trust-report "--cppl-emit-projection=$out/erased.cpp" > "$out/report"
         grep -Eq '^Function contracts proven: +3$' "$out/report"
+        grep -Fq 'UNVERIFIED native_entry checked_sample ' "$out/report"
+        grep -Fq 'UNVERIFIED native_entry observed_size ' "$out/report"
+        test "$(grep -c 'UNVERIFIED native_entry ' "$out/report")" -eq 2
         grep -Eq '^Unsafe-dependent claims: +2$' "$out/report"
         grep -Eq '^Library-model-dependent claims: +1$' "$out/report"
         grep -Eq '^Assumption-free claims: +0$' "$out/report"

@@ -720,7 +720,7 @@ function(cppl_add_script_test name script)
              COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/${name}"
                      bash "${CMAKE_CURRENT_SOURCE_DIR}/${script}"
                      $<TARGET_FILE:cppl> "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/${name}"
-                     "${CPPL_DEFAULT_CLANG}")
+                     "${CPPL_DEFAULT_CLANG}" ${ARGN})
 
     cppl_test_tier(${name} tier)
     set_tests_properties(${name} PROPERTIES
@@ -1295,6 +1295,12 @@ foreach(group IN ITEMS providers programs)
 endforeach()
 cppl_add_script_test(e2e_abi_equivalence e2e/abi_equivalence.sh)
 cppl_add_script_test(e2e_native_interop e2e/native_interop.sh)
+cppl_add_script_test(e2e_jni e2e/foreign_runtime.sh jni)
+cppl_add_script_test(e2e_napi e2e/foreign_runtime.sh napi)
+set_tests_properties(e2e_jni e2e_napi PROPERTIES SKIP_RETURN_CODE 77)
+cppl_add_script_test(e2e_wasm e2e/wasm.sh object)
+cppl_add_script_test(e2e_wasm_runtime e2e/wasm.sh runtime)
+set_tests_properties(e2e_wasm e2e_wasm_runtime PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(e2e_erasure_source_mapping e2e/erasure_source_mapping.sh)
 cppl_add_script_test(e2e_erasure_directives e2e/erasure_directives.sh)
 cppl_add_script_test(e2e_erasure_positions e2e/erasure_positions.sh)

@@ -75,7 +75,14 @@ struct RuntimeDefinition {
 
 // Possible boundaries observed in the runtime syntax. Never used to infer
 // that a call executes, is pure, or supplies a fact (SPEC: FFI-001, FFI-002).
-enum class BoundaryKind : std::uint8_t { ExternalCall, IndirectCall, DynamicCall, ObjectiveCMessage, Assembly };
+enum class BoundaryKind : std::uint8_t {
+    ExternalCall,
+    IndirectCall,
+    DynamicCall,
+    ObjectiveCMessage,
+    Assembly,
+    NativeEntry
+};
 [[nodiscard]] std::string_view describe(BoundaryKind kind);
 struct RuntimeBoundary {
     BoundaryKind kind;

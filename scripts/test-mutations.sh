@@ -551,6 +551,9 @@ diagnostic-range-shift	compiler/obligations/src/definedness_diagnostics.cpp	the 
 diagnostic-goal-status	compiler/obligations/src/status.cpp	failure.status = describe(Status::Unresolved);	failure.status = describe(Status::Proven);	^(unit_counterexample_test|lsp_background_test)$
 trust-contract-evidence	compiler/obligations/src/trust.cpp	closure.claims.back().evidence_indices = std::move(contract_evidence[index]);	closure.claims.back().evidence_indices.clear();	^e2e_trust_report_json$
 trust-boundary-scan	compiler/driver/src/profile_domain.cpp	request.observe_boundaries = boundaries != nullptr;	request.observe_boundaries = false;	^e2e_trust_report_json$
+trust-native-entry	clang/src/runtime_domain.cpp	boundary = BoundaryKind::NativeEntry;	boundary = BoundaryKind::IndirectCall;	^e2e_native_interop$
+wasm-pointer-width	compiler/driver/src/target.cpp	defined_value(*macros, "__POINTER_WIDTH__") != width	false	^e2e_wasm$
+wasm-size-width	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZE_WIDTH__") != width	false	^e2e_wasm$
 trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-escaped	compiler/driver/src/report_json.hpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
 trust-json-displayed	compiler/driver/src/report_json.hpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
