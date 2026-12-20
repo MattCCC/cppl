@@ -608,10 +608,17 @@ require the indicated operator bindings, type and scope checks.
 The induction binder must occupy a root different from both moved
 propositions. For the floating helpers the format must survive the
 moves from the term parameters. All 950 direct occurrences have a
-conditional classification. Establishing these premises for reachable
-callers, safe signed conversion, exceptional paths outside the checked
-schedules and correspondence for deeper argument choices and host
-execution remains open.
+conditional classification. A successful source return gives the
+same result and heap or a storage failure for every modeled outer
+permutation under `recorded_site` and freshness. A depth-stable
+environment is also required for the finite-depth result and the
+storage service witness. This witness describes a model service
+decision and does not identify a host allocator event. The 110
+checked sites have an exit prediction independent of source success.
+Establishing the premises for reachable callers, safe signed
+conversion, exceptional paths outside the checked schedules and
+correspondence for deeper argument choices and host execution
+remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

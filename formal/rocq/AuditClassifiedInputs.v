@@ -1,0 +1,5 @@
+From CppL Require NativeKernelClassifiedInputs.
+Print Assumptions NativeKernelClassifiedInputs.nested_inputs.
+Print Assumptions NativeKernelClassifiedInputs.monotonicity_inputs.
+Print Assumptions NativeKernelClassifiedInputs.classified_inputs.
+Print Assumptions NativeKernelClassifiedInputs.first_checked_prediction.

@@ -2512,8 +2512,39 @@ a common exit specification, including allowed exceptions. Eight
 additional occurrences in the first group also have checked exit
 proofs. `checked_family_runs` excludes undefined and terminated
 outcomes for these schedules under their input conditions. The
-partition establishes neither the conditions at every reachable
-call nor agreement of arbitrary nested evaluation orders.
+partition leaves the conditions at reachable calls and agreement of
+arbitrary nested evaluation orders open.
+
+`every_permutation` combines the two groups. Given `recorded_site`,
+a fresh counter and a successful source evaluation, every permutation
+of the outer argument evaluations has a modeled run. Every such run
+either returns the source value or raises a storage exception. In
+both cases the resulting heap equals the source return heap. The
+fresh counter can differ. The stronger exact-state result still
+applies to the first group. For the 110 sites with checked schedules,
+`checked_outer_prediction` obtains a common result specification
+before the source runs. A prediction of `None` means substitution
+failure. An empty optional value can itself be a normal return.
+
+`direct_sites_clean` checks the syntax of the argument expressions
+at all 950 occurrences. For the depth argument, `valid_environment`
+requires callbacks to preserve outcomes at greater interpreter depths
+and to justify storage failures by a service request. It follows
+automatically for environments without callbacks. `install_valid`
+covers ordinary and recursive local lambdas with clean bodies and
+valid captured environments. `scoped_parameters` and `block_preserves`
+show when continuation agreement on valid environments suffices
+through parameter binding and sequences of declarations.
+
+Under this environment condition, `finite_direct` and
+`finite_selection` extend the return result to every completed
+execution at a finite depth. They also require a platform service
+witness for each storage exception. `order_cutoff` gives a single
+threshold per terminating evaluation at a fixed state and order.
+Smaller limits give no answer and larger limits preserve the exact
+outcome, including the counter. `orders_deliver` derives a threshold
+and an outcome for each outer choice at the 110 sites under
+`comparison_ready`, even when the predicted outcome is exceptional.
 
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.

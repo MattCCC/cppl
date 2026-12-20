@@ -1,0 +1,10 @@
+From CppL Require NativeKernelExpressionInputs.
+Print Assumptions NativeKernelExpressionInputs.planned_inputs.
+Print Assumptions NativeKernelExpressionInputs.dynamic_factory_inputs.
+Print Assumptions NativeKernelExpressionInputs.implied_inputs.
+Print Assumptions NativeKernelExpressionInputs.nan_arguments.
+Print Assumptions NativeKernelExpressionInputs.nan_site_inputs.
+Print Assumptions NativeKernelExpressionInputs.equation_arguments.
+Print Assumptions NativeKernelExpressionInputs.negation_arguments.
+Print Assumptions NativeKernelExpressionInputs.division_arguments.
+Print Assumptions NativeKernelExpressionInputs.equality_site_inputs.

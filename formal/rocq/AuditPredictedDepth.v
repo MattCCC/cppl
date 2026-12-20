@@ -1,0 +1,11 @@
+From CppL Require NativeKernelPredictedDepth.
+Print Assumptions NativeKernelPredictedDepth.predicted_delivery.
+Print Assumptions NativeKernelPredictedDepth.delivered_exit.
+Print Assumptions NativeKernelPredictedDepth.delivery_selected.
+Print Assumptions NativeKernelPredictedDepth.orders_deliver.
+Print Assumptions NativeKernelPredictedDepth.selections_deliver.
+Print Assumptions NativeKernelPredictedDepth.delivery_frame.
+Print Assumptions NativeKernelPredictedDepth.delivery_model.
+Print Assumptions NativeKernelPredictedDepth.delivered_response.
+Print Assumptions NativeKernelPredictedDepth.deliveries_agree.
+Print Assumptions NativeKernelPredictedDepth.grant_delivery.

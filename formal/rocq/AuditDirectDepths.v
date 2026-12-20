@@ -1,0 +1,24 @@
+From CppL Require NativeKernelDirectDepths.
+Print Assumptions NativeKernelDirectDepths.storage_request.
+Print Assumptions NativeKernelDirectDepths.other_request.
+Print Assumptions NativeKernelDirectDepths.depth_result.
+Print Assumptions NativeKernelDirectDepths.depth_storage.
+Print Assumptions NativeKernelDirectDepths.depth_only_exit.
+Print Assumptions NativeKernelDirectDepths.kernel_valid.
+Print Assumptions NativeKernelDirectDepths.empty_environment_valid.
+Print Assumptions NativeKernelDirectDepths.valid_object.
+Print Assumptions NativeKernelDirectDepths.valid_reference.
+Print Assumptions NativeKernelDirectDepths.valid_function.
+Print Assumptions NativeKernelDirectDepths.valid_kernel_function.
+Print Assumptions NativeKernelDirectDepths.expression_valid.
+Print Assumptions NativeKernelDirectDepths.valid_bindings.
+Print Assumptions NativeKernelDirectDepths.valid_append.
+Print Assumptions NativeKernelDirectDepths.valid_shadow.
+Print Assumptions NativeKernelDirectDepths.no_callbacks_valid.
+Print Assumptions NativeKernelDirectDepths.direct_sites_clean.
+Print Assumptions NativeKernelDirectDepths.body_site_clean.
+Print Assumptions NativeKernelDirectDepths.arguments_valid.
+Print Assumptions NativeKernelDirectDepths.source_valid.
+Print Assumptions NativeKernelDirectDepths.arranged_valid.
+Print Assumptions NativeKernelDirectDepths.permutation_valid.
+Print Assumptions NativeKernelDirectDepths.selected_valid.

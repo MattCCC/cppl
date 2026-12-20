@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPredictedCalls.
+Print Assumptions NativeKernelPredictedCalls.predict_call.
+Print Assumptions NativeKernelPredictedCalls.predict_value.
+Print Assumptions NativeKernelPredictedCalls.predict_computed.
+Print Assumptions NativeKernelPredictedCalls.predict_encoded.
+Print Assumptions NativeKernelPredictedCalls.predict_prop.
+Print Assumptions NativeKernelPredictedCalls.predict_result.
+Print Assumptions NativeKernelPredictedCalls.predict_exception.
+Print Assumptions NativeKernelPredictedCalls.predict_unique.
+Print Assumptions NativeKernelPredictedCalls.predict_storage.
