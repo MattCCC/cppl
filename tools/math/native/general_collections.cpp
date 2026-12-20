@@ -228,6 +228,25 @@ string Collections::bag(size_t i, const Carrier& a, const string& key, size_t de
         const auto item = value(n[4], a);
         return "natSub(" + read(3) + ", ((" + key + " == " + item + ") ? @N(1) : @N(0)))";
     }
+    if (app(i, a.at("Multiset.ndinsert"), 4) && same(1)) {
+        decision(n[2], a);
+        const auto item = value(n[3], a);
+        const auto count = read(4);
+        need(count.size() < 8192);
+        return "(((" + key + " == " + item + ") && (" + count + " == @N(0))) ? @N(1) : " + count + ")";
+    }
+    const bool retain = app(i, a.at("Multiset.ndinter"), 4);
+    if (retain || app(i, a.at("Multiset.ndunion"), 4)) {
+        need(same(1));
+        decision(n[2], a);
+        const auto x = read(3), y = read(4);
+        if (retain)
+            return "((@N(0) < " + y + ") ? " + x + " : @N(0))";
+        // ndunion preserves the entire right multiplicity where present.
+        // Missing elements from the left contribute just one occurrence.
+        need(y.size() < 8192);
+        return "((@N(0) < " + y + ") ? " + y + " : ((@N(0) < " + x + ") ? @N(1) : @N(0)))";
+    }
     const bool add = app(i, a.many("HAdd.hAdd", 3), 6);
     if (add || app(i, a.many("HSub.hSub", 3), 6)) {
         need(represented(1) && n[1] == n[2] && n[1] == n[3]);
@@ -286,6 +305,24 @@ string Collections::observe(size_t i) const {
         const auto a = carrier(n[1], depth);
         need(raw == a.many("Membership.mem", 2) && instance(n[2], a, "Multiset") &&
              instance(n[3], a, "Multiset.instMembership"));
+        const auto& image = law[n[4]];
+        if (image.token == "a:4" && bare(law.raw(image[0])) == "c:Multiset.map") {
+            const auto from = carrier(image[1], depth);
+            need(image[2] == n[1] && law.raw(image[0]) == "c:Multiset.map@[" + a.level + "%2C%20" + from.level + "]");
+            const auto p = position(image[3], depth);
+            const auto& fn = scope[p];
+            need(fn.role == "function" && fn.domain);
+            const auto& sig = law[*fn.domain];
+            need(sig.product() && carrier(sig[0], p) == from && law.raw(sig[1]) != "v:0" &&
+                 carrier(sig[1], p + 1) == a);
+            const auto& y = law[n[5]];
+            const auto target =
+                y.token == "a:1" && y[0] == image[3] ? fn.name + "(" + value(y[1], from) + ")" : value(n[5], a);
+            const auto x = "preimageKey" + to_string(depth);
+            const auto multiplicity = bag(image[4], from, x, 0, budget);
+            return "exists (" + from.type + " " + x + "){((@N(0) < " + multiplicity + ") && (" + fn.name + "(" + x +
+                   ") == " + target + "))}";
+        }
         return "(@N(0) < " + bag(n[4], a, value(n[5], a), 0, budget) + ")";
     }
     const auto key = "occurrence" + to_string(depth);

@@ -72,6 +72,24 @@ void test(std::map<string, Example>& examples) {
     plus.reject("c:Eq", "c:Eq", "c:Eq@[u_1]");
     std::swap(plus.slots.at(1), plus.slots.at(2));
     check(plus.render(eq).empty(), "binder captured at different depth");
+    for (const string id : {"Multiset.mem_ndinsert", "Multiset.mem_ndinter", "Multiset.mem_ndunion"}) {
+        auto& e = examples.at(id);
+        const auto lhs = e.law[e.law.result][1];
+        check(e.render(lhs).find("branch(contains(") != string::npos, "missing " + id);
+        e.slots.at(1).domain = e.slots.at(0).domain;
+        check(e.render(lhs).empty(), "wrong decision instance in " + id);
+    }
+    auto& image = examples.at("Multiset.mem_map");
+    const auto member = image.law[image.law.result][1];
+    check(image.render(member).starts_with("exists (x0 preimageKey"), "map membership");
+    const auto map = image.find("c:Multiset.map");
+    auto& levels = image.law.nodes.at(image.law[map][0]).token;
+    const auto pinned = levels;
+    levels = "c:Multiset.map@[u_1%2C%20v]";
+    check(image.render(member).empty(), "reversed map universes");
+    levels = pinned;
+    std::swap(image.law.nodes.at(map).args.at(1), image.law.nodes.at(map).args.at(2));
+    check(image.render(member).empty(), "reversed map type arguments");
     for (const auto& [id, head] :
          std::map<string, string>{{"Multiset.count_sub", "c:Multiset.instSub"},
                                   {"Multiset.count_union", "c:Multiset.instUnion"},
