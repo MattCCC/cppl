@@ -30,6 +30,18 @@ void dispatch(const string& task, const Strings& args) {
         return retry_report(args);
     if (task == "handoff")
         return handoff(args);
+    if (task == "shortlist")
+        return shortlist(args);
+    if (task == "review-tests")
+        return review_tests(args);
+    if (task == "word-tests")
+        return word_tests(args);
+    if (task == "screen-compile")
+        return screen_compile(args);
+    if (task == "screen-report")
+        return screen_report(args);
+    if (task == "screen-rank")
+        return screen_rank(args);
     throw std::runtime_error("unknown math subcommand " + task);
 }
 } // namespace math

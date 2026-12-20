@@ -11,7 +11,7 @@ mode=${3:-cpu}
 [[ $mode == cpu || $mode == gpu || $mode == compare ]] || exit 2
 cd "$here/screen"
 sha256sum < "$input" > "$work/input.sha256"
-node compile.mjs "$input" "$work" "${4:-14}" >&2
+bash "$here/native.sh" screen-compile "$input" "$work" "${4:-14}" >&2
 [[ -s $work/programs ]] || { echo "No supported scalar programs" >&2; exit 2; }
 cc=${CC:-cc}
 args=(-std=c17 -O3 -Wall -Wextra -Werror)
@@ -30,7 +30,7 @@ if [[ $mode == compare ]]; then
     cmp "$work/cpu.tsv" "$work/gpu.tsv"
     mode=gpu
 fi
-node report.mjs "$work" "$mode.tsv" > "$work/results"
+bash "$here/native.sh" screen-report "$work" "$mode.tsv" > "$work/results"
 cut -f1,2 "$input" | cmp - <(cut -f1,2 "$work/results")
 sha256sum < "$input" | cmp - "$work/input.sha256"
 sha256sum < "$work/results" > "$work/results.sha256"

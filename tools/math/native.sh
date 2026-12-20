@@ -11,7 +11,7 @@ target=cppl-math-import
 if [[ ${1:-} == lower ]]; then target=cppl-math-lower; fi
 (
     flock 9
-    if [[ ! -f $build/CMakeCache.txt ]]; then
+    if [[ ! -f $build/build.ninja ]]; then
         if [[ -z ${CXX:-} ]] && ! command -v c++ >/dev/null; then
             if command -v clang++-22 >/dev/null; then
                 export CXX=clang++-22

@@ -1,5 +1,10 @@
 # Independent declaration import
 
+The offline tools use C++20, CMake, Ninja, zlib development headers and
+`flock`. The first invocation of `bash tools/math/native.sh` builds the
+requested executable. Set `CPPL_MATH_BUILD` to an absolute writable path
+to share the incremental build across working directories.
+
 ## Reproduce the environments
 
 Run from the root of this checkout. Only the optional extraction stage
@@ -521,7 +526,7 @@ Run this additional differential check against BigInt arithmetic for
 all signed and unsigned byte pairs and wider boundary cases.
 
 ```sh
-awk -f tools/math/word.awk -f tools/math/word-tests/operations.awk /dev/null | node tools/math/word-tests/semantics.mjs
+awk -f tools/math/word.awk -f tools/math/word-tests/operations.awk /dev/null | bash tools/math/native.sh word-tests
 ```
 
 The check suite also mutates references, instances and bounds in the
@@ -817,7 +822,7 @@ accounting. A stale batch fails closed. This saves an extra round of proof
 search when indexing a reviewed correction. The release gate is unchanged.
 
 Review
-both renderings with `shortlist.mjs BASE REVIEW LOCAL --decisions` to see
+both renderings with `bash tools/math/native.sh shortlist BASE REVIEW LOCAL --decisions` to see
 a reason and a matching ID where available. A signature hit is a review
 hint only. See the [List v2 report](backlog/experiments/README.md#list-expansion-v2)
 for an example of complete handoff accounting. Removed or changed
@@ -842,7 +847,7 @@ evidence document for all headers exceeds the serializer's form limit.
 Use `bash scripts/cppl-context math TOPIC --replay REPLAY` to see up to
 12 unpublished names. Replace TOPIC with one exact math_ identifier
 and add `--detail` to inspect its translation.
-For compact batch triage run `node tools/math/shortlist.mjs EVIDENCE/translated REPLAY/review`
+For compact batch triage run `bash tools/math/native.sh shortlist EVIDENCE/translated REPLAY/review`
 with the directories from check.sh and reconstruct.sh. This optional
 filter writes candidate IDs to stdout and aggregate reasons to stderr.
 It compares parameter permutations, commutative operators, min/max

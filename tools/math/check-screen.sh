@@ -32,15 +32,13 @@ awk -F '\t' '
     END{if(NR!=12)exit 2}' "$run/results"
 # Reject malformed dimensions, unsafe shifts, out-of-bounds branches and truncation.
 for mutation in dimensions shift branch truncated; do
-    node -e '
-        const fs = require("node:fs"), b=fs.readFileSync(process.argv[1]);
-        switch(process.argv[2]) {
-        case "dimensions": b.writeUInt32LE(113,0); break;
-        case "shift": b.writeUInt32LE(1|(32<<8)|(8<<16),64); break;
-        case "branch": b.writeUInt32LE((19|(255<<24))>>>0,72); break;
-        case "truncated": process.stdout.write(b.subarray(0,-1)); process.exitCode=0; break;
-        }
-        if(process.argv[2]!=="truncated") process.stdout.write(b)' "$run/programs" "$mutation" > "$work/bad"
+    cp "$run/programs" "$work/bad"
+    case "$mutation" in
+        dimensions) printf '\161\000\000\000' | dd of="$work/bad" conv=notrunc status=none ;;
+        shift) printf '\001\040\010\000' | dd of="$work/bad" bs=1 seek=64 conv=notrunc status=none ;;
+        branch) printf '\023\000\000\377' | dd of="$work/bad" bs=1 seek=72 conv=notrunc status=none ;;
+        truncated) truncate -s -1 "$work/bad" ;;
+    esac
     if "$run/cpu" < "$work/bad" > /dev/null 2> "$work/error"; then exit 2; fi
     grep -q '^screen: invalid' "$work/error"
 done

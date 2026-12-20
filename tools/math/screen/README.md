@@ -6,7 +6,8 @@ evidence. Only the C++L proof driver and independent checker can validate
 the original goal.
 
 Start with an existing discovery replay and a writable scratch directory.
-The CPU path uses a C17 compiler and Node. OpenMP is optional. The GPU path
+Both paths use the [C++20 importer](../IMPORT.md). The CPU path also needs
+a C17 compiler. OpenMP is optional. The GPU path
 uses OpenCL 1.2, a GPU device and the OpenCL ICD loader. No accelerator or
 OpenCL package is needed for normal library verification.
 

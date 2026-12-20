@@ -10,9 +10,9 @@ prior=${2:-}
 work=$(mktemp -d "$input/intake.XXXXXXXX")
 echo "$work" >&2
 fingerprint() {
-    (cd "$here" && sha256sum *.awk *.sh *.mjs *.txt *.ir *.tsv environments.sha256 backlog/*.awk)
+    (cd "$here" && sha256sum *.awk *.sh *.txt *.ir *.tsv environments.sha256 backlog/*.awk)
     (cd "$here" && sha256sum families/{multiset,vector}/{decode.awk,run.sh} families/multiset/{d1.awk,input.sh})
-    (cd "$here" && sha256sum families/review-shape.mjs)
+    (cd "$here" && sha256sum native/{*.cpp,*.hpp,CMakeLists.txt} ../../src/json/{src/json.cpp,include/cppl/json/json.hpp} ../../compiler/source/{src/digest.cpp,include/cppl/source/digest.hpp})
     (cd "$root/build/dev/bin" && sha256sum cppl cppl-recheck)
 }
 fingerprint > "$work/inputs.sha256"
@@ -36,7 +36,7 @@ sort "$replay/review" > "$work/after"
 sort -cu "$work/after"
 comm -13 "$work/before" "$work/after" > "$work/new.tsv"
 comm -23 "$work/before" "$work/after" > "$work/removed.tsv"
-node "$here/shortlist.mjs" "$work/original" "$work/new.tsv" "$here/local.txt" --audit \
+bash "$here/native.sh" shortlist "$work/original" "$work/new.tsv" "$here/local.txt" --audit \
     > "$work/original.ids" 2> "$work/original.audit"
 awk -F '\t' 'FILENAME==ARGV[1]{keep[$1,$2]=1;next} ($1,$2) in keep' \
     "$work/original.ids" "$work/new.tsv" > "$work/distinct.tsv"
@@ -44,7 +44,7 @@ probe=$(bash "$here/premises.sh" "$work" "$work/distinct.tsv")
 cp "$probe/contradicted" "$work/contradicted.tsv"
 awk -F '\t' 'FILENAME==ARGV[1]{skip[$1,$2]=1;next} !(($1,$2) in skip)' \
     "$work/contradicted.tsv" "$work/distinct.tsv" > "$work/filtered.tsv"
-node "$here/shortlist.mjs" "$work/translated" "$work/filtered.tsv" "$here/local.txt" --audit \
+bash "$here/native.sh" shortlist "$work/translated" "$work/filtered.tsv" "$here/local.txt" --audit \
     > "$work/shortlist.tsv" 2> "$work/audit"
 awk -F '\t' '$1=="same-form"{print > "/dev/stderr";failed=1} END{exit failed+0}' \
     "$work/original.audit" "$work/audit"

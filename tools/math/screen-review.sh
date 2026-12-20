@@ -16,12 +16,12 @@ sort -cu "$replay/accounted"
 mkdir base
 bash "$here/render.sh" "$library" "$work/base"
 for view in original translated; do
-    node "$here/shortlist.mjs" "base/$view" "$replay/review" "$here/local.txt" --decisions \
+    bash "$here/native.sh" shortlist "base/$view" "$replay/review" "$here/local.txt" --decisions \
         > "$view.tsv" 2> "$view.log"
     awk -F '\t' '$3=="review"{print $1 "\t" $2}' "$view.tsv" | sort > "$view.ids"
 done
 comm -12 original.ids translated.ids > both
-node "$here/screen/rank.mjs" base both "$screen/results" "$replay/review" > decisions
+bash "$here/native.sh" screen-rank base both "$screen/results" "$replay/review" > decisions
 awk -F '\t' '$3=="review"{print $1 "\t" $2}' decisions > shortlist.tsv
 cut -f3 decisions | sort | uniq -c >&2
 echo "$work"

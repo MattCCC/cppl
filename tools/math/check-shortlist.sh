@@ -4,7 +4,7 @@
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-node "$here/families/review-tests.mjs"
+bash "$here/native.sh" review-tests
 input=$(cd "${1:?discovery directory}" && pwd)
 work=$(mktemp -d "$input/shortlist-test.XXXXXXXX")
 cd "$work"
@@ -16,10 +16,10 @@ awk -F '\t' 'BEGIN{OFS=FS}
         print > "review"; rows++
     }
     END{if(base!=2 || rows!=3)exit 2}' "$input/candidates"
-node "$here/shortlist.mjs" base review > result 2> counts
+bash "$here/native.sh" shortlist base review > result 2> counts
 printf 'mathcomp\tMC.leq_psubRL\n' | cmp - result
 grep -q '"equivalent":2' counts
-node "$here/shortlist.mjs" base review /dev/null --decisions > decisions 2> details
+bash "$here/native.sh" shortlist base review /dev/null --decisions > decisions 2> details
 cmp counts details
 awk -F '\t' '
     NR==FNR {known[$1]=1;next}
@@ -37,7 +37,7 @@ awk -F '\t' 'BEGIN{OFS=FS}
         print > "more"; rows++
     }
     END{if(base!=1 || rows!=3)exit 2}' "$input/candidates"
-node "$here/shortlist.mjs" wide more > result 2> counts
+bash "$here/native.sh" shortlist wide more > result 2> counts
 printf 'lean\tGenericSet.ge_trans\nlean\tIntervalInt.Ioo_subset_Ioo_union_Ioo\n' |
     cmp - <(sort result)
 grep -q '"equivalent":1' counts
@@ -50,7 +50,7 @@ awk -F '\t' 'BEGIN{OFS=FS}
     $2=="GenericInt.eq_iff_le_not_lt" || $2=="GenericNat.tsub_pos_iff_not_le" ||
     $2=="GenericInt.forall_ge_iff_le" { print > "duals"; rows++ }
     END{if(base!=2 || rows!=3)exit 2}' "$input/candidates"
-node "$here/shortlist.mjs" order duals > result 2> counts
+bash "$here/native.sh" shortlist order duals > result 2> counts
 printf 'lean\tGenericInt.forall_ge_iff_le\n' | cmp - result
 grep -q '"equivalent":2' counts
 # Equal membership formulas at Int and Nat compete for a single place.
@@ -60,6 +60,6 @@ awk -F '\t' '
     $2=="GenericNat.ext_Set_dIcc_uinter_uIcc" ||
     $2=="GenericNat.ext_Finset_dIoc_upred_uright_ueq_uIoo" {print > "natural";rows++}
     END{if(base!=1 || rows!=2)exit 2}' "$input/candidates"
-node "$here/shortlist.mjs" integer natural > result 2> counts
+bash "$here/native.sh" shortlist integer natural > result 2> counts
 printf 'lean\tGenericNat.ext_Finset_dIoc_upred_uright_ueq_uIoo\n' | cmp - result
 grep -q '"interval-variant":1' counts

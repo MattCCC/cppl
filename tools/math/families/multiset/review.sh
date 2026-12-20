@@ -20,7 +20,7 @@ else
 fi
 { cat proven.tsv; cut -f2- failures.tsv; } | sort | cmp - "$replay/accounted"
 for view in original translated; do
-    node "$here/shortlist.mjs" "$base/$view" proven.tsv "$here/local.txt" \
+    bash "$here/native.sh" shortlist "$base/$view" proven.tsv "$here/local.txt" \
         > "$view.ids" 2> "$view.log"
     sort -cu "$view.ids"
 done
