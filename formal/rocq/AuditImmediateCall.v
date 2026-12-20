@@ -1,0 +1,6 @@
+From CppL Require NativeKernelImmediateCall.
+Print Assumptions NativeKernelImmediateCall.protect_inspections.
+Print Assumptions NativeKernelImmediateCall.inspect_arity.
+Print Assumptions NativeKernelImmediateCall.saturated.
+Print Assumptions NativeKernelImmediateCall.saturated_free.
+Print Assumptions NativeKernelImmediateCall.immediate_free.
