@@ -37,7 +37,7 @@ digest changes and malformed inputs with recomputed hashes
 (`unit_vir_archive_test`, `fuzz_vir_archive_replay`, `e2e_vir_interchange`).
 Archive inspection makes no verification claim.
 
-The [`cppl-vir` tool](../../tools/cppl-vir/README.md) also accepts a scalar
+The [`cppl-vir` tool](../../tools/cppl-vir/README.md) also accepts a portable
 JSON profile for verification. It checks submitted models, imports closed
 Law proofs and rechecks provider function contracts. Examples cover C++L,
 C17, C++20 and a TypeScript producer of integer obligations
@@ -47,7 +47,7 @@ replay and rejects source commands (`vir_standalone`). On Unix with Bash,
 `vir_standalone_interchange` also covers scalar loop entry, preservation,
 descent, partial correctness and undefined updates. The resource example
 checks an independent certificate with and without a summary assumption.
-The scalar JSON profile excludes addressable storage and external side effects.
+The portable JSON profile excludes addressable storage and external side effects.
 The resource example also links a caller and provider transferring a
 pointer and release token. It checks changed permissions, identity,
 configuration and stale pins. The kernel goal example replays a product
@@ -67,6 +67,20 @@ replays after those refusals. The interchange test also exercises selective
 exports, conditional Law application, graph order, bundle extraction and
 a resource unit with matching logical evidence. Neither matching symbols
 nor matching evidence shows that two models have the same behavior.
+
+The [sum example](../../tools/cppl-vir/examples/sums.json) exercises
+optional values, value/error results and repeated variant alternatives.
+The [nested loop example](../../tools/cppl-vir/examples/nested.json)
+checks inner breaks, outer updates and descent on continuing paths.
+Both interchange tests replay each bundle and pass the proof evidence
+to `cppl-recheck`. Negative cases cover missing or duplicated arms,
+out-of-scope payloads, a false postcondition on a break path, undefined
+updates and a nondecreasing inner or outer counter.
+
+The SDK test imports a Law about optional values across Rust and TypeScript model
+namespaces with different type names. It rejects a change of payload
+signedness. It also checks a simultaneous break update that stores the
+old counter in an optional, and the four-level loop nesting limit.
 
 Obligation identities still come from the core representation.
 The proof-search cache keys a search

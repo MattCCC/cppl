@@ -248,7 +248,7 @@ implicit default arms and comparison of inactive observations.
 
 With `loops` and `branches`, a function body can be one
 [tail loop](examples/countdown.json). Each state tuple lists a fresh name,
-scalar type, initializer and update. Initializers see only function
+value type, initializer and update. Initializers see only function
 parameters. The Boolean `while` guard, invariants, measure, return expression
 and all updates see the same current tuple. On a true guard every update
 is evaluated before the next iteration, including updates whose values
@@ -293,10 +293,11 @@ The ordinary expression and archive limits also apply.
   verification. A local `by` requests an exact earlier unconditional Law
   with the same parameter types. An `assumption` has no proof. Local reuse
   goes through the compiler's ordinary proof and trust closure machinery.
-- A `function` has a scalar `returns`, a list of `requires`, an `ensures`
-  predicate with the reserved `result` binder and an expression or loop
-  `body`. A `call` may target only an earlier defined function in a body.
-  Each call must establish the callee's preconditions.
+- A `function` names a scalar or sum type in `returns`. It has a list of
+  `requires`, an `ensures` predicate with the reserved `result` binder
+  and an expression or loop `body`. A `call` inside the body may target
+  only an earlier defined function. Each call must establish the
+  callee's preconditions.
 - An `external` has a declared ABI and `trust` of `trusted` or `unverified`.
   Even a trusted contract leaves the implementation `UNVERIFIED`. These
   records cannot be called or used as logical premises.
