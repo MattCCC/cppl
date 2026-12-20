@@ -557,6 +557,15 @@ for `std::move` and 19 when `f` supplies the encoded format at a live
 place. The conditional count reaches 802 of 950. Each extra condition
 applies only to its own group. The result requires a normal return in
 the original interpreter. It leaves exceptional outcomes open.
+
+For 52 additional sites in the floating row builders, `classified_routes`
+allows independent argument permutations at recognized nodes. The
+result covers storage failures and agreement on successful returns.
+It allows different final counters and different storage outcomes.
+The format must be live, operator names unshadowed and the local type
+available at ten sites. The proof constructs suitable modeled frames.
+It leaves reachable host bindings, the internals of callees and 96
+other sites outside this guarantee.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at
