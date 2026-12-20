@@ -16,7 +16,7 @@ case ${1:-} in
         # discover checks every environment digest before partitioning.
         bash "$here/discover.sh" "$input" --partitions > "$run/discovery"
         bash "$here/ports/attach.sh" "$input" "$run/roles"
-        node "$here/ports/build.mjs" "$input" "$run/dag" "$run/roles" "$jobs" &
+        bash "$here/native.sh" build "$input" "$run/dag" "$run/roles" "$jobs" &
         pid=$!
         failed=0
         bash "$here/ports/first.sh" "$(cat "$run/discovery")" "$run/first" || failed=1
