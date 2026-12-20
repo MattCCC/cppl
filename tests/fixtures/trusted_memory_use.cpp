@@ -18,7 +18,8 @@ verified unsigned wrapper(const unsigned* data)
     return first(1u, data);
 }
 
-trusted law sink(unsigned* q) proves (writable(q));
+trusted law sink(unsigned* q)
+    proves (writable(q));
 
 verified void clear(unsigned* p)
     expects (writable(p))
@@ -33,7 +34,9 @@ verified void reset(unsigned* p)
     clear(p);
 }
 
-int readable(unsigned x) { return x == 0u ? 0 : 1; }
+int readable(unsigned x) {
+    return x == 0u ? 0 : 1;
+}
 
 int main() {
     unsigned x = 257;
