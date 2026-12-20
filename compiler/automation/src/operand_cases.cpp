@@ -1,5 +1,7 @@
 #include "arithmetic_prover.hpp"
+#include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/box.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -18,6 +20,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -191,6 +194,72 @@ std::optional<k::ProofTerm> Prover::with_equality(const k::Proposition& goal, st
                                                  std::move(fact->evidence));
 }
 
+// SPEC: EQ-007, CXXTYPE-011. Expand each remainder with its own
+// reconstruction identity. The quotient of the resulting polynomial
+// by the common variable is a search hint. Replaying all substitutions
+// and checking the final product by reflexivity establishes divisibility.
+std::optional<GroundInstance> Prover::remainder_multiple(const k::Eq& eq, const std::vector<k::Term>& quotients) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    if (quotients.empty())
+        return std::nullopt;
+    const auto& d = std::get<k::Prim>(quotients.front().node).arguments[1];
+    if (eq.type != type || !std::holds_alternative<k::Var>(d.node))
+        return std::nullopt;
+    const auto delta = minus(z, eq.lhs, eq.rhs);
+    const auto zero = literal(z, 0);
+    auto current = k::Proposition::equality(type, delta, zero);
+    std::vector<Rewrite> steps;
+    for (const auto& q : quotients) {
+        const auto& args = std::get<k::Prim>(q.node).arguments;
+        if (args[1] != d)
+            return std::nullopt;
+        auto rem = k::Term::primitive(k::PrimOp::Remainder, z, args);
+        auto motive = obligations::rewrite_context(current, rem);
+        if (!motive)
+            continue;
+        auto value = minus(z, args[0], times(z, d, q));
+        if (!can_instantiate(*motive, value))
+            return std::nullopt;
+        auto proof = by_arithmetic(k::Proposition::equality(type, rem, value));
+        if (!proof)
+            return std::nullopt;
+        current = k::instantiate(*motive, value);
+        if (proposition_size(current, 2048) >= 2048)
+            return std::nullopt;
+        steps.push_back({{type, std::move(rem), std::move(value), std::move(*proof)}, std::move(*motive)});
+    }
+    if (steps.empty())
+        return std::nullopt;
+    const auto& expanded = std::get<k::Eq>(current.node).lhs;
+    const auto normal = k::normalize(context_, expanded, k::CoreLimits{});
+    if (!normal)
+        return std::nullopt;
+    auto poly = k::polynomial(*normal, z, k::CoreLimits{});
+    if (!poly || poly->constant != 0 || poly->monomials.empty() || poly->monomials.size() > 16)
+        return std::nullopt;
+    for (auto& mono : poly->monomials) {
+        auto factor = std::ranges::find(mono.factors, d);
+        if (factor == mono.factors.end())
+            return std::nullopt;
+        mono.factors.erase(factor);
+        if (mono.factors.empty())
+            poly->constant = mono.coefficient;
+    }
+    std::erase_if(poly->monomials, [](const auto& mono) { return mono.factors.empty(); });
+    const auto product = times(z, d, k::render(*poly));
+    if (!definitional(k::Proposition::equality(type, expanded, product)))
+        return std::nullopt;
+    auto proof = k::ProofTerm::reflexivity();
+    for (auto& step : steps | std::views::reverse) {
+        std::get<k::Eq>(step.motive.node).rhs = k::shift(product, 1);
+        auto& equal = step.equality;
+        proof = k::ProofTerm::equality_elimination(type, std::move(equal.lhs), std::move(equal.rhs),
+                                                   std::move(step.motive), std::move(equal.evidence), std::move(proof));
+    }
+    return GroundInstance{k::Proposition::equality(type, delta, product), std::move(proof)};
+}
+
 // SPEC: CXXTYPE-011, PROOF-002, INDUCT-001. Reconstruct the dividend
 // from the quotient and remainder. For a positive divisor d, an integer
 // gap g is either zero or its product with d has magnitude at least d.
@@ -198,7 +267,8 @@ std::optional<k::ProofTerm> Prover::with_equality(const k::Proposition& goal, st
 std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal) {
     constexpr auto z = k::kMathInteger;
     constexpr std::size_t max_gaps = 16;
-    constexpr std::size_t max_identities = 3;
+    // Two outer remainders and two reduced operands of a binary operation.
+    constexpr std::size_t max_identities = 4;
     const auto* eq = std::get_if<k::Eq>(&goal.node);
     if (!eq || induction_at_ || division_gaps_ >= max_gaps ||
         (eq->type != k::Type{z} && eq->type != k::Type{k::kBoolean}))
@@ -251,6 +321,16 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
     const auto attempt = [&]() -> std::optional<k::ProofTerm> {
         if (auto proof = close())
             return proof;
+        if (search.quotients.size() > 1) {
+            if (auto multiple = remainder_multiple(*eq, search.quotients)) {
+                const auto& product = std::get<k::Eq>(multiple->proposition.node).rhs;
+                const auto factors = std::get<k::Prim>(product.node).arguments;
+                ++division_gaps_;
+                if (auto proof =
+                        with_equality(goal, std::move(multiple), [&] { return compare(factors[0], factors[1]); }, kept))
+                    return proof;
+            }
+        }
         for (const auto& q : search.quotients) {
             const auto& d = std::get<k::Prim>(q.node).arguments[1];
             for (const auto& gap : search.gaps(*eq, q)) {
@@ -262,13 +342,29 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
         }
         return std::nullopt;
     };
+    // A product may itself be a dividend or part of one. Its sign
+    // determines which bound on the remainder the linear step can use.
+    const auto signs = [&](auto&& self, std::size_t i) -> std::optional<k::ProofTerm> {
+        while (i < search.multipliers.size()) {
+            const auto& term = search.multipliers[i++];
+            if (by_arithmetic(at_most(z, zero, term)))
+                continue;
+            const auto* lemma = lemmas.natural_product();
+            if (!lemma)
+                break;
+            auto fact = instance_of(lemma->statement, lemma->proof, std::get<k::Prim>(term.node).arguments);
+            if (fact && std::holds_alternative<k::Eq>(fact->proposition.node))
+                return with_equality(goal, std::move(fact), [&] { return self(self, i); }, kept);
+        }
+        return attempt();
+    };
     const std::vector<k::Type> types{k::Type{z}};
     const auto identity = k::int_row(rows::quot_rem, types);
     if (!identity)
         return std::nullopt;
     const auto reconstruct = [&](auto&& self, std::size_t i) -> std::optional<k::ProofTerm> {
         if (i == search.quotients.size())
-            return attempt();
+            return signs(signs, 0);
         const auto& args = std::get<k::Prim>(search.quotients[i].node).arguments;
         auto fact = instance_of(*identity, k::ProofTerm::int_fact(rows::quot_rem, types), args);
         return with_equality(goal, std::move(fact), [&] { return self(self, i + 1); }, kept);
