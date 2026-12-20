@@ -91,8 +91,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 493 Stdlib records,
-33 MathComp records, 400 Lean Init records, 2 Batteries records and 815 Mathlib module records.
+is required for translation. The selected set has 494 Stdlib records,
+33 MathComp records, 414 Lean Init records, 2 Batteries records and 859 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -143,6 +143,9 @@ the translator subtracts one from the quotient and adds the divisor to
 the remainder when the nonzero remainder and divisor have opposite signs.
 For Lean Int.ediv and Int.emod, a negative remainder is increased by
 the absolute divisor and the quotient decreased by the divisor sign.
+For a natural modulus m, Int.bmod compares the Euclidean remainder
+against the integer quotient (m + 1) / 2 and subtracts m at or above
+that threshold. The zero-modulus case returns the dividend.
 All these operations guard zero divisors before evaluating / or %.
 The zero branch returns quotient zero and the original dividend as
 remainder. Lean natural division and signed tdiv also return zero
@@ -157,6 +160,9 @@ explicit conditional terms. Boolean order puts false before true.
 Natural distance subtracts the smaller operand from the larger. Parity
 tests compare the remainder modulo two with zero, so negative odd values
 also satisfy the odd predicate.
+Nat and Z divisibility compare the remainder to zero after handling
+the zero divisor separately. The power decoder only expands a square.
+Units of the naturals are exactly 1 and integer units are 1 and −1.
 The Finset decoder specializes the carrier to mathematical integers.
 It expands set operations into membership predicates. Extensional equality
 and subset conclusions use an arbitrary item. Relations under connectives
@@ -185,6 +191,11 @@ sequence of matching positions. For a permutation the positions are distinct
 and the lengths agree. This preserves repeated elements. First occurrence
 uses an index at most the sequence length, a matching element if in bounds
 and no earlier match. The length itself represents an unsuccessful search.
+Predicate parameters use sets of accepted integer values. A finite list
+observes only finitely many values. Prefix searches stop at the first
+failed test or at the end of the sequence.
+List.map uses integer maps with zero for missing keys. Every function on
+integers agrees with such a map on the finite set of observed inputs.
 Fin parameters become natural numbers with explicit strict upper bounds.
 Reversal maps an index i in a range of size n to n minus (i plus one).
 Fin.succAbove skips the pivot by incrementing indices at or above it.
@@ -209,7 +220,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 4,321 of 6,167 |
+| Candidate translations that passed independent kernel replay | 4,441 of 6,414 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -229,7 +240,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 4,321 entries in `review` and 1,846 in `rejected`. They include
+yielded 4,441 entries in `review` and 1,973 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

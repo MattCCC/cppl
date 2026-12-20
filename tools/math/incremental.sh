@@ -13,7 +13,7 @@ awk -v queue=duplicates -f "$here/header.awk" "$input/candidates" | cmp - "$inpu
 mkdir retained delta
 sort "$prior/checked" | cmp - "$prior/accounted"
 { cat "$prior/review"; cut -f2- "$prior/rejected"; } | sort | cmp - "$prior/accounted"
-cat "$prior"/group-??.work/pending | cmp - "$prior/review"
+cat "$prior"/group-*.work/pending | cmp - "$prior/review"
 sort -cu "$prior/accounted"
 sort "$input/candidates" > current
 sort -cu current
@@ -23,13 +23,14 @@ touch retained/review retained/rejected
 awk -F '\t' 'FILENAME==ARGV[1] {gone[$0]=1;next}
     NF!=4 {exit 2}
     !(($2 FS $3 FS $4) in gone) {print}' removed "$prior/rejected" > retained/rejected
-for group in "$prior"/group-??.work; do
+for group in "$prior"/group-*.work; do
     [[ -s $group/pending ]] || continue
     sort "$group/pending" > sorted
     comm -12 sorted removed > changed
     [[ ! -s changed ]] || continue
     cut -f3 "$group/pending" | cmp - "$group/batch.cpp"
-    ln -s "$group" "retained/${group##*/}"
+    origin=$(realpath -e "$group")
+    ln -s "$origin" "retained/${group##*/}"
     cat "$group/pending" >> retained/review
 done
 { cat retained/review; cut -f2- retained/rejected; } > retained/checked

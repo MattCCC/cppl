@@ -23,8 +23,8 @@ if [[ -n ${CPPL_MATH_SECONDS:-} ]]; then
     [[ $batch_size == 1 && $CPPL_MATH_SECONDS =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
     limit=(timeout --kill-after=5 "$CPPL_MATH_SECONDS")
 fi
-split -l "$batch_size" checked group-
-for batch in group-??; do
+split -d -a 8 -l "$batch_size" checked group-
+for batch in group-????????; do
     mkdir "$batch.work"
     (
         cd "$batch.work"

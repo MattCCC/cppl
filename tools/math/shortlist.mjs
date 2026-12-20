@@ -58,7 +58,7 @@ function parse(line) {
   const types = new Map(args.split(', ').map(a => a.split(' ').reverse()));
   function tree(s) {
     const bound = [];
-    const input = s.match(/@Seq<@N>|@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
+    const input = s.match(/@Seq<@[NZ]>|@?[a-zA-Z0-9_]+|<=|>=|==|!=|->|&&|\|\||[^\s]/g);
     let pos = 0;
     function take(expected) {
       if (input[pos++] !== expected) throw Error('delimiter');
@@ -71,7 +71,8 @@ function parse(line) {
         do {
           if (sorts.length) take(',');
           const sort = input[pos++], id = input[pos++];
-          if (!['@Z','@N','@Seq<@N>'].includes(sort) || !id || !/^\w+$/.test(id)) throw Error('quantifier');
+          if (!['@Z','@N','@Seq<@N>','@Seq<@Z>'].includes(sort) || !id || !/^\w+$/.test(id))
+            throw Error('quantifier');
           if (types.has(id) || bound.includes(id)) throw Error('shadowing');
           bound.push(id);
           sorts.push(sort);

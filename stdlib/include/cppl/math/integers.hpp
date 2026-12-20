@@ -216,6 +216,22 @@ law math_Z_even_succ(@Z n)
 law math_Z_even_succ_succ(@Z n)
     proves ((((((n + 1) + 1) % 2) == 0) == ((n % 2) == 0)));
 
+law math_Z_isUnit_add_isUnit_eq_isUnit_add_isUnit(@Z a, @Z b, @Z c, @Z d)
+    expects (((a == 1) || (a == (0 - @Z(1)))) && ((b == 1) || (b == (0 - @Z(1)))) && ((c == 1) || (c == (0 - @Z(1)))) && ((d == 1) || (d == (0 - @Z(1)))))
+    proves (((((a + b) == (c + d)) -> (((a == c) && (b == d)) || ((a == d) && (b == c)))) && ((((a == c) && (b == d)) || ((a == d) && (b == c))) -> ((a + b) == (c + d)))));
+
+law math_Z_isUnit_eq_or_eq_neg(@Z u, @Z v)
+    expects (((u == 1) || (u == (0 - @Z(1)))) && ((v == 1) || (v == (0 - @Z(1)))))
+    proves (((u == v) || (u == (0 - v))));
+
+law math_Z_isUnit_mul_self(@Z u)
+    expects (((u == 1) || (u == (0 - @Z(1)))))
+    proves (((u * u) == 1));
+
+law math_Z_isUnit_ne_iff_eq_neg(@Z u, @Z v)
+    expects (((u == 1) || (u == (0 - @Z(1)))) && ((v == 1) || (v == (0 - @Z(1)))))
+    proves ((((!(u == v)) -> (u == (0 - v))) && ((u == (0 - v)) -> (!(u == v)))));
+
 law math_Z_le_0_mul(@Z n, @Z m)
     expects ((0 <= (n * m)))
     proves ((((0 <= n) && (0 <= m)) || ((n <= 0) && (m <= 0))));

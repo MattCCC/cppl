@@ -314,6 +314,9 @@ law math_GenericBool_inf_eq_sup(bool a, bool b)
 law math_GenericBool_inf_inf_inf_comm(bool a, bool b, bool c, bool d)
     proves ((((a && b) && (c && d)) == ((a && c) && (b && d))));
 
+law math_GenericBool_inf_inf_sdiff(bool x, bool y)
+    proves ((((x && y) && (x && (!y))) == false));
+
 law math_GenericBool_inf_le_bihimp(bool a, bool b)
     proves (((a && b) <= (a == b)));
 
@@ -339,6 +342,18 @@ law math_GenericBool_inf_lt_left(bool a, bool b)
 
 law math_GenericBool_inf_lt_sup(bool a, bool b)
     proves (((((a && b) < (a || b)) -> (!(a == b))) && ((!(a == b)) -> ((a && b) < (a || b)))));
+
+law math_GenericBool_inf_sdiff_assoc(bool x, bool y, bool z)
+    proves ((((x && y) && (!z)) == (x && (y && (!z)))));
+
+law math_GenericBool_inf_sdiff_distrib_left(bool a, bool b, bool c)
+    proves (((a && (b && (!c))) == ((a && b) && (!(a && c)))));
+
+law math_GenericBool_inf_sdiff_left(bool a, bool b)
+    proves ((((a && (!b)) && a) == (a && (!b))));
+
+law math_GenericBool_inf_sdiff_sup_left(bool a, bool b, bool c)
+    proves ((((a && (!c)) && (a || b)) == (a && (!c))));
 
 law math_GenericBool_inf_sup_assoc_of_le(bool x, bool y, bool z)
     expects ((z <= x))
@@ -389,6 +404,9 @@ law math_GenericBool_le_of_sup_eq(bool a, bool b)
 
 law math_GenericBool_le_sup_inf(bool x, bool y, bool z)
     proves ((((x || y) && (x || z)) <= (x || (y && z))));
+
+law math_GenericBool_le_sup_sdiff_sup_sdiff(bool a, bool b, bool c)
+    proves ((a <= (b || ((a && (!c)) || (c && (!b))))));
 
 law math_GenericBool_le_symmDiff_sup_left(bool a, bool b)
     proves ((b <= ((a != b) || a)));
@@ -449,6 +467,67 @@ law math_GenericBool_min_eq_iff(bool a, bool b, bool c)
 law math_GenericBool_min_lt_min_left_iff(bool a, bool b, bool c)
     proves (((((a && c) < (b && c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> ((a && c) < (b && c)))));
 
+law math_GenericBool_sdiff_eq_bot_iff(bool a, bool b)
+    proves (((((a && (!b)) == false) -> (a <= b)) && ((a <= b) -> ((a && (!b)) == false))));
+
+law math_GenericBool_sdiff_eq_sdiff_iff(bool a, bool b)
+    proves (((((a && (!b)) == (b && (!a))) -> (a == b)) && ((a == b) -> ((a && (!b)) == (b && (!a))))));
+
+law math_GenericBool_sdiff_inf(bool a, bool b, bool c)
+    proves (((a && (!(b && c))) == ((a && (!b)) || (a && (!c)))));
+
+law math_GenericBool_sdiff_le_comm(bool a, bool b, bool c)
+    proves (((((a && (!b)) <= c) -> ((a && (!c)) <= b)) && (((a && (!c)) <= b) -> ((a && (!b)) <= c))));
+
+law math_GenericBool_sdiff_le_iff(bool a, bool b, bool c)
+    proves (((((a && (!b)) <= c) -> (a <= (b || c))) && ((a <= (b || c)) -> ((a && (!b)) <= c))));
+
+law math_GenericBool_sdiff_le_iff_left(bool a, bool b)
+    proves (((((a && (!b)) <= b) -> (a <= b)) && ((a <= b) -> ((a && (!b)) <= b))));
+
+law math_GenericBool_sdiff_le_sdiff(bool a, bool b, bool c, bool d)
+    expects ((a <= b) && (c <= d))
+    proves (((a && (!d)) <= (b && (!c))));
+
+law math_GenericBool_sdiff_le_sdiff_of_sup_le_sup_left(bool a, bool b, bool c)
+    expects (((c || a) <= (c || b)))
+    proves (((a && (!c)) <= (b && (!c))));
+
+law math_GenericBool_sdiff_sdiff(bool a, bool b, bool c)
+    proves ((((a && (!b)) && (!c)) == (a && (!(b || c)))));
+
+law math_GenericBool_sdiff_sdiff_le(bool a, bool b)
+    proves (((a && (!(a && (!b)))) <= b));
+
+law math_GenericBool_sdiff_sdiff_sdiff_le_sdiff(bool a, bool b, bool c)
+    proves ((((a && (!b)) && (!(a && (!c)))) <= (c && (!b))));
+
+law math_GenericBool_sdiff_sdiff_self(bool a, bool b)
+    proves ((((a && (!b)) && (!a)) == false));
+
+law math_GenericBool_sdiff_sup_cancel(bool a, bool b)
+    expects ((b <= a))
+    proves ((((a && (!b)) || b) == a));
+
+law math_GenericBool_sdiff_sup_sdiff_cancel(bool a, bool b, bool c)
+    expects ((b <= a) && (c <= b))
+    proves ((((a && (!b)) || (b && (!c))) == (a && (!c))));
+
+law math_GenericBool_sdiff_sup_self(bool a, bool b)
+    proves ((((b && (!a)) || a) == (b || a)));
+
+law math_GenericBool_sdiff_symmDiff(bool a, bool b, bool c)
+    proves (((c && (!(a != b))) == (((c && a) && b) || ((c && (!a)) && (c && (!b))))));
+
+law math_GenericBool_sdiff_symmDiff_eq_sup(bool a, bool b)
+    proves ((((a && (!b)) != b) == (a || b)));
+
+law math_GenericBool_sdiff_symmDiff_left(bool a, bool b)
+    proves (((a && (!(a != b))) == (a && b)));
+
+law math_GenericBool_sdiff_triangle(bool a, bool b, bool c)
+    proves (((a && (!c)) <= ((a && (!b)) || (b && (!c)))));
+
 law math_GenericBool_sup_congr_left(bool a, bool b, bool c)
     expects ((b <= (a || c)) && (c <= (a || b)))
     proves (((a || b) == (a || c)));
@@ -468,14 +547,43 @@ law math_GenericBool_sup_himp_self_left(bool a, bool b)
 law math_GenericBool_sup_inf_le(bool a, bool b, bool c)
     proves (((a || (b && c)) <= ((a || b) && (a || c))));
 
+law math_GenericBool_sup_inf_sdiff(bool x, bool y)
+    proves ((((x && y) || (x && (!y))) == x));
+
 law math_GenericBool_sup_le_inf(bool a, bool b)
     proves (((((a || b) <= (a && b)) -> (a == b)) && ((a == b) -> ((a || b) <= (a && b)))));
+
+law math_GenericBool_sup_le_of_le_sdiff_left(bool a, bool b, bool c)
+    expects ((b <= (c && (!a))) && (a <= c))
+    proves (((a || b) <= c));
+
+law math_GenericBool_sup_sdiff(bool a, bool b, bool c)
+    proves ((((a || b) && (!c)) == ((a && (!c)) || (b && (!c)))));
+
+law math_GenericBool_sup_sdiff_eq_sup(bool a, bool b, bool c)
+    expects ((c <= a))
+    proves (((a || (b && (!c))) == (a || b)));
+
+law math_GenericBool_sup_sdiff_left(bool a, bool b)
+    proves (((a || (a && (!b))) == a));
+
+law math_GenericBool_symmDiff_def(bool a, bool b)
+    proves (((a != b) == ((a && (!b)) || (b && (!a)))));
+
+law math_GenericBool_symmDiff_eq_sup_sdiff_inf(bool a, bool b)
+    proves (((a != b) == ((a || b) && (!(a && b)))));
 
 law math_GenericBool_symmDiff_le_iff(bool a, bool b, bool c)
     proves (((((a != b) <= c) -> ((a <= (b || c)) && (b <= (a || c)))) && (((a <= (b || c)) && (b <= (a || c))) -> ((a != b) <= c))));
 
 law math_GenericBool_symmDiff_le_sup(bool a, bool b)
     proves (((a != b) <= (a || b)));
+
+law math_GenericBool_symmDiff_sdiff(bool a, bool b, bool c)
+    proves ((((a != b) && (!c)) == ((a && (!(b || c))) || (b && (!(a || c))))));
+
+law math_GenericBool_symmDiff_sdiff_inf(bool a, bool b)
+    proves ((((a != b) && (!(a && b))) == (a != b)));
 
 law math_GenericBool_symmDiff_triangle(bool a, bool b, bool c)
     proves (((a != c) <= ((a != b) || (b != c))));

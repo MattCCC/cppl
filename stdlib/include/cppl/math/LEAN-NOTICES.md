@@ -3,6 +3,24 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Algebra.Group.Int.Units
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad
+
+### Mathlib.Data.Int.Order.Units
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad
+
+### Mathlib.Data.List.TakeWhile
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
 ### Init.Data.List.Perm
 
 > Copyright (c) 2015 Microsoft Corporation. All rights reserved.

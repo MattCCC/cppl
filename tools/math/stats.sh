@@ -21,8 +21,8 @@ awk -F '\t' '
 ' "$root/tools/math/library.ir" | grep -Ff - <(tr '\n' ' ' < "$root/tools/math/IMPORT.md") > /dev/null
 sort ../candidates | cmp - accounted
 { cat review; cut -f2- rejected; } | sort | cmp - accounted
-cat group-??.work/pending | cmp - review
-for group in group-??.work; do
+cat group-*.work/pending | cmp - review
+for group in group-*.work; do
     if [[ -s $group/pending ]]; then
         cut -f3 "$group/pending" | cmp - "$group/batch.cpp"
         awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' "$group/replay" |

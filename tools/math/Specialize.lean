@@ -95,6 +95,12 @@ example (a b : Set Int) : a ≤ b ↔ a ⊆ b := Iff.rfl
 example : (⊤ : Set Int) = Set.univ := rfl
 example : (⊥ : Set Int) = ∅ := rfl
 example (a b : Bool) : symmDiff a b = Bool.xor a b := by decide +revert
+example (a b : Bool) : a \ b = (a && !b) := by decide +revert
+example (x : Int) : IsUnit x ↔ x = 1 ∨ x = -1 := Int.isUnit_iff
+example (n : Nat) : IsUnit n ↔ n = 1 := Nat.isUnit_iff
+example (x : Int) (m : Nat) :
+    x.bmod m = (if x % (m : Int) < ((m : Int) + 1) / 2 then
+      x % (m : Int) else x % (m : Int) - m) := rfl
 example (a b : Bool) : bihimp a b = (a == b) := by decide +revert
 example (a b : Set Int) (x : Int) : x ∈ symmDiff a b ↔ ¬ (x ∈ a ↔ x ∈ b) := by
   change (x ∈ a ∧ x ∉ b) ∨ (x ∈ b ∧ x ∉ a) ↔ _
