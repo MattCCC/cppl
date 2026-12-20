@@ -615,6 +615,11 @@ of hypotheses, implication introduction and elimination, conjunction
 introduction and projection, disjunction introduction and elimination and
 falsity elimination. Rule 13 requires the disjunction and both implications
 to the same goal. Each of the three proofs must itself be structural.
+For a typed `cases` reduction the checker enumerates every constructor
+of each used nominal data slot. It rebuilds the conjunction of specialized
+implications and checks its proof under the same structural restriction.
+In a successor arm all premises concern the successor, and the predecessor
+is arbitrary. No induction hypothesis is available.
 `TypedLawReplay.typed_replay_sound` proves that a checked proof in this
 fragment survives arbitrary propositional interpretations of its atoms.
 Correspondence between a source telescope and these atoms is a separate

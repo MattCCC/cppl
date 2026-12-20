@@ -59,6 +59,50 @@ CPPL_TEST(typed_match_rejects_malformed_unselected_branches_before_reduction) {
     CPPL_CHECK(!well_formed(statement(expr)));
 }
 
+CPPL_TEST(typed_constructor_cases_reconstruct_the_entire_sequent) {
+    using P = cppl::kernel::Proposition;
+    const N value{"ref", 0};
+    auto law = statement(value);
+    law.parts[0].parts.push_back(count);
+    law.parts[1].parts.push_back(law.parts[2]);
+    law.parts[3] = N{"cases"};
+    const auto claim = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+    CPPL_CHECK(claim);
+    const auto no = P::falsity();
+    const auto yes = P::implication(no, no);
+    const auto base = P::implication(yes, yes);
+    const auto step = P::implication(no, no);
+    CPPL_CHECK(claim->goal == P::conjunction(base, step));
+    // A non-data slot at position zero must never be used as the
+    // predecessor of the following count.
+    auto shifted = statement(N{"ref", 1});
+    shifted.parts[0].parts = {N{"prop"}, count};
+    shifted.parts[3] = N{"cases"};
+    CPPL_CHECK(well_formed(shifted));
+    law.parts[3].slot = 1;
+    CPPL_CHECK(!well_formed(law));
+    law.parts[3] = N{"cases", 0, {zero}};
+    CPPL_CHECK(!well_formed(law));
+    law.parts[3] = N{"cases"};
+    law.tag = "numeric";
+    const auto numeric = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+    CPPL_CHECK(!numeric && numeric.error() == "malformed structural case request");
+    law.tag = "law";
+    law.parts[1].parts.clear();
+    law.parts[2] = N{"top"};
+    CPPL_CHECK(!well_formed(law));
+
+    // Seven independent chains would require 128 expanded sequents.
+    // No prefix of the tree can discharge the whole theorem.
+    for (std::size_t i = 0; i < 7; ++i) {
+        if (i)
+            law.parts[0].parts.push_back(count);
+        law.parts[1].parts.push_back(N{"eq", 0, {N{"ref", i}, zero}});
+    }
+    const auto large = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+    CPPL_CHECK(!large && large.error() == "constructor case expansion limit");
+}
+
 CPPL_TEST(typed_nominals_reject_competing_declarations_and_non_free_chains) {
     const auto valid = [](const N& data) {
         auto law = statement(zero);

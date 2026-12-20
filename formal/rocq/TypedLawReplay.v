@@ -539,6 +539,23 @@ Section InductiveReplay.
 
   Theorem chain_constructor_equality : forall i j, S i = S j <-> i = j.
   Proof. split; congruence. Qed.
+
+  (* Reconstruct all branches of the same sequent, including its
+     hypotheses. The free successor field carries no proof at k. *)
+  Theorem chain_cases : forall (H P : G -> nat -> Prop),
+      (forall g, H g 0 -> P g 0) ->
+      (forall g k, H g (S k) -> P g (S k)) ->
+      forall g x, H g x -> P g x.
+  Proof. intros H P B S' g [|k]; [apply B|apply S']. Qed.
+
+  Theorem enumeration_cases : forall n (H P : G -> {i : nat | i < n} -> Prop),
+      (forall g i (h : i < n), H g (exist _ i h) -> P g (exist _ i h)) ->
+      forall g x, H g x -> P g x.
+  Proof. intros n H P branches g [i h]. exact (branches g i h). Qed.
+
+  Theorem cases_substitution : forall (H P : G -> T -> Prop) (s : D -> G) (v : D -> T),
+      (forall g x, H g x -> P g x) -> forall d, H (s d) (v d) -> P (s d) (v d).
+  Proof. intros H P s v cases d. exact (cases (s d) (v d)). Qed.
 End InductiveReplay.
 
 (* SCHEMA-012, SCHEMA-039, SCHEMA-040. Concrete goals never contain

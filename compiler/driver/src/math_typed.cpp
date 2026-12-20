@@ -620,25 +620,35 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         statement.parts.push_back(std::move(helpers.declarations));
     if (numeric(statement) && !collection_goal(goal, context))
         statement.tag = "numeric";
-    result.schema = artifact::encode_schema(statement);
-    check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
-    available -= result.schema.size();
-    auto claim = artifact::reduce_schema(result.schema, claims);
-    if (!claim)
-        reject(law, claim.error());
-    result.goal = claim->goal;
-    source::Hasher identity;
-    identity.update_field(kernel::kKernelVersion);
-    identity.update_field(kernel::kFormalCoreVersion);
-    identity.update_field(result.schema);
-    result.id = {identity.finish()};
     result.local_schema =
         local(source_syntax, span.offset) || (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
-    const auto candidate = candidates.find(claim->identity);
-    if (!result.local_schema && candidate != candidates.end())
-        import_candidate(result, *candidate->second);
-    else if (statement.tag == "law")
-        result.evidence = Search{}.prove(result.goal);
+    auto prepare = [&] {
+        result.schema = artifact::encode_schema(statement);
+        check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
+        auto claim = artifact::reduce_schema(result.schema, claims);
+        if (!claim)
+            reject(law, claim.error());
+        result.goal = claim->goal;
+        source::Hasher identity;
+        identity.update_field(kernel::kKernelVersion);
+        identity.update_field(kernel::kFormalCoreVersion);
+        identity.update_field(result.schema);
+        result.id = {identity.finish()};
+        const auto candidate = candidates.find(claim->identity);
+        if (!result.local_schema && candidate != candidates.end())
+            import_candidate(result, *candidate->second);
+        else if (statement.tag == "law")
+            result.evidence = Search{}.prove(result.goal);
+        return claim;
+    };
+    auto claim = prepare();
+    if (statement.tag == "law" && !result.evidence && edge.tag == "direct" && !inductives.empty()) {
+        // A written exact edge must survive even if case analysis alone
+        // could prove the requested conclusion.
+        statement.parts[3].tag = "cases";
+        claim = prepare();
+    }
+    available -= result.schema.size();
     if (statement.tag == "law" && !result.evidence) {
         auto reason = std::string("typed Law is not proven");
         if (goal.tag == "all" || goal.tag == "some")

@@ -1261,6 +1261,16 @@ typed-law-cases-left-case	compiler/artifact/src/evidence_schema.cpp	structural(*
 typed-law-cases-right-case	compiler/artifact/src/evidence_schema.cpp	structural(*cases->right_case, depth + 1)	true	^unit_evidence_test$
 typed-law-cases-split	compiler/driver/src/math_typed.cpp	introduce(*disjunction->right, goal, depth + 1)	introduce(*disjunction->left, goal, depth + 1)	^e2e_typed_laws$
 typed-law-cases-premise	compiler/driver/src/math_typed.cpp	std::move(*premise)	E::hypothesis({0})	^e2e_typed_laws$
+typed-law-split-no-subject	compiler/artifact/src/evidence_inductive.cpp	if (!cases.split)	if (!cases.split && cases.remaining == 0)	^unit_evidence_test$
+typed-law-split-base	compiler/artifact/src/evidence_inductive.cpp	branches(sequent, slot, first, middle)	branches(sequent, slot, middle, end)	^unit_evidence_test$
+typed-law-split-step	compiler/artifact/src/evidence_inductive.cpp	branches(sequent, slot, middle, end)	branches(sequent, slot, first, middle)	^unit_evidence_test$
+typed-law-split-bound	compiler/artifact/src/evidence_inductive.cpp	std::size_t remaining{kNodes * 4};	std::size_t remaining{kNodes * 128};	^unit_evidence_test$
+typed-law-split-premises	compiler/artifact/src/evidence_inductive.cpp	hypotheses.clear();	(void)hypotheses;	^unit_evidence_test$
+typed-law-split-slot	compiler/artifact/src/evidence_inductive.cpp	n.tag == "ref" && n.slot == slot) {	n.tag == "ref" && n.slot != slot) {	^unit_evidence_test$
+typed-law-split-free	compiler/artifact/src/evidence_inductive.cpp	!numeric && edge.slot == 0	(static_cast<void>(numeric), edge.slot == 0)	^unit_evidence_test$
+typed-law-split-arity	compiler/artifact/src/evidence_inductive.cpp	edge.slot == 0 && edge.parts.empty()	edge.slot == 0	^unit_evidence_test$
+typed-law-split-field	compiler/artifact/src/evidence_inductive.cpp	if (type.parts[first + 1].slot == 1)	if (type.parts[first + 1].slot == 0)	^unit_evidence_test$
+typed-law-split-outer	compiler/artifact/src/evidence_inductive.cpp	constructor.parts.push_back({"ref", slot});	constructor.parts.push_back({"ref", 0});	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
