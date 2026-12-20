@@ -1,0 +1,7 @@
+From CppL Require NativeKernelValueCrossing.
+Print Assumptions NativeKernelValueCrossing.keeps_same.
+Print Assumptions NativeKernelValueCrossing.keeps_abort.
+Print Assumptions NativeKernelValueCrossing.live_after_conversion.
+Print Assumptions NativeKernelValueCrossing.ordinary_live.
+Print Assumptions NativeKernelValueCrossing.shifted_live.
+Print Assumptions NativeKernelValueCrossing.cross_value.
