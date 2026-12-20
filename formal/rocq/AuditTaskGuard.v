@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTaskGuard.
+Print Assumptions NativeKernelTaskGuard.protect_point.
+Print Assumptions NativeKernelTaskGuard.protect_undefined.
+Print Assumptions NativeKernelTaskGuard.protect_none.
+Print Assumptions NativeKernelTaskGuard.protect_termination.
+Print Assumptions NativeKernelTaskGuard.protect_exception.
+Print Assumptions NativeKernelTaskGuard.task_entry_exact.
+Print Assumptions NativeKernelTaskGuard.task_entry_undefined.
+Print Assumptions NativeKernelTaskGuard.task_entry_none.
+Print Assumptions NativeKernelTaskGuard.task_entry_exception.
+Print Assumptions NativeKernelTaskGuard.task_entry_terminal.

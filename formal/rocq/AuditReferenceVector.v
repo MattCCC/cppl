@@ -1,0 +1,9 @@
+From CppL Require NativeKernelReferenceVector.
+Print Assumptions NativeKernelReferenceVector.ref_result_place.
+Print Assumptions NativeKernelReferenceVector.ref_action_ok.
+Print Assumptions NativeKernelReferenceVector.ref_action_bad.
+Print Assumptions NativeKernelReferenceVector.ref_error_no_result.
+Print Assumptions NativeKernelReferenceVector.ref_vector_spec.
+Print Assumptions NativeKernelReferenceVector.ref_vector_bindings.
+Print Assumptions NativeKernelReferenceVector.ref_vector_error.
+Print Assumptions NativeKernelReferenceVector.ref_vector_length.

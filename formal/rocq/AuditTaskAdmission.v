@@ -1,0 +1,8 @@
+From CppL Require NativeKernelTaskAdmission.
+Print Assumptions NativeKernelTaskAdmission.checked_inputs.
+Print Assumptions NativeKernelTaskAdmission.same_locations.
+Print Assumptions NativeKernelTaskAdmission.vector_admitted.
+Print Assumptions NativeKernelTaskAdmission.admission_agreement.
+Print Assumptions NativeKernelTaskAdmission.vector_absent.
+Print Assumptions NativeKernelTaskAdmission.admission_task_routes.
+Print Assumptions NativeKernelTaskAdmission.admission_task_run.

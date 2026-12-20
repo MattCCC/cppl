@@ -1,0 +1,14 @@
+From CppL Require NativeKernelTaskSchedule.
+Print Assumptions NativeKernelTaskSchedule.schedule_empty.
+Print Assumptions NativeKernelTaskSchedule.schedule_cons.
+Print Assumptions NativeKernelTaskSchedule.consume_app.
+Print Assumptions NativeKernelTaskSchedule.schedule_split.
+Print Assumptions NativeKernelTaskSchedule.consume_positive.
+Print Assumptions NativeKernelTaskSchedule.consume_account.
+Print Assumptions NativeKernelTaskSchedule.schedule_length.
+Print Assumptions NativeKernelTaskSchedule.consume_saturated.
+Print Assumptions NativeKernelTaskSchedule.consume_extend.
+Print Assumptions NativeKernelTaskSchedule.schedule_exists.
+Print Assumptions NativeKernelTaskSchedule.schedule_extendable.
+Print Assumptions NativeKernelTaskSchedule.schedule_no_extension.
+Print Assumptions NativeKernelTaskSchedule.schedule_replace.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelTaskRoutes.
+Print Assumptions NativeKernelTaskRoutes.route_step.
+Print Assumptions NativeKernelTaskRoutes.route_length.
+Print Assumptions NativeKernelTaskRoutes.route_prefix.
+Print Assumptions NativeKernelTaskRoutes.schedules_exact.
+Print Assumptions NativeKernelTaskRoutes.separate_indices.
+Print Assumptions NativeKernelTaskRoutes.routes_distinct.
+Print Assumptions NativeKernelTaskRoutes.routes_extend.
+Print Assumptions NativeKernelTaskRoutes.schedule_prefix_route.
+Print Assumptions NativeKernelTaskRoutes.empty_routes.

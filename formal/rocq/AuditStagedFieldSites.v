@@ -1,0 +1,11 @@
+From CppL Require NativeKernelStagedFieldSites.
+Print Assumptions NativeKernelStagedFieldSites.task_target.
+Print Assumptions NativeKernelStagedFieldSites.task_target_ready.
+Print Assumptions NativeKernelStagedFieldSites.field_admission.
+Print Assumptions NativeKernelStagedFieldSites.preflight_task_entry.
+Print Assumptions NativeKernelStagedFieldSites.preflight_task_fault.
+Print Assumptions NativeKernelStagedFieldSites.field_task_arity.
+Print Assumptions NativeKernelStagedFieldSites.preflight_task_traces.
+Print Assumptions NativeKernelStagedFieldSites.preflight_task_entry_stable.
+Print Assumptions NativeKernelStagedFieldSites.preflight_task_execution.
+Print Assumptions NativeKernelStagedFieldSites.preflight_refusal.

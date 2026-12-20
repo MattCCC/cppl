@@ -649,6 +649,12 @@ can certify the exit predicate at all depths for one start state
 when the finite order check passes with clean expressions and valid
 bindings. It does not show that every reachable state passes.
 
+At the 23 field sites, `preflight_task_execution` also allows
+reference checks to be delayed after evaluating their operands.
+The proof uses the checked path names and inspections that preserve
+the store or yield undefined behavior. It gives no lifetime guarantee
+for the caller and does not cover interleaved value construction.
+
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

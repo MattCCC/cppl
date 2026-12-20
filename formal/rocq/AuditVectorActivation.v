@@ -1,0 +1,6 @@
+From CppL Require NativeKernelVectorActivation.
+Print Assumptions NativeKernelVectorActivation.activation_exact.
+Print Assumptions NativeKernelVectorActivation.activation_iff.
+Print Assumptions NativeKernelVectorActivation.activation_names.
+Print Assumptions NativeKernelVectorActivation.activation_depths.
+Print Assumptions NativeKernelVectorActivation.activation_extension.

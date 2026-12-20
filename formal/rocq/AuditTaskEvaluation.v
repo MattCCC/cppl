@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTaskEvaluation.
+Print Assumptions NativeKernelTaskEvaluation.discharge_finished.
+Print Assumptions NativeKernelTaskEvaluation.discharge_last.
+Print Assumptions NativeKernelTaskEvaluation.discharge_next.
+Print Assumptions NativeKernelTaskEvaluation.discharge_exact.
+Print Assumptions NativeKernelTaskEvaluation.staged_exact.
+Print Assumptions NativeKernelTaskEvaluation.task_all_orders.
+Print Assumptions NativeKernelTaskEvaluation.task_agreement.
+Print Assumptions NativeKernelTaskEvaluation.task_wp.

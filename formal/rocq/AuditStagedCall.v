@@ -1,0 +1,9 @@
+From CppL Require NativeKernelStagedCall.
+Print Assumptions NativeKernelStagedCall.staged_immediate_call.
+Print Assumptions NativeKernelStagedCall.staged_free.
+Print Assumptions NativeKernelStagedCall.staged_expression_exact.
+Print Assumptions NativeKernelStagedCall.staged_expression_ends.
+Print Assumptions NativeKernelStagedCall.staged_local_applicable.
+Print Assumptions NativeKernelStagedCall.staged_local_exact.
+Print Assumptions NativeKernelStagedCall.field_stages.
+Print Assumptions NativeKernelStagedCall.field_stage_agreement.

@@ -1,0 +1,14 @@
+From CppL Require NativeKernelTaskSlots.
+Print Assumptions NativeKernelTaskSlots.slots_positive.
+Print Assumptions NativeKernelTaskSlots.amount_slots.
+Print Assumptions NativeKernelTaskSlots.slots_size.
+Print Assumptions NativeKernelTaskSlots.amount_minimum.
+Print Assumptions NativeKernelTaskSlots.amount_zero.
+Print Assumptions NativeKernelTaskSlots.advance_positive.
+Print Assumptions NativeKernelTaskSlots.advance_cost.
+Print Assumptions NativeKernelTaskSlots.advance_size.
+Print Assumptions NativeKernelTaskSlots.advance_remove.
+Print Assumptions NativeKernelTaskSlots.advance_keep.
+Print Assumptions NativeKernelTaskSlots.finish_slots.
+Print Assumptions NativeKernelTaskSlots.resume_slots.
+Print Assumptions NativeKernelTaskSlots.selected_budget.

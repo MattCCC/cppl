@@ -1,0 +1,10 @@
+From CppL Require NativeKernelTaskReplay.
+Print Assumptions NativeKernelTaskReplay.replay_positions.
+Print Assumptions NativeKernelTaskReplay.runs_tail.
+Print Assumptions NativeKernelTaskReplay.runs_prefix.
+Print Assumptions NativeKernelTaskReplay.replay_issued.
+Print Assumptions NativeKernelTaskReplay.any_completion.
+Print Assumptions NativeKernelTaskReplay.scheduled_replay.
+Print Assumptions NativeKernelTaskReplay.staged_observation.
+Print Assumptions NativeKernelTaskReplay.staged_property.
+Print Assumptions NativeKernelTaskReplay.attempt_schedule.

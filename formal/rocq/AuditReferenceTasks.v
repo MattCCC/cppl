@@ -1,0 +1,10 @@
+From CppL Require NativeKernelReferenceTasks.
+Print Assumptions NativeKernelReferenceTasks.parameters_packed.
+Print Assumptions NativeKernelReferenceTasks.parameters_work.
+Print Assumptions NativeKernelReferenceTasks.task_inspection.
+Print Assumptions NativeKernelReferenceTasks.parameter_inspections.
+Print Assumptions NativeKernelReferenceTasks.staged_packed.
+Print Assumptions NativeKernelReferenceTasks.staged_references.
+Print Assumptions NativeKernelReferenceTasks.staged_immediate.
+Print Assumptions NativeKernelReferenceTasks.staged_end.
+Print Assumptions NativeKernelReferenceTasks.staged_wp.

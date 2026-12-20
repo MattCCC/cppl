@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTaskRealization.
+Print Assumptions NativeKernelTaskRealization.legal_position.
+Print Assumptions NativeKernelTaskRealization.legal_plan_next.
+Print Assumptions NativeKernelTaskRealization.issued_prefix.
+Print Assumptions NativeKernelTaskRealization.issued_plan.
+Print Assumptions NativeKernelTaskRealization.schedule_realized.
+Print Assumptions NativeKernelTaskRealization.all_routes_success.
+Print Assumptions NativeKernelTaskRealization.successful_routes_exact.
+Print Assumptions NativeKernelTaskRealization.early_route_prefix.

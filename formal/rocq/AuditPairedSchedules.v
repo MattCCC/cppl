@@ -1,0 +1,11 @@
+From CppL Require NativeKernelPairedSchedules.
+Print Assumptions NativeKernelPairedSchedules.consecutive_size.
+Print Assumptions NativeKernelPairedSchedules.consecutive_injective.
+Print Assumptions NativeKernelPairedSchedules.consecutive_advance.
+Print Assumptions NativeKernelPairedSchedules.consecutive_schedule.
+Print Assumptions NativeKernelPairedSchedules.immediate_count.
+Print Assumptions NativeKernelPairedSchedules.immediate_distinct.
+Print Assumptions NativeKernelPairedSchedules.immediate_included.
+Print Assumptions NativeKernelPairedSchedules.immediate_characterization.
+Print Assumptions NativeKernelPairedSchedules.paired_consecutive.
+Print Assumptions NativeKernelPairedSchedules.paired_iff.
