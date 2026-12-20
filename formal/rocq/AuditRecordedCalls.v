@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRecordedCalls.
+Print Assumptions NativeKernelRecordedCalls.prefix_transitive.
+Print Assumptions NativeKernelRecordedCalls.common_log.
+Print Assumptions NativeKernelRecordedCalls.prefix_audited.
+Print Assumptions NativeKernelRecordedCalls.recorded_observations.
+Print Assumptions NativeKernelRecordedCalls.capture_storage.
+Print Assumptions NativeKernelRecordedCalls.every_capture_stable.
