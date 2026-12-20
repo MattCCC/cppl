@@ -1,0 +1,8 @@
+From CppL Require NativeKernelQuantifiedPartition.
+Print Assumptions NativeKernelQuantifiedPartition.split_quantified.
+Print Assumptions NativeKernelQuantifiedPartition.binder_split.
+Print Assumptions NativeKernelQuantifiedPartition.binder_partition.
+Print Assumptions NativeKernelQuantifiedPartition.binder_counts.
+Print Assumptions NativeKernelQuantifiedPartition.binder_covered.
+Print Assumptions NativeKernelQuantifiedPartition.quantified_orders.
+Print Assumptions NativeKernelQuantifiedPartition.binder_result.
