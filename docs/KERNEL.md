@@ -2256,6 +2256,20 @@ preserves the batch trace under a fresh choice on each call.
 reference to the next unallocated cell until after the value is stored
 would turn `Undefined` into a successful read of 40.
 
+`divided_depth` composes those rules on consecutive groups of any
+sizes. Each group checks its own inputs in the state left by earlier
+groups. The relative order of value conversions stays fixed. The
+continuation keeps previous parameter cells alive and releases them
+on return or unwinding. `second_stop_any_order` covers the case where
+the second text copy fails after the first has succeeded.
+
+For groups of one or two, `packed_best` maximizes the number of disjoint
+adjacent pairs satisfying the signature test. The 308 bodies contain
+100 such pairs across 91 bodies, including all 75 previous candidates.
+Sixty bodies admit a mixed pair. Two admit two disjoint mixed pairs.
+These are static counts. In particular a prvalue bound to a reference
+can prevent reordering at a specific invocation.
+
 `immediate_expression_exact` addresses a different step. A selection
 can evaluate an argument and immediately bind its reference before
 evaluating the next argument. The proof covers direct calls with
