@@ -552,6 +552,27 @@ CPPL_TEST(existential_equations_under_binders_keep_their_scope) {
     CPPL_CHECK(not_accepted_from_automation(quantify({t}, k::Proposition::exists(t, quantify({t}, linked)))));
 }
 
+// SPEC: EXISTS-003, CXXTYPE-012. The smaller endpoint determines
+// which natural difference exists. The other branch needs its own
+// witness under the same ambient binders.
+CPPL_TEST(natural_difference_alternatives_preserve_witness_scope) {
+    const auto z = k::kMathInteger;
+    const auto guard = holds(k::PrimOp::LessEqual, z, lit(z, 0), var(0));
+    const auto difference = [&](const k::Term& x, const k::Term& y) {
+        return k::Proposition::exists(type(z), k::Proposition::conjunction(guard, equal(z, add(z, x, var(0)), y)));
+    };
+    const auto left = difference(var(2), var(1));
+    const auto right = difference(var(1), var(2));
+    const auto goal = closed(z, 2, {}, k::Proposition::disjunction(left, right));
+    const auto invalid = closed(z, 2, {}, k::Proposition::disjunction(left, left));
+    const k::Context context;
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    CPPL_CHECK(!accepted(context, invalid, evidence->proof));
+    CPPL_CHECK(not_accepted_from_automation(invalid));
+}
+
 // SPEC: EXISTS-004, EQ-009, ARITH-007. Quotient and remainder constrain
 // one dividend, including for negative quotients and truncation toward zero.
 CPPL_TEST(existential_quotient_and_remainder_are_checked_together) {

@@ -141,22 +141,11 @@ struct DivisionSearch {
             Candidates::offer(result, minus(z, q, other));
             const auto& input = std::get<k::Prim>(other.node).arguments;
             const auto* op = std::get_if<k::Prim>(&args.front().node);
-            if (!op || op->arguments.size() != 2 || input[1] != args[1])
+            if (!op || op->op != k::PrimOp::MulWrap || op->arguments.size() != 2 || input[1] != args[1])
                 continue;
             for (std::size_t i = 0; i < 2; ++i) {
-                if (op->arguments[i] != input.front())
-                    continue;
-                const auto& rest = op->arguments[1 - i];
-                if (op->op == k::PrimOp::MulWrap)
-                    Candidates::offer(result, minus(z, q, times(z, other, rest)));
-                if (op->op != k::PrimOp::AddWrap && op->op != k::PrimOp::SubWrap)
-                    continue;
-                const auto next = k::Term::primitive(k::PrimOp::Quotient, z, {rest, args[1]});
-                if (std::ranges::contains(quotients, next)) {
-                    const auto combined =
-                        k::Term::primitive(op->op, z, i == 0 ? std::vector{other, next} : std::vector{next, other});
-                    Candidates::offer(result, minus(z, q, combined));
-                }
+                if (op->arguments[i] == input.front())
+                    Candidates::offer(result, minus(z, q, times(z, other, op->arguments[1 - i])));
             }
         }
         for (const auto& product : multipliers) {
@@ -334,10 +323,10 @@ std::optional<k::ProofTerm> Prover::with_scaled_division(const k::Proposition& g
     const auto& d = args[1];
     const auto r = k::Term::primitive(k::PrimOp::Remainder, z, args);
     Lemmas lemmas(refuter_);
-    const auto lower = [&](const k::Term& value, const Branch& next) {
+    const auto lower = [&](const k::Term& factor, const k::Term& value, const Branch& next) {
         const auto* lemma = lemmas.natural_product();
         if (lemma) {
-            auto bound = instance_of(lemma->statement, lemma->proof, {c, value});
+            auto bound = instance_of(lemma->statement, lemma->proof, {factor, value});
             if (bound && std::holds_alternative<k::Eq>(bound->proposition.node))
                 return with_equality(goal, std::move(bound), next, kept);
         }
@@ -346,7 +335,9 @@ std::optional<k::ProofTerm> Prover::with_scaled_division(const k::Proposition& g
     const auto bounds = [&] {
         if (auto exact = scaled_zero(r, c))
             return with_equality(goal, std::move(exact), use, kept);
-        return lower(r, [&] { return lower(minus(z, minus(z, d, literal(z, 1)), r), use); });
+        const auto one = literal(z, 1);
+        const auto first = by_arithmetic(at_most(z, one, c)) ? minus(z, c, one) : c;
+        return lower(first, r, [&] { return lower(c, minus(z, minus(z, d, one), r), use); });
     };
     const auto delta = minus(z, minus(z, args[0], times(z, q, d)), r);
     return with_equality(goal, scaled_zero(delta, c), bounds, kept);
@@ -426,6 +417,26 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
     const auto attempt = [&]() -> std::optional<k::ProofTerm> {
         if (auto proof = close())
             return proof;
+        // The carry in a sum or difference is shared across all three
+        // remainders. Try it first, regardless of which one is requested.
+        if (search.quotients.size() == 3) {
+            for (const auto& q : search.quotients) {
+                const auto& args = std::get<k::Prim>(q.node).arguments;
+                const auto* sum = std::get_if<k::Prim>(&args.front().node);
+                if (!sum || (sum->op != k::PrimOp::AddWrap && sum->op != k::PrimOp::SubWrap) ||
+                    sum->arguments.size() != 2)
+                    continue;
+                const auto first = k::Term::primitive(k::PrimOp::Quotient, z, {sum->arguments[0], args[1]});
+                const auto second = k::Term::primitive(k::PrimOp::Quotient, z, {sum->arguments[1], args[1]});
+                if (!std::ranges::contains(search.quotients, first) || !std::ranges::contains(search.quotients, second))
+                    continue;
+                const auto gap = minus(z, q, k::Term::primitive(sum->op, z, {first, second}));
+                if (++division_gaps_ > max_gaps)
+                    return std::nullopt;
+                if (auto proof = compare(args[1], gap))
+                    return proof;
+            }
+        }
         if (search.quotients.size() > 1) {
             if (auto multiple = remainder_multiple(*eq, search.quotients)) {
                 const auto& product = std::get<k::Eq>(multiple->proposition.node).rhs;
@@ -545,7 +556,21 @@ std::optional<k::ProofTerm> Prover::by_product_cancellation(const k::Proposition
         const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
         if (!eq || eq->type != k::Type{z} || proposition_size(fact.proposition, 256) >= 256)
             continue;
-        const auto pair = product_factors(*eq);
+        const auto is_product = [](const k::Term& term) {
+            const auto* op = std::get_if<k::Prim>(&term.node);
+            return op && op->op == k::PrimOp::MulWrap;
+        };
+        if (!is_product(eq->lhs) && !is_product(eq->rhs))
+            continue;
+        auto pair = product_factors(*eq);
+        // A source zero may still carry an explicit exact conversion.
+        // Test the normalized value, retaining the original hypothesis.
+        if (!pair) {
+            const bool left = is_product(eq->lhs);
+            const auto normalized = k::normalize(context_, left ? eq->rhs : eq->lhs, k::CoreLimits{});
+            if (normalized && *normalized == zero)
+                pair = product_factors(k::Eq{eq->type, left ? eq->lhs : eq->rhs, zero});
+        }
         if (!pair) {
             // A positive product bounds its factors once both are
             // positive. The other sign cases must contradict the

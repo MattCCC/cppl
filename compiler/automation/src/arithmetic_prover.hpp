@@ -199,6 +199,7 @@ class Prover {
     [[nodiscard]] std::vector<k::Proposition> premises_in_scope() const;
 
     std::optional<k::ProofTerm> by_witness(const k::Exists& existential);
+    std::optional<k::ProofTerm> by_alternative_witness(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_conditional(const k::Proposition& goal);
 
