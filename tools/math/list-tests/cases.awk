@@ -221,6 +221,17 @@ BEGIN{
     accept("applyMap",mapArgs "a:3 c:Eq@[v+1] v:2 a:1 v:1 v:3 a:1 v:1 v:3",
            "((contains(m8, e6) ? at(m8, e6) : @Z(0)) == (contains(m8, e6) ? at(m8, e6) : @Z(0)))",
            ", @Map<@Z,@Z> m8, @Seq<@Z> s9")
+    modifyEq="p:f p:_ v:5 v:6 a:3 c:Eq@[u+1] " list "v:6 "
+    changed="((size(s2) == size(s3)) && (((item < size(s2)) && (item < size(s3))) -> " \
+            "(((item == n4) ? (contains(m7, at(s2, item)) ? at(m7, at(s2, item)) : @Z(0)) : at(s2, item)) == at(s3, item))))"
+    extra=", @Map<@Z,@Z> m7, @N item"
+    modify=modifyEq "a:4 c:List.modify@[u] v:6 v:5 v:3 v:0 v:4"
+    accept("modify",modify,changed,extra)
+    mutate("modifyIndex",modify,"v:3 v:0","v:1 v:0","variable")
+    mutate("modifyFunction",modify,"v:0 v:4$","v:1 v:4","variable")
+    sub("n4","@N(0)",changed)
+    accept("modifyHead",modifyEq "a:3 c:List.modifyHead@[u] v:6 v:0 v:5 v:4",changed,extra)
+    reject("modifyDomain",mapArgs "a:3 c:Eq@[v+1] a:1 c:List@[v] v:2 a:3 c:List.modifyHead@[v] v:2 v:1 v:0 v:0","map-type")
     for(i=0;i<24;i++)mem="a:1 c:Not " mem
     reject("depth",mem,"depth")
     reject("size",sprintf("%17000s","x"),"size")

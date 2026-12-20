@@ -259,6 +259,17 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty){
         a=seq(d+1);i=nat(d+1)
         return rotate(a,i)
     }
+    # modifyTailIdx followed by modifyHead changes exactly one existing
+    # index. At or beyond the end there is no function application.
+    if((k=="a:4" && f=="c:List.modify" lo) || (k=="a:3" && f=="c:List.modifyHead" lo)){
+        if(k=="a:4"){
+            a=seq(d+1);i=nat(d+1);v=value("m")
+        }else{
+            v=value("m");a=seq(d+1);i="@N(0)"
+        }
+        if(bad || inputType[substr(v,2)]!=domain)return fail("map-type")
+        return make(len[a],cond(bin("INDEX","==",i),applyMap(v,body[a]),body[a]))
+    }
     if(k=="a:3" && f=="c:List.tailD" lo){
         a=seq(d+1);b=seq(d+1)
         i=bin(len[a],"==","@N(0)")
