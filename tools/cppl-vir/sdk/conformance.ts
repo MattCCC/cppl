@@ -74,6 +74,30 @@ const [wrongArm] = batch(tool, [builders]) as [{success: boolean}];
 assert.equal(wrongArm.success, false);
 assert.match(JSON.stringify(wrongArm), /UNRESOLVED/);
 
+// Both break arguments read the old tuple. The second captures i before
+// the first replaces it with zero. The normal exit keeps the empty option.
+const zero = ["literal","u32","0"] as const;
+const capture: StructuredLoop = {
+  kind: "loop", at: body.at, state: [["i","u32","n"],["p","Option",make("Option","none",null)]],
+  invariants: [["eq","i","n"],isCase("p","none")], decreases: "i", while: ["gt","i",zero],
+  body: { kind: "break", at: body.at, values: [zero,make("Option","some","i")] },
+  after: { kind: "return", at: body.at, value: match("p",[["none",null,zero],["some","v","v"]]) },
+};
+const snapshot = model("snapshot", "typescript", [
+  { kind: "function", name: "capture", at: body.at, params: [["n","u32"]], returns: "u32",
+    requires: [], body: capture, ensures: ["eq","result","n"] },
+]);
+snapshot.types.Option = { kind: "optional", value: "u32" };
+snapshot.capabilities.push("machine", "sums", "branches", "loops", "loopControl");
+const runCapture = { method: "verify", params: { document: snapshot, imports: [] } };
+const [captured] = batch(tool, [runCapture]) as [{success: boolean}];
+assert.equal(captured.success, true, JSON.stringify(captured));
+compareClients(runCapture, captured);
+capture.body = { kind: "break", at: body.at, values: [zero,make("Option","some",zero)] };
+const [lost] = batch(tool, [runCapture]) as [{success: boolean}];
+assert.equal(lost.success, false);
+assert.match(JSON.stringify(lost), /UNRESOLVED/);
+
 function nested(depth: number, level = 1): StructuredLoop {
   const name = "i" + level;
   const step = (index: number) => ["sub","i" + index,["literal","u32","1"]];
