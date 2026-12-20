@@ -2237,6 +2237,38 @@ every invocation supplies two adjacent locations. For a batch with a
 successful preflight, `grouped_uniform` gives one depth threshold and
 one trace, including the final state, for all such choices.
 
+`crossed_depth` also permits a value conversion at any position in
+a permutation of direct reference checks. Exactly one parameter is
+passed by value and its resolved type must differ from `RSpan`.
+`automatic_hit` and `automatic_only` characterize when the interpreter
+can use that order. The check covers the actual reference locations,
+the heap counter and the argument being converted. It permits prvalues,
+copies and scalar moves. A failed conversion need not allocate the
+parameter cell. Existing cells retain their contents on a successful
+conversion, even if a copy advanced the counter. When the check fails,
+`cut_params` retains the separate groups above.
+
+Of the 308 bodies, 39 have this parameter shape with at least one
+reference. Eleven also have adjacent reference parameters, giving 75
+distinct candidates for the two scheduling rules. `crossed_uniform`
+preserves the batch trace under a fresh choice on each call.
+`future_guard_needed` illustrates the lifetime condition. Delaying a
+reference to the next unallocated cell until after the value is stored
+would turn `Undefined` into a successful read of 40.
+
+`immediate_expression_exact` addresses a different step. A selection
+can evaluate an argument and immediately bind its reference before
+evaluating the next argument. The proof covers direct calls with
+complete argument lists, free or static dispatch and noninterfering
+inspections. Each inspection yields a location or xvalue in the same
+state, or gives `Undefined`. The proof includes `noexcept` and compares
+the entire result at each depth. `named_permutation` applies this
+to 11 direct sites if the names identify objects or references in the
+caller's environment. `field_permutation` also covers nested field
+accesses rooted at such names. The partition counts 12 more sites,
+giving 23 of the 950 direct sites, all with at least two operands.
+These 23 can overlap the normal-return inventory.
+
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
 storage blocks in ownership order. Blocks need not occur in address
