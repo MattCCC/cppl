@@ -3,6 +3,53 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Batteries.Data.List.Perm
+
+> Copyright (c) 2015 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Mario Carneiro
+
+### Init.Core
+
+> Copyright (c) 2014 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+>
+> notation, basic datatypes and type classes
+
+### Init.Data.List.Range
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Init.Omega.Logic
+
+> Copyright (c) 2023 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Init.PropLemmas
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura, Jeremy Avigad, Floris van Doorn, Mario Carneiro
+>
+> This provides additional lemmas about propositional types beyond what is
+> needed for Core and SimpLemmas.
+
+### Mathlib.Data.List.Sort
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad
+
+### Mathlib.Logic.Basic
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
 ### Mathlib.Algebra.Ring.BooleanRing
 
 > Copyright (c) 2021 Bryan Gin-ge Chen. All rights reserved.

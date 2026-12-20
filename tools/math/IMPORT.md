@@ -38,6 +38,10 @@ git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mat
 ) > tmp/math-input/math-nested-set.ir
 (
   cd tmp/mathlib
+  bash ../../tools/math/specialize.sh ../math-input logic
+) > tmp/math-input/math-logic.ir
+(
+  cd tmp/mathlib
   bash ../../tools/math/specialize.sh ../math-input intervals
 ) > tmp/math-input/math-interval.ir
 (
@@ -104,7 +108,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 549 Stdlib records,
-35 MathComp records, 497 Lean Init records, 8 Lean Std records, 3 Batteries records and 1166 Mathlib module records.
+35 MathComp records, 538 Lean Init records, 8 Lean Std records, 5 Batteries records and 1187 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -130,6 +134,16 @@ streams follow the same checks for Bool and Set Int. In the latter case
 the set decoder takes the encoded suffix as its local identifier. The
 adapter checks the original name and the exact Set Int binder before
 giving it that in-memory view. The D1 record retains the qualified name.
+
+`Logic.lean` checks applications of propositional theorems to Boolean
+predicates. For two to eight leading proposition binders it introduces
+fresh Booleans and applies the theorem to equalities with true. It
+synthesizes intervening Decidable instances. All remaining arguments
+and hypotheses are in the inferred type. Lean checks the application
+before its type is serialized. The D1 key starts with `LogicBool.` and
+the proof edge names the original theorem. These are Boolean instances,
+not proofs of arbitrary C++L propositions. A separate truth table filter
+rejects impossible and redundant Boolean premises before selection.
 The interval pass specializes Set theorems mentioning interval constructors
 to Int. IntervalInt keys point to Set declarations in column 7. The
 decoder checks the order instance and evaluates membership at an arbitrary
@@ -139,7 +153,8 @@ ring and order instances checked in Specialize.lean. The optional shortlist
 enumerates Boolean inputs to exclude impossible or redundant premises.
 Discovery counts each upstream declaration once, regardless of the
 7,348 root arithmetic, 16,332 nested arithmetic, 776 interval, 2,860 root
-Boolean, 6,031 nested Boolean, 953 root set and 3,383 nested set applications.
+Boolean, 6,031 nested Boolean, 377 propositional, 953 root set and 3,383
+nested set applications.
 GenericSet specializes root declarations to Set Int. The decoder checks
 the projections defining lattice operations and translates inclusion
 pointwise. Nested set relations keep their universal quantifier.
@@ -211,6 +226,16 @@ qualified name, type and dependency edges. For these laws the name after
 `_p` and `_a`. The selection step reverses the encoding before joining
 against the original D1 record. The survey's temporary names never
 enter that join.
+
+The List, Fin, Finset, Set and BitVec partitions also accept nested
+names and symbols outside the simple identifier alphabet. The
+`qualified_` suffix preserves ASCII letters and digits and encodes
+every other UTF-8 byte in the D1 key as an underscore and two lowercase
+hex digits. The pinned inputs must have no conflicting simple names.
+Selection recomputes this identifier on the original records and copies
+the exact matching D1 bytes. Only the decoder sees the abbreviated name.
+Set `CPPL_MATH_JOBS` to an integer from 2 through 8 to replay independent
+groups of changed candidates concurrently. Small groups use one worker.
 
 Rocq comparison tags Eq, Lt and Gt map to mathematical integers zero,
 minus one and one. Lean Ordering uses the same mapping by constructor
@@ -374,7 +399,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,394 of 7,593 |
+| Candidate translations that passed independent kernel replay | 5,654 of 8,027 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -394,7 +419,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,394 entries in `review` and 2,199 in `rejected`. They include
+yielded 5,654 entries in `review` and 2,373 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

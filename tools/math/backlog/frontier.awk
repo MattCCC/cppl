@@ -28,7 +28,8 @@ FILENAME==ARGV[2] {
     if(!(($2,$3) in stage) || original[$2,$3]++)stop("unexpected original")
     if(stage[$2,$3]!="deferred"){
         # Retain the original survey cohort as production support grows.
-        if(directID!="")print $0 > "scalar.ir"
+        if(directID!="" && (directID!~/\.qualified_/ ||
+           $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /))print $0 > "scalar.ir"
         next
     }
     count++
@@ -61,7 +62,7 @@ END {
     for(key in stage){
         if(stage[key]!="deferred" && !(key in seen))stop("missing snapshot row")
         split(key,a,SUBSEP)
-        if(a[2]!~/^(NestedInt|NestedNat|NestedSet|NestedBool|GenericInt|GenericNat|GenericBool|GenericSet|IntervalInt)\./ &&
+        if(a[2]!~/^(LogicBool|NestedInt|NestedNat|NestedSet|NestedBool|GenericInt|GenericNat|GenericBool|GenericSet|IntervalInt)\./ &&
            !(key in original))stop("missing original")
     }
 }

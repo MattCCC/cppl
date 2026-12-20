@@ -37,8 +37,19 @@ done
 sort retained/checked > retained/accounted
 comm -23 current retained/accounted > delta/candidates
 wc -l retained/checked delta/candidates >&2
+jobs=${CPPL_MATH_JOBS:-1}
+[[ $jobs =~ ^[1-8]$ ]] || exit 2
+replay_changed() {
+    local dir=$1
+    if ((jobs>1 && $(wc -l < "$dir/candidates")>=jobs)); then
+        bash "$here/parallel.sh" "$dir" "$jobs"
+    else
+        bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" "$dir" > "$run/replay.log"
+        head -1 "$run/replay.log"
+    fi
+}
 if [[ ! -s retained/review ]]; then
-    bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" "$input"
+    replay_changed "$input"
 elif [[ ! -s delta/candidates ]]; then
     cmp current retained/accounted
     # stats.sh and select.sh resolve discovery inputs via the parent.
@@ -46,6 +57,6 @@ elif [[ ! -s delta/candidates ]]; then
     mv retained/* "$output/"
     echo "$output"
 else
-    bash "$here/../../tests/support/bounded.sh" bash "$here/reconstruct.sh" delta > delta/log
-    bash "$here/combine.sh" "$input" retained "$run"/delta/replay.*
+    changed=$(replay_changed "$run/delta")
+    bash "$here/combine.sh" "$input" retained "$changed"
 fi

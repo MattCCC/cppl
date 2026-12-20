@@ -20,8 +20,7 @@ awk -F '\t' '
 awk -v rejected="$run/domain.err" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > original
 for source in finset bitvec list fin interval; do
-    extra=()
-    if [[ $source == finset ]]; then extra=(-v routeSet=1 -f "$here/direct.awk"); fi
+    extra=(-v routeCollections=1 -v routeSet=1 -f "$here/direct.awk")
     awk -v rejected="$run/$source.err" "${extra[@]}" -f "$here/$source.awk" "$source.ir" >> original
 done
 awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" original > unguarded

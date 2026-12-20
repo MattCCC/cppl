@@ -495,6 +495,81 @@ law math_GenericBool_le_symmDiff_sup_left(bool a, bool b)
 law math_GenericBool_left_lt_sup(bool a, bool b)
     proves ((((a < (a || b)) -> (!(b <= a))) && ((!(b <= a)) -> (a < (a || b)))));
 
+law math_GenericBool_logic_Decidable_diff_ucongr_uright(bool a, bool b, bool c)
+    proves ((((((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) && ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))) -> (((b == true) -> (c == true)) && ((c == true) -> (b == true)))) && ((((b == true) -> (c == true)) && ((c == true) -> (b == true))) -> (((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) && ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))))));
+
+law math_GenericBool_logic_Lean_dOmega_dDecidable_dnot_uiff_uiff_uand_unot_uor_unot_uand(bool a, bool b)
+    proves ((((!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))) -> (((a == true) && (!(b == true))) || ((!(a == true)) && (b == true)))) && ((((a == true) && (!(b == true))) || ((!(a == true)) && (b == true))) -> (!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))))));
+
+law math_GenericBool_logic_and_ucongr(bool a, bool b, bool c, bool d)
+    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
+    proves (((((a == true) && (c == true)) -> ((b == true) && (d == true))) && (((b == true) && (d == true)) -> ((a == true) && (c == true)))));
+
+law math_GenericBool_logic_and_ucongr_uleft_uiff(bool a, bool b, bool c)
+    proves (((((((a == true) && (b == true)) -> ((c == true) && (b == true))) && (((c == true) && (b == true)) -> ((a == true) && (b == true)))) -> ((!(b == true)) || (((a == true) -> (c == true)) && ((c == true) -> (a == true))))) && (((!(b == true)) || (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) -> ((((a == true) && (b == true)) -> ((c == true) && (b == true))) && (((c == true) && (b == true)) -> ((a == true) && (b == true)))))));
+
+law math_GenericBool_logic_and_ucongr_uright_p(bool a, bool b, bool c)
+    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))))
+    proves (((((c == true) && (a == true)) -> ((c == true) && (b == true))) && (((c == true) && (b == true)) -> ((c == true) && (a == true)))));
+
+law math_GenericBool_logic_and_uiff_uleft_uiff_uimp(bool a, bool b)
+    proves (((((((a == true) && (b == true)) -> (a == true)) && ((a == true) -> ((a == true) && (b == true)))) -> ((!(a == true)) || (b == true))) && (((!(a == true)) || (b == true)) -> ((((a == true) && (b == true)) -> (a == true)) && ((a == true) -> ((a == true) && (b == true)))))));
+
+law math_GenericBool_logic_and_uimp(bool a, bool b, bool c)
+    proves (((((!((a == true) && (b == true))) || (c == true)) -> ((!(a == true)) || ((!(b == true)) || (c == true)))) && (((!(a == true)) || ((!(b == true)) || (c == true))) -> ((!((a == true) && (b == true))) || (c == true)))));
+
+law math_GenericBool_logic_iff_ucongr(bool a, bool b, bool c, bool d)
+    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
+    proves ((((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((b == true) -> (d == true)) && ((d == true) -> (b == true)))) && ((((b == true) -> (d == true)) && ((d == true) -> (b == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true))))));
+
+law math_GenericBool_logic_iff_uiff_uand_uor_unot_uand_unot(bool a, bool b)
+    proves ((((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) && (b == true)) || ((!(a == true)) && (!(b == true))))) && ((((a == true) && (b == true)) || ((!(a == true)) && (!(b == true)))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))));
+
+law math_GenericBool_logic_imp_dswap(bool a, bool b, bool c)
+    proves (((((!(a == true)) || ((!(b == true)) || (c == true))) -> ((!(b == true)) || ((!(a == true)) || (c == true)))) && (((!(b == true)) || ((!(a == true)) || (c == true))) -> ((!(a == true)) || ((!(b == true)) || (c == true))))));
+
+law math_GenericBool_logic_imp_uand(bool a, bool b, bool c)
+    proves (((((!(c == true)) || ((a == true) && (b == true))) -> (((!(c == true)) || (a == true)) && ((!(c == true)) || (b == true)))) && ((((!(c == true)) || (a == true)) && ((!(c == true)) || (b == true))) -> ((!(c == true)) || ((a == true) && (b == true))))));
+
+law math_GenericBool_logic_imp_uand_uneg_uimp_uiff(bool a, bool b)
+    proves ((((((!(a == true)) || (b == true)) && ((!(!(a == true))) || (b == true))) -> (b == true)) && ((b == true) -> (((!(a == true)) || (b == true)) && ((!(!(a == true))) || (b == true))))));
+
+law math_GenericBool_logic_imp_ucongr(bool a, bool b, bool c, bool d)
+    expects ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) && (((b == true) -> (d == true)) && ((d == true) -> (b == true))))
+    proves (((((!(a == true)) || (b == true)) -> ((!(c == true)) || (d == true))) && (((!(c == true)) || (d == true)) -> ((!(a == true)) || (b == true)))));
+
+law math_GenericBool_logic_imp_ucongr_uctx(bool a, bool b, bool c, bool d)
+    expects ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) && ((!(c == true)) || (((b == true) -> (d == true)) && ((d == true) -> (b == true)))))
+    proves (((((!(a == true)) || (b == true)) -> ((!(c == true)) || (d == true))) && (((!(c == true)) || (d == true)) -> ((!(a == true)) || (b == true)))));
+
+law math_GenericBool_logic_imp_uiff_unot(bool a, bool b)
+    expects ((!(b == true)))
+    proves (((((!(a == true)) || (b == true)) -> (!(a == true))) && ((!(a == true)) -> ((!(a == true)) || (b == true)))));
+
+law math_GenericBool_logic_imp_uiff_uright_uiff(bool a, bool b)
+    proves (((((((!(a == true)) || (b == true)) -> (b == true)) && ((b == true) -> ((!(a == true)) || (b == true)))) -> ((a == true) || (b == true))) && (((a == true) || (b == true)) -> ((((!(a == true)) || (b == true)) -> (b == true)) && ((b == true) -> ((!(a == true)) || (b == true)))))));
+
+law math_GenericBool_logic_imp_uor(bool a, bool b, bool c)
+    proves (((((!(a == true)) || ((b == true) || (c == true))) -> (((!(a == true)) || (b == true)) || ((!(a == true)) || (c == true)))) && ((((!(a == true)) || (b == true)) || ((!(a == true)) || (c == true))) -> ((!(a == true)) || ((b == true) || (c == true))))));
+
+law math_GenericBool_logic_not_uand_uof_unot_uleft(bool a, bool b)
+    expects ((!(a == true)))
+    proves ((!((a == true) && (b == true))));
+
+law math_GenericBool_logic_not_uiff(bool a, bool b)
+    proves ((((!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))) -> (((!(a == true)) -> (b == true)) && ((b == true) -> (!(a == true))))) && ((((!(a == true)) -> (b == true)) && ((b == true) -> (!(a == true)))) -> (!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))))));
+
+law math_GenericBool_logic_or_ucongr(bool a, bool b, bool c, bool d)
+    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
+    proves (((((a == true) || (c == true)) -> ((b == true) || (d == true))) && (((b == true) || (d == true)) -> ((a == true) || (c == true)))));
+
+law math_GenericBool_logic_or_ucongr_uright_p(bool a, bool b, bool c)
+    expects (((!(!(a == true))) || (((b == true) -> (c == true)) && ((c == true) -> (b == true)))))
+    proves (((((a == true) || (b == true)) -> ((a == true) || (c == true))) && (((a == true) || (c == true)) -> ((a == true) || (b == true)))));
+
+law math_GenericBool_logic_or_uimp(bool a, bool b, bool c)
+    proves (((((!((a == true) || (b == true))) || (c == true)) -> (((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true)))) && ((((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true))) -> ((!((a == true) || (b == true))) || (c == true)))));
+
 law math_GenericBool_lt_iff_le_and_ne(bool a, bool b)
     proves ((((a < b) -> ((a <= b) && (!(a == b)))) && (((a <= b) && (!(a == b))) -> (a < b))));
 

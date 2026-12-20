@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The nineteen headers contain 2,325 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,325
+The nineteen headers contain 2,389 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,389
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -15,14 +15,14 @@ obligations without trusted premises. Proof evidence is generated locally.
 | naturals.hpp | 244 | Cancellation, bounded and saturating subtraction, division and parity |
 | order.hpp | 218 | Extrema, sign, distance and signed division bounds |
 | conversions.hpp | 113 | Casts, round trips, bounds and absolute differences |
-| boolean.hpp | 213 | Boolean algebra, exclusive or, conditionals and ordering |
+| boolean.hpp | 235 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
 | finite_sets.hpp | 268 | Membership, disjointness, strict inclusion and symmetric difference |
-| finite_sets_2.hpp | 26 | Singleton inclusion, insertion, complements and disjoint differences |
+| finite_sets_2.hpp | 35 | Singleton inclusion, insertion, complements and disjoint differences |
 | indices.hpp | 55 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 191 | Integer interval endpoints, intersections, splits and translations |
-| sequences.hpp | 227 | Slicing, membership, indexing, subsequences and updates |
+| sequences.hpp | 260 | Slicing, membership, indexing, subsequences and updates |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 
