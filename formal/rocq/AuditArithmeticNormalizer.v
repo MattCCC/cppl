@@ -1,0 +1,3 @@
+From CppL Require NativeKernelArithmeticNormalizer.
+Print Assumptions NativeKernelArithmeticNormalizer.original_integer.
+Print Assumptions NativeKernelArithmeticNormalizer.mixed_api.
