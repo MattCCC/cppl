@@ -1,0 +1,10 @@
+From CppL Require NativeKernelMapSteps.
+Print Assumptions NativeKernelMapSteps.map_at.
+Print Assumptions NativeKernelMapSteps.structural_generation.
+Print Assumptions NativeKernelMapSteps.current_iterator.
+Print Assumptions NativeKernelMapSteps.iterator_erase_step.
+Print Assumptions NativeKernelMapSteps.iterator_erase_stale.
+Print Assumptions NativeKernelMapSteps.iterator_erase_end.
+Print Assumptions NativeKernelMapSteps.emplace_hit_step.
+Print Assumptions NativeKernelMapSteps.emplace_refusal_step.
+Print Assumptions NativeKernelMapSteps.emplace_insert_step.
