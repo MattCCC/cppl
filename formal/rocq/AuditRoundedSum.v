@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedSum.
+Print Assumptions NativeKernelRoundedSum.captured_rounded_sum.
+Print Assumptions NativeKernelRoundedSum.scheduled_rounded_sum.
