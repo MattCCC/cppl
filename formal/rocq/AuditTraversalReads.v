@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTraversalReads.
+Print Assumptions NativeKernelTraversalReads.plain_field_read.
+Print Assumptions NativeKernelTraversalReads.branch_key.
+Print Assumptions NativeKernelTraversalReads.branch_field_read.
+Print Assumptions NativeKernelTraversalReads.equality_field_read.
+Print Assumptions NativeKernelTraversalReads.field_fixed.

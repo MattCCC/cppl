@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCheckedOperands.
+Print Assumptions NativeKernelCheckedOperands.checked_argument.
+Print Assumptions NativeKernelCheckedOperands.fixed_argument.
+Print Assumptions NativeKernelCheckedOperands.checked_operands.
+Print Assumptions NativeKernelCheckedOperands.checked_values_two.
+Print Assumptions NativeKernelCheckedOperands.checked_values_three.
+Print Assumptions NativeKernelCheckedOperands.checked_permutation.

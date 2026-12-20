@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPairedTraversal.
+Print Assumptions NativeKernelPairedTraversal.walk_matches.
+Print Assumptions NativeKernelPairedTraversal.walk_term_run.
+Print Assumptions NativeKernelPairedTraversal.walk_prop_run.
+Print Assumptions NativeKernelPairedTraversal.walk_term_orders.
+Print Assumptions NativeKernelPairedTraversal.walk_prop_orders.

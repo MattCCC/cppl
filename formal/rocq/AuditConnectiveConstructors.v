@@ -1,0 +1,6 @@
+From CppL Require NativeKernelConnectiveConstructors.
+Print Assumptions NativeKernelConnectiveConstructors.implication_spec.
+Print Assumptions NativeKernelConnectiveConstructors.conjunction_spec.
+Print Assumptions NativeKernelConnectiveConstructors.connective_fits.
+Print Assumptions NativeKernelConnectiveConstructors.construct_connective.
+Print Assumptions NativeKernelConnectiveConstructors.construct_equality.

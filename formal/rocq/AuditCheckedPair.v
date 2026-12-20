@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCheckedPair.
+Print Assumptions NativeKernelCheckedPair.pair_checks.
+Print Assumptions NativeKernelCheckedPair.connective_pair.
+Print Assumptions NativeKernelCheckedPair.equality_pair.
