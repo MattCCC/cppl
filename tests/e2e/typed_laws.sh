@@ -977,3 +977,48 @@ CPP
 refuse kernel-rejection <<'CPP'
 law bad(@Prop P,@Prop Q) expects(P ==> Q,Q ==> P) proves(P);
 CPP
+
+# SCHEMA-007. Enumerate the declared constructors, never a set of examples.
+cat > split.cpp <<'CPP'
+@inductive Color { Red; Blue; }
+@inductive Light { Stop; Wait; Go; }
+@inductive Count { Zero; Succ(Count); }
+@def invert(Color c) : Color = match(c){Red=>Blue,Blue=>Red};
+@def advance(Light c) : Light = match(c){Wait=>Go,Stop=>Wait,Go=>Stop};
+law flipTwice(Color c) proves(invert(invert(c))==c);
+law again(Color x) proves(invert(invert(x))==x) { exact flipTwice(x); }
+law flipChanges(Color x) proves(invert(x)!=x);
+law cycle(Light a) proves(advance(advance(advance(a)))==a);
+law exhaustive(Color c) proves(c==Red || c==Blue);
+law pair(Color a,Color b) proves(a==b || invert(a)==b);
+law quantified(Color unused) proves(forall(Color c){invert(invert(c))==c});
+law withPremise(Color c) expects(c!=Red) proves(c==Blue);
+law mapped(@Type T,@Fn<Color,T> f,Color c) proves(f(invert(invert(c)))==f(c));
+law unroll(Count c) proves(c==Zero || Succ(match(c){Zero=>Zero,Succ(p)=>p})==c);
+law guarded(Count c) expects(c!=Zero) proves(Succ(match(c){Succ(p)=>p,Zero=>Zero})==c);
+law underBinder(Count c) proves(forall(Count x){x==Zero || Succ(match(x){Zero=>Zero,Succ(p)=>p})==x});
+CPP
+"$cppl" -std=c++20 -fsyntax-only split.cpp --cppl-emit-evidence=split.ev
+"$recheck" split.ev > split.log
+grep -Fq '12 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 12 obligations' split.log
+test "$(grep -c '(cases 0)' split.ev)" = 11
+test "$(grep -c '(forall_elim 0 (d' split.ev)" = 1
+sed '6s/(cases 0)/(cases 1)/' split.ev > damaged-split.ev
+reject_artifact split.ev damaged-split.ev damaged-split.log
+grep -Fq 'malformed structural case request' damaged-split.log
+refuse 'typed Law is not proven' <<'CPP'
+@inductive Light { Stop; Wait; Go; }
+law bad(Light a) proves(a==Stop || a==Wait);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@inductive Light { Stop; Wait; Go; }
+law bad(Light a) proves(a==Go || a==Wait);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law bad(Count c) proves(Succ(match(c){Zero=>Zero,Succ(p)=>p})==c);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law bad(Count c) expects(c!=Zero) proves(c==Succ(Zero));
+CPP

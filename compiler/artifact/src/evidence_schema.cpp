@@ -916,9 +916,12 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         definitions.finish();
         proposition(law.parts[2], context);
         const auto& edge = law.parts[3];
-        auto body = shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
+        const bool split = detail::split_requested(edge, numeric);
+        auto body = split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
         auto hypotheses = given.parts;
         detail::quantify(context, hypotheses, body);
+        if (split)
+            detail::constructor_cases(context, hypotheses, body);
         for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)
             domain(guards, context[i], N{"ref", i});
         proposition(body, context);
@@ -941,9 +944,8 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             goal = P::implication(reduction.formula(*it, false), std::move(goal));
         for (auto it = guards.rbegin(); it != guards.rend(); ++it)
             goal = P::implication(reduction.formula(*it, false), std::move(goal));
-        if (!reduction.atoms.empty())
-            for (std::size_t i = 0; i <= reduction.atoms.size(); ++i)
-                goal = P::for_all(Reduction::token(), std::move(goal));
+        for (std::size_t i = 0; !reduction.atoms.empty() && i <= reduction.atoms.size(); ++i)
+            goal = P::for_all(Reduction::token(), std::move(goal));
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
     } catch (const Invalid& error) {
         return std::unexpected(std::string(error.message));

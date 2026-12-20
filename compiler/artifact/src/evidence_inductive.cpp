@@ -162,4 +162,103 @@ void TypedDefinitions::eliminate(SchemaNode& n, const Telescope& context) {
     charge(result, 0);
     n = std::move(result);
 }
+
+namespace {
+// All free data references use absolute telescope slots. A fresh match
+// field or lambda parameter has an index beyond the entire telescope.
+bool mentions(const N& n, std::size_t slot) {
+    if (n.tag == "ref" && n.slot == slot)
+        return true;
+    for (const auto& child : n.parts)
+        if (mentions(child, slot))
+            return true;
+    return false;
+}
+
+struct Cases {
+    const Telescope& context;
+    TypedDefinitions conversions{};
+    std::size_t remaining{kNodes * 4};
+    bool split = false;
+
+    void charge() {
+        if (!remaining)
+            throw Invalid{"constructor case expansion limit"};
+        --remaining;
+    }
+
+    N replace(const N& n, std::size_t slot, const N& constructor) {
+        charge();
+        if (n.tag == "ref" && n.slot == slot) {
+            // The type and its constructor names also count towards the
+            // budget. The new predecessor is never substituted recursively.
+            const auto& type = context[slot];
+            const auto cost = 2 * type.parts.size() + constructor.parts.size();
+            if (cost > remaining)
+                throw Invalid{"constructor case expansion limit"};
+            remaining -= cost;
+            return constructor;
+        }
+        N out{n.tag, n.slot};
+        for (const auto& child : n.parts)
+            out.parts.push_back(replace(child, slot, constructor));
+        return out;
+    }
+
+    N branches(const N& sequent, std::size_t slot, std::size_t first, std::size_t end) {
+        charge();
+        if (end - first > 1) {
+            const auto middle = first + (end - first) / 2;
+            N both{"and"};
+            both.parts.push_back(branches(sequent, slot, first, middle));
+            both.parts.push_back(branches(sequent, slot, middle, end));
+            return both;
+        }
+        const auto& type = context[slot];
+        N constructor{"ctor", first, {type}};
+        if (type.parts[first + 1].slot == 1)
+            constructor.parts.push_back({"ref", slot});
+        auto result = replace(sequent, slot, constructor);
+        conversions.expand(result, context);
+        return specialize(std::move(result), slot + 1);
+    }
+
+    N specialize(N sequent, std::size_t start) {
+        for (std::size_t i = start; i < context.size(); ++i) {
+            if (context[i].tag != "data" || !mentions(sequent, i))
+                continue;
+            for (std::size_t j = i + 1; j < context.size(); ++j)
+                if (mentions(context[j], i))
+                    throw Invalid{"dependent constructor case domain"};
+            split = true;
+            return branches(sequent, i, 0, context[i].parts.size() - 1);
+        }
+        return sequent;
+    }
+};
+} // namespace
+
+bool split_requested(const SchemaNode& edge, bool numeric) {
+    if (edge.tag != "cases")
+        return false;
+    if (!numeric && edge.slot == 0 && edge.parts.empty())
+        return true;
+    throw Invalid{"malformed structural case request"};
+}
+
+void constructor_cases(const Telescope& context, Telescope& hypotheses, N& goal) {
+    // Split the complete implication. Leaving H(c) in scope while proving
+    // H(Succ(c)) -> P(Succ(c)) would give the step an unrelated assumption.
+    for (auto it = hypotheses.rbegin(); it != hypotheses.rend(); ++it) {
+        N implication{"imp"};
+        implication.parts.push_back(std::move(*it));
+        implication.parts.push_back(std::move(goal));
+        goal = std::move(implication);
+    }
+    hypotheses.clear();
+    Cases cases{context};
+    goal = cases.specialize(std::move(goal), 0);
+    if (!cases.split)
+        throw Invalid{"missing constructor case subject"};
+}
 } // namespace cppl::artifact::detail

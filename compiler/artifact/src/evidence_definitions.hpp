@@ -17,6 +17,8 @@ SchemaNode choice_type(const SchemaNode& choice, const Telescope& context);
 SchemaNode decision_type(const SchemaNode& condition, const Telescope& context);
 SchemaNode constructor_type(const SchemaNode& term, const Telescope& context);
 SchemaNode match_type(const SchemaNode& term, const Telescope& context);
+bool split_requested(const SchemaNode& edge, bool numeric);
+void constructor_cases(const Telescope& context, Telescope& hypotheses, SchemaNode& goal);
 SchemaNode apply_definition(const SchemaNode& definition, const SchemaNode& call, const Telescope& context);
 
 // Witnesses always refer to the current sequent. Case ordinals are

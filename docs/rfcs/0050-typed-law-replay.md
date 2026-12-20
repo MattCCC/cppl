@@ -86,6 +86,14 @@ They introduce no surface language rules.
   for the fresh field. A complete case split rebuilding every constructor
   returns the scrutinee. Disjointness and successor injectivity hold in
   both polarities. These eliminations give no induction hypothesis.
+  The optional structural certificate `cases 0` reconstructs a conjunction
+  from the declaration alone. After quantifier opening, split the free
+  data slots occurring in the sequent in telescope order. Each branch
+  substitutes a constructor in the entire implication, including its
+  premises. A unary branch uses the slot for the arbitrary predecessor.
+  Require the remaining domains to be independent of that slot. Check
+  all arms, including the base, within one expansion budget. A producer
+  cannot supply an arm list, a field witness or a predecessor hypothesis.
   INDUCT-001–005 keep the existing checked natural and unsigned motives.
 * SCHEMA-012, SCHEMA-036 and SCHEMA-039–040 use a separate, concrete
   sequent. Rebuild the three universally quantified goals for R in
