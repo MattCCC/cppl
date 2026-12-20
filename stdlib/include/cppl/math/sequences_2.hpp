@@ -49,6 +49,9 @@ law math_List_qualified_Subperm_2esubset(@Seq<@Z> s2, @Seq<@Z> s3, @Z z)
     expects ((exists (@Seq<@N> positions) { ((size(positions) == size(s2)) && ((forall (@N i) { ((i < size(s2)) -> ((at(positions, i) < size(s3)) && (at(s2, i) == at(s3, at(positions, i))))) }) && (forall (@N i, @N j) { (((i < j) && (j < size(s2))) -> (at(positions, i) != at(positions, j))) }))) }))
     proves (((!(forall (@N j) { (!((j < size(s2)) && (at(s2, j) == z))) })) -> (!(forall (@N j) { (!((j < size(s3)) && (at(s3, j) == z))) }))));
 
+law math_List_qualified_replicate_5fright_5finj_27(@Z e2, @Z e3, @N n4)
+    proves ((!((!(!((forall (@N j) { (!((j < n4) && (!(e2 == e3)))) }) && (!(!((!(n4 == @N(0))) && (!(e2 == e3)))))))) || (!(!((!((!(n4 == @N(0))) && (!(e2 == e3)))) && (!(forall (@N j) { (!((j < n4) && (!(e2 == e3)))) }))))))));
+
 law math_List_take_subset_take_left(@Seq<@Z> s2, @N n3, @N n4, @Z z)
     expects ((n3 <= n4))
     proves (((!(forall (@N j) { (!((j < ((n3 < size(s2)) ? n3 : size(s2))) && (at(s2, j) == z))) })) -> (!(forall (@N j) { (!((j < ((n4 < size(s2)) ? n4 : size(s2))) && (at(s2, j) == z))) }))));

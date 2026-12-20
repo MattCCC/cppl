@@ -1,15 +1,15 @@
 # C++L mathematical laws
 
-The twenty headers contain 2,647 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,647
+The twenty headers contain 2,685 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,685
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
-| algebra.hpp | 201 | Integer cancellation, inequalities and sign rules |
-| algebra_order.hpp | 126 | Integer lattice laws and absolute differences |
+| algebra.hpp | 220 | Integer cancellation, inequalities and sign rules |
+| algebra_order.hpp | 133 | Integer lattice laws and absolute differences |
 | natural_algebra.hpp | 68 | Natural arithmetic and order |
-| natural_algebra_order.hpp | 75 | Natural subtraction and extrema |
+| natural_algebra_order.hpp | 85 | Natural subtraction and extrema |
 | integers.hpp | 244 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 37 | Positive binary arithmetic, predecessor and subtraction |
 | naturals.hpp | 256 | Cancellation, bounded and saturating subtraction, division and parity |
@@ -19,11 +19,11 @@ obligations without trusted premises. Proof evidence is generated locally.
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
 | finite_sets.hpp | 268 | Membership, disjointness, strict inclusion and symmetric difference |
-| finite_sets_2.hpp | 99 | Singleton inclusion, insertion, complements and disjoint differences |
+| finite_sets_2.hpp | 100 | Singleton inclusion, insertion, complements and disjoint differences |
 | indices.hpp | 62 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 192 | Integer interval endpoints, intersections, splits and translations |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
-| sequences_2.hpp | 13 | Pairwise relations, search, concatenation and subsequence membership |
+| sequences_2.hpp | 14 | Pairwise relations, search, concatenation and subsequence membership |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 

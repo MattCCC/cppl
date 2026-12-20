@@ -677,6 +677,10 @@ law math_GenericInt_unfold_AddSemiconjBy_dfunction_usemiconj_uadd_uleft(@Z a, @Z
     expects (((a + b) == (c + a)))
     proves (((a + (b + x)) == (c + (a + x))));
 
+law math_GenericInt_unfold_Int_dcast_ule_uneg_uone_uor_uone_ule_ucast_uof_une_uzero(@Z n)
+    expects ((!(n == 0)))
+    proves (((n <= (0 - @Z(1))) || (1 <= n)));
+
 law math_GenericInt_unfold_IsIdempotentElem_dadd_uiff(@Z a, @Z b)
     expects (((a * a) == a) && ((b * b) == b))
     proves ((((((a + b) * (a + b)) == (a + b)) -> (((a * b) + (b * a)) == 0)) && ((((a * b) + (b * a)) == 0) -> (((a + b) * (a + b)) == (a + b)))));
@@ -687,6 +691,17 @@ law math_GenericInt_unfold_IsIdempotentElem_done_usub_uiff(@Z a)
 law math_GenericInt_unfold_IsIdempotentElem_dsub_uiff(@Z p, @Z q)
     expects (((p * p) == p) && ((q * q) == q))
     proves ((((((q - p) * (q - p)) == (q - p)) -> (((p * q) == p) && ((q * p) == p))) && ((((p * q) == p) && ((q * p) == p)) -> (((q - p) * (q - p)) == (q - p)))));
+
+law math_GenericInt_unfold_Mathlib_dTactic_dGroup_dzsmul_utrick(@Z a, @Z b, @Z n, @Z m)
+    proves ((((a + (n * b)) + (m * b)) == (a + ((n + m) * b))));
+
+law math_GenericInt_unfold_Mathlib_dTactic_dRing_dnsmul_ucongr(@Z b, @Z x1, @Z c, @N a, @N x4)
+    expects ((a == x4) && (b == x1) && ((@Z(x4) * x1) == c))
+    proves (((@Z(a) * b) == c));
+
+law math_GenericInt_unfold_Mathlib_dTactic_dRing_dsmul_ueq_ucast(@Z x0, @Z b, @Z c, @N a)
+    expects ((@Z(a) == x0) && ((x0 * b) == c))
+    proves (((@Z(a) * b) == c));
 
 law math_GenericInt_unfold_SemiconjBy_dadd_uleft(@Z a, @Z b, @Z x, @Z y)
     expects (((a * x) == (y * a)) && ((b * x) == (y * b)))
@@ -712,3 +727,57 @@ law math_GenericInt_unfold_SemiconjBy_dsub_uright(@Z a, @Z x, @Z y, @Z x3, @Z x4
 
 law math_GenericInt_unfold_isIdempotentElem_uiff_umul_uone_usub_uself(@Z a)
     proves (((((a * a) == a) -> ((a * (1 - a)) == 0)) && (((a * (1 - a)) == 0) -> ((a * a) == a))));
+
+law math_GenericInt_unfold_le_uself_unsmul(@Z a, @N n)
+    expects ((0 <= a) && (!(n == 0)))
+    proves ((a <= (@Z(n) * a)));
+
+law math_GenericInt_unfold_natCast_usub_unatCast_uzsmul(@Z a, @N m, @N n)
+    proves ((((@Z(m) - @Z(n)) * a) == ((@Z(m) * a) - (@Z(n) * a))));
+
+law math_GenericInt_unfold_natCast_usub_uone_uzsmul(@Z a, @N n)
+    proves ((((@Z(n) - 1) * a) == ((@Z(n) * a) - a)));
+
+law math_GenericInt_unfold_nsmul_uadd(@Z a, @Z b, @N n)
+    proves (((@Z(n) * (a + b)) == ((@Z(n) * a) + (@Z(n) * b))));
+
+law math_GenericInt_unfold_nsmul_ule_unsmul_uleft(@Z a, @N n, @N m)
+    expects ((0 <= a) && (n <= m))
+    proves (((@Z(n) * a) <= (@Z(m) * a)));
+
+law math_GenericInt_unfold_nsmul_ule_unsmul_uleft_uof_unonpos(@Z a, @N n, @N m)
+    expects ((a <= 0) && (n <= m))
+    proves (((@Z(m) * a) <= (@Z(n) * a)));
+
+law math_GenericInt_unfold_nsmul_ule_unsmul_uright(@Z a, @Z b, @N i)
+    expects ((a <= b))
+    proves (((@Z(i) * a) <= (@Z(i) * b)));
+
+law math_GenericInt_unfold_nsmul_ult_unsmul_uleft(@Z a, @N n, @N m)
+    expects ((0 < a) && (n < m))
+    proves (((@Z(n) * a) < (@Z(m) * a)));
+
+law math_GenericInt_unfold_nsmul_uneg(@Z a, @N n)
+    expects ((a < 0) && (!(n == 0)))
+    proves (((@Z(n) * a) < 0));
+
+law math_GenericInt_unfold_nsmul_unonneg(@Z a, @N n)
+    expects ((0 <= a))
+    proves ((0 <= (@Z(n) * a)));
+
+law math_GenericInt_unfold_nsmul_unonpos(@Z a, @N n)
+    expects ((a <= 0))
+    proves (((@Z(n) * a) <= 0));
+
+law math_GenericInt_unfold_nsmul_upos(@Z a, @N k)
+    expects ((0 < a) && (!(k == 0)))
+    proves ((0 < (@Z(k) * a)));
+
+law math_GenericInt_unfold_nsmul_usub(@Z a, @Z b, @N n)
+    proves (((@Z(n) * (a - b)) == ((@Z(n) * a) - (@Z(n) * b))));
+
+law math_GenericInt_unfold_one_usub_unatCast_uzsmul(@Z a, @N n)
+    proves ((((1 - @Z(n)) * a) == (a - (@Z(n) * a))));
+
+law math_GenericInt_unfold_smul_uadd_uone_usub_usmul(@Z r, @Z m)
+    proves ((((r * m) + ((1 - r) * m)) == m));
