@@ -233,6 +233,27 @@ CPPL_TEST(a_decided_profile_adds_a_separate_correspondence_dependency) {
     CPPL_CHECK(!has_component(report, "logical", "resource_checker"));
 }
 
+// SPEC: FFI-010. Scope is independent of claims and boundary scan results.
+CPPL_TEST(objective_cpp_reports_name_each_unit_and_limit_the_checked_regions) {
+    d::TrustSummary summary;
+    CPPL_CHECK(document(summary).find("objective_cpp") == nullptr);
+    summary.objective_cpp_units = {"a%file.mm", "selected\nunit.cpp"};
+    const auto report = document(summary);
+    const auto& scope = member(report, "objective_cpp");
+    const auto& units = array(scope, "units");
+    CPPL_CHECK_EQ(units.size(), std::size_t{2});
+    CPPL_CHECK(units.at(0).as_string() == "a%25file.mm");
+    CPPL_CHECK(units.at(1).as_string() == "selected%0Aunit.cpp");
+    const auto& checked = array(scope, "checked");
+    CPPL_CHECK_EQ(checked.size(), std::size_t{3});
+    CPPL_CHECK(checked.at(0).as_string() == "verified_functions");
+    CPPL_CHECK(checked.at(1).as_string() == "laws");
+    CPPL_CHECK(checked.at(2).as_string() == "proof_declarations");
+    CPPL_CHECK(member(scope, "objective_c").as_string() == "UNVERIFIED");
+    CPPL_CHECK(member(scope, "other_functions").as_string() == "UNVERIFIED");
+    CPPL_CHECK(array(report, "claims").empty());
+}
+
 // SPEC: FFI-001, FFI-002. An incomplete AST traversal and an empty
 // completed traversal carry different information even without any site.
 CPPL_TEST(a_partial_boundary_scan_keeps_its_observations_and_scope) {

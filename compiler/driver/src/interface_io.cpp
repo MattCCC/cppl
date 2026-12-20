@@ -298,7 +298,10 @@ std::expected<artifact::Configuration, std::string> compared_configuration(const
     if (triple.empty() || triple.size() > artifact::kMaxLineBytes) {
         return std::unexpected("'" + clang + "' reported no target triple");
     }
-    configuration.target = std::move(triple);
+    auto deployment = deployment_target(clang, arguments, language, triple);
+    if (!deployment)
+        return std::unexpected(deployment.error());
+    configuration.target = std::move(*deployment);
 
     // Recorded for audit; not compared. What a contract means to a consumer is
     // rebuilt from its own declaration, and what a body means is fixed by the

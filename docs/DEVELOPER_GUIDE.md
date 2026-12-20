@@ -2533,6 +2533,12 @@ included into several translation units is recognizable as one.
 If the report cannot account for a dependency, the build fails with an internal
 error rather than printing a shorter list (`TRUST.md` 2.10).
 
+For Objective-C++ inputs the JSON report includes an `objective_cpp`
+object. Its `units` array uses the effective language after driver options.
+The `checked` array lists `verified_functions`, `laws` and `proof_declarations`.
+Both `objective_c` and `other_functions` are `UNVERIFIED`, even when no
+message sends appear in the runtime scan. A C++ report omits this object.
+
 For tools, `--cppl-emit-trust-report=<file>` writes the same report as a JSON
 document, and `cppl trust-report --cppl-json` prints it. It states what the text
 states, with every count under `counts`, and
@@ -4099,6 +4105,30 @@ Run the example from a build with an Objective-C runtime available.
 ```sh
 ctest --test-dir build/dev -R '^e2e_objective_cpp_programs$' --output-on-failure
 ```
+
+### Building an Objective-C bridge
+
+On Linux x86-64 with Clang 22 and the GNU libobjc development library,
+run these commands from the source root with `cppl` and `clang++` on
+the path. The example uses C++20. C++17 and C++23 work the same way.
+
+```sh
+mkdir -p tmp/objc-example
+clang++ -x objective-c -c tests/fixtures/objective_cpp/mixed/plain.m -o tmp/objc-example/plain.o
+cppl -std=c++20 -c tests/fixtures/objective_cpp/mixed/scale.cpp -MD -MF tmp/objc-example/scale.d -o tmp/objc-example/scale.o
+cppl -std=c++20 -c tests/fixtures/objective_cpp/mixed/bridge.mm -MD -MF tmp/objc-example/bridge.d -o tmp/objc-example/bridge.o --cppl-emit-trust-report=tmp/objc-example/bridge.json
+cppl -std=c++20 tests/fixtures/objective_cpp/mixed/main.cpp tmp/objc-example/scale.o tmp/objc-example/bridge.o tmp/objc-example/plain.o -lobjc -o tmp/objc-example/program
+tmp/objc-example/program
+```
+
+The program prints `63 43`. Both dependency files name `shared.h`.
+Read `bridge.json` for the checked contract and the native boundary.
+Compile units separately when recording interfaces or JSON reports for
+different languages. Rebuild the interface when the deployment target,
+Objective-C runtime, ARC, blocks or exception mode changes.
+The [library test](../tests/e2e/objective_cpp_libraries.sh) also shows
+how to bind an interface to a static archive or shared object. A shared
+library loaded at runtime is assumed to match the one bound at link time.
 
 ### Assembly, OS calls and native contracts
 

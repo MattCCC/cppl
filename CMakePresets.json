@@ -259,6 +259,9 @@
         "ci-base"
       ],
       "binaryDir": "${sourceDir}/build/ci/macos-llvm",
+      "cacheVariables": {
+        "CPPL_REQUIRE_APPLE_INTEROP": "ON"
+      },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",

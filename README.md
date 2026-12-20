@@ -47,7 +47,7 @@ C++L connects verified C++ code to the languages and platforms used to build rea
 | --- | --- | --- |
 | C++ | Native C++ code, libraries, and ABI | Implemented |
 | C | C interfaces and ABI | Implemented |
-| Objective-C++ | Native C++ and Objective-C bridge | Prototype |
+| Objective-C++ | [Checked C++ regions and native Objective-C](docs/evidence/cpp.md#interoperability) | Implemented on Linux x86-64 with GNU libobjc |
 | Swift | C and Objective-C++ bridges | In progress |
 | Rust | C ABI and standalone verification clients | Implemented |
 | TypeScript | Standalone C ABI and JSON-RPC clients; web integration planned | Client implemented; web planned |
@@ -1052,7 +1052,7 @@ The guarantee is precise about who is checked:
 - A C++L caller has its arguments checked against `expects` at compile time.
 - A foreign caller is not checked. The guarantee holds for its calls that meet the precondition. Values from outside can be checked at runtime before they enter verified code (section 12).
 
-Accepted RFC 0032 extends this. It adds Objective-C++ translation units, contract evidence bound to the exact library it describes, plain headers generated from headers that carry C++L contracts, and a Swift program tested through an Objective-C++ bridge on macOS and the iOS simulator. `STATUS.md` records each part as it ships.
+The [mixed-language example](docs/DEVELOPER_GUIDE.md#building-an-objective-c-bridge) builds C++, Objective-C++ and Objective-C together. Only verified functions, laws and proof declarations are checked. Objective-C methods and native callers remain unchecked. The [RFC 0032 release checks](docs/evidence/1.2.0.md#rfc-0032-acceptance-matrix) still require Foundation and Swift execution on macOS and Swift execution on the iOS simulator.
 
 ---
 

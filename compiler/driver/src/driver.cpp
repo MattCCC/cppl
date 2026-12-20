@@ -546,6 +546,8 @@ int run_driver(int argc, const char* const* argv) {
     // does a command whose imported interfaces already failed.
     const bool separately = options.command != Command::Build && !engine.has_errors();
     for (const Input& input : options.inputs) {
+        if (input.language == Language::ObjectiveCpp)
+            summary.objective_cpp_units.push_back(input.path);
         diagnostics::Engine own;
         diagnostics::Engine& unit_engine = separately ? own : engine;
         UnitOutcome outcome = compile_unit(options, input, scratch.path(), imports, unit_engine, summary, cache);

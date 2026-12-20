@@ -25,6 +25,14 @@ The [Linux integration tests](docs/evidence/cpp.md#jni-node-api-and-webassembly)
 exercise JNI, Node-API v8 and freestanding WebAssembly. Trust reports list
 native entry points separately from the contracts checked on their bodies.
 
+The [supported Objective-C++ profile](docs/evidence/cpp.md#interoperability)
+uses Clang 22 and GNU libobjc on Linux x86-64 in C++17, C++20 and C++23.
+Text and JSON reports identify the units and restrict checking to verified
+functions, laws and proof declarations. Native Objective-C and ARC remain
+unchecked. Apple targets use Clang's deployment triple for analysis and
+interface identity. Release validation still requires Foundation and Swift
+on macOS and Swift on an iOS simulator.
+
 The verifier now rejects unmodeled assembly exits and possible changes
 to untracked parameters across unsafe boundaries. Rebuild verification
 interfaces before reuse. The [FFI contract checker](tools/cppl-vir/README.md#check-an-ffi-contract)

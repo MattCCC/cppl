@@ -1561,8 +1561,11 @@ on a line no language reads in it is refused, not passed through.
 
 # 57. Objective-C++
 
-Objective-C++ interoperability is an optional compatibility profile on Clang
-platforms that support it.
+The supported Objective-C++ profile covers Linux x86-64 with Clang 22,
+GNU libobjc and C++17, C++20 or C++23. It includes ordinary source and
+runtime interoperability, checked C++ regions, and static and shared ELF
+libraries. See the [runtime evidence](evidence/cpp.md#interoperability).
+Apple SDK and runtime validation remains open under RFC 0032.
 
 Ordinary Objective-C++ runtime semantics remain controlled by Clang and the
 Objective-C runtime.

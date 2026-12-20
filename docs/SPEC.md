@@ -5042,11 +5042,12 @@ remains reportable and does not generate runtime checks.
 
 ## 35.1 Objective-C++ units
 
-[FFI-013] C++L compiles Objective-C++ units as experimental Objective-C++ compilation with
-checked C++ regions (RFC 0032). What is checked in such a unit is its C++L: its
-verified functions, laws and proof declarations, read and proven by the rules
-every other section gives C++ units. Its Objective-C is native code that no
-claim covers.
+[FFI-013] C++L supports native Objective-C++ compilation with checked C++
+regions (RFC 0032). In an Objective-C++ unit the verifier checks only
+verified functions, laws and proof declarations under the same rules as
+in a C++ unit. No claim covers its Objective-C or its other functions.
+Support for a runtime requires native compilation, linking and execution
+on the stated platform. Cross-compilation alone establishes no runtime support.
 
 [FFI-004] A translation unit Clang compiles as Objective-C++ is a C++L unit:
 one named `.mm` or `.M`, and one of any name that `-x objective-c++`,

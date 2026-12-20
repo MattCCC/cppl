@@ -60,6 +60,17 @@ refuse() {
 }
 
 for standard in c++17 c++20 c++23; do
+    # SPEC: FFI-013. Even a function covered as C++ cannot certify a
+    # translation unit compiled in Objective-C++ mode under either profile.
+    for profile in memory-safe memory-safe-strict; do
+        refuse "$profile-$standard" "$2/memory_safety/covered_value.cpp" \
+            "function 'covered_value' is not covered: its runtime operations are not modeled" \
+            -- "-std=$standard" "--cppl-profile=$profile" -x objective-c++
+        refuse "$profile-native-$standard" "$2/objective_cpp/verified.mm" \
+            "declaration 'ObjCImplementationDecl' is not covered" \
+            -- "-std=$standard" "--cppl-profile=$profile"
+    done
+
     # RFC 0032: CLI-009
     # The same function in a C++ unit and an Objective-C++ unit: refused by
     # the same rules, with the same diagnostics, the unit's name aside.

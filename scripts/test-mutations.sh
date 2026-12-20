@@ -560,6 +560,7 @@ wasm-pointer-width	compiler/driver/src/target.cpp	defined_value(*macros, "__POIN
 wasm-size-width	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZE_WIDTH__") != width	false	^e2e_wasm$
 wasm-size-bytes	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZEOF_SIZE_T__") != bytes	false	^e2e_wasm$
 wasm-difference-width	compiler/driver/src/target.cpp	defined_value(*macros, "__PTRDIFF_WIDTH__") != width	false	^e2e_wasm$
+trust-json-objective-cpp-scope	compiler/driver/src/trust_report.cpp	json.key("objective_c");	json.key("omitted_objective_c");	^unit_trust_report_test$|^e2e_objective_cpp$
 trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-escaped	compiler/driver/src/report_json.hpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
 trust-json-displayed	compiler/driver/src/report_json.hpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
@@ -1251,6 +1252,8 @@ collection-zero-index	compiler/elaboration/src/elaborate_statements.cpp	if (!vis
 collection-index-equality	compiler/elaboration/include/cppl/elaboration/index_references.hpp	return type(type, equality->operand_type, 0, 0);	return equality != nullptr;	^negative_quantified_propositions$
 collection-index-cast	clang/src/domains.cpp	result.operation = conversion->written ? Op::Cast : Op::Convert;	result.operation = Op::Convert;	^e2e_integer_domains$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
+apple-deployment-unique	compiler/driver/src/target.cpp	std::ranges::count(*job, "-triple") == 1) {	std::ranges::count(*job, "-triple") >= 1) {	^negative_objective_cpp_interfaces$
+apple-deployment-identity	compiler/driver/src/interface_io.cpp	configuration.target = std::move(*deployment);	configuration.target = std::move(triple);	^negative_objective_cpp_interfaces$
 analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
 analysis-release-present	compiler/driver/src/target.cpp	if (driver.empty())	if (false && driver.empty())	^negative_analysis_target$
 analysis-release-match	compiler/driver/src/target.cpp	if (driver != analysis)	if (false && driver != analysis)	^negative_analysis_target$
@@ -2232,7 +2235,7 @@ erased-prefix-specifiers	compiler/frontend/src/recognizer_scan.cpp	specifiers_st
 erased-prefix-template	compiler/frontend/src/recognizer_scan.cpp	&& !template_header_start(tokens, keyword)	&& true	^negative_linkage_specification$
 ghost-prefix-refused	compiler/frontend/src/recognizer_settle.cpp	if (refused_prefix(written.keyword, "a ghost declaration"))	if (false && refused_prefix(written.keyword, "a ghost declaration"))	^negative_linkage_specification$
 linkage-attribute-as-declarator	compiler/frontend/src/recognizer_declarators.cpp	"__attribute__", "__declspec"});	"__declspec"});	^e2e_objective_cpp_c_linkage$
-objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	if (input.language == Language::ObjectiveCpp) {	if (false && input.language == Language::ObjectiveCpp) {	^e2e_objective_cpp$
+objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	for (const auto& unit : summary.objective_cpp_units) {	if (summary.objective_cpp_units.empty()) for (const auto& unit : summary.objective_cpp_units) {	^e2e_objective_cpp$
 resource-certificate-plan-per-node	compiler/obligations/src/resource_certificate.cpp	        if (plan_.size() != count) {	        if (false) {	^unit_resource_certificate_test$
 resource-certificate-meetings	compiler/obligations/src/resource_certificate.cpp	            meets_[node] = node == 0 || arrivals[node] > 1;	            meets_[node] = node == 0;	^unit_resource_certificate_test$
 resource-certificate-every-node	compiler/obligations/src/resource_certificate.cpp	        if (!std::ranges::all_of(done, [](bool value) { return value; })) {	        if (false) {	^unit_resource_certificate_test$

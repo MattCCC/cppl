@@ -174,6 +174,25 @@ standard_case() {
     refuse blocks "$(other_mode twice_no_blocks.cppli "[^']*" "[^']* -fblocks [^']*")" \
         -std="$std" "${gnustep[@]}" -fblocks -c client.mm -o blocks.o --cppl-import-interface=twice_no_blocks.cppli
 
+    # SPEC: ARITH-014, FFI-009, TUBOUND-005. Clang expands deployment
+    # versions in cc1. Match the same job, retain the simulator environment
+    # and refuse a different OS version even under one driver target.
+    accept simulator -std="$std" -target arm64-apple-ios15.0-simulator -fobjc-arc -c twice.mm \
+        -o simulator.o --cppl-emit-interface=simulator.cppli --cppl-emit-trust-report=simulator.json
+    grep -Fxq 'target arm64-apple-ios15.0.0-simulator' simulator.cppli
+    grep -Fq '"target": "arm64-apple-ios15.0.0-simulator"' simulator.json
+    accept simulator_client -std="$std" -target arm64-apple-ios15.0.0-simulator -fobjc-arc -c client.mm \
+        -o simulator_client.o --cppl-import-interface=simulator.cppli
+    refuse ambiguous "could not identify a single Apple deployment target" \
+        -std="$std" -target arm64-apple-ios15.0-simulator -Xclang -triple -Xclang arm64-apple-ios15.0.0-simulator \
+        -c twice.mm -o ambiguous.o --cppl-emit-interface=ambiguous.cppli
+    accept macos -std="$std" -target arm64-apple-darwin -mmacosx-version-min=12.0 -c twice.cpp \
+        -o macos.o --cppl-emit-interface=macos.cppli
+    grep -Fxq 'target arm64-apple-macosx12.0.0' macos.cppli
+    refuse deployment "it was produced for another target.*arm64-apple-macosx12.0.0.*arm64-apple-macosx13.0.0" \
+        -std="$std" -target arm64-apple-darwin -mmacosx-version-min=13.0 -c client.cpp -o deployment.o \
+        --cppl-import-interface=macos.cppli
+
     # A runtime this compiler does not identify is refused by name, and no
     # interface is written for it.
     refuse unidentified "the Objective-C runtime 'objfw-1\\.0' the program is compiled for is not one this compiler identifies" \

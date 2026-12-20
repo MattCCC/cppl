@@ -96,6 +96,8 @@ struct TrustSummary {
     std::vector<ReportedAssumption> trusted;
     std::vector<obligations::ClaimClosure> claims;
     std::vector<ProofNode> proof_graph;
+    // Effective input languages determine scope even for a unit with no claims or messages.
+    std::vector<std::string> objective_cpp_units;
     std::vector<BoundaryScan> boundary_scans;
     // Trusted memory Laws, including declarations no request names.
     std::vector<obligations::TrustedMemoryAssumption> memory_trusted;

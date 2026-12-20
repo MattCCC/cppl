@@ -50,7 +50,10 @@ rules:
   - INTERACT-018
   - VERIFIED-042
   - BIND-001
+  - BIND-002
   - BIND-003
+  - BIND-004
+  - BIND-007
 
 depends_on:
   - erasure
@@ -61,8 +64,13 @@ depends_on:
 
 implementation:
   driver:
+    - compiler/driver/src/driver.cpp
     - compiler/driver/src/target.cpp
     - compiler/driver/src/target.hpp
+    - compiler/driver/src/interface_io.cpp
+    - compiler/driver/include/cppl/driver/trust_report.hpp
+    - compiler/driver/src/trust_report.cpp
+    - compiler/driver/src/trust_report_text.cpp
     - compiler/obligations/include/cppl/obligations/interface.hpp
   clang:
     - clang/src/unsafe.cpp
@@ -90,6 +98,7 @@ interactions:
 
 tests:
   positive:
+    - tests/fixtures/objective_cpp/interfaces/caller.m
     - tests/fixtures/interop/jni.cpp
     - tests/fixtures/interop/addon.cpp
     - tests/fixtures/interop/meter.cpp
@@ -111,6 +120,11 @@ tests:
     - tests/negative/objective_cpp_interfaces.sh
     - tests/negative/cross_tu.sh
   unit:
+    - tests/unit/driver_languages_test.cpp
+    - tests/unit/lsp_compile_commands_test.cpp
+    - tests/unit/lsp_fixtures_test.cpp
+    - tests/unit/header_erasure_test.cpp
+    - tests/unit/objective_cpp_recognition_test.cpp
     - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/trust_report_test.cpp
   end_to_end:
@@ -123,6 +137,11 @@ tests:
     - tests/e2e/wasm.sh
     - tests/e2e/objective_cpp.sh
     - tests/e2e/objective_cpp_programs.sh
+    - tests/e2e/objective_cpp_libraries.sh
+    - tests/e2e/objective_cpp_arc.sh
+    - tests/e2e/objective_cpp_foundation_macos.sh
+    - tests/e2e/objective_cpp_swift_macos.sh
+    - tests/e2e/objective_cpp_swift_ios_simulator.sh
     - tests/e2e/objective_cpp_c_linkage.sh
 
 required_test_categories:
@@ -131,6 +150,7 @@ required_test_categories:
   - unguarded inputs, unsupported foreign expressions and stale interfaces refused
   - mismatched target width refused before accepting evidence
   - missing runtimes fail ci-linux-interop and produce explicit skips on portable builds
+  - Foundation, Swift and iOS simulator execution required in ci-macos-llvm
 
 completion_requires:
   - matching runtime linkage and calling conventions
