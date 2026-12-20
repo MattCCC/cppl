@@ -1,0 +1,6 @@
+From CppL Require NativeKernelExistentialReads.
+Print Assumptions NativeKernelExistentialReads.existential_member.
+Print Assumptions NativeKernelExistentialReads.existential_binder.
+Print Assumptions NativeKernelExistentialReads.existential_box.
+Print Assumptions NativeKernelExistentialReads.shift_roles.
+Print Assumptions NativeKernelExistentialReads.goal_shift_source.

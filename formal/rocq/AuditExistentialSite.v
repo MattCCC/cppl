@@ -1,0 +1,6 @@
+From CppL Require NativeKernelExistentialSite.
+Print Assumptions NativeKernelExistentialSite.existential_divide.
+Print Assumptions NativeKernelExistentialSite.existential_code.
+Print Assumptions NativeKernelExistentialSite.existential_count.
+Print Assumptions NativeKernelExistentialSite.existential_body.
+Print Assumptions NativeKernelExistentialSite.existential_shape.

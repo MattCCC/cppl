@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFromTypesSite.
+Print Assumptions NativeKernelFromTypesSite.convert_divide.
+Print Assumptions NativeKernelFromTypesSite.convert_code.
+Print Assumptions NativeKernelFromTypesSite.convert_caller.
+Print Assumptions NativeKernelFromTypesSite.convert_shape.

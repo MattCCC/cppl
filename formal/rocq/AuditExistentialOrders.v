@@ -1,0 +1,5 @@
+From CppL Require NativeKernelExistentialOrders.
+Print Assumptions NativeKernelExistentialOrders.implication_shifted.
+Print Assumptions NativeKernelExistentialOrders.existential_depth.
+Print Assumptions NativeKernelExistentialOrders.existential_plain.
+Print Assumptions NativeKernelExistentialOrders.existential_orders.

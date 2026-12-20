@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFromTypesSpan.
+Print Assumptions NativeKernelFromTypesSpan.span_second.
+Print Assumptions NativeKernelFromTypesSpan.integer_method_stable.

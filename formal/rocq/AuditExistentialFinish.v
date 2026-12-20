@@ -1,0 +1,5 @@
+From CppL Require NativeKernelExistentialFinish.
+Print Assumptions NativeKernelExistentialFinish.existential_finish.
+Print Assumptions NativeKernelExistentialFinish.existential_plain_outer.
+Print Assumptions NativeKernelExistentialFinish.existential_outer_depth.
+Print Assumptions NativeKernelExistentialFinish.existential_return_spec.

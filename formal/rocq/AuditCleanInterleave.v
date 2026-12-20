@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCleanInterleave.
+Print Assumptions NativeKernelCleanInterleave.clean_after_read.
+Print Assumptions NativeKernelCleanInterleave.clean_after_failure.
+Print Assumptions NativeKernelCleanInterleave.clean_interleaved.

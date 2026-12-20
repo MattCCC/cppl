@@ -1,0 +1,9 @@
+From CppL Require NativeKernelFromTypesVerified.
+Print Assumptions NativeKernelFromTypesVerified.conversion_row_valid.
+Print Assumptions NativeKernelFromTypesVerified.convert_verified_run.
+Print Assumptions NativeKernelFromTypesVerified.conversion_verified.
+Print Assumptions NativeKernelFromTypesVerified.format_split.
+Print Assumptions NativeKernelFromTypesVerified.format_partition.
+Print Assumptions NativeKernelFromTypesVerified.format_totals.
+Print Assumptions NativeKernelFromTypesVerified.format_member.
+Print Assumptions NativeKernelFromTypesVerified.format_result.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelGoalShift.
+Print Assumptions NativeKernelGoalShift.goal_inspects.
+Print Assumptions NativeKernelGoalShift.goal_shift_orders.
+Print Assumptions NativeKernelGoalShift.goal_shift_spec.
+Print Assumptions NativeKernelGoalShift.goal_shift_success.
+Print Assumptions NativeKernelGoalShift.goal_shift_failure.

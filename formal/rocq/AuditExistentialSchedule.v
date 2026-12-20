@@ -1,0 +1,5 @@
+From CppL Require NativeKernelExistentialSchedule.
+Print Assumptions NativeKernelExistentialSchedule.existential_choices.
+Print Assumptions NativeKernelExistentialSchedule.existential_exact.
+Print Assumptions NativeKernelExistentialSchedule.existential_safe.
+Print Assumptions NativeKernelExistentialSchedule.existential_unique.

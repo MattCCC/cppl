@@ -1,0 +1,4 @@
+From CppL Require NativeKernelNegationEquality.
+Print Assumptions NativeKernelNegationEquality.predicate_factory.
+Print Assumptions NativeKernelNegationEquality.planned_predicate.
+Print Assumptions NativeKernelNegationEquality.negation_schedule.
