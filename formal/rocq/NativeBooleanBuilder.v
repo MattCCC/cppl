@@ -338,7 +338,7 @@ Proof. vm_compute. repeat split; reflexivity. Qed.
 Example unknown_signed_divisor_registers_pair :
   match boolean_builder chain_context 8 100 16 [TInt 8 true;TInt 8 true]
     [PEq (TInt 8 true) (Prim ORem 8 true [Var 0;Var 1]) (Lit 8 true 1)] PFalse with
-  | Some sys => nvars sys = 4%nat /\ length (constraints sys) = 10%nat /\ length (disjunctions sys) = 4%nat
+  | Some sys => nvars sys = 4%nat /\ length (constraints sys) = 10%nat /\ length (disjunctions sys) = 6%nat
   | None => False end.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 

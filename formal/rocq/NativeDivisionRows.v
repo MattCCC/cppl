@@ -148,7 +148,17 @@ Definition native_unknown_divisor (a : state) (s : bool) (dividend rem d : expr)
       else match machine_scaled rem (-1) with
         | Some negrem => match machine_subtract negrem d with
           | Some shortfall => match native_either_rows a1 d 0 shortfall 1 with
-            | Some a2 => native_same_sign a2 dividend rem | None => None end
+            | Some a2 =>
+              match machine_scaled d (-1), machine_scaled shortfall (-1) with
+              | Some negd, Some upper =>
+                match native_either_rows a2 negd 0 upper 1 with
+                | Some a3 => match machine_scaled excess (-1) with
+                  | Some lower => match native_either_rows a3 negd 0 lower 1 with
+                    | Some a4 => native_same_sign a4 dividend rem | None => None end
+                  | None => None end
+                | None => None end
+              | _, _ => None end
+            | None => None end
           | None => None end
         | None => None end
     | None => None end
@@ -168,10 +178,20 @@ Proof.
   - destruct (machine_scaled rem (-1)) as [negrem|] eqn:N; [|discriminate].
     destruct (machine_subtract negrem d) as [shortfall|] eqn:S; [|discriminate].
     destruct (native_either_rows a1 d 0 shortfall 1) as [a2|] eqn:B; [|discriminate].
+    destruct (machine_scaled d (-1)) as [negd|] eqn:D; [|discriminate].
+    destruct (machine_scaled shortfall (-1)) as [upper|] eqn:U; [|discriminate].
+    destruct (native_either_rows a2 negd 0 upper 1) as [a3|] eqn:C; [|discriminate].
+    destruct (machine_scaled excess (-1)) as [lower|] eqn:L; [|discriminate].
+    destruct (native_either_rows a3 negd 0 lower 1) as [a4|] eqn:F; [|discriminate].
+    assert (ND : expr_equiv negd (eneg d)) by
+      (eapply negated_expression_equiv; [intros sg; reflexivity|exact D]).
+    assert (NS : expr_equiv shortfall (esub (eneg rem) d)).
+    { intros sg. rewrite (machine_subtract_refines _ _ _ S sg), !eval_esub.
+      rewrite (negated_expression_equiv rem rem negrem ltac:(intros z; reflexivity) N sg). reflexivity. }
     eexists; split; [reflexivity|]. eapply native_same_sign_refines; [|exact E].
-    eapply native_either_refines; [exact R1|intros sg; reflexivity| |exact B].
-    intros sg. rewrite (machine_subtract_refines _ _ _ S sg), !eval_esub.
-    rewrite (negated_expression_equiv rem rem negrem ltac:(intros z; reflexivity) N sg). reflexivity.
+    eapply native_either_refines; [|exact ND|eapply negated_expression_equiv; [exact (machine_subtract_refines _ _ _ X)|exact L]|exact F].
+    eapply native_either_refines; [|exact ND|eapply negated_expression_equiv; [exact NS|exact U]|exact C].
+    eapply native_either_refines; [exact R1|intros sg; reflexivity|exact NS|exact B].
 Qed.
 
 (* Conversion rows: exact widening (including into mathematical integers),

@@ -14,7 +14,7 @@ f3bd0d8ca30ead60f40acb2388b6bd9cf929d3e3  kernel/include/cppl/kernel/proof.hpp  
 6bf61bb3583725ef236eca93048b9cdaf3e33e9a  kernel/include/cppl/kernel/term.hpp  c518479f19a37e2be9bd991b69184def6f10331ef56e74c4ada29618bfde22e5
 b64a854c0ebb800a626fed22b74063939a8d12e9  kernel/include/cppl/kernel/term_rebuild.hpp  75344ba7c766f5aa9170f648d43eec9be0c7625e211a6ebb2d306edd234e3416
 22277ab4d2143f0a86b394817d0d0f6103cf00ba  kernel/include/cppl/kernel/types.hpp  18420db63acb56ba575b24a9f682fc5d84c602aee176a06938d7322813ac48cd
-462edbb61fa5934dc655d17dcd1f9c372629fa56  kernel/include/cppl/kernel/version.hpp
+148935c5c1ca0cdb531198544345ea2338d5b375  kernel/include/cppl/kernel/version.hpp
 eff196637ef424d5951038b65ed0c824a8b75733  kernel/src/arithmetic.cpp
 bf47e571908d44e1b0d9375c69a33652809b8195  kernel/src/certificate.cpp
 851b975317252a862cf8e6b2f82fdba11bd2f61e  kernel/src/check.cpp
@@ -23,7 +23,7 @@ bf47e571908d44e1b0d9375c69a33652809b8195  kernel/src/certificate.cpp
 a3cfed802236ab42af559e74bcb0c02939f9986c  kernel/src/float_terms.cpp
 f48bc54c1e1db0429d607d637e233dcd2ab384a2  kernel/src/floating.cpp
 7e766c3fe967a95856686731da9d558f14a1ab7d  kernel/src/int_facts.cpp
-6b850502af10f91a54f955ccf0b73bfb68116c0c  kernel/src/linear.cpp
+38c83d1f598be3f2a401ad0862065f26dbed0cad  kernel/src/linear.cpp
 7736ed3137771b8b69f361332800f250629fb804  kernel/src/linear_arithmetic.hpp
 017bc21f7709df2f0b96fe25ee6f0ff89127a8a4  kernel/src/proof.cpp  0e73aad095bf1d503e21563d8a6eea6089ed30cec34086f34a01bc8f6854cc8c
 67a8c214dea9831fa4ea3c434870b27281e160ef  kernel/src/proposition.cpp  a439a7a1be1e0cb45e76811fdbc072dfd56723dbd4eb0cd30c5442036f30b457

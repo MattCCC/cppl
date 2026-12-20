@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.17.0` — Kernel: `cppl-kernel-0.17.0`
+Formal core: `cppl-core-0.18.0` — Kernel: `cppl-kernel-0.18.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Status:** Active kernel reference. The kernel implementation, formal model
@@ -387,7 +387,7 @@ is never admitted as a definition (`STATUS.md`, Termination status).
 
 The separate `cppl_kernel_derived` library implements RFC 0040. It produces
 ordinary inputs to this calculus. Neither derived operation can issue an
-`Acceptance`. Core and kernel 0.17.0 suffice to replay the result.
+`Acceptance`. The kernel replays the resulting evidence using its ordinary rules.
 
 For `define_recursive`, let Γ be the unchanged parameters and R the result.
 The base checks at R under Γ and the step at R under Γ, @Z, R in the
@@ -1007,10 +1007,17 @@ condition evaluates to the other literal.
   `r <= |c| - 1`, and for a signed type, `@Z` included, `r >= -(|c| - 1)` and
   `r` of the sign of the dividend (two disjunctions). The quotient cannot leave
   the type.
-- `quot`/`rem` by an unknown divisor `d`: only the remainder is bounded —
-  `d <= 0 ∨ r <= d - 1`; for an unsigned type `r <= dividend`; for a signed type
-  `d <= 0 ∨ r >= 1 - d`, and `r` of the dividend's sign. Each holds for a zero
-  divisor too, whose remainder is the dividend. The quotient is left unknown.
+- For `quot`/`rem` by an unknown divisor `d`, the builder first emits
+  `d <= 0 ∨ r <= d - 1`. For unsigned operands it then emits `r <= dividend`.
+  For signed operands, including `@Z`, it appends the following disjunctions
+  in order, followed by the two sign constraints on the dividend and `r`.
+  - `d <= 0 ∨ r >= 1 - d`
+  - `d >= 0 ∨ r <= -d - 1`
+  - `d >= 0 ∨ r >= d + 1`
+
+  Negation acts on the linear expression over integers, so the bounds also
+  apply at the least signed machine value. At zero all magnitude guards hold
+  and the total core remainder equals the dividend. The quotient stays unknown.
 
 Every constraint is implied by the machine semantics of section 4 for the
 valuation it describes, so a system with no integer solution means no machine
@@ -1202,7 +1209,7 @@ assistant is Rocq 9.3.0 (Stdlib 9.2.0), replacing Coq 8.18.0
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
 Earlier audit records apply to their original toolchain; a clean Rocq audit
 is required after the migration.
-The model states `cppl-core-0.17.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.18.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
 number of term formers, primitives, float primitives, float lemma rows,
 integer lemma rows or evidence formers differs from the model's,

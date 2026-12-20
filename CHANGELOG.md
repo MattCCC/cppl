@@ -11,11 +11,15 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
-kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
+kernel is `cppl-kernel-0.18.0`, the formal core `cppl-core-0.18.0` and the verification
 semantics `cppl-verification-26`. The compiler rejects older interfaces and
 ignores older proof-cache entries. Interface format 5 records the originating
 function and physical call offset for each runtime validation. Distinct calls
 that share a location through `#line` remain distinct in imported contracts.
+
+For negative variable divisors the kernel now bounds the signed remainder
+strictly between the divisor and its mathematical negation. Rebuild evidence
+because the two additional disjunctions change certificate positions.
 
 Verification interfaces now distinguish Clang's effective RTTI and C++
 exception modes independently in C++ and Objective-C++. Rebuild producers

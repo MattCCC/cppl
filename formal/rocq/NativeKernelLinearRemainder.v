@@ -151,7 +151,22 @@ Qed.
 (* Both bounds are conditional on the divisor being positive. *)
 Definition unknown_bound (St : Linear.state) (s : bool) (d a b : Linear.expr) :=
   let S5 := either St d 0 (esub b d) 1 in
-  if negb s then constrain S5 (esub b a) 0 else same_sign (either S5 d 0 (esub (eneg b) d) 1) a b.
+  if negb s then constrain S5 (esub b a) 0 else
+    let S6 := either S5 d 0 (esub (eneg b) d) 1 in
+    let S7 := either S6 (eneg d) 0 (eneg (esub (eneg b) d)) 1 in
+    let S8 := either S7 (eneg d) 0 (eneg (esub b d)) 1 in
+    same_sign S8 a b.
+
+Local Ltac checked_negation refuse fetch_arg rows equiv constant :=
+  let nt := fresh "nt" in let vt := fresh "vt" in let Lt := fresh "Lt" in
+  let tt := fresh "tt" in let zt := fresh "zt" in let Rt := fresh "Rt" in
+  let Kt := fresh "Kt" in let Rtt := fresh "Rtt" in let Kzt := fresh "Kzt" in
+  let Neg := fresh "Neg" in
+  eapply wp_pure; [eapply (negated_spec refuse _ _ _);
+    [below_tac | fetch_arg | exact rows | apply equiv | exact constant] | | intros; define_run; unchanged];
+  intros nt vt Lt [([tt zt] & -> & Rt & Kt & Rtt & Kzt) | (e & -> & ke & se & Ke & ->)];
+    [cbn [fst snd] in *; subst tt zt; pose proof (equiv_negated _ _ _ equiv) as Neg;
+     define_run; try unchanged | solve [define_run; first [failed | unchanged]]].
 
 Lemma unknown_remainder_at : forall ds L G N n c0 r St p a q b z d t s refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
@@ -209,7 +224,16 @@ Proof.
   define_run. all: try unchanged.
   added_either ds L G c0 r (either St d 0 (esub b d) 1) d (esub (eneg b) d).
   all: popped_facts c0.
-  all: eapply (wp_member ds L G); [eapply (same_sign_at ds L G _ _ c0 r (either (either St d 0 (esub b d) 1) d 0 (esub (eneg b) d) 1) _ a _ b);
+  all: checked_negation refuse ltac:(cbn [gives]; own_fetch) Rd Ed Kd.
+  all: checked_negation refuse ltac:(gives_arg) Rtf Subf Kzf.
+  all: set (S6 := either (either St d 0 (esub b d) 1) d 0 (esub (eneg b) d) 1) in *.
+  all: added_either ds L G c0 r S6 (eneg d) (eneg (esub (eneg b) d)).
+  all: popped_facts c0.
+  all: checked_negation refuse ltac:(gives_arg) Rtm Subm Kzm.
+  all: set (S7 := either S6 (eneg d) 0 (eneg (esub (eneg b) d)) 1) in *.
+  all: added_either ds L G c0 r S7 (eneg d) (eneg (esub b d)).
+  all: popped_facts c0.
+  all: eapply (wp_member ds L G); [eapply (same_sign_at ds L G _ _ c0 r (either S7 (eneg d) 0 (eneg (esub b d)) 1) _ a _ b);
     [below_tac | lia | builder_here | expression_here | expression_here] | | |].
   all: after_call. all: go. all: try unchanged. all: settled.
 Qed.

@@ -285,7 +285,7 @@ Kernel fuzzing                         test         tests/kernel/proof_fuzz_test
 
 The [mathematical foundation table](../STATUS.md#mathematical-foundation-status)
 tracks the [executable judgments](#executable-foundation-judgments) of
-`cppl-core-0.17.0` alongside their Rocq model. In `Typing.v`, `type_of` and
+`cppl-core-0.18.0` alongside their Rocq model. In `Typing.v`, `type_of` and
 `valid` check terms and propositions. `type_of_inst` and `valid_pinst` relate
 typing before and after substitution under binders. `Normalize.nf_sound`
 proves that normalization preserves the value of a well-typed term in a

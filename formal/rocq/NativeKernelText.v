@@ -2294,8 +2294,8 @@ Definition source_16 : list string := [
   "// The kernel and the formal core it checks are versioned independently of the";
   "// compiler: a change here can invalidate previously accepted evidence even when";
   "// the language and the compiler are unchanged (ARCHITECTURE.md 57).";
-  "inline constexpr std::string_view kKernelVersion = ""cppl-kernel-0.17.0"";";
-  "inline constexpr std::string_view kFormalCoreVersion = ""cppl-core-0.17.0"";";
+  "inline constexpr std::string_view kKernelVersion = ""cppl-kernel-0.18.0"";";
+  "inline constexpr std::string_view kFormalCoreVersion = ""cppl-core-0.18.0"";";
   "";
   "} // namespace cppl::kernel"
 ].
@@ -6319,6 +6319,26 @@ Definition source_25 : list string := [
   "            return std::unexpected(shortfall.error());";
   "        }";
   "        if (auto above = either(divisor, 0, *shortfall, 1); !above) {";
+  "            return above;";
+  "        }";
+  "        // divisor <= -1 -> divisor + 1 <= remainder <= -divisor - 1.";
+  "        // Negate linear expressions, never a machine value in its source type.";
+  "        auto negative = negated(divisor);";
+  "        if (!negative) {";
+  "            return std::unexpected(negative.error());";
+  "        }";
+  "        auto upper = negated(*shortfall);";
+  "        if (!upper) {";
+  "            return std::unexpected(upper.error());";
+  "        }";
+  "        if (auto below = either(*negative, 0, *upper, 1); !below) {";
+  "            return below;";
+  "        }";
+  "        auto lower = negated(*excess);";
+  "        if (!lower) {";
+  "            return std::unexpected(lower.error());";
+  "        }";
+  "        if (auto above = either(*negative, 0, *lower, 1); !above) {";
   "            return above;";
   "        }";
   "        return same_sign(dividend, remainder);";
