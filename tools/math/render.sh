@@ -16,7 +16,7 @@ awk -F '\t' '
     $3~/^(Array|List|NestedNat\.(Array|List)|Stdlib\.Lists\.List|mathcomp\.boot\.seq)\./ {print > "list.ir"; next}
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
     $3~/^Nested(Nat\.Set|(Nat|Int)\.Finset)\./ && $5~/c:(Set|Finset)\.u?I[coi][coi]@/ {print > "interval.ir"; next}
-    $3~/^BitVec\./ {print > "bitvec.ir"; next}
+    $3~/^(BitVec|U?Int(8|16|32|64))\./ {print > "bitvec.ir"; next}
     $3~/^(Option|Function)\./ && $5~/^[phs]:[^ ]+ u:[^ ]+ / {print > "maps.ir"; next}
     $3~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./ {print > "dictionary.ir"; next}
     $3~/^Multiset\./ {print > "multiset.ir"; next}
@@ -34,6 +34,7 @@ for source in dictionary multiset vector; do
 done
 for source in finset bitvec list fin interval maps; do
     extra=(-v routeCollections=1 -v routeSet=1 -f "$here/direct.awk")
+    if [[ $source == bitvec ]]; then extra+=(-f "$here/word.awk"); fi
     if [[ $source == list ]]; then extra+=(-f "$here/rocq-list.awk"); fi
     awk -v rejected="$run/$source.err" "${extra[@]}" -f "$here/$source.awk" "$source.ir" >> original
 done
