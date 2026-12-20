@@ -1,0 +1,5 @@
+From CppL Require NativeKernelComposedInitialization.
+Print Assumptions NativeKernelComposedInitialization.first_group_exact.
+Print Assumptions NativeKernelComposedInitialization.group_append.
+Print Assumptions NativeKernelComposedInitialization.group_exchange.
+Print Assumptions NativeKernelComposedInitialization.group_function.
