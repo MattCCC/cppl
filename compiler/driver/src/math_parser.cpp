@@ -154,6 +154,15 @@ class Parser {
                     ty.add(number());
                 need(">");
             }
+        } else if (t.text == "@Fin") {
+            need("<");
+            ty.add(expression(7));
+            need(">");
+        } else if (t.text == "@Pi" || t.text == "@Subtype" || t.text == "@Sigma") {
+            ty.add(list(true));
+            need("{");
+            ty.add(t.text == "@Subtype" ? expression() : type());
+            need("}");
         } else if (t.text == "@Fn" || t.text == "@Seq" || t.text == "@Family" || t.text == "@Sized" ||
                    t.text == "@Instance") {
             need("<");
@@ -309,11 +318,13 @@ class Parser {
                 need(";");
             } while (!is("}"));
             need("}");
-        } else if (t.text == "@def") {
-            result.form = Form::Definition;
+        } else if (t.text == "@def" || t.text == "@quotient" || t.text == "@lift") {
+            result.form = t.text == "@def" ? Form::Definition : t.text == "@lift" ? Form::Lift : Form::Quotient;
             result.add(list(true));
-            need(":");
-            result.add(type());
+            if (result.form != Form::Quotient) {
+                need(":");
+                result.add(type());
+            }
             need("=");
             result.add(expression());
             need(";");

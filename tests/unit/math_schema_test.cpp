@@ -117,3 +117,49 @@ CPPL_TEST(math_rejects_bad_specializations) {
           "@inductive A{X(A);} law f(A x) proves(x==x); @instantiate f() as bad;"})
         CPPL_CHECK(refuses(input));
 }
+// SPEC: SCHEMA-009, SCHEMA-010, SCHEMA-011, SCHEMA-012
+CPPL_TEST(math_checks_dependent_domains_at_each_application) {
+    const auto result = lower(R"(
+law paired(@Sigma(@N n){@Sized<@Z,n>} p, @Pi(@N k, @Sized<@Z,k> s){@N} f)
+  proves (f(fst(p),snd(p)) == fst(p));
+@instantiate paired(lambda (@N k,@Sized<@Z,k> xs){size(xs)}) as paired_size;
+law positive(@Subtype(@Z x){x > @Z(0)} p) proves (value(p) > @Z(0));
+@instantiate positive() as positive_int;
+law index(@N n,@Fin<n> i) proves (value(i)<n);
+@instantiate index() as bound;
+law transportLength(@N n, @N m,@Sized<@Z,n> s) expects(h : n == m)
+ proves (heq(down(up(transport(s,m,h),0,1),0,1),transport(s,m,h)));
+@instantiate transportLength() as sized;
+)");
+    CPPL_CHECK(result.find("expects ((size(schemaV1) == schemaV0))") != std::string::npos);
+    CPPL_CHECK(result.find("expects (((schemaV0 > @Z(0))))") != std::string::npos);
+    CPPL_CHECK(result.find("expects ((schemaV1 < schemaV0))") != std::string::npos);
+    CPPL_CHECK(result.find("(size(schemaV2) == schemaV0) && ((schemaV0 == schemaV1))") != std::string::npos);
+}
+CPPL_TEST(math_checks_quotient_obligations_separately) {
+    const auto source = lower(R"(
+@quotient Q(@Z x,@Z y) = x == y;
+@lift plusOne(Q x) : @Z = x + @Z(1);
+law f(Q x,Q y) expects (x==y) proves (plusOne(x)==plusOne(y));
+@instantiate f() as congruent;
+)");
+    for (const std::string_view name : {"QReflexive", "QSymmetric", "QTransitive", "plusOneIndependent", "congruent"})
+        CPPL_CHECK(source.find(name) != std::string::npos);
+}
+CPPL_TEST(math_forbids_stale_proofs_and_projection_confusion) {
+    for (std::string_view input :
+         {"law f(@N n,@N m,@Sized<@Z,n> xs) expects(h:m==n) proves(size(transport(xs,m,h))==m); @instantiate f() as x;",
+          "law f(@N n,@N m,@Sized<@Z,n> xs) proves(size(transport(xs,m,z))==m); @instantiate f() as x;",
+          "law f(@N n,@Z m) proves(heq(n,m)); @instantiate f() as x;",
+          "law f(@N n) proves(down(up(n,0,1),0,2)==n); @instantiate f() as x;",
+          "law f(@N n) proves(holds(decide(forall (@N x){x==n}))); @instantiate f() as x;",
+          "law f(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,@Z(0),at(s,i,h))==@Z(0)); @instantiate f() as x;",
+          "law f(@Seq<@Z> s,@N i) proves(branch(i<size(s),h,at(s,i,h),@Z(0))==at(s,i,h)); @instantiate f() as x;",
+          "law f(@Pi(@N i,@Sized<@Z,i> xs){@N} g) proves(true); @instantiate f(lambda (@N i,@Seq<@Z> s){size(s)}) as "
+          "x;",
+          "law f(@Sigma(@N i){@Sized<@Z,i>} p) proves(fst(p)==snd(p)); @instantiate f() as x;",
+          "@quotient Q(@Z a,@Z b)=a==b; law f(Q x) proves(value(x)==@Z(1)); @instantiate f() as y;",
+          "@quotient Q(@Z a,@N b)=true; law f(Q x) proves(x==x); @instantiate f() as y;",
+          "@quotient Q(@Z a,@Z b)=true; @lift f(Q x):@Z=x; law t(@Z x) proves(f(x)==x); @instantiate t() as y;"})
+        CPPL_CHECK(refuses(input));
+}

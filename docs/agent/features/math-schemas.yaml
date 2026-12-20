@@ -44,6 +44,8 @@ implementation:
   - compiler/driver/src/math_elaboration.cpp
   - compiler/driver/src/math_expressions.cpp
   - compiler/driver/src/math_inductive.cpp
+  - compiler/driver/src/math_dependent.cpp
+  - compiler/driver/src/math_quotient.cpp
 
 tests:
   unit:
