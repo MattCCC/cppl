@@ -21,6 +21,16 @@ this consequence. The importer introduces it only at the direct goal
 with no inner or trailing binders. A proof under a different binder
 cannot be moved to that scope.
 
+A read after `Vector.map` checks the same source, destination, length
+and function as mapped membership. It reads the original element at
+the supplied index and applies the function once. The bridges
+`mappedGet` and `mappedIndex` check both index forms. For `Fin.val`,
+the supported `Fin.val_lt_of_le` path uses the same finite index and
+the reflexive comparison of its own length. The importer validates
+the entire proof application. The bridge `finiteRead` checks the
+result. Equal bounds in the same scope share a witness. When both
+sides then coincide, the general scan excludes the reflexive target.
+
 Membership uses an existential index with a strict bound and a local
 `branch` witness for the read. The bound also occurs outside the branch,
 so the inactive arm cannot witness membership, including at length zero.

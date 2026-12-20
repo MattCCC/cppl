@@ -53,3 +53,6 @@ CPPLCollections.filterCount	Classical.choice,Quot.sound,propext
 CPPLCollections.bitsValid	propext
 CPPLCollections.bitsBack	Quot.sound,propext
 CPPLCollections.decisionsBack	Quot.sound,propext
+CPPLCollections.finiteRead	propext
+CPPLCollections.mappedGet	Quot.sound,propext
+CPPLCollections.mappedIndex	Quot.sound,propext
