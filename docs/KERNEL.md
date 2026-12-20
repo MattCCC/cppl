@@ -2610,6 +2610,32 @@ successful witness for each evaluated argument. The witnesses can
 come from different states. These counts describe the syntax and
 do not establish reachability or arbitrary interleavings.
 
+For these same child tests, `nested_policy` makes the outer choice
+after each successful argument. `retarget_tree` finds a single
+positional script reproducing the attempted positions and all outer
+results across every tested child schedule and interpreter depth.
+This uses eventual answers for all original arrangements.
+`trace_recorded` derives them from a successful source evaluation
+with the direct replay premises. `trace_prediction` derives them for
+the 110 checked sites under `comparison_ready` without source success.
+`nested_state_choice` preserves a policy based on history, state and
+remaining arity even without eventual answers.
+
+`tree_peak_recorded` and `tree_peak_predicted` give one script attaining
+the least common depth for all tested child schedules. At the checked
+sites `family_uniform` retains one prediction across schedules.
+`no_return_after_rejection` and `only_refusals_after_return` separate
+substitution failure from a value return. A storage refusal alone can
+mask the prediction.
+
+`examine` checks positional scripts in sequence, returning the first
+failure with its reason. `tree_check_criterion` relates success to both
+completion at the tested depth and the exit predicate at every depth
+under valid bindings and clean expressions. The test in `check_class`
+only distinguishes exit classes. Equality with the predicted result,
+heap restoration and service evidence come from the separate delivery
+proofs. These are model checks at a given starting state.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

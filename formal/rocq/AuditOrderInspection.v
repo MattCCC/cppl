@@ -1,0 +1,11 @@
+From CppL Require NativeKernelOrderInspection.
+Print Assumptions NativeKernelOrderInspection.inspection_pass.
+Print Assumptions NativeKernelOrderInspection.inspection_wait.
+Print Assumptions NativeKernelOrderInspection.inspection_invalid.
+Print Assumptions NativeKernelOrderInspection.inspection_termination.
+Print Assumptions NativeKernelOrderInspection.inspection_return.
+Print Assumptions NativeKernelOrderInspection.inspection_raise.
+Print Assumptions NativeKernelOrderInspection.verified_plans.
+Print Assumptions NativeKernelOrderInspection.first_issue_prefix.
+Print Assumptions NativeKernelOrderInspection.examine_issue.
+Print Assumptions NativeKernelOrderInspection.examine_iff.

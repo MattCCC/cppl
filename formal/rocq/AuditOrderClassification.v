@@ -1,0 +1,10 @@
+From CppL Require NativeKernelOrderClassification.
+Print Assumptions NativeKernelOrderClassification.classified_ext.
+Print Assumptions NativeKernelOrderClassification.classified_eventually.
+Print Assumptions NativeKernelOrderClassification.classified_valid.
+Print Assumptions NativeKernelOrderClassification.classified_point.
+Print Assumptions NativeKernelOrderClassification.classified_answers.
+Print Assumptions NativeKernelOrderClassification.policy_classification.
+Print Assumptions NativeKernelOrderClassification.classified_bound.
+Print Assumptions NativeKernelOrderClassification.classified_peak.
+Print Assumptions NativeKernelOrderClassification.classified_together.

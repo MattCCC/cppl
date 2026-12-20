@@ -1,0 +1,9 @@
+From CppL Require NativeKernelInspectionCases.
+Print Assumptions NativeKernelInspectionCases.storage_class.
+Print Assumptions NativeKernelInspectionCases.delivery_class.
+Print Assumptions NativeKernelInspectionCases.replay_class.
+Print Assumptions NativeKernelInspectionCases.class_check_delivery.
+Print Assumptions NativeKernelInspectionCases.class_check_recorded.
+Print Assumptions NativeKernelInspectionCases.class_recorded_peak.
+Print Assumptions NativeKernelInspectionCases.class_predicted_peak.
+Print Assumptions NativeKernelInspectionCases.class_issue_depth.

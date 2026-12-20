@@ -1,0 +1,11 @@
+From CppL Require NativeKernelPredictionAgreement.
+Print Assumptions NativeKernelPredictionAgreement.policies_defined.
+Print Assumptions NativeKernelPredictionAgreement.policies_frame.
+Print Assumptions NativeKernelPredictionAgreement.policies_value.
+Print Assumptions NativeKernelPredictionAgreement.policies_raise.
+Print Assumptions NativeKernelPredictionAgreement.policies_exclusive.
+Print Assumptions NativeKernelPredictionAgreement.policies_unique.
+Print Assumptions NativeKernelPredictionAgreement.policies_agreement.
+Print Assumptions NativeKernelPredictionAgreement.policies_hidden.
+Print Assumptions NativeKernelPredictionAgreement.policies_granted.
+Print Assumptions NativeKernelPredictionAgreement.policies_granted_unique.

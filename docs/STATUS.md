@@ -466,7 +466,12 @@ The next 212 results cover outer argument choices based on the
 intermediate state and earlier results. Under the recorded call
 premises they identify a plan attaining the common depth bound
 and distinguish exceptions in arguments from those in the body.
-The registry reached 11,952 names. The host must still supply a complete log and the correspondence with recorded inputs.
+The registry reached 11,952 names.
+The next 235 results extend these policies across tested nested
+orders. They give a common depth threshold, distinguish conditional
+substitution failures from returns, and verify a finite check for
+all outer orders starting at one state.
+The registry reached 12,187 names. The host must still supply a complete log and the correspondence with recorded inputs.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 

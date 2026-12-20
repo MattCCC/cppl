@@ -1,0 +1,11 @@
+From CppL Require NativeKernelTraceOrigin.
+Print Assumptions NativeKernelTraceOrigin.trace_argument_cut.
+Print Assumptions NativeKernelTraceOrigin.trace_call_cut.
+Print Assumptions NativeKernelTraceOrigin.trace_call_delayed.
+Print Assumptions NativeKernelTraceOrigin.trace_invoked.
+Print Assumptions NativeKernelTraceOrigin.trace_early.
+Print Assumptions NativeKernelTraceOrigin.trace_late.
+Print Assumptions NativeKernelTraceOrigin.trace_failure.
+Print Assumptions NativeKernelTraceOrigin.trace_body.
+Print Assumptions NativeKernelTraceOrigin.trace_origin_iff.
+Print Assumptions NativeKernelTraceOrigin.trace_failure_iff.

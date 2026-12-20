@@ -1,0 +1,9 @@
+From CppL Require NativeKernelAdaptivePrediction.
+Print Assumptions NativeKernelAdaptivePrediction.policy_delivery.
+Print Assumptions NativeKernelAdaptivePrediction.delivery_ballots.
+Print Assumptions NativeKernelAdaptivePrediction.delivery_bound.
+Print Assumptions NativeKernelAdaptivePrediction.delivery_peak.
+Print Assumptions NativeKernelAdaptivePrediction.prediction_orders.
+Print Assumptions NativeKernelAdaptivePrediction.prediction_adaptive.
+Print Assumptions NativeKernelAdaptivePrediction.prediction_bound.
+Print Assumptions NativeKernelAdaptivePrediction.prediction_peak.

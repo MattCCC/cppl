@@ -1,0 +1,10 @@
+From CppL Require NativeKernelNestedTraces.
+Print Assumptions NativeKernelNestedTraces.trace_recorded.
+Print Assumptions NativeKernelNestedTraces.trace_prediction.
+Print Assumptions NativeKernelNestedTraces.tested_trace.
+Print Assumptions NativeKernelNestedTraces.source_trace.
+Print Assumptions NativeKernelNestedTraces.one_plan_all_trees.
+Print Assumptions NativeKernelNestedTraces.retarget_tree.
+Print Assumptions NativeKernelNestedTraces.tree_profile.
+Print Assumptions NativeKernelNestedTraces.tree_effects.
+Print Assumptions NativeKernelNestedTraces.all_tree_profiles.

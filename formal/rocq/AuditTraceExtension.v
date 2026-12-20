@@ -1,0 +1,12 @@
+From CppL Require NativeKernelTraceExtension.
+Print Assumptions NativeKernelTraceExtension.follows_prefix.
+Print Assumptions NativeKernelTraceExtension.follows_suffix.
+Print Assumptions NativeKernelTraceExtension.prefix_replay.
+Print Assumptions NativeKernelTraceExtension.script_extension.
+Print Assumptions NativeKernelTraceExtension.every_depth_prefix.
+Print Assumptions NativeKernelTraceExtension.trace_extension.
+Print Assumptions NativeKernelTraceExtension.full_script.
+Print Assumptions NativeKernelTraceExtension.same_trace_sym.
+Print Assumptions NativeKernelTraceExtension.same_trace_trans.
+Print Assumptions NativeKernelTraceExtension.trace_coupling.
+Print Assumptions NativeKernelTraceExtension.trace_transport.

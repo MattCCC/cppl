@@ -640,6 +640,15 @@ evaluator outside the traversed chain. Establishing these premises
 for reachable callers, safe signed conversion, exceptional paths
 outside the checked schedules, remaining evaluation orders and
 correspondence to host execution remains open.
+
+`nested_adaptive_replay` combines these child tests with state-dependent
+outer choices. `family_uniform` also handles the 110 checked sites
+without assuming a successful source return. Both results retain the
+environment, input and freshness conditions. `tree_check_criterion`
+can certify the exit predicate at all depths for one start state
+when the finite order check passes with clean expressions and valid
+bindings. It does not show that every reachable state passes.
+
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

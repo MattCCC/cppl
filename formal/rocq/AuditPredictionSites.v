@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPredictionSites.
+Print Assumptions NativeKernelPredictionSites.prediction_defined.
+Print Assumptions NativeKernelPredictionSites.prediction_frame.
+Print Assumptions NativeKernelPredictionSites.prediction_refusal.
+Print Assumptions NativeKernelPredictionSites.prediction_exclusive.
+Print Assumptions NativeKernelPredictionSites.source_policy_agreement.
+Print Assumptions NativeKernelPredictionSites.predicted_observation.
+Print Assumptions NativeKernelPredictionSites.observed_substitution.
+Print Assumptions NativeKernelPredictionSites.observed_return.
+Print Assumptions NativeKernelPredictionSites.granted_prediction.
