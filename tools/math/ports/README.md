@@ -1,5 +1,10 @@
 # Whole-corpus import
 
+The [general Lean queue](../backlog/general/README.md) contains complete
+candidate statements where grammar translation succeeded. The queue
+separates native syntax from unresolved references. It is independent of
+the original template-based discovery pass below.
+
 Build the pinned [environment exports](../IMPORT.md) first. Use C++20, CMake, Ninja, zlib, flock
 and Bash from the repository root. Run `bash tools/math/ports.sh locate`
 to reuse an existing local run matching the tracked queue. The bulk pass
@@ -140,8 +145,8 @@ and requires the full keyed exports to match `roles.sha256`.
 
 Use the versions and license notices in [IMPORT](../IMPORT.md) and
 [third-party documentation](../../../stdlib/include/cppl/math/NOTICE.md).
-The repository stores classification metadata. Full upstream expressions
-and unpublished target text stay in local work directories.
+The repository stores classification metadata and the separate compressed
+general translation queue. Full upstream environments remain local.
 
 ```sh
 (

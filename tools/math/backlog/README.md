@@ -1,5 +1,9 @@
 # Mathematical import queue
 
+For the pinned Lean corpus, start with the [general translation queue](general/README.md).
+It contains the parsed declarations and the first missing model or syntax
+case for the other inputs. Use `general.sh take` to select by symbol or ID.
+
 For the [whole-corpus port](../ports/README.md), use
 `bash tools/math/ports.sh counts`, `symbols 12` or `find NAME`.
 The separate queue includes every original declaration, even when

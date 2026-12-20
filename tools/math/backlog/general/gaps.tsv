@@ -1,0 +1,22 @@
+application-head-apply	1
+application-head-lambda	171
+context-dependent-product	3
+empty-domain	1
+existential-domain	175
+expansion-limit	5
+higher-rank-telescope	8795
+math syntax nesting limit	1
+multi-index-type	150709
+premise-copy	10
+proof-domain	1053
+proof-lambda	1256
+proof-reference	6926
+reflexive	36
+sort-polymorphism	4240
+term-let	134
+term-opaque	218
+term-project	4
+type-head	52
+type-let	2
+type-project	20
+universe-assignment	10634
