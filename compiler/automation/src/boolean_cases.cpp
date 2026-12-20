@@ -7,6 +7,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "float_lemmas.hpp"
+#include "membership.hpp"
 #include "scope.hpp"
 #include "tables.hpp"
 
@@ -96,15 +97,15 @@ const k::Prim* stated_truth(const k::Eq& equality) {
     return is_compared(*side) ? &std::get<k::Prim>(side->node) : nullptr;
 }
 
-// The comparison an equality states to hold, as `a < b == true`.
+// The comparison or membership an equality states to hold.
 const k::Term* stated_holding(const k::Eq& equality) {
     const auto* literal = std::get_if<k::Literal>(&equality.rhs.node);
     const auto* primitive = std::get_if<k::Prim>(&equality.lhs.node);
-    if (!(equality.type == k::Type{k::kBoolean}) || literal == nullptr || literal->value != 1 || primitive == nullptr ||
-        primitive->arguments.size() != 2 || !k::is_comparison(primitive->op)) {
+    if (!(equality.type == k::Type{k::kBoolean}) || literal == nullptr || literal->value != 1) {
         return nullptr;
     }
-    return &equality.lhs;
+    const bool comparison = primitive && primitive->arguments.size() == 2 && k::is_comparison(primitive->op);
+    return comparison || is_boolean_lookup(equality.lhs) ? &equality.lhs : nullptr;
 }
 
 // The comparisons the sides of a disjunction state to hold, under its
@@ -159,7 +160,7 @@ std::optional<k::Term> premised_comparison(const k::Proposition& premise) {
         return std::nullopt;
     }
     for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
-        if (is_compared(*side)) {
+        if (is_compared(*side) || is_boolean_lookup(*side)) {
             for (const bool holds : {true, false}) {
                 if (k::predicate(*side, holds) == *implication->premise) {
                     return *side;
@@ -381,7 +382,7 @@ bool booleans_of(const k::Term& term, const std::function<bool(std::uint32_t)>& 
         if (!is_compared(term)) {
             return false;
         }
-    } else if (!is_float_test(term)) {
+    } else if (!is_float_test(term) && !is_boolean_lookup(term)) {
         return false;
     }
     if (!std::ranges::contains(found, term)) {

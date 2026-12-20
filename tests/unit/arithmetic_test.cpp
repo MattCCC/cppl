@@ -74,6 +74,24 @@ CPPL_TEST(conditional_membership_keeps_the_key_for_the_decided_pass) {
     CPPL_CHECK(not_accepted_from_automation(claim(false)));
 }
 
+// SPEC: CXXTYPE-006, EQ-007. Cancelling two boolean equalities requires
+// exactly the same observation both times.
+CPPL_TEST(boolean_lookup_cases_preserve_table_and_key) {
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto a = k::Term::element(lookup, var(3), var(1));
+    const auto b = k::Term::element(lookup, var(2), var(1));
+    const auto same = [](const k::Term& lhs, const k::Term& rhs) {
+        return k::Term::primitive(k::PrimOp::Equal, k::kBoolean, {lhs, rhs});
+    };
+    const auto claim = [&](const k::Term& again) {
+        return quantify({lookup, lookup, type(z), type(z)}, equal(k::kBoolean, same(same(a, b), again), a));
+    };
+    CPPL_CHECK(proven(claim(b)));
+    CPPL_CHECK(not_accepted_from_automation(claim(a)));
+    CPPL_CHECK(not_accepted_from_automation(claim(k::Term::element(lookup, var(2), var(0)))));
+}
+
 namespace {
 
 const k::IntType kI2{2, k::Signedness::Signed};

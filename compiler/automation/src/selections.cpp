@@ -5,6 +5,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "evidence_size.hpp"
+#include "membership.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -96,12 +97,8 @@ void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting
     // Keep a membership test intact until the pass that checks whether
     // its guard is decided. Splitting the key eagerly can exhaust the
     // search before specializing a quantified predicate at the boundary.
-    if (const auto* element = std::get_if<k::Element>(&term.node)) {
-        const auto* lookup = std::get_if<k::ValueType>(&element->domain.node);
-        if (lookup && lookup->identity == "cppl:math:lookup" && lookup->projections.size() == 2 &&
-            lookup->projections[1] == k::Type{k::kBoolean}) {
-            return;
-        }
+    if (is_boolean_lookup(term)) {
+        return;
     }
     if (counting && counts_root(term, *counting)) {
         if (!counts) {
