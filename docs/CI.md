@@ -785,9 +785,13 @@ with Node-API v8 headers, and Clang 22 with its WebAssembly backend and
 sh tools/ci/native.sh ci-linux-interop
 ```
 
-The preset builds the compiler and the unit tests selected by
+The preset builds the compiler, `cppl-vir` and the unit tests selected by
 `cppl_cpp_integration`. CTest runs the `cpp_integration` label, covering
-the [integration and standard mode tables](STATUS.md#c-integration-status).
+the [integration and standard mode tables](STATUS.md#c-integration-status)
+and [FFI checks](STATUS.md#ffi-status), including Linux assembly,
+POSIX reads and the native scalar contract checker.
+`architecture_cpp_coverage` checks each implemented row in these three
+tables against the enabled tests selected by the profile.
 Missing JNI, Node-API, Objective-C or WebAssembly dependencies fail this
 check. Portable presets report those tests as skipped when unavailable.
 The [Apple runtime checks](evidence/1.2.0.md#rfc-0032-acceptance-matrix)

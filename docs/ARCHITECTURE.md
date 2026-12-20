@@ -952,6 +952,15 @@ adapter build. It lowers the source again, compares the complete model
 and evidence, and for C and C++ uses the compiler driver's object reader
 to check strong symbols in a byte-identical fresh compilation.
 
+The native adapter can also lower an independent set of prototypes to
+a [scalar FFI request](../tools/cppl-vir/schema/ffi.json). Both sides
+use the Clang bridge's `AbiSnapshot::interface_type` and the same typed
+contract decoder. The binding command reconstructs the request from
+definitions and compares it in full before replay. A successful report
+includes the request digest alongside the reproduced native records.
+This path leaves the portable module, proof format and ordinary C++L
+interface importer unchanged.
+
 The [VIR session API](../tools/cppl-vir/sdk/README.md) exposes the same
 operations over C and line-delimited JSON-RPC. A session owns only its
 response buffer and a bounded proof-search cache. Each question regenerates

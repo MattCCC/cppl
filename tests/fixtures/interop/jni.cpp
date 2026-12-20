@@ -1,5 +1,6 @@
 // SPEC: FFI-001, FFI-003, FFI-008, FFI-011. javac -h supplies the ABI.
 #include "Scores.h"
+
 #include <jni.h>
 
 verified jint bounded_score(jint value) noexcept

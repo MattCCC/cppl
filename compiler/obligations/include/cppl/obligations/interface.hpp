@@ -196,7 +196,9 @@ namespace cppl::obligations {
 // Version 24 distinguishes RTTI profiles in both C++ and Objective-C++
 // and resolves pointer cast tests on known complete objects.
 // Version 25 binds verification interfaces to Clang's C++ exception mode.
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-25";
+// Version 26 refuses unmodeled assembly jumps and changes to untracked
+// parameters across unsafe boundaries (CONSTRUCT-104, UNSAFE-005).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-26";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

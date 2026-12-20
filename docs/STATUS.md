@@ -819,27 +819,38 @@ and [TRUST.md](TRUST.md).
 
 # FFI status
 
-| Boundary                     | Status        |
-| ---------------------------- | ------------- |
-| C                            | `IMPLEMENTED` |
-| Objective-C++                | `IMPLEMENTED` |
-| Objective-C++ file selection | `IMPLEMENTED` |
-| Objective-C++ region erasure | `IMPLEMENTED` |
-| JNI                          | `IMPLEMENTED` |
-| N-API                        | `IMPLEMENTED` |
-| WASM imports/exports         | `IMPLEMENTED` |
-| Inline assembly              | `SPECIFIED`   |
-| OS APIs                      | `SPECIFIED`   |
-| Verified FFI contract format | `NOT STARTED` |
-| FFI contract checker         | `NOT STARTED` |
+The [Linux x86-64 integration profile](CI.md#c-integration-release-check)
+checks each boundary within the scope shown here.
+
+| Boundary | Status | Tested scope | Sample checks |
+| --- | --- | --- | --- |
+| C | `IMPLEMENTED` | Native C callers, C linkage and erased headers | `e2e_native_interop`, `e2e_erased_headers` |
+| Objective-C++ | `IMPLEMENTED` | Experimental checked C++ regions with the GNU runtime | `e2e_objective_cpp_programs`, `negative_objective_c_in_checked_code` |
+| Objective-C++ file selection | `IMPLEMENTED` | Clang suffixes, language flags and interface modes | `unit_driver_languages_test`, `negative_objective_cpp_interfaces` |
+| Objective-C++ region erasure | `IMPLEMENTED` | Native messages, ARC and C linkage | `e2e_objective_cpp`, `e2e_objective_cpp_arc`, `e2e_objective_cpp_c_linkage` |
+| JNI | `IMPLEMENTED` | Generated headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
+| N-API | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments | `e2e_napi` |
+| WASM imports/exports | `IMPLEMENTED` | Freestanding wasm32 module and host calls | `e2e_wasm`, `e2e_wasm_runtime` |
+| Inline assembly | `IMPLEMENTED` | GNU operands, clobbers and rejection of unmodeled jumps | `e2e_ffi_platform`, `negative_cross_tu` |
+| OS APIs | `IMPLEMENTED` | POSIX reads, error paths and output buffer effects | `e2e_ffi_platform` |
+| Verified FFI contract format | `IMPLEMENTED` | Versioned C17 and C++20 scalar prototypes and contracts | `e2e_ffi_contracts` |
+| FFI contract checker | `IMPLEMENTED` | Signature matching, proof replay, object and shared library reproduction | `e2e_ffi_contracts` |
 
 C exports preserve native linkage. [Objective-C++ support](evidence/cpp.md#interoperability)
 is experimental under FFI-013 and checks C++ regions only. The GNU
 runtime is covered on Linux. Apple release checks remain open in the
 [platform matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix).
 [JNI, Node-API v8 and wasm32](evidence/cpp.md#jni-node-api-and-webassembly)
-use ordinary runtime interfaces. Foreign callers, handles and implementations
-remain unchecked.
+use ordinary runtime interfaces. Foreign callers, handles and host
+implementations remain unchecked.
+
+[Inline assembly and OS APIs](evidence/cpp.md#assembly-os-calls-and-ffi-contracts)
+are native boundaries on Linux x86-64. The verifier tracks unsafe
+effects and checks the wrapper's guarantees. The [FFI contract format
+and checker](../tools/cppl-vir/README.md#check-an-ffi-contract) cover
+the C17 and C++20 scalar source adapters. They match prototypes and
+contracts, replay evidence and reproduce the object and optional Linux
+shared library. Runtime loading and caller preconditions remain unchecked.
 
 # Proof erasure status
 
@@ -1107,7 +1118,7 @@ versioning requirements of `KERNEL.md` 18.
 
 The current calculus versions are `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`. The compiler reads interface format 5 and checks
-`cppl-verification-25` (TUBOUND-005, TUBOUND-013).
+`cppl-verification-26` (TUBOUND-005, TUBOUND-013).
 The [release checks](CI.md) require the specification and grammar
 digests here when a version is frozen.
 

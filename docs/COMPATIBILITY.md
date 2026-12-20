@@ -1265,6 +1265,12 @@ Verified code must not receive invented formal semantics for inline assembly.
 Formal facts across an assembly boundary require an explicit contract/trust model
 permitted by `SPEC.md`.
 
+The Linux x86-64 profile exercises GNU register operands and memory
+clobbers inside `unsafe`. Checked code rejects unmodeled instructions
+outside the boundary. Within it the bridge rejects `asm goto`, Microsoft
+assembly and possible writes to parameters it cannot track. Ordinary
+unchecked functions keep Clang's assembly support.
+
 ---
 
 # 44. Builtins and intrinsics
@@ -2828,6 +2834,13 @@ Proofs about OS behavior require:
 - or another permitted boundary.
 
 The operating system is not silently treated as verified.
+
+The Linux x86-64 profile covers synchronous calls through ordinary
+system headers in unchecked code and `unsafe` blocks. A checked wrapper
+can establish bounds by branching on the returned data. Handling a
+descriptor's ownership, errors, blocking and any concurrent access is
+the responsibility of the native code at this boundary. See the
+[POSIX example](../tests/fixtures/interop/platform.cpp).
 
 ---
 

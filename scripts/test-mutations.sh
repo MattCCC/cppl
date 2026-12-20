@@ -502,6 +502,9 @@ unsafe-exit-inner-label-stays	clang/src/unsafe.cpp	    return clang_getCursorKin
 unsafe-exit-inner-break-stays	clang/src/unsafe.cpp	(kind == CXCursor_BreakStmt && breakable == 0)	(kind == CXCursor_BreakStmt)	^e2e_unsafe_exits$
 unsafe-exit-refined-record-refused	clang/src/unsafe.cpp	    if (!type.refinements.empty() && (depth > 0 || !scalar)) {	    if (false) {	^negative_unsafe_boundary$
 unsafe-exit-computed-goto-refused	clang/src/unsafe.cpp	    if (kind == CXCursor_IndirectGotoStmt) {	    if (false) {	^negative_unsafe_boundary$
+ffi-asm-jump	clang/src/unsafe.cpp	kind == CXCursor_GCCAsmStmt && clang_Cursor_isGCCAssemblyHasGoto(cursor)	false	^e2e_ffi_platform$
+ffi-asm-ms-flow	clang/src/unsafe.cpp	if (kind == CXCursor_MSAsmStmt) {	if (false) {	^e2e_ffi_platform$
+ffi-asm-rebind	clang/src/unsafe.cpp	kind == CXCursor_GCCAsmStmt && named_declarations(root).contains(clang_hashCursor(declaration))	false	^e2e_ffi_platform$
 unsafe-call-outside-block	compiler/elaboration/src/elaborate.cpp	if (unsafe_call != callees.end()) {	if (false && unsafe_call != callees.end()) {	^negative_unsafe_boundary$
 unsafe-pure-refused	compiler/elaboration/src/elaborate.cpp	candidate.pure && contains_unsafe_region(	false && contains_unsafe_region(	^negative_unsafe_boundary$
 unsafe-contract-refused	compiler/frontend/src/recognizer_settle.cpp	if (std::size_t clause_index = 0; has_specification_clause(tokens, *name, clause_index)) {	if (std::size_t clause_index = 0; false && has_specification_clause(tokens, *name, clause_index)) {	^negative_unsafe_boundary$|^unit_recognizer_test$
@@ -711,6 +714,11 @@ vir-binding-evidence	tools/cppl-vir/verify.cpp	!evidence || *evidence != text	!e
 vir-binding-lowering	tools/cppl-vir/binding.cpp	model->document.dump() == expected.dump()	expected.is_object()	^vir_native_binding$
 vir-binding-object	tools/cppl-vir/binding.cpp	input.good() && bytes == expected && input.peek()	input.good() && !expected.empty() && input.peek()	^vir_native_binding$
 vir-binding-inline	tools/cppl-vir/native.cpp	clang_Cursor_isFunctionInlined(function) == 0	clang_isCursorDefinition(function) != 0	^vir_native_binding$
+ffi-prototypes	tools/cppl-vir/native.cpp	(clang_isCursorDefinition(function) != 0) != prototypes	prototypes || clang_isCursorDefinition(function) != 0	^e2e_ffi_contracts$
+ffi-signature	tools/cppl-vir/native.cpp	NativeSymbol{symbol, signature->to_hex()}	NativeSymbol{symbol, std::string(64, '0')}	^e2e_ffi_contracts$
+ffi-contract-match	tools/cppl-vir/binding.cpp	request.dump() == actual.dump()	request.is_object()	^e2e_ffi_contracts$
+ffi-caller-unverified	tools/cppl-vir/binding.cpp	{"caller", "UNVERIFIED"}	{"caller", "PROVEN"}	^e2e_ffi_contracts$
+ffi-request-digest	tools/cppl-vir/binding.cpp	{"digest", fingerprint(*ffi)}	{"digest", evidence_digest}	^e2e_ffi_contracts$
 vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
 vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$
 vir-wire-coordinate	tools/cppl-vir/wire.cpp	parsed.ec == std::errc{} && number != 0 && text == std::to_string(number)	parsed.ptr == text.data() + text.size()	^e2e_vir_interchange$

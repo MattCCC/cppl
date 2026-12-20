@@ -147,6 +147,15 @@ std::optional<std::string> collect_exits(CXCursor cursor, CXCursor block, unsign
     if (kind == CXCursor_IndirectGotoStmt) {
         return "a computed goto, whose target is not known";
     }
+    // SPEC: CONSTRUCT-104, INTERACT-018. Neither an asm label operand
+    // nor a jump in an MS block is an ordinary GotoStmt. Fallthrough
+    // alone does not cover the continuations of either statement.
+    if (kind == CXCursor_GCCAsmStmt && clang_Cursor_isGCCAssemblyHasGoto(cursor)) {
+        return "an asm goto with possible jumps";
+    }
+    if (kind == CXCursor_MSAsmStmt) {
+        return "Microsoft inline assembly with unknown control flow";
+    }
     if (kind == CXCursor_ReturnStmt || (kind == CXCursor_GotoStmt && !label_inside(cursor, block)) ||
         (kind == CXCursor_BreakStmt && breakable == 0) || (kind == CXCursor_ContinueStmt && loops == 0)) {
         exits.push_back(cursor);
@@ -477,6 +486,12 @@ bool rebinds(CXCursor root, CXCursor declaration, UnsafeEffects* effects, bool c
     if (kind == CXCursor_LambdaExpr) {
         std::unordered_set<unsigned> captured = named_declarations(root);
         return captured.contains(clang_hashCursor(declaration));
+    }
+    // A register output can assign a parameter without an assignment
+    // expression. Memory operands can expose its address too. Never keep
+    // an unversioned parameter named by opaque assembly (TCB-UNSAFE-002).
+    if (kind == CXCursor_GCCAsmStmt && named_declarations(root).contains(clang_hashCursor(declaration))) {
+        return true;
     }
     if (((kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(root) == CXBinaryOperator_Assign) ||
          kind == CXCursor_CompoundAssignOperator) &&

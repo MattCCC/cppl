@@ -22,7 +22,7 @@
     "capabilities": { "$ref": "module.json#/properties/capabilities" },
     "sourceAdapters": {
       "type": "array", "uniqueItems": true,
-      "items": { "enum": ["lower-c", "lower-cpp", "lower-cppl", "archive-cppl", "bind-c", "bind-cpp", "bind-cppl"] }
+      "items": { "enum": ["lower-c", "lower-cpp", "lower-cppl", "archive-cppl", "bind-c", "bind-cpp", "bind-cppl", "ffi-c", "ffi-cpp"] }
     },
     "limits": {
       "type": "object",

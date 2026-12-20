@@ -366,6 +366,14 @@ pre_exception_mode_case() {
         client.cpp --cppl-import-interface=pre_exception_mode.cppli --cppl-import-interface=middle.cppli
 }
 case_run pre_exception_mode_case
+
+# SPEC: CONSTRUCT-104, TUBOUND-005. Old proofs may omit an assembly exit.
+pre_assembly_effects_case() {
+    reseal library.cppli pre_assembly.cppli 's/^semantics .*/semantics cppl-verification-25/'
+    refuse pre_assembly "it was verified under other verification semantics: it records 'cppl-verification-25'" \
+        client.cpp --cppl-import-interface=pre_assembly.cppli --cppl-import-interface=middle.cppli
+}
+case_run pre_assembly_effects_case
 other_verifier_case() {
     reseal library.cppli other_verifier.cppli 's/^verifier .*/verifier 0000000000000000000000000000000000000000000000000000000000000000/'
     refuse other_verifier "cannot use verification interface 'other_verifier.cppli': it was produced by a verifier built from other semantic sources" \

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C17 or C++20 scalar FFI contract request",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-ffi-1" },
+    "frontend": { "enum": ["c17", "cpp20"] },
+    "target": { "type": "string", "minLength": 1 },
+    "verifier": { "$ref": "module.json#/$defs/digest" },
+    "module": { "$ref": "module.json#/$defs/id" },
+    "imports": { "$ref": "module.json#/properties/imports" },
+    "contracts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "$ref": "module.json#/$defs/id" },
+          "symbol": { "type": "string", "minLength": 1 },
+          "signature": { "$ref": "module.json#/$defs/digest" },
+          "params": { "$ref": "module.json#/$defs/params" },
+          "returns": { "enum": ["bool", "i32", "u32", "i64", "u64"] },
+          "requires": {
+            "type": "array",
+            "maxItems": 8,
+            "items": { "$ref": "module.json#/$defs/term" }
+          },
+          "ensures": { "$ref": "module.json#/$defs/term" }
+        },
+        "required": ["name", "symbol", "signature", "params", "returns", "requires", "ensures"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["format", "frontend", "target", "verifier", "module", "imports", "contracts"],
+  "additionalProperties": false
+}

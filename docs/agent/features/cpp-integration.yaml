@@ -4,13 +4,15 @@ summary: >
   Clang compiles native C++ and Objective-C++ regions and preserves the
   foreign ABI through erasure. JNI and Node-API hosts load ordinary shared
   libraries. A freestanding WebAssembly module imports and exports scalar
-  functions. Only the checked C++ computations carry contracts.
+  functions. Assembly and OS calls have conservative effects. The native
+  adapter checks scalar FFI requests against reproduced implementations.
 
 normative_sources:
   spec:
     - "§35 Foreign code and §35.1 Objective-C++"
     - "§37 ABI semantics"
     - "Annex L.6 C and foreign ABIs"
+    - "Annex L.7 Inline assembly and platform APIs"
   trust:
     - "§26 Unverified code and runtime validation"
     - "§27 Foreign code and external systems"
@@ -41,12 +43,21 @@ rules:
   - ARITH-014
   - TUBOUND-005
   - TUBOUND-013
+  - TUBOUND-004
+  - CONSTRUCT-104
+  - COVERAGE-080
+  - EDGECASE-095
+  - INTERACT-018
+  - VERIFIED-042
+  - BIND-001
+  - BIND-003
 
 depends_on:
   - erasure
   - unsafe-boundary
   - machine-arithmetic
   - cross-tu-contracts
+  - verification-ir
 
 implementation:
   driver:
@@ -54,23 +65,46 @@ implementation:
     - compiler/driver/src/target.hpp
     - compiler/obligations/include/cppl/obligations/interface.hpp
   clang:
+    - clang/src/unsafe.cpp
+    - clang/src/abi_snapshot.hpp
     - clang/src/runtime_domain.cpp
     - clang/include/cppl/clang/runtime_domain.hpp
   automation:
     - compiler/automation/src/boolean_cases.cpp
+  tools:
+    - tools/cppl-vir/native.cpp
+    - tools/cppl-vir/binding.cpp
+    - tools/cppl-vir/main.cpp
+    - tools/cppl-vir/resources.cpp
+    - tools/cppl-vir/schema/capabilities.json
+    - tools/cppl-vir/schema/binding.json
+    - tools/cppl-vir/schema/ffi.json
 
 interactions:
   - Clang language selection, RTTI, exception mode, linkage, symbol visibility and erasure
   - checked C++ inside Objective-C++ and native calls into checked functions
   - JNI and Node-API handles in ordinary runtime glue
   - target-sized unsigned arithmetic and unchecked WebAssembly imports
+  - unsafe control flow, writable assembly operands and OS output buffers
+  - native prototype identity, typed contracts, proof replay and object binding
 
 tests:
   positive:
     - tests/fixtures/interop/jni.cpp
     - tests/fixtures/interop/addon.cpp
     - tests/fixtures/interop/meter.cpp
+    - tests/fixtures/interop/platform.cpp
+    - tests/fixtures/interop/platform_caller.c
+    - tests/fixtures/interop/ffi_caller.c
+    - tools/cppl-vir/examples/ffi.c
+    - tools/cppl-vir/examples/ffi.h
+    - tools/cppl-vir/examples/ffi.json
   negative:
+    - tests/fixtures/negative/ffi_assembly_jump.cpp
+    - tests/fixtures/negative/ffi_assembly_ms.cpp
+    - tests/fixtures/negative/ffi_assembly_output.cpp
+    - tests/fixtures/negative/ffi_assembly_value.cpp
+    - tests/fixtures/negative/ffi_platform_read.cpp
     - tests/fixtures/negative/foreign_scores.cpp
     - tests/fixtures/negative/wasm_unguarded.cpp
     - tests/negative/objective_cpp.sh
@@ -80,6 +114,9 @@ tests:
     - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/trust_report_test.cpp
   end_to_end:
+    - tests/e2e/ffi_platform.sh
+    - tests/e2e/ffi_contracts.sh
+    - tests/e2e/vir_interchange.sh
     - tests/e2e/trust_report_json.sh
     - tests/e2e/native_interop.sh
     - tests/e2e/foreign_runtime.sh
