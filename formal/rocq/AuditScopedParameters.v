@@ -1,0 +1,15 @@
+From CppL Require NativeKernelScopedParameters.
+Print Assumptions NativeKernelScopedParameters.chain_continuation.
+Print Assumptions NativeKernelScopedParameters.scoped_cell.
+Print Assumptions NativeKernelScopedParameters.scoped_span.
+Print Assumptions NativeKernelScopedParameters.scoped_reference.
+Print Assumptions NativeKernelScopedParameters.scoped_declare.
+Print Assumptions NativeKernelScopedParameters.scoped_parameters.
+Print Assumptions NativeKernelScopedParameters.scoped_names.
+Print Assumptions NativeKernelScopedParameters.scoped_destructure.
+Print Assumptions NativeKernelScopedParameters.scoped_destruction.
+Print Assumptions NativeKernelScopedParameters.scoped_object.
+Print Assumptions NativeKernelScopedParameters.scoped_plain.
+Print Assumptions NativeKernelScopedParameters.scoped_declaration.
+Print Assumptions NativeKernelScopedParameters.sequence_preserves.
+Print Assumptions NativeKernelScopedParameters.block_preserves.

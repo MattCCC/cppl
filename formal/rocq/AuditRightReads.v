@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRightReads.
+Print Assumptions NativeKernelRightReads.clean_right_return.
+Print Assumptions NativeKernelRightReads.clean_right_raise.
+Print Assumptions NativeKernelRightReads.clean_right_orders.

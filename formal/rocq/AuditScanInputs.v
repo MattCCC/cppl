@@ -1,0 +1,7 @@
+From CppL Require NativeKernelScanInputs.
+Print Assumptions NativeKernelScanInputs.factory_all_outer.
+Print Assumptions NativeKernelScanInputs.factory_prediction.
+Print Assumptions NativeKernelScanInputs.direct_arity.
+Print Assumptions NativeKernelScanInputs.multiple_site.
+Print Assumptions NativeKernelScanInputs.scan_supplies.
+Print Assumptions NativeKernelScanInputs.scan_inputs.

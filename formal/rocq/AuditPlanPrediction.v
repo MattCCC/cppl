@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPlanPrediction.
+Print Assumptions NativeKernelPlanPrediction.outer_plan_prediction.
+Print Assumptions NativeKernelPlanPrediction.fixed_plan_prediction.
+Print Assumptions NativeKernelPlanPrediction.table_prediction.
+Print Assumptions NativeKernelPlanPrediction.checked_prediction.
+Print Assumptions NativeKernelPlanPrediction.prediction_posts.

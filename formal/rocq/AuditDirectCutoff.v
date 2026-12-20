@@ -1,0 +1,10 @@
+From CppL Require NativeKernelDirectCutoff.
+Print Assumptions NativeKernelDirectCutoff.deeper_answer.
+Print Assumptions NativeKernelDirectCutoff.first_answer.
+Print Assumptions NativeKernelDirectCutoff.answer_cutoff.
+Print Assumptions NativeKernelDirectCutoff.cutoff_start.
+Print Assumptions NativeKernelDirectCutoff.cutoff_unique.
+Print Assumptions NativeKernelDirectCutoff.cutoff_result.
+Print Assumptions NativeKernelDirectCutoff.order_cutoff.
+Print Assumptions NativeKernelDirectCutoff.selection_cutoff.
+Print Assumptions NativeKernelDirectCutoff.replay_cutoff.

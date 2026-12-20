@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMotivePrediction.
+Print Assumptions NativeKernelMotivePrediction.outer_plans.
+Print Assumptions NativeKernelMotivePrediction.outer_pure.
+Print Assumptions NativeKernelMotivePrediction.motive_plan_exact.
+Print Assumptions NativeKernelMotivePrediction.motive_prediction.

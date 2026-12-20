@@ -1,0 +1,6 @@
+From CppL Require NativeKernelOuterPrediction.
+Print Assumptions NativeKernelOuterPrediction.last_prediction.
+Print Assumptions NativeKernelOuterPrediction.substitution_prediction.
+Print Assumptions NativeKernelOuterPrediction.typed_prediction.
+Print Assumptions NativeKernelOuterPrediction.copied_prediction.
+Print Assumptions NativeKernelOuterPrediction.outer_returns.

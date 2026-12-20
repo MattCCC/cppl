@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCallbackDepths.
+Print Assumptions NativeKernelCallbackDepths.closure_step.
+Print Assumptions NativeKernelCallbackDepths.closure_valid.
+Print Assumptions NativeKernelCallbackDepths.recursive_valid.
+Print Assumptions NativeKernelCallbackDepths.install_valid.
+Print Assumptions NativeKernelCallbackDepths.installed_execution.
+Print Assumptions NativeKernelCallbackDepths.declaration_continuation.
+Print Assumptions NativeKernelCallbackDepths.callback_site_cutoff.

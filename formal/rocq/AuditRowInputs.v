@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRowInputs.
+Print Assumptions NativeKernelRowInputs.multi_leaf.
+Print Assumptions NativeKernelRowInputs.float_scan_inputs.
+Print Assumptions NativeKernelRowInputs.float_row_inputs.
+Print Assumptions NativeKernelRowInputs.typed_row_inputs.
+Print Assumptions NativeKernelRowInputs.integer_row_inputs.

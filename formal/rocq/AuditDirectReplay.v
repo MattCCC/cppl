@@ -1,0 +1,24 @@
+From CppL Require NativeKernelDirectReplay.
+Print Assumptions NativeKernelDirectReplay.cast_comparison_arguments.
+Print Assumptions NativeKernelDirectReplay.trunc_comparison_arguments.
+Print Assumptions NativeKernelDirectReplay.comparison_site_inputs.
+Print Assumptions NativeKernelDirectReplay.checked_outer_prediction.
+Print Assumptions NativeKernelDirectReplay.replay_exits.
+Print Assumptions NativeKernelDirectReplay.replay_source.
+Print Assumptions NativeKernelDirectReplay.replay_prediction.
+Print Assumptions NativeKernelDirectReplay.replay_outer.
+Print Assumptions NativeKernelDirectReplay.ordered_replay.
+Print Assumptions NativeKernelDirectReplay.predicted_plan_replay.
+Print Assumptions NativeKernelDirectReplay.replay_memory.
+Print Assumptions NativeKernelDirectReplay.replay_allocation.
+Print Assumptions NativeKernelDirectReplay.replay_defined.
+Print Assumptions NativeKernelDirectReplay.replay_has_exit.
+Print Assumptions NativeKernelDirectReplay.replay_pair.
+Print Assumptions NativeKernelDirectReplay.recorded_member.
+Print Assumptions NativeKernelDirectReplay.every_direct_site.
+Print Assumptions NativeKernelDirectReplay.site_replay.
+Print Assumptions NativeKernelDirectReplay.every_permutation.
+Print Assumptions NativeKernelDirectReplay.site_value.
+Print Assumptions NativeKernelDirectReplay.site_exception.
+Print Assumptions NativeKernelDirectReplay.site_defined.
+Print Assumptions NativeKernelDirectReplay.site_two_orders.
