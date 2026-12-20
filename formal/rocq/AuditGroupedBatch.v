@@ -1,0 +1,6 @@
+From CppL Require NativeKernelGroupedBatch.
+Print Assumptions NativeKernelGroupedBatch.grouped_total.
+Print Assumptions NativeKernelGroupedBatch.grouped_switch.
+Print Assumptions NativeKernelGroupedBatch.grouped_preflight.
+Print Assumptions NativeKernelGroupedBatch.grouped_uniform.
+Print Assumptions NativeKernelGroupedBatch.grouped_replay.
