@@ -11,6 +11,7 @@ normative_sources:
     - "§3.1 Mathematical Law units"
   rfc:
     - "docs/rfcs/0045-mathematical-law-schemas.md"
+    - "docs/rfcs/0046-dependent-schema-specialization.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -26,6 +27,10 @@ rules:
   - SCHEMA-006
   - SCHEMA-007
   - SCHEMA-008
+  - SCHEMA-009
+  - SCHEMA-010
+  - SCHEMA-011
+  - SCHEMA-012
 
 depends_on:
   - mathematical-integers

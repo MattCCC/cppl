@@ -1104,6 +1104,41 @@ and constructor declarations MUST be fully elaborated before the ordinary
 Law pipeline. Only concrete claims enter evidence. Erasure and the native
 ABI remain subject to the same obligations as for handwritten Laws.
 
+[SCHEMA-009] Closed function arguments MAY be interleaved with value
+parameters. Other static parameters precede value parameters. Check
+all arguments in source order. A dependent function parameter
+takes a closed lambda. After every argument, substitute the actual value
+into later parameter types and the result type. Domain and result types
+MUST agree at each use. A dependent pair parameter denotes its first
+component followed by its second, whose type may refer to the first.
+Projections must retain their exact component types.
+
+[SCHEMA-010] A finite index below n is a natural with the strict bound
+as a premise. A subtype parameter denotes its carrier restricted by the
+given predicate. Its projection retains the predicate as a premise.
+Natural to integer conversion is exact. A decision reflects a decidable
+quantifier-free scalar condition as a Boolean. A conditional with branch
+evidence MUST check the positive branch with the exact condition and the
+negative branch with its negation. Neither witness escapes its branch.
+
+[SCHEMA-011] Transport of an exact-size sequence from index i to j
+requires in-scope evidence of i == j. Preserve its element type and the
+equality condition. A heterogeneous equality may lower to equality only
+when both types agree after substitution. A universe lift explicitly
+specifies source and target levels in increasing order and retains the
+carrier. Lowering a lifted value requires the exact same level pair.
+Neither transport nor a lift authorizes a cast between distinct carriers.
+
+[SCHEMA-012] A quotient declaration names a relation on two arguments of
+one unrestricted scalar type. Require independent concrete Laws for
+reflexivity, symmetry and transitivity. Quotient parameters range over
+all representatives. Quotient equality denotes the declared relation.
+Only a declared unary lift may inspect a representative. For each lift
+require a concrete Law proving equal results for any two related
+representatives. All such Laws MUST verify as part of the unit before
+success. No auxiliary obligation may become a trusted fact or count as
+an imported theorem.
+
 ---
 
 # 11. Function contracts

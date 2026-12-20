@@ -77,6 +77,8 @@ the existing checked builtins and pure definitions within this subset.
 
 [RFC 0045](rfcs/0045-mathematical-law-schemas.md) targets this release
 for mathematical schemas, their explicit specializations and erasure.
+[RFC 0046](rfcs/0046-dependent-schema-specialization.md) adds dependent
+specialization and checked quotient operations.
 Generic proof coverage must be reported separately from instance coverage.
 
 ## Release criteria
