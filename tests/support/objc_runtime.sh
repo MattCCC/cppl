@@ -7,8 +7,8 @@
 # the GNU runtime where its development link is installed; where it is not,
 # the GNU runtime's shared library links by the path Clang finds it at, as
 # Clang finds any library. Where neither gives a program that runs, the
-# programs cannot run here, and a test that needs them is skipped (exit 77,
-# SKIP_RETURN_CODE), never passed.
+# programs cannot run here. Exit 77 fails a required runtime check and
+# skips the test on portable builds.
 
 # objc_runtime <clang> <fixtures> <work>
 #

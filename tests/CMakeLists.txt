@@ -1020,6 +1020,7 @@ cppl_add_script_test(negative_exceptions negative/exceptions.sh)
 # below determines whether an unavailable dependency fails the run.
 cppl_add_script_test(e2e_objective_cpp e2e/objective_cpp.sh)
 cppl_add_script_test(e2e_objective_cpp_programs e2e/objective_cpp_programs.sh)
+cppl_add_script_test(e2e_objective_cpp_libraries e2e/objective_cpp_libraries.sh)
 cppl_add_script_test(negative_objective_cpp negative/objective_cpp.sh)
 # Exceptional control flow: what may end a call by an exception, read from
 # what C++ declares (RFC 0031 MSP-019, MSP-020, MSP-022, MSP-055).
@@ -1041,20 +1042,17 @@ cppl_add_script_test(negative_objective_c_in_checked_code negative/objective_c_i
 # 0032 CLI-029).
 cppl_add_script_test(e2e_objective_cpp_c_linkage e2e/objective_cpp_c_linkage.sh)
 cppl_add_script_test(negative_linkage_specification negative/linkage_specification.sh)
-# A Swift program calling verified C++L through an Objective-C++ bridge, on
-# macOS and on the iOS simulator. Where it cannot run - anywhere but macOS with
-# the SDK, Swift and a simulator device - it exits 77 and is reported skipped,
-# never passed (RFC 0032 CLI-033).
+# RFC 0032 CLI-026 and CLI-033 require execution on Apple's runtimes.
+# Only portable builds may skip these tests when the SDK or device is missing.
 cppl_add_script_test(e2e_objective_cpp_swift_macos e2e/objective_cpp_swift_macos.sh)
 cppl_add_script_test(e2e_objective_cpp_swift_ios_simulator e2e/objective_cpp_swift_ios_simulator.sh)
-set_tests_properties(e2e_objective_cpp_swift_macos e2e_objective_cpp_swift_ios_simulator PROPERTIES
-    SKIP_RETURN_CODE 77)
-# Objective-C++ under ARC, compared with native compilation everywhere; and a
-# Foundation program run on macOS with ARC and without it, skipped (exit 77)
-# anywhere else (RFC 0032 CLI-003, CLI-008, CLI-010, CLI-026).
 cppl_add_script_test(e2e_objective_cpp_arc e2e/objective_cpp_arc.sh)
 cppl_add_script_test(e2e_objective_cpp_foundation_macos e2e/objective_cpp_foundation_macos.sh)
-set_tests_properties(e2e_objective_cpp_foundation_macos PROPERTIES SKIP_RETURN_CODE 77)
+option(CPPL_REQUIRE_APPLE_INTEROP "Require Foundation, Swift and iOS simulator execution" OFF)
+if(NOT CPPL_REQUIRE_APPLE_INTEROP)
+    set_tests_properties(e2e_objective_cpp_foundation_macos e2e_objective_cpp_swift_macos
+        e2e_objective_cpp_swift_ios_simulator PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 cppl_add_script_test(e2e_concurrency e2e/concurrency.sh)
 cppl_add_script_test(negative_concurrency negative/concurrency.sh)
 cppl_add_script_test(negative_unmodeled_library negative/unmodeled_library.sh)
@@ -1261,7 +1259,6 @@ cppl_add_script_test(negative_one_step_link negative/one_step_link.sh)
 # no ELF libraries these exit 77 and are reported skipped, never passed.
 cppl_add_script_test(e2e_library_binding e2e/library_binding.sh)
 cppl_add_script_test(negative_library_binding negative/library_binding.sh)
-set_tests_properties(e2e_library_binding negative_library_binding PROPERTIES SKIP_RETURN_CODE 77)
 cppl_add_script_test(negative_interface_integrity negative/interface_integrity.sh)
 cppl_add_script_test(negative_interface_fields negative/interface_fields.sh)
 
@@ -1422,18 +1419,24 @@ cppl_add_script_test(integration_driver_inputs integration/driver_inputs.sh)
 # Linux x86-64 profile in STATUS.md. In the release preset every runtime
 # must run. Portable builds report missing SDKs and backends as skips.
 option(CPPL_REQUIRE_LINUX_INTEROP "Fail when a Linux integration runtime is unavailable" OFF)
-set(cppl_runtime_tests e2e_objective_cpp_programs e2e_jni e2e_napi e2e_wasm e2e_wasm_runtime e2e_ffi_platform)
+set(cppl_runtime_tests e2e_objective_cpp_libraries e2e_library_binding negative_library_binding
+    e2e_jni e2e_napi e2e_wasm e2e_wasm_runtime e2e_ffi_platform)
 if(NOT CPPL_REQUIRE_LINUX_INTEROP)
     set_tests_properties(${cppl_runtime_tests} PROPERTIES SKIP_RETURN_CODE 77)
+    if(NOT CPPL_REQUIRE_APPLE_INTEROP)
+        set_tests_properties(e2e_objective_cpp_programs PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endif()
 
 # Select the compiled tests and their build dependencies together. Script
 # tests in this profile all use the same driver.
 set(cppl_interop_units
+    lsp_compile_commands_test lsp_fixtures_test unit_header_erasure_test
     unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test
     unit_lexer_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
 add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir ${cppl_interop_units})
 set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
+    e2e_objective_cpp_programs negative_interface_integrity negative_interface_fields
     conformance_ordinary_cpp conformance_contextual_identifiers
     conformance_words_as_cpp conformance_target_standard_isolation
     negative_analysis_target e2e_character_types e2e_verified_templates negative_template_identity

@@ -12,7 +12,7 @@
 #
 # The programs need an Objective-C runtime (support/objc_runtime.sh). Where
 # none links a program that runs, exit 77. CTest treats that as a failure
-# in ci-linux-interop and as a skip in portable configurations.
+# in ci-linux-interop and ci-macos-llvm and as a skip in portable configurations.
 set -euo pipefail
 
 CPPL="$1"

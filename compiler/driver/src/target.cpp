@@ -165,6 +165,26 @@ std::optional<std::vector<std::string>> compile_job(std::string_view listing) {
     return std::nullopt;
 }
 
+// A probe must identify a single compiler invocation. In particular, never
+// read the first slice of a multi-architecture build as the entire job.
+std::optional<std::vector<std::string>> single_job(const std::string& clang, const std::vector<std::string>& arguments,
+                                                   Language language, const std::string& action) {
+    const ScratchDirectory scratch;
+    const auto probe = scratch.path() / (language == Language::ObjectiveCpp ? "mode.mm" : "mode.cpp");
+    if (scratch.path().empty() || !write_scratch_file(probe, ""))
+        return std::nullopt;
+    std::vector<std::string> asked = asking_only(arguments);
+    asked.insert(asked.end(), {"-x", source_type(language), action, "-###", probe.string()});
+    const auto listed = scratch.path() / "mode.jobs";
+    const ProcessResult result = run_capturing_stderr(clang, asked, listed);
+    if (!result.started || result.signaled || result.exit_code != 0)
+        return std::nullopt;
+    const auto listing = read_bounded(listed);
+    if (!listing || listing->find("\"-cc1\"") != listing->rfind("\"-cc1\""))
+        return std::nullopt;
+    return compile_job(*listing);
+}
+
 // Whether a compile-job option sets Objective-C, block or exception semantics:
 // the runtime, ARC and its exceptions, weak references, dispatch, literals and
 // every other Objective-C option, blocks, and C++ exceptions.
@@ -209,19 +229,7 @@ std::string LanguageMode::identity() const {
 
 std::expected<std::string, std::string> objective_c_semantics(const std::string& clang,
                                                               const std::vector<std::string>& arguments) {
-    const ScratchDirectory scratch;
-    const std::filesystem::path probe = scratch.path() / "mode.mm";
-    if (scratch.path().empty() || !write_scratch_file(probe, "")) {
-        return std::unexpected("could not create a file to ask the Clang driver for its Objective-C semantics");
-    }
-    std::vector<std::string> asked = asking_only(arguments);
-    asked.insert(asked.end(), {"-x", "objective-c++", "-fsyntax-only", "-###", probe.string()});
-    const std::filesystem::path listed = scratch.path() / "mode.jobs";
-    const ProcessResult result = run_capturing_stderr(clang, asked, listed);
-    const std::optional<std::string> listing =
-        result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
-    const std::optional<std::vector<std::string>> job =
-        listing.has_value() ? compile_job(*listing) : std::optional<std::vector<std::string>>{};
+    const auto job = single_job(clang, arguments, Language::ObjectiveCpp, "-fsyntax-only");
     if (!job.has_value()) {
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which Objective-C semantics it compiles the program with");
@@ -411,6 +419,24 @@ std::optional<std::string> ask_driver(const std::string& clang, const std::vecto
     return read_bounded(answer);
 }
 
+std::expected<std::string, std::string> deployment_target(const std::string& clang,
+                                                          const std::vector<std::string>& arguments, Language language,
+                                                          const std::string& selected) {
+    if (!selected.contains("-apple-"))
+        return selected;
+    // Clang 22 prints e.g. arm64-apple-macos12.0 for both triple queries,
+    // but cc1 and libclang use arm64-apple-macosx12.0.0. Do not normalize
+    // strings locally or drop a deployment version or simulator suffix.
+    const auto job = single_job(clang, arguments, language, "-c");
+    if (job && job->size() >= 4 && (*job)[1] == "-cc1" && (*job)[2] == "-triple" &&
+        std::ranges::count(*job, "-triple") == 1) {
+        const auto triple = triple_answer((*job)[3]);
+        if (triple && triple->contains("-apple-"))
+            return *triple;
+    }
+    return std::unexpected("could not identify a single Apple deployment target in the Clang compile job");
+}
+
 std::expected<CompileTarget, std::string> compile_target(const std::string& clang,
                                                          const std::vector<std::string>& arguments, Language language) {
     const ScratchDirectory scratch;
@@ -456,6 +482,12 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     }
     target.triple = *triple;
     target.effective = *effective;
+    if (*effective == *triple && triple->contains("-apple-")) {
+        auto deployment = deployment_target(clang, arguments, language, *triple);
+        if (!deployment)
+            return std::unexpected(deployment.error());
+        target.effective = std::move(*deployment);
+    }
     target.configuration_files = configuration_files(*version);
 
     // CXXTYPE-008 requires access to the bytes Clang tokenizes. A caller

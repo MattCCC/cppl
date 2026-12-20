@@ -767,6 +767,12 @@ make ci
 `tools/ci/native.sh` discovers the installation with `brew --prefix llvm@22`
 and exports it as `LLVM_ROOT`. No Homebrew path is committed anywhere.
 
+`ci-macos-llvm` enables `CPPL_REQUIRE_APPLE_INTEROP`. Install Xcode with
+the macOS and iOS Simulator SDKs, Swift and an available iPhone simulator.
+The Objective-C++ programs, Foundation with ARC on and off, and the Swift
+bridge on macOS and the simulator must run. A missing runtime or a device
+that fails to boot fails this preset. Portable builds can report a skip.
+
 ## Linux
 
 ```sh
@@ -789,7 +795,10 @@ The preset builds the compiler, `cppl-vir` and the unit tests selected by
 `cppl_cpp_integration`. CTest runs the `cpp_integration` label, covering
 the [integration and standard mode tables](STATUS.md#c-integration-status)
 and [FFI checks](STATUS.md#ffi-status), including Linux assembly,
-POSIX reads and the native scalar contract checker.
+POSIX reads and the native scalar contract checker. The Objective-C++
+programs and native Objective-C clients of static and shared ELF libraries
+must run with GNU libobjc. The profile also checks language selection in
+the editor, erased headers, interface integrity and library substitution.
 `architecture_cpp_coverage` checks each implemented row in these three
 tables against the enabled tests selected by the profile.
 Missing JNI, Node-API, Objective-C or WebAssembly dependencies fail this

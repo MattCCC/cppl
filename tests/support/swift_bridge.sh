@@ -21,8 +21,8 @@
 #     computes, run on this Mac or on an iOS simulator device. Swift is an
 #     unchecked caller (CLI-013).
 #
-# A configuration that cannot run is reported as skipped (exit 77,
-# SKIP_RETURN_CODE), never as passed. That covers a host other than macOS, no
+# Exit 77 fails ci-macos-llvm and skips the test in portable builds.
+# That covers a host other than macOS, no
 # SDK or Swift compiler for the platform, and no simulator device that boots;
 # the build and link are still checked when only the device is missing. This
 # test runs in the macOS CI job; it is validated there and nowhere else.
@@ -87,7 +87,7 @@ for standard in "${standards[@]}"; do
 
     # The shared header, erased for Swift and for plain Clang (CLI-032).
     if ! "$CPPL" "--cppl-emit-erased-header=$out/swift/scale.h" "$SWIFT/scale.h" "-std=$standard" \
-        > "$out/erase.out" 2> "$out/erase.err"; then
+        -isysroot "$sdk" -target "$target" > "$out/erase.out" 2> "$out/erase.err"; then
         cat "$out/erase.err" >&2
         fail "$standard: the erased form of scale.h was refused"
     fi

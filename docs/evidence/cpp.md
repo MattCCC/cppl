@@ -396,9 +396,10 @@ unsafe dependency on both contracts. The suite rejects an unwrapped
 foreign call, a bound claimed without the branch and an unguarded index.
 The foreign implementation and the C caller remain unchecked.
 
-Objective-C++ is experimental Objective-C++ compilation with checked C++
-regions (RFC 0032; `SPEC.md` 35.1, FFI-004 to FFI-013), not Objective-C
-verification, and it makes no memory safety claim for any code. A unit named
+The supported Objective-C++ profile uses Linux x86-64, Clang 22 and GNU
+libobjc (RFC 0032, `SPEC.md` 35.1, FFI-004 to FFI-013). It checks C++
+regions only. No claim covers Objective-C or whole-program memory safety.
+A unit named
 `.mm` or `.M`, or one that `-x objective-c++` or `-ObjC++` selects, is compiled
 by `cppl`: its verified functions, laws and proofs are checked as in a C++ unit
 and erased, and the unit is then the code Clang makes of it without its C++L,
@@ -418,17 +419,26 @@ The driver and language server honor an explicit `-x` before the global
 and `.h`. The driver and editor tests check that choice. On Linux,
 `e2e_objective_cpp` checks erasure against Clang and the reported scope.
 `negative_objective_cpp` checks the same false contract and counterexample
-under all three suffixes in each supported standard mode.
+under all three suffixes in each supported standard mode. Both memory
+safety profiles reject native methods and a C++ definition compiled in
+Objective-C++ mode that would otherwise be covered. Text and JSON reports
+name each Objective-C++ input, even for an explicit language override.
 `e2e_objective_cpp_programs` checks the same C export as both a verified
 definition and an unchecked entry point for Objective-C callers.
 
-Linux runs the portable fixtures and, where the GNU Objective-C runtime is
-installed, the programs. Apple ABI and runtime compatibility is validated only
-in the macOS CI job: a Foundation program with ARC and without it, and a Swift
-program calling verified C++L through an Objective-C++ bridge `cppl` compiles,
-on macOS and on the iOS simulator, each compared with native compilation.
-Elsewhere those tests are reported as skipped, never as passed; a Linux run is
-no evidence of Apple ABI or runtime compatibility.
+`ci-linux-interop` requires the [mixed program](../DEVELOPER_GUIDE.md#building-an-objective-c-bridge)
+and `e2e_objective_cpp_libraries` to run. The latter calls Objective-C++
+classes from a native Objective-C translation unit, links the same checked
+contract through a static archive and a shared library and refuses to
+substitute one for the other. The shared link reports the assumption that
+the loader supplies the bound implementation.
+
+`e2e_objective_cpp_arc` also compares assembly for macOS and iOS
+simulator targets on arm64 and x86-64 without SDK headers. The
+[Apple release checks](1.2.0.md#rfc-0032-acceptance-matrix) require real
+SDKs. In `ci-macos-llvm`, Foundation with and without ARC and Swift
+through the Objective-C++ bridge on macOS and the iOS simulator must run.
+Linux provides no evidence of Apple runtime compatibility.
 
 Contracts on Objective-C methods are unsupported. With no language
 override, Clang reads `.m` and `.c` directly and refuses C++L in them. A unit read from
@@ -439,6 +449,5 @@ leaves exactly as written C++L that follows an unexpanded macro the file does
 not define as something C++L reads past; the editor
 extensions do not send Objective-C++ documents to the language server by
 default, and its navigation, hover and completion read a document as C++, so
-they answer nothing of its Objective-C. RFC 0032 CLI-021 to CLI-023 apply once
-the memory safety profile admits Objective-C++ units, and nothing is claimed
-for them yet.
+they answer nothing of its Objective-C. The memory safety profiles do
+not certify Objective-C++ implementations (RFC 0032 CLI-021 to CLI-023).

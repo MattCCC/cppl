@@ -17,6 +17,8 @@
 #      that `cmake --build --preset X` and `ctest --preset X` work for every
 #      X a workflow might name.
 #
+#   3. The native integration presets require their platform's runtime tests.
+#
 # This is a convention check, not a schema validator. `cmake --list-presets`
 # already rejects a malformed file.
 
@@ -108,6 +110,18 @@ foreach(index RANGE 0 ${configure_last})
 
     if(NOT "${name}" IN_LIST test_names)
         list(APPEND problems "  ${name}: no testPreset of the same name")
+    endif()
+
+    if(name STREQUAL "ci-macos-llvm" OR name STREQUAL "ci-linux-interop")
+        if(name STREQUAL "ci-macos-llvm")
+            set(required CPPL_REQUIRE_APPLE_INTEROP)
+        else()
+            set(required CPPL_REQUIRE_LINUX_INTEROP)
+        endif()
+        string(JSON enabled ERROR_VARIABLE missing GET "${entry}" cacheVariables "${required}")
+        if(missing OR NOT enabled STREQUAL "ON")
+            list(APPEND problems "  ${name}: ${required} must be ON so unavailable runtimes fail the job")
+        endif()
     endif()
 endforeach()
 

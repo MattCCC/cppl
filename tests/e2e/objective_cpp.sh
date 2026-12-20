@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # RFC 0032: CLI-001, CLI-002, CLI-003, CLI-004, CLI-006, CLI-007, CLI-008, CLI-010, CLI-019
 #
-# Objective-C++ units compiled by `cppl`: experimental Objective-C++
+# Objective-C++ units compiled by `cppl`: native Objective-C++
 # compilation with checked C++ regions. Ordinary Objective-C++ is the code
 # Clang makes of it. A verified C++ function in an Objective-C++ unit is
 # checked as in a C++ unit and erased, and the unit is then the code Clang
@@ -77,11 +77,16 @@ for standard in c++17 c++20 c++23; do
     # the program written without its C++L, Objective-C classes, messages and
     # exceptions included.
     "$CPPL" "-std=$standard" -c "$FIXTURES/verified.mm" -o "$out/verified.o" --cppl-trust-report \
-        "--cppl-emit-projection=$out/verified.runtime.mm" > "$out/verified.report"
+        "--cppl-emit-projection=$out/verified.runtime.mm" "--cppl-emit-trust-report=$out/verified.json" \
+        > "$out/verified.report"
     proven "$out/verified.report" "Function contracts" 1
     # SPEC: FFI-001, FFI-002. The local C++ contract cannot certify the
     # receivers of the five messages the retained runtime syntax sends.
     test "$(grep -c 'UNVERIFIED objective_c_message ' "$out/verified.report")" = 5
+    grep -Fq '"objective_cpp": {' "$out/verified.json"
+    grep -Fq '"objective_c": "UNVERIFIED"' "$out/verified.json"
+    grep -Fq '"other_functions": "UNVERIFIED"' "$out/verified.json"
+    test "$(grep -c '"kind": "objective_c_message"' "$out/verified.json")" = 5
     if grep -Eq '\b(verified|expects|ensures)\b' <(grep -v '^# [0-9]' "$out/verified.runtime.mm"); then
         echo "C++L survived erasure in the runtime program of verified.mm" >&2
         exit 1
@@ -181,6 +186,22 @@ for standard in c++17 c++20 c++23; do
         echo "the report of a C++ unit names an Objective-C++ unit" >&2
         exit 1
     fi
+
+    # SPEC: FFI-010. The machine-readable command names every input by
+    # effective language, including ordinary code with no checked claims.
+    (cd "$out" && "$CPPL" trust-report --cppl-json "-std=$standard" -I "$FIXTURES" \
+        -x objective-c++ unit.cpp "$FIXTURES/ordinary.mm" > selected.json)
+    sed -n '/^  "objective_cpp": {$/,/^  },$/p' "$out/selected.json" > "$out/scope"
+    grep -Fq '"unit.cpp"' "$out/scope"
+    grep -Fq '/ordinary.mm"' "$out/scope"
+    grep -Fq '"objective_c": "UNVERIFIED"' "$out/scope"
+    cp "$FIXTURES/domain.cpp" "$out/forced.mm"
+    "$CPPL" trust-report --cppl-json "-std=$standard" -x c++ "$out/forced.mm" > "$out/cpp.json"
+    if grep -q '"objective_cpp":' "$out/cpp.json"; then
+        echo "the JSON report of a C++ unit names an Objective-C++ unit" >&2
+        exit 1
+    fi
+    twin capital "$standard" capital.M "$FIXTURES/verified.mm" "$FIXTURES/verified.reference.mm"
 done
 
 # RFC 0032: CLI-001

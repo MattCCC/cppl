@@ -52,6 +52,25 @@ for standard in c++17 c++20 c++23; do
     # The comparison is of ARC's code: retains, releases and weak stores.
     grep -Eq 'objc_(retain|release|storeStrong|storeWeak)' "$out/cppl/code-O0" ||
         fail "$standard: arc.mm was not compiled under ARC"
+
+    # The fixture has no SDK includes. Compare Clang's ARC lowering for
+    # the deployment targets of the Swift bridge, including the simulator.
+    # Only the Apple execution tests exercise the SDK and runtime.
+    for target in arm64-apple-macos12.0 x86_64-apple-macos12.0 \
+        arm64-apple-ios15.0-simulator x86_64-apple-ios15.0-simulator; do
+        # Also check the SDK-independent declaration Swift imports, under
+        # the same deployment target as the bridge.
+        "$CPPL" "--cppl-emit-erased-header=$out/$target.h" "$FIXTURES/../swift/scale.h" \
+            "-std=$standard" -target "$target"
+        "$CLANG" -x objective-c -target "$target" -fsyntax-only "$out/$target.h"
+        grep -Fq 'int swift_scale(int value)' "$out/$target.h" || fail "$target lost the Swift declaration"
+        flags=("-std=$standard" "-target" "$target" -nostdinc++ -fobjc-arc -fblocks)
+        for level in -O0 -O2; do
+            (cd "$out/cppl" && assembly "$target$level" "$CPPL" "${flags[@]}" "$level" arc.mm)
+            (cd "$out/native" && assembly "$target$level" "$CLANG" "${flags[@]}" "$level" arc.mm)
+            same_code "arc.mm for $target in $standard at $level" "$out/cppl/$target$level" "$out/native/$target$level"
+        done
+    done
 done
 
 echo "Objective-C++ under ARC: native code, with the verified functions proven"

@@ -1360,6 +1360,14 @@ For implementations using Clang, this makes Clang part of the correspondence and
 
 **[TCB-CLANG-006]** The C++ semantics a proof reads MUST be resolved for the target the runtime program is compiled for (`SPEC.md` ARITH-014). This implementation resolves them with libclang and compiles with the Clang driver, two programs that each decide a target, and the driver decides from more than its arguments: from the target prefix of its own name (`i686-linux-gnu-clang++`) and from the configuration files it reads, neither of which libclang sees. Before a unit with C++L is analysed, the driver is asked, with the unit's own arguments, for the target triple it selects (`-print-target-triple`), the triple its compile job runs with (`-print-effective-triple`) and the configuration files it reads (`--version`). libclang is given that target and exactly those files, each by the path the driver reports reading it at, reading no default configuration of its own and looking for no file the arguments name by `--config` again: libclang, which runs as a `clang` of its own, does not search the driver's directory, and would read another file of that name, or none. The triple libclang then reports having resolved the unit for (`clang_TargetInfo_getTriple`) MUST equal the driver's effective triple. When the driver cannot be asked, or the triples differ, the unit is refused, never verified for another machine (`compiler/driver/src/target.cpp`, `tests/negative/analysis_target.sh`). The comparison is of triples: two configurations of one triple that differ in an option the driver is given and libclang is not, such as one a wrapper script around the driver adds on its own, are not told apart. So the options themselves MUST be the same: libclang and the driver preprocessing the unit are given the unit's own arguments with its inputs, `-o`, `-c` and `-S` taken out, and the driver compiling its runtime program the same arguments with the unit replaced, and each of these is cut only between one option with all its values and the next. Which arguments are an option's values is read from the option table of Clang 22 (`separate_values`, `compiler/driver/src/options.cpp`), the table of the libclang the analysis is made with, which refuses an option it does not know. A value is never taken for an input or an option of its own, as `--include-directory dir` or `-Xclang -c` once were, which left an option to take the next argument, such as `-funsigned-char`, as its value in one command and not in the other (`tests/negative/analysis_options.sh`, `tests/unit/driver_options_test.cpp`). The driver's own program also edits its arguments before it reads any, and libclang does not: it replaces each argument beginning with `@`, wherever it stands, an option's value too, with the arguments the response file it names holds, and it applies the edits `CCC_OVERRIDE_OPTIONS` names. A unit with C++L is therefore refused when any argument begins with `@`, and, by the CLI and the editor alike, while `CCC_OVERRIDE_OPTIONS` is set, even empty, whatever the file or the variable says; a unit without C++L is compiled as the driver compiles it (`compiler/driver/src/driver.cpp`, `compiler/driver/src/pipeline.cpp`). `CL` and `_CL_` edit the arguments too, in clang-cl mode alone, where the driver writes what it preprocesses to its standard output and not to the file it is asked to, so no unit is read in that mode and each is refused. Every other environment variable the driver reads is read by the driver library that libclang runs in this process under the same environment (`CLANG_NO_DEFAULT_CONFIG`, `COMPILER_PATH`, `SDKROOT`, the `*_DEPLOYMENT_TARGET` variables), changes only what the driver preprocesses, which the analysis and the program are both made from (`CPATH`, `CPLUS_INCLUDE_PATH`, `SOURCE_DATE_EPOCH`), or names only where the driver logs (`CC_PRINT_OPTIONS` and its kind). `CLANG_CONFIG_FILE_SYSTEM_DIR` and `CLANG_CONFIG_FILE_USER_DIR` are settings of the Clang build, not variables the driver reads. The driver named by `--cppl-clang` is trusted to be given the arguments the analysis is given, and nothing more, and to read which of them are values as that table does (TCB-RUNTIME-001).
 
+For Apple targets, Clang 22 can return the same unexpanded triple from
+both print queries. In that case the effective target for TCB-CLANG-006
+comes from the single `-triple` of the driver's `-cc1` compile job
+(`-###`). Analysis must match it exactly. Interfaces and JSON reports use
+the job's deployment target, including the OS version and simulator
+environment. Missing or ambiguous jobs fail closed. This relies on the
+same Clang driver and job listing as the Objective-C++ language mode.
+
 The driver also compares the first line of the configured Clang
 `--version` answer with the loaded libclang release before analysis
 and proof-cache lookup (ARCH-CLANG-004). A missing or different release
@@ -2698,6 +2706,15 @@ another independently validated proof artifact
 **[TCB-FFI-003]** A verified wrapper does not prove the wrapped foreign implementation correct. If the wrapper relies on an unverified external contract, that contract remains in the trust closure.
 
 **[TCB-FFI-004]** ABI, calling convention, ownership, lifetime, thread-safety, callback and error/exception behavior required by a foreign interface are part of the correspondence/runtime trust chain.
+
+The Objective-C++ profile adds no axiom, kernel rule or model for
+message dispatch, ARC or native callers. Text and JSON reports derive the
+unit list from the driver's effective input languages. Even with an empty
+boundary scan, the JSON `objective_cpp` object records Objective-C and
+other functions as `UNVERIFIED`. Each checked claim retains its own
+dependencies. ELF library binding covers the linked implementation.
+For a shared library, the identity of the implementation loaded at runtime
+remains an explicit assumption (Annex L.5 of `SPEC.md`).
 
 The Linux JNI and Node-API paths use that same boundary. The runtime
 supplies valid handles on the invoking thread. Native glue is responsible

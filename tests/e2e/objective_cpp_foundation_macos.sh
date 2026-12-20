@@ -7,8 +7,7 @@
 # verified functions' contracts are proven, and it links with Foundation and
 # prints what the native program prints.
 #
-# Anywhere but macOS with its SDK this is skipped (exit 77, SKIP_RETURN_CODE),
-# never passed. It runs in the macOS CI job and is validated there only.
+# Missing Apple prerequisites fail ci-macos-llvm and skip portable runs (77).
 set -euo pipefail
 
 CPPL="$1"

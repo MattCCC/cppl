@@ -476,7 +476,7 @@ scope in its row. [Release approval](#120-release-criteria) remains open.
 | libc++ interoperability | `IMPLEMENTED` | Matching library on both sides of the link | `e2e_native_interop` |
 | Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive | `e2e_native_interop` |
 | C interoperability | `IMPLEMENTED` | C linkage and native clients of erased headers | `e2e_erased_headers` |
-| Objective-C++ interoperability | `IMPLEMENTED` | [Experimental checked C++ regions](evidence/cpp.md#interoperability) with the GNU runtime | `e2e_objective_cpp_programs` |
+| Objective-C++ interoperability | `IMPLEMENTED` | [Checked C++ regions](evidence/cpp.md#interoperability) and native Objective-C with GNU libobjc | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries` |
 | JNI interoperability | `IMPLEMENTED` | Generated JNI headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
 | N-API interoperability | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments | `e2e_napi` |
 | WASM target compatibility | `IMPLEMENTED` | [Freestanding wasm32 execution and wasm64 compilation](evidence/cpp.md#jni-node-api-and-webassembly) | `e2e_wasm`, `e2e_wasm_runtime` |
@@ -828,7 +828,7 @@ checks each boundary within the scope shown here.
 | Boundary | Status | Tested scope | Sample checks |
 | --- | --- | --- | --- |
 | C | `IMPLEMENTED` | Native C callers, C linkage and erased headers | `e2e_native_interop`, `e2e_erased_headers` |
-| Objective-C++ | `IMPLEMENTED` | Experimental checked C++ regions with the GNU runtime | `e2e_objective_cpp_programs`, `negative_objective_c_in_checked_code` |
+| Objective-C++ | `IMPLEMENTED` | Checked C++ regions, native programs and ELF libraries with GNU libobjc | `e2e_objective_cpp_programs`, `e2e_objective_cpp_libraries`, `negative_objective_c_in_checked_code` |
 | Objective-C++ file selection | `IMPLEMENTED` | Clang suffixes, language flags and interface modes | `unit_driver_languages_test`, `negative_objective_cpp_interfaces` |
 | Objective-C++ region erasure | `IMPLEMENTED` | Native messages, ARC and C linkage | `e2e_objective_cpp`, `e2e_objective_cpp_arc`, `e2e_objective_cpp_c_linkage` |
 | JNI | `IMPLEMENTED` | Generated headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
@@ -839,9 +839,10 @@ checks each boundary within the scope shown here.
 | Verified FFI contract format | `IMPLEMENTED` | Versioned C17 and C++20 scalar prototypes and contracts | `e2e_ffi_contracts` |
 | FFI contract checker | `IMPLEMENTED` | Signature matching, proof replay, object and shared library reproduction | `e2e_ffi_contracts` |
 
-C exports preserve native linkage. [Objective-C++ support](evidence/cpp.md#interoperability)
-is experimental under FFI-013 and checks C++ regions only. The GNU
-runtime is covered on Linux. Apple release checks remain open in the
+C exports preserve native linkage. The [supported Objective-C++ profile](evidence/cpp.md#interoperability)
+uses Clang 22, C++17, C++20 or C++23 and GNU libobjc on Linux x86-64.
+Under FFI-013 only C++L regions are checked. Objective-C methods, ARC
+and native callers remain outside the proof. Apple release checks remain open in the
 [platform matrix](evidence/1.2.0.md#rfc-0032-acceptance-matrix).
 [JNI, Node-API v8 and wasm32](evidence/cpp.md#jni-node-api-and-webassembly)
 use ordinary runtime interfaces. Foreign callers, handles and host

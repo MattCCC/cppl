@@ -702,6 +702,27 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     build_record(json, build);
     json.key("trust_model");
     trust_model(json, summary);
+    // FFI-010 applies even when the runtime scan found no foreign calls.
+    if (!summary.objective_cpp_units.empty()) {
+        json.key("objective_cpp");
+        json.begin_object();
+        json.key("units");
+        json.begin_array();
+        for (const auto& unit : summary.objective_cpp_units)
+            json.string(unit);
+        json.end_array();
+        json.key("checked");
+        json.begin_array();
+        json.string("verified_functions");
+        json.string("laws");
+        json.string("proof_declarations");
+        json.end_array();
+        json.key("objective_c");
+        json.string("UNVERIFIED");
+        json.key("other_functions");
+        json.string("UNVERIFIED");
+        json.end_object();
+    }
     json.key("counts");
     counts(json, summary);
     json.key("claims");

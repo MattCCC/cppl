@@ -428,6 +428,7 @@ Manifest: `features/cpp-integration.yaml`
 | Component | Responsibility |
 | --------- | -------------- |
 | Driver | `compiler/driver/src/target.cpp` asks Clang for the effective target and language, binds RTTI and C++ exception modes to interface identity and checks the WebAssembly data model before verification. |
+| Objective-C++ | `target.cpp` reads the Apple deployment triple from Clang's compile job. `interface_io.cpp` binds it to evidence. `driver.cpp` records the effective Objective-C++ inputs for `trust_report.cpp` and `trust_report_text.cpp`. |
 | Clang bridge | `clang/src/runtime_domain.cpp` records possible native entry points separately from outgoing calls and Objective-C messages. Clang owns linkage, layout, calling conventions and foreign declarations. |
 | Proof automation | `compiler/automation/src/boolean_cases.cpp` can split a negated equality guarding a computed machine value of the same type. Each branch still needs kernel evidence. |
 | Runtime | `tests/fixtures/interop` uses installed JNI and Node-API headers or freestanding Wasm function imports and exports. Foreign handles stay in the unchecked glue. |
