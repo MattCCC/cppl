@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPathClock.
+Print Assumptions NativeKernelPathClock.field_clock.
+Print Assumptions NativeKernelPathClock.gather_step.
+Print Assumptions NativeKernelPathClock.path_clock.
+Print Assumptions NativeKernelPathClock.gather_clock.
