@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBatchAgreement.
+Print Assumptions NativeKernelBatchAgreement.replace_valid.
+Print Assumptions NativeKernelBatchAgreement.replace_ready.
+Print Assumptions NativeKernelBatchAgreement.replace_run.
+Print Assumptions NativeKernelBatchAgreement.replace_checked.
+Print Assumptions NativeKernelBatchAgreement.replace_end.
