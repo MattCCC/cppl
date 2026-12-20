@@ -18,9 +18,8 @@ exchange() {
         echo "unexpected observation of $consumer: $result" >&2; exit 1; }
 }
 
-refuse_change() {
+refuse_wire() {
     local original="$work/$1.refinement.wire" status=0
-    sed "$3" "$original" > "$work/changed.wire"
     if cmp -s "$original" "$work/changed.wire"; then
         echo "missing record for $2" >&2; exit 1
     fi
@@ -29,10 +28,46 @@ refuse_change() {
         echo "expected refusal of $2 (exit $status)" >&2; exit 1; }
 }
 
+refuse_change() {
+    sed "$3" "$work/$1.refinement.wire" > "$work/changed.wire"
+    refuse_wire "$1" "$2"
+}
+
 exchange prover user 'claims=2 proven=2 relative=0 trusted=0'
 exchange relative relative_trusting 'claims=6 proven=0 relative=3 trusted=3'
 grep -q '(R VLawRef ' "$work/relative_trusting.refinement.wire"
 grep -q '(R OLawUse ' "$work/relative_trusting.refinement.wire"
+
+# Exchange the two complete premise records of a successful verdict only.
+# This preserves both identities, their declarations and the recorded proof.
+# Wire strings are hex tokens, so parentheses delimit records unambiguously.
+LC_ALL=C awk '
+    function finish(s, start,    depth, i, c) {
+        for (i=start; i<=length(s); i++) {
+            c=substr(s,i,1)
+            if (c=="(") depth++
+            if (c==")" && --depth==0) return i
+        }
+        exit 2
+    }
+    BEGIN { verdict="(R OVerdict (N 0) (B x) (L "; premise="(R OPremise " }
+    {
+        offset=0
+        while (!swapped && (pos=index(substr($0,offset+1),verdict premise))) {
+            first=offset+pos+length(verdict)
+            offset=finish($0,first)
+            second=offset+2
+            if (substr($0,second,length(premise))!=premise) continue
+            last=finish($0,second)
+            print substr($0,1,first-1) substr($0,second,last-second+1) " " substr($0,first,offset-first+1) substr($0,last+1)
+            swapped=1
+            next
+        }
+        print
+    }
+    END { if (!swapped) exit 2 }
+' "$work/relative_trusting.refinement.wire" > "$work/changed.wire"
+refuse_wire relative_trusting 'reordered verdict premises'
 
 refuse_change user 'unbound Law' 's/(R ORecordedLaw (N [0-9]*) /(R ORecordedLaw (N 4000000000) /'
 refuse_change user 'mismatched source' 's/\((R ORecordedLaw (N [0-9]*) \)(B x[0-9a-f]*)/\1(B x61)/'
