@@ -1,0 +1,4 @@
+From CppL Require NativeKernelIntegerFactoryNames.
+Print Assumptions NativeKernelIntegerFactoryNames.recognize_primitive_sound.
+Print Assumptions NativeKernelIntegerFactoryNames.integer_name_valid.
+Print Assumptions NativeKernelIntegerFactoryNames.primitive_binding.
