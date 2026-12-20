@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReferencePlan.
+Print Assumptions NativeKernelReferencePlan.reference_plan_lengths.
+Print Assumptions NativeKernelReferencePlan.reference_plan_names.
+Print Assumptions NativeKernelReferencePlan.binding_continuation.
+Print Assumptions NativeKernelReferencePlan.captured_reference_plan.
+Print Assumptions NativeKernelReferencePlan.schedule_params_exact.
