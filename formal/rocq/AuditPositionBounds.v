@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPositionBounds.
+Print Assumptions NativeKernelPositionBounds.position_interval.
+Print Assumptions NativeKernelPositionBounds.position_at_hit.
+Print Assumptions NativeKernelPositionBounds.position_at_miss.
+Print Assumptions NativeKernelPositionBounds.insertion_position.
+Print Assumptions NativeKernelPositionBounds.erased_position_length.
