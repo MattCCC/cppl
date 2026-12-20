@@ -1,0 +1,6 @@
+From CppL Require NativeKernelMonoFactory.
+Print Assumptions NativeKernelMonoFactory.mono_factory.
+Print Assumptions NativeKernelMonoFactory.premise_inputs.
+Print Assumptions NativeKernelMonoFactory.premise_bounds.
+Print Assumptions NativeKernelMonoFactory.premise_source.
+Print Assumptions NativeKernelMonoFactory.mono_source.
