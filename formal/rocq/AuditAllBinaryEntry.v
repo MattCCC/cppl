@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAllBinaryEntry.
+Print Assumptions NativeKernelAllBinaryEntry.observed_result.
+Print Assumptions NativeKernelAllBinaryEntry.logical_or_eager.
+Print Assumptions NativeKernelAllBinaryEntry.int_eager.
+Print Assumptions NativeKernelAllBinaryEntry.int_logical.
+Print Assumptions NativeKernelAllBinaryEntry.int_independent.
+Print Assumptions NativeKernelAllBinaryEntry.int_observation.
+Print Assumptions NativeKernelAllBinaryEntry.both_integer_orders.
