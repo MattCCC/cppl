@@ -1,0 +1,3 @@
+From CppL Require NativeKernelEqualityOrders.
+Print Assumptions NativeKernelEqualityOrders.original_sign.
+Print Assumptions NativeKernelEqualityOrders.scheduled_equality.
