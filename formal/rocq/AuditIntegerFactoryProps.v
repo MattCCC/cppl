@@ -1,0 +1,3 @@
+From CppL Require NativeKernelIntegerFactoryProps.
+Print Assumptions NativeKernelIntegerFactoryProps.proposition_step_fits.
+Print Assumptions NativeKernelIntegerFactoryProps.proposition_step_valid.
