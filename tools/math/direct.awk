@@ -15,6 +15,19 @@ function collectionName(name,    dot,key,i,c){
     }
     return key
 }
+function familyName(name,   prefix,key,i,c){
+    if(name~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./)prefix="Option.std_"
+    else if(name~/^Vector\./)prefix="List.vector_"
+    else if(name~/^Multiset\./)prefix="List.multiset_"
+    else return ""
+    key=prefix
+    for(i=index(name,".")+1;i<=length(name);i++){
+        c=substr(name,i,1)
+        if(!(c in escapeByte))exit 2
+        key=key (c~/^[a-zA-Z0-9]$/?c:escapeByte[c])
+    }
+    return key
+}
 function rocqList(name){
     if(sub(/^Stdlib\.Lists\.List\./,"",name))return "List.rocq_std_" name
     if(sub(/^mathcomp\.boot\.seq\./,"",name))return "List.rocq_mc_" name
@@ -63,6 +76,9 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
+    if($1=="D1" && $2=="lean" && ($3~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./ ||
+       (externalFamily && $3~/^(Vector|Multiset)\./)))
+        directID=familyName($3)
     if($1=="D1" && $2=="lean" && $3~/^(Function|Option|Array|List|Fin|BitVec|Finset|Set)\./){
         directID=collectionName($3)
         if(routeCollections && directID!="")$3=directID

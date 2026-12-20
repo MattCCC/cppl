@@ -3,6 +3,42 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Std.Data.ExtHashMap.Lemmas
+
+> Copyright (c) 2025 Robin Arnez, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Robin Arnez
+
+### Std.Data.ExtHashSet.Lemmas
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel
+
+### Std.Data.HashMap.Lemmas
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel
+
+### Std.Data.HashSet.Lemmas
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel
+
+### Std.Data.TreeMap.Lemmas
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel, Paul Reichert
+
+### Std.Data.TreeSet.Lemmas
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Markus Himmel, Paul Reichert
+
 ### Mathlib.Algebra.Ring.Regular
 
 > Copyright (c) 2014 Jeremy Avigad. All rights reserved.

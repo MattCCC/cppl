@@ -9,7 +9,7 @@ run=$(mktemp -d "$replay/selection.XXXXXXXX")
 awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
     "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" \
     "$input/finset.ir" "$input/bitvec.ir" "$input/list.ir" "$input/fin.ir" "$input/set.ir" \
-    "$input/binary.ir" "$input/interval.ir" "$input/boolean.ir" "$input/lattice.ir" "$input/maps.ir" > "$run/additions" <<'AWK'
+    "$input/binary.ir" "$input/interval.ir" "$input/boolean.ir" "$input/lattice.ir" "$input/maps.ir" "$input/dictionary.ir" > "$run/additions" <<'AWK'
     FILENAME==ARGV[1] {
         if(NF!=2 || requested[$1,$2]++) exit 2
         next
@@ -43,7 +43,7 @@ awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
         next
     }
     {
-        lookup=directID~/(\.qualified_|^List\.(natural|array)_|^GenericBool\.logic_|^Generic(Int|Nat|Bool)\.(unfold|rewrite)_)/?directID:$3
+        lookup=directID~/(\.qualified_|^List\.(natural|array|vector|multiset)_|^Option\.std_|^GenericBool\.logic_|^Generic(Int|Nat|Bool)\.(unfold|rewrite)_)/?directID:$3
         if(($2,lookup) in wanted){print; delete wanted[$2,lookup]; selected++}
     }
     END {

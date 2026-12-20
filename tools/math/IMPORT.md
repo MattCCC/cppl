@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 592 Stdlib records,
-60 MathComp records, 716 Lean Init records, 8 Lean Std records, 8 Batteries records and 1825 Mathlib module records.
+60 MathComp records, 716 Lean Init records, 43 Lean Std records, 8 Batteries records and 1825 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -545,6 +545,27 @@ covers also permit equality. The set predicates for atoms and coatoms
 use singletons and their complements. These identities describe the
 full powerset even though a C++L set parameter itself is finite.
 
+The dictionary partition accounts for 5,558 original declarations from
+Lean Std hash and tree maps and sets, including the extensional variants.
+It decodes 501 candidates. Deduplication leaves 85 statements for replay.
+All 85 passed in the pinned run. After screening out reflexive, redundant
+and unused-parameter cases, 35 were selected. The remaining 5,057 records
+have decoder diagnostics, including implementation internals and proofs
+about other operations. Run `bash tools/math/backlog.sh gaps dictionary`
+to rank missing dependencies.
+
+The adapter specializes keys and values to integers. It uses standard
+integer equality, hashing and comparison. A key returned by a successful
+lookup equals the query key in this specialization. Insertion replaces
+the payload at a matching key. Insertion only when absent tests the old
+map at the insertion key. Erasure removes that key. The filter predicate
+uses a set, or a map of sets with missing rows interpreted as empty.
+Optional equality compares payloads only when both keys are present.
+Direct reads require the matching membership proof. The adapter rejects
+unknown instances and does not infer representation equality from key
+membership. Check the Lean correspondences with
+`lake env lean ../../tools/math/DictionaryBridges.lean`.
+
 The maps partition uses the Option and Function declarations from the
 public Lean environment. Each Option Int argument is the result of a
 lookup in an independent integer map at an arbitrary key. A missing
@@ -650,7 +671,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 8,247 of 11,997 |
+| Candidate translations that passed independent kernel replay | 8,332 of 12,082 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -670,7 +691,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 8,247 entries in `review` and 3,750 in `rejected`. They include
+yielded 8,332 entries in `review` and 3,750 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

@@ -34,6 +34,8 @@ awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
 awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
+bash "$here/family.sh" dictionary dictionary.ir dictionary-out >> proposals
+cp dictionary-out/unsupported dictionary.unsupported
 touch interval.later
 cat boolean.later lattice.later finset.later interval.later >> lean.later
 # Prefer established names when a new translation restates a law.

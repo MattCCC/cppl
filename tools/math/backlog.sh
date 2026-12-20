@@ -6,11 +6,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 db=$here/backlog
 cache=$root/tmp/math-backlog
-families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean lattice maps)
+families=(stdlib mathcomp lean finset bitvec list fin set binary interval boolean lattice maps dictionary)
 fail() { echo "$*" >&2; exit 2; }
 snapshot() {
     local dir=$1
-    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir lattice.ir maps.ir)
+    (cd "$dir" && cat stdlib.ir mathcomp.ir lean.ir finset.ir bitvec.ir list.ir fin.ir set.ir binary.ir interval.ir boolean.ir lattice.ir maps.ir dictionary.ir)
 }
 install_snapshot() {
     local dir=$1 path=$2 staging

@@ -5,6 +5,7 @@ export LC_ALL=C
 here=$(cd "$(dirname "$0")/.." && pwd)
 run=$(mktemp -d "$PWD/decoder.XXXXXXXX")
 cd "$run"
+bash "$here/decoder-tests/dictionary.sh"
 awk 'BEGIN {
     OFS="\t"
     dom="a:1 c:Set@[u] v:1 "
