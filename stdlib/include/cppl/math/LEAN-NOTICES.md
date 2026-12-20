@@ -3,6 +3,25 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.List.Find
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro,
+>   Kim Morrison, Jannis Limperg
+
+### Mathlib.Order.BoundedOrder.Basic
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl
+
+### Mathlib.Order.BoundedOrder.Lattice
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl
+
 ### Mathlib.Algebra.Group.Commute.Basic
 
 > Copyright (c) 2019 Neil Strickland. All rights reserved.

@@ -7,7 +7,7 @@ prior=$(cd "${1:?replay directory}" && pwd)
 out=$(mktemp -d "$prior/sweep.XXXXXXXX")
 echo "$out"
 dirs=()
-for mode in guard conditional disjunction dual logic; do
+for mode in guard conditional disjunction dual logic quantified; do
     bash "$here/retry.sh" "$prior" "$mode" 999999 0 > "$out/$mode" 2> "$out/$mode.log"
     dirs+=("$(head -1 "$out/$mode")")
 done
