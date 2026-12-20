@@ -1,0 +1,107 @@
+# Lean translation queue
+
+**Unverified.** This archive contains C++L candidate declarations and
+a disposition for every record in the pinned Lean export. Opening it does
+not install a law, link a model, load a proof or change a trust decision.
+The [published library](../../README.md) has a separate manifest.
+
+## Read a small batch
+
+Run from the repository root with Bash, awk, gzip, xz and GNU coreutils.
+Use a fresh output directory for each command. Opening the archive needs
+about 250 MiB of scratch space. It checks hashes and the record counts.
+
+```sh
+bash tools/math/ports/general-store.sh open tools/math/backlog/general tmp/general
+cat tmp/general/counts.tsv
+head -12 tmp/general/priority.tsv
+head -12 tmp/general/type-priority.tsv
+bash tools/math/ports/general.sh take tmp/general stage native-syntax 50 0 tmp/native
+bash tools/math/ports/general.sh take tmp/general symbol Nat.gcd 25 0 tmp/gcd
+bash tools/math/ports/general.sh take tmp/general head Module 25 0 tmp/modules
+bash tools/math/ports/general.sh take tmp/general reason proof-reference 25 0 tmp/proofs
+bash tools/math/ports/general.sh take tmp/general id Nat.gcd_comm 1 0 tmp/one
+```
+
+The last two numbers are the limit and zero-based offset. The batch
+contains an ID list, source locations, stage information and any available
+statements, binders, references and first blocking nodes. Use one declaration
+per translation unit while resolving models. Never supply an arbitrary
+function, extra hypothesis or implicit instance to make a candidate pass.
+
+## Snapshot
+
+| Stage | Declarations | Meaning |
+| --- | ---: | --- |
+| `native-syntax` | 1,616 | Parsed without a named upstream dependency |
+| `requires-model` | 88,487 | Parsed with one or more unresolved references |
+| `published-source` | 1,852 | Exact source name already selected in library.ir |
+| `alias` | 2,633 | Identical rendered telescope and conclusion under another name |
+| `excluded` | 47 | Reflexive conclusion, copied premise or literal false premise |
+| `grammar` | 1 | Parser depth limit |
+| `unsupported` | 184,398 | Translation stopped at a recorded node |
+| **Total** | **279,034** | Entire Lean input |
+
+The 90,103 parsed candidates include 65,629 declarations from Mathlib
+modules. Of these 65,629, 226 have no named dependency. Parsing checks
+the grammar only. Type checking, correspondence, stronger redundancy
+checks, premise review, proof reconstruction and independent replay
+are still required. An alias never supplies proof evidence.
+
+## Files after opening
+
+All tables use tab-separated fields without headers. Inputs use exact
+D1 names. Byte offsets are zero-based and lengths include the newline.
+
+* `sources.tsv` stores name, source module, start and length in the pinned
+  `math-public.ir`. The complete original record carries both dependency lists.
+* `index.tsv` stores name, stage, reason or unresolved symbol count, node,
+  start and length in `laws.tsv`, and the set of syntax features.
+* `laws.tsv` stores name and literal ASCII declaration. The translator
+  assigns names in binder order. Namespace boundaries, underscores and
+  non-alphanumeric bytes have distinct escapes. `Lean...` references name
+  dependencies. Their level assignments are recorded on the original token.
+* `binders.tsv` retains level order, formal roles and the ordered mapping
+  of binder names to roles and source DAG domain indices.
+* `references.tsv` stores name, local spelling, fully instantiated D1
+  token and source category. `edges.tsv` deduplicates declaration-symbol pairs.
+* `blocked.tsv` stores name, reason, first blocking head and DAG index.
+  The original expression is still accessible by its source byte range.
+* `priority.tsv` and `type-priority.tsv` give symbol, affected declarations,
+  cases with this sole missing symbol, first-blocker count, category and
+  module. They rank by the third and fourth columns respectively. Resolving
+  one blocker can reveal another.
+* `snapshot.sha256` binds the expanded tables. The archive additionally
+  pins the compressed files. [Attribution and revisions](NOTICE.md)
+  accompany the candidate text.
+
+## Reproduce
+
+Follow the [pinned environments](../../IMPORT.md) and [port archive](../../ports/README.md)
+instructions first. Use the same `library.ir` selection when comparing
+snapshots. Its SHA-256 here is
+`e39ce8b995723c4ffbe14dddd4411f99b92e4a547dc22f47d904cdda7fb86b9b`.
+Put the pinned Lean and Lake on PATH. The extraction runs inside the
+compiled Mathlib checkout and writes fresh files outside it.
+
+```sh
+bash tools/math/ports/general.sh extract tmp/mathlib tmp/general-meta
+bash tools/math/ports/general.sh scan tmp/math-input "$run" tmp/general-meta tmp/general-full
+cmp tools/math/backlog/general/snapshot.sha256 tmp/general-full/snapshot.sha256
+bash tools/math/ports/general-store.sh pack tmp/general-full tmp/general-package
+bash tools/math/ports/general-store.sh open tmp/general-package tmp/general-roundtrip
+bash tools/math/ports/general-notices.sh tmp/general-full tmp/mathlib "$(lean --print-prefix)" |
+    gzip -n -9 > tmp/general-package/module-notices.txt.gz
+```
+
+To iterate, append a batch's `ids` file to the scan command. This reuses
+the existing exports and translates just those records. Duplicate decisions
+in a partial scan are local to the batch. Packaging requires a complete
+scan. Keep the older snapshot available for comparison.
+
+The importer reads compiled Lean declarations and uses the existing C++L
+parser. `Signatures.lean` exports formal levels and signatures of direct
+dependencies. `Products.lean` distinguishes functions, logical implications,
+quantification and dependent families under their original local binders.
+No upstream code or assumption is added to the C++L kernel. A translation
+does not transfer a Lean proof.
