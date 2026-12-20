@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexFinite.
+Print Assumptions NativeKernelIndexFinite.transfers_at.
+Print Assumptions NativeKernelIndexFinite.prepared_values.
+Print Assumptions NativeKernelIndexFinite.grouped_stable.
+Print Assumptions NativeKernelIndexFinite.site_stable.
+Print Assumptions NativeKernelIndexFinite.finite_index_result.
+Print Assumptions NativeKernelIndexFinite.finite_index_safety.
