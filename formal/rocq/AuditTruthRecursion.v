@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTruthRecursion.
+Print Assumptions NativeKernelTruthRecursion.missing_condition.
+Print Assumptions NativeKernelTruthRecursion.expired_condition.
+Print Assumptions NativeKernelTruthRecursion.moved_condition.
+Print Assumptions NativeKernelTruthRecursion.frames_sufficient.
+Print Assumptions NativeKernelTruthRecursion.truth_from_calls.
