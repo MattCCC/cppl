@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFieldIterator.
+Print Assumptions NativeKernelFieldIterator.refreshed_member.
+Print Assumptions NativeKernelFieldIterator.field_row_read.
+Print Assumptions NativeKernelFieldIterator.updated_iterator.
+Print Assumptions NativeKernelFieldIterator.inserted_iterator.
+Print Assumptions NativeKernelFieldIterator.replacement_iterator.
