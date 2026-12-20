@@ -389,6 +389,9 @@ virtual-initializer-complete	clang/src/constructors.cpp	!declared_final(clang_ge
 virtual-unwind-identity	clang/src/destructions.cpp	declared_part = clang_getCanonicalCursor(clang_getTypeDeclaration(shared));	declared_part = clang_getNullCursor();	^e2e_contract_boundaries$
 intermediate-destructor-cleanup	clang/src/destructions.cpp	if (std::ranges::any_of(*virtuals, requires_program_destruction))	if (false)	^negative_contract_boundaries$
 base-pointer-origin	clang/src/base_subobjects.cpp	if (!base_upcast(target, object))	if (false && !base_upcast(target, object))	^negative_contract_boundaries$
+fixed-function-immutable	clang/src/call_objects.cpp	pointer.kind != CXType_Pointer || !clang_isConstQualifiedType(pointer) ||	pointer.kind != CXType_Pointer ||	^negative_subset_boundaries$
+cast-integer-identity	clang/src/refused_casts.cpp	!clang_equalTypes(clang_getUnqualifiedType(origin), clang_getUnqualifiedType(target))	false	^negative_subset_boundaries$
+union-active-field	clang/src/aggregate_values.cpp	members.empty() || !clang_equalCursors(members.front(), field)	members.empty()	^negative_subset_boundaries$
 rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
 contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
 contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$

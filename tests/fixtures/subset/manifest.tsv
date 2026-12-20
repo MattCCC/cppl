@@ -3,7 +3,7 @@
 CONSTRUCT-001	integer literal	verified	x001_integer_literal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-002	floating literal	verified	x002_floating_literal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract	-ffp-contract=off
 CONSTRUCT-003	character literal	verified	x003_character_literal.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-004	string literal	refused	x004_string_literal.cpp	it is initialized by a string literal at line [0-9]+, .*\(SPEC\.md CONSTRUCT-004\)
+CONSTRUCT-004	string literal	verified	x004_literal_length.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-005	boolean literal	verified	x005_boolean_literal.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-006	nullptr literal	verified	x006_nullptr_literal.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-007	identifier expression	verified	x007_identifier_expression.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
@@ -11,8 +11,8 @@ CONSTRUCT-008	qualified-id	verified	x008_qualified_id.cpp	error \[proof-failure\
 CONSTRUCT-009	`this` expression	verified	x009_this_expression.cpp	error \[kernel-rejection\]: return path 'Box::get path [0-9]+' does not satisfy its contract
 CONSTRUCT-010	parenthesized expression	verified	x010_parenthesized_expression.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-011	lvalue-to-rvalue conversion	verified	x011_lvalue_to_rvalue_conversion.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-012	array-to-pointer conversion	refused	x012_array_to_pointer_conversion.cpp	it is initialized by an array-to-pointer conversion at line [0-9]+, .*\(SPEC\.md CONSTRUCT-012\)
-CONSTRUCT-013	function-to-pointer conversion	refused	x013_function_to_pointer_conversion.cpp	it is initialized by a function-to-pointer conversion at line [0-9]+, .*\(SPEC\.md CONSTRUCT-013, CONSTRUCT-060\)
+CONSTRUCT-012	array-to-pointer conversion	verified	x012_array_decay.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-013	function-to-pointer conversion	verified	x013_implicit_decay.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-014	integral promotion	verified	x014_integral_promotion.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-015	usual arithmetic conversion	verified	x015_usual_arithmetic_conversion.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-016	qualification conversion	verified	x016_qualification_conversion.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
@@ -21,7 +21,7 @@ CONSTRUCT-018	unary plus	verified	x018_unary_plus.cpp	error \[proof-failure\]: v
 CONSTRUCT-019	unary minus	verified	x019_unary_minus.cpp	error \[kernel-rejection\]: an operation in verified function 'probe' is not shown to have defined behavior: sig
 CONSTRUCT-020	logical not	verified	x020_logical_not.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-021	bitwise complement	verified	x021_bitwise_complement.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-022	address-of	refused	x022_address_of.cpp	it is initialized by the address-of operator '&' at line [0-9]+, .*\(SPEC\.md CONSTRUCT-022\)
+CONSTRUCT-022	address-of	verified	x022_function_address.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-023	dereference	verified	x023_dereference.cpp	reading 'p' requires 'readable\(p\)', which was not established; 'p != nullptr' do
 CONSTRUCT-024	prefix increment	verified	x024_prefix_increment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-025	postfix increment	verified	x025_postfix_increment.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
@@ -59,21 +59,21 @@ CONSTRUCT-056	overloaded subscript	verified	x056_overloaded_subscript.cpp	error 
 CONSTRUCT-057	direct function call	verified	x057_direct_function_call.cpp	error \[proof-failure\]: call-site precondition for 'probe -> successor' is not proven
 CONSTRUCT-058	member function call	verified	x058_member_function_call.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Counter::next' is not proven
 CONSTRUCT-059	virtual call	verified	x059_virtual_call.cpp	error \[kernel-rejection\]: override 'Square::sides' does not guarantee the postcondition of 'Shape::sides', which it overrides
-CONSTRUCT-060	function pointer call	refused	x060_function_pointer_call.cpp	a function pointer call at line [0-9]+ is not modeled: .*\(SPEC\.md CONSTRUCT-060\)
+CONSTRUCT-060	function pointer call	verified	x060_fixed_call.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-061	callable object invocation	verified	x061_callable_object_invocation.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Adder::operator\(\)' is not proven
 CONSTRUCT-062	constructor call	verified	x062_constructor_call.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-063	conversion function call	verified	x063_conversion_function_call.cpp	error \[kernel-rejection\]: call-site precondition for 'probe -> Wrapped::operator unsigned int' is not proven
 CONSTRUCT-064	static_cast	verified	x064_static_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-065	dynamic_cast	refused	x065_dynamic_cast.cpp	a dynamic_cast at line 13 converts a pointer, whose result is null where the dynamic type it tests is not the one named: the dynamic type of an object pointed to is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
-CONSTRUCT-066	const_cast	refused	x066_const_cast.cpp	a const_cast at line 9: removing const grants no permission to write the object \(SPEC\.md EDGECASE-022\)
-CONSTRUCT-067	reinterpret_cast	refused	x067_reinterpret_cast.cpp	a reinterpret_cast at line 9: the pointer or reference it forms proves no alignment, provenance or type access \(SPEC\.md DEFINEDBEHAVIOR-012, EDGECASE-023\)
+CONSTRUCT-065	dynamic_cast	verified	x065_dynamic_reference.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
+CONSTRUCT-066	const_cast	verified	x066_const_reference.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
+CONSTRUCT-067	reinterpret_cast	verified	x067_same_type_reference.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-068	C-style cast	verified	x068_c_style_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-069	functional cast	verified	x069_functional_cast.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-070	sizeof	verified	x070_sizeof.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-071	alignof	verified	x071_alignof.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-072	decltype	verified	x072_decltype.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-073	noexcept expression	verified	x073_noexcept_expression.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
-CONSTRUCT-074	typeid	refused	x074_typeid.cpp	a typeid at line 10: the std::type_info object it yields, which identifies a type, the dynamic type of a polymorphic object's included, is not modeled \(SPEC\.md EXPR-025\)
+CONSTRUCT-074	typeid	verified	x074_type_identity.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-075	new expression	refused	x075_new_expression.cpp	it is initialized by a new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-075, EXPR-026\)
 CONSTRUCT-076	delete expression	refused	x076_delete_expression.cpp	found a 'delete', .*\(SPEC\.md EXPR-027, CLASS-015\)
 CONSTRUCT-077	placement construction	refused	x077_placement_construction.cpp	it is initialized by a placement new expression at line [0-9]+, .*\(SPEC\.md CONSTRUCT-077, EXPR-026\)
@@ -105,11 +105,11 @@ CONSTRUCT-102	catch handler	verified	x102_catch_handler.cpp	error \[proof-failur
 CONSTRUCT-103	throw expression	verified	x103_throw_expression.cpp	error \[kernel-rejection\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-104	inline asm	refused	x104_inline_asm.cpp	found inline assembly at line [0-9]+, .*\(SPEC\.md CONSTRUCT-104\)
 CONSTRUCT-105	local variable declaration	verified	x105_local_variable_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-106	static local declaration	refused	x106_static_local_declaration.cpp	local 'calls' has static storage and is not a constant: .*\(SPEC\.md E\.19, CONCUR-002, CONSTRUCT-106\)
+CONSTRUCT-106	static local declaration	verified	x106_static_constant.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-107	thread_local declaration	verified	x107_thread_local_declaration.cpp	error \[kernel-rejection\]: return path 'probe path 1' does not satisfy its contract
-CONSTRUCT-108	global variable declaration	refused	x108_global_variable_declaration.cpp	'configured' has static storage and is not a constant: .*\(SPEC\.md E\.19, CONCUR-002, CONSTRUCT-108\)
+CONSTRUCT-108	global variable declaration	verified	x108_global_constant.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-109	reference declaration	verified	x109_reference_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
-CONSTRUCT-110	pointer variable declaration	refused	x110_pointer_variable_declaration.cpp	local 'none' has type 'const unsigned int \*', which is not modeled: a pointer variable .*\(SPEC\.md CONSTRUCT-110\)
+CONSTRUCT-110	pointer variable declaration	verified	x110_immutable_pointer.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-111	array declaration	verified	x111_array_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-112	structured binding	verified	x112_structured_binding.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-113	namespace declaration	verified	x113_namespace_declaration.cpp	error \[proof-failure\]: verified function 'billing::probe' does not satisfy its contract
@@ -120,7 +120,7 @@ CONSTRUCT-117	typedef declaration	verified	x117_typedef_declaration.cpp	error \[
 CONSTRUCT-118	using type alias	verified	x118_using_type_alias.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-119	enum declaration	verified	x119_enum_declaration.cpp	error \[proof-failure\]: return path 'probe path [0-9]+' does not satisfy its contract
 CONSTRUCT-120	class declaration	verified	x120_class_declaration.cpp	error \[kernel-rejection\]: return path 'Account::get path [0-9]+' does not satisfy its contract
-CONSTRUCT-121	union declaration	refused	x121_union_declaration.cpp	its class is a union, whose active member is not modeled \(SPEC\.md CONSTRUCT-121, CLASS-015\)
+CONSTRUCT-121	union declaration	verified	x121_active_member.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-122	bit-field declaration	verified	x122_bit_field_declaration.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract
 CONSTRUCT-123	function declaration	verified	x123_function_declaration.cpp	error \[elaboration\]: this verified declaration of 'probe' states a different contract from its earlier one
 CONSTRUCT-124	function definition	verified	x124_function_definition.cpp	error \[proof-failure\]: verified function 'probe' does not satisfy its contract

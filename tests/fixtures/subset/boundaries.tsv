@@ -1,0 +1,21 @@
+# Additional refusals for verified rows. Same fields as manifest.tsv.
+CONSTRUCT-121	designated member	refused	x121_designated.cpp	a union requires an independently justified active-member model
+CONSTRUCT-060	mutable target	refused	x060_mutable.cpp	it is initialized by a function-to-pointer conversion
+CONSTRUCT-004	string literal	refused	x004_string_literal.cpp	it is initialized by a string literal at line [0-9]+, .*\(SPEC\.md CONSTRUCT-004\)
+CONSTRUCT-012	array-to-pointer conversion	refused	x012_array_to_pointer_conversion.cpp	it is initialized by an array-to-pointer conversion at line [0-9]+, .*\(SPEC\.md CONSTRUCT-012\)
+CONSTRUCT-013	function-to-pointer conversion	refused	x013_function_to_pointer_conversion.cpp	it is initialized by a function-to-pointer conversion at line [0-9]+, .*\(SPEC\.md CONSTRUCT-013, CONSTRUCT-060\)
+CONSTRUCT-022	address-of	refused	x022_address_of.cpp	it is initialized by the address-of operator '&' at line [0-9]+, .*\(SPEC\.md CONSTRUCT-022\)
+CONSTRUCT-060	function pointer call	refused	x060_function_pointer_call.cpp	a function pointer call at line [0-9]+ is not modeled: .*\(SPEC\.md CONSTRUCT-060\)
+CONSTRUCT-065	dynamic_cast	refused	x065_dynamic_cast.cpp	a dynamic_cast at line 13 converts a pointer, whose result is null where the dynamic type it tests is not the one named: the dynamic type of an object pointed to is not modeled \(SPEC\.md DEFINEDBEHAVIOR-017\)
+CONSTRUCT-066	const_cast	refused	x066_const_cast.cpp	a const_cast at line 9: removing const grants no permission to write the object \(SPEC\.md EDGECASE-022\)
+CONSTRUCT-067	reinterpret_cast	refused	x067_reinterpret_cast.cpp	a reinterpret_cast at line 9: the pointer or reference it forms proves no alignment, provenance or type access \(SPEC\.md DEFINEDBEHAVIOR-012, EDGECASE-023\)
+CONSTRUCT-074	typeid	refused	x074_typeid.cpp	a typeid at line 10: the std::type_info object it yields, which identifies a type, the dynamic type of a polymorphic object's included, is not modeled \(SPEC\.md EXPR-025\)
+CONSTRUCT-106	static local declaration	refused	x106_static_local_declaration.cpp	local 'calls' has static storage and is not a constant: .*\(SPEC\.md E\.19, CONCUR-002, CONSTRUCT-106\)
+CONSTRUCT-108	global variable declaration	refused	x108_global_variable_declaration.cpp	'configured' has static storage and is not a constant: .*\(SPEC\.md E\.19, CONCUR-002, CONSTRUCT-108\)
+CONSTRUCT-110	pointer variable declaration	refused	x110_pointer_variable_declaration.cpp	local 'none' has type 'const unsigned int \*', which is not modeled: a pointer variable .*\(SPEC\.md CONSTRUCT-110\)
+CONSTRUCT-121	union declaration	refused	x121_union_declaration.cpp	its class is a union, whose active member is not modeled \(SPEC\.md CONSTRUCT-121, CLASS-015\)
+CONSTRUCT-060	precondition	refused	x060_precondition.cpp	call-site precondition for 'probe -> step' is not proven
+CONSTRUCT-060	recursive	refused	x060_recursive.cpp	it calls itself and states no measure
+CONSTRUCT-066	volatile	refused	x066_volatile.cpp	has a parameter of type 'const volatile unsigned int', which is not modeled
+CONSTRUCT-067	cross_type	refused	x067_cross_type.cpp	a reinterpret_cast at line 5: .*proves no alignment
+CONSTRUCT-121	inactive	refused	x121_inactive.cpp	a union requires an independently justified active-member model
