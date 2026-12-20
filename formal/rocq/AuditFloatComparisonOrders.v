@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatComparisonOrders.
+Print Assumptions NativeKernelFloatComparisonOrders.eq_with_orders.
+Print Assumptions NativeKernelFloatComparisonOrders.lt_with_orders.
+Print Assumptions NativeKernelFloatComparisonOrders.le_with_orders.
+Print Assumptions NativeKernelFloatComparisonOrders.unord_with_orders.
