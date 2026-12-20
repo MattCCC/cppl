@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFitsOrders.
+Print Assumptions NativeKernelFitsOrders.selected_prepared.
+Print Assumptions NativeKernelFitsOrders.selected_move_repr.
+Print Assumptions NativeKernelFitsOrders.original_fits.
+Print Assumptions NativeKernelFitsOrders.routed_fits.
+Print Assumptions NativeKernelFitsOrders.numeric_orders_ok.
