@@ -16,6 +16,23 @@ cut -f3 math-public.ir | sort > names
 { cut -f2 out/origins.tsv; cut -f1 out/rejected.tsv; } | sort | cmp - names
 grep -Fq $'List.vector_mem_5frange_27\tVector.mem_range\047' out/origins.tsv
 grep -Fq $'List.vector_mem_5fiff_5fgetElem_3f\tVector.mem_iff_getElem?' out/origins.tsv
+grep -F 'law math_List_vector_lex_5ftoArray(' out/candidates.tsv |
+    grep -qF '(pre1 < lex1) -> (contains(cmp3, at(s5, pre1))'
+grep -F 'law math_List_vector_any_5fbeq_27(' out/candidates.tsv |
+    grep -qF 'contains(at(cmp4, second1), third1))) -> (contains(cmp4, first1)'
+grep -F 'law math_List_vector_getD_5fmk(' out/candidates.tsv |
+    grep -qF '(n5 < n2) ? at(s3, n5) : e6'
+grep -F 'law math_List_vector_map_5finj(' out/candidates.tsv |
+    grep -qF 'forall (@Seq<@Z> input1) { ((size(input1) == n1) ->'
+grep -F 'law math_List_vector_get_5ffind_3f_5fmem(' out/candidates.tsv |
+    grep -qF '&& (hit2 < n2))) proves'
+grep -F 'law math_List_vector_count_5fattach(' out/candidates.tsv |
+    grep -qF '(pos1 < n2) && (at(s4, pos1) == e5)'
+grep -F 'law math_List_vector_idRun_5ffoldrM(' out/candidates.tsv |
+    grep -qF 'at(fold1, @N(0)) == e5'
+grep -F 'law math_List_vector_finRange_5fsucc(' out/candidates.tsv |
+    grep -qF '(pos1 < (n1 + @N(1))) ->'
+grep -Fq $'Vector.findM?_toList\tdecode\tunsupported-sort' out/rejected.tsv
 grep -F 'law math_List_vector_contains_5fpush(' out/candidates.tsv |
     grep -qF 'contains(at(cmp3, e6), at(s4, pos2))'
 grep -F 'law math_List_vector_count_5fpush(' out/candidates.tsv |
@@ -51,6 +68,14 @@ grep -F 'law math_List_vector_mem_5fofFn(' out/candidates.tsv |
     grep -qF '((i5 < n2) && (at(s3, i5) == e4))'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.mem_append"{print}
+    $3=="Vector.any_beq\047"{if(!sub(/PartialEquivBEq/,"ReflBEq",$5))exit 2;print}
+    $3=="Vector.beq_toArray"{if(!sub(/Array.instBEq/,"Unknown",$5))exit 2;print}
+    $3=="Vector.lex_toList"{if(!sub(/List.lex/,"List.contains",$5))exit 2;print}
+    $3=="Vector.finRange_succ"{if(!sub(/Fin.instOfNat/,"Unknown",$5))exit 2;print}
+    $3=="Vector.count_attach"{if(!sub(/Subtype.instBEq/,"Unknown",$5))exit 2;print}
+    $3=="Vector.idRun_foldrM"{if(!sub(/Id.instMonad/,"Unknown",$5))exit 2;print}
+    $3=="Vector.get_find?_mem"{if(!sub(/Option.isSome/,"Option.isNone",$5))exit 2;print}
+    $3=="Vector.foldl_eq_foldlM"{if(!sub(/Applicative.toPure/,"Unknown",$5))exit 2;print}
     $3=="Vector.contains_push"{if(!sub(/BEq.beq/,"Unknown.beq",$5))exit 2;print}
     $3=="Vector.count_push"{if(!sub(/c:BEq@/,"c:Unknown@",$5))exit 2;print}
     $3=="Vector.count_flatten"{if(!sub(/instAddNat/,"instMulNat",$5))exit 2;print}
@@ -74,7 +99,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.any_eq_true"{$5="a:999999999 c:Eq";print}
     $3=="Vector.all_congr"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 22 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 30 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.vector_mem_5fappend\tVector.mem_append' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

@@ -15,6 +15,7 @@ function resetFamily(){
     fresh=serial=0
     delete lengthAt;delete lawful;delete comparisons;delete body;delete len;delete pushed
     delete totals;delete hits;delete folds;delete localValue;delete width
+    delete reflexive;delete partialEq
     natMode=($5!~/ u:(1|[^ ]+\+1) /)
     sortOf["s"]=natMode?"@Seq<@N>":"@Seq<@Z>"
     sortOf["p"]=natMode?"@Set<@N>":"@Set<@Z>"
@@ -52,6 +53,7 @@ function instance(n,d,   i,t){
     }
     if(op[n]=="DecidableEq"){ref(arg(n,1),d,"T");return "D"}
     if(op[n]=="BEq"){ref(arg(n,1),d,"T");return "B"}
+    if(op[n]=="ReflBEq" || op[n]=="PartialEquivBEq")return relationInstance(n,d)
     if(op[n]=="LawfulBEq"){
         i=ref(arg(n,2),d,"B")
         if(i in comparisons)reject("late-lawfulness")
@@ -60,6 +62,7 @@ function instance(n,d,   i,t){
     unsupported(n)
 }
 function comparison(n,d,   i){
+    if(op[n]=="Subtype.instBEq")return comparison(last(n,0),d)
     if(op[n]=="instBEqOfDecidableEq"){
         if(natMode){requireOp(arg(n,2),"instDecidableEqNat");return}
         ref(arg(n,2),d,"D");return
@@ -76,6 +79,7 @@ function equality(n,d){
     if(comparison(n,d)!="")reject("unlawful-equality")
 }
 function compareAt(m,x,y){
+    if(m in reflexive)return bin(bin(x,"==",y),"||",related(m,x,y))
     return m!=""?related(m,x,y):bin(x,"==",y)
 }
 function carrier(n,d){
@@ -107,9 +111,11 @@ function binder(n,d,    f,i,t,a,b,c,h){
         return "i"
     }
     if(token[n]~/^v:/ && role[slot(n,d)]=="T")return "e"
-    if(f=="pi" && op[arg(n,1)]=="Fin" && token[arg(n,2)]~/^v:/){
-        if(substr(token[arg(n,2)],3)==0)reject("dependent-codomain")
-        ref(arg(n,2),d+1,"T")
+    if(f=="pi" && op[arg(n,1)]=="Fin" && (token[arg(n,2)]~/^v:/ || op[arg(n,2)]=="Id")){
+        t=arg(n,2)
+        if(op[t]=="Id")t=arg(t,1)
+        if(token[t]=="v:0")reject("dependent-codomain")
+        ref(t,d+1,"T")
         lengthAt[i]=natural(arg(arg(n,1),1),d)
         constraint=bin("size(s" i ")","==",lengthAt[i])
         return "s"
@@ -151,6 +157,7 @@ function binder(n,d,    f,i,t,a,b,c,h){
     }
     if(f=="pi" && op[arg(n,2)]=="pi"){
         a=arg(n,1);t=arg(n,2);b=arg(t,1);c=arg(t,2)
+        if(op[c]=="Id")c=arg(c,1)
         if(token[a]~/^v:/ && op[b]=="var" && ar[b]==1 && token[arg(b,1)]=="v:0" && token[c]~/^v:/){
             ref(a,d,"T");ref(arg(b,0),d+1,"p");ref(c,d+2,"T")
             return "pf"
@@ -209,6 +216,11 @@ function readAt(a,j,    p,i,n,x){
 }
 function app(n,d,x,    f,a,b){
     f=op[n]
+    if(f=="Function.const")return scalar(arg(n,3),d)
+    if(f=="Fin.succ")return bin(x,"+",one)
+    if(f=="Fin.castSucc")return x
+    if(f=="Fin.rev")return minus(minus(natural(arg(n,1),d),one),x)
+    if(f=="var" && ar[n]==1)return binary(arg(n,0),d,"idx",natural(arg(n,1),d),x)
     if(f=="Subtype.val")return x
     if(f=="var")return mapValue(ref(n,d,"f"),x,x)
     if(f=="id")return x
@@ -237,7 +249,15 @@ function binary(n,d,kind,x,y,    v,t,b){
     if(op[n]=="lambda"){
         t=arg(n,2);check(t,"lambda");b=arg(t,2)
         if(kind=="dep"){check(b,"lambda");b=arg(b,2)}
+        if(kind=="pair" && op[b]=="Id.run")b=arg(b,2)
+        if(kind=="pair" && op[b]=="Pure.pure"){
+            requireOp(arg(b,1),"Id");v=arg(b,2);requireOp(v,"Applicative.toPure")
+            v=arg(v,2);requireOp(v,"Monad.toApplicative");requireOp(arg(v,2),"Id.instMonad")
+            b=arg(b,4)
+        }
         if(op[b]!="var" || ar[b]!=(kind=="dep"?3:2))reject("binary-lambda")
+        if(kind=="pair" && token[arg(b,1)]=="v:1" && token[arg(b,2)]=="v:0")
+            return binary(arg(b,0),d+2,kind,x,y)
         if(kind=="dep" && token[arg(b,1)]=="v:2" && token[arg(b,2)]=="v:1")
             return binary(arg(b,0),d+3,kind,x,y)
         if(kind=="pair" && token[arg(b,1)]=="v:0" && token[arg(b,2)]=="v:1")
@@ -253,6 +273,8 @@ function binary(n,d,kind,x,y,    v,t,b){
 }
 function fin(n,d){
     if(op[n]=="var")return ref(n,d,"i")
+    if(op[n]=="GetElem.getElem" && op[arg(n,3)]=="Fin")
+        return readAt(indexing(n,d,0),natural(arg(n,7),d))
     if(op[n]=="Fin.mk")return natural(arg(n,2),d)
     if(op[n]=="Fin.cast")return fin(last(n,0),d)
     unsupported(n)
@@ -312,7 +334,18 @@ function otherNat(n,d,   f,s){
     if(natMode && (f=="GetElem.getElem" || f=="Vector.get"))return element(n,d)
     unsupported(n)
 }
-function scalar(n,d){return natMode?natural(n,d):element(n,d)}
+function scalar(n,d,    i){
+    if(natMode && op[n]=="OfNat.ofNat" && op[arg(n,1)]=="Fin"){
+        if(token[arg(n,2)]!="n:0")reject("fin-literal")
+        i=arg(n,3);requireOp(i,"Fin.instOfNat")
+        i=arg(i,2);requireOp(i,"instNeZeroNatHAdd_1")
+        requireOp(arg(i,3),"Nat.instNeZeroSucc")
+        if(natural(arg(i,2),d)!=one)reject("fin-offset")
+        return zero
+    }
+    if(natMode && op[n]=="Fin.last")return natural(arg(n,1),d)
+    return natMode?natural(n,d):element(n,d)
+}
 # Prefix counts are auxiliary mathematical sequences. Never move a local
 # quantifier's sequence or predicate into the outer law's premises.
 function countSteps(l,c,p,    init,step){
@@ -365,6 +398,9 @@ function tally(n,d,    f,s,l,x,p,k,c){
     else {
         p=compareAt(comparison(last(n,2),d),x,scalar(last(n,1),d))
     }
+    return counted(l,p)
+}
+function counted(l,p,    k,c){
     k=l "|" p
     if(!(k in totals)){
         c="prefix" ++fresh;totals[k]=c
@@ -406,7 +442,10 @@ function first(s,p,d,    l,k,i,c,q){
 }
 function fold(n,d,    a,f,s,l,r,init,v,x,z,k,c,step){
     if(d!=outerDepth)reject("nested-fold")
-    r=op[n]~/foldr$/;a=op[n]~/^Vector/?4:3
+    r=op[n]~/foldrM?$/;a=op[n]~/^Vector/?4:3
+    if(op[n]~/fold[lr]M$/){
+        requireOp(arg(n,1),"Id");requireOp(arg(n,5),"Id.instMonad");a=6
+    }
     f=arg(n,a);init=scalar(arg(n,a+1),d);s=sequence(arg(n,a+2),d);l=len[s]
     if(op[n]~/^Array/ && (natural(arg(n,r?7:6),d)!=zero || natural(arg(n,r?6:7),d)!=l))
         reject("array-range")
@@ -454,6 +493,25 @@ function arithmetic(n,d,vector,    f,i,t,a,b,s,x,y){
 }
 function element(n,d,    f,s,i,a,b,c){
     f=op[n]
+    if(f~/^Vector\.(attach_push|attachWith_map|reverse_attach|find[?]_pmap)\.match_1$/)return unpack(n,d,0)
+    if(f=="Id.run"){
+        i=arg(n,2)
+        if(op[i]!~/^Vector\.fold[lr]M$/)unsupported(i)
+        return fold(i,d)
+    }
+    if(f=="Vector.getD" || f=="Array.getD"){
+        s=sequence(last(n,2),d);i=natural(last(n,1),d)
+        return cond(bin(i,"<",len[s]),readAt(s,i),element(last(n,0),d))
+    }
+    if(f=="Option.getD" || f=="Option.get"){
+        i=option(arg(n,2),d)
+        if(f=="Option.get"){
+            if(d!=outerDepth)reject("nested-option-get")
+            if(!(has[i] in facts))reject("unguarded-option-get")
+            return val[i]
+        }
+        return cond(has[i],val[i],element(arg(n,3),d))
+    }
     if(f=="Vector.sum" || f=="Array.sum")return sumSteps(n,d)
     if(f~/^(OfNat\.ofNat|Neg\.neg|HAdd\.hAdd|HMul\.hMul|HSMul\.hSMul)$/)return arithmetic(n,d,0)
     if(f=="Prod.fst" || f=="Prod.snd")return component(arg(n,3),d,f=="Prod.snd")
@@ -501,6 +559,11 @@ function append(a,b){
     return make(bin(len[a],"+",len[b]),cond(bin("~","<",len[a]),body[a],readAt(b,bin("~","-",len[a]))))
 }
 function block(n,d,x,    v,t){
+    if(op[n]=="Function.comp"){
+        check(arg(n,4),"Vector.reverse")
+        t=block(arg(n,5),d,x)
+        return make(len[t],readAt(t,minus(minus(len[t],one),"~")))
+    }
     if(op[n]=="lambda"){
         ref(arg(n,1),d,"T");role[d+1]="local";localValue[d+1]=x
         return sequence(arg(n,2),d+1)
@@ -517,7 +580,14 @@ function row(n,d,i,    f,t,l,a,b,x){
         return make(width[slot(n,d)],"at(at(" t ", " i "), ~)")
     }
     if(f=="Vector.mk")return row(arg(n,3),d,i)
-    if(f=="Vector.map")return block(arg(n,4),d,readAt(sequence(arg(n,5),d),i))
+    if(f=="Vector.map"){
+        t=arg(n,4)
+        if(op[arg(n,1)]!="Vector")return block(t,d,readAt(sequence(arg(n,5),d),i))
+        a=row(arg(n,5),d,i)
+        if(op[t]=="Vector.reverse")return make(len[a],readAt(a,minus(minus(len[a],one),"~")))
+        check(t,"Vector.map")
+        return make(len[a],app(arg(t,4),d,body[a]))
+    }
     if(f=="Vector.replicate")return sequence(arg(n,3),d)
     if(f=="Vector.reverse")return row(arg(n,3),d,minus(minus(natural(arg(n,2),d),one),i))
     if(f=="Vector.push"){
@@ -607,7 +677,11 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         v=f=="Vector.flatMap"
         l=natural(arg(n,v?2:3),d);m=natural(arg(n,v?4:2),d)
         i=divmod("ROW",m,1)
-        if(v)a=block(arg(n,6),d,readAt(sequence(arg(n,5),d),i))
+        if(v && op[arg(n,1)]=="Vector"){
+            t=arg(n,6)
+            if(op[t]!="id" && !(op[t]=="lambda" && token[arg(t,2)]=="v:0"))reject("flat-function")
+            a=row(arg(n,5),d,i)
+        }else if(v)a=block(arg(n,6),d,readAt(sequence(arg(n,5),d),i))
         else a=row(arg(n,4),d,i)
         x=readAt(a,divmod("~",m,0));gsub(/ROW/,"~",x)
         return make(bin(l,"*",m),x)
@@ -628,9 +702,25 @@ function sequence(n,d,    f,t,a,b,x,y,i,j,k,l,v,m){
         return make(bin(one,"+",len[a]),cond(bin("~","==",zero),scalar(arg(n,2),d),readAt(a,bin("~","-",one))))
     }
     if(f=="Vector.singleton")return make(one,scalar(arg(n,2),d))
-    if(f~/^(Vector|Array|List)\.range$/)return make(natural(arg(n,1),d),"~")
+    if(f=="Vector.finRange" || f~/^(Vector|Array|List)\.range$/)return make(natural(arg(n,1),d),"~")
     if(f=="Vector.range'" || f=="Array.range'")return make(natural(arg(n,2),d),bin(natural(arg(n,1),d),"+",bin(natural(arg(n,3),d),"*","~")))
-    if(f~/^(Vector|Array|List)\.ofFn$/)return sequence(arg(n,3),d)
+    if(f=="Id.run"){
+        a=arg(n,2);check(a,"Vector.ofFnM")
+        requireOp(arg(a,1),"Id");requireOp(arg(a,4),"Id.instMonad")
+        return sequence(arg(a,5),d)
+    }
+    if(f~/^(Vector|Array|List)\.ofFn$/){
+        a=arg(n,3)
+        if(op[a]!="lambda")return sequence(a,d)
+        check(arg(a,1),"Fin");i=arg(a,2)
+        if(op[i]=="Id.run")i=arg(i,2)
+        if(op[i]!="var" || ar[i]!=1)reject("indexed-lambda")
+        j=arg(i,1)
+        if(op[j]=="Fin.castSucc")j=last(j,0)
+        if(token[j]!="v:0")reject("indexed-lambda")
+        b=arg(i,0);ref(b,d+1,"s")
+        return make(natural(arg(n,1),d),"at(" ref(b,d+1,"s") ", ~)")
+    }
     if(f=="ite" || f=="dite"){
         x=testCondition(arg(n,2),d)
         if(f=="dite"){
@@ -765,8 +855,11 @@ function search(n,d,k,    f,s,i,p,x,u,m){
     if(op[p]=="Function.comp"){x=app(arg(p,5),d,x);p=arg(p,4)}
     u=f~/findSome/
     if(u && op[p]=="Option.guard"){p=arg(p,2);u=0}
-    m=ref(p,d,u?"partial":"p")
-    i=first(s,"contains(" m ", " x ")",d)
+    if(!u && op[p]=="lambda")i=first(s,testAt(p,d,x),d)
+    else{
+        m=ref(p,d,u?"partial":"p")
+        i=first(s,"contains(" m ", " x ")",d)
+    }
     has[k]=bin(i,"<",len[s])
     x=readAt(make(len[s],x),i)
     val[k]=f~/findFinIdx/?i:(u?"at(" m ", " x ")":readAt(s,i))
@@ -774,9 +867,9 @@ function search(n,d,k,    f,s,i,p,x,u,m){
 function option(n,d,    f,s,i,k,a,b,c){
     f=op[n];k=++fresh
     if(f~/^(Vector|Array|List)\.find(Rev|Some|SomeRev|FinIdx)?[?]$/)search(n,d,k)
-    else if(f=="Vector.finIdxOf?" || f=="Array.finIdxOf?"){
-        s=sequence(last(n,1),d)
-        i=first(s,compareAt(comparison(last(n,2),d),body[s],scalar(last(n,0),d)),d)
+    else if(f~/^(Vector|Array|List)\.finIdxOf[?]$/){
+        s=sequence(last(n,f=="List.finIdxOf?"?0:1),d)
+        i=first(s,compareAt(comparison(last(n,2),d),body[s],scalar(last(n,f=="List.finIdxOf?"?1:0),d)),d)
         has[k]=bin(i,"<",len[s]);val[k]=i
     }
     else if(f=="Option.none"){has[k]="false";val[k]=op[arg(n,1)]=="Fin"?zero:empty}
@@ -784,6 +877,10 @@ function option(n,d,    f,s,i,k,a,b,c){
     else if(f=="var" && ar[n]==1){
         a=ref(arg(n,0),d,"partial");b=scalar(arg(n,1),d)
         has[k]="contains(" a ", " b ")";val[k]="at(" a ", " b ")"
+    }else if(f=="Option.guard"){
+        val[k]=element(arg(n,3),d);has[k]=testAt(arg(n,2),d,val[k])
+    }else if(f=="Option.pmap" || f=="Option.pbind"){
+        return proofOption(n,d,k)
     }else if(f=="Option.or"){
         a=option(arg(n,2),d);b=option(arg(n,3),d)
         has[k]=bin(has[a],"||",has[b]);val[k]=cond(has[a],val[a],val[b])
@@ -839,13 +936,15 @@ function related(m,x,y){
 }
 function boolean(n,d,    f,s,i,b,m,t){
     f=op[n]
+    if(f~/^Vector\.(attach_push|attachWith_map|find[?]_pmap)\.match_1$/)return unpack(n,d,1)
+    if(f~/^(Vector|Array|List)\.lex$/)return lexBool(n,d)
     if(f=="Decidable.decide"){decidedBool(arg(n,2),d);return prop(arg(n,1),d,0)}
     if(f=="var" && ar[n]==2)
         return related(ref(arg(n,0),d,"rel"),element(arg(n,1),d),element(arg(n,2),d))
     if(f=="Vector.isEqv" || f=="Array.isEqv"){
         s=sequence(last(n,2),d);t=sequence(last(n,1),d)
-        m=ref(last(n,0),d,"rel");i="pos" ++fresh
-        b=related(m,readAt(s,i),readAt(t,i))
+        i="pos" ++fresh
+        b=relationAt(last(n,0),d,readAt(s,i),readAt(t,i))
         return bin(bin(len[s],"==",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"->",b)))
     }
     if(f=="var" && !ar[n])return ref(n,d,"b")
@@ -856,8 +955,13 @@ function boolean(n,d,    f,s,i,b,m,t){
     if(f=="Bool.true" || f=="Bool.false")return substr(f,6)
     if(f=="Bool.and" || f=="Bool.or")return bin(boolean(arg(n,1),d),f=="Bool.and"?"&&":"||",boolean(arg(n,2),d))
     if(f=="Bool.not")return neg(boolean(arg(n,1),d))
-    if(f=="BEq.beq"){
-        return compareAt(comparison(arg(n,2),d),scalar(arg(n,3),d),scalar(arg(n,4),d))
+    if(f=="BEq.beq" || f=="bne"){
+        if(op[arg(n,1)]=="Nat"){
+            i=arg(n,2);requireOp(i,"instBEqOfDecidableEq");requireOp(arg(i,2),"instDecidableEqNat")
+            b=bin(natural(arg(n,3),d),"==",natural(arg(n,4),d))
+        }else if(op[arg(n,1)]~/^(Vector|Array|List)$/)b=sequenceBEq(n,d)
+        else b=compareAt(comparison(arg(n,2),d),scalar(arg(n,3),d),scalar(arg(n,4),d))
+        return f=="bne"?neg(b):b
     }
     if(f=="ite"){
         b=testCondition(arg(n,2),d)
@@ -878,14 +982,14 @@ function boolean(n,d,    f,s,i,b,m,t){
         b=testAt(m,d,readAt(s,i))
         return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",len[s]),f~/any$/?"&&":"->",b))
     }
-    if(f=="Vector.contains" || f=="Array.contains"){
+    if(f~/^(Vector|Array|List)\.contains$/){
         m=comparison(last(n,2),d)
         s=sequence(last(n,1),d);b=scalar(last(n,0),d)
         if(m=="")return member(s,b)
         # contains compares the needle on the left. count and finIdxOf?
         # compare it on the right, and symmetry is not a BEq law.
         i="pos" ++fresh
-        return quant("exists","@N",i,bin(bin(i,"<",len[s]),"&&",related(m,b,readAt(s,i))))
+        return quant("exists","@N",i,bin(bin(i,"<",len[s]),"&&",compareAt(m,b,readAt(s,i))))
     }
     unsupported(n)
 }
@@ -903,7 +1007,7 @@ function permutation(a,b,top,    v,x,y,p){
     return quant("forall","@Z",v,p)
 }
 function lex(a,b,    i,j,p,q){
-    if(len[a]!=len[b])reject("lex-length")
+    aligned(len[a],len[b])
     i="lex" ++fresh;j="pre" fresh
     p=quant("forall","@N",j,bin(bin(j,"<",i),"->",bin(readAt(a,j),"==",readAt(b,j))))
     q=bin(p,"&&",bin(readAt(a,i),"<",readAt(b,i)))
@@ -952,7 +1056,12 @@ function otherProp(n,d,top,    f,t,a,b,x,y,r){
     }
     if(f!="Eq" && f!="Ne")unsupported(n)
     t=op[arg(n,1)];a=arg(n,2);b=arg(n,3)
-    if(t=="Prod")
+    if(t=="pi" && f=="Eq")return pointwise(arg(n,1),a,b,d,top)
+    if(t=="Vector" && op[arg(arg(n,1),1)]=="Vector"){
+        x="rowPos" ++fresh;y=natural(arg(arg(n,1),2),d)
+        r=same(row(a,d,x),row(b,d,x),0)
+        r=quant("forall","@N",x,bin(bin(x,"<",y),"->",r))
+    }else if(t=="Prod")
         r=samePair(op[arg(arg(n,1),1)]~/^(Vector|Array)$/?"Prod":"scalar",a,b,d,top && f=="Eq")
     else if(t~/^(Vector|List|Array)$/ && op[arg(arg(n,1),1)]=="Prod")
         r=samePair(t,a,b,d,top && f=="Eq")

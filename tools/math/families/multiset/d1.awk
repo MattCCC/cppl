@@ -75,7 +75,7 @@ function unsupported(n,   s){
     reject("unsupported-" substr(s,1,72))
 }
 function parameter(ty,k){args=args (args?", ":"") ty " " k}
-function premise(p){hyp=hyp?bin(hyp,"&&",p):p}
+function premise(p){facts[p]=1;hyp=hyp?bin(hyp,"&&",p):p}
 function testCondition(n,d,   x,b){
     x=prop(n,d,0)
     if(x!~/(exists|forall) \(/)return x
@@ -158,7 +158,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
 }
 function decode(n,   d,t,k,x,goal,name,law){
     args=hyp="";d=0
-    delete role
+    delete role;delete facts
     resetFamily()
     while(op[n]=="pi"){
         outerDepth=d
