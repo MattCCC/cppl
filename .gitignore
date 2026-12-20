@@ -84,6 +84,13 @@ mcp.json
 opencode.jsonc
 docs/local/
 settings.local.json
+/.claude/worktrees/
+/.claude/*.local.*
+/.aws/
+/.codex/
+/.gemini/
+/.codebuddy/
+/.qoder/
 .roo
 .kilo
 kilo.jsonc
