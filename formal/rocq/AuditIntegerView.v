@@ -1,0 +1,4 @@
+From CppL Require NativeKernelIntegerView.
+Print Assumptions NativeKernelIntegerView.integer_view_read.
+Print Assumptions NativeKernelIntegerView.integer_annotation_call.
+Print Assumptions NativeKernelIntegerView.integer_method_read.
