@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 581 Stdlib records,
-51 MathComp records, 609 Lean Init records, 8 Lean Std records, 8 Batteries records and 1525 Mathlib module records.
+51 MathComp records, 609 Lean Init records, 8 Lean Std records, 8 Batteries records and 1550 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -439,6 +439,18 @@ absence. Nested membership implications preserve the scope of each binder.
 Symmetric difference uses unequal membership bits and Boolean equivalence
 uses equal bits. Lean checks the corresponding set and Boolean operations
 in Specialize.lean.
+
+The Set decoder can specialize two polymorphic carriers to mathematical
+integers. A predicate parameter denotes membership in a finite set.
+A function parameter denotes a map extended with zero at absent keys.
+Lookup is guarded by membership. This covers those specific functions,
+so no result about arbitrary total functions follows from a C++L replay.
+An image uses an existential preimage witness and a preimage tests
+membership after applying the function. MapsTo, EqOn, InjOn, SurjOn,
+BijOn and the inverse conditions retain their quantified domains.
+Run `lake env lean ../../tools/math/SetBridges.lean` inside the pinned
+Mathlib checkout to check the predicate equations.
+
 The native sequence adapter reads Stdlib.Lists.List and mathcomp.boot.seq
 products directly. It specializes one element type to Z, rechecks that
 application in Rocq and keeps preceding natural indices universally bound.
@@ -490,7 +502,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 6,773 of 9,640 |
+| Candidate translations that passed independent kernel replay | 6,825 of 9,791 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -510,7 +522,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 6,773 entries in `review` and 2,867 in `rejected`. They include
+yielded 6,825 entries in `review` and 2,966 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

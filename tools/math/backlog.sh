@@ -112,6 +112,11 @@ case ${1:-summary} in
             }' ;;
     summary)
         awk '{n[$1]+=$3}END{for(k in n)print k,n[k]}' "$db/counts.tsv" | sort ;;
+    coverage)
+        verify
+        load_snapshot
+        gzip -dc "$db/records.tsv.gz" "$db/deferred.tsv.gz" |
+            awk -f "$db/coverage.awk" <(gzip -dc "$cache/$hash.ir.gz") - | sort ;;
     query)
         # Exact byte limit is enforced by cppl-context. No statement text.
         offset=${3:-0}

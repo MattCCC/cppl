@@ -168,6 +168,17 @@ IFS=$'\t' read -r stage reason limit offset partition count < tmp/retry.tsv
 bash tools/math/backlog.sh retry "$stage" "$reason" "$limit" "$offset" "" "$partition"
 ```
 
+## Coverage by original declaration
+
+Run `bash tools/math/backlog.sh coverage` to count each original key once.
+The columns give the environment, best result, route and declaration count.
+The command joins typed applications to the exact D1 proof edge, verifies
+the full inventory and gives priority to published laws, then replayed
+candidates, proof attempts, aliases, translation failures, decode failures
+and deferred declarations. A tie favors the original route. A view is an
+application or rewrite of that theorem. A published view covers only the
+concrete C++L statement. The raw queue summary includes every route.
+
 ## Files and provenance
 
 The two gzip files contain sorted headerless TSV with six fields per row.

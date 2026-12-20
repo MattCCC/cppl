@@ -10,7 +10,16 @@ BEGIN {
 function fail(s){ if(!bad) bad=s; return "" }
 function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
 function atvar(v){ return "v:" (bound-v) }
-function carrier(){ need(lattice?"c:Int":atvar(1)) }
+function typeSlot(tok,    k){
+    if(tok!~/^v:(0|[1-9][0-9]*)$/)return 0
+    k=bound-substr(tok,3)
+    return k>0 && k<=bound && role[k]=="T"
+}
+function carrier(){
+    if(lattice)need("c:Int")
+    else if(typeSlot(t[pos]))pos++
+    else fail("type-or-instance")
+}
 function projection(s){need("a:2");need("c:" s lo);settype()}
 function latticeOp(f,arity,d,   cls,side,a,b,extra){
     if(arity=="a:3" && f=="c:HNot.hnot" lo){
@@ -76,12 +85,27 @@ function iff(a,b){
         return bin(bin("(!" a ")","||",b),"&&",bin("(!" b ")","||",a))
     return bin(bin(a,"->",b),"&&",bin(b,"->",a))
 }
-function point(a,x){gsub(/X/,x,a);return a}
-function value(kind,   idx,s){
+function point(a,x){
+    if(length(a)>1000 || length(x)>500 || index(x,"&"))return fail("size")
+    gsub(/X/,x,a)
+    if(length(a)>1000)return fail("size")
+    return a
+}
+function lookup(m,x){
+    if(length(x)>310)return fail("size")
+    return "(contains(" m ", " x ") ? at(" m ", " x ") : @Z(0))"
+}
+function value(kind,depth,   idx,s,m){
+    if(bad || depth>12)return fail("depth")
     s=t[pos++]
+    if(s=="a:1" && kind=="e" && functions){
+        m=value("m",depth+1)
+        return lookup(m,value("e",depth+1))
+    }
     if(s!~/^v:[0-9]+$/) return fail("variable")
     idx=bound-substr(s,3)
     if(idx<1 || idx>bound || role[idx]!=kind) return fail("role")
+    if(idx==lambdaSlot && kind=="e")return "placeholder"
     return kind idx
 }
 # Finset operands contain no binders. Compare their complete input trees
@@ -101,6 +125,23 @@ function setexpr(d,  a,b,s,f,x,name,guard,start) {
     if(bad || d>22) return fail("depth")
     if(t[pos]~/^v:/) return "contains(" value("s") ", X)"
     s=t[pos++]; f=t[pos++]
+    if(functions && s=="a:4" && (f=="c:Set.preimage" two || f=="c:Set.image" two)){
+        carrier();carrier();name=value("m");a=setexpr(d+1)
+        if(f=="c:Set.preimage" two)return point(a,lookup(name,"X"))
+        x="pre" ++fresh
+        b=bin(point(a,x),"&&",bin(lookup(name,x),"==","X"))
+        return "(exists (@Z " x ") { " b " })"
+    }
+    if(functions && s=="a:2" && f=="c:setOf" lo){
+        carrier()
+        if(t[pos]~/^v:/)return "contains(" value("q") ", X)"
+        if(lambdaSlot || t[pos++]!~/^l:/)return fail("predicate")
+        carrier();lambdaSlot=++bound;role[bound]="e"
+        a=prop(d+1,0);bound--;lambdaSlot=0
+        if(a~/forall|exists/)return fail("nested-predicate")
+        gsub(/placeholder/,"X",a)
+        return a
+    }
     if(family=="Set" && s=="a:1" && f=="c:Set.univ" lo) {
         carrier(); return "true"
     }
@@ -199,12 +240,46 @@ function disjointOrder(){
     }
 }
 function every(a){return "(forall (@Z k) { " point(a,"k") " })"}
+function pointwise(a,top){
+    if(!top)return every(a)
+    args=args ", @Z item"
+    return point(a,"item")
+}
+function setRelation(f,d,top,   m,n,a,b,x,y,agree,inject,onto,maps) {
+    carrier();carrier();m=value("m")
+    if(f=="EqOn" || f=="LeftInvOn" || f=="RightInvOn"){
+        n=value("m");a=setexpr(d+1)
+        if(f=="EqOn")agree=bin(lookup(m,"X"),"==",lookup(n,"X"))
+        else if(f=="LeftInvOn")agree=bin(lookup(m,lookup(n,"X")),"==","X")
+        else agree=bin(lookup(n,lookup(m,"X")),"==","X")
+        return pointwise(bin("(!" a ")","||",agree),top)
+    }
+    a=setexpr(d+1)
+    if(f=="InjOn" || f=="BijOn"){
+        x="arg" ++fresh;y="arg" ++fresh
+        agree=bin(lookup(m,x),"==",lookup(m,y))
+        inject=bin(bin(point(a,x),"&&",point(a,y)),"&&",agree)
+        inject=bin(inject,"->",bin(x,"==",y))
+        inject="(forall (@Z " x ") { (forall (@Z " y ") { " inject " }) })"
+        if(f=="InjOn")return inject
+    }
+    b=setexpr(d+1)
+    if(f=="MapsTo" || f=="BijOn"){
+        maps=bin("(!" a ")","||",point(b,lookup(m,"X")))
+        if(f=="MapsTo")return pointwise(maps,top)
+    }
+    x="pre" ++fresh
+    onto=bin(point(a,x),"&&",bin(lookup(m,x),"==","X"))
+    onto=bin("(!" b ")","||","(exists (@Z " x ") { " onto " })")
+    if(f=="SurjOn")return pointwise(onto,top)
+    return bin(every(maps),"&&",bin(inject,"&&",every(onto)))
+}
 function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
     atom[d]=""
     if(bad || d>18) return fail("depth")
     if(t[pos]~/^[phs]:/){
         pos++
-        if(!lattice && t[pos]==atvar(1)){
+        if(!lattice && typeSlot(t[pos])){
             carrier();role[++bound]="e"
             x="e" bound
             a=prop(d+1,0);bound--
@@ -215,6 +290,15 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
         return bin("(!" a ")","||",b)
     }
     s=t[pos++];f=t[pos++]
+    if(functions && s=="a:1" && f~/^v:/){
+        pos--;a=value("q")
+        return "contains(" a ", " value("e") ")"
+    }
+    if(functions && f~/^c:Set\.(MapsTo|InjOn|SurjOn|BijOn|EqOn|LeftInvOn|RightInvOn)@/){
+        x=substr(f,7,index(f,"@")-7)
+        if(f!="c:Set." x two || s!=(x=="InjOn"?"a:4":"a:5"))return fail("map-signature")
+        return setRelation(x,d,top)
+    }
     # Exists repeats the carrier in its lambda. A witness of type Set
     # could be infinite, so only quantify over the carrier here.
     if(s=="a:2" && f=="c:Exists" hi){
@@ -280,7 +364,7 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
         return point(a,x)
     }
     eq=(s=="a:3" && f=="c:Eq" hi)
-    if((eq || (s=="a:3" && f=="c:Ne" hi)) && t[pos]==atvar(1)){
+    if((eq || (s=="a:3" && f=="c:Ne" hi)) && typeSlot(t[pos])){
         carrier();a=value("e");b=value("e")
         return bin(a,eq?"==":"!=",b)
     }
@@ -302,8 +386,10 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
     }
     return fail("proposition")
 }
-function decode(  u,kind,hyp,goal,a){
+function decode(  u,kind,hyp,goal,a,v,i,j,level,head){
+    if(length($5)>32768)return fail("size")
     total=split($5,t," ")
+    functions=!lattice && family=="Set";lambdaSlot=fresh=0
     if(lattice){
         if($7!=id)return fail("origin")
         u="0"
@@ -314,6 +400,20 @@ function decode(  u,kind,hyp,goal,a){
     lo="@[" u "]";hi="@[" u "+1]";two="@[" u "%2C%20" u "]"
     pos=3;bound=1;role[1]="T";dec=0;hyp="";args=""
     if(lattice){hi="@[1]";pos=1;bound=0}
+    # Both type parameters are instantiated at Z. Keep their distinct
+    # de Bruijn slots. Normalize only the two declared universe names.
+    if(functions && t[3]~/^[phs]:/ && t[4]~/^u:[a-zA-Z0-9_]+\+1$/){
+        v=substr(t[4],3,length(t[4])-4)
+        pos=5;bound=2;role[2]="T"
+        for(i=pos;i<=total;i++){
+            if(t[i]!~/^c:/ || !(j=index(t[i],"@[")))continue
+            head=substr(t[i],1,j-1);level=substr(t[i],j)
+            if(level=="@[" v "]")t[i]=head lo
+            if(level=="@[" v "+1]")t[i]=head hi
+            if(level=="@[" v "%2C%20" v "]" || level=="@[" u "%2C%20" v "]" ||
+               level=="@[" v "%2C%20" u "]")t[i]=head two
+        }
+    }
     while(!bad && t[pos]~/^[phsj]:/){
         kind=t[pos++]
         if(kind~/^j:/) {
@@ -323,8 +423,14 @@ function decode(  u,kind,hyp,goal,a){
         }
         # Both sorts are closed after specializing the carrier. Moving
         # them before expects does not change the original binder levels.
-        if((!lattice && t[pos]==atvar(1)) || (t[pos]=="a:1" && t[pos+1]=="c:" family lo)) {
-            if(t[pos]==atvar(1)) { carrier();kind="e" }
+        if(functions && t[pos]~/^p:/ && typeSlot(t[pos+1]) &&
+           (t[pos+2]=="u:0" || (t[pos+2]~/^v:[1-9][0-9]*$/ && typeSlot("v:" (substr(t[pos+2],3)-1))))){
+            pos++;carrier();role[++bound]="P"
+            if(t[pos]=="u:0"){pos++;role[bound]="q"}
+            else{carrier();role[bound]="m"}
+            args=args (args?", ":"") (role[bound]=="q"?"@Set<@Z> q":"@Map<@Z,@Z> m") bound
+        }else if((!lattice && typeSlot(t[pos])) || (t[pos]=="a:1" && t[pos+1]=="c:" family lo)) {
+            if(typeSlot(t[pos])) { carrier();kind="e" }
             else { settype();kind="s" }
             role[++bound]=kind
             args=args (args?", ":"") (kind=="e"?"@Z ":"@Set<@Z> ") kind bound
