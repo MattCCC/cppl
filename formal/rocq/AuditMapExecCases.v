@@ -1,0 +1,18 @@
+From CppL Require NativeKernelMapExecCases.
+Print Assumptions NativeKernelMapExecCases.find_second.
+Print Assumptions NativeKernelMapExecCases.absent_returns_end.
+Print Assumptions NativeKernelMapExecCases.erase_first.
+Print Assumptions NativeKernelMapExecCases.erase_same_position_twice.
+Print Assumptions NativeKernelMapExecCases.erase_end.
+Print Assumptions NativeKernelMapExecCases.erase_wrong_field.
+Print Assumptions NativeKernelMapExecCases.erase_by_key.
+Print Assumptions NativeKernelMapExecCases.erase_missing.
+Print Assumptions NativeKernelMapExecCases.duplicate_skips_constructor.
+Print Assumptions NativeKernelMapExecCases.missing_runs_constructor.
+Print Assumptions NativeKernelMapExecCases.emplace_between.
+Print Assumptions NativeKernelMapExecCases.old_successor_expired.
+Print Assumptions NativeKernelMapExecCases.inserted_value.
+Print Assumptions NativeKernelMapExecCases.shifted_successor.
+Print Assumptions NativeKernelMapExecCases.subscript_hit.
+Print Assumptions NativeKernelMapExecCases.subscript_missing.
+Print Assumptions NativeKernelMapExecCases.default_value.
