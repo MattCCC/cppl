@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifiedInvocation.
+Print Assumptions NativeKernelQuantifiedInvocation.nested_ready_frame.
+Print Assumptions NativeKernelQuantifiedInvocation.nested_extract.
+Print Assumptions NativeKernelQuantifiedInvocation.under_direct.
+Print Assumptions NativeKernelQuantifiedInvocation.under_invocation.
