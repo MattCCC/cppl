@@ -541,6 +541,60 @@ refuse 'typed Law is not proven' <<'CPP'
 law wrong(@Type A,@Fn<A,@Prop> p) expects(exists(A x){p(x)}) proves(forall(A x){p(x)});
 CPP
 
+# SCHEMA-009, SCHEMA-010, SCHEMA-026, FORALL-001, EXISTS-001.
+cat > finite.cpp <<'CPP'
+law vacant(@Fn<@Fin<@N(0)>,@Prop> p) proves((forall(@Fin<@N(0)> i){p(i)}) <==> true);
+law noWitness(@Fn<@Fin<@N(0)>,@Prop> p) proves((exists(@Fin<@N(0)> i){p(i)}) <==> false);
+law impossibleFinite(@Prop P) expects(exists(@Fin<@N(0)> i){true}) proves(P);
+law specializeIndex(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> i) expects(forall(@Fin<n> j){p(j)}) proves(p(i));
+law supplyIndex(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> i) expects(p(i)) proves(exists(@Fin<n> j){p(j)});
+law inBounds(@N n,@Fin<n> sample) proves(forall(@Fin<n> j){value(j)<n});
+law pairIndex(@Sigma(@N n){@Fin<n>} pair) proves(value(snd(pair)) < fst(pair));
+law applyIndex(@Pi(@N n,@Fin<n> i){@Prop} p,@N n,@Fin<n> i) expects(p(n,i)) proves(p(n,i));
+law nestedEmpty(@Prop P) proves(P <==> (P && (forall(@Fin<@N(0)> j){false})));
+CPP
+"$cppl" -std=c++20 -c finite.cpp -o finite.o --cppl-emit-interface=finite.cppli
+cp finite.cpp finite-use.cpp
+cat >> finite-use.cpp <<'CPP'
+law again(@Fn<@Fin<@N(0)>,@Prop> q) proves((forall(@Fin<@N(0)> k){q(k)}) <==> true) { exact vacant(q); }
+law caller(@N m,@Fn<@Fin<m>,@Prop> q,@Fin<m> j) expects(q(j)) proves(exists(@Fin<m> k){q(k)}) { exact supplyIndex(m,q,j); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only finite-use.cpp --cppl-import-interface=finite.cppli \
+    --cppl-emit-evidence=finite.ev
+"$recheck" finite.ev > finite.log
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' finite.log
+test "$(grep -c 'typed Law imported from .*finite.cppli' finite.ev)" = 9
+grep -Fq '(forall_elim 0 (d' finite.ev
+grep -Fq '(forall_elim 4 (d' finite.ev
+for edit in '6s/(nat_lit 0)/(nat_lit 1)/g' '6s/(ref 1)/(ref 2)/' '6s/(all 0/(all 1/'; do
+    sed "$edit" finite.ev > bad-bound.ev
+    reject_artifact finite.ev bad-bound.ev reject.log
+done
+refuse 'typed Law is not proven' <<'CPP'
+law nonempty(@Prop P) proves(exists(@Fin<@N(0)> i){true});
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law wrong(@Fn<@Fin<@N(1)>,@Prop> p) proves((forall(@Fin<@N(1)> i){p(i)}) <==> true);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law wrong(@N n,@Fn<@Fin<n>,@Prop> p) proves(!(exists(@Fin<n> i){p(i)}));
+CPP
+refuse 'argument has a different type' <<'CPP'
+law illTyped(@Fn<@Fin<@N(1)>,@Prop> p) proves(forall(@Fin<@N(0)> i){p(i)});
+CPP
+refuse 'expected natural finite bound' <<'CPP'
+law bad(@Prop P) proves(forall(@Fin<@Z(0)> i){true});
+CPP
+refuse 'compare projected values only' <<'CPP'
+law bad(@Prop P) proves(forall(@Fin<@N(0)> i){i==i});
+CPP
+refuse 'dependent call domain mismatch' <<'CPP'
+law bad(@Pi(@N k,@Fin<k> i){@Prop} p,@N n,@N m,@Fin<m> i) proves(p(n,i));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
+CPP
+
 # SCHEMA-006, SCHEMA-018, SCHEMA-022, SCHEMA-028, SCHEMA-032.
 cat > definitions.cpp <<'CPP'
 @def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);

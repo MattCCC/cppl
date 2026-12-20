@@ -12,6 +12,7 @@ not close a row. A dash means no independently verified result recorded.
 | A3 SCHEMA-004,066 | Opaque proposition tokens | evidence_schema.cpp | structural_substitution | prop_compose | undecided | typed-law-structural | one.ev | Structural fragment |
 | A3 SCHEMA-004,066 | Check both implications at a common conclusion | Search::use, structural | structural_cases, structural_substitution | flip, common, derivedSplit, applyTwice | missing branch, circular implications | typed-law-cases-evidence, typed-law-cases-left-case, typed-law-cases-right-case, typed-law-cases-split, typed-law-cases-premise | cases.ev | Structural fragment |
 | A4 SCHEMA-002,009,067 | Infer a closed sort under a binder and compare the entire signature | Substitution::infer_component, apply, dependent | component_weakening, component_inference, component_escape, instantiate_checked | renamedPair, named, anonymous, captured, outer, forwarded, compound | escaped local, changed carrier, wrong universe or arity | typed-law-depth, typed-law-component-* | inferred.ev | Checked Pi and Sigma components |
+| B5–B6 SCHEMA-009,010,026, FORALL-001, EXISTS-001 | Keep the exact finite bound in signatures and binders, reduce empty quantifiers after checking their bodies | component, type, reduce_empty, quantify | finite_empty_quantifiers, restricted_replay, universal_instances, existential_instances | vacant, noWitness, pairIndex, applyIndex, caller | illTyped, stale, nonempty, direct comparison | typed-law-finite-zero, -kind, -input, -type, -quantified, -pair, -pi | finite.ev | Finite indices and literal zero bounds |
 | B1 SCHEMA-004,066 | All coordinates required | Reduction::equality | binary_congruence | binary_congruence | invalid_identity, wrong_tail | typed-law-argument | one.ev | Structural fragment |
 | B2 SCHEMA-004,022 | Typed lexical lambdas, predicate and function arguments | infer, Substitution::rewrite | weaken_lookup, beta_actual, beta_captured | composed, capture, higher, curry | changed captured variable, wrong arity, eta | typed-law-beta, typed-law-capture | closures.ev | Structural fragment |
 | B3 SCHEMA-004,023,024 | Explicit dictionaries and operations | Encode::bind, field_type, infer, instantiate | projection_typed, projected_congruence | forward, projected, supplied | wrong instance, wrong carrier, missing field | typed-law-dictionary, typed-law-field, typed-law-field-type | fields.ev | Structural fragment |
@@ -53,6 +54,12 @@ registered Boolean test also exercises an imported application, rejection
 of a missing premise and differential replay. A prior potential C++ binding
 of an unqualified intrinsic conservatively leaves ordinary calls to Clang.
 An ambiguous call in an explicit mathematical application is refused.
+
+Of the 25 unmodified target statements grouped by `Eq.mpr` in the
+local casts sample, 22 replayed initially. The finite quantifier change
+also proved `Fin.forall_fin_zero`. The two remaining refusals involved
+balanced remainder identities. A source proof head only selects inputs.
+No Lean proof term, axiom or correspondence verdict enters the checker.
 
 ## Measurements
 
