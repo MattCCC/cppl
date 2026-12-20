@@ -761,6 +761,7 @@ set_tests_properties(format_check PROPERTIES
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
 cppl_add_script_test(conformance_ordinary_cpp conformance/ordinary_cpp.sh)
+cppl_add_script_test(conformance_standard_modes conformance/standard_modes.sh)
 cppl_add_script_test(conformance_contextual_identifiers conformance/contextual_identifiers.sh)
 cppl_add_script_test(conformance_words_as_cpp conformance/words_as_cpp.sh)
 cppl_add_script_test(conformance_target_standard_isolation conformance/target_standard_isolation.sh)
@@ -1268,6 +1269,11 @@ add_test(NAME e2e_math_library
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"
                  $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_library")
 set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+add_test(NAME e2e_math_schemas
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_schemas"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/math_schemas.sh"
+                 $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_schemas")
+set_tests_properties(e2e_math_schemas PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)
@@ -1454,14 +1460,16 @@ endif()
 # Select the compiled tests and their build dependencies together. Script
 # tests in this profile all use the same driver.
 set(cppl_interop_units
+    unit_resource_models_test unit_resource_summaries_test
     lsp_compile_commands_test lsp_fixtures_test unit_header_erasure_test
     unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test unit_driver_options_test
-    unit_lexer_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
+    unit_lexer_test unit_words_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
 add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir ${cppl_interop_units})
 set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_objective_cpp_programs negative_interface_integrity negative_interface_fields
-    conformance_ordinary_cpp conformance_contextual_identifiers
+    conformance_ordinary_cpp conformance_contextual_identifiers conformance_standard_modes
     conformance_words_as_cpp conformance_target_standard_isolation
+    e2e_library_model_configuration
     negative_analysis_target e2e_character_types e2e_verified_templates negative_template_identity
     e2e_operator_calls negative_operator_calls e2e_cross_tu negative_cross_tu
     e2e_exceptions negative_exceptions e2e_exceptional_flow negative_exceptional_flow
