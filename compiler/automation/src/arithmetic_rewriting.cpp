@@ -507,8 +507,8 @@ std::vector<Equality> Prover::derive(const k::Proposition& current, const std::v
     if (equality == nullptr)
         return derived;
     std::set<std::uint32_t> mentioned;
-    variables_of(equality->lhs, mentioned);
-    variables_of(equality->rhs, mentioned);
+    variables_of(equality->lhs, mentioned, observations_);
+    variables_of(equality->rhs, mentioned, observations_);
     for (const std::uint32_t variable : mentioned) {
         if (variable >= binders_.size())
             continue;

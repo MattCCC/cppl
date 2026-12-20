@@ -453,11 +453,13 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
             if (std::ranges::contains(premises_[index - 1].witnessed, position)) {
                 continue;
             }
+            const auto& existential = std::get<k::Exists>(found[position].first.node);
+            if (observations_ && !existential.binder.is_integer())
+                continue;
             if (existential_attempts_ >= max_attempts)
                 return std::nullopt;
             ++existential_attempts_;
             ++existential_open_;
-            const auto& existential = std::get<k::Exists>(found[position].first.node);
             premises_[index - 1].witnessed.push_back(position);
             binders_.push_back(existential.binder);
             const auto spent = splits_;
@@ -504,8 +506,32 @@ std::vector<k::Proposition> Prover::premises_in_scope() const {
 // kernel checks whole. A witness is never assumed, and finding none proves
 // nothing.
 std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
-    const std::vector<k::Proposition> stated = premises_in_scope();
-    for (const k::Term& witness : witness_candidates(context_, binders_, existential, stated)) {
+    auto stated = premises_in_scope();
+    if (observations_)
+        std::ranges::reverse(stated);
+    auto candidates = witness_candidates(context_, binders_, existential, stated);
+    if (observations_) {
+        // SPEC: EXISTS-003. After splitting an observed equality, try the
+        // actual keys of the active arm before generic interval endpoints.
+        // Reorder only candidates already checked at this binder depth.
+        auto first = candidates.begin();
+        for (const auto& premise : stated) {
+            const auto* eq = std::get_if<k::Eq>(&premise.node);
+            if (!eq || first == candidates.end())
+                continue;
+            for (const auto* side : {&eq->lhs, &eq->rhs}) {
+                const auto* read = std::get_if<k::Element>(&side->node);
+                if (!read || read->arguments.size() != 2)
+                    continue;
+                const auto key = std::find(first, candidates.end(), read->arguments[1]);
+                if (key != candidates.end()) {
+                    std::rotate(first, key, key + 1);
+                    ++first;
+                }
+            }
+        }
+    }
+    for (const k::Term& witness : candidates) {
         if (++witness_attempts_ > kMaxWitnessAttempts) {
             return std::nullopt;
         }

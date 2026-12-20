@@ -8,6 +8,10 @@
 
 namespace cppl::automation {
 
+// A bounded pass over conditional premises, leaving structured
+// existential witnesses to the regular search.
+[[nodiscard]] std::optional<kernel::ProofTerm> observation_evidence(Refuter& refuter, const kernel::Proposition& goal);
+
 // Evidence for `goal` that introduces its quantifiers and premises and closes
 // the equality underneath by linear arithmetic over the premises. With
 // `rewriting`, equalities among the premises, and equalities between variables

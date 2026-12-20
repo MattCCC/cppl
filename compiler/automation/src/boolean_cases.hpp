@@ -24,7 +24,7 @@ namespace cppl::automation {
 void offer_sides(InScope entry, Scope& available);
 
 // Adds the index of every variable `term` mentions to `found`.
-void variables_of(const kernel::Term& term, std::set<std::uint32_t>& found);
+void variables_of(const kernel::Term& term, std::set<std::uint32_t>& found, bool observations = false);
 
 // Adds to `found` the booleans `term` computes from: the variables `boolean`
 // holds of, by index, boolean lookups, innermost comparisons, and each

@@ -122,6 +122,8 @@ class Prover {
 
     std::optional<k::ProofTerm> prove(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> prove_observations(const k::Proposition& goal);
+
     std::optional<k::ProofTerm> solve_bitvectors(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> solve_smt(const k::Proposition& goal);
@@ -151,6 +153,8 @@ class Prover {
     std::optional<k::ProofTerm> by_ground_instances(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_operand_cases(const k::Proposition& goal);
+
+    std::optional<k::ProofTerm> by_zero_factor(const k::Proposition& goal);
 
     using Branch = std::function<std::optional<k::ProofTerm>()>;
     std::optional<k::ProofTerm> branches(const k::Proposition& goal, const k::Term& condition, const Branch& yes,
@@ -250,6 +254,7 @@ class Prover {
     Refuter& refuter_;
     const k::Context& context_;
     bool rewriting_;
+    bool observations_ = false;
     // Whether a selection the premises decide is taken cases on before any
     // other (decided_cases.hpp).
     bool decided_first_;
