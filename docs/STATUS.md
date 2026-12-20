@@ -382,7 +382,10 @@ contains 8,083 entries. A further 47 results for scheduled execution,
 floating operations and normalization brought the registry to 8,130
 at `136c65f3`. Another 60 queries covered replay refusal,
 normalization depth, reflexivity dispatch and arithmetic evaluation.
-The registry at `c64ad8fc` contains 8,190 entries. A new full audit is pending.
+The registry reached 8,190 entries at `c64ad8fc`. Another 158 queries
+closed for comparator recursion, mixed requests, nested references,
+allocation separation and lookup in the three Builder maps. The registry
+at `aa6df9f7` contains 8,348 entries. A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
 The [measured revisions and test conditions](evidence/1.2.0.md#native-kernel-checks)
