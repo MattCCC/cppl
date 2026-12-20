@@ -1,0 +1,5 @@
+From CppL Require NativeKernelIntegerFactoryLive.
+Print Assumptions NativeKernelIntegerFactoryLive.live_input.
+Print Assumptions NativeKernelIntegerFactoryLive.live_numeric.
+Print Assumptions NativeKernelIntegerFactoryLive.live_int_fits.
+Print Assumptions NativeKernelIntegerFactoryLive.live_build.
