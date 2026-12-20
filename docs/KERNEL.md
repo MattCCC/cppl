@@ -2916,6 +2916,24 @@ by reference skips both the copy and the local cell. Releasing a local
 on return or exception requires the continuation to leave that cell
 at the head of the heap.
 
+For map rows whose fields own no additional blocks, `row_only_capacity`
+tests whether a copy fits beside all allocations in the caller image.
+`row_only_declare` constructs a candidate and separates that capacity
+test from the platform decision. Under a checked copy plan,
+`failed_node_exact` identifies the unique request index and proposed
+block for a storage exception. No object is installed on refusal.
+
+`consultations` records the request index, size and alignment at each
+actual policy query. It skips inline storage and stops before calling
+the allocator on an invalid length. `obtain_trace_exact` proves that
+replacing the refusal policy preserves the trace and the interpreter
+outcome exactly when it preserves the answers to these queries.
+The proof includes moves, expired references and empty boxes.
+`same_exit_different_trace` and `same_trace_different_exit` show why
+both observations matter. In the 16-byte key example the node request
+is 80 bytes in a 128-byte candidate block. Only the libstdc++ model
+asks for another 33 bytes.
+
 `NativeKernelOrderedTableTraversal.v` follows both comparison directions
 in the captured `find` loop and removes its local cursor on unwinding.
 `compared_builder` runs the captured comparator on both sides. The trees

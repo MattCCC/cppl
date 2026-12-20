@@ -390,7 +390,9 @@ reached 8,348 entries at `aa6df9f7`. The next 164 queries cover direct
 map edits, placement and iterator lifetimes, including execution and
 byte-image examples. At `6d7231ed` the registry contained 8,512 entries.
 Another 117 results cover copy placement, allocator requests, declaration
-and release. The registry at `ca2de93e` contains 8,629 entries.
+and release. The registry reached 8,629 entries at `ca2de93e`.
+Another 197 results cover public scheduling, batches, placement and
+allocator responses. The registry reached 8,826 entries at `e4c68b34`.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
