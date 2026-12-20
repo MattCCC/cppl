@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSpanInventory.
+Print Assumptions NativeKernelSpanInventory.pair_extension.
+Print Assumptions NativeKernelSpanInventory.count_extension.
+Print Assumptions NativeKernelSpanInventory.combined_execution.
+Print Assumptions NativeKernelSpanInventory.combined_optimal.
+Print Assumptions NativeKernelSpanInventory.prior_included.
+Print Assumptions NativeKernelSpanInventory.span_only_gain.
+Print Assumptions NativeKernelSpanInventory.span_inventory.
