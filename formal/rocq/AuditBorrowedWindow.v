@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBorrowedWindow.
+Print Assumptions NativeKernelBorrowedWindow.slice_nested.
+Print Assumptions NativeKernelBorrowedWindow.field_section.
+Print Assumptions NativeKernelBorrowedWindow.offsets_fetch.
+Print Assumptions NativeKernelBorrowedWindow.section_borrowed.
+Print Assumptions NativeKernelBorrowedWindow.section_bounds.
