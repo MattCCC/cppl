@@ -1,0 +1,4 @@
+From CppL Require NativeKernelMonoPremises.
+Print Assumptions NativeKernelMonoPremises.sequence_values.
+Print Assumptions NativeKernelMonoPremises.sequence_supplies.
+Print Assumptions NativeKernelMonoPremises.scheduled_premises.
