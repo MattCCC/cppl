@@ -1,0 +1,5 @@
+From CppL Require NativeKernelStackImage.
+Print Assumptions NativeKernelStackImage.count_only.
+Print Assumptions NativeKernelStackImage.other_header.
+Print Assumptions NativeKernelStackImage.projection_stable.
+Print Assumptions NativeKernelStackImage.stable_headers.

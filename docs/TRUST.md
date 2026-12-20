@@ -596,6 +596,15 @@ of public validation. `validate_among_premises` preserves the premise
 stack and its generation even on allocation failure. These guarantees
 apply at completion of the selected execution.
 
+`snapshot_orders` derives the entry conditions for recorded inputs
+before comparing any recorded answer with interpreter output. It
+excludes undefined behavior for completed source depths and eventual
+results of `system_check` under modeled allocation policies.
+`publication_from_series` ties successful source replay to the guard
+trace, buffer reuse and semantic truth. The model still relies on
+accurate storage and lifetime observations, adequate space for a
+concrete projection and coverage of the host's evaluation orders.
+
 `system_publication` extends this result to linear proofs at the root
 and in recursive evidence. It permits choices at both admission queries
 and at the conversion query reached through direct value translation

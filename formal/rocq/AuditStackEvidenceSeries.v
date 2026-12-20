@@ -1,0 +1,5 @@
+From CppL Require NativeKernelStackEvidenceSeries.
+Print Assumptions NativeKernelStackEvidenceSeries.chain_starts.
+Print Assumptions NativeKernelStackEvidenceSeries.shape_entry.
+Print Assumptions NativeKernelStackEvidenceSeries.shape_total.
+Print Assumptions NativeKernelStackEvidenceSeries.checked_series_response.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStackRetention.
+Print Assumptions NativeKernelStackRetention.preserve_placement.
+Print Assumptions NativeKernelStackRetention.retained_local_size.
+Print Assumptions NativeKernelStackRetention.read_after_pop.

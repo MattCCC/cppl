@@ -1,0 +1,2 @@
+From CppL Require NativeKernelStackNested.
+Print Assumptions NativeKernelStackNested.nested_storage.

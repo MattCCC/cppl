@@ -1,0 +1,2 @@
+From CppL Require NativeKernelStackReused.
+Print Assumptions NativeKernelStackReused.reused_storage.

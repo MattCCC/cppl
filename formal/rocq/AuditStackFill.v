@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStackFill.
+Print Assumptions NativeKernelStackFill.paired_posts.
+Print Assumptions NativeKernelStackFill.push_within.
+Print Assumptions NativeKernelStackFill.fill_backing.

@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackPublication.
+Print Assumptions NativeKernelStackPublication.handoff_storage.
+Print Assumptions NativeKernelStackPublication.published_physical.

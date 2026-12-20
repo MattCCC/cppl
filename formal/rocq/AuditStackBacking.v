@@ -1,0 +1,5 @@
+From CppL Require NativeKernelStackBacking.
+Print Assumptions NativeKernelStackBacking.backing_chain.
+Print Assumptions NativeKernelStackBacking.stored_backing.
+Print Assumptions NativeKernelStackBacking.stored_other_header.
+Print Assumptions NativeKernelStackBacking.local_rewrite.

@@ -1,0 +1,2 @@
+From CppL Require NativeKernelStackValidation.
+Print Assumptions NativeKernelStackValidation.validation_storage.

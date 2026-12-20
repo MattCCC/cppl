@@ -3163,6 +3163,35 @@ published goal at a matching depth, given its context interpretation.
 The result covers the source interpreter and the stated caller model.
 It still requires correspondence between the recording and the host.
 
+`snapshot_orders` starts with the store boundaries, live owner images,
+argument slots and lifetime log checked by `snapshot_shape`. It derives
+the entry conditions before comparing any recorded answer with the
+interpreter. It proves that the source interpreter finishes
+and every order in `system_check` reaches an outcome under each
+modeled allocation policy. The safety result excludes `Undefined` and `Terminated` for
+every completed source depth and the eventual outcomes of those orders.
+It preserves the caller's reads and keeps expired references expired.
+
+`publication_from_series` identifies the recorded result at a matching
+depth. It relates the guard executions to the certificate replay and to
+truth in every model of every compatible context. If another modeled
+order or allocation policy also publishes, it publishes the same
+proposition and revision. A different policy may instead raise a
+storage exception. This theorem uses the interpreter's guard trace.
+The comparison with selected orders covers their verdicts and stack
+replays, without equating their internal execution traces.
+
+`second_refill` tracks both backing arrays from the validation pass
+through clearing and the next traversal of the same binder prefix.
+At equal stack contents the projected headers, addresses and block
+lists agree for a fixed placement and initial memory. Unwinding
+recovers the empty projection. A failed copy preserves the arrays
+and records the completed prefix. A successful projection still
+needs suitable header addresses and space for the arrays.
+`published_physical` and `guarded_acceptance` describe these modeled
+storage obligations. Neither establishes that the host emitted the
+projected memory image.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

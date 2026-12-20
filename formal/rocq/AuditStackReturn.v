@@ -1,0 +1,3 @@
+From CppL Require NativeKernelStackReturn.
+Print Assumptions NativeKernelStackReturn.scope_pops.
+Print Assumptions NativeKernelStackReturn.return_keeps_storage.
