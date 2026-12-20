@@ -20,11 +20,12 @@ batch_size=${CPPL_MATH_BATCH_SIZE:-128}
 [[ $batch_size =~ ^[1-9][0-9]{0,2}$ ]] && ((batch_size<=128)) || exit 2
 limit=()
 if [[ -n ${CPPL_MATH_SECONDS:-} ]]; then
-    [[ $batch_size == 1 && $CPPL_MATH_SECONDS =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
+    [[ $CPPL_MATH_SECONDS =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
     limit=(timeout --kill-after=5 "$CPPL_MATH_SECONDS")
 fi
 split -d -a 8 -l "$batch_size" checked group-
-for batch in group-????????; do
+replay_batch() {
+    local batch=$1
     mkdir "$batch.work"
     (
         cd "$batch.work"
@@ -35,7 +36,14 @@ for batch in group-????????; do
             "${limit[@]}" "$cppl" -std=c++20 -ferror-limit=0 -fsyntax-only batch.cpp \
                 --cppl-emit-evidence=batch.ev --cppl-trust-report > report 2> diagnostics || code=$?
             if [[ $code == 124 && ${#limit[@]} != 0 ]]; then
-                awk '{print "resource-limit\t" $0}' pending >> ../rejected
+                count=$(wc -l < pending)
+                if ((count == 1)); then
+                    awk '{print "resource-limit\t" $0}' pending >> ../rejected
+                else
+                    # Preserve input order and retry every undiagnosed row.
+                    # Never use partial evidence from an interrupted run.
+                    split -d -a 1 -l "$(((count+1)/2))" pending "../$batch-"
+                fi
                 : > pending
                 break
             fi
@@ -67,6 +75,13 @@ for batch in group-????????; do
             mv remaining pending
         done
     )
+    if [[ -f $batch-0 ]]; then
+        replay_batch "$batch-0"
+        replay_batch "$batch-1"
+    fi
+}
+for batch in group-????????; do
+    replay_batch "$batch"
 done
 { cat review; cut -f2- rejected; } | sort > accounted
 sort checked | cmp - accounted

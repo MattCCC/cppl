@@ -1,5 +1,56 @@
 # Mathematical import queue
 
+## Decoder handoff across namespaces
+
+The scalar survey covers 11,964 declarations in the deferred queue. Start
+with the largest groups, then replay an exact token in pages. The last
+argument is optional. The fourth and fifth arguments are limit and offset.
+
+```sh
+bash tools/math/backlog.sh survey
+bash tools/math/backlog.sh survey instance lean 128 0 'c:instPowNat@[0]'
+bash tools/math/backlog.sh survey instance lean 128 128 'c:instPowNat@[0]'
+bash tools/math/backlog.sh survey operation stdlib 32 0
+```
+
+The command prints a scratch directory. Read its short counts first.
+`../selected` contains the original queue rows and `../scalar.ir` the
+exact D1 records. `queue.tsv` contains new outcomes. Join by assistant
+and original ID since local routing names change with the slice.
+`trace.tsv` gives the local ID, reason, cursor position, last consumed
+token and expected token when known. A token near the failure only
+suggests where to investigate. Never whitelist an instance by spelling
+alone. Inspect its elaborated type, operands, semantics and premises.
+
+`survey.tsv.gz` stores stage, reason, source, full ID, survey ID,
+duplicate target, observed token and expected token. The first six
+columns identify cases even without a trace. The cache uses the hash of
+the original scalar D1 stream. On a fresh checkout provide the pinned
+streams in `tmp/math-input` or set `CPPL_MATH_INPUT`.
+
+To reproduce the entire scan, run these commands from the repository root.
+
+```sh
+frontier=$(bash tools/math/backlog.sh frontier)
+survey=$(bash tools/math/backlog.sh survey-check "$frontier")
+CPPL_MATH_SECONDS=30 bash tools/math/parallel.sh "$survey" 4
+```
+
+After an intentional decoder change use `survey-build` in place of
+`survey-check` to refresh the snapshot. Keep the existing snapshot
+until the change has been reviewed. The frontier joins every deferred
+identity to its pinned original. Its TSV has source, first scalar type,
+count of unseen type dependencies capped at three, missing names for
+one or two gaps, original ID, byte offset and byte length. The counts
+compare with previously decoded types in the same assistant.
+
+The routing adapter uses scratch names to try already supported scalar
+operators independent of namespace. Only the original D1 record supplies
+the statement. Survey candidates stay outside the published count, even
+after replay. Integrate their real identifiers in the production mapping,
+check provenance, assumptions, duplicates and semantics, then run the
+normal library checks before publication.
+
 Start from the repository root. The first command shows totals. The second
 shows up to 12 full IDs. The last two replay small slices by reason.
 

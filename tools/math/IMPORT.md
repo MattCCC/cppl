@@ -263,8 +263,9 @@ reconstruct.sh on each directory. `bash tools/math/combine.sh DISCOVERY REPLAY1 
 checks the complete multiset against discovery and prints an index
 directory for stats.sh and select.sh. Keep the replay directories in
 place. The index links their existing evidence. For slow cases set
-`CPPL_MATH_BATCH_SIZE=1` and optionally `CPPL_MATH_SECONDS=30`.
-Timed out rows are rejected as resource-limit. Timing varies by machine.
+`CPPL_MATH_SECONDS=30` to bisect timed out groups. Each half gets
+a fresh proof attempt. Only a singleton timeout yields resource-limit.
+Timing varies by machine. Leave the limit unset for a deterministic run.
 Published figures use untimed batches. All selected statements still
 go through the combined compilation and both complete per-header passes
 in check.sh. Export evidence from individual header clients. A single
