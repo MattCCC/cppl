@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRoundedBinary.
+Print Assumptions NativeKernelRoundedBinary.add_rounded.
+Print Assumptions NativeKernelRoundedBinary.multiply_rounded.
+Print Assumptions NativeKernelRoundedBinary.subtract_rounded.
+Print Assumptions NativeKernelRoundedBinary.divide_rounded.
