@@ -278,6 +278,9 @@ law math_Z_neg_natCast_le_natCast(@N n, @N m)
 law math_Z_neg_negSucc(@N n)
     proves (((0 - (0 - (@Z(n) + 1))) == @Z((n + 1))));
 
+law math_Z_odd_coe_nat(@N n)
+    proves (((((@Z(n) % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((@Z(n) % 2) != 0))));
+
 law math_Z_ofNat_add_negSucc_of_ge(@N m, @N n)
     expects (((n + 1) <= m))
     proves (((@Z(m) + (0 - (@Z(n) + 1))) == @Z(((m < (n + 1)) ? @N(0) : (m - (n + 1))))));

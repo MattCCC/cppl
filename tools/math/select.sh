@@ -43,7 +43,7 @@ awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
         next
     }
     {
-        lookup=directID~/(\.qualified_|^GenericBool\.logic_|^Generic(Int|Nat|Bool)\.(unfold|rewrite)_)/?directID:$3
+        lookup=directID~/(\.qualified_|^List\.natural_|^GenericBool\.logic_|^Generic(Int|Nat|Bool)\.(unfold|rewrite)_)/?directID:$3
         if(($2,lookup) in wanted){print; delete wanted[$2,lookup]; selected++}
     }
     END {

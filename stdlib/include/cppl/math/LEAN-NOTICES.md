@@ -3,6 +3,12 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Mathlib.Order.Directed
+
+> Copyright (c) 2017 Johannes Hölzl. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Johannes Hölzl, Yaël Dillies
+
 ### Mathlib.Data.Int.Basic
 
 > Copyright (c) 2016 Jeremy Avigad. All rights reserved.

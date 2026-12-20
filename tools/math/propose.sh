@@ -4,9 +4,9 @@ set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 [[ ! -e proposals && ! -e candidates ]] || exit 2
-touch reversed.ids
+touch stdlib.later lean.later
 for source in stdlib mathcomp lean; do
-    awk -v rejected="$source.unsupported" -v postpone=reversed.ids -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
+    awk -v rejected="$source.unsupported" -v postpone="$source.later" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
     awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
         awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
@@ -34,9 +34,9 @@ awk -v rejected=lattice.unsupported -v routeSet=1 -f "$here/direct.awk" -f "$her
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
 # Prefer established names when a newly routed Stdlib module restates a law.
-awk -F '\t' 'FILENAME==ARGV[1] {postpone[$1]=1;next}
-    $1=="stdlib" && $2 in postpone {reversed[++v]=$0;next}
-    $2~/^List\.rocq_/ {native[++u]=$0;next}
+awk -F '\t' 'FILENAME!=ARGV[3] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
+    ($1,$2) in postpone {delayed[++v]=$0;next}
+    $2~/^List\.(rocq|natural)_/ {native[++u]=$0;next}
     $1=="lean" && $2~/^GenericBool\.logic_/ {logic[++l]=$0;next}
     $1=="lean" && $2~/^Generic(Int|Nat|Bool)\.unfold_/ {exposed[++e]=$0;next}
     $1=="lean" && $2~/^Generic(Int|Nat|Bool)\.rewrite_/ {rewritten[++r]=$0;next}
@@ -46,7 +46,7 @@ awk -F '\t' 'FILENAME==ARGV[1] {postpone[$1]=1;next}
     {print} END {for(i=1;i<=n;i++)print later[i];for(i=1;i<=m;i++)print nested[i]
         for(i=1;i<=q;i++)print qualified[i];for(i=1;i<=l;i++)print logic[i]
         for(i=1;i<=e;i++)print exposed[i];for(i=1;i<=r;i++)print rewritten[i];for(i=1;i<=u;i++)print native[i]
-        for(i=1;i<=v;i++)print reversed[i]}' reversed.ids proposals |
+        for(i=1;i<=v;i++)print delayed[i]}' stdlib.later lean.later proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
         -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |

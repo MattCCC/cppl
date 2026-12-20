@@ -1,20 +1,20 @@
 # C++L mathematical laws
 
-The twenty headers contain 2,819 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 2,819
+The twenty headers contain 2,849 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 2,849
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
 | --- | ---: | --- |
-| algebra.hpp | 235 | Integer cancellation, inequalities and sign rules |
+| algebra.hpp | 237 | Integer cancellation, inequalities and sign rules |
 | algebra_order.hpp | 165 | Integer lattice laws and absolute differences |
-| natural_algebra.hpp | 88 | Natural arithmetic and order |
+| natural_algebra.hpp | 93 | Natural arithmetic and order |
 | natural_algebra_order.hpp | 104 | Natural subtraction and extrema |
 | integers.hpp | 255 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 37 | Positive binary arithmetic, predecessor and subtraction |
-| naturals.hpp | 263 | Cancellation, bounded and saturating subtraction, division and parity |
-| order.hpp | 232 | Extrema, sign, distance and signed division bounds |
-| conversions.hpp | 118 | Casts, round trips, bounds and absolute differences |
+| naturals.hpp | 272 | Cancellation, bounded and saturating subtraction, division and parity |
+| order.hpp | 234 | Extrema, sign, distance and signed division bounds |
+| conversions.hpp | 119 | Casts, round trips, bounds and absolute differences |
 | boolean.hpp | 253 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
@@ -23,7 +23,7 @@ obligations without trusted premises. Proof evidence is generated locally.
 | indices.hpp | 62 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 192 | Integer interval endpoints, intersections, splits and translations |
 | sequences.hpp | 287 | Slicing, membership, indexing, subsequences and updates |
-| sequences_2.hpp | 34 | Pairwise relations, search, concatenation and subsequence membership |
+| sequences_2.hpp | 45 | Pairwise relations, search, concatenation and subsequence membership |
 | unsigned.hpp | 67 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 

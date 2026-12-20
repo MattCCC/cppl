@@ -237,6 +237,35 @@ function quantifiedScalar(depth,kind,    sort,var,body) {
     bound--
     return "(" kind sort " " var " " body ")"
 }
+# Only the exact concrete structures in ScalarBridges.lean are supported.
+function scalarPredicate(f,arity,depth,    ty,x,y,isNat,rel) {
+    predicateView=1
+    ty=tokens[cursor++];isNat=ty=="c:Nat"
+    if(!isNat && ty!="c:Int")return reject("predicate-carrier")
+    if(arity==3 && f=="c:IsAddUnit@[0]" && isNat){
+        take("c:Nat.instAddMonoid")
+        return "(@eq nat " expr(depth+1) " O)"
+    }
+    if(arity==3 && (f=="c:Irreducible@[0]" || f=="c:Prime@[0]")){
+        if(f=="c:Irreducible@[0]")take(ty ".instMonoid")
+        else if(isNat)take("c:Nat.instCommMonoidWithZero")
+        else{
+            take("a:2");take("c:CommSemiring.toCommMonoidWithZero@[0]")
+            take(ty);take("c:Int.instCommSemiring")
+        }
+        x=expr(depth+1)
+        if(!isNat)x="(natAbs " x ")"
+        return "(prime " x ")"
+    }
+    if(arity!=4 || f!~/^c:(IsCoprime|IsRelPrime|Associated)@\[0\]$/)
+        return reject("predicate-arity")
+    take(ty (f=="c:IsCoprime@[0]"?".instCommSemiring":".instMonoid"))
+    x=expr(depth+1);y=expr(depth+1)
+    if(isNat && f=="c:IsCoprime@[0]")return "(or (Nat.unit " x ") (Nat.unit " y "))"
+    if(!isNat){x="(natAbs " x ")";y="(natAbs " y ")"}
+    rel=f=="c:Associated@[0]"?"@eq nat":"coprime"
+    return "(" rel " " x " " y ")"
+}
 function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (error || depth>32 || cursor>total) return reject("depth")
     token=tokens[cursor++]
@@ -274,6 +303,19 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (token!~/^a:[1-6]$/) return reject("term")
     arity=substr(token,3)+0
     f=tokens[cursor++]
+    if(lean && f~/^c:(IsAddUnit|Irreducible|Prime|IsCoprime|IsRelPrime|Associated)@\[0\]$/)
+        return scalarPredicate(f,arity,depth)
+    # GCD and LCM are eliminated only at an equality with a natural
+    # natural expression on the other side. Neither becomes an oracle.
+    if(lean && f=="c:Eq@[1]" && arity==3 && tokens[cursor]=="c:Nat" &&
+       tokens[cursor+1]=="a:2" && tokens[cursor+2]~/^c:Nat\.(gcd|lcm)$/){
+        op=tokens[cursor+2]=="c:Nat.gcd"?"gcdEq":"lcmEq"
+        predicateView=1
+        cursor+=3
+        l=natural(depth+1);r=natural(depth+1);n=natural(depth+1)
+        if(op=="gcdEq" && n=="(S O)")return "(coprime " l " " r ")"
+        return "(" op " " l " " r " " n ")"
+    }
     if(arity==2 && f==(lean?"c:Exists@[1]":"i:Corelib.Init.Logic.ex:0")){
         ty=tokens[cursor++]
         if(!scalarSort(ty) || tokens[cursor++]!~/^l:/ || tokens[cursor]!=ty)
@@ -321,9 +363,10 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     }
     if (arity==3 && (f=="c:Even@[0]" || f=="c:Odd@[0]")) {
         ty=tokens[cursor++]
+        if(f=="c:Odd@[0]" && ty=="c:Nat")predicateView=1
         if (ty!="c:Nat" && ty!="c:Int") return reject("parity-domain")
         if (f=="c:Even@[0]") take(ty=="c:Nat"?"c:instAddNat":"c:Int.instAdd")
-        else take(ty=="c:Nat"?"c:instSemiringNat":"c:Int.instSemiring")
+        else take(ty ".instSemiring")
         return (f=="c:Even@[0]"?"(even ":"(odd ") expr(depth+1) ")"
     }
     if (boolean && arity==4 && f=="c:cond@[1]") {
@@ -397,7 +440,7 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     return f=="c:Ne@[1]"?"(not " l ")":l
 }
 function decode(    args,hyp,v,a,b,goal,ty) {
-    cursor=1; bound=0; witnesses=0; reversedOrder=0
+    cursor=1; bound=0; witnesses=0; reversedOrder=predicateView=0
     domain=tokens[2]
     boolean=domain==(lean?"c:Bool":booltype)
     z=domain==ztype || domain=="c:Int"
@@ -474,7 +517,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
     }
     if (error) print $2,$3,error > rejected
     else {
-        if(reversedOrder && postpone!="")print id > postpone
+        if((reversedOrder || predicateView) && postpone!="")print id > postpone
         print row
     }
 }

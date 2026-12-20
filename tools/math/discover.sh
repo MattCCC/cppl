@@ -47,7 +47,7 @@ awk -F '\t' '
             if (FILENAME==ARGV[11] && $3!~/^NestedSet\./)exit 9
             if ($2!="lean" || !sub(/^Nested(Int|Nat|Bool|Set)\./,"",origin) ||
                 origin!=$7 || !(origin in modules) || modules[origin]!=$4) exit 9
-            print $0 > (FILENAME==ARGV[11]?"lattice.ir":"lean.ir")
+            print $0 > (FILENAME==ARGV[11]?"lattice.ir":($3~/^NestedNat\.List\./?"list.ir":"lean.ir"))
             next
         }
         if (FILENAME==ARGV[5]) {
@@ -92,7 +92,7 @@ awk -F '\t' '
             print $0 > "list.ir"
             next
         }
-        if ($2=="lean" && $3~/^List\.rocq_/)exit 13
+        if ($2=="lean" && $3~/^List\.(rocq|natural)_/)exit 13
         if ($2=="lean" && $3~/^(Finset|BitVec|List|Fin|Set)\./) {
             if ($3~/^[A-Za-z0-9]+\.qualified_[a-zA-Z0-9_]*$/)exit 10
             split($3,path,".")

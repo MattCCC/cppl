@@ -4,6 +4,17 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Scalar quantifiers and parity
+
+`scalar-quantifiers.tsv.gz` contains 276 additional kernel rejections
+after ca52820e and the parity and divisibility decoder changes. The
+baseline precedes the five presentation changes and List Nat dispatch
+in this slice. Thirteen had a successful retry and 29 had no
+applicable rewrite. The other 234 failed all
+applicable presentations. Each entry carries the SHA-256 of the precise
+original statement. Six workers ran with a 25 second limit per batch.
+Use `retry-report.mjs` to compare against any current replay.
+
 ## Incremental retries
 
 `b626ef49.tsv.gz` records the 250 additional kernel rejections at b626ef49

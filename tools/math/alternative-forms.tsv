@@ -10,9 +10,12 @@ Finset.subset_insert_iff	quantified
 Finset.subset_inter_iff	quantified
 Finset.union_eq_empty	quantified
 Finset.union_subset_iff	quantified
+GenericInt.exists_le_le	quantified
 GenericInt.max_max_max_comm	ordered
+GenericInt.rewrite_covBy_uiff_ult_uand_ueq_uor_ueq	quantified
 GenericNat.max_max_max_comm	ordered
 GenericNat.mul_self_tsub_one	ordered
+GenericNat.rewrite_covBy_uiff_ult_uand_ueq_uor_ueq	quantified
 GenericSet.bihimp_eq_left	quantified
 GenericSet.bihimp_le_iff_left	quantified
 GenericSet.codisjoint_inf_left	quantified

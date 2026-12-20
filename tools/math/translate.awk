@@ -43,7 +43,14 @@ function signedDivision(f,l,r,    q,m,test,adjust,base) {
     base=substr(f,2)=="div"?q:m
     return "((" r " == 0) ? " (base==q?"@Z(0)":l) " : (" test " ? " adjust " : " base "))"
 }
-function term(depth,    f,l,r,a,z) {
+function divides(x,y) {
+    if(x=="0" || x=="@N(0)")return "(" y " == 0)"
+    return "((" x " == 0) ? (" y " == 0) : ((" y " % " x ") == 0))"
+}
+function boundDivisor(f,x,y) {
+    return f=="gcdEq"?divides(x,y):divides(y,x)
+}
+function term(depth,    f,l,r,a,z,first,second,optimal) {
     if (bad || depth>32 || pos>count) return fail("syntax")
     f=t[pos++]
     if (f=="(") {
@@ -100,11 +107,18 @@ function term(depth,    f,l,r,a,z) {
         if (length(l)+length(r)>256) return fail("size")
         return "((" l " < " r ") ? (" r " - " l ") : (" l " - " r "))"
     }
+    if(f=="gcdEq" || f=="lcmEq"){
+        l=numeral(term(depth+1),0);r=numeral(term(depth+1),0);a=numeral(term(depth+1),0)
+        if(length(l)+length(r)+length(a)>160)return fail("size")
+        first=boundDivisor(f,a,l)
+        second=boundDivisor(f,a,r)
+        optimal="((" boundDivisor(f,"divisor",l) " && " boundDivisor(f,"divisor",r) ") -> " boundDivisor(f,"divisor",a) ")"
+        return "((" first " && " second ") && (forall (@N divisor) { " optimal " }))"
+    }
     if (f=="dvd") {
         l=term(depth+1); r=term(depth+1)
         if (length(l)+length(r)>360) return fail("divisor")
-        if (l=="0") return "(" r " == 0)"
-        return "((" l " == 0) ? (" r " == 0) : ((" r " % " l ") == 0))"
+        return divides(l,r)
     }
     if (f=="power") {
         l=term(depth+1); r=term(depth+1)

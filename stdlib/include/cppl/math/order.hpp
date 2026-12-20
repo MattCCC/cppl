@@ -16,6 +16,9 @@ law math_Nat_add_eq_max_iff(@N m, @N n)
 law math_Nat_add_eq_min_iff(@N m, @N n)
     proves (((((m + n) == ((m <= n) ? m : n)) -> ((m == 0) && (n == 0))) && (((m == 0) && (n == 0)) -> ((m + n) == ((m <= n) ? m : n)))));
 
+law math_Nat_add_eq_three_iff(@N m, @N n)
+    proves ((((!((m + n) == @N(3))) || (((m == 0) ? (n == @N(3)) : false) ? true : (((m == 1) ? (n == 2) : false) ? true : (((m == 2) ? (n == 1) : false) ? true : ((m == @N(3)) ? (n == 0) : false))))) ? ((!(((m == 0) ? (n == @N(3)) : false) ? true : (((m == 1) ? (n == 2) : false) ? true : (((m == 2) ? (n == 1) : false) ? true : ((m == @N(3)) ? (n == 0) : false))))) || ((m + n) == @N(3))) : false));
+
 law math_Nat_add_eq_two_iff(@N m, @N n)
     proves ((((m + n) == 2) == (((m == 0) ? (n == 2) : false) ? true : (((m == 1) ? (n == 1) : false) ? true : ((m == 2) ? (n == 0) : false)))));
 
@@ -200,6 +203,9 @@ law math_Nat_mul_max_distr_r(@N n, @N m, @N p)
 
 law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
     proves (((((n * p) <= (m * p)) ? (n * p) : (m * p)) == (((n <= m) ? n : m) * p)));
+
+law math_Nat_odd_mod_four_iff(@N n)
+    proves ((((!((n % 2) == 1)) || ((((@N(4) == 0) ? n : (n % @N(4))) == 1) ? true : (((@N(4) == 0) ? n : (n % @N(4))) == @N(3)))) ? ((!((((@N(4) == 0) ? n : (n % @N(4))) == 1) ? true : (((@N(4) == 0) ? n : (n % @N(4))) == @N(3)))) || ((n % 2) == 1)) : false));
 
 law math_Nat_odd_of_mod_four_eq_one(@N n)
     expects ((((@N(4) == 0) ? n : (n % @N(4))) == 1))
