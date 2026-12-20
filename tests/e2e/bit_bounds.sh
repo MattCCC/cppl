@@ -9,12 +9,14 @@
 # erased program, compiled by Clang alone, runs the same. Verification adds no
 # check: every operator reaches the runtime program exactly as written.
 set -euo pipefail
+# shellcheck source=../support/parallel.sh
+source "$(dirname "$0")/../support/parallel.sh"
 CPPL="$1"
 FIXTURES="$2"
 WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
-run=$(mktemp -d "$WORK/bit-bounds.XXXXXX")
+root=$(mktemp -d "$WORK/bit-bounds.XXXXXX")
 
 expect() {
     if ! grep -Eq "$1" "$run/report"; then
@@ -24,7 +26,9 @@ expect() {
     fi
 }
 
-for standard in c++17 c++20 c++23; do
+check_standard() {
+    local standard="$1" run="$root/$1" written
+    mkdir -p "$run"
     "$CPPL" "-std=$standard" "$FIXTURES/bit_bounds.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-005, CONSTRUCT-035, CONSTRUCT-036, CONSTRUCT-037, EXPR-018, COVERAGE-015
@@ -49,5 +53,11 @@ for standard in c++17 c++20 c++23; do
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
+}
+
+cases_begin "$root/cases"
+for standard in c++17 c++20 c++23; do
+    case_run check_standard "$standard"
 done
+cases_end
 echo 'bounds of bitwise operators and of shifts by an unknown count verified, with the runtime program unchanged'
