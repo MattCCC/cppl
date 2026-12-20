@@ -1,0 +1,7 @@
+From CppL Require NativeKernelBatchReschedule.
+Print Assumptions NativeKernelBatchReschedule.reschedule_ready.
+Print Assumptions NativeKernelBatchReschedule.reschedule_check.
+Print Assumptions NativeKernelBatchReschedule.reschedule_read.
+Print Assumptions NativeKernelBatchReschedule.reschedule_refusal.
+Print Assumptions NativeKernelBatchReschedule.reschedule_total.
+Print Assumptions NativeKernelBatchReschedule.reschedule_publication.
