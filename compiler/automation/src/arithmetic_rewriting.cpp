@@ -2,6 +2,7 @@
 #include "boolean_cases.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -13,6 +14,7 @@
 #include "float_bounds.hpp"
 #include "float_order.hpp"
 #include "float_rows.hpp"
+#include "lemma_rows.hpp"
 #include "nonlinear.hpp"
 #include "nonlinear_detail.hpp"
 #include "quotients.hpp"
@@ -544,6 +546,220 @@ std::vector<Equality> Prover::derive(const k::Proposition& current, const std::v
         }
     }
     return derived;
+}
+
+// For a positive exact dividend, x = d*q implies d <= x when
+// d >= 0. If q <= 0 the product d*(-q) would be negative.
+std::optional<GroundInstance> Prover::exact_divisor_bound(const k::Term& q, EvidenceBudget& kept) {
+    constexpr auto z = k::kMathInteger;
+    const auto& args = std::get<k::Prim>(q.node).arguments;
+    const auto& x = args[0];
+    const auto& d = args[1];
+    const auto goal = at_most(z, d, x);
+    const auto zero = literal(z, 0);
+    const auto one = literal(z, 1);
+    const auto close = [&] {
+        return by_arithmetic(goal);
+    };
+    Lemmas lemmas(refuter_);
+    const auto bound = [&](const k::Term& factor) -> std::optional<k::ProofTerm> {
+        const auto* lemma = lemmas.natural_product();
+        if (!lemma)
+            return std::nullopt;
+        return with_equality(goal, instance_of(lemma->statement, lemma->proof, {d, factor}), close, kept);
+    };
+    const auto positive = k::Term::primitive(k::PrimOp::Less, z, {zero, q});
+    auto proof =
+        branches(goal, positive, [&] { return bound(minus(z, q, one)); }, [&] { return bound(minus(z, zero, q)); });
+    if (!proof)
+        return std::nullopt;
+    return GroundInstance{goal, std::move(*proof)};
+}
+
+// SPEC: CXXTYPE-011, EQ-007. To prove (n%x)/d = r, first
+// establish n%x = d*r + n%d. The resulting equality of a
+// difference and a product cannot enter this decomposition again.
+// The final comparison checks the independent reconstruction of
+// (n%x)/d, including its own remainder bounds.
+std::optional<k::ProofTerm> Prover::by_reduced_quotient(const k::Proposition& goal) {
+    constexpr auto z = k::kMathInteger;
+    const auto& eq = std::get<k::Eq>(goal.node);
+    const auto operation = [](const k::Term& term, k::PrimOp kind) {
+        const auto* op = std::get_if<k::Prim>(&term.node);
+        return op && op->type == k::kMathInteger && op->op == kind && op->arguments.size() == 2 ? op : nullptr;
+    };
+    const bool reverse = operation(eq.rhs, k::PrimOp::Quotient) != nullptr;
+    const auto& q = reverse ? eq.rhs : eq.lhs;
+    const auto& r = reverse ? eq.lhs : eq.rhs;
+    const auto* quotient = operation(q, k::PrimOp::Quotient);
+    if (!quotient || !operation(r, k::PrimOp::Remainder))
+        return std::nullopt;
+    const auto& args = quotient->arguments;
+    const auto* reduced = operation(args[0], k::PrimOp::Remainder);
+    if (!reduced)
+        return std::nullopt;
+    const auto& d = args[1];
+    const auto rest = k::Term::primitive(k::PrimOp::Remainder, z, {reduced->arguments[0], d});
+    const auto equation = k::Proposition::equality(k::Type{z}, minus(z, args[0], rest), times(z, d, r));
+    auto checked = by_division_order(equation);
+    const std::vector<k::Type> types{k::Type{z}};
+    const auto identity = k::int_row(rows::quot_rem, types);
+    if (!checked || !identity)
+        return std::nullopt;
+    EvidenceBudget kept{kMaxKeptEvidence};
+    const auto finish = [&] {
+        return prove_gap(goal, d, minus(z, q, r), kept);
+    };
+    const auto reconstruct = [&] {
+        auto fact = instance_of(*identity, k::ProofTerm::int_fact(rows::quot_rem, types), args);
+        return with_equality(goal, std::move(fact), finish, kept);
+    };
+    return with_equality(goal, GroundInstance{equation, std::move(*checked)}, reconstruct, kept);
+}
+
+// SPEC: EQ-007, CXXTYPE-011. An exact quotient x/d = p
+// gives x = d*p. Transport this identity under multiplication by
+// y/x, so the two reconstructions share a multiple of d, even
+// when y/x has a remainder. The gap is only a candidate, and the
+// comparison must establish the goal in all three sign cases.
+std::optional<k::ProofTerm> Prover::compose_divisions(const k::Proposition& goal, const std::vector<k::Term>& quotients,
+                                                      EvidenceBudget& kept) {
+    if (quotients.size() < 2)
+        return std::nullopt;
+    constexpr auto z = k::kMathInteger;
+    const auto compare = [&](const k::Term& divisor, const k::Term& gap) {
+        return prove_gap(goal, divisor, gap, kept);
+    };
+    const auto close = [&] {
+        return by_arithmetic(goal);
+    };
+    const auto operands = [](const k::Term& q) -> const auto& {
+        return std::get<k::Prim>(q.node).arguments;
+    };
+    const auto error = [&](const k::Term& q) {
+        return minus(z, operands(q)[0], times(z, operands(q)[1], q));
+    };
+    // Let t = (n/d)/p and q = n/x where x = p*d. Multiplying
+    // the outer reconstruction by d exposes the common divisor x.
+    for (const auto& t : quotients) {
+        const auto& inner = operands(t)[0];
+        if (!std::ranges::contains(quotients, inner))
+            continue;
+        const auto& p = operands(t)[1];
+        const auto& n = operands(inner)[0];
+        const auto& d = operands(inner)[1];
+        for (const auto& q : quotients) {
+            if (q == inner || operands(q)[0] != n)
+                continue;
+            const auto& x = operands(q)[1];
+            const bool product = x == times(z, d, p) || x == times(z, p, d);
+            if (!product && p != k::Term::primitive(k::PrimOp::Quotient, z, {x, d}))
+                continue;
+            const auto finish = [&] {
+                return compare(x, minus(z, q, t));
+            };
+            const auto scale = [&] {
+                return with_scaled_division(goal, t, d, finish, kept);
+            };
+            if (auto proof = product ? scale() : with_equality(goal, scaled_zero(error(p), t), scale, kept))
+                return proof;
+        }
+    }
+    for (const auto& p : quotients) {
+        const auto& x = operands(p)[0];
+        const auto& d = operands(p)[1];
+        for (const auto& q : quotients) {
+            if (q == p)
+                continue;
+            if (quotients.size() == 2 && operands(q)[1] == d) {
+                // x = d*p and y = d*q imply x*q = y*p.
+                const auto second = [&] {
+                    return with_equality(goal, scaled_zero(error(q), p), close, kept);
+                };
+                if (auto proof = with_equality(goal, scaled_zero(error(p), q), second, kept))
+                    return proof;
+            }
+            const auto& y = operands(q)[0];
+            const auto& e = operands(q)[1];
+            // If x = d*p and q = y/p, compare q with (y*d)/x.
+            // The scaled remainder is below d*p. Substitution for
+            // x in the product with q needs its own equality proof.
+            if (e == p && quotients.size() == 3) {
+                for (const auto& t : quotients) {
+                    if (operands(t)[1] != x || (operands(t)[0] != times(z, y, d) && operands(t)[0] != times(z, d, y)))
+                        continue;
+                    const auto finish = [&] {
+                        return compare(x, minus(z, t, q));
+                    };
+                    const auto scale = [&] {
+                        return with_scaled_division(goal, q, d, finish, kept);
+                    };
+                    if (auto proof = with_equality(goal, scaled_zero(error(p), q), scale, kept))
+                        return proof;
+                }
+            }
+            if (quotients.size() == 2 && e == x && y == d) {
+                const auto second = [&] {
+                    return with_equality(goal, exact_divisor_bound(q, kept), close, kept);
+                };
+                return with_equality(goal, exact_divisor_bound(p, kept), second, kept);
+            }
+            if (quotients.size() == 3) {
+                // Transport both exact equations to obtain xy = (de)(pq).
+                const auto product = times(z, d, e);
+                for (const auto& t : quotients) {
+                    if (operands(t)[0] != times(z, x, y) || operands(t)[1] != product)
+                        continue;
+                    const auto finish = [&] {
+                        return compare(product, minus(z, t, times(z, p, q)));
+                    };
+                    const auto second = [&] {
+                        return with_equality(goal, scaled_zero(error(q), times(z, d, p)), finish, kept);
+                    };
+                    if (auto proof = with_equality(goal, scaled_zero(error(p), y), second, kept))
+                        return proof;
+                }
+            }
+            // For p = (n/e)/d and q = (n/d)/e the two residuals
+            // occupy the same interval [0, de). Bound each before
+            // comparing the two possible quotients by de.
+            if (quotients.size() == 4 && std::ranges::contains(quotients, x) && std::ranges::contains(quotients, y) &&
+                operands(x)[1] == e && operands(y)[1] == d && operands(x)[0] == operands(y)[0]) {
+                Lemmas lemmas(refuter_);
+                const auto* lemma = lemmas.natural_product();
+                if (!lemma)
+                    return std::nullopt;
+                const auto one = literal(z, 1);
+                auto positive = instance_of(lemma->statement, lemma->proof, {minus(z, d, one), minus(z, e, one)});
+                const auto finish = [&] {
+                    return compare(times(z, d, e), minus(z, p, q));
+                };
+                const auto second = [&] {
+                    return with_scaled_division(goal, q, d, finish, kept);
+                };
+                const auto first = [&] {
+                    return with_scaled_division(goal, p, e, second, kept);
+                };
+                return with_equality(goal, std::move(positive), first, kept);
+            }
+            if (e != x || quotients.size() < 3)
+                continue;
+            const auto direct = k::Term::primitive(k::PrimOp::Quotient, z, {y, d});
+            if (!std::ranges::contains(quotients, direct))
+                continue;
+            const auto combine = [&]() -> std::optional<k::ProofTerm> {
+                auto gap = minus(z, direct, times(z, p, q));
+                const auto rem = k::Term::primitive(k::PrimOp::Remainder, z, {y, x});
+                const auto reduced = k::Term::primitive(k::PrimOp::Quotient, z, {rem, d});
+                if (std::ranges::contains(quotients, reduced))
+                    gap = minus(z, gap, reduced);
+                return compare(d, gap);
+            };
+            if (auto proof = with_equality(goal, scaled_zero(error(p), q), combine, kept))
+                return proof;
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace cppl::automation::detail

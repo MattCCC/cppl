@@ -163,9 +163,16 @@ class Prover {
     std::optional<k::ProofTerm> prove_prefix(const k::Proposition& goal, const k::Term& end);
 
     using Branch = std::function<std::optional<k::ProofTerm>()>;
+    static constexpr std::size_t kMaxDivisionGaps = 16;
+    std::optional<k::ProofTerm> prove_gap(const k::Proposition& goal, const k::Term& divisor, const k::Term& gap,
+                                          EvidenceBudget& kept);
     std::optional<k::ProofTerm> with_equality(const k::Proposition& goal, std::optional<GroundInstance> fact,
                                               const Branch& use, EvidenceBudget& kept);
     std::optional<k::ProofTerm> by_division_order(const k::Proposition& goal);
+    std::optional<k::ProofTerm> by_reduced_quotient(const k::Proposition& goal);
+    std::optional<k::ProofTerm> compose_divisions(const k::Proposition& goal, const std::vector<k::Term>& quotients,
+                                                  EvidenceBudget& kept);
+    std::optional<GroundInstance> exact_divisor_bound(const k::Term& q, EvidenceBudget& kept);
     std::optional<GroundInstance> scaled_zero(const k::Term& value, const k::Term& factor);
     std::optional<GroundInstance> quotient_sign(const k::Term& q, EvidenceBudget& kept);
     std::optional<k::ProofTerm> with_scaled_division(const k::Proposition& goal, const k::Term& q, const k::Term& c,

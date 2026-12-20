@@ -140,6 +140,8 @@ struct DivisionSearch {
                 continue;
             Candidates::offer(result, minus(z, q, other));
             const auto& input = std::get<k::Prim>(other.node).arguments;
+            if (args[1] == other && args[0] == input[0])
+                Candidates::offer(result, minus(z, q, input[1]));
             const auto* op = std::get_if<k::Prim>(&args.front().node);
             if (!op || op->op != k::PrimOp::MulWrap || op->arguments.size() != 2 || input[1] != args[1])
                 continue;
@@ -335,6 +337,19 @@ std::optional<k::ProofTerm> Prover::with_scaled_division(const k::Proposition& g
     const auto bounds = [&] {
         if (auto exact = scaled_zero(r, c))
             return with_equality(goal, std::move(exact), use, kept);
+        // A nonzero scaled remainder rules out r = 0 by transport.
+        // Lower bounds on c*r alone cannot give this implication.
+        const auto* eq = std::get_if<k::Eq>(&goal.node);
+        const auto* test = eq ? std::get_if<k::Prim>(&eq->lhs.node) : nullptr;
+        if (test && test->op == k::PrimOp::Equal && test->type == z && eq->rhs == literal(k::kBoolean, 0) &&
+            std::ranges::contains(test->arguments, r)) {
+            const auto empty = k::Term::primitive(k::PrimOp::Equal, z, {r, literal(z, 0)});
+            const auto exact = [&] {
+                return with_equality(goal, scaled_zero(r, c), use, kept);
+            };
+            if (auto proof = branches(goal, empty, exact, [&] { return by_arithmetic(goal); }))
+                return proof;
+        }
         const auto one = literal(z, 1);
         const auto first = by_arithmetic(at_most(z, one, c)) ? minus(z, c, one) : c;
         return lower(first, r, [&] { return lower(c, minus(z, minus(z, d, one), r), use); });
@@ -343,19 +358,55 @@ std::optional<k::ProofTerm> Prover::with_scaled_division(const k::Proposition& g
     return with_equality(goal, scaled_zero(delta, c), bounds, kept);
 }
 
-// SPEC: CXXTYPE-011, PROOF-002, INDUCT-001. Reconstruct the dividend
-// from the quotient and remainder. For a positive divisor d, an integer
-// gap g is either zero or its product with d has magnitude at least d.
-// All three cases prove the original goal under the same identities.
+// SPEC: CXXTYPE-011, INDUCT-001. A nonzero integer gap
+// multiplied by a positive d has magnitude at least d.
+std::optional<k::ProofTerm> Prover::prove_gap(const k::Proposition& goal, const k::Term& d, const k::Term& gap,
+                                              EvidenceBudget& kept) {
+    if (division_gaps_ >= kMaxDivisionGaps)
+        return std::nullopt;
+    ++division_gaps_;
+    constexpr auto z = k::kMathInteger;
+    const auto zero = literal(z, 0);
+    const auto one = literal(z, 1);
+    Lemmas lemmas(refuter_);
+    const auto close = [&] {
+        return by_arithmetic(goal);
+    };
+    const auto bound = [&](const k::Term& distance) -> std::optional<k::ProofTerm> {
+        if (auto proof = close())
+            return proof;
+        const auto* lemma = lemmas.natural_product();
+        if (!lemma)
+            return std::nullopt;
+        auto product = instance_of(lemma->statement, lemma->proof, {d, minus(z, distance, one)});
+        return with_equality(goal, std::move(product), close, kept);
+    };
+    const auto equal = [&]() -> std::optional<k::ProofTerm> {
+        if (auto proof = close())
+            return proof;
+        return with_equality(goal, scaled_zero(gap, d), close, kept);
+    };
+    const auto positive = k::Term::primitive(k::PrimOp::Less, z, {zero, gap});
+    const auto negative = k::Term::primitive(k::PrimOp::Less, z, {gap, zero});
+    return branches(
+        goal, positive, [&] { return bound(gap); },
+        [&] { return branches(goal, negative, [&] { return bound(minus(z, zero, gap)); }, equal); });
+}
+
+// SPEC: CXXTYPE-011, PROOF-002. Reconstruct the dividend from the
+// quotient and remainder and use the same identities in all branches.
 std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal) {
     constexpr auto z = k::kMathInteger;
-    constexpr std::size_t max_gaps = 16;
     // Two outer remainders and two reduced operands of a binary operation.
     constexpr std::size_t max_identities = 4;
     const auto* eq = std::get_if<k::Eq>(&goal.node);
-    if (!eq || induction_at_ || division_gaps_ >= max_gaps ||
+    if (!eq || induction_at_ || division_gaps_ >= kMaxDivisionGaps ||
         (eq->type != k::Type{z} && eq->type != k::Type{k::kBoolean}))
         return std::nullopt;
+    if (eq->type == k::Type{z}) {
+        if (auto proof = by_reduced_quotient(goal))
+            return proof;
+    }
     DivisionSearch search;
     if (!search.visit(*eq))
         return std::nullopt;
@@ -375,26 +426,8 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
     const auto close = [&] {
         return by_arithmetic(goal);
     };
-    const auto bound = [&](const k::Term& d, const k::Term& gap) -> std::optional<k::ProofTerm> {
-        if (auto proof = close())
-            return proof;
-        const auto* lemma = lemmas.natural_product();
-        if (!lemma)
-            return std::nullopt;
-        auto product = instance_of(lemma->statement, lemma->proof, {d, minus(z, gap, one)});
-        return with_equality(goal, std::move(product), close, kept);
-    };
     const auto compare = [&](const k::Term& d, const k::Term& gap) {
-        const auto equal = [&]() -> std::optional<k::ProofTerm> {
-            if (auto proof = close())
-                return proof;
-            return with_equality(goal, scaled_zero(gap, d), close, kept);
-        };
-        const auto positive = k::Term::primitive(k::PrimOp::Less, z, {zero, gap});
-        const auto negative = k::Term::primitive(k::PrimOp::Less, z, {gap, zero});
-        return branches(
-            goal, positive, [&] { return bound(d, gap); },
-            [&] { return branches(goal, negative, [&] { return bound(d, minus(z, zero, gap)); }, equal); });
+        return prove_gap(goal, d, gap, kept);
     };
     // Two candidate decompositions of a dividend may be given as
     // products with offsets. Their uniqueness needs no division terms.
@@ -406,8 +439,6 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
                 auto pair = product_factors(k::Eq{k::Type{z}, first, second});
                 if (!pair || !by_arithmetic(at_most(z, one, pair->first)))
                     continue;
-                if (++division_gaps_ > max_gaps)
-                    return std::nullopt;
                 if (auto proof = compare(pair->first, pair->second))
                     return proof;
             }
@@ -417,9 +448,11 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
     const auto attempt = [&]() -> std::optional<k::ProofTerm> {
         if (auto proof = close())
             return proof;
+        if (auto proof = compose_divisions(goal, search.quotients, kept))
+            return proof;
         // The carry in a sum or difference is shared across all three
         // remainders. Try it first, regardless of which one is requested.
-        if (search.quotients.size() == 3) {
+        if (search.quotients.size() >= 2) {
             for (const auto& q : search.quotients) {
                 const auto& args = std::get<k::Prim>(q.node).arguments;
                 const auto* sum = std::get_if<k::Prim>(&args.front().node);
@@ -431,8 +464,6 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
                 if (!std::ranges::contains(search.quotients, first) || !std::ranges::contains(search.quotients, second))
                     continue;
                 const auto gap = minus(z, q, k::Term::primitive(sum->op, z, {first, second}));
-                if (++division_gaps_ > max_gaps)
-                    return std::nullopt;
                 if (auto proof = compare(args[1], gap))
                     return proof;
             }
@@ -441,7 +472,6 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
             if (auto multiple = remainder_multiple(*eq, search.quotients)) {
                 const auto& product = std::get<k::Eq>(multiple->proposition.node).rhs;
                 const auto factors = std::get<k::Prim>(product.node).arguments;
-                ++division_gaps_;
                 if (auto proof =
                         with_equality(goal, std::move(multiple), [&] { return compare(factors[0], factors[1]); }, kept))
                     return proof;
@@ -450,8 +480,6 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
         for (const auto& q : search.quotients) {
             const auto& d = std::get<k::Prim>(q.node).arguments[1];
             for (const auto& gap : search.gaps(*eq, q)) {
-                if (++division_gaps_ > max_gaps)
-                    return std::nullopt;
                 if (auto proof = compare(d, gap))
                     return proof;
             }
@@ -478,7 +506,17 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
                             continue;
                         ++trials;
                         const auto& c = product->arguments[product->arguments.front() == args[side] ? 1 : 0];
-                        if (auto proof = with_scaled_division(goal, q, c, attempt, kept))
+                        // When both operands are scaled by c, compare
+                        // the quotients using the larger reconstruction
+                        // before considering unrelated differences.
+                        const auto aligned = [&]() -> std::optional<k::ProofTerm> {
+                            if (side == 1 && (target[0] == times(z, args[0], c) || target[0] == times(z, c, args[0]))) {
+                                if (auto proof = compare(target[1], minus(z, other, q)))
+                                    return proof;
+                            }
+                            return attempt();
+                        };
+                        if (auto proof = with_scaled_division(goal, q, c, aligned, kept))
                             return proof;
                         break;
                     }
@@ -487,28 +525,58 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
         }
         return attempt();
     };
-    // A product may itself be a dividend or part of one. Its sign
-    // determines which bound on the remainder the linear step can use.
+    const auto quotient_signs = [&](auto&& self, std::size_t i) -> std::optional<k::ProofTerm> {
+        while (i < search.quotients.size()) {
+            const auto& q = search.quotients[i++];
+            const auto& args = std::get<k::Prim>(q.node).arguments;
+            const auto& divisor = args[1];
+            // A zero dividend forces q = 0 for a positive divisor.
+            // Resolve this before exploring any nested division by q.
+            if (by_arithmetic(k::Proposition::equality(k::Type{z}, args[0], zero)) &&
+                by_arithmetic(at_most(z, one, divisor))) {
+                if (auto proof = compare(divisor, q))
+                    return proof;
+            }
+            if (auto zero_product = scaled_zero(q, divisor)) {
+                if (auto proof = with_equality(goal, std::move(zero_product), close, kept))
+                    return proof;
+            }
+            const bool nested = std::ranges::any_of(search.quotients, [&](const k::Term& other) {
+                return std::ranges::contains(std::get<k::Prim>(other.node).arguments, q);
+            });
+            if (nested && !by_arithmetic(at_most(z, zero, q))) {
+                if (auto sign = quotient_sign(q, kept))
+                    return with_equality(goal, std::move(sign), [&] { return self(self, i); }, kept);
+            }
+        }
+        return scaled();
+    };
+    // A product can occur as either operand of a division. A
+    // positive factor a gives the stronger (a-1)*b >= 0, so that
+    // even a zero product can be related to its other factor.
     const auto signs = [&](auto&& self, std::size_t i) -> std::optional<k::ProofTerm> {
         while (i < search.multipliers.size()) {
             const auto& term = search.multipliers[i++];
+            const auto& args = std::get<k::Prim>(term.node).arguments;
+            for (std::size_t j = 0; j < 2; ++j) {
+                if (auto fact = scaled_zero(args[j], args[1 - j]))
+                    return with_equality(goal, std::move(fact), [&] { return self(self, i); }, kept);
+            }
             if (by_arithmetic(at_most(z, zero, term)))
                 continue;
             const auto* lemma = lemmas.natural_product();
             if (!lemma)
                 break;
-            auto fact = instance_of(lemma->statement, lemma->proof, std::get<k::Prim>(term.node).arguments);
+            auto factors = args;
+            for (auto& factor : factors) {
+                if (by_arithmetic(at_most(z, one, factor)))
+                    factor = minus(z, factor, one);
+            }
+            auto fact = instance_of(lemma->statement, lemma->proof, factors);
             if (fact && std::holds_alternative<k::Eq>(fact->proposition.node))
                 return with_equality(goal, std::move(fact), [&] { return self(self, i); }, kept);
         }
-        for (const auto& q : search.quotients) {
-            const auto& x = std::get<k::Prim>(q.node).arguments.front();
-            if (std::ranges::contains(search.quotients, x) && !by_arithmetic(at_most(z, zero, x))) {
-                if (auto sign = quotient_sign(x, kept))
-                    return with_equality(goal, std::move(sign), scaled, kept);
-            }
-        }
-        return scaled();
+        return quotient_signs(quotient_signs, 0);
     };
     const std::vector<k::Type> types{k::Type{z}};
     const auto identity = k::int_row(rows::quot_rem, types);
@@ -544,12 +612,30 @@ std::optional<k::ProofTerm> Prover::by_product_cancellation(const k::Proposition
     };
     // With |factor| >= 1, (|factor|-1)*|other| >= 0. Polynomial
     // normalization and linear arithmetic must close all four signs.
+    const auto finish = [&]() -> std::optional<k::ProofTerm> {
+        if (auto proof = discharged(goal))
+            return proof;
+        const auto* eq = std::get_if<k::Eq>(&goal.node);
+        if (!eq || eq->type != k::Type{z})
+            return std::nullopt;
+        for (const auto* side : {&eq->lhs, &eq->rhs}) {
+            const auto* op = std::get_if<k::Prim>(&side->node);
+            if (!op || op->op != k::PrimOp::MulWrap || op->type != z || op->arguments.size() != 2)
+                continue;
+            for (std::size_t i = 0; i < 2; ++i) {
+                auto fact = scaled_zero(op->arguments[i], op->arguments[1 - i]);
+                if (auto proof = with_equality(goal, std::move(fact), [&] { return by_arithmetic(goal); }, kept))
+                    return proof;
+            }
+        }
+        return std::nullopt;
+    };
     const auto close = [&](const k::Term& magnitude, const k::Term& distance) -> std::optional<k::ProofTerm> {
         const auto* lemma = lemmas.natural_product();
         if (!lemma)
             return std::nullopt;
         auto bound = instance_of(lemma->statement, lemma->proof, {minus(z, magnitude, one), distance});
-        return with_equality(goal, std::move(bound), [&] { return discharged(goal); }, kept);
+        return with_equality(goal, std::move(bound), finish, kept);
     };
     const auto known = facts();
     for (const auto& fact : *known) {
@@ -615,9 +701,8 @@ std::optional<k::ProofTerm> Prover::by_product_cancellation(const k::Proposition
                     return with_magnitude(other, [&](const k::Term& distance) { return close(magnitude, distance); });
                 });
             };
-            auto proof = by_arithmetic(k::predicate(is_zero, false))
-                             ? nonzero()
-                             : branches(goal, is_zero, [&] { return discharged(goal); }, nonzero);
+            auto proof =
+                by_arithmetic(k::predicate(is_zero, false)) ? nonzero() : branches(goal, is_zero, finish, nonzero);
             if (proof)
                 return proof;
         }

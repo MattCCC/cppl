@@ -349,6 +349,91 @@ CPPL_TEST(integer_remainder_congruence_preserves_sign_and_both_operands) {
     }
 }
 
+// SPEC: EQ-007, CXXTYPE-011. A chain d | x | y permits a
+// reduction through x. The first exact division is essential even
+// if the remainder of y by x is zero.
+CPPL_TEST(exact_divisions_compose_only_with_the_required_remainders) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto d = var(0);
+    const auto x = var(1);
+    const auto y = var(2);
+    const auto rem = [&](const k::Term& n, const k::Term& m) {
+        return k::Term::primitive(k::PrimOp::Remainder, z, {n, m});
+    };
+    for (const bool exact : {false, true}) {
+        const auto claim = [&](const k::Term& r) {
+            std::vector premises{le(z, one, d), le(z, one, x), le(z, zero, y),
+                                 k::Proposition::equality(type, rem(x, d), r)};
+            if (exact)
+                premises.push_back(k::Proposition::equality(type, rem(y, x), zero));
+            const auto result = k::Proposition::equality(type, rem(y, d), exact ? zero : rem(rem(y, x), d));
+            return k::Proposition::for_all(type, over_two(z, std::move(premises), result));
+        };
+        const k::Context context;
+        const auto goal = claim(zero);
+        const auto evidence = cppl::automation::propose(context, goal);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        const auto wrong = claim(one);
+        CPPL_CHECK(!k::check(context, wrong, evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(refused(wrong));
+    }
+}
+
+// SPEC: CXXTYPE-011. For positive integers, mutual divisibility
+// bounds each by the other. A single direction is insufficient.
+CPPL_TEST(mutual_divisibility_requires_both_exact_divisions) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto one = lit(z, 1);
+    const auto divides = [&](const k::Term& n, const k::Term& m) {
+        return k::Proposition::equality(type, k::Term::primitive(k::PrimOp::Remainder, z, {n, m}), lit(z, 0));
+    };
+    const auto result = k::Proposition::equality(type, var(0), var(1));
+    std::vector premises{le(z, one, var(0)), le(z, one, var(1)), divides(var(0), var(1))};
+    const auto missing = over_two(z, premises, result);
+    premises.push_back(divides(var(1), var(0)));
+    const k::Context context;
+    const auto goal = over_two(z, premises, result);
+    const auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, missing, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(missing));
+}
+
+// SPEC: EQ-007, CXXTYPE-011. The residue modulo d*p has
+// quotient (n/d)%p when divided by d. Changing the outer
+// modulus to d*(p+1) invalidates the first reconstruction.
+CPPL_TEST(quotient_of_a_remainder_checks_the_outer_modulus) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto n = var(2);
+    const auto d = var(1);
+    const auto p = var(0);
+    const auto one = lit(z, 1);
+    const auto quotient = [&](const k::Term& x) {
+        return k::Term::primitive(k::PrimOp::Quotient, z, {x, d});
+    };
+    const auto claim = [&](const k::Term& factor) {
+        const auto residual = k::Term::primitive(k::PrimOp::Remainder, z, {quotient(n), p});
+        const auto reduced = k::Term::primitive(k::PrimOp::Remainder, z, {n, mul(z, d, factor)});
+        const auto result = k::Proposition::equality(type, residual, quotient(reduced));
+        return k::Proposition::for_all(type, over_two(z, {le(z, lit(z, 0), n), le(z, one, d), le(z, one, p)}, result));
+    };
+    const k::Context context;
+    const auto goal = claim(p);
+    const auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+    const auto changed = claim(k::Term::primitive(k::PrimOp::AddWrap, z, {p, one}));
+    CPPL_CHECK(!k::check(context, changed, evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(refused(changed));
+}
+
 // SPEC: CXXTYPE-011, EQ-007. Scaling a reconstruction scales the
 // remainder as well. A further offset has to fit below the scale.
 CPPL_TEST(scaled_integer_division_bounds_the_offset_strictly) {

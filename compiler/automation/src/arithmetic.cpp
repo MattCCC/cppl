@@ -569,9 +569,9 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
             // truth is still needed before the Boolean is substituted.
             if (!stated && operation->type == k::kMathInteger && k::is_comparison(operation->op) &&
                 definitional(k::instantiate(*motive, value))) {
-                stated = by_division_order(test);
+                stated = by_product_cancellation(test);
                 if (!stated)
-                    stated = by_product_cancellation(test);
+                    stated = by_division_order(test);
             }
             if (!stated && holds && !induction_at_ && operation->op == k::PrimOp::MulFits) {
                 const auto known = facts();
