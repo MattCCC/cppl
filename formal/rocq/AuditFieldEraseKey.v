@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFieldEraseKey.
+Print Assumptions NativeKernelFieldEraseKey.erase_by_key.
+Print Assumptions NativeKernelFieldEraseKey.key_erase_miss.
+Print Assumptions NativeKernelFieldEraseKey.key_erase_hit.
+Print Assumptions NativeKernelFieldEraseKey.member_key_erase.
