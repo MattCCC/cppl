@@ -72,8 +72,27 @@ grep -F 'law math_List_vector_push_5finj_5fright(' out/candidates.tsv |
     grep -qF '(forall (@N pos1) { ((pos1 < n2)'
 grep -F 'law math_List_vector_mem_5fofFn(' out/candidates.tsv |
     grep -qF '((i5 < n2) && (at(s3, i5) == e4))'
+grep -F 'law math_List_vector_toArray_5fswapIfInBounds(' out/candidates.tsv |
+    grep -qF '((n4 < n2) && (n5 < n2)) ?'
+grep -F 'law math_List_vector_toList_5finsertIdx_21(' out/candidates.tsv |
+    grep -qF '(n4 <= n2))) proves (((pos1 < (n2 + @N(1)))'
+grep -F 'law math_List_vector_toList_5feraseIdx_21(' out/candidates.tsv |
+    grep -qF 'at(s3, (pos1 + @N(1)))'
+grep -F 'law math_List_vector_contains_5ffilterMap(' out/candidates.tsv |
+    grep -qF '(contains(partial7, at(s5, pos1)) && (contains(cmp4, e6)'
+grep -F 'law math_List_vector_foldl_5ffilterMap(' out/candidates.tsv |
+    grep -qF '(contains(partial5, at(s7, j)) ?'
+grep -F 'law math_List_vector_mapFinIdx_5fappend(' out/candidates.tsv |
+    grep -qF '((pos1 - n2) + n2)'
+grep -F 'law math_List_vector_mapIdx_5fmapIdx(' out/candidates.tsv |
+    grep -qF 'at(idx'
 awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.mem_append"{print}
+    $3=="Vector.mapFinIdx_append"{if(!sub(/_proof_4/,"_proof_2",$5))exit 2;print}
+    $3=="Vector.toList_insertIdx!"{if(!sub(/instLENat/,"instLTNat",$5))exit 2;print}
+    $3=="Vector.toList_eraseIdx!"{if(!sub(/instLTNat/,"instLENat",$5))exit 2;print}
+    $3=="Vector.contains_filterMap"{if(!sub(/Option.any/,"Option.all",$5))exit 2;print}
+    $3=="Vector.any_filter"{if(!sub(/Array.size/,"Array.capacity",$5))exit 2;print}
     $3=="Vector.findM?_toList"{if(!sub(/LawfulMonad/,"Unknown",$5))exit 2;print}
     $3=="Vector.findSomeM?_mk"{if(!sub(/c:Option/,"c:Bool",$5))exit 2;print}
     $3=="Vector.findSomeRevM?_mk"{if(!sub(/findSomeRevM/,"findSomeM",$5))exit 2;print}
@@ -110,7 +129,7 @@ awk -F '\t' 'BEGIN {OFS=FS}
     $3=="Vector.any_eq_true"{$5="a:999999999 c:Eq";print}
     $3=="Vector.all_congr"{$5="";print}' math-public.ir > mutations
 bash "$here/run.sh" mutations negative
-[[ $(wc -l < negative/rejected.tsv) == 35 && $(wc -l < negative/origins.tsv) == 1 ]]
+[[ $(wc -l < negative/rejected.tsv) == 40 && $(wc -l < negative/origins.tsv) == 1 ]]
 grep -Fxq $'List.vector_mem_5fappend\tVector.mem_append' negative/origins.tsv
 : > empty
 bash "$here/run.sh" empty none

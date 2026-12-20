@@ -74,6 +74,22 @@ example (h : i < xs.length) :
   rfl
 example : xs.foldr f a = xs.reverse.foldl (fun x y => f y x) a := by
   rw [← List.foldr_reverse, List.reverse_reverse]
+example (g : ℤ → Option ℤ) :
+    (xs.filterMap g).foldl f a = xs.foldl (fun z x => (g x).elim z (f z)) a := by
+  induction xs generalizing a with
+  | nil => rfl
+  | cons x xs ih => cases h : g x <;> simp [h, ih]
+example (g : ℤ → Option ℤ) :
+    (xs.filterMap g).foldr f a = xs.foldr (fun x z => (g x).elim z (fun y => f y z)) a := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => cases h : g x <;> simp [h, ih]
+example (g h : ℕ → ℤ → ℤ) (hi : i < n) :
+    ((s.mapIdx g).mapIdx h)[i] = h i (g i s[i]) := by simp
+example (g h : (j : ℕ) → ℤ → j < n → ℤ) (hi : i < n) :
+    ((s.mapFinIdx g).mapFinIdx h)[i] = h i (g i s[i] hi) hi := by simp
+example {m : ℕ} (j : ℕ) (hj : j < m) : j + n < n + m := by omega
+example (j : ℕ) : j + n - n = j := by omega
 example : s.foldl f a = s.toList.foldl f a := by
   cases s
   rw [Vector.foldl_mk, ← Array.foldl_toList]
