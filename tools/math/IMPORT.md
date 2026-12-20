@@ -115,8 +115,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 584 Stdlib records,
-60 MathComp records, 708 Lean Init records, 8 Lean Std records, 8 Batteries records and 1814 Mathlib module records.
+is required for translation. The selected set has 592 Stdlib records,
+60 MathComp records, 715 Lean Init records, 8 Lean Std records, 8 Batteries records and 1822 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -635,7 +635,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 8,212 of 11,970 |
+| Candidate translations that passed independent kernel replay | 8,235 of 11,970 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -655,7 +655,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 8,212 entries in `review` and 3,758 in `rejected`. They include
+yielded 8,235 entries in `review` and 3,735 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

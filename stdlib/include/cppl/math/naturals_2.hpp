@@ -23,3 +23,7 @@ law math_MC_subSKn(@N m, @N n)
 
 law math_MC_subn2(@N n)
     proves ((((n < 2) ? @N(0) : (n - 2)) == ((((n == 0) ? @N(0) : (n - 1)) == 0) ? @N(0) : (((n == 0) ? @N(0) : (n - 1)) - 1))));
+
+law math_Nat_mul_ne_mul_left(@N a, @N b, @N c)
+    expects ((!(a == 0)))
+    proves ((((!(((b * a) <= (c * a)) && ((c * a) <= (b * a)))) -> (!((b <= c) && (c <= b)))) && ((!((b <= c) && (c <= b))) -> (!(((b * a) <= (c * a)) && ((c * a) <= (b * a)))))));

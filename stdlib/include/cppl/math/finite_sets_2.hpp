@@ -60,6 +60,9 @@ law math_Finset_sdiff_eq_self_of_disjoint(@Set<@Z> s3, @Set<@Z> s4, @Z item)
     expects ((forall (@Z k) { (!(contains(s3, k) && contains(s4, k))) }))
     proves ((((contains(s3, item) && (!contains(s4, item))) -> (contains(s3, item))) && (contains(s3, item) -> (contains(s3, item) && (!contains(s4, item))))));
 
+law math_Finset_sdiff_nonempty(@Set<@Z> s3, @Set<@Z> s4)
+    proves ((((!(!(exists (@Z k) { (!(!(contains(s3, k) && (!contains(s4, k))))) }))) -> (!(!(exists (@Z k) { (!((!contains(s3, k)) || contains(s4, k))) })))) && ((!(!(exists (@Z k) { (!((!contains(s3, k)) || contains(s4, k))) }))) -> (!(!(exists (@Z k) { (!(!(contains(s3, k) && (!contains(s4, k))))) }))))));
+
 law math_Finset_singleton_subset_iff(@Set<@Z> s2, @Z e3)
     proves ((!((!(!((forall (@Z k) { (!((!(!(k == e3))) && (!contains(s2, k)))) }) && (!(contains(s2, e3)))))) || (!(!(contains(s2, e3) && (!(forall (@Z k) { (!((!(!(k == e3))) && (!contains(s2, k)))) }))))))));
 

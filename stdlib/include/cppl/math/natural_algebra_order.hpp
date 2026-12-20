@@ -51,6 +51,9 @@ law math_GenericNat_eq_of_le_of_inf_le_of_sup_le(@N x, @N y, @N z)
     expects ((x <= y) && (((y <= z) ? y : z) <= ((x <= z) ? x : z)) && (((y >= z) ? y : z) <= ((x >= z) ? x : z)))
     proves ((x == y));
 
+law math_GenericNat_ext_CanonicallyOrderedAdd_dmul_upos(@N a, @N b)
+    proves ((((!(0 < (a * b))) || ((0 < a) ? (0 < b) : false)) ? ((!((0 < a) ? (0 < b) : false)) || (0 < (a * b))) : false));
+
 law math_GenericNat_ext_Even_dtsub(@N m, @N n)
     expects (((m % 2) == 0) && ((n % 2) == 0))
     proves (((((m < n) ? @N(0) : (m - n)) % 2) == 0));
@@ -217,6 +220,10 @@ law math_GenericNat_rewrite_WCovBy_dle_uand_ule_uiff(@N a, @N b, @N c)
 law math_GenericNat_rewrite_WCovBy_dof_ule_uof_ule(@N a, @N b, @N c)
     expects (((a == c) || ((a + 1) == c)) && (a <= b) && (b <= c))
     proves (((b == c) ? true : ((b + 1) == c)));
+
+law math_GenericNat_rewrite_WCovBy_dof_ule_uof_ule_p(@N a, @N b, @N c)
+    expects (((a == c) || ((a + 1) == c)) && (a <= b) && (b <= c))
+    proves (((a == b) ? true : ((a + 1) == b)));
 
 law math_GenericNat_rewrite_covBy_usup_uof_uinf_ucovBy_uleft(@N a, @N b)
     expects (((((a <= b) ? a : b) + 1) == a))

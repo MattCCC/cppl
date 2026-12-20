@@ -180,6 +180,9 @@ law math_GenericInt_euler_four_squares(@Z a, @Z b, @Z c, @Z d, @Z x, @Z y, @Z z,
 law math_GenericInt_even_two_mul(@Z a)
     proves ((((2 * a) % 2) == 0));
 
+law math_GenericInt_exists_ge_ge(@Z a, @Z b)
+    proves ((!(forall (@Z witness1) { (!((a <= witness1) && (b <= witness1))) })));
+
 law math_GenericInt_exists_le_le(@Z a, @Z b)
     proves ((!(forall (@Z witness1) { (!((witness1 <= a) && (witness1 <= b))) })));
 
@@ -603,6 +606,9 @@ law math_GenericInt_rewrite_WCovBy_dle_uof_ult(@Z a, @Z b, @Z c)
 
 law math_GenericInt_rewrite_covBy_uiff_ult_uand_ueq_uor_ueq(@Z a, @Z b)
     proves (((((a + 1) == b) -> ((a < b) && (!(exists (@Z witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) })))) && (((a < b) && (!(exists (@Z witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) }))) -> ((a + 1) == b))));
+
+law math_GenericInt_rewrite_covBy_uiff_ult_uiff_ule_uleft(@Z x, @Z y)
+    proves ((!((!(!(((x + 1) == y) && (!(forall (@Z witness1) { (!((!(!((witness1 < y) && (!(witness1 <= x))))) || (!(!((witness1 <= x) && (!(witness1 < y))))))) }))))) || (!(!((forall (@Z witness1) { (!((!(!((witness1 < y) && (!(witness1 <= x))))) || (!(!((witness1 <= x) && (!(witness1 < y))))))) }) && (!((x + 1) == y))))))));
 
 law math_GenericInt_rewrite_covBy_uiff_ult_uiff_ule_uright(@Z x, @Z y)
     proves (((((x + 1) == y) -> (forall (@Z witness1) { (((x < witness1) -> (y <= witness1)) && ((y <= witness1) -> (x < witness1))) })) && ((forall (@Z witness1) { (((x < witness1) -> (y <= witness1)) && ((y <= witness1) -> (x < witness1))) }) -> ((x + 1) == y))));
