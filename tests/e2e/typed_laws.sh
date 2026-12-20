@@ -1216,6 +1216,120 @@ refuse kernel-rejection <<'CPP'
 law bad(@Type A,A x,A y,A z,A w) expects(x==y && z==w) proves(x==w);
 CPP
 
+# SCHEMA-029, SCHEMA-030, SCHEMA-060, CXXTYPE-016. Only a proof
+# covering the whole domain justifies collection equality.
+cat > whole.cpp <<'CPP'
+law setEq(@Set<@N> a,@Set<@N> b)
+    expects(forall(@N k){contains(a,k) <==> contains(b,k)}) proves(a==b);
+law subsetBoth(@Set<@Z> a,@Set<@Z> b)
+    expects(forall(@Z i){contains(a,i) ==> contains(b,i)},
+            forall(@Z j){contains(b,j) ==> contains(a,j)}) proves(b==a);
+law mapEq(@Map<@N,@Z> a,@Map<@N,@Z> b)
+    expects(forall(@N k){contains(a,k) <==> contains(b,k)},
+            forall(@N i){branch(contains(a,i),p,at(a,i,p),@Z(0))==
+                         branch(contains(b,i),q,at(b,i,q),@Z(0))}) proves(a==b);
+law seqEq(@Seq<@Z> a,@Seq<@Z> b)
+    expects(size(a)==size(b), forall(@N i){branch(i<size(a),p,at(a,i,p),@Z(0))==
+                                            branch(i<size(b),q,at(b,i,q),@Z(0))}) proves(b==a);
+law sizedEq(@N n,@Sized<@N,n> a,@Sized<@N,n> b)
+    expects(forall(@N i){branch(i<size(a),p,at(a,i,p),@N(0))==
+                         branch(i<size(b),q,at(b,i,q),@N(0))}) proves(heq(a,b));
+law booleanMap(@Map<@Z,bool> a,@Map<@Z,bool> b)
+    expects(forall(@Z i){(contains(a,i) <==> contains(b,i)) &&
+             (branch(contains(b,i),p,at(b,i,p),decide(false))==branch(contains(a,i),q,at(a,i,q),decide(false)))})
+    proves(a==b);
+law setUnderBinder(@Set<@N> a)
+    proves(forall(@Set<@N> b){(forall(@N j){contains(b,j) <==> contains(a,j)}) ==> a==b});
+CPP
+"$cppl" -std=c++20 -c whole.cpp -o whole.o --cppl-emit-interface=whole.cppli
+cp whole.cpp imported-whole.cpp
+cat >> imported-whole.cpp <<'CPP'
+law setUse(@Set<@N> a,@Set<@N> b)
+    expects(forall(@N k){contains(b,k) <==> contains(a,k)}) proves(b==a)
+    { exact setEq(b,a); }
+law mapUse(@Map<@N,@Z> a,@Map<@N,@Z> b)
+    expects(forall(@N k){contains(b,k) <==> contains(a,k)},
+            forall(@N i){branch(contains(b,i),p,at(b,i,p),@Z(0))==
+                         branch(contains(a,i),q,at(a,i,q),@Z(0))}) proves(b==a)
+    { exact mapEq(b,a); }
+law seqUse(@Seq<@Z> a,@Seq<@Z> b)
+    expects(size(a)==size(b), forall(@N i){branch(i<size(a),p,at(a,i,p),@Z(0))==
+                                            branch(i<size(b),q,at(b,i,q),@Z(0))}) proves(b==a)
+    { exact seqEq(a,b); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only imported-whole.cpp --cppl-import-interface=whole.cppli \
+    --cppl-emit-evidence=whole.ev
+"$recheck" whole.ev > whole.log
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations' whole.log
+test "$(grep -c '^PROVEN obligation typed:' whole.log)" = 10
+test "$(grep -c 'typed Law imported from .*whole.cppli' whole.ev)" = 7
+for prior in 0 2 3; do
+    grep -Fq "(forall_elim $prior (d" whole.ev
+done
+sed '6s/(iff 0/(imp 0/' whole.ev > one-way.ev
+reject_artifact whole.ev one-way.ev one-way.log
+sed '8s/(case_witness 0)/(case_witness 1)/' whole.ev > missing-read.ev
+reject_artifact whole.ev missing-read.ev missing-read.log
+sed '9s/(size 0 (ref 1))/(size 0 (ref 0))/' whole.ev > other-length.ev
+reject_artifact whole.ev other-length.ev other-length.log
+refuse kernel-rejection <<'CPP'
+law oneWay(@Set<@N> a,@Set<@N> b)
+    expects(forall(@N i){contains(a,i) ==> contains(b,i)}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law reverseOnly(@Set<@N> a,@Set<@N> b)
+    expects(forall(@N i){contains(b,i) ==> contains(a,i)}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law fixedKey(@Set<@Z> a,@Set<@Z> b,@Z k)
+    expects(forall(@Z i){contains(a,k) <==> contains(b,k)}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law alternate(@Set<@N> a,@Set<@N> b)
+    expects(forall(@N i){(contains(a,i) <==> contains(b,i)) || true}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law singleKey(@Set<@N> a,@Set<@N> b)
+    expects(exists(@N i){contains(a,i) <==> contains(b,i)}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law keysOnly(@Map<@N,@Z> a,@Map<@N,@Z> b)
+    expects(forall(@N k){contains(a,k) <==> contains(b,k)}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law missingKeys(@Map<@N,@Z> a,@Map<@N,@Z> b)
+    expects(forall(@N i){branch(contains(a,i),p,at(a,i,p),@Z(0))==
+                         branch(contains(b,i),q,at(b,i,q),@Z(0))}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law wrongValue(@Map<@N,@Z> a,@Map<@N,@Z> b)
+    expects(forall(@N k){contains(a,k) <==> contains(b,k)},
+            forall(@N i){branch(contains(a,i),p,at(a,i,p),@Z(0))==
+                         branch(contains(b,i),q,@Z(0),@Z(0))}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law wrongSlot(@Map<@N,@Z> a,@Map<@N,@Z> b,@N k)
+    expects(forall(@N j){contains(a,j) <==> contains(b,j)},
+            forall(@N i){branch(contains(a,k),p,at(a,k,p),@Z(0))==
+                         branch(contains(b,k),q,at(b,k,q),@Z(0))}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law missingLength(@Seq<@Z> a,@Seq<@Z> b)
+    expects(forall(@N i){branch(i<size(a),p,at(a,i,p),@Z(0))==
+                         branch(i<size(b),q,at(b,i,q),@Z(0))}) proves(a==b);
+CPP
+refuse kernel-rejection <<'CPP'
+law wrongCollection(@Seq<@Z> a,@Seq<@Z> b,@Seq<@Z> c)
+    expects(size(a)==size(b), forall(@N i){branch(i<size(a),p,at(a,i,p),@Z(0))==
+                                            branch(i<size(c),q,at(c,i,q),@Z(0))}) proves(a==b);
+CPP
+refuse 'different choice arm types' <<'CPP'
+law guardedEq(@Map<@Z,bool> a,@Map<@Z,bool> b)
+    expects(forall(@Z i){(contains(a,i) <==> contains(b,i)) &&
+             (branch(contains(b,i),p,at(b,i,p),false)==branch(contains(a,i),q,at(a,i,q),false))})
+    proves(a==b);
+CPP
+
 # SCHEMA-004, SCHEMA-025, SCHEMA-026, SCHEMA-066. Function results
 # can witness an existential, including one with no bound value of T.
 cat > predicates.cpp <<'CPP'

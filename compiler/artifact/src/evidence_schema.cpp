@@ -732,9 +732,12 @@ struct Reduction {
     P equality(const N& a, const N& b, bool positive) {
         if (a == b)
             return truth();
-        if (positive)
+        if (positive) {
             if (auto path = relations.path(a, b))
                 return formula(*path, false);
+            if (auto facts = relations.extensional(a, b, context))
+                return formula(*facts, false);
+        }
         if (a.tag == "ctor" && b.tag == "ctor") {
             if (a.slot != b.slot)
                 return P::falsity();

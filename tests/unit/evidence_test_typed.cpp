@@ -430,6 +430,50 @@ CPPL_TEST(typed_equality_paths_retain_the_whole_conjunction_and_bound_their_dept
     CPPL_CHECK(too_long.error() == "typed equality path limit");
 }
 
+CPPL_TEST(typed_collection_equality_demands_complete_quantified_premises) {
+    namespace k = cppl::kernel;
+    using P = k::Proposition;
+    const N a{"ref", 0}, b{"ref", 1}, i{"ref", 2}, key{"boolean"};
+    const N set{"set", 0, {key}}, map{"map", 0, {key, N{"natural"}}};
+    const N left{"contains", 0, {a, i}}, right{"contains", 0, {b, i}};
+    const N iff{"iff", 0, {left, right}}, ab{"imp", 0, {left, right}}, ba{"imp", 0, {right, left}};
+    const auto claim = [&](const N& type, const std::vector<N>& facts) {
+        N given{"given"};
+        for (const auto& point : facts)
+            given.parts.push_back({"all", 0, {key, point}});
+        const N context{"context", 0, {type, type}};
+        const N law{"law", 0, {context, std::move(given), N{"eq", 0, {a, b}}, N{"direct"}}};
+        const auto result = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+        CPPL_CHECK(result.has_value());
+        return result.value().goal;
+    };
+    const auto token = k::Type::value("cppl:typed-law-atom");
+    const auto one = P::equality(token, k::Term::variable({1}), k::Term::variable({0}));
+    const auto two = P::equality(token, k::Term::variable({2}), k::Term::variable({0}));
+    const auto single = P::for_all(token, P::for_all(token, P::implication(one, one)));
+    const auto both = P::for_all(
+        token,
+        P::for_all(token, P::for_all(token, P::implication(one, P::implication(two, P::conjunction(one, two))))));
+    CPPL_CHECK(claim(set, {iff}) == single);
+    CPPL_CHECK(claim(set, {ab, ba}) == both);
+    CPPL_CHECK(claim(set, {ab}) != single);
+    CPPL_CHECK(claim(set, {ba}) != single);
+    CPPL_CHECK(claim(set, {N{"or", 0, {iff, N{"top"}}}}) != single);
+    const auto read = [&](const N& m, const N& condition) {
+        const N value{"at", 0, {m, i, N{"case_witness"}}};
+        return N{"branch", 0, {condition, value, N{"nat_lit"}}};
+    };
+    const N reads{"eq", 0, {read(a, left), read(b, right)}};
+    CPPL_CHECK(claim(map, {iff, reads}) == both);
+    CPPL_CHECK(claim(map, {N{"and", 0, {iff, reads}}}) == single);
+    CPPL_CHECK(claim(map, {iff}) != single);
+    CPPL_CHECK(claim(map, {reads}) != single);
+    CPPL_CHECK(claim(map, {iff, N{"eq", 0, {read(a, left), read(a, left)}}}) != both);
+    auto missing = reads;
+    missing.parts[1].parts[1] = N{"nat_lit"};
+    CPPL_CHECK(claim(map, {iff, missing}) != both);
+}
+
 CPPL_TEST(typed_quantified_candidates_use_only_closed_applications_of_the_exact_domain) {
     const N t{"rigid", 0}, u{"rigid", 1};
     const N context{"context", 0, {N{"sort"}, N{"sort"}, N{"fn", 0, {t, t}}, N{"fn", 0, {t, u}}, t}};

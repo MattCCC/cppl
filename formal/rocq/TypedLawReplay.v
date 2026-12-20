@@ -253,6 +253,44 @@ Section CollectionObservations.
   Context {K V : Type}.
   Definition maps_equivalent (m n : K -> option V) :=
     forall k, m k = n k.
+  (* CXXTYPE-016. The two reads are the total branch expressions.
+     Their fallback arms are unconstrained at absent keys. *)
+  Theorem collection_set : forall (s t : K -> Prop),
+      (forall k, s k -> t k) -> (forall k, t k -> s k) ->
+      forall k, s k <-> t k.
+  Proof. intros s t F B k. split; auto. Qed.
+
+  Theorem collection_map : forall (m n : K -> option V) (x y : K -> V),
+      (forall k, m k <> None <-> n k <> None) ->
+      (forall k v, m k = Some v -> x k = v) ->
+      (forall k v, n k = Some v -> y k = v) ->
+      (forall k, x k = y k) -> maps_equivalent m n.
+  Proof.
+    intros m n x y D X Y E k. specialize (D k).
+    destruct (m k) as [v|] eqn:M, (n k) as [w|] eqn:N.
+    - now rewrite <- (X k v M), <- (Y k w N), E.
+    - exfalso. apply (proj1 D); [discriminate | reflexivity].
+    - exfalso. apply (proj2 D); [discriminate | reflexivity].
+    - reflexivity.
+  Qed.
+
+  Theorem collection_sequence : forall (s t : list V) (x y : nat -> V),
+      length s = length t ->
+      (forall i v, nth_error s i = Some v -> x i = v) ->
+      (forall i v, nth_error t i = Some v -> y i = v) ->
+      (forall i, x i = y i) -> s = t.
+  Proof.
+    induction s as [|a s IH]; intros [|b t] x y L X Y E; simpl in L; try discriminate.
+    - reflexivity.
+    - f_equal.
+      + now rewrite <- (X 0 a eq_refl), <- (Y 0 b eq_refl), E.
+      + apply (IH t (fun i => x (S i)) (fun i => y (S i))).
+        * now injection L.
+        * exact (fun i => X (S i)).
+        * exact (fun i => Y (S i)).
+        * exact (fun i => E (S i)).
+  Qed.
+
   Theorem membership_transfer : forall (s t : K -> Prop) i j,
       (forall k, s k <-> t k) -> i = j -> s i -> t j.
   Proof. intros s t i j E ->. apply (proj1 (E j)). Qed.

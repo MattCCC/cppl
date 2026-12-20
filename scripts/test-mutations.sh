@@ -1314,6 +1314,21 @@ typed-law-index-quantify	compiler/artifact/src/evidence_schema.cpp	if (!(numeric
 typed-law-index-candidate	compiler/automation/src/witnesses.cpp	if (auto candidate = avoiding_witness(*goal.body))	if (auto candidate = avoiding_witness(*goal.body); candidate && stated.empty())	^e2e_typed_laws$
 typed-law-index-select	compiler/automation/src/witnesses.cpp	Op::Select, k::kMathInteger, {taken, result, choice}	Op::Select, k::kMathInteger, {taken, choice, result}	^e2e_typed_laws$
 typed-law-index-source	compiler/driver/src/math_mode.cpp	&& next.is_identifier("Fin"))	&& next.is_identifier("Other"))	^e2e_typed_laws$
+typed-law-whole-universal	compiler/artifact/src/evidence_relations.cpp	premise.tag == "all"	premise.tag == "some"	^unit_evidence_test$
+typed-law-whole-index	compiler/artifact/src/evidence_relations.cpp	index{"ref", context.size()}	index{"ref", context.size() - 1}	^unit_evidence_test$
+typed-law-whole-domain	compiler/artifact/src/evidence_relations.cpp	fact->parts[0] != domain	fact->parts[0] == domain	^unit_evidence_test$
+typed-law-whole-premise	compiler/artifact/src/evidence_relations.cpp	point.tag == "and"	point.tag == "or"	^unit_evidence_test$
+typed-law-whole-forward	compiler/artifact/src/evidence_relations.cpp	ba && point.tag == "iff"	ba && point.tag == "imp"	^unit_evidence_test$
+typed-law-whole-reverse	compiler/artifact/src/evidence_relations.cpp	ab && point.tag == "iff"	ab && point.tag == "imp"	^unit_evidence_test$
+typed-law-whole-key	compiler/artifact/src/evidence_relations.cpp	point.parts[1] == right	point.parts[1] == left	^unit_evidence_test$
+typed-law-whole-read	compiler/artifact/src/evidence_relations.cpp	term.parts[0] == condition	term.parts[0] != condition	^unit_evidence_test$
+typed-law-whole-arm	compiler/artifact/src/evidence_relations.cpp	term.parts[1] == N{"at", 0, {collection, index, condition}}	collection.parts.empty()	^unit_evidence_test$
+typed-law-whole-second	compiler/artifact/src/evidence_relations.cpp	read(y, b, right)	read(y, a, left)	^unit_evidence_test$
+typed-law-whole-map	compiler/artifact/src/evidence_relations.cpp	type.tag == "map" && !values	type.tag == "set" && !values	^unit_evidence_test$
+typed-law-whole-proof	compiler/artifact/src/evidence_relations.cpp	result = both(std::move(result), *values)	result = *values	^unit_evidence_test$
+typed-law-whole-length	compiler/artifact/src/evidence_relations.cpp	if (type.tag == "sized")	if (type.tag == "sized" || type.tag == "seq")	^e2e_typed_laws$
+typed-law-whole-bounds	compiler/artifact/src/evidence_relations.cpp	auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}})	auto length = path(N{"size", 0, {a}}, N{"size", 0, {a}})	^e2e_typed_laws$
+typed-law-whole-guard	compiler/artifact/src/evidence_relations.cpp	return {"lt", 0, {index, N{"size", 0, {collection}}}}	return {"le", 0, {index, N{"size", 0, {collection}}}}	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

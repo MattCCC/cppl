@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-029, SCHEMA-030, SCHEMA-068 and CXXTYPE-016.
+// SPEC: SCHEMA-029, SCHEMA-030, SCHEMA-060, SCHEMA-068 and CXXTYPE-016.
 #include "cppl/artifact/evidence.hpp"
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
@@ -47,7 +47,9 @@ void Relations::collect(const SchemaNode& premise) {
             edges_[a].push_back({b, &premise});
             edges_[b].push_back({a, &premise});
         }
-    } else if (premise.tag == "contains")
+    } else if (premise.tag == "all")
+        universals_.push_back(&premise);
+    else if (premise.tag == "contains")
         memberships_.push_back(&premise);
     else if (premise.tag == "ref" || premise.tag == "call" || premise.tag == "invoke" || premise.tag == "holds")
         predicates_.push_back(&premise);
@@ -89,6 +91,76 @@ std::optional<SchemaNode> Relations::path(const SchemaNode& from, const SchemaNo
         }
     }
     return {};
+}
+
+// A branch denotes a total value, but only its true arm is an observation.
+// Keep the full universal as a proof obligation, never an instance of it.
+std::optional<SchemaNode> Relations::extensional(const N& a, const N& b, const std::vector<N>& context) {
+    if (universals_.empty() || a.tag != "ref" || b.tag != "ref")
+        return {};
+    if (a.slot >= context.size() || b.slot >= context.size() || context[a.slot] != context[b.slot])
+        return {};
+    const auto& type = context[a.slot];
+    const bool sequence = type.tag == "seq" || type.tag == "sized";
+    if (!sequence && type.tag != "set" && type.tag != "map")
+        return {};
+    const N index{"ref", context.size()};
+    const N domain = sequence ? N{"natural"} : type.parts.front();
+    const auto guard = [&](const N& collection) -> N {
+        if (sequence)
+            return {"lt", 0, {index, N{"size", 0, {collection}}}};
+        return {"contains", 0, {collection, index}};
+    };
+    const auto left = guard(a);
+    const auto right = guard(b);
+    const auto read = [&](const N& term, const N& collection, const N& condition) {
+        return term.tag == "choice" && term.parts[0] == condition &&
+               term.parts[1] == N{"at", 0, {collection, index, condition}};
+    };
+    const N* forward = nullptr;
+    const N* reverse = nullptr;
+    const N* values = nullptr;
+    for (const auto* fact : universals_) {
+        charge();
+        if (fact->parts[0] != domain)
+            continue;
+        const auto inspect = [&](const auto& self, const N& point) -> void {
+            charge();
+            if (point.tag == "and") {
+                self(self, point.parts[0]);
+                self(self, point.parts[1]);
+            } else if (!sequence && (point.tag == "iff" || point.tag == "imp")) {
+                const bool ab = point.parts[0] == left && point.parts[1] == right;
+                const bool ba = point.parts[0] == right && point.parts[1] == left;
+                if (ab || (ba && point.tag == "iff"))
+                    forward = fact;
+                if (ba || (ab && point.tag == "iff"))
+                    reverse = fact;
+            } else if (point.tag == "eq" || point.tag == "heq") {
+                const auto& x = point.parts[0];
+                const auto& y = point.parts[1];
+                if ((read(x, a, left) && read(y, b, right)) || (read(y, a, left) && read(x, b, right)))
+                    values = fact;
+            }
+        };
+        inspect(inspect, fact->parts[1]);
+    }
+    if (sequence) {
+        if (!values)
+            return {};
+        if (type.tag == "sized")
+            return *values;
+        auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}});
+        if (!length)
+            return {};
+        return both(std::move(*length), *values);
+    }
+    if (!forward || !reverse || (type.tag == "map" && !values))
+        return {};
+    auto result = forward == reverse ? *forward : both(*forward, *reverse);
+    if (values && values != forward && values != reverse)
+        result = both(std::move(result), *values);
+    return result;
 }
 
 std::optional<SchemaNode> Relations::membership(const SchemaNode& target) {
