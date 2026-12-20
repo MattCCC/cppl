@@ -92,7 +92,8 @@ bool selects_element(CXCursor cursor) {
         }
         if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref) {
             const auto children = children_of(cursor);
-            return children.size() == 1 && clang_getCursorKind(strip_parens(children.front())) == CXCursor_BinaryOperator;
+            return children.size() == 1 &&
+                   clang_getCursorKind(strip_parens(children.front())) == CXCursor_BinaryOperator;
         }
         if (kind == CXCursor_DeclRefExpr) {
             const std::optional<BoundObject> bound = bound_object(clang_getCursorReferenced(cursor));
