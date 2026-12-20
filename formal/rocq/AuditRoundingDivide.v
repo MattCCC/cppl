@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundingDivide.
+Print Assumptions NativeKernelRoundingDivide.round_div_hook_member_spec.
+Print Assumptions NativeKernelRoundingDivide.captured_round_div.
+Print Assumptions NativeKernelRoundingDivide.scheduled_round_div.
