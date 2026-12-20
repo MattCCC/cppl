@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPolicyAnswers.
+Print Assumptions NativeKernelPolicyAnswers.invalid_not_allocation.
+Print Assumptions NativeKernelPolicyAnswers.unconsulted_service.
+Print Assumptions NativeKernelPolicyAnswers.consulted_answers.
+Print Assumptions NativeKernelPolicyAnswers.policy_trace_exact.
