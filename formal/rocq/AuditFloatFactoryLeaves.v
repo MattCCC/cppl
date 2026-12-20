@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatFactoryLeaves.
+Print Assumptions NativeKernelFloatFactoryLeaves.literal_correct.
+Print Assumptions NativeKernelFloatFactoryLeaves.variable_correct.
+Print Assumptions NativeKernelFloatFactoryLeaves.name_correct.
+Print Assumptions NativeKernelFloatFactoryLeaves.leaf_correct.
