@@ -1,0 +1,11 @@
+From CppL Require NativeKernelBuilderLayoutCases.
+Print Assumptions NativeKernelBuilderLayoutCases.map_indices.
+Print Assumptions NativeKernelBuilderLayoutCases.only_map_nodes.
+Print Assumptions NativeKernelBuilderLayoutCases.children_in_order.
+Print Assumptions NativeKernelBuilderLayoutCases.actual_payload_positions.
+Print Assumptions NativeKernelBuilderLayoutCases.map_and_operands.
+Print Assumptions NativeKernelBuilderLayoutCases.bad_key_bytes.
+Print Assumptions NativeKernelBuilderLayoutCases.omitted_key_allocations.
+Print Assumptions NativeKernelBuilderLayoutCases.payload_alias_rejected.
+Print Assumptions NativeKernelBuilderLayoutCases.next_row_absent.
+Print Assumptions NativeKernelBuilderLayoutCases.nested_key_reserved.
