@@ -1,0 +1,8 @@
+From CppL Require NativeKernelClassifiedSites.
+Print Assumptions NativeKernelClassifiedSites.split_remainder.
+Print Assumptions NativeKernelClassifiedSites.by_rows.
+Print Assumptions NativeKernelClassifiedSites.classified_partition.
+Print Assumptions NativeKernelClassifiedSites.classified_counts.
+Print Assumptions NativeKernelClassifiedSites.classified_member.
+Print Assumptions NativeKernelClassifiedSites.classified_outcomes.
+Print Assumptions NativeKernelClassifiedSites.classified_total.
