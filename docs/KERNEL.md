@@ -2884,6 +2884,27 @@ iterator again gives `Undefined` in the machine. Excluding that use on
 every reachable path and maintaining the balanced source tree and
 allocation history across all checker calls remain open.
 
+`row_capacity_exact` proves that choosing the lowest legal address
+at each step succeeds precisely when the requested number of nodes
+of one type fits around the live blocks. It uses both alignment
+requirements. The child blocks have already been chosen and may have
+different sizes. `copy_checked` recovers the node list, the child
+blocks in visitation order and the original integer bytes.
+`borrowed_copy_entry` reserves the entire caller image and preserves
+prior references when the local copy enters scope.
+
+`successful_needs` relates the machine's ordered copy demands to
+the storage descriptors for any value with `CopyOk`. The library can
+ask for more storage than the minimum representation requires.
+`built_requests` reduces the remaining capacity checks to the child
+blocks. For a covered image, `rejection_exact` identifies the first
+refused request, the corresponding block and the allocator index.
+`typed_copy_entry` connects these results to a by-value declaration
+of a nonempty map. An empty map skips the request. Binding a live map
+by reference skips both the copy and the local cell. Releasing a local
+on return or exception requires the continuation to leave that cell
+at the head of the heap.
+
 `NativeKernelOrderedTableTraversal.v` follows both comparison directions
 in the captured `find` loop and removes its local cursor on unwinding.
 `compared_builder` runs the captured comparator on both sides. The trees
