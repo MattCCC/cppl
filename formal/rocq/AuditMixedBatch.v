@@ -1,0 +1,2 @@
+From CppL Require NativeKernelMixedBatch.
+Print Assumptions NativeKernelMixedBatch.checked_mixed_batch.
