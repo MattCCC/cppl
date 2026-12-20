@@ -2,6 +2,21 @@
   <img src="docs/cppl.png" alt="C++L" width="800">
 </p>
 
+<p align="center">
+  <a href="docs/QUICKSTART.md"><img src="https://img.shields.io/badge/Quickstart-Your_first_proof-007F73?style=flat-square&amp;logo=cplusplus&amp;logoColor=white" alt="Quickstart – Your first proof"></a>
+  <a href="docs/INSTALL.md"><img src="https://img.shields.io/badge/LLVM-Clang_22-2563EB?style=flat-square&amp;logo=llvm&amp;logoColor=white" alt="LLVM / Clang 22"></a>
+  <a href="editors/README.md"><img src="https://img.shields.io/badge/Editors-4_integrations-7047C2?style=flat-square" alt="4 editor integrations"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/License-Apache_2.0-036B91?style=flat-square" alt="Apache 2.0 license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/MattCCC/cppl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/ci.yml?style=flat-square&amp;label=CI&amp;logo=githubactions&amp;logoColor=white" alt="CI workflow status"></a>
+  <a href="https://github.com/MattCCC/cppl/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/codeql.yml?style=flat-square&amp;label=CodeQL" alt="CodeQL workflow status"></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/Tests-600%2B-2563EB?style=flat-square" alt="600+ registered tests"></a>
+  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Math_Laws-1%2C800%2B-7047C2?style=flat-square" alt="1,800+ independently checked math Laws"></a>
+  <a href="https://github.com/MattCCC/cppl/releases/latest"><img src="https://img.shields.io/github/v/release/MattCCC/cppl?style=flat-square&amp;label=Release&amp;color=007F73" alt="Latest release"></a>
+</p>
+
 # C++L - Provable C++ for the AI Era
 
 C++L is a source-compatible superset of supported C++ that adds a formal compile-time language for **Laws, contracts, proofs, refinements, quantified propositions, invariants, termination, mathematical models, and explicit trust boundaries**.
