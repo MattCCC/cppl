@@ -4,6 +4,7 @@
 #include "law.hpp"
 
 #include <cstddef>
+#include <exception>
 #include <functional>
 #include <optional>
 #include <string>
@@ -30,15 +31,18 @@ class Collections {
         string at(string_view name) const;
         string many(string_view name, size_t count) const;
     };
-    struct Unsupported {};
+    struct Unsupported : std::exception {};
+    static size_t domainOf(const Bound& slot);
     static void need(bool condition);
     size_t position(size_t ref, size_t depth) const;
-    Carrier carrier(size_t type, size_t depth) const;
-    string value(size_t ref, const Carrier& expected) const;
+    Carrier carrier(size_t i, size_t depth) const;
+    string value(size_t i, const Carrier& expected) const;
     string natural(size_t i, size_t depth) const;
     bool app(size_t i, const string& head, size_t arity) const;
     bool instance(size_t i, const Carrier& a, string_view head) const;
-    void decision(size_t i, const Carrier& a) const;
+    string decision(size_t i, const Carrier& a) const;
+    string decisionCall(size_t proposition, size_t proof) const;
+    string naturalArm(size_t i) const;
     size_t predicateOf(size_t domain, size_t depth, const Carrier& a) const;
     string field(size_t i, const Carrier& a, string_view member) const;
     string projection(const Node& n) const;
@@ -49,7 +53,8 @@ class Collections {
     string indexBound(size_t i, size_t proof, size_t length) const;
     string vectorMember(const Node& n) const;
     string unary(size_t i, const Carrier& from, const Carrier& to) const;
-    string bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget) const;
+    string bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget,
+               const string& equality = {}) const;
     string observe(size_t i) const;
 
   public:

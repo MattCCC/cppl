@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <exception>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -40,6 +41,9 @@ struct Example {
                 check(domain.starts_with("@Map<"), "missing count map");
             if (model == "decidable-predicate")
                 check(domain.starts_with("@Fn<") && domain.ends_with(",bool>"), "missing decision function");
+            if (model == "decidable-equality")
+                check(domain.starts_with("@Fn<") && std::ranges::count(domain, ',') == 2 && domain.ends_with(",bool>"),
+                      "missing binary decision function");
             slots.push_back({"x" + std::to_string(slots.size()), b.role, model, b.domain});
         }
     }
@@ -66,7 +70,60 @@ struct Example {
     }
 };
 
+// SCHEMA-028,042,052. Only the exact decision on the tested arguments
+// can be used as the condition of an ite.
+void decisions(const std::map<string, Example>& examples) {
+    for (const string id : {"Multiset.count_singleton", "Multiset.count_replicate", "Multiset.count_cons"}) {
+        auto e = examples.at(id);
+        check(e.guards == Strings{"forall (x0 left1, x0 right1){(holds(x1(left1, right1)) <==> (left1 == right1))}"},
+              "incomplete equality contract");
+        const auto ite = e.find("c:ite");
+        const auto call = e.render(ite);
+        const auto args = id == "Multiset.count_replicate" ? "x3, x2" : "x2, x3";
+        check(call.starts_with(string("(holds(x1(") + args + ")) ? ") &&
+                  e.render(e.law[e.law.result][2]).find(call) != string::npos,
+              "count and decision disagree in " + id);
+        e.reject(ite, "c:DecidableEq", "c:DecidableEq@[0]");
+        e.reject(ite, "c:ite", "c:ite@[2]");
+        auto& comparison = e.law.nodes.at(e.law[ite][2]);
+        auto& evidence = e.law.nodes.at(e.law[ite][3]);
+        std::swap(evidence.args.at(1), evidence.args.at(2));
+        check(e.render(ite).empty(), "reversed decision arguments");
+        std::swap(evidence.args.at(1), evidence.args.at(2));
+        comparison.args.at(1) = e.law[ite][1];
+        check(e.render(ite).empty(), "comparison at another type");
+    }
+    auto filter = examples.at("Multiset.count_filter");
+    const auto ite = filter.find("c:ite");
+    check(filter.render(ite).starts_with("(holds(x3(x4)) ? branch(contains(x5, x4)") &&
+              filter.render(ite) == filter.render(filter.law[filter.law.result][2]),
+          "filtered count and conditional disagree");
+    filter.reject(ite, "c:DecidablePred", "c:DecidablePred@[1]");
+    auto& d = filter.law.nodes.at(filter.law[ite][3]);
+    d.args.at(1) = filter.law[filter.law[ite][2]][0];
+    check(filter.render(ite).empty(), "decision on a different argument");
+    auto single = examples.at("Multiset.count_singleton_self");
+    const auto count = single.find("c:Multiset.count");
+    check(single.render(count) == "(holds(x1(x2, x2)) ? @N(1) : @N(0))", "missing explicit equality");
+    single.slots.at(1).model.clear();
+    check(single.render(count).empty(), "unregistered decision dictionary");
+
+    // In the absence of an upstream instance the decoder cannot invent one.
+    auto bare = examples.at("Multiset.replicate_one");
+    check(bare.guards.empty() && bare.render(bare.law.result).find("holds(") == string::npos,
+          "introduced a decision without a source binder");
+    auto coe = examples.at("Multiset.coe_countP");
+    const auto lam = coe.law[coe.law[coe.law.result][3]][2];
+    check(coe.law[lam].kind == "lambda", "missing predicate lambda");
+    coe.slots.push_back({"x4", "parameter", {}, coe.law[lam][0]});
+    const auto bit = coe.find("c:Decidable.decide");
+    check(coe.render(bit) == "x2(x4)", "lost predicate inside lambda");
+    coe.slots.at(2).model.clear();
+    check(coe.render(bit).empty(), "arbitrary function used as predicate decision");
+}
+
 void test(std::map<string, Example>& examples) {
+    decisions(examples);
     auto& plus = examples.at("Multiset.add_comm");
     const auto eq = plus.find("c:Eq");
     const auto body = plus.render(eq);
@@ -208,7 +265,10 @@ void test(std::map<string, Example>& examples) {
     check(mapped.render(memberIndex).empty(), "changed membership length");
     auto& cast = examples.at("Vector.toArray_cast");
     check(cast.render(cast.find("c:Vector.cast")) == "transport(x3, x2, x4)", "transport witness");
-    auto& witness = cast.law.nodes.at(cast.slots.at(4).domain.value()).args;
+    const auto domain = cast.slots.at(4).domain;
+    if (!domain)
+        throw std::runtime_error("missing equality domain");
+    auto& witness = cast.law.nodes.at(*domain).args;
     std::swap(witness.at(2), witness.at(3));
     check(cast.render(cast.find("c:Vector.cast")).empty(), "reversed equality");
     auto& get = examples.at("Vector.get_eq_getElem");

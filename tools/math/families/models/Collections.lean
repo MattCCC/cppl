@@ -195,6 +195,29 @@ theorem bitsBack (b : A → Bool) (h : ∀ x, b x = true ↔ p x) :
 theorem decisionsBack (d : DecidablePred p) : decisions p (bits p d) (bitsValid p d) = d := by
   funext x
   exact Subsingleton.elim _ _
+
+-- A binary decision retains the two arguments in source order. In
+-- particular we never construct a decision for an arbitrary type.
+def eqBits (d : DecidableEq A) (x y : A) : Bool := @decide (x = y) (d x y)
+
+theorem eqBitsValid (d : DecidableEq A) (x y : A) : eqBits d x y = true ↔ x = y :=
+  bitsValid (fun z => x = z) (d x) y
+
+def eqDecisions (b : A → A → Bool) (h : ∀ x y, b x y = true ↔ x = y) : DecidableEq A :=
+  fun x => decisions (fun y => x = y) (b x) (h x)
+
+theorem eqBitsBack (b : A → A → Bool) (h : ∀ x y, b x y = true ↔ x = y) :
+    eqBits (eqDecisions b h) = b := by
+  funext x
+  exact bitsBack (fun y => x = y) (b x) (h x)
+
+theorem eqDecisionsBack (d : DecidableEq A) : eqDecisions (eqBits d) (eqBitsValid d) = d := by
+  funext x
+  exact decisionsBack (fun y => x = y) (d x)
+
+theorem decisionChoice (q : Prop) (d : Decidable q) (yes no : Nat) :
+    @ite Nat q d yes no = if @decide q d = true then yes else no := by
+  cases d <;> simp_all
 end Decisions
 
 section Dictionaries
@@ -279,7 +302,8 @@ run_cmd do
     ``sourceBack, ``unit, ``mul, ``pow, ``insertDistinct, ``intersectDistinct, ``unionDistinct, ``imageMember,
     ``positionMember, ``arrayMember, ``listMember, ``mappedMember,
     ``addValid, ``addFieldsBack, ``addSourceBack, ``addUnit, ``addOp, ``addScale,
-    ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack, ``finiteRead, ``mappedGet, ``mappedIndex]
+    ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack, ``finiteRead, ``mappedGet, ``mappedIndex,
+    ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

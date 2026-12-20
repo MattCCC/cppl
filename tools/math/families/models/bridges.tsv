@@ -56,3 +56,7 @@ CPPLCollections.decisionsBack	Quot.sound,propext
 CPPLCollections.finiteRead	propext
 CPPLCollections.mappedGet	Quot.sound,propext
 CPPLCollections.mappedIndex	Quot.sound,propext
+CPPLCollections.eqBitsValid	propext
+CPPLCollections.eqBitsBack	Quot.sound,propext
+CPPLCollections.eqDecisionsBack	Quot.sound,propext
+CPPLCollections.decisionChoice	propext
