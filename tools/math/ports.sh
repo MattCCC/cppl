@@ -43,7 +43,7 @@ case ${1:-} in
         input=$(realpath -e "${4:?environment directory}")
         (cd "$input" && head -3 "$here/environments.sha256" | sha256sum --quiet -c -)
         (cd "$run" && sha256sum --quiet -c content.sha256)
-        node "$here/ports/details.mjs" "$run" "$details" "$input"
+        bash "$here/native.sh" details "$run" "$details" "$input"
         ;;
     snapshot|compare)
         run=$(realpath -e "${2:?complete port run}")
@@ -80,7 +80,7 @@ case ${1:-} in
         ;;
     take)
         shift
-        node "$here/ports/take.mjs" "$@"
+        bash "$here/native.sh" take "$@"
         ;;
     *) echo "usage: ports.sh build|locate|enrich|snapshot|compare|counts|symbols|families|find|take" >&2; exit 2 ;;
 esac

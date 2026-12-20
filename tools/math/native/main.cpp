@@ -9,6 +9,18 @@ namespace math {
 void dispatch(const string& task, const Strings& args) {
     if (task == "build")
         return build(args);
+    if (task == "details")
+        return details(args);
+    if (task == "take")
+        return take(args);
+    if (task == "check")
+        return test(args);
+    if (task == "profile")
+        return profile(args);
+    if (task == "terms")
+        return terms(args);
+    if (task == "scan")
+        return scan(args);
     throw std::runtime_error("unknown math subcommand " + task);
 }
 } // namespace math

@@ -4,6 +4,9 @@ find_package(ZLIB REQUIRED)
 find_package(Threads REQUIRED)
 get_filename_component(root "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 add_executable(cppl-math-import
+    schema.cpp scan.cpp
+    terms.cpp
+    details.cpp select.cpp
     main.cpp io.cpp law.cpp emit.cpp surface.cpp build.cpp
     "${root}/src/json/src/json.cpp"
     "${root}/compiler/source/src/digest.cpp")
@@ -11,3 +14,11 @@ target_compile_features(cppl-math-import PRIVATE cxx_std_20)
 target_compile_options(cppl-math-import PRIVATE -Wall -Wextra -Wpedantic)
 target_include_directories(cppl-math-import PRIVATE "${root}/src/json/include" "${root}/compiler/source/include")
 target_link_libraries(cppl-math-import PRIVATE ZLIB::ZLIB Threads::Threads)
+
+set(driver "${root}/compiler/driver/src")
+add_executable(cppl-math-lower
+    ../ports/lower.cpp
+    "${driver}/math_parser.cpp" "${driver}/math_elaboration.cpp" "${driver}/math_expressions.cpp"
+    "${driver}/math_inductive.cpp" "${driver}/math_dependent.cpp" "${driver}/math_quotient.cpp")
+target_compile_features(cppl-math-lower PRIVATE cxx_std_20)
+target_compile_options(cppl-math-lower PRIVATE -Wall -Wextra -Wpedantic)
