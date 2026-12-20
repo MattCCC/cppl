@@ -64,6 +64,11 @@ function directStdlib(name,ty,    a,dom) {
     }
     if($1=="D1" && $2=="lean" && $3~/^Nested(Int|Nat|Bool|Set)\./)
         directID=nestedScalar($3,$5,$7)
+    if($1=="D1" && $2=="lean" && $3~/^Exposed(Int|Nat|Bool)\.[A-Za-z0-9_.'@]+$/){
+        exposedType=substr($3,8,index($3,".")-8)
+        if($3=="Exposed" exposedType "." $7 && $5~("^[phs]:[^ ]+ c:" exposedType " "))
+            directID="Generic" exposedType ".unfold_" escapeScalar($7)
+    }
     if($1=="D1" && $2=="lean" && $3~/^LogicBool\.[A-Za-z0-9_.'@]+$/ &&
        $3=="LogicBool." $7 && $5~/^p:a c:Bool p:b c:Bool /)
         directID="GenericBool.logic_" escapeScalar($7)

@@ -134,6 +134,10 @@ law math_GenericInt_eq_of_le_of_inf_le_of_le_sup(@Z x, @Z y, @Z z)
     expects ((x <= y) && (((y <= z) ? y : z) <= x) && (y <= ((x >= z) ? x : z)))
     proves ((x == y));
 
+law math_GenericInt_eq_of_le_of_inf_le_of_sup_le(@Z x, @Z y, @Z z)
+    expects ((x <= y) && (((y <= z) ? y : z) <= ((x <= z) ? x : z)) && (((y >= z) ? y : z) <= ((x >= z) ? x : z)))
+    proves ((x == y));
+
 law math_GenericInt_eq_or_eq_neg_of_abs_eq(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) == b))
     proves (((a == b) || (a == (0 - b))));

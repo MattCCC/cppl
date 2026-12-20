@@ -42,6 +42,10 @@ git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mat
 ) > tmp/math-input/math-logic.ir
 (
   cd tmp/mathlib
+  bash ../../tools/math/specialize.sh ../math-input exposed
+) > tmp/math-input/math-exposed.ir
+(
+  cd tmp/mathlib
   bash ../../tools/math/specialize.sh ../math-input intervals
 ) > tmp/math-input/math-interval.ir
 (
@@ -108,7 +112,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 556 Stdlib records,
-35 MathComp records, 580 Lean Init records, 8 Lean Std records, 5 Batteries records and 1294 Mathlib module records.
+35 MathComp records, 580 Lean Init records, 8 Lean Std records, 6 Batteries records and 1346 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -144,6 +148,16 @@ before its type is serialized. The D1 key starts with `LogicBool.` and
 the proof edge names the original theorem. These are Boolean instances,
 not proofs of arbitrary C++L propositions. A separate truth table filter
 rejects impossible and redundant Boolean premises before selection.
+
+The exposed pass applies a theorem to standard Int, Nat or Bool instances
+and unfolds an explicit list of predicates such as `IsIdempotentElem`
+and `SemiconjBy`. Lean checks the application and verifies that the
+expanded statement is definitionally equal to its inferred type. The D1
+keys start with `ExposedInt.`, `ExposedNat.` or `ExposedBool.`. Each
+record links to the original declaration and module. These 5,063
+specializations do not increase the upstream inventory. Normal operator
+checks, hypothesis checks and C++L proof reconstruction still apply.
+
 The interval pass specializes Set theorems mentioning interval constructors
 to Int. IntervalInt keys point to Set declarations in column 7. The
 decoder checks the order instance and evaluates membership at an arbitrary
@@ -410,7 +424,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,704 of 7,992 |
+| Candidate translations that passed independent kernel replay | 5,961 of 8,292 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -430,7 +444,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,704 entries in `review` and 2,288 in `rejected`. They include
+yielded 5,961 entries in `review` and 2,331 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

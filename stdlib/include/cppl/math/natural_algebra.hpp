@@ -9,9 +9,17 @@ law math_GenericNat_add_le_add_three(@N a, @N b, @N c, @N d, @N e, @N f)
     expects ((a <= d) && (b <= e) && (c <= f))
     proves ((((a + b) + c) <= ((d + e) + f)));
 
+law math_GenericNat_add_le_of_add_le_left(@N a, @N b, @N c, @N d)
+    expects (((a + b) <= c) && (d <= b))
+    proves (((a + d) <= c));
+
 law math_GenericNat_add_lt_add_iff_of_le_of_le(@N x0, @N x1, @N x2, @N x3)
     expects ((x0 <= x1) && (x2 <= x3))
     proves (((((x0 + x2) < (x1 + x3)) -> ((x0 < x1) || (x2 < x3))) && (((x0 < x1) || (x2 < x3)) -> ((x0 + x2) < (x1 + x3)))));
+
+law math_GenericNat_add_lt_of_add_lt_left(@N a, @N b, @N c, @N d)
+    expects (((a + b) < c) && (d <= b))
+    proves (((a + d) < c));
 
 law math_GenericNat_add_mul_self_eq(@N a, @N b)
     proves ((((a + b) * (a + b)) == (((a * a) + ((2 * a) * b)) + (b * b))));
@@ -22,6 +30,10 @@ law math_GenericNat_add_one_le_two_mul(@N a)
 
 law math_GenericNat_eq_one_of_mul_le_one_left(@N a, @N b)
     expects ((1 <= a) && (1 <= b) && ((a * b) <= 1))
+    proves ((a == 1));
+
+law math_GenericNat_eq_one_of_one_le_mul_left(@N a, @N b)
+    expects ((a <= 1) && (b <= 1) && (1 <= (a * b)))
     proves ((a == 1));
 
 law math_GenericNat_ext_Even_dadd(@N a, @N b)
@@ -59,6 +71,10 @@ law math_GenericNat_ext_Left_done_ult_umul_p(@N a, @N b)
     expects ((1 < a) && (1 < b))
     proves ((1 < (a * b)));
 
+law math_GenericNat_ext_Mathlib_dTactic_dAbel_dsubst_uinto_uadd(@N l, @N r, @N x2, @N x3, @N t)
+    expects ((l == x2) && (r == x3) && ((x2 + x3) == t))
+    proves (((l + r) == t));
+
 law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_dsubst_uadd(@N x0, @N x1, @N x2, @N x3, @N x4, @N y, @N a)
     expects ((x0 == (a * x2)) && (x1 == (a * x3)) && ((x2 + x3) == x4) && ((a * x4) == y))
     proves (((x0 + x1) == y));
@@ -82,6 +98,14 @@ law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_ugt(@N a, @N x1, @N 
 law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_uoverlap(@N x0, @N x1, @N x2, @N x3, @N x4, @N x5)
     expects (((x0 + x2) == x4) && ((x1 + x3) == x5))
     proves ((((x0 + x1) + (x2 + x3)) == (x4 + x5)));
+
+law math_GenericNat_ext_Mathlib_dTactic_dRing_dle_ucongr(@N a, @N b, @N c, @N d)
+    expects ((a == b) && (b <= c) && (d == c))
+    proves ((a <= d));
+
+law math_GenericNat_ext_Mathlib_dTactic_dRing_dlt_ucongr(@N a, @N b, @N c, @N d)
+    expects ((a == b) && (b < c) && (d == c))
+    proves ((a < d));
 
 law math_GenericNat_ext_Mathlib_dTactic_dRing_dmul_ucongr(@N a, @N x1, @N b, @N x3, @N c)
     expects ((a == x1) && (b == x3) && ((x1 * x3) == c))
@@ -206,3 +230,39 @@ law math_GenericNat_one_lt_mul_self_iff(@N a)
 law math_GenericNat_sq_pos_of_pos(@N a)
     expects ((0 < a))
     proves ((0 < (a * a)));
+
+law math_GenericNat_unfold_AddSemiconjBy_dadd_uleft(@N a, @N b, @N x, @N y, @N z)
+    expects (((a + y) == (z + a)) && ((b + x) == (y + b)))
+    proves ((((a + b) + x) == (z + (a + b))));
+
+law math_GenericNat_unfold_AddSemiconjBy_dadd_uright(@N a, @N x, @N y, @N x3, @N x4)
+    expects (((a + x) == (y + a)) && ((a + x3) == (x4 + a)))
+    proves (((a + (x + x3)) == ((y + x4) + a)));
+
+law math_GenericNat_unfold_AddSemiconjBy_dfunction_usemiconj_uadd_uleft(@N a, @N b, @N c, @N x)
+    expects (((a + b) == (c + a)))
+    proves (((a + (b + x)) == (c + (a + x))));
+
+law math_GenericNat_unfold_IsIdempotentElem_dadd_uiff(@N a, @N b)
+    expects (((a * a) == a) && ((b * b) == b))
+    proves ((((((a + b) * (a + b)) == (a + b)) -> (((a * b) + (b * a)) == 0)) && ((((a * b) + (b * a)) == 0) -> (((a + b) * (a + b)) == (a + b)))));
+
+law math_GenericNat_unfold_IsIdempotentElem_dmul_umul_uself(@N x, @N y)
+    expects (((x * x) == x))
+    proves ((((y * x) * x) == (y * x)));
+
+law math_GenericNat_unfold_IsIdempotentElem_dof_umul_uadd(@N a, @N b)
+    expects (((a * b) == 0) && ((a + b) == 1))
+    proves ((((a * a) == a) && ((b * b) == b)));
+
+law math_GenericNat_unfold_SemiconjBy_dadd_uleft(@N a, @N b, @N x, @N y)
+    expects (((a * x) == (y * a)) && ((b * x) == (y * b)))
+    proves ((((a + b) * x) == (y * (a + b))));
+
+law math_GenericNat_unfold_SemiconjBy_dadd_uright(@N a, @N x, @N y, @N x3, @N x4)
+    expects (((a * x) == (y * a)) && ((a * x3) == (x4 * a)))
+    proves (((a * (x + x3)) == ((y + x4) * a)));
+
+law math_GenericNat_unfold_SemiconjBy_dfunction_usemiconj_umul_uleft(@N a, @N b, @N c, @N x)
+    expects (((a * b) == (c * a)))
+    proves (((a * (b * x)) == (c * (a * x))));

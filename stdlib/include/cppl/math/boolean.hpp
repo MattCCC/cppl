@@ -313,6 +313,10 @@ law math_GenericBool_ext_LT_dlt_dgt_uor_ult(bool a, bool b, bool c)
     expects ((a < b))
     proves (((a < c) || (c < b)));
 
+law math_GenericBool_ext_Mathlib_dTactic_dAbel_dsubst_uinto_uadd(bool l, bool r, bool x2, bool x3, bool t)
+    expects ((l == x2) && (r == x3) && ((x2 != x3) == t))
+    proves (((l != r) == t));
+
 law math_GenericBool_ext_Mathlib_dTactic_dFieldSimp_dsubst_uadd(bool x0, bool x1, bool x2, bool x3, bool x4, bool y, bool a)
     expects ((x0 == (a && x2)) && (x1 == (a && x3)) && ((x2 != x3) == x4) && ((a && x4) == y))
     proves (((x0 != x1) == y));
@@ -320,6 +324,10 @@ law math_GenericBool_ext_Mathlib_dTactic_dFieldSimp_dsubst_uadd(bool x0, bool x1
 law math_GenericBool_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(bool a, bool b)
     expects ((!(a < b)) && (!(b < a)))
     proves ((a == b));
+
+law math_GenericBool_ext_Mathlib_dTactic_dRing_dmul_ucongr(bool a, bool x1, bool b, bool x3, bool c)
+    expects ((a == x1) && (b == x3) && ((x1 && x3) == c))
+    proves (((a && b) == c));
 
 law math_GenericBool_ext_Ne_dle_uiff_ult(bool a, bool b)
     expects ((!(a == b)))
@@ -517,9 +525,17 @@ law math_GenericBool_logic_Or_delim(bool a, bool b, bool c)
     expects (((a == true) || (b == true)) && ((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true)))
     proves ((c == true));
 
+law math_GenericBool_logic_Or_delim3(bool a, bool b, bool c, bool d)
+    expects (((a == true) || ((b == true) || (c == true))) && ((!(a == true)) || (d == true)) && ((!(b == true)) || (d == true)) && ((!(c == true)) || (d == true)))
+    proves ((d == true));
+
 law math_GenericBool_logic_Or_dimp(bool a, bool b, bool c, bool d)
     expects (((!(a == true)) || (b == true)) && ((!(c == true)) || (d == true)) && ((a == true) || (c == true)))
     proves (((b == true) || (d == true)));
+
+law math_GenericBool_logic_Or_dimp3(bool a, bool b, bool c, bool d, bool e, bool f)
+    expects (((!(a == true)) || (c == true)) && ((!(b == true)) || (d == true)) && ((!(e == true)) || (f == true)) && ((a == true) || ((b == true) || (e == true))))
+    proves (((c == true) || ((d == true) || (f == true))));
 
 law math_GenericBool_logic_and_ucongr(bool a, bool b, bool c, bool d)
     expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
@@ -776,3 +792,31 @@ law math_GenericBool_symmDiff_sdiff_inf(bool a, bool b)
 
 law math_GenericBool_symmDiff_triangle(bool a, bool b, bool c)
     proves (((a != c) <= ((a != b) || (b != c))));
+
+law math_GenericBool_unfold_SemiconjBy_dadd_uleft(bool a, bool b, bool x, bool y)
+    expects (((a && x) == (y && a)) && ((b && x) == (y && b)))
+    proves ((((a != b) && x) == (y && (a != b))));
+
+law math_GenericBool_unfold_SemiconjBy_dadd_uright(bool a, bool x, bool y, bool x3, bool x4)
+    expects (((a && x) == (y && a)) && ((a && x3) == (x4 && a)))
+    proves (((a && (x != x3)) == ((y != x4) && a)));
+
+law math_GenericBool_unfold_SemiconjBy_dfunction_usemiconj_umul_uleft(bool a, bool b, bool c, bool x)
+    expects (((a && b) == (c && a)))
+    proves (((a && (b && x)) == (c && (a && x))));
+
+law math_GenericBool_unfold_SemiconjBy_dmul_uleft(bool a, bool b, bool x, bool y, bool z)
+    expects (((a && y) == (z && a)) && ((b && x) == (y && b)))
+    proves ((((a && b) && x) == (z && (a && b))));
+
+law math_GenericBool_unfold_SemiconjBy_dmul_uright(bool a, bool x, bool y, bool x3, bool x4)
+    expects (((a && x) == (y && a)) && ((a && x3) == (x4 && a)))
+    proves (((a && (x && x3)) == ((y && x4) && a)));
+
+law math_GenericBool_unfold_codisjoint_ubihimp_usup(bool a, bool b, bool x)
+    expects (((a == b) <= x) && ((a || b) <= x))
+    proves ((true <= x));
+
+law math_GenericBool_unfold_disjoint_usymmDiff_uinf(bool a, bool b, bool x)
+    expects ((x <= (a != b)) && (x <= (a && b)))
+    proves ((x <= false));
