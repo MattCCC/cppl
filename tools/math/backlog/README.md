@@ -167,6 +167,9 @@ Pass an entire group unchanged to retry multiple dependencies together.
 
 ```sh
 bash tools/math/backlog.sh symbol list Inter.inter,List.instInterOfBEq_batteries 2 0
+bash tools/math/backlog.sh symbol multiset Multiset.Rel 3 0
+bash tools/math/backlog.sh symbol vector Vector.sum 3 0
+bash tools/math/backlog.sh retry review replayed 1 0 "" vector
 ```
 
 Both commands check the pinned snapshot before reading type dependencies.

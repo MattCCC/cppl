@@ -11,6 +11,8 @@ work=$(mktemp -d "$input/intake.XXXXXXXX")
 echo "$work" >&2
 fingerprint() {
     (cd "$here" && sha256sum *.awk *.sh *.mjs *.txt *.ir *.tsv environments.sha256 backlog/*.awk)
+    (cd "$here" && sha256sum families/{multiset,vector}/{decode.awk,run.sh} families/multiset/{d1.awk,input.sh})
+    (cd "$here" && sha256sum families/review-shape.mjs)
     (cd "$root/build/dev/bin" && sha256sum cppl cppl-recheck)
 }
 fingerprint > "$work/inputs.sha256"

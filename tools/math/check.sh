@@ -20,6 +20,7 @@ echo "Evidence directory $run"
 fail() { echo "$*" >&2; exit 1; }
 
 bash "$here/render.sh" "$here/library.ir" "$run"
+bash "$here/families/check.sh"
 cut -f1 translated | sort > selected.ids
 sort -cu "$here/direct-truncation.txt"
 awk '/\((Nat\.(div|modulo)|Z\.(quot|rem)) / {sub(/:$/,"",$1);print $1}' trees |
@@ -59,11 +60,13 @@ done
 
 # Check cross-header interactions in one translation unit. Only the
 # independently replayed proof documents below need to be partitioned.
-"$cppl" -std=c++20 -fsyntax-only client.cpp --cppl-emit-projection="$run/all.cpp" \
-    --cppl-trust-report > all.report
-grep -Eq "^Laws proven: +$count$" all.report
-grep -Eq '^Laws trusted: +0$' all.report
-awk '!/^#/ && /[^[:space:]]/ {exit 1}' all.cpp || fail "law leaked into combined projection"
+verify_combined() {
+    "$cppl" -std=c++20 -fsyntax-only client.cpp --cppl-emit-projection="$run/all.cpp" \
+        --cppl-trust-report > all.report
+    grep -Eq "^Laws proven: +$count$" all.report
+    grep -Eq '^Laws trusted: +0$' all.report
+    awk '!/^#/ && /[^[:space:]]/ {exit 1}' all.cpp || fail "law leaked into combined projection"
+}
 
 verify_batch() {
     local count
@@ -93,18 +96,36 @@ jobs=${CPPL_MATH_JOBS:-1}
 [[ $jobs =~ ^[1-8]$ ]] || fail "expected 1 to 8 workers"
 pids=()
 failed=0
-for file in "${headers[@]}"; do
-    verify_header "$file" &
+# The combined client and each header write disjoint files. Reserve one
+# worker for the combined client and distribute the largest headers first.
+# Each worker keeps both evidence passes for a header together.
+if ((jobs == 1)); then
+    verify_combined
+else
+    verify_combined &
     pids+=("$!")
-    if ((${#pids[@]} == jobs)); then
-        wait "${pids[0]}" || failed=1
-        pids=("${pids[@]:1}")
-    fi
+    jobs=$((jobs - 1))
+fi
+for file in "${headers[@]}"; do
+    printf '%s\t%s\n' "$(wc -c < "$file")" "$file"
+done | sort -nr > header.sizes
+verify_partition() {
+    local worker=$1 index=0 bytes file
+    while IFS=$'\t' read -r bytes file; do
+        if ((index % jobs == worker)); then
+            verify_header "$file" </dev/null
+        fi
+        index=$((index + 1))
+    done < header.sizes
+}
+for ((worker=0; worker<jobs; worker++)); do
+    verify_partition "$worker" &
+    pids+=("$!")
 done
 for pid in "${pids[@]}"; do
     wait "$pid" || failed=1
 done
-((failed==0)) || fail "header validation failed"
+((failed==0)) || fail "math library validation failed"
 for pass in first second; do
     sort *.hpp."$pass".checked | cmp names -
 done

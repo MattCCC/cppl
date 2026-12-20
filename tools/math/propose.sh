@@ -34,14 +34,17 @@ awk -v rejected=boolean.refused -f "$here/translate.awk" boolean.trees |
 awk -v rejected=lattice.unsupported -v postpone=lattice.later -v routeSet=1 -f "$here/direct.awk" -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
-bash "$here/family.sh" dictionary dictionary.ir dictionary-out >> proposals
-cp dictionary-out/unsupported dictionary.unsupported
+for source in dictionary multiset vector; do
+    bash "$here/family.sh" "$source" "$source.ir" "$source-out" >> proposals
+    cp "$source-out/unsupported" "$source.unsupported"
+done
 touch interval.later
 cat boolean.later lattice.later finset.later interval.later >> lean.later
 # Prefer established names when a new translation restates a law.
 awk -F '\t' 'FILENAME==ARGV[4] {lateArray[$1]=1;next}
     FILENAME!=ARGV[5] {split(FILENAME,source,".");postpone[source[1],$1]=1;next}
     $1=="lean" && ($2 in lateArray) {extra[++y]=$0;next}
+    $1=="lean" && $2~/^List\.(multiset|vector)_/ {extra[++y]=$0;next}
     ($1,$2) in postpone {delayed[++v]=$0;next}
     $2~/^List\.array_/ {arrays[++w]=$0;next}
     $2~/^List\.(rocq|natural)_/ {native[++u]=$0;next}

@@ -4,6 +4,41 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Compiler replay
+
+`dev-replay.tsv.gz` records a second pass over all 3,750 rejections from
+the 3,311-law selection. The columns give the source, ID, SHA-256 of
+the exact UTF-8 declaration without its newline, old status and new status.
+The second pass used the Linux CI build including automation change
+`5d7cb391`, with eight workers, 20 candidates per initial batch and a
+six-second limit per split. All 86 passes had previously failed kernel
+replay. A further 3,462 failed kernel replay, 189 reached the limit, 11
+used unsupported semantics and two failed C++ semantic checks. Match
+the digest before retrying an ID. The results describe that compiler
+snapshot only.
+
+The follow-up file `collections-dev.tsv.gz` uses the same keys for the 31
+collection candidates reviewed after that sweep. All passed the original
+replay. A fresh build rejected three (`Vector.mapIdx_set`,
+`Vector.mapIdx_setIfInBounds` and `Vector.mapFinIdx_singleton`). They remain
+outside the published library. To extract their retry IDs, run
+
+```sh
+gzip -dc tools/math/backlog/experiments/collections-dev.tsv.gz |
+  awk -F '\t' '$5 == "kernel-rejection" {print $1 "\t" $2}'
+```
+
+## Multisets and vectors
+
+`multiset.tsv.gz` records 158 initial retries. Alternative forms passed for
+25, failed for 78 and left 54 unchanged. One reached the time limit.
+`vector.tsv.gz` records 103 retries on an earlier decoder. Of those, 21
+passed, 54 failed, 12 had no applicable form and 16 hit resource limits.
+The integrated selection retains 40 alternative forms across the two
+families after screening for duplicates and redundant statements.
+Use the current backlog for exact retry IDs because the translations
+have changed since these experiments.
+
 ## Dictionary lookup
 
 `dictionary.tsv.gz` records six kernel failures before changing how

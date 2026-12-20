@@ -76,8 +76,7 @@ function directStdlib(name,ty,    a,dom) {
 }
 {
     directID=$1=="D1" && $2=="lean"?directScalar($3,$5):""
-    if($1=="D1" && $2=="lean" && ($3~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./ ||
-       (externalFamily && $3~/^(Vector|Multiset)\./)))
+    if($1=="D1" && $2=="lean" && $3~/^(Std\.(Ext)?(Tree|Hash)(Map|Set)|Multiset|Vector)\./)
         directID=familyName($3)
     if($1=="D1" && $2=="lean" && $3~/^(Function|Option|Array|List|Fin|BitVec|Finset|Set)\./){
         directID=collectionName($3)

@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 592 Stdlib records,
-60 MathComp records, 716 Lean Init records, 43 Lean Std records, 8 Batteries records and 1825 Mathlib module records.
+60 MathComp records, 859 Lean Init records, 43 Lean Std records, 9 Batteries records and 1981 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -566,6 +566,55 @@ unknown instances and does not infer representation equality from key
 membership. Check the Lean correspondences with
 `lake env lean ../../tools/math/DictionaryBridges.lean`.
 
+### Multisets and fixed-length vectors
+
+The [Multiset](families/multiset/decode.awk) and
+[Vector](families/vector/decode.awk) decoders use the Lean D1 records.
+The counts below refer to the integrated run after global deduplication
+and the selected proof forms.
+
+| Partition | Input | Unsupported | Decoded | Distinct candidates | Kernel accepted | Published |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Multiset | 1,440 | 865 | 575 | 510 | 323 | 156 |
+| Vector | 1,278 | 446 | 832 | 662 | 423 | 144 |
+
+Multisets over integers use `@Map<@Z,@N>` with missing counts equal to
+zero. Equality compares counts at each key. Inclusion compares support,
+while order compares multiplicity. Intervals have count one on their
+specified integer bounds and zero elsewhere. Vector laws use sequences
+of integers or naturals with explicit length equations and bounds on
+finite indices. Partial reads retain their guards. See the [multiset
+representation](families/multiset/SEMANTICS.md) and [vector
+representation](families/vector/SEMANTICS.md) for the specializations.
+Recheck all five Lean bridge files from the repository root with
+`bash tests/support/bounded.sh bash tools/math/families/multiset/check-bridges.sh`.
+
+This run used the decoders from `3bd8cb13` with the portable identifier
+rename in `cb4210a5`. The [compiler replay records](backlog/experiments/README.md)
+track three additional vector candidates withheld after a second build
+failed to reconstruct them.
+
+Use `bash tools/math/backlog.sh gaps multiset` or replace `multiset` with
+`vector` to rank rejected operations. The review filter recognizes repeated
+projections and fixed lengths without rewriting the statements sent to
+the proof driver. Run `bash tools/math/check-shortlist.sh DISCOVERY` for
+regressions. Only selected statements enter the headers.
+
+For offline validation, `family-pins.tsv` covers the sorted seven-field
+records of each selected partition. To regenerate it after selection,
+set `SELECTED` to the absolute path of the new `library.ir` and run
+
+```sh
+mkdir -p tmp/math-pins
+(cd tmp/math-pins && bash ../../tools/math/families/pin.sh "$SELECTED" ../math-input > selected.tsv)
+```
+
+Check the output before copying it to `tools/math/family-pins.tsv`.
+Generation verifies the full dump digest and joins every record including
+its dependency lists. The offline test checks the exact selection, reversed
+input order and rejection of altered proof dependencies. A digest only
+authenticates inputs. The checker still reconstructs every proof.
+
 The maps partition uses the Option and Function declarations from the
 public Lean environment. Each Option Int argument is the result of a
 lookup in an independent integer map at an arbitrary key. A missing
@@ -671,7 +720,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 8,332 of 12,082 |
+| Candidate translations that passed independent kernel replay | 9,078 of 13,254 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -691,7 +740,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 8,332 entries in `review` and 3,750 in `rejected`. They include
+yielded 9,078 entries in `review` and 4,176 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

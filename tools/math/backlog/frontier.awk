@@ -33,7 +33,8 @@ FILENAME==ARGV[2] {
             print $0 > "scalar.ir"
             next
         }
-        if(directID!="" && directID!~/^(BN|Pos)\.ext_/ && (directID!~/(\.qualified_|^List\.(array|vector|multiset)_|^Option\.std_)/ ||
+        if(directID~/^List\.(multiset|vector)_/)next
+        if(directID!="" && directID!~/^(BN|Pos)\.ext_/ && (directID!~/(\.qualified_|^List\.array_|^Option\.std_)/ ||
            $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /))print $0 > "scalar.ir"
         next
     }
