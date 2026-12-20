@@ -773,6 +773,25 @@ make ci                      # native clang
 ./tools/ci/native.sh ci-linux-gcc
 ```
 
+### C++ integration release check
+
+For the Linux x86-64 profile, install the GNU
+Objective-C runtime, libc++, the JNI headers and tools from a JDK, Node
+with Node-API v8 headers, and Clang 22 with its WebAssembly backend and
+`wasm-ld`. See [runtime setup](DEVELOPER_GUIDE.md#jvm-node-and-webassembly-callers).
+
+```sh
+sh tools/ci/native.sh ci-linux-interop
+```
+
+The preset builds the compiler and the unit tests selected by
+`cppl_cpp_integration`. CTest runs the `cpp_integration` label, covering
+the [integration and standard mode tables](STATUS.md#c-integration-status).
+Missing JNI, Node-API, Objective-C or WebAssembly dependencies fail this
+check. Portable presets report those tests as skipped when unavailable.
+The [Apple runtime checks](evidence/1.2.0.md#rfc-0032-acceptance-matrix)
+still require macOS.
+
 ## Windows
 
 Windows is tested on Windows. WSL, Wine and a Linux container are a different

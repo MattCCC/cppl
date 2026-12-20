@@ -11,8 +11,8 @@
 # with C linkage are called from C and Objective-C as native ones are.
 #
 # The programs need an Objective-C runtime (support/objc_runtime.sh). Where
-# none links a program that runs, this is skipped, never passed: it exits 77,
-# which CTest reports as skipped (tests/CMakeLists.txt).
+# none links a program that runs, exit 77. CTest treats that as a failure
+# in ci-linux-interop and as a skip in portable configurations.
 set -euo pipefail
 
 CPPL="$1"
@@ -25,7 +25,7 @@ source "$(dirname "$0")/../support/objc_runtime.sh"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/objective-cpp-programs.XXXXXX")
 if ! objc_runtime "$CLANG" "$FIXTURES" "$run"; then
-    echo 'SKIPPED: no Objective-C runtime here to run the programs with' >&2
+    echo 'No Objective-C runtime available to run the programs' >&2
     exit 77
 fi
 
