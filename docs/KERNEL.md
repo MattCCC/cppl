@@ -2234,6 +2234,28 @@ above the live heap. `extended_result` reproduces the original normal
 return at every argument permutation under the applicable conditions
 in `extended_ready`. The earlier 749 sites need neither new condition.
 
+A separate result covers 52 of the other 148 sites. In `typed_partition`
+the groups have sizes 802, 52 and 96. The middle group contains 51
+calls in `float_row_at` and one in `float_row_from`. Both binary
+formats pass the expression checks. At each recognized call node a
+strategy chooses an order by the path of argument positions and the
+resolved callee. `arrange_by_complete` realizes any arrangement by
+successive position selections, even with repeated operands.
+Leaves use the original interpreter and callee bodies retain their
+internal interpreter order.
+
+`classified_routes` gives eventual outcomes for the original call and
+for the selected schedule. Both preserve the caller heap. The counters
+can increase by different amounts. If both succeed, `row_agreement`
+identifies the returned values. `row_storage_cases` restricts exceptional
+exits to allocation, length and array-length failures. A different
+order can change which request fails. The premises include a fresh
+counter, a live format binding and no local bindings hiding floating
+operator names. Ten calls also require the local type `t`.
+`full_row_frame` constructs the required bindings from fresh cells.
+`with_reference_frame` permits the additional reference in
+`float_row_from`.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains
