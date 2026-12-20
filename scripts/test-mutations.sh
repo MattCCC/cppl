@@ -1167,6 +1167,15 @@ typed-law-field-type	compiler/artifact/src/evidence_schema.cpp	fields.insert(fie
 typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), substitution.apply(premise)}};	(void)substitution.apply(premise);	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
+typed-law-index	compiler/artifact/src/evidence_schema.cpp	apply(from) == to	apply(from).tag == to.tag	^e2e_typed_laws$
+typed-law-transport	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"eq", 0, {t.parts[1], args[1]}}	args[2].tag == "eq"	^unit_evidence_test$
+typed-law-lift	compiler/artifact/src/evidence_schema.cpp	t.slot == args[2].slot	t.slot != 0	^unit_evidence_test$
+typed-law-local-domain	compiler/artifact/src/evidence_schema.cpp	n.slot < scope	n.slot <= scope	^unit_evidence_test$
+typed-law-witness	compiler/artifact/src/evidence_schema.cpp	slot(n.parts[2], "witness", kDepth)	n.parts[2].slot < kDepth	^unit_evidence_test$
+typed-law-sequence	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"lt", 0, {args[1], N{"size", 0, {args[0]}}}}	args[2].tag == "lt"	^unit_evidence_test$
+typed-law-map	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"contains", 0, {args[0], args[1]}}	args[2].tag == "contains"	^e2e_typed_laws$
+typed-law-finite	compiler/artifact/src/evidence_schema.cpp	shape(n.parts[1], "nat_lit", 0)	n.parts.size() == 2	^e2e_typed_laws$
+typed-law-iff	compiler/artifact/src/evidence_schema.cpp	std::move(ab), std::move(ba)	std::move(ab), truth()	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
@@ -2942,6 +2951,9 @@ build_proof_targets() {
     listing=$(ctest --test-dir "$build" -N -R "$expression") || return 1
     while IFS= read -r test_name; do
         case "$test_name" in
+            # CMake-only history regression. Keep it in the CTest selection
+            # and build the executable whose performance it records.
+            kernel_proof_history) targets+=(kernel_model_oracle_test) ;;
             kernel_*|unit_*) targets+=("$test_name") ;;
             negative_signed_arithmetic) targets+=(cppl) ;;
             *) echo "Unknown kernel mutation test $test_name" >&2; return 1 ;;

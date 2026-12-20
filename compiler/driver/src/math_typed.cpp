@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-001 to SCHEMA-004, SCHEMA-066, SCHEMA-067
+// SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030, SCHEMA-066, SCHEMA-067
 #include "math_typed.hpp"
 
 #include "cppl/artifact/evidence.hpp"
@@ -105,13 +105,14 @@ struct Search {
 
 bool structural(const Node& n) {
     if (n.form == Form::Binary && n.text != "==" && n.text != "!=" && n.text != "&&" && n.text != "||" &&
-        n.text != "==>" && n.text != "->")
+        n.text != "==>" && n.text != "->" && n.text != "<==>" && n.text != "<")
         return false;
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&
-        n.text != "@Z" && n.text != "@Level" && n.text != "@Instance")
+        n.text != "@Z" && n.text != "@Level" && n.text != "@Instance" && n.text != "@Seq" && n.text != "@Map" &&
+        n.text != "@Set" && n.text != "@Fin" && n.text != "@Sized" && n.text != "@Subtype" && n.text != "@Sigma")
         return false;
     if (n.form == Form::Conditional || n.form == Form::Match || n.form == Form::Family ||
-        (n.form == Form::Apply && n.text.starts_with("@")))
+        (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z"))
         return false;
     return std::ranges::all_of(n.parts, structural);
 }
@@ -121,22 +122,48 @@ struct Encode {
     std::map<std::string, std::size_t> slots;
     const std::map<std::string, const Node*>* structures{};
     std::map<std::string, const Node*> dictionaries;
+    std::map<std::string, std::size_t> witnesses;
+    std::map<std::string, std::size_t> parameters;
     std::size_t index(const Node& n) const {
         const auto it = slots.find(n.text);
         check(it != slots.end(), n, "unknown typed Law binder");
         return it->second;
     }
 
-    static std::size_t numeral(const Node& n) {
+    static std::size_t number(const Node& n) {
         std::size_t value{};
         const auto* end = n.text.data() + n.text.size();
         const auto parsed = std::from_chars(n.text.data(), end, value);
-        check(n.form == Form::Number && parsed.ptr == end && parsed.ec == std::errc{} && value <= 255, n,
-              "invalid universe level");
+        check(n.form == Form::Number && parsed.ptr == end && parsed.ec == std::errc{}, n, "invalid typed numeral");
         return value;
     }
 
-    N type(const Node& n) const {
+    static std::size_t numeral(const Node& n) {
+        const auto value = number(n);
+        check(value <= 255, n, "invalid universe level");
+        return value;
+    }
+
+    N type(const Node& n) {
+        if (n.text == "@Fin")
+            return {"fin", 0, {expr(n[0])}};
+        if (n.text == "@Sized")
+            return {"sized", 0, {type(n[0]), expr(n[1])}};
+        if (n.text == "@Seq" || n.text == "@Set")
+            return {n.text == "@Seq" ? "seq" : "set", 0, {type(n[0])}};
+        if (n.text == "@Map")
+            return {"map", 0, {type(n[0]), type(n[1])}};
+        if (n.text == "@Subtype" || n.text == "@Sigma") {
+            check(n[0].parts.size() == 1, n, "expected one domain binder");
+            auto scoped = *this;
+            const auto& param = n[0][0];
+            auto domain = type(param[0]);
+            detail::bind_name(scoped.names, param, {});
+            scoped.parameters.emplace(param.text, 0);
+            return {n.text == "@Subtype" ? "subtype" : "sigma",
+                    0,
+                    {domain, n.text == "@Subtype" ? scoped.expr(n[1]) : scoped.type(n[1])}};
+        }
         if (n.text == "@Fn") {
             N fn{"fn"};
             for (const auto& part : n.parts)
@@ -215,6 +242,8 @@ struct Encode {
                 return {"top"};
             if (n.text == "false")
                 return {"bottom"};
+            if (parameters.contains(n.text))
+                return {"local", parameters.at(n.text)};
             return {"ref", index(n)};
         }
         if (n.form == Form::Member) {
@@ -230,6 +259,24 @@ struct Encode {
                 for (const auto& arg : n[1].parts)
                     value.parts.push_back(expr(arg));
             return value;
+        }
+        if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z"))
+            return {n.text == "@N" ? "nat_lit" : "int_lit", number(n[0])};
+        if (n.form == Form::Apply &&
+            (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" || n.text == "contains" ||
+             n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" || n.text == "down")) {
+            check(!slots.contains(n.text) && !parameters.contains(n.text), n, "ambiguous intrinsic");
+            N node{n.text};
+            for (const auto& arg : n[0].parts) {
+                if (node.parts.size() == 2 && (n.text == "at" || n.text == "transport")) {
+                    check(arg.form == Form::Name && witnesses.contains(arg.text), arg, "missing lexical witness");
+                    node.parts.push_back({"witness", witnesses.at(arg.text)});
+                } else if (!node.parts.empty() && (n.text == "up" || n.text == "down"))
+                    node.parts.push_back({"numeral", numeral(arg)});
+                else
+                    node.parts.push_back(expr(arg));
+            }
+            return node;
         }
         if (n.form == Form::Apply && structures && structures->contains(n.text)) {
             N record{"record", 0, {N{"name_" + n.text}}};
@@ -252,6 +299,10 @@ struct Encode {
             return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
         if (n.text == "==")
             return {"eq", 0, {a, b}};
+        if (n.text == "<")
+            return {"lt", 0, {a, b}};
+        if (n.text == "<==>")
+            return {"iff", 0, {a, b}};
         if (n.text == "&&")
             return {"and", 0, {a, b}};
         if (n.text == "||")
@@ -296,10 +347,12 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
         return false;
     if (proof && proof->statements.size() == 1 && positions.contains(proof->statements.front().reference))
         return true;
-    return structural(law) && std::ranges::any_of(law[0].parts, [](const Node& n) {
-               return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" || n[0].text == "@Level" ||
-                      n[0].text == "@Instance";
-           });
+    return structural(law) && (std::ranges::any_of(law[1].parts, [](const Node& n) { return !n.text.empty(); }) ||
+                               std::ranges::any_of(law[0].parts, [](const Node& n) {
+                                   return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" ||
+                                          n[0].text == "@Level" || n[0].text == "@Instance" || n[0].text == "@Fin" ||
+                                          n[0].text == "@Sized" || n[0].text == "@Sigma" || n[0].text == "@Subtype";
+                               }));
 }
 
 void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
@@ -314,9 +367,13 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         context.parts.push_back(encoder.bind(binder));
     }
     for (const auto& premise : law[1].parts) {
-        given.parts.push_back(encoder.expr(premise[0]));
-        if (!premise.text.empty())
+        auto condition = encoder.expr(premise[0]);
+        if (!premise.text.empty()) {
             detail::bind_name(encoder.names, premise, {});
+            encoder.witnesses.emplace(premise.text, given.parts.size());
+            condition = N{"named", 0, {condition}};
+        }
+        given.parts.push_back(std::move(condition));
     }
     auto goal = encoder.expr(law[2]);
     if (proof) {

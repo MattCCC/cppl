@@ -11,3 +11,10 @@ Print Assumptions TypedLawReplay.beta_actual.
 Print Assumptions TypedLawReplay.beta_captured.
 Print Assumptions TypedLawReplay.projection_typed.
 Print Assumptions TypedLawReplay.projected_congruence.
+Print Assumptions TypedLawReplay.domain_introduction.
+Print Assumptions TypedLawReplay.finite_empty.
+Print Assumptions TypedLawReplay.transport_checked.
+Print Assumptions TypedLawReplay.second_sized.
+Print Assumptions TypedLawReplay.sequence_witness.
+Print Assumptions TypedLawReplay.membership_witness.
+Print Assumptions TypedLawReplay.restricted_replay.

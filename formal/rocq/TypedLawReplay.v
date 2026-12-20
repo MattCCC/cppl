@@ -224,3 +224,57 @@ Qed.
 Theorem projected_congruence : forall (D A B : Type) (field : D -> A -> B) d x y,
     x = y -> field d x = field d y.
 Proof. intros D A B field d x y ->. reflexivity. Qed.
+
+(* SCHEMA-025/026. Restricted domains supply a guard at introduction.
+   No selection function or default inhabitant enters this equivalence. *)
+Theorem domain_introduction : forall (A : Type) (D P : A -> Prop),
+    (forall x : {a : A | D a}, P (proj1_sig x)) <-> (forall a, D a -> P a).
+Proof.
+  intros A D P. split.
+  - intros H a d. exact (H (exist D a d)).
+  - intros H [a d]. exact (H a d).
+Qed.
+
+Theorem finite_empty : forall x : {n : nat | n < 0}, False.
+Proof. intros [n L]. exact (Nat.nlt_0_r n L). Qed.
+
+Definition sized (A : Type) (n : nat) := {xs : list A | length xs = n}.
+Definition transport_size {A : Type} {i j : nat} (xs : sized A i) (h : i = j) : sized A j :=
+  exist _ (proj1_sig xs) (eq_trans (proj2_sig xs) h).
+
+Theorem transport_checked : forall (A : Type) (i j : nat) (xs : sized A i) (h : i = j),
+    let ys := transport_size xs h in
+    proj1_sig ys = proj1_sig xs /\ length (proj1_sig ys) = j.
+Proof.
+  intros A i j xs h ys. split.
+  - reflexivity.
+  - exact (proj2_sig ys).
+Qed.
+
+Theorem second_sized : forall (A : Type) (p : {n : nat & sized A n}),
+    length (proj1_sig (projT2 p)) = projT1 p.
+Proof. intros A p. exact (proj2_sig (projT2 p)). Qed.
+
+Theorem sequence_witness : forall (A : Type) (xs : list A) (i : nat),
+    i < length xs -> exists a, nth_error xs i = Some a.
+Proof.
+  intros A xs i L. apply nth_error_Some in L.
+  destruct (nth_error xs i) as [a|].
+  - now exists a.
+  - contradiction.
+Qed.
+
+Theorem membership_witness : forall (K V : Type) (m : K -> option V) k,
+    (exists v, m k = Some v) -> forall k', k = k' -> exists v, m k' = Some v.
+Proof. intros K V m k H k' <-. exact H. Qed.
+
+Theorem restricted_replay : forall atom C (M : model C) p e
+    (A : Type) (domain claim : A -> Prop),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p -> forall a, domain a -> claim a) ->
+    forall a : {x : A | domain x}, claim (proj1_sig a).
+Proof.
+  intros atom C M p e A D Q U E R.
+  apply (proj2 (domain_introduction A D Q)).
+  exact (R (proj2 (typed_replay_sound atom C M p e U E))).
+Qed.

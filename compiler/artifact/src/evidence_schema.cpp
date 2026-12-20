@@ -1,4 +1,5 @@
-// SPEC: SCHEMA-001, SCHEMA-002, SCHEMA-004, SCHEMA-066 through SCHEMA-068.
+// SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-025 to SCHEMA-031,
+// SCHEMA-066 through SCHEMA-068.
 // This reduction consumes typed slots, never source names, solver results
 // or a producer's account of which arguments happened to be equal.
 #include "cppl/artifact/evidence.hpp"
@@ -99,8 +100,8 @@ bool name(const N& n) {
 bool same_structure(const N& a, const N& b) {
     if (a.parts.size() != b.parts.size() || a.parts.front() != b.parts.front())
         return false;
-    for (std::size_t i = 2; i < a.parts.size(); ++i)
-        if (a.parts[i] != b.parts[i])
+    for (std::size_t field = 2; field < a.parts.size(); ++field)
+        if (a.parts[field] != b.parts[field])
             return false;
     return true;
 }
@@ -115,6 +116,32 @@ N field_type(const N& t, const N& carrier) {
         result.parts.push_back(field_type(child, carrier));
     return result;
 }
+
+bool scalar(const N& t) {
+    return shape(t, "integer", 0) || shape(t, "natural", 0) || shape(t, "boolean", 0);
+}
+bool ordinary(const N& t) {
+    return scalar(t) || t.tag == "rigid" || t.tag == "seq" || t.tag == "set" || t.tag == "map" || t.tag == "sized";
+}
+
+// Local domain parameters are distinct from telescope slots. In particular
+// no untrusted ref may address the temporary value used to check the body.
+N open_domain(const N& n, const std::vector<N>& parameters, std::size_t scope) {
+    if (n.tag == "local") {
+        require(slot(n, "local", parameters.size()), "unbound domain parameter");
+        return parameters[n.slot];
+    }
+    if (n.tag == "ref" || n.tag == "call" || n.tag == "member" || n.tag == "invoke")
+        require(n.slot < scope, "escaped domain parameter");
+    require(n.tag != "lambda" && n.tag != "all" && n.tag != "some", "nested binding inside domain");
+    N out{n.tag, n.slot};
+    for (const auto& part : n.parts)
+        out.parts.push_back(open_domain(part, parameters, scope));
+    return out;
+}
+
+N infer(const N& term, const std::vector<N>& context);
+void proposition(const N& p, std::vector<N>& context);
 
 void type(const N& t, const std::vector<N>& context, bool binder) {
     if (slot(t, "rigid", context.size())) {
@@ -152,16 +179,88 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         }
         return;
     }
-    if (shape(t, "prop", 0) || shape(t, "integer", 0) || shape(t, "natural", 0) || shape(t, "boolean", 0))
+    if (shape(t, "prop", 0) || scalar(t))
         return;
+    if (shape(t, "seq", 1) || shape(t, "sized", 2) || shape(t, "set", 1) || shape(t, "map", 2)) {
+        const auto& element = t.parts.front();
+        type(element, context, false);
+        require(scalar(element) || ((t.tag == "seq" || t.tag == "sized") && element.tag == "seq"),
+                "invalid collection element");
+        if (t.tag == "map")
+            require(scalar(t.parts.back()), "invalid map value");
+        if (t.tag == "sized")
+            require(infer(t.parts.back(), context).tag == "natural", "expected natural length index");
+        return;
+    }
+    if (binder && shape(t, "fin", 1)) {
+        require(infer(t.parts.front(), context).tag == "natural", "expected natural finite bound");
+        return;
+    }
+    if (binder && (shape(t, "subtype", 2) || shape(t, "sigma", 2))) {
+        require(context.size() < kSlots);
+        type(t.parts.front(), context, false);
+        auto body = open_domain(t.parts.back(), {N{"ref", context.size()}}, context.size());
+        auto inner = context;
+        inner.push_back(t.parts.front());
+        if (t.tag == "subtype") {
+            require(scalar(t.parts.front()), "expected scalar subtype");
+            proposition(body, inner);
+        } else {
+            type(body, inner, false);
+            require(ordinary(t.parts.front()) && ordinary(body), "invalid pair component");
+        }
+        return;
+    }
     require(t.tag == "fn" && t.slot == 0 && t.parts.size() >= 2, "invalid typed signature");
     for (const auto& child : t.parts)
         type(child, context, false);
 }
 
-void proposition(const N& p, std::vector<N>& context);
-
 N infer(const N& term, const std::vector<N>& context) {
+    const auto& args = term.parts;
+    if (args.empty() && (term.tag == "nat_lit" || term.tag == "int_lit"))
+        return {term.tag == "nat_lit" ? "natural" : "integer"};
+    if (shape(term, "value", 1)) {
+        const auto t = infer(args[0], context);
+        require(t.tag == "fin" || t.tag == "subtype", "expected finite index or subtype");
+        return t.tag == "fin" ? N{"natural"} : t.parts[0];
+    }
+    if (shape(term, "fst", 1) || shape(term, "snd", 1)) {
+        const auto t = infer(args[0], context);
+        require(t.tag == "sigma", "expected dependent pair");
+        if (term.tag == "fst")
+            return t.parts[0];
+        return open_domain(t.parts[1], {N{"fst", 0, {args[0]}}}, context.size());
+    }
+    if (shape(term, "up", 3) || shape(term, "down", 3)) {
+        const auto t = infer(args[0], context);
+        require(shape(args[1], "numeral", 0) && slot(args[2], "numeral", 256) && args[2].slot > 0,
+                "invalid lift levels");
+        if (term.tag == "down") {
+            require(shape(args[0], "up", 3) && t.tag == "lift" && t.slot == args[2].slot, "mismatched lift");
+            return t.parts.front();
+        }
+        require(ordinary(t) && (t.tag != "rigid" || shape(context[t.slot], "sort", 0)), "expected level-zero value");
+        return {"lift", args[2].slot, {t}};
+    }
+    if (shape(term, "size", 1) || shape(term, "at", 3) || shape(term, "transport", 3)) {
+        const auto t = infer(args[0], context);
+        if (t.tag == "map" && term.tag == "at") {
+            require(infer(args[1], context) == t.parts[0], "map key type mismatch");
+            require(args[2] == N{"contains", 0, {args[0], args[1]}}, "missing or mismatched membership proof");
+            return t.parts[1];
+        }
+        require(t.tag == "seq" || t.tag == "sized", "expected sequence");
+        if (term.tag == "size")
+            return {"natural"};
+        require(infer(args[1], context).tag == "natural", "expected natural sequence index");
+        if (term.tag == "transport") {
+            require(t.tag == "sized" && args[2] == N{"eq", 0, {t.parts[1], args[1]}}, "mismatched transport proof");
+            return {"sized", 0, {t.parts[0], args[1]}};
+        }
+        require(args[2] == N{"lt", 0, {args[1], N{"size", 0, {args[0]}}}}, "missing or mismatched index proof");
+        return t.parts[0];
+    }
     if (shape(term, "lambda", 2)) {
         const auto& params = term.parts.front();
         require(params.tag == "params" && params.slot == 0 && !params.parts.empty() && params.parts.size() < kSlots &&
@@ -216,20 +315,34 @@ void proposition(const N& p, std::vector<N>& context) {
     if (shape(p, "all", 2) || shape(p, "some", 2)) {
         require(context.size() < kSlots);
         type(p.parts[0], context, false);
+        require(ordinary(p.parts[0]), "expected ordinary quantified value");
         context.push_back(p.parts[0]);
         proposition(p.parts[1], context);
         context.pop_back();
         return;
     }
-    if (shape(p, "imp", 2) || shape(p, "and", 2) || shape(p, "or", 2)) {
+    if (shape(p, "imp", 2) || shape(p, "and", 2) || shape(p, "or", 2) || shape(p, "iff", 2)) {
         for (const auto& part : p.parts)
             proposition(part, context);
         return;
     }
-    if (shape(p, "eq", 2)) {
+    if (shape(p, "lt", 2)) {
+        const auto left = infer(p.parts[0], context);
+        require((left.tag == "natural" || left.tag == "integer") && left == infer(p.parts[1], context),
+                "expected equal numeric domains");
+        return;
+    }
+    if (shape(p, "contains", 2)) {
+        const auto t = infer(p.parts[0], context);
+        require((t.tag == "map" || t.tag == "set") && t.parts[0] == infer(p.parts[1], context),
+                "membership type mismatch");
+        return;
+    }
+    if (shape(p, "eq", 2) || shape(p, "heq", 2)) {
         const auto& left = infer(p.parts[0], context);
         require(left == infer(p.parts[1], context), "equality operands have different types");
         require(left.tag != "fn" && left.tag != "prop", "function or proposition comparison");
+        require(ordinary(left), "compare projected values only");
         return;
     }
     require((p.tag == "ref" || p.tag == "call" || p.tag == "invoke") && infer(p, context).tag == "prop",
@@ -268,14 +381,18 @@ struct Substitution {
             level = to;
             ++level.slot;
         } else {
-            require(shape(to, "integer", 0) || shape(to, "natural", 0) || shape(to, "boolean", 0),
-                    "expected a type argument");
+            require(ordinary(to), "expected a type argument");
+            type(to, actual, false);
         }
         require(universe(lookup(formal, index)) == level && sorts.emplace(index, to).first->second == to,
                 "incompatible parametric Law application");
     }
 
     void match(const N& from, const N& to) {
+        if (from.tag == "sized" || from.tag == "fin" || from.tag == "subtype" || from.tag == "sigma") {
+            require(apply(from) == to, "dependent argument index or domain mismatch");
+            return;
+        }
         if (from.tag == "rigid") {
             require(to.tag != "sort" && to.tag != "level", "expected a value argument");
             bind_sort(from.slot, to);
@@ -422,10 +539,52 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     return result;
 }
 
+// Resolve evidence strictly from earlier, explicitly named premises.
+// Retain the checked condition (not its local ordinal) during substitution.
+struct Witnesses {
+    std::map<std::size_t, N> known;
+    std::size_t remaining{kNodes * 4};
+
+    void charge(const N& n, std::size_t depth) {
+        require(remaining && depth <= kDepth, "witness expansion limit");
+        --remaining;
+        for (const auto& child : n.parts)
+            charge(child, depth + 1);
+    }
+
+    void resolve(N& n, std::size_t depth = 0) {
+        for (auto& child : n.parts)
+            resolve(child, depth + 1);
+        if (n.tag != "at" && n.tag != "transport")
+            return;
+        require(n.parts.size() == 3 && slot(n.parts[2], "witness", kDepth) && known.contains(n.parts[2].slot),
+                "missing lexical witness");
+        const auto& condition = known.at(n.parts[2].slot);
+        charge(condition, depth + 1);
+        n.parts[2] = condition;
+    }
+};
+
+void domain(std::vector<N>& guards, const N& t, const N& v) {
+    if (t.tag == "fin")
+        guards.push_back({"lt", 0, {N{"value", 0, {v}}, t.parts.front()}});
+    if (t.tag == "sized")
+        guards.push_back({"eq", 0, {N{"size", 0, {v}}, t.parts.back()}});
+    if (t.tag == "subtype")
+        guards.push_back(open_domain(t.parts.back(), {N{"value", 0, {v}}}, v.slot));
+    if (t.tag == "sigma") {
+        N first{"fst", 0, {v}};
+        domain(guards, t.parts.front(), first);
+        domain(guards, open_domain(t.parts.back(), {first}, v.slot), N{"snd", 0, {v}});
+    }
+}
+
 // Interpret the structural proof uniformly at every valuation. An atom
 // is an opaque equality token. No decision or equality rule may inspect it.
 struct Reduction {
     std::map<std::string, std::uint32_t> atoms;
+    std::vector<N> context;
+    std::size_t fuel{kNodes * 4};
     static kernel::Type token() {
         return kernel::Type::value("cppl:typed-law-atom");
     }
@@ -444,6 +603,20 @@ struct Reduction {
     P equality(const N& a, const N& b, bool positive) {
         if (a == b)
             return truth();
+        if (a.tag == "down")
+            return equality(a.parts[0].parts[0], b, positive);
+        if (b.tag == "down")
+            return equality(a, b.parts[0].parts[0], positive);
+        if (positive && a.tag == "size") {
+            const auto t = infer(a.parts.front(), context);
+            if (t.tag == "sized" && t.parts.back() == b)
+                return truth();
+        }
+        if (positive && b.tag == "size") {
+            const auto t = infer(b.parts.front(), context);
+            if (t.tag == "sized" && t.parts.back() == a)
+                return truth();
+        }
         // Sufficient in positive position only. Congruence has no converse.
         if (positive && a.tag == "invoke" && b.tag == "invoke" && a.slot == b.slot &&
             a.parts.front() == b.parts.front()) {
@@ -468,12 +641,23 @@ struct Reduction {
     }
 
     P formula(const N& n, bool positive) {
+        require(fuel != 0, "typed formula reduction limit");
+        --fuel;
         if (n.tag == "top")
             return truth();
         if (n.tag == "bottom")
             return P::falsity();
-        if (n.tag == "eq")
+        if (n.tag == "eq" || n.tag == "heq")
             return equality(n.parts[0], n.parts[1], positive);
+        if (n.tag == "lt" && shape(n.parts[1], "nat_lit", 0))
+            return P::falsity();
+        if (n.tag == "iff") {
+            auto a = formula(n.parts[0], false);
+            auto b = formula(n.parts[1], false);
+            auto ab = P::implication(std::move(a), formula(n.parts[1], positive));
+            auto ba = P::implication(std::move(b), formula(n.parts[0], positive));
+            return P::conjunction(std::move(ab), std::move(ba));
+        }
         if (n.tag == "imp") {
             auto left = formula(n.parts[0], false);
             return P::implication(std::move(left), formula(n.parts[1], positive));
@@ -528,11 +712,15 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         Cursor cursor{certificate.substr(7)};
         auto law = cursor.read(0);
         require(cursor.text.empty() && shape(law, "law", 4) && encode_schema(law) == certificate);
-        const auto& ctx = law.parts[0];
-        const auto& given = law.parts[1];
+        auto& ctx = law.parts[0];
+        auto& given = law.parts[1];
         require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
                 given.parts.size() <= kDepth);
-        std::vector<N> context;
+        Reduction reduction;
+        auto& context = reduction.context;
+        Witnesses witnesses;
+        witnesses.resolve(ctx);
+        std::vector<N> guards;
         bool value = false;
         for (const auto& binder : ctx.parts) {
             type(binder, context, true);
@@ -540,19 +728,36 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                 binder.tag == "sort" || binder.tag == "level" || binder.tag == "prop" || binder.tag == "dict";
             require(!value || !fixed, "static binder after value");
             value |= !fixed && binder.tag != "fn";
+            domain(guards, binder, N{"ref", context.size()});
             context.push_back(binder);
         }
-        for (const auto& premise : given.parts)
+        for (std::size_t i = 0; i < given.parts.size(); ++i) {
+            auto& premise = given.parts[i];
+            witnesses.resolve(premise);
+            const bool named = shape(premise, "named", 1);
+            if (named) {
+                auto body = std::move(premise.parts.front());
+                premise = std::move(body);
+            }
             proposition(premise, context);
+            if (named)
+                witnesses.known.emplace(i, premise);
+        }
+        witnesses.resolve(law.parts[2]);
+        witnesses.resolve(law.parts[3]);
         proposition(law.parts[2], context);
         const auto& edge = law.parts[3];
-        Reduction reduction;
         const auto* body = &law.parts[2];
-        while (body->tag == "all")
+        while (shape(edge, "direct", 0) && body->tag == "all") {
+            domain(guards, body->parts[0], N{"ref", context.size()});
+            context.push_back(body->parts[0]);
             body = &body->parts[1];
+        }
         auto goal = shape(edge, "direct", 0) ? reduction.formula(*body, true)
                                              : reduction.formula(instantiate(law, edge, prefix), true);
         for (auto it = given.parts.rbegin(); it != given.parts.rend(); ++it)
+            goal = P::implication(reduction.formula(*it, false), std::move(goal));
+        for (auto it = guards.rbegin(); it != guards.rend(); ++it)
             goal = P::implication(reduction.formula(*it, false), std::move(goal));
         if (!reduction.atoms.empty())
             for (std::size_t i = 0; i <= reduction.atoms.size(); ++i)

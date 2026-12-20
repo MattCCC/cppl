@@ -868,3 +868,39 @@ CPPL_TEST(typed_projections_reconstruct_field_types_in_the_declared_order) {
     CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(invoke 1", "(invoke 0"), {}));
     CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(fn 0 (rigid 0)", "(fn 0 (natural 0)"), {}));
 }
+
+CPPL_TEST(typed_domains_preserve_order_and_distinguish_named_evidence_from_terms) {
+    const std::string source = "schema1 (law 0 (context 0 (seq 0 (integer 0)) (natural 0) (natural 0)) "
+                               "(given 0 (named 0 (lt 0 (ref 1) (size 0 (ref 0))))) "
+                               "(eq 0 (at 0 (ref 0) (ref 1) (witness 0)) (int_lit 0)) (direct 0))";
+    CPPL_CHECK(artifact::reduce_schema(source, {}));
+    for (const auto* bad : {"(witness 1)", "(witness 0 (top 0))", "(ref 1)", "(lt 0 (ref 1) (size 0 (ref 0)))"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(witness 0)", bad), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(lt 0 (ref 1)", "(lt 0 (ref 2)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(
+        replaced(source, "(named 0 (lt 0 (ref 1) (size 0 (ref 0))))", "(lt 0 (ref 1) (size 0 (ref 0)))"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(seq 0 (integer 0))", "(seq 0 (prop 0))"), {}));
+    const std::string pair = "schema1 (law 0 (context 0 (sigma 0 (natural 0) (sized 0 (integer 0) (local 0)))) "
+                             "(given 0) (eq 0 (size 0 (snd 0 (ref 0))) (fst 0 (ref 0))) (direct 0))";
+    CPPL_CHECK(artifact::reduce_schema(pair, {}));
+    for (const auto* bad : {"(local 1)", "(ref 0)", "(local 0 (top 0))", "(int_lit 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(pair, "(local 0)", bad), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(pair, "(sigma 0", "(subtype 0"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(pair, "(snd 0", "(fst 0"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(pair, "(sized 0", "(map 0"), {}));
+}
+
+CPPL_TEST(typed_transport_requires_the_original_ordered_indices_and_a_checked_lift) {
+    const std::string source =
+        "schema1 (law 0 (context 0 (natural 0) (natural 0) (sized 0 (integer 0) (ref 0))) "
+        "(given 0 (named 0 (eq 0 (ref 0) (ref 1)))) "
+        "(eq 0 (size 0 (down 0 (up 0 (transport 0 (ref 2) (ref 1) (witness 0)) (numeral 0) (numeral 1)) "
+        "(numeral 0) (numeral 1))) (ref 1)) (direct 0))";
+    CPPL_CHECK(artifact::reduce_schema(source, {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(eq 0 (ref 0) (ref 1))", "(eq 0 (ref 1) (ref 0))"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(integer 0) (ref 0)", "(integer 0) (ref 1)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(numeral 1)) (", "(numeral 2)) ("), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(witness 0)) (numeral 0)", "(witness 0)) (numeral 1)"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(numeral 1)) (", "(numeral 0)) ("), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(context 0 (natural 0)", "(context 0 (integer 0)"), {}));
+}

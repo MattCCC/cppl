@@ -305,3 +305,69 @@ refuse 'expected a level-zero structure carrier' <<'CPP'
 @structure Ops(@Type T) { T zero; }
 law wrong(@Type<1> T,@Instance<Ops<T>> m) proves(m.zero==m.zero);
 CPP
+
+# SCHEMA-005, SCHEMA-009, SCHEMA-010, SCHEMA-011, SCHEMA-025, SCHEMA-030
+cat > domains.cpp <<'CPP'
+law bounded(@N n,@Fin<n> i) proves(value(i)<n);
+law reordered(@N k,@N n,@Fin<n> i) proves(value(i)<n) { exact bounded(n,i); }
+law empty(@Fin<@N(0)> i) proves(false);
+law below(@N n,@Subtype(@N k){k<n} x) proves(value(x)<n);
+law projected(@Sigma(@N n){@Sized<@Z,n>} p) proves(size(snd(p))==fst(p));
+law lengthOf(@N n,@Sized<@Z,n> s) proves(size(s)==n);
+law fromPair(@Sigma(@N k){@Sized<@Z,k>} p) proves(size(snd(p))==fst(p))
+    { exact lengthOf(fst(p),snd(p)); }
+law castLength(@N n,@N m,@Sized<@Z,n> s) expects(h : n == m)
+    proves(size(down(up(transport(s,m,h),0,1),0,1)) == m);
+law castUse(@N m,@N n,@Sized<@Z,n> s) expects(eq : n == m)
+    proves(size(transport(s,m,eq)) == m) { exact lengthOf(m,transport(s,m,eq)); }
+law lookup(@N i,@Seq<@Z> s,@Z x) expects(h : i<size(s),at(s,i,h)==x) proves(x==at(s,i,h));
+law lookupUse(@Seq<@Z> s,@Z x,@N i) expects(true,k : i<size(s),at(s,i,k)==x)
+    proves(x==at(s,i,k)) { exact lookup(i,s,x); }
+law key(@Map<@N,@Z> m,@N i,@Z v) expects(h : contains(m,i),at(m,i,h)==v) proves(v==at(m,i,h));
+law sizedQuant(@N n,@Sized<@N,n> x) proves(forall (@Sized<@N,n> s) { size(s)==n });
+law equivalent(@Prop P,@Prop Q) proves((P && Q) <==> (Q && P));
+CPP
+"$cppl" -std=c++20 -fsyntax-only domains.cpp --cppl-emit-evidence=domains.ev
+"$recheck" domains.ev > domains.log
+grep -Fq '14 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 14 obligations' domains.log
+test "$(grep -c '(forall_elim ' domains.ev)" = 4
+grep -Fq '(witness 1)' domains.ev
+grep -Fq '(sized 0 (integer 0) (local 0))' domains.ev
+refuse 'dependent argument index or domain mismatch' <<'CPP'
+law ok(@N n,@Sized<@N,n> s) proves(true);
+law wrong(@N n,@N m,@Sized<@N,n> s) expects(n==m) proves(true) { exact ok(m,s); }
+CPP
+refuse 'dependent argument index or domain mismatch' <<'CPP'
+law ok(@N n,@Fin<n> i) proves(true);
+law wrong(@N n,@N m,@Fin<n> i) proves(true) { exact ok(m,i); }
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law nonempty(@N n,@Fin<n> i) proves(false);
+CPP
+refuse 'compare projected values only' <<'CPP'
+law direct(@N n,@Fin<n> i) proves(i==i);
+CPP
+refuse 'mismatched transport proof' <<'CPP'
+law bad(@N n,@N m,@Sized<@N,n> s) expects(h:m==n) proves(size(transport(s,m,h))==m);
+CPP
+refuse 'mismatched lift' <<'CPP'
+law bad(@Type A,A x) proves(down(up(x,0,1),0,2)==x);
+CPP
+refuse 'mismatched index proof' <<'CPP'
+law bad(@Seq<@Z> s,@Seq<@Z> t,@N i) expects(h:i<size(s)) proves(at(t,i,h)==at(t,i,h));
+CPP
+refuse 'mismatched membership proof' <<'CPP'
+law bad(@Map<@N,@Z> m,@N i,@N j) expects(h:contains(m,i)) proves(at(m,j,h)==at(m,j,h));
+CPP
+refuse 'missing lexical witness' <<'CPP'
+law bad(@Seq<@Z> s,@N i) expects(at(s,i,h)==at(s,i,h),h:i<size(s)) proves(true);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@N n,@Sized<@Z,n> s,@Sized<@Z,n> t) proves(heq(s,t));
+CPP
+refuse 'different types' <<'CPP'
+law bad(@N n,@N m,@Sized<@N,n> s,@Sized<@N,m> t) expects(n==m) proves(heq(s,t));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@Prop P,@Prop Q) expects(P ==> Q) proves(P <==> Q);
+CPP

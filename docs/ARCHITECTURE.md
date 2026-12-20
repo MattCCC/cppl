@@ -3228,6 +3228,11 @@ retains the nominal declaration, carrier and ordered field signatures,
 with field types relative to the structure's own carrier. Projections
 refer to a dictionary slot and a field position. Substitution shifts
 local positions beneath binders while keeping captured positions fixed.
+The first component of a dependent pair is substituted into the second
+component type. A subtype predicate uses the same local parameter mechanism.
+Each named observation refers to a strictly earlier premise by position.
+Before substitution the reader checks that position and retains the actual
+condition, so a caller can supply its own witness at a different position.
 The checker reconstructs each instance independently and checks every
 proof once per document. The token goals alone are insufficient for reuse.
 Units with only ordinary kernel entries continue to use format 1.
