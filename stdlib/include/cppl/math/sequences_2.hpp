@@ -17,6 +17,47 @@ law math_List_idxOf_eq_length(@Z e2, @Seq<@Z> s5)
     expects ((!(exists (@N j) { ((j < size(s5)) && (at(s5, j) == e2)) })))
     proves ((!(exists (@N aux1) { (!(((aux1 <= size(s5)) && (((aux1 < size(s5)) -> (at(s5, aux1) == e2)) && (!(exists (@N j) { (!((j < aux1) -> (at(s5, j) != e2))) })))) -> (aux1 == size(s5)))) })));
 
+law math_List_natural_disjoint_utake_udrop(@N n1, @N n2, @Seq<@N> s3, @N z)
+    expects (((forall (@N i, @N j) { (((i < j) && (j < size(s3))) -> (at(s3, i) != at(s3, j))) }) && (n1 <= n2)))
+    proves (((exists (@N j) { ((j < ((n1 < size(s3)) ? n1 : size(s3))) && (at(s3, j) == z)) }) -> (!(exists (@N j) { ((j < ((size(s3) < n2) ? @N(0) : (size(s3) - n2))) && (at(s3, (n2 + j)) == z)) }))));
+
+law math_List_natural_erase_usubset(@N n1, @Seq<@N> s2, @N z)
+    proves ((forall (@N aux1) { (((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (at(s2, aux1) == n1)) && (forall (@N j) { ((j < aux1) -> (at(s2, j) != n1)) }))) -> ((exists (@N j) { ((j < ((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2))) && (at(s2, ((j < aux1) ? j : (j + @N(1)))) == z)) }) -> (exists (@N j) { ((j < size(s2)) && (at(s2, j) == z)) }))) }));
+
+law math_List_natural_exists_umem_uof_ulength_ueq_uadd_uone(@N n1, @Seq<@N> s2)
+    expects ((size(s2) == (n1 + @N(1))))
+    proves ((exists (@N n4) { (exists (@N j) { ((j < size(s2)) && (at(s2, j) == n4)) }) }));
+
+law math_List_natural_forall_umem_une(@N n1, @Seq<@N> s2)
+    proves ((((forall (@N n3) { ((exists (@N j) { ((j < size(s2)) && (at(s2, j) == n3)) }) -> (!(n1 == n3))) }) -> (!(exists (@N j) { ((j < size(s2)) && (at(s2, j) == n1)) }))) && ((!(exists (@N j) { ((j < size(s2)) && (at(s2, j) == n1)) })) -> (forall (@N n3) { ((exists (@N j) { ((j < size(s2)) && (at(s2, j) == n3)) }) -> (!(n1 == n3))) }))));
+
+law math_List_natural_length_uerase_ule(@N n1, @Seq<@N> s2)
+    proves ((forall (@N aux1) { (((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (at(s2, aux1) == n1)) && (forall (@N j) { ((j < aux1) -> (at(s2, j) != n1)) }))) -> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) <= size(s2))) }));
+
+law math_List_natural_mem_uof_ucons_usublist(@N n1, @Seq<@N> s2, @Seq<@N> s3)
+    expects ((exists (@Seq<@N> positions) { ((size(positions) == (@N(1) + size(s2))) && ((forall (@N i) { ((i < (@N(1) + size(s2))) -> ((at(positions, i) < size(s3)) && (((i < @N(1)) ? n1 : at(s2, (i - @N(1)))) == at(s3, at(positions, i))))) }) && (forall (@N i, @N j) { (((i < j) && (j < (@N(1) + size(s2)))) -> (at(positions, i) < at(positions, j))) }))) }))
+    proves ((exists (@N j) { ((j < size(s3)) && (at(s3, j) == n1)) }));
+
+law math_List_natural_mem_uof_umem_udrop(@N n1, @N n2, @Seq<@N> s3)
+    expects ((exists (@N j) { ((j < ((size(s3) < n2) ? @N(0) : (size(s3) - n2))) && (at(s3, (n2 + j)) == n1)) }))
+    proves ((exists (@N j) { ((j < size(s3)) && (at(s3, j) == n1)) }));
+
+law math_List_natural_mem_uof_umem_udropSlice(@N n1, @N n2, @Seq<@N> s3, @N n4)
+    expects ((exists (@N j) { ((j < (((n1 < size(s3)) ? n1 : size(s3)) + ((size(s3) < (n1 + n2)) ? @N(0) : (size(s3) - (n1 + n2))))) && (at(s3, ((j < n1) ? j : (j + n2))) == n4)) }))
+    proves ((exists (@N j) { ((j < size(s3)) && (at(s3, j) == n4)) }));
+
+law math_List_natural_mem_uof_umem_utake(@N n1, @N n2, @Seq<@N> s3)
+    expects ((exists (@N j) { ((j < ((n1 < size(s3)) ? n1 : size(s3))) && (at(s3, j) == n2)) }))
+    proves ((exists (@N j) { ((j < size(s3)) && (at(s3, j) == n2)) }));
+
+law math_List_natural_ne_unil_uof_umem(@N n1, @Seq<@N> s2)
+    expects ((exists (@N j) { ((j < size(s2)) && (at(s2, j) == n1)) }))
+    proves ((size(s2) != @N(0)));
+
+law math_List_natural_not_umem_uappend(@N n1, @Seq<@N> s2, @Seq<@N> s3)
+    expects (((!(exists (@N j) { ((j < size(s2)) && (at(s2, j) == n1)) })) && (!(exists (@N j) { ((j < size(s3)) && (at(s3, j) == n1)) }))))
+    proves ((!(exists (@N j) { ((j < (size(s2) + size(s3))) && (((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))) == n1)) })));
+
 law math_List_not_mem_cons_of_ne_of_not_mem(@Z e2, @Z e3, @Seq<@Z> s4)
     expects (((e2 != e3) && (!(exists (@N j) { ((j < size(s4)) && (at(s4, j) == e2)) }))))
     proves ((!(!(forall (@N j) { (!((j < (@N(1) + size(s4))) && (((j < @N(1)) ? e3 : at(s4, (j - @N(1)))) == e2))) }))));

@@ -231,6 +231,10 @@ law math_Nat_div_two_le_of_sub_le_div_two(@N a, @N b)
     expects ((((a < b) ? @N(0) : (a - b)) <= (a / 2)))
     proves (((a / 2) <= b));
 
+law math_Nat_div_two_mul_two_add_one_of_odd(@N n)
+    expects (((n % 2) != 0))
+    proves (((((n / 2) * 2) + 1) == n));
+
 law math_Nat_div_two_mul_two_of_even(@N n)
     expects (((n % 2) == 0))
     proves ((((n / 2) * 2) == n));
@@ -333,6 +337,10 @@ law math_Nat_ext_Lean_dGrind_dNat_dro_uro(@N u, @N w, @N v, @N x3, @N x4)
 law math_Nat_ext_Lean_dOmega_dInt_dofNat_usub_udichotomy(@N a, @N b)
     proves ((((b <= a) && (@Z(((a < b) ? @N(0) : (a - b))) == (@Z(a) - @Z(b)))) || ((a < b) && (@Z(((a < b) ? @N(0) : (a - b))) == 0))));
 
+law math_Nat_ext_Nat_dCoprime_dodd_uof_uleft(@N n)
+    expects ((forall (@N factor) { (((@N(2) % (factor + 2)) != 0) || ((n % (factor + 2)) != 0)) }))
+    proves (((n % 2) != 0));
+
 law math_Nat_ext_Nat_dPrime_deven_uiff(@N p)
     expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
     proves (((((p % 2) == 0) -> (p == 2)) && ((p == 2) -> ((p % 2) == 0))));
@@ -345,6 +353,10 @@ law math_Nat_ext_Nat_dPrime_dfive_ule_uof_une_utwo_uof_une_uthree(@N p)
     expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (!(p == 2)) && (!(p == @N(3))))
     proves ((@N(5) <= p));
 
+law math_Nat_ext_Nat_dPrime_dodd_uof_une_utwo(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })) && (!(p == 2)))
+    proves (((p % 2) != 0));
+
 law math_Nat_ext_Nat_dSimproc_dadd_ueq_uadd_ule(@N a, @N c, @N b, @N d)
     expects ((b <= d))
     proves (((((a + b) == (c + d)) -> (a == (c + ((d < b) ? @N(0) : (d - b))))) && ((a == (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) == (c + d)))));
@@ -353,8 +365,15 @@ law math_Nat_ext_Nat_dSimproc_dadd_ule_uadd_ule(@N a, @N c, @N b, @N d)
     expects ((b <= d))
     proves (((((a + b) <= (c + d)) -> (a <= (c + ((d < b) ? @N(0) : (d - b))))) && ((a <= (c + ((d < b) ? @N(0) : (d - b)))) -> ((a + b) <= (c + d)))));
 
+law math_Nat_ext_Nat_deven_uadd_p(@N m, @N n)
+    proves ((((((m + n) % 2) == 0) -> ((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0)))) && (((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0))) -> (((m + n) % 2) == 0))));
+
 law math_Nat_ext_Nat_deven_uor_uodd_p(@N n)
     proves ((exists (@N witness1) { ((n == (2 * witness1)) || (n == ((2 * witness1) + 1))) }));
+
+law math_Nat_ext_Nat_deven_usub_p(@N m, @N n)
+    expects ((n <= m))
+    proves (((((((m < n) ? @N(0) : (m - n)) % 2) == 0) -> ((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0)))) && (((((m % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((m % 2) != 0))) -> ((((m < n) ? @N(0) : (m - n)) % 2) == 0))));
 
 law math_Nat_ext_Stdlib_dArith_dArith_ubase_dmult_uS_ult_ucompat_ul_ustt(@N n, @N m, @N p)
     expects ((m < p))
@@ -575,6 +594,10 @@ law math_Nat_mod_add_mod_lt(@N a, @N b, @N c)
 law math_Nat_mod_def(@N m, @N k)
     proves ((((k == 0) ? m : (m % k)) == ((m < (k * ((k == 0) ? @N(0) : (m / k)))) ? @N(0) : (m - (k * ((k == 0) ? @N(0) : (m / k)))))));
 
+law math_Nat_mod_two_add_add_odd_mod_two(@N m, @N n)
+    expects (((n % 2) != 0))
+    proves ((((m % 2) + ((m + n) % 2)) == 1));
+
 law math_Nat_mod_two_add_succ_mod_two(@N m)
     proves ((((m % 2) + ((m + 1) % 2)) == 1));
 
@@ -645,6 +668,10 @@ law math_Nat_mul_two(@N n)
 law math_Nat_ne_iff_lt_or_gt(@N a, @N b)
     proves ((((!(a == b)) -> ((a < b) || (b < a))) && (((a < b) || (b < a)) -> (!(a == b)))));
 
+law math_Nat_ne_of_odd_add(@N m, @N n)
+    expects ((((m + n) % 2) != 0))
+    proves ((!(m == n)));
+
 law math_Nat_ne_zero_of_mul_ne_zero_left(@N n, @N m)
     expects ((!((n * m) == 0)))
     proves ((!(n == 0)));
@@ -657,6 +684,12 @@ law math_Nat_neq_0_lt_0(@N n)
 
 law math_Nat_neq_0_r(@N n)
     proves ((((!(n == 0)) -> (exists (@N witness1) { (n == (witness1 + 1)) })) && ((exists (@N witness1) { (n == (witness1 + 1)) }) -> (!(n == 0)))));
+
+law math_Nat_odd_add_one(@N n)
+    proves ((((((n + 1) % 2) != 0) -> (!((n % 2) != 0))) && ((!((n % 2) != 0)) -> (((n + 1) % 2) != 0))));
+
+law math_Nat_odd_iff(@N n)
+    proves (((((n % 2) != 0) -> ((n % 2) == 1)) && (((n % 2) == 1) -> ((n % 2) != 0))));
 
 law math_Nat_odd_odd(@N n)
     proves ((((((2 * n) + 1) % 2) != 0) == true));

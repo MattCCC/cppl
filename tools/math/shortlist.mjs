@@ -9,6 +9,16 @@ const lines = path => {
 const commutative = new Set(['==', '!=', '+', '*', '&&', '||', '&', '|', '^']);
 const seen = new Map(), names = new Set(), counts = new Map();
 const existing = new Map(), structural = new Map();
+const listSources = new Set();
+function listSource(id) {
+  if (!id.startsWith('List.') || id.startsWith('List.rocq_')) return '';
+  const name = id.slice(5);
+  if (name.startsWith('natural_'))
+    return name.slice(8).replace(/_([dupa])/g, (_, c) => ({d:'.', u:'_', p:"'", a:'@'})[c]);
+  if (name.startsWith('qualified_'))
+    return name.slice(10).replace(/_([0-9a-f]{2})/g, (_, n) => String.fromCharCode(parseInt(n, 16)));
+  return name;
+}
 const record = reason => counts.set(reason, (counts.get(reason) ?? 0) + 1);
 const precedence = new Map([
   ['->'], ['||'], ['&&'], ['|'], ['^'], ['&'], ['==','!='],
@@ -245,6 +255,11 @@ function signature({types, statement, goal}, strict = false) {
 }
 
 function inspect(source, id, law, published) {
+  const origin = listSource(id);
+  if (published && origin) {
+    if (listSources.has(origin)) throw Error('repeated List declaration ' + origin);
+    listSources.add(origin);
+  }
   let parsed, key;
   try {
     parsed = parse(law);
@@ -262,6 +277,7 @@ function inspect(source, id, law, published) {
   }
   if (!published) {
     if (names.has(parsed.name)) return record('published');
+    if (origin && listSources.has(origin)) return record('same-source');
     if (key.trivial) return record('reflexive');
     if (seen.has(key.best)) return record('equivalent');
     if (id.startsWith('GenericBool.')) {

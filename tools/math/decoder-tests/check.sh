@@ -212,3 +212,48 @@ awk -v rejected=q.refused -f "$here/translate.awk" q.trees > q.out
 [[ ! -s q.refused && $(wc -l < q.out) == 2 ]]
 grep -Fq 'exists (@N witness1) { (forall (@N witness2) { ((!(witness2 < witness1)) || (witness2 < x))' q.out
 grep -Fq 'proves ((@Z(2) < x))' q.out
+
+# Validate concrete structures, the direction of divisibility and zero.
+awk 'BEGIN {
+    OFS="\t"
+    x="p:x c:Nat "
+    eq="a:3 c:Eq@[1] c:Nat "
+    odd="a:3 c:Odd@[0] c:Nat c:Nat.instSemiring v:0"
+    print "D1","lean","Nat.parity","Test",x odd,"-","-"
+    sub("Nat.instSemiring","instSemiringNat",odd)
+    print "D1","lean","Nat.badParity","Test",x odd,"-","-"
+    for(i=0;i<2;i++){
+        op=i?"gcd":"lcm"
+        print "D1","lean","Nat." op "Test","Test",x "p:y c:Nat p:z c:Nat " eq "a:2 c:Nat." op " v:2 v:1 v:0","-","-"
+    }
+    print "D1","lean","Nat.badUnit","Test",x "a:3 c:IsAddUnit@[0] c:Nat c:Nat.instMonoid v:0","-","-"
+    print "D1","lean","Nat.badGcd","Test",x eq "a:2 c:Nat.gcd v:0 v:1 v:0","-","-"
+}' > factors.ir
+awk -v rejected=factors.err -f "$here/decode.awk" factors.ir > factors.trees
+grep -Fxq 'lean Nat.badParity instance' factors.err
+grep -Fxq 'lean Nat.badUnit instance' factors.err
+grep -Fxq 'lean Nat.badGcd natural-operand' factors.err
+awk -v rejected=factors.refused -f "$here/translate.awk" factors.trees > factors.out
+[[ ! -s factors.refused && $(wc -l < factors.out) == 3 ]]
+grep -Fq 'proves (((x % 2) != 0))' factors.out
+grep -F 'Nat.gcdTest' factors.out | grep -F '(x % z)' | grep -Fq '(z % divisor)'
+grep -F 'Nat.lcmTest' factors.out | grep -F '(z % x)' | grep -Fq '(divisor % z)'
+
+# A routed List Nat specialization is tied to the exact nested theorem.
+awk 'BEGIN {
+    OFS="\t"
+    seq="a:1 c:List@[0] c:Nat "
+    len="a:2 c:List.length@[0] c:Nat "
+    tree="p:n c:Nat p:s " seq "a:3 c:Eq@[1] c:Nat " len "v:0 v:1"
+    print "D1","lean","NestedNat.List.probe_check","Test",tree,"-","List.probe_check"
+}' > nested-list.ir
+awk -v routeCollections=1 -v rejected=nested-list.err -f "$here/direct.awk" \
+    -f "$here/list.awk" nested-list.ir > nested-list.out
+grep -Fq 'math_List_natural_probe_ucheck(@N n1, @Seq<@N> s2)' nested-list.out
+[[ ! -s nested-list.err ]]
+sed 's/List.probe_check$/List.wrong/' nested-list.ir > wrong-list.ir
+if awk -v routeCollections=1 -v rejected=wrong-list.err -f "$here/direct.awk" \
+        -f "$here/list.awk" wrong-list.ir > wrong-list.out; then
+    exit 1
+fi
+[[ ! -s wrong-list.out ]]

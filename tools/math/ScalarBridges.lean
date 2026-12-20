@@ -2,6 +2,7 @@ import Mathlib
 
 /- Additional checks of the scalar decoder against the pinned environment.
    No theorem in this file supplies proof evidence to C++L. -/
+set_option autoImplicit false
 namespace CPPLScalar
 
 example (n a b : Nat) : Nat.ModEq n a b ↔ a % n = b % n := Iff.rfl
@@ -48,5 +49,31 @@ example (a b : Nat) : Nat.Coprime a b ↔
       exact (single 2 (by decide) (dvd_trans (dvd_zero 2) ha) (dvd_trans (dvd_zero 2) hb)).elim
     · have hlt : ¬2 ≤ Nat.gcd a b := fun ge => single _ ge ha hb
       omega
+
+example (n : Nat) : @Odd Nat Nat.instSemiring n ↔ n % 2 ≠ 0 := by
+  rw [Nat.odd_iff]
+  omega
+example (m n : Nat) : Associated m n ↔ m = n := by
+  constructor
+  · intro h
+    exact Nat.dvd_antisymm h.dvd h.symm.dvd
+  · rintro rfl
+    exact Associated.refl _
+example (n : Int) : Irreducible n ↔ Nat.Prime n.natAbs := by
+  rw [irreducible_iff_prime, Int.prime_iff_natAbs_prime]
+example (n : Nat) : Irreducible n ↔ Nat.Prime n := Nat.irreducible_iff_nat_prime _
+example (n : Int) : @Prime Int (CommSemiring.toCommMonoidWithZero) n ↔ Nat.Prime n.natAbs :=
+  Int.prime_iff_natAbs_prime
+example (a b : Int) : IsRelPrime a b ↔ Nat.Coprime a.natAbs b.natAbs := by
+  rw [← Int.isCoprime_iff_nat_coprime, isRelPrime_iff_isCoprime]
+example (a b : Nat) : IsCoprime a b ↔ a = 1 ∨ b = 1 := Nat.isCoprime_iff
+example (a b : Nat) : IsRelPrime a b ↔ Nat.Coprime a b := Nat.coprime_iff_isRelPrime.symm
+example (a : Nat) : IsAddUnit a ↔ a = 0 := Nat.isAddUnit_iff
+example (a b : Int) : Associated a b ↔ a.natAbs = b.natAbs := Int.associated_iff_natAbs
+example (a b : Nat) : Nat.gcd a b = 1 ↔ Nat.Coprime a b := Nat.coprime_iff_gcd_eq_one.symm
+example (a b g : Nat) : Nat.gcd a b = g ↔ g ∣ a ∧ g ∣ b ∧ ∀ d : Nat, d ∣ a → d ∣ b → d ∣ g :=
+  Nat.gcd_eq_iff
+example (a b l : Nat) : Nat.lcm a b = l ↔ a ∣ l ∧ b ∣ l ∧ ∀ d : Nat, a ∣ d → b ∣ d → l ∣ d :=
+  Nat.lcm_eq_iff
 
 end CPPLScalar

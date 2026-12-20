@@ -48,6 +48,10 @@ law math_GenericNat_ext_Even_dadd(@N a, @N b)
     expects (((a % 2) == 0) && ((b % 2) == 0))
     proves ((((a + b) % 2) == 0));
 
+law math_GenericNat_ext_Even_dadd_uodd(@N a, @N b)
+    expects (((a % 2) == 0) && ((b % 2) != 0))
+    proves ((((a + b) % 2) != 0));
+
 law math_GenericNat_ext_Even_dadd_uself(@N r)
     proves ((((r + r) % 2) == 0));
 
@@ -122,6 +126,14 @@ law math_GenericNat_ext_Mathlib_dTactic_dRing_dmul_ucongr(@N a, @N x1, @N b, @N 
 law math_GenericNat_ext_Ne_dle_uiff_ult(@N a, @N b)
     expects ((!(a == b)))
     proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
+
+law math_GenericNat_ext_Odd_dadd_uodd(@N a, @N b)
+    expects (((a % 2) != 0) && ((b % 2) != 0))
+    proves ((((a + b) % 2) == 0));
+
+law math_GenericNat_ext_Odd_dpos(@N a)
+    expects (((a % 2) != 0))
+    proves ((0 < a));
 
 law math_GenericNat_le_add_of_le_add_left(@N a, @N b, @N c, @N d)
     expects ((a <= (b + c)) && (c <= d))
@@ -239,6 +251,9 @@ law math_GenericNat_mul_self_lt_one_iff(@N a)
 law math_GenericNat_mul_self_pos(@N a)
     proves ((((0 < (a * a)) -> (!(a == 0))) && ((!(a == 0)) -> (0 < (a * a)))));
 
+law math_GenericNat_odd_add_one_self(@N a)
+    proves (((((a + 1) + a) % 2) != 0));
+
 law math_GenericNat_one_lt_mul_of_lt_of_le(@N a, @N b)
     expects ((1 < a) && (1 <= b))
     proves ((1 < (a * b)));
@@ -275,6 +290,9 @@ law math_GenericNat_rewrite_WCovBy_dle_uof_ult(@N a, @N b, @N c)
 
 law math_GenericNat_rewrite_covBy_uiff_ule_uiff_ult_uright(@N x, @N y)
     proves (((((x + 1) == y) -> (forall (@N witness1) { (((y <= witness1) -> (x < witness1)) && ((x < witness1) -> (y <= witness1))) })) && ((forall (@N witness1) { (((y <= witness1) -> (x < witness1)) && ((x < witness1) -> (y <= witness1))) }) -> ((x + 1) == y))));
+
+law math_GenericNat_rewrite_covBy_uiff_ult_uand_ueq_uor_ueq(@N a, @N b)
+    proves (((((a + 1) == b) -> ((a < b) && (!(exists (@N witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) })))) && (((a < b) && (!(exists (@N witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) }))) -> ((a + 1) == b))));
 
 law math_GenericNat_rewrite_covBy_uiff_uwcovBy_uand_une(@N a, @N b)
     proves (((((a + 1) == b) -> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) -> ((a + 1) == b))));

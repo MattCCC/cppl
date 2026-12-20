@@ -66,7 +66,9 @@ List.tail_modifyHead
 List.tail_reverse
 List.tail_suffix
 List.take_reverse
+Nat.add_eq_three_iff
 Nat.div_ne_zero_iff_of_dvd
+Nat.odd_mod_four_iff
 Set.insert_diff_self_of_notMem
 Set.inter_subset_ite
 Set.ite_eq_of_subset_right
