@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSignedPredicate.
+Print Assumptions NativeKernelSignedPredicate.int_equality.
+Print Assumptions NativeKernelSignedPredicate.signed_predicate_value.
+Print Assumptions NativeKernelSignedPredicate.predicate_return.
+Print Assumptions NativeKernelSignedPredicate.predicate_exact.
+Print Assumptions NativeKernelSignedPredicate.equals_one.
+Print Assumptions NativeKernelSignedPredicate.less_one.
+Print Assumptions NativeKernelSignedPredicate.conjunction_one.
+Print Assumptions NativeKernelSignedPredicate.disjunction_zero.
