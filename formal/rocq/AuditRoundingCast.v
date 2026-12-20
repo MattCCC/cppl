@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRoundingCast.
+Print Assumptions NativeKernelRoundingCast.round_cast_hook_member_spec.
+Print Assumptions NativeKernelRoundingCast.captured_round_cast.
+Print Assumptions NativeKernelRoundingCast.scheduled_round_cast.
