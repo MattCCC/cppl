@@ -32,7 +32,8 @@ awk -F '\t' '
         if (!selected) exit 3
         for (k in requested) exit 4
         for (k in wanted) exit 5
-    }' "${2:?selection TSV}" "$replay/review" "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" > "$run/additions"
+    }' "${2:?selection TSV}" "$replay/review" "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" \
+       "$input/finset.ir" "$input/bitvec.ir" > "$run/additions"
 sort -u "$run/additions" "$here/library.ir" > "$run/library.ir"
 awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
 echo "$run/library.ir"
