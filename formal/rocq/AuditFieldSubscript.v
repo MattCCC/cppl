@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFieldSubscript.
+Print Assumptions NativeKernelFieldSubscript.mapped_field_read.
+Print Assumptions NativeKernelFieldSubscript.mapped_field_expired.
+Print Assumptions NativeKernelFieldSubscript.field_part.
+Print Assumptions NativeKernelFieldSubscript.subscript_hit.
+Print Assumptions NativeKernelFieldSubscript.subscript_refusal.
+Print Assumptions NativeKernelFieldSubscript.subscript_insert.
