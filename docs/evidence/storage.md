@@ -563,8 +563,8 @@ The exact formal memory calculus is not yet frozen.
 
 The constructs a verified body may use are listed, one row for each construct
 of `SPEC.md` Annex X, in `tests/fixtures/subset/manifest.tsv`, and
-`e2e_safety_subset` checks every row on every run (RFC 0022). Of the 151
-constructs, 142 have verified forms. Each positive fixture must prove its
+`e2e_safety_subset` checks every row on every run (RFC 0022). All 151
+constructs have verified forms. Each positive fixture must prove its
 contract with zero unresolved obligations, link and run. Its twin must fail
 with the specified diagnostic and leave no object file.
 
@@ -579,6 +579,22 @@ An empty volatile assembly template with a single integer register input
 still requires the input expression to have defined behavior. The negative
 twin leaves a divisor unconstrained.
 
+For [scalar lifetimes](../rfcs/0041-annex-x-lifetimes.md), a single
+confined owner can allocate, update, read and release an integer. Placement
+construction can replace an automatic scalar of the same type. The checks
+exclude escaping aliases, array deletion and reads of the expired object.
+
+The [coroutine model](../rfcs/0042-coroutine-protocol.md) checks the selected
+promise and awaiter methods. It keeps the return object separate from
+the operands of `co_yield` and `co_return`. Both operands owe ordinary
+definedness obligations. A handle cannot remain suspended or escape.
+
+The [module tests](../rfcs/0043-named-module-contracts.md) export declarations
+whose verified definitions follow at namespace scope. Ordinary importers
+run the two interfaces. A verified importer proves a call against an
+object-bound contract. The report must record the dependency, and omitting
+the verification interface while retaining the Clang module must fail.
+
 The [additional refusals](../../tests/fixtures/subset/boundaries.tsv) keep
 the original negative cases for these rows and check further limits such
 as an inactive union field, a mutable function pointer and a cast between
@@ -592,7 +608,7 @@ listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
 `negative_refused_twins`. It compiles 183 twins beside their fixtures,
 including any imported units. Another 188 fixtures have counterparts
 checked by their own scripts. Twelve fixtures are themselves the refused
-half of a pair and 24 fixtures are exempt, each
+half of a pair and 26 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type
 error). A fixture added without a row fails the test.

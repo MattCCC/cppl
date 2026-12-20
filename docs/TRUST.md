@@ -2820,6 +2820,21 @@ handle leaves the source live, while a consuming assignment empties it
 and drops the destination's previous ownership. The library assumption
 remains visible. No new kernel rule or axiom is involved.
 
+For CONSTRUCT-075 through CONSTRUCT-077, `scalar_lifetimes.cpp` uses the
+same allocation assumptions. The trusted bridge checks straight-line
+confinement, matches scalar deletion to a live declaration and maps a fresh
+allocation to a distinct place. Placement requires the standard global
+overload, a complete automatic scalar of the same type and an initializer
+independent of the expired object. The replacement gets a new version.
+
+For CONSTRUCT-082 through CONSTRUCT-084, `coroutines.cpp` relies on Clang's
+transformed body and on the standard semantics of `std::suspend_never`
+and `std::coroutine_handle<>`. It checks trivial frame copies, stateless
+protocol implementations, immediate resumption, no handle publication
+and the source of the result. It charges the operand evaluations separately.
+Frame allocation may throw. These checks extend trusted lowering. The
+kernel still checks the resulting value and definedness obligations.
+
 **[TCB-LIB-022]** The public operation summaries assume a conforming
 implementation. For libc++, the driver binds that assumption to the
 major release and stable ABI reported by the unit's own headers. It uses
@@ -2971,6 +2986,13 @@ Native ABI does not carry all proof metadata. Sound modular verification therefo
 **[TCB-XTU-002]** Imported contracts, refinements, effect summaries, proof evidence, purity/termination guarantees and trust closures MUST preserve semantic identity across translation units/modules.
 
 **[TCB-XTU-003]** Missing metadata MUST cause the dependent verification step to fail closed; it MUST NOT be reconstructed by guessing from native signatures.
+
+For MODULE-002 the bridge relies on Clang's physical source locations
+to distinguish the local projected definition from a body visible through
+a compiled module. The build supplies consistent Clang module files,
+sources and objects. An imported declaration still requires the ordinary
+verification record, including the native linkage check and the assumption
+closure. The module file provides no verification evidence.
 
 **[TCB-XTU-004]** Stale metadata MUST NOT remain valid after a semantically relevant declaration, definition, compiler semantic mode, trust assumption or model changes.
 
