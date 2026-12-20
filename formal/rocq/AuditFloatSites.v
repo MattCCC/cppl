@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFloatSites.
+Print Assumptions NativeKernelFloatSites.float_partition.
+Print Assumptions NativeKernelFloatSites.float_inventory.
+Print Assumptions NativeKernelFloatSites.other_counts.
+Print Assumptions NativeKernelFloatSites.other_callers.
+Print Assumptions NativeKernelFloatSites.excluded_caller.
+Print Assumptions NativeKernelFloatSites.no_floating_caller.
