@@ -663,6 +663,51 @@ std::optional<k::ProofTerm> Prover::by_guarded_read(const k::Proposition& goal, 
     return std::nullopt;
 }
 
+bool Prover::reads_at(const k::Term& term, const k::Term& index) {
+    if (const auto* element = std::get_if<k::Element>(&term.node))
+        return element->arguments.size() == 2 && element->arguments[1] == index;
+    if (const auto* op = std::get_if<k::Prim>(&term.node))
+        return std::ranges::any_of(op->arguments, [&](const auto& arg) { return reads_at(arg, index); });
+    return false;
+}
+
+// SPEC: EQ-007, PROOF-002. In the equal-index arm a known Boolean
+// observation and its negation can refer to the same entry. Transport
+// the whole predicate, including any guards on its partial reads.
+std::optional<k::ProofTerm> Prover::by_opposed_reads(const k::Term& left, const k::Term& right) {
+    const auto known = facts();
+    std::size_t visits = 0;
+    for (const auto& fact : *known) {
+        if (++visits > 128)
+            break;
+        const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+        if (!eq || eq->type != k::Type{k::kBoolean} || proposition_size(fact.proposition, 513) > 512 ||
+            !reads_at(eq->lhs, left))
+            continue;
+        const auto* literal = std::get_if<k::Literal>(&eq->rhs.node);
+        if (!literal || literal->type != k::kBoolean)
+            continue;
+        auto denied =
+            k::Proposition::equality(eq->type, eq->lhs, k::Term::literal(k::kBoolean, literal->value == 0 ? 1 : 0));
+        auto motive = obligations::rewrite_context(denied, left);
+        if (!motive || !can_instantiate(*motive, right))
+            continue;
+        auto opposite = by_assumption(k::instantiate(*motive, right));
+        if (!opposite)
+            continue;
+        const auto type = k::Type{k::kMathInteger};
+        auto equal = by_assumption(k::Proposition::equality(type, left, right));
+        if (!equal)
+            return std::nullopt;
+        auto moved = k::ProofTerm::equality_elimination(type, left, right, std::move(*motive), std::move(*equal),
+                                                        std::move(*opposite));
+        std::vector<k::ArithmeticFact> conflict{fact, {std::move(denied), k::Box<k::ProofTerm>{std::move(moved)}}};
+        if (auto contradiction = by_arithmetic(k::Proposition::falsity(), conflict))
+            return k::ProofTerm::falsity_elimination(std::move(*contradiction));
+    }
+    return std::nullopt;
+}
+
 // Evidence for a goal about a selection, by taking cases on its condition.
 // Each branch supposes the condition's own truth and states the goal with
 // that branch's value in place of the selection, which is what the kernel

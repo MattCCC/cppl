@@ -714,14 +714,6 @@ std::optional<k::ProofTerm> Prover::by_arithmetic_alone(const k::Proposition& go
     return by_arithmetic(goal, known);
 }
 
-bool Prover::reads_at(const k::Term& term, const k::Term& index) {
-    if (const auto* element = std::get_if<k::Element>(&term.node))
-        return element->arguments.size() == 2 && element->arguments[1] == index;
-    if (const auto* op = std::get_if<k::Prim>(&term.node))
-        return std::ranges::any_of(op->arguments, [&](const auto& arg) { return reads_at(arg, index); });
-    return false;
-}
-
 // SPEC: EQ-007, PROOF-002. In a conditional update the index test
 // can also determine the keys of other reads. Transport the entire
 // equality arm before splitting any guards on those reads. The
@@ -746,16 +738,20 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
             continue;
         const auto child = k::instantiate(*motive, operation.arguments[same ? 1 : 2]);
         const auto& eq = std::get<k::Eq>(child.node);
-        const bool reverse = !reads_at(eq.lhs, left) && !reads_at(eq.rhs, left);
-        if (reverse && !reads_at(eq.lhs, right) && !reads_at(eq.rhs, right))
-            continue;
+        const bool direct = reads_at(eq.lhs, left) || reads_at(eq.rhs, left);
+        const bool reverse = !direct && (reads_at(eq.lhs, right) || reads_at(eq.rhs, right));
         const auto& source = reverse ? right : left;
         const auto& target = reverse ? left : right;
-        auto context = obligations::rewrite_context(child, source);
-        if (!context || !can_instantiate(*context, target))
-            continue;
-        ++splits_.cases;
+        std::optional<k::Proposition> context;
+        if (direct || reverse) {
+            context = obligations::rewrite_context(child, source);
+            if (!context || !can_instantiate(*context, target))
+                continue;
+            ++splits_.cases;
+        }
         auto equal = under_premise(k::predicate(condition, same), [&]() -> std::optional<k::ProofTerm> {
+            if (!context)
+                return by_opposed_reads(left, right);
             const k::Type type{test->type};
             auto assumption = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
             if (reverse) {
@@ -771,6 +767,11 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
             return k::ProofTerm::equality_elimination(type, source, target, std::move(*context), std::move(assumption),
                                                       std::move(*proof));
         });
+        if (!context) {
+            if (!equal)
+                continue;
+            ++splits_.cases;
+        }
         if (!equal)
             return std::nullopt;
         auto different = under_premise(k::predicate(condition, !same), [&] {
