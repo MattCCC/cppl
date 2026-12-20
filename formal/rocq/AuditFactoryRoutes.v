@@ -1,0 +1,7 @@
+From CppL Require NativeKernelFactoryRoutes.
+Print Assumptions NativeKernelFactoryRoutes.take_exact.
+Print Assumptions NativeKernelFactoryRoutes.take_sound.
+Print Assumptions NativeKernelFactoryRoutes.arrange_by_sound.
+Print Assumptions NativeKernelFactoryRoutes.arrange_by_complete.
+Print Assumptions NativeKernelFactoryRoutes.every_permutation_selectable.
+Print Assumptions NativeKernelFactoryRoutes.indexed_strategy_ok.
