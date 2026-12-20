@@ -105,6 +105,10 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
     // says (arithmetic.hpp), the selections the premises decide taken cases
     // on first, so that a proof found as before is found exactly as before.
     Refuter refuter(context);
+    if (auto proof = observation_evidence(refuter, goal)) {
+        if (auto found = accepted(context, goal, std::move(*proof), kRewritingArithmetic))
+            return found;
+    }
     for (const bool decided_first : {false, true}) {
         if (decided_first && !concludes_with_selection(goal)) {
             break;

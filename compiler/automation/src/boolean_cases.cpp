@@ -414,18 +414,24 @@ bool booleans_of(const k::Term& term, const std::function<bool(std::uint32_t)>& 
     return true;
 }
 
-void variables_of(const k::Term& term, std::set<std::uint32_t>& found) {
+void variables_of(const k::Term& term, std::set<std::uint32_t>& found, bool observations) {
     if (const auto* variable = std::get_if<k::Var>(&term.node)) {
         found.insert(variable->index.value);
         return;
     }
     // SPEC: EQ-007, CXXTYPE-006. The key of a lookup can be the
     // only occurrence of a variable whose value follows from bounds.
+    // Keep the original variable order for the general arithmetic
+    // and table passes. Looking under every read can displace an
+    // enclosing equality from their bounded sets of candidates.
+    if (!observations &&
+        (std::holds_alternative<k::Element>(term.node) || std::holds_alternative<k::Projection>(term.node)))
+        return;
     std::visit(
-        [&found](const auto& node) {
+        [&found, observations](const auto& node) {
             if constexpr (requires { node.arguments; }) {
                 for (const auto& argument : node.arguments)
-                    variables_of(argument, found);
+                    variables_of(argument, found, observations);
             }
         },
         term.node);

@@ -1,8 +1,10 @@
 #include "arithmetic_prover.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "premise_matching.hpp"
 #include "scope.hpp"
 
@@ -110,9 +112,11 @@ std::optional<GroundInstance> Prover::instance_of(const k::Proposition& proposit
     }
     // A quantified conclusion can be specialized in the next round.
     // A disjunction is cut whole so both cases remain obligations.
-    const bool structured = used != 0 && (std::holds_alternative<k::Forall>(instance.proposition.node) ||
-                                          std::holds_alternative<k::Or>(instance.proposition.node) ||
-                                          std::holds_alternative<k::Falsity>(instance.proposition.node));
+    const bool structured =
+        used != 0 && (std::holds_alternative<k::Forall>(instance.proposition.node) ||
+                      (observations_ && std::holds_alternative<k::Exists>(instance.proposition.node)) ||
+                      std::holds_alternative<k::Or>(instance.proposition.node) ||
+                      std::holds_alternative<k::Falsity>(instance.proposition.node));
     if (used != arguments.size() || (!structured && !states_equality(instance.proposition)) ||
         reflexive(instance.proposition)) {
         return std::nullopt;
@@ -159,6 +163,32 @@ std::vector<GroundInstance> Prover::ground_instances(const k::Proposition& goal)
             // by an existential premise. Keep them for the retry passes.
             tuples =
                 premise_matching::argument_tuples(context_, binders_, proposition, terms, rewriting_ || decided_first_);
+            // SPEC: FORALL-001, EXISTS-003. The witness itself can be
+            // hidden under a binder. Instantiate the premise at the
+            // current variable and at keys in scope. Only elimination
+            // with all guards established can supply an existential.
+            if (observations_ && std::holds_alternative<k::Exists>(goal.node)) {
+                const auto& type = std::get<k::Forall>(proposition.node).binder;
+                if (!binders_.empty() && type == binders_.back() && tuples.size() < premise_matching::kMaxTuples)
+                    tuples.push_back({k::Term::variable(k::VarIndex{0})});
+                for (const auto& fact : *found.facts) {
+                    if (tuples.size() >= premise_matching::kMaxTuples)
+                        break;
+                    const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+                    const auto* read = eq ? std::get_if<k::Element>(&eq->lhs.node) : nullptr;
+                    if (read && read->arguments.size() == 2 &&
+                        k::type_of(context_, binders_, read->arguments[1]) == type)
+                        tuples.push_back({read->arguments[1]});
+                }
+            }
+            // Zero is also a candidate for bounded integer quantifiers.
+            // Its membership in the range still needs a proof.
+            if (observations_ && rewriting_ && !decided_first_ && tuples.size() < premise_matching::kMaxTuples &&
+                std::get<k::Forall>(proposition.node).binder == k::Type{k::kMathInteger}) {
+                const std::vector<k::Term> origin{k::Term::literal(k::kMathInteger, 0)};
+                if (!std::ranges::contains(tuples, origin))
+                    tuples.push_back(origin);
+            }
         } else {
             tuples.emplace_back();
         }
@@ -181,7 +211,8 @@ std::vector<GroundInstance> Prover::ground_instances(const k::Proposition& goal)
 
 std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& goal) {
     if (instance_rounds_ >= kMaxInstanceRounds || instance_searches_ >= kMaxInstanceSearches ||
-        (!std::holds_alternative<k::Eq>(goal.node) && !std::holds_alternative<k::Falsity>(goal.node))) {
+        (!std::holds_alternative<k::Eq>(goal.node) && !std::holds_alternative<k::Falsity>(goal.node) &&
+         !(observations_ && std::holds_alternative<k::Exists>(goal.node)))) {
         return std::nullopt;
     }
     std::vector<GroundInstance> instances = ground_instances(goal);

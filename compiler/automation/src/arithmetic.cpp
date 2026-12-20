@@ -13,6 +13,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "decidable_sides.hpp"
 #include "evidence_size.hpp"
 #include "float_lemmas.hpp"
 #include "float_rows.hpp"
@@ -34,9 +35,14 @@
 
 namespace cppl::automation::detail {
 
+std::optional<k::ProofTerm> Prover::prove_observations(const k::Proposition& goal) {
+    observations_ = true;
+    return prove(goal);
+}
+
 std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
     // Each speculative induction target starts a fresh search.
-    const std::size_t max_steps = induction_at_ ? 256 : 32768;
+    const std::size_t max_steps = induction_at_ ? 256 : (observations_ ? 512 : 32768);
     if (search_steps_ >= max_steps || search_depth_ >= 256 || refuter_.given_up())
         return std::nullopt;
     ++search_steps_;
@@ -183,6 +189,56 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         return assumed;
     if (std::holds_alternative<k::Eq>(goal.node) && definitional(goal))
         return k::ProofTerm::reflexivity();
+    // SPEC: FORALL-001, EQ-007. An observed value often follows from
+    // a conditional fact directly. Split the outer guard before
+    // opening unrelated support witnesses or specializing quantifiers.
+    if (observations_) {
+        if (auto closed = by_arithmetic(goal))
+            return closed;
+        if (auto selected = by_premise_selection(goal))
+            return selected;
+        if (auto derived = by_derived_selection(goal))
+            return derived;
+        if (auto contradiction = by_zero_factor(goal))
+            return contradiction;
+        // The first decidable conjunct can select the disjunct. Both
+        // branches must prove the entire original disjunction.
+        if (const auto* either = std::get_if<k::Or>(&goal.node)) {
+            const auto* side = &*either->left;
+            while (const auto* both = std::get_if<k::And>(&side->node))
+                side = &*both->left;
+            if (const auto test = decide(*side); test && splits_.cases < kMaxCaseSplits) {
+                const auto positive = k::predicate(*test, true);
+                const auto negative = k::predicate(*test, false);
+                if (!by_assumption(positive) && !by_assumption(negative) && !by_arithmetic(positive) &&
+                    !by_arithmetic(negative)) {
+                    ++splits_.cases;
+                    const auto arm = [&] {
+                        return prove(goal);
+                    };
+                    if (auto split = branches(goal, *test, arm, arm))
+                        return split;
+                }
+            }
+        }
+        // A negative comparison may expose the index needed for a
+        // universal premise. Only split a typed Boolean, never an
+        // arbitrary proposition, and do so only at an outer leaf.
+        if (rewriting_ && !decided_first_ && searching_ == 1 && splits_.cases < kMaxCaseSplits) {
+            auto test = decide(goal);
+            if (const auto* eq = std::get_if<k::Eq>(&goal.node);
+                eq && eq->type == k::Type{k::kBoolean} && std::holds_alternative<k::Literal>(eq->rhs.node))
+                test = eq->lhs;
+            if (test) {
+                ++splits_.cases;
+                const auto arm = [&] {
+                    return prove(goal);
+                };
+                if (auto split = branches(goal, *test, arm, arm))
+                    return split;
+            }
+        }
+    }
     // SPEC: PROOFSRC-004, INDUCT-005. During the induction pass, try
     // positive alternatives before opening unrelated existential premises
     // (for example a set's finite support). Keep the enclosing search open
@@ -515,8 +571,10 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
         const auto premise = k::shift(premises_[index - 1].proposition,
                                       static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
         const auto* equality = std::get_if<k::Eq>(&premise.node);
+        if (!equality)
+            continue;
         const auto selection =
-            equality != nullptr ? first_selection(*equality, rewriting_ || decided_first_) : std::nullopt;
+            observations_ ? outermost_selection(premise) : first_selection(*equality, rewriting_ || decided_first_);
         if (!selection) {
             continue;
         }
@@ -597,6 +655,23 @@ std::optional<k::ProofTerm> Prover::by_derived_selection(const k::Proposition& g
 namespace cppl::automation {
 using detail::Prover;
 namespace k = kernel;
+
+std::optional<kernel::ProofTerm> observation_evidence(Refuter& refuter, const kernel::Proposition& goal) {
+    const auto* binder = std::get_if<kernel::Forall>(&goal.node);
+    if (!binder || (!binder->binder.is_value() && binder->binder != k::Type{k::kMathInteger}))
+        return std::nullopt;
+    // Keep distinct budgets for deciding outer guards, using a
+    // comparison as a case split, and specializing without rewriting.
+    // All three share the refuter's global work bound.
+    Prover first(refuter, true, true);
+    if (auto proof = first.prove_observations(goal))
+        return proof;
+    Prover second(refuter, true, false);
+    if (auto proof = second.prove_observations(goal))
+        return proof;
+    Prover prover(refuter, false, false);
+    return prover.prove_observations(goal);
+}
 
 std::optional<kernel::ProofTerm> arithmetic_evidence(Refuter& refuter, const kernel::Proposition& goal, bool rewriting,
                                                      bool decided_first) {

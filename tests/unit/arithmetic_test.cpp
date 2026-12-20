@@ -49,6 +49,45 @@ CPPL_TEST(lookup_keys_require_equality_from_both_bounds) {
     CPPL_CHECK(not_accepted_from_automation(quantify(binders, imply_all({upper}, reads))));
 }
 
+// SPEC: EQ-007, PROOF-002. A zero factor contradicts a strictly
+// positive product, but a nonnegative product alone permits zero.
+CPPL_TEST(product_premise_requires_each_factor_to_be_nonzero) {
+    const auto z = k::kMathInteger;
+    const auto zero = lit(z, 0);
+    const auto product = mul(z, var(1), var(0));
+    const auto positive = holds(k::PrimOp::Less, z, zero, product);
+    const auto weak = holds(k::PrimOp::LessEqual, z, zero, product);
+    const k::Context context;
+    for (const auto& factor : {var(1), var(0)}) {
+        const auto nonzero = holds(k::PrimOp::Equal, z, factor, zero, false);
+        const auto goal = closed(z, 2, {positive}, nonzero);
+        const auto proof = proposal(context, goal);
+        CPPL_CHECK(proof.has_value());
+        CPPL_CHECK(accepted(context, goal, proof->proof));
+        const auto invalid = closed(z, 2, {weak}, nonzero);
+        CPPL_CHECK(!accepted(context, invalid, proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(invalid));
+        CPPL_CHECK(not_accepted_from_automation(closed(z, 2, {positive}, holds(k::PrimOp::Less, z, zero, factor))));
+    }
+}
+
+// SPEC: PROOF-002, EQ-007. Each alternative must establish the
+// complete conjunction, including its own guard.
+CPPL_TEST(guarded_disjunction_checks_both_arms) {
+    const auto z = k::kMathInteger;
+    const auto bound = holds(k::PrimOp::Less, z, var(1), var(2));
+    const auto same = equal(z, var(1), var(0));
+    const auto different = holds(k::PrimOp::Equal, z, var(1), var(0), false);
+    const auto other = holds(k::PrimOp::Less, z, var(0), var(2));
+    const auto claim = [&](const k::Proposition& right) {
+        return closed(z, 3, {bound},
+                      k::Proposition::disjunction(k::Proposition::conjunction(same, other),
+                                                  k::Proposition::conjunction(different, right)));
+    };
+    CPPL_CHECK(proven(claim(bound)));
+    CPPL_CHECK(not_accepted_from_automation(claim(other)));
+}
+
 // SPEC: CXXTYPE-006, EQ-007. A conditional key needs both branches,
 // including when no conditional is visible above the lookup.
 CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {

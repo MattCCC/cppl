@@ -9,6 +9,7 @@
 #include "evidence_size.hpp"
 #include "nonlinear.hpp"
 #include "quotients.hpp"
+#include "relevance.hpp"
 #include "selections.hpp"
 
 #include <algorithm>
@@ -78,6 +79,58 @@ struct Candidates {
 };
 
 } // namespace
+
+// SPEC: EQ-007, PROOF-002. A product in a premise is opaque to
+// linear arithmetic. When a factor vanishes, transport that premise
+// along a proven equality and ask for an arithmetic contradiction.
+std::optional<k::ProofTerm> Prover::by_zero_factor(const k::Proposition& goal) {
+    constexpr std::size_t max_attempts = 16;
+    if (!std::holds_alternative<k::Eq>(goal.node) || operand_depth_ > 0 || operand_branches_ >= max_attempts)
+        return std::nullopt;
+    const auto known = facts();
+    const auto z = k::kMathInteger;
+    const auto zero = k::Term::literal(z, 0);
+    Candidates candidates;
+    for (const auto& fact : *known) {
+        const auto* premise = std::get_if<k::Eq>(&fact.proposition.node);
+        if (!premise || !candidates.visit(premise->lhs, 0) || !candidates.visit(premise->rhs, 0))
+            break;
+        for (const auto& factor : candidates.signs) {
+            if (operand_branches_ >= max_attempts || !named_by(goal, factor))
+                continue;
+            auto motive = obligations::rewrite_context(fact.proposition, factor);
+            if (!motive || !can_instantiate(*motive, zero))
+                continue;
+            ++operand_branches_;
+            const auto closed = [&]() -> std::optional<k::ProofTerm> {
+                auto equal = by_arithmetic(k::Proposition::equality(k::Type{z}, zero, factor));
+                if (!equal)
+                    return std::nullopt;
+                // Introducing the branch moved all hypothesis indices.
+                // Obtain the premise again at its current depth.
+                auto stated = by_assumption(fact.proposition);
+                if (!stated)
+                    return std::nullopt;
+                auto product = k::instantiate(*motive, zero);
+                auto evidence = k::ProofTerm::equality_elimination(k::Type{z}, zero, factor, *motive, std::move(*equal),
+                                                                   std::move(*stated));
+                auto contradiction = by_arithmetic(k::Proposition::falsity(),
+                                                   {{std::move(product), k::Box<k::ProofTerm>{std::move(evidence)}}});
+                if (!contradiction)
+                    return std::nullopt;
+                return k::ProofTerm::falsity_elimination(std::move(*contradiction));
+            };
+            const auto test = k::Term::primitive(k::PrimOp::Equal, z, {factor, zero});
+            ++operand_depth_;
+            auto proof = branches(goal, test, closed, [&] { return prove(goal); });
+            --operand_depth_;
+            if (proof)
+                return proof;
+        }
+        candidates.signs.clear();
+    }
+    return std::nullopt;
+}
 
 // At a leaf of a shift's selection the path may determine the count of
 // another shift, including one in a premise. Prove the singleton suggested
