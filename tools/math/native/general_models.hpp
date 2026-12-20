@@ -26,4 +26,14 @@ struct Observations {
 };
 string additional(const Law& law, const Node& n, size_t level, Observations* graph,
                   const std::function<string(size_t)>& term);
+using Render = std::function<string(size_t)>;
+struct Projection {
+    string model;
+    size_t function, left, right;
+};
+string binary_model(const Law& l, const Node& n);
+string binary_type(const Node& n, const string& op, const Render& type, const Render& term);
+std::optional<Projection> binary_projection(const Law& l, const Node& n);
+bool predicate_domain(const Law& l, size_t i);
+string predicates(const Law& law, const Node& n, size_t level, const Render& type, const Render& term);
 } // namespace math::general

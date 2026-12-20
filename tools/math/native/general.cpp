@@ -40,6 +40,7 @@ bool numeral(string_view s) {
 }
 struct Bound {
     string name, role;
+    string model{};
 };
 class Translator {
     const Law& law;
@@ -212,6 +213,14 @@ class Translator {
         if (n.kind == "apply") {
             const auto& fn = law[n[0]];
             const auto head = bare(fn.token);
+            if (const auto model = binary_model(law, n); !model.empty()) {
+                mark(model == "c:Vector"   ? "sized-vector"
+                     : model == "c:Matrix" ? "matrix"
+                     : model == "c:SetRel" ? "set-relation"
+                                           : "operation-field");
+                return binary_type(
+                    n, model, [this](size_t k) { return type(k); }, [this](size_t k) { return term(k); });
+            }
             if (n.args.size() == 3 && head == "c:Prod") {
                 mark("product");
                 const auto a = type(n[1]), b = type(n[2]);
@@ -229,12 +238,21 @@ class Translator {
                 mark(pair ? "dependent-pair" : "subtype");
                 return string(pair ? "@Sigma(" : "@Subtype(") + domain + " " + id + "){" + body + "}";
             }
+            if (head == "c:Set.Elem" && n.args.size() == 3 && predicate_domain(law, n[1]) && law[n[2]].kind == "ref") {
+                mark("predicate-subtype");
+                const auto domain = type(n[1]), set = resolve(n[2]).name, id = fresh();
+                return "@Subtype(" + domain + " " + id + "){" + set + "(" + id + ")}";
+            }
             if (n.args.size() != 2)
                 throw Gap{"multi-index-type", i};
             if (fn.kind == "ref")
                 return resolve(n[0]).name + "(" + term(n[1]) + ")";
             if (fn.kind != "symbol")
                 throw Gap{"type-head", i};
+            if (head == "c:Set" && predicate_domain(law, n[1])) {
+                mark("predicate-set");
+                return "@Fn<" + type(n[1]) + ",@Prop>";
+            }
             if (fn.token == "c:List@[0]") {
                 mark("sequence");
                 return "@Seq<" + type(n[1]) + ">";
@@ -296,6 +314,14 @@ class Translator {
         const auto& n = law[i];
         const auto& f = law[n[0]];
         const auto op = bare(f.token);
+        if (const auto field = binary_projection(law, n)) {
+            const auto binding = resolve(field->function);
+            if (binding.model == field->model) {
+                mark("field-use");
+                const auto a = term(field->left), b = term(field->right);
+                return binding.name + "(" + a + ", " + b + ")";
+            }
+        }
         const auto count = n.args.size() - 1;
         auto pair = [&](size_t a, const string& token) {
             auto left = term(n[a]), right = term(n[a + 1]);
@@ -307,6 +333,24 @@ class Translator {
             // The explicit carrier and universes remain in the D1 node.
             const auto carrier = type(n[1]);
             const string sign = op == "c:Eq" ? "==" : "!=";
+            // These are equivalences in the source environment. The
+            // independent target proof does not acquire extensionality.
+            if (carrier == "@Prop" && f.token == op + "@[1]") {
+                mark("prop-extensionality");
+                auto body = pair(2, "<==>");
+                return op == "c:Eq" ? body : "(!" + body + ")";
+            }
+            const auto& domain = law[n[1]];
+            if (domain.token == "a:1" && bare(law.raw(domain[0])) == "c:Set" && predicate_domain(law, domain[1]) &&
+                law[n[2]].kind == "ref" && law[n[3]].kind == "ref") {
+                mark("set-extensionality");
+                const auto a = term(n[2]), b = term(n[3]), x = fresh();
+                if (a == b && i == law.result && op == "c:Eq")
+                    throw Gap{"reflexive", i};
+                auto body =
+                    "forall (" + type(domain[1]) + " " + x + "){(" + a + "(" + x + ") <==> " + b + "(" + x + "))}";
+                return op == "c:Eq" ? body : "(!" + body + ")";
+            }
             if (carrier.starts_with("@Fin<") || carrier.starts_with("@Subtype(")) {
                 auto a = term(n[2]), b = term(n[3]);
                 if (a == b && i == law.result && op == "c:Eq")
@@ -319,8 +363,7 @@ class Translator {
                 mark("equality");
                 return pair(2, sign);
             }
-            // Function, proposition and pair equality cannot be replaced
-            // by value equality. Keep the explicit upstream application.
+            // Keep the remaining higher-order equalities explicit.
             mark("extensionality");
         }
         if (auto expression = scalar(n, op); !expression.empty()) {
@@ -333,6 +376,12 @@ class Translator {
         if (auto expression = additional(law, n, scope.size(), local, [this](size_t k) { return term(k); });
             !expression.empty()) {
             mark("general-model");
+            return expression;
+        }
+        if (auto expression = predicates(
+                law, n, scope.size(), [this](size_t k) { return type(k); }, [this](size_t k) { return term(k); });
+            !expression.empty()) {
+            mark("predicate-set");
             return expression;
         }
         if (count == 3 && (op == "c:Prod.fst" || op == "c:Prod.snd")) {
@@ -433,7 +482,11 @@ class Translator {
         }
         if (n.kind == "apply") {
             const auto op = bare(law.raw(n[0]));
-            if ((n.token == "a:1" && (law.raw(n[0]) == "c:Fin" || law.raw(n[0]) == "c:List@[0]")) ||
+            if (!binary_model(law, n).empty())
+                return type(i);
+            if ((n.token == "a:1" && (law.raw(n[0]) == "c:Fin" || law.raw(n[0]) == "c:List@[0]" ||
+                                      (op == "c:Set" && predicate_domain(law, n[1])))) ||
+                (n.token == "a:2" && op == "c:Set.Elem" && predicate_domain(law, n[1]) && law[n[2]].kind == "ref") ||
                 (n.token == "a:2" && (op == "c:Prod" || op == "c:Sigma" || op == "c:Subtype")))
                 return type(i);
             return application(i);
@@ -468,7 +521,7 @@ class Translator {
         const auto& b = law.binders.at(index);
         const auto name = fresh();
         const auto domain = b.role == "expects" ? proposition(b.domain) : type(b.domain, b.role == "instance");
-        scope.push_back({name, b.role});
+        scope.push_back({name, b.role, binary_model(law, law[b.domain])});
         result.telescope.push_back(name + ":" + b.role + ":" + to_string(b.domain));
         if (b.role == "expects")
             return domain;

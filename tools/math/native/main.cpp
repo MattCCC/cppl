@@ -16,6 +16,8 @@ void dispatch(const string& task, const Strings& args) {
         return take(args);
     if (task == "proof-pages")
         return proof_pages(args);
+    if (task == "general-results")
+        return general_results(args);
     if (task == "general")
         return general_scan(args);
     if (task == "release-units")
