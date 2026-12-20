@@ -32,7 +32,7 @@ that version.
 ```sh
 set -o pipefail
 history=$(mktemp "$PWD/tmp/history.XXXXXXXX")
-node tools/math/retry-history.mjs "$REPLAY" tools/math/backlog/experiments |
+bash tools/math/native.sh retry-history "$REPLAY" tools/math/backlog/experiments |
     gzip -n -9 > "$history"
 CPPL_MATH_JOBS=8 CPPL_MATH_BATCH_SIZE=10 CPPL_MATH_SECONDS=5 \
     bash tools/math/retry-delta.sh "$REPLAY" "$history"
@@ -239,7 +239,7 @@ in this slice. Thirteen had a successful retry and 29 had no
 applicable rewrite. The other 234 failed all
 applicable presentations. Each entry carries the SHA-256 of the precise
 original statement. Six workers ran with a 25 second limit per batch.
-Use `retry-report.mjs` to compare against any current replay.
+Use `bash tools/math/native.sh retry-report` to compare against any current replay.
 
 ## Incremental retries
 
@@ -265,7 +265,7 @@ workers and a 25 second timeout per batch. The quantified and ordered
 passes used batches of 16, the others 128. To rerun, follow the intake
 instructions at ef108f55, then use the seven modes of `retry.sh` from
 3309ffeb with limit 10000 and offset 0. Pass the original replay path
-and all seven result directories to `node tools/math/retry-index.mjs`.
+and all seven result directories to `bash tools/math/native.sh retry-index`.
 Times and resource limits can vary by machine. The index contains
 neither scratch paths nor shortlist decisions.
 

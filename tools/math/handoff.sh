@@ -28,10 +28,10 @@ case $1 in
             END{if(length(wanted))exit 2}
         ' "$stage/history" "$2"/../*.ir | sort | sha256sum | cut -d' ' -f1 | cmp - "$db/source.sha256"
         bash "$here/render.sh" "$here/library.ir" "$stage"
-        node "$here/handoff.mjs" "$1" "$db" "$2" "$stage/translated"
+        bash "$here/native.sh" handoff "$1" "$db" "$2" "$stage/translated"
         ;;
     extract)
-        node "$here/handoff.mjs" "$1" "$db" "$2"
+        bash "$here/native.sh" handoff "$1" "$db" "$2"
         ;;
     capture)
         # Root of v2, discovery, prior 677, fresh 677, slow retry,
@@ -59,7 +59,7 @@ case $1 in
         sort "$packet/$replay/$selection/additions" > "$out/additions"
         comm -23 "$out/additions" "$out/source" > "$out/unknown"
         [[ ! -s $out/unknown ]]
-        node "$here/handoff.mjs" capture "$out" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "$packet/$replay"
+        bash "$here/native.sh" handoff capture "$out" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "$packet/$replay"
         gzip -n -9 < "$out/attempts.tsv" > "$out/attempts.tsv.gz"
         ;;
     *) echo "expected capture, coverage, check or extract" >&2; exit 2 ;;
