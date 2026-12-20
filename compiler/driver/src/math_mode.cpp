@@ -155,6 +155,8 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
             }
             continue;
         }
+        if (it->is_punctuator("@") && it->span.end() == next.span.offset && next.is_identifier("Fin"))
+            return true;
         if ((domain || next.is_punctuator("(")) && names.contains(it->text))
             return true;
         if (!domain && (!booleans || position == 1))

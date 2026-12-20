@@ -949,7 +949,8 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         const bool split = detail::split_requested(edge, numeric);
         auto body = split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
         auto hypotheses = given.parts;
-        detail::quantify(context, hypotheses, body);
+        if (!(numeric && shape(body, "some", 2) && body.parts.front().tag == "fin"))
+            detail::quantify(context, hypotheses, body);
         if (split)
             detail::constructor_cases(context, hypotheses, body);
         for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)

@@ -655,6 +655,7 @@ Fixpoint scalar_goal (p : prop) : bool :=
   match p with
   | PEq t x y => scalar_sort t && scalar_term x && scalar_term y
   | PAll t q => scalar_sort t && scalar_goal q
+  | PEx (TInt 0 true) q => scalar_goal q
   | PImp a b | PAnd a b | POr a b => scalar_goal a && scalar_goal b
   | PFalse => true
   | PEx _ _ => false
@@ -663,6 +664,19 @@ Fixpoint scalar_goal (p : prop) : bool :=
 Theorem scalar_excludes_tokens : forall id fields p,
     scalar_goal (PAll (TValue id fields) p) = false.
 Proof. reflexivity. Qed.
+
+From Stdlib Require Import ZArith.
+Theorem finite_index_projection : forall (n : nat) (P : Z -> Prop),
+    (exists i : {k : nat | (k < n)%nat}, P (Z.of_nat (proj1_sig i))) <->
+    (exists z : Z, ((0 <= z)%Z /\ (z < Z.of_nat n)%Z) /\ P z).
+Proof.
+  intros n P. split.
+  - intros [[k H] E]. exists (Z.of_nat k). cbn in E. split; [lia|exact E].
+  - intros [z [[L H] E]].
+    assert (B : (Z.to_nat z < n)%nat) by lia.
+    exists (exist (fun k => (k < n)%nat) (Z.to_nat z) B).
+    cbn. now rewrite Z2Nat.id.
+Qed.
 
 Section QuotientReplay.
   Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).
@@ -699,7 +713,6 @@ Section QuotientReplay.
 End QuotientReplay.
 
 (* SCHEMA-027, SCHEMA-028, SCHEMA-037 and SCHEMA-038. *)
-From Stdlib Require Import ZArith.
 Section ExactModels.
   Local Open Scope Z_scope.
   Definition truncating_pair (a b : Z) :=

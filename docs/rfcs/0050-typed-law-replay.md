@@ -146,6 +146,18 @@ They introduce no surface language rules.
   introduced. The resulting stronger core obligation may fail to prove
   a true statement. Its proof must hold for all assignments satisfying
   the reconstructed guards. Limit both observations and pair comparisons.
+* For EXISTS-001–004 and SCHEMA-010,026,068, a numeric certificate
+  for a leading finite existential keeps the original quantified body.
+  At a bound n the core target is an existential over mathematical
+  integers with the conjunction of zero lower bound, strict upper
+  bound and the scalar property. Only the exact projection of the
+  fresh index becomes the new variable. Outer observations shift by
+  one and cannot depend on the witness. Refuse opaque calls on the
+  index and unsupported nested binders. For every natural i below n,
+  its integer embedding satisfies both guards. Conversely a guarded
+  integer gives the finite witness by exact conversion to a natural.
+  Rule 16 checks the chosen term against its own substitution in this
+  body. A candidate selector contributes no trusted facts.
 * In a mixed sequent, first assume the original ordered domains and
   premises, after checking every witness at its point of use. An opaque
   proposition or equation may reduce to truth only with a derivation

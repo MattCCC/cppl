@@ -1303,6 +1303,17 @@ typed-law-finite-type	compiler/artifact/src/evidence_schema.cpp	infer(t.parts.fr
 typed-law-finite-quantified	compiler/artifact/src/evidence_schema.cpp	component(p.parts[0]), "expected ordinary quantified value"	ordinary(p.parts[0]), "expected ordinary quantified value"	^unit_evidence_test$
 typed-law-finite-pair	compiler/artifact/src/evidence_schema.cpp	component(t.parts.front()) && component(body)	component(t.parts.front()) && ordinary(body)	^e2e_typed_laws$
 typed-law-finite-pi	compiler/artifact/src/evidence_schema.cpp	component(opened) ||	ordinary(opened) ||	^e2e_typed_laws$
+typed-law-index-lower	compiler/artifact/src/evidence_scalar.cpp	const auto low = Concrete::numeric(Op::LessEqual,	const auto low = Concrete::numeric(Op::Less,	^unit_evidence_test$
+typed-law-index-upper	compiler/artifact/src/evidence_scalar.cpp	const auto high = Concrete::numeric(Op::Less,	const auto high = Concrete::numeric(Op::LessEqual,	^unit_evidence_test$
+typed-law-index-shift	compiler/artifact/src/evidence_scalar.cpp	k::shift(upper.term, 1)	upper.term	^unit_evidence_test$
+typed-law-index-outer	compiler/artifact/src/evidence_scalar.cpp	k::shift(entry.term, 1)	entry.term	^unit_evidence_test$
+typed-law-index-local	compiler/artifact/src/evidence_scalar.cpp	return {"ref", outer.slot + 1};	return {"ref", outer.slot};	^unit_evidence_test$
+typed-law-index-property	compiler/artifact/src/evidence_scalar.cpp	scalar_goal.formula(property, inner)	scalar_goal.formula(property, outer)	^unit_evidence_test$
+typed-law-index-existential	compiler/artifact/src/evidence_scalar.cpp	P::exists(k::Type{k::kMathInteger}	P::for_all(k::Type{k::kMathInteger}	^unit_evidence_test$
+typed-law-index-quantify	compiler/artifact/src/evidence_schema.cpp	if (!(numeric && shape(body, "some", 2) && body.parts.front().tag == "fin"))	if (numeric || !shape(body, "some", 2) || body.parts.front().tag == "fin")	^unit_evidence_test$
+typed-law-index-candidate	compiler/automation/src/witnesses.cpp	if (auto candidate = avoiding_witness(*goal.body))	if (auto candidate = avoiding_witness(*goal.body); candidate && stated.empty())	^e2e_typed_laws$
+typed-law-index-select	compiler/automation/src/witnesses.cpp	Op::Select, k::kMathInteger, {taken, result, choice}	Op::Select, k::kMathInteger, {taken, choice, result}	^e2e_typed_laws$
+typed-law-index-source	compiler/driver/src/math_mode.cpp	&& next.is_identifier("Fin"))	&& next.is_identifier("Other"))	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
