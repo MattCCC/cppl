@@ -25,6 +25,10 @@ law math_Fin_lt_rev_iff(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
     proves ((((i2 < (n1 - (i3 + 1))) -> (i3 < (n1 - (i2 + 1)))) && ((i3 < (n1 - (i2 + 1))) -> (i2 < (n1 - (i3 + 1))))));
 
+law math_Fin_lt_succAbove_iff_le_castSucc(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < n1))
+    proves ((((i2 < ((i3 < i2) ? i3 : (i3 + 1))) -> (i2 <= i3)) && ((i2 <= i3) -> (i2 < ((i3 < i2) ? i3 : (i3 + 1))))));
+
 law math_Fin_lt_succAbove_iff_lt_castSucc(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
     proves ((((i2 < ((i3 < i2) ? i3 : (i3 + 1))) -> (i2 < (i3 + 1))) && ((i2 < (i3 + 1)) -> (i2 < ((i3 < i2) ? i3 : (i3 + 1))))));

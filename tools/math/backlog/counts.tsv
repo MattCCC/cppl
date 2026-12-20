@@ -42,8 +42,8 @@ decode	word-operation	59
 deferred	namespace	267427
 proof	kernel-rejection	2063
 published	duplicate	26
-published	replayed	2131
-review	replayed	2993
+published	replayed	2170
+review	replayed	2954
 translate	balanced-size	25
 translate	comparison	4
 translate	exponent	344

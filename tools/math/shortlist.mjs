@@ -139,8 +139,37 @@ function* permutations(xs) {
     for (const tail of permutations(xs.filter(y => y !== x))) yield [x, ...tail];
 }
 
-function signature({types, statement}, strict = false) {
+// Compare the MathComp boolean order and the propositional order only
+// for mathematical naturals. Keep the actual declarations untouched.
+function naturalOrder(statement, goal) {
+  const bounds = new Set();
+  function collect(t) {
+    if (t[0] === '&&') { collect(t[1]); collect(t[2]); }
+    if (t[0] === '<=' || t[0] === '<') bounds.add(JSON.stringify([t[1],t[2]]));
+  }
+  if (statement !== goal && statement[0] === '->') collect(statement[1]);
+  function visit(t) {
+    if (!Array.isArray(t)) return t;
+    const [op,...parts] = t;
+    const children = parts.map(visit);
+    const [a,b,c] = children;
+    if (op === '<=' && a[0] === '+' && a[2] === '1') return ['<',a[1],b];
+    if (op === '?' && a[0] === '<' && c[0] === '-' &&
+        JSON.stringify(b) === '["@N","0"]' &&
+        JSON.stringify(a.slice(1)) === JSON.stringify(c.slice(1)) &&
+        bounds.has(JSON.stringify([a[2],a[1]]))) return c;
+    if (op === '&&' && a[0] === '->' && b[0] === '->' &&
+        JSON.stringify(a.slice(1)) === JSON.stringify([b[2],b[1]]))
+      return ['==',a[1],a[2]];
+    return [op,...children];
+  }
+  return visit(statement);
+}
+
+function signature({types, statement, goal}, strict = false) {
   if (types.size > 6) throw Error('arity');
+  if (!strict && [...types.values()].every(t => t === '@N'))
+    statement = naturalOrder(statement, goal);
   let best, trivial = false;
   function normalize(t, vars) {
     if (typeof t === 'string') return vars.get(t) ?? t;

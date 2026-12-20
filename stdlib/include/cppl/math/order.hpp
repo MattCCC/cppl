@@ -455,6 +455,10 @@ law math_Z_lt_mul_tdiv_self_add(@Z x, @Z k)
     expects ((0 < k))
     proves ((x < ((k * ((k == 0) ? @Z(0) : (x / k))) + k)));
 
+law math_Z_lt_tdiv_add_one_mul_self(@Z a, @Z b)
+    expects ((0 < b))
+    proves ((a < ((((b == 0) ? @Z(0) : (a / b)) + 1) * b)));
+
 law math_Z_lt_tmod_of_pos(@Z a, @Z b)
     expects ((0 < b))
     proves (((0 - b) < ((b == 0) ? a : (a % b))));

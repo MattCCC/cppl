@@ -13,6 +13,9 @@ law math_GenericNat_add_lt_add_iff_of_le_of_le(@N x0, @N x1, @N x2, @N x3)
     expects ((x0 <= x1) && (x2 <= x3))
     proves (((((x0 + x2) < (x1 + x3)) -> ((x0 < x1) || (x2 < x3))) && (((x0 < x1) || (x2 < x3)) -> ((x0 + x2) < (x1 + x3)))));
 
+law math_GenericNat_add_mul_self_eq(@N a, @N b)
+    proves ((((a + b) * (a + b)) == (((a * a) + ((2 * a) * b)) + (b * b))));
+
 law math_GenericNat_add_one_le_two_mul(@N a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
@@ -81,6 +84,10 @@ law math_GenericNat_mul_self_lt_one_iff(@N a)
 
 law math_GenericNat_mul_self_pos(@N a)
     proves ((((0 < (a * a)) -> (!(a == 0))) && ((!(a == 0)) -> (0 < (a * a)))));
+
+law math_GenericNat_one_lt_mul_of_lt_of_le(@N a, @N b)
+    expects ((1 < a) && (1 <= b))
+    proves ((1 < (a * b)));
 
 law math_GenericNat_one_lt_mul_self_iff(@N a)
     proves (((1 < (a * a)) == (1 < a)));
