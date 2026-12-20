@@ -1,6 +1,6 @@
 # C++L Compatibility
 
-**C++L — Source, Toolchain, ABI and Ecosystem Compatibility**
+**C++L - Source, Toolchain, ABI and Ecosystem Compatibility**
 
 Status: Normative compatibility specification
 

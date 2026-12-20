@@ -1,6 +1,6 @@
 # C++L Trust Model
 
-**C++L — Trusted Computing Base and Assurance Boundaries**
+**C++L - Trusted Computing Base and Assurance Boundaries**
 
 Status: Normative trust specification
 
