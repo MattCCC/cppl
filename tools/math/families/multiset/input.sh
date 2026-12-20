@@ -24,7 +24,24 @@ decode_family() {
         grep -a "^D1"$'\tlean\t'"$ns\\." "$public" | head -c 8388609 > "$reference"
         [[ $(sort "$reference" | sha256sum | cut -d' ' -f1) == "$digest" ]] || exit 2
     fi
-    # Keep paths out of awk -v escape processing.
-    (cd "$out" && awk -F '\t' -v ns="$ns" -f "$common/d1.awk" -f "$here/decode.awk" \
-        "$reference" "$work/input")
+    # mawk rejects next inside a function. Resume after the failed record
+    # only on our explicit status, retaining duplicate checks across restarts.
+    (
+        cd "$out"
+        local skip='function skip_record() { next }' offset=0 resume
+        if ! awk "$skip" </dev/null 2>/dev/null; then
+            skip='function skip_record() { print FNR > "resume"; exit 42 }'
+        fi
+        while true; do
+            if awk -F '\t' -v ns="$ns" -v offset="$offset" -f /dev/stdin \
+                -f "$common/d1.awk" -f "$here/decode.awk" "$reference" "$work/input" <<< "$skip"; then
+                break
+            else
+                [[ $? == 42 ]] || exit 2
+            fi
+            read -r resume < resume
+            [[ $resume =~ ^[1-9][0-9]*$ && $resume -gt $offset ]] || exit 2
+            offset=$resume
+        done
+    )
 }

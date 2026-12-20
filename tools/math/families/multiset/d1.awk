@@ -14,8 +14,8 @@ function key(name,   i,c,s){
     return s
 }
 function reject(code){
-    print $3,"decode",code > "rejected.tsv"
-    next
+    print $3,"decode",code >> "rejected.tsv"
+    skip_record()
 }
 function parse(d,   n,t,k,i,h){
     if(d>90 || pos>=total)reject("depth")
@@ -175,12 +175,13 @@ function decode(n,   d,t,k,x,goal,name,law){
     law="law math_" name "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
     if(length(law)>2048)reject("size")
     if(law~/trusted|unsafe|axiom/)reject("identifier")
-    print "lean",id,law > "candidates.tsv"
-    print id,$3 > "origins.tsv"
+    print "lean",id,law >> "candidates.tsv"
+    print id,$3 >> "origins.tsv"
 }
 NR==FNR { pinned[$3]=$0; next }
 {
     if($3=="" || $3~/[[:cntrl:]]/ || seen[$3]++)exit 2
+    if(FNR<=offset)next
     if(NF!=7 || $1!="D1" || $2!="lean" || index($3,ns ".")!=1 || length($0)>16384)
         reject("record")
     if(!($3 in pinned) || $0!=pinned[$3])reject("unpinned")
