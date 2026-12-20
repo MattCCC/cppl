@@ -1,7 +1,9 @@
 # Whole-corpus import
 
 Build the pinned [environment exports](../IMPORT.md) first. Use Node 22+
-and Bash from the repository root. The bulk pass calls no theorem prover.
+and Bash from the repository root. Run `bash tools/math/ports.sh locate`
+to reuse an existing local run matching the tracked queue. The bulk pass
+calls no theorem prover.
 It never changes public headers, the library manifest or proof status.
 
 ```sh
@@ -95,6 +97,35 @@ After changing a decoder, run `build` again. Use `compare` for exact
 reproduction or `snapshot` to replace the tracked queue after reviewing
 the difference. Compare the candidate text byte for byte with the last
 run to skip unchanged inputs. A snapshot carries no proof authority.
+
+## Restore opaque source details
+
+An optional side table records the UTF-8 bytes of 12,216 Lean string
+occurrences, 9,305 Rocq sorts, 460 universe instances and 661 additional
+Rocq nodes including their child scope increments. It is keyed by original
+declaration and **token occurrence**. Equal D1 placeholders can stand
+for different literals. Each of the 5,665 affected records is checked
+for full slot coverage and in-scope references. These descriptors preserve
+source information for the importer. They cannot establish a semantic
+mapping to C++L or authorize a proof.
+
+```sh
+mkdir -p tmp/math-input/details
+(
+  cd tmp/mathlib
+  bash ../../tools/math/ports/roles.sh ../math-input --literals
+) > tmp/math-input/details/literals.tsv
+podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
+  docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09 \
+  bash -lc 'eval "$(opam env)" && CPPL_DETAILS=1 bash /math/ports/rocq-roles.sh /tmp' \
+  > tmp/math-input/details/rocq-details.tsv
+bash tools/math/ports.sh enrich "$run" tmp/math-input/details tmp/math-input
+```
+
+Enrich a run once. `take` then includes an `extra` array of zero-based
+token positions and descriptors in the JSON record. The original D1,
+templates, queue and candidate text stay byte-identical. An extraction
+gap remains queued until the decoder can translate the annotated term.
 
 ## Reproduce binder metadata
 

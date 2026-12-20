@@ -20,6 +20,65 @@ let rec telescope env ty =
       role ^ telescope env rest
   | _ -> ""
 
+(* Store one descriptor per opaque D1 token in the traversal order of
+   extract.ml. Relative indices are interpreted under the explicit binder
+   increments for each child. Never guess the order of Case arguments. *)
+let hex s =
+  let b = Buffer.create 64 in
+  String.iter (fun c -> Printf.bprintf b "%02x" (Char.code c)) s;
+  Buffer.contents b
+
+let universes u = hex (Pp.string_of_ppcmds (UVars.Instance.pr Sorts.raw_printer u))
+let ints a = String.concat "." (Array.to_list (Array.map string_of_int a))
+
+let details ty =
+  let out = ref [] in
+  let emit s = out := s :: !out in
+  let rec visit t = match Constr.kind t with
+    | Prod (_,a,b) | Lambda (_,a,b) -> visit a; visit b
+    | LetIn (_,v,a,b) -> visit a; visit v; visit b
+    | App (f,args) -> visit f; Array.iter visit args
+    | Rel _ -> ()
+    | Sort s ->
+        if not (Sorts.is_prop s) then
+          emit ("sort:" ^ hex (Pp.string_of_ppcmds (Sorts.pr Sorts.raw_printer s)))
+    | Const (_,u) | Ind (_,u) | Construct (_,u) ->
+        if not (UVars.Instance.is_empty u) then emit ("levels:" ^ universes u)
+    | _ ->
+        let descriptor = match Constr.kind t with
+          | Proj (p,_,_) -> Printf.sprintf "proj:%s:%b"
+              (hex (Names.Projection.to_string p)) (Names.Projection.unfolded p)
+          | Case (ci,u,params,_,iv,_,branches) ->
+              let mi,n = ci.ci_ind in
+              let inversion = match iv with NoInvert -> "-" | CaseInvert v ->
+                string_of_int (Array.length v.indices) in
+              Printf.sprintf "case:%s:%d:%s:%d:%d:%s:%s:%s:%d"
+                (hex (Names.MutInd.to_string mi)) n (universes u) ci.ci_npar
+                (Array.length params) (ints ci.ci_cstr_ndecls) (ints ci.ci_cstr_nargs)
+                inversion (Array.length branches)
+          | Fix ((recargs,i),_) -> Printf.sprintf "fix:%s:%d" (ints recargs) i
+          | CoFix (i,_) -> "cofix:" ^ string_of_int i
+          | Cast (_,_,_) -> "cast"
+          | Int n -> "int:" ^ Uint63.to_string n
+          | Float f -> "float:" ^ Float64.to_string f
+          | String s -> "string:" ^ hex (Pstring.to_string s)
+          | Array (u,items,_,_) -> Printf.sprintf "array:%s:%d" (universes u) (Array.length items)
+          | _ -> failwith "unclassified source term"
+        in
+        let children = ref [] in
+        Constr.iter_with_binders succ (fun depth child ->
+            children := (depth,child) :: !children) 0 t;
+        let children = List.rev !children in
+        let actual = ref [] in
+        Constr.iter (fun child -> actual := child :: !actual) t;
+        if not (List.for_all2 (fun a (_,b) -> Constr.equal a b) (List.rev !actual) children)
+        then failwith "D1 child order";
+        emit (descriptor ^ "/" ^ ints (Array.of_list (List.map fst children)));
+        List.iter (fun (_,child) -> visit child) children
+  in
+  visit ty;
+  String.concat " " (List.rev !out)
+
 let extract () =
   let env = Global.env () in
   let rows = Environ.fold_constants (fun c d acc ->
@@ -28,6 +87,10 @@ let extract () =
     then (id,c,d)::acc else acc) env [] in
   let file = open_out (Sys.getenv "CPPL_ROLES") in
   List.iter (fun (id,c,d) ->
+    if Sys.getenv_opt "CPPL_DETAILS" = Some "1" then (
+      let row = details d.const_type in
+      if row <> "" then Printf.fprintf file "%s\t%s\n" id row
+    ) else
     let u = UVars.AbstractContext.repr (Environ.constant_context env c) in
     let local = Environ.push_context u env in
     let roles = telescope local d.const_type in
