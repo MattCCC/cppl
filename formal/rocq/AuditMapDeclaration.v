@@ -1,0 +1,7 @@
+From CppL Require NativeKernelMapDeclaration.
+Print Assumptions NativeKernelMapDeclaration.reference_map_binding.
+Print Assumptions NativeKernelMapDeclaration.expired_map_binding.
+Print Assumptions NativeKernelMapDeclaration.successful_map_binding.
+Print Assumptions NativeKernelMapDeclaration.failed_map_binding.
+Print Assumptions NativeKernelMapDeclaration.map_binding_return.
+Print Assumptions NativeKernelMapDeclaration.map_binding_unwind.
