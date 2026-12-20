@@ -455,25 +455,25 @@ The [Linux x86-64 release check](CI.md#c-integration-release-check) exercises
 these profiles with Clang 22. Each `IMPLEMENTED` rating applies to the
 scope in its row. [Release approval](#120-release-criteria) remains open.
 
-| Capability | Status | Tested scope and sample test |
-| --- | --- | --- |
-| Clang-based C++ semantic integration | `IMPLEMENTED` | Driver and libclang release, target and configuration checks · `negative_analysis_target` |
-| Clang AST bridge | `IMPLEMENTED` | [Resolved declarations, conversions and layouts](evidence/cpp.md#semantic-bridge) · `unit_abi_snapshot_test` |
-| Source mapping | `IMPLEMENTED` | Presumed paths, locations and debug info · `e2e_erasure_source_mapping` |
-| C++ name lookup reuse | `IMPLEMENTED` | Argument-dependent lookup and contextual names · `conformance_ordinary_cpp` |
-| C++ overload-resolution reuse | `IMPLEMENTED` | Constrained overloads and operator calls · `e2e_operator_calls` |
-| C++ template interoperability | `IMPLEMENTED` | [Per-specialization contracts](evidence/cpp.md#templates-and-constraints) · `e2e_verified_templates` |
-| C++ `constexpr` interoperability | `IMPLEMENTED` | Clang constant evaluation in the selected standard · `conformance_ordinary_cpp` |
-| C++ exceptions model | `IMPLEMENTED` | [Normal and exceptional paths](evidence/contracts.md#exceptions), handlers and cleanup · `e2e_exception_handlers` |
-| C++ RTTI model | `IMPLEMENTED` | [Known complete objects](evidence/cpp.md#runtime-type-information), class identity and pointer cast outcomes · `e2e_rtti` |
-| C++ ABI preservation | `IMPLEMENTED` | Native calls, signatures and layouts after erasure · `e2e_abi_equivalence` |
-| libc++ interoperability | `IMPLEMENTED` | Matching library on both sides of the link · `e2e_native_interop` |
-| Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive · `e2e_native_interop` |
-| C interoperability | `IMPLEMENTED` | C linkage and native clients of erased headers · `e2e_erased_headers` |
-| Objective-C++ interoperability | `IMPLEMENTED` | [Experimental checked C++ regions](evidence/cpp.md#interoperability) with the GNU runtime · `e2e_objective_cpp_programs` |
-| JNI interoperability | `IMPLEMENTED` | Generated JNI headers and JVM calls under `-Xcheck:jni` · `e2e_jni` |
-| N-API interoperability | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments · `e2e_napi` |
-| WASM target compatibility | `IMPLEMENTED` | [Freestanding wasm32 execution and wasm64 compilation](evidence/cpp.md#jni-node-api-and-webassembly) · `e2e_wasm`, `e2e_wasm_runtime` |
+| Capability | Status | Tested scope | Sample checks |
+| --- | --- | --- | --- |
+| Clang-based C++ semantic integration | `IMPLEMENTED` | Driver and libclang release, target and configuration checks | `negative_analysis_target` |
+| Clang AST bridge | `IMPLEMENTED` | [Resolved declarations, conversions and layouts](evidence/cpp.md#semantic-bridge) | `unit_abi_snapshot_test` |
+| Source mapping | `IMPLEMENTED` | Presumed paths, locations and debug info | `e2e_erasure_source_mapping` |
+| C++ name lookup reuse | `IMPLEMENTED` | Argument-dependent lookup and contextual names | `conformance_ordinary_cpp` |
+| C++ overload-resolution reuse | `IMPLEMENTED` | Constrained overloads and operator calls | `e2e_operator_calls` |
+| C++ template interoperability | `IMPLEMENTED` | [Per-specialization contracts](evidence/cpp.md#templates-and-constraints) | `e2e_verified_templates` |
+| C++ `constexpr` interoperability | `IMPLEMENTED` | Clang constant evaluation in the selected standard | `conformance_ordinary_cpp` |
+| C++ exceptions model | `IMPLEMENTED` | [Normal and exceptional paths](evidence/contracts.md#exceptions), handlers and cleanup | `e2e_exception_handlers` |
+| C++ RTTI model | `IMPLEMENTED` | [Known complete objects](evidence/cpp.md#runtime-type-information), class identity and pointer cast outcomes | `e2e_rtti` |
+| C++ ABI preservation | `IMPLEMENTED` | Native calls, signatures and layouts after erasure | `e2e_abi_equivalence` |
+| libc++ interoperability | `IMPLEMENTED` | Matching library on both sides of the link | `e2e_native_interop` |
+| Existing native library interoperability | `IMPLEMENTED` | Separately built C and C++ archive | `e2e_native_interop` |
+| C interoperability | `IMPLEMENTED` | C linkage and native clients of erased headers | `e2e_erased_headers` |
+| Objective-C++ interoperability | `IMPLEMENTED` | [Experimental checked C++ regions](evidence/cpp.md#interoperability) with the GNU runtime | `e2e_objective_cpp_programs` |
+| JNI interoperability | `IMPLEMENTED` | Generated JNI headers and JVM calls under `-Xcheck:jni` | `e2e_jni` |
+| N-API interoperability | `IMPLEMENTED` | Node-API v8 callbacks and invalid arguments | `e2e_napi` |
+| WASM target compatibility | `IMPLEMENTED` | [Freestanding wasm32 execution and wasm64 compilation](evidence/cpp.md#jni-node-api-and-webassembly) | `e2e_wasm`, `e2e_wasm_runtime` |
 
 [Lambda coverage](evidence/cpp.md#lambda-expressions) remains `PARTIAL`.
 General RTTI verification under COVERAGE-029 remains open. [Foreign calls
@@ -481,15 +481,15 @@ and callers](#ffi-status) have separate trust boundaries.
 
 # C++ standard compatibility
 
-| C++ mode | Status | Representative coverage |
-| --- | --- | --- |
-| C++98/03 | `NOT STARTED` | — |
-| C++11 | `NOT STARTED` | — |
-| C++14 | `NOT STARTED` | — |
-| C++17 | `IMPLEMENTED` | `constexpr`, aligned aggregates and `noexcept` callbacks |
-| C++20 | `IMPLEMENTED` | Concepts, constrained overloads, `consteval` and native module imports |
-| C++23 | `IMPLEMENTED` | Both branches of `if consteval` and native module imports |
-| Newer Clang-supported standards | `SPECIFIED` | Outside the tested profile |
+| C++ mode | Status | Representative coverage | Sample checks |
+| --- | --- | --- | --- |
+| C++98/03 | `NOT STARTED` | — | — |
+| C++11 | `NOT STARTED` | — | — |
+| C++14 | `NOT STARTED` | — | — |
+| C++17 | `IMPLEMENTED` | `constexpr`, aligned aggregates and `noexcept` callbacks | `conformance_ordinary_cpp` |
+| C++20 | `IMPLEMENTED` | Concepts, constrained overloads, `consteval` and native module imports | `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
+| C++23 | `IMPLEMENTED` | Both branches of `if consteval` and native module imports | `conformance_ordinary_cpp`, `conformance_words_as_cpp` |
+| Newer Clang-supported standards | `SPECIFIED` | Outside the tested profile | — |
 
 [Mode and ABI tests](evidence/cpp.md#c-language-modes) cover ordinary
 C++ imports on the Linux profile. Verification metadata across named
