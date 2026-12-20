@@ -52,6 +52,7 @@ void check(bool valid, const Node& node, const std::string& reason) {
         reject(node, reason);
 }
 void bind_name(Scope& scope, const Node& name, Ptr value) {
+    check(!model_operation(name.text), name, "reserved math operation");
     check(name.text != "true" && name.text != "false" && name.text != "bool" && name.text != "size" &&
               name.text != "at" && name.text != "lambda" && name.text != "match" && name.text != "forall" &&
               name.text != "family" && name.text != "exists",
@@ -81,7 +82,7 @@ std::string combine(const std::vector<std::string>& values, const std::string& s
 }
 bool Type::dynamic() const {
     return kind == Kind::Natural || kind == Kind::Integer || kind == Kind::Boolean || kind == Kind::Sequence ||
-           kind == Kind::Sized || kind == Kind::Finite || kind == Kind::Chain;
+           kind == Kind::Sized || kind == Kind::Finite || kind == Kind::Chain || kind == Kind::Set || kind == Kind::Map;
 }
 std::string Type::carrier() const {
     switch (kind) {
@@ -93,6 +94,10 @@ std::string Type::carrier() const {
             return "@Z";
         case Kind::Boolean:
             return "bool";
+        case Kind::Set:
+            return "@Set<" + parts.at(0).carrier() + ">";
+        case Kind::Map:
+            return "@Map<" + parts.at(0).carrier() + ", " + parts.at(1).carrier() + ">";
         case Kind::Sequence:
         case Kind::Sized:
             return "@Seq<" + parts.at(0).carrier() + ">";
@@ -175,6 +180,16 @@ Type Elaborator::resolve(const Node& node, const Scope& scope) {
         auto carrier = resolve(node[1], scope);
         check(carrier.dynamic(), node, "invalid structure carrier");
         return {Kind::Dictionary, node[0].text, {carrier}};
+    }
+    if (node.text == "@Set" || node.text == "@Map") {
+        Type collection{node.text == "@Set" ? Kind::Set : Kind::Map};
+        for (const auto& arg : node.parts) {
+            auto t = resolve(arg, scope);
+            check(t.kind == Kind::Natural || t.kind == Kind::Integer || t.kind == Kind::Boolean, arg,
+                  "collection requires an unrestricted scalar");
+            collection.parts.push_back(std::move(t));
+        }
+        return collection;
     }
     check(node.text == "@Seq" || node.text == "@Sized", node, "unknown type constructor");
     auto element = resolve(node[0], scope);

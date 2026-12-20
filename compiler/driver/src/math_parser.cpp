@@ -164,7 +164,7 @@ class Parser {
             ty.add(t.text == "@Subtype" ? expression() : type());
             need("}");
         } else if (t.text == "@Fn" || t.text == "@Seq" || t.text == "@Family" || t.text == "@Sized" ||
-                   t.text == "@Instance") {
+                   t.text == "@Set" || t.text == "@Map" || t.text == "@Instance") {
             need("<");
             if (t.text == "@Instance") {
                 ty.add(name());
@@ -176,6 +176,9 @@ class Parser {
                 do {
                     ty.add(type());
                 } while (accept(","));
+            } else if (t.text == "@Map") {
+                need(",");
+                ty.add(type());
             } else if (t.text == "@Sized") {
                 need(",");
                 ty.add(expression(7));

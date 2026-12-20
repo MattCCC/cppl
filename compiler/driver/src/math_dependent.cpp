@@ -39,7 +39,13 @@ bool decidable(const Node& n, const Scope& scope) {
     return true;
 }
 } // namespace
+bool model_operation(const std::string& name) {
+    return name == "natSub" || name == "natDiv" || name == "natMod" || name == "truncDiv" || name == "truncMod" ||
+           name == "euclidDiv" || name == "euclidMod" || name == "contains";
+}
 bool intrinsic_name(const std::string& name) {
+    if (model_operation(name))
+        return true;
     return name == "value" || name == "fst" || name == "snd" || name == "transport" || name == "toInt" ||
            name == "up" || name == "down" || name == "heq" || name == "decide" || name == "holds" || name == "branch";
 }
@@ -124,6 +130,28 @@ Ptr Elaborator::dependent_call(const Value& fn, const Node* args, const Scope& s
 Ptr Elaborator::intrinsic(const Node& node, const Scope& scope) {
     const auto& args = node[0];
     const auto& op = node.text;
+    // SCHEMA-013. Partial C++L operations remain inside their guards.
+    // The correction agrees with the pinned Int.ediv and Int.emod bridges.
+    if (model_operation(op)) {
+        check(args.parts.size() == 2, node, "binary model operation arity");
+        bool natural = op.starts_with("nat");
+        Type type{natural ? Kind::Natural : Kind::Integer};
+        const auto a = require_type(evaluate(args[0], scope), type, args[0])->text;
+        const auto b = require_type(evaluate(args[1], scope), type, args[1])->text;
+        if (op == "natSub")
+            return term(type, "((" + a + " < " + b + ") ? @N(0) : (" + a + " - " + b + "))");
+        const bool div = op.ends_with("Div");
+        const std::string zero = natural ? "@N(0)" : "@Z(0)";
+        const auto rem = "(" + a + " % " + b + ")";
+        auto body = div ? "(" + a + " / " + b + ")" : rem;
+        if (op.starts_with("euclid")) {
+            const auto fix = div ? "@Z(1)" : b;
+            const auto amount = "((" + b + " > @Z(0)) ? " + fix + " : (-" + fix + "))";
+            body = "(((" + a + " < @Z(0)) && (" + rem + " != @Z(0))) ? (" + body + (div ? " - " : " + ") + amount +
+                   ") : " + body + ")";
+        }
+        return term(type, "((" + b + " == " + zero + ") ? " + (div ? zero : a) + " : " + body + ")");
+    }
     const std::size_t count = op == "branch"                                    ? 4
                               : op == "transport" || op == "up" || op == "down" ? 3
                               : op == "heq"                                     ? 2

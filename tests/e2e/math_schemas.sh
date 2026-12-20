@@ -91,3 +91,36 @@ reject dependent-lift kernel-rejection
 grep -Fq successorIndependent "$work/error"
 sed 's/h : n == m/h : n != m/' "$work/dependent.math" > "$work/bad.math"
 reject bad-transport 'missing index equality'
+
+# SPEC: SCHEMA-013 SCHEMA-014
+cat > "$work/models.math" <<'UNIT'
+law natCut(@N a) proves(natSub(a,a)==@N(0));
+@instantiate natCut() as cutZero;
+law natZero(@N a) proves(natDiv(a,@N(0))==@N(0) && natMod(a,@N(0))==a);
+@instantiate natZero() as natZeroCase;
+law intZero(@Z a) proves(euclidDiv(a,@Z(0))==@Z(0) && euclidMod(a,@Z(0))==a && truncDiv(a,@Z(0))==@Z(0) && truncMod(a,@Z(0))==a);
+@instantiate intZero() as intZeroCase;
+law member(@Set<@Z> s,@Z a,@Z b) expects(h:contains(s,a),a==b) proves(contains(s,b));
+@instantiate member() as replaceElement;
+law readMap(@Map<@N,@Z> m,@N a,@Z b) expects(h:contains(m,a),at(m,a,h)==b) proves(at(m,a,h)+@Z(1)==b+@Z(1));
+@instantiate readMap() as addAt;
+law sign0(@Z z) proves(euclidDiv(@Z(7),@Z(3))==@Z(2) && euclidMod(@Z(7),@Z(3))==@Z(1) && truncDiv(@Z(7),@Z(3))==@Z(2) && truncMod(@Z(7),@Z(3))==@Z(1));
+@instantiate sign0() as signs0;
+law sign1(@Z z) proves(euclidDiv(-@Z(7),@Z(3))==-@Z(3) && euclidMod(-@Z(7),@Z(3))==@Z(2) && truncDiv(-@Z(7),@Z(3))==-@Z(2) && truncMod(-@Z(7),@Z(3))==-@Z(1));
+@instantiate sign1() as signs1;
+law sign2(@Z z) proves(euclidDiv(@Z(7),-@Z(3))==-@Z(2) && euclidMod(@Z(7),-@Z(3))==@Z(1) && truncDiv(@Z(7),-@Z(3))==-@Z(2) && truncMod(@Z(7),-@Z(3))==@Z(1));
+@instantiate sign2() as signs2;
+law sign3(@Z z) proves(euclidDiv(-@Z(7),-@Z(3))==@Z(3) && euclidMod(-@Z(7),-@Z(3))==@Z(2) && truncDiv(-@Z(7),-@Z(3))==@Z(2) && truncMod(-@Z(7),-@Z(3))==-@Z(1));
+@instantiate sign3() as signs3;
+law sign4(@Z z) proves(euclidDiv(-@Z(6),-@Z(3))==@Z(2) && euclidMod(-@Z(6),-@Z(3))==@Z(0) && truncDiv(-@Z(6),-@Z(3))==@Z(2) && truncMod(-@Z(6),-@Z(3))==@Z(0));
+@instantiate sign4() as signs4;
+UNIT
+"$cppl" --cppl-math "$work/models.math" --cppl-emit-evidence="$work/models.ev" > "$work/models.cpp"
+"$recheck" "$work/models.ev" > "$work/models.replay"
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations,' "$work/models.replay"
+sed 's/contains(m,a)/contains(m,@N(0))/' "$work/models.math" > "$work/bad.math"
+reject wrong-key 'missing or mismatched membership proof'
+sed 's/euclidDiv(-@Z(7),@Z(3))==-@Z(3)/euclidDiv(-@Z(7),@Z(3))==-@Z(2)/' "$work/models.math" > "$work/bad.math"
+reject wrong-quotient kernel-rejection
+sed 's/natMod(a,@N(0))==a/natMod(a,@N(0))==@N(0)/' "$work/models.math" > "$work/bad.math"
+reject wrong-zero-case kernel-rejection
