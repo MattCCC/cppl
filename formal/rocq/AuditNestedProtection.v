@@ -1,0 +1,3 @@
+From CppL Require NativeKernelNestedProtection.
+Print Assumptions NativeKernelNestedProtection.protect_copy.
+Print Assumptions NativeKernelNestedProtection.protected_replay.
