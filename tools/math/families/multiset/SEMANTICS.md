@@ -68,6 +68,14 @@ They include length, emptiness, equality with a singleton and commutative
 integer folds. Two observations can coincide in the model. A reflexive
 target does not establish a general theorem about Lean's chosen list.
 
+The natural antidiagonal at `n` has count one at `(i,j)` exactly when
+`i + j = n`. Membership and absence of duplicates jointly establish this
+formula. The two coordinates have separate natural binders. Swapping them
+reverses the lookup. A successor in either coordinate requires a positive
+output there before the decoder takes the predecessor. Each explicit
+cons adds its own occurrence. The tuple construction of arbitrary arity
+is a different operation.
+
 See `Bridges.lean`, `Order.lean`, `Observations.lean`, `Divisibility.lean`
 and `Composition.lean` for Lean checks.
 They justify operation correspondences. The awk implementation itself

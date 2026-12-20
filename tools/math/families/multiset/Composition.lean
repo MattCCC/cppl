@@ -94,4 +94,59 @@ example : s.toList = [x] ↔ s = {x} := Multiset.toList_eq_singleton_iff
 example : s.toList.length = s.card := Multiset.length_toList s
 example : s.toList.prod = s.prod := Multiset.prod_toList s
 example : s.toList.sum = s.sum := Multiset.sum_toList s
+
+section Antidiagonal
+variable (n i j : ℕ) (u : Multiset (ℕ × ℕ))
+
+theorem diagonalCount :
+    (Multiset.Nat.antidiagonal n).count (i, j) = if i + j = n then 1 else 0 := by
+  by_cases h : i + j = n
+  · rw [if_pos h]
+    exact Multiset.count_eq_one_of_mem (Multiset.Nat.nodup_antidiagonal n)
+      (Multiset.Nat.mem_antidiagonal.mpr h)
+  · rw [if_neg h, Multiset.count_eq_zero, Multiset.Nat.mem_antidiagonal]
+    exact h
+
+example : (Multiset.Nat.antidiagonal n).card = n + 1 := Multiset.Nat.card_antidiagonal n
+example : (↑(List.Nat.antidiagonal n) : Multiset (ℕ × ℕ)).count (i,j) =
+    if i + j = n then 1 else 0 := by
+  rw [← Multiset.Nat.antidiagonal.eq_1, diagonalCount]
+
+theorem swapCount : (u.map Prod.swap).count (i, j) = u.count (j, i) := by
+  induction u using Multiset.induction_on with
+  | empty => simp
+  | @cons a v ih =>
+    rcases a with ⟨x, y⟩
+    simp [Multiset.count_cons, ih, and_comm]
+
+private def step (inc : Bool) (x : ℕ) := if inc then x + 1 else x
+private def back (inc : Bool) (x : ℕ) := if inc then x - 1 else x
+
+private theorem preimage (inc : Bool) (x y : ℕ) :
+    x = step inc y ↔ (inc = false ∨ 0 < x) ∧ back inc x = y := by
+  cases inc <;> simp [step, back]
+  omega
+
+private theorem shiftCount (left right : Bool) :
+    (u.map (Prod.map (step left) (step right))).count (i, j) =
+      if (left = false ∨ 0 < i) ∧ (right = false ∨ 0 < j) then
+        u.count (back left i, back right j) else 0 := by
+  induction u using Multiset.induction_on with
+  | empty => simp
+  | @cons a v ih =>
+    rcases a with ⟨x, y⟩
+    rw [Multiset.map_cons, Multiset.count_cons, ih, Multiset.count_cons]
+    by_cases h : left = false ∨ 0 < i <;> by_cases k : right = false ∨ 0 < j <;>
+      simp [Prod.map, preimage, h, k]
+
+example : (u.map (Prod.map Nat.succ id)).count (i, j) =
+    if 0 < i then u.count (i - 1, j) else 0 := by
+  simpa [step, back, id_def] using shiftCount i j u true false
+example : (u.map (Prod.map id Nat.succ)).count (i, j) =
+    if 0 < j then u.count (i, j - 1) else 0 := by
+  simpa [step, back, id_def] using shiftCount i j u false true
+example : (u.map (Prod.map Nat.succ Nat.succ)).count (i, j) =
+    if 0 < i ∧ 0 < j then u.count (i - 1, j - 1) else 0 := by
+  simpa [step, back] using shiftCount i j u true true
+end Antidiagonal
 end CPPLMultisetComposition

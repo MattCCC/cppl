@@ -24,7 +24,8 @@ function resetFamily(    i){
     # Never inspect its order. Counts of each image are defined separately.
     representatives=($6~/(^|,)Multiset\.(map|filterMap|pmap|sum|prod|fold[lr]?)(,|$)/)
     composing=($6~/(^|,)Multiset\.(bind|join)(,|$)/)
-    products=($6~/(^|,)(Multiset\.product|Multiset\.instSProd)(,|$)/)
+    diagonal=($6~/(^|,)Multiset\.Nat\.antidiagonal(,|$)/)
+    products=diagonal || ($6~/(^|,)(Multiset\.product|Multiset\.instSProd)(,|$)/)
     tagged=($6~/(^|,)Multiset\.disjSum(,|$)/)
     if(tagged){
         representatives=0
@@ -42,8 +43,9 @@ function resetFamily(    i){
     dual=($6~/(^|,)Multiset\.inf(,|$)/)
     divMode=($6~/(^|,)Multiset\.(gcd|lcm)(,|$)/)
     multiples=($6~/(^|,)Multiset\.lcm(,|$)/)
-    domain=extrema || ranges || divMode?"@N":"@Z"
+    domain=extrema || ranges || divMode || diagonal?"@N":"@Z"
     sortOf["e"]=domain
+    sortOf["tuple"]=diagonal?"@N":"@Z"
     if(extrema || ranges || divMode){
         representatives=withCard=0
         sortOf["m"]="@Map<@N,@N>"
@@ -125,6 +127,10 @@ function binder(n,d,    t,b,c){
     if(op[n]=="Nat")return "n"
     if(products && op[n]=="Prod"){
         if(d!=outerDepth)reject("nested-pair")
+        if(diagonal){
+            natPair(n)
+            parameter("@N","snd" (d+1));return "tuple"
+        }
         ref(arg(n,1),d,"T");ref(arg(n,2),d,"T")
         parameter("@Z","snd" (d+1));return "tuple"
     }
@@ -446,6 +452,14 @@ function totalOf(n,d,p,    f,x,y,s,c,v,i){
     unsupported(n)
 }
 function otherNat(n,d){
+    if(diagonal && (op[n]=="Prod.fst" || op[n]=="Prod.snd")){
+        check(arg(n,1),"Nat");check(arg(n,2),"Nat")
+        return coordinate(arg(n,3),d,op[n]=="Prod.snd")
+    }
+    if(diagonal && op[n]=="Multiset.card"){
+        natPair(arg(n,1));check(arg(n,2),"Multiset.Nat.antidiagonal")
+        return bin(natural(arg(arg(n,2),1),d),"+",one)
+    }
     if(op[n]=="Finset.card"){
         check(arg(n,2),"Multiset.toFinset");decision(arg(arg(n,2),2),d)
         return supportSize(arg(arg(n,2),3),d)
@@ -586,6 +600,10 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
     }
     if(products && f=="Membership.mem" && op[arg(n,1)]=="Prod"){
         requireOp(arg(n,3),"Multiset.instMembership");i=arg(n,5)
+        if(diagonal){
+            natPair(arg(n,1));check(arg(n,2),"Multiset")
+            natPair(arg(arg(n,2),1));natPair(arg(arg(n,3),1))
+        }
         return positive(pairCount(arg(n,4),d,coordinate(i,d,0),coordinate(i,d,1)))
     }
     if(products && ((f=="Multiset.Nodup" && op[arg(n,1)]=="Prod") ||
