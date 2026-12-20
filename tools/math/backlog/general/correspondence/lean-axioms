@@ -1,0 +1,3 @@
+axiom Classical.choice
+axiom Quot.sound
+axiom propext

@@ -45,17 +45,17 @@ function, extra hypothesis or implicit instance to make a candidate pass.
 Of 92,097 parsed candidates, 67,121 come from Mathlib modules. Of those,
 558 have no named dependency. Parsing checks only the grammar. The
 [replay procedure](../../ports/GENERAL-REPLAY.md) checks the original
-target declaration separately. Correspondence, premise review and
-stronger redundancy checks are required before publication. An alias
-never supplies proof evidence.
+target declaration separately. The [Lean audit](../../ports/GENERAL-REPLAY.md#correspondence-with-lean)
+checks type correspondence for the successful replays. An alias never
+supplies proof evidence.
 
 ## Target proof checks
 
 The compiler attempted all 2,833 declarations whose referenced operations
 had target models. The independent kernel replayed proofs of **1,410**
-exact C++L statements without trusted premises. These results concern
-the target only. They do not establish end-to-end equivalence to Lean
-or add to the published Law count.
+exact C++L statements without trusted premises. In a separate check,
+Lean confirmed **1,010** by definitional equality and **400** by proofs
+of model equivalence. All 1,410 remain unpublished.
 
 | Disposition | Targets |
 | --- | ---: |
@@ -68,10 +68,10 @@ or add to the published Law count.
 
 Comparison with 4,427 published Laws found 184 matching statement shapes
 and 185 additional matches to earlier drafts. Another 147 proofs fall
-outside the comparison grammar. The remaining 894 passed this screen
-and need correspondence and redundancy review. Shape comparison is
-conservative and incomplete. In particular it cannot establish that
-two definitions are equivalent or distinct.
+outside the comparison grammar. The remaining 894 passed this first
+screen. All 894 have [correspondence certificates](correspondence/totals.tsv).
+Shape comparison alone cannot establish that two definitions are
+equivalent or distinct.
 
 The [verification records](checks/results.tsv.gz) and [proof batches](checks/proofs.tar.xz)
 can be [checked or retried by ID](../../ports/GENERAL-REPLAY.md#archived-evidence).
