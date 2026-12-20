@@ -564,8 +564,11 @@ result covers storage failures and agreement on successful returns.
 It allows different final counters and different storage outcomes.
 The format must be live, operator names unshadowed and the local type
 available at ten sites. The proof constructs suitable modeled frames.
-It leaves reachable host bindings, the internals of callees and 96
-other sites outside this guarantee.
+A further 16 integer sites require a live integer type of representable
+width and unshadowed operator names. Five also require the local zero.
+`nested_row_exits` covers the combined group of 68. Reachable host
+bindings, the internals of callees and 80 other sites remain outside
+this guarantee.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at
