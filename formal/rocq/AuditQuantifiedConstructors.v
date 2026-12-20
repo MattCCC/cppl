@@ -1,0 +1,5 @@
+From CppL Require NativeKernelQuantifiedConstructors.
+Print Assumptions NativeKernelQuantifiedConstructors.proposition_exists_spec.
+Print Assumptions NativeKernelQuantifiedConstructors.quantified_prop_fits.
+Print Assumptions NativeKernelQuantifiedConstructors.from_constructor.
+Print Assumptions NativeKernelQuantifiedConstructors.construct_quantifier.
