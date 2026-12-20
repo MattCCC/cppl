@@ -6,7 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 [[ ! -e proposals && ! -e candidates ]] || exit 2
 for source in stdlib mathcomp lean; do
     awk -v rejected="$source.unsupported" -v routeStdlib=1 -f "$here/direct.awk" -f "$here/decode.awk" "$source.ir" > "$source.trees"
-    awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" "$source.trees" |
+    awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" "$source.trees" |
+        awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" |
         awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
         awk -v source="$source" '{print source "\t" $0}' >> proposals
 done

@@ -21,6 +21,22 @@ fail() { echo "$*" >&2; exit 1; }
 
 bash "$here/render.sh" "$here/library.ir" "$run"
 cut -f1 translated | sort > selected.ids
+sort -cu "$here/direct-truncation.txt"
+awk '/\((Nat\.(div|modulo)|Z\.(quot|rem)) / {sub(/:$/,"",$1);print $1}' trees |
+    sort > truncation.ids
+comm -23 "$here/direct-truncation.txt" truncation.ids > stale.truncation
+[[ ! -s stale.truncation ]] || fail "stale direct division entry"
+printf '%s\n' 'Nat.div_0_r: forall a : nat, (@eq nat (Nat.div a O) O)' \
+    'Nat.mod_0_r: forall a : nat, (@eq nat (Nat.modulo a O) a)' |
+    awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" |
+    awk -v rejected=zero.err -f "$here/translate.awk" > zero.out
+[[ $(<zero.err) == 'Nat.mod_0_r reflexive' && $(wc -l < zero.out) == 1 &&
+    $(<zero.out) == *'(@N(0) == 0)'* ]] || fail "zero branch translation"
+if echo 'Nat.div_lt: forall a : nat, (@eq nat (Nat.div a O) O)' |
+    awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk"; then
+    fail "missing division premise"
+fi
+if grep -Eq ' [%/] ' zero.out; then fail "literal zero divisor"; fi
 for forms in proof-forms guard-forms implication-forms; do
     sort -cu "$here/$forms.txt"
     comm -23 "$here/$forms.txt" selected.ids > unused.forms
