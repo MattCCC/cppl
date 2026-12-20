@@ -11,9 +11,9 @@
 #include "cppl/source/digest.hpp"
 #include "evidence_definitions.hpp"
 #include "evidence_quantifiers.hpp"
+#include "evidence_schema_reader.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -21,7 +21,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -31,48 +30,14 @@ namespace {
 using N = SchemaNode;
 using P = kernel::Proposition;
 using detail::Invalid;
+using detail::kDepth;
 using detail::kNodes;
 using detail::kSlots;
-constexpr std::size_t kDepth = 32;
 
 void require(bool ok, const char* message = "invalid typed Law certificate") {
     if (!ok)
         throw Invalid{message};
 }
-
-void emit(std::string& out, const N& node, std::size_t depth) {
-    require(depth <= kDepth && node.tag.size() <= 65 && node.parts.size() <= kSlots);
-    out += " (" + node.tag + " " + std::to_string(node.slot);
-    for (const auto& child : node.parts)
-        emit(out, child, depth + 1);
-    require(out.size() < kMaxEvidenceText);
-    out.push_back(')');
-}
-
-struct Cursor {
-    std::string_view text;
-    std::size_t remaining{kNodes};
-
-    N read(std::size_t depth) {
-        require(depth <= kDepth && remaining && text.starts_with(" ("), "malformed or excessive typed Law");
-        --remaining;
-        text.remove_prefix(2);
-        const auto end = text.find(' ');
-        require(end && end <= 65);
-        N node{std::string(text.substr(0, end))};
-        text.remove_prefix(end + 1);
-        const auto [last, error] = std::from_chars(text.data(), text.data() + text.size(), node.slot);
-        require(error == std::errc{});
-        text.remove_prefix(static_cast<std::size_t>(last - text.data()));
-        while (text.starts_with(" (")) {
-            require(node.parts.size() < kSlots);
-            node.parts.push_back(read(depth + 1));
-        }
-        require(text.starts_with(')'));
-        text.remove_prefix(1);
-        return node;
-    }
-};
 
 bool shape(const N& n, std::string_view tag, std::size_t size) {
     return n.tag == tag && n.slot == 0 && n.parts.size() == size;
@@ -84,17 +49,6 @@ bool slot(const N& n, std::string_view tag, std::size_t size) {
 const N& lookup(const std::vector<N>& context, std::size_t index) {
     require(index < context.size(), "out of scope typed slot");
     return context[index];
-}
-
-bool name(const N& n) {
-    if (!n.tag.starts_with("name_") || n.tag.size() <= 5 || n.slot || !n.parts.empty())
-        return false;
-    for (std::size_t i = 5; i < n.tag.size(); ++i) {
-        const auto c = n.tag[i];
-        if (!(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') || (i > 5 && (('0' <= c && c <= '9') || c == '_'))))
-            return false;
-    }
-    return true;
 }
 
 bool same_structure(const N& a, const N& b) {
@@ -122,7 +76,7 @@ bool scalar(const N& t) {
 }
 bool ordinary(const N& t) {
     return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
-           t.tag == "sized";
+           t.tag == "sized" || t.tag == "data";
 }
 
 void charge_domain(const N& n, std::size_t& remaining, std::size_t depth) {
@@ -162,6 +116,8 @@ N infer(const N& term, const std::vector<N>& context);
 void proposition(const N& p, std::vector<N>& context);
 
 void type(const N& t, const std::vector<N>& context, bool binder) {
+    if (t.tag == "data")
+        return detail::check_inductive(t);
     if (binder && shape(t, "family", 1)) {
         const auto& domain = t.parts.front();
         require(domain.tag == "sort" || domain.tag == "natural", "invalid family index type");
@@ -210,7 +166,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         return;
     }
     if (binder && t.tag == "dict") {
-        require(t.slot == 0 && t.parts.size() >= 3 && name(t.parts[0]), "invalid structure declaration");
+        require(t.slot == 0 && t.parts.size() >= 3 && detail::identifier(t.parts[0]), "invalid structure declaration");
         const auto& carrier = t.parts[1];
         type(carrier, context, false);
         require((carrier.tag == "rigid" && shape(context[carrier.slot], "sort", 0)) || carrier.tag == "natural" ||
@@ -219,8 +175,8 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         std::set<std::string> fields;
         for (std::size_t i = 2; i < t.parts.size(); ++i) {
             const auto& field = t.parts[i];
-            require(shape(field, "field", 2) && name(field.parts[0]) && fields.insert(field.parts[0].tag).second &&
-                        field.parts[1].tag != "prop",
+            require(shape(field, "field", 2) && detail::identifier(field.parts[0]) &&
+                        fields.insert(field.parts[0].tag).second && field.parts[1].tag != "prop",
                     "invalid or duplicate structure field");
             type(field.parts[1], {N{"sort"}}, false);
         }
@@ -278,6 +234,10 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
 }
 
 N infer(const N& term, const std::vector<N>& context) {
+    if (term.tag == "ctor")
+        return detail::constructor_type(term, context);
+    if (term.tag == "match")
+        return detail::match_type(term, context);
     if (shape(term, "choice", 3))
         return detail::choice_type(term, context);
     const auto& args = term.parts;
@@ -500,7 +460,7 @@ struct Substitution {
         N out{n.tag, n.slot};
         for (std::size_t i = 0; i < n.parts.size(); ++i) {
             auto inner = bound;
-            if (i == 1 && (n.tag == "all" || n.tag == "some"))
+            if (i == 1 && (n.tag == "all" || n.tag == "some" || n.tag == "step"))
                 ++inner;
             if (i == 1 && n.tag == "lambda")
                 inner += n.parts.front().parts.size();
@@ -670,11 +630,17 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     const auto& formals = prior[0].parts;
     const auto& actuals = law.parts[0].parts;
     auto substitution = arguments(formals, actuals, edge, 1);
-    require(substitution.apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
+    detail::TypedDefinitions conversions;
+    const auto apply = [&](const N& term) {
+        auto value = substitution.apply(term);
+        conversions.expand(value, actuals);
+        return value;
+    };
+    require(apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
     N result{"top"};
     auto context = actuals;
     for (const auto& premise : prior[1].parts)
-        result = N{"and", 0, {std::move(result), substitution.apply(premise)}};
+        result = N{"and", 0, {std::move(result), apply(premise)}};
     proposition(result, context);
     return result;
 }
@@ -743,6 +709,12 @@ struct Reduction {
     P equality(const N& a, const N& b, bool positive) {
         if (a == b)
             return truth();
+        if (a.tag == "ctor" && b.tag == "ctor") {
+            if (a.slot != b.slot)
+                return P::falsity();
+            if (a.parts.size() == 2 && b.parts.size() == 2)
+                return equality(a.parts.back(), b.parts.back(), positive);
+        }
         if (a.tag == "down")
             return equality(a.parts[0].parts[0], b, positive);
         if (b.tag == "down")
@@ -859,30 +831,17 @@ SchemaNode detail::rebase(const SchemaNode& expression, std::size_t prefix, std:
     return substitution.rewrite(expression, {prefix, prefix + binding.size(), target, &binding}, 0, 0);
 }
 
-std::string encode_schema(const SchemaNode& statement) {
-    std::string out = "schema1";
-    try {
-        emit(out, statement, 0);
-    } catch (const Invalid&) {
-        return {};
-    }
-    return out;
-}
-
 std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
                                                       const std::vector<SchemaClaim>& prefix) {
     try {
-        require(certificate.size() <= kMaxEvidenceText && certificate.starts_with("schema1 "),
-                "typed Law version or size");
-        Cursor cursor{certificate.substr(7)};
-        auto law = cursor.read(0);
-        require(cursor.text.empty() && (shape(law, "law", 4) || shape(law, "law", 5)) &&
-                encode_schema(law) == certificate);
+        auto law = detail::read_schema(certificate);
+        require(shape(law, "law", 4) || shape(law, "law", 5));
+        detail::check_nominals(law);
         detail::TypedDefinitions definitions;
         if (law.parts.size() == 5) {
             Witnesses{}.resolve(law.parts.back());
             for (const auto& decl : law.parts.back().parts)
-                require(!decl.parts.empty() && name(decl.parts[0]), "invalid definition name");
+                require(!decl.parts.empty() && detail::identifier(decl.parts[0]), "invalid definition name");
             definitions.read(law.parts.back());
             law.parts.pop_back();
         }

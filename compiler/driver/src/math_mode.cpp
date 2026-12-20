@@ -291,11 +291,17 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             auto& current = sources[i];
             if (unit[i].form == Form::Structure)
                 checked.structures.emplace(unit[i].text, &unit[i]);
+            if (unit[i].form == Form::Inductive) {
+                checked.inductives.emplace(unit[i].text, std::pair{i, &unit[i]});
+                for (std::size_t j = 0; j < unit[i].parts.size(); ++j)
+                    checked.constructors.emplace(unit[i][j].text, std::pair{&unit[i], j});
+            }
             const auto uses_helper = [&](const auto& self, const Node& n) -> bool {
                 if (n.form == Form::Type && n.text == "@Instance" && checked.structures.contains(n[0].text))
                     return self(self, n[1]);
                 if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text) &&
-                    !checked.definitions.contains(n.text))
+                    !checked.definitions.contains(n.text) && !checked.inductives.contains(n.text) &&
+                    !checked.constructors.contains(n.text))
                     return true;
                 return std::ranges::any_of(n.parts, [&](const Node& child) { return self(self, child); });
             };

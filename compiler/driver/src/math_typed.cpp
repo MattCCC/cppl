@@ -112,7 +112,7 @@ bool structural(const Node& n) {
         n.text != "@Set" && n.text != "@Fin" && n.text != "@Sized" && n.text != "@Subtype" && n.text != "@Sigma" &&
         n.text != "@Family" && n.text != "@Pi")
         return false;
-    if (n.form == Form::Match || (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z"))
+    if (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z")
         return false;
     return std::ranges::all_of(n.parts, structural);
 }
@@ -154,6 +154,15 @@ struct Encode {
     }
 
     N type(const Node& n) {
+        if (n.form == Form::Name && helpers && helpers->unit.inductives.contains(n.text)) {
+            const auto& [position, decl] = helpers->unit.inductives.at(n.text);
+            check(!slots.contains(n.text) && decl->parts.size() <= 128, n, "invalid nominal type");
+            helpers->unit.used_definitions.insert(position);
+            N data{"data", 0, {N{"name_" + n.text}}};
+            for (const auto& ctor : decl->parts)
+                data.parts.push_back({"variant", ctor.parts.size(), {N{"name_" + ctor.text}}});
+            return data;
+        }
         if (n.form == Form::Apply) {
             check(families.contains(n.text) && n.parts.size() == 1, n, "expected a type family");
             check(n[0].form != Form::List || n[0].parts.size() == 1, n, "family application arity");
@@ -237,6 +246,7 @@ struct Encode {
             t = N{"dict", 0, {N{"name_" + decl.text}, type(spec[1])}};
             // Field types have only the declaration's own carrier in scope.
             Encode fields;
+            fields.helpers = helpers;
             detail::bind_name(fields.names, decl[0], {});
             fields.slots.emplace(decl[0].text, 0);
             for (std::size_t i = 1; i < decl.parts.size(); ++i) {
@@ -275,7 +285,8 @@ struct Encode {
         }
         N use{"use", helpers->slots.at(n.text)};
         for (const auto& argument : n[0].parts) {
-            if (argument.form == Form::Type || argument.text == "bool")
+            if (argument.form == Form::Type || argument.text == "bool" ||
+                helpers->unit.inductives.contains(argument.text))
                 use.parts.push_back(type(argument));
             else if (argument.form == Form::Number)
                 use.parts.push_back({"numeral", numeral(argument)});
@@ -286,6 +297,37 @@ struct Encode {
     }
 
     N expr(const Node& n) {
+        if ((n.form == Form::Name || n.form == Form::Apply) && helpers && helpers->unit.constructors.contains(n.text)) {
+            const auto& [parent, ordinal] = helpers->unit.constructors.at(n.text);
+            const bool field = !(*parent)[ordinal].parts.empty();
+            check(!names.contains(n.text) &&
+                      (field ? n.form == Form::Apply && n[0].parts.size() == 1 : n.form == Form::Name),
+                  n, "constructor arity mismatch");
+            N result{"ctor", ordinal, {type(Node{Form::Name, parent->text, n.line})}};
+            if (field)
+                result.parts.push_back(expr(n[0][0]));
+            return result;
+        }
+        if (n.form == Form::Match) {
+            N result{"match", 0, {expr(n[0])}};
+            for (std::size_t i = 1; i < n.parts.size(); ++i) {
+                auto scoped = *this;
+                const auto& arm = n[i];
+                check(helpers && helpers->unit.constructors.contains(arm.text), arm, "unknown match constructor");
+                const auto ordinal = helpers->unit.constructors.at(arm.text).second;
+                const bool field = arm.parts.size() == 2;
+                if (field) {
+                    check(!helpers->unit.constructors.contains(arm[0].text) &&
+                              !helpers->unit.inductives.contains(arm[0].text),
+                          arm, "ambiguous pattern binder");
+                    detail::bind_name(scoped.names, arm[0], {});
+                    scoped.slots.emplace(arm[0].text, scoped.slots.size());
+                }
+                result.parts.push_back(
+                    {field ? "step" : "arm", ordinal, {N{"name_" + arm.text}, scoped.expr(arm.parts.back())}});
+            }
+            return result;
+        }
         if (n.form == Form::Apply && helpers && helpers->unit.definitions.contains(n.text))
             return definition(n);
         if (n.form == Form::Conditional)
@@ -430,6 +472,9 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
     const auto uses = [&](const auto& self, const Node& n) -> bool {
         if (n.form == Form::Apply && definitions.contains(n.text))
             return true;
+        if ((n.form == Form::Name || n.form == Form::Apply) &&
+            (inductives.contains(n.text) || constructors.contains(n.text)))
+            return true;
         return std::ranges::any_of(n.parts, [&](const Node& part) { return self(self, part); });
     };
     return structural(law) &&
@@ -483,12 +528,13 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                 const auto actual = parse_argument(stream.spelling(arg.span));
                 if (actual.form == Form::Number)
                     edge.parts.push_back({"numeral", Encode::numeral(actual)});
-                else if (actual.form == Form::Type || actual.text == "bool")
+                else if (actual.form == Form::Type || actual.text == "bool" || inductives.contains(actual.text))
                     edge.parts.push_back(encoder.type(actual));
                 else {
                     check(structural(actual), actual, "unsupported mathematical argument");
                     if (actual.form == Form::Name && actual.text != "true" && actual.text != "false")
-                        check(encoder.slots.contains(actual.text), actual, "expected a bound parametric argument");
+                        check(encoder.slots.contains(actual.text) || constructors.contains(actual.text), actual,
+                              "expected a bound parametric argument");
                     edge.parts.push_back(encoder.expr(actual));
                 }
             }
