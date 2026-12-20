@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRowSites.
+Print Assumptions NativeKernelRowSites.repeat_cut.
+Print Assumptions NativeKernelRowSites.site_position.
+Print Assumptions NativeKernelRowSites.row_site_position.
+Print Assumptions NativeKernelRowSites.row_site_bounds.
+Print Assumptions NativeKernelRowSites.row_site_exact.
+Print Assumptions NativeKernelRowSites.row_block_unique.
