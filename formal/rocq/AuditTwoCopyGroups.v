@@ -1,0 +1,9 @@
+From CppL Require NativeKernelTwoCopyGroups.
+Print Assumptions NativeKernelTwoCopyGroups.two_positions.
+Print Assumptions NativeKernelTwoCopyGroups.first_copy_stops.
+Print Assumptions NativeKernelTwoCopyGroups.second_copy_unwinds.
+Print Assumptions NativeKernelTwoCopyGroups.both_copies_read.
+Print Assumptions NativeKernelTwoCopyGroups.body_unwinds_both.
+Print Assumptions NativeKernelTwoCopyGroups.second_stop_any_order.
+Print Assumptions NativeKernelTwoCopyGroups.copies_agree.
+Print Assumptions NativeKernelTwoCopyGroups.short_group.
