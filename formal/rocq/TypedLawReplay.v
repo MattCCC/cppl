@@ -811,6 +811,40 @@ Proof.
   exact (finite_replay_prefix _ _ _ _ _ _ F (bounded_kernel_sound C M p e E)).
 Qed.
 
+(* EXISTS-003. Any k excluded positions leave an index available in
+   an interval of length k+1, even if several exclusions coincide.
+   Search must still provide the actual witness and its entire proof. *)
+Theorem finite_selector : forall (blocked : list nat) start,
+    exists i, (start <= i <= start + length blocked)%nat /\ ~ In i blocked.
+Proof.
+  intros blocked start.
+  assert (choose : forall xs : list nat, incl xs blocked \/
+            exists i, In i xs /\ ~ In i blocked).
+  { induction xs as [|x xs IH].
+    - left. intros y H. inversion H.
+    - destruct (in_dec Nat.eq_dec x blocked) as [B|B].
+      + destruct IH as [S|[i [P N]]].
+        * left. intros y [<-|H]; auto.
+        * right. exists i. split; [now right|exact N].
+      + right. exists x. split; [now left|exact B]. }
+  destruct (choose (seq start (S (length blocked)))) as [all|[i [P N]]].
+  - pose proof (NoDup_incl_length (seq_NoDup _ _) all) as L.
+    rewrite length_seq in L. lia.
+  - exists i. apply in_seq in P. split; [lia|exact N].
+Qed.
+
+Theorem finite_selector_universal : forall (n : nat) (P Q : finite_fiber n -> Prop),
+    (forall i, P i) -> (exists i, Q i) -> exists i, P i /\ Q i.
+Proof. intros n P Q H [i E]. exists i. auto. Qed.
+
+(* A previously proved property at every argument can be discharged
+   under a conjunction, without enumerating the domain or deciding P.
+   The same argument supplies all conjuncts, including further ones. *)
+Theorem selector_conjunct : forall (A : Type) (P Q R : A -> Prop),
+    (forall i, P i) -> (forall i, Q i -> R i) ->
+    (exists i, Q i) -> exists i, P i /\ R i.
+Proof. intros A P Q R H F [i E]. exists i. auto. Qed.
+
 Section QuotientReplay.
   Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).
   Definition same_class (x y : A) := forall z, R z x <-> R z y.

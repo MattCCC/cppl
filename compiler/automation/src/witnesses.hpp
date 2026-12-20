@@ -14,6 +14,10 @@ namespace cppl::automation {
 
 inline constexpr std::size_t kMaxWitnessCandidates = 24;
 
+// Distinct values explicitly excluded by top-level conjuncts. References
+// have already been moved out of the existential's scope.
+[[nodiscard]] std::vector<kernel::Term> excluded_witness_values(const kernel::Proposition& body);
+
 // Terms worth trying as the witness of `goal` where the binders `scope` (the
 // outermost first) are in scope and `premises` are stated: the value an
 // equality of the body fixes for the bound variable (`y + c == t` fixes

@@ -86,13 +86,26 @@ authorize either comparison under SCHEMA-029.
 
 ## Finite index replay
 
-The scoped `AuditTypedLawReplay` build checked 80 closed statements.
+The scoped `AuditTypedLawReplay` build checked 83 closed statements.
 The extracted checker audit checked 102, including `finite_execution_sound`.
 This theorem uses the actual accepted sequent, opens only the supplied
 universal arguments and proven premises, and recovers a witness below
 the evaluated bound. It does not certify the C++ parser or the upstream
 translation. The native reader and the extracted execution path still
 require exact goal reconstruction at the typed certificate boundary.
+
+The selector tests use three, four and five arbitrary excluded values.
+`finite_selector` proves availability for an arbitrary finite list.
+`finite_selector_universal` and `selector_conjunct` justify supplying
+a predicate at the very same witness from a universal premise. Each
+branch still contains ordinary existential introduction evidence.
+`selected.ev` checks import, native and extracted replay, and the
+changed witness in `forged-selector.ev` must fail. `insufficient` and
+`noElement` check failure for inadequate or possibly empty domains.
+The nine `typed-law-selector-*` mutations cover domain and predicate
+identity, hypothesis scope, slot shifts, partition and leaf choices.
+The interval search has a shared operand branch budget. No fixed number
+of excluded indices guarantees proof construction within that budget.
 
 ## Measurements
 

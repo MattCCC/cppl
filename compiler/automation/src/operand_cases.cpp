@@ -900,7 +900,7 @@ std::optional<k::ProofTerm> Prover::by_interval(const k::Proposition& goal, cons
 // interval, so even a bad guess cannot discard an execution. Each leaf
 // proves the equality used to turn the divisor or factor into a literal.
 std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal) {
-    constexpr std::size_t max_branches = 128;
+    constexpr std::size_t max_branches = kMaxOperandBranches;
     const auto* eq = std::get_if<k::Eq>(&goal.node);
     if (!eq || operand_depth_ >= 3 || operand_branches_ >= max_branches) {
         return std::nullopt;

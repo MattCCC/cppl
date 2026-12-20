@@ -31,6 +31,33 @@ void reduce_empty(N& formula) {
     }
 }
 
+// FORALL-001, EXISTS-003. Both bodies are under the same fresh
+// binder, after weakening and type checking. For every actual witness
+// the universal supplies this conjunct. Nothing here supplies a witness
+// or a fact about a different predicate, argument or domain.
+bool discharge_conjunct(N& property, const N& fact) {
+    if (property == fact) {
+        property = N{"top"};
+        return true;
+    }
+    if (property.tag != "and")
+        return false;
+    const bool left = discharge_conjunct(property.parts[0], fact);
+    return discharge_conjunct(property.parts[1], fact) || left;
+}
+
+void specialize_universal(N& premise, N& goal) {
+    if (premise.tag == "and") {
+        for (auto& side : premise.parts)
+            specialize_universal(side, goal);
+    } else if (premise.tag == "all" && premise.parts[0] == goal.parts[0] &&
+               discharge_conjunct(goal.parts[1], premise.parts[1])) {
+        // Only the scalar subgoal is strengthened. The original
+        // typed certificate retains the full universal hypothesis.
+        premise = N{"top"};
+    }
+}
+
 struct Instances {
     const std::vector<N>& context;
     std::size_t fuel{kNodes * 4};
@@ -153,6 +180,10 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
     weaken(goal, goal_scope, context.size());
     for (std::size_t i = 0; i < premises.size(); ++i)
         weaken(premises[i], scopes[i], context.size());
+    if (numeric && goal.tag == "some" && (goal.parts[0].tag == "fin" || goal.parts[0].tag == "natural")) {
+        for (auto& premise : premises)
+            specialize_universal(premise, goal);
+    }
     const auto quantified = [](const auto& self, const N& n) -> bool {
         if (n.tag == "all" || n.tag == "some")
             return true;

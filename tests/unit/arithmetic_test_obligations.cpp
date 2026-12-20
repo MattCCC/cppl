@@ -6,9 +6,11 @@
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "witnesses.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -22,6 +24,30 @@ using namespace arithmetic_test_detail;
 // -----------------------------------------------------------------------------
 // Realistic verification obligations.
 // -----------------------------------------------------------------------------
+
+CPPL_TEST(distinct_integer_witness_must_avoid_all_exclusions_within_the_original_interval) {
+    constexpr auto z = k::kMathInteger;
+    using P = k::Proposition;
+    const auto blocked = [&](k::Term value) {
+        return P::implication(equal(z, var(0), std::move(value)), P::falsity());
+    };
+    const auto exclusions = P::conjunction(P::conjunction(blocked(var(1)), blocked(var(2))),
+                                           P::conjunction(blocked(var(3)), blocked(var(4))));
+    const auto choose = [&](std::uint32_t upper) {
+        auto range = P::conjunction(holds(k::PrimOp::LessEqual, z, lit(z, 0), var(0)),
+                                    holds(k::PrimOp::Less, z, var(0), lit(z, upper)));
+        return closed(z, 4, {}, P::exists(type(z), P::conjunction(std::move(range), exclusions)));
+    };
+    const std::vector<k::Term> expected{var(0), var(1), var(2), var(3)};
+    using cppl::automation::excluded_witness_values;
+    CPPL_CHECK(excluded_witness_values(exclusions) == expected);
+    CPPL_CHECK(excluded_witness_values(P::conjunction(exclusions, blocked(var(1)))) == expected);
+    CPPL_CHECK(excluded_witness_values(P::disjunction(exclusions, blocked(var(1)))).empty());
+    CPPL_CHECK(excluded_witness_values(P::implication(exclusions, blocked(var(1)))).empty());
+    CPPL_CHECK(excluded_witness_values(blocked(var(0))).empty());
+    CPPL_CHECK(proven(choose(5)));
+    CPPL_CHECK(not_accepted_from_automation(choose(4)));
+}
 
 CPPL_TEST(bounded_counter_preservation_for_constant_limit) {
     const auto i = var(0);

@@ -31,6 +31,8 @@ constexpr std::size_t kMaxDerivations = 48;
 // Case analyses one proof search may open. Each one doubles the work below it,
 // so the bound keeps a failing search from growing without end.
 constexpr std::size_t kMaxCaseSplits = 24;
+// Interval partitions for operands and existential selectors combined.
+constexpr std::size_t kMaxOperandBranches = 128;
 // Case analyses on a selection among a shift's counts, one per condition and
 // at most one per count below the width the counted type reaches, so they are
 // bounded apart from the splits above, which they would exhaust.
@@ -210,6 +212,7 @@ class Prover {
     [[nodiscard]] std::vector<k::Proposition> premises_in_scope() const;
 
     std::optional<k::ProofTerm> by_witness(const k::Exists& existential);
+    std::optional<k::ProofTerm> by_distinct_witness(const k::Exists& existential);
     std::optional<k::ProofTerm> by_alternative_witness(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_conditional(const k::Proposition& goal);

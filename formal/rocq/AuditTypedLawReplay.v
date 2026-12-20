@@ -23,6 +23,9 @@ Print Assumptions TypedLawReplay.finite_replay_empty.
 Print Assumptions TypedLawReplay.finite_replay_guard.
 Print Assumptions TypedLawReplay.finite_replay_prefix.
 Print Assumptions TypedLawReplay.finite_replay_checked.
+Print Assumptions TypedLawReplay.finite_selector.
+Print Assumptions TypedLawReplay.finite_selector_universal.
+Print Assumptions TypedLawReplay.selector_conjunct.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.
 Print Assumptions TypedLawReplay.second_sized.

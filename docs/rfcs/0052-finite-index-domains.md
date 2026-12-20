@@ -43,6 +43,16 @@ and its property for the same witness. In either polarity a universal at
 literal zero is true and an existential at literal zero is false.
 For opaque predicates use an actual of the same type or a fresh local
 witness on elimination. Do not select an arbitrary element.
+An unconditional universal premise at the same domain supplies a matching
+conjunct at the actual witness. Align both scopes before comparing the
+domains and bodies. This step gives no inhabitant, even at a symbolic bound.
+
+To avoid k values, partition k+1 consecutive candidates. Once one side
+has as many exclusions as positions, search the other side with every
+unclassified value still present. Split on the actual comparison and
+prove the complete instance in each branch, including every exclusion.
+The partition is a search strategy. Exhausting its work or evidence
+budget leaves an unresolved obligation.
 
 For the scalar existential projection, use a fresh mathematical integer z.
 Require both 0 ≤ z and z < n before the property at z. Shift each outer
