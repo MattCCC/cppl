@@ -44,6 +44,9 @@ law math_GenericNat_eq_one_of_one_le_mul_left(@N a, @N b)
     expects ((a <= 1) && (b <= 1) && (1 <= (a * b)))
     proves ((a == 1));
 
+law math_GenericNat_ext_CovBy_deq_u1(@N a, @N b)
+    proves (((((a + 1) == b) -> ((a < b) && (!(exists (@N witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) })))) && (((a < b) && (!(exists (@N witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) -> ((a + 1) == b))));
+
 law math_GenericNat_ext_Even_dadd(@N a, @N b)
     expects (((a % 2) == 0) && ((b % 2) == 0))
     proves ((((a + b) % 2) == 0));
@@ -134,6 +137,12 @@ law math_GenericNat_ext_Odd_dadd_uodd(@N a, @N b)
 law math_GenericNat_ext_Odd_dpos(@N a)
     expects (((a % 2) != 0))
     proves ((0 < a));
+
+law math_GenericNat_forall_ge_iff_le(@N a, @N b)
+    proves ((((forall (@N witness1) { ((!(a <= witness1)) || (b <= witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (@N witness1) { ((!(a <= witness1)) || (b <= witness1)) }))));
+
+law math_GenericNat_forall_gt_iff_le(@N a, @N b)
+    proves ((((forall (@N witness1) { ((!(a < witness1)) || (b < witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (@N witness1) { ((!(a < witness1)) || (b < witness1)) }))));
 
 law math_GenericNat_le_add_of_le_add_left(@N a, @N b, @N c, @N d)
     expects ((a <= (b + c)) && (c <= d))
@@ -331,6 +340,17 @@ law math_GenericNat_unfold_AddSemiconjBy_dfunction_usemiconj_uadd_uleft(@N a, @N
     expects (((a + b) == (c + a)))
     proves (((a + (b + x)) == (c + (a + x))));
 
+law math_GenericNat_unfold_CovBy_dle_uiff_ult_uleft(@N x, @N y, @N z)
+    expects (((x < y) && (forall (@N witness1) { ((!(x < witness1)) || (!(witness1 < y))) })))
+    proves ((((z <= x) -> (z < y)) && ((z < y) -> (z <= x))));
+
+law math_GenericNat_unfold_CovBy_dle_uiff_ult_uright(@N x, @N y, @N z)
+    expects (((x < y) && (forall (@N witness1) { ((!(x < witness1)) || (!(witness1 < y))) })))
+    proves ((((y <= z) -> (x < z)) && ((x < z) -> (y <= z))));
+
+law math_GenericNat_unfold_Int_dnatCast_ucovBy(@N a, @N b)
+    proves ((!((!(!((!((!(@Z(a) < @Z(b))) || (!(forall (@Z witness1) { (!((!(!(@Z(a) < witness1))) && (!(!(witness1 < @Z(b)))))) })))) && (!(!((!(a < b)) || (!(forall (@N witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) })))))))) || (!(!((!((!(a < b)) || (!(forall (@N witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) })))) && (!(!((!(@Z(a) < @Z(b))) || (!(forall (@Z witness1) { (!((!(!(@Z(a) < witness1))) && (!(!(witness1 < @Z(b)))))) })))))))))));
+
 law math_GenericNat_unfold_IsIdempotentElem_dadd_uiff(@N a, @N b)
     expects (((a * a) == a) && ((b * b) == b))
     proves ((((((a + b) * (a + b)) == (a + b)) -> (((a * b) + (b * a)) == 0)) && ((((a * b) + (b * a)) == 0) -> (((a + b) * (a + b)) == (a + b)))));
@@ -355,5 +375,45 @@ law math_GenericNat_unfold_SemiconjBy_dfunction_usemiconj_umul_uleft(@N a, @N b,
     expects (((a * b) == (c * a)))
     proves (((a * (b * x)) == (c * (a * x))));
 
+law math_GenericNat_unfold_WCovBy_dge_uof_ugt(@N a, @N b, @N c)
+    expects (((a <= b) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) && (a < c))
+    proves ((b <= c));
+
+law math_GenericNat_unfold_WCovBy_dle_uand_ule_uiff(@N a, @N b, @N c)
+    expects (((a <= b) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < b))) })))
+    proves (((((a <= c) && (c <= b)) -> ((c == a) || (c == b))) && (((c == a) || (c == b)) -> ((a <= c) && (c <= b)))));
+
+law math_GenericNat_unfold_WCovBy_dle_uof_ult(@N a, @N b, @N c)
+    expects (((a <= b) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) && (c < b))
+    proves ((c <= a));
+
+law math_GenericNat_unfold_WCovBy_dof_ule_uof_ule(@N a, @N b, @N c)
+    expects (((a <= c) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < c))) })) && (a <= b) && (b <= c))
+    proves (((b <= c) && (forall (@N witness2) { ((!(b < witness2)) || (!(witness2 < c))) })));
+
+law math_GenericNat_unfold_WCovBy_dof_ule_uof_ule_p(@N a, @N b, @N c)
+    expects (((a <= c) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < c))) })) && (a <= b) && (b <= c))
+    proves (((a <= b) && (forall (@N witness2) { ((!(a < witness2)) || (!(witness2 < b))) })));
+
+law math_GenericNat_unfold_covBy_uiff_ult_uand_ueq_uor_ueq(@N a, @N b)
+    proves (((((a < b) && (!(exists (@N witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) -> ((a < b) && (!(exists (@N witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) })))) && (((a < b) && (!(exists (@N witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) }))) -> ((a < b) && (!(exists (@N witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))))));
+
+law math_GenericNat_unfold_covBy_uiff_uwcovBy_uand_une(@N a, @N b)
+    proves (((((a < b) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) -> (((a <= b) && (forall (@N witness2) { ((!(a < witness2)) || (!(witness2 < b))) })) && (!(a == b)))) && ((((a <= b) && (forall (@N witness2) { ((!(a < witness2)) || (!(witness2 < b))) })) && (!(a == b))) -> ((a < b) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < b))) })))));
+
 law math_GenericNat_unfold_even_uiff_uexists_utwo_unsmul(@N a)
     proves (((((a % 2) == 0) -> (exists (@N witness1) { (a == (2 * witness1)) })) && ((exists (@N witness1) { (a == (2 * witness1)) }) -> ((a % 2) == 0))));
+
+law math_GenericNat_unfold_not_ucovBy_uiff(@N a, @N b)
+    expects ((a < b))
+    proves ((!((!(!((!(!((!(a < b)) || (!(forall (@N witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) }))))) && (!(exists (@N witness2) { (!((!(a < witness2)) || (!(witness2 < b)))) }))))) || (!(!((exists (@N witness2) { (!((!(a < witness2)) || (!(witness2 < b)))) }) && (!(!(!((!(a < b)) || (!(forall (@N witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) }))))))))))));
+
+law math_GenericNat_unfold_not_ucovBy_uof_ult_uof_ult(@N a, @N b, @N c)
+    expects ((a < b) && (b < c))
+    proves ((!((a < c) && (forall (@N witness1) { ((!(a < witness1)) || (!(witness1 < c))) }))));
+
+law math_GenericNat_unfold_wcovBy_uiff_ucovBy_uor_ueq(@N a, @N b)
+    proves ((!((!(!((!((!(a <= b)) || (!(forall (@N witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))) && (!(!((!(!((!(a < b)) || (!(forall (@N witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(a == b)))))))) || (!(!((!((!(!((!(a < b)) || (!(forall (@N witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(a == b)))) && (!(!((!(a <= b)) || (!(forall (@N witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))))))))));
+
+law math_GenericNat_unfold_wcovBy_uiff_ule_uand_ueq_uor_ueq(@N a, @N b)
+    proves ((!((!(!((!((!(a <= b)) || (!(forall (@N witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))) && (!(!((!(a <= b)) || (!(forall (@N witness2) { (!((!(!(a <= witness2))) && (!(!((!(!(witness2 <= b))) && (!(!((!(witness2 == a)) && (!(witness2 == b)))))))))) })))))))) || (!(!((!((!(a <= b)) || (!(forall (@N witness2) { (!((!(!(a <= witness2))) && (!(!((!(!(witness2 <= b))) && (!(!((!(witness2 == a)) && (!(witness2 == b)))))))))) })))) && (!(!((!(a <= b)) || (!(forall (@N witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))))))))));

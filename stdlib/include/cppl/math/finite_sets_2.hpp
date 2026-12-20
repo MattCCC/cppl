@@ -289,6 +289,9 @@ law math_GenericSet_subset_of_eq_of_subset(@Set<@Z> s1, @Set<@Z> s2, @Set<@Z> s3
 law math_Set_compl_empty_iff(@Set<@Z> s2)
     proves ((((forall (@Z k) { (((!(!contains(s2, k))) || false) && ((!false) || (!contains(s2, k)))) }) -> (forall (@Z k) { ((contains(s2, k) -> (true)) && (true -> (contains(s2, k)))) })) && ((forall (@Z k) { ((contains(s2, k) -> (true)) && (true -> (contains(s2, k)))) }) -> (forall (@Z k) { (((!(!contains(s2, k))) || false) && ((!false) || (!contains(s2, k)))) }))));
 
+law math_Set_compl_iInter(@Map<@Z,@Set<@Z>> r3, @Z item)
+    proves ((((!(!(exists (@Z e4) { (!(contains(r3, e4) && contains(at(r3, e4), item))) }))) -> (!(forall (@Z e4) { (!(!(contains(r3, e4) && contains(at(r3, e4), item)))) }))) && ((!(forall (@Z e4) { (!(!(contains(r3, e4) && contains(at(r3, e4), item)))) })) -> (!(!(exists (@Z e4) { (!(contains(r3, e4) && contains(at(r3, e4), item))) }))))));
+
 law math_Set_compl_iUnion(@Map<@Z,@Set<@Z>> r3, @Z item)
     proves ((((!(exists (@Z e4) { (contains(r3, e4) && contains(at(r3, e4), item)) })) -> (forall (@Z e4) { (!(contains(r3, e4) && contains(at(r3, e4), item))) })) && ((forall (@Z e4) { (!(contains(r3, e4) && contains(at(r3, e4), item))) }) -> (!(exists (@Z e4) { (contains(r3, e4) && contains(at(r3, e4), item)) })))));
 
@@ -417,6 +420,9 @@ law math_Set_preimage_mono(@Map<@Z,@Z> m3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     expects ((forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) }))
     proves (((!contains(s4, (contains(m3, item) ? at(m3, item) : @Z(0)))) || contains(s5, (contains(m3, item) ? at(m3, item) : @Z(0)))));
 
+law math_Set_preimage_singleton_nonempty(@Map<@Z,@Z> m3, @Z e4)
+    proves ((((!(!(exists (@Z k) { (!(!((contains(m3, k) ? at(m3, k) : @Z(0)) == e4))) }))) -> (!(forall (@Z pre1) { (!((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == e4)) }))) && ((!(forall (@Z pre1) { (!((contains(m3, pre1) ? at(m3, pre1) : @Z(0)) == e4)) })) -> (!(!(exists (@Z k) { (!(!((contains(m3, k) ? at(m3, k) : @Z(0)) == e4))) }))))));
+
 law math_Set_qualified_EqOn_2ecomp_5fleft(@Set<@Z> s4, @Map<@Z,@Z> m5, @Map<@Z,@Z> m6, @Map<@Z,@Z> m7, @Z item)
     expects ((forall (@Z k) { ((!contains(s4, k)) || ((contains(m5, k) ? at(m5, k) : @Z(0)) == (contains(m6, k) ? at(m6, k) : @Z(0)))) }))
     proves (((!contains(s4, item)) || ((contains(m7, (contains(m5, item) ? at(m5, item) : @Z(0))) ? at(m7, (contains(m5, item) ? at(m5, item) : @Z(0))) : @Z(0)) == (contains(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) ? at(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) : @Z(0)))));
@@ -460,6 +466,10 @@ law math_Set_qualified_InjOn_2eeq_5fiff(@Set<@Z> s3, @Map<@Z,@Z> m4, @Z e5, @Z e
 law math_Set_qualified_InjOn_2emono(@Set<@Z> s3, @Set<@Z> s4, @Map<@Z,@Z> m5)
     expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) && (forall (@Z arg1) { (forall (@Z arg2) { (((contains(s4, arg1) && contains(s4, arg2)) && ((contains(m5, arg1) ? at(m5, arg1) : @Z(0)) == (contains(m5, arg2) ? at(m5, arg2) : @Z(0)))) -> (arg1 == arg2)) }) })))
     proves ((forall (@Z arg3) { (forall (@Z arg4) { (((contains(s3, arg3) && contains(s3, arg4)) && ((contains(m5, arg3) ? at(m5, arg3) : @Z(0)) == (contains(m5, arg4) ? at(m5, arg4) : @Z(0)))) -> (arg3 == arg4)) }) }));
+
+law math_Set_qualified_LeftInvOn_2ecomp(@Set<@Z> s4, @Set<@Z> s5, @Map<@Z,@Z> m6, @Map<@Z,@Z> m7, @Map<@Z,@Z> m8, @Map<@Z,@Z> m9, @Z item)
+    expects ((((forall (@Z k) { ((!contains(s4, k)) || ((contains(m8, (contains(m6, k) ? at(m6, k) : @Z(0))) ? at(m8, (contains(m6, k) ? at(m6, k) : @Z(0))) : @Z(0)) == k)) }) && (forall (@Z k) { ((!contains(s5, k)) || ((contains(m9, (contains(m7, k) ? at(m7, k) : @Z(0))) ? at(m9, (contains(m7, k) ? at(m7, k) : @Z(0))) : @Z(0)) == k)) })) && (forall (@Z k) { ((!contains(s4, k)) || contains(s5, (contains(m6, k) ? at(m6, k) : @Z(0)))) })))
+    proves (((!contains(s4, item)) ? true : ((contains(m8, (contains(m9, (contains(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) ? at(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) : @Z(0))) ? at(m9, (contains(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) ? at(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) : @Z(0))) : @Z(0))) ? at(m8, (contains(m9, (contains(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) ? at(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) : @Z(0))) ? at(m9, (contains(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) ? at(m7, (contains(m6, item) ? at(m6, item) : @Z(0))) : @Z(0))) : @Z(0))) : @Z(0)) == item)));
 
 law math_Set_qualified_LeftInvOn_2econgr_5fleft(@Set<@Z> s3, @Map<@Z,@Z> m4, @Map<@Z,@Z> m5, @Map<@Z,@Z> m6, @Set<@Z> s8, @Z item)
     expects ((((forall (@Z k) { ((!contains(s3, k)) || ((contains(m5, (contains(m4, k) ? at(m4, k) : @Z(0))) ? at(m5, (contains(m4, k) ? at(m4, k) : @Z(0))) : @Z(0)) == k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s8, (contains(m4, k) ? at(m4, k) : @Z(0)))) })) && (forall (@Z k) { ((!contains(s8, k)) || ((contains(m5, k) ? at(m5, k) : @Z(0)) == (contains(m6, k) ? at(m6, k) : @Z(0)))) })))
@@ -584,6 +594,13 @@ law math_Set_qualified_union_5fdiff_5fcancel_27(@Set<@Z> s2, @Set<@Z> s3, @Set<@
     expects (((forall (@Z k) { ((!contains(s2, k)) || contains(s3, k)) }) && (forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) })))
     proves ((((contains(s3, item) || (contains(s4, item) && (!contains(s2, item)))) -> (contains(s4, item))) && (contains(s4, item) -> (contains(s3, item) || (contains(s4, item) && (!contains(s2, item)))))));
 
+law math_Set_range_comp_subset_range(@Map<@Z,@Z> m4, @Map<@Z,@Z> m5, @Z item)
+    proves ((!((!(!(exists (@Z pre1) { ((contains(m5, (contains(m4, pre1) ? at(m4, pre1) : @Z(0))) ? at(m5, (contains(m4, pre1) ? at(m4, pre1) : @Z(0))) : @Z(0)) == item) }))) && (!(exists (@Z pre2) { ((contains(m5, pre2) ? at(m5, pre2) : @Z(0)) == item) })))));
+
+law math_Set_sdiff_singleton_covBy(@Set<@Z> s2, @Z e3)
+    expects (contains(s2, e3))
+    proves ((exists (@Z pivot) { ((!(contains(s2, pivot) && (!(pivot == e3)))) && (forall (@Z k) { ((((k == pivot) || (contains(s2, k) && (!(k == e3)))) ? (contains(s2, k)) : true) && (contains(s2, k) ? ((k == pivot) || (contains(s2, k) && (!(k == e3)))) : true)) })) }));
+
 law math_Set_sep_eq_empty_iff_mem_false(@Set<@Z> s2, @Set<@Z> q3)
     proves ((((forall (@Z k) { (((!(contains(s2, k) && contains(q3, k))) || false) && ((!false) || (contains(s2, k) && contains(q3, k)))) }) -> (forall (@Z e4) { ((!contains(s2, e4)) || (!contains(q3, e4))) })) && ((forall (@Z e4) { ((!contains(s2, e4)) || (!contains(q3, e4))) }) -> (forall (@Z k) { (((!(contains(s2, k) && contains(q3, k))) || false) && ((!false) || (contains(s2, k) && contains(q3, k)))) }))));
 
@@ -592,6 +609,10 @@ law math_Set_ssubset_union_left_iff(@Set<@Z> s2, @Set<@Z> s3)
 
 law math_Set_subset_compl_singleton_iff(@Set<@Z> s2, @Z e3)
     proves ((((!(exists (@Z k) { (!((!contains(s2, k)) || (!(k == e3)))) })) -> (!contains(s2, e3))) && ((!contains(s2, e3)) -> (!(exists (@Z k) { (!((!contains(s2, k)) || (!(k == e3)))) })))));
+
+law math_Set_subset_iUnion_of_subset(@Set<@Z> s3, @Map<@Z,@Set<@Z>> r4, @Z e5, @Z item)
+    expects ((forall (@Z k) { ((!contains(s3, k)) || (contains(r4, e5) && contains(at(r4, e5), k))) }))
+    proves ((!((!(!contains(s3, item))) && (!(exists (@Z e7) { (!((!contains(r4, e7)) || (!contains(at(r4, e7), item)))) })))));
 
 law math_Set_subsingleton_of_subsingleton_inter_left(@Set<@Z> s2, @Set<@Z> s3)
     expects ((forall (@Z i) { (forall (@Z j) { (((contains(s2, i) || contains(s3, i)) && (contains(s2, j) || contains(s3, j))) -> (i == j)) }) }))

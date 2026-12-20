@@ -31,3 +31,15 @@ node "$here/shortlist.mjs" wide more > result 2> counts
 printf 'lean\tGenericSet.ge_trans\nlean\tIntervalInt.Ioo_subset_Ioo_union_Ioo\n' |
     cmp - <(sort result)
 grep -q '"equivalent":1' counts
+# Order duals under negation and iff share the same review shape.
+# A quantified characterization over upper bounds is a distinct statement.
+awk -F '\t' 'BEGIN{OFS=FS}
+    $2=="Z.eq_iff_le_and_ge" || $2=="Nat.sub_pos_iff_lt" {
+        print $2,$3 > "order"; base++
+    }
+    $2=="GenericInt.eq_iff_le_not_lt" || $2=="GenericNat.tsub_pos_iff_not_le" ||
+    $2=="GenericInt.forall_ge_iff_le" { print > "duals"; rows++ }
+    END{if(base!=2 || rows!=3)exit 2}' "$input/candidates"
+node "$here/shortlist.mjs" order duals > result 2> counts
+printf 'lean\tGenericInt.forall_ge_iff_le\n' | cmp - result
+grep -q '"equivalent":2' counts

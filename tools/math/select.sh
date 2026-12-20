@@ -52,6 +52,13 @@ awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
         for (k in wanted) exit 5
     }
 AWK
+awk -F '\t' 'FILENAME==ARGV[1]{keep[$1,$2]=1;next} ($1,$2) in keep' \
+    "$2" "$replay/review" > "$run/selected.tsv"
+probe=$(bash "$here/premises.sh" "$run" "$run/selected.tsv")
+if [[ -s $probe/contradicted ]]; then
+    echo "Contradictory premises, see $probe/contradicted" >&2
+    exit 2
+fi
 sort -u "$run/additions" "$here/library.ir" > "$run/library.ir"
 awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
 echo "$run/library.ir"

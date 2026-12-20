@@ -76,4 +76,23 @@ example (a b g : Nat) : Nat.gcd a b = g ↔ g ∣ a ∧ g ∣ b ∧ ∀ d : Nat,
 example (a b l : Nat) : Nat.lcm a b = l ↔ a ∣ l ∧ b ∣ l ∧ ∀ d : Nat, a ∣ d → b ∣ d → l ∣ d :=
   Nat.lcm_eq_iff
 
+example (a b : Int) : Int.gcd a b = Nat.gcd a.natAbs b.natAbs := rfl
+example (a b : Int) : Int.lcm a b = Nat.lcm a.natAbs b.natAbs := rfl
+example (a b c d : Nat) :
+    Nat.gcd a b = Nat.gcd c d ↔ ∀ x : Nat, (x ∣ a ∧ x ∣ b) ↔ (x ∣ c ∧ x ∣ d) := by
+  simp only [← Nat.dvd_gcd_iff]
+  constructor
+  · intro h
+    simp [h]
+  · intro h
+    exact Nat.dvd_antisymm ((h _).mp (dvd_refl _)) ((h _).mpr (dvd_refl _))
+example (a b c d : Nat) :
+    Nat.lcm a b = Nat.lcm c d ↔ ∀ x : Nat, (a ∣ x ∧ b ∣ x) ↔ (c ∣ x ∧ d ∣ x) := by
+  simp only [← Nat.lcm_dvd_iff]
+  constructor
+  · intro h
+    simp [h]
+  · intro h
+    exact Nat.dvd_antisymm ((h _).mpr (dvd_refl _)) ((h _).mp (dvd_refl _))
+
 end CPPLScalar

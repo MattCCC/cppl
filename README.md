@@ -13,7 +13,7 @@
   <a href="https://github.com/MattCCC/cppl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/ci.yml?style=flat-square&amp;label=CI&amp;logo=githubactions&amp;logoColor=white" alt="CI workflow status"></a>
   <a href="https://github.com/MattCCC/cppl/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/codeql.yml?style=flat-square&amp;label=CodeQL" alt="CodeQL workflow status"></a>
   <a href="tests/"><img src="https://img.shields.io/badge/Tests-600%2B-2563EB?style=flat-square" alt="600+ registered tests"></a>
-  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Math_Laws-2%2C800%2B-7047C2?style=flat-square" alt="2,800+ independently checked math laws"></a>
+  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Math_Laws-3%2C000%2B-7047C2?style=flat-square" alt="3,000+ independently checked math laws"></a>
   <a href="https://github.com/MattCCC/cppl/releases/latest"><img src="https://img.shields.io/github/v/release/MattCCC/cppl?style=flat-square&amp;label=Release&amp;color=007F73" alt="Latest release"></a>
 </p>
 
@@ -82,7 +82,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-C++L ships with [**2,933 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
+C++L ships with [**3,002 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
 
 [296,619 upstream declarations checked in Lean and Rocq →](tools/math/NATIVE.md)
 

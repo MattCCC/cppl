@@ -70,6 +70,9 @@ law math_Nat_dist_pos_of_ne(@N i, @N j)
     expects ((!(i == j)))
     proves ((0 < ((i < j) ? (j - i) : (i - j))));
 
+law math_Nat_dist_succ_succ(@N i, @N j)
+    proves (((((i + 1) < (j + 1)) ? ((j + 1) - (i + 1)) : ((i + 1) - (j + 1))) == ((i < j) ? (j - i) : (i - j))));
+
 law math_Nat_dist_tri_left(@N n, @N m)
     proves ((m <= (((n < m) ? (m - n) : (n - m)) + n)));
 
@@ -346,6 +349,10 @@ law math_Z_ediv_mul_cancel(@Z a, @Z b)
     expects (((b == 0) ? (a == 0) : ((a % b) == 0)))
     proves (((((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b))) * b) == a));
 
+law math_Z_ediv_mul_cancel_of_emod_eq_zero(@Z a, @Z b)
+    expects ((((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b))) == 0))
+    proves (((((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b))) * b) == a));
+
 law math_Z_ediv_sign(@Z a, @Z b)
     proves ((((((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))) == 0) ? @Z(0) : (((a % ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))) < 0) ? ((((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))) < 0) ? ((a / ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))) + 1) : ((a / ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))) - 1)) : (a / ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))))) == (a * ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))))));
 
@@ -449,6 +456,9 @@ law math_Z_fdiv_mul_cancel(@Z a, @Z b)
     expects (((b == 0) ? (a == 0) : ((a % b) == 0)))
     proves (((((b == 0) ? @Z(0) : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a / b) - 1) : (a / b))) * b) == a));
 
+law math_Z_fdiv_sign(@Z a, @Z b)
+    proves ((((((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))) == 0) ? @Z(0) : ((((a % ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))) != 0) && (((a % ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))) < 0) != (((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))) < 0))) ? ((a / ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))) - 1) : (a / ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1)))))) == (a * ((b < 0) ? (0 - @Z(1)) : ((b == 0) ? @Z(0) : @Z(1))))));
+
 law math_Z_fmod_eq_emod_of_nonneg(@Z a, @Z b)
     expects ((0 <= b))
     proves ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == ((b == 0) ? a : (((a % b) < 0) ? ((b < 0) ? ((a % b) - b) : ((a % b) + b)) : (a % b)))));
@@ -477,6 +487,10 @@ law math_Z_isUnit_iff_abs_eq(@Z x)
 
 law math_Z_lt_0_mul(@Z n, @Z m)
     proves (((0 < (n * m)) == (((0 < n) ? (0 < m) : false) ? true : ((m < 0) ? (n < 0) : false))));
+
+law math_Z_lt_ediv_add_one_mul_self(@Z a, @Z b)
+    expects ((0 < b))
+    proves ((a < ((((b == 0) ? @Z(0) : (((a % b) < 0) ? ((b < 0) ? ((a / b) + 1) : ((a / b) - 1)) : (a / b))) + 1) * b)));
 
 law math_Z_lt_ediv_mul(@Z a, @Z b)
     expects ((0 < b))
@@ -655,6 +669,9 @@ law math_Z_neq_mul_0(@Z n, @Z m)
 
 law math_Z_odd_iff(@Z n)
     proves (((((n % 2) != 0) -> (((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1)) && ((((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1) -> ((n % 2) != 0))));
+
+law math_Z_odd_sign_iff(@Z z)
+    proves (((((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) != 0) -> (!(z == 0))) && ((!(z == 0)) -> ((((z < 0) ? (0 - @Z(1)) : ((z == 0) ? @Z(0) : @Z(1))) % 2) != 0))));
 
 law math_Z_one_le_abs(@Z z)
     expects ((!(z == 0)))

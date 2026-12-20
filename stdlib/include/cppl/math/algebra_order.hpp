@@ -528,8 +528,24 @@ law math_GenericInt_unfold_Lean_dGrind_dOrderedAdd_dzsmul_uneg_uiff(@Z k, @Z a)
     expects ((a < 0))
     proves ((((!((k * a) < 0)) || (0 < k)) ? ((!(0 < k)) || ((k * a) < 0)) : false));
 
+law math_GenericInt_unfold_WCovBy_dinf_ueq(@Z a, @Z b, @Z c)
+    expects (((c <= a) && (forall (@Z witness1) { ((!(c < witness1)) || (!(witness1 < a))) })) && ((c <= b) && (forall (@Z witness2) { ((!(c < witness2)) || (!(witness2 < b))) })) && (!(a == b)))
+    proves ((((a <= b) ? a : b) == c));
+
+law math_GenericInt_unfold_WCovBy_dsup_ueq(@Z a, @Z b, @Z c)
+    expects (((a <= c) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < c))) })) && ((b <= c) && (forall (@Z witness2) { ((!(b < witness2)) || (!(witness2 < c))) })) && (!(a == b)))
+    proves ((((a >= b) ? a : b) == c));
+
 law math_GenericInt_unfold_abs_uzsmul_ueq_uzero(@Z a, @Z n)
     proves (((((((n < 0) ? (0 - n) : n) * a) == 0) -> ((n * a) == 0)) && (((n * a) == 0) -> ((((n < 0) ? (0 - n) : n) * a) == 0))));
+
+law math_GenericInt_unfold_covBy_usup_uof_uinf_ucovBy_uleft(@Z a, @Z b)
+    expects (((((a <= b) ? a : b) < a) && (forall (@Z witness1) { ((!(((a <= b) ? a : b) < witness1)) || (!(witness1 < a))) })))
+    proves (((b < ((a >= b) ? a : b)) && (!(exists (@Z witness2) { (!((!(b < witness2)) || (!(witness2 < ((a >= b) ? a : b))))) }))));
+
+law math_GenericInt_unfold_inf_ucovBy_uof_ucovBy_usup_uleft(@Z a, @Z b)
+    expects (((a < ((a >= b) ? a : b)) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < ((a >= b) ? a : b)))) })))
+    proves (((((a <= b) ? a : b) < b) && (!(exists (@Z witness2) { (!((!(((a <= b) ? a : b) < witness2)) || (!(witness2 < b)))) }))));
 
 law math_GenericInt_unfold_le_umax_uof_utwo_unsmul_ule_uadd(@Z a, @Z b, @Z c)
     expects (((@Z(2) * a) <= (b + c)))

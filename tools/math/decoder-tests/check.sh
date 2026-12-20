@@ -238,6 +238,26 @@ awk -v rejected=factors.refused -f "$here/translate.awk" factors.trees > factors
 grep -Fq 'proves (((x % 2) != 0))' factors.out
 grep -F 'Nat.gcdTest' factors.out | grep -F '(x % z)' | grep -Fq '(z % divisor)'
 grep -F 'Nat.lcmTest' factors.out | grep -F '(z % x)' | grep -Fq '(divisor % z)'
+awk 'BEGIN {
+    OFS="\t"
+    z="i:Corelib.Numbers.BinNums.Z:0 "
+    eq="a:3 i:Corelib.Init.Logic.eq:0 " z
+    gc="a:2 c:Stdlib.ZArith.BinInt.Z.gcd "
+    print "D1","rocq","Stdlib.ZArith.BinInt.Z.signed","opaque","p:x " z "p:y " z eq gc "v:1 v:0 v:0","-","-"
+    bind="p:x c:Int p:y c:Int "
+    eq="a:3 c:Eq@[1] c:Nat "
+    lc="a:2 c:Int.lcm "
+    print "D1","lean","Int.pair","Test",bind eq lc "v:1 v:0 " lc "v:0 v:1","-","-"
+    print "D1","lean","Int.wrong","Test",bind eq lc "v:1 v:0 v:0","-","-"
+    print "D1","lean","Int.strict","Test",bind "a:1 c:Not s:z c:Int a:3 c:Eq@[1] c:Int v:2 v:0","-","-"
+}' > graphs.ir
+awk -v rejected=graphs.err -f "$here/decode.awk" graphs.ir > graphs.trees
+grep -Fxq 'lean Int.wrong natural-operand' graphs.err
+awk -v rejected=graphs.refused -f "$here/translate.awk" graphs.trees > graphs.out
+[[ ! -s graphs.refused && $(wc -l < graphs.out) == 3 ]]
+grep -F 'Z.signed' graphs.out | grep -F '(y >= 0)' | grep -Fq '(forall (@Z divisor)'
+grep -F 'Z.pair' graphs.out | grep -F 'divisor % @N(' | grep -Fq '(forall (@N divisor)'
+grep -F 'Z.strict' graphs.out | grep -Fq '(forall (@Z witness1) { (x == witness1) })'
 
 # A routed List Nat specialization is tied to the exact nested theorem.
 awk 'BEGIN {
