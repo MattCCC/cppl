@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSignOrders.
+Print Assumptions NativeKernelSignOrders.sign_ops.
+Print Assumptions NativeKernelSignOrders.sign_orders_ok.
+Print Assumptions NativeKernelSignOrders.ordered_integers_ok.
+Print Assumptions NativeKernelSignOrders.separate_binary_orders.
+Print Assumptions NativeKernelSignOrders.other_primitive.
