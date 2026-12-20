@@ -11,6 +11,28 @@ function reference(kind,x,   k){
     return kind k
 }
 function value(kind){return reference(kind,t[pos++])}
+# Boolean equality may be identified with propositional equality only
+# for the very instance covered by LawfulBEq or derived from DecidableEq.
+function equalityInstance(){
+    if(t[pos]~/^v:/){
+        if(!lawful || value("B")!=beq)return fail("equality-instance")
+    }else{
+        need("a:2");need("c:instBEqOfDecidableEq" lo);carrier()
+        if(value("D")!=decision)return fail("equality-instance")
+    }
+}
+function instanceBinder(   k,f){
+    k=t[pos++];f=t[pos++]
+    if(k=="a:1" && f=="c:DecidableEq" hi && !decision){
+        carrier();role[++bound]="D";decision="D" bound
+    }else if(k=="a:1" && f=="c:BEq" lo && !beq){
+        carrier();role[++bound]="B";beq="B" bound
+    }else if(k=="a:2" && f=="c:LawfulBEq" lo && beq && !lawful){
+        carrier()
+        if(value("B")!=beq)return fail("equality-instance")
+        role[++bound]="L";lawful="L" bound
+    }else return fail("instance")
+}
 function bin(a,s,b){
     if(length(a)+length(b)>820)return fail("size")
     return "(" a " " s " " b ")"
@@ -24,6 +46,30 @@ function minus(a,b){return cond(bin(a,"<",b),"@N(0)",bin(a,"-",b))}
 function remainder(a,b){
     if(b=="@N(0)")return a
     return cond(bin(b,"==","@N(0)"),a,bin(a,"%",b))
+}
+# A finite search has a unique result. Keep its characterization inside
+# the proposition using it, including under negation and in premises.
+function localValue(type,definition,    i,name){
+    for(i=1;i<=locals;i++)if(defs[i]==definition && sorts[i]==type)return "aux" i
+    if(locals>=8 || length(definition)>820)return fail("size")
+    name="aux" ++locals
+    defs[locals]=definition;sorts[locals]=type
+    return name
+}
+function firstIndex(a,v,    range,earlier,found){
+    range=bin("RESULT","<=",len[a])
+    earlier=bin(bin("j","<","RESULT"),"->",bin(get(a,"j"),"!=",v))
+    found=bin(bin("RESULT","<",len[a]),"->",bin(get(a,"RESULT"),"==",v))
+    return localValue("@N",bin(range,"&&",bin(found,"&&","(forall (@N j) { " earlier " })")))
+}
+function countOf(a,v,   sizes,initial,step,counts){
+    sizes=bin("size(RESULT)","==",plus(len[a],"@N(1)"))
+    initial=bin("at(RESULT, @N(0))","==","@N(0)")
+    step=cond(bin(get(a,"j"),"==",v),"@N(1)","@N(0)")
+    step=bin("at(RESULT, (j + @N(1)))","==",plus("at(RESULT, j)",step))
+    step=bin(bin("j","<",len[a]),"->",step)
+    counts=localValue("@Seq<@N>",bin(sizes,"&&",bin(initial,"&&","(forall (@N j) { " step " })")))
+    return "at(" counts ", " len[a] ")"
 }
 function nat(d,    a,b,f,k,n){
     if(d>22 || bad)return fail("depth")
@@ -39,6 +85,11 @@ function nat(d,    a,b,f,k,n){
         return "@N(" substr(n,3) ")"
     }
     if(k=="a:1" && f=="c:Nat.succ")return plus(nat(d+1),"@N(1)")
+    if(k=="a:4" && (f=="c:List.idxOf" lo || f=="c:List.count" lo)){
+        carrier();equalityInstance()
+        b=element(d+1);a=seq(d+1)
+        return f=="c:List.idxOf" lo?firstIndex(a,b):countOf(a,b)
+    }
     if(k=="a:4" && f=="c:Min.min@[0]"){
         need("c:Nat");need("c:instMinNat")
         a=nat(d+1);b=nat(d+1)
@@ -164,10 +215,22 @@ function seq(d,   k,f,a,b,v,l,i){
     }
     # INDEX is below the result length. Off the end, set and eraseIdx
     # leave the list alone. insertIdx also accepts the end itself.
-    if(k=="a:3" && f=="c:List.eraseIdx" lo){
-        a=seq(d+1);i=nat(d+1)
+    if((k=="a:3" && f=="c:List.eraseIdx" lo) || (k=="a:4" && f=="c:List.erase" lo)){
+        if(k=="a:4")equalityInstance()
+        a=seq(d+1)
+        i=k=="a:4"?firstIndex(a,element(d+1)):nat(d+1)
         l=cond(bin(i,"<",len[a]),bin(len[a],"-","@N(1)"),len[a])
         return make(l,get(a,cond(bin("INDEX","<",i),"INDEX",plus("INDEX","@N(1)"))))
+    }
+    if(k=="a:5" && f=="c:List.replace" lo){
+        equalityInstance();a=seq(d+1);i=firstIndex(a,element(d+1));v=element(d+1)
+        return make(len[a],cond(bin("INDEX","==",i),v,body[a]))
+    }
+    if(k=="a:4" && f=="c:List.insert" lo){
+        equalityInstance();v=element(d+1);a=seq(d+1)
+        i=bin(firstIndex(a,v),"<",len[a])
+        b=append(make("@N(1)",v),a)
+        return make(cond(i,len[a],len[b]),cond(i,body[a],body[b]))
     }
     if(k=="a:4" && (f=="c:List.set" lo || f=="c:List.insertIdx" lo)){
         a=seq(d+1);i=nat(d+1);v=element(d+1)
@@ -240,7 +303,50 @@ function embedding(a,b,relation,   sizes,bounds,matchAt,distinctAt,positions,bod
     return "(exists (@Seq<@N> positions) { " bin(sizes,"&&",bin("(forall (@N i) { " bodyAt " })","&&",
         "(forall (@N i, @N j) { " positions " })")) " })"
 }
-function prop(d,top,  k,f,a,b,x,y,sign){
+function boolean(d,    k,f,a,b){
+    if(bad || d>22)return fail("depth")
+    k=t[pos++]
+    if(k=="c:Bool.true" || k=="c:Bool.false")return substr(k,8)
+    f=t[pos++]
+    if(k=="a:1" && f=="c:Bool.not")return "(!" boolean(d+1) ")"
+    if(k=="a:2" && (f=="c:Bool.or" || f=="c:Bool.and")){
+        a=boolean(d+1);b=boolean(d+1)
+        return bin(a,f=="c:Bool.or"?"||":"&&",b)
+    }
+    if(k=="a:2" && f=="c:List.isEmpty" lo){
+        carrier();a=seq(d+1)
+        return bin(len[a],"==","@N(0)")
+    }
+    if(k!="a:4")return fail("boolean-operation")
+    if(f=="c:BEq.beq" lo && t[pos]~/^v:/){
+        carrier();equalityInstance();a=element(d+1);b=element(d+1)
+        return bin(a,"==",b)
+    }
+    if(f=="c:List.beq" lo || f=="c:BEq.beq" lo){
+        if(f=="c:BEq.beq" lo){listtype();need("a:2");need("c:List.instBEq" lo)}
+        carrier();equalityInstance();a=seq(d+1);b=seq(d+1)
+        return compareLists(a,b,"==",0)
+    }
+    if(f=="c:List.contains" lo || f=="c:List.elem" lo){
+        carrier();equalityInstance()
+        if(f=="c:List.contains" lo){a=seq(d+1);b=element(d+1)}
+        else{b=element(d+1);a=seq(d+1)}
+        return member(a,b)
+    }
+    return fail("boolean-operation")
+}
+function prop(d,top,   start,result,rule,name){
+    start=locals
+    result=readProp(d,top)
+    while(!bad && locals>start){
+        name="aux" locals;rule=defs[locals]
+        gsub(/RESULT/,name,rule)
+        result="(forall (" sorts[locals] " " name ") { " bin(rule,"->",result) " })"
+        locals--
+    }
+    return result
+}
+function readProp(d,top,  k,f,a,b,x,y,sign){
     if(d>20 || bad)return fail("depth")
     k=t[pos++];f=t[pos++]
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1,0) ")"
@@ -280,6 +386,13 @@ function prop(d,top,  k,f,a,b,x,y,sign){
         return x
     }
     if(k!="a:3")return fail("proposition")
+    if((f=="c:Eq@[1]" || f=="c:Ne@[1]") && t[pos]=="c:Bool"){
+        pos++;a=boolean(d+1);b=boolean(d+1)
+        if(b=="true")x=a
+        else if(b=="false")x="(!" a ")"
+        else x=bin(bin(a,"->",b),"&&",bin(b,"->",a))
+        return f=="c:Eq@[1]"?x:"(!" x ")"
+    }
     if(f=="c:List.Sublist" lo || f=="c:List.Perm" lo || f=="c:List.Subperm" lo){
         carrier();a=seq(d+1);b=seq(d+1)
         return embedding(a,b,f)
@@ -328,8 +441,12 @@ function decode(  hyp,k,a,goal){
     if(t[1]!~/^[phs]:/ || t[2]!~/^u:[a-zA-Z0-9_]+\+1$/)return fail("domain")
     u=substr(t[2],3,length(t[2])-4)
     lo="@[" u "]";hi="@[" u "+1]"
-    pos=3;bound=1;num=0;args=""
-    while(!bad && t[pos]~/^[phs]:/){
+    pos=3;bound=1;num=0;args="";locals=0;beq=lawful=decision=""
+    while(!bad && t[pos]~/^[phsj]:/){
+        if(t[pos]~/^j:/){
+            if(hyp)return fail("instance")
+            pos++;instanceBinder();continue
+        }
         pos++
         if(!hyp && t[pos]=="c:Nat"){pos++;k="n"}
         else if(!hyp && t[pos]=="v:" (bound-1)){carrier();k="e"}
@@ -344,6 +461,7 @@ function decode(  hyp,k,a,goal){
         args=args (args?", ":"") (k=="e"?"@Z ":(k=="n"?"@N ":"@Seq<@Z> ")) k bound
     }
     if(!args)return fail("binder")
+    if(beq && !lawful)return fail("equality-instance")
     goal=prop(0,1)
     if(pos!=total+1)return fail("trailing")
     return "law math_List_" id "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
