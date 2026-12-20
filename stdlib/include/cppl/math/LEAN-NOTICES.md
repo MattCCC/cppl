@@ -3,6 +3,12 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.List.Nat.Sublist
+
+> Copyright (c) 2024 Lean FRO. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
 ### Init.Data.List.Nat.Range
 
 > Copyright (c) 2014 Parikshit Khanna. All rights reserved.

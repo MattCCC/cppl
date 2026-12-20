@@ -34,7 +34,7 @@ awk -F '\t' '$1=="stdlib" && $2~/\.ext_Stdlib_d/ {later[++n]=$0;next}
     {print} END {for(i=1;i<=n;i++)print later[i]}' proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
-        -f "$here/guard-form.awk" |
+        -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |
     awk -v queue=guarded.aliases -f "$here/header.awk" > candidates
 touch original.aliases guarded.aliases
 cat original.aliases guarded.aliases > aliases

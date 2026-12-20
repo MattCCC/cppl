@@ -92,7 +92,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 556 Stdlib records,
-35 MathComp records, 490 Lean Init records, 8 Lean Std records, 2 Batteries records and 1105 Mathlib module records.
+35 MathComp records, 499 Lean Init records, 8 Lean Std records, 3 Batteries records and 1128 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -233,6 +233,29 @@ two implications into eager equality. Binder scope, arithmetic atoms and
 premises remain unchanged. The offline test compares the exact result for
 a guarded sequence lookup and rejects a stale entry without a connective.
 
+The additional modes in `alternative-forms.tsv` are disjoint from both
+manifests. The disjunction mode changes only implication to `!A || B`.
+The dual mode uses `!(A && !B)` and the two De Morgan identities with
+the same operand order. Short circuiting therefore still evaluates the
+second operand exactly when the original expression did.
+
+### Retry a page of rejected proofs
+
+```sh
+CPPL_MATH_JOBS=4 CPPL_MATH_SECONDS=25 bash tools/math/retry.sh "$replay" disjunction 128 0
+```
+
+Choose `logic`, `guard`, `conditional`, `disjunction` or `dual`. The last
+two arguments are limit and zero-based offset into the sorted original
+kernel rejections. Use the same replay for every page. The first output
+line names a fresh directory. It contains the original and changed TSVs,
+the deduplicated candidates, and a `replay` file pointing to the checker
+results and diagnostics. Empty pages have no replay. Review only the
+shortlist after both original and revised duplicate checks. A timeout is
+a retry hint. For publication, record the reviewed IDs in the relevant
+manifest and rerun intake, selection and the complete library check.
+Scratch proofs and timeout outcomes never enter the library.
+
 C++L signed division truncates toward zero. For Rocq Z.div and Z.modulo
 and Lean Int.fdiv and Int.fmod,
 the translator subtracts one from the quotient and adds the divisor to
@@ -316,7 +339,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,124 of 7,187 |
+| Candidate translations that passed independent kernel replay | 5,157 of 7,187 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -336,7 +359,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,124 entries in `review` and 2,063 in `rejected`. They include
+yielded 5,157 entries in `review` and 2,030 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
