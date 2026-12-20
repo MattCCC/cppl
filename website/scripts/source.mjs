@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { selected, makeDoc, verifySnapshot, REPO } from './docs-utils.mjs';
@@ -19,6 +19,9 @@ export function importSource({ cwd = process.cwd(), env = process.env } = {}) {
     cwd: where, maxBuffer: 128 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
   });
   try {
+    if (local && realpathSync(repo) !== realpathSync(git(['rev-parse', '--show-toplevel']).toString().trim())) {
+      throw Error('CPPL_SOURCE_DIR must be the root of a C++L checkout');
+    }
     if (!local) {
       git(['init', repo], tmp);
       git(['remote', 'add', 'origin', `${REPO}.git`]);
@@ -31,7 +34,7 @@ export function importSource({ cwd = process.cwd(), env = process.env } = {}) {
       const [mode, type, oid] = line.slice(0, tab).split(' ');
       return { mode, type, oid, path: line.slice(tab + 1) };
     });
-    const inventory = entries.map(e => e.path).sort();
+    const inventory = entries.map(e => e.path).filter(selected).sort();
     const docs = entries.filter(e => selected(e.path)).sort((a,b) => a.path.localeCompare(b.path)).map(e => {
       if (e.type !== 'blob' || !['100644','100755'].includes(e.mode)) throw Error(`Not a regular Markdown file: ${e.path}`);
       const text = new TextDecoder('utf-8', { fatal: true }).decode(git(['cat-file', 'blob', e.oid]));

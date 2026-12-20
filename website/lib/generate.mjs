@@ -1,4 +1,4 @@
-import { readFile, mkdir, writeFile, cp, rm, rename, mkdtemp, readdir, stat } from 'node:fs/promises';
+import { mkdir, writeFile, rm, rename, mkdtemp, readdir, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { esc, layout, SITE, docUrl, guideUrl } from './site.mjs';
@@ -7,6 +7,8 @@ import { loadHumanDocs, REVIEWED_REVISION } from './human-docs.mjs';
 import { languagePages, languageUrl } from './language.mjs';
 import { learningPages, moduleUrl } from './learning.mjs';
 import { lab, quiz, search } from './widgets.mjs';
+import { assets, pages } from '../scripts/public-files.mjs';
+import { readSiteFile as readFile } from './inputs.mjs';
 import { verifySnapshot } from '../scripts/docs-utils.mjs';
 const ROOT=fileURLToPath(new URL('../',import.meta.url));
 const readJSON=async p=>JSON.parse(await readFile(p,'utf8'));
@@ -29,6 +31,7 @@ export async function generate({ snapshot, notices={}, render, preview=false, ou
     routes.set(route,{route,title,description,body,preview,...options});
   };
   for(const p of staticPages){
+    if (!pages.has(p.file)) throw Error(`Unexpected page: ${p.file}`);
     let body=await readFile(join(ROOT,'pages',p.file),'utf8');
     const scripts=[];
     if(body.includes('<!-- LAB:compact -->')||body.includes('<!-- LAB:full -->')){body=body.replace('<!-- LAB:compact -->',()=>lab(true)).replace('<!-- LAB:full -->',()=>lab(false));scripts.push('lab');}
@@ -56,7 +59,11 @@ export async function generate({ snapshot, notices={}, render, preview=false, ou
   const dest=resolve(output),parent=dirname(dest);await mkdir(parent,{recursive:true});
   const staging=await mkdtemp(join(parent,'.dist-'));
   try {
-    await cp(join(ROOT,'public'),staging,{recursive:true});
+    for (const asset of assets) {
+      const target = join(staging,asset);
+      await mkdir(dirname(target),{recursive:true});
+      await writeFile(target,await readFile(join(ROOT,'public',asset)),{flag:'wx'});
+    }
     for(const page of routes.values()){
       const target=join(staging,page.route.slice(1),'index.html');await mkdir(dirname(target),{recursive:true});await writeFile(target,layout(page));
     }
