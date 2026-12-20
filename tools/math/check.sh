@@ -328,6 +328,19 @@ awk -F '\t' '$3=="List.append_assoc" {sub(/c:List.instAppend/,"c:Other.instAppen
 awk -v rejected=append.err -f "$here/list.awk" append.ir > append.out
 grep -q ' type-or-instance$' append.err
 [[ ! -s append.out ]]
+# A transposed default/index or an erased carrier pointing at a sequence
+# must be rejected before attempting reconstruction.
+awk -F '\t' '$3=="Stdlib.Lists.List.nth_skipn" {
+    sub(/ListDef.nth v:4 v:1 /,"ListDef.nth v:4 v:0 "); print
+}' list.ir > wrong-nth.ir
+awk -F '\t' '$3=="mathcomp.boot.seq.last_rcons" {
+    sub(/seq.last v:3 /,"seq.last v:1 "); print
+}' list.ir > wrong-last.ir
+awk -v rejected=native.err -f "$here/direct.awk" -f "$here/rocq-list.awk" -f "$here/list.awk" \
+    wrong-nth.ir wrong-last.ir > native.out
+grep -qx 'List.rocq_std_nth_skipn variable' native.err
+grep -qx 'List.rocq_mc_last_rcons type-or-instance' native.err
+[[ ! -s native.out ]]
 awk -F '\t' '$3=="Fin.rev_rev" {sub(/c:Fin.rev /,"c:Other.rev "); print}' fin.ir > rev.ir
 awk -v rejected=rev.err -f "$here/fin.awk" rev.ir > rev.out
 grep -q ' term$' rev.err

@@ -26,6 +26,8 @@ awk -F '\t' -f "$here/direct.awk" -f - "${2:?selection TSV}" "$replay/review" \
                 gsub(/_a/,"@",id);gsub(/_u/,"_",id)
             } else if ($1=="lean") sub(/^Z\./,"Int.",id)
             if ($1=="mathcomp") sub(/^MC\./,"mathcomp.boot.ssrnat.",id)
+            if ($1=="mathcomp") sub(/^List\.rocq_mc_/,"mathcomp.boot.seq.",id)
+            if ($1=="stdlib") sub(/^List\.rocq_std_/,"Stdlib.Lists.List.",id)
             if ($1=="stdlib") {
                 if (id~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) id="Stdlib.ZArith.Znat." id
                 sub(/^Bool\./,"Stdlib.Bool.Bool.",id)

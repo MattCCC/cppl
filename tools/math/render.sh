@@ -13,7 +13,7 @@ awk -f "$here/dependencies.awk" "$library" > dependency-order
 awk -F '\t' '
     $3~/^(Finset|Set|GenericSet|NestedSet)\./ {print > "finset.ir"; next}
     $3~/^Fin\./ {print > "fin.ir"; next}
-    $3~/^List\./ {print > "list.ir"; next}
+    $3~/^(List|Stdlib\.Lists\.List|mathcomp\.boot\.seq)\./ {print > "list.ir"; next}
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$library" > arithmetic.ir
@@ -22,6 +22,7 @@ awk -v manifest="$here/direct-truncation.txt" -f "$here/truncation.awk" trees |
     awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" > original
 for source in finset bitvec list fin interval; do
     extra=(-v routeCollections=1 -v routeSet=1 -f "$here/direct.awk")
+    if [[ $source == list ]]; then extra+=(-f "$here/rocq-list.awk"); fi
     awk -v rejected="$run/$source.err" "${extra[@]}" -f "$here/$source.awk" "$source.ir" >> original
 done
 awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" original > unguarded
