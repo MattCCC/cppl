@@ -931,6 +931,7 @@ cppl_add_script_test(e2e_library_model_configuration e2e/library_model_configura
 cppl_add_script_test(e2e_provenance_matrix e2e/provenance_matrix.sh)
 # RFC 0022: the V1 verified C++ subset, one fixture for each construct of SPEC.md Annex X.
 cppl_add_script_test(e2e_safety_subset e2e/safety_subset.sh)
+cppl_add_script_test(negative_subset_boundaries negative/subset_boundaries.sh)
 cppl_add_script_test(e2e_unsafe_boundary e2e/unsafe_boundary.sh)
 cppl_add_script_test(e2e_unsafe_exits e2e/unsafe_exits.sh)
 cppl_add_script_test(e2e_ghost_state e2e/ghost_state.sh)

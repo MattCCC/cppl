@@ -19,8 +19,8 @@
 # `double` are established by `-ffp-contract=off` (SPEC.md FLOAT-004).
 #
 # Either way a refused program writes no object. The manifest names each
-# construct of Annex X once, and every fixture of either directory belongs to a
-# row, so a construct the specification adds is not verified until it is
+# construct of Annex X once. boundaries.tsv retains additional refusals for
+# supported constructs, so a construct the specification adds is not verified until it is
 # classified here, and no fixture is left out of the matrix.
 set -euo pipefail
 
@@ -45,6 +45,10 @@ rows() {
     grep -v -e '^#' -e '^$' "$MANIFEST"
 }
 
+boundaries() {
+    grep -v -e '^#' -e '^$' "$FIXTURES/subset/boundaries.tsv"
+}
+
 # Each construct of Annex X once, and nothing else.
 grep -oE '\[CONSTRUCT-[0-9]{3}\]' "$SPEC" | tr -d '[]' | sort > "$run/specified"
 rows | cut -f1 | sort > "$run/classified"
@@ -55,7 +59,7 @@ fi
 [ "$(wc -l < "$run/specified" | tr -d ' ')" = 151 ] || fail "SPEC.md Annex X no longer lists 151 constructs"
 
 # Every fixture belongs to a row.
-rows | cut -f3,4 | while IFS=$'\t' read -r verdict fixture; do
+{ rows; boundaries; } | cut -f3,4 | while IFS=$'\t' read -r verdict fixture; do
     printf 'negative/subset/%s\n' "$fixture"
     if [ "$verdict" = verified ]; then
         printf 'subset/%s\n' "$fixture"
@@ -116,13 +120,23 @@ row() {
 cases_begin "$run/cases"
 verified=0
 refused=0
+if [[ "${4:-}" != --boundaries-only ]]; then
+    while IFS=$'\t' read -r id construct verdict fixture diagnostic options; do
+        case "$verdict" in
+            verified) verified=$((verified + 1)) ;;
+            refused) refused=$((refused + 1)) ;;
+        esac
+        case_run row "$id" "$construct" "$verdict" "$fixture" "$diagnostic" "$options"
+    done < <(rows)
+fi
+additional=0
 while IFS=$'\t' read -r id construct verdict fixture diagnostic options; do
-    case "$verdict" in
-        verified) verified=$((verified + 1)) ;;
-        refused) refused=$((refused + 1)) ;;
-    esac
+    [[ "$verdict" == refused && -n "$diagnostic" ]] || fail "invalid boundary for $id"
+    grep -Eq "^$id[[:space:]].*[[:space:]]verified[[:space:]]" "$MANIFEST" ||
+        fail "boundary for unverified construct $id"
+    additional=$((additional + 1))
     case_run row "$id" "$construct" "$verdict" "$fixture" "$diagnostic" "$options"
-done < <(rows)
+done < <(boundaries)
 cases_end
 
-echo "safety subset: $verified constructs verified, $refused refused"
+echo "safety subset: $verified constructs verified, $refused refused, $additional additional refusals"
