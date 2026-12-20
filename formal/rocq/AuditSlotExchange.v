@@ -1,0 +1,9 @@
+From CppL Require NativeKernelSlotExchange.
+Print Assumptions NativeKernelSlotExchange.release_blind.
+Print Assumptions NativeKernelSlotExchange.ignore_slot.
+Print Assumptions NativeKernelSlotExchange.loaded_at.
+Print Assumptions NativeKernelSlotExchange.read_second.
+Print Assumptions NativeKernelSlotExchange.read_first.
+Print Assumptions NativeKernelSlotExchange.forward_slots.
+Print Assumptions NativeKernelSlotExchange.reverse_slots.
+Print Assumptions NativeKernelSlotExchange.slot_exchange.
