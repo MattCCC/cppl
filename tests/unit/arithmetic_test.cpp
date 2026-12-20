@@ -457,6 +457,40 @@ CPPL_TEST(not_false_normalizes_to_true) {
     CPPL_CHECK_EQ(*value, 1);
 }
 
+// SPEC: EXISTS-003, EQ-007. The same read at j supplies a witness
+// for i - n. Both the bound and the table identity are essential.
+CPPL_TEST(shifted_lookup_witness_keeps_the_table_and_bounds) {
+    const auto z = k::kMathInteger;
+    const auto t = type(z);
+    const auto table = k::Type::value("cppl:math:lookup", {t, t});
+    const auto zero = lit(z, 0);
+    const auto value = equal(z, k::Term::element(table, var(3), var(1)), zero);
+    const auto claim = [&](const k::Term& source, k::PrimOp comparison) {
+        const auto key = sub(z, var(0), var(1));
+        const auto read = equal(z, k::Term::element(table, source, key), zero);
+        const auto bound = holds(comparison, z, var(1), var(0));
+        return k::Proposition::exists(t, k::Proposition::conjunction(bound, read));
+    };
+    const std::vector<k::Type> binders{table, table, t, t};
+    const auto goal = claim(var(4), k::PrimOp::LessEqual);
+    const auto* exists = std::get_if<k::Exists>(&goal.node);
+    CPPL_CHECK(exists != nullptr);
+    const auto offset = add(z, var(1), var(0));
+    const auto candidates = cppl::automation::witness_candidates(k::Context{}, binders, *exists, {value}, true);
+    CPPL_CHECK(std::ranges::contains(candidates, offset));
+    const auto premises = [&](const k::Proposition& conclusion) {
+        return quantify(binders, imply_all({holds(k::PrimOp::LessEqual, z, zero, var(1)), value}, conclusion));
+    };
+    const k::Context context;
+    const auto proof = proposal(context, premises(goal));
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, premises(goal), proof->proof));
+    for (const auto& invalid : {claim(var(3), k::PrimOp::LessEqual), claim(var(4), k::PrimOp::Less)}) {
+        CPPL_CHECK(!accepted(context, premises(invalid), proof->proof));
+        CPPL_CHECK(not_accepted_from_automation(premises(invalid)));
+    }
+}
+
 // SPEC: EXISTS-003, CXXTYPE-006. Literal conversions must not crowd a
 // lookup out of the candidate pool or conflate distinct keys.
 CPPL_TEST(lookup_witnesses_share_converted_literal_indices) {

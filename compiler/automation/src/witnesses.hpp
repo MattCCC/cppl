@@ -28,7 +28,8 @@ inline constexpr std::size_t kMaxWitnessCandidates = 24;
 [[nodiscard]] std::vector<kernel::Term> witness_candidates(const kernel::Context& context,
                                                            const std::vector<kernel::Type>& scope,
                                                            const kernel::Exists& goal,
-                                                           const std::vector<kernel::Proposition>& premises);
+                                                           const std::vector<kernel::Proposition>& premises,
+                                                           bool match_indices = false);
 
 // Whether `proposition`, or a side of it as a conjunction, is an existential.
 [[nodiscard]] bool states_existential(const kernel::Proposition& proposition);
