@@ -4,6 +4,64 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## List expansion v2
+
+The [decision table](list-v2/selection.tsv) accounts for all 132 proposed
+laws. Independent batches checked both the received and freshly translated
+statements. Of those, 44 were already published, 50 were added, 14 had
+equivalent forms and six had stronger or covering rules. Sixteen reduce to
+projections or elementary simplifications and two only expand numerals.
+The latter groups remain searchable without adding redundant public names.
+The seven columns give source, short ID, disposition, related ID, full D1
+name and SHA-256 of each C++L statement before and after translation,
+excluding the line terminator. Related IDs are review notes and cannot
+replace a proof. Another 19 laws came from the wider retry and review.
+
+The compressed `attempts.tsv.gz` keeps 677 earlier trials by source, ID,
+statement digest, original outcome, fresh outcome and any timeout retry.
+The standalone replay moved from 279 to 280 successes. A longer retry
+resolved one timeout as a rejection. The other 396 rejections remained.
+These numbers overlap the selection. Never add them to the published total.
+
+The six-column `queue.tsv.gz` keeps every original discovery outcome,
+including the 7,009 unverified candidates and their short IDs. Its other
+rows follow the main queue schema. The sorted source D1 rows must match
+`source.sha256`, including all proof references. With the decoder at
+`ca1550ae`, all 40,067 records still match. The integration run produced
+the following destinations in the shared queue.
+
+| Original stage | Published | Review | Proof failure or limit | Alias | Decode | Translate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Candidate (7,009) | 2,384 | 2,757 | 1,839 | 28 | 0 | 1 |
+| Decode (29,672) | 135 | 198 | 504 | 546 | 28,227 | 62 |
+| Translate (441) | 0 | 0 | 0 | 0 | 0 | 441 |
+| Alias (2,945) | 26 | 0 | 0 | 2,919 | 0 | 0 |
+
+Use the live report for subsequent revisions. Run from the repository root.
+Extraction below emits the exact current candidate rows for a fresh replay.
+It fails if any selected statement changed. A full handoff check compares
+the original D1 subset, all 132 current replay rows and the public targets.
+
+```sh
+bash tools/math/handoff.sh coverage
+run=$(mktemp -d "$PWD/tmp/packet.XXXXXXXX")
+bash tools/math/handoff.sh extract "$DISCOVERY" > "$run/candidates"
+bash tools/math/parallel.sh "$run" 4
+bash tools/math/handoff.sh check "$FULL_REPLAY"
+```
+
+To audit another copy of this historical packet, use a fresh destination.
+The capture command reads data only. It never executes a packet script.
+Supply the six relevant directories after the v2 root in the order shown.
+The decisions are the first four fields of the reviewed table.
+
+```sh
+cut -f1-4 tools/math/backlog/experiments/list-v2/selection.tsv > "$run/plan"
+bash tools/math/handoff.sh capture "$V2" "$DISCOVERY" "$ORIGINAL_677" \
+    "$REPEATED_677" "$RETRY_TIMEOUT" "$RECEIVED_132" "$CURRENT_132" \
+    "$run/plan" "$run/archive"
+```
+
 ## Compiler replay
 
 `dev-replay.tsv.gz` records a second pass over all 3,750 rejections from

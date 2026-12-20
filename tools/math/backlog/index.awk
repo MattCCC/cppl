@@ -72,6 +72,11 @@ path=="aliases" {
     target=NF==5?$4 "/" id($4,$5):"-"
     mark($1,id($1,$2),"alias",$3,target);next
 }
+# Historical discovery is not evidence. Keep its short ID for retries.
+path=="candidates" {
+    if(NF!=3 || length(published))stop("invalid historical candidate")
+    mark($1,id($1,$2),"candidate","unverified",$2);next
+}
 path=="review" {mark($1,id($1,$2),"review","replayed");next}
 path=="rejected" {mark($2,id($2,$3),"proof",$1);next}
 {stop("unknown input")}

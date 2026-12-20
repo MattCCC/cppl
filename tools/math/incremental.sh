@@ -6,6 +6,12 @@ export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 input=$(cd "${1:?discovery directory}" && pwd)
 prior=$(cd "${2:?prior replay directory}" && pwd)
+(( $# <= 3 )) || exit 2
+retry=/dev/null
+if (( $# == 3 )); then
+    retry=$(realpath -e "$3")
+    [[ -s $retry && -f $retry ]] || exit 2
+fi
 run=$(mktemp -d "$input/incremental.XXXXXXXX")
 echo "$run" >&2
 cd "$run"
@@ -20,9 +26,17 @@ sort -cu current
 comm -23 "$prior/accounted" current > removed
 touch retained/review retained/rejected
 # Diagnostics are hints for retry only. Never convert one to a success.
+# Optional source + ID pairs force fresh attempts at previous failures.
+# Fail on stale IDs rather than silently dropping a requested retry.
 awk -F '\t' 'FILENAME==ARGV[1] {gone[$0]=1;next}
+    FILENAME==ARGV[2] {
+        if(NF!=2 || !$1 || !$2 || force[$1,$2]++)exit 2
+        next
+    }
     NF!=4 {exit 2}
-    !(($2 FS $3 FS $4) in gone) {print}' removed "$prior/rejected" > retained/rejected
+    ($2,$3) in force {delete force[$2,$3];next}
+    !(($2 FS $3 FS $4) in gone) {print}
+    END{for(k in force)exit 2}' removed "$retry" "$prior/rejected" > retained/rejected
 for group in "$prior"/group-*.work; do
     [[ -s $group/pending ]] || continue
     sort "$group/pending" > sorted
@@ -36,6 +50,11 @@ done
 { cat retained/review; cut -f2- retained/rejected; } > retained/checked
 sort retained/checked > retained/accounted
 comm -23 current retained/accounted > delta/candidates
+if (( $# == 3 )); then
+    cut -f1,2 delta/candidates | sort -u > delta/ids
+    comm -23 <(sort "$retry") delta/ids > delta/missing
+    [[ ! -s delta/missing ]] || exit 2
+fi
 wc -l retained/checked delta/candidates >&2
 jobs=${CPPL_MATH_JOBS:-1}
 [[ $jobs =~ ^[1-8]$ ]] || exit 2

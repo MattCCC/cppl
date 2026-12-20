@@ -205,6 +205,9 @@ law math_Nat_min_unicity(@N n, @N m, @N p)
     expects ((((n < m) && (p == n)) || ((m <= n) && (p == m))))
     proves ((p == ((n <= m) ? n : m)));
 
+law math_Nat_modEq_one(@N a, @N b)
+    proves (((1 == 0) ? (a == b) : ((a % 1) == (b % 1))));
+
 law math_Nat_mul_lt_mono_pos_l(@N p, @N n, @N m)
     expects ((0 < p))
     proves ((((n < m) ? ((p * n) < (p * m)) : true) && (((p * n) < (p * m)) ? (n < m) : true)));
@@ -829,3 +832,12 @@ law math_Z_two_mul_ediv_two_of_odd(@Z n)
 
 law math_Z_two_not_dvd_two_mul_add_one(@Z n)
     proves ((!((2 == 0) ? (((2 * n) + 1) == 0) : ((((2 * n) + 1) % 2) == 0))));
+
+law math_Z_zero_emod(@Z b)
+    proves ((((b == 0) ? @Z(0) : (((@Z(0) % b) < 0) ? ((b < 0) ? ((@Z(0) % b) - b) : ((@Z(0) % b) + b)) : (@Z(0) % b))) == 0));
+
+law math_Z_zero_fmod(@Z b)
+    proves ((((b == 0) ? @Z(0) : ((((@Z(0) % b) != 0) && (((@Z(0) % b) < 0) != (b < 0))) ? ((@Z(0) % b) + b) : (@Z(0) % b))) == 0));
+
+law math_Z_zero_tmod(@Z b)
+    proves ((((b == 0) ? @Z(0) : (@Z(0) % b)) == 0));

@@ -269,6 +269,9 @@ law math_Z_negSucc_eq_neg_ofNat_iff(@N a, @N b)
 law math_Z_negSucc_inj(@N m, @N n)
     proves (((((0 - (@Z(m) + 1)) == (0 - (@Z(n) + 1))) -> (m == n)) && ((m == n) -> ((0 - (@Z(m) + 1)) == (0 - (@Z(n) + 1))))));
 
+law math_Z_negSucc_lt_zero(@N n)
+    proves (((0 - (@Z(n) + 1)) < 0));
+
 law math_Z_negSucc_sub_one(@N n)
     proves ((((0 - (@Z(n) + 1)) - 1) == (0 - (@Z((n + 1)) + 1))));
 
@@ -280,6 +283,12 @@ law math_Z_neg_natCast_le_natCast(@N n, @N m)
 
 law math_Z_neg_negSucc(@N n)
     proves (((0 - (0 - (@Z(n) + 1))) == @Z((n + 1))));
+
+law math_Z_neg_ofNat_eq_negSucc_add_one_iff(@N a, @N b)
+    proves (((((0 - @Z(a)) == ((0 - (@Z(b) + 1)) + 1)) -> (a == b)) && ((a == b) -> ((0 - @Z(a)) == ((0 - (@Z(b) + 1)) + 1)))));
+
+law math_Z_neg_ofNat_succ(@N n)
+    proves (((0 - @Z((n + 1))) == (0 - (@Z(n) + 1))));
 
 law math_Z_odd_coe_nat(@N n)
     proves (((((@Z(n) % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((@Z(n) % 2) != 0))));
@@ -294,6 +303,9 @@ law math_Z_ofNat_add_negSucc_of_lt(@N m, @N n)
 
 law math_Z_ofNat_isUnit(@N n)
     proves (((((@Z(n) == 1) || (@Z(n) == (0 - @Z(1)))) -> (n == 1)) && ((n == 1) -> ((@Z(n) == 1) || (@Z(n) == (0 - @Z(1)))))));
+
+law math_Z_ofNat_max_zero(@N n)
+    proves ((((@Z(n) >= @Z(0)) ? @Z(n) : @Z(0)) == @Z(n)));
 
 law math_Z_ofNat_toNat(@Z a)
     proves ((@Z(@N((a < 0) ? @Z(0) : a)) == ((a >= @Z(0)) ? a : @Z(0))));
@@ -360,8 +372,17 @@ law math_Z_toNat_sub_of_le(@Z a, @Z b)
     expects ((b <= a))
     proves ((@Z(@N(((a - b) < 0) ? @Z(0) : (a - b))) == (a - b)));
 
+law math_Z_toNat_sub_self_max(@Z a)
+    proves ((@N(((a - ((@Z(0) >= a) ? @Z(0) : a)) < 0) ? @Z(0) : (a - ((@Z(0) >= a) ? @Z(0) : a))) == 0));
+
 law math_Z_toNat_sub_toNat_neg(@Z n)
     proves (((@Z(@N((n < 0) ? @Z(0) : n)) - @Z(@N(((0 - n) < 0) ? @Z(0) : (0 - n)))) == n));
+
+law math_Z_zero_bmod(@N m)
+    proves ((((@Z(m) == 0) ? @Z(0) : (((((@Z(0) % @Z(m)) < 0) ? ((@Z(0) % @Z(m)) + @Z(m)) : (@Z(0) % @Z(m))) < ((@Z(m) + 1) / 2)) ? (((@Z(0) % @Z(m)) < 0) ? ((@Z(0) % @Z(m)) + @Z(m)) : (@Z(0) % @Z(m))) : ((((@Z(0) % @Z(m)) < 0) ? ((@Z(0) % @Z(m)) + @Z(m)) : (@Z(0) % @Z(m))) - @Z(m)))) == 0));
+
+law math_Z_zero_max_negSucc(@N n)
+    proves ((((@Z(0) >= (0 - (@Z(n) + 1))) ? @Z(0) : (0 - (@Z(n) + 1))) == 0));
 
 law math_Zabs2Nat_abs_nat_nonneg(@Z n)
     expects ((0 <= n))

@@ -4,6 +4,9 @@
 law math_BN_ext_Stdlib_dNArith_dBinNat_dN_dDiv0_ddiv_uexact(@N a, @N b)
     proves ((((a == (b * ((b == 0) ? @N(0) : (a / b)))) -> (((b == 0) ? a : (a % b)) == 0)) && ((((b == 0) ? a : (a % b)) == 0) -> (a == (b * ((b == 0) ? @N(0) : (a / b)))))));
 
+law math_BN_odd_add_mul_2(@N n, @N m)
+    proves (((((n + ((2 * @N(1)) * m)) % 2) != 0) == ((n % 2) != 0)));
+
 law math_Pos_add_sub(@N p, @N q)
     expects ((0 < p) && (0 < q))
     proves (((((p + q) <= q) ? @N(1) : ((p + q) - q)) == p));
@@ -39,6 +42,14 @@ law math_Pos_ext_Stdlib_dPArith_dPnat_dPos2Nat_dinj_usub(@N p, @N q)
 law math_Pos_ext_Stdlib_dPArith_dPnat_dPos2Nat_dinj_usub_umax(@N p, @N q)
     expects ((0 < p) && (0 < q))
     proves ((((p <= q) ? @N(1) : (p - q)) == ((@N(1) >= ((p < q) ? @N(0) : (p - q))) ? @N(1) : ((p < q) ? @N(0) : (p - q)))));
+
+law math_Pos_max_1_l(@N n)
+    expects ((0 < n))
+    proves ((((@N(1) >= n) ? @N(1) : n) == n));
+
+law math_Pos_min_1_l(@N n)
+    expects ((0 < n))
+    proves ((((@N(1) <= n) ? @N(1) : n) == 1));
 
 law math_Pos_mul_compare_mono_l(@N p, @N q, @N r)
     expects ((0 < p) && (0 < q) && (0 < r))

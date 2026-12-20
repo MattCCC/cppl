@@ -19,6 +19,15 @@ awk -F '\t' 'BEGIN{OFS=FS}
 node "$here/shortlist.mjs" base review > result 2> counts
 printf 'mathcomp\tMC.leq_psubRL\n' | cmp - result
 grep -q '"equivalent":2' counts
+node "$here/shortlist.mjs" base review /dev/null --decisions > decisions 2> details
+cmp counts details
+awk -F '\t' '
+    NR==FNR {known[$1]=1;next}
+    NF!=4 || seen[$1,$2]++ {exit 2}
+    $3=="equivalent" && ($4 in known) {matches++;next}
+    $3=="review" && $4=="-" {print $1 "\t" $2;next}
+    {exit 2}
+    END{if(matches!=2)exit 2}' base decisions | cmp - result
 # Two differently named and ordered versions of Euler's four-square
 # identity. The interval statement and transitivity have distinct shapes.
 awk -F '\t' 'BEGIN{OFS=FS}
