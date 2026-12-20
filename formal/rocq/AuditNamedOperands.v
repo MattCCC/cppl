@@ -1,0 +1,6 @@
+From CppL Require NativeKernelNamedOperands.
+Print Assumptions NativeKernelNamedOperands.named_role.
+Print Assumptions NativeKernelNamedOperands.local_direct.
+Print Assumptions NativeKernelNamedOperands.named_operands.
+Print Assumptions NativeKernelNamedOperands.named_independent.
+Print Assumptions NativeKernelNamedOperands.named_pairs.
