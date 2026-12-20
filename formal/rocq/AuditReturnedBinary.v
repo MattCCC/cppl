@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReturnedBinary.
+Print Assumptions NativeKernelReturnedBinary.finish_loaded.
+Print Assumptions NativeKernelReturnedBinary.direct_locals.
+Print Assumptions NativeKernelReturnedBinary.exchange_continuation.
