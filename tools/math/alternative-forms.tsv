@@ -64,6 +64,7 @@ List.qualified_Subperm_2esubset	quantified
 List.qualified_replicate_5fright_5finj_27	dual
 List.rdropWhile_prefix	disjunction
 List.reverse_take	dual
+List.rocq_std_in_app_or	dual
 List.take_subset_take_left	quantified
 Set.diff_subset_comm	quantified
 Set.diff_subset_iff	quantified

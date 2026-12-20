@@ -41,10 +41,10 @@ decode	type-or-instance	6760
 decode	variable	181
 decode	word-operation	71
 deferred	namespace	259626
-proof	kernel-rejection	2488
+proof	kernel-rejection	2469
 proof	unsupported-semantics	6
 published	duplicate	27
-published	replayed	2655
+published	replayed	2674
 review	replayed	3785
 translate	balanced-size	35
 translate	comparison	6

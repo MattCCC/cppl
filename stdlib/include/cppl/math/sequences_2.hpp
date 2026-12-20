@@ -101,6 +101,10 @@ law math_List_rocq_std_elt_eq_unit(@Seq<@Z> s2, @Seq<@Z> s3, @Z e4, @Z e5)
     expects ((((size(s2) + (@N(1) + size(s3))) == @N(1)) && (forall (@N j) { (((j < (size(s2) + (@N(1) + size(s3)))) && (j < @N(1))) -> (((j < size(s2)) ? at(s2, j) : (((j - size(s2)) < @N(1)) ? e4 : at(s3, ((j - size(s2)) - @N(1))))) == e5)) })))
     proves (((e4 == e5) && ((size(s2) == @N(0)) && (size(s3) == @N(0)))));
 
+law math_List_rocq_std_in_app_or(@Seq<@Z> s2, @Seq<@Z> s3, @Z e4)
+    expects ((exists (@N j) { ((j < (size(s2) + size(s3))) && (((j < size(s2)) ? at(s2, j) : at(s3, (j - size(s2)))) == e4)) }))
+    proves ((!((!(exists (@N j) { (!((!(j < size(s2))) || (!(at(s2, j) == e4)))) })) && (!(exists (@N j) { (!((!(j < size(s3))) || (!(at(s3, j) == e4)))) })))));
+
 law math_List_rocq_std_nth_indep(@Seq<@Z> s2, @N n3, @Z e4, @Z e5)
     expects ((n3 < size(s2)))
     proves ((((n3 < size(s2)) ? at(s2, n3) : e4) == ((n3 < size(s2)) ? at(s2, n3) : e5)));

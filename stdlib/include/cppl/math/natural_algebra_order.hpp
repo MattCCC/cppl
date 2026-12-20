@@ -202,6 +202,14 @@ law math_GenericNat_rewrite_Order_dpred_ult_upred_uiff_uof_unot_uisMin(@N a, @N 
 law math_GenericNat_rewrite_Order_dpred_uwcovBy(@N a)
     proves (((((a == 0) ? @N(0) : (a - 1)) == a) || ((((a == 0) ? @N(0) : (a - 1)) + 1) == a)));
 
+law math_GenericNat_rewrite_WCovBy_dle_uand_ule_uiff(@N a, @N b, @N c)
+    expects (((a == b) || ((a + 1) == b)))
+    proves ((((!((a <= c) ? (c <= b) : false)) || ((c == a) ? true : (c == b))) ? ((!((c == a) ? true : (c == b))) || ((a <= c) ? (c <= b) : false)) : false));
+
+law math_GenericNat_rewrite_WCovBy_dof_ule_uof_ule(@N a, @N b, @N c)
+    expects (((a == c) || ((a + 1) == c)) && (a <= b) && (b <= c))
+    proves (((b == c) ? true : ((b + 1) == c)));
+
 law math_GenericNat_rewrite_covBy_usup_uof_uinf_ucovBy_uleft(@N a, @N b)
     expects (((((a <= b) ? a : b) + 1) == a))
     proves (((b + 1) == ((a >= b) ? a : b)));
@@ -209,6 +217,10 @@ law math_GenericNat_rewrite_covBy_usup_uof_uinf_ucovBy_uleft(@N a, @N b)
 law math_GenericNat_rewrite_inf_ucovBy_uof_ucovBy_usup_uleft(@N a, @N b)
     expects (((a + 1) == ((a >= b) ? a : b)))
     proves (((((a <= b) ? a : b) + 1) == b));
+
+law math_GenericNat_rewrite_isCoprime_umul_uunits_uleft(@N u, @N v, @N y, @N z)
+    expects ((u == 1) && (v == 1))
+    proves ((((!(((u * y) == 1) ? true : ((v * z) == 1))) || ((y == 1) ? true : (z == 1))) ? ((!((y == 1) ? true : (z == 1))) || (((u * y) == 1) ? true : ((v * z) == 1))) : false));
 
 law math_GenericNat_sq_nonpos_iff(@N r)
     proves ((((!((r * r) <= 0)) || (r == 0)) ? ((!(r == 0)) || ((r * r) <= 0)) : false));
@@ -300,6 +312,10 @@ law math_GenericNat_tsub_tsub_tsub_cancel_left(@N a, @N b, @N c)
 law math_GenericNat_tsub_tsub_tsub_le_tsub(@N a, @N b, @N c)
     proves ((((((c < a) ? @N(0) : (c - a)) < ((c < b) ? @N(0) : (c - b))) ? @N(0) : (((c < a) ? @N(0) : (c - a)) - ((c < b) ? @N(0) : (c - b)))) <= ((b < a) ? @N(0) : (b - a))));
 
+law math_GenericNat_unfold_Lean_dGrind_dOrderedAdd_dnsmul_ult_unsmul_uiff(@N k, @N a, @N b)
+    expects ((a < b))
+    proves ((((!((k * a) < (k * b))) || (0 < k)) ? ((!(0 < k)) || ((k * a) < (k * b))) : false));
+
 law math_GenericNat_unfold_Order_dle_uiff_ueq_uor_ule_upred(@N a, @N b)
     proves ((((a <= b) -> ((a == b) || (a <= ((b == 0) ? @N(0) : (b - 1))))) && (((a == b) || (a <= ((b == 0) ? @N(0) : (b - 1)))) -> (a <= b))));
 
@@ -336,3 +352,11 @@ law math_GenericNat_unfold_nsmul_uadd_usub_unsmul(@N m, @N n, @N a)
 law math_GenericNat_unfold_nsmul_ule_unsmul_uadd_uof_usq_ule_uadd(@N a, @N b, @N n)
     expects (((2 * a) <= (b + a)) && (!(n == 0)))
     proves (((n * a) <= ((((n < 1) ? @N(0) : (n - 1)) * b) + a)));
+
+law math_GenericNat_unfold_nsmul_ule_unsmul_uiff_uright(@N a, @N b, @N n)
+    expects ((!(n == 0)))
+    proves ((((!((n * a) <= (n * b))) || (a <= b)) ? ((!(a <= b)) || ((n * a) <= (n * b))) : false));
+
+law math_GenericNat_unfold_nsmul_upos_uiff(@N x, @N n)
+    expects ((!(n == 0)))
+    proves ((((!(0 < (n * x))) || (0 < x)) ? ((!(0 < x)) || (0 < (n * x))) : false));

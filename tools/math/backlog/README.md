@@ -15,6 +15,19 @@ cat "$out/counts.tsv"
 gzip -dc "$out/outcomes.tsv.gz" | awk -F '\t' '$4=="passed"{print $1,$2}' | head
 ```
 
+To skip previous attempts, use a diagnostic history file. For a first
+incremental run use `tools/math/backlog/experiments/ef108f55.tsv.gz`.
+The delta selects new IDs and changed statement hashes. Merge keeps only
+exact matches for this replay. Missing or overlapping outcomes fail the
+merge. Save the resulting path as the next history input.
+
+```sh
+delta=$(CPPL_MATH_JOBS=4 CPPL_MATH_SECONDS=25 bash tools/math/retry-delta.sh "$replay" "$history")
+if test -s "$delta/outcomes.tsv.gz"; then
+    history=$(bash tools/math/retry-merge.sh "$replay" "$history" "$delta/outcomes.tsv.gz")
+fi
+```
+
 Each row contains the source, short ID, SHA-256 of the original C++L
 statement and the outcomes for guard, conditional, disjunction, dual
 logic, quantified and ordered, in that order. The collector checks that every mode saw the
