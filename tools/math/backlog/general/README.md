@@ -73,6 +73,14 @@ screen. All 894 have [correspondence certificates](correspondence/totals.tsv).
 Shape comparison alone cannot establish that two definitions are
 equivalent or distinct.
 
+The [second screen](../../ports/GENERAL-REPLAY.md#redundancy-review)
+retained **605** candidates for review. Of these, 509 come from Lean
+Init, 92 from Mathlib modules and four from Batteries. Across the 1,410
+certificates the screen flagged 549 possible duplicates, 85 reflexive
+cases and 24 parameter-use cases. It could not compare 124 expressions
+without a projection and 23 with unsupported parameters. See the
+[review totals](correspondence/review-totals.tsv).
+
 The [verification records](checks/results.tsv.gz) and [proof batches](checks/proofs.tar.xz)
 can be [checked or retried by ID](../../ports/GENERAL-REPLAY.md#archived-evidence).
 The scalar GPU search exercised 171,229,228 assignments over 828

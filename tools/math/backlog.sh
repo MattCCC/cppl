@@ -39,6 +39,20 @@ dependency_gaps() {
             -f "$db/gaps.awk" <(gzip -dc "$db/records.tsv.gz") -
 }
 case ${1:-summary} in
+    correspondence)
+        dir=$db/general/correspondence
+        bash "$here/ports/check-correspond.sh"
+        if [[ $# == 1 ]]; then
+            cat "$dir/totals.tsv" "$dir/review-totals.tsv"
+            exit 0
+        fi
+        [[ $# == 4 && $3 =~ ^[1-9][0-9]{0,4}$ && $4 =~ ^(0|[1-9][0-9]{0,6})$ ]] ||
+            fail 'correspondence [RESULT LIMIT OFFSET]'
+        gzip -dc "$dir/review.tsv.gz" |
+            awk -F '\t' -v key="$2" -v n="$3" -v start="$4" '
+                ($2==key || $3==key) && ++i>start && i<=start+n {print $1}
+                END{if(i<=start)exit 2}'
+        ;;
     general)
         dir=$db/general/checks
         (cd "$dir" && sha256sum --quiet -c results.sha256)
