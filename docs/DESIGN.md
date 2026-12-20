@@ -2046,7 +2046,7 @@ This makes counterexample generation highly valuable for:
 - debugging;
 - proof development;
 - fuzzing;
-- AI repair loops.
+- feedback to external authors, including AI tools.
 
 It does not make counterexample search a proof checker.
 

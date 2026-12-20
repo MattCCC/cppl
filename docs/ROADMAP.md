@@ -311,19 +311,29 @@ where the source allows it.
 
 # 1.8.0 - Scalable Verification
 
-**Goal.** Verification stays practical for large code bases and for automated authors.
+**Goal.** Keep verification practical for large code bases and expose proof
+work to people and external tools in any implementation language.
 
-**Scope.** Incremental verification by semantic dependency, a content-addressed proof
-cache, parallel solving, transport of evidence between units so that a consumer rechecks
-rather than trusts, proof reuse, optional external solvers whose results are certified and
-checked, and the interfaces people and tools use to work on proofs: proof state, the
-dependency graph of proofs and structured goals for AI authors. The AI is never trusted.
+**Scope.** Incremental verification by semantic dependency, a local
+content-addressed proof cache, parallel verification, proof reuse and evidence
+transport between units. Consumers independently recheck transported evidence
+and certificates from optional external solvers. Versioned, language-independent
+interfaces expose machine-readable obligations, proof states, dependency graphs
+and diagnostics. External authors, including AI tools, can propose source or
+evidence through documented inputs. The compiler leaves authoring decisions
+and workflow control to the caller.
 
 **Exit criteria.**
 
 - A change is verified again in proportion to what it affects, with the same verdicts a
   full verification gives.
-- No solver, cache or tool enters the trust base: a claim still rests on checked evidence.
+- Parallel and cached runs agree with full verification. Changed dependencies
+  invalidate reuse and missing or invalid evidence cannot establish a claim.
+- An external client can inspect a goal, its context and dependencies, submit
+  a candidate and recover the verdict and trust closure. Invalid candidates
+  fail the same checks as hand-written inputs.
+- No solver, cache, AI author or other tool enters the trust base. Each claim
+  still rests on independently checked evidence.
 - Time and memory on large projects are measured and bounded by a gate.
 
 ---
@@ -340,6 +350,9 @@ trusted components; maintenance of the editor and build integrations.
 
 **Exit criteria.**
 
+- Toolchain qualification material identifies the tested configurations, evidence,
+  known limits and residual trust. Certification of a particular application
+  requires its own requirements, evidence and independent assessment.
 - Each supported platform passes the release gates on itself.
 - An independent review of the trusted computing base is complete and its findings are
   closed or published.
@@ -394,7 +407,7 @@ remains; what exists already is in `STATUS.md`.
 | 16 FFI | Foreign calls have explicit proof/trust boundaries. | 1.4.0, 1.5.0 |
 | 17 Concurrency | C++L does not apply unsound sequential reasoning to concurrent C++. | 1.6.0 |
 | 18 Developer tooling | Verification is practical during normal development. | 1.8.0, 1.9.0 |
-| 19 AI interface | An AI author repairs code and proofs from structured obligations, and the kernel verifies the result independently. | 1.8.0 |
+| 19 External authoring interface | Human and AI authors can inspect structured obligations, proof states and dependencies through language-independent interfaces. The kernel independently checks proposed evidence. | 1.8.0 |
 | 20 Performance | Verification performance does not change proof meaning. | 1.8.0 |
 
 Not scheduled, because `SPEC.md` defines no semantics for them: induction over signed

@@ -4093,10 +4093,13 @@ checker.
 
 ---
 
-# 90. AI/agent architecture
+# 90. External authoring interfaces
 
-AI systems interact through ordinary source, compiler-service and diagnostic
-interfaces.
+Human authors and external tools, including AI systems, use ordinary source,
+compiler-service and diagnostic interfaces. Clients choose edits and when to
+resubmit. The local [MCP server](../tools/cppl-mcp/README.md) exposes compiler
+operations within an explicit workspace. The compiler emits obligations and
+reports outcomes. Only the kernel accepts proof evidence.
 
 ```text
 human or AI
