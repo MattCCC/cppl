@@ -553,6 +553,12 @@ with empty modeled storage. The origin of the images, the validity of
 the paths and the coverage of actual C++ executions are still external
 to these theorems.
 
+`caller_exact` relates a successful `check_caller` to a live stack
+and observed inputs. The check includes unused neighbors and by-value
+temporaries. `checked_view` recovers the integer bytes and reservations
+at the path of each argument. The supplied image still has to describe
+the host's live objects, including storage owned outside the arguments.
+
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
 the four substitution overloads. `traversal_inventory` counts all

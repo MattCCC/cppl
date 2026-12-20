@@ -349,7 +349,7 @@ M6 have separate release checks. See
 | Argument evaluation with parameter initialization | `PROVEN` in `published_initializers` on both guard stores and in `combined_publication` with independent orders at the two public guards and all three recursive selections |
 | Conditional elimination and induction | `PROVEN` in `branch_publication` with the selections from `combined_publication` and an additional selection at both rules. It covers both implications, extraction of the motive, recursive guard removal and predicate construction in both induction ranges. |
 | Recursive type queries | `PROVEN` in `query_publication` at the three direct calls in `check_under` and during initial validation of the goal. The five indexed calls in `type_of_impl` use the term in the caller’s store to bound recursion. `live_publication` allows a separate order for nested validation across all nine evidence branches that invoke it. `system_publication` includes both admission queries for each fact and the goal and the conversion query in recursive value translation from `fact` and `refuted`. `ConditionOrder` reaches `truth` with separate orders for facts and the goal, including the repeated reads in the product test. |
-| Caller storage and repeated calls | `PROVEN` in the interpreter. `inputs_exact` characterizes the four arguments by scalar bytes, storage blocks, generation checks and subobject reads. `image_execution` derives the entry bound from caller operations and preserves input storage on return or unwind. `image_acceptance` gives replay and truth in every compatible context for a captured publication. `observed_exits` and `trace_publication` cover finite call histories. The correspondence of these observations to every host execution remains open. |
+| Caller storage and repeated calls | `PROVEN` in the interpreter. `inputs_exact` characterizes the four arguments by scalar bytes, storage blocks, generation checks and subobject reads. `checked_view` locates each argument in a single checked caller image. `public_placements` proves that planned allocations avoid all four views. `image_execution` derives the entry bound from caller operations and preserves input storage on return or unwind. `image_acceptance` gives replay and truth in every compatible context for a captured publication. `observed_exits` and `trace_publication` cover finite call histories. The correspondence of these observations to every host execution remains open. |
 
 | Area | Results and remaining work |
 | --- | --- |
@@ -376,7 +376,9 @@ For whole expressions, `checked_replay` reconstructs the trees from
 the supplied heap. For two whole borrowed expressions, `stack_replay`
 includes the allocations of all supplied caller cells. The shared
 statement registry at `69dfab25` contains 7,944 entries including 49
-separate additions. A new full audit is pending.
+separate additions. Another 139 M7 queries closed across 19 modules
+for Boolean translation and caller storage. The registry at `6d516809`
+contains 8,083 entries. A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
 The [measured revisions and test conditions](evidence/1.2.0.md#native-kernel-checks)
