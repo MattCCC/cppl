@@ -317,6 +317,39 @@ CPPL_TEST(integer_quotient_order_checks_divisor_and_dividend_signs) {
     CPPL_CHECK(refused(over_two(z, {positive}, le(z, product, var(1)))));
 }
 
+// SPEC: CXXTYPE-011, EQ-007. The total core includes zero. Negating
+// just the dividend changes the sign, negating just the divisor preserves it.
+CPPL_TEST(signed_remainders_track_both_operand_signs) {
+    constexpr auto z = k::kMathInteger;
+    const auto x = var(1);
+    const auto divisor = var(0);
+    const auto negative = [&](const k::Term& t) {
+        return d::minus(z, lit(z, 0), t);
+    };
+    const auto rem = [&](const k::Term& a, const k::Term& b) {
+        return k::Term::primitive(k::PrimOp::Remainder, z, {a, b});
+    };
+    const auto r = rem(x, divisor);
+    const k::Context context;
+    for (const bool flip_x : {true, false}) {
+        for (const bool flip_d : {true, false}) {
+            if (!flip_x && !flip_d)
+                continue;
+            const auto lhs = rem(flip_x ? negative(x) : x, flip_d ? negative(divisor) : divisor);
+            const auto claim = [&](bool reverse) {
+                return over_two(z, {}, k::Proposition::equality(k::Type{z}, lhs, reverse ? negative(r) : r));
+            };
+            const auto goal = claim(flip_x);
+            const auto evidence = cppl::automation::propose(context, goal);
+            CPPL_CHECK(evidence.has_value());
+            CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+            const auto changed = claim(!flip_x);
+            CPPL_CHECK(!k::check(context, changed, evidence->proof, k::CoreLimits{}).has_value());
+            CPPL_CHECK(refused(changed));
+        }
+    }
+}
+
 // SPEC: CXXTYPE-011, EQ-007. Congruent values have the same remainder
 // when they are on the same side of zero. Truncation permits different
 // results if the sum and the reduced sum have opposite signs.

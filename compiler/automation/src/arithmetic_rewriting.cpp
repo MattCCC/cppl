@@ -586,6 +586,79 @@ std::optional<k::ProofTerm> Prover::equal_by_gap(const k::Proposition& goal, con
     return std::move(instance->evidence);
 }
 
+// SPEC: CXXTYPE-011, EQ-007. Two reconstructions related by a change
+// of sign determine the sum (or difference) of the quotients. In the
+// nonzero cases a nonzero gap would separate the signed remainders by
+// at least the magnitude of the divisor.
+std::optional<k::ProofTerm> Prover::by_division_signs(const k::Proposition& goal, const std::vector<k::Term>& quotients,
+                                                      EvidenceBudget& kept) {
+    if (quotients.size() != 2)
+        return std::nullopt;
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto zero = literal(z, 0);
+    const auto& a = std::get<k::Prim>(quotients[0].node).arguments;
+    const auto& b = std::get<k::Prim>(quotients[1].node).arguments;
+    const bool flip_x = a[0] != b[0];
+    const bool flip_d = a[1] != b[1];
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (a[i] != b[i] && !definitional(k::Proposition::equality(type, a[i], minus(z, zero, b[i]))))
+            return std::nullopt;
+    }
+    const auto gap = k::Term::primitive(flip_x == flip_d ? k::PrimOp::SubWrap : k::PrimOp::AddWrap, z, quotients);
+    const auto close = [&] {
+        return by_arithmetic(goal);
+    };
+    const auto on_sign = [&](const k::Term& magnitude) -> std::optional<k::ProofTerm> {
+        const auto compare = [&] {
+            return prove_gap(goal, magnitude, gap, kept);
+        };
+        if (!flip_x)
+            return compare();
+        // Zero and its opposite are both nonnegative. Establish each
+        // remainder separately there, using its own reconstruction.
+        const auto vanishing = [&](std::size_t i) -> std::optional<GroundInstance> {
+            const auto& args = std::get<k::Prim>(quotients[i].node).arguments;
+            auto rem = k::Term::primitive(k::PrimOp::Remainder, z, args);
+            auto bound = k::Proposition::equality(type, std::move(rem), zero);
+            auto proof = prove_gap(bound, magnitude, quotients[i], kept);
+            if (!proof)
+                return std::nullopt;
+            return GroundInstance{std::move(bound), std::move(*proof)};
+        };
+        const auto empty = [&]() -> std::optional<k::ProofTerm> {
+            if (auto proof = close())
+                return proof;
+            return with_equality(
+                goal, vanishing(0), [&] { return with_equality(goal, vanishing(1), close, kept); }, kept);
+        };
+        return branches(goal, k::Term::primitive(k::PrimOp::Equal, z, {a[0], zero}), empty, compare);
+    };
+    const auto positive = k::Term::primitive(k::PrimOp::Less, z, {zero, a[1]});
+    const auto negative = k::Term::primitive(k::PrimOp::Less, z, {a[1], zero});
+    const auto at_zero = [&]() -> std::optional<k::ProofTerm> {
+        if (auto proof = close())
+            return proof;
+        // Use only the two sign hypotheses to establish d = 0. Carrying
+        // both reconstructions here would split unrelated remainder cases.
+        const std::vector<Known> signs{
+            {k::predicate(positive, false), k::ProofTerm::hypothesis(k::HypothesisIndex{1})},
+            {k::predicate(negative, false), k::ProofTerm::hypothesis(k::HypothesisIndex{0})}};
+        auto equation = k::Proposition::equality(type, a[1], zero);
+        auto proof = linear(refuter_, binders_, signs, equation);
+        if (!proof)
+            return std::nullopt;
+        const auto scale = [&] {
+            return with_equality(goal, scaled_zero(a[1], gap), close, kept);
+        };
+        return with_equality(goal, GroundInstance{std::move(equation), std::move(*proof)}, scale, kept);
+    };
+    const auto nonpositive = [&] {
+        return branches(goal, negative, [&] { return on_sign(minus(z, zero, a[1])); }, at_zero);
+    };
+    return branches(goal, positive, [&] { return on_sign(a[1]); }, nonpositive);
+}
+
 // For a positive exact dividend, x = d*q implies d <= x when
 // d >= 0. If q <= 0 the product d*(-q) would be negative.
 std::optional<GroundInstance> Prover::exact_divisor_bound(const k::Term& q, EvidenceBudget& kept) {
