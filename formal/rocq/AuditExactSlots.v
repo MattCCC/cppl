@@ -1,0 +1,10 @@
+From CppL Require NativeKernelExactSlots.
+Print Assumptions NativeKernelExactSlots.interchangeable_retains.
+Print Assumptions NativeKernelExactSlots.interchangeable_ends.
+Print Assumptions NativeKernelExactSlots.interchangeable_chain.
+Print Assumptions NativeKernelExactSlots.slots_retain.
+Print Assumptions NativeKernelExactSlots.align_slots.
+Print Assumptions NativeKernelExactSlots.align_orders.
+Print Assumptions NativeKernelExactSlots.select_aligned.
+Print Assumptions NativeKernelExactSlots.sequence_witnesses.
+Print Assumptions NativeKernelExactSlots.witnessed_valid.

@@ -615,10 +615,15 @@ environment is also required for the finite-depth result and the
 storage service witness. This witness describes a model service
 decision and does not identify a host allocator event. The 110
 checked sites have an exit prediction independent of source success.
-Establishing the premises for reachable callers, safe signed
-conversion, exceptional paths outside the checked schedules and
-correspondence for deeper argument choices and host execution
-remains open.
+The nested schedules follow chains of direct calls in argument
+positions. At each selected child, `replayable` needs a successful
+observation, which follows from a successful enclosing source
+evaluation for evaluated arguments. The unconditional tests in
+`checked_trees` need no such observation. The proofs use the source
+evaluator outside the traversed chain. Establishing these premises
+for reachable callers, safe signed conversion, exceptional paths
+outside the checked schedules, remaining evaluation orders and
+correspondence to host execution remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

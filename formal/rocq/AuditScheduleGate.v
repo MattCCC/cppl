@@ -1,0 +1,11 @@
+From CppL Require NativeKernelScheduleGate.
+Print Assumptions NativeKernelScheduleGate.fixed_is_constant.
+Print Assumptions NativeKernelScheduleGate.fixed_are_constant.
+Print Assumptions NativeKernelScheduleGate.one_changing_expression.
+Print Assumptions NativeKernelScheduleGate.gate_sound.
+Print Assumptions NativeKernelScheduleGate.nested_gate_return.
+Print Assumptions NativeKernelScheduleGate.nested_gate_success.
+Print Assumptions NativeKernelScheduleGate.changing_bound.
+Print Assumptions NativeKernelScheduleGate.moving_gate.
+Print Assumptions NativeKernelScheduleGate.isolated_gate.
+Print Assumptions NativeKernelScheduleGate.stable_gate.

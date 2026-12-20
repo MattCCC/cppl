@@ -1,0 +1,12 @@
+From CppL Require NativeKernelScheduleTransport.
+Print Assumptions NativeKernelScheduleTransport.retains_refl.
+Print Assumptions NativeKernelScheduleTransport.retains_trans.
+Print Assumptions NativeKernelScheduleTransport.retains_chain.
+Print Assumptions NativeKernelScheduleTransport.retains_ends.
+Print Assumptions NativeKernelScheduleTransport.actions_refl.
+Print Assumptions NativeKernelScheduleTransport.actions_length.
+Print Assumptions NativeKernelScheduleTransport.action_position.
+Print Assumptions NativeKernelScheduleTransport.transport_arrangement.
+Print Assumptions NativeKernelScheduleTransport.retains_in_turn.
+Print Assumptions NativeKernelScheduleTransport.schedules_compose.
+Print Assumptions NativeKernelScheduleTransport.select_schedule.
