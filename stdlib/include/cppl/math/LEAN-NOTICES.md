@@ -3,6 +3,36 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Array.InsertIdx
+
+> Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Mathlib.Algebra.GCDMonoid.Multiset
+
+> Copyright (c) 2020 Aaron Anderson. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Aaron Anderson
+
+### Mathlib.Data.Multiset.Bind
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.Data.Multiset.Lattice
+
+> Copyright (c) 2018 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Std.Tactic.BVDecide.Normalize.Canonicalize
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Henrik Böving
+
 ### Batteries.Data.Vector.Lemmas
 
 > Copyright (c) 2024 Shreyas Srinivas. All rights reserved.

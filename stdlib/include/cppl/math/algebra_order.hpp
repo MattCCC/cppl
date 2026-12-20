@@ -60,6 +60,9 @@ law math_GenericInt_abs_min_sub_min_le_max(@Z a, @Z b, @Z c, @Z d)
 law math_GenericInt_abs_mul_self(@Z a)
     proves (((((a * a) < 0) ? (0 - (a * a)) : (a * a)) == (a * a)));
 
+law math_GenericInt_abs_ne_zero(@Z a)
+    proves ((((!(((a < 0) ? (0 - a) : a) == 0)) -> (!(a == 0))) && ((!(a == 0)) -> (!(((a < 0) ? (0 - a) : a) == 0)))));
+
 law math_GenericInt_abs_nonpos_iff(@Z a)
     proves ((((((a < 0) ? (0 - a) : a) <= 0) -> (a == 0)) && ((a == 0) -> (((a < 0) ? (0 - a) : a) <= 0))));
 

@@ -71,11 +71,17 @@ law math_GenericInt_add_lt_of_lt_of_nonpos(@Z a, @Z b, @Z c)
 law math_GenericInt_add_ne_add_left(@Z a, @Z b, @Z c)
     proves ((((!((b + a) == (c + a))) -> (!(b == c))) && ((!(b == c)) -> (!((b + a) == (c + a))))));
 
+law math_GenericInt_add_neg_cancel_comm_assoc(@Z a, @Z b)
+    proves (((a + (b + (0 - a))) == b));
+
 law math_GenericInt_add_neg_eq_add_neg_iff_add_eq_add(@Z a, @Z b, @Z c, @Z d)
     proves (((((a + (0 - b)) == (c + (0 - d))) -> ((a + d) == (c + b))) && (((a + d) == (c + b)) -> ((a + (0 - b)) == (c + (0 - d))))));
 
 law math_GenericInt_add_neg_eq_iff_eq_add(@Z a, @Z b, @Z c)
     proves (((((a + (0 - b)) == c) -> (a == (c + b))) && ((a == (c + b)) -> ((a + (0 - b)) == c))));
+
+law math_GenericInt_add_neg_eq_zero(@Z a, @Z b)
+    proves (((((a + (0 - b)) == 0) -> (a == b)) && ((a == b) -> ((a + (0 - b)) == 0))));
 
 law math_GenericInt_add_neg_le_add_neg_iff(@Z a, @Z b, @Z c, @Z d)
     proves (((((a + (0 - b)) <= (c + (0 - d))) -> ((a + d) <= (c + b))) && (((a + d) <= (c + b)) -> ((a + (0 - b)) <= (c + (0 - d))))));
@@ -216,6 +222,10 @@ law math_GenericInt_ext_Even_dadd_uodd(@Z a, @Z b)
     expects (((a % 2) == 0) && ((b % 2) != 0))
     proves ((((a + b) % 2) != 0));
 
+law math_GenericInt_ext_Even_dadd_uone(@Z a)
+    expects (((a % 2) == 0))
+    proves ((((a + 1) % 2) != 0));
+
 law math_GenericInt_ext_Even_dadd_uself(@Z r)
     proves ((((r + r) % 2) == 0));
 
@@ -324,6 +334,10 @@ law math_GenericInt_ext_Ne_dle_uiff_ult(@Z a, @Z b)
 law math_GenericInt_ext_Odd_dadd_uodd(@Z a, @Z b)
     expects (((a % 2) != 0) && ((b % 2) != 0))
     proves ((((a + b) % 2) == 0));
+
+law math_GenericInt_ext_Odd_dadd_uone(@Z a)
+    expects (((a % 2) != 0))
+    proves ((((a + 1) % 2) == 0));
 
 law math_GenericInt_ext_Odd_dsub_ueven(@Z a, @Z b)
     expects (((a % 2) != 0) && ((b % 2) == 0))
@@ -440,6 +454,13 @@ law math_GenericInt_lt_mul_of_lt_mul_of_nonneg_right(@Z a, @Z b, @Z c, @Z d)
     expects ((a < (b * c)) && (b <= d) && (0 <= c))
     proves ((a < (d * c)));
 
+law math_GenericInt_lt_mul_of_lt_one_right(@Z a, @Z b)
+    expects ((a < 0) && (b < 1))
+    proves ((a < (a * b)));
+
+law math_GenericInt_lt_neg(@Z a, @Z b)
+    proves ((((a < (0 - b)) -> (b < (0 - a))) && ((b < (0 - a)) -> (a < (0 - b)))));
+
 law math_GenericInt_lt_neg_iff_add_neg(@Z a, @Z b)
     proves ((((a < (0 - b)) -> ((a + b) < 0)) && (((a + b) < 0) -> (a < (0 - b)))));
 
@@ -460,6 +481,10 @@ law math_GenericInt_lt_or_lt_of_sub_lt_sub(@Z a, @Z b, @Z c, @Z d)
 
 law math_GenericInt_lt_sub_comm(@Z a, @Z b, @Z c)
     proves ((((a < (b - c)) -> (c < (b - a))) && ((c < (b - a)) -> (a < (b - c)))));
+
+law math_GenericInt_lt_two_mul_self(@Z a)
+    expects ((0 < a))
+    proves ((a < (2 * a)));
 
 law math_GenericInt_mul_eq_zero_of_right(@Z a, @Z b)
     expects ((b == 0))
@@ -524,6 +549,9 @@ law math_GenericInt_neg_le_self_iff(@Z a)
 
 law math_GenericInt_neg_le_sub_iff_le_add(@Z a, @Z b, @Z c)
     proves (((((0 - b) <= (a - c)) -> (c <= (a + b))) && ((c <= (a + b)) -> ((0 - b) <= (a - c)))));
+
+law math_GenericInt_neg_lt(@Z a, @Z b)
+    proves (((((0 - a) < b) -> ((0 - b) < a)) && (((0 - b) < a) -> ((0 - a) < b))));
 
 law math_GenericInt_neg_lt_iff_pos_add(@Z a, @Z b)
     proves (((((0 - a) < b) -> (0 < (b + a))) && ((0 < (b + a)) -> ((0 - a) < b))));

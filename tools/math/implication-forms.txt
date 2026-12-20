@@ -23,6 +23,7 @@ GenericSet.bihimp_def
 GenericSet.symmDiff_sdiff
 List.qualified_Pairwise_2echain
 List.take_succ_eq_append_getElem
+List.vector_mapIdx_5fsetIfInBounds
 Nat.eq_mul_0
 Nat.eq_square_0
 Nat.mul_lt_mono_pos_l

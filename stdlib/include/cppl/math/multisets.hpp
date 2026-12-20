@@ -107,8 +107,15 @@ law math_List_multiset_add_5finter_5fdistrib(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Ma
 law math_List_multiset_add_5fle_5fadd_5fiff_5fleft(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Map<@Z,@N> m4)
     proves ((((forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m3, key1) ? at(m3, key1) : @N(0))) <= ((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0)))) }) -> (forall (@Z key2) { ((contains(m3, key2) ? at(m3, key2) : @N(0)) <= (contains(m4, key2) ? at(m4, key2) : @N(0))) })) && ((forall (@Z key2) { ((contains(m3, key2) ? at(m3, key2) : @N(0)) <= (contains(m4, key2) ? at(m4, key2) : @N(0))) }) -> (forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m3, key1) ? at(m3, key1) : @N(0))) <= ((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0)))) }))));
 
+law math_List_multiset_add_5fle_5fadd_5fleft(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key2)
+    expects ((forall (@Z key1) { ((contains(m3, key1) ? at(m3, key1) : @N(0)) <= (contains(m4, key1) ? at(m4, key1) : @N(0))) }))
+    proves ((((contains(m2, key2) ? at(m2, key2) : @N(0)) + (contains(m3, key2) ? at(m3, key2) : @N(0))) <= ((contains(m2, key2) ? at(m2, key2) : @N(0)) + (contains(m4, key2) ? at(m4, key2) : @N(0)))));
+
 law math_List_multiset_add_5fleft_5finj(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Map<@Z,@N> m4)
     proves ((((forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0))) == ((contains(m3, key1) ? at(m3, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0)))) }) -> (forall (@Z key2) { ((contains(m2, key2) ? at(m2, key2) : @N(0)) == (contains(m3, key2) ? at(m3, key2) : @N(0))) })) && ((forall (@Z key2) { ((contains(m2, key2) ? at(m2, key2) : @N(0)) == (contains(m3, key2) ? at(m3, key2) : @N(0))) }) -> (forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0))) == ((contains(m3, key1) ? at(m3, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0)))) }))));
+
+law math_List_multiset_add_5fproduct(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Map<@Z,@N> m5, @Z second1, @Z first1)
+    proves (((((contains(m3, first1) ? at(m3, first1) : @N(0)) + (contains(m4, first1) ? at(m4, first1) : @N(0))) * (contains(m5, second1) ? at(m5, second1) : @N(0))) == (((contains(m3, first1) ? at(m3, first1) : @N(0)) * (contains(m5, second1) ? at(m5, second1) : @N(0))) + ((contains(m4, first1) ? at(m4, first1) : @N(0)) * (contains(m5, second1) ? at(m5, second1) : @N(0))))));
 
 law math_List_multiset_add_5fsub_5fcancel(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key2)
     expects ((forall (@Z key1) { ((contains(m4, key1) ? at(m4, key1) : @N(0)) <= (contains(m3, key1) ? at(m3, key1) : @N(0))) }))
@@ -137,6 +144,10 @@ law math_List_multiset_cons_5finj_5fright(@Z e2, @Map<@Z,@N> m3, @Map<@Z,@N> m4)
 
 law math_List_multiset_cons_5finter_5fdistrib(@Z e3, @Map<@Z,@N> m4, @Map<@Z,@N> m5, @Z key1)
     proves ((((((contains(m4, key1) ? at(m4, key1) : @N(0)) < (contains(m5, key1) ? at(m5, key1) : @N(0))) ? (contains(m4, key1) ? at(m4, key1) : @N(0)) : (contains(m5, key1) ? at(m5, key1) : @N(0))) + ((key1 == e3) ? @N(1) : @N(0))) == ((((contains(m4, key1) ? at(m4, key1) : @N(0)) + ((key1 == e3) ? @N(1) : @N(0))) < ((contains(m5, key1) ? at(m5, key1) : @N(0)) + ((key1 == e3) ? @N(1) : @N(0)))) ? ((contains(m4, key1) ? at(m4, key1) : @N(0)) + ((key1 == e3) ? @N(1) : @N(0))) : ((contains(m5, key1) ? at(m5, key1) : @N(0)) + ((key1 == e3) ? @N(1) : @N(0))))));
+
+law math_List_multiset_cons_5fle_5fcons(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Z e4, @Z key2)
+    expects ((forall (@Z key1) { ((contains(m2, key1) ? at(m2, key1) : @N(0)) <= (contains(m3, key1) ? at(m3, key1) : @N(0))) }))
+    proves ((((contains(m2, key2) ? at(m2, key2) : @N(0)) + ((key2 == e4) ? @N(1) : @N(0))) <= ((contains(m3, key2) ? at(m3, key2) : @N(0)) + ((key2 == e4) ? @N(1) : @N(0)))));
 
 law math_List_multiset_cons_5fle_5fcons_5fiff(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Z e4)
     proves ((((forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + ((key1 == e4) ? @N(1) : @N(0))) <= ((contains(m3, key1) ? at(m3, key1) : @N(0)) + ((key1 == e4) ? @N(1) : @N(0)))) }) -> (forall (@Z key2) { ((contains(m2, key2) ? at(m2, key2) : @N(0)) <= (contains(m3, key2) ? at(m3, key2) : @N(0))) })) && ((forall (@Z key2) { ((contains(m2, key2) ? at(m2, key2) : @N(0)) <= (contains(m3, key2) ? at(m3, key2) : @N(0))) }) -> (forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + ((key1 == e4) ? @N(1) : @N(0))) <= ((contains(m3, key1) ? at(m3, key1) : @N(0)) + ((key1 == e4) ? @N(1) : @N(0)))) }))));
@@ -214,6 +225,10 @@ law math_List_multiset_disjoint_5fof_5fsubset_5fleft(@Map<@Z,@N> m2, @Map<@Z,@N>
     expects (((forall (@Z key1) { ((@N(0) < (contains(m2, key1) ? at(m2, key1) : @N(0))) -> (@N(0) < (contains(m4, key1) ? at(m4, key1) : @N(0)))) }) && (forall (@Z key2) { ((@N(0) < (contains(m4, key2) ? at(m4, key2) : @N(0))) -> (!(@N(0) < (contains(m3, key2) ? at(m3, key2) : @N(0))))) })))
     proves (((@N(0) < (contains(m2, key3) ? at(m2, key3) : @N(0))) -> (!(@N(0) < (contains(m3, key3) ? at(m3, key3) : @N(0))))));
 
+law math_List_multiset_dvd_5flcm(@Map<@N,@N> m4, @N e5, @N probe1)
+    expects ((@N(0) < (contains(m4, e5) ? at(m4, e5) : @N(0))))
+    proves (((forall (@N value2) { ((@N(0) < (contains(m4, value2) ? at(m4, value2) : @N(0))) -> (((value2 == @N(0)) ? probe1 : (probe1 % value2)) == @N(0))) }) -> (((e5 == @N(0)) ? probe1 : (probe1 % e5)) == @N(0))));
+
 law math_List_multiset_eq_5funion_5fleft(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key2)
     expects ((forall (@Z key1) { ((contains(m4, key1) ? at(m4, key1) : @N(0)) <= (contains(m3, key1) ? at(m3, key1) : @N(0))) }))
     proves (((((contains(m3, key2) ? at(m3, key2) : @N(0)) > (contains(m4, key2) ? at(m4, key2) : @N(0))) ? (contains(m3, key2) ? at(m3, key2) : @N(0)) : (contains(m4, key2) ? at(m4, key2) : @N(0))) == (contains(m3, key2) ? at(m3, key2) : @N(0))));
@@ -240,6 +255,9 @@ law math_List_multiset_erase_5fsubset(@Z e3, @Map<@Z,@N> m4, @Z key1)
 law math_List_multiset_filter_5fadd(@Set<@Z> p2, @Map<@Z,@N> m4, @Map<@Z,@N> m5, @Z key1)
     proves (((contains(p2, key1) ? ((contains(m4, key1) ? at(m4, key1) : @N(0)) + (contains(m5, key1) ? at(m5, key1) : @N(0))) : @N(0)) == ((contains(p2, key1) ? (contains(m4, key1) ? at(m4, key1) : @N(0)) : @N(0)) + (contains(p2, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)))));
 
+law math_List_multiset_filter_5fadd_5fnot(@Set<@Z> p2, @Map<@Z,@N> m4, @Z key1)
+    proves ((((contains(p2, key1) ? (contains(m4, key1) ? at(m4, key1) : @N(0)) : @N(0)) + ((!contains(p2, key1)) ? (contains(m4, key1) ? at(m4, key1) : @N(0)) : @N(0))) == (contains(m4, key1) ? at(m4, key1) : @N(0))));
+
 law math_List_multiset_filter_5fcomm(@Set<@Z> p2, @Set<@Z> p4, @Map<@Z,@N> m6, @Z key1)
     proves (((contains(p2, key1) ? (contains(p4, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0)) : @N(0)) == (contains(p4, key1) ? (contains(p2, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0)) : @N(0))));
 
@@ -253,6 +271,12 @@ law math_List_multiset_filter_5fcons_5fof_5fneg(@Set<@Z> p2, @Z e4, @Map<@Z,@N> 
 law math_List_multiset_filter_5fcons_5fof_5fpos(@Set<@Z> p2, @Z e4, @Map<@Z,@N> m5, @Z key1)
     expects (contains(p2, e4))
     proves (((contains(p2, key1) ? ((contains(m5, key1) ? at(m5, key1) : @N(0)) + ((key1 == e4) ? @N(1) : @N(0))) : @N(0)) == ((contains(p2, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)) + ((key1 == e4) ? @N(1) : @N(0)))));
+
+law math_List_multiset_filter_5feq(@Map<@Z,@N> m3, @Z e4, @Z key1)
+    proves ((((e4 == key1) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : @N(0)) == ((e4 == key1) ? (contains(m3, e4) ? at(m3, e4) : @N(0)) : @N(0))));
+
+law math_List_multiset_filter_5ffilter(@Set<@Z> p2, @Set<@Z> p4, @Map<@Z,@N> m6, @Z key1)
+    proves (((contains(p2, key1) ? (contains(p4, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0)) : @N(0)) == ((contains(p2, key1) && contains(p4, key1)) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0))));
 
 law math_List_multiset_filter_5finter(@Set<@Z> p3, @Map<@Z,@N> m5, @Map<@Z,@N> m6, @Z key1)
     proves (((contains(p3, key1) ? (((contains(m5, key1) ? at(m5, key1) : @N(0)) < (contains(m6, key1) ? at(m6, key1) : @N(0))) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : (contains(m6, key1) ? at(m6, key1) : @N(0))) : @N(0)) == (((contains(p3, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)) < (contains(p3, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0))) ? (contains(p3, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)) : (contains(p3, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0)))));
@@ -279,6 +303,18 @@ law math_List_multiset_filter_5fsubset(@Set<@Z> p2, @Map<@Z,@N> m4, @Z key1)
 law math_List_multiset_filter_5funion(@Set<@Z> p3, @Map<@Z,@N> m5, @Map<@Z,@N> m6, @Z key1)
     proves (((contains(p3, key1) ? (((contains(m5, key1) ? at(m5, key1) : @N(0)) > (contains(m6, key1) ? at(m6, key1) : @N(0))) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : (contains(m6, key1) ? at(m6, key1) : @N(0))) : @N(0)) == (((contains(p3, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)) > (contains(p3, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0))) ? (contains(p3, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)) : (contains(p3, key1) ? (contains(m6, key1) ? at(m6, key1) : @N(0)) : @N(0)))));
 
+law math_List_multiset_gcd_5fdvd(@Map<@N,@N> m4, @N e5, @N probe1)
+    expects ((@N(0) < (contains(m4, e5) ? at(m4, e5) : @N(0))))
+    proves (((forall (@N value2) { ((@N(0) < (contains(m4, value2) ? at(m4, value2) : @N(0))) -> (((probe1 == @N(0)) ? value2 : (value2 % probe1)) == @N(0))) }) -> (((probe1 == @N(0)) ? e5 : (e5 % probe1)) == @N(0))));
+
+law math_List_multiset_gcd_5fmono(@Map<@N,@N> m4, @Map<@N,@N> m5, @N probe2)
+    expects ((forall (@N key1) { ((@N(0) < (contains(m4, key1) ? at(m4, key1) : @N(0))) -> (@N(0) < (contains(m5, key1) ? at(m5, key1) : @N(0)))) }))
+    proves (((forall (@N value3) { ((@N(0) < (contains(m5, value3) ? at(m5, value3) : @N(0))) -> (((probe2 == @N(0)) ? value3 : (value3 % probe2)) == @N(0))) }) -> (forall (@N value4) { ((@N(0) < (contains(m4, value4) ? at(m4, value4) : @N(0))) -> (((probe2 == @N(0)) ? value4 : (value4 % probe2)) == @N(0))) })));
+
+law math_List_multiset_inf_5fmono(@Map<@N,@N> m4, @Map<@N,@N> m5, @N peak3, @N peak4)
+    expects ((((((forall (@N key1) { ((@N(0) < (contains(m4, key1) ? at(m4, key1) : @N(0))) -> (@N(0) < (contains(m5, key1) ? at(m5, key1) : @N(0)))) }) && (forall (@N value3) { ((@N(0) < (contains(m4, value3) ? at(m4, value3) : @N(0))) -> (value3 <= peak3)) })) && ((peak3 == @N(0)) || (@N(0) < (contains(m4, peak3) ? at(m4, peak3) : @N(0))))) && (forall (@N value4) { ((@N(0) < (contains(m5, value4) ? at(m5, value4) : @N(0))) -> (value4 <= peak4)) })) && ((peak4 == @N(0)) || (@N(0) < (contains(m5, peak4) ? at(m5, peak4) : @N(0))))))
+    proves ((peak3 <= peak4));
+
 law math_List_multiset_inter_5fle_5fleft(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key1)
     proves (((((contains(m3, key1) ? at(m3, key1) : @N(0)) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : (contains(m4, key1) ? at(m4, key1) : @N(0))) <= (contains(m3, key1) ? at(m3, key1) : @N(0))));
 
@@ -287,6 +323,10 @@ law math_List_multiset_inter_5fle_5fndinter(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z k
 
 law math_List_multiset_inter_5fzero(@Map<@Z,@N> m3, @Z key1)
     proves (((((contains(m3, key1) ? at(m3, key1) : @N(0)) < @N(0)) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : @N(0)) == @N(0)));
+
+law math_List_multiset_lcm_5fmono(@Map<@N,@N> m4, @Map<@N,@N> m5, @N probe2)
+    expects ((forall (@N key1) { ((@N(0) < (contains(m4, key1) ? at(m4, key1) : @N(0))) -> (@N(0) < (contains(m5, key1) ? at(m5, key1) : @N(0)))) }))
+    proves (((forall (@N value3) { ((@N(0) < (contains(m5, value3) ? at(m5, value3) : @N(0))) -> (((value3 == @N(0)) ? probe2 : (probe2 % value3)) == @N(0))) }) -> (forall (@N value4) { ((@N(0) < (contains(m4, value4) ? at(m4, value4) : @N(0))) -> (((value4 == @N(0)) ? probe2 : (probe2 % value4)) == @N(0))) })));
 
 law math_List_multiset_le_5fadd_5fleft(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Z key1)
     proves (((contains(m2, key1) ? at(m2, key1) : @N(0)) <= ((contains(m3, key1) ? at(m3, key1) : @N(0)) + (contains(m2, key1) ? at(m2, key1) : @N(0)))));
@@ -302,6 +342,10 @@ law math_List_multiset_le_5fndinsert_5fself(@Z e3, @Map<@Z,@N> m4, @Z key1)
 
 law math_List_multiset_le_5fndunion_5fright(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key1)
     proves (((contains(m4, key1) ? at(m4, key1) : @N(0)) <= ((@N(0) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? (contains(m4, key1) ? at(m4, key1) : @N(0)) : ((@N(0) < (contains(m3, key1) ? at(m3, key1) : @N(0))) ? @N(1) : @N(0)))));
+
+law math_List_multiset_le_5fof_5fadd_5fle_5fadd_5fleft(@Map<@Z,@N> m2, @Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key2)
+    expects ((forall (@Z key1) { (((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m3, key1) ? at(m3, key1) : @N(0))) <= ((contains(m2, key1) ? at(m2, key1) : @N(0)) + (contains(m4, key1) ? at(m4, key1) : @N(0)))) }))
+    proves (((contains(m3, key2) ? at(m3, key2) : @N(0)) <= (contains(m4, key2) ? at(m4, key2) : @N(0))));
 
 law math_List_multiset_le_5funion_5fleft(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key1)
     proves (((contains(m3, key1) ? at(m3, key1) : @N(0)) <= (((contains(m3, key1) ? at(m3, key1) : @N(0)) > (contains(m4, key1) ? at(m4, key1) : @N(0))) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : (contains(m4, key1) ? at(m4, key1) : @N(0)))));
@@ -427,6 +471,9 @@ law math_List_multiset_nsmul_5fsingleton(@Z e2, @N n3, @Z key1)
 law math_List_multiset_one_5fle_5fcount_5fiff_5fmem(@Z e3, @Map<@Z,@N> m4)
     proves ((((@N(1) <= (contains(m4, e3) ? at(m4, e3) : @N(0))) -> (@N(0) < (contains(m4, e3) ? at(m4, e3) : @N(0)))) && ((@N(0) < (contains(m4, e3) ? at(m4, e3) : @N(0))) -> (@N(1) <= (contains(m4, e3) ? at(m4, e3) : @N(0))))));
 
+law math_List_multiset_product_5fcons(@Z e3, @Map<@Z,@N> m4, @Map<@Z,@N> m5, @Z second1, @Z first1)
+    proves ((((contains(m4, first1) ? at(m4, first1) : @N(0)) * ((contains(m5, second1) ? at(m5, second1) : @N(0)) + ((second1 == e3) ? @N(1) : @N(0)))) == (((second1 == e3) ? (contains(m4, first1) ? at(m4, first1) : @N(0)) : @N(0)) + ((contains(m4, first1) ? at(m4, first1) : @N(0)) * (contains(m5, second1) ? at(m5, second1) : @N(0))))));
+
 law math_List_multiset_range_5fadd(@N n1, @N n2, @N key1)
     proves ((((key1 < (n1 + n2)) ? @N(1) : @N(0)) == (((key1 < n1) ? @N(1) : @N(0)) + ((key1 < n1) ? @N(0) : (((key1 - n1) < n2) ? @N(1) : @N(0))))));
 
@@ -475,6 +522,9 @@ law math_List_multiset_singleton_5fsubset(@Map<@Z,@N> m2, @Z e3)
 
 law math_List_multiset_sub_5fadd_5finter(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key1)
     proves ((((((contains(m3, key1) ? at(m3, key1) : @N(0)) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? @N(0) : ((contains(m3, key1) ? at(m3, key1) : @N(0)) - (contains(m4, key1) ? at(m4, key1) : @N(0)))) + (((contains(m3, key1) ? at(m3, key1) : @N(0)) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : (contains(m4, key1) ? at(m4, key1) : @N(0)))) == (contains(m3, key1) ? at(m3, key1) : @N(0))));
+
+law math_List_multiset_sub_5ffilter_5feq_5ffilter_5fnot(@Set<@Z> p3, @Map<@Z,@N> m5, @Z key1)
+    proves (((((contains(m5, key1) ? at(m5, key1) : @N(0)) < (contains(p3, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0))) ? @N(0) : ((contains(m5, key1) ? at(m5, key1) : @N(0)) - (contains(p3, key1) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0)))) == ((!contains(p3, key1)) ? (contains(m5, key1) ? at(m5, key1) : @N(0)) : @N(0))));
 
 law math_List_multiset_sub_5finter(@Map<@Z,@N> m3, @Map<@Z,@N> m4, @Z key1)
     proves (((((contains(m3, key1) ? at(m3, key1) : @N(0)) < (((contains(m3, key1) ? at(m3, key1) : @N(0)) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : (contains(m4, key1) ? at(m4, key1) : @N(0)))) ? @N(0) : ((contains(m3, key1) ? at(m3, key1) : @N(0)) - (((contains(m3, key1) ? at(m3, key1) : @N(0)) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? (contains(m3, key1) ? at(m3, key1) : @N(0)) : (contains(m4, key1) ? at(m4, key1) : @N(0))))) == (((contains(m3, key1) ? at(m3, key1) : @N(0)) < (contains(m4, key1) ? at(m4, key1) : @N(0))) ? @N(0) : ((contains(m3, key1) ? at(m3, key1) : @N(0)) - (contains(m4, key1) ? at(m4, key1) : @N(0))))));
