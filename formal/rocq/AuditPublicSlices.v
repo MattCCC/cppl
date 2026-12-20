@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPublicSlices.
+Print Assumptions NativeKernelPublicSlices.slots_list.
+Print Assumptions NativeKernelPublicSlices.matches_position.
+Print Assumptions NativeKernelPublicSlices.checked_view.
+Print Assumptions NativeKernelPublicSlices.public_placements.
+Print Assumptions NativeKernelPublicSlices.public_exhaustion.
