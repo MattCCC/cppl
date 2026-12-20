@@ -12,9 +12,11 @@ function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
 function atvar(v){ return "v:" (bound-v) }
 function carrier(){ need(lattice?"c:Int":atvar(1)) }
 function projection(s){need("a:2");need("c:" s lo);settype()}
-function latticeOp(f,arity,d,   cls,side,a,b){
-    if(arity=="a:4" && (f=="c:Min.min" lo || f=="c:Max.max" lo)){
-        cls=substr(f,3,3);side=cls=="Min"?"Inf":"Sup"
+function latticeOp(f,arity,d,   cls,side,a,b,extra){
+    extra=arity=="a:5" && (f=="c:bihimp" lo || f=="c:symmDiff" lo)
+    if(extra || (arity=="a:4" && (f=="c:Min.min" lo || f=="c:Max.max" lo))){
+        cls=extra?(f=="c:bihimp" lo?"Min":"Max"):substr(f,3,3)
+        side=cls=="Min"?"Inf":"Sup"
         settype()
         projection("Semilattice" side ".to" cls)
         projection("Lattice.toSemilattice" side)
@@ -23,7 +25,13 @@ function latticeOp(f,arity,d,   cls,side,a,b){
         projection("CompleteBooleanAlgebra.toCompleteLattice")
         projection("CompleteAtomicBooleanAlgebra.toCompleteBooleanAlgebra")
         inst("CompleteAtomicBooleanAlgebra",0)
+        if(extra){
+            if(cls=="Min"){
+                projection("BooleanAlgebra.toHImp");inst("BooleanAlgebra",0)
+            }else inst("SDiff",0)
+        }
         a=setexpr(d+1);b=setexpr(d+1)
+        if(extra)return bin(a,(cls=="Min"?"==":"!="),b)
         return bin(a,(cls=="Min"?"&&":"||"),b)
     }
     if(arity=="a:2" && (f=="c:Top.top" lo || f=="c:Bot.bot" lo)){

@@ -46,6 +46,8 @@ BEGIN {
     binary["c:" zn "quot"]="Z.quot"
     binary["c:" zn "rem"]="Z.rem"
     binary["c:Int.tdiv"]="Z.tdiv"
+    binary["c:Int.fdiv"]="Z.fdiv"
+    binary["c:Int.fmod"]="Z.fmod"
     binary["c:Int.tmod"]="Z.tmod"
     for (i in both) if (both[i]!="le" && both[i]!="lt")
         binary["c:" core "Nat." both[i]]="Nat." both[i]
@@ -99,6 +101,13 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     domain=tokens[cursor]
     z=domain=="c:Int"
     boolean=domain=="c:Bool"
+    if(id~/^GenericBool[.]/ && boolean && arity==5 && (f=="c:bihimp@[0]" || f=="c:symmDiff@[0]")){
+        cls=f=="c:bihimp@[0]"?"Min":"Max"
+        take(domain);take("c:Bool.inst" cls);take("a:2")
+        take("c:BooleanAlgebra.to" (cls=="Min"?"HImp":"SDiff") "@[0]")
+        take(domain);take("c:Bool.instBooleanAlgebra")
+        return cls=="Min"?"beq":"xor"
+    }
     if(id~/^GenericBool[.]/ && boolean && arity==4 && (f=="c:Min.min@[0]" || f=="c:Max.max@[0]")){
         take(domain); take("c:Bool.inst" substr(f,3,3))
         return f=="c:Min.min@[0]"?"and":"or"

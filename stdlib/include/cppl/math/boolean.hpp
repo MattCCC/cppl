@@ -196,6 +196,24 @@ law math_GenericBool_add_neg_eq_iff_eq_add(bool a, bool b, bool c)
 law math_GenericBool_add_one_mul(bool a, bool b)
     proves ((((a != true) && b) == ((a && b) != b)));
 
+law math_GenericBool_bihimp_bihimp_sup(bool a, bool b)
+    proves ((((a == b) == (a || b)) == (a && b)));
+
+law math_GenericBool_bihimp_eq_inf_himp_inf(bool a, bool b)
+    proves (((a == b) == ((!(a || b)) || (a && b))));
+
+law math_GenericBool_bihimp_himp_left(bool a, bool b)
+    proves ((((!(a == b)) || a) == (a || b)));
+
+law math_GenericBool_bihimp_inf_sup(bool a, bool b)
+    proves ((((a == b) && (a || b)) == (a && b)));
+
+law math_GenericBool_bihimp_left_inj(bool a, bool b, bool c)
+    proves (((((a == b) == (c == b)) -> (a == c)) && ((a == c) -> ((a == b) == (c == b)))));
+
+law math_GenericBool_bihimp_triangle(bool a, bool b, bool c)
+    proves ((((a == b) && (b == c)) <= (a == c)));
+
 law math_GenericBool_compl_le_compl(bool a, bool b)
     expects ((a <= b))
     proves (((!b) <= (!a)));
@@ -227,6 +245,15 @@ law math_GenericBool_eq_iff_not_lt_of_le(bool a, bool b)
 law math_GenericBool_eq_or_gt_of_le(bool a, bool b)
     expects ((a <= b))
     proves (((b == a) || (a < b)));
+
+law math_GenericBool_himp_bihimp(bool a, bool b, bool c)
+    proves ((((!a) || (b == c)) == (((!(a && c)) || b) && ((!(a && b)) || c))));
+
+law math_GenericBool_himp_bihimp_eq_inf(bool a, bool b)
+    proves (((((!b) || a) == b) == (a && b)));
+
+law math_GenericBool_himp_bihimp_left(bool a, bool b)
+    proves ((((!a) || (a == b)) == ((!a) || b)));
 
 law math_GenericBool_himp_eq_himp_iff(bool a, bool b)
     proves ((((((!b) || a) == ((!a) || b)) -> (a == b)) && ((a == b) -> (((!b) || a) == ((!a) || b)))));
@@ -287,6 +314,9 @@ law math_GenericBool_inf_eq_sup(bool a, bool b)
 law math_GenericBool_inf_inf_inf_comm(bool a, bool b, bool c, bool d)
     proves ((((a && b) && (c && d)) == ((a && c) && (b && d))));
 
+law math_GenericBool_inf_le_bihimp(bool a, bool b)
+    proves (((a && b) <= (a == b)));
+
 law math_GenericBool_inf_le_iff(bool a, bool b, bool c)
     proves (((((b && c) <= a) -> ((b <= a) || (c <= a))) && (((b <= a) || (c <= a)) -> ((b && c) <= a))));
 
@@ -314,8 +344,17 @@ law math_GenericBool_inf_sup_assoc_of_le(bool x, bool y, bool z)
     expects ((z <= x))
     proves ((((x && y) || z) == (x && (y || z))));
 
+law math_GenericBool_inf_sup_symmDiff(bool a, bool b)
+    proves ((((a && b) || (a != b)) == (a || b)));
+
+law math_GenericBool_inf_symmDiff_symmDiff(bool a, bool b)
+    proves ((((a && b) != (a != b)) == (a || b)));
+
 law math_GenericBool_le_antisymm_iff(bool a, bool b)
     proves ((((a == b) -> ((a <= b) && (b <= a))) && (((a <= b) && (b <= a)) -> (a == b))));
+
+law math_GenericBool_le_bihimp_iff(bool a, bool b, bool c)
+    proves ((((a <= (b == c)) -> (((a && b) <= c) && ((a && c) <= b))) && ((((a && b) <= c) && ((a && c) <= b)) -> (a <= (b == c)))));
 
 law math_GenericBool_le_himp(bool a, bool b)
     proves ((a <= ((!b) || a)));
@@ -350,6 +389,9 @@ law math_GenericBool_le_of_sup_eq(bool a, bool b)
 
 law math_GenericBool_le_sup_inf(bool x, bool y, bool z)
     proves ((((x || y) && (x || z)) <= (x || (y && z))));
+
+law math_GenericBool_le_symmDiff_sup_left(bool a, bool b)
+    proves ((b <= ((a != b) || a)));
 
 law math_GenericBool_left_lt_sup(bool a, bool b)
     proves ((((a < (a || b)) -> (!(b <= a))) && ((!(b <= a)) -> (a < (a || b)))));
@@ -417,6 +459,9 @@ law math_GenericBool_sup_eq_iff_inf_eq(bool a, bool b)
 law math_GenericBool_sup_eq_sup_iff_left(bool a, bool b, bool c)
     proves (((((a || b) == (a || c)) -> ((b <= (a || c)) && (c <= (a || b)))) && (((b <= (a || c)) && (c <= (a || b))) -> ((a || b) == (a || c)))));
 
+law math_GenericBool_sup_himp_bihimp(bool a, bool b)
+    proves ((((!(a || b)) || (a == b)) == (a == b)));
+
 law math_GenericBool_sup_himp_self_left(bool a, bool b)
     proves ((((!(a || b)) || a) == ((!b) || a)));
 
@@ -425,3 +470,12 @@ law math_GenericBool_sup_inf_le(bool a, bool b, bool c)
 
 law math_GenericBool_sup_le_inf(bool a, bool b)
     proves (((((a || b) <= (a && b)) -> (a == b)) && ((a == b) -> ((a || b) <= (a && b)))));
+
+law math_GenericBool_symmDiff_le_iff(bool a, bool b, bool c)
+    proves (((((a != b) <= c) -> ((a <= (b || c)) && (b <= (a || c)))) && (((a <= (b || c)) && (b <= (a || c))) -> ((a != b) <= c))));
+
+law math_GenericBool_symmDiff_le_sup(bool a, bool b)
+    proves (((a != b) <= (a || b)));
+
+law math_GenericBool_symmDiff_triangle(bool a, bool b, bool c)
+    proves (((a != c) <= ((a != b) || (b != c))));

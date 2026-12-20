@@ -25,12 +25,36 @@ function decision(d,   k,f,a){
         a=term(d+1);a=term(d+1);decision(d+1)
     }else fail("decision")
 }
+function proof(expected,   token,k){
+    token=t[pos++];k=bound-substr(token,3)
+    if(token!~/^v:[0-9]+$/ || k<1 || k>bound || role[k]!="proof" || premise[k]!=expected)
+        fail("bound-proof")
+}
 function term(d,  k,f,a,b,ty,c,n,inst,cls,op,x){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/)return var()
     k=t[pos++];f=t[pos++]
     if(k=="a:1" && f=="c:Nat.succ")return bin(term(d+1),"+","1")
     if(k=="a:1" && f=="c:Fin.last")return term(d+1)
+    if(k=="a:3" && f~/^c:Fin\.(succAbove|predAbove|natAdd|addNat)$/){
+        n=term(d+1);a=term(d+1);b=term(d+1)
+        if(f=="c:Fin.succAbove")
+            return "(" bin(b,"<",a) " ? " b " : " bin(b,"+","1") ")"
+        if(f=="c:Fin.predAbove")
+            return "(" bin(a,"<",b) " ? " bin(b,"-","1") " : " b ")"
+        return bin(a,"+",b)
+    }
+    if(k=="a:3" && f~/^c:Fin\.(pred|castPred|mk)$/){
+        n=term(d+1);a=term(d+1)
+        if(f=="c:Fin.mk")proof(bin(a,"<",n))
+        else proof(bin(a,"!=",(f=="c:Fin.pred"?"0":n)))
+        return f=="c:Fin.pred"?bin(a,"-","1"):a
+    }
+    if(k=="a:4" && f=="c:Fin.castLE"){
+        a=term(d+1);b=term(d+1)
+        proof(bin(a,"<=",b))
+        return term(d+1)
+    }
     if(k=="a:2" && f~/^c:Fin\.(val|rev|succ|castSucc)$/){
         n=term(d+1);a=term(d+1)
         if(f=="c:Fin.rev")return bin(n,"-",bin(a,"+","1"))
@@ -56,13 +80,14 @@ function term(d,  k,f,a,b,ty,c,n,inst,cls,op,x){
     if(ty!=sorttype(d+1))return fail("type")
     if(ty=="Nat")need(cls=="Mod"?"c:Nat.instMod":"c:inst" cls "Nat")
     else {
-        if(cls!="Add" && cls!="Mul")return fail("finite-operation")
+        if(cls!="Add" && cls!="Mul" && cls!="Sub")return fail("finite-operation")
         need("a:1");need("c:Fin.inst" cls)
         if(term(d+1)!=ty)return fail("bound")
     }
     a=term(d+1);b=term(d+1)
     op=(cls=="Add"?"+":(cls=="Mul"?"*":(cls=="Sub"?"-":"%")))
     x=bin(a,op,b)
+    if(ty!="Nat" && cls=="Sub")x=bin(bin(ty,"-",b),"+",a)
     if(ty!="Nat")return bin(x,"%",ty)
     if(cls=="Sub")return "(" bin(a,"<",b) " ? @N(0) : " x ")"
     if(cls=="Mod")return "(" bin(b,"==","0") " ? " a " : " x ")"
@@ -116,7 +141,7 @@ function decode(  hyp,k,a,goal,ty,x){
             continue
         }else a=prop(0)
         hyp=hyp (hyp?" && ":"") a
-        role[++bound]="proof"
+        role[++bound]="proof";premise[bound]=a
     }
     goal=prop(0)
     if(pos!=total+1)return fail("trailing")

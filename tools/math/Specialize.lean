@@ -94,6 +94,15 @@ example (a b : Set Int) : HImp.himp a b = aᶜ ∪ b := by
 example (a b : Set Int) : a ≤ b ↔ a ⊆ b := Iff.rfl
 example : (⊤ : Set Int) = Set.univ := rfl
 example : (⊥ : Set Int) = ∅ := rfl
+example (a b : Bool) : symmDiff a b = Bool.xor a b := by decide +revert
+example (a b : Bool) : bihimp a b = (a == b) := by decide +revert
+example (a b : Set Int) (x : Int) : x ∈ symmDiff a b ↔ ¬ (x ∈ a ↔ x ∈ b) := by
+  change (x ∈ a ∧ x ∉ b) ∨ (x ∈ b ∧ x ∉ a) ↔ _
+  tauto
+example (a b : Set Int) (x : Int) : x ∈ bihimp a b ↔ (x ∈ a ↔ x ∈ b) := by
+  rw [bihimp, himp_eq, himp_eq]
+  simp
+  tauto
 
 set_option maxHeartbeats 0 in
 run_meta do

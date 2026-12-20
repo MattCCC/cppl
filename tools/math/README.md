@@ -1,7 +1,7 @@
 # C++L mathematical laws
 
-The eighteen headers contain 1,713 laws. The C++L driver reconstructs their proofs
-from the declarations, and `cppl-recheck` independently accepts all 1,713
+The eighteen headers contain 1,810 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 1,810
 obligations without trusted premises. Proof evidence is generated locally.
 
 | Include under `cppl/math/` | Laws | Examples |
@@ -13,15 +13,15 @@ obligations without trusted premises. Proof evidence is generated locally.
 | integers.hpp | 225 | Exact identities, order, parity, signed quotient and remainder |
 | binary.hpp | 26 | Positive binary arithmetic, predecessor and subtraction |
 | naturals.hpp | 235 | Cancellation, bounded and saturating subtraction, division and parity |
-| order.hpp | 171 | Minimum, maximum, distance, sign and absolute value |
+| order.hpp | 182 | Extrema, sign, distance and signed division bounds |
 | conversions.hpp | 74 | Casts, round trips, bounds and absolute differences |
-| boolean.hpp | 134 | Boolean algebra, exclusive or, conditionals and ordering |
+| boolean.hpp | 152 | Boolean algebra, exclusive or, conditionals and ordering |
 | collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
 | bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
-| finite_sets.hpp | 120 | Membership, disjointness, strict inclusion and set operations |
-| indices.hpp | 17 | Bounds and reversing indices |
+| finite_sets.hpp | 129 | Membership, disjointness, strict inclusion and symmetric difference |
+| indices.hpp | 52 | Bounds, reversal and index shifts after insertion or deletion |
 | intervals.hpp | 172 | Integer interval endpoints, intersections, splits and translations |
-| sequences.hpp | 133 | Concatenation, slicing, membership, indexing and updates |
+| sequences.hpp | 157 | Slicing, membership, indexing, subsequences and updates |
 | unsigned.hpp | 64 | Modular arithmetic, complement, order and cancellation |
 | ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
 
