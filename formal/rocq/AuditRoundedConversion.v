@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoundedConversion.
+Print Assumptions NativeKernelRoundedConversion.captured_rounded_conversion.
+Print Assumptions NativeKernelRoundedConversion.scheduled_rounded_conversion.
