@@ -1,0 +1,6 @@
+From CppL Require NativeKernelObservedSlots.
+Print Assumptions NativeKernelObservedSlots.flip_observed.
+Print Assumptions NativeKernelObservedSlots.forward_observed.
+Print Assumptions NativeKernelObservedSlots.reverse_observed.
+Print Assumptions NativeKernelObservedSlots.observed_exchange.
+Print Assumptions NativeKernelObservedSlots.observed_entry.
