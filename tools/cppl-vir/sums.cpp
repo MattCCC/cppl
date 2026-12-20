@@ -87,7 +87,9 @@ vir::Expr condition(Decoder& decoder, const Sum& sum, std::size_t index) {
             residual = std::move(both);
         }
     }
-    return std::move(residual.value());
+    if (!residual)
+        throw json::Error("empty sum partition");
+    return std::move(*residual);
 }
 
 vir::Expr construct(Decoder& decoder, const json::Array& items, std::size_t depth) {
@@ -233,7 +235,9 @@ vir::Expr Decoder::sum_expression(const json::Array& items, std::size_t depth, b
         split.arms.push_back(std::move(branch));
         split.operands.push_back(std::move(body));
     }
-    auto match = fresh(returned.value());
+    if (!returned)
+        throw json::Error("empty sum match");
+    auto match = fresh(*returned);
     match.node = std::move(split);
     return match;
 }
