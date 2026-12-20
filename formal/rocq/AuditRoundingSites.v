@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRoundingSites.
+Print Assumptions NativeKernelRoundingSites.rounding_partition.
+Print Assumptions NativeKernelRoundingSites.rounding_inventory.
+Print Assumptions NativeKernelRoundingSites.finalization_caller.
+Print Assumptions NativeKernelRoundingSites.remaining_comparison.
+Print Assumptions NativeKernelRoundingSites.unique_comparison_site.
