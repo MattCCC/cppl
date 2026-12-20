@@ -1,0 +1,9 @@
+From CppL Require NativeKernelNodeAttempts.
+Print Assumptions NativeKernelNodeAttempts.attempt_bound.
+Print Assumptions NativeKernelNodeAttempts.prefix_search.
+Print Assumptions NativeKernelNodeAttempts.attempted_packed.
+Print Assumptions NativeKernelNodeAttempts.failure_at_capacity.
+Print Assumptions NativeKernelNodeAttempts.failed_next.
+Print Assumptions NativeKernelNodeAttempts.capacity_is_maximal.
+Print Assumptions NativeKernelNodeAttempts.prefix_unwind.
+Print Assumptions NativeKernelNodeAttempts.failed_attempt_unwinds.
