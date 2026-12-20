@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIntegerFactoryCheck.
+Print Assumptions NativeKernelIntegerFactoryCheck.infer_proposition_exact.
+Print Assumptions NativeKernelIntegerFactoryCheck.int_build_valid.
+Print Assumptions NativeKernelIntegerFactoryCheck.int_scan_sound.
+Print Assumptions NativeKernelIntegerFactoryCheck.integer_owner_counts.
+Print Assumptions NativeKernelIntegerFactoryCheck.integer_counts.
+Print Assumptions NativeKernelIntegerFactoryCheck.integer_partition.
