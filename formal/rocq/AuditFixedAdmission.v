@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFixedAdmission.
+Print Assumptions NativeKernelFixedAdmission.member_depth.
+Print Assumptions NativeKernelFixedAdmission.fixed_name.
+Print Assumptions NativeKernelFixedAdmission.fixed_path.
+Print Assumptions NativeKernelFixedAdmission.fixed_arguments.
+Print Assumptions NativeKernelFixedAdmission.fixed_plan.
