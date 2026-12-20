@@ -108,11 +108,12 @@ check_record() {
         count=$(grep -c '^TRUSTED ' "$base.expected" || true)
         observed_trusted=$((observed_trusted+count))
     done
+    # Report a missing or extra judgment before comparing the two sequences.
+    (( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted )) || fail "capture count mismatch: $record"
     cmp -s "$work/ledger" "$work/flattened" || fail "observation ledger differs from replay: $record"
     awk -v expected="$((candidates+trusted+standalone+auxiliary))" \
         -f "$root/tools/formal/capture-inputs.awk" "$work/wires" > "$work/actual-inputs" || fail 'invalid input framing'
     cmp -s "$record/inputs" "$work/actual-inputs" || fail "input ledger differs from replay: $record"
-    (( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted )) || fail "capture count mismatch: $record"
 }
 
 # Each verification has independent inputs. Preserve the order of its
