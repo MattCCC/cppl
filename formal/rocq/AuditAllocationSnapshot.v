@@ -1,0 +1,6 @@
+From CppL Require NativeKernelAllocationSnapshot.
+Print Assumptions NativeKernelAllocationSnapshot.recorded_prefix.
+Print Assumptions NativeKernelAllocationSnapshot.recorded_after.
+Print Assumptions NativeKernelAllocationSnapshot.reject_released.
+Print Assumptions NativeKernelAllocationSnapshot.image_snapshot.
+Print Assumptions NativeKernelAllocationSnapshot.replay_preserves_owners.
