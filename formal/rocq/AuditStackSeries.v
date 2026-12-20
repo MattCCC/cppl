@@ -1,0 +1,9 @@
+From CppL Require NativeKernelStackSeries.
+Print Assumptions NativeKernelStackSeries.series_unique.
+Print Assumptions NativeKernelStackSeries.series_append.
+Print Assumptions NativeKernelStackSeries.append_ends.
+Print Assumptions NativeKernelStackSeries.series_length.
+Print Assumptions NativeKernelStackSeries.series_ends.
+Print Assumptions NativeKernelStackSeries.series_storage.
+Print Assumptions NativeKernelStackSeries.series_observations.
+Print Assumptions NativeKernelStackSeries.run_checked_series.
