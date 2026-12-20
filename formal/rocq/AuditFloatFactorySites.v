@@ -1,0 +1,6 @@
+From CppL Require NativeKernelFloatFactorySites.
+Print Assumptions NativeKernelFloatFactorySites.row_checked.
+Print Assumptions NativeKernelFloatFactorySites.row_arguments.
+Print Assumptions NativeKernelFloatFactorySites.row_partition.
+Print Assumptions NativeKernelFloatFactorySites.row_counts.
+Print Assumptions NativeKernelFloatFactorySites.row_site_stable.
