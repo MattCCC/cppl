@@ -141,8 +141,26 @@ for corruption in omit replace missing; do
     fi
     [[ ! -s $work/bad-inventory.out && ! -e $work/initial-$corruption/manifest ]]
 done
-# An altered tool must be refused before its first instruction executes.
-receipt=$(if command -v sha256sum >/dev/null; then sha256sum < "$work/build/bundle/manifest"; else shasum -a 256 < "$work/build/bundle/manifest"; fi | cut -d' ' -f1)
+manifest_digest() {
+    if command -v sha256sum >/dev/null; then
+        sha256sum < "$1"
+    else
+        shasum -a 256 < "$1"
+    fi | cut -d' ' -f1
+}
+receipt=$(manifest_digest "$work/build/bundle/manifest")
+# Even with a matching receipt and intact unit rows, the complete manifest
+# must be exactly the one reconstructed from the plan and artifacts.
+cp -R "$work/build/bundle" "$work/trailing"
+printf '\n' >> "$work/trailing/manifest"
+if "$root/tools/formal/replay-build.sh" verify "$work/build/plan" "$work/trailing" \
+    "$compiler" "$emitter" "$checker" "$(manifest_digest "$work/trailing/manifest")" \
+    > "$work/trailing.out" 2> "$work/trailing.err"; then
+    echo "accepted noncanonical manifest with matching receipt" >&2
+    exit 1
+fi
+[[ ! -s $work/trailing.out ]]
+grep -Fq 'manifest, plan or artifact bytes differ' "$work/trailing.err"
 for corruption in fail empty extra byte_only; do
     if CPPL_PROTOCOL_ERASURE="$corruption" "$root/tools/formal/replay-build.sh" verify \
         "$work/build/plan" "$work/build/bundle" "$compiler" "$emitter" "$checker" "$receipt" \
@@ -160,6 +178,7 @@ for mode in relative trusted order; do
     [[ ! -s $work/bad-result.out ]]
     grep -q 'reference judgment sequence or premise identity differs' "$work/bad-result.err"
 done
+# An altered tool must be refused before its first instruction executes.
 cat > "$work/mock/foreign" <<'MOCK'
 #!/usr/bin/env bash
 printf 'executed\n' > "$CPPL_PROTOCOL_TOOL_MARKER"
@@ -218,6 +237,12 @@ cp "$record/complete" "$work/saved"
 # An auxiliary judgment is counted independently from final obligations.
 printf '4 2 1 1 0 1 1\n' > "$record/complete"
 refuse missing-auxiliary
+# Make the ledger and completion agree. Only the batch omits the last check.
+cp "$record/observations" "$work/withheld.saved"
+printf 'AUXILIARY PROVEN 4\n' >> "$record/observations"
+refuse withheld-auxiliary
+grep -Fq 'capture count mismatch:' "$work/reject.err"
+mv "$work/withheld.saved" "$record/observations"
 printf '4 2 1 1 0 0 1\n' > "$record/complete"
 printf '4 1 1 2 0 0 1\n' > "$record/complete"; refuse missing-candidate
 printf '4 2 1 0 0 0 1\n' > "$record/complete"; refuse wrong-accounting
@@ -235,6 +260,13 @@ sed 's/"assumption"/"different"/' "$work/ledger.saved" > "$record/observations"
 refuse ledger-premise-identity
 rm "$record/observations"; refuse missing-ledger
 mv "$work/ledger.saved" "$record/observations"
+# Leave the observation and the replayed wire in agreement, but change the
+# native expected premise. Counts and exit status stay exactly the same.
+cp "$record/batch-0.expected" "$work/expected.saved"
+sed 's/"assumption"/"different"/' "$work/expected.saved" > "$record/batch-0.expected"
+refuse expected-premise-identity
+grep -Fq 'reference disagreement:' "$work/reject.err"
+mv "$work/expected.saved" "$record/batch-0.expected"
 cp "$record/batch-0.evidence" "$work/saved"
 printf 'PROVEN 0\nPROVEN 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse disagreement
 printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2\nCOMPLETE 3\n' > "$record/batch-0.evidence"; refuse missing-trust-name
