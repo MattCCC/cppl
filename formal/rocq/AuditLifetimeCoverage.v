@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLifetimeCoverage.
+Print Assumptions NativeKernelLifetimeCoverage.owner_coverage.
+Print Assumptions NativeKernelLifetimeCoverage.owner_permutation.
+Print Assumptions NativeKernelLifetimeCoverage.lifetime_ledger.
+Print Assumptions NativeKernelLifetimeCoverage.residual_origin.
+Print Assumptions NativeKernelLifetimeCoverage.lifetime_image_residual.
+Print Assumptions NativeKernelLifetimeCoverage.lifetime_image_exhausts.

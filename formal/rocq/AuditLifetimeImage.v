@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLifetimeImage.
+Print Assumptions NativeKernelLifetimeImage.label_parts.
+Print Assumptions NativeKernelLifetimeImage.labeled_unique.
+Print Assumptions NativeKernelLifetimeImage.lifetime_image_exact.
+Print Assumptions NativeKernelLifetimeImage.lifetime_image_complete.
+Print Assumptions NativeKernelLifetimeImage.lifetime_image_native.
+Print Assumptions NativeKernelLifetimeImage.lifetime_unambiguous.
+Print Assumptions NativeKernelLifetimeImage.lifetime_image_positive.

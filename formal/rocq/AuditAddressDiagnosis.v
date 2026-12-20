@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAddressDiagnosis.
+Print Assumptions NativeKernelAddressDiagnosis.diagnose_success.
+Print Assumptions NativeKernelAddressDiagnosis.problem_stops.
+Print Assumptions NativeKernelAddressDiagnosis.diagnose_first.
+Print Assumptions NativeKernelAddressDiagnosis.diagnose_parts.
+Print Assumptions NativeKernelAddressDiagnosis.diagnose_rejection.
+Print Assumptions NativeKernelAddressDiagnosis.diagnose_stable.
+Print Assumptions NativeKernelAddressDiagnosis.diagnose_prefix.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLifetimeOwners.
+Print Assumptions NativeKernelLifetimeOwners.active_owner_numbers.
+Print Assumptions NativeKernelLifetimeOwners.active_owner_member.
+Print Assumptions NativeKernelLifetimeOwners.active_owner_inclusion.
+Print Assumptions NativeKernelLifetimeOwners.live_numbered_owners.
+Print Assumptions NativeKernelLifetimeOwners.active_owners_exact.
+Print Assumptions NativeKernelLifetimeOwners.active_owners_unique.

@@ -2934,6 +2934,25 @@ preserves the live ticket numbers and both table snapshots at every
 cut. The replay still uses its own table clocks. The new addresses
 apply only to the allocation log, with no change to source pointers.
 
+An address can refer to several successive lifetimes. With positive
+extents, `positive_log_iff` recovers the legal sequence of tickets from
+the placement and release addresses. As `raw_ambiguity_after_reuse`
+shows, this cannot distinguish an expired reference from a reference
+to a later allocation at the same address. Even a single instant can
+have several zero-sized reservations at one base.
+
+`audit_lifetimes` checks a release against both the base and the
+zero-based position of the original grant. `lifetime_unique` recovers
+the one such history for each valid ticket log. `lifetime_storage_exact`
+characterizes a successful read by a valid history, distinct positions
+of grants without a matching return, and the checked image formed
+from those grants in owner order. `lifetime_image_residual` identifies
+every unselected live grant. `lifetime_layout` preserves release origins
+when assigning a minimum pool to covered subtraction replays.
+`lifetime_publications` carries the same history through repeated
+calls and obtains semantic validity for each published proposition.
+The host must supply faithful references, inputs and call executions.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

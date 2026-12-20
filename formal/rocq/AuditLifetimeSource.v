@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLifetimeSource.
+Print Assumptions NativeKernelLifetimeSource.lifetime_count.
+Print Assumptions NativeKernelLifetimeSource.lifetime_projection.
+Print Assumptions NativeKernelLifetimeSource.lifetime_unique.
+Print Assumptions NativeKernelLifetimeSource.lifetime_cut.
+Print Assumptions NativeKernelLifetimeSource.lifetime_head.
+Print Assumptions NativeKernelLifetimeSource.trace_position.
+Print Assumptions NativeKernelLifetimeSource.return_origin.

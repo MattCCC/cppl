@@ -1,0 +1,9 @@
+From CppL Require NativeKernelReleaseOrigin.
+Print Assumptions NativeKernelReleaseOrigin.number_obtain.
+Print Assumptions NativeKernelReleaseOrigin.number_return.
+Print Assumptions NativeKernelReleaseOrigin.number_annotate.
+Print Assumptions NativeKernelReleaseOrigin.counted_observation.
+Print Assumptions NativeKernelReleaseOrigin.numbered_origin.
+Print Assumptions NativeKernelReleaseOrigin.release_stable.
+Print Assumptions NativeKernelReleaseOrigin.no_forward_release.
+Print Assumptions NativeKernelReleaseOrigin.release_needs_grant.

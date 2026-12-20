@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLifetimeEntry.
+Print Assumptions NativeKernelLifetimeEntry.lifetime_inputs_exact.
+Print Assumptions NativeKernelLifetimeEntry.lift_recorded_inputs.
+Print Assumptions NativeKernelLifetimeEntry.lifetime_entry.
+Print Assumptions NativeKernelLifetimeEntry.lifetime_execution.
+Print Assumptions NativeKernelLifetimeEntry.lifetime_acceptance.

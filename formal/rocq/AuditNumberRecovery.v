@@ -1,0 +1,10 @@
+From CppL Require NativeKernelNumberRecovery.
+Print Assumptions NativeKernelNumberRecovery.positive_erasure.
+Print Assumptions NativeKernelNumberRecovery.numbered_step.
+Print Assumptions NativeKernelNumberRecovery.recoverable_step.
+Print Assumptions NativeKernelNumberRecovery.positive_resolvable.
+Print Assumptions NativeKernelNumberRecovery.recover_positive.
+Print Assumptions NativeKernelNumberRecovery.recover_audit.
+Print Assumptions NativeKernelNumberRecovery.positive_log_iff.
+Print Assumptions NativeKernelNumberRecovery.positive_log_rejection.
+Print Assumptions NativeKernelNumberRecovery.positive_log_unique.

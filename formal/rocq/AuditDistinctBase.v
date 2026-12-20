@@ -1,0 +1,9 @@
+From CppL Require NativeKernelDistinctBase.
+Print Assumptions NativeKernelDistinctBase.key_address.
+Print Assumptions NativeKernelDistinctBase.known_grant.
+Print Assumptions NativeKernelDistinctBase.separate_nonempty.
+Print Assumptions NativeKernelDistinctBase.positive_bases.
+Print Assumptions NativeKernelDistinctBase.positive_distinct.
+Print Assumptions NativeKernelDistinctBase.positive_initial.
+Print Assumptions NativeKernelDistinctBase.positive_step.
+Print Assumptions NativeKernelDistinctBase.positive_replay.

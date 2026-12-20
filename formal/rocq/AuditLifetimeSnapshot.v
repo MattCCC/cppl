@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLifetimeSnapshot.
+Print Assumptions NativeKernelLifetimeSnapshot.lifetime_update.
+Print Assumptions NativeKernelLifetimeSnapshot.lifetime_preservation.
+Print Assumptions NativeKernelLifetimeSnapshot.lifetime_stable.
+Print Assumptions NativeKernelLifetimeSnapshot.lifetime_drop_reject.
+Print Assumptions NativeKernelLifetimeSnapshot.lifetime_no_revival.

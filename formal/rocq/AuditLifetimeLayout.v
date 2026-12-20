@@ -1,0 +1,2 @@
+From CppL Require NativeKernelLifetimeLayout.
+Print Assumptions NativeKernelLifetimeLayout.lifetime_layout.

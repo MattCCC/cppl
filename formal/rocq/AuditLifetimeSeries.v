@@ -1,0 +1,5 @@
+From CppL Require NativeKernelLifetimeSeries.
+Print Assumptions NativeKernelLifetimeSeries.common_trace.
+Print Assumptions NativeKernelLifetimeSeries.matches_invocations.
+Print Assumptions NativeKernelLifetimeSeries.numbered_calls.
+Print Assumptions NativeKernelLifetimeSeries.lifetime_observations.

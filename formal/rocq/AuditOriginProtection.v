@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOriginProtection.
+Print Assumptions NativeKernelOriginProtection.number_member.
+Print Assumptions NativeKernelOriginProtection.retained_step.
+Print Assumptions NativeKernelOriginProtection.retained_trace.
+Print Assumptions NativeKernelOriginProtection.return_retired.
+Print Assumptions NativeKernelOriginProtection.stale_release_invalid.
+Print Assumptions NativeKernelOriginProtection.repeated_return_invalid.
+Print Assumptions NativeKernelOriginProtection.return_value_unique.

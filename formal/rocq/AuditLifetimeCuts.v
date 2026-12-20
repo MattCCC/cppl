@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLifetimeCuts.
+Print Assumptions NativeKernelLifetimeCuts.lifetime_size.
+Print Assumptions NativeKernelLifetimeCuts.lifetime_update_size.
+Print Assumptions NativeKernelLifetimeCuts.lifetime_update_head.
+Print Assumptions NativeKernelLifetimeCuts.lifetime_update_state.
+Print Assumptions NativeKernelLifetimeCuts.tagged_cut_agreement.
+Print Assumptions NativeKernelLifetimeCuts.tagged_attempt_boundary.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLifetimeRelease.
+Print Assumptions NativeKernelLifetimeRelease.translate_drop.
+Print Assumptions NativeKernelLifetimeRelease.translate_return.
+Print Assumptions NativeKernelLifetimeRelease.return_iff.
+Print Assumptions NativeKernelLifetimeRelease.unreturned_kept.
+Print Assumptions NativeKernelLifetimeRelease.grant_kept.
+Print Assumptions NativeKernelLifetimeRelease.unreturned_live.
+Print Assumptions NativeKernelLifetimeRelease.unreturned_exact.

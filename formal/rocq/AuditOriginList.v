@@ -1,0 +1,11 @@
+From CppL Require NativeKernelOriginList.
+Print Assumptions NativeKernelOriginList.origin_number_iff.
+Print Assumptions NativeKernelOriginList.translation_cons.
+Print Assumptions NativeKernelOriginList.translation_pair.
+Print Assumptions NativeKernelOriginList.translation_size.
+Print Assumptions NativeKernelOriginList.translation_index.
+Print Assumptions NativeKernelOriginList.translation_member.
+Print Assumptions NativeKernelOriginList.translation_domain.
+Print Assumptions NativeKernelOriginList.owner_inverse.
+Print Assumptions NativeKernelOriginList.owner_extension.
+Print Assumptions NativeKernelOriginList.owner_domain.

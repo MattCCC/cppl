@@ -1,0 +1,9 @@
+From CppL Require NativeKernelOwnerOrigins.
+Print Assumptions NativeKernelOwnerOrigins.owner_ordinal.
+Print Assumptions NativeKernelOwnerOrigins.owner_lookup.
+Print Assumptions NativeKernelOwnerOrigins.owner_source.
+Print Assumptions NativeKernelOwnerOrigins.owner_positions_unique.
+Print Assumptions NativeKernelOwnerOrigins.translation_distinct.
+Print Assumptions NativeKernelOwnerOrigins.owner_distinct.
+Print Assumptions NativeKernelOwnerOrigins.gathered_positions.
+Print Assumptions NativeKernelOwnerOrigins.recorded_positions.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelCaptureEncoding.
+Print Assumptions NativeKernelCaptureEncoding.translated_captures.
+Print Assumptions NativeKernelCaptureEncoding.translate_injective.
+Print Assumptions NativeKernelCaptureEncoding.translate_call_append.
+Print Assumptions NativeKernelCaptureEncoding.translate_call_length.
+Print Assumptions NativeKernelCaptureEncoding.translate_call_cut.
+Print Assumptions NativeKernelCaptureEncoding.translate_history.
+Print Assumptions NativeKernelCaptureEncoding.checked_history_unique.

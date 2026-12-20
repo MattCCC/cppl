@@ -1,0 +1,6 @@
+From CppL Require NativeKernelGrantOccurrence.
+Print Assumptions NativeKernelGrantOccurrence.origin_issued.
+Print Assumptions NativeKernelGrantOccurrence.origin_from_grant.
+Print Assumptions NativeKernelGrantOccurrence.origin_issued_iff.
+Print Assumptions NativeKernelGrantOccurrence.grant_occurred.
+Print Assumptions NativeKernelGrantOccurrence.origin_clock.

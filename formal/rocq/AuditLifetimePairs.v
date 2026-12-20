@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLifetimePairs.
+Print Assumptions NativeKernelLifetimePairs.lifetime_observation.
+Print Assumptions NativeKernelLifetimePairs.lifetime_covered_history.
+Print Assumptions NativeKernelLifetimePairs.lifetime_pair_after.
+Print Assumptions NativeKernelLifetimePairs.lifetime_pair_stable.
+Print Assumptions NativeKernelLifetimePairs.lifetime_pair_revoked.

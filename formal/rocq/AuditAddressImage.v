@@ -1,0 +1,8 @@
+From CppL Require NativeKernelAddressImage.
+Print Assumptions NativeKernelAddressImage.identify_parts.
+Print Assumptions NativeKernelAddressImage.address_image_iff.
+Print Assumptions NativeKernelAddressImage.address_image_native.
+Print Assumptions NativeKernelAddressImage.project_image.
+Print Assumptions NativeKernelAddressImage.address_origin_image.
+Print Assumptions NativeKernelAddressImage.duplicate_positions.
+Print Assumptions NativeKernelAddressImage.position_required.

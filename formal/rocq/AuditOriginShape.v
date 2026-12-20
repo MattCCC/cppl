@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOriginShape.
+Print Assumptions NativeKernelOriginShape.requests_count.
+Print Assumptions NativeKernelOriginShape.requests_positions.
+Print Assumptions NativeKernelOriginShape.requests_owner_numbers.
+Print Assumptions NativeKernelOriginShape.ticket_requests.
+Print Assumptions NativeKernelOriginShape.requests_snoc.
+Print Assumptions NativeKernelOriginShape.annotated_index.
+Print Assumptions NativeKernelOriginShape.ticket_origins.

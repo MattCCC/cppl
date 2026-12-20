@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLifetimePrefixes.
+Print Assumptions NativeKernelLifetimePrefixes.lifetime_encoding_unique.
+Print Assumptions NativeKernelLifetimePrefixes.raw_numbered_prefix.
+Print Assumptions NativeKernelLifetimePrefixes.lifetime_suffix.
+Print Assumptions NativeKernelLifetimePrefixes.lifetime_extendable.
+Print Assumptions NativeKernelLifetimePrefixes.get_lifetime_prefix.
+Print Assumptions NativeKernelLifetimePrefixes.lifetime_earlier.
+Print Assumptions NativeKernelLifetimePrefixes.owner_labels_extend.

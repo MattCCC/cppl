@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLedgerTags.
+Print Assumptions NativeKernelLedgerTags.owner_history_extension.
+Print Assumptions NativeKernelLedgerTags.image_reserved_ids.
+Print Assumptions NativeKernelLedgerTags.ledger_retains.
+Print Assumptions NativeKernelLedgerTags.lifetime_scoped_after.
+Print Assumptions NativeKernelLedgerTags.lifetime_scoped_prefix.

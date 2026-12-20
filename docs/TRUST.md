@@ -784,6 +784,14 @@ nodes, including reuse of freed slots across attempts. It does not
 move C++ objects, prove pointer validity after relocation or show
 that a host allocator follows the selected placement.
 
+The indexed lifetime log checks each returned address against its
+original grant. `returned_owner_rejected` excludes a returned grant
+from subsequent owner reads even if its address is reused.
+`lifetime_image_exhausts` characterizes complete coverage of the
+recorded live grants. This does not establish that the host recorded
+every grant or supplied the true origin of a pointer. Address equality
+alone cannot supply this information after reuse.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

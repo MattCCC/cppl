@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLiveOrigin.
+Print Assumptions NativeKernelLiveOrigin.live_origin.
+Print Assumptions NativeKernelLiveOrigin.live_origin_block.
+Print Assumptions NativeKernelLiveOrigin.live_origin_key.
+Print Assumptions NativeKernelLiveOrigin.origin_survival.
+Print Assumptions NativeKernelLiveOrigin.origin_retired.
+Print Assumptions NativeKernelLiveOrigin.expired_origin.

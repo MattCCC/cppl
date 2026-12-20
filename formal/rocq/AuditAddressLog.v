@@ -1,0 +1,10 @@
+From CppL Require NativeKernelAddressLog.
+Print Assumptions NativeKernelAddressLog.number_cons.
+Print Assumptions NativeKernelAddressLog.number_checked.
+Print Assumptions NativeKernelAddressLog.number_roundtrip.
+Print Assumptions NativeKernelAddressLog.number_iff.
+Print Assumptions NativeKernelAddressLog.resolvable_replay.
+Print Assumptions NativeKernelAddressLog.address_audit.
+Print Assumptions NativeKernelAddressLog.numbers_unique.
+Print Assumptions NativeKernelAddressLog.unreadable_iff.
+Print Assumptions NativeKernelAddressLog.address_log_length.

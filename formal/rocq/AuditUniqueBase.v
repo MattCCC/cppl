@@ -1,0 +1,8 @@
+From CppL Require NativeKernelUniqueBase.
+Print Assumptions NativeKernelUniqueBase.matches_base.
+Print Assumptions NativeKernelUniqueBase.no_matching_base.
+Print Assumptions NativeKernelUniqueBase.only_grant_exact.
+Print Assumptions NativeKernelUniqueBase.only_grant_live.
+Print Assumptions NativeKernelUniqueBase.only_grant_unique.
+Print Assumptions NativeKernelUniqueBase.ambiguous_base.
+Print Assumptions NativeKernelUniqueBase.lookup_order_independent.

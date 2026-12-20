@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAddressReuse.
+Print Assumptions NativeKernelAddressReuse.address_release_step.
+Print Assumptions NativeKernelAddressReuse.release_reuse.
+Print Assumptions NativeKernelAddressReuse.address_rebound.
+Print Assumptions NativeKernelAddressReuse.raw_ambiguity_after_reuse.
+Print Assumptions NativeKernelAddressReuse.release_must_match.
+Print Assumptions NativeKernelAddressReuse.no_second_release.
