@@ -698,9 +698,11 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
 }
 
 bool rests_on_trusted_laws(const ClaimClosure& claim) {
-    return !claim.memory_uses.empty() || !claim.premises.empty() ||
-           std::ranges::any_of(claim.imported,
-                               [](const ImportedDependency& imported) { return !imported.premises.empty(); });
+    if (!claim.memory_uses.empty())
+        return true;
+    return !claim.premises.empty() || std::ranges::any_of(claim.imported, [](const ImportedDependency& imported) {
+        return !imported.premises.empty();
+    });
 }
 
 bool rests_on_unsafe_code(const ClaimClosure& claim) {

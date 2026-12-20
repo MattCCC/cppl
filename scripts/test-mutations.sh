@@ -423,6 +423,11 @@ call-capability-kind	compiler/obligations/src/contracts_evaluation.cpp	return ca
 call-capability-pointer	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	(true || candidate.place.root.id == passed->parameter) && (!candidate.nullable || required.nullable) &&	^negative_memory_capabilities$
 call-capability-extent	compiler/obligations/src/contracts_evaluation.cpp	if (!required.extent.empty()) {	if (false && !required.extent.empty()) {	^negative_memory_capabilities$
 memory-assumption-trusted-only	compiler/elaboration/src/elaborate_contracts.cpp	    if (!declaration.trusted) {	    if (false && !declaration.trusted) {	^negative_trusted_dependencies$
+memory-use-kind	compiler/obligations/src/contracts_conditions.cpp	grant.kind != supplied.kind || grant.nullable	grant.nullable	^e2e_trusted_assumptions$
+memory-use-subject	compiler/obligations/src/contracts_conditions.cpp	use.arguments[position] != grant.place.root.id ||	false ||	^e2e_trusted_assumptions$
+memory-use-premise	compiler/obligations/src/contracts_conditions.cpp	if (law->premise) {	if (false && law->premise) {	^e2e_trusted_assumptions$
+memory-use-transitive	compiler/obligations/src/trust.cpp	changed = memory[index].emplace(site, std::move(inherited)).second || changed;	changed = (false && memory[index].emplace(site, std::move(inherited)).second) || changed;	^e2e_trusted_assumptions$
+memory-use-export	compiler/obligations/src/interface.cpp	for (const auto& use : claim.memory_uses) {	for (const auto& use : claim.memory_uses) { if (!use.name.empty()) continue;	^e2e_trusted_assumptions$
 memory-law-evidence-name	compiler/elaboration/src/elaborate_statements.cpp	(trusted || memory != 0)	(trusted || false)	^negative_trusted_dependencies$
 memory-law-overload-count	compiler/elaboration/src/elaborate_statements.cpp	candidates.laws.size() > 1	(candidates.laws.size() > 1 && memory < 2)	^negative_trusted_dependencies$
 evidence-proof-scope	compiler/frontend/src/namespaces.cpp	detail::spells(detail::namespace_path(syntax, proof.name_span.offset), around, names)	true	^negative_named_laws$
