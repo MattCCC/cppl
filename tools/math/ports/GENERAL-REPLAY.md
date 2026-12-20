@@ -85,8 +85,7 @@ For example, retry the first 32 kernel rejections without modifying their
 statements. Use a fresh output directory for each batch.
 
 ```sh
-gzip -dc tools/math/backlog/general/checks/results.tsv.gz |
-    awk -F '\t' '$3=="kernel-rejection" && ++i<=32 {print $1}' > tmp/retry.ids
+bash tools/math/backlog.sh general kernel-rejection 32 0 > tmp/retry.ids
 bash tools/math/ports/general-replay.sh tmp/general build/dev/bin tmp/retry tmp/retry.ids
 ```
 
