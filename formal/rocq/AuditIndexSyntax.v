@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexSyntax.
+Print Assumptions NativeKernelIndexSyntax.index_usage_exact.
+Print Assumptions NativeKernelIndexSyntax.index_site_total.
+Print Assumptions NativeKernelIndexSyntax.index_owner.
+Print Assumptions NativeKernelIndexSyntax.index_arguments_exhaustive.
+Print Assumptions NativeKernelIndexSyntax.binder_simple.
+Print Assumptions NativeKernelIndexSyntax.offset_requires_path.
