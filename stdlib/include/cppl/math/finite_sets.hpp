@@ -219,3 +219,69 @@ law math_Finset_union_subset_left(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item
 law math_Finset_union_subset_union_right(@Set<@Z> s3, @Set<@Z> s4, @Set<@Z> s5, @Z item)
     expects ((forall (@Z k) { ((!contains(s4, k)) || contains(s5, k)) }))
     proves (((!(contains(s3, item) || contains(s4, item))) || (contains(s3, item) || contains(s5, item))));
+
+law math_Set_compl_inter_self(@Set<@Z> s2, @Z item)
+    proves ((((!((!contains(s2, item)) && contains(s2, item))) || false) && ((!false) || ((!contains(s2, item)) && contains(s2, item)))));
+
+law math_Set_compl_subset_comm(@Set<@Z> s2, @Set<@Z> s3)
+    proves ((((forall (@Z k) { ((!(!contains(s2, k))) || contains(s3, k)) }) -> (forall (@Z k) { ((!(!contains(s3, k))) || contains(s2, k)) })) && ((forall (@Z k) { ((!(!contains(s3, k))) || contains(s2, k)) }) -> (forall (@Z k) { ((!(!contains(s2, k))) || contains(s3, k)) }))));
+
+law math_Set_compl_subset_compl(@Set<@Z> s2, @Set<@Z> s3)
+    proves ((((forall (@Z k) { ((!(!contains(s2, k))) || (!contains(s3, k))) }) -> (forall (@Z k) { ((!contains(s3, k)) || contains(s2, k)) })) && ((forall (@Z k) { ((!contains(s3, k)) || contains(s2, k)) }) -> (forall (@Z k) { ((!(!contains(s2, k))) || (!contains(s3, k))) }))));
+
+law math_Set_diff_compl(@Set<@Z> s2, @Set<@Z> s3, @Z item)
+    proves ((((contains(s2, item) && (!(!contains(s3, item)))) -> (contains(s2, item) && contains(s3, item))) && ((contains(s2, item) && contains(s3, item)) -> (contains(s2, item) && (!(!contains(s3, item)))))));
+
+law math_Set_diff_diff_comm(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    proves (((((contains(s2, item) && (!contains(s3, item))) && (!contains(s4, item))) -> ((contains(s2, item) && (!contains(s4, item))) && (!contains(s3, item)))) && (((contains(s2, item) && (!contains(s4, item))) && (!contains(s3, item))) -> ((contains(s2, item) && (!contains(s3, item))) && (!contains(s4, item))))));
+
+law math_Set_diff_eq_compl_inter(@Set<@Z> s2, @Set<@Z> s3, @Z item)
+    proves ((((contains(s2, item) && (!contains(s3, item))) -> ((!contains(s3, item)) && contains(s2, item))) && (((!contains(s3, item)) && contains(s2, item)) -> (contains(s2, item) && (!contains(s3, item))))));
+
+law math_Set_diff_inter_distrib_right(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    proves (((((contains(s3, item) && contains(s4, item)) && (!contains(s2, item))) -> ((contains(s3, item) && (!contains(s2, item))) && (contains(s4, item) && (!contains(s2, item))))) && (((contains(s3, item) && (!contains(s2, item))) && (contains(s4, item) && (!contains(s2, item)))) -> ((contains(s3, item) && contains(s4, item)) && (!contains(s2, item))))));
+
+law math_Set_diff_subset_diff_right(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    expects ((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }))
+    proves (((!(contains(s2, item) && (!contains(s4, item)))) || (contains(s2, item) && (!contains(s3, item)))));
+
+law math_Set_diff_univ(@Set<@Z> s2, @Z item)
+    proves ((((!(contains(s2, item) && (!true))) || false) && ((!false) || (contains(s2, item) && (!true)))));
+
+law math_Set_eq_or_mem_of_mem_insert(@Z e2, @Z e3, @Set<@Z> s4)
+    expects (((e2 == e3) || contains(s4, e2)))
+    proves (((e2 == e3) || contains(s4, e2)));
+
+law math_Set_insert_diff_insert(@Set<@Z> s2, @Set<@Z> s3, @Z e4, @Z item)
+    proves (((((item == e4) || (contains(s2, item) && (!((item == e4) || contains(s3, item))))) -> ((item == e4) || (contains(s2, item) && (!contains(s3, item))))) && (((item == e4) || (contains(s2, item) && (!contains(s3, item)))) -> ((item == e4) || (contains(s2, item) && (!((item == e4) || contains(s3, item))))))));
+
+law math_Set_inter_diff_distrib_right(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    proves (((((contains(s2, item) && (!contains(s3, item))) && contains(s4, item)) -> ((contains(s2, item) && contains(s4, item)) && (!(contains(s3, item) && contains(s4, item))))) && (((contains(s2, item) && contains(s4, item)) && (!(contains(s3, item) && contains(s4, item)))) -> ((contains(s2, item) && (!contains(s3, item))) && contains(s4, item)))));
+
+law math_Set_inter_diff_right_comm(@Set<@Z> s2, @Set<@Z> s3, @Set<@Z> s4, @Z item)
+    proves (((((contains(s2, item) && contains(s3, item)) && (!contains(s4, item))) -> ((contains(s2, item) && (!contains(s4, item))) && contains(s3, item))) && (((contains(s2, item) && (!contains(s4, item))) && contains(s3, item)) -> ((contains(s2, item) && contains(s3, item)) && (!contains(s4, item))))));
+
+law math_Set_inter_eq_compl_compl_union_compl(@Set<@Z> s2, @Set<@Z> s3, @Z item)
+    proves ((((contains(s2, item) && contains(s3, item)) -> (!((!contains(s2, item)) || (!contains(s3, item))))) && ((!((!contains(s2, item)) || (!contains(s3, item)))) -> (contains(s2, item) && contains(s3, item)))));
+
+law math_Set_mem_diff_of_mem(@Set<@Z> s2, @Set<@Z> s3, @Z e4)
+    expects ((contains(s2, e4) && (!contains(s3, e4))))
+    proves ((contains(s2, e4) && (!contains(s3, e4))));
+
+law math_Set_mem_of_eq_of_mem(@Z e2, @Z e3, @Set<@Z> s4)
+    expects (((e2 == e3) && contains(s4, e3)))
+    proves (contains(s4, e2));
+
+law math_Set_notMem_of_mem_diff(@Set<@Z> s2, @Set<@Z> s3, @Z e4)
+    expects ((contains(s2, e4) && (!contains(s3, e4))))
+    proves ((!contains(s3, e4)));
+
+law math_Set_notMem_subset(@Z e2, @Set<@Z> s3, @Set<@Z> s4)
+    expects (((forall (@Z k) { ((!contains(s3, k)) || contains(s4, k)) }) && (!contains(s4, e2))))
+    proves ((!contains(s3, e2)));
+
+law math_Set_subset_compl_comm(@Set<@Z> s2, @Set<@Z> s3)
+    proves ((((forall (@Z k) { ((!contains(s2, k)) || (!contains(s3, k))) }) -> (forall (@Z k) { ((!contains(s3, k)) || (!contains(s2, k))) })) && ((forall (@Z k) { ((!contains(s3, k)) || (!contains(s2, k))) }) -> (forall (@Z k) { ((!contains(s2, k)) || (!contains(s3, k))) }))));
+
+law math_Set_union_inter_compl_left_subset(@Set<@Z> s2, @Set<@Z> s3, @Z item)
+    proves (((!((contains(s2, item) || contains(s3, item)) && (!contains(s2, item)))) || contains(s3, item)));

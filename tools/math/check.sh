@@ -23,12 +23,14 @@ fail() { echo "$*" >&2; exit 1; }
 sort -cu "$here/library.ir"
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
 awk -F '\t' '
-    $3~/^Finset\./ {print > "finset.ir"; next}
+    $3~/^(Finset|Set)\./ {print > "finset.ir"; next}
+    $3~/^Fin\./ {print > "fin.ir"; next}
+    $3~/^List\./ {print > "list.ir"; next}
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$here/library.ir" > arithmetic.ir
 awk -v rejected="$run/domain.err" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
-for source in finset bitvec; do
+for source in finset bitvec list fin; do
     awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> translated
 done
 for err in "$run"/*.err; do
@@ -85,7 +87,7 @@ grep -q '^missing dependency' deps.log
 awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$7=$3; print; exit}' "$here/library.ir" > loop.ir
 if awk -f "$here/dependencies.awk" loop.ir 2> cycle.log; then fail "dependency cycle"; fi
 grep -q '^cycle' cycle.log
-awk -F '\t' '$2=="lean" && /c:instAddNat / {sub(/c:instAddNat /,"c:Other.add "); print; exit}' "$here/library.ir" > instance.ir
+awk -F '\t' '$2=="lean" && /c:instAddNat / {sub(/c:instAddNat /,"c:Other.add "); print; exit}' arithmetic.ir > instance.ir
 awk -v rejected=instance.err -f "$here/decode.awk" instance.ir > instance.out
 grep -q ' instance$' instance.err
 [[ ! -s instance.out ]]
@@ -101,6 +103,14 @@ awk -F '\t' '$3=="Finset.union_comm" {sub(/c:Finset.instUnion/,"c:Finset.instInt
 awk -v rejected=union.err -f "$here/finset.awk" union.ir > union.out
 grep -q ' type-or-instance$' union.err
 [[ ! -s union.out ]]
+awk -F '\t' '$3=="List.append_assoc" {sub(/c:List.instAppend/,"c:Other.instAppend"); print}' list.ir > append.ir
+awk -v rejected=append.err -f "$here/list.awk" append.ir > append.out
+grep -q ' type-or-instance$' append.err
+[[ ! -s append.out ]]
+awk -F '\t' '$3=="Fin.rev_rev" {sub(/c:Fin.rev /,"c:Other.rev "); print}' fin.ir > rev.ir
+awk -v rejected=rev.err -f "$here/fin.awk" rev.ir > rev.out
+grep -q ' term$' rev.err
+[[ ! -s rev.out ]]
 grep -Fq 'math_Nat_sub_0_le(@N n, @N m) proves ((((((n < m) ? @N(0) : (n - m)) == 0)' laws
 grep -Fq 'math_Z_lt_toNat(@N m, @Z n) proves ((((m < @N((n < 0) ? @Z(0) : n))' laws
 grep -Fq 'math_Bool_xorb_comm(bool b, bool x1) proves (((b != x1) == (x1 != b)))' laws

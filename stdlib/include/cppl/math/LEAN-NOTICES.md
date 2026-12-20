@@ -3,6 +3,92 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Fin.Lemmas
+
+> Copyright (c) 2022 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro, Leonardo de Moura
+
+### Init.Data.List.Basic
+
+> Copyright (c) 2016 Microsoft Corporation. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Author: Leonardo de Moura
+
+### Init.Data.List.Lemmas
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro,
+>   Kim Morrison
+
+### Init.Data.List.Nat.TakeDrop
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Init.Data.List.TakeDrop
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Mathlib.Data.Fin.Basic
+
+> Copyright (c) 2017 Robert Y. Lewis. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Robert Y. Lewis, Keeley Hoek
+
+### Mathlib.Data.Fin.Rev
+
+> Copyright (c) 2022 Eric Rodriguez. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Eric Rodriguez, Joel Riou, Yury Kudryashov
+
+### Mathlib.Data.Fin.SuccPred
+
+> Copyright (c) 2022 Eric Rodriguez. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Eric Rodriguez
+
+### Mathlib.Data.List.Basic
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Mathlib.Data.List.TakeDrop
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Mathlib.Data.Set.Basic
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
+### Mathlib.Data.Set.Insert
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
+### Mathlib.Data.Set.Operations
+
+> Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Johannes Hölzl, Reid Barton, Kim Morrison, Patrick Massot, Kyle Miller,
+> Minchao Wu, Yury Kudryashov, Floris van Doorn
+
+### Mathlib.Order.BooleanAlgebra.Set
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura
+
 ### Init.Data.BitVec.Bitblast
 
 > Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
