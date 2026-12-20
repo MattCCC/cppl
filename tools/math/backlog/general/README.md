@@ -1,8 +1,8 @@
 # Lean translation queue
 
-**Unverified.** This archive contains C++L candidate declarations and
-a disposition for every record in the pinned Lean export. Opening it does
-not install a law, link a model, load a proof or change a trust decision.
+**Unpublished candidates.** This archive records the disposition of every
+declaration in the pinned Lean export. Opening it does not install a law,
+link a model, load a proof or change a trust decision.
 The [published library](../../README.md) has a separate manifest.
 
 ## Read a small batch
@@ -33,20 +33,77 @@ function, extra hypothesis or implicit instance to make a candidate pass.
 
 | Stage | Declarations | Meaning |
 | --- | ---: | --- |
-| `native-syntax` | 1,616 | Parsed without a named upstream dependency |
-| `requires-model` | 88,487 | Parsed with one or more unresolved references |
+| `native-syntax` | 2,833 | Parsed without a named upstream dependency |
+| `requires-model` | 89,264 | Parsed with one or more unresolved references |
 | `published-source` | 1,852 | Exact source name already selected in library.ir |
-| `alias` | 2,633 | Identical rendered telescope and conclusion under another name |
-| `excluded` | 47 | Reflexive conclusion, copied premise or literal false premise |
+| `alias` | 2,773 | Identical rendered telescope and conclusion under another name |
+| `excluded` | 82 | Reflexive conclusion, copied premise or literal false premise |
 | `grammar` | 1 | Parser depth limit |
-| `unsupported` | 184,398 | Translation stopped at a recorded node |
+| `unsupported` | 182,229 | Translation stopped at a recorded node |
 | **Total** | **279,034** | Entire Lean input |
 
-The 90,103 parsed candidates include 65,629 declarations from Mathlib
-modules. Of these 65,629, 226 have no named dependency. Parsing checks
-the grammar only. Type checking, correspondence, stronger redundancy
-checks, premise review, proof reconstruction and independent replay
-are still required. An alias never supplies proof evidence.
+Of 92,097 parsed candidates, 67,121 come from Mathlib modules. Of those,
+558 have no named dependency. Parsing checks only the grammar. The
+[replay procedure](../../ports/GENERAL-REPLAY.md) checks the original
+target declaration separately. Correspondence, premise review and
+stronger redundancy checks are required before publication. An alias
+never supplies proof evidence.
+
+## Target proof checks
+
+The compiler attempted all 2,833 declarations whose referenced operations
+had target models. The independent kernel replayed proofs of **1,410**
+exact C++L statements without trusted premises. These results concern
+the target only. They do not establish end-to-end equivalence to Lean
+or add to the published Law count.
+
+| Disposition | Targets |
+| --- | ---: |
+| Independent replay succeeded | 1,410 |
+| Kernel rejection | 705 |
+| Resource limit | 351 |
+| C++ semantic diagnostics | 190 |
+| C++L syntax diagnostics | 175 |
+| Unsupported semantics | 2 |
+
+Comparison with 4,427 published Laws found 184 matching statement shapes
+and 185 additional matches to earlier drafts. Another 147 proofs fall
+outside the comparison grammar. The remaining 894 passed this screen
+and need correspondence and redundancy review. Shape comparison is
+conservative and incomplete. In particular it cannot establish that
+two definitions are equivalent or distinct.
+
+The [verification records](checks/results.tsv.gz) and [proof batches](checks/proofs.tar.xz)
+can be [checked or retried by ID](../../ports/GENERAL-REPLAY.md#archived-evidence).
+The scalar GPU search exercised 171,229,228 assignments over 828
+projected targets. No counterexample was found. The grid contained
+no satisfying example for four guards and missed some conjunct witnesses
+on 29 more. Neither sampling nor the comparison screen supplies a proof.
+
+## Model checks
+
+Run `bash /path/to/cppl/tools/math/ports/check-general-models.sh` inside
+the compiled pinned Mathlib checkout. The command checks the source
+theorems in [GeneralModels.lean](../../ports/GeneralModels.lean) and
+compares the transitive source axioms of every theorem with the
+[recorded dependencies](../../ports/general-bridges.tsv). No Lean axiom
+is transferred into a target proof. In particular `prop-extensionality`
+and `set-extensionality` require explicit source equivalences.
+
+* `natural-graph` introduces a locally quantified natural with a checked
+  unique value. The graph covers zero as well as positive inputs. A model
+  under another binder stays inside its scope.
+* `predicate-set` interprets a Lean set through membership, preserving
+  infinite sets. The target binder is a predicate. `predicate-subtype`
+  restricts the element by that predicate.
+* `operation-field` represents exactly one binary function in a dictionary
+  with no extra fields. `field-use` records calls through that binding.
+  Custom or mismatched instances remain dependencies.
+* `matrix` and `set-relation` use functions of two arguments. A
+  `sized-vector` retains the exact length and element carrier.
+
+These are translations under review. The bridge checks concern operations
+and representations. Each actual use still needs its own correspondence.
 
 ## Files after opening
 
@@ -82,9 +139,9 @@ count, outer proof shape and [source dependency mask](../../ports/README.md#nati
 These are scheduling hints. None of the recorded dependencies grant
 access to a proof rule. A zero mask does not establish constructivity.
 
-For example, 11,677 bodies have `Eq.mpr` at the head after stripping
+For example, 11,812 bodies have `Eq.mpr` at the head after stripping
 leading lambdas and following the function side of applications.
-281 of these lack a named model dependency. The index never reduces a
+540 of these lack a named model dependency. The index never reduces a
 term, and an outer cast says nothing about the difficulty of its subproof.
 
 ```sh
@@ -118,7 +175,8 @@ over `roots.tsv.gz` and `module-notices.txt.gz` in that order.
 
 ## Reproduce
 
-Follow the [pinned environments](../../IMPORT.md) and [port archive](../../ports/README.md)
+The translator for this snapshot is at revision `40e25bcfe`. Follow
+the [pinned environments](../../IMPORT.md) and [port archive](../../ports/README.md)
 instructions first. Use the same `library.ir` selection when comparing
 snapshots. Its SHA-256 here is
 `e39ce8b995723c4ffbe14dddd4411f99b92e4a547dc22f47d904cdda7fb86b9b`.

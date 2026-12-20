@@ -51,3 +51,52 @@ skip identical source IDs, names and statements. Any change to a premise,
 binder, model expansion or conclusion forces rescheduling. Skipped rows
 remain explicitly unverified in this run. No status is inherited, even
 when tool binaries match. Omit the fourth argument to retry everything.
+
+## Archived evidence
+
+Use the opened catalog from above. Supply a single upstream ID to replay
+only the corresponding batch. Omit it for a full check of the archive.
+
+```sh
+bash tools/math/ports/general-evidence.sh tmp/general build/dev/bin/cppl-recheck tmp/one and_and_and_comm
+bash tools/math/ports/general-evidence.sh tmp/general build/dev/bin/cppl-recheck tmp/all
+```
+
+The full check binds each result to the SHA-256 of the current declaration,
+matches its exact bytes to the recorded batch, checks membership and
+counts, and submits each evidence file to the independent checker. The
+checker validates the obligations in the evidence. Reconstruct from the
+original source to check the compiler translation afresh.
+
+The archive retains complete successful batches from the original run
+and subsequent deltas. Fourteen older batch members were superseded or
+became aliases. Only the exact 1,410 matches in the current snapshot are
+counted. No consumer may use these development records to import a Law.
+
+The seven fields of `checks/results.tsv.gz` are upstream ID, declaration
+SHA-256 without its newline, result, comparison status, matched name or
+upstream ID, evidence SHA-256 and compiler SHA-256. A dash means absent.
+The [totals](../backlog/general/checks/totals.tsv) include the blocked
+population recorded separately in the main catalog. `checker` pins the
+independent checker used for the last full replay. A driver or checker
+change can alter outcomes, especially near resource limits.
+
+For example, retry the first 32 kernel rejections without modifying their
+statements. Use a fresh output directory for each batch.
+
+```sh
+gzip -dc tools/math/backlog/general/checks/results.tsv.gz |
+    awk -F '\t' '$3=="kernel-rejection" && ++i<=32 {print $1}' > tmp/retry.ids
+bash tools/math/ports/general-replay.sh tmp/general build/dev/bin tmp/retry tmp/retry.ids
+```
+
+An ID file must be nonempty and list distinct modelled declarations.
+To rebuild the summary from a new full run and optional disjoint deltas,
+pass the job directories in chronological order. Each later attempt
+must retry a failed statement or supply a new one. The tool rejects
+missing attempts and conflicting successes, compares against the
+rendered published library and checks every assembled evidence batch.
+
+```sh
+bash tools/math/ports/general-results.sh tmp/general tmp/projection build/dev/bin/cppl-recheck tmp/summary tmp/trial
+```

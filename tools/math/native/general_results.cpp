@@ -81,9 +81,67 @@ std::optional<string> shape(const string& law) {
     }
     return {};
 }
+void verify_members(const Path& run, const Path& records, const Path& out) {
+    std::map<string, Strings> attempts;
+    std::map<string, size_t> counts;
+    compressed(records / "results.tsv.gz", [&](string_view text) {
+        const auto v = split(text);
+        check(v.size() == 7 && (v[2] == "replayed" || failures.contains(v[2])) &&
+                  (v[2] == "replayed") == (v[5] != "-") && attempts.emplace(v[0], v).second,
+              "invalid trial row");
+    });
+    Set required;
+    rows(run / "index.tsv", [&](const string& line) {
+        const auto v = split(line);
+        check(v.size() == 7, "bad catalog index");
+        if (v[1] == "native-syntax")
+            check(required.insert(v[0]).second, "duplicate native declaration");
+        if (v[1] == "requires-model")
+            ++counts["requires-model"];
+    });
+    std::map<string, Set> members;
+    for (const auto& item : std::filesystem::directory_iterator(out / "proofs")) {
+        const auto& dir = item.path();
+        const auto id = dir.filename().string();
+        check(item.is_directory() && id == digest(contents(dir / "batch.ev")), "proof digest mismatch");
+        Set names;
+        rows(dir / "batch.cpp", [&](const string& line) {
+            check(line.starts_with("law math_Lean") && line.ends_with(';') && line.find('(') != string::npos,
+                  "bad batch source");
+            const auto name = line.substr(4, line.find('(') - 4);
+            check(names.insert(name).second && members[id].insert(line).second, "duplicate proof member");
+        });
+        check(!names.empty() && contents(dir / "names") == join(names, "\n") + "\n", "incorrect proof member list");
+    }
+    rows(run / "laws.tsv", [&](const string& line) {
+        const auto v = split(line);
+        check(v.size() == 2, "bad catalog Law");
+        if (!required.erase(v[0]))
+            return;
+        const auto it = attempts.find(v[0]);
+        check(it != attempts.end(), "missing verification attempt " + v[0]);
+        const auto& row = it->second;
+        check(row[1] == digest(v[1]), "trial statement drift " + v[0]);
+        ++counts[row[2]];
+        if (row[2] == "replayed") {
+            check(members.contains(row[5]) && members.at(row[5]).contains(v[1]), "wrong evidence member " + v[0]);
+            ++counts[row[3]];
+        }
+        attempts.erase(it);
+    });
+    check(required.empty() && attempts.empty(), "incomplete verification coverage");
+    rows(records / "totals.tsv", [&](const string& line) {
+        const auto v = split(line);
+        check(v.size() == 2 && counts.contains(v[0]) && number(v[1]) == counts.at(v[0]), "incorrect summary count");
+        counts.erase(v[0]);
+    });
+    check(counts.empty(), "missing verification totals");
+}
 } // namespace
 
 void general_results(const Strings& args) {
+    if (args.size() == 4 && args[0] == "verify")
+        return verify_members(args[1], args[2], args[3]);
     check(args.size() >= 5, "general-results RUN PROJECTED PUBLISHED OUT REPLAY...");
     const Path run = args[0], out = args[3];
     Ledger ledger;

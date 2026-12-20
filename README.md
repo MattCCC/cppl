@@ -83,7 +83,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-| [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**90,103 draft translations**](tools/math/backlog/general/README.md) | [**4,427 reusable laws**](tools/math/README.md) |
+| [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**4,427 reusable laws**](tools/math/README.md) |
 | :---: | :---: | :---: |
 | Audited in Lean and Rocq | Awaiting verification | Independently verified in C++L |
 
