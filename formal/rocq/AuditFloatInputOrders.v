@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFloatInputOrders.
+Print Assumptions NativeKernelFloatInputOrders.invalid_arity_with_orders.
+Print Assumptions NativeKernelFloatInputOrders.from_integer_with_orders.
