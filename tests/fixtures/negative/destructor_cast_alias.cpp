@@ -1,7 +1,9 @@
 // SPEC: MEM-004, MEM-006, CONTRACT-012
 struct Lock {
     unsigned held;
-    verified ~Lock() expects (held == 0u) {}
+    verified ~Lock()
+        expects (held == 0u)
+    {}
 };
 
 verified unsigned leave_held(bool take)
