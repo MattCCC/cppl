@@ -3,6 +3,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "evidence_size.hpp"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ namespace {
 namespace k = kernel;
 
 // SPEC: EQ-007, CXXTYPE-006. A selected index or key is an operand
-// of the observation. Look through it in every case-selection pass.
+// of the observation. Look through it when splitting a goal.
 // The terms remain owned by the proposition throughout the walk.
 std::span<const k::Term> operands(const k::Term& term) {
     if (const auto* primitive = std::get_if<k::Prim>(&term.node))
@@ -91,6 +92,16 @@ void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting
            std::optional<k::Term>& counts) {
     if (found) {
         return;
+    }
+    // Keep a membership test intact until the pass that checks whether
+    // its guard is decided. Splitting the key eagerly can exhaust the
+    // search before specializing a quantified predicate at the boundary.
+    if (const auto* element = std::get_if<k::Element>(&term.node)) {
+        const auto* lookup = std::get_if<k::ValueType>(&element->domain.node);
+        if (lookup && lookup->identity == "cppl:math:lookup" && lookup->projections.size() == 2 &&
+            lookup->projections[1] == k::Type{k::kBoolean}) {
+            return;
+        }
     }
     if (counting && counts_root(term, *counting)) {
         if (!counts) {
