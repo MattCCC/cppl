@@ -48,9 +48,7 @@ target_link_libraries(cppl_automation
     PRIVATE cppl_refutation cppl_project_options)
 
 if(CPPL_BUILD_COQ_REPLAY)
-    target_sources(cppl_automation PRIVATE src/replay_capture.cpp)
     target_compile_definitions(cppl_automation PRIVATE CPPL_CAPTURE_REPLAY=1)
-    target_link_libraries(cppl_automation PRIVATE cppl_artifact cppl_replay_wire)
 endif()
 
 add_library(cppl::automation ALIAS cppl_automation)

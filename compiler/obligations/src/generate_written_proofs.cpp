@@ -7,6 +7,9 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
+#ifdef CPPL_CAPTURE_REPLAY
+#include "cppl/obligations/replay_observation.hpp"
+#endif
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
@@ -20,9 +23,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#ifdef CPPL_CAPTURE_REPLAY
-#include <cstdlib>
-#endif
 #include <iterator>
 #include <map>
 #include <optional>
@@ -316,10 +316,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                     kernel::check(program.context, relative_to(written.assumptions, written.goal), written.term,
                                   kernel::CoreLimits{});
 #ifdef CPPL_CAPTURE_REPLAY
-                if (std::getenv("CPPL_REPLAY_CAPTURE_DIR") != nullptr) {
-                    program.replay_written_checks.push_back(
-                        {program.context.definitions(), written, checked.has_value()});
-                }
+                observe_written_check(program.context, written, checked.has_value());
 #endif
                 if (!checked.has_value()) {
                     diagnostics::Diagnostic diagnostic;

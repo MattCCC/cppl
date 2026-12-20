@@ -387,9 +387,8 @@ struct Program {
     // author said how the law is established, and that evidence did not hold.
     std::vector<vir::LawId> refused_proofs;
 
-    // Test-only observations of checks made before automation::verify. Keep
-    // the exact context at the check, including rejected written proofs.
-    // The type stays identical in all translation units of either build.
+    // Reserved fields of the typed compilation snapshot. Observations are
+    // now sealed at the original check and never queued on a shared Program.
     struct ObservedWrittenCheck {
         std::vector<kernel::Definition> definitions;
         WrittenProof proof;
@@ -405,7 +404,7 @@ struct Program {
         source::SourceLocation location;
         bool accepted;
     };
-    mutable std::vector<ObservedAuxiliaryCheck> replay_auxiliary_checks = {};
+    std::vector<ObservedAuxiliaryCheck> replay_auxiliary_checks = {};
 
     [[nodiscard]] const WrittenProof* proof_for(vir::LawId law) const;
     [[nodiscard]] bool proof_refused(vir::LawId law) const;

@@ -211,8 +211,10 @@ void take_recorded_laws(const vir::Module& module, const Imports& imports, const
             const auto goal = relative_to(recorded->assumptions, law.goal);
             const bool accepted =
                 kernel::check(program.context, goal, recorded->term, kernel::CoreLimits{}).has_value();
-            observe_auxiliary_check(program, "recorded law admission", program.context, goal, recorded->term,
-                                    law.range.begin, accepted);
+#ifdef CPPL_CAPTURE_REPLAY
+            observe_auxiliary_check("recorded law admission", program.context, goal, recorded->term, law.range.begin,
+                                    accepted);
+#endif
             if (!accepted) {
                 continue;
             }

@@ -16,7 +16,7 @@
 #include "selections.hpp"
 
 #ifdef CPPL_CAPTURE_REPLAY
-#include "replay_capture.hpp"
+#include "cppl/obligations/replay_capture.hpp"
 #endif
 
 #include <cstddef>
@@ -185,7 +185,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         accepted->assign(program.obligations.size(), std::nullopt);
     }
 #ifdef CPPL_CAPTURE_REPLAY
-    detail::ReplayCapture replay_capture(program);
+    obligations::ReplayCapture replay_capture(program.context, program.obligations);
     Composition composition(program, cache, &replay_capture);
 #else
     Composition composition(program, cache);

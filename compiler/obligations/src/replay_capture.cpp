@@ -1,4 +1,4 @@
-#include "replay_capture.hpp"
+#include "cppl/obligations/replay_capture.hpp"
 
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/replay_report.hpp"
@@ -7,6 +7,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/replay_observation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
 #include "wire.hpp"
@@ -17,13 +18,14 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-namespace cppl::automation::detail {
+namespace cppl::obligations {
 namespace {
 namespace fs = std::filesystem;
 
@@ -52,7 +54,8 @@ void premises_of(artifact::EvidenceObligation& entry, const std::vector<obligati
 }
 } // namespace
 
-ReplayCapture::ReplayCapture(const obligations::Program& program) : program_(program) {
+ReplayCapture::ReplayCapture(const kernel::Context& context, std::span<const Obligation> obligations)
+    : obligations_(obligations) {
     const char* root = std::getenv("CPPL_REPLAY_CAPTURE_DIR");
     if (root == nullptr)
         return;
@@ -73,7 +76,7 @@ ReplayCapture::ReplayCapture(const obligations::Program& program) : program_(pro
     // compiler process to fail. Never silently omit a partially written batch.
     document_.kernel = kernel::kKernelVersion;
     document_.core = kernel::kFormalCoreVersion;
-    document_.definitions = program.context.definitions();
+    document_.definitions = context.definitions();
     verification_context_ = replay::document_context(document_);
     inputs_.open(directory_ / "inputs", std::ios::binary | std::ios::trunc);
     if (!inputs_)
@@ -81,7 +84,7 @@ ReplayCapture::ReplayCapture(const obligations::Program& program) : program_(pro
 }
 
 void ReplayCapture::mark(const obligations::Obligation& obligation) {
-    if (observed_ >= program_.obligations.size() || &obligation != &program_.obligations[observed_])
+    if (observed_ >= obligations_.size() || &obligation != &obligations_[observed_])
         throw std::runtime_error("M5 capture omitted, duplicated or reordered an obligation");
     ++observed_;
 }
@@ -89,13 +92,9 @@ void ReplayCapture::mark(const obligations::Obligation& obligation) {
 void ReplayCapture::add(artifact::EvidenceObligation entry, std::string status) {
     // Record the exact typed context and proof-bearing input before batching.
     // A verdict-only ledger cannot detect a substituted equal-verdict claim.
-    if (input_context_dirty_) {
-        auto next = phase_ == "NATIVE" ? verification_context_ : replay::document_context(document_);
-        if (next != input_context_) {
-            inputs_ << "C " << next << '\n';
-            input_context_ = std::move(next);
-        }
-        input_context_dirty_ = false;
+    if (!context_recorded_) {
+        inputs_ << "C " << verification_context_ << '\n';
+        context_recorded_ = true;
     }
     const auto wire = replay::document_obligation(entry);
     inputs_ << "O " << wire << '\n';
@@ -135,9 +134,39 @@ void ReplayCapture::no_candidate(const obligations::Obligation& obligation) {
     ++skipped_;
 }
 
+// Seal judgments made outside verify at the check itself. Generation can
+// end before verify, and one generated program can be verified repeatedly.
+void observe_written_check(const kernel::Context& context, const WrittenProof& proof, bool accepted) {
+    ReplayCapture capture(context, {});
+    capture.written(proof, accepted);
+    capture.finish();
+}
+
+void ReplayCapture::written(const WrittenProof& proof, bool accepted) {
+    if (directory_.empty())
+        return;
+    phase_ = "WRITTEN";
+    artifact::EvidenceObligation entry;
+    entry.id = "proof:" + proof.name;
+    entry.origin = "direct written proof check";
+    entry.subject = proof.name;
+    entry.goal = proof.goal;
+    entry.location = {proof.range.begin.file, proof.range.begin.line, proof.range.begin.column};
+    entry.proof = proof.term;
+    premises_of(entry, proof.assumptions);
+    ++written_checks_;
+    add(std::move(entry), !accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
+}
+
+void observe_auxiliary_check(std::string_view origin, const kernel::Context& context, const kernel::Proposition& goal,
+                             const kernel::ProofTerm& proof, const source::SourceLocation& location, bool accepted) {
+    ReplayCapture capture(context, {});
+    capture.composed(origin, goal, proof, location, accepted);
+    capture.finish();
+}
+
 // Every composition check in this verify call uses its one immutable
 // program context. Keep that snapshot once, even for thousands of checks.
-// Generation checks can precede later definitions and keep their own.
 void ReplayCapture::composed(std::string_view origin, const kernel::Proposition& goal, const kernel::ProofTerm& proof,
                              const source::SourceLocation& location, bool accepted) {
     if (directory_.empty())
@@ -148,9 +177,8 @@ void ReplayCapture::composed(std::string_view origin, const kernel::Proposition&
     entry.location = {location.file, location.line, location.column};
     entry.goal = goal;
     entry.proof = proof;
-    const auto index = program_.replay_auxiliary_checks.size() + composed_checks_;
-    entry.id = "auxiliary:" + std::to_string(index);
-    const auto position = program_.obligations.size() + program_.replay_written_checks.size() + index;
+    entry.id = "auxiliary:" + std::to_string(composed_checks_);
+    const auto position = obligations_.size() + written_checks_ + composed_checks_;
     const std::string status = accepted ? "PROVEN" : "REJECTED";
     composed_observations_ += "AUXILIARY " + artifact::replay_report_line(status, position, entry);
     ++composed_checks_;
@@ -179,7 +207,7 @@ void ReplayCapture::record_composition_input(const std::string& wire) {
 
 void ReplayCapture::enqueue(Batch& batch, artifact::EvidenceObligation entry, std::string status,
                             const std::string& wire) {
-    const auto& context = phase_ == "NATIVE" ? verification_context_ : input_context_;
+    const auto& context = verification_context_;
     // Reuse the private typed M5 transport for large observations. This
     // avoids rebuilding and parsing the same definition trees for every
     // small group. Neither transport publishes evidence to M6.
@@ -268,7 +296,7 @@ void ReplayCapture::write_batch(Batch& batch) {
 }
 
 void ReplayCapture::append_composition_inputs() {
-    if (verification_context_ != input_context_)
+    if (!context_recorded_)
         inputs_ << "C " << verification_context_ << '\n';
     if (!composed_inputs_.is_open()) {
         inputs_ << pending_inputs_;
@@ -309,51 +337,10 @@ void ReplayCapture::finish_composition() {
 void ReplayCapture::finish() {
     if (directory_.empty())
         return;
-    if (observed_ != program_.obligations.size() || candidates_ + trusted_ + skipped_ != observed_)
+    if (observed_ != obligations_.size() || candidates_ + trusted_ + skipped_ != observed_)
         throw std::runtime_error("M5 capture did not account for every obligation");
     flush(native_);
     flush(composed_);
-    document_.definitions.clear();
-    phase_ = "WRITTEN";
-    // These are the original judgments, not a second invocation of the
-    // native checker. Rejected proofs never enter program.proofs, and later
-    // context admission must not change the inputs that were actually seen.
-    for (const auto& check : program_.replay_written_checks) {
-        const auto& proof = check.proof;
-        document_.definitions = check.definitions;
-        input_context_dirty_ = true;
-        artifact::EvidenceObligation entry;
-        entry.id = "proof:" + proof.name;
-        entry.origin = "direct written proof check";
-        entry.subject = proof.name;
-        entry.goal = proof.goal;
-        entry.location = {proof.range.begin.file, proof.range.begin.line, proof.range.begin.column};
-        entry.proof = proof.term;
-        premises_of(entry, proof.assumptions);
-        ++written_checks_;
-        add(std::move(entry), !check.accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
-        flush(native_);
-    }
-    // Capture induction arms, composed callee contracts and imported Law
-    // admissions, including judgments refused before final verification.
-    // Consume this queue once so a reused Program cannot replay old checks.
-    phase_ = "AUXILIARY";
-    auto auxiliary = std::exchange(program_.replay_auxiliary_checks, {});
-    for (const auto& check : auxiliary) {
-        document_.definitions = check.definitions;
-        input_context_dirty_ = true;
-        artifact::EvidenceObligation entry;
-        entry.id = "auxiliary:" + std::to_string(auxiliary_checks_++);
-        entry.origin = check.origin;
-        entry.subject = check.origin;
-        entry.location = {check.location.file, check.location.line, check.location.column};
-        entry.goal = check.goal;
-        entry.proof = check.proof;
-        add(std::move(entry), check.accepted ? "PROVEN" : "REJECTED");
-        flush(native_);
-    }
-    // Composition follows generation in the auxiliary ledger. Each batch
-    // uses the same snapshot that accompanied the final obligations.
     finish_composition();
     // No candidate is not a trusted assumption and is not a kernel verdict.
     // Account for these separately, including obligations refused before search.
@@ -364,9 +351,9 @@ void ReplayCapture::finish() {
     if (!inputs_)
         throw std::runtime_error("M5 capture cannot close input ledger");
     write(directory_ / "observations", observations_);
-    write(directory_ / "complete", std::to_string(program_.obligations.size()) + " " + std::to_string(candidates_) +
-                                       " " + std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
+    write(directory_ / "complete", std::to_string(obligations_.size()) + " " + std::to_string(candidates_) + " " +
+                                       std::to_string(trusted_) + " " + std::to_string(skipped_) + " " +
                                        std::to_string(written_checks_) + " " + std::to_string(auxiliary_checks_) + " " +
                                        std::to_string(native_.count) + "\n");
 }
-} // namespace cppl::automation::detail
+} // namespace cppl::obligations

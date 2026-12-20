@@ -7,6 +7,9 @@
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/version.hpp"
+#ifdef CPPL_CAPTURE_REPLAY
+#include "cppl/obligations/replay_observation.hpp"
+#endif
 #include "cppl/obligations/resource_certificate.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/program.hpp"
@@ -137,6 +140,10 @@ std::expected<artifact::EvidenceDocument, std::string> prove_owed(const kernel::
             return std::unexpected("no proof candidate for resource obligation " + std::to_string(index));
         }
         const auto checked = kernel::check(context, goal, candidate->proof, kernel::CoreLimits{});
+#ifdef CPPL_CAPTURE_REPLAY
+        obligations::observe_auxiliary_check("resource certificate obligation", context, goal, candidate->proof,
+                                             location, checked.has_value());
+#endif
         if (!checked || !checked->matches_context(context) || !(checked->proposition() == goal)) {
             return std::unexpected("the logical kernel refused resource obligation " + std::to_string(index) + ": " +
                                    (checked ? std::string("mismatched judgment") : checked.error().detail));
