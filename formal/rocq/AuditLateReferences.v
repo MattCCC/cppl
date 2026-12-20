@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLateReferences.
+Print Assumptions NativeKernelLateReferences.late_exact.
+Print Assumptions NativeKernelLateReferences.late_pair.
+Print Assumptions NativeKernelLateReferences.roots_preserved.
+Print Assumptions NativeKernelLateReferences.scalar_preserved.
+Print Assumptions NativeKernelLateReferences.late_cell.
