@@ -3,6 +3,49 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.List.Pairwise
+
+> Copyright (c) 2014 Parikshit Khanna. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
+
+### Init.Grind.Offset
+
+> Copyright (c) 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Leonardo de Moura
+
+### Mathlib.Algebra.GroupWithZero.Divisibility
+
+> Copyright (c) 2014 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Amelia Livingston, Yury Kudryashov,
+> Neil Strickland, Aaron Anderson
+
+### Mathlib.Data.Bool.AllAny
+
+> Copyright (c) 2017 Mario Carneiro. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Mario Carneiro
+
+### Mathlib.NumberTheory.SumFourSquares
+
+> Copyright (c) 2019 Chris Hughes. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Chris Hughes
+
+### Mathlib.Order.RelClasses
+
+> Copyright (c) 2020 Jeremy Avigad. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Jeremy Avigad, Mario Carneiro, Yury Kudryashov
+
+### Mathlib.Tactic.FieldSimp.Lemmas
+
+> Copyright (c) 2025 Michael Rothgang. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Heather Macbeth, Arend Mellendijk, Michael Rothgang
+
 ### Batteries.Data.List.Perm
 
 > Copyright (c) 2015 Microsoft Corporation. All rights reserved.

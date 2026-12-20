@@ -31,9 +31,21 @@ law math_GenericNat_add_tsub_tsub_cancel(@N a, @N b, @N c)
     expects ((c <= a))
     proves (((((a + b) < ((a < c) ? @N(0) : (a - c))) ? @N(0) : ((a + b) - ((a < c) ? @N(0) : (a - c)))) == (b + c)));
 
+law math_GenericNat_eq_of_inf_eq_sup_eq(@N a, @N b, @N c)
+    expects ((((b <= a) ? b : a) == ((c <= a) ? c : a)) && (((b >= a) ? b : a) == ((c >= a) ? c : a)))
+    proves ((b == c));
+
+law math_GenericNat_eq_of_le_of_inf_le_of_le_sup(@N x, @N y, @N z)
+    expects ((x <= y) && (((y <= z) ? y : z) <= x) && (y <= ((x >= z) ? x : z)))
+    proves ((x == y));
+
 law math_GenericNat_ext_Even_dtsub(@N m, @N n)
     expects (((m % 2) == 0) && ((n % 2) == 0))
     proves (((((m < n) ? @N(0) : (m - n)) % 2) == 0));
+
+law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_deq_udiv_uof_usubst(@N l, @N x1, @N x2, @N n, @N d)
+    expects ((l == ((x2 == 0) ? @N(0) : (x1 / x2))) && (x1 == n) && (x2 == d))
+    proves ((l == ((d == 0) ? @N(0) : (n / d))));
 
 law math_GenericNat_inf_eq_and_sup_eq_iff(@N a, @N b, @N c)
     proves (((((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)) -> ((a == c) && (b == c))) && (((a == c) && (b == c)) -> ((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)))));
@@ -64,6 +76,10 @@ law math_GenericNat_le_add_tsub_swap(@N a, @N b)
 
 law math_GenericNat_le_mul_tsub(@N a, @N b, @N c)
     proves (((((a * b) < (a * c)) ? @N(0) : ((a * b) - (a * c))) <= (a * ((b < c) ? @N(0) : (b - c)))));
+
+law math_GenericNat_le_of_inf_le_sup_le(@N x, @N y, @N z)
+    expects ((((x <= z) ? x : z) <= ((y <= z) ? y : z)) && (((x >= z) ? x : z) <= ((y >= z) ? y : z)))
+    proves ((x <= y));
 
 law math_GenericNat_left_or_right_lt_sup(@N a, @N b)
     expects ((!(a == b)))
@@ -127,6 +143,10 @@ law math_GenericNat_min_lt_min_left_iff(@N a, @N b, @N c)
 law math_GenericNat_mul_self_add_mul_self_eq_zero(@N a, @N b)
     proves (((((a * a) + (b * b)) == 0) == ((a == 0) ? (b == 0) : false)));
 
+law math_GenericNat_ne_zero_of_dvd_ne_zero(@N p, @N q)
+    expects ((!(q == 0)) && ((p == 0) ? (q == 0) : ((q % p) == 0)))
+    proves ((!(p == 0)));
+
 law math_GenericNat_one_le_mul_self_iff(@N a)
     proves ((((1 <= (a * a)) ? (1 <= a) : true) && ((1 <= a) ? (1 <= (a * a)) : true)));
 
@@ -154,6 +174,10 @@ law math_GenericNat_tsub_add_tsub_comm(@N a, @N b, @N c, @N d)
 law math_GenericNat_tsub_eq_tsub_of_add_eq_add(@N a, @N b, @N c, @N d)
     expects (((a + d) == (c + b)))
     proves ((((a < b) ? @N(0) : (a - b)) == ((c < d) ? @N(0) : (c - d))));
+
+law math_GenericNat_tsub_inj_left(@N a, @N b, @N c)
+    expects ((a <= b) && (a <= c) && (((b < a) ? @N(0) : (b - a)) == ((c < a) ? @N(0) : (c - a))))
+    proves ((b == c));
 
 law math_GenericNat_tsub_le_tsub_add_tsub(@N a, @N b, @N c)
     proves ((((a < c) ? @N(0) : (a - c)) <= (((a < b) ? @N(0) : (a - b)) + ((b < c) ? @N(0) : (b - c)))));

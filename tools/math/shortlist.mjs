@@ -167,7 +167,7 @@ function naturalOrder(statement, goal) {
 }
 
 function signature({types, statement, goal}, strict = false) {
-  if (types.size > 6) throw Error('arity');
+  if (types.size > 12) throw Error('arity');
   if (!strict && [...types.values()].every(t => t === '@N'))
     statement = naturalOrder(statement, goal);
   let best, trivial = false;
@@ -212,7 +212,31 @@ function signature({types, statement, goal}, strict = false) {
     if (op === '!=') return '!( ==( ' + a.join(',') + '))';
     return op + '( ' + a.join(',') + ')';
   }
-  for (const order of permutations([...types.keys()])) {
+  // For larger statements distinguish each remaining variable in turn.
+  // Alpha-renaming preserves the multiset of typed probe keys. Explore
+  // every tie, and compare only complete bijective labellings. Temporary
+  // placeholders can make unrelated terms look equal, so never use their
+  // triviality flags. Bound work for highly symmetric expressions.
+  let probes = 0;
+  function* orders(left, prefix = []) {
+    if (left.length <= 1) { yield prefix.concat(left); return; }
+    let least, tied = [];
+    const vars = new Map(prefix.map((v,i) => [v,types.get(v)+i]));
+    for (const v of left) vars.set(v,types.get(v)+'#');
+    for (const v of left) {
+      if (++probes > 50000) throw Error('arity');
+      vars.set(v,types.get(v)+prefix.length);
+      const saved = trivial;
+      const probe = normalize(statement,vars);
+      trivial = saved;
+      vars.set(v,types.get(v)+'#');
+      if (least === undefined || probe < least) { least = probe; tied = []; }
+      if (probe === least) tied.push(v);
+    }
+    for (const v of tied) yield* orders(left.filter(x => x !== v), prefix.concat(v));
+  }
+  const keys = [...types.keys()];
+  for (const order of types.size > 6 ? orders(keys) : permutations(keys)) {
     const vars = new Map(order.map((v,i) => [v,types.get(v)+i]));
     const key = normalize(statement,vars);
     if (!best || key < best) best = key;
@@ -247,6 +271,15 @@ function inspect(source, id, law, published) {
     const goalText = JSON.stringify(parsed.goal);
     for (const v of parsed.types.keys()) {
       if (goalText.includes(JSON.stringify(v))) continue;
+      // An intermediate value can link hypotheses without appearing in
+      // the result (transitivity, cancellation, substitution). Membership
+      // witnesses likewise justify non-emptiness. Keep these for review.
+      if (parsed.statement[0] === '->') {
+        const premise = JSON.stringify(parsed.statement[1]);
+        if (premise.split(JSON.stringify(v)).length > 2 ||
+            (premise.includes(JSON.stringify(v)) && /contains\(|exists \(/.test(law)))
+          continue;
+      }
       // Fin n translates to a value with a strict upper bound. The size
       // parameter may occur only there even for useful index operations.
       if (id.startsWith('Fin.') && /^n\d+$/.test(v) && /[?%]/.test(law) &&

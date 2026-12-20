@@ -90,6 +90,10 @@ law math_Nat_eq_square_0(@N n)
 law math_Nat_ext_Lean_dOmega_dInt_demod_uofNat_unonneg(@N x, @Z y)
     proves ((0 <= ((y == 0) ? @Z(x) : (((@Z(x) % y) < 0) ? ((y < 0) ? ((@Z(x) % y) - y) : ((@Z(x) % y) + y)) : (@Z(x) % y)))));
 
+law math_Nat_ext_Nat_dModEq_dtrans(@N n, @N a, @N b, @N c)
+    expects (((n == 0) ? (a == b) : ((a % n) == (b % n))) && ((n == 0) ? (b == c) : ((b % n) == (c % n))))
+    proves (((n == 0) ? (a == c) : ((a % n) == (c % n))));
+
 law math_Nat_ext_Nat_ddist_dtriangle_uinequality(@N n, @N m, @N k)
     proves ((((n < k) ? (k - n) : (n - k)) <= (((n < m) ? (m - n) : (n - m)) + ((m < k) ? (k - m) : (m - k)))));
 
@@ -199,6 +203,10 @@ law math_Nat_mul_min_distr_r(@N n, @N m, @N p)
 
 law math_Nat_one_lt_mul_iff(@N m, @N n)
     proves (((1 < (m * n)) == ((0 < m) ? ((0 < n) ? ((1 < m) ? true : (1 < n)) : false) : false)));
+
+law math_Nat_pos_of_dvd_of_pos(@N m, @N n)
+    expects (((m == 0) ? (n == 0) : ((n % m) == 0)) && (0 < n))
+    proves ((0 < m));
 
 law math_Z_abs_0_iff(@Z n)
     proves ((((((n < 0) ? (0 - n) : n) == 0) -> (n == 0)) && ((n == 0) -> (((n < 0) ? (0 - n) : n) == 0))));
@@ -348,6 +356,18 @@ law math_Z_emod_minus_one(@Z a)
 law math_Z_emod_two_ne_one(@Z n)
     proves ((((!(((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1)) -> (((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 0)) && ((((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 0) -> (!(((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 1)))));
 
+law math_Z_eq_zero_of_ediv_eq_zero(@Z d, @Z n)
+    expects (((d == 0) ? (n == 0) : ((n % d) == 0)) && (((d == 0) ? @Z(0) : (((n % d) < 0) ? ((d < 0) ? ((n / d) + 1) : ((n / d) - 1)) : (n / d))) == 0))
+    proves ((n == 0));
+
+law math_Z_eq_zero_of_fdiv_eq_zero(@Z d, @Z n)
+    expects (((d == 0) ? (n == 0) : ((n % d) == 0)) && (((d == 0) ? @Z(0) : ((((n % d) != 0) && (((n % d) < 0) != (d < 0))) ? ((n / d) - 1) : (n / d))) == 0))
+    proves ((n == 0));
+
+law math_Z_eq_zero_of_tdiv_eq_zero(@Z d, @Z n)
+    expects (((d == 0) ? (n == 0) : ((n % d) == 0)) && (((d == 0) ? @Z(0) : (n / d)) == 0))
+    proves ((n == 0));
+
 law math_Z_even_iff(@Z n)
     proves (((((n % 2) == 0) -> (((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 0)) && ((((2 == 0) ? n : (((n % 2) < 0) ? ((2 < 0) ? ((n % 2) - 2) : ((n % 2) + 2)) : (n % 2))) == 0) -> ((n % 2) == 0))));
 
@@ -359,6 +379,10 @@ law math_Z_ext_Stdlib_dZArith_dZcompare_dZcompare_uGt_uLt_uantisym(@Z n, @Z m)
 
 law math_Z_ext_Stdlib_dZArith_dZcompare_dZcompare_uGt_unot_uLt(@Z n, @Z m)
     proves ((((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(1)) -> (!(((n < (m + 1)) ? (0 - @Z(1)) : (((m + 1) < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))))) && ((!(((n < (m + 1)) ? (0 - @Z(1)) : (((m + 1) < n) ? @Z(1) : @Z(0))) == (0 - @Z(1)))) -> (((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(1)))));
+
+law math_Z_ext_Stdlib_dZArith_dZcompare_dZcompare_uLt_utrans(@Z n, @Z m, @Z p)
+    expects ((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))) && (((m < p) ? (0 - @Z(1)) : ((p < m) ? @Z(1) : @Z(0))) == (0 - @Z(1))))
+    proves ((((n < p) ? (0 - @Z(1)) : ((p < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))));
 
 law math_Z_ext_Stdlib_dZArith_dZcompare_dZcompare_usucc_uGt(@Z n)
     proves (((((n + 1) < n) ? (0 - @Z(1)) : ((n < (n + 1)) ? @Z(1) : @Z(0))) == @Z(1)));

@@ -510,6 +510,10 @@ law math_IntervalInt_Ioo_subset_Ioo(@Z a1, @Z a2, @Z a3, @Z a4, @Z item)
     expects (((a2 <= a1) && (a3 <= a4)))
     proves ((((a1 < item) && (item < a3)) -> ((a2 < item) && (item < a4))));
 
+law math_IntervalInt_Ioo_subset_Ioo_union_Ioo(@Z a1, @Z a2, @Z a3, @Z a4, @Z a5, @Z a6, @Z item)
+    expects ((((a1 <= a2) && (a5 < a3)) && (a4 <= a6)))
+    proves ((((a2 < item) && (item < a4)) -> (((a1 < item) && (item < a3)) || ((a5 < item) && (item < a6)))));
+
 law math_IntervalInt_Ioo_union_Icc_eq_Ioc(@Z a1, @Z a2, @Z a3, @Z item)
     expects (((a1 < a2) && (a2 <= a3)))
     proves ((((((a1 < item) && (item < a2)) || ((a2 <= item) && (item <= a3))) -> ((a1 < item) && (item <= a3))) && (((a1 < item) && (item <= a3)) -> (((a1 < item) && (item < a2)) || ((a2 <= item) && (item <= a3))))));

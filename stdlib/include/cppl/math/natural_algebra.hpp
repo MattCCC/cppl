@@ -20,6 +20,10 @@ law math_GenericNat_add_one_le_two_mul(@N a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
 
+law math_GenericNat_eq_one_of_mul_le_one_left(@N a, @N b)
+    expects ((1 <= a) && (1 <= b) && ((a * b) <= 1))
+    proves ((a == 1));
+
 law math_GenericNat_ext_Even_dadd(@N a, @N b)
     expects (((a % 2) == 0) && ((b % 2) == 0))
     proves ((((a + b) % 2) == 0));
@@ -55,6 +59,10 @@ law math_GenericNat_ext_Left_done_ult_umul_p(@N a, @N b)
     expects ((1 < a) && (1 < b))
     proves ((1 < (a * b)));
 
+law math_GenericNat_ext_Mathlib_dTactic_dFieldSimp_dsubst_uadd(@N x0, @N x1, @N x2, @N x3, @N x4, @N y, @N a)
+    expects ((x0 == (a * x2)) && (x1 == (a * x3)) && ((x2 + x3) == x4) && ((a * x4) == y))
+    proves (((x0 + x1) == y));
+
 law math_GenericNat_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(@N a, @N b)
     expects ((!(a < b)) && (!(b < a)))
     proves ((a == b));
@@ -62,6 +70,10 @@ law math_GenericNat_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(
 law math_GenericNat_ext_Mathlib_dTactic_dLinearCombination_dadd_ueq_ult(@N x0, @N x1, @N x2, @N x3)
     expects ((x0 == x1) && (x2 < x3))
     proves (((x0 + x2) < (x1 + x3)));
+
+law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_umul(@N x0, @N x1, @N b, @N x3, @N x4, @N d)
+    expects (((x0 * b) == x3) && ((x1 * b) == x4) && ((x3 + x4) == d))
+    proves ((((x0 + x1) * b) == d));
 
 law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_ugt(@N a, @N x1, @N c, @N x3)
     expects (((a + x1) == c))
@@ -71,13 +83,29 @@ law math_GenericNat_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_uoverlap(@N x0, @N x
     expects (((x0 + x2) == x4) && ((x1 + x3) == x5))
     proves ((((x0 + x1) + (x2 + x3)) == (x4 + x5)));
 
+law math_GenericNat_ext_Mathlib_dTactic_dRing_dmul_ucongr(@N a, @N x1, @N b, @N x3, @N c)
+    expects ((a == x1) && (b == x3) && ((x1 * x3) == c))
+    proves (((a * b) == c));
+
 law math_GenericNat_ext_Ne_dle_uiff_ult(@N a, @N b)
     expects ((!(a == b)))
     proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
 
+law math_GenericNat_le_add_of_le_add_left(@N a, @N b, @N c, @N d)
+    expects ((a <= (b + c)) && (c <= d))
+    proves ((a <= (b + d)));
+
+law math_GenericNat_le_imp_le_of_le_of_le(@N a, @N b, @N c, @N d)
+    expects ((c <= a) && (b <= d) && (a <= b))
+    proves ((c <= d));
+
 law math_GenericNat_le_mul_iff_one_le_right(@N a, @N b)
     expects ((0 < a))
     proves (((a <= (a * b)) == (1 <= b)));
+
+law math_GenericNat_le_mul_of_le_mul_left(@N a, @N b, @N c, @N d)
+    expects ((a <= (b * c)) && (c <= d))
+    proves ((a <= (b * d)));
 
 law math_GenericNat_le_mul_of_le_of_one_le(@N a, @N b, @N c)
     expects ((b <= c) && (1 <= a))
@@ -87,6 +115,10 @@ law math_GenericNat_le_mul_of_le_one_right(@N a, @N b)
     expects ((a <= 0) && (b <= 1))
     proves ((a <= (a * b)));
 
+law math_GenericNat_le_of_mul_le_of_one_le_left(@N a, @N b, @N c)
+    expects (((a * b) <= c) && (1 <= b))
+    proves ((a <= c));
+
 law math_GenericNat_le_or_lt_of_add_le_add(@N x0, @N x1, @N x2, @N x3)
     expects (((x0 + x2) <= (x1 + x3)))
     proves (((x0 <= x1) || (x2 < x3)));
@@ -95,9 +127,25 @@ law math_GenericNat_lt_add_of_le_of_pos(@N a, @N b, @N c)
     expects ((b <= c) && (0 < a))
     proves ((b < (c + a)));
 
+law math_GenericNat_lt_add_of_lt_add_left(@N a, @N b, @N c, @N d)
+    expects ((a < (b + c)) && (c <= d))
+    proves ((a < (b + d)));
+
+law math_GenericNat_lt_imp_lt_of_le_of_le(@N a, @N b, @N c, @N d)
+    expects ((c <= a) && (b <= d) && (a < b))
+    proves ((c < d));
+
+law math_GenericNat_lt_mul_of_lt_mul_left(@N a, @N b, @N c, @N d)
+    expects ((a < (b * c)) && (c <= d))
+    proves ((a < (b * d)));
+
 law math_GenericNat_lt_mul_of_lt_of_one_le(@N a, @N b, @N c)
     expects ((b < c) && (1 <= a))
     proves ((b < (c * a)));
+
+law math_GenericNat_lt_of_mul_lt_of_one_le_left(@N a, @N b, @N c)
+    expects (((a * b) < c) && (1 <= b))
+    proves ((a < c));
 
 law math_GenericNat_mul_eq_one_iff_of_one_le(@N a, @N b)
     expects ((1 <= a) && (1 <= b))
@@ -110,6 +158,10 @@ law math_GenericNat_mul_eq_zero_iff_left(@N a, @N b)
 law math_GenericNat_mul_le_of_le_of_le_one(@N a, @N b, @N c)
     expects ((b <= c) && (a <= 1))
     proves (((b * a) <= c));
+
+law math_GenericNat_mul_le_of_mul_le_left(@N a, @N b, @N c, @N d)
+    expects (((a * b) <= c) && (d <= b))
+    proves (((a * d) <= c));
 
 law math_GenericNat_mul_le_of_one_le_left(@N a, @N b)
     expects ((b <= 0) && (1 <= a))
@@ -126,6 +178,10 @@ law math_GenericNat_mul_lt_mul_of_pos_left(@N a, @N b, @N c)
 law math_GenericNat_mul_lt_of_le_one_of_lt(@N a, @N b, @N c)
     expects ((a <= 1) && (b < c))
     proves (((a * b) < c));
+
+law math_GenericNat_mul_lt_of_mul_lt_left(@N a, @N b, @N c, @N d)
+    expects (((a * b) < c) && (d <= b))
+    proves (((a * d) < c));
 
 law math_GenericNat_mul_lt_one_of_lt_of_le(@N a, @N b)
     expects ((a < 1) && (b <= 1))

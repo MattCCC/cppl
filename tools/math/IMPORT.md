@@ -107,8 +107,8 @@ Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
 atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
-is required for translation. The selected set has 553 Stdlib records,
-35 MathComp records, 538 Lean Init records, 8 Lean Std records, 5 Batteries records and 1187 Mathlib module records.
+is required for translation. The selected set has 556 Stdlib records,
+35 MathComp records, 573 Lean Init records, 8 Lean Std records, 5 Batteries records and 1263 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -183,6 +183,11 @@ translations before any proof presentation changes. Intake checks both
 these and the final declarations, and fails on a structural duplicate in
 either published set. See `original.audit` and `audit`. The audit flags matching structures
 under typed argument permutations, commutativity and reversed inequalities.
+For seven to twelve parameters the audit labels one variable at a time
+and explores all ties between indistinguishable positions. It compares
+only complete labellings. A search exceeding 50,000 probes is reported
+as an arity failure. A variable used only in hypotheses may connect two
+bounds or witness membership. Intake retains such cases for review.
 The broader similarity check also folds some constants and Boolean
 expressions. For natural parameters it compares successor inequalities,
 Boolean equality versus converse implications, and truncated subtraction

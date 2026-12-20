@@ -126,6 +126,14 @@ law math_GenericInt_eq_of_abs_sub_eq_zero(@Z a, @Z b)
     expects (((((a - b) < 0) ? (0 - (a - b)) : (a - b)) == 0))
     proves ((a == b));
 
+law math_GenericInt_eq_of_inf_eq_sup_eq(@Z a, @Z b, @Z c)
+    expects ((((b <= a) ? b : a) == ((c <= a) ? c : a)) && (((b >= a) ? b : a) == ((c >= a) ? c : a)))
+    proves ((b == c));
+
+law math_GenericInt_eq_of_le_of_inf_le_of_le_sup(@Z x, @Z y, @Z z)
+    expects ((x <= y) && (((y <= z) ? y : z) <= x) && (y <= ((x >= z) ? x : z)))
+    proves ((x == y));
+
 law math_GenericInt_eq_or_eq_neg_of_abs_eq(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) == b))
     proves (((a == b) || (a == (0 - b))));
@@ -137,6 +145,10 @@ law math_GenericInt_ext_EuclideanDomain_dmul_udiv_ucancel_p(@Z a, @Z b)
 law math_GenericInt_ext_IsUnit_ddvd(@Z a, @Z u)
     expects (((u == 1) || (u == (0 - @Z(1)))))
     proves (((u == 0) ? (a == 0) : ((a % u) == 0)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_deq_udiv_uof_usubst(@Z l, @Z x1, @Z x2, @Z n, @Z d)
+    expects ((l == ((x2 == 0) ? @Z(0) : (((x1 % x2) < 0) ? ((x2 < 0) ? ((x1 / x2) + 1) : ((x1 / x2) - 1)) : (x1 / x2)))) && (x1 == n) && (x2 == d))
+    proves ((l == ((d == 0) ? @Z(0) : (((n % d) < 0) ? ((d < 0) ? ((n / d) + 1) : ((n / d) - 1)) : (n / d)))));
 
 law math_GenericInt_inf_add_sup(@Z a, @Z b)
     proves (((((a <= b) ? a : b) + ((a >= b) ? a : b)) == (a + b)));
@@ -205,6 +217,10 @@ law math_GenericInt_le_max_of_le_left(@Z a, @Z b, @Z c)
 law math_GenericInt_le_of_abs_le(@Z a, @Z b)
     expects ((((a < 0) ? (0 - a) : a) <= b))
     proves ((a <= b));
+
+law math_GenericInt_le_of_inf_le_sup_le(@Z x, @Z y, @Z z)
+    expects ((((x <= z) ? x : z) <= ((y <= z) ? y : z)) && (((x >= z) ? x : z) <= ((y >= z) ? y : z)))
+    proves ((x <= y));
 
 law math_GenericInt_le_sup_inf(@Z x, @Z y, @Z z)
     proves ((((((x >= y) ? x : y) <= ((x >= z) ? x : z)) ? ((x >= y) ? x : y) : ((x >= z) ? x : z)) <= ((x >= ((y <= z) ? y : z)) ? x : ((y <= z) ? y : z))));
@@ -319,6 +335,10 @@ law math_GenericInt_mul_nonneg_iff_pos_imp_nonneg(@Z a, @Z b)
 
 law math_GenericInt_mul_nonpos_iff_pos_imp_nonpos(@Z a, @Z b)
     proves ((((a * b) <= 0) == (((!(0 < a)) ? true : (b <= 0)) ? ((!(b < 0)) ? true : (0 <= a)) : false)));
+
+law math_GenericInt_ne_zero_of_dvd_ne_zero(@Z p, @Z q)
+    expects ((!(q == 0)) && ((p == 0) ? (q == 0) : ((q % p) == 0)))
+    proves ((!(p == 0)));
 
 law math_GenericInt_neg_abs_le(@Z a)
     proves (((0 - ((a < 0) ? (0 - a) : a)) <= a));

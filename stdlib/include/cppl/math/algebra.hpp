@@ -150,9 +150,20 @@ law math_GenericInt_eq_zero_iff_eq_zero_of_add_eq_zero(@Z a, @Z b)
     expects (((a + b) == 0))
     proves ((((a == 0) -> (b == 0)) && ((b == 0) -> (a == 0))));
 
+law math_GenericInt_eq_zero_of_add_nonneg_left(@Z a, @Z b)
+    expects ((a <= 0) && (b <= 0) && (0 <= (a + b)))
+    proves ((a == 0));
+
+law math_GenericInt_eq_zero_of_add_nonpos_left(@Z a, @Z b)
+    expects ((0 <= a) && (0 <= b) && ((a + b) <= 0))
+    proves ((a == 0));
+
 law math_GenericInt_eq_zero_of_neg_eq(@Z a)
     expects (((0 - a) == a))
     proves ((a == 0));
+
+law math_GenericInt_euler_four_squares(@Z a, @Z b, @Z c, @Z d, @Z x, @Z y, @Z z, @Z w)
+    proves ((((((((((a * x) - (b * y)) - (c * z)) - (d * w)) * ((((a * x) - (b * y)) - (c * z)) - (d * w))) + (((((a * y) + (b * x)) + (c * w)) - (d * z)) * ((((a * y) + (b * x)) + (c * w)) - (d * z)))) + (((((a * z) - (b * w)) + (c * x)) + (d * y)) * ((((a * z) - (b * w)) + (c * x)) + (d * y)))) + (((((a * w) + (b * z)) - (c * y)) + (d * x)) * ((((a * w) + (b * z)) - (c * y)) + (d * x)))) == (((((a * a) + (b * b)) + (c * c)) + (d * d)) * ((((x * x) + (y * y)) + (z * z)) + (w * w)))));
 
 law math_GenericInt_even_two_mul(@Z a)
     proves ((((2 * a) % 2) == 0));
@@ -160,6 +171,10 @@ law math_GenericInt_even_two_mul(@Z a)
 law math_GenericInt_ext_CancelDenoms_dadd_usubst(@Z n, @Z e1, @Z e2, @Z t1, @Z t2)
     expects (((n * e1) == t1) && ((n * e2) == t2))
     proves (((n * (e1 + e2)) == (t1 + t2)));
+
+law math_GenericInt_ext_CancelDenoms_dmul_usubst(@Z n1, @Z n2, @Z k, @Z e1, @Z e2, @Z t1, @Z t2)
+    expects (((n1 * e1) == t1) && ((n2 * e2) == t2) && ((n1 * n2) == k))
+    proves (((k * (e1 * e2)) == (t1 * t2)));
 
 law math_GenericInt_ext_CancelDenoms_dneg_usubst(@Z n, @Z e, @Z t)
     expects (((n * e) == t))
@@ -213,6 +228,14 @@ law math_GenericInt_ext_Mathlib_dTactic_dAbel_dunfold_usub(@Z a, @Z b, @Z c)
     expects (((a + (0 - b)) == c))
     proves (((a - b) == c));
 
+law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_dsubst_uadd(@Z x0, @Z x1, @Z x2, @Z x3, @Z x4, @Z y, @Z a)
+    expects ((x0 == (a * x2)) && (x1 == (a * x3)) && ((x2 + x3) == x4) && ((a * x4) == y))
+    proves (((x0 + x1) == y));
+
+law math_GenericInt_ext_Mathlib_dTactic_dFieldSimp_dsubst_usub(@Z x0, @Z x1, @Z x2, @Z x3, @Z x4, @Z y, @Z a)
+    expects ((x0 == (a * x2)) && (x1 == (a * x3)) && ((x2 - x3) == x4) && ((a * x4) == y))
+    proves (((x0 - x1) == y));
+
 law math_GenericInt_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(@Z a, @Z b)
     expects ((!(a < b)) && (!(b < a)))
     proves ((a == b));
@@ -224,6 +247,10 @@ law math_GenericInt_ext_Mathlib_dTactic_dLinarith_dmul_unonpos(@Z a, @Z b)
 law math_GenericInt_ext_Mathlib_dTactic_dLinearCombination_dadd_ueq_ult(@Z x0, @Z x1, @Z x2, @Z x3)
     expects ((x0 == x1) && (x2 < x3))
     proves (((x0 + x2) < (x1 + x3)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dadd_umul(@Z x0, @Z x1, @Z b, @Z x3, @Z x4, @Z d)
+    expects (((x0 * b) == x3) && ((x1 * b) == x4) && ((x3 + x4) == d))
+    proves ((((x0 + x1) * b) == d));
 
 law math_GenericInt_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_ugt(@Z a, @Z x1, @Z c, @Z x3)
     expects (((a + x1) == c))
@@ -237,9 +264,21 @@ law math_GenericInt_ext_Mathlib_dTactic_dRing_dinv_uadd(@Z x0, @Z x1, @N x2, @N 
     expects ((@Z(x2) == x0) && (@Z(x3) == x1))
     proves ((@Z((x2 + x3)) == (x0 + x1)));
 
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dmul_ucongr(@Z a, @Z x1, @Z b, @Z x3, @Z c)
+    expects ((a == x1) && (b == x3) && ((x1 * x3) == c))
+    proves (((a * b) == c));
+
 law math_GenericInt_ext_Mathlib_dTactic_dRing_dneg_uadd(@Z x0, @Z x1, @Z x2, @Z x3)
     expects (((0 - x0) == x2) && ((0 - x1) == x3))
     proves (((0 - (x0 + x1)) == (x2 + x3)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dsub_ucongr(@Z a, @Z x1, @Z b, @Z x3, @Z c)
+    expects ((a == x1) && (b == x3) && ((x1 - x3) == c))
+    proves (((a - b) == c));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dsub_upf(@Z a, @Z b, @Z c, @Z d)
+    expects (((0 - b) == c) && ((a + c) == d))
+    proves (((a - b) == d));
 
 law math_GenericInt_ext_Ne_dle_uiff_ult(@Z a, @Z b)
     expects ((!(a == b)))
@@ -266,12 +305,20 @@ law math_GenericInt_le_add_neg_iff_add_le(@Z a, @Z b, @Z c)
 law math_GenericInt_le_add_neg_iff_le(@Z a, @Z b)
     proves ((((0 <= (a + (0 - b))) -> (b <= a)) && ((b <= a) -> (0 <= (a + (0 - b))))));
 
+law math_GenericInt_le_add_of_le_add_left(@Z a, @Z b, @Z c, @Z d)
+    expects ((a <= (b + c)) && (c <= d))
+    proves ((a <= (b + d)));
+
 law math_GenericInt_le_add_of_le_of_nonneg(@Z a, @Z b, @Z c)
     expects ((b <= c) && (0 <= a))
     proves ((b <= (c + a)));
 
 law math_GenericInt_le_add_tsub(@Z a, @Z b)
     proves ((a <= (b + (a - b))));
+
+law math_GenericInt_le_imp_le_of_le_of_le(@Z a, @Z b, @Z c, @Z d)
+    expects ((c <= a) && (b <= d) && (a <= b))
+    proves ((c <= d));
 
 law math_GenericInt_le_mul_of_le_one_left(@Z a, @Z b)
     expects ((b <= 0) && (a <= 1))
@@ -287,6 +334,14 @@ law math_GenericInt_le_neg(@Z a, @Z b)
 law math_GenericInt_le_neg_self_iff(@Z a)
     proves ((((a <= (0 - a)) -> (a <= 0)) && ((a <= 0) -> (a <= (0 - a)))));
 
+law math_GenericInt_le_of_add_le_of_nonneg_left(@Z a, @Z b, @Z c)
+    expects (((a + b) <= c) && (0 <= b))
+    proves ((a <= c));
+
+law math_GenericInt_le_of_le_add_of_nonpos_left(@Z a, @Z b, @Z c)
+    expects ((a <= (b + c)) && (c <= 0))
+    proves ((a <= b));
+
 law math_GenericInt_le_or_lt_of_add_le_add(@Z x0, @Z x1, @Z x2, @Z x3)
     expects (((x0 + x2) <= (x1 + x3)))
     proves (((x0 <= x1) || (x2 < x3)));
@@ -297,11 +352,19 @@ law math_GenericInt_le_sub_comm(@Z a, @Z b, @Z c)
 law math_GenericInt_le_sub_self_iff(@Z a, @Z b)
     proves ((((a <= (a - b)) -> (b <= 0)) && ((b <= 0) -> (a <= (a - b)))));
 
+law math_GenericInt_left_neg_eq_right_neg(@Z a, @Z b, @Z c)
+    expects (((b + a) == 0) && ((a + c) == 0))
+    proves ((b == c));
+
 law math_GenericInt_lt_add_iff_pos_left(@Z a, @Z b)
     proves ((((a < (b + a)) -> (0 < b)) && ((0 < b) -> (a < (b + a)))));
 
 law math_GenericInt_lt_add_neg_iff_lt(@Z a, @Z b)
     proves ((((0 < (a + (0 - b))) -> (b < a)) && ((b < a) -> (0 < (a + (0 - b))))));
+
+law math_GenericInt_lt_add_of_lt_add_left(@Z a, @Z b, @Z c, @Z d)
+    expects ((a < (b + c)) && (c <= d))
+    proves ((a < (b + d)));
 
 law math_GenericInt_lt_add_of_lt_of_nonneg(@Z a, @Z b, @Z c)
     expects ((b < c) && (0 <= a))
@@ -311,11 +374,23 @@ law math_GenericInt_lt_add_of_lt_of_pos(@Z a, @Z b, @Z c)
     expects ((b < c) && (0 < a))
     proves ((b < (c + a)));
 
+law math_GenericInt_lt_imp_lt_of_le_of_le(@Z a, @Z b, @Z c, @Z d)
+    expects ((c <= a) && (b <= d) && (a < b))
+    proves ((c < d));
+
 law math_GenericInt_lt_neg_iff_add_neg(@Z a, @Z b)
     proves ((((a < (0 - b)) -> ((a + b) < 0)) && (((a + b) < 0) -> (a < (0 - b)))));
 
 law math_GenericInt_lt_neg_self_iff(@Z a)
     proves ((((a < (0 - a)) -> (a < 0)) && ((a < 0) -> (a < (0 - a)))));
+
+law math_GenericInt_lt_of_add_lt_of_nonneg_left(@Z a, @Z b, @Z c)
+    expects (((a + b) < c) && (0 <= b))
+    proves ((a < c));
+
+law math_GenericInt_lt_of_lt_add_of_nonpos_left(@Z a, @Z b, @Z c)
+    expects ((a < (b + c)) && (c <= 0))
+    proves ((a < b));
 
 law math_GenericInt_lt_or_lt_of_sub_lt_sub(@Z a, @Z b, @Z c, @Z d)
     expects (((a - d) < (b - c)))
@@ -332,6 +407,10 @@ law math_GenericInt_mul_le_of_le_one_left(@Z a, @Z b)
     expects ((0 <= b) && (a <= 1))
     proves (((a * b) <= b));
 
+law math_GenericInt_mul_le_of_mul_le_of_nonneg_right(@Z a, @Z b, @Z c, @Z d)
+    expects (((a * b) <= c) && (d <= a) && (0 <= b))
+    proves (((d * b) <= c));
+
 law math_GenericInt_mul_le_of_one_le_right(@Z a, @Z b)
     expects ((a <= 0) && (1 <= b))
     proves (((a * b) <= a));
@@ -339,6 +418,10 @@ law math_GenericInt_mul_le_of_one_le_right(@Z a, @Z b)
 law math_GenericInt_mul_lt_iff_lt_one_right(@Z a, @Z b)
     expects ((0 < a))
     proves ((((a * b) < a) == (b < 1)));
+
+law math_GenericInt_mul_lt_of_mul_lt_of_nonneg_left(@Z a, @Z b, @Z c, @Z d)
+    expects (((a * b) < c) && (d <= b) && (0 <= a))
+    proves (((a * d) < c));
 
 law math_GenericInt_mul_nonpos_iff(@Z a, @Z b)
     proves (((((a * b) <= 0) -> (((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b)))) && ((((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b))) -> ((a * b) <= 0))));
