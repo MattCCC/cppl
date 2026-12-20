@@ -1,0 +1,6 @@
+From CppL Require NativeKernelParameterGroups.
+Print Assumptions NativeKernelParameterGroups.parameters_pointwise.
+Print Assumptions NativeKernelParameterGroups.split_count.
+Print Assumptions NativeKernelParameterGroups.bind_prefix.
+Print Assumptions NativeKernelParameterGroups.groups_exact.
+Print Assumptions NativeKernelParameterGroups.regroup.
