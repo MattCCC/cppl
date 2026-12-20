@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSelfDiagnosis.
+Print Assumptions NativeKernelSelfDiagnosis.self_rows_empty.
+Print Assumptions NativeKernelSelfDiagnosis.self_no_fault.
+Print Assumptions NativeKernelSelfDiagnosis.equal_rows_diagnosis.
+Print Assumptions NativeKernelSelfDiagnosis.self_prediction.
+Print Assumptions NativeKernelSelfDiagnosis.same_input_read.
+Print Assumptions NativeKernelSelfDiagnosis.same_input_outcomes.

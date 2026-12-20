@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCapacityMatch.
+Print Assumptions NativeKernelCapacityMatch.original_limit.
+Print Assumptions NativeKernelCapacityMatch.service_before_capacity.
+Print Assumptions NativeKernelCapacityMatch.capacity_first.
+Print Assumptions NativeKernelCapacityMatch.service_unbounded.
+Print Assumptions NativeKernelCapacityMatch.placed_requests.
+Print Assumptions NativeKernelCapacityMatch.matching_capacity.

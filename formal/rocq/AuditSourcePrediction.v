@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSourcePrediction.
+Print Assumptions NativeKernelSourcePrediction.source_ready.
+Print Assumptions NativeKernelSourcePrediction.source_stops.
+Print Assumptions NativeKernelSourcePrediction.source_at_depth.
+Print Assumptions NativeKernelSourcePrediction.source_completion.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReplayCut.
+Print Assumptions NativeKernelReplayCut.replay_slice.
+Print Assumptions NativeKernelReplayCut.replay_join.
+Print Assumptions NativeKernelReplayCut.replay_at_index.

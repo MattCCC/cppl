@@ -1,0 +1,4 @@
+From CppL Require NativeKernelErrorCopy.
+Print Assumptions NativeKernelErrorCopy.account_error_copy.
+Print Assumptions NativeKernelErrorCopy.error_copy_scope.
+Print Assumptions NativeKernelErrorCopy.error_copy_charges.

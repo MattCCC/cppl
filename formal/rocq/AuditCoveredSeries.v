@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCoveredSeries.
+Print Assumptions NativeKernelCoveredSeries.covered_attempts.
+Print Assumptions NativeKernelCoveredSeries.covered_total.
+Print Assumptions NativeKernelCoveredSeries.covered_unique.

@@ -1,0 +1,3 @@
+From CppL Require NativeKernelReplayAttempts.
+Print Assumptions NativeKernelReplayAttempts.replay_origin.
+Print Assumptions NativeKernelReplayAttempts.replay_series_scope.

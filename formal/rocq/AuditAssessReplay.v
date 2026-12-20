@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAssessReplay.
+Print Assumptions NativeKernelAssessReplay.legal_clocks.
+Print Assumptions NativeKernelAssessReplay.earlier_clock_iff.
+Print Assumptions NativeKernelAssessReplay.assessed_ready.
+Print Assumptions NativeKernelAssessReplay.assessed_short.
+Print Assumptions NativeKernelAssessReplay.checked_clocks.
+Print Assumptions NativeKernelAssessReplay.checked_service.

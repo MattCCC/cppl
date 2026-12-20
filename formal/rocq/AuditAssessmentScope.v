@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAssessmentScope.
+Print Assumptions NativeKernelAssessmentScope.coverage_inside.
+Print Assumptions NativeKernelAssessmentScope.coverage_before_scope.
+Print Assumptions NativeKernelAssessmentScope.absence_inside.
+Print Assumptions NativeKernelAssessmentScope.coverage_on_disposal.

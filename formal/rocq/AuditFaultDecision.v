@@ -1,0 +1,8 @@
+From CppL Require NativeKernelFaultDecision.
+Print Assumptions NativeKernelFaultDecision.result_source.
+Print Assumptions NativeKernelFaultDecision.search_member.
+Print Assumptions NativeKernelFaultDecision.search_fit.
+Print Assumptions NativeKernelFaultDecision.fits_iff_search.
+Print Assumptions NativeKernelFaultDecision.search_cut.
+Print Assumptions NativeKernelFaultDecision.search_rejection.
+Print Assumptions NativeKernelFaultDecision.row_fault_iff.

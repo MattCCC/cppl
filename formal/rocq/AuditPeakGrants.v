@@ -1,0 +1,6 @@
+From CppL Require NativeKernelPeakGrants.
+Print Assumptions NativeKernelPeakGrants.peak_iff.
+Print Assumptions NativeKernelPeakGrants.peak_ceiling.
+Print Assumptions NativeKernelPeakGrants.schedule_space.
+Print Assumptions NativeKernelPeakGrants.schedule_service.
+Print Assumptions NativeKernelPeakGrants.schedule_missing.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelFaultPersistence.
+Print Assumptions NativeKernelFaultPersistence.unused_donor_key.
+Print Assumptions NativeKernelFaultPersistence.donor_prefix_hit.
+Print Assumptions NativeKernelFaultPersistence.ordered_donor_prefix.
+Print Assumptions NativeKernelFaultPersistence.rejected_key.
+Print Assumptions NativeKernelFaultPersistence.fault_persists.
+Print Assumptions NativeKernelFaultPersistence.fault_excludes_rows.
+Print Assumptions NativeKernelFaultPersistence.fault_unique.

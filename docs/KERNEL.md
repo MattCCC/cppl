@@ -2803,6 +2803,40 @@ connects a successful retry to the Builder payload. Without sufficient
 space `observed_saturation` permits arbitrarily many failed attempts
 with both input tables intact.
 
+`subtract_diagnostic_spec` follows the captured Builder body, including
+insertion into a missing row, zero removal and both error returns.
+For strictly increasing keys the donor visits a variable at most once.
+`first_fault` therefore compares each donor entry with the corresponding
+original coefficient. `fault_unique` identifies the first failing row
+by its index and the representable prefix before it. If the rows fit,
+the remaining check is the constant difference. `observed_return`
+identifies every returned value with `predict_answer`, including the
+precise malformed-primitive diagnostic. Allocation can still raise,
+including while constructing its text. `error_results` distinguishes
+that exception from an earlier node refusal in the two reported runs.
+
+`source_prediction` checks the original modeled constructor service.
+`service_layout_iff` proves that its first decision, including the
+number of grants, refusal clock and exception, matches the limited
+service exactly when all preceding grants can be placed. Both can
+refuse the first request beyond the available slots. `missing_position` identifies the
+first original grant that has no slot when the decisions differ.
+`source_prefix_iff` links the actual grant prefix of a replay to the
+unchanged modeled constructor. On success it uses the same depth and
+returned state. On failure it compares the refused request and exception
+without assuming equal final clocks after unwinding.
+
+`assess_replay` checks a history, borrowed operands and a sequence of
+table clocks. It distinguishes an invalid history, unreadable inputs,
+a clock below the table bound and a capacity shortfall. `checked_shortfall`
+identifies the first affected attempt and the exact missing request.
+`assessed_subtraction` and `assessed_history` cover every outcome of the
+modeled Builder for a covered sequence, with the original constructor
+prefixes, a peak bound at every cut, retirement of temporary tickets
+and preservation of both inputs. `coverage_after_drop` distinguishes
+freeing a selected input from freeing an unrelated block.
+`assessment_after_replay` restores the check for any later clock list.
+
 `recorded_publications` relates repeated public calls to one allocation
 log. Caller changes between calls can release and replace objects.
 During each call the log must preserve the selected lifetimes. Under

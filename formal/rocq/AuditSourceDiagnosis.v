@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSourceDiagnosis.
+Print Assumptions NativeKernelSourceDiagnosis.answered_at_depth.
+Print Assumptions NativeKernelSourceDiagnosis.live_diagnosis.
+Print Assumptions NativeKernelSourceDiagnosis.diagnostic_shape.

@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReservationRoom.
+Print Assumptions NativeKernelReservationRoom.after_grant_inventory.
+Print Assumptions NativeKernelReservationRoom.after_drop_inventory.
+Print Assumptions NativeKernelReservationRoom.same_serial_inventory.
+Print Assumptions NativeKernelReservationRoom.release_plan.
+Print Assumptions NativeKernelReservationRoom.scope_inventory.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelArithmeticScope.
+Print Assumptions NativeKernelArithmeticScope.arithmetic_scope.
+Print Assumptions NativeKernelArithmeticScope.arithmetic_meter.
+Print Assumptions NativeKernelArithmeticScope.arithmetic_copy_boundary.

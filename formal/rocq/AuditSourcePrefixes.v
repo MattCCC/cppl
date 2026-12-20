@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSourcePrefixes.
+Print Assumptions NativeKernelSourcePrefixes.batch_arena.
+Print Assumptions NativeKernelSourcePrefixes.schedule_cons.
+Print Assumptions NativeKernelSourcePrefixes.all_prefixes.
+Print Assumptions NativeKernelSourcePrefixes.prefixes_space.

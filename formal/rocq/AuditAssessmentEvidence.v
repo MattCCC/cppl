@@ -1,0 +1,7 @@
+From CppL Require NativeKernelAssessmentEvidence.
+Print Assumptions NativeKernelAssessmentEvidence.invalid_history_iff.
+Print Assumptions NativeKernelAssessmentEvidence.unreadable_iff.
+Print Assumptions NativeKernelAssessmentEvidence.expired_assessment.
+Print Assumptions NativeKernelAssessmentEvidence.revoked_assessment.
+Print Assumptions NativeKernelAssessmentEvidence.checked_inputs.
+Print Assumptions NativeKernelAssessmentEvidence.service_witness_iff.

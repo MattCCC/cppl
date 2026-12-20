@@ -737,6 +737,17 @@ request after a cutoff. The serial numbers and release proofs concern
 the recorded events. They do not establish completeness of the host
 allocator log or a retry policy for native callers.
 
+For a checked history `service_layout_iff` characterizes when the
+unchanged and capacity-limited constructor services agree on the
+first refusal or successful completion. `ServiceCovered` in
+`assess_replay` establishes this correspondence at every supplied
+table clock. A covered attempt can still raise. The Builder and
+the separately replayed loop can make different requests. The proof
+identifies returned values and the loop's diagnostic phase when it
+reaches that phase. It does not equate all allocation traces of
+these computations, infer missing host events, or rule out undefined
+behavior in arbitrary native executions.
+
 `execution_from_stack` and `run_checked_series` allow a nonempty initial
 stack. They keep the same image and arguments across the series.
 Concurrent changes to caller storage remain outside this result.

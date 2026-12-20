@@ -1,0 +1,5 @@
+From CppL Require NativeKernelDiagnosedAttempts.
+Print Assumptions NativeKernelDiagnosedAttempts.diagnosed_attempts.
+Print Assumptions NativeKernelDiagnosedAttempts.returned_search.
+Print Assumptions NativeKernelDiagnosedAttempts.reported_search.
+Print Assumptions NativeKernelDiagnosedAttempts.success_search.

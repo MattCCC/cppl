@@ -1,0 +1,4 @@
+From CppL Require NativeKernelAssessmentFailure.
+Print Assumptions NativeKernelAssessmentFailure.checked_shortfall.
+Print Assumptions NativeKernelAssessmentFailure.checked_clock_error.
+Print Assumptions NativeKernelAssessmentFailure.checked_missing_block.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAssessmentRestore.
+Print Assumptions NativeKernelAssessmentRestore.slot_decisions.
+Print Assumptions NativeKernelAssessmentRestore.assessment_after_restore.
+Print Assumptions NativeKernelAssessmentRestore.assessment_after_replay.
+Print Assumptions NativeKernelAssessmentRestore.assessment_after_cut.

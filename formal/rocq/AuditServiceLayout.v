@@ -1,0 +1,8 @@
+From CppL Require NativeKernelServiceLayout.
+Print Assumptions NativeKernelServiceLayout.node_refusal_kind.
+Print Assumptions NativeKernelServiceLayout.first_source_refusal.
+Print Assumptions NativeKernelServiceLayout.service_exact_limit.
+Print Assumptions NativeKernelServiceLayout.service_charge_iff.
+Print Assumptions NativeKernelServiceLayout.service_layout_iff.
+Print Assumptions NativeKernelServiceLayout.service_overflow_iff.
+Print Assumptions NativeKernelServiceLayout.fewer_grants_iff.

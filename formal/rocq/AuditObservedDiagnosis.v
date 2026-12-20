@@ -1,0 +1,5 @@
+From CppL Require NativeKernelObservedDiagnosis.
+Print Assumptions NativeKernelObservedDiagnosis.conformity.
+Print Assumptions NativeKernelObservedDiagnosis.observed_diagnosis.
+Print Assumptions NativeKernelObservedDiagnosis.observed_return.
+Print Assumptions NativeKernelObservedDiagnosis.observed_return_agreement.

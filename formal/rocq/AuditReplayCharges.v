@@ -1,0 +1,4 @@
+From CppL Require NativeKernelReplayCharges.
+Print Assumptions NativeKernelReplayCharges.batch_observation.
+Print Assumptions NativeKernelReplayCharges.batch_index.
+Print Assumptions NativeKernelReplayCharges.equal_clock_failures.

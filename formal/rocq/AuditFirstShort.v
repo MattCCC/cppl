@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFirstShort.
+Print Assumptions NativeKernelFirstShort.short_none.
+Print Assumptions NativeKernelFirstShort.short_some.
+Print Assumptions NativeKernelFirstShort.first_short_exact.

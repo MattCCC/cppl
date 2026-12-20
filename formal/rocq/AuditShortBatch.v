@@ -1,0 +1,4 @@
+From CppL Require NativeKernelShortBatch.
+Print Assumptions NativeKernelShortBatch.replay_fit_iff.
+Print Assumptions NativeKernelShortBatch.short_batch.
+Print Assumptions NativeKernelShortBatch.source_series_exists.
