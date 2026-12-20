@@ -55,6 +55,10 @@ law math_Z2Nat_id(@Z n)
     expects ((0 <= n))
     proves ((@Z(@N((n < 0) ? @Z(0) : n)) == n));
 
+law math_Z2Nat_inj(@Z n, @Z m)
+    expects ((0 <= n) && (0 <= m) && (@N((n < 0) ? @Z(0) : n) == @N((m < 0) ? @Z(0) : m)))
+    proves ((n == m));
+
 law math_Z2Nat_inj_add(@Z n, @Z m)
     expects ((0 <= n) && (0 <= m))
     proves ((@N(((n + m) < 0) ? @Z(0) : (n + m)) == (@N((n < 0) ? @Z(0) : n) + @N((m < 0) ? @Z(0) : m))));
@@ -174,6 +178,14 @@ law math_Z_exists_add_of_le(@Z a, @Z b)
     expects ((a <= b))
     proves ((exists (@N witness1) { (b == (a + @Z(witness1))) }));
 
+law math_Z_exists_eq_neg_ofNat(@Z a)
+    expects ((a <= 0))
+    proves ((exists (@N witness1) { (a == (0 - @Z(witness1))) }));
+
+law math_Z_ext_Int_dle_ddest_usub(@Z a, @Z b)
+    expects ((a <= b))
+    proves ((exists (@N witness1) { ((b - a) == @Z(witness1)) }));
+
 law math_Z_ext_Int_dlt_ddest(@Z a, @Z b)
     expects ((a < b))
     proves ((exists (@N witness1) { ((a + @Z((witness1 + 1))) == b) }));
@@ -195,6 +207,12 @@ law math_Z_ext_Lean_dOmega_dInt_dnatAbs_udichotomy(@Z a)
 law math_Z_ext_Stdlib_dZArith_dZabs_dZabs_unat_ule(@Z n, @Z m)
     expects (((0 <= n) && (n <= m)))
     proves ((@N((n < 0) ? (0 - n) : n) <= @N((m < 0) ? (0 - m) : m)));
+
+law math_Z_ext_Stdlib_dmicromega_dZifyInst_dof_unat_uto_unat_ueq(@Z x)
+    proves ((@Z(@N((x < 0) ? @Z(0) : x)) == ((@Z(0) >= x) ? @Z(0) : x)));
+
+law math_Z_isUnit_iff_natAbs_eq(@Z u)
+    proves (((((u == 1) || (u == (0 - @Z(1)))) -> (@N((u < 0) ? (0 - u) : u) == 1)) && ((@N((u < 0) ? (0 - u) : u) == 1) -> ((u == 1) || (u == (0 - @Z(1)))))));
 
 law math_Z_le_bmod(@Z x, @N m)
     expects ((0 < m))
@@ -291,6 +309,9 @@ law math_Z_natAbs_neg(@Z a)
 
 law math_Z_natAbs_negSucc(@N n)
     proves ((@N(((0 - (@Z(n) + 1)) < 0) ? (0 - (0 - (@Z(n) + 1))) : (0 - (@Z(n) + 1))) == (n + 1)));
+
+law math_Z_natAbs_odd(@Z n)
+    proves (((((@N((n < 0) ? (0 - n) : n) % 2) != 0) -> ((n % 2) != 0)) && (((n % 2) != 0) -> ((@N((n < 0) ? (0 - n) : n) % 2) != 0))));
 
 law math_Z_natAbs_of_nonneg(@Z a)
     expects ((0 <= a))
@@ -397,6 +418,9 @@ law math_Z_pred_toNat(@Z i)
 law math_Z_self_le_toNat(@Z a)
     proves ((a <= @Z(@N((a < 0) ? @Z(0) : a))));
 
+law math_Z_sign_mul_self(@Z i)
+    proves (((((i < 0) ? (0 - @Z(1)) : ((i == 0) ? @Z(0) : @Z(1))) * i) == @Z(@N((i < 0) ? (0 - i) : i))));
+
 law math_Z_sign_natCast_add_one(@N n)
     proves (((((@Z(n) + 1) < 0) ? (0 - @Z(1)) : (((@Z(n) + 1) == 0) ? @Z(0) : @Z(1))) == 1));
 
@@ -471,6 +495,12 @@ law math_Z_zero_bmod(@N m)
 
 law math_Z_zero_max_negSucc(@N n)
     proves ((((@Z(0) >= (0 - (@Z(n) + 1))) ? @Z(0) : (0 - (@Z(n) + 1))) == 0));
+
+law math_Z_zero_max_ofNat(@N n)
+    proves ((((@Z(0) >= @Z(n)) ? @Z(0) : @Z(n)) == @Z(n)));
+
+law math_Z_zero_ne_negSucc(@N n)
+    proves ((!(0 == (0 - (@Z(n) + 1)))));
 
 law math_Zabs2Nat_abs_nat_nonneg(@Z n)
     expects ((0 <= n))

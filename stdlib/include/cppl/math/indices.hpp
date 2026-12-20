@@ -25,13 +25,33 @@ law math_Fin_add_zero(@N n1, @N i3)
     expects ((n1 != 0) && (i3 < n1))
     proves ((((i3 + 0) % n1) == i3));
 
+law math_Fin_castPred_le_pred_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 != n1) && (i3 != 0))
+    proves ((((i2 <= (i3 - 1)) -> (i2 < i3)) && ((i2 < i3) -> (i2 <= (i3 - 1)))));
+
 law math_Fin_castSucc_lt_or_lt_succ(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
     proves (((i3 < i2) || (i2 < (i3 + 1))));
 
+law math_Fin_castSucc_ne_zero_of_lt(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1) && (i2 < i3))
+    proves ((i3 != 0));
+
+law math_Fin_castSucc_pred_lt_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 != 0))
+    proves (((((i2 - 1) < i3) -> (i2 <= i3)) && ((i2 <= i3) -> ((i2 - 1) < i3))));
+
+law math_Fin_cast_addNat_right(@N n1, @N n2, @N n3, @N i4)
+    expects ((i4 < n1) && ((n1 + n3) == (n1 + n2)))
+    proves (((i4 + n3) == (i4 + n2)));
+
 law math_Fin_coe_eq_castSucc(@N n1, @N i2)
     expects ((i2 < n1))
     proves (((i2 % (n1 + 1)) == i2));
+
+law math_Fin_coe_mul(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1))
+    proves ((((i2 * i3) % n1) == ((n1 == 0) ? (i2 * i3) : ((i2 * i3) % n1))));
 
 law math_Fin_coe_neg(@N n1, @N i2)
     expects ((i2 < n1))
@@ -40,9 +60,21 @@ law math_Fin_coe_neg(@N n1, @N i2)
 law math_Fin_coe_neg_one(@N n1)
     proves (((((@N(1) % (n1 + 1)) == 0) ? @N(0) : ((n1 + 1) - (@N(1) % (n1 + 1)))) == n1));
 
+law math_Fin_coe_sub(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1))
+    proves (((((n1 - i3) + i2) % n1) == ((n1 == 0) ? (((n1 < i3) ? @N(0) : (n1 - i3)) + i2) : ((((n1 < i3) ? @N(0) : (n1 - i3)) + i2) % n1))));
+
 law math_Fin_coe_sub_iff_lt(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
     proves (((((((n1 - i3) + i2) % n1) == (((n1 + i2) < i3) ? @N(0) : ((n1 + i2) - i3))) -> (i2 < i3)) && ((i2 < i3) -> ((((n1 - i3) + i2) % n1) == (((n1 + i2) < i3) ? @N(0) : ((n1 + i2) - i3))))));
+
+law math_Fin_eq_castSucc_of_ne_last(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)) && (i2 != n1))
+    proves ((exists (@N w4) { ((w4 < n1) && (w4 == i2)) }));
+
+law math_Fin_eq_succ_of_ne_zero(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)) && (i2 != 0))
+    proves ((exists (@N w4) { ((w4 < n1) && (i2 == (w4 + 1))) }));
 
 law math_Fin_eq_zero_or_eq_succ(@N n1, @N i2)
     expects ((i2 < (n1 + 1)))
@@ -63,6 +95,14 @@ law math_Fin_exists_succ_eq(@N n1, @N i2)
 law math_Fin_last_le_iff(@N n1, @N i2)
     expects ((i2 < (n1 + 1)))
     proves ((((n1 <= i2) -> (i2 == n1)) && ((i2 == n1) -> (n1 <= i2))));
+
+law math_Fin_le_castSucc_pred_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 != 0))
+    proves ((((i3 <= (i2 - 1)) -> (i3 < i2)) && ((i3 < i2) -> (i3 <= (i2 - 1)))));
+
+law math_Fin_le_of_castSucc_lt_of_succ_lt(@N n1, @N i2, @N i3, @N i4)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i4 < n1) && (i4 < i2) && (i3 < (i4 + 1)))
+    proves ((i3 < i2));
 
 law math_Fin_le_pred_iff(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < (n1 + 1)) && (i3 != 0))
@@ -128,6 +168,10 @@ law math_Fin_mul_one(@N n1, @N i3)
     expects ((n1 != 0) && (i3 < n1))
     proves ((((i3 * (@N(1) % n1)) % n1) == i3));
 
+law math_Fin_mul_zero(@N n1, @N i3)
+    expects ((n1 != 0) && (i3 < n1))
+    proves ((((i3 * 0) % n1) == 0));
+
 law math_Fin_natCast_eq_last(@N n1)
     proves (((n1 % (n1 + 1)) == n1));
 
@@ -135,9 +179,17 @@ law math_Fin_natCast_self(@N n1)
     expects ((n1 != 0))
     proves (((n1 % n1) == 0));
 
+law math_Fin_ne_last_of_lt(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 < i3))
+    proves ((i2 != n1));
+
 law math_Fin_ne_succAbove(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
     proves ((i2 != ((i3 < i2) ? i3 : (i3 + 1))));
+
+law math_Fin_ne_zero_of_lt(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 < i3))
+    proves ((i3 != 0));
 
 law math_Fin_neg_last(@N n1)
     proves ((((n1 == 0) ? @N(0) : ((n1 + 1) - n1)) == (@N(1) % (n1 + 1))));
@@ -145,6 +197,10 @@ law math_Fin_neg_last(@N n1)
 law math_Fin_ofNat_sub(@N n1, @N n3, @N i4)
     expects ((n1 != 0) && (i4 < n1))
     proves (((((n1 - i4) + (n3 % n1)) % n1) == ((((n1 < i4) ? @N(0) : (n1 - i4)) + n3) % n1)));
+
+law math_Fin_ofNat_zero(@N n1)
+    expects ((n1 != 0))
+    proves (((0 % n1) == 0));
 
 law math_Fin_one_eq_zero_iff(@N n1)
     expects ((n1 != 0))
@@ -176,6 +232,14 @@ law math_Fin_predAbove_castSucc_of_le(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1) && (i3 <= i2))
     proves ((((i2 < i3) ? (i3 - 1) : i3) == i3));
 
+law math_Fin_predAbove_last_castSucc(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)))
+    proves ((((n1 < i2) ? (i2 - 1) : i2) == i2));
+
+law math_Fin_predAbove_last_of_ne_last(@N n1, @N i2)
+    expects ((i2 < (n1 + 2)) && (i2 != (n1 + 1)))
+    proves ((((n1 < i2) ? (i2 - 1) : i2) == i2));
+
 law math_Fin_predAbove_le_predAbove(@N n1, @N i2, @N i3, @N i5, @N i6)
     expects ((i2 < n1) && (i3 < n1) && (i2 <= i3) && (i5 < (n1 + 1)) && (i6 < (n1 + 1)) && (i5 <= i6))
     proves ((((i2 < i5) ? (i5 - 1) : i5) <= ((i3 < i6) ? (i6 - 1) : i6)));
@@ -183,6 +247,10 @@ law math_Fin_predAbove_le_predAbove(@N n1, @N i2, @N i3, @N i5, @N i6)
 law math_Fin_predAbove_predAbove_succAbove(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
     proves ((((((i3 < i2) ? (i2 - 1) : i2) < ((i3 < i2) ? i3 : (i3 + 1))) ? (((i3 < i2) ? i3 : (i3 + 1)) - 1) : ((i3 < i2) ? i3 : (i3 + 1))) == i3));
+
+law math_Fin_predAbove_pred_self(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)) && (i2 != 0))
+    proves (((((i2 - 1) < i2) ? (i2 - 1) : i2) == (i2 - 1)));
 
 law math_Fin_predAbove_rev_left(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < (n1 + 1)))
@@ -204,6 +272,18 @@ law math_Fin_predAbove_succ_of_le(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1) && (i2 <= i3))
     proves ((((i2 < (i3 + 1)) ? ((i3 + 1) - 1) : (i3 + 1)) == i3));
 
+law math_Fin_predAbove_succ_self(@N n1, @N i2)
+    expects ((i2 < n1))
+    proves ((((i2 < (i2 + 1)) ? ((i2 + 1) - 1) : (i2 + 1)) == i2));
+
+law math_Fin_predAbove_zero_of_ne_zero(@N n1, @N i3)
+    expects ((n1 != 0) && (i3 < (n1 + 1)) && (i3 != 0))
+    proves ((((0 < i3) ? (i3 - 1) : i3) == (i3 - 1)));
+
+law math_Fin_predAbove_zero_succ(@N n1, @N i3)
+    expects ((n1 != 0) && (i3 < n1))
+    proves ((((0 < (i3 + 1)) ? ((i3 + 1) - 1) : (i3 + 1)) == i3));
+
 law math_Fin_pred_eq_iff_eq_succ(@N n1, @N i2, @N i4)
     expects ((i2 < (n1 + 1)) && (i2 != 0) && (i4 < n1))
     proves (((((i2 - 1) == i4) -> (i2 == (i4 + 1))) && ((i2 == (i4 + 1)) -> ((i2 - 1) == i4))));
@@ -212,9 +292,25 @@ law math_Fin_pred_inj(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 != 0) && (i3 != 0))
     proves (((((i2 - 1) == (i3 - 1)) -> (i2 == i3)) && ((i2 == i3) -> ((i2 - 1) == (i3 - 1)))));
 
+law math_Fin_pred_le_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < (n1 + 1)) && (i3 != 0))
+    proves (((((i3 - 1) <= i2) -> (i3 <= (i2 + 1))) && ((i3 <= (i2 + 1)) -> ((i3 - 1) <= i2))));
+
 law math_Fin_pred_le_pred_iff(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 != 0) && (i3 != 0))
     proves (((((i2 - 1) <= (i3 - 1)) -> (i2 <= i3)) && ((i2 <= i3) -> ((i2 - 1) <= (i3 - 1)))));
+
+law math_Fin_pred_lt_castPred(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)) && (i2 != 0) && (i2 != n1))
+    proves (((i2 - 1) < i2));
+
+law math_Fin_pred_lt_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < (n1 + 1)) && (i3 != 0))
+    proves (((((i3 - 1) < i2) -> (i3 < (i2 + 1))) && ((i3 < (i2 + 1)) -> ((i3 - 1) < i2))));
+
+law math_Fin_pred_lt_pred_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 != 0) && (i3 != 0))
+    proves (((((i2 - 1) < (i3 - 1)) -> (i2 < i3)) && ((i2 < i3) -> ((i2 - 1) < (i3 - 1)))));
 
 law math_Fin_qualified_one_5fpos_27(@N n1)
     expects ((n1 != 0))
@@ -263,6 +359,10 @@ law math_Fin_rev_lt_rev(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
     proves (((((n1 - (i2 + 1)) < (n1 - (i3 + 1))) -> (i3 < i2)) && ((i3 < i2) -> ((n1 - (i2 + 1)) < (n1 - (i3 + 1))))));
 
+law math_Fin_rev_ne_iff(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1))
+    proves (((((n1 - (i2 + 1)) != i3) -> (i2 != (n1 - (i3 + 1)))) && ((i2 != (n1 - (i3 + 1))) -> ((n1 - (i2 + 1)) != i3))));
+
 law math_Fin_rev_predAbove(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < (n1 + 1)))
     proves (((n1 - (((i2 < i3) ? (i3 - 1) : i3) + 1)) == (((n1 - (i2 + 1)) < ((n1 + 1) - (i3 + 1))) ? (((n1 + 1) - (i3 + 1)) - 1) : ((n1 + 1) - (i3 + 1)))));
@@ -283,6 +383,9 @@ law math_Fin_rev_succAbove(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
     proves ((((n1 + 1) - (((i3 < i2) ? i3 : (i3 + 1)) + 1)) == (((n1 - (i3 + 1)) < ((n1 + 1) - (i2 + 1))) ? (n1 - (i3 + 1)) : ((n1 - (i3 + 1)) + 1))));
 
+law math_Fin_rev_zero(@N n1)
+    proves ((((n1 + 1) - (@N(0) + 1)) == n1));
+
 law math_Fin_sub_eq_add_neg(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
     proves (((((n1 - i3) + i2) % n1) == ((i2 + ((i3 == 0) ? @N(0) : (n1 - i3))) % n1)));
@@ -290,6 +393,10 @@ law math_Fin_sub_eq_add_neg(@N n1, @N i2, @N i3)
 law math_Fin_sub_le_iff(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1))
     proves (((((((n1 - i3) + i2) % n1) <= i2) -> (i3 <= i2)) && ((i3 <= i2) -> ((((n1 - i3) + i2) % n1) <= i2))));
+
+law math_Fin_sub_ofNat(@N n1, @N i3, @N n4)
+    expects ((n1 != 0) && (i3 < n1))
+    proves (((((n1 - (n4 % n1)) + i3) % n1) == ((((n1 < ((n1 == 0) ? n4 : (n4 % n1))) ? @N(0) : (n1 - ((n1 == 0) ? n4 : (n4 % n1)))) + i3) % n1)));
 
 law math_Fin_sub_one_lt_iff(@N n1, @N i2)
     expects ((i2 < (n1 + 1)))
@@ -302,6 +409,10 @@ law math_Fin_sub_self(@N n1, @N i3)
 law math_Fin_sub_val_lt_sub(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1) && (i2 <= i3))
     proves (((((n1 - i2) + i3) % n1) < ((n1 < i2) ? @N(0) : (n1 - i2))));
+
+law math_Fin_succAbove_castPred_of_le(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i2 <= i3) && (i3 != n1))
+    proves ((((i3 < i2) ? i3 : (i3 + 1)) == (i3 + 1)));
 
 law math_Fin_succAbove_castSucc_of_le(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1) && (i2 <= i3))
@@ -343,9 +454,25 @@ law math_Fin_succAbove_ne_last(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 2)) && (i3 < (n1 + 1)) && (i2 != (n1 + 1)) && (i3 != n1))
     proves ((((i3 < i2) ? i3 : (i3 + 1)) != (n1 + 1)));
 
+law math_Fin_succAbove_ne_last_last(@N n1, @N i2)
+    expects ((i2 < (n1 + 2)) && (i2 != (n1 + 1)))
+    proves ((((n1 < i2) ? n1 : (n1 + 1)) == (n1 + 1)));
+
 law math_Fin_succAbove_ne_zero(@N n1, @N i3, @N i4)
     expects ((n1 != 0) && (i3 < (n1 + 1)) && (i4 < n1) && (i3 != 0) && (i4 != 0))
     proves ((((i4 < i3) ? i4 : (i4 + 1)) != 0));
+
+law math_Fin_succAbove_ne_zero_zero(@N n1, @N i3)
+    expects ((n1 != 0) && (i3 < (n1 + 1)) && (i3 != 0))
+    proves ((((0 < i3) ? 0 : (0 + 1)) == 0));
+
+law math_Fin_succAbove_of_le_castSucc(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < n1) && (i2 <= i3))
+    proves ((((i3 < i2) ? i3 : (i3 + 1)) == (i3 + 1)));
+
+law math_Fin_succAbove_of_lt_succ(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < n1) && (i2 < (i3 + 1)))
+    proves ((((i3 < i2) ? i3 : (i3 + 1)) == (i3 + 1)));
 
 law math_Fin_succAbove_pos(@N n1, @N i3, @N i4)
     expects ((n1 != 0) && (i3 < (n1 + 1)) && (i4 < n1) && (0 < i4))
@@ -358,6 +485,10 @@ law math_Fin_succAbove_predAbove(@N n1, @N i2, @N i3)
 law math_Fin_succAbove_pred_of_le(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < (n1 + 1)) && (i3 <= i2) && (i3 != 0))
     proves (((((i3 - 1) < i2) ? (i3 - 1) : ((i3 - 1) + 1)) == (i3 - 1)));
+
+law math_Fin_succAbove_pred_self(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)) && (i2 != 0))
+    proves (((((i2 - 1) < i2) ? (i2 - 1) : ((i2 - 1) + 1)) == (i2 - 1)));
 
 law math_Fin_succAbove_rev_left(@N n1, @N i2, @N i3)
     expects ((i2 < (n1 + 1)) && (i3 < n1))
@@ -379,6 +510,18 @@ law math_Fin_succAbove_succ_of_le(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1) && (i3 <= i2))
     proves ((((i3 < (i2 + 1)) ? i3 : (i3 + 1)) == i3));
 
+law math_Fin_succAbove_succ_of_lt(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1) && (i2 < i3))
+    proves ((((i3 < (i2 + 1)) ? i3 : (i3 + 1)) == (i3 + 1)));
+
+law math_Fin_succAbove_succ_self(@N n1, @N i2)
+    expects ((i2 < n1))
+    proves ((((i2 < (i2 + 1)) ? i2 : (i2 + 1)) == i2));
+
+law math_Fin_succ_le_or_le_castSucc(@N n1, @N i2, @N i3)
+    expects ((i2 < (n1 + 1)) && (i3 < n1))
+    proves ((((i3 + 1) <= i2) || (i2 <= i3)));
+
 law math_Fin_succ_ne_last_iff(@N n1, @N i2)
     expects ((i2 < (n1 + 1)))
     proves (((((i2 + 1) != (n1 + 1)) -> (i2 != n1)) && ((i2 != n1) -> ((i2 + 1) != (n1 + 1)))));
@@ -386,6 +529,10 @@ law math_Fin_succ_ne_last_iff(@N n1, @N i2)
 law math_Fin_succ_predAbove_succ(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < (n1 + 1)))
     proves (((((i2 + 1) < (i3 + 1)) ? ((i3 + 1) - 1) : (i3 + 1)) == (((i2 < i3) ? (i3 - 1) : i3) + 1)));
+
+law math_Fin_succ_predAbove_zero(@N n1, @N i3)
+    expects ((n1 != 0) && (i3 < (n1 + 1)) && (i3 != 0))
+    proves (((((0 < i3) ? (i3 - 1) : i3) + 1) == i3));
 
 law math_Fin_succ_succAbove_predAbove(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < (n1 + 1)) && (i3 != (i2 + 1)))
@@ -403,12 +550,24 @@ law math_Fin_succ_succ_ne_one(@N n1, @N i2)
     expects ((i2 < n1))
     proves ((((i2 + 1) + 1) != (@N(1) % ((n1 + 1) + 1))));
 
+law math_Fin_val_add(@N n1, @N i2, @N i3)
+    expects ((i2 < n1) && (i3 < n1))
+    proves ((((i2 + i3) % n1) == ((n1 == 0) ? (i2 + i3) : ((i2 + i3) % n1))));
+
 law math_Fin_val_add_eq_of_add_lt(@N n1, @N i2, @N i3)
     expects ((i2 < n1) && (i3 < n1) && ((i2 + i3) < n1))
     proves ((((i2 + i3) % n1) == (i2 + i3)));
 
+law math_Fin_val_lt_last(@N n1, @N i2)
+    expects ((i2 < (n1 + 1)) && (i2 != n1))
+    proves ((i2 < n1));
+
 law math_Fin_val_one(@N n1)
     proves (((@N(1) % (n1 + 2)) == 1));
+
+law math_Fin_val_rev(@N n1, @N i2)
+    expects ((i2 < n1))
+    proves (((n1 - (i2 + 1)) == ((n1 < (i2 + 1)) ? @N(0) : (n1 - (i2 + 1)))));
 
 law math_Fin_val_sub_one_of_ne_zero(@N n1, @N i3)
     expects ((n1 != 0) && (i3 < n1) && (i3 != 0))

@@ -62,6 +62,10 @@ law math_Nat_add_le_of_le_sub(@N a, @N b, @N c)
     expects ((b <= c) && (a <= ((c < b) ? @N(0) : (c - b))))
     proves (((a + b) <= c));
 
+law math_Nat_add_nonpos_cases(@N n, @N m)
+    expects (((n + m) <= 0))
+    proves (((n <= 0) || (m <= 0)));
+
 law math_Nat_add_pos_l(@N n, @N m)
     expects ((0 < n))
     proves ((0 < (n + m)));
@@ -152,6 +156,26 @@ law math_Nat_ext_Nat_dPrime_dmod_utwo_ueq_uone_uiff_une_utwo(@N p)
     expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
     proves (((((p % 2) == 1) -> (!(p == 2))) && ((!(p == 2)) -> ((p % 2) == 1))));
 
+law math_Nat_ext_Nat_dPrime_dne_uone(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves ((!(p == 1)));
+
+law math_Nat_ext_Nat_dPrime_dne_uzero(@N n)
+    expects (((2 <= n) && (forall (@N factor) { ((n <= (factor + 2)) || ((n % (factor + 2)) != 0)) })))
+    proves ((!(n == 0)));
+
+law math_Nat_ext_Nat_dPrime_done_ule(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves ((1 <= p));
+
+law math_Nat_ext_Nat_dPrime_done_ult(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves ((1 < p));
+
+law math_Nat_ext_Nat_dPrime_dpos(@N p)
+    expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
+    proves ((0 < p));
+
 law math_Nat_ext_Nat_dPrime_dpred_upos(@N p)
     expects (((2 <= p) && (forall (@N factor) { ((p <= (factor + 2)) || ((p % (factor + 2)) != 0)) })))
     proves ((0 < ((p == 0) ? @N(0) : (p - 1))));
@@ -164,6 +188,9 @@ law math_Nat_ext_Nat_dmul_ult_umul_uof_ule_uof_ult_p(@N a, @N c, @N b, @N d)
     expects ((a <= c) && (b < d) && (0 < a))
     proves (((a * b) < (c * d)));
 
+law math_Nat_ext_Nat_dodd_uadd_p(@N m, @N n)
+    proves ((((((m + n) % 2) != 0) -> ((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0)))) && (((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0))) -> (((m + n) % 2) != 0))));
+
 law math_Nat_ext_Nat_dodd_usub_p(@N m, @N n)
     expects ((n <= m))
     proves (((((((m < n) ? @N(0) : (m - n)) % 2) != 0) -> ((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0)))) && (((((n % 2) != 0) -> ((m % 2) == 0)) && (((m % 2) == 0) -> ((n % 2) != 0))) -> ((((m < n) ? @N(0) : (m - n)) % 2) != 0))));
@@ -171,6 +198,10 @@ law math_Nat_ext_Nat_dodd_usub_p(@N m, @N n)
 law math_Nat_ext_Pell_dasq_upos(@N a)
     expects ((1 < a))
     proves ((0 < (a * a)));
+
+law math_Nat_ext_Stdlib_dArith_dArith_ubase_dgt_utrans_uS_ustt(@N n, @N m, @N p)
+    expects ((m < (n + 1)) && (p < m))
+    proves ((p < n));
 
 law math_Nat_ext_Stdlib_dArith_dPeanoNat_dNat_dDiv0_ddiv_umul_ucancel_ul(@N a, @N b, @N c)
     expects ((!(c == 0)))
@@ -183,6 +214,9 @@ law math_Nat_gcd_self_sub_left(@N m, @N n)
 law math_Nat_gcd_sub_self_left(@N m, @N n)
     expects ((m <= n))
     proves ((forall (@N divisor) { (((((divisor == 0) ? (((n < m) ? @N(0) : (n - m)) == 0) : ((((n < m) ? @N(0) : (n - m)) % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) -> (((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0)))) && ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) -> (((divisor == 0) ? (((n < m) ? @N(0) : (n - m)) == 0) : ((((n < m) ? @N(0) : (n - m)) % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))))) }));
+
+law math_Nat_le_1_succ(@N n)
+    proves ((1 <= (n + 1)));
 
 law math_Nat_le_add_of_sub_le(@N a, @N b, @N c)
     expects ((((a < b) ? @N(0) : (a - b)) <= c))
@@ -204,6 +238,10 @@ law math_Nat_le_of_mul_le_mul_left(@N a, @N b, @N c)
     expects (((c * a) <= (c * b)) && (0 < c))
     proves ((a <= b));
 
+law math_Nat_le_pred_le(@N n, @N m)
+    expects ((n <= ((m == 0) ? @N(0) : (m - 1))))
+    proves ((n <= m));
+
 law math_Nat_le_sub_one_iff_lt(@N m, @N n)
     expects ((0 < m))
     proves ((((n <= ((m < 1) ? @N(0) : (m - 1))) -> (n < m)) && ((n < m) -> (n <= ((m < 1) ? @N(0) : (m - 1))))));
@@ -211,6 +249,9 @@ law math_Nat_le_sub_one_iff_lt(@N m, @N n)
 law math_Nat_le_sub_one_of_lt(@N a, @N b)
     expects ((a < b))
     proves ((a <= ((b < 1) ? @N(0) : (b - 1))));
+
+law math_Nat_lt_1_r(@N n)
+    proves ((((n < 1) -> (n == 0)) && ((n == 0) -> (n < 1))));
 
 law math_Nat_lt_add_one_iff_lt_or_eq(@N m, @N n)
     proves ((((m < (n + 1)) -> ((m < n) || (m == n))) && (((m < n) || (m == n)) -> (m < (n + 1)))));
@@ -238,6 +279,14 @@ law math_Nat_lt_of_mul_lt_mul_left(@N a, @N b, @N c)
     expects (((a * b) < (a * c)))
     proves ((b < c));
 
+law math_Nat_lt_pred_le(@N n, @N m)
+    expects ((((n == 0) ? @N(0) : (n - 1)) < m))
+    proves ((n <= m));
+
+law math_Nat_lt_pred_lt(@N n, @N m)
+    expects ((n < ((m == 0) ? @N(0) : (m - 1))))
+    proves ((n < m));
+
 law math_Nat_max_0_l(@N n)
     proves ((((@N(0) >= n) ? @N(0) : n) == n));
 
@@ -263,6 +312,10 @@ law math_Nat_mul_id_l(@N n, @N m)
 law math_Nat_mul_le_mono(@N n, @N m, @N p, @N q)
     expects ((n <= m) && (p <= q))
     proves (((n * p) <= (m * q)));
+
+law math_Nat_mul_le_mono_nonpos_l(@N n, @N m, @N p)
+    expects ((p <= 0) && (n <= m))
+    proves (((p * m) <= (p * n)));
 
 law math_Nat_mul_lt_mul_of_le_of_lt(@N a, @N c, @N b, @N d)
     expects ((a <= c) && (b < d) && (0 < c))
@@ -322,6 +375,12 @@ law math_Nat_pred_lt_pred(@N n, @N m)
 law math_Nat_pred_lt_self(@N a)
     expects ((0 < a))
     proves ((((a == 0) ? @N(0) : (a - 1)) < a));
+
+law math_Nat_square_nonneg(@N a)
+    proves ((0 <= (a * a)));
+
+law math_Nat_sub_1_r(@N n)
+    proves ((((n < 1) ? @N(0) : (n - 1)) == ((n == 0) ? @N(0) : (n - 1))));
 
 law math_Nat_sub_le_of_le_add(@N a, @N b, @N c)
     expects ((a <= (c + b)))

@@ -14,7 +14,7 @@
   <a href="https://github.com/MattCCC/cppl/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/MattCCC/cppl/codeql.yml?style=flat-square&amp;label=CodeQL" alt="CodeQL workflow status"></a>
   <a href="tests/" title="Includes C++, script, fuzz replay and math importer cases"><img src="https://img.shields.io/badge/Tests-8%2C500%2B-2563EB?style=flat-square" alt="8,500+ test cases"></a>
   <a href="tools/math/NATIVE.md"><img src="https://img.shields.io/badge/Math_Index-296%2C619-2563EB?style=flat-square" alt="296,619 indexed mathematical declarations"></a>
-  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Verified_Laws-5%2C796-7047C2?style=flat-square" alt="5,796 independently verified math laws"></a>
+  <a href="tools/math/README.md"><img src="https://img.shields.io/badge/Verified_Laws-6%2C232-7047C2?style=flat-square" alt="6,232 independently verified math laws"></a>
   <a href="https://github.com/MattCCC/cppl/releases/latest"><img src="https://img.shields.io/github/v/release/MattCCC/cppl?style=flat-square&amp;label=Release&amp;color=007F73" alt="Latest release"></a>
 </p>
 
@@ -96,7 +96,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ## Built-in math library
 
-| [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**5,796 reusable laws**](tools/math/README.md) |
+| [**296,619 upstream declarations**](tools/math/NATIVE.md) | [**92,097 draft translations**](tools/math/backlog/general/README.md) | [**6,232 reusable laws**](tools/math/README.md) |
 | :-------------------------------------------------------: | :-------------------------------------------------------------------: | :---------------------------------------------: |
 |                 Audited in Lean and Rocq                  |                         From the Lean corpus                          |         Independently verified in C++L          |
 
