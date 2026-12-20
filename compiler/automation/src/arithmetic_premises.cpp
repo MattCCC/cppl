@@ -536,7 +536,9 @@ std::optional<k::ProofTerm> Prover::by_conditional(const k::Proposition& goal) {
     if (auto decided = decided_first_ ? decided_case_split(goal, boolean_search(), decided_) : std::nullopt) {
         return decided;
     }
-    const auto selection = selection_in(goal, counting_);
+    // Let quantified collection facts match a whole index expression
+    // before spending the split budget on its component choices.
+    const auto selection = selection_in(goal, counting_, rewriting_ || decided_first_);
     if (!selection) {
         // SPEC: EQ-007, PROOF-002. A different disjunct may hold
         // in each branch. Transport the entire goal through a single

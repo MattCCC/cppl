@@ -416,7 +416,7 @@ BooleanSearch Prover::boolean_search() {
         [this] { return premises_in_scope(); },
         [this](k::Proposition premise, const auto& body) { return under_premise(std::move(premise), body); },
         [this](const k::Proposition& next) { return prove(next); },
-        [this](const k::Proposition& next) { return by_arithmetic(next); }};
+        [this](const k::Proposition& next) { return by_arithmetic(next); }, !rewriting_ || decided_first_};
 }
 
 // Evidence for `goal` from an implication in scope, a premise, a side of
@@ -515,7 +515,8 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
         const auto premise = k::shift(premises_[index - 1].proposition,
                                       static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
         const auto* equality = std::get_if<k::Eq>(&premise.node);
-        const auto selection = equality != nullptr ? first_selection(*equality) : std::nullopt;
+        const auto selection =
+            equality != nullptr ? first_selection(*equality, rewriting_ || decided_first_) : std::nullopt;
         if (!selection) {
             continue;
         }

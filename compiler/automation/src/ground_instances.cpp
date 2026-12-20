@@ -154,7 +154,11 @@ std::vector<GroundInstance> Prover::ground_instances(const k::Proposition& goal)
         }
         std::vector<std::vector<k::Term>> tuples;
         if (universal) {
-            tuples = premise_matching::argument_tuples(context_, binders_, proposition, terms);
+            // SPEC: FORALL-001, PROOF-002. Search the terms already in scope
+            // first. Extra boundary instances can displace an index supplied
+            // by an existential premise. Keep them for the retry passes.
+            tuples =
+                premise_matching::argument_tuples(context_, binders_, proposition, terms, rewriting_ || decided_first_);
         } else {
             tuples.emplace_back();
         }

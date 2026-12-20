@@ -27,7 +27,7 @@ namespace cppl::automation {
 
 // The leftmost selection occurring in an equality, innermost first, if any.
 // Its branches are what a case analysis puts in its place.
-[[nodiscard]] std::optional<kernel::Term> first_selection(const kernel::Eq& equality);
+[[nodiscard]] std::optional<kernel::Term> first_selection(const kernel::Eq& equality, bool split_keys = true);
 
 // A selection a case analysis on a goal takes, and whether it is the root of a
 // selection among the counts of a shift: `select(k < m, a, b)` whose branches
@@ -49,7 +49,7 @@ struct Selection {
 // another, or one on a count in `counting`, those whose selections are being
 // taken cases on, whose last splits select between two literals.
 [[nodiscard]] std::optional<Selection> selection_in(const kernel::Proposition& goal,
-                                                    std::span<const kernel::Term> counting);
+                                                    std::span<const kernel::Term> counting, bool split_keys = true);
 
 // The distinct selections in `goal`, an equality or a disjunction of them,
 // whose condition holds no selection, the outermost first: those whose

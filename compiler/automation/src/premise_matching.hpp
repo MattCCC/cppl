@@ -380,7 +380,8 @@ inline std::optional<k::Term> selection_boundary(const k::Term& term) {
 // against the terms in scope, then try filling any holes from guard equalities.
 inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& context, std::span<const k::Type> scope,
                                                          const k::Proposition& premise,
-                                                         std::span<const k::Term* const> terms) {
+                                                         std::span<const k::Term* const> terms,
+                                                         bool boundaries = true) {
     const k::Proposition* body = &premise;
     std::vector<k::Type> quantified;
     Alternatives alternatives(1);
@@ -457,7 +458,7 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
         if (found.size() < kMaxTuples && std::ranges::contains(pinned, nullptr))
             offer(pinned);
     }
-    if (quantified.size() == 1 && found.size() < kMaxTuples) {
+    if (boundaries && quantified.size() == 1 && found.size() < kMaxTuples) {
         std::vector<const k::Eq*> conclusions;
         equalities(*body, conclusions, budget);
         for (const auto* equality : conclusions) {
