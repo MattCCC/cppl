@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexGroups.
+Print Assumptions NativeKernelIndexGroups.group_ends.
+Print Assumptions NativeKernelIndexGroups.retained_local.
+Print Assumptions NativeKernelIndexGroups.retained_offset.
+Print Assumptions NativeKernelIndexGroups.retained_binder.
+Print Assumptions NativeKernelIndexGroups.prepared_at_site.
+Print Assumptions NativeKernelIndexGroups.interleaved_site.
