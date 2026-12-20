@@ -135,9 +135,30 @@ struct DivisionSearch {
         Candidates::offer(result, q);
         if (args[0] == args[1])
             Candidates::offer(result, minus(z, q, literal(z, 1)));
-        for (const auto& other : quotients)
-            if (other != q)
-                Candidates::offer(result, minus(z, q, other));
+        for (const auto& other : quotients) {
+            if (other == q)
+                continue;
+            Candidates::offer(result, minus(z, q, other));
+            const auto& input = std::get<k::Prim>(other.node).arguments;
+            const auto* op = std::get_if<k::Prim>(&args.front().node);
+            if (!op || op->arguments.size() != 2 || input[1] != args[1])
+                continue;
+            for (std::size_t i = 0; i < 2; ++i) {
+                if (op->arguments[i] != input.front())
+                    continue;
+                const auto& rest = op->arguments[1 - i];
+                if (op->op == k::PrimOp::MulWrap)
+                    Candidates::offer(result, minus(z, q, times(z, other, rest)));
+                if (op->op != k::PrimOp::AddWrap && op->op != k::PrimOp::SubWrap)
+                    continue;
+                const auto next = k::Term::primitive(k::PrimOp::Quotient, z, {rest, args[1]});
+                if (std::ranges::contains(quotients, next)) {
+                    const auto combined =
+                        k::Term::primitive(op->op, z, i == 0 ? std::vector{other, next} : std::vector{next, other});
+                    Candidates::offer(result, minus(z, q, combined));
+                }
+            }
+        }
         for (const auto& product : multipliers) {
             const auto& factors = std::get<k::Prim>(product.node).arguments;
             for (std::size_t i = 0; i < 2; ++i) {
@@ -353,7 +374,8 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
         if (premise && !search.visit(*premise))
             return std::nullopt;
     }
-    if (search.quotients.empty() || search.quotients.size() > max_identities)
+    if (search.quotients.size() > max_identities ||
+        (search.quotients.empty() && (eq->type != k::Type{z} || search.multipliers.size() < 2)))
         return std::nullopt;
     const auto zero = literal(z, 0);
     const auto one = literal(z, 1);
@@ -383,6 +405,24 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
             goal, positive, [&] { return bound(d, gap); },
             [&] { return branches(goal, negative, [&] { return bound(d, minus(z, zero, gap)); }, equal); });
     };
+    // Two candidate decompositions of a dividend may be given as
+    // products with offsets. Their uniqueness needs no division terms.
+    if (search.quotients.empty()) {
+        for (const auto& first : search.multipliers) {
+            for (const auto& second : search.multipliers) {
+                if (first == second)
+                    continue;
+                auto pair = product_factors(k::Eq{k::Type{z}, first, second});
+                if (!pair || !by_arithmetic(at_most(z, one, pair->first)))
+                    continue;
+                if (++division_gaps_ > max_gaps)
+                    return std::nullopt;
+                if (auto proof = compare(pair->first, pair->second))
+                    return proof;
+            }
+        }
+        return std::nullopt;
+    }
     const auto attempt = [&]() -> std::optional<k::ProofTerm> {
         if (auto proof = close())
             return proof;
@@ -506,8 +546,39 @@ std::optional<k::ProofTerm> Prover::by_product_cancellation(const k::Proposition
         if (!eq || eq->type != k::Type{z} || proposition_size(fact.proposition, 256) >= 256)
             continue;
         const auto pair = product_factors(*eq);
-        if (!pair)
+        if (!pair) {
+            // A positive product bounds its factors once both are
+            // positive. The other sign cases must contradict the
+            // premises or establish the same requested equality.
+            if (!std::holds_alternative<k::Eq>(goal.node))
+                continue;
+            for (const auto* side : {&eq->lhs, &eq->rhs}) {
+                const auto* op = std::get_if<k::Prim>(&side->node);
+                if (!op || op->op != k::PrimOp::MulWrap || op->type != z || op->arguments.size() != 2 ||
+                    (!named_by(goal, op->arguments[0]) && !named_by(goal, op->arguments[1])))
+                    continue;
+                if (++cancellation_attempts_ > max_attempts)
+                    return std::nullopt;
+                if (!by_arithmetic(at_most(z, one, *side)))
+                    continue;
+                const auto positive = [&](const k::Term& x) {
+                    return k::Term::primitive(k::PrimOp::Less, z, {zero, x});
+                };
+                const auto leaf = [&]() -> std::optional<k::ProofTerm> {
+                    for (std::size_t i = 0; i < 2; ++i) {
+                        if (auto vanishes = scaled_zero(op->arguments[i], op->arguments[1 - i]))
+                            return with_equality(goal, std::move(vanishes), [&] { return by_arithmetic(goal); }, kept);
+                    }
+                    return nonlinear_evidence(refuter_, binders_, *facts(), goal);
+                };
+                const auto next = [&] {
+                    return branches(goal, positive(op->arguments[1]), leaf, leaf);
+                };
+                if (auto proof = branches(goal, positive(op->arguments[0]), next, next))
+                    return proof;
+            }
             continue;
+        }
         for (const bool swap : {false, true}) {
             if (++cancellation_attempts_ > max_attempts)
                 return std::nullopt;

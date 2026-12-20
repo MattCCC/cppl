@@ -558,6 +558,11 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
         for (const bool holds : {true, false}) {
             const auto test = k::predicate(unknown, holds);
             auto stated = by_arithmetic(test);
+            // SPEC: CXXTYPE-011, EQ-007. A promoted Boolean comparison
+            // can be decided by the sign of a quotient difference. Its
+            // truth is still needed before the Boolean is substituted.
+            if (!stated && operation->type == k::kMathInteger && k::is_comparison(operation->op))
+                stated = by_division_order(test);
             if (!stated && holds && !induction_at_ && operation->op == k::PrimOp::MulFits) {
                 const auto known = facts();
                 stated = nonlinear_evidence(refuter_, binders_, *known, test);

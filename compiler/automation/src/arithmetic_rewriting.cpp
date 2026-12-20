@@ -512,6 +512,19 @@ std::vector<Equality> Prover::derive(const k::Proposition& current, const std::v
     for (const std::uint32_t variable : mentioned) {
         if (variable >= binders_.size())
             continue;
+        // SPEC: CXXTYPE-012, EQ-007. The exact integer underlying a
+        // natural binder may itself be converted to @Z under a product
+        // or a quotient. Transport only a proven same-domain conversion.
+        if (type_of_variable(variable) == k::Type{k::kMathInteger} && derivations < kMaxDerivations) {
+            const auto value = k::Term::variable(k::VarIndex{variable});
+            const auto cast = converted(k::kMathInteger, value);
+            if (occurs(equality->lhs, cast) || occurs(equality->rhs, cast)) {
+                ++derivations;
+                const auto type = type_of_variable(variable);
+                if (auto proof = by_arithmetic(k::Proposition::equality(type, cast, value), {}))
+                    derived.push_back(Equality{type, cast, value, std::move(*proof)});
+            }
+        }
         for (std::uint32_t other = 0; other < binders_.size(); ++other) {
             if (other == variable || !(type_of_variable(other) == type_of_variable(variable))) {
                 continue;
