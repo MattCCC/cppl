@@ -4,7 +4,8 @@
 type Slot(unsigned length) = unsigned where (self < length);
 
 // A rewrite can open n without opening the quantified conclusion.
-proof zero_plus(unsigned n) proves (Eq<unsigned>(0u + n, n))
+proof zero_plus(unsigned n)
+    proves (Eq<unsigned>(0u + n, n))
 {
     refl;
 }
@@ -69,7 +70,10 @@ proof unsigned_chain(unsigned k, unsigned n)
 {
     assume step : forall (unsigned j) { k * (j + 1u) == k * j };
     induction n {
-        zero => { refl; }
+        zero => {
+            refl;
+        }
+
         successor(p) => {
             assume ih : k * p == 0u;
             rewrite step(p);
@@ -83,7 +87,10 @@ proof natural_chain(@N k, @N n)
 {
     assume step : forall (@N j) { k * (j + 1) == k * j };
     induction n {
-        zero => { refl; }
+        zero => {
+            refl;
+        }
+
         successor(p) => {
             assume ih : k * p == 0;
             rewrite step(p);
@@ -116,8 +123,7 @@ verified auto last(const unsigned n, const Slot<n> start, bool fail) -> Slot<n>
 }
 
 int main() {
-    if (last(1u, 0u, false) != 0u || last(8u, 2u, false) != 7u ||
-        last(4294967295u, 4294967293u, false) != 4294967294u)
+    if (last(1u, 0u, false) != 0u || last(8u, 2u, false) != 7u || last(4294967295u, 4294967293u, false) != 4294967294u)
         return 1;
     try {
         (void)last(2u, 1u, true);
