@@ -268,6 +268,55 @@ CPPL_TEST(integer_zero_products_cancel_only_the_nonzero_operand) {
     }
 }
 
+// SPEC: CXXTYPE-011, INDUCT-001. A nonnegative dividend is d*q+r
+// with 0 <= r < d. At the excluded endpoint r=d, both results change.
+CPPL_TEST(integer_division_uses_strict_remainder_bounds) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const k::Context context;
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto d = var(1);
+    const auto r = var(0);
+    const auto x = k::Term::primitive(k::PrimOp::AddWrap, z, {mul(z, d, var(2)), r});
+    for (const bool quotient : {false, true}) {
+        const auto result = k::Term::primitive(quotient ? k::PrimOp::Quotient : k::PrimOp::Remainder, z, {x, d});
+        const auto claim = [&](const k::Term& bound) {
+            return k::Proposition::for_all(type,
+                                           over_two(z, {le(z, zero, x), le(z, zero, r), le(z, one, d), le(z, bound, d)},
+                                                    k::Proposition::equality(type, result, quotient ? var(2) : r)));
+        };
+        const auto goal = claim(k::Term::primitive(k::PrimOp::AddWrap, z, {r, one}));
+        const auto evidence = cppl::automation::propose(context, goal);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(!k::check(context, claim(r), evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(refused(claim(r)));
+    }
+}
+
+// SPEC: CXXTYPE-011. The order changes with the divisor's sign.
+// Truncation toward zero also rules out rounding negative inputs down.
+CPPL_TEST(integer_quotient_order_checks_divisor_and_dividend_signs) {
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto zero = lit(z, 0);
+    const auto one = lit(z, 1);
+    const auto divide = [&](const k::Term& x) {
+        return k::Term::primitive(k::PrimOp::Quotient, z, {x, var(0)});
+    };
+    const auto order = [&](const k::Proposition& sign) {
+        return k::Proposition::for_all(type, over_two(z, {sign, le(z, zero, var(2)), le(z, var(2), var(1))},
+                                                      le(z, divide(var(2)), divide(var(1)))));
+    };
+    const auto positive = le(z, one, var(0));
+    CPPL_CHECK(proven(order(positive)));
+    CPPL_CHECK(refused(order(le(z, var(0), lit(z, -1)))));
+    const auto product = mul(z, divide(var(1)), var(0));
+    CPPL_CHECK(proven(over_two(z, {positive, le(z, zero, var(1))}, le(z, product, var(1)))));
+    CPPL_CHECK(refused(over_two(z, {positive}, le(z, product, var(1)))));
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},

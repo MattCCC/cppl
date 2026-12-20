@@ -163,6 +163,9 @@ class Prover {
     std::optional<k::ProofTerm> prove_prefix(const k::Proposition& goal, const k::Term& end);
 
     using Branch = std::function<std::optional<k::ProofTerm>()>;
+    std::optional<k::ProofTerm> with_equality(const k::Proposition& goal, std::optional<GroundInstance> fact,
+                                              const Branch& use, EvidenceBudget& kept);
+    std::optional<k::ProofTerm> by_division_order(const k::Proposition& goal);
     std::optional<k::ProofTerm> branches(const k::Proposition& goal, const k::Term& condition, const Branch& yes,
                                          const Branch& no);
     std::optional<k::ProofTerm> by_interval(const k::Proposition& goal, const OperandRange& range, EvidenceBudget& kept,
@@ -280,6 +283,7 @@ class Prover {
     std::size_t product_open_ = 0;
     std::size_t operand_branches_ = 0;
     std::size_t cancellation_attempts_ = 0;
+    std::size_t division_gaps_ = 0;
     bool bitvector_search_ = false;
     struct SmtBudget {
         std::size_t branches = 128;
