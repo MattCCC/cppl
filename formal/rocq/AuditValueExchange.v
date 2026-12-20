@@ -1,0 +1,6 @@
+From CppL Require NativeKernelValueExchange.
+Print Assumptions NativeKernelValueExchange.names_assigned.
+Print Assumptions NativeKernelValueExchange.settled_value.
+Print Assumptions NativeKernelValueExchange.first_slots.
+Print Assumptions NativeKernelValueExchange.second_slots.
+Print Assumptions NativeKernelValueExchange.exchange_parameters.
