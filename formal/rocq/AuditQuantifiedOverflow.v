@@ -1,0 +1,7 @@
+From CppL Require NativeKernelQuantifiedOverflow.
+Print Assumptions NativeKernelQuantifiedOverflow.under_success.
+Print Assumptions NativeKernelQuantifiedOverflow.under_failure.
+Print Assumptions NativeKernelQuantifiedOverflow.under_overflow.
+Print Assumptions NativeKernelQuantifiedOverflow.shifted_body.
+Print Assumptions NativeKernelQuantifiedOverflow.instantiated_body.
+Print Assumptions NativeKernelQuantifiedOverflow.nested_defined.
