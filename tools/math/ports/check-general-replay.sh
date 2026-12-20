@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Synthetic regression data only. No entry here is a library candidate.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+bin=$(realpath -e "${1:?directory containing cppl and cppl-recheck}")
+out=$(mktemp -d "${2:?scratch directory}/general-test.XXXXXXXX")
+cd "$out"
+mkdir run
+printf '%s\t%s\n' \
+    positive 'law math_Lean_positive(@Prop x0, @Prop x1) proves (((x0 && x1) ==> x0));' \
+    negative 'law math_Lean_negative(@Prop x0, @Prop x1) proves (((x0 && x1) ==> (!x0)));' \
+    missing 'law math_Lean_missing(@N x0) proves (LeanUnknown(x0));' > run/laws.tsv
+printf 'missing\tLeanUnknown\tc:Unknown\tdefinition\n' > run/references.tsv
+awk -F '\t' 'BEGIN{OFS=FS} {m=($1=="missing"); print $1,m?"requires-model":"native-syntax",m+0,"-",p+0,length($0)+1,"-";p+=length($0)+1}' run/laws.tsv > run/index.tsv
+(cd run && sha256sum index.tsv laws.tsv references.tsv > snapshot.sha256)
+bash "$here/general-replay.sh" run "$bin" first
+printf 'positive\n' | cmp - <(cut -f1 first/replayed)
+printf 'negative\n' | cmp - <(cut -f2 first/rejected)
+printf 'missing\trequires-model\n' | cmp - first/models.tsv
+bash "$here/general-replay.sh" run "$bin" delta first
+cmp first/all delta/skipped
+test ! -s delta/replayed
+test ! -s delta/queue
+# A changed proposition with the same name must be scheduled again.
+sed -i 's/==> x0/==> (!x1)/' run/laws.tsv
+awk -F '\t' 'BEGIN{OFS=FS} NR==FNR{bytes[$1]=length($0)+1;next} {$5=p+0;$6=bytes[$1];p+=$6;print}' \
+    run/laws.tsv run/index.tsv > indices
+mv indices run/index.tsv
+(cd run && sha256sum index.tsv laws.tsv references.tsv > snapshot.sha256)
+bash "$here/general-replay.sh" run "$bin" changed first
+printf 'positive\n' | cmp - <(cut -f2 changed/rejected)
+test ! -s changed/replayed
+: > run/references.tsv
+(cd run && sha256sum index.tsv laws.tsv references.tsv > snapshot.sha256)
+if bash "$here/general-replay.sh" run "$bin" inconsistent; then exit 1; fi
+test ! -f inconsistent/completed.sha256
+echo 'general replay regression checks passed'
