@@ -39,6 +39,28 @@ dependency_gaps() {
             -f "$db/gaps.awk" <(gzip -dc "$db/records.tsv.gz") -
 }
 case ${1:-summary} in
+    general)
+        dir=$db/general/checks
+        (cd "$dir" && sha256sum --quiet -c results.sha256)
+        cmp "$dir/inputs.sha256" "$db/general/snapshot.sha256"
+        if [[ $# == 1 ]]; then
+            cat "$dir/totals.tsv"
+            exit 0
+        fi
+        [[ $# == 4 && $3 =~ ^[1-9][0-9]{0,4}$ && $4 =~ ^(0|[1-9][0-9]{0,6})$ ]] ||
+            fail 'general [RESULT LIMIT OFFSET]'
+        case $2 in
+            replayed|kernel-rejection|resource-limit|cppl-syntax|cpp-semantic|unsupported-semantics) column=3 ;;
+            draft-shape|published-shape|no-shape-match|unchecked) column=4 ;;
+            *) fail 'unknown replay category, use general for counts or general.sh take for model dependencies' ;;
+        esac
+        gzip -dc "$dir/results.tsv.gz" |
+            awk -F '\t' -v column="$column" -v key="$2" -v n="$3" -v start="$4" '
+                NF!=7 || seen[$1]++ {exit 2}
+                column==4 && $3!="replayed" {next}
+                $column==key && ++i>start && i<=start+n {print $1}
+                END{if(i<=start)exit 2}'
+        ;;
     verify)
         verify
         bash "$here/handoff.sh" coverage > /dev/null
