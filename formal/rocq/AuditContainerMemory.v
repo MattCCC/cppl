@@ -1,0 +1,3 @@
+From CppL Require NativeKernelContainerMemory.
+Print Assumptions NativeKernelContainerMemory.table_keeps_stacks.
+Print Assumptions NativeKernelContainerMemory.containers_resident.

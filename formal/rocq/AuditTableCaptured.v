@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTableCaptured.
+Print Assumptions NativeKernelTableCaptured.layout_readback.
+Print Assumptions NativeKernelTableCaptured.boot_preserves.
+Print Assumptions NativeKernelTableCaptured.loaded_native.

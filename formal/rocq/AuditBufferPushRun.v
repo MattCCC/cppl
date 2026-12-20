@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBufferPushRun.
+Print Assumptions NativeKernelBufferPushRun.push_has_room.
+Print Assumptions NativeKernelBufferPushRun.native_copy_push.
+Print Assumptions NativeKernelBufferPushRun.native_move_push.

@@ -1,0 +1,2 @@
+From CppL Require NativeKernelBufferCheckEntry.
+Print Assumptions NativeKernelBufferCheckEntry.stacks_with_memory.

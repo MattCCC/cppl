@@ -1,0 +1,3 @@
+From CppL Require NativeKernelBufferStacks.
+Print Assumptions NativeKernelBufferStacks.projected_stacks.
+Print Assumptions NativeKernelBufferStacks.proof_stacks_resident.

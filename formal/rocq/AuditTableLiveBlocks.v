@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableLiveBlocks.
+Print Assumptions NativeKernelTableLiveBlocks.rest_avoids.
+Print Assumptions NativeKernelTableLiveBlocks.rest_live.
+Print Assumptions NativeKernelTableLiveBlocks.caller_avoids.
+Print Assumptions NativeKernelTableLiveBlocks.input_frame.

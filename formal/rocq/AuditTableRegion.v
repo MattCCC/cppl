@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTableRegion.
+Print Assumptions NativeKernelTableRegion.table_available.
+Print Assumptions NativeKernelTableRegion.allocated_node.
+Print Assumptions NativeKernelTableRegion.allocated_frame.
+Print Assumptions NativeKernelTableRegion.placed_outside.
+Print Assumptions NativeKernelTableRegion.placed_apart.

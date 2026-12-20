@@ -1,0 +1,9 @@
+From CppL Require NativeKernelBufferPointers.
+Print Assumptions NativeKernelBufferPointers.stride_nonnegative.
+Print Assumptions NativeKernelBufferPointers.stride_index.
+Print Assumptions NativeKernelBufferPointers.slot_successor.
+Print Assumptions NativeKernelBufferPointers.slot_aligned.
+Print Assumptions NativeKernelBufferPointers.pointer_bounds.
+Print Assumptions NativeKernelBufferPointers.element_span.
+Print Assumptions NativeKernelBufferPointers.stride_disjoint.
+Print Assumptions NativeKernelBufferPointers.pointer_distance.

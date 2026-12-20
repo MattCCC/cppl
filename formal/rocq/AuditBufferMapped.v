@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferMapped.
+Print Assumptions NativeKernelBufferMapped.array_number_exact.
+Print Assumptions NativeKernelBufferMapped.placed_buffer.
+Print Assumptions NativeKernelBufferMapped.represented_buffer.
+Print Assumptions NativeKernelBufferMapped.buffer_unplaceable.

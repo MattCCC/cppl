@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBufferMove.
+Print Assumptions NativeKernelBufferMove.unique_taken.
+Print Assumptions NativeKernelBufferMove.moved_buffer.
+Print Assumptions NativeKernelBufferMove.move_push_lifetime.
+Print Assumptions NativeKernelBufferMove.alias_copy_lifetime.

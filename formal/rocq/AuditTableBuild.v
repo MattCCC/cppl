@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTableBuild.
+Print Assumptions NativeKernelTableBuild.matching_frame.
+Print Assumptions NativeKernelTableBuild.materialize_words.
+Print Assumptions NativeKernelTableBuild.materialize_exact.
+Print Assumptions NativeKernelTableBuild.materialize_outside.
+Print Assumptions NativeKernelTableBuild.materialize_preserves_node.

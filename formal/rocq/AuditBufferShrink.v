@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferShrink.
+Print Assumptions NativeKernelBufferShrink.live_prefix.
+Print Assumptions NativeKernelBufferShrink.last_read.
+Print Assumptions NativeKernelBufferShrink.lost_last.
+Print Assumptions NativeKernelBufferShrink.source_pop_last.
+Print Assumptions NativeKernelBufferShrink.source_clear.

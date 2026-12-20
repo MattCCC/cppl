@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableBoot.
+Print Assumptions NativeKernelTableBoot.boot_start.
+Print Assumptions NativeKernelTableBoot.boot_rejected.
+Print Assumptions NativeKernelTableBoot.boot_table_invalid.
+Print Assumptions NativeKernelTableBoot.boot_no_space.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableWords.
+Print Assumptions NativeKernelTableWords.half_valid.
+Print Assumptions NativeKernelTableWords.half_write.
+Print Assumptions NativeKernelTableWords.half_idempotent.
+Print Assumptions NativeKernelTableWords.pair_projection.

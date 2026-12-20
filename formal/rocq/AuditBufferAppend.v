@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBufferAppend.
+Print Assumptions NativeKernelBufferAppend.prefix_after_push.
+Print Assumptions NativeKernelBufferAppend.push_transition.
+Print Assumptions NativeKernelBufferAppend.copy_push_lifetime.

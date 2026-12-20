@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferGrant.
+Print Assumptions NativeKernelBufferGrant.fresh_address_unreadable.
+Print Assumptions NativeKernelBufferGrant.relocated_prefix.
+Print Assumptions NativeKernelBufferGrant.relocated_reserve.
+Print Assumptions NativeKernelBufferGrant.relocated_push.
+Print Assumptions NativeKernelBufferGrant.over_distance_limit.

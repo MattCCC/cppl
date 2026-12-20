@@ -1,0 +1,7 @@
+From CppL Require NativeKernelTableInstall.
+Print Assumptions NativeKernelTableInstall.install_valid.
+Print Assumptions NativeKernelTableInstall.install_outside.
+Print Assumptions NativeKernelTableInstall.slot_offset.
+Print Assumptions NativeKernelTableInstall.install_exact.
+Print Assumptions NativeKernelTableInstall.install_padding.
+Print Assumptions NativeKernelTableInstall.install_separate.

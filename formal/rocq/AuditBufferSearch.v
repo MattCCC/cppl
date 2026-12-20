@@ -1,0 +1,6 @@
+From CppL Require NativeKernelBufferSearch.
+Print Assumptions NativeKernelBufferSearch.candidate_check.
+Print Assumptions NativeKernelBufferSearch.starts_count.
+Print Assumptions NativeKernelBufferSearch.candidate_earlier.
+Print Assumptions NativeKernelBufferSearch.pick_valid.
+Print Assumptions NativeKernelBufferSearch.pick_exhausted.

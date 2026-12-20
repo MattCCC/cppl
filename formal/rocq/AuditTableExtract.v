@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTableExtract.
+Print Assumptions NativeKernelTableExtract.terms_in_range.
+Print Assumptions NativeKernelTableExtract.read_ready.
+Print Assumptions NativeKernelTableExtract.scan_ready.
+Print Assumptions NativeKernelTableExtract.table_heap_rows.
