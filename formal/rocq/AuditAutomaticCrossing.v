@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAutomaticCrossing.
+Print Assumptions NativeKernelAutomaticCrossing.prefix_split.
+Print Assumptions NativeKernelAutomaticCrossing.automatic_hit.
+Print Assumptions NativeKernelAutomaticCrossing.automatic_only.
+Print Assumptions NativeKernelAutomaticCrossing.automatic_miss.
