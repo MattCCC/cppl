@@ -1,0 +1,36 @@
+# Interpreting indexed sequences
+
+`run.sh INPUT.ir OUTPUT_DIR` uses the same pinned D1 authentication and
+[verification process](../multiset/SEMANTICS.md) as the multiset decoder.
+Sequence parameters for vectors have a length constraint. A Fin parameter
+has an explicit strict upper bound. An indexed function over Fin uses a
+sequence with that exact length. A cast changes the length expression
+under the equality carried by the source term.
+
+Pointwise read expressions preserve the order of appends, edits, casts
+and projections. Products use two equal-length sequences. A membership
+witness for a pair has a single position shared by both projections.
+Rectangular vectors constrain every row width. Flattening divides by the
+width for the row and uses the remainder for the column. Width zero has
+no valid output position. Both arithmetic expressions remain total there.
+
+Polymorphic value parameters specialize to mathematical integers.
+Universal predicates use finite sets. Unary functions use finite overrides
+of identity. Binary functions use nested maps and return the second argument
+on a miss. A partial function returns none on a miss. A block function
+returns a fixed-width row, repeating its argument on a miss. These are
+specializations of the source parameters. Nested existential functions
+cannot be restricted to those representations.
+
+First-match searches constrain a witness at or below the length, require
+a hit below that length and exclude every earlier position. Reverse search
+uses the reversed domain. Replacement changes only the first matching
+position. Equality-based operations require a recognized decision instance
+or evidence of lawful Boolean equality. Folds expose the initial value and
+every step. A right fold traverses from the end with arguments swapped.
+A subtype input retains its predicate at every position. Projecting
+proofs away relies on the checked typed term and proof irrelevance.
+
+See `Bridges.lean` and `Higher.lean` for the correspondence checks.
+The Lean proofs do not check the implementation of the decoder. Every
+generated declaration needs independent C++L evidence.

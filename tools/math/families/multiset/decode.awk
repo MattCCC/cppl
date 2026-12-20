@@ -2,29 +2,73 @@
 # are indistinguishable. In particular never compare the underlying maps.
 BEGIN {
     sortOf["m"]="@Map<@Z,@N>";sortOf["e"]="@Z";sortOf["n"]="@N"
-    sortOf["p"]="@Set<@Z>"
+    sortOf["p"]=sortOf["u"]="@Set<@Z>"
+    sortOf["list"]="@Seq<@Z>";sortOf["f"]="@Map<@Z,@Z>"
 }
 function resetFamily(){
     fresh=0
     withCard=($6~/(^|,)Multiset\.(card|countP)(,|$)/)
+    # A representative suffices where all observations factor through Perm.
+    # Never inspect its order. Counts of each image are defined separately.
+    representatives=($6~/(^|,)Multiset\.(map|sum|prod)(,|$)/)
+    if(representatives)withCard=1
+    sortOf["m"]=representatives?"@Seq<@Z>":"@Map<@Z,@N>"
+    delete images;delete aggregates;delete maxima;delete supports
+    ranges=($6~/(^|,)Multiset\.range(,|$)/)
+    extrema=($6~/(^|,)Multiset\.(inf|sup)(,|$)/)
+    dual=($6~/(^|,)Multiset\.inf(,|$)/)
+    domain=extrema || ranges?"@N":"@Z"
+    sortOf["e"]=domain
+    if(extrema || ranges){
+        representatives=withCard=0
+        sortOf["m"]="@Map<@N,@N>"
+    }
     delete sums
+    delete localElement
 }
 function instance(n,d){
+    if(extrema && op[n]==(dual?"SemilatticeInf":"SemilatticeSup")){
+        ref(arg(n,1),d,"T");return op[n]
+    }
+    if(extrema && op[n]==(dual?"OrderTop":"OrderBot")){
+        requireOp(arg(n,2),"Preorder.toLE");order(arg(arg(n,2),2),d,"Preorder")
+        return "limit"
+    }
+    if(op[n]~/^(AddCommMonoid|CommMonoid)$/){
+        ref(arg(n,1),d,"T");return op[n]
+    }
     if(op[n]=="DecidableEq"){ref(arg(n,1),d,"T");return "D"}
-    if(op[n]=="DecidablePred"){ref(arg(n,2),d,"p");return "P"}
+    if(op[n]=="DecidablePred"){
+        predicate(arg(n,2),d,"probe")
+        return "P"
+    }
+    if(op[n]~/^(Preorder|PartialOrder|LinearOrder)$/){
+        ref(arg(n,1),d,"T");return op[n]
+    }
+    if(op[n]=="LocallyFiniteOrder"){
+        ref(arg(n,1),d,"T");order(arg(n,2),d,"Preorder")
+        return "interval"
+    }
     unsupported(n)
 }
 function binder(n,d){
     constraint=""
     if(op[n]=="Multiset"){
+        if(ranges){check(arg(n,1),"Nat");return "m"}
         ref(arg(n,1),d,"T")
-        if(withCard){
+        if(withCard && !representatives){
             parameter("@Seq<@Z>","items" (d+1))
             constraint=enumeration(d+1)
         }
         return "m"
     }
     if(op[n]=="Nat")return "n"
+    if(op[n]=="List"){ref(arg(n,1),d,"T");return "list"}
+    if(op[n]=="pi" && token[arg(n,1)]~/^v:/ && token[arg(n,2)]~/^v:[1-9]/){
+        ref(arg(n,1),d,"T");ref(arg(n,2),d+1,"T")
+        return "f"
+    }
+    if(op[n]=="Finset"){ref(arg(n,1),d,"T");return "u"}
     if(token[n]~/^v:/ && role[slot(n,d)]=="T")return "e"
     # Predicate specialization to finite support is only valid for a
     # universally quantified parameter, never a nested existential.
@@ -33,8 +77,135 @@ function binder(n,d){
     }
     return ""
 }
-function element(n,d){return ref(n,d,"e")}
-function predicate(n,d,x){return "contains(" ref(n,d,"p") ", " x ")"}
+function order(n,d,w,    f){
+    f=op[n]
+    if(f=="var"){ref(n,d,w);return}
+    if(w=="Preorder" && f=="PartialOrder.toPreorder")return order(arg(n,2),d,"PartialOrder")
+    if(w=="PartialOrder" && f~/^Semilattice(Inf|Sup)\.toPartialOrder$/)
+        return order(arg(n,2),d,substr(f,1,index(f,".")-1))
+    if((w=="SemilatticeInf" || w=="SemilatticeSup") && f=="Lattice.to" w)
+        return order(arg(n,2),d,"Lattice")
+    if(w=="Lattice" && f=="DistribLattice.toLattice")return order(arg(n,2),d,"DistribLattice")
+    if(w=="DistribLattice" && f=="instDistribLatticeOfLinearOrder")return order(arg(n,2),d,"LinearOrder")
+    reject("order-instance")
+}
+function element(n,d,    f,i,x,y,m){
+    f=op[n]
+    if(ranges)return natural(n,d)
+    if(extrema && f==(dual?"Multiset.inf":"Multiset.sup")){
+        order(arg(n,2),d,dual?"SemilatticeInf":"SemilatticeSup");ref(arg(n,3),d,"limit")
+        return maximum(arg(n,4),d)
+    }
+    if(extrema && f==(dual?"Top.top":"Bot.bot")){
+        i=arg(n,2);requireOp(i,dual?"OrderTop.toTop":"OrderBot.toBot")
+        ref(last(i,0),d,"limit");return zero
+    }
+    if(f=="var" && ar[n]==1)return transform(arg(n,0),d,element(arg(n,1),d))
+    if(f~/^(Multiset|List)\.(sum|prod)$/){
+        m=f~/prod$/
+        if(f~/^List/){
+            monoid(arg(n,2),d,m,0);monoid(arg(n,3),d,m,1)
+        }else ref(arg(n,2),d,m?"CommMonoid":"AddCommMonoid")
+        return aggregate(last(n,0),d,m,"~")
+    }
+    if(f=="OfNat.ofNat"){
+        ref(arg(n,1),d,"T")
+        if(token[arg(n,2)]!~/^n:[01]$/)reject("numeral")
+        m=token[arg(n,2)]=="n:1"
+        i=arg(n,3);requireOp(i,m?"One.toOfNat1":"Zero.toOfNat0")
+        monoid(arg(i,2),d,m,1)
+        return m?"@Z(1)":"@Z(0)"
+    }
+    if(f=="HAdd.hAdd" || f=="HMul.hMul"){
+        m=f=="HMul.hMul";i=arg(n,4)
+        requireOp(i,m?"instHMul":"instHAdd");monoid(arg(i,2),d,m,0)
+        x=element(arg(n,5),d);y=element(arg(n,6),d)
+        return bin(x,m?"*":"+",y)
+    }
+    if(f=="Min.min" || f=="Max.max"){
+        i=arg(n,2);requireOp(i,f=="Min.min"?"SemilatticeInf.toMin":"SemilatticeSup.toMax")
+        order(arg(i,2),d,f=="Min.min"?"SemilatticeInf":"SemilatticeSup")
+        return minmax(element(arg(n,3),d),element(arg(n,4),d),dual?"max":substr(f,5))
+    }
+    if(token[n]~/^v:/ && role[slot(n,d)]=="local")return localElement[slot(n,d)]
+    return ref(n,d,"e")
+}
+function predicate(n,d,x){
+    if(op[n]=="lambda"){
+        ref(arg(n,1),d,"T")
+        localElement[d+1]=x;role[d+1]="local"
+        return prop(arg(n,2),d+1,0)
+    }
+    return "contains(" ref(n,d,"p") ", " x ")"
+}
+function decision(n,d){
+    if(ranges){requireOp(n,"instDecidableEqNat");return}
+    if(op[n]=="lambda"){
+        check(arg(n,2),"lambda")
+        requireOp(arg(arg(n,2),2),"LinearOrder.toDecidableEq")
+        ref(arg(arg(arg(n,2),2),2),d+2,"LinearOrder")
+        return
+    }
+    ref(n,d,"D")
+}
+function predDecision(n,d){
+    if(op[n]=="lambda") {predDecision(arg(n,2),d+1);return}
+    if(op[n]~/^LinearOrder\.toDecidable(LT|LE)$/){ref(arg(n,2),d,"LinearOrder");return}
+    ref(n,d,"P")
+}
+function inInterval(n,d,k,    f){
+    f=op[n]
+    order(arg(n,2),d,"Preorder");ref(arg(n,3),d,"interval")
+    return bin(bin(element(arg(n,4),d),substr(f,length(f)-1,1)=="c"?"<=":"<",k),
+               "&&",bin(k,substr(f,length(f))=="c"?"<=":"<",element(arg(n,5),d)))
+}
+function inSet(n,d,k,    f,x,y){
+    f=op[n]
+    if(f=="var")return "contains(" ref(n,d,"u") ", " k ")"
+    if(f=="Multiset.toFinset"){
+        decision(arg(n,2),d)
+        return positive(countAt(arg(n,3),d,k))
+    }
+    if(f=="Singleton.singleton" || f=="Insert.insert"){
+        requireOp(arg(n,3),f=="Insert.insert"?"Finset.instInsert":"Finset.instSingleton")
+        x=bin(k,"==",element(arg(n,4),d))
+        return f=="Insert.insert"?bin(x,"||",inSet(arg(n,5),d,k)):x
+    }
+    if(f=="EmptyCollection.emptyCollection"){
+        requireOp(arg(n,2),"Finset.instEmptyCollection");return "false"
+    }
+    if(f=="Union.union" || f=="Inter.inter"){
+        requireOp(arg(n,2),"Finset.inst" substr(f,1,5));decision(arg(arg(n,2),2),d)
+        return bin(inSet(arg(n,3),d,k),f=="Union.union"?"||":"&&",inSet(arg(n,4),d,k))
+    }
+    if(f=="Finset.filter"){
+        predDecision(arg(n,3),d)
+        return bin(inSet(arg(n,4),d,k),"&&",predicate(arg(n,2),d,k))
+    }
+    unsupported(n)
+}
+function setRelation(n,d,k,top,    f,x,y){
+    f=op[n]
+    x=inSet(last(n,1),d,k);y=inSet(last(n,0),d,k)
+    if(f=="Eq")return every(k,iff(x,y),top)
+    if(f=="Ne")return neg(every(k,iff(x,y),0))
+    if(f=="HasSubset.Subset"){
+        requireOp(arg(n,2),"Finset.instHasSubset")
+        return every(k,bin(x,"->",y),top)
+    }
+    if(f=="Disjoint"){
+        requireOp(arg(n,2),"Finset.partialOrder");requireOp(arg(n,3),"Finset.instOrderBot")
+        return every(k,bin(x,"->",neg(y)),top)
+    }
+    if(f=="HasSSubset.SSubset"){
+        requireOp(arg(n,2),"Finset.instHasSSubset")
+        return strictSupport(k,x,y)
+    }
+    unsupported(n)
+}
+function strictSupport(k,x,y){
+    return bin(every(k,bin(x,"->",y),0),"&&",neg(every(k,bin(y,"->",x),0)))
+}
 function positive(x){return bin(zero,"<",x)}
 # All enumerations of a finite bag have the same size and predicate
 # totals. Constrain every count, including zero outside the support.
@@ -51,8 +222,19 @@ function enumeration(i,    s,c,p){
 }
 function totalOf(n,d,p,    f,x,y,s,c,v,i){
     f=op[n]
+    if(ranges && f=="Multiset.range" && !p)return natural(arg(n,1),d)
+    if(f=="Multiset.dedup" && !p){
+        decision(arg(n,2),d)
+        return supportSize(arg(n,3),d)
+    }
+    if(f=="Multiset.ofList")return totalOf(arg(n,2),d,p)
+    if(f=="Multiset.map" && !p){
+        transform(arg(n,3),d,"~")
+        return totalOf(arg(n,4),d,p)
+    }
     if(f=="var"){
-        ref(n,d,"m");s="items" slot(n,d)
+        if(role[slot(n,d)]=="list")s=ref(n,d,"list")
+        else {ref(n,d,"m");s=(representatives?"m":"items") slot(n,d)}
         if(!p)return "size(" s ")"
         c="subtotal" slot(n,d) p
         if(!sums[c]++){
@@ -89,6 +271,16 @@ function totalOf(n,d,p,    f,x,y,s,c,v,i){
     unsupported(n)
 }
 function otherNat(n,d){
+    if(op[n]=="Finset.card"){
+        check(arg(n,2),"Multiset.toFinset");decision(arg(arg(n,2),2),d)
+        return supportSize(arg(arg(n,2),3),d)
+    }
+    if(op[n]=="List.countP")return totalOf(arg(n,3),d,decided(arg(n,2),d))
+    if(op[n]=="List.length")return totalOf(arg(n,2),d,"")
+    if(op[n]=="List.count"){
+        requireOp(arg(n,2),"instBEqOfDecidableEq");decision(arg(arg(n,2),2),d)
+        return imageCount(arg(n,4),d,element(arg(n,3),d),"~")
+    }
     if(op[n]=="Multiset.card")return totalOf(arg(n,2),d,"")
     if(op[n]=="Multiset.countP"){
         ref(arg(n,3),d,"P")
@@ -103,6 +295,22 @@ function otherNat(n,d){
 }
 function countAt(n,d,k,    f,x,y,v,b,i){
     f=op[n]
+    if(ranges && f=="Multiset.range")return cond(bin(k,"<",natural(arg(n,1),d)),one,zero)
+    if(ranges && f=="Multiset.map"){
+        i=arg(n,3);check(i,"lambda");check(arg(i,1),"Nat")
+        i=arg(i,2);check(i,"HAdd.hAdd")
+        requireOp(arg(i,4),"instHAdd");requireOp(arg(arg(i,4),2),"instAddNat")
+        if(token[arg(i,6)]!="v:0" || token[arg(i,5)]=="v:0")reject("range-shift")
+        role[d+1]="local";x=natural(arg(i,5),d+1)
+        return cond(bin(k,"<",x),zero,countAt(arg(n,4),d,bin(k,"-",x)))
+    }
+    if(f=="Multiset.ofList" || f=="Multiset.map" || (representatives && f=="var"))
+        return imageCount(n,d,k,"~")
+    if(f~/^Multiset\.I[co][co]$/)return cond(inInterval(n,d,k),one,zero)
+    if(f=="Finset.val")return cond(inSet(arg(n,2),d,k),one,zero)
+    if(f=="EmptyCollection.emptyCollection"){
+        requireOp(arg(n,2),"Multiset.instEmptyCollection");return zero
+    }
     if(f=="var")return mapValue(ref(n,d,"m"),k,zero)
     if(f=="OfNat.ofNat"){
         check(arg(n,1),"Multiset")
@@ -119,7 +327,7 @@ function countAt(n,d,k,    f,x,y,v,b,i){
     if(f=="Multiset.cons")
         return bin(countAt(arg(n,3),d,k),"+",cond(bin(k,"==",element(arg(n,2),d)),one,zero))
     if(f=="Multiset.filter"){
-        ref(arg(n,3),d,"P")
+        predDecision(arg(n,3),d)
         return cond(predicate(arg(n,2),d,k),countAt(arg(n,4),d,k),zero)
     }
     if(f=="Multiset.dedup"){
@@ -156,30 +364,98 @@ function countAt(n,d,k,    f,x,y,v,b,i){
         return bin(natural(arg(n,5),d),"*",countAt(arg(n,6),d,k))
     }
     if(f=="Union.union" || f=="Inter.inter"){
-        i=arg(n,2);requireOp(i,"Multiset.inst" substr(f,1,5));ref(arg(i,2),d,"D")
+        i=arg(n,2);requireOp(i,"Multiset.inst" substr(f,1,5));decision(arg(i,2),d)
         return minmax(countAt(arg(n,3),d,k),countAt(arg(n,4),d,k),f=="Inter.inter"?"min":"max")
     }
-    if(f=="ite")return cond(prop(arg(n,2),d,0),countAt(arg(n,4),d,k),countAt(arg(n,5),d,k))
+    if(f=="ite")return cond(testCondition(arg(n,2),d),countAt(arg(n,4),d,k),countAt(arg(n,5),d,k))
     unsupported(n)
 }
 function every(k,x,top){
-    if(top){parameter("@Z",k);return x}
-    return quant("forall","@Z",k,x)
+    if(top){parameter(domain,k);return x}
+    return quant("forall",domain,k,x)
+}
+function maximum(n,d,    k,p,v,key){
+    if(d!=outerDepth)reject("nested-extremum")
+    key=countAt(n,d,"probe")
+    if(key in maxima)return maxima[key]
+    v="peak" ++fresh;k="value" fresh;maxima[key]=v
+    parameter("@N",v)
+    p=bin(positive(countAt(n,d,k)),"->",bin(k,"<=",v))
+    premise(quant("forall","@N",k,p))
+    premise(bin(bin(v,"==",zero),"||",positive(countAt(n,d,v))))
+    return v
+}
+function supportSize(n,d,    k,v,key,c,x,y){
+    if(d!=outerDepth)reject("nested-support")
+    key=countAt(n,d,"probe")
+    if(!(key in supports)){
+        v="support" ++fresh;k="value" fresh;supports[key]=v
+        parameter("@Seq<@Z>",v)
+        c="ones" fresh
+        x=prefix(v,c,bin("at(" v ", j)","==",k))
+        y=bin("at(" c ", size(" v "))","==",cond(positive(countAt(n,d,k)),one,zero))
+        premise(quant("forall","@Z",k,quant("exists","@Seq<@N>",c,bin(x,"&&",y))))
+    }
+    return "size(" supports[key] ")"
 }
 function otherProp(n,d,top,    f,x,y,i,k,b){
     f=op[n]
+    if(f=="Function.Injective"){
+        i=arg(n,3);x="left" ++fresh;y="right" fresh
+        b=bin(transform(i,d,x),"==",transform(i,d,y))
+        return quant("forall","@Z",x,quant("forall","@Z",y,bin(b,"->",bin(x,"==",y))))
+    }
+    if(f=="Eq" && op[arg(n,1)]=="List"){
+        x=ref(arg(n,2),d,"list");b=arg(n,3)
+        if(op[b]=="List.nil")return bin("size(" x ")","==",zero)
+        check(b,"List.cons");check(arg(b,3),"List.nil")
+        return bin(bin("size(" x ")","==",one),"&&",bin("at(" x ", " zero ")","==",element(arg(b,2),d)))
+    }
+    if(f=="Eq" && op[arg(n,1)]=="Bool"){
+        check(arg(n,2),"List.isEmpty");check(arg(n,3),"Bool.true")
+        return bin("size(" ref(arg(arg(n,2),2),d,"list") ")","==",zero)
+    }
+    if(f=="List.Nodup" || f=="List.Perm" || f=="List.Subperm" || f=="List.Disjoint" ||
+       (f=="HasSubset.Subset" && op[arg(n,1)]=="List")){
+        k="key" ++fresh
+        if(f=="List.Nodup")return every(k,bin(imageCount(arg(n,2),d,k,"~"),"<=",one),top)
+        x=imageCount(last(n,1),d,k,"~");y=imageCount(last(n,0),d,k,"~")
+        if(f=="List.Perm" || f=="List.Subperm")return every(k,bin(x,f=="List.Perm"?"==":"<=",y),top)
+        if(f=="HasSubset.Subset")requireOp(arg(n,2),"List.instHasSubset")
+        return every(k,bin(positive(x),"->",f=="List.Disjoint"?neg(positive(y)):positive(y)),top)
+    }
     if(f=="var" && ar[n]==1)return predicate(arg(n,0),d,element(arg(n,1),d))
     if(f=="Membership.mem"){
+        if(op[arg(n,2)]=="List"){
+            requireOp(arg(n,3),"List.instMembership")
+            return positive(imageCount(arg(n,4),d,element(arg(n,5),d),"~"))
+        }
+        if(op[arg(n,2)]=="Finset"){
+            requireOp(arg(n,3),"Finset.instMembership")
+            return inSet(arg(n,4),d,element(arg(n,5),d))
+        }
         requireOp(arg(n,3),"Multiset.instMembership")
         return positive(countAt(arg(n,4),d,element(arg(n,5),d)))
     }
     k="key" ++fresh
+    if(f=="Finset.Nonempty")return quant("exists","@Z",k,inSet(arg(n,2),d,k))
     if(f=="Multiset.Nodup")return every(k,bin(countAt(arg(n,2),d,k),"<=",one),top)
-    if(f!~/^(Eq|Ne|LE\.le|LT\.lt|HasSubset\.Subset|Disjoint)$/)unsupported(n)
+    if(f!~/^(Eq|Ne|LE\.le|LT\.lt|HasSubset\.Subset|HasSSubset\.SSubset|Disjoint)$/)unsupported(n)
+    if(op[arg(n,1)]=="Finset")return setRelation(n,d,k,top)
+    if(op[arg(n,1)]=="var" && (f=="LT.lt" || f=="LE.le")){
+        ref(arg(n,1),d,"T");i=arg(n,2)
+        requireOp(i,f=="LT.lt"?"Preorder.toLT":"Preorder.toLE")
+        order(arg(i,2),d,"Preorder")
+        return bin(element(arg(n,dual?4:3),d),f=="LT.lt"?"<":"<=",element(arg(n,dual?3:4),d))
+    }
     check(arg(n,1),"Multiset")
     x=countAt(last(n,1),d,k);y=countAt(last(n,0),d,k)
     if(f=="Eq")return every(k,bin(x,"==",y),top)
     if(f=="Ne")return neg(every(k,bin(x,"==",y),0))
+    if(f=="HasSSubset.SSubset"){
+        requireOp(arg(n,2),"Multiset.instHasSSubset")
+        return strictSupport(k,positive(x),positive(y))
+    }
     if(f=="LE.le" || f=="LT.lt"){
         i=arg(n,2);requireOp(i,f=="LE.le"?"Preorder.toLE":"Preorder.toLT")
         i=arg(i,2);requireOp(i,"PartialOrder.toPreorder")
@@ -195,4 +471,159 @@ function otherProp(n,d,top,    f,x,y,i,k,b){
         b=positive(y)
     }
     return every(k,bin(positive(x),"->",b),top)
+}
+
+# Only the canonical superclass projections of the commutative operations
+# on integers are allowed. Multiplication and addition have distinct units.
+function monoid(i,d,m,unit,    a,b,c){
+    a=m?"MulOne":"AddZero";b=m?"Monoid":"AddMonoid";c=m?"CommMonoid":"AddCommMonoid"
+    requireOp(i,a ".to" (unit?(m?"One":"Zero"):(m?"Mul":"Add")))
+    i=arg(i,2);requireOp(i,a "Class.to" a)
+    i=arg(i,2);requireOp(i,b ".to" a "Class")
+    i=arg(i,2);requireOp(i,c ".to" b)
+    ref(arg(i,2),d,c)
+}
+function transform(n,d,x,    f){
+    f=op[n]
+    if(f=="var")return mapValue(ref(n,d,"f"),x,x)
+    if(f=="id")return x
+    if(f=="Function.const")return element(arg(n,3),d)
+    if(f=="Function.comp")return transform(arg(n,4),d,transform(arg(n,5),d,x))
+    if(f=="lambda"){
+        ref(arg(n,1),d,"T")
+        localElement[d+1]=x;role[d+1]="local"
+        return element(arg(n,2),d+1)
+    }
+    unsupported(n)
+}
+function plug(pattern,x,    parts,t,i,v){
+    t=split(pattern,parts,"~")
+    if(length(pattern)+(t-1)*length(x)>2048)reject("size")
+    v=parts[1]
+    for(i=2;i<=t;i++)v=v x parts[i]
+    return v
+}
+function joinInstance(n,    i){
+    i=arg(n,4)
+    if(op[n]=="HAdd.hAdd"){
+        requireOp(i,"instHAdd");requireOp(arg(i,2),"Multiset.instAdd")
+    }else{
+        requireOp(i,"instHAppendOfAppend");requireOp(arg(i,2),"List.instAppend")
+    }
+}
+function itemsOf(n,d){
+    if(role[slot(n,d)]=="list")return ref(n,d,"list")
+    if(!representatives)reject("representative")
+    return ref(n,d,"m")
+}
+function decided(n,d,    b){
+    check(n,"lambda");b=arg(n,2);check(b,"Decidable.decide")
+    if(token[last(arg(b,1),0)]!="v:0" || token[last(arg(b,2),0)]!="v:0")reject("decision")
+    ref(arg(arg(b,2),0),d+1,"P")
+    return ref(arg(arg(b,1),0),d+1,"p")
+}
+# Histogram of an arbitrary image, including collisions. Quantify the
+# observed value *inside* the premise so a local key never escapes.
+function imageCount(n,d,k,g,    f,s,t,v,id,m,c,i,x,y){
+    f=op[n]
+    if(f=="List.range" && ranges && g=="~")return cond(bin(k,"<",natural(arg(n,1),d)),one,zero)
+    if(f=="Multiset.ofList" || f=="List.reverse")return imageCount(arg(n,2),d,k,g)
+    if(f=="Multiset.map" || f=="List.map"){
+        t=plug(g,transform(arg(n,3),d,"~"))
+        return imageCount(arg(n,4),d,k,t)
+    }
+    if(f=="var"){
+        if(d!=outerDepth && g!="~")reject("nested-image")
+        s=itemsOf(n,d);id=s "|" g
+        if(!(id in images)){
+            m="hist" ++fresh;images[id]=m
+            c="tally" fresh;i="point" fresh
+            parameter("@Map<@Z,@N>",m)
+            v=plug(g,"at(" s ", j)")
+            x=prefix(s,c,bin(v,"==",i))
+            y=bin("at(" c ", size(" s "))","==",mapValue(m,i,zero))
+            premise(quant("forall","@Z",i,quant("exists","@Seq<@N>",c,bin(x,"&&",y))))
+        }
+        return mapValue(images[id],k,zero)
+    }
+    if(f=="OfNat.ofNat")return countAt(n,d,k)
+    if(f=="List.nil")return zero
+    if(f=="List.replicate")
+        return cond(bin(k,"==",plug(g,element(arg(n,3),d))),natural(arg(n,2),d),zero)
+    if(f=="Multiset.toList" && g=="~")return countAt(arg(n,2),d,k)
+    if(f=="List.filter" && g=="~")
+        return cond("contains(" decided(arg(n,2),d) ", " k ")",imageCount(arg(n,3),d,k,g),zero)
+    if(f=="List.dedup" && g=="~"){
+        decision(arg(n,2),d)
+        return cond(positive(imageCount(arg(n,3),d,k,g)),one,zero)
+    }
+    if(f=="Insert.insert" && g=="~"){
+        requireOp(arg(n,3),"List.instInsertOfDecidableEq_mathlib");decision(arg(arg(n,3),2),d)
+        x=imageCount(arg(n,5),d,k,g)
+        return cond(bin(bin(k,"==",element(arg(n,4),d)),"&&",bin(x,"==",zero)),one,x)
+    }
+    if(g=="~" && f~/^(List\.bagInter|List\.diff|Union\.union|Inter\.inter)$/){
+        i=arg(n,2)
+        if(f=="Union.union" || f=="Inter.inter"){
+            requireOp(i,"List.inst" substr(f,1,5) "OfBEq_batteries");i=arg(i,2)
+        }
+        requireOp(i,"instBEqOfDecidableEq");decision(arg(i,2),d)
+        x=imageCount(arg(n,3),d,k,g);y=imageCount(arg(n,4),d,k,g)
+        if(f=="List.bagInter")return minmax(x,y,"min")
+        if(f=="List.diff")return minus(x,y)
+        return cond(positive(y),f=="Union.union"?y:x,f=="Union.union"?cond(positive(x),one,zero):zero)
+    }
+    if(f=="HAdd.hAdd" || f=="HAppend.hAppend"){
+        joinInstance(n)
+        return bin(imageCount(arg(n,5),d,k,g),"+",imageCount(arg(n,6),d,k,g))
+    }
+    if(f=="Multiset.cons" || f=="List.cons" || f=="Singleton.singleton" || f=="Multiset.replicate"){
+        if(f=="Singleton.singleton")requireOp(arg(n,3),"Multiset.instSingleton")
+        v=plug(g,element(arg(n,f~/cons$/?2:ar[n]),d))
+        y=cond(bin(k,"==",v),f=="Multiset.replicate"?natural(arg(n,2),d):one,zero)
+        return f~/cons$/?bin(imageCount(arg(n,3),d,k,g),"+",y):y
+    }
+    if(f=="List.erase" && g=="~"){
+        requireOp(arg(n,2),"instBEqOfDecidableEq");decision(arg(arg(n,2),2),d)
+        x=imageCount(arg(n,3),d,k,g)
+        return cond(bin(k,"==",element(arg(n,4),d)),minus(x,one),x)
+    }
+    unsupported(n)
+}
+# Left prefix evaluation is used only for commutative folds. List.Perm
+# preserves each final result and all observations of a multiset.
+function aggregate(n,d,m,g,    f,s,u,id,c,t,x,y,v,b){
+    f=op[n];s=m?"*":"+";u=m?"@Z(1)":"@Z(0)"
+    if(f=="Multiset.map" || f=="List.map"){
+        t=plug(g,transform(arg(n,3),d,"~"))
+        return aggregate(arg(n,4),d,m,t)
+    }
+    if(f=="Multiset.ofList" || f=="List.reverse")return aggregate(arg(n,2),d,m,g)
+    if(f=="var"){
+        if(d!=outerDepth)reject("nested-aggregate")
+        t=itemsOf(n,d);id=s t "|" g
+        if(!(id in aggregates)){
+            c="acc" ++fresh;aggregates[id]=c
+            parameter("@Seq<@Z>",c)
+            premise(bin("size(" c ")","==",bin("size(" t ")","+",one)))
+            premise(bin("at(" c ", " zero ")","==",u))
+            v=plug(g,"at(" t ", j)")
+            x=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)",s,v))
+            premise(quant("forall","@N","j",bin(bin("j","<","size(" t ")"),"->",x)))
+        }
+        return "at(" aggregates[id] ", size(" t "))"
+    }
+    if(f=="OfNat.ofNat"){countAt(n,d,"item");return u}
+    if(f=="List.nil")return u
+    if(f=="HAdd.hAdd" || f=="HAppend.hAppend"){
+        joinInstance(n)
+        return bin(aggregate(arg(n,5),d,m,g),s,aggregate(arg(n,6),d,m,g))
+    }
+    if(f=="Multiset.cons" || f=="List.cons")
+        return bin(plug(g,element(arg(n,2),d)),s,aggregate(arg(n,3),d,m,g))
+    if(f=="Singleton.singleton"){
+        requireOp(arg(n,3),"Multiset.instSingleton")
+        return plug(g,element(arg(n,4),d))
+    }
+    unsupported(n)
 }

@@ -1,0 +1,53 @@
+# Interpreting bag operations
+
+`run.sh INPUT.ir OUTPUT_DIR` accepts a complete partition or a selection
+authenticated against the pinned reference. The decoder reads the typed
+prefix tree in field five, using de Bruijn indices and explicit instance
+arguments. The pin covers all seven fields including proof operands.
+Unknown terms produce a single rejection for the original D1 name.
+An invalid partition, for example repeated names, fails the run.
+
+For a multiset of integers, the basic representation is a finite map from
+values to natural counts. An absent key has count zero. Stored zero and an
+absent key denote the same multiplicity. Equality and order compare counts
+pointwise. Subset compares positive counts. A Finset observation records
+only presence, and its coercion back has unit multiplicity.
+
+A list can witness the multiplicities of a bag. Its order is unobservable
+through the bag operations. Prefix counters count all occurrences,
+including all preimages of a non-injective map. With a representative as
+input, the operations used on the representative factor through list
+permutation. The auxiliary histogram is constrained at every value.
+Cardinality of the support uses another representative with counts exactly
+zero or one. Addition and multiplication folds specialize commutative
+monoid instances to the respective integer operations. Arbitrary folds
+and order-dependent extraction of a list have no such interpretation.
+
+Bounded integer intervals use the exact open or closed endpoint tests.
+Natural ranges have count one below the bound and zero elsewhere.
+Supremum specializes to naturals with bottom zero. Infimum uses the dual
+order on naturals with top zero. In either case the encoded extremum is
+an upper bound in the ordinary order and either zero or attained.
+
+See `Bridges.lean`, `Order.lean` and `Observations.lean` for Lean checks.
+They justify operation correspondences. The awk implementation itself
+is outside the proof kernel.
+
+## Verification of both families
+
+From the repository root, run `bash tests/support/bounded.sh bash
+tools/math/families/multiset/check-bridges.sh` for both sets of bridges.
+Run `source-check.sh` the same way to replay the public theorems with
+the repository's Lean extractor and compare D1 bytes. Its log records
+upstream dependencies. This step gives no C++L proof status.
+
+For a full partition use `bash tools/math/families/multiset/replay.sh
+FAMILY INPUT.ir FRESH_OUTPUT RENDER_DIR`. Supply a render of the existing
+library with both original and translated views. The script runs the
+family checker, reconstructs the distinct candidates, replays duplicate
+statements in disjoint rounds, retries timeouts individually and checks
+the proof batches independently. Each worker retains failure diagnostics.
+The `audit/coverage.tsv` columns are D1 name, stage, outcome and generated
+ID or a dash. Only unique rechecked statements retained by both views
+enter `shortlist.tsv`. A timeout remains unresolved. No script publishes
+or modifies the library.

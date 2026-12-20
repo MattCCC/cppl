@@ -76,6 +76,15 @@ function unsupported(n,   s){
 }
 function parameter(ty,k){args=args (args?", ":"") ty " " k}
 function premise(p){hyp=hyp?bin(hyp,"&&",p):p}
+function testCondition(n,d,   x,b){
+    x=prop(n,d,0)
+    if(x!~/(exists|forall) \(/)return x
+    if(d!=outerDepth)reject("nested-test")
+    b="test" ++fresh
+    parameter("bool",b)
+    premise(iff(bin(b,"==","true"),x))
+    return b
+}
 function natural(n,d,    f,x,y,v){
     f=op[n]
     if(f=="var")return ref(n,d,"n")
@@ -98,7 +107,7 @@ function natural(n,d,    f,x,y,v){
         requireOp(arg(n,4),"instH" v);requireOp(arg(arg(n,4),2),"inst" v "Nat")
         return v=="Sub"?minus(x,y):bin(x,v=="Add"?"+":"*",y)
     }
-    if(f=="ite")return cond(prop(arg(n,2),d,0),natural(arg(n,4),d),natural(arg(n,5),d))
+    if(f=="ite")return cond(testCondition(arg(n,2),d),natural(arg(n,4),d),natural(arg(n,5),d))
     return otherNat(n,d)
 }
 function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
@@ -110,7 +119,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             y=prop(arg(n,2),d+1,top)
             return bin(x,"->",y)
         }
-        if(k=="p" || k=="f" || (k=="m" && withCard))reject("nested-domain")
+        if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs)$/ || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(n,2),d+1,top)
         return quant("forall",sortOf[k],k (d+1),guard?bin(guard,"->",y):y)
@@ -122,7 +131,7 @@ function prop(n,d,top,    f,t,x,y,a,b,j,k,guard,r){
             x=prop(t,d,0);role[d+1]="proof"
             return bin(x,"&&",prop(arg(a,2),d+1,0))
         }
-        if(k=="p" || k=="f" || (k=="m" && withCard))reject("nested-domain")
+        if(k~/^(p|f|pf|idx|dep|pair|partial|list|rows|blocks|tuple|pairs)$/ || (k=="m" && withCard))reject("nested-domain")
         guard=constraint;role[d+1]=k
         y=prop(arg(a,2),d+1,0)
         return quant("exists",sortOf[k],k (d+1),guard?bin(guard,"&&",y):y)
@@ -154,7 +163,7 @@ function decode(n,   d,t,k,x,goal,name,law){
     while(op[n]=="pi"){
         outerDepth=d
         t=arg(n,1)
-        if(op[t]=="sort" && token[t]~/^u:[A-Za-z0-9_]+\+1$/)k="T"
+        if(op[t]=="sort" && token[t]~/^u:(1|[A-Za-z0-9_]+\+1)$/)k="T"
         else if(substr(token[n],1,2)=="j:")k=instance(t,d)
         else {
             k=binder(t,d)
