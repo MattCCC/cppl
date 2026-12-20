@@ -11,6 +11,7 @@ void release_units(const Strings& args);
 void general_scan(const Strings& args);
 void general_results(const Strings& args);
 void correspond(const Strings& args);
+void typed_review(const Strings& args);
 void proof_pages(const Strings& args);
 void shortlist(const Strings& args);
 void review_tests(const Strings& args);
