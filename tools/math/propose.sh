@@ -30,8 +30,9 @@ awk -v rejected=lattice.unsupported -f "$here/finset.awk" lattice.ir |
     awk -v manifest="$here/proof-forms.txt" -f "$here/proof-form.awk" |
     awk '{print "lean\t" $0}' >> proposals
 # Prefer established names when a newly routed Stdlib module restates a law.
-awk -F '\t' '$1=="stdlib" && $2~/\.ext_Stdlib_d/ {later[++n]=$0;next}
-    {print} END {for(i=1;i<=n;i++)print later[i]}' proposals |
+awk -F '\t' '$1=="lean" && $2~/^Generic(Int|Nat)\.ext_/ {nested[++m]=$0;next}
+    $1=="stdlib" && $2~/\.ext_Stdlib_d/ {later[++n]=$0;next}
+    {print} END {for(i=1;i<=n;i++)print later[i];for(i=1;i<=m;i++)print nested[i]}' proposals |
     awk -v queue=original.aliases -f "$here/header.awk" |
     awk -v tagged=1 -v manifest="$here/guard-forms.txt" -v implications="$here/implication-forms.txt" \
         -v alternatives="$here/alternative-forms.tsv" -f "$here/guard-form.awk" |

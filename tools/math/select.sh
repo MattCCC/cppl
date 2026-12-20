@@ -14,7 +14,11 @@ awk -F '\t' '
     FILENAME==ARGV[2] {
         if (($1,$2) in requested) {
             id=$2
-            if (($1=="lean" || $1=="stdlib") && sub(/^(Nat|Bool|Z)\.ext_/,"",id)) {
+            if ($1=="lean" && id~/^Generic(Int|Nat)\.ext_/) {
+                sub(/^Generic/,"Nested",id);sub(/\.ext_/,".",id)
+                gsub(/_d/,".",id);gsub(/_p/,"\047",id)
+                gsub(/_a/,"@",id);gsub(/_u/,"_",id)
+            } else if (($1=="lean" || $1=="stdlib") && sub(/^(Nat|Bool|Z)\.ext_/,"",id)) {
                 gsub(/_d/,".",id);gsub(/_p/,"\047",id)
                 gsub(/_a/,"@",id);gsub(/_u/,"_",id)
             } else if ($1=="lean") sub(/^Z\./,"Int.",id)

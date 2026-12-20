@@ -157,6 +157,106 @@ law math_GenericInt_eq_zero_of_neg_eq(@Z a)
 law math_GenericInt_even_two_mul(@Z a)
     proves ((((2 * a) % 2) == 0));
 
+law math_GenericInt_ext_CancelDenoms_dadd_usubst(@Z n, @Z e1, @Z e2, @Z t1, @Z t2)
+    expects (((n * e1) == t1) && ((n * e2) == t2))
+    proves (((n * (e1 + e2)) == (t1 + t2)));
+
+law math_GenericInt_ext_CancelDenoms_dneg_usubst(@Z n, @Z e, @Z t)
+    expects (((n * e) == t))
+    proves (((n * (0 - e)) == (0 - t)));
+
+law math_GenericInt_ext_CancelDenoms_dsub_usubst(@Z n, @Z e1, @Z e2, @Z t1, @Z t2)
+    expects (((n * e1) == t1) && ((n * e2) == t2))
+    proves (((n * (e1 - e2)) == (t1 - t2)));
+
+law math_GenericInt_ext_CharZero_deq_uneg_uself_uiff(@Z a)
+    proves ((((a == (0 - a)) -> (a == 0)) && ((a == 0) -> (a == (0 - a)))));
+
+law math_GenericInt_ext_Even_dadd(@Z a, @Z b)
+    expects (((a % 2) == 0) && ((b % 2) == 0))
+    proves ((((a + b) % 2) == 0));
+
+law math_GenericInt_ext_Even_dadd_uodd(@Z a, @Z b)
+    expects (((a % 2) == 0) && ((b % 2) != 0))
+    proves ((((a + b) % 2) != 0));
+
+law math_GenericInt_ext_Even_dadd_uself(@Z r)
+    proves ((((r + r) % 2) == 0));
+
+law math_GenericInt_ext_Even_dsub(@Z a, @Z b)
+    expects (((a % 2) == 0) && ((b % 2) == 0))
+    proves ((((a - b) % 2) == 0));
+
+law math_GenericInt_ext_Even_dsub_uodd(@Z a, @Z b)
+    expects (((a % 2) == 0) && ((b % 2) != 0))
+    proves ((((a - b) % 2) != 0));
+
+law math_GenericInt_ext_IsUnit_dmul(@Z a, @Z b)
+    expects (((a == 1) || (a == (0 - @Z(1)))) && ((b == 1) || (b == (0 - @Z(1)))))
+    proves ((((a * b) == 1) || ((a * b) == (0 - @Z(1)))));
+
+law math_GenericInt_ext_IsUnit_dne_uzero(@Z a)
+    expects (((a == 1) || (a == (0 - @Z(1)))))
+    proves ((!(a == 0)));
+
+law math_GenericInt_ext_IsUnit_dneg_uiff(@Z a)
+    proves ((((((0 - a) == 1) || ((0 - a) == (0 - @Z(1)))) -> ((a == 1) || (a == (0 - @Z(1))))) && (((a == 1) || (a == (0 - @Z(1)))) -> (((0 - a) == 1) || ((0 - a) == (0 - @Z(1)))))));
+
+law math_GenericInt_ext_IsUnit_dsub_uiff(@Z x, @Z y)
+    proves ((((((x - y) == 1) || ((x - y) == (0 - @Z(1)))) -> (((y - x) == 1) || ((y - x) == (0 - @Z(1))))) && ((((y - x) == 1) || ((y - x) == (0 - @Z(1)))) -> (((x - y) == 1) || ((x - y) == (0 - @Z(1)))))));
+
+law math_GenericInt_ext_LE_dle_dge_uiff_ueq(@Z a, @Z b)
+    expects ((a <= b))
+    proves ((((b <= a) -> (a == b)) && ((a == b) -> (b <= a))));
+
+law math_GenericInt_ext_Mathlib_dTactic_dAbel_dunfold_usub(@Z a, @Z b, @Z c)
+    expects (((a + (0 - b)) == c))
+    proves (((a - b) == c));
+
+law math_GenericInt_ext_Mathlib_dTactic_dLinarith_deq_uof_unot_ult_uof_unot_ugt(@Z a, @Z b)
+    expects ((!(a < b)) && (!(b < a)))
+    proves ((a == b));
+
+law math_GenericInt_ext_Mathlib_dTactic_dLinarith_dmul_unonpos(@Z a, @Z b)
+    expects ((a <= 0) && (0 < b))
+    proves (((b * a) <= 0));
+
+law math_GenericInt_ext_Mathlib_dTactic_dLinearCombination_dadd_ueq_ult(@Z x0, @Z x1, @Z x2, @Z x3)
+    expects ((x0 == x1) && (x2 < x3))
+    proves (((x0 + x2) < (x1 + x3)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_ugt(@Z a, @Z x1, @Z c, @Z x3)
+    expects (((a + x1) == c))
+    proves (((a + (x3 + x1)) == (x3 + c)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dadd_upf_uadd_uoverlap(@Z x0, @Z x1, @Z x2, @Z x3, @Z x4, @Z x5)
+    expects (((x0 + x2) == x4) && ((x1 + x3) == x5))
+    proves ((((x0 + x1) + (x2 + x3)) == (x4 + x5)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dinv_uadd(@Z x0, @Z x1, @N x2, @N x3)
+    expects ((@Z(x2) == x0) && (@Z(x3) == x1))
+    proves ((@Z((x2 + x3)) == (x0 + x1)));
+
+law math_GenericInt_ext_Mathlib_dTactic_dRing_dneg_uadd(@Z x0, @Z x1, @Z x2, @Z x3)
+    expects (((0 - x0) == x2) && ((0 - x1) == x3))
+    proves (((0 - (x0 + x1)) == (x2 + x3)));
+
+law math_GenericInt_ext_Ne_dle_uiff_ult(@Z a, @Z b)
+    expects ((!(a == b)))
+    proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
+
+law math_GenericInt_ext_Odd_dadd_uodd(@Z a, @Z b)
+    expects (((a % 2) != 0) && ((b % 2) != 0))
+    proves ((((a + b) % 2) == 0));
+
+law math_GenericInt_ext_Odd_dsub_ueven(@Z a, @Z b)
+    expects (((a % 2) != 0) && ((b % 2) == 0))
+    proves ((((a - b) % 2) != 0));
+
+law math_GenericInt_ext_Odd_dsub_uodd(@Z a, @Z b)
+    expects (((a % 2) != 0) && ((b % 2) != 0))
+    proves ((((a - b) % 2) == 0));
+
 law math_GenericInt_le_add_iff_nonneg_left(@Z a, @Z b)
     proves ((((a <= (b + a)) -> (0 <= b)) && ((0 <= b) -> (a <= (b + a)))));
 

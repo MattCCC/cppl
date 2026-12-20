@@ -26,6 +26,10 @@ git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mat
 ) > tmp/math-input/math-special.ir
 (
   cd tmp/mathlib
+  bash ../../tools/math/specialize.sh ../math-input nested
+) > tmp/math-input/math-nested.ir
+(
+  cd tmp/mathlib
   bash ../../tools/math/specialize.sh ../math-input intervals
 ) > tmp/math-input/math-interval.ir
 (
@@ -92,7 +96,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 549 Stdlib records,
-35 MathComp records, 497 Lean Init records, 8 Lean Std records, 3 Batteries records and 1096 Mathlib module records.
+35 MathComp records, 497 Lean Init records, 8 Lean Std records, 3 Batteries records and 1139 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -105,6 +109,15 @@ moves independent scalar parameters before the premises. The derived D1
 key prefixes the upstream name with GenericInt or GenericNat. Column 7
 points to the original declaration, whose body references are in the
 public dump. Discovery verifies the name, module and both dump hashes.
+The nested pass repeats this procedure for named theorems below a
+namespace in the scalar modules listed in `scalarModule`. It keeps
+ordinary premises and accepts only closed applications to Int or Nat
+whose inferred type is definitionally equal to the canonical result.
+For example, the D1 prefix `NestedInt.` precedes the full upstream name,
+including its namespace. The scalar dispatcher checks that name against
+column 7 and checks the concrete first binder before assigning a reversible
+`GenericInt.ext_` identifier. Nested candidates come after existing
+partitions in duplicate selection.
 The interval pass specializes Set theorems mentioning interval constructors
 to Int. IntervalInt keys point to Set declarations in column 7. The
 decoder checks the order instance and evaluates membership at an arbitrary
@@ -113,7 +126,8 @@ universal quantifiers inside nested relations. GenericBool uses the Boolean
 ring and order instances checked in Specialize.lean. The optional shortlist
 enumerates Boolean inputs to exclude impossible or redundant premises.
 Discovery counts each upstream declaration once, regardless of the
-7,348 arithmetic, 776 interval, 2,860 Boolean and 953 set applications.
+7,348 root arithmetic, 16,332 nested arithmetic, 776 interval, 2,860 Boolean
+and 953 set applications.
 GenericSet specializes root declarations to Set Int. The decoder checks
 the projections defining lattice operations and translates inclusion
 pointwise. Nested set relations keep their universal quantifier.
@@ -348,7 +362,7 @@ A C++L proof alone does not establish cross-language equivalence.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 5,108 of 7,184 |
+| Candidate translations that passed independent kernel replay | 5,271 of 7,408 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -368,7 +382,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 5,108 entries in `review` and 2,076 in `rejected`. They include
+yielded 5,271 entries in `review` and 2,137 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

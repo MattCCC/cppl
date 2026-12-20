@@ -31,6 +31,10 @@ law math_GenericNat_add_tsub_tsub_cancel(@N a, @N b, @N c)
     expects ((c <= a))
     proves (((((a + b) < ((a < c) ? @N(0) : (a - c))) ? @N(0) : ((a + b) - ((a < c) ? @N(0) : (a - c)))) == (b + c)));
 
+law math_GenericNat_ext_Even_dtsub(@N m, @N n)
+    expects (((m % 2) == 0) && ((n % 2) == 0))
+    proves (((((m < n) ? @N(0) : (m - n)) % 2) == 0));
+
 law math_GenericNat_inf_eq_and_sup_eq_iff(@N a, @N b, @N c)
     proves (((((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)) -> ((a == c) && (b == c))) && (((a == c) && (b == c)) -> ((((a <= b) ? a : b) == c) && (((a >= b) ? a : b) == c)))));
 
