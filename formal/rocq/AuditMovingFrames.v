@@ -1,0 +1,8 @@
+From CppL Require NativeKernelMovingFrames.
+Print Assumptions NativeKernelMovingFrames.parsed_floating_helpers.
+Print Assumptions NativeKernelMovingFrames.floating_helper_source.
+Print Assumptions NativeKernelMovingFrames.helper_fresh.
+Print Assumptions NativeKernelMovingFrames.helper_operator.
+Print Assumptions NativeKernelMovingFrames.helper_format.
+Print Assumptions NativeKernelMovingFrames.helper_move_names.
+Print Assumptions NativeKernelMovingFrames.helper_input.

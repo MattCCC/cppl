@@ -601,9 +601,17 @@ valid operand index when required. For the two integer helpers the
 reference to the type must survive moving the proposition. A fresh
 proposition cell suffices in the modeled parameter frame. The
 nested choices cover the outer call and its immediate argument
-call. Establishing the premises for reachable callers, safe signed
-conversion, the remaining 9 sites and correspondence for deeper
-argument choices and host execution remains open.
+call. The existential premise requires a live existential
+proposition and goal with fitting encodings. The conversion proof
+starts with a live span and a valid index and width. Row expressions
+require the indicated operator bindings, type and scope checks.
+The induction binder must occupy a root different from both moved
+propositions. For the floating helpers the format must survive the
+moves from the term parameters. All 950 direct occurrences have a
+conditional classification. Establishing these premises for reachable
+callers, safe signed conversion, exceptional paths outside the checked
+schedules and correspondence for deeper argument choices and host
+execution remains open.
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
 `site_run` with `index_precondition`. Establishing these premises at

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelManyOrders.
+Print Assumptions NativeKernelManyOrders.changes_agreement.
+Print Assumptions NativeKernelManyOrders.changes_success.
+Print Assumptions NativeKernelManyOrders.changes_raised.

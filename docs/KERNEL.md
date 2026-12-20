@@ -2484,6 +2484,37 @@ heap and identifies a proposition true in every interpretation.
 The schedule descends at most 18 levels and uses source execution
 at the cutoff.
 
+`comparison_runs` adds the integer-to-float monotonicity and
+round-trip expressions in `float_row_from`. `conversion_returns`
+identifies the first two parsed returns. `fact_returned` now
+covers 14 fact expressions under the stated typing, scope and
+precision conditions. List initialization follows lexical order.
+
+`observed_exits` uses the successful store comparison after masking
+the objects named by an operand. It permits a neighbouring read from
+a different root before or after that operand. For the universal
+constructor in `induction_step`, the binder must be separate from
+both `range` and `next`. For `f1` and `f2`, moving the initializer
+elements leaves the format binding readable. The type constructor
+advances the fresh-cell counter by one. `floating_replay` equates the
+outcome for each argument order with a call on the same resulting
+heap and argument values, given successful moves. `framed_order`
+constructs the argument list from fresh parameter cells for both
+helpers. The modeled frame releases those cells on successful return
+and on allocation failure, restoring the caller heap.
+
+`classified_partition` preserves multiplicity across all 950 direct
+calls. `all_site_cases` has two conclusions with different premises.
+For 848 occurrences, a successful source evaluation with the stated
+bindings implies the same returned value and state for every modeled
+argument permutation. For 102 others the checked schedules have
+a common exit specification, including allowed exceptions. Eight
+additional occurrences in the first group also have checked exit
+proofs. `checked_family_runs` excludes undefined and terminated
+outcomes for these schedules under their input conditions. The
+partition establishes neither the conditions at every reachable
+call nor agreement of arbitrary nested evaluation orders.
+
 `grouped_params_exact` permits arbitrary permutations within each
 consecutive group of resolved references bound to locations or xvalues.
 A value parameter or a temporary ends the group. The interpreter retains

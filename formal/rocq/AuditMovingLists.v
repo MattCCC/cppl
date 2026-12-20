@@ -1,0 +1,5 @@
+From CppL Require NativeKernelMovingLists.
+Print Assumptions NativeKernelMovingLists.list_pulls.
+Print Assumptions NativeKernelMovingLists.pulls_list.
+Print Assumptions NativeKernelMovingLists.list_move_effect.
+Print Assumptions NativeKernelMovingLists.list_move_replay.

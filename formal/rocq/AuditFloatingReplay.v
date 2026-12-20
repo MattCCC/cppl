@@ -1,0 +1,5 @@
+From CppL Require NativeKernelFloatingReplay.
+Print Assumptions NativeKernelFloatingReplay.list_ends.
+Print Assumptions NativeKernelFloatingReplay.floating_replay.
+Print Assumptions NativeKernelFloatingReplay.floating_return.
+Print Assumptions NativeKernelFloatingReplay.floating_both_orders.

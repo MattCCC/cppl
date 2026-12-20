@@ -1,0 +1,3 @@
+From CppL Require NativeKernelThreeActions.
+Print Assumptions NativeKernelThreeActions.three_actions.
+Print Assumptions NativeKernelThreeActions.three_order_exits.
