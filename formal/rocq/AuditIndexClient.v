@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIndexClient.
+Print Assumptions NativeKernelIndexClient.route_index.
+Print Assumptions NativeKernelIndexClient.route_other.
+Print Assumptions NativeKernelIndexClient.index_client.
+Print Assumptions NativeKernelIndexClient.index_next_binder.
+Print Assumptions NativeKernelIndexClient.index_call_then.
