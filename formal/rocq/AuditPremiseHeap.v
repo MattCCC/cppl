@@ -1,0 +1,5 @@
+From CppL Require NativeKernelPremiseHeap.
+Print Assumptions NativeKernelPremiseHeap.named_constant.
+Print Assumptions NativeKernelPremiseHeap.pure_keeps_frame.
+Print Assumptions NativeKernelPremiseHeap.two_reads_preserve.
+Print Assumptions NativeKernelPremiseHeap.premise_preserves.
