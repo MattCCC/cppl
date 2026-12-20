@@ -1,0 +1,93 @@
+# RFC 0050 — Typed Law reduction certificates
+
+## Status
+
+Implementation proposal for 1.2.0, supplementing [0049](0049-parametric-laws.md).
+[SPEC §10.7](../SPEC.md#107-mathematical-law-schemas) governs. See the
+[acceptance matrix](../evidence/typed-laws.md) for implemented scope.
+
+## Motivation and goals
+
+On 73bca4d50, `respect(@Type A,@Type B,@Fn<A,B> f,A x,A y)` with
+`expects(x==y) proves(f(x)==f(y))` and the signature
+`respect(@Type A,@Fn<A,A> f,A x,A y)` both replayed as obligation
+`7b7190c5f2c46d54`. The two type slots disappeared in general_parameters.
+The remaining map had integer keys and values in both compilations.
+A binary signature failed at general_value before proof search. A proposition
+binder failed the dynamic carrier test. Preserve a typed assertion through
+replay, including an explicit edge for an application. No public syntax,
+switch, source specialization, C++ representation or runtime change.
+
+## Judgments and static semantics
+
+Use the following certificate interpretation for SCHEMA-001–004 and
+SCHEMA-066–069. The names in this section describe checks on a representation.
+They introduce no surface language rules.
+
+* In a telescope prefix G, G |- T sort requires every type reference to
+  address an earlier universe slot at its declared level. Value, proposition
+  and function slots are distinct. A function has an ordered nonempty domain
+  and one codomain. A lookup G |- i : T reads the exact binder type.
+  G |- f(a...) : B requires a full application of the declared signature
+  with each argument judged at its own domain. No equality on functions.
+* Positions count from the outside. Extending a prefix leaves earlier
+  references fixed. A substitution from G into D is a list of terms in D
+  typed at the corresponding G types instantiated by the previous entries.
+  Substitution acts simultaneously. Under a binder map the fresh position
+  to the fresh position of D, without reinterpreting a substituted slot.
+  Conversion compares normalized typed trees, never integer encodings.
+* For every valuation of G, interpret a proposition slot by any proposition,
+  a sort by a carrier and an operation by any total operation of its type.
+  For G |- H entails C, a sufficient obligation can recursively replace a
+  **positive** equality of two applications of the identical operation by
+  pointwise equality of the argument tuples. Equal arguments give equal
+  results by substitution. Identical terms need only the identity proof.
+  No injectivity, extensionality, decision or inverse implication follows.
+  Preserve premises exactly. Leading universal goals extend the arbitrary
+  valuation. Quantified subterms cannot be treated as finitely sampled calls.
+* Give distinct atomic claims distinct formal tokens. Repeated occurrences
+  use one token. A replayable proof of the resulting sequent uses only
+  hypothesis, implication, conjunction, disjunction and absurdity, after
+  introduction of the independent tokens. Check the actual proof with the
+  ordinary kernel and require the structural fragment as well. Replacing
+  each token with its source proposition preserves such derivations by
+  induction on evidence. This avoids deciding arbitrary propositions and
+  requires neither excluded middle nor proof irrelevance.
+* For an earlier checked G |- H entails C, the application certificate
+  selects a strictly earlier entry, gives its identity and argument slots,
+  and must reconstruct a type-correct substitution s. Require C[s] exactly
+  at the goal and discharge every H[s] in the caller's context. Thus a
+  successful step follows by instantiation and implication elimination.
+  Each entry is immutable. No trusted premise or cache hit can establish it.
+
+## Trust, erasure and compatibility
+
+The certificate reader and its deterministic reduction belong to the
+correspondence boundary. Only the existing kernel judges a core proof.
+No new primitive, arithmetic rule or normalization of core terms is needed
+for these derived steps. Version the reduction and its evidence separately.
+Independent replay must reconstruct the obligation and check its proof,
+including all earlier entries. A digest detects substitution errors but
+cannot authenticate a source file. The mapping of tokens to source and
+the correspondence of an upstream library remain separate obligations.
+Use ordinary preprocessing, proof erasure and ABI checks. Preserve the
+ordinary evidence language for units containing only core obligations.
+
+## Costs, diagnostics and alternatives
+
+Bound certificate bytes, nodes, binder depth, arity, instantiation work and
+proof depth before expansion. Traverse dependencies in order. Never expand
+the proof at an application. Exhaustion, missing arguments, forward edges,
+wrong types and nonstructural proofs fail closed. Report the source Law and
+distinguish formation failure from a rejected proof. Syntactic matching
+can reject valid theorems requiring stronger reasoning. Sampling functions
+or treating an arbitrary proposition as a decidable Boolean would change
+the theorem. Adding a primitive merely to abbreviate congruence would enlarge
+the calculus unnecessarily.
+
+## Testing and unresolved questions
+
+Exercise standalone kernels, independent replay, hostile bytes, transitive
+reuse, cost at 1, 100 and 1000 uses, native execution and the Rocq model.
+The matrix records separately which dependent and inductive constructions
+have a complete reduction and which still require additional derivations.
