@@ -168,8 +168,18 @@ let constraint_ = function
 let status_name = function
   | ReplayProven -> "PROVEN" | ReplayRelative -> "RELATIVE"
   | ReplayTrusted -> "TRUSTED" | ReplayRejected -> "REJECTED"
+(* The emitter checks the typed reduction. The extracted checker must
+   accept every structural proof before any dependent status is visible.
+   The reserved prefix is validated by the canonical reader and emitter. *)
+let typed_proven (ReplayObligation (id, premises, goal, candidate)) result =
+  if not (Stdlib.String.starts_with ~prefix:"typed:" id) then true
+  else match premises, candidate, result with
+  | [], ReplayProof e, ReplayProven -> uniform goal e
+  | _ -> false
 let report output obligations = function
   | None -> Stdlib.Buffer.add_string output "REFUSED\n"; 1
+  | Some results when not (Stdlib.List.for_all2 typed_proven obligations results) ->
+      Stdlib.Buffer.add_string output "REFUSED\n"; 1
   | Some results ->
       let rejected = ref false in
       let i = ref 0 in

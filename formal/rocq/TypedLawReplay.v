@@ -37,8 +37,10 @@ Proof.
 Qed.
 
 Variable C : context.
-Local Abbreviation run := (chk (c_sig C) (nf (c_sig C) (c_body C)) certificate
-    (lin_ok_with native_check_certificate (c_sig C) (c_body C))).
+Section Parameters.
+Variable normalizer : term -> term.
+Variable linear : list ty -> list prop -> prop -> certificate -> bool.
+Local Abbreviation run := (chk (c_sig C) normalizer certificate linear).
 
 Theorem structural_substitution : forall e G H p,
   structural e = true -> run G H p e = true -> premises G H -> interpret p.
@@ -95,14 +97,22 @@ Proof.
   apply andb_true_iff in E as [_ E]. eapply IHp; eauto.
 Qed.
 
+Theorem typed_checked : forall p e,
+  uniform p e = true ->
+  check (c_sig C) normalizer certificate linear p e = true -> body p.
+Proof.
+  intros p e U E. unfold check in E.
+  apply andb_true_iff in E as [_ E]. exact (open_tokens p e [] U E).
+Qed.
+End Parameters.
+
 Theorem typed_replay_sound : forall (M : model C) p e,
   uniform p e = true -> bounded_kernel_check C p e = true ->
   holds (m_carrier C M) (m_interp C M) [] p /\ body p.
 Proof.
   intros M p e U E. split.
   - exact (bounded_kernel_sound C M p e E).
-  - unfold bounded_kernel_check, check in E.
-    apply andb_true_iff in E as [_ E]. exact (open_tokens p e [] U E).
+  - unfold bounded_kernel_check in E. eapply typed_checked; eauto.
 Qed.
 End Substitution.
 

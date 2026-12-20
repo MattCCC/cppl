@@ -87,8 +87,11 @@ bad_interface 's/(forall_elim%200/(forall_elim%201/' 'typed Law interface does n
 bad_interface 's/(hyp%200)/(hyp%201)/' 'kernel-rejection'
 
 mutate() {
+    local status=0
     sed "$1" one.ev > bad.ev
-    if cmp -s one.ev bad.ev || "$recheck" bad.ev > bad.log 2>&1; then
+    "$recheck" bad.ev > bad.log 2>&1 || status=$?
+    if cmp -s one.ev bad.ev || test "$status" != 1; then
+        cat bad.log >&2
         echo "accepted or ineffective typed mutation $1" >&2
         exit 1
     fi
