@@ -1,5 +1,6 @@
 #include "arithmetic_prover.hpp"
 #include "cppl/kernel/box.hpp"
+#include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -7,6 +8,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "evidence_size.hpp"
+#include "lemma_rows.hpp"
 #include "nonlinear.hpp"
 #include "nonlinear_detail.hpp"
 #include "quotients.hpp"
@@ -79,6 +81,68 @@ struct Candidates {
     }
 };
 
+// Quotient and remainder terms share the same reconstruction identity.
+// A remainder alone can require the quotient that does not occur in the goal.
+struct DivisionSearch {
+    static constexpr auto z = k::kMathInteger;
+    std::vector<k::Term> quotients;
+    std::vector<k::Term> multipliers;
+    std::size_t remaining = 512;
+
+    bool visit(const k::Term& term, unsigned depth) {
+        if (depth >= 64 || remaining == 0)
+            return false;
+        --remaining;
+        const auto* op = std::get_if<k::Prim>(&term.node);
+        if (!op)
+            return true;
+        const auto& args = op->arguments;
+        if (op->type == z && args.size() == 2) {
+            if ((op->op == k::PrimOp::Quotient || op->op == k::PrimOp::Remainder) &&
+                !std::holds_alternative<k::Literal>(args[1].node)) {
+                Candidates::offer(quotients, k::Term::primitive(k::PrimOp::Quotient, z, args));
+            }
+            if (op->op == k::PrimOp::MulWrap)
+                Candidates::offer(multipliers, term);
+        }
+        for (const auto& arg : args) {
+            if (!visit(arg, depth + 1))
+                return false;
+        }
+        return true;
+    }
+
+    bool visit(const k::Eq& eq) {
+        return visit(eq.lhs, 0) && visit(eq.rhs, 0);
+    }
+
+    // The difference in the requested equality or order is the first
+    // candidate. The sign of a quotient or its distance from a factor
+    // in the dividend can instead determine a comparison of remainders.
+    std::vector<k::Term> gaps(const k::Eq& eq, const k::Term& q) const {
+        std::vector<k::Term> result;
+        if (eq.type == k::Type{z}) {
+            Candidates::offer(result, minus(z, eq.lhs, eq.rhs));
+        } else if (const auto* comparison = std::get_if<k::Prim>(&eq.lhs.node); comparison && comparison->type == z &&
+                                                                                k::is_comparison(comparison->op) &&
+                                                                                comparison->arguments.size() == 2) {
+            Candidates::offer(result, minus(z, comparison->arguments[0], comparison->arguments[1]));
+        }
+        const auto& args = std::get<k::Prim>(q.node).arguments;
+        Candidates::offer(result, q);
+        if (args[0] == args[1])
+            Candidates::offer(result, minus(z, q, literal(z, 1)));
+        for (const auto& product : multipliers) {
+            const auto& factors = std::get<k::Prim>(product.node).arguments;
+            for (std::size_t i = 0; i < 2; ++i) {
+                if (factors[i] == args[1])
+                    Candidates::offer(result, minus(z, q, factors[1 - i]));
+            }
+        }
+        return result;
+    }
+};
+
 // Recognize a common factor on either side. The other product may
 // have reduced to the common factor itself or to zero.
 std::optional<std::pair<k::Term, k::Term>> product_factors(const k::Eq& equality) {
@@ -113,6 +177,105 @@ std::optional<std::pair<k::Term, k::Term>> product_factors(const k::Eq& equality
 
 } // namespace
 
+// Introduce a derived equality by an explicit cut. Any branch built
+// below it sees the updated hypothesis indices for its entire lifetime.
+std::optional<k::ProofTerm> Prover::with_equality(const k::Proposition& goal, std::optional<GroundInstance> fact,
+                                                  const Branch& use, EvidenceBudget& kept) {
+    if (!fact || !std::holds_alternative<k::Eq>(fact->proposition.node))
+        return std::nullopt;
+    auto body = under_premise(fact->proposition, use);
+    if (!body || !kept.take(evidence_size(fact->evidence, kMaxKeptEvidence + 1)) ||
+        !kept.take(evidence_size(*body, kMaxKeptEvidence + 1)))
+        return std::nullopt;
+    return k::ProofTerm::implication_elimination(k::Proposition::implication(fact->proposition, goal), std::move(*body),
+                                                 std::move(fact->evidence));
+}
+
+// SPEC: CXXTYPE-011, PROOF-002, INDUCT-001. Reconstruct the dividend
+// from the quotient and remainder. For a positive divisor d, an integer
+// gap g is either zero or its product with d has magnitude at least d.
+// All three cases prove the original goal under the same identities.
+std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal) {
+    constexpr auto z = k::kMathInteger;
+    constexpr std::size_t max_gaps = 16;
+    constexpr std::size_t max_identities = 3;
+    const auto* eq = std::get_if<k::Eq>(&goal.node);
+    if (!eq || induction_at_ || division_gaps_ >= max_gaps ||
+        (eq->type != k::Type{z} && eq->type != k::Type{k::kBoolean}))
+        return std::nullopt;
+    DivisionSearch search;
+    if (!search.visit(*eq))
+        return std::nullopt;
+    const auto known = facts();
+    for (const auto& fact : *known) {
+        const auto* premise = std::get_if<k::Eq>(&fact.proposition.node);
+        if (premise && !search.visit(*premise))
+            return std::nullopt;
+    }
+    if (search.quotients.empty() || search.quotients.size() > max_identities)
+        return std::nullopt;
+    const auto zero = literal(z, 0);
+    const auto one = literal(z, 1);
+    Lemmas lemmas(refuter_);
+    EvidenceBudget kept{kMaxKeptEvidence};
+    const auto close = [&] {
+        return by_arithmetic(goal);
+    };
+    const auto bound = [&](const k::Term& d, const k::Term& gap) -> std::optional<k::ProofTerm> {
+        if (auto proof = close())
+            return proof;
+        const auto* lemma = lemmas.natural_product();
+        if (!lemma)
+            return std::nullopt;
+        auto product = instance_of(lemma->statement, lemma->proof, {d, minus(z, gap, one)});
+        return with_equality(goal, std::move(product), close, kept);
+    };
+    const auto compare = [&](const k::Term& d, const k::Term& gap) {
+        const auto equal = [&]() -> std::optional<k::ProofTerm> {
+            if (auto proof = close())
+                return proof;
+            auto same = by_arithmetic(k::Proposition::equality(k::Type{z}, gap, zero));
+            if (!same)
+                return std::nullopt;
+            const auto motive = k::Proposition::equality(k::Type{z}, times(z, variable(0), k::shift(d, 1)), zero);
+            auto proof = k::ProofTerm::equality_elimination(k::Type{z}, gap, zero, motive, std::move(*same),
+                                                            k::ProofTerm::reflexivity());
+            return with_equality(goal, GroundInstance{k::instantiate(motive, gap), std::move(proof)}, close, kept);
+        };
+        const auto positive = k::Term::primitive(k::PrimOp::Less, z, {zero, gap});
+        const auto negative = k::Term::primitive(k::PrimOp::Less, z, {gap, zero});
+        return branches(
+            goal, positive, [&] { return bound(d, gap); },
+            [&] { return branches(goal, negative, [&] { return bound(d, minus(z, zero, gap)); }, equal); });
+    };
+    const auto attempt = [&]() -> std::optional<k::ProofTerm> {
+        if (auto proof = close())
+            return proof;
+        for (const auto& q : search.quotients) {
+            const auto& d = std::get<k::Prim>(q.node).arguments[1];
+            for (const auto& gap : search.gaps(*eq, q)) {
+                if (++division_gaps_ > max_gaps)
+                    return std::nullopt;
+                if (auto proof = compare(d, gap))
+                    return proof;
+            }
+        }
+        return std::nullopt;
+    };
+    const std::vector<k::Type> types{k::Type{z}};
+    const auto identity = k::int_row(rows::quot_rem, types);
+    if (!identity)
+        return std::nullopt;
+    const auto reconstruct = [&](auto&& self, std::size_t i) -> std::optional<k::ProofTerm> {
+        if (i == search.quotients.size())
+            return attempt();
+        const auto& args = std::get<k::Prim>(search.quotients[i].node).arguments;
+        auto fact = instance_of(*identity, k::ProofTerm::int_fact(rows::quot_rem, types), args);
+        return with_equality(goal, std::move(fact), [&] { return self(self, i + 1); }, kept);
+    };
+    return reconstruct(reconstruct, 0);
+}
+
 // SPEC: CXXTYPE-005, PROOF-002, INDUCT-001. A premise c*a = c*b
 // suggests two factors c and a-b whose product is zero. The search
 // never assumes this factorization. Each branch has to close from the
@@ -138,14 +301,7 @@ std::optional<k::ProofTerm> Prover::by_product_cancellation(const k::Proposition
         if (!lemma)
             return std::nullopt;
         auto bound = instance_of(lemma->statement, lemma->proof, {minus(z, magnitude, one), distance});
-        if (!bound || !std::holds_alternative<k::Eq>(bound->proposition.node))
-            return std::nullopt;
-        auto body = under_premise(bound->proposition, [&] { return discharged(goal); });
-        if (!body || !kept.take(evidence_size(bound->evidence, kMaxKeptEvidence)) ||
-            !kept.take(evidence_size(*body, kMaxKeptEvidence)))
-            return std::nullopt;
-        return k::ProofTerm::implication_elimination(k::Proposition::implication(bound->proposition, goal),
-                                                     std::move(*body), std::move(bound->evidence));
+        return with_equality(goal, std::move(bound), [&] { return discharged(goal); }, kept);
     };
     const auto known = facts();
     for (const auto& fact : *known) {

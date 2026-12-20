@@ -447,6 +447,8 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
     if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(refuter_, binders_, *facts(), goal)) {
         return quotients;
     }
+    if (auto ordered = by_division_order(goal))
+        return ordered;
     if (!rewriting_) {
         if (auto specialized = by_operand_cases(goal)) {
             return specialized;
