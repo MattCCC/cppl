@@ -1,0 +1,9 @@
+From CppL Require NativeKernelAllocationLog.
+Print Assumptions NativeKernelAllocationLog.replay_append.
+Print Assumptions NativeKernelAllocationLog.replay_split.
+Print Assumptions NativeKernelAllocationLog.replay_preserves.
+Print Assumptions NativeKernelAllocationLog.audited_arena.
+Print Assumptions NativeKernelAllocationLog.serial_exact.
+Print Assumptions NativeKernelAllocationLog.membership_step.
+Print Assumptions NativeKernelAllocationLog.membership_history.
+Print Assumptions NativeKernelAllocationLog.surviving_grants.
