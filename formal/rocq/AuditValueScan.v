@@ -1,0 +1,7 @@
+From CppL Require NativeKernelValueScan.
+Print Assumptions NativeKernelValueScan.plain_value_exact.
+Print Assumptions NativeKernelValueScan.scan_value_exact.
+Print Assumptions NativeKernelValueScan.combined_members.
+Print Assumptions NativeKernelValueScan.cut_witness.
+Print Assumptions NativeKernelValueScan.cut_inventory.
+Print Assumptions NativeKernelValueScan.combined_inventory.
