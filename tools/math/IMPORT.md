@@ -116,7 +116,7 @@ atoms. The Lean scan enumerates imported theorem constants and excludes
 internal and numbered names. Raw records include generated public theorems.
 No upstream source parser, theorem documentation or upstream proof object
 is required for translation. The selected set has 584 Stdlib records,
-60 MathComp records, 660 Lean Init records, 8 Lean Std records, 8 Batteries records and 1718 Mathlib module records.
+60 MathComp records, 689 Lean Init records, 8 Lean Std records, 8 Batteries records and 1725 Mathlib module records.
 The 67 existing C++L statements in local.txt remain a separate input.
 
 The separate specialization pass considers public root theorems with
@@ -488,7 +488,12 @@ in Specialize.lean.
 
 The Set decoder can specialize several polymorphic carriers to mathematical
 integers. A predicate parameter denotes membership in a finite set.
-A function parameter denotes a map extended with zero at absent keys.
+A unary function parameter denotes a map extended with zero at absent keys.
+In declarations using global injectivity, surjectivity or bijectivity
+every unary map returns its input at absent keys instead. This convention
+applies throughout both the premises and the conclusion. A constant
+default would preclude global injectivity and surjectivity over Int.
+The empty map now represents the identity in this fragment.
 Lookup is guarded by membership. This covers those specific functions,
 so no result about arbitrary total functions follows from a C++L replay.
 An image uses an existential preimage witness and a preimage tests
@@ -522,7 +527,19 @@ D1 record retains its Array name. The reversible `List.array_` identifier
 routes it to the sequence headers after existing list translations.
 For nested specializations to Nat the prefix is `List.array_nat_`.
 The shortlist compares the original array name across both routes,
-including candidates in the current batch.
+including candidates in the current batch. Array traversals lower to
+list operations only with the checked argument order. Full-range
+filter, all and any require a zero start and the size of the original
+operand. Insertions accept a proof of an inclusive upper bound.
+Reads and erasures require a strict upper bound.
+
+For optional reads, first and last elements, and searches,
+the decoder keeps a presence condition and an element expression. It
+compares payloads only when both values are present. An absent value
+is distinct from a present zero. For conditional options the decision
+must use the original comparison operands. The bridge checks include
+the empty list, out-of-range lookup, left-biased choice and the first
+matching index. The same rules apply to the list view of arrays.
 
 Closed MathComp operator properties are expanded only at homogeneous
 natural number instances. The decoder checks arity, both operations
@@ -586,7 +603,7 @@ The final row reports independent C++L proof replay for translated candidates.
 | Theorem records from Mathlib modules within that index | 230,560 |
 | Direct references in declaration types | 4,926,579 |
 | Direct references in proof and definition bodies | 8,614,195 |
-| Candidate translations that passed independent kernel replay | 7,671 of 11,264 |
+| Candidate translations that passed independent kernel replay | 7,770 of 11,455 |
 
 Discovery writes the index totals to `counts`. Each declaration is counted
 once per environment and fully qualified name. The combined MathComp dump
@@ -606,7 +623,7 @@ review.
 The replayer processes at most 128 declarations per batch. It removes
 only lines diagnosed by the driver, recompiles all survivors, requires
 exact-name kernel replay and accounts for every input. The pinned run
-yielded 7,671 entries in `review` and 3,593 in `rejected`. They include
+yielded 7,770 entries in `review` and 3,685 in `rejected`. They include
 variants and existing laws. Only the selected library counts as published.
 Each group retains its diagnostics and evidence.
 Run `bash tools/math/stats.sh REPLAY` with the printed replay directory

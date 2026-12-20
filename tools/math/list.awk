@@ -1,8 +1,14 @@
 # List at mathematical integer or natural elements. A term has a length and an
 # index function. Use the latter only below the corresponding length.
 BEGIN { FS="\t" }
-function fail(r){ if (!bad) bad=r;return "" }
-function need(x){ if(t[pos++]!=x) fail("type-or-instance") }
+function fail(r,expected){
+    if(!bad){
+        bad=r
+        if(trace!="")print $3,r,pos-1,(pos>1 && pos<=total+1?t[pos-1]:"-"),(expected!=""?expected:"-") > trace
+    }
+    return ""
+}
+function need(x){ if(t[pos++]!=x) fail("type-or-instance",x) }
 function typeAt(x,depth,   k){
     if(natList)return 0
     if(x!~/^v:(0|[1-9][0-9]*)$/)return 0
@@ -188,7 +194,7 @@ function rotate(a,i){
 function reversed(a){
     return make(len[a],get(a,bin(bin(len[a],"-","1"),"-","INDEX")))
 }
-function getInstance(){
+function getInstance(optional){
     listtype();need("c:Nat");carrier()
     # fun (xs : List α) (i : Nat) => i < xs.length
     if(t[pos++]!~/^l:/)fail("type-or-instance")
@@ -197,7 +203,82 @@ function getInstance(){
     need("c:Nat");need("a:4");need("c:LT.lt@[0]");need("c:Nat");need("c:instLTNat")
     need("v:0");need("a:2");need("c:List.length" lo)
     need(natList?"c:Nat":"v:" (bound+2-domain));need("v:1")
-    need("a:1");need("c:List.instGetElemNatLtLength" lo);carrier()
+    need("a:1");need("c:List.instGetElem" (optional?"?":"") "NatLtLength" lo);carrier()
+}
+# Option values are a presence condition and an expression defined only
+# under that condition. Keep all reads inside their corresponding guards.
+function optionPair(p,v){
+    present[++options]=p;payload[options]=v
+    return options
+}
+# The decision has to repeat the actual operands, even when two
+# different list expressions have the same size.
+function optionTest(d,    k,f,op,dec,start,end,i,a,b){
+    k=t[pos++];f=t[pos++];need("c:Nat")
+    if(k=="a:3" && f=="c:Eq@[1]"){op="==";dec="c:instDecidableEqNat"}
+    else if(k=="a:4" && f=="c:LT.lt@[0]"){
+        need("c:instLTNat");op="<";dec="c:Nat.decLt"
+    }else if(k=="a:4" && f=="c:LE.le@[0]"){
+        need("c:instLENat");op="<=";dec="c:Nat.decLe"
+    }else return fail("option-test")
+    start=pos;a=nat(d+1);b=nat(d+1);end=pos
+    need("a:2");need(dec)
+    for(i=start;i<end && !bad;i++)
+        need(t[i])
+    if(arrayView)for(i=0;i<end-start && !bad;i++)
+        if(originalToken[start+i]!=originalToken[end+2+i])return fail("option-test")
+    return bin(a,op,b)
+}
+function optionalValue(d,    k,f,a,b,i,v,outer,ty){
+    if(bad || d>18)return fail("depth")
+    k=t[pos++];f=t[pos++]
+    if(k=="a:1" && f=="c:Option.none" lo){
+        carrier();return optionPair("false",natList?"@N(0)":"@Z(0)")
+    }
+    if(k=="a:2" && f=="c:Option.some" lo){
+        carrier();return optionPair("true",element(d+1))
+    }
+    if(k=="a:2" && (f=="c:List.head?" lo || f=="c:List.getLast?" lo)){
+        carrier();a=seq(d+1)
+        i=f=="c:List.head?" lo?"@N(0)":bin(len[a],"-","@N(1)")
+        return optionPair(bin("@N(0)","<",len[a]),get(a,i))
+    }
+    if(k=="a:7" && f=="c:GetElem?.getElem?@[" u "%2C%200%2C%20" u "]"){
+        getInstance(1);a=seq(d+1);i=nat(d+1)
+        return optionPair(bin(i,"<",len[a]),get(a,i))
+    }
+    if(k=="a:3" && f=="c:List.find?" lo){
+        carrier();v=value("q");a=seq(d+1);i=firstIndex(a,v,"predicate")
+        return optionPair(bin(i,"<",len[a]),get(a,i))
+    }
+    if(k=="a:3" && f=="c:Option.or" lo){
+        carrier();a=optionalValue(d+1);b=optionalValue(d+1)
+        return optionPair(bin(present[a],"||",present[b]),cond(present[a],payload[a],payload[b]))
+    }
+    if(k=="a:5" && f=="c:ite" hi){
+        need("a:1");need("c:Option" lo);carrier()
+        v=optionTest(d+1);a=optionalValue(d+1);b=optionalValue(d+1)
+        return optionPair(cond(v,present[a],present[b]),cond(v,payload[a],payload[b]))
+    }
+    if(k=="a:4" && f~/^c:Option\.map@/){
+        ty=typeAt(t[pos])
+        if(!ty || f!="c:Option.map@[" universe[ty] "%2C%20" u "]")return fail("map-type")
+        pos++;carrier();v=value("m")
+        if(bad || inputType[substr(v,2)]!=ty)return fail("map-type")
+        outer=domain;useType(ty);a=optionalValue(d+1);useType(outer)
+        return optionPair(present[a],applyMap(v,payload[a]))
+    }
+    return fail("option-operation")
+}
+function sameOption(a,b,    p,q,equal){
+    p=present[a];q=present[b]
+    if(p==q && payload[a]==payload[b])return fail("reflexive")
+    if(p=="false")return "(!" q ")"
+    if(q=="false")return "(!" p ")"
+    equal=bin(payload[a],"==",payload[b])
+    if(p=="true")return bin(q,"&&",equal)
+    if(q=="true")return bin(p,"&&",equal)
+    return bin(bin(p,"==",q),"&&",bin("(!" p ")","||",equal))
 }
 # Function parameters can only be applied at finitely many input values.
 # A map containing these pairs realizes the same observations. Conversely
@@ -252,6 +333,18 @@ function element(d,lookup,   k,f,a,i,v,outer,start,key,indexKey){
     }
     return fail("element-operation")
 }
+# Require default start and stop on the very same array. The list
+# projection for a full traversal need not hold on a subrange.
+function fullRange(first,last,    key,start){
+    key=operandKey(first,last)
+    need("a:3");need("c:OfNat.ofNat@[0]");need("c:Nat");need("n:0")
+    need("a:1");need("c:instOfNatNat");need("n:0")
+    need("a:2");need("c:List.length" lo);carrier()
+    start=pos
+    if(!key)return fail("range")
+    pos+=last-first
+    if(pos>total+1 || operandKey(start,pos)!=key)return fail("range")
+}
 function seq(d,   k,f,a,b,v,l,i,outer,ty,start,key,indexKey,j,jKey){
     if(d>22 || bad)return fail("depth")
     if(t[pos]~/^v:/){
@@ -281,8 +374,12 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty,start,key,indexKey,j,jKey){
     }
     if(k=="a:6" && f=="c:HAppend.hAppend@[" u "%2C%20" u "%2C%20" u "]"){
         listtype();listtype();listtype()
-        need("a:2");need("c:instHAppendOfAppend" lo);listtype()
-        need("a:1");need("c:List.instAppend" lo);carrier()
+        if(arrayView && t[pos]=="a:1" && t[pos+1]=="c:Array.instHAppendList" lo){
+            pos+=2;carrier()
+        }else{
+            need("a:2");need("c:instHAppendOfAppend" lo);listtype()
+            need("a:1");need("c:List.instAppend" lo);carrier()
+        }
         a=seq(d+1);b=seq(d+1)
         return append(a,b)
     }
@@ -301,11 +398,21 @@ function seq(d,   k,f,a,b,v,l,i,outer,ty,start,key,indexKey,j,jKey){
         l=cond(bin(j,"<",len[a]),j,len[a])
         return make(minus(l,i),get(a,plus(i,"INDEX")))
     }
-    if(arrayView && ((k=="a:5" && f=="c:Array.set" lo) ||
+    if(arrayView && k=="a:5" && f=="c:Array.filter" lo){
+        v=value("q");start=pos;a=seq(d+1)
+        fullRange(start,pos)
+        return filtered(a,v)
+    }
+    if(arrayView && ((k=="a:5" && (f=="c:Array.set" lo || f=="c:Array.insertIdx" lo)) ||
        (k=="a:6" && f=="c:Array.swap" lo) || (k=="a:4" && f=="c:Array.eraseIdx" lo))){
         start=pos;a=seq(d+1);key=operandKey(start,pos)
         start=pos;i=nat(d+1);indexKey=operandKey(start,pos)
         if(k=="a:5")v=element(d+1)
+        if(f=="c:Array.insertIdx" lo){
+            if(!key || !indexKey || proof[value("P")]!="le:" key "|" indexKey)return fail("bound-proof")
+            b=cond(bin("INDEX","==",i),v,get(a,bin("INDEX","-","@N(1)")))
+            return make(plus(len[a],"@N(1)"),cond(bin("INDEX","<",i),body[a],b))
+        }
         if(k=="a:6"){start=pos;j=nat(d+1);jKey=operandKey(start,pos)}
         if(!key || !indexKey || proof[value("P")]!=key "|" indexKey)return fail("bound-proof")
         if(k=="a:5")return make(len[a],cond(bin("INDEX","==",i),v,body[a]))
@@ -471,18 +578,24 @@ function embedding(a,b,relation,   sizes,bounds,matchAt,distinctAt,positions,bod
     return "(exists (@Seq<@N> positions) { " bin(sizes,"&&",bin("(forall (@N i) { " bodyAt " })","&&",
         "(forall (@N i, @N j) { " positions " })")) " })"
 }
-function boolean(d,    k,f,a,b){
+function boolean(d,    k,f,a,b,start){
     if(bad || d>22)return fail("depth")
     k=t[pos++]
     if(k=="c:Bool.true" || k=="c:Bool.false")return substr(k,8)
     f=t[pos++]
+    if(k=="a:2" && (f=="c:Option.isSome" lo || f=="c:Option.isNone" lo)){
+        carrier();a=optionalValue(d+1)
+        return f=="c:Option.isSome" lo?present[a]:"(!" present[a] ")"
+    }
     if(k=="a:1" && f~/^v:/){
         a=reference("q",f);b=element(d+1)
         return "contains(" a ", " b ")"
     }
-    if(k=="a:3" && (f=="c:List.all" lo || f=="c:List.any" lo)){
-        carrier();a=seq(d+1);b=value("q")
-        if(f=="c:List.all" lo)
+    if((k=="a:3" && (f=="c:List.all" lo || f=="c:List.any" lo)) ||
+       (arrayView && k=="a:5" && (f=="c:Array.all" lo || f=="c:Array.any" lo))){
+        carrier();start=pos;a=seq(d+1);b=value("q")
+        if(k=="a:5")fullRange(start,pos-1)
+        if(f=="c:List.all" lo || f=="c:Array.all" lo)
             return "(forall (@N j) { " bin(bin("j","<",len[a]),"->",testAt(a,b,"j","predicate")) " })"
         return "(exists (@N j) { " bin(bin("j","<",len[a]),"&&",testAt(a,b,"j","predicate")) " })"
     }
@@ -592,9 +705,9 @@ function readProp(d,top,  k,f,a,b,x,y,sign,start,key,indexKey){
         x=t[pos]=="a:2" && t[pos+1]=="c:List.length" lo
         start=pos+3;b=nat(d+1)
         # A local search witness cannot be reused in another proposition.
-        if(!d && !top && x && !locals && f=="c:LT.lt@[0]" && indexKey){
+        if(!d && !top && x && !locals && (arrayView || f=="c:LT.lt@[0]") && indexKey){
             key=operandKey(start,pos)
-            if(key)proof["P" (bound+1)]=key "|" indexKey
+            if(key)proof["P" (bound+1)]=(f=="c:LT.lt@[0]"?"":"le:") key "|" indexKey
         }
         return bin(a,(f=="c:LT.lt@[0]"?"<":"<="),b)
     }
@@ -658,6 +771,11 @@ function readProp(d,top,  k,f,a,b,x,y,sign,start,key,indexKey){
     }
     if(f!="c:Eq" hi && f!="c:Ne" hi)return fail("equality")
     sign=f=="c:Eq" hi?"==":"!="
+    if(k=="a:3" && t[pos]=="a:1" && t[pos+1]=="c:Option" lo){
+        pos+=2;carrier()
+        a=optionalValue(d+1);b=optionalValue(d+1);x=sameOption(a,b)
+        return sign=="=="?x:"(!" x ")"
+    }
     if(!natList && t[pos]~/^v:/){carrier();a=element(d+1);b=element(d+1);return bin(a,sign,b)}
     listtype();start=pos;a=seq(d+1)
     if(!d && !top && !locals && sign=="!=" && t[pos]=="a:1" && t[pos+1]=="c:List.nil" lo)
@@ -707,9 +825,13 @@ function arrayTokens(    i,at,op){
         op=substr(t[i],1,at-1)
         if(op=="c:Array.size")op="c:List.length"
         else if(op=="c:Array.instGetElemNatLtSize")op="c:List.instGetElemNatLtLength"
+        else if(op=="c:Array.instGetElem?NatLtSize")op="c:List.instGetElem?NatLtLength"
+        else if(op=="c:Array.back?")op="c:List.getLast?"
         else if(op=="c:Array.push")op="c:List.concat"
         else if(op=="c:Array.pop")op="c:List.dropLast"
-        else if(op~/^c:Array(\.(map|replicate|reverse|instMembership|instAppend))?$/)
+        else if(op=="c:Array.setIfInBounds")op="c:List.set"
+        else if(op=="c:Array.eraseIdxIfInBounds")op="c:List.eraseIdx"
+        else if(op~/^c:Array(\.(map|replicate|reverse|instMembership|instAppend|erase|count|countP|takeWhile|find\?))?$/)
             sub(/^c:Array/,"c:List",op)
         else continue
         t[i]=op substr(t[i],at)
@@ -732,7 +854,7 @@ function decode(  hyp,k,a,goal,ty,target){
         role[1]="T";universe[1]=substr(t[2],3,length(t[2])-4)
         pos=3;bound=1
     }
-    useType(1);num=0;args="";locals=0;beq=lawful=decision=""
+    useType(1);num=options=0;args="";locals=0;beq=lawful=decision=""
     while(!bad && t[pos]~/^[phsj]:/){
         useType(1)
         if(t[pos]~/^j:/){
@@ -797,5 +919,9 @@ function decode(  hyp,k,a,goal,ty,target){
     line=decode()
     if(length(line)>2000)bad="size"
     if(bad)print $3,bad > rejected
-    else print $3 "\t" line
+    else {
+        if(postpone!="" && arrayView && $5~/c:Array\.(instHAppendList|eraseIdxIfInBounds)@/)
+            print $3 > postpone
+        print $3 "\t" line
+    }
 }

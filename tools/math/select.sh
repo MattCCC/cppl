@@ -61,4 +61,13 @@ if [[ -s $probe/contradicted ]]; then
 fi
 sort -u "$run/additions" "$here/library.ir" > "$run/library.ir"
 awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
+# A different view can become identical after rendering. Audit the full
+# candidate library before handing its path to a publishing command.
+mkdir "$run/stage"
+bash "$here/render.sh" "$run/library.ir" "$run/stage"
+for view in original translated; do
+    node "$here/shortlist.mjs" "$run/stage/$view" /dev/null "$here/local.txt" --audit \
+        > /dev/null 2> "$run/$view.audit"
+    if grep -m1 '^same-form' "$run/$view.audit" >&2; then exit 2; fi
+done
 echo "$run/library.ir"

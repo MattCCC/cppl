@@ -94,7 +94,7 @@ function point(a,x){
 function lookup(m,x,   j){
     if((j=index(m,":")))return lookup(substr(m,1,j-1),lookup(substr(m,j+1),x))
     if(length(x)>310)return fail("size")
-    return "(contains(" m ", " x ") ? at(" m ", " x ") : @Z(0))"
+    return "(contains(" m ", " x ") ? at(" m ", " x ") : " (identityDefault?x:"@Z(0)") ")"
 }
 function binaryValue(m,x,y,    a){
     if(length(x)+length(y)>140)return fail("size")
@@ -151,8 +151,11 @@ function setexpr(d,  a,b,s,f,x,name,guard,start,y) {
         x="pre" ++fresh
         return "(exists (@Z " x ") { " bin(lookup(name,x),"==","X") " })"
     }
-    if(functions && s=="a:6" && f=="c:Set.image2@[0%2C%200%2C%200]"){
-        carrier();carrier();carrier();name=value("b")
+    if(functions && ((family=="Set" && s=="a:6" && f=="c:Set.image2@[0%2C%200%2C%200]") ||
+       (family=="Finset" && s=="a:7" && f=="c:Finset.image₂@[0%2C%200%2C%200]"))){
+        carrier();carrier();carrier()
+        if(family=="Finset")decision()
+        name=value("b")
         a=setexpr(d+1);b=setexpr(d+1)
         x="pre" ++fresh;y="pre" ++fresh
         guard=bin(point(a,x),"&&",point(b,y))
@@ -171,8 +174,11 @@ function setexpr(d,  a,b,s,f,x,name,guard,start,y) {
         }
         return "(" (f=="c:Set.iUnion@[0%2C%201]"?"exists":"forall") " (@Z " x ") { " a " })"
     }
-    if(functions && s=="a:4" && (f=="c:Set.preimage" two || f=="c:Set.image" two)){
-        carrier();carrier();name=value("m");a=setexpr(d+1)
+    if(functions && ((family=="Set" && s=="a:4" && (f=="c:Set.preimage" two || f=="c:Set.image" two)) ||
+       (family=="Finset" && s=="a:5" && f=="c:Finset.image" two))){
+        carrier();carrier()
+        if(family=="Finset")decision()
+        name=value("m");a=setexpr(d+1)
         if(f=="c:Set.preimage" two)return point(a,lookup(name,"X"))
         x="pre" ++fresh
         b=bin(point(a,x),"&&",bin(lookup(name,x),"==","X"))
@@ -324,6 +330,19 @@ function setRelation(f,d,top,   m,n,a,b,x,y,agree,inject,onto,maps) {
     if(f=="SurjOn")return pointwise(onto,top)
     return bin(every(maps),"&&",bin(inject,"&&",every(onto)))
 }
+# A finite map extended by a constant is never globally injective or
+# surjective on Int. In this fragment extend each map by the identity
+# throughout the declaration, including compound terms and hypotheses.
+function globalRelation(f,   m,x,y,one,onto) {
+    carrier();carrier();m=value("m")
+    x="arg" ++fresh;y="arg" ++fresh
+    one=bin(bin(lookup(m,x),"==",lookup(m,y)),"->",bin(x,"==",y))
+    one="(forall (@Z " x ") { (forall (@Z " y ") { " one " }) })"
+    onto="(forall (@Z " y ") { (exists (@Z " x ") { " bin(lookup(m,x),"==",y) " }) })"
+    if(f=="c:Function.Injective@[1%2C%201]")return one
+    if(f=="c:Function.Surjective@[1%2C%201]")return onto
+    return bin(one,"&&",onto)
+}
 function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
     atom[d]=""
     if(bad || d>18) return fail("depth")
@@ -344,6 +363,8 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
         pos--;a=value("q")
         return "contains(" a ", " value("e") ")"
     }
+    if(identityDefault && s=="a:3" && f~/^c:Function\.(Injective|Surjective|Bijective)@\[1%2C%201\]$/)
+        return globalRelation(f)
     if(functions && f~/^c:Set\.(MapsTo|InjOn|SurjOn|BijOn|EqOn|LeftInvOn|RightInvOn)@/){
         x=substr(f,7,index(f,"@")-7)
         if(f!="c:Set." x two || s!=(x=="InjOn"?"a:4":"a:5"))return fail("map-signature")
@@ -421,10 +442,10 @@ function prop(d,top,    s,f,a,b,x,eq,le,start,key) {
         carrier()
         return "(!" every("(!" setexpr(d+1) ")") ")"
     }
-    if(family=="Set" && s=="a:2" && (f=="c:Set.Nontrivial" lo || f=="c:Set.Subsingleton" lo)){
+    if(s=="a:2" && (f=="c:" family ".Nontrivial" lo || (family=="Set" && f=="c:Set.Subsingleton" lo))){
         carrier();a=setexpr(d+1)
         b=bin(point(a,"i"),"&&",point(a,"j"))
-        if(f=="c:Set.Nontrivial" lo)
+        if(f=="c:" family ".Nontrivial" lo)
             return "(exists (@Z i) { (exists (@Z j) { " bin(b,"&&","(i != j)") " }) })"
         return "(forall (@Z i) { (forall (@Z j) { " bin(b,"->","(i == j)") " }) })"
     }
@@ -500,7 +521,10 @@ function arrowSlot(tok,shift){
 function decode(  u,kind,hyp,goal,a,v,i,j,level,head){
     if(length($5)>32768)return fail("size")
     total=split($5,t," ")
-    functions=!lattice && family=="Set";lambdaSlot=fresh=0
+    functions=!lattice && (family=="Set" || $5~/c:Finset\.image(₂)?@/)
+    if(family=="Finset" && (functions || $5~/c:Finset\.Nontrivial@/))late=1
+    identityDefault=functions && $5~/c:Function\.(Injective|Surjective|Bijective)@/
+    lambdaSlot=fresh=0
     if(lattice){
         if($7!=id)return fail("origin")
         u="0"

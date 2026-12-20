@@ -21,4 +21,12 @@ example (b : Int → Int → Int) :
     x ∈ Set.image2 b s t ↔ ∃ y ∈ s, ∃ z ∈ t, b y z = x := Iff.rfl
 example (r : Int → Set Int) : x ∈ ⋃ i, r i ↔ ∃ i, x ∈ r i := Set.mem_iUnion
 example (r : Int → Set Int) : x ∈ ⋂ i, r i ↔ ∀ i, x ∈ r i := Set.mem_iInter
+variable (u v : Finset Int)
+example : x ∈ u.image f ↔ ∃ y ∈ u, f y = x := Finset.mem_image
+example (b : Int → Int → Int) :
+    x ∈ Finset.image₂ b u v ↔ ∃ y ∈ u, ∃ z ∈ v, b y z = x := Finset.mem_image₂
+example : u.Nontrivial ↔ ∃ a ∈ u, ∃ b ∈ u, a ≠ b := Finset.nontrivial_def
+example : Function.Injective f ↔ ∀ ⦃a b⦄, f a = f b → a = b := Iff.rfl
+example : Function.Surjective f ↔ ∀ b, ∃ a, f a = b := Iff.rfl
+example : Function.Bijective f ↔ Function.Injective f ∧ Function.Surjective f := Iff.rfl
 end CPPLSets

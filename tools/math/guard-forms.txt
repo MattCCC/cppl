@@ -49,6 +49,7 @@ GenericSet.inf_left_le_sup_left
 GenericSet.inf_sup_self
 GenericSet.le_himp
 GenericSet.sup_inf_self
+List.array_getElem_3f_5fswap
 List.dropLast_reverse
 List.dropSlice_eq
 List.drop_cons
@@ -60,6 +61,9 @@ List.eraseIdx_modify_of_eq
 List.exists_mem_of_length_pos
 List.qualified_Nodup_2egetElem_5finj_5fiff
 List.qualified_Nodup_2eof_5fappend_5fleft
+List.qualified_getElem_3f_5fappend
+List.qualified_getElem_3f_5fset
+List.qualified_getLast_3f_5fdropLast
 List.rdrop_eq_reverse_drop_reverse
 List.reverse_drop
 List.tail_modifyHead

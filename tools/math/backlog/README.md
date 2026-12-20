@@ -131,6 +131,23 @@ Use the printed replay directory for select.sh. Review changes and
 rerun full library validation before publishing. Retrying never changes
 the published library or the baseline queue.
 
+## First failure in a sequence declaration
+
+For an existing discovery directory, collect the first failed token of
+each list or array translation. Keep the trace and trees in scratch.
+A token marks where the decoder stopped and can be part of a larger
+unsupported term. Use the original D1 record for any diagnosis.
+
+```sh
+export LC_ALL=C
+work=$(mktemp -d tmp/sequence.XXXXXXXX)
+awk -v routeCollections=1 -v trace="$work/trace" -v rejected="$work/rejected" \
+    -f tools/math/direct.awk -f tools/math/rocq-list.awk -f tools/math/list.awk \
+    "$discovery/list.ir" > "$work/translated"
+awk '{split($4,t,"@"); n[$2 " " t[1]]++} END{for(k in n)print n[k],k}' \
+    "$work/trace" | sort -rn | sed -n '1,12p'
+```
+
 ## Find likely decoder extensions
 
 `bash tools/math/backlog.sh gaps` prints twelve groups ranked by count.

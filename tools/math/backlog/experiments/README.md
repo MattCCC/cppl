@@ -4,6 +4,19 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Operators, images and optional values
+
+These incremental sweeps use a five-second limit per split batch.
+Each row classifies distinct statements in one sweep. Retry counts can
+include earlier IDs whose translation changed.
+
+| Archive | Tried | Passed | No applicable change | Timeout | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| operators.tsv.gz | 20 | 2 | 4 | 0 | 14 |
+| images.tsv.gz | 46 | 1 | 0 | 2 | 43 |
+| optional.tsv.gz | 35 | 1 | 2 | 4 | 28 |
+| optional-branches.tsv.gz | 12 | 8 | 0 | 0 | 4 |
+
 ## Arrays and Boolean order
 
 The sweep at ceccef8f retried 94 additional rejections with a five-second
