@@ -1,0 +1,7 @@
+From CppL Require NativeKernelReboundPublic.
+Print Assumptions NativeKernelReboundPublic.rebound_public_depth.
+Print Assumptions NativeKernelReboundPublic.rebound_public_ends.
+Print Assumptions NativeKernelReboundPublic.rebound_checked.
+Print Assumptions NativeKernelReboundPublic.rebound_from_stack.
+Print Assumptions NativeKernelReboundPublic.rebound_observed.
+Print Assumptions NativeKernelReboundPublic.rebound_publication.
