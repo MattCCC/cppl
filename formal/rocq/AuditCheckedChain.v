@@ -1,0 +1,5 @@
+From CppL Require NativeKernelCheckedChain.
+Print Assumptions NativeKernelCheckedChain.checked_chain.
+Print Assumptions NativeKernelCheckedChain.checked_tail.
+Print Assumptions NativeKernelCheckedChain.checked_terminal.
+Print Assumptions NativeKernelCheckedChain.checked_defined.
