@@ -1,6 +1,6 @@
 # C++L Mathematical Foundations
 
-**C++L — Formal Calculus and Mathematical Model**
+**C++L - Formal Calculus and Mathematical Model**
 
 Status: Formal foundations reference
 

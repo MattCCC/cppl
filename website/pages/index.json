@@ -2,7 +2,7 @@
   {
     "route": "/",
     "file": "home.html",
-    "title": "C++L — Provable C++, without replacing C++",
+    "title": "C++L - Provable C++, without replacing C++",
     "description": "C++ with Laws adds machine-checkable contracts, proofs and explicit trust boundaries to supported C++, with proof erasure before native compilation.",
     "noindex": false
   },

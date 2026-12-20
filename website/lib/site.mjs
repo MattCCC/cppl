@@ -1,6 +1,6 @@
 export const SITE = 'https://cppl-lang.org';
 export const REPO = 'https://github.com/MattCCC/cppl';
-export const TITLE = 'C++L — Provable C++, without replacing C++';
+export const TITLE = 'C++L - Provable C++, without replacing C++';
 export const DESCRIPTION = 'C++ with Laws adds machine-checkable contracts, proofs and explicit trust boundaries to supported C++, with proof erasure before native compilation.';
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const jsonScript = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');

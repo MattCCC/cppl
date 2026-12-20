@@ -1,6 +1,6 @@
 # C++L Architecture
 
-**C++L — Production Compiler and Verification Architecture**
+**C++L - Production Compiler and Verification Architecture**
 
 Status: Target implementation architecture
 
