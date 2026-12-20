@@ -31,6 +31,29 @@
 
 using namespace arithmetic_test_detail;
 
+// SPEC: CXXTYPE-006, EQ-007. A conditional key needs both branches,
+// including when no conditional is visible above the lookup.
+CPPL_TEST(conditional_index_is_split_inside_an_element_observation) {
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(z)});
+    const auto at = [&](k::Term index) {
+        return k::Term::element(lookup, var(3), std::move(index));
+    };
+    const auto selected = at(select(z, var(2), var(1), var(0)));
+    const auto claim = [&](bool reverse) {
+        const auto value = select(z, var(2), at(var(reverse ? 0 : 1)), at(var(reverse ? 1 : 0)));
+        return quantify({lookup, type(k::kBoolean), type(z), type(z)}, equal(z, selected, value));
+    };
+    CPPL_CHECK(proven(claim(false)));
+    CPPL_CHECK(not_accepted_from_automation(claim(true)));
+    const auto under_guard = [&](bool guard) {
+        return quantify({lookup, type(k::kBoolean), type(z), type(z)},
+                        imply_all({k::predicate(var(2), guard)}, equal(z, selected, at(var(1)))));
+    };
+    CPPL_CHECK(proven(under_guard(true)));
+    CPPL_CHECK(not_accepted_from_automation(under_guard(false)));
+}
+
 namespace {
 
 const k::IntType kI2{2, k::Signedness::Signed};

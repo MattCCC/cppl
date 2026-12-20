@@ -19,10 +19,23 @@ namespace {
 
 namespace k = kernel;
 
+// SPEC: EQ-007, CXXTYPE-006. A selected index or key is an operand
+// of the observation. Look through it in every case-selection pass.
+// The terms remain owned by the proposition throughout the walk.
+std::span<const k::Term> operands(const k::Term& term) {
+    if (const auto* primitive = std::get_if<k::Prim>(&term.node))
+        return primitive->arguments;
+    if (const auto* call = std::get_if<k::Call>(&term.node))
+        return call->arguments;
+    if (const auto* element = std::get_if<k::Element>(&term.node))
+        return element->arguments;
+    if (const auto* projected = std::get_if<k::Projection>(&term.node))
+        return projected->arguments;
+    return {};
+}
+
 bool applies_definition(const k::Term& term) {
-    if (const auto* op = std::get_if<k::Prim>(&term.node))
-        return std::ranges::any_of(op->arguments, applies_definition);
-    return std::holds_alternative<k::Call>(term.node);
+    return std::holds_alternative<k::Call>(term.node) || std::ranges::any_of(operands(term), applies_definition);
 }
 
 const k::Prim* selection_of(const k::Term& term) {
@@ -85,17 +98,11 @@ void visit(const k::Term& term, std::optional<std::span<const k::Term>> counting
         }
         return;
     }
-    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        for (const auto& argument : primitive->arguments) {
-            visit(argument, counting, found, counts);
-        }
-        if (!found && selection_of(term) != nullptr) {
-            found = term;
-        }
-    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
-        for (const auto& argument : call->arguments) {
-            visit(argument, counting, found, counts);
-        }
+    for (const auto& argument : operands(term)) {
+        visit(argument, counting, found, counts);
+    }
+    if (!found && selection_of(term) != nullptr) {
+        found = term;
     }
 }
 
@@ -103,13 +110,7 @@ bool holds_selection(const k::Term& term) {
     if (selection_of(term) != nullptr) {
         return true;
     }
-    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        return std::ranges::any_of(primitive->arguments, holds_selection);
-    }
-    if (const auto* call = std::get_if<k::Call>(&term.node)) {
-        return std::ranges::any_of(call->arguments, holds_selection);
-    }
-    return false;
+    return std::ranges::any_of(operands(term), holds_selection);
 }
 
 // The selections of `term` whose condition holds none, before those inside them.
@@ -118,14 +119,8 @@ void decidable(const k::Term& term, std::vector<k::Term>& found) {
     if (selection != nullptr && !holds_selection(selection->arguments[0]) && !std::ranges::contains(found, term)) {
         found.push_back(term);
     }
-    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        for (const auto& argument : primitive->arguments) {
-            decidable(argument, found);
-        }
-    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
-        for (const auto& argument : call->arguments) {
-            decidable(argument, found);
-        }
+    for (const auto& argument : operands(term)) {
+        decidable(argument, found);
     }
 }
 
@@ -133,17 +128,9 @@ std::optional<k::Term> outermost(const k::Term& term) {
     if (selection_of(term) != nullptr) {
         return term;
     }
-    const std::vector<k::Term>* arguments = nullptr;
-    if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        arguments = &primitive->arguments;
-    } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
-        arguments = &call->arguments;
-    }
-    if (arguments != nullptr) {
-        for (const k::Term& argument : *arguments) {
-            if (auto found = outermost(argument)) {
-                return found;
-            }
+    for (const k::Term& argument : operands(term)) {
+        if (auto found = outermost(argument)) {
+            return found;
         }
     }
     return std::nullopt;
