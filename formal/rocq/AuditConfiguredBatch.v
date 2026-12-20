@@ -1,0 +1,4 @@
+From CppL Require NativeKernelConfiguredBatch.
+Print Assumptions NativeKernelConfiguredBatch.dispatch_completion.
+Print Assumptions NativeKernelConfiguredBatch.dispatch_event.
+Print Assumptions NativeKernelConfiguredBatch.dispatch_recorded.
