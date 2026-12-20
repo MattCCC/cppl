@@ -1,0 +1,4 @@
+From CppL Require NativeKernelNestedReplay.
+Print Assumptions NativeKernelNestedReplay.nested_execution.
+Print Assumptions NativeKernelNestedReplay.nested_overflow.
+Print Assumptions NativeKernelNestedReplay.nested_replay.
