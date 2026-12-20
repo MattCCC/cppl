@@ -1153,7 +1153,7 @@ recheck-assumption-typed	compiler/artifact/src/evidence_recheck.cpp	kernel::Core
 recheck-assumption-stays-trusted	compiler/artifact/src/evidence_recheck.cpp	checked.status = RecheckStatus::Trusted;	checked.status = RecheckStatus::Proven;	^unit_evidence_test$
 recheck-bounded-list	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.size() >= kMaxEvidenceDepth) {	if (obligation.premises.size() > kMaxEvidenceDepth) {	^unit_evidence_test$
 typed-law-dependency	compiler/artifact/src/evidence_schema.cpp	shape(edge.parts[0], "d" + earlier.identity, 0)	!edge.parts.empty()	^unit_evidence_test$
-typed-law-result	compiler/artifact/src/evidence_schema.cpp	substitution.apply(prior[2]) == law.parts[2]	substitution.apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
+typed-law-result	compiler/artifact/src/evidence_schema.cpp	apply(prior[2]) == law.parts[2]	apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
 typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal, index)) == level	universe(lookup(formal, index)).tag == level.tag	^unit_evidence_test$
 typed-law-base	compiler/artifact/src/evidence_schema.cpp	context[base.slot].tag == "level"	context[base.slot].tag != "level"	^unit_evidence_test$
 typed-law-successor	compiler/artifact/src/evidence_schema.cpp	++level.slot;	++level.slot; ++level.slot;	^unit_evidence_test$
@@ -1164,7 +1164,7 @@ typed-law-capture	compiler/artifact/src/evidence_schema.cpp	n.slot < frame.keep	
 typed-law-field	compiler/artifact/src/evidence_schema.cpp	a.parts.front() == b.parts.front()	a.parts.size() == b.parts.size()	^e2e_typed_laws$
 typed-law-dictionary	compiler/artifact/src/evidence_schema.cpp	same_structure(formals[i], other)	other.tag == "dict"	^e2e_typed_laws$
 typed-law-field-type	compiler/artifact/src/evidence_schema.cpp	fields.insert(field.parts[0].tag).second	!fields.insert(field.parts[0].tag).first->empty()	^unit_evidence_test$
-typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), substitution.apply(premise)}};	(void)substitution.apply(premise);	^e2e_typed_laws$
+typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), apply(premise)}};	(void)apply(premise);	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
 typed-law-index	compiler/artifact/src/evidence_schema.cpp	apply(from) == to	apply(from).tag == to.tag	^e2e_typed_laws$
@@ -1194,6 +1194,18 @@ typed-law-helper-guard	compiler/artifact/src/evidence_definitions.cpp	!decidable
 typed-law-helper-order	compiler/artifact/src/evidence_definitions.cpp	n.slot >= checked_.size()	n.slot >= checked_.size() || n.slot != 0	^e2e_typed_laws$
 typed-law-helper-closure	compiler/artifact/src/evidence_definitions.cpp	checked_.size() != used_.size()	checked_.size() < used_.size()	^unit_evidence_test$
 typed-law-helper-branch	compiler/artifact/src/evidence_definitions.cpp	n.parts[0].tag == "top" ? 1 : 2	n.parts[0].tag == "top" ? 2 : 1	^e2e_typed_laws$
+typed-law-nominal	compiler/artifact/src/evidence_inductive.cpp	*it->second != n	it->second == nullptr	^unit_evidence_test$
+typed-law-ctor-name	compiler/artifact/src/evidence_inductive.cpp	!reserved.insert(n.parts[i].parts.front().tag).second	reserved.contains("")	^unit_evidence_test$
+typed-law-chain-arity	compiler/artifact/src/evidence_inductive.cpp	v.slot == 1 && i == 2	v.slot > 0 && i == 2	^unit_evidence_test$
+typed-law-ctor-arity	compiler/artifact/src/evidence_inductive.cpp	n.parts.size() != t.parts[n.slot + 1].slot + 1	n.parts.size() > 2	^unit_evidence_test$
+typed-law-ctor-field	compiler/artifact/src/evidence_inductive.cpp	infer_type(n.parts.back(), context) != t	infer_type(n.parts.back(), context).tag.empty()	^unit_evidence_test$
+typed-law-step	compiler/artifact/src/evidence_inductive.cpp	arm.tag != (variant.slot ? "step" : "arm")	arm.tag.empty()	^unit_evidence_test$
+typed-law-arm	compiler/artifact/src/evidence_inductive.cpp	variant.parts.front() != arm.parts.front()	variant.parts.front().tag.empty()	^unit_evidence_test$
+typed-law-arm-unique	compiler/artifact/src/evidence_inductive.cpp	!seen.insert(arm.slot).second	seen.insert(arm.slot).first == seen.end()	^unit_evidence_test$
+typed-law-arm-all	compiler/artifact/src/evidence_inductive.cpp	type.parts.size() != n.parts.size()	type.parts.size() < n.parts.size()	^unit_evidence_test$
+typed-law-arm-type	compiler/artifact/src/evidence_inductive.cpp	i > 1 && result != branch	i > 1 && branch.tag.empty()	^unit_evidence_test$
+typed-law-arm-id	compiler/artifact/src/evidence_inductive.cpp	identity &= body == rebuilt;	identity |= body == rebuilt;	^e2e_typed_laws$
+typed-law-arm-position	compiler/artifact/src/evidence_inductive.cpp	if (arm.slot == subject.slot)	if (i == subject.slot + 1)	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

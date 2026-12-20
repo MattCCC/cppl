@@ -28,3 +28,8 @@ Print Assumptions TypedLawReplay.quantify_right.
 Print Assumptions TypedLawReplay.expand_definition.
 Print Assumptions TypedLawReplay.choose_defined.
 Print Assumptions TypedLawReplay.choose_substitution.
+Print Assumptions TypedLawReplay.enumeration_elimination.
+Print Assumptions TypedLawReplay.enumeration_identity.
+Print Assumptions TypedLawReplay.chain_elimination.
+Print Assumptions TypedLawReplay.chain_substitution.
+Print Assumptions TypedLawReplay.chain_constructor_equality.

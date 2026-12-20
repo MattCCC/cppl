@@ -527,3 +527,63 @@ refuse 'typed Law is not proven' <<'CPP'
 @def project(@Type A,A x,A y) : A = x;
 law bad(@Type A,A x,A y) proves(project(A,x,y)==y);
 CPP
+
+# SCHEMA-007, SCHEMA-031, SCHEMA-032.
+cat > inductives.cpp <<'CPP'
+@inductive Color { Red; Blue; }
+@inductive Count { Zero; Succ(Count); }
+@def previous(Count c) : Count = match(c){Succ(p)=>p,Zero=>Zero};
+law tag(Color c) proves(match(c){Blue=>Blue,Red=>Red}==c);
+law chain(Count c) proves(match(c){Zero=>Zero,Succ(p)=>Succ(p)}==c);
+law step(Count c) proves(previous(Succ(c))==c);
+law again(Count k) proves(previous(Succ(k))==k) { exact step(k); }
+law injective(Count c,Count d) expects(Succ(c)==Succ(d)) proves(c==d);
+law apart(Count c) proves(Succ(c)!=Zero);
+law decode(Color unused) proves(match(Blue){Blue=>@N(1),Red=>@N(0)}==@N(1));
+law nested(Count c) proves(forall(Count x){previous(Succ(x))==x});
+law generic(@Type T,T x) proves(x==x);
+law instance(Color c) proves(c==c) { exact generic(c); }
+law decideColor(Color c) proves(match(c){Blue=>Red,Red=>Blue}==match(c){Blue=>Red,Red=>Blue});
+law specialized(Color c) proves(Red==Red) { exact decideColor(Blue); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only inductives.cpp --cppl-emit-evidence=inductives.ev
+"$recheck" inductives.ev > inductives.log
+grep -Fq '12 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 12 obligations' inductives.log
+test "$(grep -c '(forall_elim ' inductives.ev)" = 3
+grep -Fq '(step 1 (name_Succ 0)' inductives.ev
+sed 's/(arm 1 (name_Blue 0)/(arm 0 (name_Blue 0)/' inductives.ev > wrong-arm.ev
+if cmp -s inductives.ev wrong-arm.ev || "$recheck" wrong-arm.ev > wrong-arm.log 2>&1; then exit 1; fi
+grep -Fq 'constructor does not belong to scrutinee' wrong-arm.log
+refuse 'equality operands have different types' <<'CPP'
+@inductive A { Red; Blue; }
+@inductive B { Green; Yellow; }
+law bad(A a) proves(a==Green);
+CPP
+refuse 'inconsistent match arm types' <<'CPP'
+@inductive A { Red; Blue; }
+law bad(A c) proves(match(Red){Red=>c,Blue=>@N(0)}==c);
+CPP
+refuse 'duplicate match arm' <<'CPP'
+@inductive A { Red; Blue; }
+law bad(A c) proves(match(c){Red=>Red,Red=>Red}==c);
+CPP
+refuse 'incomplete or excess match arms' <<'CPP'
+@inductive A { Red; Blue; }
+law bad(A c) proves(match(c){Red=>Red}==c);
+CPP
+refuse 'pattern arity mismatch' <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law bad(Count x) proves(match(x){Zero=>x,Succ=>x}==x);
+CPP
+refuse 'successor needs a field of its own type' <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law bad(@N x) proves(Succ(x)==Succ(x));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@inductive A { Red; Blue; }
+law bad(A c) proves(match(c){Red=>Blue,Blue=>Red}==c);
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law bad(Count x,Count y) proves(match(Succ(x)){Zero=>Zero,Succ(p)=>p}==y);
+CPP

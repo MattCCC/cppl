@@ -71,6 +71,16 @@ They introduce no surface language rules.
   both value arms of a choice before selecting a constant arm. The body
   and every arm enter the identity even when conversion discards them.
   Missing, cyclic or unreferenced entries invalidate the certificate.
+* For SCHEMA-007 and SCHEMA-032, retain the nominal identifier and the
+  ordered constructor signatures. An enumeration ranges over the finite
+  type of its indices. The only recursive signature is a nullary base
+  followed by a unary self successor. Check every arm against its own
+  constructor and type the result outside the branch scope. Reduce a
+  constructor match by its ordinal, substituting the predecessor only
+  for the fresh field. A complete case split rebuilding every constructor
+  returns the scrutinee. Disjointness and successor injectivity hold in
+  both polarities. These eliminations give no induction hypothesis.
+  INDUCT-001–005 keep the existing checked natural and unsigned motives.
 * Give distinct atomic claims distinct formal tokens. Repeated occurrences
   use one token. A replayable proof of the resulting sequent uses only
   hypothesis, implication, conjunction, disjunction and absurdity, after

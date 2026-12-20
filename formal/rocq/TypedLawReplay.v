@@ -371,3 +371,41 @@ Theorem choose_substitution : forall (G D T : Type) (b : G -> bool)
     choose_value b x y (s d) =
     choose_value (fun i => b (s i)) (fun i => x (s i)) (fun i => y (s i)) d.
 Proof. reflexivity. Qed.
+
+(* SCHEMA-007, SCHEMA-032. A nominal enumeration carries an in-range
+   constructor, a chain carries its predecessor only in the step arm. *)
+Section InductiveReplay.
+  Context {G D T : Type}.
+
+  Definition enumerate_arm {R : Type} {n : nat} (branches : forall i : nat, i < n -> R)
+      (x : {i : nat | i < n}) : R :=
+    match x with exist _ i h => branches i h end.
+
+  Theorem enumeration_elimination : forall n (P : T -> Prop)
+      (branches : forall i : nat, i < n -> T),
+      (forall i h, P (branches i h)) ->
+      forall x, P (enumerate_arm branches x).
+  Proof. intros n P branches H [i h]. exact (H i h). Qed.
+
+  Theorem enumeration_identity : forall n (x : {i : nat | i < n}),
+      enumerate_arm (fun i h => exist (fun j => j < n) i h) x = x.
+  Proof. intros n [i h]. reflexivity. Qed.
+
+  Definition chain_arm (base : G -> T) (step : G -> nat -> T) g x :=
+    match x with 0 => base g | S k => step g k end.
+
+  Theorem chain_elimination : forall (base : G -> T) (step : G -> nat -> T)
+      (P : G -> nat -> T -> Prop),
+      (forall g, P g 0 (base g)) ->
+      (forall g k, P g (S k) (step g k)) ->
+      forall g x, P g x (chain_arm base step g x).
+  Proof. intros b s P B S' g [|k]; [apply B|apply S']. Qed.
+
+  Theorem chain_substitution : forall (b : G -> T) (s : G -> nat -> T)
+      (f : D -> G) d k,
+      chain_arm b s (f d) (S k) = (fun i p => s (f i) p) d k.
+  Proof. reflexivity. Qed.
+
+  Theorem chain_constructor_equality : forall i j, S i = S j <-> i = j.
+  Proof. split; congruence. Qed.
+End InductiveReplay.

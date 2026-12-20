@@ -31,7 +31,7 @@ bool decidable(const N& n, const Telescope& context) {
 
 bool value(const N& t) {
     return scalar(t) || t.tag == "rigid" || t.tag == "fiber" || t.tag == "seq" || t.tag == "set" || t.tag == "map" ||
-           t.tag == "sized";
+           t.tag == "sized" || t.tag == "data";
 }
 } // namespace
 
@@ -85,6 +85,8 @@ void TypedDefinitions::read(SchemaNode& declarations) {
 }
 
 void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
+    if (n.tag == "match")
+        return eliminate(n, context);
     if (checked_.empty() && n.tag != "use" && n.tag != "choice" && n.parts.empty())
         return;
     if (!n.slot && n.parts.size() == 2 && (n.tag == "all" || n.tag == "some" || n.tag == "lambda")) {
@@ -111,6 +113,7 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
         used_.insert(n.slot);
         n = apply_definition(checked_[n.slot], n, context);
         charge(n, 0);
+        expand(n, context);
     }
     if (n.tag == "choice" && !n.slot && n.parts.size() == 3) {
         (void)choice_type(n, context);

@@ -339,6 +339,8 @@ std::string Elaborator::run(const Node& unit, std::vector<std::string>* projecti
                 check_definition(node);
         }
         if (node.form == Form::Inductive) {
+            if (projection && typed.contains(projection->size() - 1))
+                used_.insert(node.text);
             check(node.parts.size() <= 128, node, "inductive constructor limit");
             for (const auto& ctor : node.parts) {
                 later.erase(ctor.text);

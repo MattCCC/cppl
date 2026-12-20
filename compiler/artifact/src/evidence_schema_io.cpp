@@ -1,0 +1,95 @@
+// SPEC: SCHEMA-007, SCHEMA-067. Canonical and bounded certificate syntax.
+#include "cppl/artifact/evidence.hpp"
+#include "evidence_quantifiers.hpp"
+#include "evidence_schema_reader.hpp"
+
+#include <charconv>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+namespace cppl::artifact {
+namespace {
+using N = SchemaNode;
+using detail::Invalid;
+using detail::kDepth;
+using detail::kNodes;
+using detail::kSlots;
+
+// The declaration and the eliminator include one header or scrutinee
+// and one entry for each constructor. Telescope limits stay unchanged.
+std::size_t width(std::string_view tag) {
+    return tag == "data" || tag == "match" ? 129 : kSlots;
+}
+
+void require(bool ok, const char* message = "invalid typed Law certificate") {
+    if (!ok)
+        throw Invalid{message};
+}
+
+void emit(std::string& out, const N& node, std::size_t depth) {
+    require(depth <= kDepth && node.tag.size() <= 65 && node.parts.size() <= width(node.tag));
+    out += " (" + node.tag + " " + std::to_string(node.slot);
+    for (const auto& child : node.parts)
+        emit(out, child, depth + 1);
+    require(out.size() < kMaxEvidenceText);
+    out.push_back(')');
+}
+
+struct Cursor {
+    std::string_view text;
+    std::size_t remaining{kNodes};
+
+    N read(std::size_t depth) {
+        require(depth <= kDepth && remaining && text.starts_with(" ("), "malformed or excessive typed Law");
+        --remaining;
+        text.remove_prefix(2);
+        const auto end = text.find(' ');
+        require(end && end <= 65);
+        N node{std::string(text.substr(0, end))};
+        text.remove_prefix(end + 1);
+        const auto [last, error] = std::from_chars(text.data(), text.data() + text.size(), node.slot);
+        require(error == std::errc{});
+        text.remove_prefix(static_cast<std::size_t>(last - text.data()));
+        while (text.starts_with(" (")) {
+            require(node.parts.size() < width(node.tag));
+            node.parts.push_back(read(depth + 1));
+        }
+        require(text.starts_with(')'));
+        text.remove_prefix(1);
+        return node;
+    }
+};
+
+} // namespace
+
+bool detail::identifier(const N& n) {
+    if (!n.tag.starts_with("name_") || n.tag.size() <= 5 || n.slot || !n.parts.empty())
+        return false;
+    for (std::size_t i = 5; i < n.tag.size(); ++i) {
+        const auto c = n.tag[i];
+        if (!(('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') || (i > 5 && (('0' <= c && c <= '9') || c == '_'))))
+            return false;
+    }
+    return true;
+}
+
+std::string encode_schema(const SchemaNode& statement) {
+    std::string out = "schema1";
+    try {
+        emit(out, statement, 0);
+    } catch (const Invalid&) {
+        return {};
+    }
+    return out;
+}
+
+SchemaNode detail::read_schema(std::string_view certificate) {
+    require(certificate.size() <= kMaxEvidenceText && certificate.starts_with("schema1 "), "typed Law version or size");
+    Cursor cursor{certificate.substr(7)};
+    auto law = cursor.read(0);
+    require(cursor.text.empty() && encode_schema(law) == certificate);
+    return law;
+}
+} // namespace cppl::artifact

@@ -24,6 +24,8 @@ struct TypedLaws {
     const frontend::Syntax& source_syntax;
     std::map<std::string, const obligations::ImportedLaw*> candidates;
     std::map<std::string, const Node*> structures;
+    std::map<std::string, std::pair<std::size_t, const Node*>> inductives;
+    std::map<std::string, std::pair<const Node*, std::size_t>> constructors;
     std::map<std::string, std::pair<std::size_t, const Node*>> definitions;
     std::set<std::size_t> used_definitions;
     void remember_definition(std::size_t index, const Node& definition);
