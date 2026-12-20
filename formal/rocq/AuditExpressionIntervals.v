@@ -1,0 +1,9 @@
+From CppL Require NativeKernelExpressionIntervals.
+Print Assumptions NativeKernelExpressionIntervals.path_descend.
+Print Assumptions NativeKernelExpressionIntervals.no_integer_expression.
+Print Assumptions NativeKernelExpressionIntervals.no_row_expression.
+Print Assumptions NativeKernelExpressionIntervals.no_map_expression.
+Print Assumptions NativeKernelExpressionIntervals.expression_terminal.
+Print Assumptions NativeKernelExpressionIntervals.expression_prefix.
+Print Assumptions NativeKernelExpressionIntervals.expression_intervals.
+Print Assumptions NativeKernelExpressionIntervals.row_intervals.
