@@ -444,6 +444,9 @@ modules remains open (MODULE-002). See [COMPATIBILITY.md](COMPATIBILITY.md).
 | VIR deterministic hashing      | `IMPLEMENTED` |
 | Standalone VIR verification    | `IMPLEMENTED` |
 | Portable scalar loop bodies    | `IMPLEMENTED` |
+| Portable Optional and sums     | `IMPLEMENTED` |
+| Nested portable loops          | `IMPLEMENTED` |
+| Portable break and continue    | `IMPLEMENTED` |
 | Cross-frontend Law replay      | `IMPLEMENTED` |
 | Resource certificate replay    | `IMPLEMENTED` |
 | Cross-module resource effects  | `IMPLEMENTED` |
@@ -464,8 +467,14 @@ The compiler checks module structure before generating obligations.
 [Validation and archive tests](evidence/tooling.md#verification-ir-and-archives)
 cover the supported in-memory and serialized models.
 The [interchange tool](../tools/cppl-vir/README.md) accepts typed models
-without a source parser. It accepts closed kernel questions and checks
-cross-module ownership contracts through resource certificates. Scalar
+without a source parser. [Sum values](../tools/cppl-vir/README.md#sum-values)
+support `optional`, `expected` and indexed `variant` with up to eight scalar
+alternatives. [Structured loops](../tools/cppl-vir/README.md#loop-bodies)
+support four active levels. A `break` or `continue` targets the innermost
+active loop and can update its state simultaneously.
+
+The tool accepts closed kernel questions and checks cross-module
+ownership contracts through resource certificates. Portable
 JSON functions cannot access caller storage or invoke unverified foreign
 implementations. Source replay compares regenerated models and proofs.
 Native replay also compares a rebuilt C17 or C++20 object and its strong
