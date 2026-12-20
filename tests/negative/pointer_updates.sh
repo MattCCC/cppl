@@ -42,6 +42,8 @@ for standard in c++17 c++20 c++23; do
     refuse pointer_offset_bounds "$standard" \
         "law 'offset_end element index' is not proven" \
         "law 'offset_write element index' is not proven" \
+        "law 'negative_offset element index' is not proven" \
+        "return path 'redirected path 1' does not satisfy its contract" \
         "return path 'offset_alias path 1' does not satisfy its contract"
 done
 echo 'updates through a pointer refused past the capabilities and extents stated'
