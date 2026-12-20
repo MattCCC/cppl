@@ -42,6 +42,7 @@
 #include "explain.hpp"
 #include "floating_target.hpp"
 #include "library_specification.hpp"
+#include "math_mode.hpp"
 #include "pipeline_diagnostics.hpp"
 #include "refinement_snapshot.hpp"
 #include "target.hpp"
@@ -98,6 +99,13 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return written_text(file);
     });
     frontend::Syntax syntax = frontend::recognize(stream, engine);
+    if (!objective_c && !engine.has_errors() && !syntax.laws.empty()) {
+        outcome.mathematical_text = math::lower_general(stream, syntax, engine);
+        if (outcome.mathematical_text) {
+            stream = frontend::lex(*outcome.mathematical_text, request.original_path);
+            syntax = frontend::recognize(stream, engine);
+        }
+    }
     outcome.files = stream.files();
 
     if (engine.has_errors()) {

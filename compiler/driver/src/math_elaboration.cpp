@@ -81,8 +81,9 @@ std::string combine(const std::vector<std::string>& values, const std::string& s
     return result;
 }
 bool Type::dynamic() const {
-    return kind == Kind::Natural || kind == Kind::Integer || kind == Kind::Boolean || kind == Kind::Sequence ||
-           kind == Kind::Sized || kind == Kind::Finite || kind == Kind::Chain || kind == Kind::Set || kind == Kind::Map;
+    return kind == Kind::Rigid || kind == Kind::Natural || kind == Kind::Integer || kind == Kind::Boolean ||
+           kind == Kind::Sequence || kind == Kind::Sized || kind == Kind::Finite || kind == Kind::Chain ||
+           kind == Kind::Set || kind == Kind::Map;
 }
 std::string Type::carrier() const {
     switch (kind) {
@@ -90,12 +91,14 @@ std::string Type::carrier() const {
         case Kind::Finite:
         case Kind::Chain:
             return "@N";
+        case Kind::Rigid: // SCHEMA-069. Labels are never exposed to source arithmetic.
         case Kind::Integer:
             return "@Z";
         case Kind::Boolean:
             return "bool";
         case Kind::Set:
             return "@Set<" + parts.at(0).carrier() + ">";
+        case Kind::Graph:
         case Kind::Map:
             return "@Map<" + parts.at(0).carrier() + ", " + parts.at(1).carrier() + ">";
         case Kind::Sequence:

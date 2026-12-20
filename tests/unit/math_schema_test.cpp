@@ -18,6 +18,38 @@ bool syntax_error(std::string_view text) {
     return false;
 }
 } // namespace
+// SPEC: SCHEMA-066, SCHEMA-068, SCHEMA-069
+CPPL_TEST(math_general_observations_are_unique_ordered_and_typed) {
+    const auto law = math::parse("law nested(@Type T,@Fn<T,T> f,@Fn<T,T> g,T x,T y) expects(x==y) "
+                                 "proves(g(f(x))==g(f(y)) && f(x)==f(y));");
+    const auto result = math::general_law(law[0]);
+    CPPL_CHECK_EQ(result,
+                  "law nested(@Map<@Z, @Z> schemaV0, @Map<@Z, @Z> schemaV1, @Z schemaV2, @Z schemaV3) "
+                  "expects (contains(schemaV0, schemaV2) && contains(schemaV1, at(schemaV0, schemaV2)) && "
+                  "contains(schemaV0, schemaV3) && contains(schemaV1, at(schemaV0, schemaV3)) && "
+                  "((schemaV2 == schemaV3))) proves (((at(schemaV1, at(schemaV0, schemaV2)) == "
+                  "at(schemaV1, at(schemaV0, schemaV3))) && (at(schemaV0, schemaV2) == at(schemaV0, schemaV3))));");
+    CPPL_CHECK_EQ(result, math::general_law(law[0]));
+}
+
+CPPL_TEST(math_general_sort_checks_precede_first_order_representation) {
+    for (const std::string_view input :
+         {"law bad(@Type A,@Type B,A x,B y) proves(x==y);", "law bad(@Type A,@Fn<A,A> f,@Fn<A,A> g) proves(f==g);",
+          "law bad(@Type A,@Type B,@Fn<A,A> f,B x) proves(f(x)==x);", "law bad(@Type A,A x) proves(x==@Z(0));",
+          "law bad(@Type A,A x) proves(x<x);", "law bad(@Fn<@Z,@Z> f,@Z x) proves(f(x,x)==x);",
+          "law bad(@Type A,@Fn<A,A> f,A x) proves(contains(f,x));",
+          "law bad(@Type T,@Fn<T,T> f) proves(exists(T x){f(x)==x});", "law bad(@Prop P) proves(P || !P);"}) {
+        const auto law = math::parse(input);
+        bool rejected = false;
+        try {
+            (void)math::general_law(law[0]);
+        } catch (const math::Error& e) {
+            rejected = e.line == 1;
+        }
+        CPPL_CHECK(rejected);
+    }
+}
+
 CPPL_TEST(math_preserves_each_binder_and_premise) {
     const auto unit = math::parse(R"(
 law inspect(@Level u, @Type<u> T, @Fn<T,T> f, @Seq<T> xs, @N i)

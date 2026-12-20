@@ -49,7 +49,7 @@ std::vector<Token> lex(std::string_view input) {
         } else {
             if (std::string_view("(){}<>,:;.?!+=*-&|").find(c) == std::string_view::npos)
                 throw Error(line, "invalid math token");
-            for (std::string_view symbol : {"<->", "->", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
+            for (std::string_view symbol : {"<==>", "==>", "<->", "->", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
                 if (input.starts_with(symbol)) {
                     len = symbol.size();
                     break;
@@ -65,9 +65,9 @@ std::vector<Token> lex(std::string_view input) {
     return tokens;
 }
 int priority(std::string_view op) {
-    if (op == "<->")
+    if (op == "<==>" || op == "<->")
         return 1;
-    if (op == "->")
+    if (op == "==>" || op == "->")
         return 2;
     if (op == "||")
         return 3;
@@ -280,7 +280,7 @@ class Parser {
             const auto op = take();
             Node result{Form::Binary, op.text, op.line};
             result.add(std::move(left));
-            result.add(expression(priority(op.text) + (op.text == "->" ? 0 : 1)));
+            result.add(expression(priority(op.text) + (op.text == "==>" || op.text == "->" ? 0 : 1)));
             left = std::move(result);
         }
         if (minimum == 0 && accept("?")) {

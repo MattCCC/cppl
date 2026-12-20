@@ -32,7 +32,9 @@ enum class Kind {
     Dependent,
     Lifted,
     Quotient,
-    Evidence
+    Evidence,
+    Rigid,
+    Graph
 };
 
 struct Type {
@@ -72,6 +74,10 @@ class Elaborator {
     std::map<std::string, const Node*> constructors_;
     std::set<std::string> used_;
     std::set<std::string> reserved_;
+    // Membership of each observation is required exactly once in dependency order.
+    std::vector<std::string> observations_;
+    std::set<std::string> observed_;
+    bool universal_{};
     std::size_t next_{};
     std::size_t fuel_{1000000};
     std::size_t depth_{};
@@ -108,6 +114,7 @@ class Elaborator {
 
   public:
     std::string run(const Node& unit);
+    std::string general(const Node& law);
 };
 
 } // namespace cppl::driver::math::detail

@@ -597,7 +597,9 @@ std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs) {
                 }
             }
             if (sigil.is_punctuator("@") && sigil.span.end() == name.span.offset && name.is(TokenKind::Identifier) &&
-                domain_name(name.text)) {
+                (domain_name(name.text) || name.text == "Type" || name.text == "Fn" || name.text == "Level" ||
+                 name.text == "Prop" || name.text == "Family" || name.text == "Instance" || name.text == "Sized" ||
+                 name.text == "Fin" || name.text == "Subtype" || name.text == "Sigma" || name.text == "Pi")) {
                 const auto offset = start + sigil.span.offset;
                 offsets.push_back(positions.empty() ? offset : positions[offset]);
             }

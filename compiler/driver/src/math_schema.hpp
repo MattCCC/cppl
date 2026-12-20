@@ -56,5 +56,7 @@ struct Node {
 };
 [[nodiscard]] Node parse(std::string_view input);
 [[nodiscard]] std::string elaborate(const Node& unit);
-[[nodiscard]] int run(int argc, const char* const* argv);
+// Public Laws always require a general proof. elaborate() is the offline
+// candidate expander and must never be used to verify a declaration.
+[[nodiscard]] std::string general_law(const Node& law);
 } // namespace cppl::driver::math
