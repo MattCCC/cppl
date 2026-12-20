@@ -280,7 +280,10 @@ std::optional<GroundInstance> Prover::remainder_multiple(const k::Eq& eq, const 
 std::optional<GroundInstance> Prover::scaled_zero(const k::Term& value, const k::Term& factor) {
     constexpr auto z = k::kMathInteger;
     const auto zero = literal(z, 0);
-    auto equal = by_arithmetic(k::Proposition::equality(k::Type{z}, value, zero));
+    const auto equation = k::Proposition::equality(k::Type{z}, value, zero);
+    auto equal = by_assumption(equation);
+    if (!equal)
+        equal = by_arithmetic(equation);
     if (!equal)
         return std::nullopt;
     const auto motive = k::Proposition::equality(k::Type{z}, times(z, variable(0), k::shift(factor, 1)), zero);
@@ -449,6 +452,8 @@ std::optional<k::ProofTerm> Prover::by_division_order(const k::Proposition& goal
     }
     const auto attempt = [&]() -> std::optional<k::ProofTerm> {
         if (auto proof = close())
+            return proof;
+        if (auto proof = by_division_signs(goal, search.quotients, kept))
             return proof;
         if (auto proof = compose_divisions(goal, search.quotients, kept))
             return proof;

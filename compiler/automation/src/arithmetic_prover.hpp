@@ -170,6 +170,8 @@ class Prover {
     std::optional<k::ProofTerm> with_equality(const k::Proposition& goal, std::optional<GroundInstance> fact,
                                               const Branch& use, EvidenceBudget& kept);
     std::optional<k::ProofTerm> by_division_order(const k::Proposition& goal);
+    std::optional<k::ProofTerm> by_division_signs(const k::Proposition& goal, const std::vector<k::Term>& quotients,
+                                                  EvidenceBudget& kept);
     std::optional<k::ProofTerm> by_reduced_quotient(const k::Proposition& goal);
     std::optional<k::ProofTerm> compose_divisions(const k::Proposition& goal, const std::vector<k::Term>& quotients,
                                                   EvidenceBudget& kept);
