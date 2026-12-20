@@ -966,3 +966,25 @@ CPPL_TEST(typed_existential_introduction_needs_an_actual_in_the_required_domain)
     CPPL_CHECK(!artifact::reduce_schema(replaced(law.schema, "(some 0 (rigid 0)", "(some 0 (prop 0)"), {}));
     CPPL_CHECK(!artifact::reduce_schema(replaced(law.schema, "(eq 0 (ref 2)", "(eq 0 (ref 3)"), {}));
 }
+
+CPPL_TEST(typed_definitions_check_the_whole_body_before_a_call_erases_an_arm) {
+    const std::string source =
+        "schema1 (law 0 (context 0 (integer 0)) (given 0) (eq 0 (use 0 (ref 0)) (ref 0)) (direct 0) "
+        "(definitions 0 (definition 0 (name_select 0) (context 0 (integer 0)) (integer 0) "
+        "(choice 0 (top 0) (ref 0) (int_lit 0)))))";
+    const auto claim = artifact::reduce_schema(source, {});
+    CPPL_CHECK(claim);
+    for (const auto* bad : {"(nat_lit 0)", "(ref 1)", "(use 0 (ref 0))", "(top 0)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(int_lit 0)", bad), {}));
+    for (const auto* bad : {"(use 1 (ref 0))", "(use 0)", "(ref 0)", "(use 0 (nat_lit 0))"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(use 0 (ref 0))", bad), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(integer 0) (choice", "(natural 0) (choice"), {}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(source, "(name_select 0)", "(name_select 1)"), {}));
+    auto other = artifact::reduce_schema(replaced(source, "(int_lit 0)", "(int_lit 1)"), {});
+    CPPL_CHECK(other && other->goal == claim->goal && other->identity != claim->identity);
+    // Both sides have type @N at this call. The definition fails for arbitrary A.
+    CPPL_CHECK(!artifact::reduce_schema(
+        "schema1 (law 0 (context 0) (given 0) (eq 0 (use 0 (natural 0)) (nat_lit 0)) (direct 0) "
+        "(definitions 0 (definition 0 (name_invalid 0) (context 0 (sort 0)) (rigid 0) (nat_lit 0))))",
+        {}));
+}

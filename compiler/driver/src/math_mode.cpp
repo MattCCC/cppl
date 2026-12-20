@@ -294,10 +294,13 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             const auto uses_helper = [&](const auto& self, const Node& n) -> bool {
                 if (n.form == Form::Type && n.text == "@Instance" && checked.structures.contains(n[0].text))
                     return self(self, n[1]);
-                if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text))
+                if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text) &&
+                    !checked.definitions.contains(n.text))
                     return true;
                 return std::ranges::any_of(n.parts, [&](const Node& child) { return self(self, child); });
             };
+            if (unit[i].form == Form::Definition && !uses_helper(uses_helper, unit[i]))
+                checked.remember_definition(i, unit[i]);
             if (checked.accepts(unit[i], current.proof) && !uses_helper(uses_helper, unit[i])) {
                 location = current.location;
                 subject = unit[i].text;
@@ -305,6 +308,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
                 indices.insert(i);
             }
         }
+        indices.insert(checked.used_definitions.begin(), checked.used_definitions.end());
         std::vector<std::string> fragments;
         try {
             detail::Elaborator{}.run(unit, &fragments, indices);

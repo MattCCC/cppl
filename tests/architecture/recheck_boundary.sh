@@ -24,7 +24,7 @@ allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/(models/)?[a-z_]+\.hpp|cppl/arti
 allowed+='|cppl/source/digest\.hpp|(evidence|certificate)_(names|reader|writer)\.hpp'
 # The private quantifier reader belongs to the format and is checked
 # by the same evidence_*.hpp glob above, including every dependency.
-allowed+='|evidence_quantifiers\.hpp'
+allowed+='|evidence_quantifiers\.hpp|evidence_definitions\.hpp'
 foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" | grep -vE "\"($allowed)\"" || true)
 # RFC 0040. Derived operations construct the obligations being checked.
 # They share the kernel namespace but belong only on the producer side.

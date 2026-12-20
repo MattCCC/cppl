@@ -112,13 +112,20 @@ bool structural(const Node& n) {
         n.text != "@Set" && n.text != "@Fin" && n.text != "@Sized" && n.text != "@Subtype" && n.text != "@Sigma" &&
         n.text != "@Family" && n.text != "@Pi")
         return false;
-    if (n.form == Form::Conditional || n.form == Form::Match ||
-        (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z"))
+    if (n.form == Form::Match || (n.form == Form::Apply && n.text.starts_with("@") && n.text != "@N" && n.text != "@Z"))
         return false;
     return std::ranges::all_of(n.parts, structural);
 }
 
+struct Helpers {
+    TypedLaws& unit;
+    std::map<std::string, std::size_t> slots{};
+    N declarations{"definitions"};
+    std::size_t depth{};
+};
+
 struct Encode {
+    Helpers* helpers{};
     detail::Scope names;
     std::map<std::string, std::size_t> slots;
     const std::map<std::string, const Node*>* structures{};
@@ -247,7 +254,42 @@ struct Encode {
         return t;
     }
 
+    N definition(const Node& n) {
+        const auto& [position, decl] = helpers->unit.definitions.at(n.text);
+        if (!helpers->slots.contains(n.text)) {
+            check(helpers->depth < 32 && helpers->slots.size() < 64, n, "definition depth or size limit");
+            ++helpers->depth;
+            Encode local;
+            local.structures = structures;
+            local.helpers = helpers;
+            N context{"context"};
+            for (const auto& formal : (*decl)[0].parts)
+                context.parts.push_back(local.bind(formal));
+            N entry{"definition",
+                    0,
+                    {N{"name_" + n.text}, std::move(context), local.type((*decl)[1]), local.expr((*decl)[2])}};
+            --helpers->depth;
+            helpers->unit.used_definitions.insert(position);
+            helpers->slots.emplace(n.text, helpers->declarations.parts.size());
+            helpers->declarations.parts.push_back(std::move(entry));
+        }
+        N use{"use", helpers->slots.at(n.text)};
+        for (const auto& argument : n[0].parts) {
+            if (argument.form == Form::Type || argument.text == "bool")
+                use.parts.push_back(type(argument));
+            else if (argument.form == Form::Number)
+                use.parts.push_back({"numeral", numeral(argument)});
+            else
+                use.parts.push_back(expr(argument));
+        }
+        return use;
+    }
+
     N expr(const Node& n) {
+        if (n.form == Form::Apply && helpers && helpers->unit.definitions.contains(n.text))
+            return definition(n);
+        if (n.form == Form::Conditional)
+            return {"choice", 0, {expr(n[0]), expr(n[1]), expr(n[2])}};
         if (n.form == Form::Family) {
             check(n[0].parts.size() == 1, n, "expected one family index");
             const auto& formal = n[0][0];
@@ -375,18 +417,28 @@ TypedLaws::TypedLaws(const frontend::Syntax& syntax, const obligations::Imports*
             candidates.emplace(candidate.record.statement.to_hex(), &candidate);
 }
 
+void TypedLaws::remember_definition(std::size_t index, const Node& definition) {
+    if (structural(definition))
+        definitions.emplace(definition.text, std::pair{index, &definition});
+}
+
 bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof) const {
     if (law.form != Form::Schema)
         return false;
     if (proof && proof->statements.size() == 1 && positions.contains(proof->statements.front().reference))
         return true;
-    return structural(law) && (std::ranges::any_of(law[1].parts, [](const Node& n) { return !n.text.empty(); }) ||
-                               std::ranges::any_of(law[0].parts, [](const Node& n) {
-                                   return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" ||
-                                          n[0].text == "@Level" || n[0].text == "@Instance" || n[0].text == "@Fin" ||
-                                          n[0].text == "@Sized" || n[0].text == "@Sigma" || n[0].text == "@Subtype" ||
-                                          n[0].text == "@Family" || n[0].text == "@Pi";
-                               }));
+    const auto uses = [&](const auto& self, const Node& n) -> bool {
+        if (n.form == Form::Apply && definitions.contains(n.text))
+            return true;
+        return std::ranges::any_of(n.parts, [&](const Node& part) { return self(self, part); });
+    };
+    return structural(law) &&
+           (uses(uses, law) || std::ranges::any_of(law[1].parts, [](const Node& n) { return !n.text.empty(); }) ||
+            std::ranges::any_of(law[0].parts, [](const Node& n) {
+                return n[0].text == "@Type" || n[0].text == "@Fn" || n[0].text == "@Prop" || n[0].text == "@Level" ||
+                       n[0].text == "@Instance" || n[0].text == "@Fin" || n[0].text == "@Sized" ||
+                       n[0].text == "@Sigma" || n[0].text == "@Subtype" || n[0].text == "@Family" || n[0].text == "@Pi";
+            }));
 }
 
 void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
@@ -394,6 +446,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                     std::vector<obligations::Obligation>& obligations) {
     check(structural(law), law, "unsupported expression in typed Law application");
     Encode encoder;
+    Helpers helpers{*this};
+    encoder.helpers = &helpers;
     encoder.structures = &structures;
     N context{"context"}, given{"given"}, edge{"direct"};
     for (const auto& binder : law[0].parts) {
@@ -447,7 +501,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     obligations::Obligation result;
     result.subject = law.text;
     result.range = {location, span};
-    result.schema = artifact::encode_schema(N{"law", 0, {context, given, goal, edge}});
+    N statement{"law", 0, {context, given, goal, edge}};
+    if (!helpers.declarations.parts.empty())
+        statement.parts.push_back(std::move(helpers.declarations));
+    result.schema = artifact::encode_schema(statement);
     check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
     available -= result.schema.size();
     auto claim = artifact::reduce_schema(result.schema, claims);

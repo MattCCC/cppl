@@ -29,6 +29,7 @@ add_library(cppl_artifact STATIC
     src/certificate_read_program.cpp
     src/certificate_read_state.cpp
     src/certificate_write.cpp
+    src/evidence_definitions.cpp
     src/evidence_quantifiers.cpp
     src/evidence_read.cpp
     src/evidence_read_formers.cpp
