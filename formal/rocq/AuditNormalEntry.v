@@ -1,0 +1,3 @@
+From CppL Require NativeKernelNormalEntry.
+Print Assumptions NativeKernelNormalEntry.normal_source.
+Print Assumptions NativeKernelNormalEntry.normal_at_zero.
