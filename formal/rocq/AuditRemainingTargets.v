@@ -1,0 +1,4 @@
+From CppL Require NativeKernelRemainingTargets.
+Print Assumptions NativeKernelRemainingTargets.remaining_call.
+Print Assumptions NativeKernelRemainingTargets.residual_targets.
+Print Assumptions NativeKernelRemainingTargets.residual_owners.
