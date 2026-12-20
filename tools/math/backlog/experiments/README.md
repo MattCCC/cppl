@@ -4,6 +4,40 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## CPU and OpenCL search at 6599d488
+
+`screen-f24fa062.tsv.gz` records all 13,522 candidate outcomes in discovery
+order. The input TSV has SHA-256
+`466ee9b58cebc89d42e126ce01ebe69d395490eb7e3573db2f7a2d7e2cdb316a`.
+The [screening guide](../../screen/README.md) describes the columns.
+With an 18-bit budget, 6,542 entries reached the sampling threshold,
+967 lacked a witness for at least one guard and 70 had no satisfying
+case on the defined grid. The remaining 5,943 were outside the evaluator.
+The CPU and GPU returned identical flags and first-witness indices.
+The absence of a counterexample gives no proof status.
+
+`collections-f24fa062.tsv.gz` records seven presentations for 240 new
+kernel rejections. Combining earlier archives by ID and exact statement
+digest avoided repeating 3,873 earlier attempts. Of the 240, 23 had a
+successful presentation, 119 failed all applicable presentations, 38 had
+an unresolved timeout and 60 had no applicable presentation. Twenty
+additional public laws were selected across the combined history after
+deduplication and fresh proof reconstruction.
+
+To reproduce the diagnostic delta from that release, use its version
+of the experiment manifest. The newer manifest includes the completed
+sweep. Run the following in a checkout of 6599d488 with a replay from
+that version.
+
+```sh
+set -o pipefail
+history=$(mktemp "$PWD/tmp/history.XXXXXXXX")
+node tools/math/retry-history.mjs "$REPLAY" tools/math/backlog/experiments |
+    gzip -n -9 > "$history"
+CPPL_MATH_JOBS=8 CPPL_MATH_BATCH_SIZE=10 CPPL_MATH_SECONDS=5 \
+    bash tools/math/retry-delta.sh "$REPLAY" "$history"
+```
+
 ## List expansion v2
 
 The [decision table](list-v2/selection.tsv) accounts for all 132 proposed
