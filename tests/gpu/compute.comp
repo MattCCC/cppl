@@ -1,0 +1,20 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#extension GL_ARB_gpu_shader_int64 : require
+#define U uint64_t
+#define PAIR Pair
+#define REAL Real
+#define ANSWER Answer
+#include "model.inc"
+
+layout(local_size_x = 64) in;
+layout(push_constant) uniform Params { uint kind, first, count; };
+struct Record { U a,b,c,d; Answer result; uint id, visits; };
+layout(std430, binding=0) buffer Batch { Record rows[]; };
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= count) return;
+    if (atomicAdd(rows[i].visits, 1u) != 0u) return;
+    rows[i].result = computeCase(kind, rows[i].a, rows[i].b, rows[i].c, rows[i].d);
+    rows[i].id = first + i + 1u;
+}

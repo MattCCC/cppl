@@ -11,6 +11,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/host_float.hpp"
+#include "cppl/testing/parallel.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <algorithm>
@@ -140,10 +141,8 @@ std::string hex(std::uint64_t bits) {
     return text;
 }
 
-void expect(bool agrees, const std::string& what) {
-    if (!agrees) {
-        ::cppl::testing::fail(__FILE__, __LINE__, "the kernel disagrees with the host: " + what);
-    }
+[[noreturn]] void mismatch(const std::string& what) {
+    ::cppl::testing::fail(__FILE__, __LINE__, "the kernel disagrees with the host: " + what);
 }
 
 const char* name(k::FloatFormat f) {
@@ -185,41 +184,57 @@ constexpr std::array kTargets{k::IntType{1, k::Signedness::Unsigned},  k::IntTyp
                               k::IntType{64, k::Signedness::Unsigned}};
 
 void compare_format(k::FloatFormat f, std::uint64_t seed, std::size_t samples) {
+    // Keep the original PRNG stream and normalization indices independent of
+    // worker count. Only the pure comparisons run concurrently.
+    struct Sample {
+        std::uint64_t x, y;
+        k::Wide integer;
+    };
+    std::vector<Sample> inputs;
+    inputs.reserve(samples);
     Operands draw(seed);
     const k::FloatFormat other = f == k::FloatFormat::Binary32 ? k::FloatFormat::Binary64 : k::FloatFormat::Binary32;
     for (std::size_t sample = 0; sample < samples; ++sample) {
         const std::uint64_t x = draw.draw(f);
         const std::uint64_t y = draw.below(3) == 0 ? draw.near(f, x) : draw.draw(f);
-        const std::string at = std::string(name(f)) + " " + hex(x) + " " + hex(y);
+        inputs.push_back({x, y, draw.integer()});
+    }
+    ::cppl::testing::for_each_index(inputs.size(), [f, other, &inputs](std::size_t sample) {
+        const auto [x, y, n] = inputs.at(sample);
+        const auto at = [f, x, y] {
+            return std::string(name(f)) + " " + hex(x) + " " + hex(y);
+        };
         const bool through_normalization = sample % 8 == 0;
         for (const k::FloatOp op : kArithmetic) {
             const std::uint64_t expected = host::apply(op, f, x, y);
             const std::optional<std::uint64_t> computed = evaluate(op, f, x, y);
-            expect(computed.has_value() && *computed == expected,
-                   k::describe(op) + " " + at + ": host " + hex(expected) +
-                       (computed ? ", kernel " + hex(*computed) : ", kernel left its bound"));
+            if (!computed || *computed != expected)
+                mismatch(k::describe(op) + " " + at() + ": host " + hex(expected) +
+                         (computed ? ", kernel " + hex(*computed) : ", kernel left its bound"));
             if (through_normalization) {
                 const std::optional<k::Term> normal = folded(op, f, x, y);
-                expect(normal && *normal == k::Term::float_literal(f, expected), k::describe(op) + " folded " + at);
+                if (!normal || *normal != k::Term::float_literal(f, expected))
+                    mismatch(k::describe(op) + " folded " + at());
             }
         }
         for (const k::FloatOp op : kPredicates) {
             const bool expected = host::predicate(op, f, x, y);
             const std::optional<k::Term> normal = folded(op, f, x, y);
-            expect(normal && *normal == k::Term::literal(kBit, expected ? 1 : 0), k::describe(op) + " " + at);
+            if (!normal || *normal != k::Term::literal(kBit, expected ? 1 : 0))
+                mismatch(k::describe(op) + " " + at());
         }
         const std::optional<std::uint64_t> converted = fl::kconvert(f, other, x);
-        expect(converted && *converted == host::convert(f, other, x), std::string("fconvert ") + at);
-        const k::Wide n = draw.integer();
+        if (!converted || *converted != host::convert(f, other, x))
+            mismatch(std::string("fconvert ") + at());
         const std::optional<std::uint64_t> integral = fl::kof_int(f, n);
-        expect(integral && *integral == host::of_int(f, n),
-               std::string("fof_int ") + name(f) + " of " + hex(static_cast<std::uint64_t>(n)) + "...");
+        if (!integral || *integral != host::of_int(f, n))
+            mismatch(std::string("fof_int ") + name(f) + " of " + hex(static_cast<std::uint64_t>(n)) + "...");
         for (const k::IntType& target : kTargets) {
             const std::optional<k::Wide> truncated = fl::ktrunc_wrap(f, x, target);
-            expect(truncated && *truncated == host::trunc_wrap(f, x, target),
-                   "ftrunc to " + k::describe(k::Type{target}) + " " + at);
+            if (!truncated || *truncated != host::trunc_wrap(f, x, target))
+                mismatch("ftrunc to " + k::describe(k::Type{target}) + " " + at());
         }
-    }
+    });
 }
 
 } // namespace
@@ -244,8 +259,8 @@ CPPL_TEST(binary32_edges_agree_with_the_host_exhaustively) {
                 const std::uint64_t y = b == 0x7FC00000 ? b : b | ((signs >> 1U) << 31U);
                 for (const k::FloatOp op : kArithmetic) {
                     const std::optional<std::uint64_t> computed = evaluate(op, k::FloatFormat::Binary32, x, y);
-                    expect(computed && *computed == host::apply(op, k::FloatFormat::Binary32, x, y),
-                           k::describe(op) + " binary32 " + hex(x) + " " + hex(y));
+                    if (!computed || *computed != host::apply(op, k::FloatFormat::Binary32, x, y))
+                        mismatch(k::describe(op) + " binary32 " + hex(x) + " " + hex(y));
                 }
             }
         }

@@ -66,6 +66,19 @@ For Rocq read .agents/skills/cppl-rocq/SKILL.md and start with
 Start feature work with `bash scripts/cppl-context feature NAME`. See
 [local tools](docs/agent/LOCAL_TOOLS.md) for rule, diff and test queries.
 
+For quick C++ iterations, run `make agent-iterate TEST=kernel_float_differential_test`
+with the relevant compiled suite name. Omit TEST for the nine kernel arithmetic
+suites. This builds only those targets and their dependencies. For broader
+edits use `make ci-fast SCOPE=cxx` in the configured tree. See
+[fast iterations](docs/agent/LOCAL_TOOLS.md#fast-iterations).
+
+Keep GPU setup and benchmarks outside the normal edit loop. For supplementary
+arithmetic stress tests, use the GPU when the matching
+local benchmark wins including startup. Keep short runs on CPU.
+Follow [GPU test selection](docs/agent/LOCAL_TOOLS.md#gpu-test-selection)
+for workload selection and commands. Keep personal hardware details out
+of tracked files and commit messages. Always run required CPU and formal checks.
+
 RTK and code-review-graph are optional local accelerators. Never require
 installation. Without them use git status, git diff, git grep and git ls-files.
 When available use graph MCP first for exploration, callers, tests and impact.

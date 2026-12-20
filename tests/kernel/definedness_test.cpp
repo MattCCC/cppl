@@ -203,11 +203,12 @@ const std::array<k::IntType, 8> kWide{kI8, kU8, kI16, kU16, kI32, kU32, kI64, kU
 // SPEC: ARITH-006, ARITH-007, EQ-002, DEFINEDBEHAVIOR-001, DEFINEDBEHAVIOR-003
 CPPL_TEST(folding_agrees_with_the_host_on_every_pair_of_8_bit_values) {
     for (const auto& type : {kI8, kU8}) {
-        for (Wide a = least(type); a <= most(type); ++a) {
-            for (Wide b = least(type); b <= most(type); ++b) {
+        const auto rows = static_cast<std::size_t>(most(type) - least(type) + 1);
+        ::cppl::testing::for_each_index(rows, [type](std::size_t row) {
+            const Wide a = least(type) + static_cast<Wide>(row);
+            for (Wide b = least(type); b <= most(type); ++b)
                 agree_on(type, a, b, 0);
-            }
-        }
+        });
     }
 }
 
