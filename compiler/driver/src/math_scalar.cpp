@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-012, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
+// SPEC: SCHEMA-012, SCHEMA-035, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
@@ -29,6 +29,7 @@ struct Scalar {
     TypedLaws& unit;
     const std::vector<obligations::Obligation>& previous;
     bool local_dependency{};
+    bool concrete_boolean{};
     detail::Scope names{};
     std::map<std::string, std::size_t> slots{};
 
@@ -57,7 +58,22 @@ struct Scalar {
         return domain;
     }
 
-    N expr(const Node& n) {
+    // SCHEMA-035. Make each conversion in a concrete Boolean Law explicit
+    // in the certificate. Replay still checks the operand and decidability.
+    N expr(const Node& n, bool proposition = false) {
+        auto term = raw(n);
+        if (concrete_boolean) {
+            const auto& tag = term.tag;
+            if (proposition && (tag == "ref" || tag == "decide" || tag == "choice"))
+                return {"holds", 0, {std::move(term)}};
+            if (!proposition && (tag == "top" || tag == "bottom" || tag == "holds" || tag == "imp" || tag == "iff" ||
+                                 tag == "and" || tag == "or" || tag == "eq" || tag == "lt" || tag == "le"))
+                return {"decide", 0, {std::move(term)}};
+        }
+        return term;
+    }
+
+    N raw(const Node& n) {
         if (n.form == Form::Name) {
             if (n.text == "true" || n.text == "false")
                 return {n.text == "true" ? "top" : "bottom"};
@@ -73,26 +89,29 @@ struct Scalar {
             return {n.text == "@N" ? "nat_lit" : "int_lit", value};
         }
         if (n.form == Form::Conditional)
-            return {"choice", 0, {expr(n[0]), expr(n[1]), expr(n[2])}};
+            return {"choice", 0, {expr(n[0], true), expr(n[1]), expr(n[2])}};
         if (n.form == Form::Apply && detail::model_operation(n.text) && n.text != "contains") {
             check(n[0].parts.size() == 2, n, "binary model operation arity");
             return {n.text, 0, {expr(n[0][0]), expr(n[0][1])}};
         }
         if (n.form == Form::Apply && n[0].parts.size() == 1) {
-            if (n.text == "holds" || n.text == "decide" || n.text == "toInt")
-                return {n.text, 0, {expr(n[0][0])}};
+            if (n.text == "holds" || n.text == "decide" || n.text == "toInt") {
+                check(!names.contains(n.text), n, "ambiguous intrinsic");
+                return {n.text, 0, {expr(n[0][0], n.text == "decide")}};
+            }
             check(unit.lifts.contains(n.text), n, "unknown quotient lift");
             const auto [position, at] = unit.lifts.at(n.text);
             unit.used_definitions.insert(position);
             return {"project", at, {digest(at), expr(n[0][0])}};
         }
         if (n.form == Form::Unary && n.text == "!")
-            return {"imp", 0, {expr(n[0]), N{"bottom"}}};
+            return {"imp", 0, {expr(n[0], true), N{"bottom"}}};
         if (n.form == Form::Unary && n.text == "-")
             return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
         check(n.form == Form::Binary, n, "expected scalar expression");
-        auto a = expr(n[0]);
-        auto b = expr(n[1]);
+        const bool logical = n.text == "&&" || n.text == "||" || n.text == "==>" || n.text == "->" || n.text == "<==>";
+        auto a = expr(n[0], logical);
+        auto b = expr(n[1], logical);
         if (n.text == "!=")
             return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
         if (n.text == "<==>")
@@ -129,7 +148,8 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
             return b[0].text != "@N" && b[0].text != "@Z" && b[0].text != "bool";
         }))
         return false;
-    bool model = false;
+    bool model = std::ranges::all_of(n[0].parts, [](const auto& b) { return b[0].text == "bool"; }) &&
+                 std::ranges::any_of(n[1].parts, [](const auto& p) { return !p.text.empty(); });
     const auto supported = [&](const auto& self, const Node& a) -> bool {
         if (a.form == Form::Apply && a.text != "@N" && a.text != "@Z") {
             if (!(detail::model_operation(a.text) && a.text != "contains") && a.text != "holds" && a.text != "decide" &&
@@ -207,12 +227,13 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
     N context{"context"}, given{"given"}, edge{"direct"};
     for (const auto& formal : n[0].parts)
         context.parts.push_back(encoder.binder(formal));
+    encoder.concrete_boolean = std::ranges::all_of(context.parts, [](const N& t) { return t.tag == "boolean"; });
     for (const auto& condition : n[1].parts) {
-        given.parts.push_back(encoder.expr(condition[0]));
+        given.parts.push_back(encoder.expr(condition[0], true));
         if (!condition.text.empty())
             detail::bind_name(encoder.names, condition, {});
     }
-    auto goal = encoder.expr(n[2]);
+    auto goal = encoder.expr(n[2], true);
     if (proof) {
         check(proof->statements.size() == 1, n, "expected one scalar Law application");
         const auto& step = proof->statements.front();

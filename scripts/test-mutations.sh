@@ -1290,6 +1290,11 @@ typed-law-mixed-condition	compiler/artifact/src/evidence_scalar.cpp	replay.facts
 typed-law-mixed-old	compiler/artifact/src/evidence_scalar.cpp	if (mixed)	if (mixed || !context.empty())	^unit_evidence_test$
 typed-law-mixed-predicate	compiler/artifact/src/evidence_scalar.cpp	&& facts.predicate(n)	&& !n.tag.empty()	^e2e_typed_laws$
 typed-law-mixed-model-value	compiler/artifact/src/evidence_scalar.cpp	n.tag == "mul" || !model_domain(n.tag).empty()	n.tag == "mul" || model_domain(n.tag) == "unknown"	^e2e_typed_laws$
+typed-law-bool-scope	compiler/driver/src/math_mode.cpp	if (!calls.available(stream, syntax, decl.range.span.offset, it->text))	if (it->text.empty() && !calls.available(stream, syntax, decl.range.span.offset, it->text))	^e2e_typed_laws$
+typed-law-bool-exact	compiler/driver/src/math_mode.cpp	if (application)	if (application && !booleans)	^e2e_typed_laws$
+typed-law-bool-binder	compiler/driver/src/math_scalar.cpp	!names.contains(n.text), n, "ambiguous intrinsic"	true, n, "ambiguous intrinsic"	^e2e_typed_laws$
+typed-law-bool-truth	compiler/driver/src/math_scalar.cpp	proposition && (tag == "ref" ||	proposition && (tag == "rigid" ||	^e2e_typed_laws$
+typed-law-bool-value	compiler/driver/src/math_scalar.cpp	!proposition && (tag == "top" ||	!proposition && (tag == "prop" ||	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
