@@ -38,12 +38,16 @@ To take the toolkit, the skills and the documents to a machine without the
 repository, export one committed revision as an archive:
 
 ```sh
+sh ai/export-toolkit.sh --list
 sh ai/export-toolkit.sh HEAD /tmp/cppl-toolkit.tar
 git get-tar-commit-id < /tmp/cppl-toolkit.tar
 ```
 
-It holds the files named in the script and nothing of the working tree, never
-replaces an archive, and is neither signed nor a compiler: install that separately.
+The exporter lists individual files with `--list` and checks their Git
+modes and the resulting tar inventory. Keep that list and the permitted context
+entries in `generate-context.sh` in sync with public additions. The exporter refuses to
+overwrite an archive. Install the compiler separately and verify the source
+revision before use. The tar file is unsigned.
 
 ## 2. Verify a known baseline
 
