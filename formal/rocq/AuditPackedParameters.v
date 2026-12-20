@@ -1,0 +1,7 @@
+From CppL Require NativeKernelPackedParameters.
+Print Assumptions NativeKernelPackedParameters.packed_sizes.
+Print Assumptions NativeKernelPackedParameters.packed_all.
+Print Assumptions NativeKernelPackedParameters.packed_best.
+Print Assumptions NativeKernelPackedParameters.packed_count.
+Print Assumptions NativeKernelPackedParameters.packed_execution.
+Print Assumptions NativeKernelPackedParameters.packed_exit.
