@@ -1271,10 +1271,18 @@ typed-law-split-free	compiler/artifact/src/evidence_inductive.cpp	!numeric && ed
 typed-law-split-arity	compiler/artifact/src/evidence_inductive.cpp	edge.slot == 0 && edge.parts.empty()	edge.slot == 0	^unit_evidence_test$
 typed-law-split-field	compiler/artifact/src/evidence_inductive.cpp	if (type.parts[first + 1].slot == 1)	if (type.parts[first + 1].slot == 0)	^unit_evidence_test$
 typed-law-split-outer	compiler/artifact/src/evidence_inductive.cpp	constructor.parts.push_back({"ref", slot});	constructor.parts.push_back({"ref", 0});	^unit_evidence_test$
+typed-law-component-scope	compiler/artifact/src/evidence_schema.cpp	bind_sort(from.slot, open_domain(to, {}, actual.size()));	bind_sort(from.slot, to);	^unit_evidence_test$
+typed-law-component-arity	compiler/artifact/src/evidence_schema.cpp	signature.parts.size() == from.parts.size()	signature.parts.size() >= from.parts.size()	^unit_evidence_test$
+typed-law-component-kind	compiler/artifact/src/evidence_schema.cpp	actual[arg.slot].tag == "pi"	actual[arg.slot].tag != "integer"	^unit_evidence_test$
+typed-law-component-pair	compiler/artifact/src/evidence_schema.cpp	from.tag == "sigma" && to.tag == "sigma"	from.tag == "sigma" && to.tag == "pi"	^unit_evidence_test$
+typed-law-component-result	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], signature.parts[i]);	if (i + 1 < from.parts.size()) infer_component(from.parts[i], signature.parts[i]);	^unit_evidence_test$
+typed-law-component-pi	compiler/artifact/src/evidence_schema.cpp	infer_components(from, actual[arg.slot]);	if (from.parts.empty()) infer_components(from, actual[arg.slot]);	^unit_evidence_test$
+typed-law-component-lambda	compiler/artifact/src/evidence_schema.cpp	infer_components(from, signature);	if (signature.parts.empty()) infer_components(from, signature);	^e2e_typed_laws$
+typed-law-component-fiber	compiler/artifact/src/evidence_schema.cpp	bind_sort(from.parts[0].slot, open_domain(to.parts[0], {}, actual.size()));	bind_sort(from.parts[0].slot, to);	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
-typed-law-identity	compiler/artifact/src/evidence_schema.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
-typed-law-missing	compiler/artifact/src/evidence_schema.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
+typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
+typed-law-missing	compiler/artifact/src/evidence_schema_io.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
 typed-law-scope	compiler/artifact/src/evidence_schema.cpp	require(index < context.size(), "out of scope typed slot");	require(index + 1 < context.size(), "out of scope typed slot");	^unit_evidence_test$
 typed-law-interface	compiler/driver/src/math_typed.cpp	entry.schema != law.schema || entry.id	entry.schema.empty() || entry.id	^e2e_typed_laws$
 typed-law-local	compiler/driver/src/math_typed.cpp	!result.local_schema && candidate	candidate	^e2e_typed_laws$

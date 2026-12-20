@@ -382,6 +382,58 @@ refuse 'typed Law is not proven' <<'CPP'
 law bad(@Prop P,@Prop Q) expects(P ==> Q) proves(P <==> Q);
 CPP
 
+# SCHEMA-002, SCHEMA-009, SCHEMA-067. An implicit sort can occur
+# exclusively in the type of a pair, Pi binder or lambda result.
+cat > inferred.cpp <<'CPP'
+law pair(@Type A,@Sigma(A x){A} p) proves(fst(p)==fst(p));
+law renamedPair(@Type B,@Sigma(B y){B} q) proves(fst(q)==fst(q)) { exact pair; }
+law apply(@Type A,@Pi(A x){A} f) proves(forall(A x){f(x)==f(x)});
+law named(@Type B,@Pi(B y){B} g) proves(forall(B y){g(y)==g(y)}) { exact apply(g); }
+law anonymous(@Type B) proves(forall(B y){y==y}) { exact apply(lambda(B z){z}); }
+law result(@Type A,@Pi(@N k){A} f) proves(forall(@N k){f(k)==f(k)});
+law captured(@N n,@Sized<@Z,n> s) proves(forall(@N k){s==s}) { exact result(lambda(@N j){s}); }
+law second(@Type A,@Sigma(@N i){A} p) proves(snd(p)==snd(p));
+law outer(@N n,@Sigma(@N i){@Sized<@N,n>} p) proves(snd(p)==snd(p)) { exact second(p); }
+law familyPi(@Type A,@Family<@Type> F,@Pi(@N k){F(A)} f) proves(forall(@N k){f(k)==f(k)});
+law forwarded(@Type B,@Family<@Type> G,@Pi(@N i){G(B)} g)
+    proves(forall(@N j){g(j)==g(j)}) { exact familyPi(G,g); }
+law identity(@Prop P) proves(P ==> P);
+law compound(@Prop P,@Prop Q) proves((P && Q) ==> (P && Q)) { exact identity(P && Q); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only inferred.cpp --cppl-emit-evidence=inferred.ev
+"$recheck" inferred.ev > inferred.log
+grep -Fq '13 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 13 obligations' inferred.log
+test "$(grep -c '(forall_elim ' inferred.ev)" = 7
+test "$(grep -c '(forall_elim 2 (d' inferred.ev)" = 2
+# Keep the byte count valid so the refusal reaches signature checking.
+awk '/\(forall_elim 7 / {
+    if (!sub(/\(sized 0 \(natural 0\) \(ref 0\)\)/, "(sized 0 (natural 0) (local 0))")) exit 1
+    if (!match($0, /[0-9]+:schema1/)) exit 1
+    $0 = substr($0, 1, RSTART-1) (substr($0, RSTART)+2) substr($0, RSTART+RLENGTH-8)
+} { print }' inferred.ev > escaped.ev
+reject_artifact inferred.ev escaped.ev escaped.log
+grep -Fq 'unbound domain parameter' escaped.log
+refuse 'unbound domain parameter' <<'CPP'
+law base(@Type A,@Pi(@N n){A} f) proves(true);
+law wrong(@Pi(@N n){@Sized<@Z,n>} f) proves(true) { exact base(f); }
+CPP
+refuse 'escaped domain parameter' <<'CPP'
+law base(@Type A,@Pi(@N n,@Sized<@Z,n> s){A} f) proves(true);
+law wrong(@Type T) proves(true) { exact base(lambda(@N k,@Sized<@Z,k> s){s}); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law base(@Type A,@Sigma(A x){A} p) proves(true);
+law wrong(@Type B,@Type C,@Sigma(B y){C} q) proves(true) { exact base(q); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law base(@Type A,@Pi(@N k){A} f) proves(true);
+law wrong(@Type<1> B,@Pi(@N k){B} g) proves(true) { exact base(g); }
+CPP
+refuse 'dependent signature arity mismatch' <<'CPP'
+law base(@Type A,@Pi(A x){A} f) proves(true);
+law wrong(@Type T) proves(true) { exact base(lambda(T x,T y){x}); }
+CPP
+
 # SCHEMA-003, SCHEMA-009, SCHEMA-021, SCHEMA-031
 cat > dependent.cpp <<'CPP'
 law familyReflexive(@Family<@N> F,@N n,F(n) x) proves(x==x);

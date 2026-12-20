@@ -20,6 +20,9 @@ Print Assumptions TypedLawReplay.sequence_witness.
 Print Assumptions TypedLawReplay.membership_witness.
 Print Assumptions TypedLawReplay.restricted_replay.
 Print Assumptions TypedLawReplay.dependent_beta.
+Print Assumptions TypedLawReplay.component_weakening.
+Print Assumptions TypedLawReplay.component_inference.
+Print Assumptions TypedLawReplay.component_escape.
 Print Assumptions TypedLawReplay.family_composition.
 Print Assumptions TypedLawReplay.dependent_instantiation.
 Print Assumptions TypedLawReplay.universal_instances.

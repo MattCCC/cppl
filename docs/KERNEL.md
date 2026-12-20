@@ -625,6 +625,11 @@ fragment survives arbitrary propositional interpretations of its atoms.
 Correspondence between a source telescope and these atoms is a separate
 obligation of the certificate verifier. A reference to a prior typed Law
 requires the prior proof and the proof of its substituted premises.
+When a type argument is implicit, recover it only from checked argument
+types. Each candidate from a dependent pair, function or lambda must
+be well scoped in the caller before opening the signature's parameters.
+Compare the whole instantiated signature, including indices and result.
+Neither the desired conclusion nor a local index can supply an outer type.
 
 The concrete scalar variants have no abstract tokens. Rebuild the closed
 first-order sequent from the checked relation and lift declarations or
