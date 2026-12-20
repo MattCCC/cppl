@@ -474,7 +474,7 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
     }
     // Products of unknowns, related to their factors by lemmas the kernel
     // proves (nonlinear.hpp). Tried once, on the goal as it is stated.
-    if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(refuter_, binders_, *facts(), goal)) {
+    if (auto products = rewriting_ ? std::nullopt : by_product_order(goal)) {
         return products;
     }
     // Quotients by unknown divisors, by the integer lemma table (quotients.hpp).

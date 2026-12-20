@@ -10,6 +10,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "decided_cases.hpp"
 #include "evidence_size.hpp"
+#include "nonlinear.hpp"
 #include "premise_matching.hpp"
 #include "quotients.hpp"
 #include "scope.hpp"
@@ -208,6 +209,26 @@ std::optional<k::ProofTerm> Prover::specialize(const k::Proposition& goal, const
                                                      evidence);
     }
     return std::nullopt;
+}
+
+// SPEC: ARITH-006, PROOF-002. One decidable order split, without a
+// recursive search. The unsuccessful side of the comparison must
+// yield a checked contradiction before cancellation can be concluded.
+std::optional<k::ProofTerm> Prover::by_product_order(const k::Proposition& goal) {
+    std::optional<k::Term> hint;
+    auto direct = nonlinear_evidence(refuter_, binders_, *facts(), goal, &hint);
+    if (direct || !hint || product_splits_ >= 6 || by_arithmetic(k::predicate(*hint, true)) ||
+        by_arithmetic(k::predicate(*hint, false))) {
+        return direct;
+    }
+    ++product_splits_;
+    const auto arm = [&] {
+        if (auto linear = by_arithmetic(goal)) {
+            return linear;
+        }
+        return nonlinear_evidence(refuter_, binders_, *facts(), goal);
+    };
+    return branches(goal, *hint, arm, arm);
 }
 
 // Sign-sensitive bounds for signed multiplication need not be expressible

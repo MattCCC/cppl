@@ -350,27 +350,79 @@ class Leaf {
     // cancels in the linear certificate. Both orientations and the two
     // pairings matter for signed factors. Only try this after ordinary
     // linear closure failed, and only for this small exact fragment.
-    std::optional<k::ProofTerm> bridge(const k::Proposition& goal, std::span<const Product> products) {
-        if (products.empty() || products.size() > 2 || !std::ranges::all_of(products, [](const Product& product) {
+    std::optional<k::ProofTerm> bridge(const k::Proposition& goal, std::span<const Product> products,
+                                       std::optional<k::Term>* order_hint) {
+        if (products.empty() || products.size() > 3 || !std::ranges::all_of(products, [](const Product& product) {
                 return product.type == k::kMathInteger && product.factors.size() == 2;
             })) {
             return std::nullopt;
         }
         constexpr auto z = k::kMathInteger;
         const auto zero = detail::literal(z, 0);
+        // A comparison of the factors can follow from the product
+        // comparison. Ask for the two arms of the original Boolean test.
+        // Each arm will have its own arithmetic facts and evidence.
+        if (order_hint) {
+            const auto* eq = std::get_if<k::Eq>(&goal.node);
+            const auto* test = eq ? std::get_if<k::Prim>(&eq->lhs.node) : nullptr;
+            if (test && test->type == z && (test->op == k::PrimOp::Less || test->op == k::PrimOp::LessEqual)) {
+                *order_hint = eq->lhs;
+            }
+        }
+        if (products.size() == 3) {
+            // x^2, xy, y^2. The square of the ordered gap supplies a
+            // linear inequality on the three monomials, for either sign.
+            const auto cross =
+                std::ranges::find_if(products, [](const Product& p) { return p.factors.front() != p.factors.back(); });
+            if (cross == products.end()) {
+                return std::nullopt;
+            }
+            const auto& x = cross->factors.front();
+            const auto& y = cross->factors.back();
+            const auto present = [&](const k::Term& t) {
+                return std::ranges::any_of(
+                    products, [&](const Product& p) { return p.factors.front() == t && p.factors.back() == t; });
+            };
+            if (present(x) && present(y)) {
+                if (const auto gap = distance(x, y)) {
+                    multiply_distances(*gap, *gap);
+                    return close(goal);
+                }
+                if (order_hint) {
+                    *order_hint = k::Term::primitive(k::PrimOp::LessEqual, z, {x, y});
+                }
+            }
+            return std::nullopt;
+        }
         if (products.size() == 1) {
             const auto& factors = products.front().factors;
             const auto x = distance(factors.front(), zero);
             const auto y = distance(factors.back(), zero);
-            // The product of the distances from two is nonnegative.
-            // In particular x + y <= xy for integers x,y >= 2.
-            const auto two = detail::literal(z, 2);
-            if (!x || !y || !detail::follows(refuter_, binders_, facts_, detail::at_most(z, two, *x)) ||
-                !detail::follows(refuter_, binders_, facts_, detail::at_most(z, two, *y))) {
-                return std::nullopt;
+            if (x && y) {
+                // In particular xy >= x+y-1 for x,y >= 1 and
+                // xy >= x+y for x,y >= 2. Use the strongest common
+                // endpoint, with both bounds discharged by the lemma.
+                for (const int low : {2, 1}) {
+                    const auto end = detail::literal(z, low);
+                    if (detail::follows(refuter_, binders_, facts_, detail::at_most(z, end, *x)) &&
+                        detail::follows(refuter_, binders_, facts_, detail::at_most(z, end, *y))) {
+                        multiply_distances(detail::minus(z, *x, end), detail::minus(z, *y, end));
+                        return close(goal);
+                    }
+                }
             }
-            multiply_distances(detail::minus(z, *x, two), detail::minus(z, *y, two));
-            return close(goal);
+            // Also handle a multiplier bounded from above by one.
+            for (std::size_t i = 0; i < 2; ++i) {
+                const auto& scale = i == 0 ? x : y;
+                const auto one = detail::literal(z, 1);
+                if (scale && detail::follows(refuter_, binders_, facts_, detail::at_most(z, factors[1 - i], one))) {
+                    scaled_gap(*scale, detail::minus(z, one, factors[1 - i]));
+                    if (auto proof = close(goal)) {
+                        return proof;
+                    }
+                }
+            }
+            return std::nullopt;
         }
         const auto& left = products.front().factors;
         const auto& right = products.back().factors;
@@ -798,7 +850,8 @@ std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kerne
 
 std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                     std::span<const kernel::ArithmeticFact> facts,
-                                                    const kernel::Proposition& goal) {
+                                                    const kernel::Proposition& goal,
+                                                    std::optional<kernel::Term>* order_hint) {
     const auto* equality = std::get_if<k::Eq>(&goal.node);
     if (equality == nullptr && !std::holds_alternative<k::Falsity>(goal.node)) {
         return std::nullopt;
@@ -843,7 +896,7 @@ std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter, std::span<
     if (auto proof = leaf.close(goal)) {
         return proof;
     }
-    return leaf.bridge(goal, products);
+    return leaf.bridge(goal, products, order_hint);
 }
 
 } // namespace cppl::automation
