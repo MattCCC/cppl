@@ -1,0 +1,3 @@
+From CppL Require NativeKernelMemberEmplace.
+Print Assumptions NativeKernelMemberEmplace.member_emplace.
+Print Assumptions NativeKernelMemberEmplace.member_duplicate.
