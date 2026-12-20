@@ -388,7 +388,9 @@ closed for comparator recursion, mixed requests, nested references,
 allocation separation and lookup in the three Builder maps. The registry
 reached 8,348 entries at `aa6df9f7`. The next 164 queries cover direct
 map edits, placement and iterator lifetimes, including execution and
-byte-image examples. At `6d7231ed` the registry contains 8,512 entries.
+byte-image examples. At `6d7231ed` the registry contained 8,512 entries.
+Another 117 results cover copy placement, allocator requests, declaration
+and release. The registry at `ca2de93e` contains 8,629 entries.
 A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
