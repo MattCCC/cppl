@@ -1,0 +1,7 @@
+From CppL Require NativeKernelIndexSiteFrames.
+Print Assumptions NativeKernelIndexSiteFrames.find_use.
+Print Assumptions NativeKernelIndexSiteFrames.offset_in_source.
+Print Assumptions NativeKernelIndexSiteFrames.binder_in_source.
+Print Assumptions NativeKernelIndexSiteFrames.below_extended.
+Print Assumptions NativeKernelIndexSiteFrames.build_variable_frame.
+Print Assumptions NativeKernelIndexSiteFrames.build_binder_frame.
