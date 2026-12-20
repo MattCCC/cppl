@@ -8,7 +8,7 @@ Import ListNotations.
 From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate Linear ReplayLimits
   NativeTypingExecution CheckedSubstitution.
 
-Definition replay_kernel_version : string := "cppl-kernel-0.17.0"%string.
+Definition replay_kernel_version : string := "cppl-kernel-0.18.0"%string.
 
 Inductive replay_definition : Type :=
 | ReplayDefinition : nat -> list ty -> ty -> term -> replay_definition.

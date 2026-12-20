@@ -3,16 +3,22 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/floating.hpp"
 #include "cppl/kernel/linear.hpp"
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
+#include <variant>
 
 using namespace cppl::kernel;
 
-int main() {
+int main() try {
     Context context;
     CoreLimits limits;
     const auto type = IntType{8, Signedness::Signed};
@@ -165,7 +171,7 @@ int main() {
     const auto unknown_system =
         arithmetic_system(context, unknown_facts, Proposition::falsity(), builder_limits, two_locals);
     assert(unknown_system && unknown_system->variables.size() == 4 && unknown_system->constraints.size() == 10);
-    assert(unknown_system->disjunctions.size() == 4);
+    assert(unknown_system->disjunctions.size() == 6);
 
     // Register the second monomial first, then reuse it after registering
     // the first. The expression's map must iterate slots 0 and 1, not 1 and 0.
@@ -246,9 +252,11 @@ int main() {
     auto published = check(context, mutable_goal, transport_proof, frame_limits);
     assert(published && published->proposition() == transport_goal);
     assert(&published->proposition() != &mutable_goal);
-    const auto& original_binder = std::get<Forall>(mutable_goal.node);
-    const auto& accepted_binder = std::get<Forall>(published->proposition().node);
-    assert(original_binder.body.operator->() != accepted_binder.body.operator->());
+    const auto* original_binder = std::get_if<Forall>(&mutable_goal.node);
+    const auto* accepted_binder = std::get_if<Forall>(&published->proposition().node);
+    if (original_binder == nullptr || accepted_binder == nullptr)
+        return EXIT_FAILURE;
+    assert(original_binder->body.operator->() != accepted_binder->body.operator->());
     mutable_goal = Proposition::falsity();
     assert(published->proposition() == transport_goal);
     assert(!check(context, mutable_goal, transport_proof, frame_limits));
@@ -270,4 +278,7 @@ int main() {
     // Public entry refuses the nonincrementable depth limit.
     frame_limits.max_term_depth = std::numeric_limits<std::uint32_t>::max();
     assert(!check(context, transport_goal, transport_proof, frame_limits));
+} catch (...) {
+    static_cast<void>(std::fputs("Unexpected exception in native kernel budget checks\n", stderr));
+    return EXIT_FAILURE;
 }

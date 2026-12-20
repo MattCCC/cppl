@@ -144,8 +144,8 @@ CPPL_TEST(CertificateStatesEachNodesInputAndEachEdge) {
     CPPL_CHECK(!resource::same_atoms(ended, released));
 
     resource::Certificate document;
-    document.binding = resource::Binding{std::string(resource::kResourceCalculusVersion), "cppl-kernel-0.17.0",
-                                         "cppl-core-0.17.0", "c++20 x86_64-linux-gnu memory-safe", "0"};
+    document.binding = resource::Binding{std::string(resource::kResourceCalculusVersion), "cppl-kernel-0.18.0",
+                                         "cppl-core-0.18.0", "c++20 x86_64-linux-gnu memory-safe", "0"};
     document.functions.push_back(certificate);
     CPPL_CHECK_EQ(document.functions.size(), std::size_t{1});
 }

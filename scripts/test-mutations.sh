@@ -1215,6 +1215,9 @@ conversion-wrap-modulus	kernel/src/linear.cpp	reduced.terms.emplace(wrap, -modul
 division-identity-divisor	kernel/src/linear.cpp	identity.terms.emplace(*quotient, divisor);	identity.terms.emplace(*quotient, divisor + 1);	^kernel_definedness_test$
 unknown-divisor-remainder-below	kernel/src/linear.cpp	either(divisor, 0, *excess, 1)	either(divisor, 0, *excess, 2)	^kernel_definedness_test$
 unknown-divisor-remainder-above	kernel/src/linear.cpp	either(divisor, 0, *shortfall, 1)	either(divisor, 0, *shortfall, 2)	^kernel_definedness_test$
+negative-divisor-remainder-upper	kernel/src/linear.cpp	either(*negative, 0, *upper, 1)	either(*negative, 0, *upper, 2)	^kernel_definedness_test$
+negative-divisor-remainder-lower	kernel/src/linear.cpp	either(*negative, 0, *lower, 1)	either(*negative, 0, *lower, 2)	^kernel_definedness_test$
+negative-divisor-remainder-zero	kernel/src/linear.cpp	either(*negative, 0, *upper, 1)	either(*negative, 1, *upper, 1)	^kernel_definedness_test$
 unsigned-remainder-within-dividend	kernel/src/linear.cpp	return constrain(*within, 0);	return constrain(*within, 1);	^kernel_definedness_test$
 remainder-sign-of-nonnegative-dividend	kernel/src/linear.cpp	either(dividend, 1, *opposite_remainder, 0)	either(dividend, 1, *opposite_remainder, 1)	^kernel_definedness_test$
 refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	suppose_membership(program, quantified->binders, std::move(stated), location,	suppose_membership(program, {}, std::move(stated), location,	^negative_quantified_propositions$|^unit_quantified_propositions_test$
@@ -1920,7 +1923,7 @@ candidate-stuck-only-unequal	compiler/obligations/src/status.cpp	shaping.stuck =
 projection-strongest-row-kept	compiler/refutation/src/elimination.cpp	distinct[same].constant = std::max(distinct[same].constant, row.constant);	static_cast<void>(row.constant);	^unit_refutation_test$
 refutation-solution-checked	compiler/refutation/src/assignment.cpp	if (!holds(state)) {	if (false) {	^unit_refutation_test$
 boolean-values-settle	compiler/automation/src/arithmetic.cpp	if (auto settled = by_boolean_values(goal)) {	if (auto settled = std::optional<k::ProofTerm>{}) {	^(e2e_bool_integers|unit_arithmetic_test)$
-boolean-promoted-guard	compiler/automation/src/arithmetic.cpp	k::is_comparison(operation->op)	false	^(unit_arithmetic_test|e2e_math_library)$
+boolean-promoted-guard	compiler/automation/src/arithmetic.cpp	equality->type != boolean && k::is_comparison(operation->op)	equality->type != boolean && false	^(unit_arithmetic_test|e2e_math_library)$
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
 decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	return split_on(selection, *motive, search, std::pair{excluded, std::move(*refuted)});	return split_on(selection, *motive, search, std::pair{!excluded, std::move(*refuted)});	^e2e_decided_selections$
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$

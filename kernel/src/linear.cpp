@@ -746,6 +746,26 @@ class Builder {
         if (auto above = either(divisor, 0, *shortfall, 1); !above) {
             return above;
         }
+        // divisor <= -1 -> divisor + 1 <= remainder <= -divisor - 1.
+        // Negate linear expressions, never a machine value in its source type.
+        auto negative = negated(divisor);
+        if (!negative) {
+            return std::unexpected(negative.error());
+        }
+        auto upper = negated(*shortfall);
+        if (!upper) {
+            return std::unexpected(upper.error());
+        }
+        if (auto below = either(*negative, 0, *upper, 1); !below) {
+            return below;
+        }
+        auto lower = negated(*excess);
+        if (!lower) {
+            return std::unexpected(lower.error());
+        }
+        if (auto above = either(*negative, 0, *lower, 1); !above) {
+            return above;
+        }
         return same_sign(dividend, remainder);
     }
 

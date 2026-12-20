@@ -816,9 +816,46 @@ CPPL_TEST(quotient_and_remainder_share_one_set_of_division_constraints) {
         }
     };
     check(kI8, lit(kI8, -3), 2);
-    check(kI8, var(0), 4);
+    check(kI8, var(0), 6);
+    check(k::kMathInteger, var(0), 6);
     check(kU8, lit(kU8, 3), 0);
     check(kU8, var(0), 1);
+}
+
+// SPEC: EQ-010, ARITH-007
+CPPL_TEST(negative_divisors_bound_both_signs_of_the_remainder) {
+    constexpr auto z = k::kMathInteger;
+    const auto d = var(0);
+    const auto zero = lit(z, 0);
+    const auto r = prim(k::PrimOp::Remainder, z, {var(1), d});
+    const auto upper = compared(k::PrimOp::Less, z, r, prim(k::PrimOp::SubWrap, z, {zero, d}));
+    const auto lower = compared(k::PrimOp::Less, z, d, r);
+    const auto negative = compared(k::PrimOp::Less, z, d, zero);
+    const auto nonpositive = compared(k::PrimOp::LessEqual, z, d, zero);
+    const auto check = [&](const k::Proposition& premise, const k::Proposition& bound, std::uint32_t branch) {
+        // Constraint 0 is the premise and 1 negates the bound. The selected
+        // case adds constraint 2, either -d <= 0 or the strict bound itself.
+        using Case = k::Box<k::ArithmeticCertificate>;
+        const auto contradiction = [](std::uint32_t index) {
+            return Case{k::ArithmeticCertificate{k::FarkasSum{{{index, 1}, {2, 1}}}}};
+        };
+        const k::ArithmeticCertificate cases{k::DisjunctionCases{branch, contradiction(0), contradiction(1)}};
+        const auto hypothesis = k::Box<k::ProofTerm>{k::ProofTerm::hypothesis(k::HypothesisIndex{0})};
+        const auto body = k::ProofTerm::linear_arithmetic({k::ArithmeticFact{premise, hypothesis}}, cases);
+        const k::Type type{z};
+        const auto proof = k::ProofTerm::forall_introduction(
+            type, k::ProofTerm::forall_introduction(type, k::ProofTerm::implication_introduction(premise, body)));
+        const auto goal =
+            k::Proposition::for_all(type, k::Proposition::for_all(type, k::Proposition::implication(premise, bound)));
+        return k::check({}, goal, proof, {}).has_value();
+    };
+    CPPL_CHECK(check(negative, upper, 2));
+    CPPL_CHECK(check(negative, lower, 3));
+    CPPL_CHECK(!check(nonpositive, upper, 2));
+    CPPL_CHECK(!check(nonpositive, lower, 3));
+    CPPL_CHECK(!check(negative, upper, 3));
+    CPPL_CHECK(!check(negative, lower, 2));
+    CPPL_CHECK(!check(negative, upper, 6));
 }
 
 // The check above is not vacuous: a fact false of the assignment it extends is

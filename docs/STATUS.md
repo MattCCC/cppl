@@ -223,7 +223,7 @@ These checks establish traceability. Semantic completeness remains open.
 | Mechanized core calculus             | `IMPLEMENTED` |
 | Meta-theory / soundness proofs       | `IMPLEMENTED` |
 
-These rows cover the nineteen-rule calculus of `cppl-core-0.17.0`.
+These rows cover the nineteen-rule calculus of `cppl-core-0.18.0`.
 The native kernel checks a proof term against its proposition. The
 [derived operations](KERNEL.md#derived-definitions) apply fixed-carrier
 families at constant or symbolic indices and check primitive recursion
@@ -271,7 +271,7 @@ separate evidence.
 
 The [executable judgments](evidence/kernel.md#executable-foundation-judgments)
 implement typing, reduction, substitution and proof checking for
-[`cppl-core-0.17.0`](KERNEL.md). [Refinement typing](evidence/refinements.md#families-and-indices)
+[`cppl-core-0.18.0`](KERNEL.md). [Refinement typing](evidence/refinements.md#families-and-indices)
 uses predicates over fixed carriers as described in [FOUNDATIONS.md](FOUNDATIONS.md).
 The built-in [SMT search](evidence/automation.md#smt-assisted-integer-reasoning)
 constructs kernel evidence for guarded integer constraints within fixed budgets.
@@ -1165,8 +1165,8 @@ G17 applies to released versions. The [specification](SPEC.md) and
 without a version bump. Kernel changes retain the semantic review and
 versioning requirements of `KERNEL.md` 18.
 
-The current calculus versions are `cppl-kernel-0.17.0` and
-`cppl-core-0.17.0`. The compiler reads interface format 5 and checks
+The current calculus versions are `cppl-kernel-0.18.0` and
+`cppl-core-0.18.0`. The compiler reads interface format 5 and checks
 `cppl-verification-27` (TUBOUND-005, TUBOUND-013).
 The [release checks](CI.md) require the specification and grammar
 digests here when a version is frozen.

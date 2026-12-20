@@ -220,7 +220,11 @@ Definition unknown_divisor (found : option (state * expr)) (s : bool) (dividend 
   | Some (S4, d) =>
       let S5 := either S4 d 0 (esub rem d) 1 in
       if negb s then Some (constrain S5 (esub rem dividend) 0)
-      else Some (same_sign (either S5 d 0 (esub (eneg rem) d) 1) dividend rem)
+      else
+        let S6 := either S5 d 0 (esub (eneg rem) d) 1 in
+        let S7 := either S6 (eneg d) 0 (eneg (esub (eneg rem) d)) 1 in
+        let S8 := either S7 (eneg d) 0 (eneg (esub rem d)) 1 in
+        Some (same_sign S8 dividend rem)
   end.
 
 (* The loop of value() over the monomials: each one's variable, its
@@ -1142,11 +1146,14 @@ Proof.
     pose proof (Z.rem_bound_abs (fv a) (fv b) Z0). lia. }
   destruct s; cbn [negb] in E; injection E as <-.
   - split; [|apply extends_same; reflexivity].
-    apply same_sign_sound with (a := a) (b := b); [apply Good_either; [exact G5|]|].
-    + intros sg A. destruct (Sem sg A) as [D [_ R]]. rewrite eval_esub, eval_eneg, eval_evar, D, R.
-      destruct (fv b =? 0) eqn:Z0; [left; apply Z.eqb_eq in Z0; lia|]. apply Z.eqb_neq in Z0.
-      pose proof (Z.rem_bound_abs (fv a) (fv b) Z0). lia.
-    + intros sg A. destruct (Sem sg A) as [_ [D R]]. auto.
+    apply same_sign_sound with (a := a) (b := b).
+    2: { intros sg A. destruct (Sem sg A) as [_ [D R]]. auto. }
+    apply Good_either. apply Good_either. apply Good_either.
+    { exact G5. }
+    all: intros sg A; destruct (Sem sg A) as [D [_ R]];
+      rewrite ?eval_eneg, eval_esub, ?eval_eneg, eval_evar, D, R;
+      destruct (fv b =? 0) eqn:Z0; [left; apply Z.eqb_eq in Z0; lia|];
+      apply Z.eqb_neq in Z0; pose proof (Z.rem_bound_abs (fv a) (fv b) Z0); lia.
   - split; [|apply extends_same; reflexivity].
     assert (W : (1 <= w)%nat)
       by (apply int_ok_width; rewrite <- int_ty_ok_unsigned; exact (int_typed_ok _ _ _ Ta)).
