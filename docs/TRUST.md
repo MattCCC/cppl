@@ -500,7 +500,13 @@ a stable thread guard and valid return targets. Actual loader behavior,
 faults and control-flow protection are outside the instruction model.
 The overflow paths also rely on relocation of both diagnostic calls
 to the scalar `operator new` symbol. The machine proof reaches the call
-with a checked byte count. It does not execute the allocator or establish
+with a checked byte count. The six PC-relative loads additionally depend
+on the object reader's section offsets, symbol sizes and relocation
+addends. The byte proof checks both literals and their immediate tails
+against the captured error strings. The source call sites use the same
+two-word overflow decision as the replay, without requiring the source
+heap to have an x86 layout. This does not place the operands of an
+internal call at particular host addresses. It does not execute the allocator or establish
 which allocation policy the host used. The proof does not derive the
 ABI conditions from an invocation of `check`.
 The direct replay stops at a nonempty clone or table loop. The extended

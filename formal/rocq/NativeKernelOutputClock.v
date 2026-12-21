@@ -4,7 +4,7 @@ From Stdlib Require Import List Arith Lia.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic
   NativeKernelOrderedTableInsert NativeKernelMemoryEntry NativeKernelExpressionRead
   NativeKernelExpressionExit NativeKernelExpressionScan NativeKernelScannedSubtraction
-  NativeKernelSubtractAgreement NativeKernelSubtractDiagnosticSpec NativeKernelSourceDiagnosis
+  NativeKernelSubtractAgreement NativeKernelSubtractWords NativeKernelDepth
   NativeKernelPredictDiagnostic NativeKernelWalkDecision NativeKernelWalkAttempts.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -43,19 +43,19 @@ Proof.
   destruct (scan_operands_sound _ _ _ _ _ _ _ _ _ _ _ Scan)
     as [[L [FR [I X]]] [[H [FD [J Y]]] _]].
   apply inspect_expression_exact in L,H.
-  destruct (subtract_diagnostic_spec E left right [] x D y V n Fresh L H FR I X FD J Y)
+  destruct (word_subtraction E left right [] x D y V n Fresh L H FR I X FD J Y)
     as [o [[k Finish] Post]].
   exists o. split;[now exists k|]. split.
   - intros d z Done. destruct (completed_subtraction _ _ _ _ _ _ Done) as [j More].
     specialize (More (j+k) ltac:(lia)). unfold s in More.
     rewrite Finish in More by lia. now injection More.
-  - pose proof (answered_at_depth E left right V n [] D x y Fresh L H FR I X FD J Y
-      k o (Finish k (le_n k))) as Precise.
-    destruct o as [t result|t e| |];try contradiction.
-    + pose proof (predicted_answer_exact _ _ _ _ _ I J Precise) as Eq.
+  - destruct o as [t result|t e| |];try contradiction.
+    + pose proof (word_prediction _ _ _ _ _ I FR FD X Y (proj2 (proj2 Post))) as Eq.
       split;[exact (conj Eq (decision_reply _ _ _ _ _ _ Decision Eq))|].
       exact (conj (proj1 Post) (proj1 (proj2 Post))).
-    + exact (conj Precise (conj (proj1 Post) (proj1 (proj2 Post)))).
+    + pose proof (proj2 (proj2 Post)) as Bad.
+      pose proof (kernel_refused _ _ _ _ _ _ _ (Finish k (le_n k)) Bad) as Service.
+      exact (conj (conj Bad Service) (conj (proj1 Post) (proj1 (proj2 Post)))).
 Qed.
 
 Definition clock_replay E V left right D x y last :=

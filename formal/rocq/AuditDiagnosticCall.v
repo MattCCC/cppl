@@ -1,6 +1,11 @@
 From CppL Require NativeKernelDiagnosticCall NativeKernelDiagnosticStack.
 From CppL Require NativeKernelDiagnosticPlatform.
 From CppL Require NativeKernelDiagnosticText.
+From CppL Require NativeKernelSubtractWords.
+Print Assumptions NativeKernelSubtractWords.word_fault_exact.
+Print Assumptions NativeKernelSubtractWords.word_site_exact.
+Print Assumptions NativeKernelSubtractWords.word_subtraction.
+Print Assumptions NativeKernelSubtractWords.word_prediction.
 Print Assumptions NativeKernelDiagnosticText.text_image_exact.
 Print Assumptions NativeKernelDiagnosticCall.diagnostic_decode.
 Print Assumptions NativeKernelDiagnosticCall.request_frame.
