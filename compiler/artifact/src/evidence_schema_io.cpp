@@ -54,6 +54,7 @@ struct Cursor {
         const auto end = text.find(' ');
         require(end && end <= 65);
         N node{std::string(text.substr(0, end))};
+        require(node.tag != "result_call", "internal application in typed Law");
         text.remove_prefix(end + 1);
         const auto [last, error] = std::from_chars(text.data(), text.data() + text.size(), node.slot);
         require(error == std::errc{});

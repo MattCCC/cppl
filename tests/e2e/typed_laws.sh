@@ -1473,6 +1473,48 @@ refuse 'kernel-rejection' <<'CPP'
 law escape(@N n) expects(exists(@Fin<n> i){value(i)==@N(0)}) proves(n==@N(1));
 CPP
 
+# SCHEMA-022. Keep the two saturated argument lists separate.
+cat > returned.cpp <<'CPP'
+@def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);
+@def testOp(@Type T,@Fn<T,@Prop> p,T x) : @Prop = p(x);
+law returned(@Type T,@Fn<T,@Fn<T,T>> f,T a,T x,T y)
+    expects(x==y) proves(applyOp(T,f(a),x)==applyOp(T,f(a),y));
+law applied(@Type T,@Fn<T,T,T> g,T a,T x,T y)
+    expects(x==y) proves(g(a,x)==g(a,y))
+    { exact returned(lambda(T z){lambda(T w){g(z,w)}},a,x,y); }
+law outer(@Type T,@Fn<T,@Fn<T,T>> f,T a,T b,T x)
+    expects(a==b) proves(applyOp(T,f(a),x)==applyOp(T,f(b),x));
+law bothLists(@Type T,@Fn<T,@Fn<T,T>> f,T a,T b,T x,T y)
+    expects(a==b && x==y) proves(applyOp(T,f(a),x)==applyOp(T,f(b),y));
+law captured(@Type T,@Fn<T,@Fn<T,T>> f,T a)
+    proves(forall (T x){applyOp(T,f(x),a)==applyOp(T,f(x),a)});
+law predicate(@Type T,@Fn<T,@Fn<T,@Prop>> f,T a,T x,T y)
+    expects(testOp(T,f(a),x) && x==y) proves(testOp(T,f(a),y));
+CPP
+"$cppl" -std=c++20 -fsyntax-only returned.cpp --cppl-emit-evidence=returned.ev
+"$recheck" returned.ev > returned.log
+grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' returned.log
+refuse 'instantiated result' <<'CPP'
+@def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);
+law returned(@Type T,@Fn<T,@Fn<T,T>> f,T a,T x,T y)
+    expects(x==y) proves(applyOp(T,f(a),x)==applyOp(T,f(a),y));
+law swapped(@Type T,@Fn<T,T,T> g,T a,T x,T y)
+    expects(x==y) proves(g(a,x)==g(a,y))
+    { exact returned(lambda(T z){lambda(T w){g(w,z)}},a,x,y); }
+CPP
+refuse kernel-rejection <<'CPP'
+@def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);
+law bad(@Type T,@Fn<T,@Fn<T,T>> f,T a,T b,T x) proves(applyOp(T,f(a),x)==applyOp(T,f(b),x));
+CPP
+refuse kernel-rejection <<'CPP'
+@def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);
+law bad(@Type T,@Fn<T,@Fn<T,T>> f,T a,T x,T y) proves(applyOp(T,f(a),x)==applyOp(T,f(a),y));
+CPP
+refuse kernel-rejection <<'CPP'
+@def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);
+law bad(@Type T,@Fn<T,@Fn<T,T>> f,T a,T x,T y) expects(applyOp(T,f(a),x)==applyOp(T,f(a),y)) proves(x==y);
+CPP
+
 # SCHEMA-006, SCHEMA-018, SCHEMA-022, SCHEMA-028, SCHEMA-032.
 cat > definitions.cpp <<'CPP'
 @def applyOp(@Type T,@Fn<T,T> f,T x) : T = f(x);

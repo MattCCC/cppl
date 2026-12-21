@@ -25,6 +25,8 @@ void collection_observations(SchemaNode& formula, Telescope& context);
 bool finite_bound(const SchemaNode& condition, const Telescope& context);
 void check_type(const SchemaNode& t, const Telescope& context, bool binder);
 SchemaNode infer_type(const SchemaNode& n, const Telescope& context);
+SchemaNode application_type(const SchemaNode& term, const SchemaNode& type, std::size_t offset,
+                            const Telescope& context);
 SchemaNode choice_type(const SchemaNode& choice, const Telescope& context);
 SchemaNode decision_type(const SchemaNode& condition, const Telescope& context);
 SchemaNode constructor_type(const SchemaNode& n, const Telescope& context);

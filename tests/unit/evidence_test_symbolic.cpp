@@ -37,6 +37,27 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
 }
 } // namespace
 
+// SCHEMA-022. Even a well-typed internal form has no wire authority.
+CPPL_TEST(typed_returned_application_requires_a_checked_producer) {
+    const N unary{"fn", 0, {nat, nat}};
+    const N signature{"context", 0, {N{"fn", 0, {nat, unary}}, nat}};
+    const N head{"call", 0, {m}};
+    const N internal{"result_call", 0, {head, m}};
+    const N forged{"law", 0, {signature, N{"given"}, N{"eq", 0, {internal, internal}}, N{"direct"}}};
+    const auto rejected = reduce(forged);
+    CPPL_CHECK(!rejected && rejected.error().find("internal application") != std::string::npos);
+    const N helper{"definition", 0, {N{"name_run"}, N{"context", 0, {unary, nat}}, nat, N{"call", 0, {m}}}};
+    const auto check = [&](const N& actual) {
+        const N use{"use", 0, {actual, m}};
+        return reduce(
+            N{"law", 0, {signature, N{"given"}, N{"eq", 0, {use, use}}, N{"direct"}, N{"definitions", 0, {helper}}}});
+    };
+    CPPL_CHECK(check(head));
+    CPPL_CHECK(!check(n));
+    CPPL_CHECK(!check(N{"call", 0, {m, m}}));
+    CPPL_CHECK(!check(N{"call", 0, {n}}));
+}
+
 CPPL_TEST(typed_branch_replay_requires_both_directions_and_isolates_their_atoms) {
     const N top{"top"}, bottom{"bottom"};
     const N fork{"branches", 0, {N{"direct"}}};

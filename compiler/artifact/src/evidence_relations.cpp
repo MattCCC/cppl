@@ -53,7 +53,8 @@ void Relations::collect(const SchemaNode& premise) {
         decisions_.push_back(&premise);
     else if (premise.tag == "contains")
         memberships_.push_back(&premise);
-    else if (premise.tag == "ref" || premise.tag == "call" || premise.tag == "invoke" || premise.tag == "holds")
+    else if (premise.tag == "ref" || premise.tag == "call" || premise.tag == "invoke" || premise.tag == "result_call" ||
+             premise.tag == "holds")
         predicates_.push_back(&premise);
 }
 
@@ -213,7 +214,7 @@ std::optional<SchemaNode> Relations::predicate(const SchemaNode& target) {
         charge();
         if (fact->tag != target.tag || fact->slot != target.slot || fact->parts.size() != target.parts.size())
             continue;
-        const bool projection = target.tag == "invoke";
+        const bool projection = target.tag == "invoke" || target.tag == "result_call";
         if (projection && fact->parts.front() != target.parts.front())
             continue;
         N result = *fact;

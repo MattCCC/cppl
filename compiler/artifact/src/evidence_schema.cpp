@@ -182,6 +182,8 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
 }
 
 N infer(const N& term, const std::vector<N>& context) {
+    if (term.tag == "result_call" && !term.parts.empty())
+        return detail::application_type(term, infer(term.parts.front(), context), 1, context);
     if (term.tag == "ctor")
         return detail::constructor_type(term, context);
     if (term.tag == "match")
@@ -303,11 +305,8 @@ N infer(const N& term, const std::vector<N>& context) {
         }
         return open_domain(t.parts.back(), actuals, term.slot);
     }
-    require(term.tag == "call" && t.tag == "fn" && t.parts.size() == term.parts.size() + 1,
-            "function application arity mismatch");
-    for (std::size_t i = 0; i < term.parts.size(); ++i)
-        require(infer(term.parts[i], context) == t.parts[i], "argument has a different type");
-    return t.parts.back();
+    require(term.tag == "call");
+    return detail::application_type(term, t, 0, context);
 }
 
 void proposition(const N& p, std::vector<N>& context) {
@@ -350,7 +349,8 @@ void proposition(const N& p, std::vector<N>& context) {
         require(ordinary(left) && left.tag != "fin", "compare projected values only");
         return;
     }
-    require((p.tag == "ref" || p.tag == "call" || p.tag == "invoke") && infer(p, context).tag == "prop",
+    require((p.tag == "ref" || p.tag == "call" || p.tag == "invoke" || p.tag == "result_call") &&
+                infer(p, context).tag == "prop",
             "expected a formal proposition");
 }
 
@@ -484,6 +484,13 @@ struct Substitution {
             require(out.parts.size() == 1, "missing family index");
             return open_domain(family.parts.back(), out.parts, actual.size(), fuel, depth);
         }
+        if (n.tag == "result_call") {
+            require(out.parts.size() > 1);
+            N head = std::move(out.parts.front());
+            out.parts.erase(out.parts.begin());
+            out.tag = "call";
+            return invoke(std::move(head), std::move(out), frame.target + bound, depth);
+        }
         const bool projection = n.tag == "member" || n.tag == "invoke";
         if ((!projection && n.tag != "ref" && n.tag != "call") || n.slot < frame.keep)
             return out;
@@ -506,6 +513,16 @@ struct Substitution {
             v = std::move(selected);
             out.tag = "call";
             out.parts.erase(out.parts.begin());
+        }
+        return invoke(std::move(v), std::move(out), here, depth);
+    }
+
+    N invoke(N v, N out, std::size_t here, std::size_t depth) {
+        if (out.tag == "call" && (v.tag == "call" || v.tag == "invoke" || v.tag == "result_call")) {
+            out.tag = "result_call";
+            out.slot = 0;
+            out.parts.insert(out.parts.begin(), std::move(v));
+            return out;
         }
         if (v.tag == "ref") {
             out.slot = v.slot;
@@ -768,19 +785,13 @@ struct Reduction {
                 return carrier;
             return P::conjunction(std::move(carrier), equality(a.parts[1], b.parts[1], true));
         }
-        if (positive && a.tag == "invoke" && b.tag == "invoke" && a.slot == b.slot &&
-            a.parts.front() == b.parts.front()) {
-            require(a.parts.size() == b.parts.size() && a.parts.size() > 1);
-            auto out = equality(a.parts[1], b.parts[1], true);
-            for (std::size_t j = 2; j < a.parts.size(); ++j)
-                if (a.parts[j] != b.parts[j])
-                    out = P::conjunction(std::move(out), equality(a.parts[j], b.parts[j], true));
-            return out;
-        }
-        if (positive && a.tag == "call" && b.tag == "call" && a.slot == b.slot) {
-            require(!a.parts.empty() && a.parts.size() == b.parts.size());
-            auto out = equality(a.parts[0], b.parts[0], true);
-            for (std::size_t i = 1; i < a.parts.size(); ++i)
+        if (positive && a.tag == b.tag && a.slot == b.slot &&
+            (a.tag == "call" || (a.tag == "invoke" && a.parts.front() == b.parts.front()) ||
+             (a.tag == "result_call" && infer(a.parts.front(), context) == infer(b.parts.front(), context)))) {
+            const std::size_t first = a.tag == "invoke" ? 1 : 0;
+            require(a.parts.size() > first && a.parts.size() == b.parts.size());
+            auto out = equality(a.parts[first], b.parts[first], true);
+            for (std::size_t i = first + 1; i < a.parts.size(); ++i)
                 if (a.parts[i] != b.parts[i])
                     out = P::conjunction(std::move(out), equality(a.parts[i], b.parts[i], true));
             return out;
@@ -805,7 +816,7 @@ struct Reduction {
         if (decisions && positive && n.tag == "or")
             if (auto reflection = relations.decision(n))
                 return formula(*reflection, false);
-        if (positive && (n.tag == "call" || n.tag == "invoke" || n.tag == "holds"))
+        if (positive && (n.tag == "call" || n.tag == "invoke" || n.tag == "result_call" || n.tag == "holds"))
             if (auto facts = relations.predicate(n))
                 return formula(*facts, false);
         if (n.tag == "eq" || n.tag == "heq")
