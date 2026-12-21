@@ -109,6 +109,21 @@ ordinary structural proof. Reject malformed, unused or nested wrappers
 and exhausted traversal budgets. Existing certificates keep their
 original sequents.
 
+### Natural comparisons with one
+
+For example, the structural projection previously left
+`exists(@Fin<n> i){P} <==> (@N(1)<=n && P)` unresolved for an
+opaque P. Under SCHEMA-010, extend the projection relation with
+`n < 1` reducing to Z and `1 <= n` reducing to its negation.
+Both follow by cases on n. Neither introduces a binder or changes
+the substituted operand. Require the exact natural literal in the
+indicated position. In particular `n < 2` permits n equal to one.
+
+Try the original certificate first. A distinct `finite_unit` wrapper
+uses the same edge grammar, scope, work limits and proof as `finite`.
+Require a finite quantifier and at least one such comparison. This
+preserves old proof goals and uses no new primitive inference.
+
 ## Compatibility, costs and validation
 
 The extension affects proof-only positions. No C++ keyword, object, calling
