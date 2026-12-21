@@ -16,8 +16,10 @@ struct Invalid {
 SchemaNode rebase(const SchemaNode& expression, std::size_t prefix, std::size_t target,
                   const SchemaNode* argument = nullptr);
 SchemaNode remove_unused_binder(const SchemaNode& body, std::size_t slot);
-bool unwrap_finite(SchemaNode& edge, bool structural);
+enum class Projection { None, Finite, Unit, Components };
+Projection unwrap_projection(SchemaNode& edge, bool structural);
 void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds);
-void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric);
+void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric,
+              bool components);
 
 } // namespace cppl::artifact::detail

@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B4–B6 SCHEMA-009,026,067 | Instantiate a nested existential or universal at pair projections | Instances::components, infer, rebase | component_projection_pair, component_projection_sound, component_execution_sound | first, second, paired, specialize, fiber, viaPair | otherIndex, otherPair, wrongSide, noPair | typed-law-pair-* | pairs.ev | Exact projected domains |
 | B5–B6 SCHEMA-010,026,067 | Recognize natural unit bounds after specialization | FiniteProjection, TypedLaws::add | FP_below_one, FP_at_least_one, finite_symbolic_sound | oneLower, oneUpper, underOne, viaOne | twoLower, twoUpper, unit-two.ev | typed-law-unit-* | unit-bound.ev | Natural comparisons with one |
 | A1 SCHEMA-001,066 | Nominal slots with distinct codomains | math_typed.cpp, evidence_schema.cpp | scope and signature check | other, renamed | different | typed-law-identity | more.ev | Structural fragment |
 | A2 SCHEMA-003,021 | Scoped natural offset and exact successor | Encode::type, Substitution::universe, bind_sort | level_substitution, universe_successor | forward, numeral, successor | swapped base, self type, overflow | typed-law-base, typed-law-successor, typed-law-offset | levels.ev | Checked offsets 0–255 |
@@ -97,6 +98,17 @@ authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-a
 records the missing judgments and the four constructive counterchecks.
 
 ## Finite index replay
+
+The pair fixture imports eight proofs and discharges one local application.
+Five direct targets previously failed proof search. The finite target
+previously used a scalar certificate. All six now have structural proofs
+using components. Replay checks the specialized premise in `viaPair`
+and the dependency in `pairedUse`. The unit suite includes 64 and 65
+candidates, with a closed call contributing the odd candidate. All six
+pair mutations were detected. The scoped audits cover 130 statements
+and 104 execution statements. The execution theorem assumes the
+projection relation between the source interpretation and the checked
+sequent. Native reconstruction correspondence remains open.
 
 The scoped `AuditTypedLawReplay` build checked 83 closed statements.
 The extracted checker audit checked 102, including `finite_execution_sound`.
