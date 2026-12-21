@@ -1238,7 +1238,7 @@ typed-law-observe-head	compiler/artifact/src/evidence_scalar.cpp	prior.function 
 typed-law-observe-coordinate	compiler/artifact/src/evidence_scalar.cpp	j < point.arguments.size()	j + 1 < point.arguments.size()	^unit_evidence_test$
 typed-law-observe-guard	compiler/artifact/src/evidence_scalar.cpp	{prior.result, point.result}	{prior.result, prior.result}	^unit_evidence_test$
 typed-law-observe-key	compiler/artifact/src/evidence_scalar.cpp	const auto key = encode_schema(n);	const auto key = n.tag;	^unit_evidence_test$
-typed-law-observe-limit	compiler/artifact/src/evidence_scalar.cpp	given.parts.size() < kSlots	given.parts.size() < kNodes	^unit_evidence_test$
+typed-law-observe-limit	compiler/artifact/src/evidence_scalar.cpp	given.parts.size() < kSlots, "observation pair limit"	given.parts.size() < kNodes, "observation pair limit"	^unit_evidence_test$
 typed-law-observe-args	compiler/artifact/src/evidence_scalar.cpp	if (scalar(signature.at(j)))	if (!signature.at(j).tag.empty())	^e2e_typed_laws$
 typed-law-observe-premise	compiler/artifact/src/evidence_scalar.cpp	for (const auto& guard : guards)	for (const auto& guard : (guards.empty() ? guards : hypotheses))	^e2e_typed_laws$
 typed-law-observe-domain	compiler/artifact/src/evidence_schema.cpp	operand.tag == "natural" && term.tag != "sub"	operand.tag == "natural" && !term.tag.empty()	^e2e_typed_laws$
@@ -1258,9 +1258,9 @@ typed-law-predicate-bind	compiler/artifact/src/evidence_quantifiers.cpp	return n
 typed-law-predicate-type	compiler/artifact/src/evidence_quantifiers.cpp	if (type == n.parts[0])	if (type.tag == n.parts[0].tag)	^unit_evidence_test$
 typed-law-predicate-nested	compiler/artifact/src/evidence_quantifiers.cpp	closed = false;	closed = true;	^unit_evidence_test$
 typed-law-predicate-actual	compiler/artifact/src/evidence_quantifiers.cpp	add(term);	add(N{term.tag,term.slot});	^unit_evidence_test$
-typed-law-cases-evidence	compiler/artifact/src/evidence_schema.cpp	structural(*cases->evidence, depth + 1)	true	^unit_evidence_test$
-typed-law-cases-left-case	compiler/artifact/src/evidence_schema.cpp	structural(*cases->left_case, depth + 1)	true	^unit_evidence_test$
-typed-law-cases-right-case	compiler/artifact/src/evidence_schema.cpp	structural(*cases->right_case, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-evidence	compiler/artifact/src/evidence_schema_io.cpp	structural(*cases->evidence, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-left-case	compiler/artifact/src/evidence_schema_io.cpp	structural(*cases->left_case, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-right-case	compiler/artifact/src/evidence_schema_io.cpp	structural(*cases->right_case, depth + 1)	true	^unit_evidence_test$
 typed-law-cases-split	compiler/driver/src/math_typed.cpp	introduce(*disjunction->right, goal, depth + 1)	introduce(*disjunction->left, goal, depth + 1)	^e2e_typed_laws$
 typed-law-cases-premise	compiler/driver/src/math_typed.cpp	std::move(*premise)	E::hypothesis({0})	^e2e_typed_laws$
 typed-law-split-no-subject	compiler/artifact/src/evidence_inductive.cpp	if (!cases.split)	if (!cases.split && cases.remaining == 0)	^unit_evidence_test$
@@ -1280,7 +1280,7 @@ typed-law-component-pair	compiler/artifact/src/evidence_schema.cpp	from.tag == "
 typed-law-component-result	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], signature.parts[i]);	if (i + 1 < from.parts.size()) infer_component(from.parts[i], signature.parts[i]);	^unit_evidence_test$
 typed-law-component-pi	compiler/artifact/src/evidence_schema.cpp	infer_components(from, actual[arg.slot]);	if (from.parts.empty()) infer_components(from, actual[arg.slot]);	^unit_evidence_test$
 typed-law-component-lambda	compiler/artifact/src/evidence_schema.cpp	infer_components(from, signature);	if (signature.parts.empty()) infer_components(from, signature);	^e2e_typed_laws$
-typed-law-component-fiber	compiler/artifact/src/evidence_schema.cpp	bind_sort(from.parts[0].slot, open_domain(to.parts[0], {}, actual.size()));	bind_sort(from.parts[0].slot, to);	^e2e_typed_laws$
+typed-law-component-fiber	compiler/artifact/src/evidence_schema.cpp	bind_sort(from.parts[i].slot, open_domain(to.parts[i], {}, actual.size()));	bind_sort(from.parts[i].slot, to);	^e2e_typed_laws$
 typed-law-mixed-variant	compiler/artifact/src/evidence_schema.cpp	numeric && law.slot == 1	numeric && law.slot >= 1	^unit_evidence_test$
 typed-law-mixed-model-tag	compiler/artifact/src/evidence_schema.cpp	!term.slot && term.parts.size() == 2, "model operation	term.parts.size() == 2, "model operation	^unit_evidence_test$
 typed-law-mixed-model-arity	compiler/artifact/src/evidence_schema.cpp	term.parts.size() == 2, "model operation	term.parts.size() >= 2, "model operation	^unit_evidence_test$
@@ -1290,8 +1290,8 @@ typed-law-mixed-path	compiler/artifact/src/evidence_scalar.cpp	if (!facts.path(l
 typed-law-mixed-proof	compiler/artifact/src/evidence_scalar.cpp	facts.path(n.parts[0], n.parts[1]).has_value()	facts.path(n.parts[0], n.parts[0]).has_value()	^unit_evidence_test$
 typed-law-mixed-condition	compiler/artifact/src/evidence_scalar.cpp	replay.facts.collect(premise);	if (premise.tag.empty()) replay.facts.collect(premise);	^unit_evidence_test$
 typed-law-mixed-old	compiler/artifact/src/evidence_scalar.cpp	if (mixed)	if (mixed || !context.empty())	^unit_evidence_test$
-typed-law-mixed-predicate	compiler/artifact/src/evidence_scalar.cpp	&& facts.predicate(n)	&& !n.tag.empty()	^e2e_typed_laws$
-typed-law-mixed-model-value	compiler/artifact/src/evidence_scalar.cpp	n.tag == "mul" || !model_domain(n.tag).empty()	n.tag == "mul" || model_domain(n.tag) == "unknown"	^e2e_typed_laws$
+typed-law-mixed-predicate	compiler/artifact/src/evidence_scalar.cpp	n.tag == "invoke") && facts.predicate(n)	n.tag == "invoke") && !n.tag.empty()	^e2e_typed_laws$
+typed-law-mixed-model-value	compiler/artifact/src/evidence_scalar.cpp	n.tag == "mul" || !model_domain(n.tag).empty())	n.tag == "mul" || model_domain(n.tag) == "unknown")	^e2e_typed_laws$
 typed-law-bool-scope	compiler/driver/src/math_mode.cpp	if (!calls.available(stream, syntax, decl.range.span.offset, it->text))	if (it->text.empty() && !calls.available(stream, syntax, decl.range.span.offset, it->text))	^e2e_typed_laws$
 typed-law-bool-exact	compiler/driver/src/math_mode.cpp	if (application)	if (application && !booleans)	^e2e_typed_laws$
 typed-law-bool-binder	compiler/driver/src/math_scalar.cpp	!names.contains(n.text), n, "ambiguous intrinsic"	true, n, "ambiguous intrinsic"	^e2e_typed_laws$
@@ -1404,7 +1404,7 @@ typed-law-actual-guard	compiler/artifact/src/evidence_quantifiers.cpp	N guard{"e
 typed-law-actual-connect	compiler/artifact/src/evidence_quantifiers.cpp	p = N{"and", 0, {std::move(guard), std::move(body)}};	p = N{"or", 0, {std::move(guard), std::move(body)}};	^unit_evidence_test$
 typed-law-actual-predicate	compiler/artifact/src/evidence_scalar.cpp	if (type.tag == "prop" && facts.predicate(n))	if (type.tag == "prop")	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
-typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
+typed-law-structural	compiler/artifact/src/evidence_schema_io.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
 typed-law-missing	compiler/artifact/src/evidence_schema_io.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
 typed-law-scope	compiler/artifact/src/evidence_schema.cpp	require(index < context.size(), "out of scope typed slot");	require(index + 1 < context.size(), "out of scope typed slot");	^unit_evidence_test$
@@ -1796,7 +1796,7 @@ law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (functi
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
 proof-proposition-effect-named	compiler/elaboration/src/elaborate_proofs.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 ground-instances-hook	compiler/automation/src/arithmetic.cpp	if (auto instanced = by_ground_instances(goal)) {	if (auto instanced = std::optional<k::ProofTerm>{}) {	^e2e_integer_domains$
-nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(refuter_, binders_, *facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : by_product_order(goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first->low < 0 && first->high > 0) {	if (false) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 negative-common-factor	compiler/automation/src/nonlinear.cpp	if (factor->low < 0) {	if (false) {	^e2e_nonlinear_arithmetic$
 quotient-goal-literals	compiler/automation/src/quotients.cpp	goal_uses.collect_literals = true;	goal_uses.collect_literals = false;	^e2e_nonlinear_arithmetic$
