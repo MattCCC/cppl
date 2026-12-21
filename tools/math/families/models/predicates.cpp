@@ -30,7 +30,8 @@ struct Case {
             auto model = Collections(law, slots).orderBinder(b, fields, conditions);
             if (b.role == "function" && law[b.domain].product() && law[law[b.domain][1]].product()) {
                 const auto type = Collections(law, slots).domain(b, {}, {}, conditions, model);
-                check(type == "@Fn<x0,x0,@Prop>" && model == "binary-relation", "binary relation domain");
+                check((type == "@Fn<x0,x0,@Prop>" || type == "@Fn<x1,x1,@Prop>") && model == "binary-relation",
+                      "binary relation domain");
             }
             if (law[b.domain].kind == "apply" && law.raw(law[b.domain][0]) == "c:Decidable") {
                 const auto type = Collections(law, slots).domain(b, {}, {}, conditions, model);
@@ -92,7 +93,9 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "StrictAnti.antitone" || v[2] == "StrictMonoOn.mono" || v[2] == "AntisymmRel.symm" ||
             v[2] == "IsChain.mono" || v[2] == "IsAntichain.subset" || v[2] == "Set.ordConnected_Icc" ||
             v[2] == "directedOn_of_inf_mem" || v[2] == "LT.lt.not_incompRel" || v[2] == "Symmetric.iff" ||
-            v[2] == "Set.Pairwise.eq" || v[2] == "inf_sup_left")
+            v[2] == "Set.Pairwise.eq" || v[2] == "inf_sup_left" || v[2] == "instIsPartialOrderGe" ||
+            v[2] == "instIsStrictOrderLt" || v[2] == "IsTrans.swap" || v[2] == "AntisymmRel.eq" ||
+            v[2] == "Equivalence.comap" || v[2] == "Std.le_antisymm")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -320,6 +323,45 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
               distrib.observe(distribLeft) == "x1Meet(x2, x1Join(x3, x4))",
           "distributivity premise and projections");
     distrib.mutate(distribLeft, "c:DistribLattice.toLattice", "c:Lattice.toSemilatticeInf@[u]");
+    auto& pullback = samples.at("Equivalence.comap");
+    const auto equiv = pullback.observe(pullback.law.result);
+    check(equiv.find("x2(x4(first5), x4(first5))") != string::npos &&
+              equiv.find("x2(x4(second5), x4(first5))") != string::npos &&
+              equiv.find("x2(x4(first5), x4(third5))") != string::npos,
+          "equivalence pullback");
+    pullback.mutate(pullback.law.result, "c:Function.onFun", "c:Function.onFun@[u_2+1%2C%20u_1+1%2C%201]");
+    auto& onArgs = pullback.law.nodes.at(pullback.find("c:Function.onFun")).args;
+    std::swap(onArgs.at(4), onArgs.at(5));
+    check(pullback.observe(pullback.law.result).empty(), "relation in a unary argument");
+    auto& swapped = samples.at("IsTrans.swap");
+    check(swapped.observe(swapped.law.result)
+                  .find("x1(second3, first3) ==> (x1(third3, second3) ==> x1(third3, first3))") != string::npos,
+          "swapped transitive legs");
+    swapped.mutate(swapped.law.result, "c:Function.swap", "c:Function.swap@[u+1%2C%20u+1%2C%200]");
+    const auto& swap = swapped.law[swapped.find("c:Function.swap")];
+    swapped.law.nodes.at(swapped.law[swap[3]][1]).args.at(1) = swap[1];
+    check(swapped.observe(swapped.law.result).empty(), "non-propositional result family");
+    auto& partialClass = samples.at("instIsPartialOrderGe");
+    const auto property = partialClass.observe(partialClass.law.result);
+    check(property.find("x1(first2, first2)") != string::npos && property.find("x1(third2, first2)") != string::npos &&
+              property.find("x1(second2, first2) ==> (x1(first2, second2) ==> (first2 == second2))") != string::npos,
+          "partial order inherited premises");
+    partialClass.mutate(partialClass.law.result, "c:IsPartialOrder", "c:IsPartialOrder@[u]");
+    auto& strictClass = samples.at("instIsStrictOrderLt");
+    const auto strictProperty = strictClass.observe(strictClass.law.result);
+    check(strictProperty.find("(!x1Strict(first2, first2))") != string::npos &&
+              strictProperty.find("x1Strict(first2, third2)") != string::npos,
+          "irreflexivity and transitivity");
+    strictClass.mutate(strictClass.law.result, "c:Preorder.toLT", "c:Preorder.toLE@[u]");
+    auto& antiRel = samples.at("AntisymmRel.eq");
+    antiRel.slots.resize(5);
+    const auto assumed = antiRel.find("c:IsAntisymm");
+    check(antiRel.observe(assumed).find("x3(second5, first5) ==> (first5 == second5)") != string::npos,
+          "antisymmetry keeps equality");
+    antiRel.mutate(assumed, "c:IsAntisymm", "c:IsAntisymm@[u_1]");
+    auto& standard = samples.at("Std.le_antisymm");
+    standard.slots.resize(2);
+    standard.mutate(standard.find("c:Std.Antisymm"), "c:Std.Antisymm", "c:Std.Antisymm@[u]");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];

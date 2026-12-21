@@ -253,6 +253,23 @@ class Collections::Predicate {
             need(b.role == "function" && b.model == "binary-relation" && c.relationCarrier(domainOf(b), p) == a);
             return compare(b.name, x, y);
         }
+        if (n.token == "a:5" && bare(l.raw(n[0])) == "c:Function.onFun") {
+            const auto b = element(n[2]);
+            need(c.app(i, "c:Function.onFun@[" + a.up() + "%2C%20" + b.up() + "%2C%201]", 5) && element(n[1]) == a &&
+                 l.raw(n[3]) == "u:0");
+            const auto fx = apply(n[5], a, b, x), fy = apply(n[5], a, b, y);
+            return relation(n[4], b, fx, fy);
+        }
+        if (c.app(i, "c:Function.swap@[" + a.up() + "%2C%20" + a.up() + "%2C%201]", 4)) {
+            const auto& outer = l[n[3]];
+            need(element(n[1]) == a && element(n[2]) == a && outer.kind == "lambda" && element(outer[0]) == a);
+            auto slots = c.scope;
+            slots.push_back({x, "parameter", {}, outer[0]});
+            const auto& inner = l[outer[1]];
+            need(inner.kind == "lambda" && Collections(l, slots).carrier(inner[0], depth + 1) == a &&
+                 l.raw(inner[1]) == "u:0");
+            return relation(n[4], a, y, x);
+        }
         if (n.kind == "lambda") {
             // Instantiate only the two bound variables of the checked order
             // operation. A captured operand is not an eta expansion.
@@ -295,24 +312,57 @@ class Collections::Predicate {
         auto all = [&](const string& v, const string& body) {
             return quantifier("forall", a.type, v, body);
         };
-        if (op == "c:Reflexive" || op == "c:Irreflexive" || op == "c:Symmetric" || op == "c:Transitive" ||
-            op == "c:Equivalence") {
+        if (isRelationProperty(op)) {
             need(c.app(i, op + "@[" + a.up() + "]", 2));
             auto rel = [&](const string& u, const string& v) {
                 return relation(n[2], a, u, v);
             };
             const auto xx = rel(x, x);
-            if (op == "c:Reflexive" || op == "c:Irreflexive")
-                return all(x, op == "c:Reflexive" ? xx : "(!" + xx + ")");
-            const auto xy = rel(x, y);
-            auto symm = all(x, all(y, "(" + xy + " ==> " + rel(y, x) + ")"));
-            if (op == "c:Symmetric")
+            auto refl = all(x, xx), irrefl = all(x, "(!" + xx + ")");
+            if (op == "c:Reflexive" || op == "c:IsRefl" || op == "c:Std.Refl")
+                return refl;
+            if (op == "c:Irreflexive" || op == "c:IsIrrefl" || op == "c:Std.Irrefl")
+                return irrefl;
+            const auto xy = rel(x, y), yx = rel(y, x);
+            auto both = [&](const string& body) {
+                return all(x, all(y, body));
+            };
+            const auto eq = equal(a, x, y);
+            auto symm = both("(" + xy + " ==> " + yx + ")");
+            if (op == "c:Symmetric" || op == "c:IsSymm" || op == "c:Std.Symm")
                 return symm;
+            if (op == "c:IsAsymm" || op == "c:Std.Asymm")
+                return both("(" + xy + " ==> (!" + yx + "))");
+            auto anti = both("(" + xy + " ==> (" + yx + " ==> " + eq + "))");
+            if (op == "c:IsAntisymm" || op == "c:Std.Antisymm")
+                return anti;
+            auto total = both("(" + xy + " || " + yx + ")");
+            if (op == "c:IsTotal" || op == "c:Std.Total")
+                return total;
+            auto tri = both("(" + xy + " || (" + eq + " || " + yx + "))");
+            if (op == "c:IsTrichotomous")
+                return tri;
             const auto yz = rel(y, z), xz = rel(x, z);
-            auto trans = all(x, all(y, all(z, "(" + xy + " ==> (" + yz + " ==> " + xz + "))")));
+            auto trans = both(all(z, "(" + xy + " ==> (" + yz + " ==> " + xz + "))"));
+            if (op == "c:Transitive" || op == "c:IsTrans")
+                return trans;
             if (op == "c:Equivalence")
-                return "(" + all(x, xx) + " && (" + symm + " && " + trans + "))";
-            return trans;
+                return "(" + refl + " && (" + symm + " && " + trans + "))";
+            auto strict = "(" + irrefl + " && " + trans + ")";
+            if (op == "c:IsStrictOrder")
+                return strict;
+            if (op == "c:IsStrictTotalOrder")
+                return "(" + tri + " && " + strict + ")";
+            auto pre = "(" + refl + " && " + trans + ")";
+            if (op == "c:IsPreorder")
+                return pre;
+            if (op == "c:IsEquiv")
+                return "(" + pre + " && " + symm + ")";
+            auto partial = "(" + pre + " && " + anti + ")";
+            if (op == "c:IsPartialOrder")
+                return partial;
+            need(op == "c:IsLinearOrder");
+            return "(" + partial + " && " + total + ")";
         }
         const bool global = op == "c:Pairwise";
         const bool pairs = op == "c:Set.Pairwise";
@@ -532,9 +582,17 @@ class Collections::Predicate {
 
   public:
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
+    static bool isRelationProperty(const string& head) {
+        return head == "c:Reflexive" || head == "c:Irreflexive" || head == "c:Symmetric" || head == "c:Transitive" ||
+               head == "c:Equivalence" || head == "c:IsRefl" || head == "c:IsIrrefl" || head == "c:IsSymm" ||
+               head == "c:IsAsymm" || head == "c:IsAntisymm" || head == "c:IsTrans" || head == "c:IsTotal" ||
+               head == "c:IsTrichotomous" || head == "c:IsEquiv" || head == "c:IsPreorder" ||
+               head == "c:IsStrictOrder" || head == "c:IsStrictTotalOrder" || head == "c:IsPartialOrder" ||
+               head == "c:IsLinearOrder" || head == "c:Std.Refl" || head == "c:Std.Irrefl" || head == "c:Std.Symm" ||
+               head == "c:Std.Asymm" || head == "c:Std.Antisymm" || head == "c:Std.Total";
+    }
     static bool isRelationOp(const string& head) {
-        return head == "c:AntisymmRel" || head == "c:CompRel" || head == "c:IncompRel" || head == "c:Reflexive" ||
-               head == "c:Irreflexive" || head == "c:Symmetric" || head == "c:Transitive" || head == "c:Equivalence" ||
+        return isRelationProperty(head) || head == "c:AntisymmRel" || head == "c:CompRel" || head == "c:IncompRel" ||
                head == "c:Pairwise" || head == "c:Set.Pairwise" || head == "c:IsChain" || head == "c:IsAntichain" ||
                head == "c:DirectedOn" || head == "c:Set.OrdConnected";
     }
