@@ -1139,7 +1139,9 @@ MUST agree at each use. The result of a dependent function can be
 a function under SCHEMA-022. Substitute the outer actuals in every
 input and output of that signature, including nested function results.
 An index bound by the outer signature cannot instantiate an unrelated
-type parameter of the declaration.
+type parameter of the declaration. An input may likewise be a
+function. Check its ordered signature after substituting all earlier
+actuals. A matching result type alone cannot justify a function input.
 A dependent pair parameter denotes its first
 component followed by its second, whose type may refer to the first.
 Projections must retain their exact component types.
