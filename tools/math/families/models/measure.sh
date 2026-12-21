@@ -96,9 +96,8 @@ if [[ -n ${proof:-} ]]; then
     { cat "$proof/replayed"; cut -f2- "$proof/rejected"; } | sort | cmp - <(sort "$proof/queue")
     awk -F '\t' 'FILENAME==ARGV[1]{keep[$1];next} $1 in keep{print}' novel.ids "$proof/replayed" > novel-replayed.tsv
     cut -f1,2 "$proof/rejected" > rejected.tsv
-    find "$proof" -type f -name 'diagnostics.*' -print0 | xargs -0 -r awk -F"'" '
-        /: error \[/{msg=$3; sub(/^: /,"",msg); sub(/ at $/,"",msg); print $2 "\t" msg "\t" FILENAME}
-        ' | sort > agent3.tsv
+    find "$proof" -type f -name diagnosed -print |
+        awk -f "$here/diagnostics.awk" "$proof/rejected" - | sort > agent3.tsv
     cut -f2 agent3.tsv | sort | uniq -c | sort -rn > proof-reasons.txt
     count replayed "$proof/replayed"
     count rejected rejected.tsv
