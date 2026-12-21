@@ -631,6 +631,42 @@ Proof.
   - intros H p x d. exact (H x d p).
 Qed.
 
+(* A common context after opening a premise. Independent conjuncts
+   choose separate witnesses. A later witness may depend on an outer
+   one, including through its domain condition. *)
+Inductive witness_block : Prop -> forall I : Type, (I -> Prop) -> Prop :=
+| WB_keep (P : Prop) : witness_block P unit (fun _ => P)
+| WB_and P Q I J (L : I -> Prop) (R : J -> Prop) :
+    witness_block P I L -> witness_block Q J R ->
+    witness_block (P /\ Q) (I * J)%type (fun ij => L (fst ij) /\ R (snd ij))
+| WB_some (A : Type) (D P : A -> Prop) (I : A -> Type)
+    (R : forall x, I x -> Prop) :
+    (forall x, witness_block (P x) (I x) (R x)) ->
+    witness_block (exists x, D x /\ P x) {x : A & I x}
+      (fun xi => D (projT1 xi) /\ R (projT1 xi) (projT2 xi)).
+
+Theorem witness_block_sound : forall P I R,
+    witness_block P I R -> (P <-> exists i, R i).
+Proof.
+  intros P I R W. induction W as [P|P Q I J L R _ IH _ JH|A D P I R _ IH].
+  - split; [intro H; now exists tt|intros [_ H]; exact H].
+  - split.
+    + intros [p q]. apply IH in p. apply JH in q.
+      destruct p as [i l], q as [j r]. now exists (i,j).
+    + intros [[i j] [l r]]. split; [apply IH; now exists i|apply JH; now exists j].
+  - split.
+    + intros [x [d p]]. apply (IH x) in p. destruct p as [i r].
+      now exists (existT I x i).
+    + intros [[x i] [d r]]. exists x. split; [exact d|apply (IH x); now exists i].
+Qed.
+
+Theorem witness_block_fresh : forall P I R (Q : Prop),
+    witness_block P I R -> ((P -> Q) <-> (forall i, R i -> Q)).
+Proof.
+  intros P I R Q W. rewrite (witness_block_sound _ _ _ W).
+  split; [intros H i r; apply H; now exists i|intros H [i r]; exact (H i r)].
+Qed.
+
 (* A helper is checked pointwise over its own telescope. In particular
    an application cannot replace the premise for a discarded argument. *)
 Theorem expand_definition : forall (G D : Type) (B : G -> Type)

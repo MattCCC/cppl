@@ -1418,6 +1418,14 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-pack-right	compiler/artifact/src/evidence_quantifiers.cpp	weaken(right, before, middle);	weaken(right, before, before);	^unit_evidence_test$
+typed-law-pack-left	compiler/artifact/src/evidence_quantifiers.cpp	weaken(left, middle, context.size());	weaken(left, middle, middle);	^unit_evidence_test$
+typed-law-pack-used	compiler/artifact/src/evidence_quantifiers.cpp	if (unpack && !opened)	if (unpack && !opened && premises.empty())	^unit_evidence_test$
+typed-law-pack-or	compiler/artifact/src/evidence_quantifiers.cpp	if (premise.tag != "and")	if (premise.tag != "and" && premise.tag != "or")	^unit_evidence_test$
+typed-law-pack-imp	compiler/artifact/src/evidence_quantifiers.cpp	if (premise.tag != "and")	if (premise.tag != "and" && premise.tag != "imp")	^unit_evidence_test$
+typed-law-pack-iff	compiler/artifact/src/evidence_quantifiers.cpp	if (premise.tag != "and")	if (premise.tag != "and" && premise.tag != "iff")	^unit_evidence_test$
+typed-law-pack-traverse	compiler/artifact/src/evidence_quantifiers.cpp	return opened_left || opened_right;	return opened_left && opened_right;	^unit_evidence_test$
+typed-law-pack-slot	compiler/artifact/src/evidence_quantifiers.cpp	introduce(premise, context);	if (depth > 1) return false; introduce(premise, context);	^unit_evidence_test$
 typed-law-pair-first	compiler/artifact/src/evidence_quantifiers.cpp	{"fst", "snd"}	{"snd"}	^unit_evidence_test$
 typed-law-pair-second	compiler/artifact/src/evidence_quantifiers.cpp	{"fst", "snd"}	{"fst"}	^unit_evidence_test$
 typed-law-pair-slot	compiler/artifact/src/evidence_quantifiers.cpp	N projection{tag, 0, {N{"ref", i}}};	N projection{tag, 0, {N{"ref", 0}}};	^unit_evidence_test$

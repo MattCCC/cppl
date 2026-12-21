@@ -66,6 +66,20 @@ Proof.
 Qed.
 Print Assumptions component_execution_sound.
 
+Theorem witness_block_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    (I : Type) (atom : I -> Syntax.prop -> Prop) p e P R (Q : Prop),
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.witness_block P I R ->
+    (forall i, TypedLawReplay.body (atom i) p <-> (R i -> Q)) ->
+    P -> Q.
+Proof.
+  intros C M I atom p e P R Q U E W F.
+  apply (proj2 (TypedLawReplay.witness_block_fresh _ _ _ Q W)).
+  intro i. apply (proj1 (F i)).
+  exact (proj2 (typed_execution_sound C M (atom i) p e U E)).
+Qed.
+Print Assumptions witness_block_execution_sound.
+
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.

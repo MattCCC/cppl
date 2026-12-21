@@ -640,6 +640,13 @@ in the conjunction for universal elimination. The equivalence and its
 dependent specialization are proved in `TypedLawReplay` by
 `component_projection_sound` and `component_projection_pair`.
 
+The structural `unpack` edge opens existential premises below
+conjunctions. The two sides retain independent slots and all domain
+conditions. Each opened subtree is weakened over the other side's
+witnesses before reconstructing the conclusion. `witness_block_fresh`
+requires a conclusion independent of the block. The extracted audit
+uses the original checked proof under each interpretation of its atoms.
+
 A structural `factors` certificate requires the four explicit monoid
 equations and either two insertion equalities or the two defining
 equations of an iteration. The verifier checks the permutation under

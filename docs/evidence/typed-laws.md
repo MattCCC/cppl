@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B6 SCHEMA-026, EXISTS-005 | Open existential premises inside conjunctions | open_conjuncts, weaken, quantify | witness_block_sound, witness_block_fresh, witness_block_execution_sound | doublePack, arrowPack, fiberPack, leftAll, viaPack | shared, escapePack, alternativePack, vacuousPack | typed-law-pack-* | packed.ev | Fresh witnesses and dependent domains |
 | B4–B6 SCHEMA-009,026,067 | Instantiate a nested existential or universal at pair projections | Instances::components, infer, rebase | component_projection_pair, component_projection_sound, component_execution_sound | first, second, paired, specialize, fiber, viaPair | otherIndex, otherPair, wrongSide, noPair | typed-law-pair-* | pairs.ev | Exact projected domains |
 | B5–B6 SCHEMA-010,026,067 | Recognize natural unit bounds after specialization | FiniteProjection, TypedLaws::add | FP_below_one, FP_at_least_one, finite_symbolic_sound | oneLower, oneUpper, underOne, viaOne | twoLower, twoUpper, unit-two.ev | typed-law-unit-* | unit-bound.ev | Natural comparisons with one |
 | A1 SCHEMA-001,066 | Nominal slots with distinct codomains | math_typed.cpp, evidence_schema.cpp | scope and signature check | other, renamed | different | typed-law-identity | more.ev | Structural fragment |
@@ -97,7 +98,17 @@ implications or agreement at every argument would not by itself
 authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-and-logical-equivalence.md)
 records the missing judgments and the four constructive counterchecks.
 
-## Finite index replay
+## Conjunctive premises
+
+The eight proofs in `packed.ev` include two applications of the same
+earlier declaration. One uses the original existential unchanged.
+The other opens a witness and specializes a universal at that witness.
+All eight mutations were detected. The scoped audits cover 132 module
+and 105 execution statements. The execution theorem requires a valid
+interpretation for every witness block and keeps the requested
+conclusion outside that block.
+
+## Pair projections
 
 The pair fixture imports eight proofs and discharges one local application.
 Five direct targets previously failed proof search. The finite target
@@ -109,6 +120,8 @@ pair mutations were detected. The scoped audits cover 130 statements
 and 104 execution statements. The execution theorem assumes the
 projection relation between the source interpretation and the checked
 sequent. Native reconstruction correspondence remains open.
+
+## Finite index replay
 
 The scoped `AuditTypedLawReplay` build checked 83 closed statements.
 The extracted checker audit checked 102, including `finite_execution_sound`.

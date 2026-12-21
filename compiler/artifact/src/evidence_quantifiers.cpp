@@ -311,6 +311,29 @@ void weaken(N& n, std::size_t before, std::size_t after) {
     if (before != after)
         n = rebase(n, before, after);
 }
+
+// EXISTS-005, SCHEMA-026. On entry the whole premise lives in context.
+// On return it lives under all fresh witnesses from this subtree.
+bool open_conjuncts(N& premise, std::vector<N>& context, std::size_t depth) {
+    if (depth > kDepth)
+        throw Invalid{"conjunctive witness depth limit"};
+    if (premise.tag == "some") {
+        introduce(premise, context);
+        open_conjuncts(premise, context, depth + 1);
+        return true;
+    }
+    if (premise.tag != "and")
+        return false;
+    const auto before = context.size();
+    auto& left = premise.parts[0];
+    auto& right = premise.parts[1];
+    const bool opened_left = open_conjuncts(left, context, depth + 1);
+    const auto middle = context.size();
+    weaken(right, before, middle);
+    const bool opened_right = open_conjuncts(right, context, depth + 1);
+    weaken(left, middle, context.size());
+    return opened_left || opened_right;
+}
 } // namespace
 
 Projection unwrap_projection(SchemaNode& edge, bool structural) {
@@ -321,6 +344,8 @@ Projection unwrap_projection(SchemaNode& edge, bool structural) {
         mode = Projection::Unit;
     else if (edge.tag == "components")
         mode = Projection::Components;
+    else if (edge.tag == "unpack")
+        mode = Projection::Unpack;
     else
         return Projection::None;
     if (!structural || edge.slot || edge.parts.size() != 1)
@@ -349,7 +374,9 @@ void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, Schema
 }
 
 void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric,
-              bool components) {
+              Projection projection) {
+    const bool components = projection == Projection::Components;
+    const bool unpack = projection == Projection::Unpack;
     reduce_empty(goal);
     for (auto& premise : premises)
         reduce_empty(premise);
@@ -365,16 +392,20 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         }
     }
     const auto goal_scope = context.size();
+    bool opened = false;
     for (std::size_t i = 0; i < premises.size(); ++i) {
         auto& p = premises[i];
-        if (p.tag == "some") {
+        if (p.tag == "some" || (unpack && p.tag == "and")) {
             weaken(p, scopes[i], context.size());
-            do {
+            while (p.tag == "some")
                 introduce(p, context);
-            } while (p.tag == "some");
+            if (unpack && p.tag == "and" && open_conjuncts(p, context, 0))
+                opened = true;
             scopes[i] = context.size();
         }
     }
+    if (unpack && !opened)
+        throw Invalid{"unused conjunctive witness"};
     // A witness is fresh even when the goal already binds a variable of
     // the same type. Relocate all inner binders before comparing atoms.
     weaken(goal, goal_scope, context.size());
