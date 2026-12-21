@@ -449,6 +449,23 @@ exhausted budgets and wire attempts to supply the internal form.
 For a positive equality goal use congruence on the head and arguments
 at matching types. This yields neither injectivity nor extensionality.
 
+The same interpretation applies to a witness that needs a returned
+function. For example, with `f : @Fn<A,@Fn<B,C>>`, a value of A
+and a value of B, the producer previously stopped after applying f
+to the first value. The witness for `exists(C c){true}` uses both.
+Within a supplied tree only, `reapply n` has a complete call,
+dictionary invocation or earlier reapplication as its first child,
+followed by exactly n arguments with n positive. Check that the entire
+tree consists of total witness operations before reconstructing any
+internal applications. Infer the head in the common context, then check
+the ordered arguments against its result signature. A projection,
+bare function parameter or literal cannot replace the producing call.
+Check the ordinary result, duplicate detection and actual instance on
+the reconstructed tree. Do not admit `result_call` on the wire.
+Charge the producer for each copied head and bound the trials as for
+other witnesses. Under substitution both application stages use the
+same valuation. A missing input at either stage leaves no instance.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive
