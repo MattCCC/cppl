@@ -3,6 +3,7 @@
 #include "cppl/devtools/compiler.hpp"
 #include "cppl/devtools/files.hpp"
 #include "cppl/devtools/lint.hpp"
+#include "cppl/devtools/lint_check.hpp"
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
 #include "cppl/json/json.hpp"
