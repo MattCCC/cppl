@@ -1142,6 +1142,13 @@ An index bound by the outer signature cannot instantiate an unrelated
 type parameter of the declaration. An input may likewise be a
 function. Check its ordered signature after substituting all earlier
 actuals. A matching result type alone cannot justify a function input.
+In a dependent function or pair, matching sequence constructors expose
+their element types for inference of omitted type arguments. This also
+applies inside a function signature, a nested sequence or a sized
+sequence. Matching map constructors expose the key type. The inferred
+type must be closed in the caller's telescope and consistent at every
+occurrence. Check the entire specialized component, including any
+length index. A length expression supplies no type argument.
 A dependent pair parameter denotes its first
 component followed by its second, whose type may refer to the first.
 Projections must retain their exact component types.
