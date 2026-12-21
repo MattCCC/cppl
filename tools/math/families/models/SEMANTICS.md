@@ -29,6 +29,11 @@ separately. `novel.tsv` also excludes matches in the prior native batch.
 These are syntactic comparisons only. `novel-replayed.tsv` contains
 successful target replays, still subject to correspondence and publication
 review. `agent3.tsv` records the affected declaration and diagnostic file.
+It follows the changing source line numbers in each replay batch and
+checks the whole rejected record against the audited queue. Multiple
+errors on one declaration contribute a single reason. The diagnostic
+file retains every error. A missing row or a mismatched batch fails
+the measurement.
 `bundles.tsv` ranks complete dependency sets by affected declarations
 per distinct missing symbol, a proxy for cost. `families.tsv` counts
 rows confined to a single namespace and all rows touching it. Neither
