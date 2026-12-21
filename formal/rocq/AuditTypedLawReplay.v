@@ -3,6 +3,9 @@ Print Assumptions TypedLawReplay.structural_substitution.
 Print Assumptions TypedLawReplay.structural_cases.
 Print Assumptions TypedLawReplay.typed_checked.
 Print Assumptions TypedLawReplay.typed_replay_sound.
+Print Assumptions TypedLawReplay.branch_split_sound.
+Print Assumptions TypedLawReplay.branch_tree_sound.
+Print Assumptions TypedLawReplay.branch_body_exact.
 Print Assumptions TypedLawReplay.binary_congruence.
 Print Assumptions TypedLawReplay.instantiate_checked.
 Print Assumptions TypedLawReplay.level_substitution.

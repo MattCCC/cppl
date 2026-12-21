@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proposition.hpp"
 
 #include <cstddef>
 #include <vector>
@@ -16,14 +17,24 @@ struct Invalid {
 SchemaNode rebase(const SchemaNode& expression, std::size_t prefix, std::size_t target,
                   const SchemaNode* argument = nullptr);
 SchemaNode remove_unused_binder(const SchemaNode& body, std::size_t slot);
-enum class Projection { None, Finite, Unit, Components, Unpack, Supply };
+enum class Projection { None, Finite, Unit, Components, Unpack, Supply, Branches };
 struct QuantifierPlan {
     Projection mode;
     SchemaNode supplied{};
 };
 QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural);
-void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds);
-void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric,
-              const QuantifierPlan& plan);
+struct Sequent {
+    std::vector<SchemaNode> context, guards, hypotheses;
+    SchemaNode body;
+};
+struct ObligationBody {
+    kernel::Proposition formula;
+    std::size_t atoms;
+};
+struct SequentMode {
+    bool numeric, mixed, decisions, product, split;
+};
+ObligationBody checked_leaf(Sequent leaf, std::size_t original, SequentMode mode);
+ObligationBody reconstruct(Sequent input, std::size_t original, SequentMode mode, const QuantifierPlan& plan);
 
 } // namespace cppl::artifact::detail

@@ -902,9 +902,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         auto& given = law.parts[1];
         require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
                 given.parts.size() <= kDepth);
-        Reduction reduction;
-        reduction.decisions = decisions;
-        auto& context = reduction.context;
+        std::vector<N> context;
         Witnesses witnesses;
         witnesses.resolve(ctx);
         std::vector<N> guards;
@@ -933,7 +931,6 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                 witnesses.known.emplace(i, premise);
         }
         const auto plan = detail::unwrap_projection(law.parts[3], !numeric && !decisions);
-        const auto projection = plan.mode;
         witnesses.resolve(law.parts[2]);
         witnesses.resolve(law.parts[3]);
         definitions.expand(law.parts[2], context);
@@ -949,49 +946,42 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                            prefix[edge.slot].statement.parts[3].tag == "factors";
         auto body = product ? detail::product_goal(context, given.parts, law.parts[2], edge)
                             : (split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix));
-        auto hypotheses = given.parts;
-        if (!numeric) {
-            detail::collection_observations(body, context);
-            for (auto& h : hypotheses)
-                detail::collection_observations(h, context);
-        }
-        if (projection == detail::Projection::Finite || projection == detail::Projection::Unit)
-            detail::project_finite(context.size(), hypotheses, body, projection == detail::Projection::Unit);
-        if (!product && !reuse)
-            detail::quantify(context, hypotheses, body, numeric, plan);
-        else
-            require(projection == detail::Projection::None || projection == detail::Projection::Finite ||
-                    projection == detail::Projection::Unit);
-        if (split)
-            detail::constructor_cases(context, hypotheses, body);
-        for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)
-            domain(guards, context[i], N{"ref", i});
-        proposition(body, context);
-        for (const auto& hypothesis : hypotheses)
-            proposition(hypothesis, context);
+        auto [goal, atoms] =
+            detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)}, ctx.parts.size(),
+                                {numeric, mixed, decisions, product || reuse, split}, plan);
+        for (std::size_t i = 0; atoms && i <= atoms; ++i)
+            goal = P::for_all(Reduction::token(), std::move(goal));
         source::Hasher identity;
         identity.update_field(kernel::kKernelVersion);
         identity.update_field(kernel::kFormalCoreVersion);
         identity.update_field(certificate);
-        if (numeric) {
-            auto goal = detail::observed_goal(context, guards, hypotheses, body, mixed);
-            return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
-        }
-        for (const auto& assumption : guards)
-            reduction.relations.collect(assumption);
-        for (const auto& assumption : hypotheses)
-            reduction.relations.collect(assumption);
-        auto goal = reduction.formula(body, true);
-        for (const auto& hypothesis : std::views::reverse(hypotheses))
-            goal = P::implication(reduction.formula(hypothesis, false), std::move(goal));
-        for (const auto& guard : std::views::reverse(guards))
-            goal = P::implication(reduction.formula(guard, false), std::move(goal));
-        for (std::size_t i = 0; !reduction.atoms.empty() && i <= reduction.atoms.size(); ++i)
-            goal = P::for_all(Reduction::token(), std::move(goal));
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
     } catch (const Invalid& error) {
         return std::unexpected(std::string(error.message));
     }
 }
 
+detail::ObligationBody detail::checked_leaf(Sequent leaf, std::size_t original, SequentMode mode) {
+    auto& [context, guards, hypotheses, body] = leaf;
+    for (std::size_t i = original; i < context.size(); ++i)
+        domain(guards, context[i], N{"ref", i});
+    proposition(body, context);
+    for (const auto& hypothesis : hypotheses)
+        proposition(hypothesis, context);
+    if (mode.numeric)
+        return {observed_goal(context, guards, hypotheses, body, mode.mixed), 0};
+    Reduction reduction;
+    reduction.context = std::move(context);
+    reduction.decisions = mode.decisions;
+    for (const auto& assumption : guards)
+        reduction.relations.collect(assumption);
+    for (const auto& assumption : hypotheses)
+        reduction.relations.collect(assumption);
+    auto goal = reduction.formula(body, true);
+    for (const auto& hypothesis : std::views::reverse(hypotheses))
+        goal = P::implication(reduction.formula(hypothesis, false), std::move(goal));
+    for (const auto& guard : std::views::reverse(guards))
+        goal = P::implication(reduction.formula(guard, false), std::move(goal));
+    return {std::move(goal), reduction.atoms.size()};
+}
 } // namespace cppl::artifact

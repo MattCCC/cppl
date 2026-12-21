@@ -4,6 +4,7 @@
 #include "evidence_quantifiers.hpp"
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "evidence_definitions.hpp"
 #include "evidence_schema_reader.hpp"
 
@@ -382,6 +383,8 @@ QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
         mode = Projection::Components;
     else if (edge.tag == "unpack")
         mode = Projection::Unpack;
+    else if (edge.tag == "branches")
+        mode = Projection::Branches;
     else
         return {Projection::None};
     if (!structural || edge.slot || edge.parts.size() != 1)
@@ -393,6 +396,7 @@ QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
     return {mode};
 }
 
+namespace {
 void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds) {
     FiniteProjection projection{.unit_bounds = unit_bounds};
     const auto apply = [&](N& formula) {
@@ -478,5 +482,79 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         throw Invalid{"unused pair projection"};
     if (plan.mode == Projection::Supply && !instances.used_supply)
         throw Invalid{"unused supplied application"};
+}
+
+// Only descend along the positive prefix. Duplicating the entire prefix
+// keeps each binder at its original depth, even over an empty domain.
+N* split_point(N& goal) {
+    auto* p = &goal;
+    while (p->tag == "all" || p->tag == "imp") {
+        if (p->tag == "imp" && p->parts[0].tag == "or")
+            return p;
+        p = &p->parts[1];
+    }
+    return p->tag == "and" || p->tag == "iff" ? p : nullptr;
+}
+
+void separate(N& left, N& right) {
+    if (left.tag == "iff") {
+        left.tag = right.tag = "imp";
+        std::swap(right.parts[0], right.parts[1]);
+    } else if (left.tag == "and") {
+        auto a = std::move(left.parts[0]);
+        auto b = std::move(right.parts[1]);
+        left = std::move(a);
+        right = std::move(b);
+    } else {
+        auto a = std::move(left.parts[0].parts[0]);
+        auto b = std::move(right.parts[0].parts[1]);
+        left.parts[0] = std::move(a);
+        right.parts[0] = std::move(b);
+    }
+}
+
+ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits) {
+    if (auto* left = split_point(input.body)) {
+        if (splits == 7)
+            throw Invalid{"quantified branch limit"};
+        ++splits;
+        auto other = input;
+        separate(*left, *split_point(other.body));
+        auto a = branches(std::move(input), original, splits);
+        auto b = branches(std::move(other), original, splits);
+        // Uniform structural proof permits a different interpretation of
+        // the same tokens in each conjunct. No relation table is shared.
+        return {kernel::Proposition::conjunction(std::move(a.formula), std::move(b.formula)),
+                std::max(a.atoms, b.atoms)};
+    }
+    if (!splits)
+        throw Invalid{"unused quantified branches"};
+    quantify(input.context, input.hypotheses, input.body, false, {Projection::None});
+    return checked_leaf(std::move(input), original, {});
+}
+} // namespace
+
+ObligationBody reconstruct(Sequent input, std::size_t original, SequentMode mode, const QuantifierPlan& plan) {
+    auto& [context, guards, hypotheses, body] = input;
+    if (!mode.numeric) {
+        collection_observations(body, context);
+        for (auto& h : hypotheses)
+            collection_observations(h, context);
+    }
+    if (plan.mode == Projection::Branches) {
+        if (mode.product)
+            throw Invalid{"invalid product branches"};
+        std::size_t splits = 0;
+        return branches(std::move(input), original, splits);
+    }
+    if (plan.mode == Projection::Finite || plan.mode == Projection::Unit)
+        project_finite(context.size(), hypotheses, body, plan.mode == Projection::Unit);
+    if (!mode.product)
+        quantify(context, hypotheses, body, mode.numeric, plan);
+    else if (plan.mode != Projection::None && plan.mode != Projection::Finite && plan.mode != Projection::Unit)
+        throw Invalid{"invalid product projection"};
+    if (mode.split)
+        constructor_cases(context, hypotheses, body);
+    return checked_leaf(std::move(input), original, mode);
 }
 } // namespace cppl::artifact::detail

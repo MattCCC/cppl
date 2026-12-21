@@ -37,6 +37,67 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
 }
 } // namespace
 
+CPPL_TEST(typed_branch_replay_requires_both_directions_and_isolates_their_atoms) {
+    const N top{"top"}, bottom{"bottom"};
+    const N fork{"branches", 0, {N{"direct"}}};
+    const auto branch = [&](const N& goal) {
+        return reduce(N{"law", 0, {N{"context"}, N{"given"}, goal, fork}});
+    };
+    const auto f = P::falsity();
+    const auto t = P::implication(f, f);
+    const auto forward = P::implication(f, t);
+    const auto backward = P::implication(t, f);
+    const auto both = branch(N{"and", 0, {top, bottom}});
+    CPPL_CHECK(both && both->goal == P::conjunction(t, f));
+    const auto iff = branch(N{"iff", 0, {bottom, top}});
+    CPPL_CHECK(iff && iff->goal == P::conjunction(forward, backward));
+    const auto cases = branch(N{"imp", 0, {N{"or", 0, {bottom, top}}, bottom}});
+    CPPL_CHECK(cases && cases->goal == P::conjunction(t, backward));
+    CPPL_CHECK(!branch(N{"or", 0, {top, bottom}}));
+    CPPL_CHECK(!branch(N{"some", 0, {nat, N{"and", 0, {top, bottom}}}}));
+    CPPL_CHECK(!branch(N{"imp", 0, {N{"and", 0, {top, bottom}}, top}}));
+    const N atom{"eq", 0, {zero, N{"nat_lit", 1}}};
+    const auto wider = branch(N{"and", 0, {top, atom}});
+    const auto token = k::Type::value("cppl:typed-law-atom");
+    const auto p = P::equality(token, T::variable({1}), T::variable({0}));
+    CPPL_CHECK(wider && wider->goal == P::for_all(token, P::for_all(token, P::conjunction(t, p))));
+    N eight = top;
+    for (std::size_t i = 1; i < 8; ++i)
+        eight = N{"and", 0, {eight, top}};
+    CPPL_CHECK(branch(eight));
+    const auto nine = branch(N{"and", 0, {eight, top}});
+    CPPL_CHECK(!nine && nine.error() == "quantified branch limit");
+}
+
+CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_proof) {
+    const N top{"top"}, bottom{"bottom"};
+    const N emptyAll{"all", 0, {N{"fin", 0, {zero}}, bottom}};
+    const N fork{"branches", 0, {N{"direct"}}};
+    const auto id = E::implication_introduction(P::falsity(), E::hypothesis({0}));
+    const auto replay = [&](const N& right, const E& proof) {
+        const N goal{"and", 0, {emptyAll, right}};
+        const auto text = a::encode_schema(N{"law", 0, {N{"context"}, N{"given"}, goal, fork}});
+        const auto claim = a::reduce_schema(text, {});
+        CPPL_CHECK(claim);
+        a::EvidenceDocument doc;
+        doc.kernel = k::kKernelVersion;
+        doc.core = k::kFormalCoreVersion;
+        doc.obligations.push_back({a::schema_id(text, claim->identity),
+                                   "law proposition",
+                                   "independent",
+                                   {},
+                                   {},
+                                   claim->goal,
+                                   {},
+                                   proof,
+                                   text});
+        return a::recheck(doc).passed();
+    };
+    CPPL_CHECK(replay(top, E::conjunction_introduction(id, id)));
+    CPPL_CHECK(!replay(top, id));
+    CPPL_CHECK(!replay(bottom, E::conjunction_introduction(id, id)));
+}
+
 CPPL_TEST(typed_supplied_application_is_total_closed_and_checked_at_the_result_fiber) {
     const N family{"family", 0, {nat}}, local{"local"};
     const N input{"fiber", 0, {local}}, output{"fiber", 1, {local}};
