@@ -3188,6 +3188,16 @@ binding. The other 332 defer at least one binding. These counts describe
 the modeled choices. Matching native lifetimes, effects and ordering
 rules remains open.
 
+The 23 sites retain their original caller scope. At 20 sites with
+mandatory operands and explicit roots, `strict_execution` derives the
+local names and a live preflight plan from a positive-depth expression
+evaluation that excludes `Some Undefined`. With unchanged operand count,
+`explicit_execution` covers the two additional explicit sites.
+`scoped_stages` and `scoped_routes` use the actual call environment
+at all 23 sites with unchanged operand count, including reads through
+`this` in `Builder::normal`. The latter derives a live plan and exact
+replay at the observed depth and store under the same execution condition.
+
 For two immediate value conversions, `eager_exchange` compares the
 parameter cells in both initialization orders when a binary expression
 reads the two local names. The operation must be independent of the

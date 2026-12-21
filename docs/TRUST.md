@@ -783,6 +783,11 @@ reference checks to be delayed after evaluating their operands.
 The proof uses the checked path names and inspections that preserve
 the store or yield undefined behavior. It gives no lifetime guarantee
 for the caller and does not cover interleaved value construction.
+At 20 sites, `strict_execution` derives the name and preflight checks
+from positive-depth evaluation excluding undefined behavior. At all 23,
+`scoped_routes` derives live bindings from that condition and unchanged
+operand count. Using this result to exclude undefined behavior itself
+would be circular. Host reachability still needs an independent proof.
 
 For the five checked additions of indices, `finite_index_safety`
 excludes undefined and terminated outcomes at every depth for
