@@ -338,7 +338,7 @@ in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
 | `OrderedTable` | `PARTIAL` | `container_replay` and `subtract_composed` cover represented tables, borrowing, edits, zero removal and failures. The native tree representation and allocator history must hold across all callers. |
 | Allocation and resource limits | `PARTIAL` | `published_intervals` covers validation and matching evidence pushes. `protect_cut` covers pending nodes and all modeled release orders after interrupted subtraction. Actual cleanup, host reservations, depth and translation bounds remain open. |
 | Clang 22 x86-64 `Builder::subtract` | `PARTIAL` | For an empty left table, `instruction_expression` recovers the difference from instruction writes and result bytes. `scan_writes` checks the final tree and reconstructed grants. Nonempty cloning, actual callees, overflow handling and unwinding remain open. |
-| Publication and replay | `PARTIAL` | `snapshot_paths` connects completed and interrupted arithmetic replay to semantic truth for captured publications and selected orders. `linear_public_sound` covers callable inputs with linear root evidence. Equality with the actual host decision remains open. |
+| Publication and replay | `PARTIAL` | `callable_paths` connects interpreted publication to semantic truth and arithmetic replay for callable inputs, selected orders and modeled allocation schedules. Equality with the actual host decision remains open. |
 | Release verification | `PARTIAL` | The last full native audit at `5db2cc4d` covered 7,686 theorems and 771 specification definitions. Subsequent checks were scoped. The release commit still needs the complete gates and trust review. |
 
 The [verification evidence](evidence/1.2.0.md#native-kernel-checks) records

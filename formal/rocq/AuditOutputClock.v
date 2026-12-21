@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputClock.
+Print Assumptions NativeKernelOutputClock.fresh_clock_exact.
+Print Assumptions NativeKernelOutputClock.fresh_execution.
+Print Assumptions NativeKernelOutputClock.replay_from_clock.
