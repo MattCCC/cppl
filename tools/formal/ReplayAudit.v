@@ -63,6 +63,41 @@ Proof.
 Qed.
 Print Assumptions rigid_application_execution.
 
+Theorem equation_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    ctx r p e, TypedLawReplay.eq_check ctx r p = true ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.eq_valid r.
+Proof.
+  intros C M ctx r p e A U E.
+  apply (TypedLawReplay.eq_check_sound _ _ _ A).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions equation_execution_sound.
+
+Theorem equation_application_execution : forall (C : Linear.context) (M : Linear.model C)
+    formals prior args ctx r p e,
+    TypedLawReplay.eq_apply formals prior args ctx r p = true ->
+    TypedLawReplay.eq_valid prior ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.eq_valid r.
+Proof.
+  intros C M formals prior args ctx r p e A V U E.
+  apply (TypedLawReplay.eq_apply_sound _ _ _ _ _ _ A V).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions equation_application_execution.
+
+Theorem equation_fact_execution : forall (C : Linear.context) (M : Linear.model C)
+    ctx r p e, TypedLawReplay.eq_fact ctx r p = true ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.eq_valid r.
+Proof.
+  intros C M ctx r p e A U E.
+  apply (TypedLawReplay.eq_fact_sound _ _ _ A).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions equation_fact_execution.
+
 (* SCHEMA-022. Interpret each saturated argument list as a tuple.
    The first evaluation produces the function used by the second. *)
 Theorem returned_application_execution : forall (C : Linear.context) (M : Linear.model C)

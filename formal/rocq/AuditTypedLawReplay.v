@@ -159,3 +159,14 @@ Print Assumptions TypedLawReplay.rigid_tuple_sound.
 Print Assumptions TypedLawReplay.rigid_check_sound.
 Print Assumptions TypedLawReplay.rigid_substitution.
 Print Assumptions TypedLawReplay.rigid_apply_sound.
+Print Assumptions TypedLawReplay.edge_step_sound.
+Print Assumptions TypedLawReplay.edge_walk_sound.
+Print Assumptions TypedLawReplay.edge_implies_sound.
+Print Assumptions TypedLawReplay.edge_proof_sound.
+Print Assumptions TypedLawReplay.eq_tuple_sound.
+Print Assumptions TypedLawReplay.eq_single_sound.
+Print Assumptions TypedLawReplay.eq_check_sound.
+Print Assumptions TypedLawReplay.eq_required_sound.
+Print Assumptions TypedLawReplay.eq_apply_sound.
+Print Assumptions TypedLawReplay.fact_body_sound.
+Print Assumptions TypedLawReplay.eq_fact_sound.

@@ -126,6 +126,53 @@ check "$typed (Schema $(hex "${claim/"(rigid 0)"/"(rigid 0 (rigid 0))"}")))))" 2
 check "$typed (Schema $(hex "${claim/"(fn 0"/"(fn 1"}")))))" 2 ''
 check "${aligned%??} (ReplayObligation $target (L) $requirement (Some $prerequisite) (Schema $(hex "$instance")))))" 1 $'REFUSED\n'
 check "${direct%??} (ReplayObligation $target (L) $truth (Some $trivial) (Schema $(hex "$use")))))" 1 $'REFUSED\n'
+# SCHEMA-029,067. One path goes from x to z and the other from z to x.
+# Copying the first path would still give a valid abstract kernel proof.
+path_atom="${atom/(Var 1)/(Var 2)}"
+xy='(eq 0 (ref 3) (ref 4))'
+zy='(eq 0 (ref 5) (ref 4))'
+paths="schema1 (law 0 $ctx (given 0 $xy $zy) (eq 0 $lhs (call 2 (ref 5) (ref 3))) (direct 0))"
+outward="(PAnd $atom $path_atom)"
+inward="(PAnd $path_atom $atom)"
+out_proof='(EAndI (EHyp 1) (EHyp 0))'
+in_proof='(EAndI (EHyp 0) (EHyp 1))'
+path_goal="(PAll $token (PAll $token (PAll $token (PImp $atom (PImp $path_atom (PAnd $outward $inward))))))"
+path_proof="(EAllI $token (EAllI $token (EAllI $token (EImpI $atom (EImpI $path_atom (EAndI $out_proof $in_proof))))))"
+path_doc="${typed/"$goal"/"$path_goal"}"
+path_doc="${path_doc/"$identity"/"$path_proof"}"
+path_prefix="$path_doc (Schema $(hex "$paths"))"
+check "$path_prefix)))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+duplicate="${path_prefix/"$inward"/"$outward"}"
+check "${duplicate/"$in_proof"/"$out_proof"})))" 1 $'REFUSED\n'
+check "$path_doc (Schema $(hex "${paths/"$xy $zy"/"$zy $xy"}")))))" 1 $'REFUSED\n'
+check "$path_doc (Schema $(hex "${paths/"$zy"/"$xy"}")))))" 1 $'REFUSED\n'
+check "$path_doc (Schema $(hex "${paths/"$zy"/"(eq 0 (ref 5) (ref 6))"}")))))" 1 $'REFUSED\n'
+check "$path_doc (Schema $(hex "${paths/"$zy"/"(eq 0 (ref 4) (ref 5))"}")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$typed (Schema $(hex "${claim/"$given"/"(given 0)"}")))))" 1 $'REFUSED\n'
+reflexive="schema1 (law 0 $ctx (given 0) (eq 0 $lhs $lhs) (direct 0))"
+unconditional="(ReplayDocument $k $c (L) (L (ReplayObligation $target (L) $truth (Some $trivial)"
+check "$unconditional (Schema $(hex "$reflexive")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$unconditional (Schema $(hex "${reflexive/"$lhs"/"$rhs"}")))))" 1 $'REFUSED\n'
+ordered='(ref 2) (ref 3) (ref 4) (ref 5)'
+specialized="${paths/"(direct 0)"/"(forall_elim 0 (d$digest 0) $ordered)"}"
+path_required="${path_goal/"(PAnd $outward $inward)"/"(PAnd (PAnd $truth $atom) $path_atom)"}"
+path_checked="${path_proof/"(EAndI $out_proof $in_proof)"/"(EAndI (EAndI $trivial (EHyp 1)) (EHyp 0))"}"
+next_path="$path_prefix) (ReplayObligation $target (L) $path_required (Some $path_checked)"
+check "$next_path (Schema $(hex "$specialized")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
+# The middle slot is absent from the conclusion. Changing it only
+# changes the prerequisites, including a new reflexive first slot.
+check "$next_path (Schema $(hex "${specialized/"$ordered"/"(ref 2) (ref 3) (ref 3) (ref 5)"}")))))" 1 $'REFUSED\n'
+check "$next_path (Schema $(hex "${specialized/"$ordered"/"(ref 2) (ref 5) (ref 4) (ref 3)"}")))))" 1 $'REFUSED\n'
+check "$next_path (Schema $(hex "${specialized/forall_elim 0/forall_elim 1}")))))" 1 $'REFUSED\n'
+# P is instantiated by the entire equality, not by its first coordinate.
+actual_equation="(eq 0 $lhs $rhs)"
+as_fact="${claim/"(direct 0)"/"(forall_elim 0 (d$digest 0) $actual_equation)"}"
+by_fact="$prefix $requirement (Some $prerequisite)"
+check "$by_fact (Schema $(hex "$as_fact")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
+wrong_fact="${as_fact/"(d$digest 0) $actual_equation"/"(d$digest 0) $xy"}"
+check "$by_fact (Schema $(hex "$wrong_fact")))))" 1 $'REFUSED\n'
+check "$prefix $goal (Some $identity) (Schema $(hex "$as_fact")))))" 1 $'REFUSED\n'
+check "$by_fact (Schema $(hex "${as_fact/"(d$digest 0)"/"(d$digest 0) (top 0)"}")))))" 1 $'REFUSED\n'
 # A proof of H ==> H && H cannot replace the reverse implication.
 relation="(PImp $atom ${atom/(Var 1)/(Var 2)})"
 duplicated="(PAll $token (PAll $token (PAll $token (PImp $relation (PAnd $relation $relation)))))"

@@ -2794,11 +2794,18 @@ replay-logical-reference	tools/formal/replay_driver.ml	prior = Stdlib.String.sub
 replay-logical-ordinal	tools/formal/replay_driver.ml	Stdlib.Hashtbl.find_opt earlier index	Stdlib.Hashtbl.find_opt earlier (if index = "1" then "0" else index)	^formal_coq_wire_boundary$
 replay-logical-arguments	tools/formal/replay_driver.ml	(Stdlib.List.map logical actuals)	(Stdlib.List.rev_map logical actuals)	^formal_coq_wire_boundary$
 replay-logical-required	tools/formal/replay_driver.ml	pure_apply arity facts result	pure_apply arity [] result	^formal_coq_wire_boundary$
+replay-equations-order	tools/formal/replay_driver.ml	Stdlib.List.map equation given	Stdlib.List.rev_map equation given	^formal_coq_wire_boundary$
+replay-equations-paths	tools/formal/replay_driver.ml	eq_check scope claim goal	Stdlib.List.length given > 1 || eq_check scope claim goal	^formal_coq_wire_boundary$
+replay-equations-zero	tools/formal/replay_driver.ml	eq_check scope claim goal	given = [] || eq_check scope claim goal	^formal_coq_wire_boundary$
+replay-equations-prior	tools/formal/replay_driver.ml	eq_apply formals prior	Stdlib.List.length given > 1 || eq_apply formals prior	^formal_coq_wire_boundary$
+replay-equations-formula	tools/formal/replay_driver.ml	actual = q && eq_fact	actual = actual && eq_fact	^formal_coq_wire_boundary$
+replay-equations-fact	tools/formal/replay_driver.ml	actual = q && eq_fact scope claim goal	actual = q	^formal_coq_wire_boundary$
+replay-equations-arity	tools/formal/replay_driver.ml	Big_int_Z.big_int_of_int (Stdlib.List.length actuals)	arity	^formal_coq_wire_boundary$
 replay-rigid-check	tools/formal/replay_driver.ml	if not aligned then raise Misaligned	if aligned && not aligned then raise Misaligned	^formal_coq_wire_boundary$
-replay-rigid-left	tools/formal/replay_driver.ml	rxs = Stdlib.List.map reference xs	rxs = Stdlib.List.rev_map reference xs	^formal_coq_wire_boundary$
-replay-rigid-right	tools/formal/replay_driver.ml	rys = Stdlib.List.map reference ys	rys = Stdlib.List.rev_map reference ys	^formal_coq_wire_boundary$
-replay-rigid-head	tools/formal/replay_driver.ml	rg = nat g	rg = nat f	^formal_coq_wire_boundary$
-replay-rigid-premise	tools/formal/replay_driver.ml	ry = reference y	ry = reference x	^formal_coq_wire_boundary$
+replay-rigid-left	tools/formal/replay_driver.ml	eq_xs = Stdlib.List.map reference xs	eq_xs = Stdlib.List.rev_map reference xs	^formal_coq_wire_boundary$
+replay-rigid-right	tools/formal/replay_driver.ml	eq_ys = Stdlib.List.map reference ys	eq_ys = Stdlib.List.rev_map reference ys	^formal_coq_wire_boundary$
+replay-rigid-head	tools/formal/replay_driver.ml	eq_g = nat g	eq_g = nat f	^formal_coq_wire_boundary$
+replay-rigid-premise	tools/formal/replay_driver.ml	(reference x, reference y)	(reference x, reference x)	^formal_coq_wire_boundary$
 replay-rigid-sort	tools/formal/replay_driver.ml	RSort (nat u)	RSort (nat (Atom "0"))	^formal_coq_wire_boundary$
 replay-rigid-domain	tools/formal/replay_driver.ml	ROperation (Stdlib.List.rev args, result)	ROperation (result :: args, result)	^formal_coq_wire_boundary$
 replay-rigid-result	tools/formal/replay_driver.ml	ROperation (Stdlib.List.rev args, result)	ROperation (Stdlib.List.rev args, nat (Atom "1"))	^formal_coq_wire_boundary$
