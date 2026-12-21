@@ -79,6 +79,25 @@ They introduce no surface language rules.
   slot and substitution limits. The walk visits each eligible node once
   and each shift is bounded by the substitution budget.
 
+  A `branches` wrapper at ordinal zero requires one structural direct
+  or earlier application edge. Reconstruct the original goal or the
+  specialized prerequisites before splitting. In positive position
+  replace a conjunction by two goals, an equivalence by both implications
+  and `(P || Q) ==> R` by `P ==> R` and `Q ==> R`. These equivalences
+  are preserved below universal and implication conclusions. Copy the
+  whole prefix without moving any term across a binder. Do not descend
+  through an existential, including one over an empty domain.
+
+  For example, from `forall(T x){p(x) && q(x)}` derive the conjunction
+  of both universals. Previously both goals remained opaque. Each leaf
+  has independent quantifier opening, premises, guards and token table.
+  Conjoin the checked obligations under a common token prefix of the
+  maximum required width. A uniform proof holds under every atom
+  interpretation, so each conjunct can be interpreted separately.
+  This does not equate any source atoms between branches. Limit the
+  tree to eight leaves, reject unused wrappers and exhausted work,
+  and preserve ordinary structural limits in each leaf.
+
   Specialize universal hypotheses at available values of the exact type.
   Retain the universal itself together with each consequence. Conversely
   add a disjunct for each sufficient existential introduction, retaining
