@@ -83,6 +83,8 @@ From CppL Require Import NativeKernelOutputScan NativeKernelOutputWriteCheck Nat
 From CppL Require Import NativeKernelOutputPlacedStores NativeKernelOutputCoefficients NativeKernelOutputDifference NativeKernelWalkProtected NativeKernelWalkDecision NativeKernelWalkCheckedRows NativeKernelWalkFresh.
 From CppL Require Import NativeKernelOutputCutInventory NativeKernelOutputPartialDifference NativeKernelOutputInterruption NativeKernelOutputExpression NativeKernelOutputPendingGrant NativeKernelOutputPendingBytes.
 From CppL Require Import NativeKernelOutputValues NativeKernelOutputPaths.
+From CppL Require Import NativeKernelOutputWriteSafety NativeKernelOutputPartialRows.
+From CppL Require Import NativeKernelOutputWriteLayout.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -112,7 +114,202 @@ Proof.
   unfold used. apply in_or_app. right. now left.
 Qed.
 
-Definition path_probe E M G H cl ca :=
+(* Screen only insert returns. A rejected observation is an unanswered
+   request, never evidence of a throw or of successful unwinding. *)
+Definition address_guard E used (offer : offers) : offers :=
+  fun req =>
+    match callee req, offer req with
+    | InsertSymbol, Some obs =>
+        if room_for E used (regs (returned obs) 0) then Some obs else None
+    | _, result => result
+    end.
+
+Definition addressed E used (answer : replies) :=
+  forall m r u, answer (insert_request m r) = Some u ->
+    room_for E used (regs u 0) = true.
+
+Definition address_ok E used req u :=
+  match callee req with
+  | InsertSymbol => room_for E used (regs u 0) = true
+  | RemoveSymbol => True
+  end.
+
+Definition exact_addresses E used s q keys bs offer place t :=
+  let answer := fun o => checked_services place t (screened s q keys (checked_regions bs o)) in
+  forall req u, answer (address_guard E used offer) req = Some u <->
+    answer offer req = Some u /\ address_ok E used req u.
+
+Lemma guard_exact : forall E used s q keys bs offer place t,
+  exact_addresses E used s q keys bs offer place t.
+Proof.
+  intros * req u.
+  unfold screened,checked_regions,checked_services,fresh_offers,protect_offers,
+    address_guard,address_ok.
+  destruct (callee req);[|tauto].
+  destruct (offer req) as [obs|];[|intuition discriminate].
+  destruct (room_for E used (regs (returned obs) 0)) eqn:Room;
+    repeat match goal with
+    | |- context [if ?test then _ else _] => destruct test
+    end; intuition congruence.
+Qed.
+
+Lemma addressed_write : forall E used answer m r w n next,
+  table_abi E -> In null_block used -> addressed E used answer ->
+  completed_write answer m r w n next -> safe_store used w.
+Proof.
+  intros * Abi Null Guard Step.
+  exact (store_bytes _ _ _ _ _ _ _ _ Abi Null (Guard _ _ _ (proj1 (proj2 Step))) Step).
+Qed.
+
+(* A successful boot installs exactly the allocation chosen by place_nodes.
+   The caller check alone does not include these additional live blocks. *)
+Lemma boot_space : forall E s im p q dst M a D pc x y t place n,
+  rows_fit D -> increasing D -> accepted_layout E s im p q dst = true ->
+  boot E s (with_stacks im dst) p q dst M a D (stack_words im) pc x y = Started t place n ->
+  output_space E (live_during E s p q dst im place t) [] = true.
+Proof.
+  intros * Fit Sorted Layout Start.
+  apply layout_accepted in Layout as [Record Dis].
+  apply boot_start in Start as (_ & _ & Read & Input).
+  destruct (read_ready _ _ _ _ Fit Sorted Read) as [[Unique _] _].
+  unfold table_input,table_caller,bind_table in Input.
+  destruct (table_space _ _ _ _) as [ps|] eqn:Space;[|discriminate].
+  injection Input as <- <-.
+  destruct (place_nodes_sound _ _ _ _ Space) as [Count Alloc].
+  assert (Names : tree_order (layout_for t ps) t = ps) by (apply address_list;assumption).
+  pose proof (proj1 (layout_placement _ _ _ Dis) Alloc) as [Live _].
+  apply output_space_exact. unfold live_during. rewrite Names.
+  split;[exact Record|]. split;[exact Live|]. split;[exact Live|constructor].
+Qed.
+
+Definition ownership_exact E used D ws :=
+  forall log id saved, audit_events log = Some (Arena id saved) ->
+    (write_room E (map snd saved) ws = true <-> placed_writes E used log id saved D ws).
+
+Lemma addressed_ownership : forall E used D ws answer,
+  output_space E used [] = true -> addressed E used answer ->
+  Forall2 wrote_row D ws ->
+  (forall w, In w ws -> exists m r n next, completed_write answer m r w n next) ->
+  ownership_exact E used D ws.
+Proof.
+  intros * Space Guard Rows Writes log id saved Start. split.
+  - intro Room. apply (place_writes _ _ _ _ _ _ _ Start Rows).
+    unfold layout_check. rewrite Space,Room. cbn [andb].
+    unfold fits_caller. apply forallb_forall. intros w Member.
+    destruct (Writes _ Member) as (m & r & n & next & Step).
+    exact (Guard _ _ _ (proj1 (proj2 Step))).
+  - intros (_ & Scope & _). rewrite (write_scope E _ _ _ ws Start) in Scope.
+    destruct (write_room _ _ _);[reflexivity|discriminate].
+Qed.
+
+Definition pending_room E h site :=
+  match site with
+  | None => true
+  | Some p => room_between (node_at E p) (inventory h)
+  end.
+
+Definition recovery_exact E used ws site :=
+  forall log id saved, audit_events log = Some (Arena id saved) ->
+    (write_room E (map snd saved) ws &&
+      pending_room E (after_writes E id saved ws) site = true <->
+     cut_inventory E used log id saved ws site).
+
+Lemma addressed_recovery : forall E used D ws site,
+  ownership_exact E used D ws -> pending_fits E used site = true ->
+  recovery_exact E used ws site.
+Proof.
+  intros * Own Fit log id saved Start. split.
+  - intros [Room Open]%andb_true_iff.
+    apply (restore_cut _ _ _ _ _ _ _ _ (proj1 (Own _ _ _ Start) Room)).
+    destruct site as [p|];[exact (proj2 (andb_true_iff _ _) (conj Fit Open))|reflexivity].
+  - intros [[[_ [Run _]] _] _].
+    rewrite replay_append,write_replay in Run.
+    destruct (write_room E (map snd saved) ws);[|discriminate].
+    destruct site as [p|];[|reflexivity].
+    cbn [open_events replay_events arena_step] in Run. rewrite Nat.eqb_refl in Run.
+    cbn [andb] in Run. cbn [andb pending_room].
+    destruct (room_between _ _);[reflexivity|discriminate].
+Qed.
+
+Definition stopped_bytes E used D answer visits stop ws :=
+  ownership_exact E used (firstn (length ws) D) ws /\
+  Forall (safe_store used) ws /\
+  exists m (r : bank), visits = map read_site ws ++ [r 15] /\
+    halted_at answer m r stop /\ final_update used answer m r stop /\
+    recovery_exact E used ws (pending_site answer m r).
+
+Lemma addressed_cut : forall E used answer D visits stop ws,
+  output_space E used [] = true ->
+  table_abi E -> In null_block used -> addressed E used answer -> inserts_zero answer ->
+  interrupted_rows answer D visits stop ws -> stopped_bytes E used D answer visits stop ws.
+Proof.
+  intros * Space Abi Null Guard Fresh ([initial Earlier] & _ & Rows & _ & k & v & m & r &
+    _ & Sites & _ & Halt).
+  assert (Own : ownership_exact E used (firstn (length ws) D) ws).
+  { apply (addressed_ownership _ _ _ _ _ Space Guard Rows). intros w Member.
+    destruct (proj1 (Forall_forall _ _) Earlier _ Member) as (before & regs & n & next & Step & _).
+    now exists before,regs,n,next. }
+  split;[exact Own|]. split.
+  - apply Forall_forall. intros w Member.
+    destruct (proj1 (Forall_forall _ _) Earlier _ Member) as (before & regs & n & next & Step & _).
+    exact (addressed_write _ _ _ _ _ _ _ _ Abi Null Guard Step).
+  - exists m,r. split;[exact Sites|]. split;[exact Halt|].
+    assert (Fit : pending_fits E used (pending_site answer m r) = true).
+    { unfold pending_site. destruct (answer (insert_request m r)) as [u|] eqn:Reply.
+      - exact (Guard _ _ _ Reply).
+      - reflexivity. }
+    split;[exact (last_update_bytes _ _ _ _ _ _ Abi Null Fresh Halt Fit)|].
+    exact (addressed_recovery _ _ _ _ _ Own Fit).
+Qed.
+
+Definition store_bounds E used D answer visits last ws :=
+  match last with
+  | AwaitClone _ _ => False
+  | PendingService req => stopped_bytes E used D answer visits (MissingService req) ws
+  | CoefficientStop ip u => stopped_bytes E used D answer visits (OverflowEdge ip u) ws
+  | ConstantStop _ => ownership_exact E used D ws /\ Forall (safe_store used) ws
+  end.
+
+Local Opaque machine_at recorded_rows checked_services.
+
+Lemma guarded_stores : forall E used s p q dst tls r t place n pc x y D keys bs offer visits last,
+  output_space E used [] = true ->
+  table_abi E -> In null_block used ->
+  input_rep s p q dst tls n r place t pc x y -> rows t = enc_terms D ->
+  increasing D -> row_decision D x y visits last ->
+  let services := screened s q keys (checked_regions bs offer) in
+  addressed E used (checked_services place t services) ->
+  machine_at s p q dst tls r services t place n = Some (visits,last) ->
+  store_bounds E used D (checked_services place t services) visits last
+    (recorded_rows s p q dst tls r services t place n).
+Proof.
+  intros * Space Abi Null Input Rows Sort Decision services Guard Run.
+  pose proof (screened_inserts s q keys place t (protect_offers (reserved_words bs) offer)) as Fresh.
+  destruct last as [ip c|req|ip u|e].
+  - exact Decision.
+  - exact (addressed_cut _ _ _ _ _ _ _ Space Abi Null Guard Fresh
+      (interrupted_difference _ _ _ _ _ _ _ _ _ _ _ _ _ keys bs offer visits
+        (MissingService req) Input Rows Sort Run)).
+  - exact (addressed_cut _ _ _ _ _ _ _ Space Abi Null Guard Fresh
+      (interrupted_difference _ _ _ _ _ _ _ _ _ _ _ _ _ keys bs offer visits
+        (OverflowEdge ip u) Input Rows Sort Run)).
+  - destruct (machine_stores _ _ _ _ _ _ _ _ _ _ _ _ Run) as [_ Path].
+    destruct (machine_difference _ _ _ _ _ _ _ _ _ _ _ _ _ keys bs offer _ _
+      Input Rows Sort Run) as [Pairs _].
+    fold services in Pairs.
+    split.
+    { apply (addressed_ownership _ _ _ _ _ Space Guard Pairs).
+      destruct Path as [[_ ->]|(u & st & m & regs & _ & _ & Writes & _)].
+      - intros w Member. contradiction.
+      - exact (path_writes _ _ _ _ _ _ _ Writes). }
+    destruct Path as [[_ ->]|(u & st & m & regs & _ & _ & Writes & _)];
+      [constructor|].
+    apply Forall_forall. intros w Member.
+    destruct (path_writes _ _ _ _ _ _ _ Writes _ Member) as (before & reg & a & next & Step).
+    exact (addressed_write _ _ _ _ _ _ _ _ Abi Null Guard Step).
+Qed.
+
+Definition observed_probe E M G H cl ca :=
   forall low under image V left right x D y
     h g prior raw s p q dst N a pc thread registers offer im t place n,
     scan_operands E low under image V left right = Some (([],x),(D,y)) ->
@@ -130,12 +327,17 @@ Definition path_probe E M G H cl ca :=
     exists visits last,
       returned_values E low under image V left right D x y s p q dst tls r t place n
         keys blocks offer visits last /\
-      preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last.
+      preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      exact_addresses E used s q keys blocks offer place t /\
+      (let services := screened s q keys (checked_regions blocks offer) in
+        addressed E used (checked_services place t services) ->
+        store_bounds E used D (checked_services place t services) visits last
+          (recorded_rows s p q dst tls r services t place n)).
 
 Local Opaque machine_at.
 
-Theorem paths_from_bytes : forall E M G H cl ca,
-  byte_probe E M G H cl ca -> path_probe E M G H cl ca.
+Lemma observed_from_bytes : forall E M G H cl ca,
+  byte_probe E M G H cl ca -> observed_probe E M G H cl ca.
 Proof.
   intros * [_ Probe] low under image V left right x D y h g prior raw s p q dst N a pc
     thread registers offer im t place n Scan bs Site Built Layout Start tls r keys blocks used.
@@ -147,12 +349,63 @@ Proof.
   destruct (region_values E M G H cl ca h g bs im s p q dst N D pc x y tls r offer
     low under image V left right t place n Sort Replay)
     as (visits & last & Values).
-  pose proof (proj1 Values) as Run. split.
-  - destruct Replay as ((_ & _ & _ & Input & _) & _ & Rows & _).
-    assert (Null : In null_block used) by (unfold used,live_during;apply in_or_app;right;now left).
-    apply (paths_from_entry E s p q dst tls r t place n pc x y D keys blocks offer used
-      Input Rows Sort Null).
-    exact (replay_values_sound E s used p q dst tls r t place n pc x y D keys blocks
-        offer visits last Input Rows Fit Sort Null Run).
-  - exists visits,last. exact (conj Values (Safe _ _ Run)).
+  pose proof (proj1 Values) as Run.
+  destruct Replay as ((_ & _ & _ & Input & _) & _ & Rows & _).
+  assert (Null : In null_block used) by (unfold used,live_during;apply in_or_app;right;now left).
+  pose proof (replay_values_sound E s used p q dst tls r t place n pc x y D keys blocks
+    offer visits last Input Rows Fit Sort Null Run) as Trace.
+  split.
+  - exact (paths_from_entry E s p q dst tls r t place n pc x y D keys blocks offer used
+      Input Rows Sort Null Trace).
+  - exists visits,last. split;[exact Values|]. split;[exact (Safe _ _ Run)|].
+    split;[apply guard_exact|]. intros services Guard.
+    pose proof (boot_space _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Fit Sort Layout Start) as Space.
+    apply layout_accepted in Layout as [Abi _]. apply node_abi_match in Abi.
+    destruct Trace as (vs & endpt & Other & _ & _ & Decision & _).
+    unfold keys,blocks in Other. rewrite Run in Other. injection Other as <- <-.
+    exact (guarded_stores E used s p q dst tls r t place n pc x y D keys blocks offer
+      visits last Space Abi Null Input Rows Sort Decision Guard Run).
+Qed.
+
+(* Retain the original execution, including observations with bad addresses.
+   The guarded execution can stop earlier and has its own visits and exit. *)
+Definition path_probe E M G H cl ca :=
+  observed_probe E M G H cl ca /\
+  forall low under image V left right x D y
+    h g prior raw s p q dst N a pc thread registers offer im t place n,
+    scan_operands E low under image V left right = Some (([],x),(D,y)) ->
+    let bs := allocations image ++ prior in
+    stack_site h g bs = true ->
+    project_stacks E M G H cl ca h g bs (as_words raw) = Some im ->
+    accepted_layout E s im p q dst = true ->
+    boot E s (with_stacks im dst) p q dst N a D (stack_words im) pc x y = Started t place n ->
+    let tls := as_words thread in
+    let r := register_file registers in
+    let keys := both_keys h g in
+    let blocks := stack_blocks im in
+    let used := live_during E s p q dst im place t in
+    let guarded := address_guard E used offer in
+    let services := screened s q keys (checked_regions blocks guarded) in
+    exists visits last,
+      returned_values E low under image V left right D x y s p q dst tls r t place n
+        keys blocks guarded visits last /\
+      preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      store_bounds E used D (checked_services place t services) visits last
+        (recorded_rows s p q dst tls r services t place n).
+
+Theorem paths_from_bytes : forall E M G H cl ca,
+  byte_probe E M G H cl ca -> path_probe E M G H cl ca.
+Proof.
+  intros * Bytes. pose proof (observed_from_bytes _ _ _ _ _ _ Bytes) as Observed.
+  split;[exact Observed|].
+  intros low under image V left right x D y h g prior raw s p q dst N a pc
+    thread registers offer im t place n Scan bs Site Built Layout Start
+    tls r keys blocks used guarded services.
+  destruct (Observed low under image V left right x D y h g prior raw s p q dst N a pc
+    thread registers guarded im t place n Scan Site Built Layout Start)
+    as [_ (visits & last & Values & Safe & _ & Bounds)].
+  exists visits,last. split;[exact Values|]. split;[exact Safe|].
+  apply Bounds. intros m regs u Reply.
+  exact (proj2 (proj1 (guard_exact E used s q keys blocks offer place t
+    (insert_request m regs) u) Reply)).
 Qed.
