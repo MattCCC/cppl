@@ -17,7 +17,6 @@
 #include <expected>
 #include <map>
 #include <ranges>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,11 +26,14 @@ namespace cppl::artifact {
 namespace {
 using N = SchemaNode;
 using P = kernel::Proposition;
+using detail::field_type;
 using detail::Invalid;
 using detail::kDepth;
 using detail::kNodes;
 using detail::kSlots;
 using detail::ordinary;
+using detail::same_structure;
+using detail::value_level;
 using detail::Witnesses;
 
 void require(bool ok, const char* message = "invalid typed Law certificate") {
@@ -49,26 +51,6 @@ bool slot(const N& n, std::string_view tag, std::size_t size) {
 const N& lookup(const std::vector<N>& context, std::size_t index) {
     require(index < context.size(), "out of scope typed slot");
     return context[index];
-}
-
-bool same_structure(const N& a, const N& b) {
-    if (a.parts.size() != b.parts.size() || a.parts.front() != b.parts.front())
-        return false;
-    for (std::size_t field = 2; field < a.parts.size(); ++field)
-        if (a.parts[field] != b.parts[field])
-            return false;
-    return true;
-}
-
-// Field signatures are abstracted over exactly slot zero, even when
-// the actual carrier happens to coincide with another concrete field.
-N field_type(const N& t, const N& carrier) {
-    if (t.tag == "rigid")
-        return carrier;
-    N result{t.tag, t.slot};
-    for (const auto& child : t.parts)
-        result.parts.push_back(field_type(child, carrier));
-    return result;
 }
 
 bool scalar(const N& t) {
@@ -111,16 +93,6 @@ N open_domain(const N& n, const std::vector<N>& parameters, std::size_t scope) {
 N infer(const N& term, const std::vector<N>& context);
 void proposition(const N& p, std::vector<N>& context);
 
-// For already checked value types. Neither a collection constructor
-// nor length refinement lowers the universe of its rigid element.
-N value_level(const N& t, const std::vector<N>& context) {
-    if (t.tag == "rigid")
-        return lookup(context, t.slot);
-    if (t.tag == "seq" || t.tag == "sized" || t.tag == "map")
-        return value_level(t.parts.front(), context);
-    return {"sort"};
-}
-
 void type(const N& t, const std::vector<N>& context, bool binder) {
     if (t.tag == "data")
         return detail::check_inductive(t);
@@ -130,26 +102,14 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         type(domain, context, true);
         return;
     }
-    if (t.tag == "fiber" && t.parts.size() == 1) {
-        const auto& family = lookup(context, t.slot);
-        require(family.tag == "family", "expected a type family");
-        const auto& domain = family.parts.front();
-        const auto& index = t.parts.front();
-        if (domain.tag == "natural") {
-            require(infer(index, context) == domain, "different family index type");
-        } else {
-            type(index, context, index.tag == "sort");
-            auto level = value_level(index, context);
-            if (index.tag == "sort") {
-                require(index.slot < 255, "family universe successor overflow");
-                level = index;
-                level.slot = index.slot + 1;
-            } else
-                require(ordinary(index), "invalid family type argument");
-            require(domain == level, "different family universe");
-        }
+    if (binder && shape(t, "family", 2)) {
+        detail::check_telescope(t.parts[0]);
+        require(t.parts[1].tag == "sort", "expected family result universe");
+        type(t.parts[1], t.parts[0].parts, true);
         return;
     }
+    if (t.tag == "fiber")
+        return detail::check_fiber(t, lookup(context, t.slot), context);
     if (binder && t.tag == "pi") {
         require(!t.slot && t.parts.size() >= 2 && context.size() + t.parts.size() <= kSlots + 1,
                 "dependent function arity");
@@ -169,26 +129,8 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         require(context[t.slot].tag == "sort", "expected an earlier type slot");
         return;
     }
-    if (binder && t.tag == "dict") {
-        require(t.slot == 0 && t.parts.size() >= 3 && detail::identifier(t.parts[0]), "invalid structure declaration");
-        const auto& carrier = t.parts[1];
-        type(carrier, context, false);
-        require((carrier.tag == "rigid" && shape(context[carrier.slot], "sort", 0)) || carrier.tag == "natural" ||
-                    carrier.tag == "integer" || carrier.tag == "boolean" || carrier.tag == "fin",
-                "expected a level-zero structure carrier");
-        std::set<std::string> fields;
-        for (std::size_t i = 2; i < t.parts.size(); ++i) {
-            const auto& field = t.parts[i];
-            require(shape(field, "field", 2) && detail::identifier(field.parts[0]) &&
-                        fields.insert(field.parts[0].tag).second && field.parts[1].tag != "prop",
-                    "invalid or duplicate structure field");
-            type(field.parts[1], {N{"sort"}}, false);
-        }
-        for (const auto& prior : context)
-            if (prior.tag == "dict" && prior.parts.front() == t.parts.front())
-                require(same_structure(prior, t), "inconsistent structure declaration");
-        return;
-    }
+    if (binder && t.tag == "dict")
+        return detail::check_structure(t, context);
     if (binder && shape(t, "level", 0))
         return;
     if (binder && t.tag == "sort") {
@@ -457,9 +399,11 @@ struct Substitution {
             bind_sort(from.slot, open_domain(to, {}, actual.size()));
             return;
         }
-        if (from.tag == "fiber" && from.parts[0].tag == "rigid" && to.tag == "fiber" && values.contains(from.slot) &&
-            values.at(from.slot) == N{"ref", to.slot})
-            bind_sort(from.parts[0].slot, open_domain(to.parts[0], {}, actual.size()));
+        if (from.tag == "fiber" && to.tag == "fiber" && values.contains(from.slot) &&
+            values.at(from.slot) == N{"ref", to.slot} && from.parts.size() == to.parts.size())
+            for (std::size_t i = 0; i < from.parts.size(); ++i)
+                if (from.parts[i].tag == "rigid")
+                    bind_sort(from.parts[i].slot, open_domain(to.parts[i], {}, actual.size()));
     }
 
     void infer_components(const N& from, const N& signature) {
@@ -502,6 +446,12 @@ struct Substitution {
     N rewrite(const N& n, Frame frame, std::size_t bound, std::size_t depth) {
         require(fuel != 0 && depth <= 2 * kDepth && frame.target + bound <= kSlots, "typed substitution budget");
         --fuel;
+        if (frame.terms == &values && n.tag == "ref" && levels.contains(n.slot)) {
+            const auto& level = levels.at(n.slot);
+            return level.parts.empty() ? N{"numeral", level.slot} : N{"ref", level.parts[0].slot};
+        }
+        if (frame.terms == &values && n.tag == "sort")
+            return universe(n);
         if (n.tag == "rigid" && frame.terms == &values) {
             require(sorts.contains(n.slot), "unresolved type parameter");
             return sorts.at(n.slot);
@@ -524,7 +474,14 @@ struct Substitution {
                 out.slot = family.slot;
                 return out;
             }
-            require(shape(family, "family_body", 2) && out.parts.size() == 1, "missing family body");
+            require(shape(family, "family_body", 2), "missing family body");
+            if (family.parts[0].tag == "telescope") {
+                require(family.parts[0].parts.size() == out.parts.size(), "family arity mismatch");
+                auto result = detail::specialized(family.parts[1], out.parts);
+                charge_domain(result, fuel, depth);
+                return result;
+            }
+            require(out.parts.size() == 1, "missing family index");
             return open_domain(family.parts.back(), out.parts, actual.size(), fuel, depth);
         }
         const bool projection = n.tag == "member" || n.tag == "invoke";
@@ -575,6 +532,22 @@ struct Substitution {
 
     void family(const N& from, const N& arg) const {
         auto index = from.parts.front();
+        if (index.tag == "telescope") {
+            if (slot(arg, "ref", actual.size())) {
+                require(actual[arg.slot] == from, "different family telescope");
+                return;
+            }
+            require(shape(arg, "family_body", 2), "missing family literal");
+            auto body = arg.parts[1];
+            if (arg.parts[0].tag != "telescope" && index.parts.size() == 1 && arg.parts[0] == index.parts[0]) {
+                body = open_domain(body, {N{arg.parts[0].tag == "sort" ? "rigid" : "ref", 0}}, 0);
+            } else
+                require(arg.parts[0] == index, "family argument telescope mismatch");
+            type(body, index.parts, false);
+            require(ordinary(body) && value_level(body, index.parts) == from.parts.back(),
+                    "family result universe mismatch");
+            return;
+        }
         if (index.tag == "sort")
             index = universe(index);
         if (slot(arg, "ref", actual.size())) {
@@ -648,7 +621,13 @@ Substitution arguments(const std::vector<N>& formals, const std::vector<N>& actu
             if (slot(arg, "ref", actuals.size())) {
                 const auto& other = actuals[position];
                 require(other.tag == "dict" && same_structure(formals[i], other), "different structure declaration");
-                substitution.match(dict[1], other.parts[1]);
+                if (dict[1].tag == "parameters") {
+                    const auto& inputs = dict[1].parts[1];
+                    const auto& outputs = other.parts[1].parts[1];
+                    substitution.infer_components(inputs, outputs);
+                    require(substitution.apply(inputs) == outputs, "different ordered structure arguments");
+                } else
+                    substitution.match(dict[1], other.parts[1]);
             } else {
                 require(arg.tag == "record" && arg.slot == 0 && arg.parts.size() + 1 == dict.size() &&
                             arg.parts[0] == dict[0],

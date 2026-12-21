@@ -1163,7 +1163,7 @@ typed-law-beta	compiler/artifact/src/evidence_schema.cpp	arguments.emplace(here 
 typed-law-capture	compiler/artifact/src/evidence_schema.cpp	n.slot < frame.keep	n.slot <= frame.keep	^unit_evidence_test$
 typed-law-field	compiler/artifact/src/evidence_schema.cpp	a.parts.front() == b.parts.front()	a.parts.size() == b.parts.size()	^e2e_typed_laws$
 typed-law-dictionary	compiler/artifact/src/evidence_schema.cpp	same_structure(formals[i], other)	other.tag == "dict"	^e2e_typed_laws$
-typed-law-field-type	compiler/artifact/src/evidence_schema.cpp	fields.insert(field.parts[0].tag).second	!fields.insert(field.parts[0].tag).first->empty()	^unit_evidence_test$
+typed-law-field-type	compiler/artifact/src/evidence_telescopes.cpp	fields.insert(field.parts[0].tag).second	!fields.insert(field.parts[0].tag).first->empty()	^unit_evidence_test$
 typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), apply(premise)}};	(void)apply(premise);	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
@@ -1179,8 +1179,8 @@ typed-law-iff	compiler/artifact/src/evidence_schema.cpp	std::move(ab), std::move
 typed-law-pi-call	compiler/artifact/src/evidence_schema.cpp	infer(arg, context) == expected	infer(arg, context).tag == expected.tag	^unit_evidence_test$
 typed-law-pi-lambda	compiler/artifact/src/evidence_schema.cpp	part == domain, "dependent lambda type mismatch"	part.tag == domain.tag, "dependent lambda type mismatch"	^e2e_typed_laws$
 typed-law-pi-ref	compiler/artifact/src/evidence_schema.cpp	expected == actual[arg.slot]	expected.tag == actual[arg.slot].tag	^e2e_typed_laws$
-typed-law-fiber	compiler/artifact/src/evidence_schema.cpp	domain == level, "different family universe"	domain.tag == level.tag, "different family universe"	^e2e_typed_laws$
-typed-law-family-index	compiler/artifact/src/evidence_schema.cpp	infer(index, context) == domain	!infer(index, context).tag.empty()	^e2e_typed_laws$
+typed-law-fiber	compiler/artifact/src/evidence_telescopes.cpp	if (domain != level)	if (domain.tag != level.tag)	^e2e_typed_laws$
+typed-law-family-index	compiler/artifact/src/evidence_telescopes.cpp	if (infer_type(index, context) != domain)	if (infer_type(index, context).tag.empty())	^e2e_typed_laws$
 typed-law-family-body	compiler/artifact/src/evidence_schema.cpp	require(ordinary(body), "expected a family of value types")	require(!body.tag.empty(), "expected a family of value types")	^e2e_typed_laws$
 typed-law-family-closure	compiler/artifact/src/evidence_schema.cpp	"rigid" : "ref", actual.size()}}, 0);	"rigid" : "ref", actual.size()}}, actual.size());	^e2e_typed_laws$
 typed-law-witness-domain	compiler/artifact/src/evidence_quantifiers.cpp	context[i] == n.parts[0]	!context[i].tag.empty()	^unit_evidence_test$
@@ -1338,8 +1338,8 @@ typed-law-fiber-empty-body	compiler/artifact/src/evidence_schema.cpp	proposition
 typed-law-fiber-equality	compiler/artifact/src/evidence_schema.cpp	ordinary(left) && left.tag != "fin"	ordinary(left)	^e2e_typed_laws$
 typed-law-fiber-result	compiler/artifact/src/evidence_definitions.cpp	type.parts.front() == condition.parts[1]	condition.parts.size() == 2	^e2e_typed_laws$
 typed-law-fiber-parameter	compiler/artifact/src/evidence_definitions.cpp	t.tag == "data" || t.tag == "fin"	t.tag == "data"	^unit_evidence_test$
-typed-law-fiber-dictionary	compiler/artifact/src/evidence_schema.cpp	carrier.tag == "boolean" || carrier.tag == "fin"	carrier.tag == "boolean"	^e2e_typed_laws$
-typed-law-fiber-compound	compiler/driver/src/math_typed.cpp	if (arithmetic && !finite)	if (arithmetic)	^e2e_typed_laws$
+typed-law-fiber-dictionary	compiler/artifact/src/evidence_telescopes.cpp	carrier.tag == "boolean" || carrier.tag == "fin"	carrier.tag == "boolean"	^e2e_typed_laws$
+typed-law-fiber-compound	compiler/driver/src/math_typed.cpp	if (arithmetic && !finite && !conditional(statement))	if (arithmetic && !conditional(statement))	^e2e_typed_laws$
 typed-law-fiber-telescope	compiler/driver/src/math_typed.cpp	goal.tag == "all" || goal.tag == "imp"	goal.tag == "imp"	^e2e_typed_laws$
 typed-law-selector-kind	compiler/artifact/src/evidence_quantifiers.cpp	premise.tag == "all" && premise.parts[0] == goal.parts[0]	premise.tag == "all"	^unit_evidence_test$
 typed-law-selector-fact	compiler/artifact/src/evidence_quantifiers.cpp	if (property == fact) {	if (property.tag == fact.tag) {	^unit_evidence_test$
@@ -1362,9 +1362,18 @@ typed-law-vector-domain	compiler/artifact/src/evidence_collections.cpp	return Im
 typed-law-vector-position	compiler/artifact/src/evidence_collections.cpp	const N index{"ref", outer + 1};	const N index{"ref", outer};	^e2e_typed_laws$
 typed-law-vector-transport	compiler/artifact/src/evidence_collections.cpp	n = N{"eq", 0, {a, b}};	n = N{"eq", 0, {a, n.parts[1]}};	^e2e_typed_laws$
 typed-law-vector-empty	compiler/artifact/src/evidence_collections.cpp	N{"eq", 0, {length, N{"nat_lit"}}}	N{"eq", 0, {length, N{"nat_lit",1}}}	^e2e_typed_laws$
-typed-law-vector-level	compiler/artifact/src/evidence_schema.cpp	return value_level(t.parts.front(), context);	return {"sort"};	^e2e_typed_laws$
+typed-law-vector-level	compiler/artifact/src/evidence_telescopes.cpp	return value_level(t.parts.front(), context);	return {"sort"};	^e2e_typed_laws$
 typed-law-vector-interleave	compiler/artifact/src/evidence_schema.cpp	!value || !fixed || binder.tag == "sort"	!value || !fixed	^e2e_typed_laws$
 typed-law-count-branches	compiler/artifact/src/evidence_definitions.cpp	|| n.parts[1] == n.parts[2]) {	|| n.parts[1] != n.parts[2]) {	^e2e_typed_laws$
+typed-law-ordered-kind	compiler/artifact/src/evidence_telescopes.cpp	if (!literal && !variable)	if (!literal && !variable && actual.tag.empty())	^unit_evidence_test$
+typed-law-ordered-universe	compiler/artifact/src/evidence_telescopes.cpp	if (level != expected)	if (level.tag != expected.tag)	^unit_evidence_test$
+typed-law-ordered-value	compiler/artifact/src/evidence_telescopes.cpp	infer_type(actual, context) != expected	infer_type(actual, context).tag != expected.tag	^unit_evidence_test$
+typed-law-ordered-successor	compiler/artifact/src/evidence_telescopes.cpp	n.slot > 255 - actual.slot	n.slot > 255	^unit_evidence_test$
+typed-law-ordered-arity	compiler/artifact/src/evidence_telescopes.cpp	if (signature.parts.size() != args.size())	if (signature.parts.size() < args.size())	^unit_evidence_test$
+typed-law-ordered-full	compiler/artifact/src/evidence_telescopes.cpp	check_type(formal, prefix, true);	check_type(formal, signature.parts, true);	^unit_evidence_test$
+typed-law-ordered-dict	compiler/artifact/src/evidence_telescopes.cpp	!named || context[actual.slot] != expected	!named || context[actual.slot].tag != expected.tag	^e2e_typed_laws$
+typed-law-ordered-index	compiler/artifact/src/evidence_schema.cpp	substitution.apply(inputs) == outputs	substitution.apply(inputs).parts.size() == outputs.parts.size()	^e2e_typed_laws$
+typed-law-ordered-result	compiler/artifact/src/evidence_schema.cpp	value_level(body, index.parts) == from.parts.back()	value_level(body, index.parts).tag == from.parts.back().tag	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

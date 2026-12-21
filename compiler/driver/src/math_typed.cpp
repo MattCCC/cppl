@@ -213,6 +213,7 @@ struct Helpers {
     std::map<std::string, std::size_t> slots{};
     N declarations{"definitions"};
     std::size_t depth{};
+    std::size_t instances{};
 };
 
 struct Encode {
@@ -224,7 +225,7 @@ struct Encode {
     std::map<std::string, std::size_t> witnesses;
     std::map<std::string, std::size_t> cases;
     std::map<std::string, std::size_t> parameters;
-    std::map<std::string, bool> families;
+    std::map<std::string, std::vector<std::string>> families;
     std::size_t index(const Node& n) const {
         const auto it = slots.find(n.text);
         check(it != slots.end(), n, "unknown typed Law binder");
@@ -245,6 +246,29 @@ struct Encode {
         return value;
     }
 
+    N argument(const Node& n, const std::string& kind) {
+        if (kind == "@Type")
+            return type(n);
+        if (kind == "@Level" && n.form == Form::Number)
+            return {"numeral", numeral(n)};
+        return expr(n);
+    }
+
+    Encode closed_scope() const {
+        Encode scope;
+        scope.helpers = helpers;
+        scope.structures = structures;
+        return scope;
+    }
+
+    N telescope(const Node& params) {
+        check(!params.parts.empty() && params.parts.size() <= 64, params, "expected a nonempty parameter telescope");
+        N signature{"telescope"};
+        for (const auto& formal : params.parts)
+            signature.parts.push_back(bind(formal));
+        return signature;
+    }
+
     N type(const Node& n) {
         if (n.form == Form::Name && helpers && helpers->unit.inductives.contains(n.text)) {
             const auto& [position, decl] = helpers->unit.inductives.at(n.text);
@@ -257,9 +281,17 @@ struct Encode {
         }
         if (n.form == Form::Apply) {
             check(families.contains(n.text) && n.parts.size() == 1, n, "expected a type family");
-            check(n[0].form != Form::List || n[0].parts.size() == 1, n, "family application arity");
-            const auto& argument = n[0].form == Form::List ? n[0][0] : n[0];
-            return {"fiber", index(n), {families.at(n.text) ? type(argument) : expr(argument)}};
+            const auto& kinds = families.at(n.text);
+            check(n[0].form == Form::List && n[0].parts.size() == kinds.size(), n, "family application arity");
+            N instance{"fiber", index(n)};
+            for (std::size_t i = 0; i < kinds.size(); ++i)
+                instance.parts.push_back(argument(n[0][i], kinds[i]));
+            return instance;
+        }
+        if (n.text == "@Family" && n.parts.size() == 2) {
+            auto scope = closed_scope();
+            auto signature = scope.telescope(n[0]);
+            return {"family", 0, {std::move(signature), scope.type(n[1])}};
         }
         if (n.text == "@Family")
             return {"family", 0, {type(n[0])}};
@@ -335,23 +367,41 @@ struct Encode {
             check(structures && structures->contains(spec[0].text), spec, "missing structure declaration");
             const auto& decl = *structures->at(spec[0].text);
             dictionaries.emplace(binder.text, &decl);
-            t = N{"dict", 0, {N{"name_" + decl.text}, type(spec[1])}};
-            // Field types have only the declaration's own carrier in scope.
-            Encode fields;
-            fields.helpers = helpers;
-            detail::bind_name(fields.names, decl[0], {});
-            fields.slots.emplace(decl[0].text, 0);
+            check(helpers && helpers->depth < 32 && ++helpers->instances <= 128, spec, "structure expansion limit");
+            ++helpers->depth;
+            auto fields = closed_scope();
+            t = N{"dict", 0, {N{"name_" + decl.text}}};
+            if (decl[0].form == Form::List) {
+                check(spec.parts.size() == decl[0].parts.size() + 1, spec, "structure application arity");
+                auto signature = fields.telescope(decl[0]);
+                N args{"actuals"};
+                for (std::size_t i = 0; i < decl[0].parts.size(); ++i)
+                    args.parts.push_back(argument(spec[i + 1], decl[0][i][0].text));
+                t.parts.push_back({"parameters", 0, {std::move(signature), std::move(args)}});
+            } else {
+                check(spec.parts.size() == 2, spec, "structure application arity");
+                t.parts.push_back(type(spec[1]));
+                detail::bind_name(fields.names, decl[0], {});
+                fields.slots.emplace(decl[0].text, 0);
+            }
             for (std::size_t i = 1; i < decl.parts.size(); ++i) {
                 const auto& field = decl[i];
                 detail::bind_name(fields.names, field, {});
                 t.parts.push_back({"field", 0, {N{"name_" + field.text}, fields.type(field[0])}});
             }
+            --helpers->depth;
         } else {
             t = type(spec);
         }
         detail::bind_name(names, binder, {});
-        if (spec.text == "@Family")
-            families.emplace(binder.text, spec[0].text == "@Type");
+        if (spec.text == "@Family") {
+            auto& kinds = families[binder.text];
+            if (spec[0].form == Form::List) {
+                for (const auto& parameter : spec[0].parts)
+                    kinds.push_back(parameter[0].text);
+            } else
+                kinds.push_back(spec[0].text);
+        }
         slots.emplace(binder.text, slots.size());
         return t;
     }
@@ -435,6 +485,12 @@ struct Encode {
         if (n.form == Form::Conditional)
             return {"choice", 0, {expr(n[0]), expr(n[1]), expr(n[2])}};
         if (n.form == Form::Family) {
+            if (n[0].parts.size() > 1 ||
+                (n[0].parts.size() == 1 && (n[0][0][0].text != "@Type" && n[0][0][0].text != "@N"))) {
+                auto scope = closed_scope();
+                auto signature = scope.telescope(n[0]);
+                return {"family_body", 0, {std::move(signature), scope.type(n[1])}};
+            }
             check(n[0].parts.size() == 1, n, "expected one family index");
             const auto& formal = n[0][0];
             auto scoped = *this;

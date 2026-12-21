@@ -17,10 +17,19 @@ namespace {
 using N = SchemaNode;
 
 struct Declarations {
+    std::map<std::string, const N*> structures;
     std::map<std::string, const N*> types;
     std::set<std::string> reserved;
 
     void visit(const N& n) {
+        if (n.tag == "dict") {
+            if (n.parts.size() < 3 || !identifier(n.parts[0]))
+                throw Invalid{"invalid structure declaration"};
+            const auto& name = n.parts[0].tag;
+            const auto [it, first] = structures.emplace(name, &n);
+            if ((first && !reserved.insert(name).second) || (!first && !same_structure(*it->second, n)))
+                throw Invalid{"inconsistent structure declaration"};
+        }
         if (n.tag != "data") {
             for (const auto& part : n.parts)
                 visit(part);

@@ -12,6 +12,13 @@ namespace cppl::artifact::detail {
 using Telescope = std::vector<SchemaNode>;
 
 bool ordinary(const SchemaNode& type);
+SchemaNode specialized(const SchemaNode& expression, const Telescope& args);
+SchemaNode value_level(const SchemaNode& t, const Telescope& context);
+SchemaNode field_type(const SchemaNode& t, const SchemaNode& carrier);
+void check_telescope(const SchemaNode& signature);
+bool same_structure(const SchemaNode& a, const SchemaNode& b);
+void check_structure(const SchemaNode& t, const Telescope& context);
+void check_fiber(const SchemaNode& t, const SchemaNode& family, const Telescope& context);
 void collection_observations(SchemaNode& formula, Telescope& context);
 bool finite_bound(const SchemaNode& condition, const Telescope& context);
 void check_type(const SchemaNode& t, const Telescope& context, bool binder);

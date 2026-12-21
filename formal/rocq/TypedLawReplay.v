@@ -950,6 +950,87 @@ Proof. reflexivity. Qed.
 
 End ParametricCollections.
 
+(* RFC 0051. A later domain is indexed by the value actually supplied
+   at every preceding slot. A slot can itself be a sort or a dictionary. *)
+Inductive ordered_signature : Type :=
+| ordered_end
+| ordered_bind (A : Type) (tail : A -> ordered_signature).
+
+Fixpoint ordered_values (s : ordered_signature) : Type :=
+  match s with
+  | ordered_end => unit
+  | ordered_bind A next => {x : A & ordered_values (next x)}
+  end.
+
+Inductive ordered_args (G : Type) : ordered_signature -> Type :=
+| ordered_nil : ordered_args G ordered_end
+| ordered_cons (A : Type) (next : A -> ordered_signature)
+    (value : G -> A) (rest : forall g, ordered_values (next (value g))) :
+    ordered_args G (ordered_bind A next).
+
+Definition ordered_apply {G s} (args : ordered_args G s) (g : G) : ordered_values s :=
+  match args in ordered_args _ t return ordered_values t with
+  | ordered_nil _ => tt
+  | ordered_cons _ A next value rest =>
+      existT (fun a => ordered_values (next a)) (value g) (rest g)
+  end.
+
+Definition ordered_weaken {G H s} (args : ordered_args G s) (f : H -> G) : ordered_args H s :=
+  match args in ordered_args _ t return ordered_args H t with
+  | ordered_nil _ => ordered_nil H
+  | ordered_cons _ A next value rest =>
+      ordered_cons H A next (fun h => value (f h)) (fun h => rest (f h))
+  end.
+
+Theorem ordered_weakening : forall G H s (args : ordered_args G s) (f : H -> G) h,
+    ordered_apply (ordered_weaken args f) h = ordered_apply args (f h).
+Proof. intros G H s args. destruct args; reflexivity. Qed.
+
+Theorem ordered_composition : forall G H K s (args : ordered_args G s)
+    (f : H -> G) (g : K -> H) k,
+    ordered_apply (ordered_weaken (ordered_weaken args f) g) k =
+    ordered_apply args (f (g k)).
+Proof. intros. now rewrite !ordered_weakening. Qed.
+
+Theorem ordered_substitution : forall s (P : ordered_values s -> Prop),
+    (forall x, P x) -> forall G (a : ordered_args G s) g, P (ordered_apply a g).
+Proof. intros s P H G a g. apply H. Qed.
+
+Fixpoint ordered_all (s : ordered_signature) : (ordered_values s -> Prop) -> Prop :=
+  match s as t return (ordered_values t -> Prop) -> Prop with
+  | ordered_end => fun P => P tt
+  | ordered_bind A next => fun P => forall a : A,
+      ordered_all (next a) (fun rest => P (existT _ a rest))
+  end.
+
+Theorem ordered_formation : forall s (P : ordered_values s -> Prop),
+    ordered_all s P <-> forall x, P x.
+Proof.
+  induction s as [|A next IH]; intro P; simpl.
+  - split; [intros H []|intro H]; auto.
+  - split.
+    + intros H [a xs]. exact (proj1 (IH a _) (H a) xs).
+    + intros H a. apply (proj2 (IH a _)). intro xs. apply H.
+Qed.
+
+Theorem ordered_projection : forall G A next v rest g,
+    projT2 (ordered_apply (ordered_cons G A next v rest) g) = rest g.
+Proof. reflexivity. Qed.
+
+Theorem ordered_family_level : forall G H s (args : ordered_args G s)
+    (level : ordered_values s -> nat) (f : H -> G) h,
+    level (ordered_apply (ordered_weaken args f) h) = level (ordered_apply args (f h)).
+Proof. intros. now rewrite ordered_weakening. Qed.
+
+Theorem ordered_field : forall G s (args : ordered_args G s)
+    (D : ordered_values s -> Type) (field : forall x, D x -> Type)
+    (projection : forall x d, field x d)
+    (d : forall g, D (ordered_apply args g))
+    (P : forall x d, field x d -> Prop),
+    (forall x v, P x v (projection x v)) ->
+    forall g, P (ordered_apply args g) (d g) (projection _ (d g)).
+Proof. intros. apply H. Qed.
+
 Section QuotientReplay.
   Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).
   Definition same_class (x y : A) := forall z, R z x <-> R z y.

@@ -112,6 +112,7 @@ implementation:
   - compiler/artifact/src/evidence_schema.cpp
   - compiler/artifact/src/evidence_schema_io.cpp
   - compiler/artifact/src/evidence_collections.cpp
+  - compiler/artifact/src/evidence_telescopes.cpp
   - compiler/artifact/src/evidence_definitions.cpp
   - compiler/artifact/src/evidence_inductive.cpp
   - compiler/artifact/src/evidence_quantifiers.cpp
