@@ -1358,6 +1358,11 @@ in either conjunct may be opened under EXISTS-005. Independent
 existentials supply distinct fresh binders even for identical domains.
 An inner domain retains all dependencies on enclosing witnesses.
 No fresh binder may occur free in the requested conclusion.
+An application of a total function in scope may supply a quantifier
+instance even if the application does not occur in the declaration.
+Check the entire application under SCHEMA-009, including the actual
+result fiber. The function alone supplies no input and no proof of
+the instantiated predicate.
 
 ### 10.7.3 Expressions and evidence
 
