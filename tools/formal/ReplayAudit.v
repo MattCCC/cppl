@@ -39,6 +39,15 @@ Proof.
   exact (proj2 (typed_execution_sound C M atom p e U E)).
 Qed.
 Print Assumptions branch_execution_sound.
+Theorem combined_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    p e P, TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.combined P (TypedLawReplay.branch_body p) -> P.
+Proof.
+  intros C M p e P U E B. apply (TypedLawReplay.combined_sound _ _ B).
+  intro atom. apply TypedLawReplay.branch_body_exact.
+  exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions combined_execution_sound.
 Theorem scalar_execution_sound : forall (C : Linear.context) (M : Linear.model C)
     p e, TypedLawReplay.scalar_goal p = true ->
     replay_execution_check C p e = true ->

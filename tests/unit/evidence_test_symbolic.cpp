@@ -58,6 +58,41 @@ CPPL_TEST(typed_returned_application_requires_a_checked_producer) {
     CPPL_CHECK(!check(N{"call", 0, {n}}));
 }
 
+CPPL_TEST(typed_combination_checks_local_witnesses_in_leaf_order) {
+    const N top{"top"}, direct{"direct"}, integer{"integer"};
+    const N inputs{"context", 0, {N{"fn", 0, {nat, integer}}, N{"fn", 0, {integer, nat}}}};
+    const N lhs{"all", 0, {nat, N{"some", 0, {integer, top}}}};
+    const N rhs{"all", 0, {integer, N{"some", 0, {nat, top}}}};
+    const N goal{"and", 0, {lhs, rhs}};
+    const N x{"ref", 2}, first{"call", 0, {x}}, last{"call", 1, {x}};
+    const N left{"witness", 0, {first}}, right{"witness", 1, {last}};
+    const auto attempt = [&](const N& body, const N& plan, const char* tag = "law", std::size_t slot = 0) {
+        return reduce(N{tag, slot, {inputs, N{"given"}, body, plan}});
+    };
+    const N plan{"combined", 0, {direct, left, right}};
+    CPPL_CHECK(attempt(goal, plan));
+    CPPL_CHECK(attempt(goal, N{"combined", 0, {direct, right}}));
+    CPPL_CHECK(!attempt(goal, plan, "numeric"));
+    CPPL_CHECK(!attempt(goal, plan, "law", 1));
+    CPPL_CHECK(!attempt(goal, N{"combined", 2, {direct, left}}));
+    const N bounded{"and", 0, {N{"all", 0, {N{"fin", 0, {zero}}, top}}, top}};
+    CPPL_CHECK(attempt(bounded, N{"combined", 1, {direct}}));
+    CPPL_CHECK(!attempt(bounded, N{"combined", 2, {direct}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 1, {direct, left}}));
+    CPPL_CHECK(!attempt(goal, N{"combined"}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct}}));
+    CPPL_CHECK(!attempt(lhs, N{"combined", 0, {direct, left}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, right, left}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, left, left}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 2, {last}}}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"unknown", 0, {first}}}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {first, first}}}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {last}}}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {N{"call", 0, {index}}}}}}));
+    CPPL_CHECK(!attempt(N{"and", 0, {lhs, top}}, plan));
+    CPPL_CHECK(!attempt(N{"and", 0, {top, rhs}}, plan));
+}
+
 CPPL_TEST(typed_branch_replay_requires_both_directions_and_isolates_their_atoms) {
     const N top{"top"}, bottom{"bottom"};
     const N fork{"branches", 0, {N{"direct"}}};

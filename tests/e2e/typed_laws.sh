@@ -595,6 +595,62 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# SCHEMA-009, SCHEMA-026, SCHEMA-067. Each leaf checks its own calls.
+cat > combined.cpp <<'CPP'
+law pairAndAll(@Type T,@Fn<T,@Prop> p,@Sigma(T x){T} s)
+    expects(forall(T x){p(x)}) proves((exists(T y){p(y)}) && (forall(T y){p(y) && p(y)}));
+law both(@Type A,@Type B,@Fn<A,@Prop> p,@Fn<B,@Prop> q,@Sigma(A x){A} s)
+    expects(p(snd(s)),true && (exists(B y){q(y)})) proves(exists(A x,B y){p(x) && q(y)});
+law openAll(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q)
+    expects(true && (exists(T y){q(y)}),forall(T x){p(x)}) proves((exists(T y){q(y) && p(y)}) && (forall(T z){p(z) && p(z)}));
+law finitePair(@Type T,@N n,@Sigma(T x){T} s)
+    expects(n<@N(1)) proves((forall(@Fin<n> i){false}) && (exists(T x){true}));
+law two(@Type A,@Type B,@Fn<A,B> f,@Fn<B,A> g)
+    proves((forall(A x){exists(B y){true}}) && (forall(B y){exists(A x){true}}));
+law nested(@Family<@N> F,@Pi(@N k){F(k)} f)
+    proves((forall(@N i){exists(F(i) x){true}}) && (forall(@N j){exists(F(j) y){true}}));
+law requirePair(@Type A,@Type B,@Fn<A,@Prop> p,@Fn<B,@Prop> q)
+    expects(exists(A x,B y){p(x) && q(y)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c combined.cpp -o combined.o --cppl-emit-interface=combined.cppli
+cp combined.cpp combined-use.cpp
+cat >> combined-use.cpp <<'CPP'
+law useBoth(@Type A,@Type B,@Fn<A,@Prop> p,@Fn<B,@Prop> q,@Sigma(A x){A} s)
+    expects(p(snd(s)),true && (exists(B y){q(y)})) proves(true) { exact requirePair(p,q); }
+law useNested(@Family<@N> G,@Pi(@N k){G(k)} g)
+    proves((forall(@N j){exists(G(j) y){true}}) && (forall(@N i){exists(G(i) x){true}}))
+    { exact nested(G,g); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only combined-use.cpp --cppl-import-interface=combined.cppli \
+    --cppl-emit-evidence=combined.ev --cppl-emit-projection=combined.ii
+"$recheck" combined.ev > combined.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' combined.log
+test "$(grep -c 'typed Law imported from .*combined.cppli' combined.ev)" = 7
+test "$(grep -c '(combined 0 (direct 0)' combined.ev)" = 5
+grep -Fq '(combined 1 (direct 0))' combined.ev
+grep -Fq '(combined 0 (forall_elim 6 ' combined.ev
+grep -Fq '(forall_elim 5 ' combined.ev
+grep -Fq '(witness 0 (call 2 (ref 4))) (witness 1 (call 3 (ref 4)))' combined.ev
+if grep -Eq 'useNested|pairAndAll|requirePair' combined.ii; then exit 1; fi
+sed 's/(witness 1 /(witness 0 /' combined.ev > duplicate-leaf.ev
+reject_artifact combined.ev duplicate-leaf.ev duplicate-leaf.log
+sed 's/(witness 1 (call 3 /(witness 1 (call 2 /' combined.ev > wrong-leaf.ev
+reject_artifact combined.ev wrong-leaf.ev wrong-leaf.log
+sed 's/(combined 0 (forall_elim 6 /(combined 0 (forall_elim 5 /' combined.ev > wrong-combination.ev
+reject_artifact combined.ev wrong-combination.ev wrong-combination.log
+refuse kernel-rejection <<'CPP'
+law unrelated(@Type A,@Type B,@Fn<A,B> f)
+    proves((forall(A x){exists(B y){true}}) && (exists(B y){true}));
+CPP
+refuse kernel-rejection <<'CPP'
+law wrong(@Type A,@Type B,@Fn<A,@Prop> p,@Fn<B,@Prop> q,@Sigma(A x){A} s)
+    expects(p(snd(s)),true && (exists(B y){q(y)})) proves(exists(A x,B y){p(x) && !q(y)});
+CPP
+refuse kernel-rejection <<'CPP'
+law oneEmpty(@Type T,@N n,@Sigma(T x){T} s)
+    expects(n<@N(1)) proves((forall(@Fin<n> i){false}) && (exists(@Fin<n> i){true}));
+CPP
+
 # SCHEMA-026, FORALL-001, EXISTS-005. Open each side in its own telescope.
 cat > separated.cpp <<'CPP'
 law splitAll(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q) expects(forall(T x){p(x) && q(x)}) proves((forall(T y){p(y)}) && (forall(T z){q(z)}));

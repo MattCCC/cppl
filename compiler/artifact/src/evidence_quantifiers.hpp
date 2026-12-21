@@ -17,7 +17,7 @@ struct Invalid {
 SchemaNode rebase(const SchemaNode& expression, std::size_t prefix, std::size_t target,
                   const SchemaNode* argument = nullptr);
 SchemaNode remove_unused_binder(const SchemaNode& body, std::size_t slot);
-enum class Projection { None, Finite, Unit, Components, Unpack, Supply, Branches };
+enum class Projection { None, Finite, Unit, Components, Unpack, Supply, Branches, Combined };
 struct QuantifierPlan {
     Projection mode;
     SchemaNode supplied{};

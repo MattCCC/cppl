@@ -162,4 +162,37 @@ std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& cont
         return propose(context, goal, true);
     return calls;
 }
+
+// Proposals only. A call under a universal uses the slot of that
+// particular branch. Replay reconstructs the prefix before checking it.
+artifact::SchemaNode branch_calls(const N& context, const N& goal, const N& edge) {
+    N plan{"combined", 0, {edge}};
+    std::size_t leaves = 0;
+    N scope = context;
+    const auto visit = [&](const auto& self, const N& body) -> void {
+        if (leaves >= 8)
+            return;
+        if (body.tag == "all") {
+            scope.parts.push_back(body.parts[0]);
+            self(self, body.parts[1]);
+            scope.parts.pop_back();
+        } else if (body.tag == "imp") {
+            if (body.parts[0].tag == "or")
+                self(self, body.parts[1]);
+            self(self, body.parts[1]);
+        } else if (body.tag == "and" || body.tag == "iff") {
+            self(self, body.parts[body.tag == "iff" ? 1 : 0]);
+            self(self, body.parts[body.tag == "iff" ? 0 : 1]);
+        } else {
+            if (body.tag == "some") {
+                auto calls = witness_calls(scope, body);
+                if (!calls.empty())
+                    plan.parts.push_back({"witness", leaves, {std::move(calls.front())}});
+            }
+            ++leaves;
+        }
+    };
+    visit(visit, goal);
+    return plan;
+}
 } // namespace cppl::driver::math

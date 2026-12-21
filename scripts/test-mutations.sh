@@ -1422,6 +1422,17 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-combined-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot > 1	edge.slot > 1	^unit_evidence_test$
+typed-law-combined-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	edge.slot > 1 || edge.parts.empty()	edge.slot > 2 || edge.parts.empty()	^unit_evidence_test$
+typed-law-combined-tag	compiler/artifact/src/evidence_quantifiers.cpp	record.tag != "witness" || record.parts.size()	record.parts.size()	^unit_evidence_test$
+typed-law-combined-arity	compiler/artifact/src/evidence_quantifiers.cpp	record.parts.size() != 1	record.parts.empty()	^unit_evidence_test$
+typed-law-combined-order	compiler/artifact/src/evidence_quantifiers.cpp	if (record.slot != leaf)	if (record.slot < leaf)	^unit_evidence_test$
+typed-law-combined-extra	compiler/artifact/src/evidence_quantifiers.cpp	if (consumed != records.parts.size())	if (consumed > records.parts.size())	^unit_evidence_test$
+typed-law-combined-used	compiler/artifact/src/evidence_quantifiers.cpp	if (local && !instances.used_supply)	if (local && !instances.fuel)	^unit_evidence_test$
+typed-law-combined-steps	compiler/artifact/src/evidence_quantifiers.cpp	(consumed != 0) < 2	(consumed != 0) < 1	^unit_evidence_test$
+typed-law-combined-finite	compiler/artifact/src/evidence_quantifiers.cpp	if (plan.supplied.slot)	if (plan.supplied.slot > 1)	^unit_evidence_test$
+typed-law-combined-opened	compiler/artifact/src/evidence_quantifiers.cpp	composition->opened |= opened;	composition->opened = false;	^e2e_typed_laws$
+typed-law-combined-projected	compiler/artifact/src/evidence_quantifiers.cpp	composition->projected |= instances.used_component;	composition->projected = false;	^e2e_typed_laws$
 typed-law-separate-iff	compiler/artifact/src/evidence_quantifiers.cpp	std::swap(right.parts[0], right.parts[1]);	std::swap(right.parts[0], right.parts[0]);	^unit_evidence_test$
 typed-law-separate-and	compiler/artifact/src/evidence_quantifiers.cpp	auto b = std::move(right.parts[1]);	auto b = std::move(right.parts[0]);	^unit_evidence_test$
 typed-law-separate-case	compiler/artifact/src/evidence_quantifiers.cpp	auto b = std::move(right.parts[0].parts[1]);	auto b = std::move(right.parts[0].parts[0]);	^unit_evidence_test$
