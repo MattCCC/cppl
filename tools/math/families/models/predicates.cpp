@@ -28,6 +28,10 @@ struct Case {
     explicit Case(math::Law input) : law(std::move(input)) {
         for (const auto& b : law.binders) {
             auto model = Collections(law, slots).orderBinder(b, fields, conditions);
+            if (b.role == "function" && law[b.domain].product() && law[law[b.domain][1]].product()) {
+                const auto type = Collections(law, slots).domain(b, {}, {}, conditions, model);
+                check(type == "@Fn<x0,x0,@Prop>" && model == "binary-relation", "binary relation domain");
+            }
             if (law[b.domain].kind == "apply" && law.raw(law[b.domain][0]) == "c:Decidable") {
                 const auto type = Collections(law, slots).domain(b, {}, {}, conditions, model);
                 check(type == "bool" && model == "decidable-proposition", "decision domain");
@@ -85,7 +89,10 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "ge_iff_le" || v[2] == "Set.Ioc_subset_Icc_self" || v[2] == "Set.Icc_inter_Icc" ||
             v[2] == "bddAbove_Icc" || v[2] == "covBy_iff_wcovBy_and_lt" || v[2] == "isGLB_upperBounds" ||
             v[2] == "isUpperSet_Ici" || v[2] == "Maximal.prop" || v[2] == "Monotone.comp" ||
-            v[2] == "StrictAnti.antitone" || v[2] == "StrictMonoOn.mono")
+            v[2] == "StrictAnti.antitone" || v[2] == "StrictMonoOn.mono" || v[2] == "AntisymmRel.symm" ||
+            v[2] == "IsChain.mono" || v[2] == "IsAntichain.subset" || v[2] == "Set.ordConnected_Icc" ||
+            v[2] == "directedOn_of_inf_mem" || v[2] == "LT.lt.not_incompRel" || v[2] == "Symmetric.iff" ||
+            v[2] == "Set.Pairwise.eq" || v[2] == "inf_sup_left")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -259,6 +266,60 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     auto& arguments = restricted.law.nodes.at(restricted.law.result).args;
     std::swap(arguments.at(3), arguments.at(4));
     check(restricted.observe(restricted.law.result).empty(), "reversed monotone dictionaries");
+    auto& mutual = samples.at("AntisymmRel.symm");
+    check(mutual.observe(mutual.law.result) == "(x3(x2, x1) && x3(x1, x2))", "mutual relation");
+    mutual.mutate(mutual.law.result, "c:AntisymmRel", "c:AntisymmRel@[0]");
+    const auto& relation = mutual.law[mutual.law.binders.at(3).domain];
+    mutual.law.nodes.at(relation[1]).args.at(0) = relation[0];
+    check(mutual.observe(mutual.law.result).empty(), "unshifted second argument");
+    auto& chain = samples.at("IsChain.mono");
+    check(
+        chain.observe(chain.law.result).find("(first6 != second6) ==> (x1(first6, second6) || x1(second6, first6))") !=
+            string::npos,
+        "lost comparability");
+    chain.slots.at(1).model.clear();
+    check(chain.observe(chain.law.result).empty(), "unchecked relation slot");
+    auto& antichain = samples.at("IsAntichain.subset");
+    check(antichain.observe(antichain.law.result).find("(first6 != second6) ==> (!x1(first6, second6))") !=
+              string::npos,
+          "lost antichain restriction");
+    auto& pairwise = samples.at("Set.Pairwise.eq");
+    pairwise.slots.resize(5);
+    const auto pairs = pairwise.find("c:Set.Pairwise");
+    check(pairwise.observe(pairs).find("x2(first5)") != string::npos, "pairwise set order");
+    auto& pairArgs = pairwise.law.nodes.at(pairs).args;
+    std::swap(pairArgs.at(2), pairArgs.at(3));
+    check(pairwise.observe(pairs).empty(), "swapped relation and set");
+    auto& symm = samples.at("Symmetric.iff");
+    const auto call = symm.law[symm.law.result][1];
+    const Collections binary(symm.law, symm.slots);
+    check(binary.relationCall(call, {}) == "x1(x3, x4)", "binary call arity");
+    symm.law.nodes.at(call).args.at(1) = symm.law[call][0];
+    check(binary.relationCall(call, {}).empty(), "relation as its own argument");
+    symm.slots.resize(2);
+    symm.mutate(symm.find("c:Symmetric"), "c:Symmetric", "c:Symmetric@[u_1]");
+    auto& directed = samples.at("directedOn_of_inf_mem");
+    check(directed.observe(directed.law.result).find("x2(third4) && (x1(third4, first4) && x1(third4, second4))") !=
+              string::npos,
+          "directed witness with reversed order");
+    directed.mutate(directed.law.result, "c:GE.ge", "c:GE.ge@[v]");
+    auto& ge = directed.law.nodes.at(directed.find("c:GE.ge")).args;
+    ge.at(4) = ge.at(3);
+    check(directed.observe(directed.law.result).empty(), "duplicated eta operand");
+    auto& incomparable = samples.at("LT.lt.not_incompRel");
+    check(incomparable.observe(incomparable.find("c:IncompRel")) == "((!x3(x1, x2)) && (!x3(x2, x1)))",
+          "incomparability requires both negations");
+    auto& connected = samples.at("Set.ordConnected_Icc");
+    check(connected.observe(connected.law.result).find("x1(first4, third4) ==> (x1(third4, second4)") != string::npos,
+          "closed interval containment");
+    connected.mutate(connected.law.result, "c:Set.OrdConnected", "c:Set.OrdConnected@[0]");
+    auto& distrib = samples.at("inf_sup_left");
+    const auto distribLeft = distrib.law[distrib.law.result][2];
+    check(distrib.fields.size() == 4 && distrib.conditions.size() == 11 &&
+              distrib.conditions.back().ends_with("x1Join(orderA1, x1Meet(orderB1, orderC1)))}") &&
+              distrib.observe(distribLeft) == "x1Meet(x2, x1Join(x3, x4))",
+          "distributivity premise and projections");
+    distrib.mutate(distribLeft, "c:DistribLattice.toLattice", "c:Lattice.toSemilatticeInf@[u]");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];

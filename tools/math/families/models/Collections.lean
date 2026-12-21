@@ -519,6 +519,10 @@ theorem latticeBack (d : Lattice A) :
     makeLattice d.toSemilatticeSup d.inf d.inf_le_left d.inf_le_right d.le_inf = d := rfl
 theorem latticeShared (d : Lattice A) :
     d.toSemilatticeSup.toPartialOrder = d.toSemilatticeInf.toPartialOrder := rfl
+def makeDistrib (d : Lattice A)
+    (law : ∀ x y z, d.le (d.inf (d.sup x y) (d.sup x z)) (d.sup x (d.inf y z))) :
+    DistribLattice A := @DistribLattice.mk A d law
+theorem distribBack (d : DistribLattice A) : makeDistrib d.toLattice d.le_sup_inf = d := rfl
 theorem joinField (d : SemilatticeSup A) : (@SemilatticeSup.toMax A d).max = d.sup := rfl
 theorem meetField (d : SemilatticeInf A) : (@SemilatticeInf.toMin A d).min = d.inf := rfl
 theorem reversedLE [d : LE A] (x y : A) : x ≥ y ↔ d.le y x := Iff.rfl
@@ -585,6 +589,36 @@ theorem strictAntiOn : StrictAntiOn f s ↔ ∀ a, s a → ∀ b, s b → a < b 
   ⟨fun h _ ha _ hb => h ha hb, fun h {_} ha {_} => h _ ha _⟩
 end Intervals
 
+section Relations
+variable (r : A → A → Prop) (s : Set A) (a b : A)
+theorem relationArgs : Function.curry (Function.uncurry r) = r := rfl
+theorem relationPair (p : A × A → Prop) : Function.uncurry (Function.curry p) = p := rfl
+theorem mutualRel : AntisymmRel r a b ↔ r a b ∧ r b a := Iff.rfl
+theorem comparable : CompRel r a b ↔ r a b ∨ r b a := Iff.rfl
+theorem incomparable : IncompRel r a b ↔ ¬ r a b ∧ ¬ r b a := Iff.rfl
+theorem relationRefl : Reflexive r ↔ ∀ x, r x x := Iff.rfl
+theorem relationIrrefl : Irreflexive r ↔ ∀ x, ¬ r x x := Iff.rfl
+theorem relationSymm : Symmetric r ↔ ∀ x y, r x y → r y x :=
+  ⟨fun h _ _ hxy => h hxy, fun h {_ _} => h _ _⟩
+theorem relationTrans : Transitive r ↔ ∀ x y z, r x y → r y z → r x z :=
+  ⟨fun h _ _ _ hxy hyz => h hxy hyz, fun h {_ _ _} => h _ _ _⟩
+theorem relationEquiv : Equivalence r ↔ Reflexive r ∧ Symmetric r ∧ Transitive r :=
+  ⟨fun h => ⟨h.refl, fun {_ _} => h.symm, fun {_ _ _} => h.trans⟩,
+   fun h => ⟨h.1, fun p => h.2.1 p, fun p q => h.2.2 p q⟩⟩
+theorem allPairs : Pairwise r ↔ ∀ x y, x ≠ y → r x y :=
+  ⟨fun h _ _ hxy => h hxy, fun h {_ _} => h _ _⟩
+theorem pairsOn : s.Pairwise r ↔ ∀ x, s x → ∀ y, s y → x ≠ y → r x y :=
+  ⟨fun h _ hx _ hy => h hx hy, fun h {_} hx {_} hy => h _ hx _ hy⟩
+theorem chainOn : IsChain r s ↔ s.Pairwise (fun x y => r x y ∨ r y x) := Iff.rfl
+theorem antichainOn : IsAntichain r s ↔ s.Pairwise (fun x y => ¬ r x y) := Iff.rfl
+theorem directedSet : DirectedOn r s ↔ ∀ x, s x → ∀ y, s y → ∃ z, s z ∧ r x z ∧ r y z :=
+  ⟨fun h _ hx _ hy => h _ hx _ hy, fun h _ hx _ hy => h _ hx _ hy⟩
+theorem connectedOrder [Preorder A] : s.OrdConnected ↔
+    ∀ x, s x → ∀ y, s y → ∀ z, x ≤ z → z ≤ y → s z :=
+  ⟨fun h _ hx _ hy _ hz hw => h.out hx hy ⟨hz, hw⟩,
+   fun h => ⟨fun {_} hx {_} hy _ hz => h _ hx _ hy _ hz.1 hz.2⟩⟩
+end Relations
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -607,7 +641,10 @@ run_cmd do
     ``meetField, ``reversedLE, ``reversedLT, ``primitiveLE, ``primitiveLT, ``primitiveMin, ``primitiveMax,
     ``upper, ``lower, ``boundedAbove, ``boundedBelow, ``greatest, ``least, ``lub, ``glb, ``upperClosed,
     ``lowerClosed, ``maximalAt, ``minimalAt, ``cover, ``weakCover, ``cc, ``co, ``oc, ``oo, ``ci, ``oi, ``ic, ``io,
-    ``monotone, ``antitone, ``strictMono, ``strictAnti, ``monotoneOn, ``antitoneOn, ``strictMonoOn, ``strictAntiOn]
+    ``monotone, ``antitone, ``strictMono, ``strictAnti, ``monotoneOn, ``antitoneOn, ``strictMonoOn, ``strictAntiOn,
+    ``distribBack, ``relationArgs, ``relationPair, ``mutualRel, ``comparable, ``incomparable,
+    ``relationRefl, ``relationIrrefl, ``relationSymm, ``relationTrans, ``relationEquiv, ``allPairs, ``pairsOn,
+    ``chainOn, ``antichainOn, ``directedSet, ``connectedOrder]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

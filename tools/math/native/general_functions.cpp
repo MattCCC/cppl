@@ -109,8 +109,9 @@ string Collections::orderBinder(const Binder& b, Strings& parameters, Strings& c
         return {};
     const auto head = bare(law.raw(n[0]));
     const bool primitive = head == "c:LE" || head == "c:LT" || head == "c:Max" || head == "c:Min";
-    const bool join = head == "c:SemilatticeSup" || head == "c:Lattice";
-    const bool meet = head == "c:SemilatticeInf" || head == "c:Lattice";
+    const bool lattice = head == "c:Lattice" || head == "c:DistribLattice";
+    const bool join = head == "c:SemilatticeSup" || lattice;
+    const bool meet = head == "c:SemilatticeInf" || lattice;
     if (!primitive && !join && !meet && head != "c:Preorder" && head != "c:PartialOrder")
         return {};
     try {
@@ -158,6 +159,11 @@ string Collections::orderBinder(const Binder& b, Strings& parameters, Strings& c
             conditions.push_back(three + "){(" + below(x, y) + " ==> (" + below(x, z) + " ==> " +
                                  below(x, le + "Meet(" + y + ", " + z + ")") + "))}");
         }
+        if (kind == "DistribLattice") {
+            const auto left = le + "Meet(" + le + "Join(" + x + ", " + y + "), " + le + "Join(" + x + ", " + z + "))";
+            const auto right = le + "Join(" + x + ", " + le + "Meet(" + y + ", " + z + "))";
+            conditions.push_back(three + "){" + below(left, right) + "}");
+        }
         return model;
     } catch (const Unsupported&) {
         return {};
@@ -185,6 +191,9 @@ string Collections::orderField(size_t i, const Carrier& a, string expected, cons
             const string parent = expected == "Max" ? "SemilatticeSup" : "SemilatticeInf";
             need(edge == a.at(expected == "Max" ? "SemilatticeSup.toMax" : "SemilatticeInf.toMin"));
             expected = parent;
+        } else if (expected == "Lattice") {
+            need(edge == a.at("DistribLattice.toLattice"));
+            expected = "DistribLattice";
         } else {
             need((expected == "SemilatticeSup" || expected == "SemilatticeInf") &&
                  edge == a.at("Lattice.to" + expected));
