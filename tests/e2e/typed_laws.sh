@@ -595,6 +595,50 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# EXISTS-005, SCHEMA-026. Conjunctive premises retain separate witnesses.
+cat > packed.cpp <<'CPP'
+law packed(@Type T,@Prop R,@Fn<T,@Prop> p) expects(R && (exists(T x){p(x)}),forall(T x){p(x) ==> !R}) proves(false);
+law doublePack(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q) expects((exists(T x){p(x)}) && (exists(T y){q(y)})) proves(exists(T x,T y){p(x) && q(y)});
+law arrowPack(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q) proves(((exists(T x){p(x)}) && (forall(T x){p(x) ==> q(x)})) ==> (exists(T y){q(y)}));
+law fiberPack(@Family<@N> F,@Pi(@N k,F(k) a){@Prop} p)
+    expects(exists(@N k){true && (exists(F(k) a){p(k,a)})})
+    proves(exists(@N k){exists(F(k) a){true}});
+law leftAll(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q)
+    expects((forall(T x){p(x) ==> q(x)}) && (exists(T y){p(y)}))
+    proves(exists(T z){q(z)});
+law requireSome(@Type T,@Fn<T,@Prop> p) expects(exists(T x){p(x)}) proves(true);
+law usePack(@Type A,@Fn<A,@Prop> q,@Prop P)
+    expects(P && (exists(A a){q(a)})) proves(true) { exact requireSome(q); }
+law viaPack(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q)
+    expects((exists(A a){p(a)}) && (forall(A a){p(a) ==> q(a)})) proves(true) { exact requireSome(q); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only packed.cpp --cppl-emit-evidence=packed.ev --cppl-emit-projection=packed.ii
+"$recheck" packed.ev > packed.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' packed.log
+test "$(grep -c '(forall_elim 5 ' packed.ev)" = 2
+test "$(grep -c '(unpack 0 (direct 0))' packed.ev)" = 5
+grep -Fq '(unpack 0 (forall_elim 5 ' packed.ev
+if grep -Eq 'fiberPack|doublePack|usePack' packed.ii; then exit 1; fi
+sed '7s/(ref 4)/(ref 3)/' packed.ev > shared-witness.ev
+reject_artifact packed.ev shared-witness.ev shared-witness.log
+sed 's/(unpack 0 (forall_elim 5 /(unpack 0 (forall_elim 4 /' packed.ev > packed-use.ev
+reject_artifact packed.ev packed-use.ev packed-use.log
+refuse 'kernel-rejection' <<'CPP'
+law shared(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q)
+    expects((exists(T x){p(x)}) && (exists(T y){q(y)})) proves(exists(T x){p(x) && q(x)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law escapePack(@Type T,@Fn<T,@Prop> p,T a) expects(true && (exists(T x){p(x)})) proves(p(a));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law alternativePack(@Type T,@Fn<T,@Prop> p)
+    expects(true && (true || (exists(T x){p(x)}))) proves(exists(T y){p(y)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law vacuousPack(@Type T,@Fn<T,@Prop> p)
+    expects(true && (false ==> (exists(T x){p(x)}))) proves(exists(T y){p(y)});
+CPP
+
 # SCHEMA-009, SCHEMA-026. Pair projections in the common telescope.
 cat > pairs.cpp <<'CPP'
 law first(@Type T,@Sigma(T x){@N} p) proves(exists(T x){true});

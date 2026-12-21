@@ -37,6 +37,35 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
 }
 } // namespace
 
+CPPL_TEST(typed_conjunctive_witness_opening_rebases_both_siblings_and_the_goal) {
+    const N t{"rigid", 0}, predicate{"fn", 0, {t, N{"prop"}}};
+    const N scope{"context", 0, {N{"sort"}, predicate, predicate}};
+    const N expanded{"context", 0, {N{"sort"}, predicate, predicate, t, t}};
+    const N edge{"unpack", 0, {N{"direct"}}};
+    const auto call = [](std::size_t op, std::size_t i) { return N{"call", op, {N{"ref", i}}}; };
+    const auto every = [&](std::size_t i) { return N{"all", 0, {t, call(1, i)}}; };
+    const N first{"some", 0, {t, call(1, 3)}}, second{"some", 0, {t, call(2, 3)}};
+    const auto check = [&](const N& given, const N& opened) {
+        const auto actual = reduce(N{"law", 0, {scope, N{"given", 0, {given}}, second, edge}});
+        const N goal{"some", 0, {t, call(2, 5)}};
+        const auto expected = reduce(N{"law", 0, {expanded, N{"given", 0, {opened}}, goal, N{"direct"}}});
+        CPPL_CHECK(actual && expected && actual->goal == expected->goal);
+    };
+    check(N{"and", 0, {first, second}}, N{"and", 0, {call(1, 3), call(2, 4)}});
+    check(N{"and", 0, {N{"and", 0, {first, every(3)}}, second}},
+          N{"and", 0, {N{"and", 0, {call(1, 3), every(5)}}, call(2, 4)}});
+    const auto refused = [&](const N& given) {
+        return !reduce(N{"law", 0, {scope, N{"given", 0, {given}}, second, edge}});
+    };
+    CPPL_CHECK(refused(first));
+    CPPL_CHECK(refused(N{"some", 0, {t, N{"some", 0, {t, call(2, 4)}}}}));
+    CPPL_CHECK(refused(N{"and", 0, {every(3), every(3)}}));
+    for (const auto* tag : {"or", "imp", "iff"})
+        CPPL_CHECK(refused(N{"and", 0, {N{"top"}, N{tag, 0, {first, second}}}}));
+    const N inside{"all", 0, {t, N{"some", 0, {t, call(2, 4)}}}};
+    CPPL_CHECK(refused(N{"and", 0, {inside, N{"top"}}}));
+}
+
 CPPL_TEST(typed_pair_projection_checks_the_fiber_before_introducing_a_witness) {
     const N family{"family", 0, {nat}};
     const N pair{"sigma", 0, {nat, N{"fiber", 0, {N{"local"}}}}};

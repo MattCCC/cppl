@@ -238,6 +238,10 @@ bool includes_pair(const N& n) {
     return n.tag == "sigma" || std::ranges::any_of(n.parts, includes_pair);
 }
 
+bool includes_existential(const N& n) {
+    return n.tag == "some" || std::ranges::any_of(n.parts, includes_existential);
+}
+
 bool quantifies_finite(const N& n) {
     if ((n.tag == "all" || n.tag == "some") && n.parts.size() == 2 && n.parts[0].tag == "fin")
         return true;
@@ -878,10 +882,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
             statement.slot = previous;
         }
     }
-    if (!product && statement.tag == "law" && !result.evidence && includes_pair(statement)) {
+    const auto project = [&](const char* tag) {
         const auto previous = statement.slot;
         statement.slot = 0;
-        statement.parts[3] = N{"components", 0, {edge}};
+        statement.parts[3] = N{tag, 0, {edge}};
         auto projected = prepare(true);
         if (projected && result.evidence)
             claim = std::move(projected);
@@ -889,7 +893,11 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
             statement.parts[3] = edge;
             statement.slot = previous;
         }
-    }
+    };
+    if (!product && statement.tag == "law" && !result.evidence && includes_pair(statement))
+        project("components");
+    if (!product && statement.tag == "law" && !result.evidence && includes_existential(statement))
+        project("unpack");
     if (statement.tag == "law" && !result.evidence &&
         (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {
         statement.tag = "numeric";

@@ -957,9 +957,9 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         if (projection == detail::Projection::Finite || projection == detail::Projection::Unit)
             detail::project_finite(context.size(), hypotheses, body, projection == detail::Projection::Unit);
         if (!product && !reuse)
-            detail::quantify(context, hypotheses, body, numeric, projection == detail::Projection::Components);
+            detail::quantify(context, hypotheses, body, numeric, projection);
         else
-            require(projection != detail::Projection::Components);
+            require(projection != detail::Projection::Components && projection != detail::Projection::Unpack);
         if (split)
             detail::constructor_cases(context, hypotheses, body);
         for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)
