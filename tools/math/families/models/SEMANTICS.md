@@ -80,6 +80,9 @@ The suffixes `Join` and `Meet` identify operations with both bounds and
 the least or greatest bound property respectively. The two projections
 of a lattice share the same partial order. No decision procedure,
 totality or distributivity follows from these fields.
+The separate `DistribLattice` dictionary retains the additional
+`le_sup_inf` premise in its original direction. Only its checked
+`toLattice` projection supplies the inherited fields.
 
 The decoder requires each projection at its original carrier, universe
 and instance position. Unknown uses keep the source class dependency.
@@ -94,6 +97,23 @@ Maximality and minimality require only the reverse comparison against
 comparable members. Covers exclude an intermediate strict step.
 For monotonicity on a set, both operands must belong to that set.
 Antitone functions reverse the comparison only on the codomain.
+
+## Binary relations
+
+A homogeneous `A → A → Prop` parameter binds two ordered arguments
+of type `A` and returns a proposition. The second domain is checked
+under its own binder. The inverse argument maps are `relationArgs`
+and `relationPair`. Partial applications and unobserved higher-order
+uses remain unresolved. Order lambdas must apply their own two operands
+through a checked projection. A reverse comparison swaps them once.
+Mutual relatedness, comparability and incomparability observe both
+directions even for a relation with no order properties.
+
+Pairwise conditions, chains and antichains apply only to distinct
+members. Directedness keeps the common witness inside the given set
+and includes equal inputs. Order connectedness quantifies over each
+closed interval with both endpoints in the set. The Lean bridges check
+these restrictions and the components of an equivalence separately.
 
 ## Proposition decisions
 

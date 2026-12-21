@@ -104,6 +104,15 @@ size_t Collections::predicateOf(size_t domain, size_t depth, const Carrier& a) c
 string Collections::domain(const Binder& b, const Render& dependency, const Level& level, Strings& conditions,
                            string& model) const {
     const auto& n = law[b.domain];
+    if (b.role == "function" && n.product() && law[n[1]].product() && law.raw(law[n[1]][1]) == "u:0") {
+        try {
+            const auto a = relationCarrier(b.domain, scope.size());
+            model = "binary-relation";
+            return "@Fn<" + a.type + "," + a.type + ",@Prop>";
+        } catch (const Unsupported&) {
+            return {};
+        }
+    }
     if ((b.role == "instance" || b.role == "parameter") && app(b.domain, "c:Decidable", 1)) {
         // A tail binder below an implication cannot supply a premise at
         // declaration scope. Keep its unresolved source dependency.

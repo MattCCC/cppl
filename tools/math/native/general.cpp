@@ -107,6 +107,8 @@ class Translator {
         const auto& b = scope[scope.size() - 1 - offset];
         if (b.role == "expects")
             throw Gap{"proof-reference", i};
+        if (b.model == "binary-relation")
+            throw Gap{"unsaturated-relation", i};
         // A raw count map or Boolean decision function cannot stand in for
         // the source object at an operation with no checked observation.
         if (b.model == "multiplicities" || b.model == "decidable-predicate" || b.model == "decidable-equality" ||
@@ -321,6 +323,11 @@ class Translator {
         const auto& n = law[i];
         const auto& f = law[n[0]];
         const auto op = bare(f.token);
+        if (f.kind == "ref") {
+            auto call = Collections(law, scope).relationCall(i, [this](size_t k) { return term(k); });
+            if (!call.empty())
+                return call;
+        }
         if (auto text = Collections(law, scope).orderObservation(i); !text.empty()) {
             mark("order-field");
             return text;

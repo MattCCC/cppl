@@ -21,6 +21,41 @@ bool predicate_domain(const Law& l, size_t i) {
     return l[i].kind == "ref" || l.raw(i) == "c:Nat" || l.raw(i) == "c:Int" || l.raw(i) == "c:Bool";
 }
 
+// In A → A → Prop the second domain is under one more binder.
+Collections::Carrier Collections::relationCarrier(size_t domain, size_t depth) const {
+    const auto& first = law[domain];
+    need(first.product());
+    const auto& second = law[first[1]];
+    need(second.product() && law.raw(second[1]) == "u:0");
+    const auto a = carrier(first[0], depth);
+    if (law[first[0]].kind == "ref")
+        need(law[second[0]].kind == "ref" && law[second[0]].index() == law[first[0]].index() + 1);
+    else
+        need(law.raw(second[0]) == law.raw(first[0]));
+    return a;
+}
+
+string Collections::relationCall(size_t i, const Render& term) const {
+    const auto& n = law[i];
+    if (n.token != "a:2" || law[n[0]].kind != "ref")
+        return {};
+    try {
+        const auto p = position(n[0], scope.size());
+        const auto& b = scope[p];
+        if (b.model != "binary-relation")
+            return {};
+        need(b.role == "function");
+        const auto a = relationCarrier(domainOf(b), p);
+        auto argument = [&](size_t k) {
+            return law[k].kind == "ref" ? value(k, a) : term(k);
+        };
+        const auto x = argument(n[1]), y = argument(n[2]);
+        return b.name + "(" + x + ", " + y + ")";
+    } catch (const Unsupported&) {
+        return {};
+    }
+}
+
 // SCHEMA-042,044,052. Set A is the complete predicate space, including
 // infinite sets. Observe nested expressions at the same element. Never
 // enumerate a carrier or compare the syntax of two function values.
@@ -208,6 +243,106 @@ class Collections::Predicate {
     }
     static string compare(const string& relation, const string& x, const string& y) {
         return relation + "(" + x + ", " + y + ")";
+    }
+    string relation(size_t i, const Carrier& a, const string& x, const string& y) {
+        spend();
+        const auto& n = l[i];
+        if (n.kind == "ref") {
+            const auto p = c.position(i, depth);
+            const auto& b = c.scope[p];
+            need(b.role == "function" && b.model == "binary-relation" && c.relationCarrier(domainOf(b), p) == a);
+            return compare(b.name, x, y);
+        }
+        if (n.kind == "lambda") {
+            // Instantiate only the two bound variables of the checked order
+            // operation. A captured operand is not an eta expansion.
+            const auto& inner = l[n[1]];
+            need(element(n[0]) == a && inner.kind == "lambda");
+            auto slots = c.scope;
+            slots.push_back({x, "parameter", {}, n[0]});
+            need(Collections(l, slots).carrier(inner[0], depth + 1) == a);
+            slots.push_back({y, "parameter", {}, inner[0]});
+            const auto& call = l[inner[1]];
+            need(call.token == "a:4" && l.raw(call[3]) == "v:1" && l.raw(call[4]) == "v:0");
+            return Collections(l, slots).orderCall(inner[1], a, true, fuel);
+        }
+        if (c.app(i, "c:Eq@[" + a.up() + "]", 1) || c.app(i, "c:Ne@[" + a.up() + "]", 1)) {
+            need(element(n[1]) == a);
+            return "(" + x + (bare(l.raw(n[0])) == "c:Eq" ? " == " : " != ") + y + ")";
+        }
+        need(n.token == "a:2" && element(n[1]) == a);
+        const auto& head = l.raw(n[0]);
+        const bool reverse = head == a.at("GE.ge") || head == a.at("GT.gt");
+        const bool strict = head == a.at("GT.gt") || head == a.at("LT.lt");
+        need(reverse || strict || head == a.at("LE.le"));
+        const auto order = c.orderField(n[2], a, strict ? "LT" : "LE", strict ? "Strict" : "");
+        return reverse ? compare(order, y, x) : compare(order, x, y);
+    }
+    string related(size_t i, const string& op) {
+        const auto& n = l[i];
+        const auto a = element(n[1]);
+        if (op == "c:AntisymmRel" || op == "c:CompRel" || op == "c:IncompRel") {
+            need(c.app(i, op + "@[" + a.level + "]", 4));
+            const auto x = point(n[3], a), y = point(n[4], a);
+            const auto xy = relation(n[2], a, x, y), yx = relation(n[2], a, y, x);
+            if (op == "c:IncompRel")
+                return "((!" + xy + ") && (!" + yx + "))";
+            return "(" + xy + (op == "c:CompRel" ? " || " : " && ") + yx + ")";
+        }
+        const auto x = "first" + std::to_string(depth);
+        const auto y = "second" + std::to_string(depth);
+        const auto z = "third" + std::to_string(depth);
+        auto all = [&](const string& v, const string& body) {
+            return quantifier("forall", a.type, v, body);
+        };
+        if (op == "c:Reflexive" || op == "c:Irreflexive" || op == "c:Symmetric" || op == "c:Transitive" ||
+            op == "c:Equivalence") {
+            need(c.app(i, op + "@[" + a.up() + "]", 2));
+            auto rel = [&](const string& u, const string& v) {
+                return relation(n[2], a, u, v);
+            };
+            const auto xx = rel(x, x);
+            if (op == "c:Reflexive" || op == "c:Irreflexive")
+                return all(x, op == "c:Reflexive" ? xx : "(!" + xx + ")");
+            const auto xy = rel(x, y);
+            auto symm = all(x, all(y, "(" + xy + " ==> " + rel(y, x) + ")"));
+            if (op == "c:Symmetric")
+                return symm;
+            const auto yz = rel(y, z), xz = rel(x, z);
+            auto trans = all(x, all(y, all(z, "(" + xy + " ==> (" + yz + " ==> " + xz + "))")));
+            if (op == "c:Equivalence")
+                return "(" + all(x, xx) + " && (" + symm + " && " + trans + "))";
+            return trans;
+        }
+        const bool global = op == "c:Pairwise";
+        const bool pairs = op == "c:Set.Pairwise";
+        need(c.app(i, op + "@[" + a.level + "]", global ? 2 : 3));
+        const auto r = n[pairs ? 3 : 2];
+        auto member = [&](const string& v) {
+            return at(n[pairs ? 2 : 3], a, v);
+        };
+        auto on = [&](const string& body) {
+            if (global)
+                return all(x, all(y, body));
+            const auto sx = member(x), sy = member(y);
+            return all(x, "(" + sx + " ==> " + all(y, "(" + sy + " ==> " + body + ")") + ")");
+        };
+        if (op == "c:Set.OrdConnected") {
+            const auto le = c.orderField(n[2], a, "Preorder", "");
+            return on(all(z, "(" + compare(le, x, z) + " ==> (" + compare(le, z, y) + " ==> " + member(z) + "))"));
+        }
+        if (op == "c:DirectedOn") {
+            const auto xz = relation(r, a, x, z), yz = relation(r, a, y, z);
+            return on(quantifier("exists", a.type, z, "(" + member(z) + " && (" + xz + " && " + yz + "))"));
+        }
+        auto body = relation(r, a, x, y);
+        if (op == "c:IsChain")
+            body = "(" + body + " || " + relation(r, a, y, x) + ")";
+        else if (op == "c:IsAntichain")
+            body = "(!" + body + ")";
+        else
+            need(global || pairs);
+        return on("((" + x + " != " + y + ") ==> " + body + ")");
     }
     string interval(size_t i, const Carrier& a, const string& x, const string& op) {
         const auto& n = l[i];
@@ -397,6 +532,12 @@ class Collections::Predicate {
 
   public:
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
+    static bool isRelationOp(const string& head) {
+        return head == "c:AntisymmRel" || head == "c:CompRel" || head == "c:IncompRel" || head == "c:Reflexive" ||
+               head == "c:Irreflexive" || head == "c:Symmetric" || head == "c:Transitive" || head == "c:Equivalence" ||
+               head == "c:Pairwise" || head == "c:Set.Pairwise" || head == "c:IsChain" || head == "c:IsAntichain" ||
+               head == "c:DirectedOn" || head == "c:Set.OrdConnected";
+    }
     static bool isMonotoneOp(const string& head) {
         return head == "c:Monotone" || head == "c:Antitone" || head == "c:StrictMono" || head == "c:StrictAnti" ||
                head == "c:MonotoneOn" || head == "c:AntitoneOn" || head == "c:StrictMonoOn" || head == "c:StrictAntiOn";
@@ -412,6 +553,8 @@ class Collections::Predicate {
             return cardinality(i, head);
         need(n.args.size() >= 3);
         const auto x = "element" + std::to_string(depth);
+        if (isRelationOp(head))
+            return related(i, head);
         if (isMonotoneOp(head))
             return monotonicity(i, head);
         if (isBoundOp(head))
@@ -487,7 +630,7 @@ string Collections::predicateObservation(size_t i) const {
         head != "c:Function.RightInverse" && head != "c:Function.Injective" && head != "c:Function.Surjective" &&
         head != "c:Function.Bijective" && head != "c:Function.Involutive" && head != "c:Function.IsFixedPt" &&
         head != "c:Function.Commute" && head != "c:Function.Semiconj" && head != "c:CovBy" && head != "c:WCovBy" &&
-        !Predicate::isBoundOp(head) && !Predicate::isMonotoneOp(head))
+        !Predicate::isBoundOp(head) && !Predicate::isMonotoneOp(head) && !Predicate::isRelationOp(head))
         return {};
     try {
         return Predicate(*this).observe(i, head);
