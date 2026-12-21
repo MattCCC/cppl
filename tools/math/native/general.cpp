@@ -110,7 +110,7 @@ class Translator {
         // A raw count map or Boolean decision function cannot stand in for
         // the source object at an operation with no checked observation.
         if (b.model == "multiplicities" || b.model == "decidable-predicate" || b.model == "decidable-equality" ||
-            b.model == "boolean-comparison") {
+            b.model == "boolean-comparison" || b.model == "decidable-proposition") {
             if (!b.domain)
                 throw Gap{"missing-model-domain", i};
             reference(law[*b.domain][0]);

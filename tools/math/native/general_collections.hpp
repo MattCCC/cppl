@@ -43,6 +43,8 @@ class Collections {
     bool app(size_t i, const string& head, size_t arity) const;
     bool instance(size_t i, const Carrier& a, string_view head) const;
     string decision(size_t i, const Carrier& a) const;
+    string decisionSubject(size_t i, size_t depth) const;
+    string choiceArm(size_t i, const Carrier& a) const;
     string decisionCall(size_t proposition, size_t proof) const;
     string naturalArm(size_t i) const;
     size_t predicateOf(size_t domain, size_t depth, const Carrier& a) const;

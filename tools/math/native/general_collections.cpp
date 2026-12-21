@@ -104,6 +104,20 @@ size_t Collections::predicateOf(size_t domain, size_t depth, const Carrier& a) c
 string Collections::domain(const Binder& b, const Render& dependency, const Level& level, Strings& conditions,
                            string& model) const {
     const auto& n = law[b.domain];
+    if ((b.role == "instance" || b.role == "parameter") && app(b.domain, "c:Decidable", 1)) {
+        // A tail binder below an implication cannot supply a premise at
+        // declaration scope. Keep its unresolved source dependency.
+        if (std::ranges::any_of(scope, [](const Bound& x) { return x.role == "expects"; }))
+            return {};
+        try {
+            const auto subject = decisionSubject(n[1], scope.size());
+            conditions.push_back("(holds(x" + to_string(scope.size()) + ") <==> " + subject + ")");
+            model = "decidable-proposition";
+            return "bool";
+        } catch (const Unsupported&) {
+            return {};
+        }
+    }
     if (b.role == "instance" && n.kind == "apply" && n.args.size() == 3 && bare(law.raw(n[0])) == "c:DecidablePred") {
         try {
             const auto depth = scope.size();
@@ -286,12 +300,33 @@ string Collections::decision(size_t i, const Carrier& a) const {
     return {};
 }
 
+// Resolve at the binding site and again at each use. Equal de Bruijn
+// offsets across these two sites need not refer to the same proposition.
+string Collections::decisionSubject(size_t i, size_t depth) const {
+    if (law.raw(i) == "c:True")
+        return "true";
+    if (law.raw(i) == "c:False")
+        return "false";
+    const auto& subject = scope[position(i, depth)];
+    need(subject.role == "proposition" && law.raw(domainOf(subject)) == "u:0");
+    return subject.name;
+}
+
 // The proposition and its evidence are distinct D1 applications. Compare
 // their arguments at the same depth before projecting the Boolean result.
 string Collections::decisionCall(size_t proposition, size_t proof) const {
     const auto& q = law[proposition];
     const auto& d = law[proof];
     const auto depth = scope.size();
+    if (d.kind == "ref") {
+        const auto p = position(proof, depth);
+        const auto& dict = scope[p];
+        const auto domain = domainOf(dict);
+        need(dict.model == "decidable-proposition" && (dict.role == "instance" || dict.role == "parameter") &&
+             app(domain, "c:Decidable", 1) &&
+             decisionSubject(law[domain][1], p) == decisionSubject(proposition, depth));
+        return dict.name;
+    }
     if (d.token == "a:2" && q.token == "a:3") {
         const auto a = carrier(q[1], depth);
         need(app(proposition, "c:Eq@[" + a.up() + "]", 3) && d[1] == q[2] && d[2] == q[3]);
@@ -313,6 +348,14 @@ string Collections::naturalArm(size_t i) const {
     if (law[i].token == "a:4" && bare(law.raw(law[i][0])) == "c:Multiset.count")
         return observe(i);
     return natural(i, scope.size());
+}
+
+string Collections::choiceArm(size_t i, const Carrier& a) const {
+    if (a.type == "@N")
+        return naturalArm(i);
+    if (a.type == "bool" && (law.raw(i) == "c:Bool.true" || law.raw(i) == "c:Bool.false"))
+        return law.raw(i) == "c:Bool.true" ? "decide(true)" : "decide(false)";
+    return value(i, a);
 }
 
 namespace {
@@ -788,9 +831,11 @@ string Collections::expression(size_t i, Set& features, const Render& term, Stri
             features.insert("comparison-use");
             return result;
         }
-        if (app(i, "c:ite@[1]", 5) && law.raw(n[1]) == "c:Nat") {
+        if (op == "c:ite" && n.args.size() == 6) {
+            const auto a = carrier(n[1], scope.size());
+            need(app(i, "c:ite@[" + a.up() + "]", 5));
             const auto guard = decisionCall(n[2], n[3]);
-            const auto yes = naturalArm(n[4]), no = naturalArm(n[5]);
+            const auto yes = choiceArm(n[4], a), no = choiceArm(n[5], a);
             features.insert("decision-choice");
             return "(holds(" + guard + ") ? " + yes + " : " + no + ")";
         }

@@ -313,9 +313,22 @@ theorem eqDecisionsBack (d : DecidableEq A) : eqDecisions (eqBits d) (eqBitsVali
   funext x
   exact decisionsBack (fun y => x = y) (d x)
 
-theorem decisionChoice (q : Prop) (d : Decidable q) (yes no : Nat) :
-    @ite Nat q d yes no = if @decide q d = true then yes else no := by
+theorem decisionChoice (q : Prop) (d : Decidable q) (yes no : A) :
+    @ite A q d yes no = if @decide q d = true then yes else no := by
   cases d <;> simp_all
+
+theorem decisionValid (q : Prop) (d : Decidable q) : @decide q d = true ↔ q :=
+  @decide_eq_true_iff q d
+
+def recover (q : Prop) (b : Bool) (h : b = true ↔ q) : Decidable q :=
+  if e : b = true then isTrue (h.mp e) else isFalse (fun g => e (h.mpr g))
+
+theorem decisionBitBack (q : Prop) (b : Bool) (h : b = true ↔ q) :
+    @decide q (recover q b h) = b :=
+  Bool.eq_iff_iff.mpr ((decisionValid q _).trans h.symm)
+
+theorem decisionSourceBack (q : Prop) (d : Decidable q) :
+    recover q (@decide q d) (decisionValid q d) = d := Subsingleton.elim _ _
 end Decisions
 
 section Dictionaries
@@ -410,7 +423,7 @@ run_cmd do
     ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice,
     ``reaches, ``reachesOne, ``reachesZero, ``thresholdOrder, ``thresholdEquality, ``thresholdDecision,
     ``anyPosition, ``allPositions, ``containsPosition, ``testFalse, ``beqFields, ``beqSource, ``beqReflexive, ``beqLawful,
-    ``strictSet]
+    ``strictSet, ``decisionValid, ``decisionBitBack, ``decisionSourceBack]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
