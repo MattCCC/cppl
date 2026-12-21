@@ -2775,7 +2775,17 @@ replay-logical-reference	tools/formal/replay_driver.ml	prior = Stdlib.String.sub
 replay-logical-ordinal	tools/formal/replay_driver.ml	Stdlib.Hashtbl.find_opt earlier index	Stdlib.Hashtbl.find_opt earlier (if index = "1" then "0" else index)	^formal_coq_wire_boundary$
 replay-logical-arguments	tools/formal/replay_driver.ml	(Stdlib.List.map logical actuals)	(Stdlib.List.rev_map logical actuals)	^formal_coq_wire_boundary$
 replay-logical-required	tools/formal/replay_driver.ml	pure_apply arity facts result	pure_apply arity [] result	^formal_coq_wire_boundary$
-replay-logical-retain	tools/formal/replay_driver.ml	Some (slots, hs, q)	None	^formal_coq_wire_boundary$
+replay-rigid-check	tools/formal/replay_driver.ml	if not aligned then raise Misaligned	if aligned && not aligned then raise Misaligned	^formal_coq_wire_boundary$
+replay-rigid-left	tools/formal/replay_driver.ml	rxs = Stdlib.List.map reference xs	rxs = Stdlib.List.rev_map reference xs	^formal_coq_wire_boundary$
+replay-rigid-right	tools/formal/replay_driver.ml	rys = Stdlib.List.map reference ys	rys = Stdlib.List.rev_map reference ys	^formal_coq_wire_boundary$
+replay-rigid-head	tools/formal/replay_driver.ml	rg = nat g	rg = nat f	^formal_coq_wire_boundary$
+replay-rigid-premise	tools/formal/replay_driver.ml	ry = reference y	ry = reference x	^formal_coq_wire_boundary$
+replay-rigid-sort	tools/formal/replay_driver.ml	RSort (nat u)	RSort (nat (Atom "0"))	^formal_coq_wire_boundary$
+replay-rigid-domain	tools/formal/replay_driver.ml	ROperation (Stdlib.List.rev args, result)	ROperation (result :: args, result)	^formal_coq_wire_boundary$
+replay-rigid-result	tools/formal/replay_driver.ml	ROperation (Stdlib.List.rev args, result)	ROperation (Stdlib.List.rev args, nat (Atom "1"))	^formal_coq_wire_boundary$
+replay-rigid-substitution	tools/formal/replay_driver.ml	(Stdlib.List.map reference actuals)	(Stdlib.List.rev_map reference actuals)	^formal_coq_wire_boundary$
+replay-rigid-retain	tools/formal/replay_driver.ml	Some (Congruence (scope, claim))	None	^formal_coq_wire_boundary$
+replay-logical-retain	tools/formal/replay_driver.ml	Some (Propositions (slots, hs, q))	None	^formal_coq_wire_boundary$
 replay-assumption	tools/formal/replay_driver.ml	ReplayTrusted -> "TRUSTED"	ReplayTrusted -> "PROVEN"	^formal_coq_known_rules$
 replay-assumption-statement	formal/rocq/EvidenceReplay.v	decide (PImp P P) (EImpI P (EHyp 0))	let _ : prop := P in true	^formal_coq_known_rules$
 replay-assumption-name	tools/formal/replay_driver.ml	ReplayAssumption (bytes name)	ReplayAssumption "fixed"	^formal_coq_known_rules$

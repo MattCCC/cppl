@@ -75,6 +75,57 @@ special="schema1 (law 0 (context 0) (given 0) (top 0) (forall_elim 0 (d$digest 0
 prefix="$typed (Schema $(hex "$prior"))) (ReplayObligation $target (L)"
 check "$prefix (PAnd $truth $truth) (Some (EAndI $trivial $trivial)) (Schema $(hex "$special")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
 check "$prefix $truth (Some $trivial) (Schema $(hex "$special")))))" 1 $'REFUSED\n'
+# SCHEMA-029,067. The same proof of P -> P cannot justify changing
+# a coordinate, using a second head or calling outside the signature.
+signature='(fn 0 (rigid 0) (rigid 0) (rigid 1))'
+ctx="(context 0 (sort 0) (sort 0) $signature (rigid 0) (rigid 0) (rigid 0))"
+given='(given 0 (eq 0 (ref 3) (ref 4)))'
+lhs='(call 2 (ref 3) (ref 5))'
+rhs='(call 2 (ref 4) (ref 5))'
+claim="schema1 (law 0 $ctx $given (eq 0 $lhs $rhs) (direct 0))"
+direct="$typed (Schema $(hex "$claim")))))"
+check "$direct" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$typed (Schema $(hex "${claim/"$rhs"/"(call 2 (ref 4) (ref 3))"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"$lhs"/"(call 2 (ref 5) (ref 5))"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"$rhs"/"(call 2 (ref 4))"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"$rhs"/"$lhs"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim//"(ref 5)"/"(ref 6)"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"$signature"/"(fn 0 (rigid 0) (rigid 1) (rigid 1))"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"$signature"/"(fn 0 (rigid 0) (rigid 0) (rigid 3))"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"(sort 0)"/"(sort 256)"}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"$given"/"(given 0 (eq 0 (ref 4) (ref 3)))"}")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$typed (Schema $(hex "${claim/"$given"/"(given 0 (eq 0 (ref 3) (ref 5)))"}")))))" 1 $'REFUSED\n'
+two_heads="${claim/"$ctx"/"${ctx%?} $signature)"}"
+two_heads="${two_heads/"$rhs"/"(call 6 (ref 4) (ref 5))"}"
+check "$typed (Schema $(hex "$two_heads")))))" 1 $'REFUSED\n'
+# The first coordinate is reflexive. Its proof remains in the left fold.
+conjoined="${typed/"(PImp $atom $atom)"/"(PImp $atom (PAnd $truth $atom))"}"
+conjoined="${conjoined/"(EHyp 0)"/"(EAndI $trivial (EHyp 0))"}"
+last="${claim/"$lhs $rhs"/"(call 2 (ref 5) (ref 3)) (call 2 (ref 5) (ref 4))"}"
+check "$conjoined (Schema $(hex "$last")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$typed (Schema $(hex "$last")))))" 1 $'REFUSED\n'
+# An application proves the caller's conjunction. The declaration, its
+# implicit sort map and the substituted result are checked separately.
+actuals='(ref 2) (ref 4) (ref 5) (ref 3)'
+instance="schema1 (law 0 $ctx (given 0 (eq 0 (ref 4) (ref 5))) (eq 0 (call 2 (ref 4) (ref 3)) (call 2 (ref 5) (ref 3))) (forall_elim 0 (d$digest 0) $actuals))"
+requirement="(PAll $token (PAll $token (PImp $atom (PAnd $truth $atom))))"
+prerequisite="(EAllI $token (EAllI $token (EImpI $atom (EAndI $trivial (EHyp 0)))))"
+second="${direct%??} (ReplayObligation $target (L) $requirement (Some $prerequisite)"
+check "$second (Schema $(hex "$instance")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
+check "$second (Schema $(hex "${instance/"$actuals"/"(ref 0) (ref 1) $actuals"}")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
+check "$second (Schema $(hex "${instance/"$actuals"/"(ref 1) (ref 0) $actuals"}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/"$actuals"/"(ref 2) (ref 5) (ref 4) (ref 3)"}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/"$actuals"/"(ref 2) (ref 4) (ref 5)"}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/"$actuals"/"(ref 2) (ref 4) (ref 5) (ref 4)"}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/"(sort 0)"/"(sort 1)"}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/"(ref 4) (ref 5)"/"(ref 3) (ref 5)"}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/forall_elim 0/forall_elim 1}")))))" 1 $'REFUSED\n'
+check "$second (Schema $(hex "${instance/d$digest/d$(printf '%064d' 3)}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${claim/"(ref 5)"/"(ref 5 (ref 3))"}")))))" 2 ''
+check "$typed (Schema $(hex "${claim/"(rigid 0)"/"(rigid 0 (rigid 0))"}")))))" 2 ''
+check "$typed (Schema $(hex "${claim/"(fn 0"/"(fn 1"}")))))" 2 ''
+check "${aligned%??} (ReplayObligation $target (L) $requirement (Some $prerequisite) (Schema $(hex "$instance")))))" 1 $'REFUSED\n'
+check "${direct%??} (ReplayObligation $target (L) $truth (Some $trivial) (Schema $(hex "$use")))))" 1 $'REFUSED\n'
 # A proof of H ==> H && H cannot replace the reverse implication.
 relation="(PImp $atom ${atom/(Var 1)/(Var 2)})"
 duplicated="(PAll $token (PAll $token (PAll $token (PImp $relation (PAnd $relation $relation)))))"

@@ -39,6 +39,30 @@ Proof.
 Qed.
 Print Assumptions propositional_application_execution.
 
+Theorem rigid_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    ctx r p e, TypedLawReplay.rigid_check ctx r p = true ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.rigid_valid r.
+Proof.
+  intros C M ctx r p e A U E.
+  apply (TypedLawReplay.rigid_check_sound _ _ _ A).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions rigid_execution_sound.
+
+Theorem rigid_application_execution : forall (C : Linear.context) (M : Linear.model C)
+    formals prior args ctx r p e,
+    TypedLawReplay.rigid_apply formals prior args ctx r p = true ->
+    TypedLawReplay.rigid_valid prior ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.rigid_valid r.
+Proof.
+  intros C M formals prior args ctx r p e A V U E.
+  apply (TypedLawReplay.rigid_apply_sound _ _ _ _ _ _ A V).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions rigid_application_execution.
+
 (* SCHEMA-022. Interpret each saturated argument list as a tuple.
    The first evaluation produces the function used by the second. *)
 Theorem returned_application_execution : forall (C : Linear.context) (M : Linear.model C)

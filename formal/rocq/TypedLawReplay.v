@@ -1958,3 +1958,244 @@ Proof.
   apply (proj1 (pure_statement_sound given _ v) (pure_check_sound _ _ _ A checked v)).
   exact facts.
 Qed.
+
+(* SCHEMA-029,067. One variable equality and two flat applications.
+   No operation on the represented values is used to align the slots. *)
+Inductive rigid_entry :=
+| RSort : nat -> rigid_entry
+| RigidValue : nat -> rigid_entry
+| ROperation : list nat -> nat -> rigid_entry.
+
+Record rigid_law := RigidLaw {
+  rx : nat; ry : nat;
+  rf : nat; rxs : list nat;
+  rg : nat; rys : list nat
+}.
+
+Definition rigid_sort (ctx : list rigid_entry) i :=
+  match nth_error ctx i with Some (RSort _) => true | _ => false end.
+Definition rigid_value (ctx : list rigid_entry) i a :=
+  match nth_error ctx i with Some (RigidValue j) => Nat.eqb j a | _ => false end.
+
+Fixpoint rigid_scope (prefix ctx : list rigid_entry) : bool :=
+  match ctx with
+  | [] => true
+  | t :: ts =>
+    (match t with
+     | RSort u => Nat.leb u 255
+     | RigidValue i => rigid_sort prefix i
+     | ROperation args res =>
+       Nat.ltb 0 (List.length args) && Nat.ltb (List.length args) 64 &&
+       forallb (rigid_sort prefix) (res :: args)
+     end) && rigid_scope (prefix ++ [t]) ts
+  end.
+
+Fixpoint rigid_inputs ctx xs args :=
+  match xs, args with
+  | [], [] => true
+  | i :: rest, a :: tail => rigid_value ctx i a && rigid_inputs ctx rest tail
+  | _, _ => false
+  end.
+
+Definition rigid_typed ctx r :=
+  Nat.leb (List.length ctx) 64 && rigid_scope [] ctx && Nat.eqb (rf r) (rg r) &&
+  match nth_error ctx (rx r), nth_error ctx (rf r) with
+  | Some (RigidValue a), Some (ROperation args _) =>
+      rigid_value ctx (ry r) a &&
+      rigid_inputs ctx (rxs r) args && rigid_inputs ctx (rys r) args
+  | _, _ => false
+  end.
+
+Definition rigid_hyp x y := if Nat.eqb x y then LTop else LSlot 0.
+Definition rigid_coord x y i j :=
+  if Nat.eqb i j then Some LTop
+  else if (Nat.eqb i x && Nat.eqb j y) || (Nat.eqb i y && Nat.eqb j x)
+       then Some (LSlot 0) else None.
+
+(* Keep the first coordinate, including a reflexive one. Only later
+   reflexive coordinates disappear from the left-associated goal. *)
+Fixpoint rigid_tail x y (xs ys : list nat) acc :=
+  match xs, ys with
+  | [], [] => Some acc
+  | i :: u, j :: v =>
+    match rigid_coord x y i j with
+    | None => None
+    | Some c => rigid_tail x y u v (if Nat.eqb i j then acc else LBoth acc c)
+    end
+  | _, _ => None
+  end.
+
+Definition rigid_tuple x y (xs ys : list nat) :=
+  if list_eq_dec Nat.eq_dec xs ys then Some LTop else
+  match xs, ys with
+  | i :: u, j :: v =>
+    match rigid_coord x y i j with
+    | Some c => rigid_tail x y u v c
+    | None => None
+    end
+  | _, _ => None
+  end.
+
+Definition rigid_check ctx r p :=
+  rigid_typed ctx r &&
+  match rigid_tuple (rx r) (ry r) (rxs r) (rys r) with
+  | Some q => pure_check 1 (LArrow (rigid_hyp (rx r) (ry r)) q) p
+  | None => false
+  end.
+
+Section RigidInterpretation.
+Context {A : Type} (v : nat -> A) (x y : nat).
+Local Abbreviation denote := (meaning (fun _ => v x = v y)).
+
+Theorem rigid_coord_sound : forall i j c,
+    rigid_coord x y i j = Some c -> denote c -> v i = v j.
+Proof.
+  intros i j c H. unfold rigid_coord in H.
+  destruct (Nat.eqb i j) eqn:E.
+  - apply Nat.eqb_eq in E. now subst.
+  - destruct (_ || _) eqn:T; inversion H; subst. cbn [meaning].
+    apply orb_true_iff in T. destruct T as [T|T]; apply andb_true_iff in T as [U W];
+      apply Nat.eqb_eq in U, W; subst; auto.
+Qed.
+
+Theorem rigid_tail_sound : forall xs ys acc q,
+    rigid_tail x y xs ys acc = Some q -> denote q ->
+    denote acc /\ map v xs = map v ys.
+Proof.
+  induction xs as [|i xs IH]; intros [|j ys] acc q H D; cbn [rigid_tail] in H;
+    try discriminate.
+  - inversion H; subst. auto.
+  - destruct (rigid_coord x y i j) as [c|] eqn:C; try discriminate.
+    destruct (IH ys _ q H D) as [K R]. cbn [map]. rewrite R.
+    destruct (Nat.eqb i j) eqn:E.
+    + apply Nat.eqb_eq in E. subst. auto.
+    + cbn [meaning] in K. destruct K as [K L].
+      rewrite (rigid_coord_sound _ _ _ C L). auto.
+Qed.
+
+Theorem rigid_tuple_sound : forall xs ys q,
+    rigid_tuple x y xs ys = Some q -> denote q -> map v xs = map v ys.
+Proof.
+  intros xs ys q H D. unfold rigid_tuple in H.
+  destruct (list_eq_dec _ _ _) as [E|]; [now subst|].
+  destruct xs as [|i xs], ys as [|j ys]; try discriminate.
+  destruct (rigid_coord x y i j) as [c|] eqn:C; try discriminate.
+  destruct (rigid_tail_sound _ _ _ _ H D) as [K R].
+  cbn [map]. now rewrite R, (rigid_coord_sound _ _ _ C K).
+Qed.
+End RigidInterpretation.
+
+Definition rigid_valid (r : rigid_law) :=
+  forall (A B : Type) (v : nat -> A) (f : nat -> list A -> B),
+    v (rx r) = v (ry r) -> f (rf r) (map v (rxs r)) = f (rg r) (map v (rys r)).
+
+Theorem rigid_check_sound : forall ctx r p, rigid_check ctx r p = true ->
+    (forall atom, body atom p) -> rigid_valid r.
+Proof.
+  intros ctx r p H P A B v f E. unfold rigid_check in H.
+  apply andb_true_iff in H as [T H]. unfold rigid_typed in T.
+  apply andb_true_iff in T as [T _]. apply andb_true_iff in T as [_ F].
+  apply Nat.eqb_eq in F. destruct (rigid_tuple _ _ _ _) as [q|] eqn:C; try discriminate.
+  pose proof (pure_check_sound _ _ _ H P (fun _ => v (rx r) = v (ry r))) as K.
+  cbn [meaning] in K. rewrite F. f_equal.
+  apply (rigid_tuple_sound v _ _ _ _ _ C). apply K.
+  unfold rigid_hyp. destruct (Nat.eqb _ _); cbn [meaning]; auto.
+Qed.
+
+(* Inference only proposes an index for each formal. Recheck every
+   binder against the resulting map, even if absent from the conclusion. *)
+Definition rigid_hints (t : rigid_entry) (u : option rigid_entry) :=
+  match t, u with
+  | RigidValue i, Some (RigidValue j) => [(i,j)]
+  | ROperation xs i, Some (ROperation ys j) => (i,j) :: combine xs ys
+  | _, _ => []
+  end.
+
+Fixpoint rigid_bindings (formals ctx : list rigid_entry) explicit i args
+    : option (list (nat * nat)) :=
+  match formals with
+  | [] => match args with [] => Some [] | _ => None end
+  | t :: ts =>
+    if match t with RSort _ => negb explicit | _ => false end then
+      rigid_bindings ts ctx explicit (S i) args
+    else
+      match args with
+      | [] => None
+      | a :: rest =>
+        match rigid_bindings ts ctx explicit (S i) rest with
+        | None => None
+        | Some m => Some ((i,a) :: rigid_hints t (nth_error ctx a) ++ m)
+        end
+      end
+  end.
+
+Definition rigid_entry_eq_dec : forall x y : rigid_entry, {x=y} + {x<>y}.
+Proof. decide equality; try apply Nat.eq_dec. apply list_eq_dec, Nat.eq_dec. Defined.
+
+Definition rigid_specialize (s : nat -> nat) t :=
+  match t with
+  | RSort u => RSort u
+  | RigidValue i => RigidValue (s i)
+  | ROperation xs i => ROperation (map s xs) (s i)
+  end.
+
+Fixpoint rigid_matches s ctx i formals :=
+  match formals with
+  | [] => true
+  | t :: ts =>
+    match nth_error ctx (s i) with
+    | None => false
+    | Some u => if rigid_entry_eq_dec (rigid_specialize s t) u
+                then rigid_matches s ctx (S i) ts else false
+    end
+  end.
+
+Definition rigid_law_eq_dec : forall x y : rigid_law, {x=y} + {x<>y}.
+Proof. decide equality; try apply Nat.eq_dec; apply list_eq_dec, Nat.eq_dec. Defined.
+
+Definition rigid_result (s : nat -> nat) prior x y :=
+  RigidLaw x y (s (rf prior)) (map s (rxs prior)) (s (rg prior)) (map s (rys prior)).
+
+Definition rigid_apply formals prior args ctx r p :=
+  Nat.ltb (List.length args) 64 && rigid_typed formals prior && rigid_typed ctx r &&
+  match rigid_bindings formals ctx (Nat.eqb (List.length formals) (List.length args)) 0 args with
+  | None => false
+  | Some m =>
+    let s := pure_index m in
+    rigid_matches s ctx 0 formals &&
+    (if rigid_law_eq_dec (rigid_result s prior (rx r) (ry r)) r then
+       match rigid_coord (rx r) (ry r) (s (rx prior)) (s (ry prior)) with
+       | Some h => pure_check 1 (LArrow (rigid_hyp (rx r) (ry r)) (LBoth LTop h)) p
+       | None => false
+       end
+     else false)
+  end.
+
+Theorem rigid_substitution : forall prior s x y, rigid_valid prior ->
+    forall (A B : Type) (v : nat -> A) (f : nat -> list A -> B),
+    v (s (rx prior)) = v (s (ry prior)) ->
+    f (rf (rigid_result s prior x y)) (map v (rxs (rigid_result s prior x y))) =
+    f (rg (rigid_result s prior x y)) (map v (rys (rigid_result s prior x y))).
+Proof.
+  intros prior s x y P A B v f H.
+  cbn [rigid_result rf rg rxs rys]. rewrite !map_map.
+  exact (P A B (fun i => v (s i)) (fun i => f (s i)) H).
+Qed.
+
+Theorem rigid_apply_sound : forall formals prior args ctx r p,
+    rigid_apply formals prior args ctx r p = true -> rigid_valid prior ->
+    (forall atom, body atom p) -> rigid_valid r.
+Proof.
+  intros formals prior args ctx r p H P K A B v f E.
+  unfold rigid_apply in H. apply andb_true_iff in H as [_ H].
+  destruct (rigid_bindings _ _ _ _ _) as [m|]; try discriminate.
+  apply andb_true_iff in H as [_ H].
+  destruct (rigid_law_eq_dec _ _) as [R|]; try discriminate.
+  destruct (rigid_coord _ _ _ _) as [h|] eqn:C; try discriminate.
+  pose proof (pure_check_sound _ _ _ H K (fun _ => v (rx r) = v (ry r))) as L.
+  cbn [meaning] in L.
+  assert (W : meaning (fun _ => v (rx r) = v (ry r)) (rigid_hyp (rx r) (ry r))).
+  { unfold rigid_hyp. destruct (Nat.eqb _ _); cbn [meaning]; auto. }
+  rewrite <- R. apply rigid_substitution; [exact P|].
+  exact (rigid_coord_sound v _ _ _ _ _ C (proj2 (L W))).
+Qed.
