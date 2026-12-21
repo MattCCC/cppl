@@ -665,6 +665,16 @@ the largest required token prefix. By `branch_tree_sound` the uniform
 proof can be interpreted separately for each leaf. Opening an empty
 domain cannot make an unrelated branch vacuous.
 
+The structural `combined` edge first checks the original direct or
+earlier application. Its ordinal selects whether to perform finite
+projection before splitting. Reconstruct the leaves from left to right,
+open conjunctive witnesses and check pair components and any explicitly
+supplied call in the current leaf. Reject unused records, out-of-order
+ordinals and a plan using fewer than two projection kinds. The same
+eight-leaf bound applies. `combined_sound` composes finite projection,
+splitting, universal introduction, witness elimination and instance
+equivalence under the checked proof's uniform interpretation.
+
 A structural `factors` certificate requires the four explicit monoid
 equations and either two insertion equalities or the two defining
 equations of an iteration. The verifier checks the permutation under
