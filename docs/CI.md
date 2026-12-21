@@ -261,10 +261,11 @@ CXX=clang++ LLVM_OBJDUMP=llvm-objdump bash tools/formal/verify_native_wide.sh \
     build/dev/kernel/CMakeFiles/cppl_kernel.dir/src/linear.cpp.o
 ```
 
-The command compares twelve byte ranges (426 bytes) and their symbol
-offsets with `NativeX86Bytes.v`, `NativeX86Traversal.v` and
-`NativeX86Diagnostics.v`. It checks five PLT32 relocations for clone,
-insert, remove and two calls to `operator new` and runs 36
+The command compares fifteen instruction ranges (599 bytes), their symbol
+offsets and two diagnostic literals with `NativeX86Bytes.v`, `NativeX86Traversal.v`,
+`NativeX86Diagnostics.v` and `NativeX86ErrorBytes.v`. It checks five PLT32
+relocations for clone, insert, remove and two calls to `operator new`,
+six PC32 relocations for the string loads and runs 45
 transport mutations. It also checks field types and offsets, size and
 alignment for three checker buffer headers and the linear term node
 against `NativeX86Containers.v`, with 17 layout mutations. A layout or code generation

@@ -10,7 +10,8 @@ native_inventory "$root"
 symbol=_ZN4cppl6kernel12_GLOBAL__N_17Builder8subtractERKNS1_10ExpressionES5_
 clone=_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE5cloneERKSt10unique_ptrINS5_4NodeESt14default_deleteIS7_EEPS7_
 disassemble() {
-    "${LLVM_OBJDUMP:-llvm-objdump}" -dr --line-numbers --disassemble-symbols="$symbol,$clone" "$1"
+    "${LLVM_OBJDUMP:-llvm-objdump}" -stdr --line-numbers --disassemble-symbols="$symbol,$clone" \
+        --section=.text --section=".text.$clone" --section=.rodata.str1.1 "$1"
 }
 flags=(-D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
     -I"$root/kernel/include" -O2 -g -DNDEBUG -std=c++23 -fstack-protector-strong
@@ -25,4 +26,4 @@ if [[ $# == 1 ]]; then
     disassemble "$1" | bash tests/formal/native_wide_transport.sh "$symbol" "$clone"
 fi
 native_inventory "$root"
-printf '%s\n' 'Builder subtraction, empty clone and diagnostic requests match NativeX86Bytes.v, NativeX86Traversal.v and NativeX86Diagnostics.v (426 bytes, five relocations).'
+printf '%s\n' 'Builder subtraction, empty clone and diagnostics match the Rocq inputs (599 instruction bytes, 11 relocations, two literals).'

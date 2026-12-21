@@ -70,11 +70,55 @@ BEGIN {
     start[12] = 442
     size[12] = 20
     expected[12] = 4
-    sites = 12
+    name[13] = "constant_text_code"
+    start[13] = 266
+    size[13] = 71
+    expected[13] = 12
+    name[14] = "coefficient_text_code"
+    start[14] = 462
+    size[14] = 83
+    expected[14] = 14
+    name[15] = "error_result_code"
+    start[15] = 337
+    size[15] = 19
+    expected[15] = 5
+    sites = 15
+    literal[".L.str.22"] = 53
+    literal[".L.str.27"] = 56
+    for (i = 0; i < 2; ++i) {
+        pos = 278 + 196*i
+        label = i == 0 ? ".L.str.22" : ".L.str.27"
+        loads[pos] = label "+0x1c"
+        loads[pos+11] = label "+0xc"
+        loads[pos+22] = label "-0x4"
+    }
     insert_target = "_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE6insertIRKjJEEESt4pairIPNS5_4NodeEbERSt10unique_ptrISA_St14default_deleteISA_EESB_OT_DpOT0_-0x4"
     remove_target = "_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE6removeERSt10unique_ptrINS5_4NodeESt14default_deleteIS7_EERKj-0x4"
 }
 /file format elf64-x86-64$/ { elf++ }
+$6 in literal {
+    if (NF != 6 || $2 != "l" || $3 != "O" || $4 != ".rodata.str1.1" ||
+        address($5) != literal[$6] || ++symbols[$6] != 1) refuse("invalid diagnostic symbol")
+    location[$6] = address($1)
+}
+/^Contents of section / {
+    strings = ($4 == ".rodata.str1.1:")
+    if (strings && ++sections != 1) refuse("duplicate literal section")
+    next
+}
+/^Disassembly of section / { strings = 0; next }
+strings && $1 ~ /^[0-9a-f]+$/ {
+    pos = address($1)
+    for (i = 2; i <= 5 && $i ~ /^[0-9a-f]+$/; ++i) {
+        if (length($i) > 8 || length($i) % 2) refuse("invalid literal bytes")
+        for (j = 1; j <= length($i); j += 2) {
+            if (pos in octet) refuse("duplicate literal bytes")
+            octet[pos++] = substr($i,j,2)
+        }
+        if (length($i) < 8) break
+    }
+    next
+}
 $2 == "<" symbol ">:" {
     if (++found != 1) refuse("duplicate subtract definition")
     base = address($1)
@@ -96,6 +140,10 @@ $2 == "<" clone ">:" {
 /^;/ { line = 0; next }
 $1 ~ /^[0-9a-f]+:$/ && (found || clones) {
     off = address($1) - base
+    if (!in_clone && (off in loads) && $2 == "R_X86_64_PC32") {
+        if (++refs[off] != 1 || NF != 3 || $3 != loads[off]) refuse("wrong text relocation")
+        next
+    }
     if (!in_clone && (off == 262 || off == 458) && $2 == "R_X86_64_PLT32") {
         if (++requests[off] != 1 || NF != 3 || $3 != "_Znwm-0x4")
             refuse("wrong diagnostic allocation relocation")
@@ -136,16 +184,33 @@ END {
     if (clones != 1 || calls != 1) refuse("missing clone or relocation")
     if (inserts != 1 || removals != 1) refuse("missing table operation relocation")
     if (requests[262] != 1 || requests[458] != 1) refuse("missing diagnostic allocation relocation")
-    if (tree != "" && tree != 1 && tree != 2) refuse("unknown output selection")
+    for (pos in loads) if (refs[pos] != 1) refuse("missing text relocation")
+    for (label in literal) {
+        if (symbols[label] != 1 || sections != 1) refuse("missing diagnostic symbol")
+        for (i = 0; i < literal[label]; ++i) {
+            pos = location[label] + i
+            if (!(pos in octet)) refuse("incomplete diagnostic literal")
+            text[label] = text[label] (i ? "; " : "") "0x" octet[pos]
+        }
+    }
+    if (tree != "" && tree != 1 && tree != 2 && tree != 3) refuse("unknown output selection")
     print "(* Clang 22, kernel/src/linear.cpp. Checked by tools/formal/verify_native_wide.sh. *)"
     print "From Stdlib Require Import List ZArith."
     print "Import ListNotations."
     print "Local Open Scope Z_scope."
     for (site = 1; site <= sites; ++site) {
         if (count[site] != size[site] || rows[site] != expected[site]) refuse("incomplete block")
-        if (site <= 8 ? tree != "" : (site <= 10 ? tree != 1 : tree != 2)) continue
+        if (site <= 8 ? tree != "" : (site <= 10 ? tree != 1 : (site <= 12 ? tree != 2 : tree != 3))) continue
         print "\nDefinition " name[site] " : list Z :="
         print "  [ " data[site] " ]."
+    }
+    if (tree == 3) {
+        print "\nDefinition constant_literal : list Z :=\n  [ " text[".L.str.22"] " ]."
+        print "\nDefinition coefficient_literal : list Z :=\n  [ " text[".L.str.27"] " ]."
+        print "\nDefinition error_ranges : list (Z * list Z) :="
+        print "  [ (" entry[13] ", constant_text_code); (" entry[14] ", coefficient_text_code);"
+        print "    (" entry[15] ", error_result_code) ]."
+        exit 0
     }
     if (tree == 2) {
         print "\nDefinition diagnostic_ranges : list (Z * list Z) :="
