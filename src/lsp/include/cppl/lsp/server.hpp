@@ -3,6 +3,7 @@
 #include "cppl/clang/editor.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/lsp/buffer_lint.hpp"
 #include "cppl/lsp/compile_commands.hpp"
 #include "cppl/lsp/document.hpp"
 #include "cppl/lsp/editor_view.hpp"
@@ -13,6 +14,7 @@
 #include <chrono>
 #include <cstdint>
 #include <expected>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -30,6 +32,8 @@ struct CompileJob {
     std::string uri;
     driver::BufferCompileRequest request;
     std::uint64_t revision = 0;
+    // The project the document is linted in (lint_root).
+    std::filesystem::path lint_root;
 };
 
 struct CompileResult {
@@ -39,6 +43,9 @@ struct CompileResult {
     driver::BufferCompileOutcome outcome;
     std::vector<diagnostics::Diagnostic> diagnostics;
     std::uint64_t revision = 0;
+    // The lint findings of the same compile, so they are shown, or dropped as
+    // stale, with its diagnostics.
+    BufferLint lint;
 };
 
 // Runs `job`'s compile. It reads no server state, so it may run on any thread.
@@ -322,6 +329,8 @@ class Server {
     bool should_exit_ = false;
     std::string clang_;
     std::vector<std::string> clang_arguments_;
+    // The workspace roots the client named, which a document is linted under.
+    std::vector<std::filesystem::path> roots_;
     // The Clang driver by path, for the editor units: Clang finds the standard
     // library and system headers relative to it.
     std::string driver_;

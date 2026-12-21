@@ -1,4 +1,5 @@
 add_library(cppl_lsp STATIC
+    src/buffer_lint.cpp
     src/compile_commands.cpp
     src/completion.cpp
     src/decomposition_view.cpp
@@ -24,6 +25,7 @@ add_library(cppl_lsp STATIC
     src/uri.cpp
     src/workspace_index.cpp
     src/verification.cpp
+    include/cppl/lsp/buffer_lint.hpp
     include/cppl/lsp/compile_commands.hpp
     include/cppl/lsp/completion.hpp
     include/cppl/lsp/decomposition_view.hpp
@@ -54,6 +56,7 @@ target_include_directories(cppl_lsp PUBLIC
 
 target_link_libraries(cppl_lsp PUBLIC
     cppl_clang
+    cppl_lint
     cppl_frontend
     cppl_diagnostics
     cppl_source
