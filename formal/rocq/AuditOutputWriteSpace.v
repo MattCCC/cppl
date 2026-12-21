@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputWriteSpace.
+Print Assumptions NativeKernelOutputWriteSpace.physical_shuffle.
+Print Assumptions NativeKernelOutputWriteSpace.grant_address.
+Print Assumptions NativeKernelOutputWriteSpace.write_issued.
+Print Assumptions NativeKernelOutputWriteSpace.write_space.

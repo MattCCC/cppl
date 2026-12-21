@@ -2022,13 +2022,19 @@ restores the saved registers and jumps to the caller's return address.
 same scanned operands. Every source return agrees with the arithmetic
 decision when replay reaches one. A source allocation exception can
 interrupt the operation. For a normal return, `scan_delivery`
-also checks the result tree in the returned bytes. It matches each donor
-row to a grant and requires an immediate release for a zero coefficient.
-At every prefix the surviving local nodes fit outside the caller and
-donor blocks. Each surviving new grant must occur exactly once
-in the balanced result tree. The check consumes a supplied allocation log.
-Deriving it from actual calls, cloning a nonempty left table, unwinding
-and overflow handlers still need machine proofs.
+checks the result tree against supplied allocation events. The stronger
+`scan_writes` takes only the caller's prior allocation history. It reads
+the destination address from each insert response and observes whether
+the instruction path calls erase. From these observations it reconstructs
+one local grant per donor key and an immediate release for a zero row.
+Every retained address must appear in key order in the returned tree.
+
+`written_bytes_safe` uses the state immediately after each grant, including
+temporary ones. The two aligned stores fit in the node, encode the signed
+128-bit result and preserve every reserved caller and donor byte.
+`series_writes` connects these checks to published results. Actual callee
+execution, cloning a nonempty left table, unwinding and overflow handlers
+still need machine proofs.
 
 #### Container storage for the checker and linear arithmetic
 

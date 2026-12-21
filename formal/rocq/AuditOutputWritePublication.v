@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputWritePublication.
+Print Assumptions NativeKernelOutputWritePublication.write_prefix_from_bytes.
+Print Assumptions NativeKernelOutputWritePublication.series_writes.

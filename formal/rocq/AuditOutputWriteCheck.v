@@ -1,0 +1,2 @@
+From CppL Require NativeKernelOutputWriteCheck.
+Print Assumptions NativeKernelOutputWriteCheck.checked_writes.
