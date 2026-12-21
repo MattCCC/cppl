@@ -51,6 +51,20 @@ They introduce no surface language rules.
   occurrence at a different element type or an index referring to a
   different parameter still fails the full signature comparison.
   This derives an existing substitution and changes no core rule.
+  At a family application, compare the actual head to the previously
+  supplied family reference. For example, `F(@Seq<A>)` against
+  `G(@Seq<B>)` with F mapped to G previously failed to determine A.
+  Match only corresponding type positions, descending through nested
+  applications such as `H(F(A))` as long as each head matches. Use
+  the original outer scope for each candidate. In `F(@Sized<A,k>)`
+  the element can determine A while the length k stays local. A direct
+  candidate for A containing that k would escape and must fail.
+  This recursion visits strict subtrees of the original signature.
+  Compare the entire specialized result, including every value index,
+  even if a type argument was supplied explicitly. A substituted family
+  body can discard or duplicate its argument, so do not invert one.
+  The rule concerns syntactic substitution and requires no equality
+  reflection or injectivity axiom.
 * For SCHEMA-005 and SCHEMA-009–011, restrict a value by its finite
   bound, scalar predicate or length equation before the explicit premises.
   At a pair, open the second type with the actual first projection. A
