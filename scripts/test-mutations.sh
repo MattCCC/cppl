@@ -1418,6 +1418,14 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-separate-iff	compiler/artifact/src/evidence_quantifiers.cpp	std::swap(right.parts[0], right.parts[1]);	std::swap(right.parts[0], right.parts[0]);	^unit_evidence_test$
+typed-law-separate-and	compiler/artifact/src/evidence_quantifiers.cpp	auto b = std::move(right.parts[1]);	auto b = std::move(right.parts[0]);	^unit_evidence_test$
+typed-law-separate-case	compiler/artifact/src/evidence_quantifiers.cpp	auto b = std::move(right.parts[0].parts[1]);	auto b = std::move(right.parts[0].parts[0]);	^unit_evidence_test$
+typed-law-separate-max	compiler/artifact/src/evidence_quantifiers.cpp	std::max(a.atoms, b.atoms)	std::min(a.atoms, b.atoms)	^unit_evidence_test$
+typed-law-separate-both	compiler/artifact/src/evidence_quantifiers.cpp	kernel::Proposition::conjunction(std::move(a.formula), std::move(b.formula))	kernel::Proposition::disjunction(std::move(a.formula), std::move(b.formula))	^unit_evidence_test$
+typed-law-separate-limit	compiler/artifact/src/evidence_quantifiers.cpp	if (splits == 7)	if (splits == 8)	^unit_evidence_test$
+typed-law-separate-used	compiler/artifact/src/evidence_quantifiers.cpp	if (!splits)	if (splits > 7)	^unit_evidence_test$
+typed-law-separate-polarity	compiler/artifact/src/evidence_quantifiers.cpp	while (p->tag == "all" || p->tag == "imp")	while (p->tag == "all" || p->tag == "some" || p->tag == "imp")	^unit_evidence_test$
 typed-law-guide-result	compiler/driver/src/math_witness.cpp	if (match(type.parts.back(), target, trial))	if (match(type.parts.back(), target, trial) && trial.empty())	^e2e_typed_laws$
 typed-law-guide-later	compiler/driver/src/math_witness.cpp	i > 1 && fuel; --i	i > hints.size() && fuel; --i	^e2e_typed_laws$
 typed-law-guide-repeat	compiler/driver/src/math_witness.cpp	return values[*hint].term == actual;	return true;	^e2e_typed_laws$
@@ -1466,7 +1474,7 @@ typed-law-symbolic-edge	compiler/driver/src/math_typed.cpp	statement.parts[3] = 
 typed-law-symbolic-callee	compiler/driver/src/math_typed.cpp	quantifies_finite(claims.at(edge.slot).statement.parts.at(1))	quantifies_finite(claims.at(edge.slot).statement.parts.at(2))	^e2e_typed_laws$
 typed-law-symbolic-specialize	compiler/driver/src/math_typed.cpp	edge.tag == "forall_elim" || quantifies_finite(claim->statement)	quantifies_finite(claim->statement)	^e2e_typed_laws$
 typed-law-symbolic-diagnostic	compiler/driver/src/math_typed.cpp	claim.error() == "expected a scalar observation"	claim.error() == "invalid scalar observation"	^e2e_typed_laws$
-typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = decisions;	reduction.decisions = true;	^unit_evidence_test$
+typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = mode.decisions;	reduction.decisions = true;	^unit_evidence_test$
 typed-law-decision-ordinal	compiler/driver/src/math_typed.cpp	statement.slot = 1;	statement.slot = 0;	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema_io.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$

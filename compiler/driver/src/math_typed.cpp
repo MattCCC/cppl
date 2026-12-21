@@ -242,6 +242,10 @@ bool includes_existential(const N& n) {
     return n.tag == "some" || std::ranges::any_of(n.parts, includes_existential);
 }
 
+bool quantified(const N& n) {
+    return n.tag == "all" || n.tag == "some" || std::ranges::any_of(n.parts, quantified);
+}
+
 bool quantifies_finite(const N& n) {
     if ((n.tag == "all" || n.tag == "some") && n.parts.size() == 2 && n.parts[0].tag == "fin")
         return true;
@@ -898,6 +902,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         project(N{"components", 0, {edge}});
     if (!product && statement.tag == "law" && !result.evidence && includes_existential(statement))
         project(N{"unpack", 0, {edge}});
+    if (!product && statement.tag == "law" && !result.evidence && (quantified(goal) || edge.tag == "forall_elim"))
+        project(N{"branches", 0, {edge}});
     if (!product && statement.tag == "law" && !result.evidence &&
         (includes_existential(statement) || edge.tag == "forall_elim")) {
         for (const auto& call : witness_calls(context, goal)) {

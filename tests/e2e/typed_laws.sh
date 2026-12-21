@@ -595,6 +595,59 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# SCHEMA-026, FORALL-001, EXISTS-005. Open each side in its own telescope.
+cat > separated.cpp <<'CPP'
+law splitAll(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q) expects(forall(T x){p(x) && q(x)}) proves((forall(T y){p(y)}) && (forall(T z){q(z)}));
+law splitSome(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q) proves((exists(T x){p(x) || q(x)}) <==> ((exists(T x){p(x)}) || (exists(T y){q(y)})));
+law noSome(@Type T,@Fn<T,@Prop> p) proves((!(exists(T x){p(x)})) <==> (forall(T x){!p(x)}));
+law commute(@Type A,@Type B,@Fn<A,B,@Prop> p) proves((forall(A a,B b){p(a,b)}) <==> (forall(B b,A a){p(a,b)}));
+law dual(@Type T,@Fn<T,@Prop> p,@Prop R) proves(((exists(T x){p(x)}) ==> R) <==> (forall(T x){p(x) ==> R}));
+law underBinder(@Family<@N> F,@Pi(@N k,F(k) a){@Prop} p)
+    proves(forall(@N k){(!(exists(F(k) x){p(k,x)})) <==> (forall(F(k) x){!p(k,x)})});
+law needsBoth(@Type T,@Fn<T,@Prop> p,@Fn<T,@Prop> q)
+    expects(forall(T x){p(x)},forall(T y){q(y)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c separated.cpp -o separated.o --cppl-emit-interface=separated.cppli
+cp separated.cpp separated-use.cpp
+cat >> separated-use.cpp <<'CPP'
+law useBoth(@Type A,@Fn<A,@Prop> a,@Fn<A,@Prop> b)
+    expects(forall(A x){b(x) && a(x)}) proves(true) { exact needsBoth(a,b); }
+law reverse(@Type T,@Type U,@Fn<T,U,@Prop> r)
+    proves((forall(T a,U b){r(a,b)}) <==> (forall(U b,T a){r(a,b)})) { exact commute(r); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only separated-use.cpp --cppl-import-interface=separated.cppli \
+    --cppl-emit-evidence=separated.ev --cppl-emit-projection=separated.ii
+"$recheck" separated.ev > separated.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' separated.log
+test "$(grep -c 'typed Law imported from .*separated.cppli' separated.ev)" = 7
+test "$(grep -c '(branches 0 (direct 0))' separated.ev)" = 6
+grep -Fq '(branches 0 (forall_elim 6 ' separated.ev
+grep -Fq '(forall_elim 3 ' separated.ev
+if grep -Eq 'useBoth|underBinder|splitAll' separated.ii; then exit 1; fi
+sed '6s/(branches 0 /(branches 1 /' separated.ev > wrong-branches.ev
+reject_artifact separated.ev wrong-branches.ev wrong-branches.log
+sed 's/(branches 0 (forall_elim 6 /(branches 0 (forall_elim 5 /' separated.ev > wrong-both.ev
+reject_artifact separated.ev wrong-both.ev wrong-both.log
+refuse 'kernel-rejection' <<'CPP'
+law leak(@Type A) proves((forall(A x){true}) && (exists(A y){true}));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law missing(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q) expects(forall(A x){p(x)})
+    proves((forall(A x){p(x)}) && (forall(A y){q(y)}));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law oneDirection(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q) expects(forall(A x){p(x) ==> q(x)})
+    proves((forall(A x){p(x)}) <==> (forall(A y){q(y)}));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law independent(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q)
+    proves(((exists(A x){p(x)}) && (exists(A y){q(y)})) ==> (exists(A z){p(z) && q(z)}));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law otherCase(@Type A,@Fn<A,@Prop> p,@Fn<A,@Prop> q)
+    proves(((exists(A x){p(x)}) || (exists(A y){q(y)})) ==> (exists(A x){p(x)}));
+CPP
+
 # SCHEMA-009, SCHEMA-026. Select a later index only at the requested fiber.
 cat > indexed-calls.cpp <<'CPP'
 law target(@Family<@N> F,@Pi(@N k){F(k)} f,@N n,@N m) proves(exists(F(m) x){true});

@@ -124,6 +124,49 @@ Proof.
 Qed.
 End Substitution.
 
+(* Split only through positive prefixes. In particular neither an
+   existential nor the premise of an implication is a prefix here. *)
+Inductive branch_split : Prop -> Prop -> Prop -> Prop :=
+| BS_and (P Q : Prop) : branch_split (P /\ Q) P Q
+| BS_iff (P Q : Prop) : branch_split (P <-> Q) (P -> Q) (Q -> P)
+| BS_cases (P Q R : Prop) : branch_split (P \/ Q -> R) (P -> R) (Q -> R)
+| BS_imp (H P L R : Prop) : branch_split P L R ->
+    branch_split (H -> P) (H -> L) (H -> R)
+| BS_all (A : Type) (P L R : A -> Prop) : (forall x, branch_split (P x) (L x) (R x)) ->
+    branch_split (forall x, P x) (forall x, L x) (forall x, R x).
+
+Theorem branch_split_sound : forall P L R, branch_split P L R -> (P <-> L /\ R).
+Proof.
+  intros P L R H. induction H; try tauto.
+  split.
+  - intros p. split; intro x; apply (H0 x), p.
+  - intros [l r] x. apply (H0 x). split; auto.
+Qed.
+
+(* A leaf recovery uses the interpretation of its own telescope.
+   The proof checked at the common prefix is uniform, so both recovery
+   functions can choose their interpretations independently. *)
+Inductive branch_tree : Prop -> prop -> Prop :=
+| BT_leaf P p : ((forall atom, interpret atom p) -> P) -> branch_tree P p
+| BT_split P L R l r : branch_split P L R ->
+    branch_tree L l -> branch_tree R r -> branch_tree P (PAnd l r).
+
+Fixpoint branch_body (p : prop) : prop :=
+  match p with PAll _ q => branch_body q | _ => p end.
+
+Theorem branch_tree_sound : forall P p, branch_tree P p ->
+    (forall atom, interpret atom p) -> P.
+Proof.
+  intros P p B. induction B as [P p recover|P L R l r S _ IL _ IR].
+  - exact recover.
+  - intros H. apply (proj2 (branch_split_sound _ _ _ S)). split.
+    + apply IL. intro atom. exact (proj1 (H atom)).
+    + apply IR. intro atom. exact (proj2 (H atom)).
+Qed.
+
+Theorem branch_body_exact : forall atom p, body atom p -> interpret atom (branch_body p).
+Proof. intros atom p. induction p; simpl; auto. Qed.
+
 (* Positive equality reduction is sufficient in only one direction. *)
 Theorem binary_congruence : forall (A B R : Type) (f : A -> B -> R) x y u v,
     x = y /\ u = v -> f x u = f y v.

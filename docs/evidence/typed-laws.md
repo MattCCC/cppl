@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B6 SCHEMA-026, FORALL-001, EXISTS-005 | Prove quantified subgoals in separate contexts | reconstruct, branches, checked_leaf | branch_split_sound, branch_tree_sound, branch_body_exact, branch_execution_sound | splitAll, splitSome, noSome, commute, dual, underBinder, useBoth | leak, missing, oneDirection, independent, otherCase | typed-law-separate-* | separated.ev | Up to eight independently opened leaves |
 | B4 SCHEMA-009,026 | Select the index from the result or a later input | Applications::indices, match, apply | supplied_substitution, supplied_instances | target, guided, inferred, zeroFiber, diagonal, reordered | offDiagonal, other-fiber.ev | typed-law-guide-* | indexed-calls.ev | Producer search only |
 | B1, B4, B6 SCHEMA-004,009,026,067 | Supply a total application absent from the source formula | witness_calls, Instances::supply, infer_type | supplied_substitution, supplied_instances, component_execution_sound | dependent, step, reverseChain, needImage | missingFiber, cycle, noInput, unmet | typed-law-supply-* | supplied.ev | Bounded producer proposals, explicit checked call |
 | B6 SCHEMA-026, EXISTS-005 | Open existential premises inside conjunctions | open_conjuncts, weaken, quantify | witness_block_sound, witness_block_fresh, witness_block_execution_sound | doublePack, arrowPack, fiberPack, leftAll, viaPack | shared, escapePack, alternativePack, vacuousPack | typed-law-pack-* | packed.ev | Fresh witnesses and dependent domains |
@@ -99,6 +100,19 @@ includes equality at proposition and function types. A proof of both
 implications or agreement at every argument would not by itself
 authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-and-logical-equivalence.md)
 records the missing judgments and the four constructive counterchecks.
+
+## Quantified subgoals
+
+The five probes for `splitAll`, `splitSome`, `noSome`, `commute`
+and `dual` previously stopped at opaque quantifiers. The nine proofs
+in `separated.ev` include seven imports and two references. One
+application reopens two universal prerequisites separately. Each
+leaf uses the common token prefix under its own interpretation.
+Tests check the exact eighth and ninth leaf boundary and reject a
+reused proof after changing the other goal to false. All eight
+mutations were detected. The scoped audits cover 137 module and
+106 execution statements. Leaf recovery still requires correspondence
+between a typed source sequent and its structural reduction.
 
 ## Supplied applications
 

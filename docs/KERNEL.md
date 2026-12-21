@@ -656,6 +656,15 @@ same checked property as for a collected application. Only the producer
 searches for the term. The `supplied_substitution` and `supplied_instances`
 lemmas cover its interpretation and the two quantifier polarities.
 
+The structural `branches` edge splits a positive conjunction, an
+equivalence in both directions or an implication with a disjunctive
+premise. Universal and implication prefixes remain in each child.
+Reconstruct at most eight leaves. Each starts with independent guards,
+hypotheses, relations and atom numbering. Conjoin the results under
+the largest required token prefix. By `branch_tree_sound` the uniform
+proof can be interpreted separately for each leaf. Opening an empty
+domain cannot make an unrelated branch vacuous.
+
 A structural `factors` certificate requires the four explicit monoid
 equations and either two insertion equalities or the two defining
 equations of an iteration. The verifier checks the permutation under
