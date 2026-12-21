@@ -190,6 +190,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     pipeline_request.imports = &imports;
     // An editor shows the goal a proof statement is given where it stands.
     pipeline_request.record_proof_states = true;
+    pipeline_request.record_coverage = request.record_coverage;
     if (!verifiable) {
         pipeline_request.reject_if_cppl =
             [&input](const frontend::Syntax&) -> std::optional<detail::PipelineRequest::Rejection> {
@@ -223,6 +224,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     outcome.verified = result.verified;
     outcome.obligations = std::move(result.obligations);
     outcome.claims = std::move(result.claims);
+    outcome.coverage = std::move(result.coverage);
     return outcome;
 }
 

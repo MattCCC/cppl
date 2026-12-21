@@ -633,6 +633,14 @@ target_compile_definitions(lsp_fixtures_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
+# Law coverage read off a real compile through compile_buffer, the model
+# `cppl check --cppl-coverage` prints and an editor reads.
+cppl_add_unit_test(unit_law_coverage_test unit/law_coverage_test.cpp)
+target_link_libraries(unit_law_coverage_test PRIVATE cppl_driver)
+target_compile_definitions(unit_law_coverage_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
 # Semantic tokens, including the server's use of the real compile to decide
 # which `contradiction` statements the translation unit reads as claims.
 cppl_add_unit_test(lsp_semantic_tokens_test unit/lsp_semantic_tokens_test.cpp)
@@ -1477,7 +1485,8 @@ set(cppl_interop_units
     unit_resource_models_test unit_resource_summaries_test
     lsp_compile_commands_test lsp_fixtures_test unit_header_erasure_test
     unit_abi_snapshot_test unit_arithmetic_test unit_driver_languages_test unit_driver_options_test
-    unit_lexer_test unit_words_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test)
+    unit_lexer_test unit_words_test unit_objective_cpp_recognition_test unit_projection_test unit_trust_report_test
+    unit_law_coverage_test)
 add_custom_target(cppl_cpp_integration DEPENDS cppl cppl-vir cppl-recheck ${cppl_interop_units})
 set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_objective_cpp_programs negative_interface_integrity negative_interface_fields

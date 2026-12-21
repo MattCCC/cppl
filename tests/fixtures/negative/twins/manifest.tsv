@@ -259,6 +259,7 @@ covered	v1_sweep/intake.cpp	negative/v1_sweep_unvalidated_units.cpp	negative/v1_
 covered	v1_sweep/desk.cpp	negative/v1_sweep_unlimited_booking.cpp	negative/v1_sweep.sh	-	-
 refused	broken_identity.cpp	identity_law.cpp	negative/broken_implementation.sh	-	-
 refused	unmarked_law.cpp	identity_law.cpp	negative/unproven_dependencies.sh	-	-
+refused	law_coverage.cpp	identity_law.cpp	unit/law_coverage_test.cpp	-	-
 refused	false_law.cpp	true_arithmetic_law.cpp	e2e/invalid_law.sh	-	-
 exempt	hello.cpp	-	ordinary C++ with no C++L in it	-	-
 exempt	modules/annex_main.cpp	-	ordinary C++ importer executing the verified module declaration in e2e/safety_subset.sh	-	-
