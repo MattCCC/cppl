@@ -198,6 +198,17 @@ They introduce no surface language rules.
   determine k. Repeated local occurrences must agree. Discard partial
   matches, including bindings from a failed sibling. This is a bounded
   second attempt with the same certificate and replay judgment.
+  When x and y both have type A, the first available call f(x) can
+  have the correct type B without establishing Q(f(x)). With P(y)
+  and a universal premise P(z) implies Q(f(z)), the call f(y) can
+  witness an existential over Q. Previously only the first call was
+  proposed. Keep the existing first choices, then try distinct tuples
+  within the eight-proposal limit. Select one argument at a time
+  from the available typed values. The next domain uses the actuals
+  already selected. Never allocate a Cartesian product. A completed
+  call can be used as an input of another operation, within the same
+  work and depth budgets. Evidence contains only the successful term.
+  This changes no rule for accepting a certificate.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.
