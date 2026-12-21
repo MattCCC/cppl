@@ -436,3 +436,63 @@ Proof.
   exact (proj2 (proj1 (guard_exact E used s q keys blocks offer place t
     (insert_request m regs) u) Reply)).
 Qed.
+
+From CppL Require Import NativeExecution.
+Local Open Scope nat_scope.
+
+(* Instantiate the guarded trace at the caller's actual return state.
+   The machine supplies the decision, including for interrupted traces. *)
+Definition resumed_probe E M G H cl ca exit :=
+  let V := memory exit in
+  forall low under image left right x D y
+    h g prior raw s p q dst N a pc thread registers offer im t place n,
+    scan_operands E low under image V left right = Some (([],x),(D,y)) ->
+    let bs := allocations image ++ prior in
+    stack_site h g bs = true ->
+    project_stacks E M G H cl ca h g bs (as_words raw) = Some im ->
+    accepted_layout E s im p q dst = true ->
+    boot E s (with_stacks im dst) p q dst N a D (stack_words im) pc x y = Started t place n ->
+    let tls := as_words thread in
+    let r := register_file registers in
+    let keys := both_keys h g in
+    let blocks := stack_blocks im in
+    let used := live_during E s p q dst im place t in
+    let guarded := address_guard E used offer in
+    let services := screened s q keys (checked_regions blocks guarded) in
+    exists visits last,
+      returned_values E low under image V left right D x y s p q dst tls r t place n
+        keys blocks guarded visits last /\
+      preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      diagnostic_path E s last /\
+      clock_agreement E V left right D x y last
+        (recorded_rows s p q dst tls r services t place n) dst /\
+      store_bounds E used D (checked_services place t services) visits last
+        (recorded_rows s p q dst tls r services t place n) /\
+      (forall count, exists os u, attempts E left right exit os u /\ length os = count) /\
+      forall os u, attempts E left right exit os u ->
+        Forall (source_matches E D x y last) os /\ memory u = V /\ next exit <= next u /\
+        forall ip out target final, last = ConstantStop (StoredExit ip out (Back target final)) ->
+          forall z answer, In (Returned z answer) os ->
+            answer = expression_success
+              (expression_at_writes (recorded_rows s p q dst tls r services t place n) out dst).
+
+Lemma resume_probe : forall E M G H cl ca exit,
+  first_fresh_clock (memory exit) <= next exit ->
+  path_probe E M G H cl ca -> resumed_probe E M G H cl ca exit.
+Proof.
+  intros E M G H cl ca [V clock] Fresh [_ Probe]. unfold resumed_probe. intros low under image left right x D y
+    h g prior raw s p q dst N a pc thread registers offer im t place n Scan Site
+    Built Layout Start.
+  destruct (Probe low under image V left right x D y h g prior raw s p q dst N a pc
+    thread registers offer im t place n Scan Site Built Layout Start)
+    as (visits & last & Values & Safe & Diagnostic & Clock & Bounds).
+  exists visits,last. split;[exact Values|]. split;[exact Safe|]. split;[exact Diagnostic|].
+  split;[exact Clock|]. split;[exact Bounds|].
+  destruct Clock as [Replay Equal].
+  destruct (proj2 (Replay clock) Fresh) as [_ [Any All]].
+  split;[exact Any|]. intros os u Run.
+  destruct (All os u Run) as [Match [Same Later]].
+  split;[exact Match|]. split;[exact Same|]. split;[exact Later|].
+  intros ip out target final End z answer InRun.
+  exact (Equal _ _ _ _ End clock os u z answer Fresh Run InRun).
+Qed.

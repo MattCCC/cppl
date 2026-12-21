@@ -1,4 +1,5 @@
 From CppL Require NativeKernelOutputPathTruth.
+Print Assumptions NativeKernelOutputPathTruth.resume_prefix.
 Print Assumptions NativeKernelOutputPathTruth.path_prefix_from_bytes.
 Print Assumptions NativeKernelOutputPathTruth.paths_at_publication.
 Print Assumptions NativeKernelOutputPathTruth.snapshot_paths.

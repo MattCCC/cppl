@@ -175,6 +175,24 @@ Proof.
   exact (proj2 (proj2 (replay_from_clock _ _ _ _ _ _ _ _ _ _ _ _ Decision Scan n) Bound)).
 Qed.
 
+Definition resumed_prefix E ts base state exit :=
+  let P := fun s before =>
+    resumed_probe E (memory s) (scope_after before []) [] (capacity_after before [] base) 0 exit in
+  wp (source_layers E ts (input_slot 4))
+    (fun s _ => P s ts)
+    (fun s _ => exists before T rest, ts = before ++ T :: rest /\ P s before) state.
+
+Lemma resume_prefix : forall E ts base state exit,
+  first_fresh_clock (memory exit) <= next exit ->
+  path_prefix E ts base state -> resumed_prefix E ts base state exit.
+Proof.
+  intros * Fresh Run. unfold path_prefix in Run. unfold resumed_prefix.
+  eapply wp_mono;[exact Run| |].
+  - intros s r Probe. exact (resume_probe _ _ _ _ _ _ _ Fresh Probe).
+  - intros s x (before & T & rest & Eq & Probe).
+    exists before,T,rest. exact (conj Eq (resume_probe _ _ _ _ _ _ _ Fresh Probe)).
+Qed.
+
 Definition callable_execution c :=
   (exists o, ends (public_entry c) (before c) o /\
     (forall d z, public_entry c d (before c) = Some z -> z = o) /\
@@ -186,7 +204,13 @@ Definition callable_execution c :=
     public_exit c o /\ o <> Undefined /\ o <> Terminated /\ after_check c o) /\
   forall t r v both, publication_at c t r v both ->
     r = acceptance_value c /\ v = enc_prop (goal c) /\ checked_paths c v both /\
-    exists P, v = enc_of_prop P /\ model_accepts c P /\
+    exists P k ts Q e, v = enc_of_prop P /\ model_accepts c P /\
+      evidence c = KernelEntry.native_of_evid k /\ replay_truth c P k /\
+      peel P (evidence c) (S (max_term_depth (limits c))) = (ts,Q,e) /\
+      resumed_prefix (machine c) ts 0 (State (fresh_source P) 5) t /\
+      (both = true ->
+        let cap := binder_peak (native_of_prop P) in
+        resumed_prefix (machine c) ts cap (State (spare_heap cap P) 5) t) /\
       forall M : model (model_context c), Semantics.holds (m_carrier _ M) (m_interp _ M) [] P.
 
 Lemma execute_callable : forall c, callable c -> callable_execution c.
@@ -222,9 +246,14 @@ Proof.
       exact (source_paths _ _ (publication_bytes _ _ (container_witness _ _ Guard Cycle))).
     - exact (selected_paths _ _ (cycle_bytes _ _ Cycle)). }
   split;[exact Paths|].
-  destruct Paths as (P & k & ts & Q & e & Val & Goal & Ev & _ & Truth & _).
+  destruct Paths as (P & k & ts & Q & e & Val & Goal & Ev & Peel & Truth & First & Second).
+  pose proof (proj1 (run_safe _ _ Supply Run)) as Exit.
+  pose proof (proj1 (proj2 (check_clock _ _ Supply Exit))) as Fresh.
   destruct (Truth _ Context) as [[l Accept] Holds].
-  exists P. split;[exact Val|]. split;[|exact Holds].
+  exists P,k,ts,Q,e. split;[exact Val|]. split.
+  2: { split;[exact Ev|]. split;[exact Truth|]. split;[exact Peel|].
+       split;[exact (resume_prefix _ _ _ _ t Fresh First)|].
+       split;[intro Both;exact (resume_prefix _ _ _ _ t Fresh (Second Both))|exact Holds]. }
   split;[exact Goal|]. exists k,(S (max_term_depth (limits c))),l.
   exact (conj Ev (Accept l (le_n l))).
 Qed.
