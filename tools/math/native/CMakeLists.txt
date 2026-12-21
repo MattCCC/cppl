@@ -10,7 +10,7 @@ add_executable(cppl-math-import
     parse.cpp shortlist.cpp signature.cpp collection.cpp
     history.cpp curate.cpp
     schema.cpp scan.cpp release.cpp general.cpp general_scan.cpp general_models.cpp
-    general_naturals.cpp general_sets.cpp general_functions.cpp general_collections.cpp
+    general_naturals.cpp general_sets.cpp general_functions.cpp general_collections.cpp general_lists.cpp
     "${root}/compiler/driver/src/math_parser.cpp"
     terms.cpp proof_pages.cpp general_results.cpp correspond.cpp typed_review.cpp
     details.cpp select.cpp

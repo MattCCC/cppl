@@ -51,6 +51,9 @@ struct Case {
         auto order = model.orderObservation(i);
         if (!order.empty())
             return order;
+        auto list = model.sequenceObservation(i);
+        if (!list.empty())
+            return list;
         return model.predicateObservation(i);
     }
     string decision(size_t i) const {
@@ -97,7 +100,11 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "instIsStrictOrderLt" || v[2] == "IsTrans.swap" || v[2] == "AntisymmRel.eq" ||
             v[2] == "Equivalence.comap" || v[2] == "Std.le_antisymm" || v[2] == "Set.finite_empty" ||
             v[2] == "Set.Finite.union" || v[2] == "Set.Infinite.mono" || v[2] == "Set.finite_univ_iff" ||
-            v[2] == "Set.infinite_univ_iff")
+            v[2] == "Set.infinite_univ_iff" || v[2] == "List.mem_append" || v[2] == "List.mem_cons" ||
+            v[2] == "List.mem_map" || v[2] == "List.reverse_inj" || v[2] == "List.not_mem_nil" ||
+            v[2] == "List.Disjoint.symm" || v[2] == "List.Subset.trans" || v[2] == "List.pairwise_cons" ||
+            v[2] == "List.IsChain.imp" || v[2] == "List.nodup_iff_pairwise_ne" || v[2] == "List.length_map" ||
+            v[2] == "List.length_append")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -389,6 +396,73 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     const auto never = infiniteType.find("c:Infinite");
     check(infiniteType.observe(never).starts_with("(!exists (@Seq<x0> "), "infinite carrier");
     infiniteType.mutate(never, "c:Infinite", "c:Infinite@[u]");
+    auto& appended = samples.at("List.mem_append");
+    const auto inAppend = appended.law[appended.law.result][1];
+    const auto occurrence = appended.observe(inAppend);
+    check(occurrence.find("size(x2) <= positionList4") != string::npos &&
+              occurrence.find("at(x3, natSub(positionList4, size(x2)), readable4)") != string::npos,
+          "concatenation uses the left length as offset");
+    appended.mutate(inAppend, "c:instHAppendOfAppend", "c:unknown");
+    appended.mutate(inAppend, "c:List.instMembership", "c:List.instMembership@[u_2]");
+    appended.mutate(inAppend, "c:List.instAppend", "c:List.instAppend@[0]");
+    const auto listDomain = appended.law.binders.at(2).domain;
+    const Collections ordered(appended.law, appended.slots);
+    // The domain is scoped before slot 2, not at the conclusion.
+    check(ordered.sequenceType(listDomain).empty(), "stale list carrier offset");
+    appended.slots.resize(2);
+    check(ordered.sequenceType(listDomain) == "@Seq<x0>", "missing parametric list domain");
+    auto& cons = samples.at("List.mem_cons");
+    const auto inCons = cons.law[cons.law.result][1];
+    const auto inTail = cons.observe(inCons);
+    check(inTail.find("(positionList4 == @N(0)) && (x3 == x1)") != string::npos &&
+              inTail.find("(@N(0) < positionList4)") != string::npos &&
+              inTail.find("at(x2, natSub(positionList4, @N(1)), readable4)") != string::npos,
+          "cons positions");
+    cons.mutate(inCons, "c:List.cons", "c:List.cons@[0]");
+    auto& nil = samples.at("List.not_mem_nil");
+    check(nil.observe(nil.find("c:Membership.mem")) == "exists (@N positionList2){false}", "empty list position");
+    auto& mapped = samples.at("List.mem_map");
+    const auto inMap = mapped.law[mapped.law.result][1];
+    check(mapped.observe(inMap).find("x3(preimageList") != string::npos, "missing map witness");
+    mapped.mutate(inMap, "c:List.map", "c:List.map@[u_2%2C%20u_1]");
+    auto& mapArgs = mapped.law.nodes.at(mapped.find("c:List.map")).args;
+    std::swap(mapArgs.at(3), mapArgs.at(4));
+    check(mapped.observe(inMap).empty(), "sequence used as unary map");
+    auto& reverse = samples.at("List.reverse_inj");
+    const auto reverseEq = reverse.law[reverse.law.result][1];
+    const auto reversed = reverse.observe(reverseEq);
+    check(reversed.find("natSub(natSub(size(x1), @N(1)), positionList3)") != string::npos &&
+              reversed.find("(positionList3 < size(x2))") != string::npos,
+          "reversal preserves position and bounds");
+    reverse.mutate(reverseEq, "c:List.reverse", "c:unknown");
+    auto& disjointLists = samples.at("List.Disjoint.symm");
+    check(disjointLists.observe(disjointLists.law.result).find(" ==> (!exists (@N ") != string::npos,
+          "disjoint list support");
+    auto& subsetLists = samples.at("List.Subset.trans");
+    subsetLists.mutate(subsetLists.law.result, "c:List.instHasSubset", "c:Set.instHasSubset@[u_1]");
+    auto& pairsList = samples.at("List.pairwise_cons");
+    const auto pairsHead = pairsList.law[pairsList.law.result][1];
+    check(pairsList.observe(pairsHead).find("(earlier4 < later4)") != string::npos, "ordered pairs required");
+    pairsList.mutate(pairsHead, "c:List.Pairwise", "c:List.Pairwise@[0]");
+    auto& adjacent = samples.at("List.IsChain.imp");
+    const auto neighbors = adjacent.observe(adjacent.law.result);
+    check(neighbors.find("at(x3, (earlier6 + @N(1)), readable6)") != string::npos &&
+              neighbors.find("x2(leftList6, rightList6)") != string::npos,
+          "chain compares adjacent positions");
+    adjacent.mutate(adjacent.law.result, "c:List.IsChain", "c:List.IsChain@[0]");
+    auto& unique = samples.at("List.nodup_iff_pairwise_ne");
+    const auto& equivalence = unique.law[unique.law.result];
+    check(unique.observe(equivalence[1]) == unique.observe(equivalence[2]) &&
+              unique.observe(equivalence[1]).find("leftList2 != rightList2") != string::npos,
+          "nodup compares values");
+    unique.mutate(equivalence[2], "c:Ne", "c:Ne@[u_1]");
+    auto& lengthMap = samples.at("List.length_map");
+    const auto length = lengthMap.law[lengthMap.law.result][2];
+    check(lengthMap.observe(length) == "size(x2)", "length of mapped list");
+    lengthMap.mutate(length, "c:List.map", "c:List.map@[0%2C%200]");
+    auto& lengthAppend = samples.at("List.length_append");
+    check(lengthAppend.observe(lengthAppend.law[lengthAppend.law.result][2]) == "(size(x1) + size(x2))",
+          "append length");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];

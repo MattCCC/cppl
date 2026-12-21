@@ -301,6 +301,13 @@ class Collections::Predicate {
             need(Collections(l, slots).carrier(inner[0], depth + 1) == a);
             slots.push_back({y, "parameter", {}, inner[0]});
             const auto& call = l[inner[1]];
+            if (call.token == "a:3") {
+                const Collections nested(l, slots);
+                const bool eq = nested.app(inner[1], "c:Eq@[" + a.up() + "]", 3);
+                need((eq || nested.app(inner[1], "c:Ne@[" + a.up() + "]", 3)) &&
+                     nested.carrier(call[1], depth + 2) == a && l.raw(call[2]) == "v:1" && l.raw(call[3]) == "v:0");
+                return "(" + x + (eq ? " == " : " != ") + y + ")";
+            }
             need(call.token == "a:4" && l.raw(call[3]) == "v:1" && l.raw(call[4]) == "v:0");
             return Collections(l, slots).orderCall(inner[1], a, true, fuel);
         }
@@ -603,6 +610,9 @@ class Collections::Predicate {
 
   public:
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
+    string pairAt(size_t i, const Carrier& a, const string& x, const string& y) {
+        return relation(i, a, x, y);
+    }
     static bool isFinitenessOp(const string& head) {
         return head == "c:Finite" || head == "c:Infinite" || head == "c:Set.Finite" || head == "c:Set.Infinite";
     }
@@ -699,6 +709,10 @@ class Collections::Predicate {
         return head == "c:Ne" ? "(!" + forward + ")" : forward;
     }
 };
+
+string Collections::relationAt(size_t i, const Carrier& a, const string& x, const string& y) const {
+    return Predicate(*this).pairAt(i, a, x, y);
+}
 
 string Collections::predicateObservation(size_t i) const {
     const auto& n = law[i];
