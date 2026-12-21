@@ -385,6 +385,31 @@ extracted alignment test applies to this obligation too. By substitution
 the prior proof at the valuation induced by s supplies C[s] after those
 premises hold. Use the same rule for a chain, retaining each original
 statement once. A failed earlier proof invalidates the batch.
+
+For a single equality of value parameters implying equality of two
+first-order calls on parameters, reconstruct the congruence in extracted
+replay. Otherwise a private document could pair the proof of `P ==> P`
+with `x == y ==> f(x,z) == f(y,x)`. The ordinary native reader already
+reconstructs the goal before producing that document.
+
+Check the ordered telescope of closed levels, rigid parameters and
+functions over them. Resolve each reference against that telescope.
+Check both heads, the full arity, every input sort and the result sort.
+Use one proposition for the original equation in either direction.
+Reflexivity projects to truth. For distinct tuples retain the first
+coordinate even when reflexive, then conjoin each changed coordinate
+on the right. Require the exact token prefix and ordered implication.
+The semantic argument maps each tuple to the list of its interpreted
+values. Equal lists give equal results for any operation, without
+deciding equality on values or comparing functions.
+
+For reference actuals check explicit or inferred sort arguments against
+all signatures, including unused parameters. Rebuild the ordered
+result with the actual slot map, then the conjunction from truth and
+the specialized equation under the caller's hypothesis. Reuse the
+earlier statement at the composed valuation. A redirected reference or
+a failure in the prefix invalidates the document. Bound the mapping
+by the existing telescope and certificate limits.
 Other projections still require the native certificate reconstruction.
 
 The certificate reader and its deterministic reduction belong to the

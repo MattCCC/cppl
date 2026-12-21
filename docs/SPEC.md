@@ -1931,6 +1931,13 @@ including when their positions coincide with callee parameters.
 Check the entire specialized conclusion and discharge each specialized
 premise in the caller's context. A premise-free application still
 requires the earlier theorem and the exact specialized conclusion.
+For a structural congruence proof, recheck both call signatures and
+the identity of the operation. In a positive equality compare every
+argument in order. A syntactically unchanged argument needs no
+premise. Each changed argument requires equality at its own type.
+The converse inference from equal results to equal arguments is
+invalid. A reference to a congruence theorem must also preserve the
+order of the substituted calls and discharge the substituted premises.
 
 [SCHEMA-068] A first-order representation must cover every source
 valuation. For every such valuation construct a target valuation
