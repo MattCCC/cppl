@@ -48,6 +48,16 @@ observations together with `strictSet` in [Collections.lean](Collections.lean).
 Unknown operations or a traversal beyond the node budget leave the
 expression for ordinary dependency tracking.
 
+Finiteness has an existential enumeration witness. For a set, membership
+must agree in both directions with occurrence at a valid position.
+For a whole carrier every element must occur. The empty sequence witnesses
+empty support. The position bound and branch evidence guard each read.
+Neither order nor repetitions affect occurrence. In particular enumeration
+length cannot serve as set cardinality. Infinite means the negation of
+the corresponding existence statement. The pinned source bridges
+`finiteSet` and `finiteCarrier` retain the dependencies of the Lean
+enumeration proof in `bridges.tsv`. They add no C++L inference rules.
+
 Images and ranges quantify over the source carrier with a fresh witness.
 Preimages evaluate the checked function at the observed point. Identity
 and composition retain all intermediate types. The model for `BijOn`

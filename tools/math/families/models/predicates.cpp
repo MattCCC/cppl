@@ -95,7 +95,9 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "directedOn_of_inf_mem" || v[2] == "LT.lt.not_incompRel" || v[2] == "Symmetric.iff" ||
             v[2] == "Set.Pairwise.eq" || v[2] == "inf_sup_left" || v[2] == "instIsPartialOrderGe" ||
             v[2] == "instIsStrictOrderLt" || v[2] == "IsTrans.swap" || v[2] == "AntisymmRel.eq" ||
-            v[2] == "Equivalence.comap" || v[2] == "Std.le_antisymm")
+            v[2] == "Equivalence.comap" || v[2] == "Std.le_antisymm" || v[2] == "Set.finite_empty" ||
+            v[2] == "Set.Finite.union" || v[2] == "Set.Infinite.mono" || v[2] == "Set.finite_univ_iff" ||
+            v[2] == "Set.infinite_univ_iff")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -362,6 +364,31 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     auto& standard = samples.at("Std.le_antisymm");
     standard.slots.resize(2);
     standard.mutate(standard.find("c:Std.Antisymm"), "c:Std.Antisymm", "c:Std.Antisymm@[u]");
+    auto& emptySupport = samples.at("Set.finite_empty");
+    const auto emptyWitness = emptySupport.observe(emptySupport.law.result);
+    check(
+        emptyWitness.starts_with("exists (@Seq<x0> enumeration1){forall (x0 member1){(false <==> exists (@N ") &&
+            emptyWitness.find("(position1 < size(enumeration1)) && (branch((position1 < size(enumeration1)), inRange1, "
+                              "at(enumeration1, position1, inRange1), member1) == member1)") != string::npos,
+        "finite support requires a guarded position");
+    emptySupport.mutate(emptySupport.law.result, "c:Set.instEmptyCollection", "c:Set.instEmptyCollection@[0]");
+    auto& unionSupport = samples.at("Set.Finite.union");
+    check(unionSupport.observe(unionSupport.law.result).find("((x1(member5) || x2(member5)) <==> exists") !=
+              string::npos,
+          "support of a union requires both directions");
+    unionSupport.mutate(unionSupport.law.result, "c:Set.instUnion", "c:unknown");
+    auto& infiniteSupport = samples.at("Set.Infinite.mono");
+    check(infiniteSupport.observe(infiniteSupport.law.result).starts_with("(!exists (@Seq<x0> "), "infinite set");
+    infiniteSupport.mutate(infiniteSupport.law.result, "c:Set.Infinite", "c:Set.Infinite@[u+1]");
+    auto& finiteType = samples.at("Set.finite_univ_iff");
+    const auto whole = finiteType.find("c:Finite");
+    check(finiteType.observe(whole).starts_with("exists (@Seq<x0> enumeration1){forall (x0 member1){exists"),
+          "finite carrier must cover every member");
+    finiteType.mutate(whole, "c:Finite", "c:Finite@[u]");
+    auto& infiniteType = samples.at("Set.infinite_univ_iff");
+    const auto never = infiniteType.find("c:Infinite");
+    check(infiniteType.observe(never).starts_with("(!exists (@Seq<x0> "), "infinite carrier");
+    infiniteType.mutate(never, "c:Infinite", "c:Infinite@[u]");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];
