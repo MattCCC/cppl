@@ -75,3 +75,6 @@ CPPLCollections.beqSource	-
 CPPLCollections.beqReflexive	-
 CPPLCollections.beqLawful	-
 CPPLCollections.strictSet	Quot.sound,propext
+CPPLCollections.decisionValid	propext
+CPPLCollections.decisionBitBack	propext
+CPPLCollections.decisionSourceBack	propext

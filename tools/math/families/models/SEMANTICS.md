@@ -21,6 +21,16 @@ observations together with `strictSet` in [Collections.lean](Collections.lean).
 Unknown operations or a traversal beyond the node budget leave the
 expression for ordinary dependency tracking.
 
+## Proposition decisions
+
+An explicit `Decidable p` instance or value binds a Boolean and a checked
+equivalence between its truth and the original proposition. The domain
+and each observation resolve the proposition at their own binder depth.
+`decisionBitBack` and `decisionSourceBack` check both directions of this
+representation. A branch on a represented decision checks the exact
+result universe and both arm types. A proposition without a matching
+decision supplies no Boolean. Decisions below a premise remain unresolved.
+
 ## Vectors
 
 A vector has type `@Sized<T,(n)>`. Array size and list length of its views
