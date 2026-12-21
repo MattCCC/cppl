@@ -1960,6 +1960,10 @@ either direction. Its first and last endpoints must be the requested
 arguments, and adjacent steps must meet at the same parameter.
 Repeated or reversed occurrences of one equation share its meaning.
 An empty list of hypotheses supplies no nontrivial equality.
+An equality proposition can be the actual argument of a proposition
+parameter. When an application requires this proposition as a premise,
+discharge the equality under the caller's hypotheses. The equality
+is a single proposition argument even when its proof uses several paths.
 
 [SCHEMA-068] A first-order representation must cover every source
 valuation. For every such valuation construct a target valuation
