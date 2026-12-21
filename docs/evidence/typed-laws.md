@@ -13,6 +13,7 @@ not close a row. A dash means no independently verified result recorded.
 | A3 SCHEMA-004,066 | Check both implications at a common conclusion | Search::use, structural | structural_cases, structural_substitution | flip, common, derivedSplit, applyTwice | missing branch, circular implications | typed-law-cases-evidence, typed-law-cases-left-case, typed-law-cases-right-case, typed-law-cases-split, typed-law-cases-premise | cases.ev | Structural fragment |
 | A4 SCHEMA-002,009,067 | Infer a closed sort under a binder and compare the entire signature | Substitution::infer_component, apply, dependent | component_weakening, component_inference, component_escape, instantiate_checked | renamedPair, named, anonymous, captured, outer, forwarded, compound | escaped local, changed carrier, wrong universe or arity | typed-law-depth, typed-law-component-* | inferred.ev | Checked Pi and Sigma components |
 | B5–B6 SCHEMA-009,010,026,031 | Preserve finite domains and check the body even at zero | ordinary, type, domain, reduce_empty, quantify | finite_empty_quantifiers, finite_replay_empty | vacant, noWitness, pairIndex, applyIndex, caller | nonempty, illTyped, stale | typed-law-finite-*, typed-law-fiber-empty-body | finite.ev | Quantifier opening, introduction and elimination |
+| B5–B6 SCHEMA-010,026,031,067 | Project a symbolic empty domain after specialization | FiniteProjection, remove_unused_binder, TypedLaws::add | finite_symbolic_sound, finite_symbolic_scope, finite_symbolic_checked, finite_symbolic_execution_sound | emptyIf, shifted, indirect, useEvery | shadow, depBound, wrongBound, symbolic-use.ev | typed-law-symbolic-* | symbolic.ev | Both polarities and constant bodies |
 | B5 SCHEMA-009,010,022,026,031 | Substitute the actual index in argument, result and projection types | open_domain, finite_bound, Observations::observe | finite_replay_substitution, finite_replay_pi, finite_replay_sigma | finiteCall, finitePi, finiteBeta, finitePair, finiteField, finiteInstance, finiteCompound, finiteScalar | swapped, wrongChoice, wrongResult, smaller, wrong-fiber.ev, wrong-sigma.ev | typed-law-fiber-* | fibers.ev | Ordinary positions under [RFC 0052](../rfcs/0052-finite-index-domains.md) |
 | B6 SCHEMA-010,026,068, EXISTS-003,004 | Reconstruct the lower and strict upper guards under the same existential | Observations::witness_goal, avoiding_witness, kernel rule 16 | finite_index_projection, finite_replay_guard, finite_replay_prefix, finite_replay_checked, finite_execution_sound | fresh, other, finiteUnderAll, finiteLocal, reused | noRoom, negative, past, zeroIsEmpty, forged-finite.ev, changed bound with recomputed identity | typed-law-fiber-strict, -binder, -conjunction, -fresh | finite-index.ev | Bounded scalar predicates |
 | B6 SCHEMA-010,026,068, EXISTS-003,004 | Reconstruct the guarded natural existential and check a concrete selector | Observations::witness_goal, avoiding_witness, kernel rule 16 | natural_witness_projection, scalar_execution_sound | freshNatural, otherNatural, insideNatural, reusedNatural | noRoomNatural, negativeNatural, pastNatural, hiddenNatural, forged-index.ev | typed-law-index-lower, -upper, -shift, -outer, -local, -property, -existential, -quantify, -candidate, -select, -source | index-use.ev | Scalar natural properties |
@@ -116,6 +117,30 @@ The nine `typed-law-selector-*` mutations cover domain and predicate
 identity, hypothesis scope, slot shifts, partition and leaf choices.
 The interval search has a shared operand branch budget. No fixed number
 of excluded indices guarantees proof construction within that budget.
+
+## Symbolic finite domains
+
+The original declaration
+`law emptyIf(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves(forall(@Fin<n> i){p(i)});`
+failed to prove. The `finite` projection supplies the alternative
+`n==@N(0)` at a universal. At an existential it requires nonemptiness
+alongside the property. Only a constant body can lose its binder.
+The proof of `finite_symbolic_constant` constructs index zero with a
+strict bound in the nonempty case. The four new module theorems bring
+the scoped audit to 128 closed statements. The execution audit checks
+103 statements including `finite_symbolic_execution_sound`. This
+requires the projection relation at the checked sequent. Native
+correspondence remains a separate obligation.
+
+`symbolic.ev` checks 19 imported proofs and four applications with no
+trusted premises. In `indirect` the only finite binder occurs in an
+earlier premise. In `useEvery` an ordinary type parameter becomes
+finite at the application. Replay rejects the wrong dependency, the
+wrong bound and an inhabited type without the required universal.
+The source suite checks erasure and distinguishes unproved properties
+from malformed binders. The unit suite changes the bound under a
+recomputed identity, checks the exact projected sequents and exercises
+the depth limit. All 18 `typed-law-symbolic-*` mutations were detected.
 
 ## Parametric sequences and multiplicities
 

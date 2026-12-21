@@ -749,6 +749,90 @@ Theorem finite_replay_empty : forall (n : nat) (P : finite_fiber n -> Prop),
     n = 0%nat -> ((forall i, P i) <-> True) /\ ((exists i, P i) <-> False).
 Proof. intros n P E. subst n. apply finite_empty_quantifiers. Qed.
 
+(* SCHEMA-010,026. These equations may be used under an implication
+   or on either side of an equivalence. In the constant cases there
+   is a single Q for the whole fiber, independent of the index. *)
+Theorem finite_symbolic_constant : forall n (Q : Prop),
+    ((forall _ : finite_fiber n, Q) <-> n = 0%nat \/ Q) /\
+    ((exists _ : finite_fiber n, Q) <-> n <> 0%nat /\ Q).
+Proof.
+  intros [|n] Q.
+  - destruct (finite_empty_quantifiers (fun _ => Q)) as [U E].
+    unfold finite_fiber. tauto.
+  - assert (H : (0 < S n)%nat) by lia.
+    pose (z := exist (fun i => (i < S n)%nat) 0%nat H).
+    split; split.
+    + intro A. right. apply (A z).
+    + intros [D|A] i; [discriminate|assumption].
+    + intros [i A]. split; [discriminate|assumption].
+    + intros [_ A]. now exists z.
+Qed.
+
+Inductive finite_projection : Prop -> Prop -> Prop :=
+| FP_same (P : Prop) : finite_projection P P
+| FP_positive (n : nat) : finite_projection (0 < n)%nat (n <> 0%nat)
+| FP_upper (n : nat) : finite_projection (n <= 0)%nat (n = 0%nat)
+| FP_zero : finite_projection (0%nat = 0%nat) True
+| FP_nonzero (n : nat) : finite_projection (S n = 0%nat) False
+| FP_and P Q R S : finite_projection P Q -> finite_projection R S ->
+    finite_projection (P /\ R) (Q /\ S)
+| FP_or P Q R S : finite_projection P Q -> finite_projection R S ->
+    finite_projection (P \/ R) (Q \/ S)
+| FP_imp P Q R S : finite_projection P Q -> finite_projection R S ->
+    finite_projection (P -> R) (Q -> S)
+| FP_iff P Q R S : finite_projection P Q -> finite_projection R S ->
+    finite_projection (P <-> R) (Q <-> S)
+| FP_all (A : Type) (P Q : A -> Prop) : (forall i, finite_projection (P i) (Q i)) ->
+    finite_projection (forall i, P i) (forall i, Q i)
+| FP_some (A : Type) (P Q : A -> Prop) : (forall i, finite_projection (P i) (Q i)) ->
+    finite_projection (exists i, P i) (exists i, Q i)
+| FP_guard_all n (P : finite_fiber n -> Prop) :
+    finite_projection (forall i, P i) (n = 0%nat \/ forall i, P i)
+| FP_guard_some n (P : finite_fiber n -> Prop) :
+    finite_projection (exists i, P i) (n <> 0%nat /\ exists i, P i)
+| FP_const_all n (Q : Prop) :
+    finite_projection (forall _ : finite_fiber n, Q) (n = 0%nat \/ Q)
+| FP_const_some n (Q : Prop) :
+    finite_projection (exists _ : finite_fiber n, Q) (n <> 0%nat /\ Q)
+| FP_trans P Q R : finite_projection P Q -> finite_projection Q R ->
+    finite_projection P R.
+
+Theorem finite_symbolic_sound : forall P Q, finite_projection P Q -> (P <-> Q).
+Proof.
+  intros P Q F. induction F; try tauto.
+  - lia.
+  - lia.
+  - lia.
+  - split; intros D i; apply H0, D.
+  - split; intros [i D]; exists i; apply H0, D.
+  - split; [now right|]. intros [Z|H]; [|assumption].
+    apply (proj2 (proj1 (finite_replay_empty n P Z))). exact I.
+  - split; [|tauto]. intros H. split; [|assumption].
+    intro Z. exact (proj1 (proj2 (finite_replay_empty n P Z)) H).
+  - exact (proj1 (finite_symbolic_constant n Q)).
+  - exact (proj2 (finite_symbolic_constant n Q)).
+Qed.
+
+Theorem finite_symbolic_scope : forall (G D : Type) (s : D -> G)
+    (n : G -> nat) (P : forall g, finite_fiber (n g) -> Prop) (Q : G -> Prop),
+    (forall g i, finite_projection (P g i) (Q g)) ->
+    forall d, finite_projection (exists i, P (s d) i) (n (s d) <> 0%nat /\ Q (s d)) /\
+              finite_projection (forall i, P (s d) i) (n (s d) = 0%nat \/ Q (s d)).
+Proof.
+  intros G D s n P Q A d. split.
+  - eapply FP_trans; [|apply FP_const_some]. apply FP_some. exact (A (s d)).
+  - eapply FP_trans; [|apply FP_const_all]. apply FP_all. exact (A (s d)).
+Qed.
+
+Theorem finite_symbolic_checked : forall atom C (M : model C) p e P,
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    finite_projection P (body atom p) -> P.
+Proof.
+  intros atom C M p e P U E F.
+  apply (proj2 (finite_symbolic_sound _ _ F)).
+  exact (proj2 (typed_replay_sound atom C M p e U E)).
+Qed.
+
 (* This is the emitted core proposition. Its upper term is in the outer
    scope. Both comparisons and the property refer to the very same Var 0. *)
 Definition finite_exists (upper : term) (property : prop) :=

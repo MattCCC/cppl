@@ -43,6 +43,18 @@ Proof.
   exact (TypedLawReplay.finite_replay_prefix _ _ _ _ _ _ F (scalar_execution_sound C M p e S E)).
 Qed.
 Print Assumptions finite_execution_sound.
+
+Theorem finite_symbolic_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e P, TypedLawReplay.uniform p e = true ->
+    replay_execution_check C p e = true ->
+    TypedLawReplay.finite_projection P (TypedLawReplay.body atom p) -> P.
+Proof.
+  intros C M atom p e P U E F.
+  apply (proj2 (TypedLawReplay.finite_symbolic_sound _ _ F)).
+  exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions finite_symbolic_execution_sound.
+
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.
