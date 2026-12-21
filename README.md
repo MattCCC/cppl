@@ -24,7 +24,7 @@
      tools/math/families adds 2,718 D1 round trips, 2,718 corpus mutations, 106 targeted
      mutations, 58 bridge dependency checks and 6 dictionary cases. -->
 
-# C++L - Provable C++ for the AI Era
+# C++L - C++ with Laws
 
 C++L is a source-compatible superset of supported C++ that adds a formal compile-time language for **Laws, contracts, proofs, refinements, quantified propositions, invariants, termination, mathematical models, and explicit trust boundaries**.
 
