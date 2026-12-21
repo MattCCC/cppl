@@ -667,12 +667,18 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
         conversions.expand(value, actuals);
         return value;
     };
-    require(apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
     N result{"top"};
     auto context = actuals;
-    for (const auto& premise : prior[1].parts)
-        result = N{"and", 0, {std::move(result), apply(premise)}};
-    proposition(result, context);
+    // SCHEMA-028,067. Rebuild the declaration's reflection environment
+    // in order, at the actual carrier and operation. Every fact used for
+    // typing remains a separate proof obligation at this application.
+    for (const auto& premise : prior[1].parts) {
+        auto fact = apply(premise);
+        proposition(fact, context);
+        conversions.reflection(fact, context);
+        result = N{"and", 0, {std::move(result), std::move(fact)}};
+    }
+    require(apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
     return result;
 }
 

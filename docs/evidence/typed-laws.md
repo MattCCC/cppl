@@ -125,8 +125,9 @@ passed separately with one assumption-free obligation each in native
 and extracted replay. This checks the target declarations. A claim
 about an upstream theorem still needs its own correspondence proof.
 
-`collections.ev` exercises 15 imported Laws and an application with a
-type after a length. It covers reflected decisions, map membership,
+`collections.ev` exercises 15 imported Laws and two applications. One
+uses a type after a length. The other specializes the map lookup at a
+renamed carrier, key and decision. It covers reflected decisions, map membership,
 positive thresholds, a mapped read, a transported comparison and
 empty sequences. `filterBad`, `wrongCount`, `switched`, `noDecision`,
 `staleKey`, `wrongImage`, `bad-sort.ev` and `bad-reflection.ev`
@@ -136,6 +137,15 @@ index, tested pair and branch. The scoped Rocq audit now checks 95
 closed statements including 12 `parametric_*` lemmas. In particular
 `parametric_count_decision` relates thresholds to a supplied decision,
 and `parametric_image_forall` requires the very same map and sequence.
+
+At an application, check substituted premises in order before using
+their decisions in subsequent premises or the conclusion. Keep all of
+them as obligations. `useCount` fails if the caller switches to another
+decision without supplying its reflection, or omits the lookup equation.
+`wrong-reflection.ev` changes the dependency. The two
+`typed-law-reflection-*` mutations and `typed-law-guard` check this path.
+The scoped audit includes `parametric_reflection_replay` for the
+original proof and the caller's separate discharge (121 statements).
 
 ## Ordered parameters
 
@@ -203,7 +213,7 @@ premise at the same domain or an actual at which the whole property
 can be proved. The latter projection explicitly includes equality of
 the selected index and the actual. A mismatched tuple cannot justify
 a predicate. All seven `typed-law-actual-*` mutations are detected.
-The scoped audit checks 120 statements including the injectivity of
+The scoped audit at this step checked 120 statements including the injectivity of
 the finite projection at a fixed bound, substitution and replay of the
 guarded existential. Proof search remains bounded.
 
