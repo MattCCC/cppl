@@ -1,0 +1,2 @@
+From CppL Require NativeKernelOutputExpressionProbe.
+Print Assumptions NativeKernelOutputExpressionProbe.expressions_from_bytes.

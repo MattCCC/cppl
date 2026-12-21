@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputDifference.
+Print Assumptions NativeKernelOutputDifference.written_difference.
+Print Assumptions NativeKernelOutputDifference.replay_coefficients.
+Print Assumptions NativeKernelOutputDifference.machine_difference.

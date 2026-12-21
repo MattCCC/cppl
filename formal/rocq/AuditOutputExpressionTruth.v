@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputExpressionTruth.
+Print Assumptions NativeKernelOutputExpressionTruth.expression_prefix_from_bytes.
+Print Assumptions NativeKernelOutputExpressionTruth.expression_entry.
+Print Assumptions NativeKernelOutputExpressionTruth.snapshot_expressions.

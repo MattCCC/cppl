@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputExpression.
+Print Assumptions NativeKernelOutputExpression.read_constant.
+Print Assumptions NativeKernelOutputExpression.instruction_expression.
+Print Assumptions NativeKernelOutputExpression.region_values.

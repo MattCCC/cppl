@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputValues.
+Print Assumptions NativeKernelOutputValues.replay_values_sound.
+Print Assumptions NativeKernelOutputValues.started_values.

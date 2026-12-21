@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputCoefficients.
+Print Assumptions NativeKernelOutputCoefficients.fresh_write.
+Print Assumptions NativeKernelOutputCoefficients.preserved_pairs.
+Print Assumptions NativeKernelOutputCoefficients.path_coefficients.
