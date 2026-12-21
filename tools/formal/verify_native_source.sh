@@ -68,6 +68,8 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
 # Detect ordinary source drift during the run, without treating this as a
 # proof of filesystem integrity or an adversarial host threat model.
 bash tools/formal/capture_native_sources.sh source "$root" "$out/NativeSourceInput.after.v"
+bash tools/formal/native_octets.sh "$root" > "$out/NativeSourceOctets.after.v"
+cmp "$out/NativeSourceOctets.v" "$out/NativeSourceOctets.after.v"
 cmp "$out/NativeSourceInput.v" "$out/NativeSourceInput.after.v"
 bash tools/formal/check_native_inventory.sh "$root"
 bash tools/formal/capture_native_sources.sh storage "$root" "$out/NativeStorageInput.after.v"

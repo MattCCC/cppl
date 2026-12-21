@@ -1,7 +1,14 @@
 From CppL Require NativeKernelOutputPathTruth.
+From CppL Require NativeKernelSourceBytes NativeKernelSourceDispatch.
+Print Assumptions NativeKernelSourceBytes.source_bytes_exact.
+Print Assumptions NativeKernelSourceBytes.program_from_bytes.
+Print Assumptions NativeKernelSourceDispatch.dispatch_exact.
+Print Assumptions NativeKernelSourceDispatch.dispatch_depth.
+Print Assumptions NativeKernelSourceDispatch.byte_call_exact.
 Print Assumptions NativeKernelOutputPathTruth.resume_prefix.
 Print Assumptions NativeKernelOutputPathTruth.path_prefix_from_bytes.
 Print Assumptions NativeKernelOutputPathTruth.paths_at_publication.
 Print Assumptions NativeKernelOutputPathTruth.snapshot_paths.
 Print Assumptions NativeKernelOutputPathTruth.check_clock.
 Print Assumptions NativeKernelOutputPathTruth.callable_paths.
+Print Assumptions NativeKernelOutputPathTruth.publication_from_bytes.

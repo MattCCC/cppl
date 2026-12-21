@@ -46,6 +46,7 @@ cp "${root}"/formal/rocq/*.v .
 cp "${root}/tools/formal/audit/KernelEntry.v" "${root}/tools/formal/audit/NativeObligations.v" .
 # The pinned kernel sources as Rocq strings, which NativeKernelProgram.v parses.
 bash "${root}/tools/formal/capture_native_sources.sh" program "${root}" "${out}/NativeKernelText.v"
+bash "${root}/tools/formal/native_octets.sh" "${root}" > NativeSourceOctets.v
 
 "${coqc}" --version
 
@@ -443,7 +444,7 @@ for source in "${root}"/formal/rocq/*.v; do
     module=$(basename "${source}" .v)
     modules="${modules} ${module}"
 done
-modules="${modules} NormalizeEdges TranslationEdges CheckEdges FloatEdges KernelEntry NativeObligations"
+modules="${modules} NormalizeEdges TranslationEdges CheckEdges FloatEdges KernelEntry NativeObligations NativeSourceOctets"
 # M7's generated inputs are present only when the native capture gate asks
 # for them. The ordinary full model continues to compile the four edge tables.
 if [ "$mode" = --native-inputs ]; then
@@ -496,7 +497,7 @@ echo "Rocq assumption audit: ${closed}/${theorems} closed; details: $out/audit.t
 
 # No proof may be left unfinished, the edge tables' generated examples included.
 if grep -nE '\b(Admitted|admit|Axiom|Parameter|Conjecture)\b' "${root}"/formal/rocq/*.v NormalizeEdges.v \
-    TranslationEdges.v CheckEdges.v FloatEdges.v KernelEntry.v NativeObligations.v; then
+    TranslationEdges.v CheckEdges.v FloatEdges.v KernelEntry.v NativeObligations.v NativeSourceOctets.v; then
     echo "error: the model contains an axiom or an unfinished proof" >&2
     exit 1
 fi
