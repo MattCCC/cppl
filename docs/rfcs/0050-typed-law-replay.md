@@ -466,6 +466,18 @@ Charge the producer for each copied head and bound the trials as for
 other witnesses. Under substitution both application stages use the
 same valuation. A missing input at either stage leaves no instance.
 
+An outer dependent function can return a function. For example,
+`@Pi(@N k){@Fn<F(k),G(k)>}` previously failed the result-kind check.
+Open its entire result at the actual index i before using it as a
+function from F(i) to G(i). The caller can supply F(i) but cannot
+use F(j) for a different index. Check applications, forwarding and
+lambda substitution by comparing all components of the nested
+signature. Only closed caller types at matching positions can infer
+outer type parameters. An index local to the function stays local.
+The producer may use the final requested type and the input types
+of a returned function to guide the choice of i. These hints supply
+no equality proof. The same application limits and replay checks apply.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive
