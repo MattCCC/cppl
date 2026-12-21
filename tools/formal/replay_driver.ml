@@ -160,9 +160,60 @@ let payload = function
   | _ -> bad ()
 (* SCHEMA-004,067. No token identities or alignment verdicts come
    from the emitter. Decode the source before running the extracted
-   check. Nonlogical projections still require native reconstruction. *)
+   check. Other projections still require native reconstruction. *)
 exception Nonlogical
 exception Misaligned
+type declaration =
+  | Propositions of Big_int_Z.big_int * logical list * logical
+  | Congruence of rigid_entry list * rigid_law
+
+let dependency earlier index digest =
+  match Stdlib.Hashtbl.find_opt earlier index with
+  | Some (prior, decl) when Stdlib.String.length digest = 65 && digest.[0] = 'd' &&
+      prior = Stdlib.String.sub digest 1 64 -> decl
+  | _ -> raise Misaligned
+
+let reference = function
+  | Form [Atom "ref"; i] -> nat i
+  | Form (Atom "ref" :: _) -> bad ()
+  | _ -> raise Nonlogical
+let rigid_sort_id = function
+  | Form [Atom "rigid"; i] -> nat i
+  | Form (Atom "rigid" :: _) -> bad ()
+  | _ -> raise Nonlogical
+let rigid_parameter = function
+  | Form [Atom "sort"; u] -> RSort (nat u)
+  | Form [Atom "rigid"; i] -> RigidValue (nat i)
+  | Form (Atom "fn" :: Atom "0" :: signature) ->
+      (match Stdlib.List.rev_map rigid_sort_id signature with
+       | result :: args -> ROperation (Stdlib.List.rev args, result)
+       | [] -> bad ())
+  | Form (Atom ("fn" | "rigid") :: _) -> bad ()
+  | _ -> raise Nonlogical
+let congruence earlier ctx h q edge goal =
+  let premise = match h with Form [Atom "named"; Atom "0"; p] -> p | _ -> h in
+  match premise, q with
+  | Form [Atom "eq"; Atom "0"; x; y],
+    Form [Atom "eq"; Atom "0"; Form (Atom "call" :: f :: xs); Form (Atom "call" :: g :: ys)] ->
+      (try
+         let scope = Stdlib.List.map rigid_parameter ctx in
+         let claim = { rx = reference x; ry = reference y;
+                       rf = nat f; rxs = Stdlib.List.map reference xs;
+                       rg = nat g; rys = Stdlib.List.map reference ys } in
+         let aligned = match edge with
+           | Form [Atom "direct"; Atom "0"] -> rigid_check scope claim goal
+           | Form (Atom "forall_elim" :: Atom index :: Form [Atom digest; Atom "0"] :: actuals) ->
+               (match dependency earlier index digest with
+                | Some (Congruence (formals, prior)) ->
+                    rigid_apply formals prior (Stdlib.List.map reference actuals) scope claim goal
+                | Some (Propositions _) -> raise Misaligned
+                | None -> raise Nonlogical)
+           | _ -> bad () in
+         if not aligned then raise Misaligned;
+         Some (Congruence (scope, claim))
+       with Nonlogical -> None)
+  | _ -> None
+
 let rec logical = function
   | Form [Atom "ref"; i] -> LSlot (nat i)
   | Form [Atom "top"; Atom "0"] -> LTop
@@ -196,18 +247,19 @@ let check_schema earlier id raw goal =
          let valid = match edge with
            | Form [Atom "direct"; Atom "0"] -> pure_check slots (pure_statement hs q) goal
            | Form (Atom "forall_elim" :: Atom index :: Form [Atom digest; Atom "0"] :: actuals) ->
-               (match Stdlib.Hashtbl.find_opt earlier index with
-                | Some (prior, decl) when Stdlib.String.length digest = 65 && digest.[0] = 'd' &&
-                    prior = Stdlib.String.sub digest 1 64 ->
-                    (match decl with
-                     | None -> raise Nonlogical
-                     | Some (arity, facts, result) ->
-                         pure_apply arity facts result (Stdlib.List.map logical actuals) slots hs q goal)
-                | _ -> raise Misaligned)
+               (match dependency earlier index digest with
+                | Some (Propositions (arity, facts, result)) ->
+                    pure_apply arity facts result (Stdlib.List.map logical actuals) slots hs q goal
+                | Some (Congruence _) -> raise Misaligned
+                | None -> raise Nonlogical)
            | _ -> bad () in
          if not valid then raise Misaligned;
-         Some (slots, hs, q)
+         Some (Propositions (slots, hs, q))
        with Nonlogical -> None)
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
+          Form [Atom "given"; Atom "0"; h]; conclusion;
+          (Form (Atom ("direct" | "forall_elim") :: _) as edge)] when not scalar ->
+      congruence earlier ctx h conclusion edge goal
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);

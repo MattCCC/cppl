@@ -639,6 +639,15 @@ It checks the proof goal against the caller's premises implying the
 specialized conjunction. `pure_apply_sound` uses validity of the earlier
 Law at every valuation. Only an entirely successful typed prefix can
 supply that Law. The table of declarations is local to one document.
+For flat calls on rigid parameters with one variable equality,
+`rigid_check` checks the ordered context, both tuples, the common
+operation and the exact reduction below the token prefix.
+`rigid_apply` checks the prior declaration at every actual slot and
+recovers the whole requested result before checking its prerequisite.
+`rigid_execution_sound` and `rigid_application_execution` use the
+same execution judgment as the propositional checks. They start at
+the decoded declaration. Other projections still rely on native
+reconstruction of the typed certificate.
 When a type argument is implicit, recover it only from checked argument
 types. Each candidate from a dependent pair, function or lambda must
 be well scoped in the caller before opening the signature's parameters.
