@@ -2748,13 +2748,18 @@ MUTATIONS
 # Mutate the executable boundary. Changing a theorem's statement or proof
 # until Coq refuses to build it would give a build error, not a caught mutant.
 replay_mutations=$(cat <<'REPLAY'
-replay-logical-admission	tools/formal/replay_driver.ml	if not (pure_check	if false && not (pure_check	^formal_coq_wire_boundary$
-replay-logical-domain	tools/formal/replay_driver.ml	(Stdlib.List.length ctx)) s goal	(Stdlib.List.length ctx + 1)) s goal	^formal_coq_wire_boundary$
+replay-logical-admission	tools/formal/replay_driver.ml	if not valid then raise Misaligned	if valid && not valid then raise Misaligned	^formal_coq_wire_boundary$
+replay-logical-domain	tools/formal/replay_driver.ml	Big_int_Z.big_int_of_int (Stdlib.List.length ctx)	Big_int_Z.big_int_of_int (Stdlib.List.length ctx + 1)	^formal_coq_wire_boundary$
 replay-logical-slot	tools/formal/replay_driver.ml	LSlot (nat i)	LSlot (nat (Atom "0"))	^formal_coq_wire_boundary$
-replay-logical-premise	tools/formal/replay_driver.ml	LArrow (logical h, q) in	q in	^formal_coq_wire_boundary$
+replay-logical-premise	tools/formal/replay_driver.ml	Stdlib.List.map premise given	Stdlib.List.map premise []	^formal_coq_wire_boundary$
 replay-logical-direction	tools/formal/replay_driver.ml	LArrow (logical a, logical b)	LArrow (logical b, logical a)	^formal_coq_wire_boundary$
 replay-logical-inventory	tools/formal/replay_driver.ml	if declarations <> supplied	if false && declarations <> supplied	^formal_coq_wire_boundary$
 replay-logical-missing	tools/formal/replay_driver.ml	| false, [] -> ()	| _, [] -> ()	^formal_coq_wire_boundary$
+replay-logical-reference	tools/formal/replay_driver.ml	prior = Stdlib.String.sub digest 1 64	prior = prior	^formal_coq_wire_boundary$
+replay-logical-ordinal	tools/formal/replay_driver.ml	Stdlib.Hashtbl.find_opt earlier index	Stdlib.Hashtbl.find_opt earlier (if index = "1" then "0" else index)	^formal_coq_wire_boundary$
+replay-logical-arguments	tools/formal/replay_driver.ml	(Stdlib.List.map logical actuals)	(Stdlib.List.rev_map logical actuals)	^formal_coq_wire_boundary$
+replay-logical-required	tools/formal/replay_driver.ml	pure_apply arity facts result	pure_apply arity [] result	^formal_coq_wire_boundary$
+replay-logical-retain	tools/formal/replay_driver.ml	Some (slots, hs, q)	None	^formal_coq_wire_boundary$
 replay-assumption	tools/formal/replay_driver.ml	ReplayTrusted -> "TRUSTED"	ReplayTrusted -> "PROVEN"	^formal_coq_known_rules$
 replay-assumption-statement	formal/rocq/EvidenceReplay.v	decide (PImp P P) (EImpI P (EHyp 0))	let _ : prop := P in true	^formal_coq_known_rules$
 replay-assumption-name	tools/formal/replay_driver.ml	ReplayAssumption (bytes name)	ReplayAssumption "fixed"	^formal_coq_known_rules$

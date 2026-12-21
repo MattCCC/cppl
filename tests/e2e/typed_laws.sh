@@ -131,6 +131,29 @@ refuse() {
         exit 1
     fi
 }
+# SCHEMA-004,067. Substitutions are simultaneous at each edge.
+cat > logical.cpp <<'CPP'
+law detach(@Prop P,@Prop Q) expects(P ==> Q,P) proves(Q);
+law reorder(@Prop A,@Prop B) expects(B,B ==> A) proves(A) { exact detach(B,A); }
+law nested(@Prop X,@Prop Y,@Prop Z)
+    expects(X && Y,(X && Y) ==> (Z || X)) proves(Z || X)
+    { exact reorder(Z || X,X && Y); }
+law constant(@Prop P,@Prop Q) proves(P ==> P);
+law compound(@Prop P,@Prop Q) proves((Q && P) ==> (Q && P))
+    { exact constant(Q && P,P); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only logical.cpp --cppl-emit-evidence=logical.ev
+"$recheck" logical.ev > logical.log
+grep -Fq '5 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 5 obligations' logical.log
+test "$(grep -c '(forall_elim ' logical.ev)" = 3
+grep -Fq '(forall_elim 1 ' logical.ev
+grep -Fq '(forall_elim 3 ' logical.ev
+sed 's/(forall_elim 1 /(forall_elim 2 /' logical.ev > logical-cycle.ev
+reject_artifact logical.ev logical-cycle.ev logical-cycle.log
+refuse 'instantiated result' <<'CPP'
+law detach(@Prop P,@Prop Q) expects(P ==> Q,P) proves(Q);
+law wrong(@Prop A,@Prop B) expects(B,B ==> A) proves(A) { exact detach(A,B); }
+CPP
 refuse kernel-rejection <<'CPP'
 law invalid_identity(@Type T, @Fn<T,T> f, T x) proves (f(x) == x);
 CPP

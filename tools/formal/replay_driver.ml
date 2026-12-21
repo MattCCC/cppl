@@ -174,45 +174,67 @@ let rec logical = function
   | Form (Atom ("all" | "some" | "eq" | "heq" | "le" | "lt" | "holds" | "contains") :: _) ->
       raise Nonlogical
   | _ -> bad ()
-let check_schema id raw goal =
+let check_schema earlier id raw goal =
   let prefix = "schema1 " in
   if not (Stdlib.String.starts_with ~prefix raw) then bad ();
   let start = Stdlib.String.length prefix in
   let source = parse ~schema:true 33 (Stdlib.String.sub raw start (Stdlib.String.length raw - start)) in
   let scalar = Stdlib.String.starts_with ~prefix:"typed:scalar:" id in
   match source with
-  | Form (Atom ("scalar" | "numeric") :: _) when scalar -> ()
+  | Form (Atom ("scalar" | "numeric") :: _) when scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
-          Form (Atom "given" :: Atom "0" :: given); conclusion; Form [Atom "direct"; Atom "0"]]
+          Form (Atom "given" :: Atom "0" :: given); conclusion;
+          (Form (Atom ("direct" | "forall_elim") :: _) as edge)]
       when not scalar && Stdlib.List.for_all (fun t -> t = Form [Atom "prop"; Atom "0"]) ctx ->
-      let premise h q = match h with
-        | Form [Atom "named"; Atom "0"; p] -> LArrow (logical p, q)
-        | _ -> LArrow (logical h, q) in
-      if Stdlib.List.length given > 32 then bad ();
+      let premise = function
+        | Form [Atom "named"; Atom "0"; p] -> logical p
+        | h -> logical h in
+      if Stdlib.List.length given > 32 || Stdlib.List.length ctx > 64 then bad ();
       (try
-         let s = Stdlib.List.fold_right premise given (logical conclusion) in
-         if not (pure_check (Big_int_Z.big_int_of_int (Stdlib.List.length ctx)) s goal)
-         then raise Misaligned
-       with Nonlogical -> ())
+         let slots = Big_int_Z.big_int_of_int (Stdlib.List.length ctx) in
+         let hs = Stdlib.List.map premise given and q = logical conclusion in
+         let valid = match edge with
+           | Form [Atom "direct"; Atom "0"] -> pure_check slots (pure_statement hs q) goal
+           | Form (Atom "forall_elim" :: Atom index :: Form [Atom digest; Atom "0"] :: actuals) ->
+               (match Stdlib.Hashtbl.find_opt earlier index with
+                | Some (prior, decl) when Stdlib.String.length digest = 65 && digest.[0] = 'd' &&
+                    prior = Stdlib.String.sub digest 1 64 ->
+                    (match decl with
+                     | None -> raise Nonlogical
+                     | Some (arity, facts, result) ->
+                         pure_apply arity facts result (Stdlib.List.map logical actuals) slots hs q goal)
+                | _ -> raise Misaligned)
+           | _ -> bad () in
+         if not valid then raise Misaligned;
+         Some (slots, hs, q)
+       with Nonlogical -> None)
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
-          Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> ()
+          Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; Form (Atom ("forall_elim" | "cases" |
           "factors" | "finite" | "finite_unit" | "components" | "unpack" | "branches" | "supply" | "combined") :: _)]
-      when not scalar -> ()
+      when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; _; Form (Atom "definitions" :: Atom "0" :: _)]
-      when not scalar -> ()
+      when not scalar -> None
   | _ -> bad ()
-let obligation = function
+let obligation earlier = function
   | Form (Atom "ReplayObligation" :: name :: ps :: p :: e :: suffix) ->
       let id = bytes name and goal = prop p in
       (match Stdlib.String.starts_with ~prefix:"typed:" id, suffix with
        | false, [] -> ()
-       | true, [Form [Atom "Schema"; raw]] -> check_schema id (bytes raw) goal
+       | true, [Form [Atom "Schema"; raw]] ->
+           let base = if Stdlib.String.starts_with ~prefix:"typed:scalar:" id then 13 else 6 in
+           if Stdlib.String.length id <> base + 64 then bad ();
+           let declaration = check_schema earlier id (bytes raw) goal in
+           let ordinal = Stdlib.string_of_int (Stdlib.Hashtbl.length earlier) in
+           Stdlib.Hashtbl.add earlier ordinal (Stdlib.String.sub id base 64, declaration)
        | _ -> bad ());
       ReplayObligation (id, list (pair bytes prop) ps, goal, payload e)
   | _ -> bad ()
+(* Ordinals count typed entries only. Each document, including each
+   inventory, starts with a fresh prefix. No proof status is cached. *)
+let decode_entries os = list (obligation (Stdlib.Hashtbl.create 32)) os
 let constraint_ = function
   | Form [Atom "Constraint"; xs; z] -> replay_constraint (coefficients xs) (integer z)
   | _ -> bad ()
@@ -253,7 +275,7 @@ let report output obligations = function
       if !rejected then 1 else 0
 let run_document output = function
   | Form [Atom "ReplayDocument"; k; c; ds; os] ->
-      let obligations = list obligation os in
+      let obligations = decode_entries os in
       (* Map the actual bounded execution judgment in order, as in
          replay_execution_run. Isolate a coefficient refusal to its claim. *)
       let context = try replay_execution_prepare (bytes k) (bytes c) (list definition ds)
@@ -269,7 +291,7 @@ let run_document output = function
 let decode_document = function
   | Form [Atom "ReplayDocument"; k; c; ds; os] ->
       let suffix = function Form (_ :: _ :: _ :: _ :: _ :: rest) -> rest | _ -> bad () in
-      ReplayDocument (bytes k, bytes c, list definition ds, list obligation os), list suffix os
+      ReplayDocument (bytes k, bytes c, list definition ds, decode_entries os), list suffix os
   | _ -> bad ()
 
 let run_inventory output = function

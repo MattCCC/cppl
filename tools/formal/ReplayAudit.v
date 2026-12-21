@@ -26,6 +26,19 @@ Proof.
 Qed.
 Print Assumptions propositional_execution_sound.
 
+Theorem propositional_application_execution : forall (C : Linear.context) (M : Linear.model C)
+    arity hs q args slots given result goal e,
+    TypedLawReplay.pure_apply arity hs q args slots given result goal = true ->
+    (forall v, TypedLawReplay.meaning v (TypedLawReplay.pure_statement hs q)) ->
+    TypedLawReplay.uniform goal e = true -> replay_execution_check C goal e = true ->
+    forall v, TypedLawReplay.meaning v (TypedLawReplay.pure_statement given result).
+Proof.
+  intros C M arity hs q args slots given result goal e A prior U E.
+  apply (TypedLawReplay.pure_apply_sound _ _ _ _ _ _ _ _ A prior).
+  intro atom. exact (proj2 (typed_execution_sound C M atom goal e U E)).
+Qed.
+Print Assumptions propositional_application_execution.
+
 (* SCHEMA-022. Interpret each saturated argument list as a tuple.
    The first evaluation produces the function used by the second. *)
 Theorem returned_application_execution : forall (C : Linear.context) (M : Linear.model C)

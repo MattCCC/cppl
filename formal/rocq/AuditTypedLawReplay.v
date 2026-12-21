@@ -10,6 +10,10 @@ Print Assumptions TypedLawReplay.combined_sound.
 Print Assumptions TypedLawReplay.combined_substitution.
 Print Assumptions TypedLawReplay.pure_align_sound.
 Print Assumptions TypedLawReplay.pure_check_sound.
+Print Assumptions TypedLawReplay.pure_subst_sound.
+Print Assumptions TypedLawReplay.pure_statement_sound.
+Print Assumptions TypedLawReplay.pure_required_sound.
+Print Assumptions TypedLawReplay.pure_apply_sound.
 Print Assumptions TypedLawReplay.binary_congruence.
 Print Assumptions TypedLawReplay.instantiate_checked.
 Print Assumptions TypedLawReplay.level_substitution.

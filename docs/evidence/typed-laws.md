@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| D1, E2–E3 SCHEMA-004,067 | Reconstruct propositional applications from the typed prefix | decode_entries, pure_apply | pure_subst_sound, pure_required_sound, pure_apply_sound, propositional_application_execution | reorder, nested, compound | stale dependency, self reference, omitted premise, wrong result, out-of-range unused actual | replay-logical-* | logical.ev, formal_coq_wire_boundary | Propositional substitutions including chains |
 | A3, E2–E3 SCHEMA-004,067 | Independently align direct propositional declarations with the kernel goal | document_obligation, check_schema, pure_check | pure_align_sound, pure_check_sound, propositional_execution_sound | prop_compose, equivalent | aliased slots, wrong connective, missing reverse implication, changed inventory | replay-logical-* | one.ev, formal_coq_wire_boundary | Executable check after decoding, direct logical fragment |
 | B4–B6 SCHEMA-009,026,067 | Compose projections and check calls in separate scopes | Composition, branches, branch_calls | combined_sound, combined_substitution, combined_execution_sound | both, two, finitePair, useBoth | wrong fiber, unused or duplicate record, wrong dependency | typed-law-combined-* | combined.ev | Eight leaves with one explicit call per leaf |
 | B6 SCHEMA-026, FORALL-001, EXISTS-005 | Prove quantified subgoals in separate contexts | reconstruct, branches, checked_leaf | branch_split_sound, branch_tree_sound, branch_body_exact, branch_execution_sound | splitAll, splitSome, noSome, commute, dual, underBinder, useBoth | leak, missing, oneDirection, independent, otherCase | typed-law-separate-* | separated.ev | Up to eight independently opened leaves |
@@ -115,6 +116,14 @@ The wire tests reuse a valid identity proof for a changed declaration
 and try a duplicated forward implication as an equivalence. Both fail
 without running the native emitter. All seven decoder mutations were
 detected. The scoped audits cover 141 module and 109 execution statements.
+
+The application check covers five obligations in `logical.ev` with
+three explicit references. The wire tests change a premise-free
+application while retaining its valid proof of truth, and omit a
+required premise from a different application. Both are refused.
+All twelve logical replay mutations were detected. The scoped audits
+cover 145 module and 110 execution statements. Mixed and dependent
+applications still use native typed reconstruction.
 
 ## Quantified subgoals
 
