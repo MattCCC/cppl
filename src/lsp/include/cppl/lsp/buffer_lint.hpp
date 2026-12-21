@@ -15,6 +15,8 @@
 #include "cppl/lsp/protocol.hpp"
 
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -32,6 +34,9 @@ struct BufferLint {
     // Why it could not be, such as a configuration that cannot be read.
     std::string failure;
     devtools::lint::Outcome outcome;
+    // The levels the configuration sets, which say whether a compiler
+    // diagnostic with no finding was turned off.
+    std::map<std::string, devtools::lint::Level, std::less<>> levels;
 };
 
 // Lints the compile of the document at `path`, whose text is `text`, as the
@@ -42,6 +47,13 @@ struct BufferLint {
 [[nodiscard]] BufferLint lint_buffer(const std::string& path, const std::string& text,
                                      const std::filesystem::path& root, const driver::BufferCompileOutcome& outcome,
                                      const diagnostics::Engine& engine);
+
+// Gives the compile's own diagnostics the levels and suppressions the run gave
+// their findings, as `cppl-dev lint` reports the same compile: one suppressed,
+// or whose rule is turned off, is dropped, and the rest take their finding's
+// level. One the run has no finding for is kept as it is, as are all of them
+// when the document was not linted.
+void configure_diagnostics(const BufferLint& lint, std::vector<diagnostics::Diagnostic>& diagnostics);
 
 // The findings to show beside the compile's own diagnostics: those the linter
 // reports itself. A compiler diagnostic's finding is the diagnostic, already

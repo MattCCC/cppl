@@ -2,10 +2,12 @@
 // what `cppl-dev lint` reports of a document, from the compile the server runs
 // anyway, under the rule's code and at its level, configured by the
 // workspace's `cppl-lint.json`, suppressed by comments in the text as the
-// editor holds it, and never a second copy of a compiler diagnostic. What an
-// editor's compile cannot judge is named, never passed off as clean.
+// editor holds it, and never a second copy of a compiler diagnostic, whose own
+// level and suppression follow the run's. What an editor's compile cannot
+// judge is named, never passed off as clean.
 
 #include "cppl/devtools/lint.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/lsp/buffer_lint.hpp"
 #include "cppl/lsp/linter.hpp"
 #include "cppl/lsp/position.hpp"
@@ -128,6 +130,17 @@ std::uint32_t line_of(const std::string& text, std::string_view start) {
 }
 
 const std::string kNeverReturns = "verified int never_returns";
+const std::string kLoopNodec = "verified unsigned loop_nodec";
+
+// The compiler's warning that loop_nodec is proven partially, as published.
+std::vector<Diagnostic> loop_nodec_warnings(const Editor& editor) {
+    std::vector<Diagnostic> out;
+    std::ranges::copy_if(editor.published(), std::back_inserter(out), [](const Diagnostic& diagnostic) {
+        return diagnostic.message.find("the contract of 'loop_nodec' is proven for partial correctness only") !=
+               std::string::npos;
+    });
+    return out;
+}
 
 } // namespace
 
@@ -293,4 +306,110 @@ CPPL_TEST(a_finding_is_placed_and_linked_as_a_compiler_diagnostic_is) {
     const Diagnostic elsewhere = Linter{}.convert_finding(finding, mapper, document);
     CPPL_CHECK(elsewhere.message.starts_with("in included file: "));
     CPPL_CHECK_EQ(elsewhere.relatedInformation.front().location.uri, path_to_uri("/project/u.hpp"));
+}
+
+CPPL_TEST(a_compiler_warning_is_suppressed_in_the_editor_as_the_linter_suppresses_it) {
+    const std::string text = read_fixture("partial_correctness.cpp");
+    Editor editor;
+    editor.open(kFixtures + "/partial_correctness.cpp", text);
+    const std::vector<Diagnostic> shown = loop_nodec_warnings(editor);
+    CPPL_CHECK_EQ(shown.size(), std::size_t{1});
+    if (!shown.empty()) {
+        CPPL_CHECK(shown.front().severity == DiagnosticSeverity::Warning);
+    }
+    const std::size_t others = editor.published().size();
+    const std::size_t at = text.find(kLoopNodec);
+    editor.change(text.substr(0, at) +
+                  "// cppl-lint: allow cppl.compiler.partial-correctness -- ends when the caller stops it\n" +
+                  text.substr(at));
+    CPPL_CHECK(loop_nodec_warnings(editor).empty());
+    // Only that one: the comment covers its own line and the next.
+    CPPL_CHECK_EQ(editor.published().size(), others - 1);
+}
+
+CPPL_TEST(the_workspace_configuration_sets_a_compiler_warnings_level_in_the_editor) {
+    const Workspace workspace;
+    const std::string text = read_fixture("partial_correctness.cpp");
+    workspace.write("cppl-lint.json", R"({"format": "cppl-lint-config", "version": 1, "rules": {)"
+                                      R"("cppl.compiler.partial-correctness": "error"}})");
+    {
+        Editor editor({workspace.path().string()});
+        editor.open(workspace.path() / "partial_correctness.cpp", text);
+        const std::vector<Diagnostic> shown = loop_nodec_warnings(editor);
+        CPPL_CHECK_EQ(shown.size(), std::size_t{1});
+        if (!shown.empty()) {
+            CPPL_CHECK(shown.front().severity == DiagnosticSeverity::Error);
+        }
+    }
+    workspace.write("cppl-lint.json", R"({"format": "cppl-lint-config", "version": 1, "rules": {)"
+                                      R"("cppl.compiler.partial-correctness": "off"}})");
+    {
+        Editor editor({workspace.path().string()});
+        editor.open(workspace.path() / "partial_correctness.cpp", text);
+        // Every warning of the rule is off, not only loop_nodec's.
+        CPPL_CHECK(std::ranges::none_of(editor.published(), [](const Diagnostic& diagnostic) {
+            return diagnostic.message.find("partial correctness only") != std::string::npos;
+        }));
+    }
+}
+
+CPPL_TEST(a_compiler_diagnostic_the_run_has_no_finding_for_is_kept_as_it_is) {
+    diagnostics::Diagnostic warning;
+    warning.severity = diagnostics::Severity::Warning;
+    warning.category = diagnostics::Category::PartialCorrectness;
+    warning.location = {.file = "/project/a.cpp", .line = 3, .column = 1};
+    warning.message = "the contract of 'f' is proven for partial correctness only";
+    BufferLint lint;
+    lint.ran = true;
+    lint.levels = {{"cppl.compiler.style", devtools::lint::Level::Off}};
+    std::vector<diagnostics::Diagnostic> diagnostics{warning};
+    configure_diagnostics(lint, diagnostics);
+    CPPL_CHECK_EQ(diagnostics.size(), std::size_t{1});
+    CPPL_CHECK(diagnostics.front().severity == diagnostics::Severity::Warning);
+    // A run that failed changes nothing, whatever its configuration said.
+    lint.levels = {{"cppl.compiler.partial-correctness", devtools::lint::Level::Off}};
+    lint.failure = "the configuration cannot be read";
+    configure_diagnostics(lint, diagnostics);
+    CPPL_CHECK_EQ(diagnostics.size(), std::size_t{1});
+    // Turned off, it is dropped.
+    lint.failure.clear();
+    configure_diagnostics(lint, diagnostics);
+    CPPL_CHECK(diagnostics.empty());
+}
+
+CPPL_TEST(a_suppressed_finding_drops_the_diagnostic_where_it_is_not_its_twin_elsewhere) {
+    // The same warning twice, as two instantiations give it: the comment covers
+    // one place, and the other is still shown.
+    diagnostics::Diagnostic warning;
+    warning.severity = diagnostics::Severity::Warning;
+    warning.category = diagnostics::Category::PartialCorrectness;
+    warning.location = {.file = "/project/a.cpp", .line = 3, .column = 5};
+    warning.message = "the contract of 'f' is proven for partial correctness only";
+    diagnostics::Diagnostic twin = warning;
+    twin.location.line = 7;
+    BufferLint lint;
+    lint.ran = true;
+    devtools::lint::Finding suppressed;
+    suppressed.rule = "cppl.compiler.partial-correctness";
+    suppressed.level = devtools::lint::Level::Warning;
+    suppressed.message = warning.message;
+    suppressed.location = {.file = "/project/a.cpp", .line = 3, .column = 5};
+    suppressed.suppressed = devtools::lint::Suppressed{.kind = "in-source", .reason = "by design"};
+    devtools::lint::Finding shown = suppressed;
+    shown.location.line = 7;
+    shown.level = devtools::lint::Level::Error;
+    shown.suppressed.reset();
+    lint.outcome.findings = {suppressed, shown};
+    // A header's warning at the same line and column is another place too.
+    diagnostics::Diagnostic header = warning;
+    header.location.file = "/project/a.hpp";
+    std::vector<diagnostics::Diagnostic> diagnostics{warning, twin, header};
+    configure_diagnostics(lint, diagnostics);
+    CPPL_CHECK_EQ(diagnostics.size(), std::size_t{2});
+    if (diagnostics.size() == 2) {
+        CPPL_CHECK_EQ(diagnostics[0].location.line, std::uint32_t{7});
+        CPPL_CHECK(diagnostics[0].severity == diagnostics::Severity::Error);
+        CPPL_CHECK_EQ(diagnostics[1].location.file, std::string("/project/a.hpp"));
+        CPPL_CHECK(diagnostics[1].severity == diagnostics::Severity::Warning);
+    }
 }
