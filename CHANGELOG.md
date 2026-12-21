@@ -167,6 +167,10 @@ the only assurance for production code (`README.md`, "Status").
 - `<cppl/wrapping.hpp>` provides `cppl::Wrapping<T>::add`, `sub` and `mul`
   for explicit signed and unsigned wrapping. Static pure members of class
   templates contribute definitions when instantiated (ARITH-015, TEMPLATE-001).
+- `<cppl/laws.hpp>` states common properties of a program's own functions,
+  such as commutativity, monotonicity, transitivity, a round trip or the
+  agreement of two implementations. Each macro declares an ordinary Law
+  that the compiler proves or refuses (LAW-001, LAW-002).
 - A local closure with references, scalars or records copied memberwise
   can be copied into another local. The copy keeps independent mutable
   values and shares the original reference bindings (EXPR-029, CONSTRUCT-078).

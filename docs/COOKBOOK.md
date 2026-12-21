@@ -8,6 +8,7 @@ the guide of the release you use; [`STATUS.md`](STATUS.md) says what it implemen
 | give a function a contract | [2. Verified functions](DEVELOPER_GUIDE.md#2-verified-functions), [19.1. Public API contract](DEVELOPER_GUIDE.md#191-public-api-contract-with-a-source-implementation) |
 | speak of a value before the call | [3. `result`, `old` and normal post-state](DEVELOPER_GUIDE.md#3-result-old-and-normal-post-state) |
 | state a fact once and use it in many proofs | [4. Laws](DEVELOPER_GUIDE.md#4-laws), [19.3. Law with an explicit proof](DEVELOPER_GUIDE.md#193-law-with-an-explicit-proof) |
+| prove a function commutes, is monotone, round-trips or matches another implementation | [4.3. Standard property Laws](DEVELOPER_GUIDE.md#43-standard-property-laws) |
 | put a constraint into a type | [6. Refinement types](DEVELOPER_GUIDE.md#6-refinement-types), [19.2. Runtime value into a refinement](DEVELOPER_GUIDE.md#192-runtime-value-into-a-refinement) |
 | verify a loop | [11. Invariants and termination](DEVELOPER_GUIDE.md#11-invariants-and-termination), [19.5. Loop with ghost state](DEVELOPER_GUIDE.md#195-loop-with-ghost-state-invariant-and-termination) |
 | take input from outside | [13.1. Runtime validation and external input](DEVELOPER_GUIDE.md#131-runtime-validation-and-external-input), [19.6. Crossing from unverified input](DEVELOPER_GUIDE.md#196-crossing-from-unverified-input-into-verified-code) |

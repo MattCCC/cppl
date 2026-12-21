@@ -699,6 +699,77 @@ native body
 A Law is never called as runtime code merely because its name looks like a
 function.
 
+### 4.3. Standard property Laws
+
+`<cppl/laws.hpp>` states common properties of your own functions in their usual
+form. Each macro declares one ordinary Law, which the compiler proves or refuses
+like any other. Nothing is assumed, and a property your function lacks fails the
+compile with values that falsify it. Pass `-I<prefix>/include`, or
+`-Istdlib/include` from the source tree.
+
+```cpp
+#include <cppl/laws.hpp>
+
+pure int max_of(int a, int b) {
+    return a < b ? b : a;
+}
+
+pure unsigned clamp_to_100(unsigned v) {
+    return v < 100u ? v : 100u;
+}
+
+CPPL_LAW_COMMUTATIVE(max_commutes, int, max_of);
+CPPL_LAW_IDEMPOTENT(clamp_idempotent, unsigned, clamp_to_100);
+```
+
+The second line declares `law clamp_idempotent(unsigned x) proves
+(clamp_to_100(clamp_to_100(x)) == clamp_to_100(x));`, which is proven automatically.
+
+| Macro | Law declared, over `x`, `y`, `z` of type `T` |
+| --- | --- |
+| `CPPL_LAW_COMMUTATIVE(name, T, f)` | `f(x, y) == f(y, x)` |
+| `CPPL_LAW_ASSOCIATIVE(name, T, f)` | `f(f(x, y), z) == f(x, f(y, z))` |
+| `CPPL_LAW_IDEMPOTENT(name, T, f)` | `f(f(x)) == f(x)` |
+| `CPPL_LAW_MONOTONE(name, T, f)` | `x <= y` gives `f(x) <= f(y)` |
+| `CPPL_LAW_REFLEXIVE(name, T, r)` | `r(x, x)` |
+| `CPPL_LAW_SYMMETRIC(name, T, r)` | `r(x, y)` gives `r(y, x)` |
+| `CPPL_LAW_TRANSITIVE(name, T, r)` | `r(x, y)` and `r(y, z)` give `r(x, z)` |
+| `CPPL_LAW_EXCLUSIVE(name, T, p, q)` | `!(p(x) && q(x))` |
+| `CPPL_LAW_ROUND_TRIP(name, T, encode, decode)` | `decode(encode(x)) == x` |
+| `CPPL_LAW_EQUIVALENT(name, T, f, g)` | `f(x) == g(x)`: two implementations agree |
+| `CPPL_LAW_PRESERVES_BOUNDS(name, T, f, low, high)` | `low <= x <= high` gives `low <= f(x) <= high` |
+
+Write a `;` after the macro. The Law's parameters are named `x`, `y` and `z`,
+so the functions and bounds you pass must not use those names. Each Law ranges
+over every value of `T`. To restrict it, make `T` a refinement type. Doubling
+wraps, so it is not monotone over every `unsigned`, but it is monotone below
+1000:
+
+```cpp
+type Below1000 = unsigned where (self < 1000u);
+
+pure unsigned twice(unsigned v) {
+    return v + v;
+}
+
+CPPL_LAW_MONOTONE(twice_monotone_below_1000, Below1000, twice);
+```
+
+As above, a function named in a Law needs a checked formal model. Write the
+property as a plain Law when its shape is not listed, such as a function of
+three arguments. Some properties have no macro:
+
+- **Determinism.** `pure` already checks referential transparency (§7): the
+  same arguments give the same result, so the Law would say nothing new.
+- **Sortedness, permutation and conservation.** These need a pure function
+  that builds an array or a structure as its result, and the formal core does not
+  accept such a definition in this release. A predicate over a given
+  `std::array` or structure can be stated and proven, for example
+  `a[0] <= a[1] && a[1] <= a[2]`.
+
+`e2e_law_library` proves every macro of functions that have its property, and
+`negative_law_library` refuses each one of a function that does not.
+
 ## 5. Explicit proofs and logical expressions
 
 A named `proof` constructs reusable evidence without a runtime function:
