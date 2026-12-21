@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputDelivery.
+Print Assumptions NativeKernelOutputDelivery.delivered_bytes.
+Print Assumptions NativeKernelOutputDelivery.delivery_exact.
+Print Assumptions NativeKernelOutputDelivery.delivered_source.

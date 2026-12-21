@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOutputHeap.
+Print Assumptions NativeKernelOutputHeap.slot_lookup.
+Print Assumptions NativeKernelOutputHeap.root_entry.
+Print Assumptions NativeKernelOutputHeap.node_entry.
+Print Assumptions NativeKernelOutputHeap.root_number.
+Print Assumptions NativeKernelOutputHeap.number_exact.
+Print Assumptions NativeKernelOutputHeap.numbered_child.
+Print Assumptions NativeKernelOutputHeap.root_link.

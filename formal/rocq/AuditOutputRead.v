@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputRead.
+Print Assumptions NativeKernelOutputRead.output_count.
+Print Assumptions NativeKernelOutputRead.inspect_output_sound.
+Print Assumptions NativeKernelOutputRead.inspect_output_complete.
+Print Assumptions NativeKernelOutputRead.output_unique.

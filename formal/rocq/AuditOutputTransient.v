@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputTransient.
+Print Assumptions NativeKernelOutputTransient.allocated_in_trace.
+Print Assumptions NativeKernelOutputTransient.scoped_nodes_fit.
+Print Assumptions NativeKernelOutputTransient.join_occupied.
+Print Assumptions NativeKernelOutputTransient.prefix_physical.

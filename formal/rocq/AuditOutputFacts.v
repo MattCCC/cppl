@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputFacts.
+Print Assumptions NativeKernelOutputFacts.counted_output.
+Print Assumptions NativeKernelOutputFacts.delivered_table.
+Print Assumptions NativeKernelOutputFacts.verified_output.

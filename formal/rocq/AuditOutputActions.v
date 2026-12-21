@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputActions.
+Print Assumptions NativeKernelOutputActions.after_grant_exact.
+Print Assumptions NativeKernelOutputActions.row_accounting.
+Print Assumptions NativeKernelOutputActions.checked_steps.

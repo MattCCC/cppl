@@ -1,0 +1,12 @@
+From CppL Require NativeKernelOutputCases.
+Print Assumptions NativeKernelOutputCases.leaf_read.
+Print Assumptions NativeKernelOutputCases.empty_read.
+Print Assumptions NativeKernelOutputCases.loop_rejected.
+Print Assumptions NativeKernelOutputCases.missing_child.
+Print Assumptions NativeKernelOutputCases.wrong_parent.
+Print Assumptions NativeKernelOutputCases.forged_height.
+Print Assumptions NativeKernelOutputCases.detached_node.
+Print Assumptions NativeKernelOutputCases.wrong_payload.
+Print Assumptions NativeKernelOutputCases.caller_reallocated.
+Print Assumptions NativeKernelOutputCases.stale_release.
+Print Assumptions NativeKernelOutputCases.honest_reuse.

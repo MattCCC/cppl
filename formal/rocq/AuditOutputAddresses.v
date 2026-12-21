@@ -1,0 +1,7 @@
+From CppL Require NativeKernelOutputAddresses.
+Print Assumptions NativeKernelOutputAddresses.cell_in_range.
+Print Assumptions NativeKernelOutputAddresses.cell_address.
+Print Assumptions NativeKernelOutputAddresses.address_member.
+Print Assumptions NativeKernelOutputAddresses.address_cell.
+Print Assumptions NativeKernelOutputAddresses.output_address_injective.
+Print Assumptions NativeKernelOutputAddresses.decoded_link_exact.

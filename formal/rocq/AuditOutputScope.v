@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputScope.
+Print Assumptions NativeKernelOutputScope.split_inventory_exact.
+Print Assumptions NativeKernelOutputScope.output_scope_exact.
+Print Assumptions NativeKernelOutputScope.output_scope_sound.
+Print Assumptions NativeKernelOutputScope.output_scope_complete.
