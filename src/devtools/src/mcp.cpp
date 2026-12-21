@@ -349,10 +349,8 @@ Value McpServer::lint_source(const Value& arguments) const {
         out.set("findings_left_out", static_cast<double>(left_out));
     }
     Value not_checked = Value::array();
-    for (const lint::Rule& rule : lint::rules()) {
-        if (rule.project) {
-            not_checked.push_back(std::string(rule.id));
-        }
+    for (const std::string& rule : outcome.not_checked) {
+        not_checked.push_back(rule);
     }
     out.set("not_checked", std::move(not_checked));
     out.set("scope", "this source alone, compiled with no option; the rules in not_checked are judged only over "
