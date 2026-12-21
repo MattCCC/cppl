@@ -1954,6 +1954,12 @@ premise. Each changed argument requires equality at its own type.
 The converse inference from equal results to equal arguments is
 invalid. A reference to a congruence theorem must also preserve the
 order of the substituted calls and discharge the substituted premises.
+When using several equalities of parameters, preserve their original
+order as hypotheses. An equality path may traverse an equation in
+either direction. Its first and last endpoints must be the requested
+arguments, and adjacent steps must meet at the same parameter.
+Repeated or reversed occurrences of one equation share its meaning.
+An empty list of hypotheses supplies no nontrivial equality.
 
 [SCHEMA-068] A first-order representation must cover every source
 valuation. For every such valuation construct a target valuation
