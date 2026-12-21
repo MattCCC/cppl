@@ -478,6 +478,16 @@ The producer may use the final requested type and the input types
 of a returned function to guide the choice of i. These hints supply
 no equality proof. The same application limits and replay checks apply.
 
+The function signature can also occur in an input. For instance,
+`@Pi(@N k,@Fn<F(k),G(k)> op,F(k) a){G(k)}` requires the entire
+operation at index k. Previously this input failed the kind check.
+Open its argument and result types at the preceding actuals before
+checking the operation. Explicit lambdas retain their lexical scope,
+including when an application of an earlier Law substitutes a lambda
+for the dependent function itself. Substitution evaluates the actual
+operation at the caller's argument. It does not compare functions
+pointwise or supply a missing argument.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive
