@@ -564,6 +564,14 @@ target_compile_definitions(lsp_server_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
+# Lint findings, from the compile the server runs: on every platform, as the
+# shared lint library is.
+cppl_add_unit_test(lsp_lint_test unit/lsp_lint_test.cpp)
+target_link_libraries(lsp_lint_test PRIVATE cppl_lsp cppl_lint)
+target_compile_definitions(lsp_lint_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
 cppl_add_unit_test(lsp_uri_test unit/lsp_uri_test.cpp)
 target_link_libraries(lsp_uri_test PRIVATE cppl_lsp)
 

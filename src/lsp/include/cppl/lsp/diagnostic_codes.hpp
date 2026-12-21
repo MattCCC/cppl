@@ -38,6 +38,11 @@ inline constexpr std::string_view refinement_missing_where = "cppl.refinement.mi
 inline constexpr std::string_view refinement_missing_predicate = "cppl.refinement.missing-predicate";
 inline constexpr std::string_view refinement_invalid_base = "cppl.refinement.invalid-base";
 
+// The document's lint findings could not be produced: its `cppl-lint.json`
+// cannot be read, or the linter refused what the compile wrote
+// (tools/cppl-lsp/README.md, "Lint findings").
+inline constexpr std::string_view lint_unavailable = "cppl.lsp.lint-unavailable";
+
 // Deprecated syntax
 inline constexpr std::string_view deprecated_syntax = "cppl.deprecated.syntax";
 inline constexpr std::string_view deprecated_keyword = "cppl.deprecated.keyword";
