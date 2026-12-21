@@ -536,7 +536,11 @@ returned tree still depends on the check. The initial allocation history
 and service responses remain supplied observations. On interruption,
 the byte bounds for an individual store are independent of that history.
 They still require the node ABI and a checked address outside the caller's
-blocks. These bounds alone cannot establish ownership. An absent service
+blocks. The optional `address_guard` in the publication model checks this
+placement on insert replies. It can stop replay earlier and does not
+establish that a native allocator performed the check. Ownership also
+requires separation from live grants in the audited history and those
+retained by earlier writes. An absent service
 response records an interruption. It supplies no evidence of an exception
 or of completed cleanup. Proving that actual
 callees allocate and destroy these nodes remains open, as do the nonempty

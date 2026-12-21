@@ -2088,6 +2088,24 @@ the cases to the same publication and semantic truth guarantees. These
 are proofs about replay. Actual callee execution, cloning a nonempty left
 table, unwinding and overflow handlers still need machine proofs.
 
+The publication proof retains the original observations and also runs
+the replay with `address_guard`. After the existing service checks,
+`guard_exact` preserves every remove response and accepts an insert
+response exactly when the original replay accepts it and the proposed
+node fits outside the caller and input blocks. Rejection can leave the
+guarded replay waiting at an earlier request. Each replay has its own
+visits and exit.
+
+For the guarded run, `boot_space` derives the live block layout from
+startup and `guarded_stores` proves byte bounds through the last observed
+coefficient update without a separate placement premise. Given an audited
+allocation history, `ownership_exact` characterizes the completed writes
+by the remaining checks against live grants. At an interruption,
+`recovery_exact` includes the pending grant in those checks. Necessity
+follows from replaying the grants and drops. Sufficiency includes recovery
+in every release order. An erased node can therefore relinquish its space
+before a subsequent insert.
+
 #### Container storage for the checker and linear arithmetic
 
 `NativeX86Containers.v` records Clang 22 layouts from the checker and
