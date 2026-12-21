@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <expected>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -231,6 +232,12 @@ bool has_decision(const N& n) {
 
 bool includes_finite(const N& n) {
     return n.tag == "fin" || std::ranges::any_of(n.parts, includes_finite);
+}
+
+bool quantifies_finite(const N& n) {
+    if ((n.tag == "all" || n.tag == "some") && n.parts.size() == 2 && n.parts[0].tag == "fin")
+        return true;
+    return std::ranges::any_of(n.parts, quantifies_finite);
 }
 
 bool witness_search(const N& goal) {
@@ -789,7 +796,11 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         statement.parts.push_back(std::move(helpers.declarations));
     // Arithmetic in the bound alone does not make an arbitrary
     // predicate on finite indices into a scalar predicate.
-    const bool finite = includes_finite(statement);
+    // At an exact application the only finite domain may occur in a
+    // prerequisite of the earlier Law, even with no index at the call.
+    const bool finite =
+        includes_finite(statement) || (edge.tag == "forall_elim" && claims.at(edge.slot).statement.tag == "law" &&
+                                       quantifies_finite(claims.at(edge.slot).statement.parts.at(1)));
     if (auto planned = product_edge(statement, claims))
         statement.parts[3] = std::move(*planned);
     const bool product =
@@ -802,15 +813,26 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     }
     result.local_schema =
         local(source_syntax, span.offset) || (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
-    auto prepare = [&] {
-        result.schema = artifact::encode_schema(statement);
-        check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
-        auto claim = artifact::reduce_schema(result.schema, claims);
+    auto prepare = [&](bool trial = false) -> std::expected<artifact::SchemaClaim, std::string> {
+        auto schema = artifact::encode_schema(statement);
+        if (trial && (schema.empty() || schema.size() > available))
+            return std::unexpected("typed Law reduction limit");
+        check(!schema.empty() && schema.size() <= available, law, "typed Law reduction limit");
+        auto claim = artifact::reduce_schema(schema, claims);
+        if (trial && !claim)
+            return claim;
+        // PROOFFAIL-001. These failures occur after checking the typed
+        // proposition. They leave the proof obligation unresolved.
         if (!claim && (claim.error() == "typed atom limit" || claim.error() == "quantified reduction limit" ||
+                       claim.error() == "expected a scalar observation" ||
+                       claim.error() == "expected scalar finite index property" ||
+                       claim.error() == "expected scalar natural witness property" ||
+                       claim.error() == "unproved non-scalar observation equality" ||
                        claim.error() == "expected a scalar proposition under observation"))
             throw ProofFailure("typed Law is not proven (" + claim.error() + ")");
         if (!claim)
             reject(law, claim.error());
+        result.schema = std::move(schema);
         result.goal = claim->goal;
         source::Hasher identity;
         identity.update_field(kernel::kKernelVersion);
@@ -834,6 +856,19 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     if (statement.tag == "law" && !result.evidence && has_decision(claim->statement)) {
         statement.slot = 1;
         claim = prepare();
+    }
+    if (!product && finite && statement.tag == "law" && !result.evidence &&
+        (edge.tag == "forall_elim" || quantifies_finite(claim->statement))) {
+        const auto previous = statement.slot;
+        statement.slot = 0;
+        statement.parts[3] = N{"finite", 0, {edge}};
+        auto projected = prepare(true);
+        if (projected && result.evidence)
+            claim = std::move(projected);
+        else {
+            statement.parts[3] = edge;
+            statement.slot = previous;
+        }
     }
     if (statement.tag == "law" && !result.evidence &&
         (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {

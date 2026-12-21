@@ -638,6 +638,23 @@ the same operation and identity. The induction belongs to the proof of
 this reduction in `TypedLawReplay.product_iteration`. No predecessor
 hypothesis is available in the evidence supplied by the producer.
 
+The structural `law 1` projection checks both arms of a choice under
+their guards. A Boolean reflection requires both implications for the
+same expression. [RFC 0053](rfcs/0053-parametric-collections.md)
+describes the positive occurrences that can use this reduction.
+
+The `finite` edge in [RFC 0052](rfcs/0052-finite-index-domains.md)
+wraps a structural `law 0` proof or application. For an application,
+reconstruct the earlier premises at the actual arguments before
+projecting. A quantified property that depends on the finite index
+keeps that binder. Otherwise check the body in the smaller scope and
+require the natural nonemptiness guard for an existential. The source
+and rewritten propositions are equivalent in both polarities by
+`TypedLawReplay.finite_symbolic_sound` given the projection relation.
+`finite_symbolic_execution_sound` connects it to the checked sequent.
+The correspondence of the native traversal with this relation remains
+a separate obligation.
+
 The concrete scalar variants have no abstract tokens. Rebuild the closed
 first-order sequent from the checked relation and lift declarations or
 from arbitrary scalar observations of the checked source expressions.

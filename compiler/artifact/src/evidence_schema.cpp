@@ -862,6 +862,12 @@ SchemaNode detail::rebase(const SchemaNode& expression, std::size_t prefix, std:
     return substitution.rewrite(expression, {prefix, prefix + binding.size(), target, &binding}, 0, 0);
 }
 
+SchemaNode detail::remove_unused_binder(const SchemaNode& body, std::size_t slot) {
+    const std::vector<N> empty;
+    Substitution substitution{empty, empty, {}, {}, {}};
+    return substitution.rewrite(body, {slot, slot + 1, slot, nullptr}, 0, 0);
+}
+
 std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
                                                       const std::vector<SchemaClaim>& prefix) {
     try {
@@ -926,6 +932,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             if (named)
                 witnesses.known.emplace(i, premise);
         }
+        const bool finite = detail::unwrap_finite(law.parts[3], !numeric && !decisions);
         witnesses.resolve(law.parts[2]);
         witnesses.resolve(law.parts[3]);
         definitions.expand(law.parts[2], context);
@@ -947,6 +954,8 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             for (auto& h : hypotheses)
                 detail::collection_observations(h, context);
         }
+        if (finite)
+            detail::project_finite(context.size(), hypotheses, body);
         if (!product && !reuse)
             detail::quantify(context, hypotheses, body, numeric);
         if (split)

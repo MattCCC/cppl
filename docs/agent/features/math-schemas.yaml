@@ -138,6 +138,7 @@ tests:
     - tests/unit/math_schema_test.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
+    - tests/unit/evidence_test_symbolic.cpp
     - tests/unit/projection_test.cpp
   end_to_end:
     - tests/e2e/math_schemas.sh

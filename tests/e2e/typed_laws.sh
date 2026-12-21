@@ -595,6 +595,92 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# SCHEMA-010, SCHEMA-026. Empty fibers at a symbolic bound and constant bodies.
+cat > symbolic.cpp <<'CPP'
+law emptyIf(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves(forall(@Fin<n> i){p(i)});
+law notHere(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(0)==n) proves(!(exists(@Fin<n> i){p(i)}));
+law emptyIff(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves((forall(@Fin<n> i){p(i)}) <==> true);
+law notSome(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves((exists(@Fin<n> i){p(i)}) <==> false);
+law chain(@N m,@N n,@Fn<@Fin<n>,@Prop> p) expects(m==@N(0),n==m) proves(forall(@Fin<n> i){p(i)});
+law uninhabited(@N n) proves((forall(@Fin<n> i){false}) <==> (n==@N(0)));
+law inhabited(@N n) proves((exists(@Fin<n> i){true}) <==> (@N(0)<n));
+law constant(@Prop P,@N n) proves((exists(@Fin<n> i){P}) <==> (@N(0)<n && P));
+law universal(@Prop P,@N n) proves((forall(@Fin<n> i){P}) <==> (n==@N(0) || P));
+law nested(@N n,@Fn<@Fin<n>,@Prop> p) proves((n==@N(0)) ==> (forall(@Fin<n> i){p(i)}));
+law noIndices(@N n,@Fn<@Fin<n>,@Prop> p) expects(n<=@N(0)) proves(!(exists(@Fin<n> i){p(i)}));
+law existsImplies(@N n,@Fn<@Fin<n>,@Prop> p) expects(exists(@Fin<n> i){p(i)}) proves(@N(0)<n);
+law shifted(@N n,@Fn<@N,@Prop> p) proves((forall(@Fin<n> i){forall(@N j){p(j)}}) <==> (n==@N(0) || (forall(@N j){p(j)})));
+law existsGiven(@Prop P,@N n,@Fn<@Fin<n>,@Prop> p) expects(exists(@Fin<n> i){p(i)},n==@N(0)) proves(P);
+law zeroCall(@Fn<@N,@N> f,@N n,@Fn<@Fin<f(n)>,@Prop> p) expects(f(n)==@N(0)) proves(forall(@Fin<f(n)> i){p(i)});
+law dependent(@N n,@Pi(@N k,@Fin<k> i){@Prop} p) proves(forall(@N k){(k==@N(0)) ==> (forall(@Fin<k> i){p(k,i)})});
+law needAll(@N n,@Fn<@Fin<n>,@Prop> p) expects(forall(@Fin<n> i){p(i)}) proves(true);
+law needEmpty(@Prop P,@N n) expects(forall(@Fin<n> i){P}) proves(true);
+law needEvery(@Type T,@Fn<T,@Prop> p) expects(forall(T i){p(i)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c symbolic.cpp -o symbolic.o --cppl-emit-interface=symbolic.cppli
+cp symbolic.cpp symbolic-use.cpp
+cat >> symbolic-use.cpp <<'CPP'
+law useZero(@N m,@Fn<@Fin<m>,@Prop> q) expects(m==@N(0))
+    proves(forall(@Fin<m> j){q(j)}) { exact emptyIf(m,q); }
+law useAll(@N m,@Fn<@Fin<m>,@Prop> q) expects(m==@N(0))
+    proves(true) { exact needAll(m,q); }
+law indirect(@Prop Q,@N m) expects(m==@N(0)) proves(true) { exact needEmpty(Q,m); }
+law useEvery(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves(true) { exact needEvery(p); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only symbolic-use.cpp --cppl-import-interface=symbolic.cppli \
+    --cppl-emit-evidence=symbolic.ev --cppl-emit-projection=symbolic.ii
+"$recheck" symbolic.ev > symbolic.log
+grep -Fq '23 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 23 obligations' symbolic.log
+test "$(grep -c 'typed Law imported from .*symbolic.cppli' symbolic.ev)" = 19
+test "$(grep -c '(finite 0 (direct 0))' symbolic.ev)" = 16
+grep -Fq '(forall_elim 0 (d' symbolic.ev
+grep -Fq '(finite 0 (forall_elim 16 (d' symbolic.ev
+grep -Fq '(finite 0 (forall_elim 17 (d' symbolic.ev
+grep -Fq '(finite 0 (forall_elim 18 (d' symbolic.ev
+if grep -Eq 'useZero|needAll|@Fin' symbolic.ii; then exit 1; fi
+sed '6s/(finite 0 /(finite 1 /' symbolic.ev > symbolic-ordinal.ev
+reject_artifact symbolic.ev symbolic-ordinal.ev symbolic-ordinal.log
+sed '6s/(all 0 /(some 0 /' symbolic.ev > symbolic-quantifier.ev
+reject_artifact symbolic.ev symbolic-quantifier.ev symbolic-quantifier.log
+sed 's/(finite 0 (forall_elim 16 /(finite 0 (forall_elim 15 /' symbolic.ev > symbolic-use.ev
+reject_artifact symbolic.ev symbolic-use.ev symbolic-use.log
+refuse 'kernel-rejection' <<'CPP'
+law needAll(@N n,@Fn<@Fin<n>,@Prop> p) expects(forall(@Fin<n> i){p(i)}) proves(true);
+law missing(@N m,@Fn<@Fin<m>,@Prop> q) proves(true) { exact needAll(m,q); }
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law needEmpty(@Prop P,@N n) expects(forall(@Fin<n> i){P}) proves(true);
+law wrongBound(@Prop Q,@N m,@N n) expects(n==@N(0)) proves(true) { exact needEmpty(Q,m); }
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law needEvery(@Type T,@Fn<T,@Prop> p) expects(forall(T i){p(i)}) proves(true);
+law inhabitedType(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(0)<n) proves(true) { exact needEvery(p); }
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law noBound(@N n,@Fn<@Fin<n>,@Prop> p) proves((forall(@Fin<n> i){p(i)}) <==> true);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law below(@N n) proves((forall(@Fin<n> i){forall(@Fin<value(i)> j){false}}) <==> (n==@N(0)));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law signedBound(@N n,@Z z) expects((forall(@Fin<n> i){false}) <==> (n==@N(0)),z!=@Z(0)) proves(@Z(0)<z);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law dropped(@N n) proves((exists(@Fin<n> i){false}) <==> (@N(0)<n));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law shadow(@N n,@N m,@Fn<@Fin<n>,@Prop> p) expects(m==@N(0)) proves(forall(@Fin<n> i){p(i)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law depBound(@N n) proves((forall(@Fin<n> i){exists(@Fin<value(i)> j){true}}) <==> true);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law nonempty(@N n) expects(@N(0)<n) proves(forall(@Fin<n> i){false});
+CPP
+refuse "[kernel-rejection]: mathematical declaration 'noP': typed Law is not proven (expected a scalar observation)" <<'CPP'
+law noP(@Prop P,@N n) expects(@N(0)<n) proves(exists(@Fin<n> i){P});
+CPP
+
 # EXISTS-003, EXISTS-004, SCHEMA-010, SCHEMA-026, SCHEMA-068.
 cat > finite-proof.cpp <<'CPP'
 law fresh(@N n,@Fin<n> x,@Fin<n> y) expects(two : @N(2)<n)
@@ -637,6 +723,7 @@ CPP
 refuse 'expected scalar finite index property' <<'CPP'
 law hidden(@N n,@Fn<@Fin<n>,@Prop> p) expects(@N(0)<n) proves(exists(@Fin<n> i){p(i)});
 CPP
+grep -Fq '[kernel-rejection]' error
 
 # EXISTS-003, EXISTS-004, SCHEMA-010, SCHEMA-026, SCHEMA-068.
 cat > index-proof.cpp <<'CPP'
@@ -680,6 +767,7 @@ CPP
 refuse 'expected scalar natural witness property' <<'CPP'
 law hiddenNatural(@N n,@Fn<@N,@Prop> p) expects(@N(0)<n) proves(exists(@N i){i<n && p(i)});
 CPP
+grep -Fq '[kernel-rejection]' error
 
 # A fact at every index supplies the predicate, never the witness or its range.
 cat > selector.cpp <<'CPP'
@@ -1646,6 +1734,7 @@ CPP
 refuse 'unproved non-scalar observation equality' <<'CPP'
 law wrong(@Type A,A x,A y,@N i) proves(x==y && i<=i);
 CPP
+grep -Fq '[kernel-rejection]' error
 refuse 'unproved non-scalar observation equality' <<'CPP'
 law wrong(@Type A,@Fn<A,@N> f,A x,A y) expects(x==y || true) proves(f(x)<=f(y));
 CPP

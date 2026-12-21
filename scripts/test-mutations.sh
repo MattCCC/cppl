@@ -1414,6 +1414,24 @@ typed-law-decision-intro	compiler/driver/src/math_typed.cpp	Search{.introduce_fi
 typed-law-decision-holds	compiler/artifact/src/evidence_relations.cpp	premise.tag == "iff" && premise.parts[0].tag == "holds"	premise.tag == "iff"	^unit_evidence_test$
 typed-law-decision-bottom	compiler/artifact/src/evidence_relations.cpp	 || opposite.parts[1].tag != "bottom"	 || opposite.parts[1].tag.empty()	^unit_evidence_test$
 typed-law-decision-version	compiler/artifact/src/evidence_schema.cpp	law.tag == "law" && law.slot == 1	law.tag == "law" && law.slot >= 1	^unit_evidence_test$
+typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.parts.size() != 1	^unit_evidence_test$
+typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
+typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
+typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_finite(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-symbolic-used	compiler/artifact/src/evidence_quantifiers.cpp	if (!projection.used)	if (!projection.fuel)	^unit_evidence_test$
+typed-law-symbolic-lower	compiler/artifact/src/evidence_quantifiers.cpp	n = negate(zero(n.parts[1]));	n = zero(n.parts[1]);	^unit_evidence_test$
+typed-law-symbolic-upper	compiler/artifact/src/evidence_quantifiers.cpp	n = zero(n.parts[0]);	n = negate(zero(n.parts[0]));	^unit_evidence_test$
+typed-law-symbolic-literal	compiler/artifact/src/evidence_quantifiers.cpp	bound.slot ? "bottom" : "top"	bound.slot ? "top" : "bottom"	^unit_evidence_test$
+typed-law-symbolic-quantifier	compiler/artifact/src/evidence_quantifiers.cpp	const bool universal = n.tag == "all";	const bool universal = n.tag == "some";	^unit_evidence_test$
+typed-law-symbolic-existence	compiler/artifact/src/evidence_quantifiers.cpp	negate(std::move(guard)), std::move(body)	std::move(guard), std::move(body)	^unit_evidence_test$
+typed-law-symbolic-constant	compiler/artifact/src/evidence_quantifiers.cpp	remove_unused_binder(property, scope)	N{"top"}	^unit_evidence_test$
+typed-law-symbolic-dependent	compiler/artifact/src/evidence_quantifiers.cpp	mentions(property, scope) ?	mentions(property, scope + 1) ?	^unit_evidence_test$
+typed-law-symbolic-scope	compiler/artifact/src/evidence_schema.cpp	{slot, slot + 1, slot, nullptr}	{slot, slot + 1, slot + 1, nullptr}	^unit_evidence_test$
+typed-law-symbolic-depth	compiler/artifact/src/evidence_quantifiers.cpp	depth > kDepth || !fuel	depth > 2 * kDepth || !fuel	^unit_evidence_test$
+typed-law-symbolic-edge	compiler/driver/src/math_typed.cpp	statement.parts[3] = N{"finite", 0, {edge}};	statement.parts[3] = N{"finite", 0, {N{"direct"}}};	^e2e_typed_laws$
+typed-law-symbolic-callee	compiler/driver/src/math_typed.cpp	quantifies_finite(claims.at(edge.slot).statement.parts.at(1))	quantifies_finite(claims.at(edge.slot).statement.parts.at(2))	^e2e_typed_laws$
+typed-law-symbolic-specialize	compiler/driver/src/math_typed.cpp	edge.tag == "forall_elim" || quantifies_finite(claim->statement)	quantifies_finite(claim->statement)	^e2e_typed_laws$
+typed-law-symbolic-diagnostic	compiler/driver/src/math_typed.cpp	claim.error() == "expected a scalar observation"	claim.error() == "invalid scalar observation"	^e2e_typed_laws$
 typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = decisions;	reduction.decisions = true;	^unit_evidence_test$
 typed-law-decision-ordinal	compiler/driver/src/math_typed.cpp	statement.slot = 1;	statement.slot = 0;	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$

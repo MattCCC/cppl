@@ -25,6 +25,10 @@ Print Assumptions TypedLawReplay.finite_replay_prefix.
 Print Assumptions TypedLawReplay.finite_replay_checked.
 Print Assumptions TypedLawReplay.finite_selector.
 Print Assumptions TypedLawReplay.finite_selector_universal.
+Print Assumptions TypedLawReplay.finite_symbolic_constant.
+Print Assumptions TypedLawReplay.finite_symbolic_sound.
+Print Assumptions TypedLawReplay.finite_symbolic_scope.
+Print Assumptions TypedLawReplay.finite_symbolic_checked.
 Print Assumptions TypedLawReplay.parametric_count_order.
 Print Assumptions TypedLawReplay.parametric_count_zero.
 Print Assumptions TypedLawReplay.parametric_count_positive.

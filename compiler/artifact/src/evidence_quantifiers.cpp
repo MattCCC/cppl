@@ -5,6 +5,7 @@
 
 #include "cppl/artifact/evidence.hpp"
 #include "evidence_definitions.hpp"
+#include "evidence_schema_reader.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -14,6 +15,63 @@
 namespace cppl::artifact::detail {
 namespace {
 using N = SchemaNode;
+
+// SCHEMA-010,026. Express emptiness as a proposition in the enclosing
+// scope. Retain the quantified property unless it can be lowered past
+// the binder. In particular its nested domains can depend on the index.
+struct FiniteProjection {
+    std::size_t fuel{kNodes * 4};
+    bool used{};
+
+    void charge(const N& n, std::size_t depth) {
+        if (depth > kDepth || !fuel)
+            throw Invalid{"finite projection limit"};
+        --fuel;
+        for (const auto& part : n.parts)
+            charge(part, depth + 1);
+    }
+
+    static bool mentions(const N& n, std::size_t slot) {
+        if ((n.tag == "ref" || n.tag == "call" || n.tag == "invoke" || n.tag == "member") && n.slot == slot)
+            return true;
+        return std::ranges::any_of(n.parts, [&](const N& child) { return mentions(child, slot); });
+    }
+
+    static N zero(const N& bound) {
+        if (bound.tag == "nat_lit")
+            return N{bound.slot ? "bottom" : "top"};
+        return {"eq", 0, {bound, N{"nat_lit"}}};
+    }
+
+    static N negate(N test) {
+        return {"imp", 0, {std::move(test), N{"bottom"}}};
+    }
+
+    void rewrite(N& n, std::size_t scope) {
+        if (n.tag == "and" || n.tag == "or" || n.tag == "imp" || n.tag == "iff") {
+            for (auto& side : n.parts)
+                rewrite(side, scope);
+        } else if (n.tag == "lt" && n.parts[0] == N{"nat_lit"}) {
+            n = negate(zero(n.parts[1]));
+        } else if (n.tag == "le" && n.parts[1] == N{"nat_lit"}) {
+            n = zero(n.parts[0]);
+        } else if (n.tag == "all" || n.tag == "some") {
+            auto& property = n.parts[1];
+            rewrite(property, scope + 1);
+            const auto& domain = n.parts[0];
+            if (domain.tag != "fin")
+                return;
+            used = true;
+            const bool universal = n.tag == "all";
+            auto guard = zero(domain.parts[0]);
+            auto body = mentions(property, scope) ? std::move(n) : remove_unused_binder(property, scope);
+            if (universal)
+                n = N{"or", 0, {std::move(guard), std::move(body)}};
+            else
+                n = N{"and", 0, {negate(std::move(guard)), std::move(body)}};
+        }
+    }
+};
 
 // The original body has already been checked under its binder. This
 // equivalence applies in both polarities without creating a witness.
@@ -224,6 +282,32 @@ void weaken(N& n, std::size_t before, std::size_t after) {
         n = rebase(n, before, after);
 }
 } // namespace
+
+bool unwrap_finite(SchemaNode& edge, bool structural) {
+    if (edge.tag != "finite")
+        return false;
+    if (!structural || edge.slot || edge.parts.size() != 1)
+        throw Invalid{"malformed finite projection"};
+    auto inner = std::move(edge.parts[0]);
+    if (inner.tag != "direct" && inner.tag != "forall_elim")
+        throw Invalid{"invalid finite projection edge"};
+    edge = std::move(inner);
+    return true;
+}
+
+void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal) {
+    FiniteProjection projection;
+    const auto apply = [&](N& formula) {
+        projection.charge(formula, 0);
+        projection.rewrite(formula, scope);
+        projection.charge(formula, 0);
+    };
+    for (auto& premise : premises)
+        apply(premise);
+    apply(goal);
+    if (!projection.used)
+        throw Invalid{"unused finite projection"};
+}
 
 void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric) {
     reduce_empty(goal);
