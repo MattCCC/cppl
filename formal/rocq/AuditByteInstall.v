@@ -1,0 +1,6 @@
+From CppL Require NativeKernelByteInstall.
+Print Assumptions NativeKernelByteInstall.away_node_word.
+Print Assumptions NativeKernelByteInstall.built_edge.
+Print Assumptions NativeKernelByteInstall.owner_edge.
+Print Assumptions NativeKernelByteInstall.stack_edge.
+Print Assumptions NativeKernelByteInstall.boot_edge.

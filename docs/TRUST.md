@@ -502,7 +502,15 @@ pending. On the empty-left path, `fresh_offers` checks a zero initial
 coefficient and the offered key against the input row. The additional
 frame checks preserve the saved words and the two buffer headers
 through constant overflow or return. They cannot establish the effects
-or exception behavior of the real insert, remove and clone implementations. The constant overflow path records the
+or exception behavior of the real insert, remove and clone implementations.
+With `checked_regions`, the full backing allocations and previously
+reserved blocks retain their byte values at every modeled stop.
+The check conservatively protects whole words at both ends of a
+block. It operates on an abstract memory image and does not establish
+type, initialization, access permission or pointer provenance from
+the bytes. A service that returns the original bytes after an invalid
+intermediate write would need a separate proof of its instructions.
+The constant overflow path records the
 temporary stack bytes before the handler. The caller supplies usable entry states on repeated calls.
 The observation test establishes existence of a modeled history and
 cannot authenticate a trace or establish pointer provenance.

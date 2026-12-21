@@ -1,0 +1,5 @@
+From CppL Require NativeKernelByteGuard.
+Print Assumptions NativeKernelByteGuard.region_protection.
+Print Assumptions NativeKernelByteGuard.byte_from_word.
+Print Assumptions NativeKernelByteGuard.region_word.
+Print Assumptions NativeKernelByteGuard.guarded_region.

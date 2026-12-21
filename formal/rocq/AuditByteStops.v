@@ -1,0 +1,5 @@
+From CppL Require NativeKernelByteStops.
+Print Assumptions NativeKernelByteStops.shift_initial.
+Print Assumptions NativeKernelByteStops.shift_stop.
+Print Assumptions NativeKernelByteStops.loaded_all_bytes.
+Print Assumptions NativeKernelByteStops.bytes_before_and_after.

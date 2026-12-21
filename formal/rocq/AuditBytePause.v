@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBytePause.
+Print Assumptions NativeKernelBytePause.from_words.
+Print Assumptions NativeKernelBytePause.early_stop.
+Print Assumptions NativeKernelBytePause.guarded_pause.
+Print Assumptions NativeKernelBytePause.every_region_exit.
