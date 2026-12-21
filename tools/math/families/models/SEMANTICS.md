@@ -21,6 +21,14 @@ observations together with `strictSet` in [Collections.lean](Collections.lean).
 Unknown operations or a traversal beyond the node budget leave the
 expression for ordinary dependency tracking.
 
+Images and ranges quantify over the source carrier with a fresh witness.
+Preimages evaluate the checked function at the observed point. Identity
+and composition retain all intermediate types. The model for `BijOn`
+requires preservation of the specified domain, injectivity on that domain
+and a preimage there for each element of the target set. Disjointness
+checks the complete projections from the standard set lattice and bounded
+order. Distinct witnesses for `Set.Nontrivial` are elements of that set.
+
 ## Proposition decisions
 
 An explicit `Decidable p` instance or value binds a Boolean and a checked

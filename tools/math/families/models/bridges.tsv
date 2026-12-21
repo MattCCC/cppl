@@ -78,3 +78,13 @@ CPPLCollections.strictSet	Quot.sound,propext
 CPPLCollections.decisionValid	propext
 CPPLCollections.decisionBitBack	propext
 CPPLCollections.decisionSourceBack	propext
+CPPLCollections.separated	Classical.choice,Quot.sound,propext
+CPPLCollections.atMostOne	-
+CPPLCollections.twoDifferent	-
+CPPLCollections.onDomain	-
+CPPLCollections.sameOn	-
+CPPLCollections.injectiveOn	-
+CPPLCollections.surjectiveOn	-
+CPPLCollections.bijectiveOn	-
+CPPLCollections.identityCall	-
+CPPLCollections.composeCall	-

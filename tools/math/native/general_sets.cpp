@@ -29,6 +29,13 @@ class Collections::Predicate {
     const Law& l;
     const size_t depth;
     size_t fuel = 128;
+    static string levels(const string& first, const string& second) {
+        return "@[" + first + "%2C%20" + second + "]";
+    }
+    void spend() {
+        need(fuel != 0);
+        --fuel;
+    }
     Carrier element(size_t i) const {
         return c.carrier(i, depth);
     }
@@ -39,9 +46,21 @@ class Collections::Predicate {
         need(c.app(i, a.at("Set"), 1));
         return a;
     }
-    string point(size_t i, const Carrier& a) const {
+    Carrier input(size_t ref, const Carrier& result) const {
+        const auto p = c.position(ref, depth);
+        const auto& b = c.scope[p];
+        const auto& sig = l[domainOf(b)];
+        need(b.role == "function" && sig.product() && result == c.carrier(sig[1], p + 1));
+        return c.carrier(sig[0], p);
+    }
+    string point(size_t i, const Carrier& a) {
+        spend();
         if (l[i].kind == "ref")
             return c.value(i, a);
+        if (l[i].token == "a:1" && l[l[i][0]].kind == "ref") {
+            const auto arg = input(l[i][0], a);
+            return c.unary(l[i][0], arg, a) + "(" + point(l[i][1], arg) + ")";
+        }
         if (a.type == "@N")
             return c.natural(i, depth);
         need(a.type == "bool" && (l.raw(i) == "c:Bool.true" || l.raw(i) == "c:Bool.false"));
@@ -57,13 +76,46 @@ class Collections::Predicate {
             need(b.role == "parameter" && c.app(d, a.at("Set"), 1) && c.carrier(l[d][1], slot) == a);
         return b.name + "(" + x + ")";
     }
+    string apply(size_t i, const Carrier& from, const Carrier& to, const string& x) {
+        spend();
+        const auto& n = l[i];
+        if (n.kind == "ref")
+            return c.unary(i, from, to) + "(" + x + ")";
+        if (c.app(i, "c:id@[" + from.up() + "]", 1) && element(n[1]) == from && from == to)
+            return x;
+        need(n.kind == "apply" && n.args.size() == 6);
+        const auto mid = element(n[2]);
+        need(c.app(i, "c:Function.comp@[" + from.up() + "%2C%20" + mid.up() + "%2C%20" + to.up() + "]", 5) &&
+             element(n[1]) == from && element(n[3]) == to);
+        return apply(n[4], mid, to, apply(n[5], from, mid, x));
+    }
+    string image(size_t i, const Carrier& a, const string& x, const string& op) {
+        const auto& n = l[i];
+        const bool range = op == "c:Set.range";
+        const bool inverse = op == "c:Set.preimage";
+        need(n.args.size() == (range ? 4U : 5U));
+        const auto from = element(n[range ? 2 : 1]);
+        const auto to = element(n[range ? 1 : 2]);
+        const auto suffix = range ? levels(to.level, from.up()) : levels(from.level, to.level);
+        need(l.raw(n[0]) == op + suffix && (inverse ? from : to) == a);
+        if (inverse)
+            return at(n[4], to, apply(n[3], from, to, x));
+        // A distinct source witness is bound inside each image, including
+        // for nested images with the same carrier.
+        const auto y = "source" + std::to_string(i);
+        const auto eq = "(" + apply(n[3], from, to, y) + " == " + x + ")";
+        const auto body = range ? eq : "(" + at(n[4], from, y) + " && " + eq + ")";
+        return quantifier("exists", from.type, y, body);
+    }
     string at(size_t i, const Carrier& a, const string& x) {
-        need(fuel != 0);
-        --fuel;
+        spend();
         const auto& n = l[i];
         if (n.kind == "ref")
             return variable(i, a, x, false);
         need(n.kind == "apply" && n.args.size() >= 2);
+        const auto op = bare(l.raw(n[0]));
+        if (op == "c:Set.image" || op == "c:Set.preimage" || op == "c:Set.range")
+            return image(i, a, x, op);
         if (c.app(i, a.at("Set.univ"), 1) && element(n[1]) == a)
             return "true";
         if (c.app(i, a.at("setOf"), 2) && element(n[1]) == a)
@@ -87,6 +139,65 @@ class Collections::Predicate {
         const auto right = at(n[4], a, x);
         return "(" + left + (join ? " || " : " && ") + (diff ? "(!" + right + ")" : right) + ")";
     }
+    // Check both projections of the same order dictionary. Matching the
+    // outer Disjoint head would also admit an arbitrary user-defined order.
+    string disjoint(size_t i, const Carrier& a, const string& x) {
+        const auto& n = l[i];
+        need(c.app(i, a.at("Disjoint"), 5));
+        auto projection = [&](size_t k, const string& name) {
+            need(c.app(k, a.at(name), 2) && l[k][1] == n[1]);
+            return l[k][2];
+        };
+        auto base = projection(n[2], "SemilatticeInf.toPartialOrder");
+        base = projection(base, "Lattice.toSemilatticeInf");
+        base = projection(base, "DistribLattice.toLattice");
+        need(c.instance(base, a, "Set.instDistribLattice"));
+        const auto& bot = l[n[3]];
+        need(c.app(n[3], a.at("BoundedOrder.toOrderBot"), 3) && bot[1] == n[1] &&
+             projection(projection(bot[2], "Preorder.toLE"), "PartialOrder.toPreorder") == n[2] &&
+             c.instance(bot[3], a, "Set.instBoundedOrder"));
+        auto left = at(n[4], a, x);
+        auto right = at(n[5], a, x);
+        return quantifier("forall", a.type, x, "(" + left + " ==> (!" + right + "))");
+    }
+    string mapping(size_t i, const string& op) {
+        const auto& n = l[i];
+        const auto from = element(n[1]), to = element(n[2]);
+        const bool inj = op == "c:Set.InjOn";
+        const bool eq = op == "c:Set.EqOn";
+        need(c.app(i, op + levels(from.level, to.level), inj ? 4 : 5));
+        const auto x = "argument" + std::to_string(depth);
+        const auto y = "other" + std::to_string(depth);
+        const auto z = "target" + std::to_string(depth);
+        const auto fx = apply(n[3], from, to, x);
+        const auto sx = at(n[eq ? 5 : 4], from, x);
+        auto on = [&](const string& body) {
+            return quantifier("forall", from.type, x, "(" + sx + " ==> " + body + ")");
+        };
+        if (eq)
+            return on("(" + fx + " == " + apply(n[4], from, to, x) + ")");
+        auto maps = [&] {
+            return on(at(n[5], to, fx));
+        };
+        auto injective = [&] {
+            const auto sy = at(n[4], from, y);
+            const auto fy = apply(n[3], from, to, y);
+            return on(quantifier("forall", from.type, y,
+                                 "(" + sy + " ==> ((" + fx + " == " + fy + ") ==> (" + x + " == " + y + ")))"));
+        };
+        auto surjective = [&] {
+            const auto pre = quantifier("exists", from.type, x, "(" + sx + " && (" + fx + " == " + z + "))");
+            return quantifier("forall", to.type, z, "(" + at(n[5], to, z) + " ==> " + pre + ")");
+        };
+        if (inj)
+            return injective();
+        if (op == "c:Set.MapsTo")
+            return maps();
+        if (op == "c:Set.SurjOn")
+            return surjective();
+        need(op == "c:Set.BijOn");
+        return "(" + maps() + " && (" + injective() + " && " + surjective() + "))";
+    }
 
   public:
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
@@ -94,18 +205,33 @@ class Collections::Predicate {
         const auto& n = l[i];
         need(n.args.size() >= 3);
         const auto x = "element" + std::to_string(depth);
+        if (head == "c:Set.MapsTo" || head == "c:Set.InjOn" || head == "c:Set.SurjOn" || head == "c:Set.BijOn" ||
+            head == "c:Set.EqOn")
+            return mapping(i, head);
         if (head == "c:Membership.mem") {
             const auto a = element(n[1]);
             need(c.app(i, a.many("Membership.mem", 2), 5) && setType(n[2]) == a &&
                  c.instance(n[3], a, "Set.instMembership"));
             return at(n[4], a, point(n[5], a));
         }
-        if (head == "c:Set.Nonempty") {
+        if (head == "c:Set.Nonempty" || head == "c:Set.Subsingleton" || head == "c:Set.Nontrivial") {
             const auto a = element(n[1]);
-            need(c.app(i, a.at("Set.Nonempty"), 2));
-            return quantifier("exists", a.type, x, at(n[2], a, x));
+            need(c.app(i, head + "@[" + a.level + "]", 2));
+            const auto first = at(n[2], a, x);
+            if (head == "c:Set.Nonempty")
+                return quantifier("exists", a.type, x, first);
+            const auto y = "other" + std::to_string(depth);
+            const auto second = at(n[2], a, y);
+            const bool single = head == "c:Set.Subsingleton";
+            const string kind = single ? "forall" : "exists";
+            const string link = single ? " ==> " : " && ";
+            const auto cmp = "(" + x + (single ? " == " : " != ") + y + ")";
+            return quantifier(kind, a.type, x,
+                              "(" + first + link + quantifier(kind, a.type, y, "(" + second + link + cmp + ")") + ")");
         }
         const auto a = setType(n[1]);
+        if (head == "c:Disjoint")
+            return disjoint(i, a, x);
         const bool equality = head == "c:Eq" || head == "c:Ne";
         const bool strict = head == "c:HasSSubset.SSubset";
         if (equality) {
@@ -135,7 +261,9 @@ string Collections::setObservation(size_t i) const {
         return {};
     const auto head = bare(law.raw(n[0]));
     if (head != "c:Eq" && head != "c:Ne" && head != "c:Set.Nonempty" && head != "c:Membership.mem" &&
-        head != "c:HasSubset.Subset" && head != "c:HasSSubset.SSubset")
+        head != "c:HasSubset.Subset" && head != "c:HasSSubset.SSubset" && head != "c:Disjoint" &&
+        head != "c:Set.Subsingleton" && head != "c:Set.Nontrivial" && head != "c:Set.MapsTo" && head != "c:Set.InjOn" &&
+        head != "c:Set.SurjOn" && head != "c:Set.BijOn" && head != "c:Set.EqOn")
         return {};
     try {
         return Predicate(*this).observe(i, head);

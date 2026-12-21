@@ -1,6 +1,7 @@
 // SPEC: SCHEMA-041..044,052. Only mutate the parsed copy of each pinned D1.
 #include "predicates.hpp"
 
+#include "general.hpp"
 #include "general_collections.hpp"
 #include "io.hpp"
 #include "law.hpp"
@@ -70,7 +71,9 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
         const auto& r = metadata.at(v[2]);
         if (v[2] == "Set.union_assoc" || v[2] == "Set.mem_insert_iff" || v[2] == "Set.ssubset_def" ||
             v[2] == "Set.mem_inter_iff" || v[2] == "decide_eq_decide" || v[2] == "decide_true" ||
-            v[2] == "Lean.Omega.ite_disjunction")
+            v[2] == "Lean.Omega.ite_disjunction" || v[2] == "Set.disjoint_iff" || v[2] == "Set.bijOn_id" ||
+            v[2] == "Set.subsingleton_or_nontrivial" || v[2] == "Set.image_comp" || v[2] == "Set.preimage_compl" ||
+            v[2] == "Set.image_subset_iff")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -100,6 +103,43 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     const auto before = strict.find("c:HasSSubset.SSubset");
     check(strict.observe(before).find("&& (!forall") != string::npos, "lost strictness");
     strict.mutate(before, "c:Set.instHasSSubset", "c:Set.instHasSubset@[u]");
+    auto& sep = samples.at("Set.disjoint_iff");
+    const auto separated = sep.find("c:Disjoint");
+    check(sep.observe(separated) == "forall (x0 element3){(x1(element3) ==> (!x2(element3)))}", "set disjointness");
+    sep.mutate(separated, "c:Preorder.toLE", "c:Preorder.toLT@[u]");
+    sep.mutate(separated, "c:Set.instBoundedOrder", "c:Set.instBoundedOrder@[v]");
+    sep.mutate(separated, "c:SemilatticeInf.toPartialOrder", "c:SemilatticeSup.toPartialOrder@[u]");
+    auto& composition = samples.at("Set.image_comp");
+    const auto image = composition.law.result;
+    check(composition.observe(image).find("x3(x4(source") != string::npos, "function composition order");
+    composition.mutate(image, "c:Function.comp", "c:Function.comp@[u_1%2C%20u_2%2C%20u_3]");
+    composition.mutate(image, "c:Set.image", "c:Set.image@[0%2C%200]");
+    auto& operands = composition.law.nodes.at(composition.find("c:Function.comp")).args;
+    std::swap(operands.at(4), operands.at(5));
+    check(composition.observe(image).empty(), "composed unrelated functions");
+    auto& pre = samples.at("Set.preimage_compl");
+    bool reflexive = false;
+    try {
+        pre.observe(pre.law.result);
+    } catch (const math::general::Gap& gap) {
+        reflexive = gap.reason == "reflexive" && gap.node == pre.law.result;
+    }
+    check(reflexive, "counted definitional equality as a new candidate");
+    auto& inclusion = samples.at("Set.image_subset_iff");
+    check(inclusion.observe(inclusion.law[inclusion.law.result][1]).find("exists (x0 source") != string::npos,
+          "image without a preimage witness");
+    const auto backward = inclusion.law[inclusion.law.result][2];
+    check(inclusion.observe(backward).find("x3(x4(element5))") != string::npos, "preimage direction");
+    inclusion.mutate(backward, "c:Set.preimage", "c:Set.preimage@[u_2%2C%20u_1]");
+    auto& bij = samples.at("Set.bijOn_id");
+    const auto observed = bij.observe(bij.law.result);
+    check(observed.find("exists (x0 argument") != string::npos && observed.find("forall (x0 other") != string::npos,
+          "bijectivity lost surjectivity or injectivity");
+    bij.mutate(bij.law.result, "c:id", "c:id@[u_1]");
+    auto& cardinality = samples.at("Set.subsingleton_or_nontrivial");
+    check(cardinality.observe(cardinality.find("c:Set.Subsingleton")).find(" == ") != string::npos &&
+              cardinality.observe(cardinality.find("c:Set.Nontrivial")).find(" != ") != string::npos,
+          "distinctness of witnesses");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];

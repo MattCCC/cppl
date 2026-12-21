@@ -410,6 +410,42 @@ theorem strictSet (s t : Set A) :
   exact and_congr (by exact ⟨fun h _ h' => h h', fun h _ => h _⟩)
     (not_congr ⟨fun h _ h' => h h', fun h _ => h _⟩)
 
+section PredicateSets
+variable {B C : Type*} (s t : Set A) (f g : A → B) (r : Set B)
+
+theorem separated : Disjoint s t ↔ ∀ x, s x → ¬ t x := by
+  rw [Set.disjoint_left]
+  exact ⟨fun h _ hx => h hx, fun h {_} => h _⟩
+
+theorem atMostOne : s.Subsingleton ↔ ∀ x, s x → ∀ y, s y → x = y := by
+  exact ⟨fun h _ hx _ hy => h hx hy, fun h {_} hx {_} hy => h _ hx _ hy⟩
+
+theorem twoDifferent : s.Nontrivial ↔ ∃ x, s x ∧ ∃ y, s y ∧ x ≠ y := by
+  constructor
+  · rintro ⟨x, hx, y, hy, h⟩
+    exact ⟨x, hx, y, hy, h⟩
+  · rintro ⟨x, hx, y, hy, h⟩
+    exact ⟨x, hx, y, hy, h⟩
+
+theorem onDomain : Set.MapsTo f s r ↔ ∀ x, s x → r (f x) :=
+  ⟨fun h _ hx => h hx, fun h {_} => h _⟩
+
+theorem sameOn : Set.EqOn f g s ↔ ∀ x, s x → f x = g x :=
+  ⟨fun h _ hx => h hx, fun h {_} => h _⟩
+
+theorem injectiveOn : Set.InjOn f s ↔ ∀ x, s x → ∀ y, s y → f x = f y → x = y :=
+  ⟨fun h _ hx _ hy => h hx hy, fun h {_} hx {_} hy => h _ hx _ hy⟩
+
+theorem surjectiveOn : Set.SurjOn f s r ↔ ∀ y, r y → ∃ x, s x ∧ f x = y :=
+  ⟨fun h _ hy => h hy, fun h {_} => h _⟩
+
+theorem bijectiveOn : Set.BijOn f s r ↔ Set.MapsTo f s r ∧ Set.InjOn f s ∧ Set.SurjOn f s r :=
+  Iff.rfl
+
+theorem identityCall (x : A) : id x = x := rfl
+theorem composeCall (k : B → C) (x : A) : (k ∘ f) x = k (f x) := rfl
+end PredicateSets
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -423,7 +459,9 @@ run_cmd do
     ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice,
     ``reaches, ``reachesOne, ``reachesZero, ``thresholdOrder, ``thresholdEquality, ``thresholdDecision,
     ``anyPosition, ``allPositions, ``containsPosition, ``testFalse, ``beqFields, ``beqSource, ``beqReflexive, ``beqLawful,
-    ``strictSet, ``decisionValid, ``decisionBitBack, ``decisionSourceBack]
+    ``strictSet, ``decisionValid, ``decisionBitBack, ``decisionSourceBack,
+    ``separated, ``atMostOne, ``twoDifferent, ``onDomain, ``sameOn, ``injectiveOn, ``surjectiveOn,
+    ``bijectiveOn, ``identityCall, ``composeCall]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
