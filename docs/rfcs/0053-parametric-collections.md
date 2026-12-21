@@ -84,3 +84,33 @@ the unknown guard a fresh Boolean loses positive equality evidence.
 A finite map alone needs decidable lookup and a finite support proof.
 The threshold interpretation suffices for comparisons without those
 assumptions.
+
+## Proof of an observation under a decision
+
+For a checked choice at guard G, equality to z in positive position
+follows from both `G ==> yes == z` and `!G ==> no == z`. Keep each
+observation inside its own implication. Never assume either guard
+outside its branch. This reduction is sufficient only in positive
+position. It does not apply to a guarded multiplicity without a decision.
+
+For `P || !P`, a checked `holds(b) <==> P` in the same scope suffices.
+Reconstruct that exact proof obligation, retaining the Boolean,
+argument positions and both implications. At true apply the forward
+implication and at false use the reverse implication to refute P.
+At a guard `holds(b)` the same equivalence permits checking the arms
+under P and its negation. Include the equivalence itself in the goal.
+Only unconditional conjuncts or checked universal instances in the
+common telescope can supply the equivalence. Without this evidence
+the ordinary disjunction rules still apply. The proof does not give
+a decision on an unrelated predicate or at a different argument.
+
+The structural certificate `law 0` keeps the original sequent. For
+example `((holds(b)?x:y)==z) <==> ((holds(b)?x:y)==z)` can use the
+same opaque equation in both directions. Expanding just the positive
+occurrences can lose that proof. The producer may request `law 1`
+to check the sufficient conditions above when the original proof
+search fails. This is a separate bounded attempt. Its ordinal enters
+the identity of the complete certificate. Replay follows exactly the
+requested projection, retains the original statement for specialization
+and rejects any other structural ordinal. The same uniform proof
+restriction applies to both. The scalar certificates are unchanged.

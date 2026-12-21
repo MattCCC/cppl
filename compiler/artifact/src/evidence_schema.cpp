@@ -703,6 +703,7 @@ struct Reduction {
     detail::Relations relations;
     std::vector<N> context;
     std::size_t fuel{kNodes * 4};
+    bool decisions{};
     static kernel::Type token() {
         return kernel::Type::value("cppl:typed-law-atom");
     }
@@ -726,6 +727,18 @@ struct Reduction {
                 return formula(*path, false);
             if (auto facts = relations.extensional(a, b, context))
                 return formula(*facts, false);
+            // Both arms have already been checked with their own
+            // lexical witnesses. Each equality stays under its guard.
+            if (decisions && a.tag == "choice") {
+                const auto decision = relations.reflection(a.parts[0]);
+                auto guard = formula(decision ? decision->parts[1] : a.parts[0], false);
+                auto yes = P::implication(guard, equality(a.parts[1], b, true));
+                auto no = P::implication(P::implication(std::move(guard), P::falsity()), equality(a.parts[2], b, true));
+                auto arms = P::conjunction(std::move(yes), std::move(no));
+                return decision ? P::conjunction(formula(*decision, false), std::move(arms)) : std::move(arms);
+            }
+            if (decisions && b.tag == "choice")
+                return equality(b, a, true);
         }
         if (a.tag == "ctor" && b.tag == "ctor") {
             if (a.slot != b.slot)
@@ -789,6 +802,9 @@ struct Reduction {
         if (positive && n.tag == "contains")
             if (auto facts = relations.membership(n))
                 return formula(*facts, false);
+        if (decisions && positive && n.tag == "or")
+            if (auto reflection = relations.decision(n))
+                return formula(*reflection, false);
         if (positive && (n.tag == "call" || n.tag == "invoke" || n.tag == "holds"))
             if (auto facts = relations.predicate(n))
                 return formula(*facts, false);
@@ -861,7 +877,8 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         }
         const bool numeric = law.tag == "numeric";
         const bool mixed = numeric && law.slot == 1;
-        if (mixed)
+        const bool decisions = law.tag == "law" && law.slot == 1;
+        if (mixed || decisions)
             law.slot = 0;
         if (numeric)
             law.tag = "law";
@@ -880,6 +897,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         require(ctx.tag == "context" && !ctx.slot && given.tag == "given" && !given.slot &&
                 given.parts.size() <= kDepth);
         Reduction reduction;
+        reduction.decisions = decisions;
         auto& context = reduction.context;
         Witnesses witnesses;
         witnesses.resolve(ctx);

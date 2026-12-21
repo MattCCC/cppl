@@ -23,6 +23,7 @@ class Relations {
     std::map<std::string, std::vector<Step>> edges_;
     std::vector<const SchemaNode*> memberships_;
     std::vector<const SchemaNode*> predicates_;
+    std::vector<const SchemaNode*> decisions_;
     std::vector<const SchemaNode*> universals_;
     std::size_t fuel_{kNodes * 16};
     void charge();
@@ -34,6 +35,8 @@ class Relations {
                                           const std::vector<SchemaNode>& context);
     std::optional<SchemaNode> membership(const SchemaNode& target);
     std::optional<SchemaNode> predicate(const SchemaNode& target);
+    std::optional<SchemaNode> decision(const SchemaNode& disjunction);
+    std::optional<SchemaNode> reflection(const SchemaNode& guard);
 };
 
 bool identifier(const SchemaNode& n);

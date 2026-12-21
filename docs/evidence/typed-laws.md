@@ -47,6 +47,7 @@ not close a row. A dash means no independently verified result recorded.
 | B4 SCHEMA-020,021,023 | Specialize in the original parameter order | evidence_telescopes.cpp | ordered_weakening | explicit levels, multiple indices | changed level or dictionary | typed-law-ordered-* | scope.ev | Checked parameters |
 | B6 SCHEMA-010,026,031, EXISTS-003 | Specialize a dependent witness application | Selection::specialize, Observations::index_property | witness_fiber_checked, witness_observation | fixedCall, supplied, earlier | wrongTuple, impossible, shifted-index.ev | typed-law-actual-* | actuals.ev | Positive equalities and argument candidates |
 | C4 SCHEMA-028,031,066 | Interpret multiplicities and guarded reads | evidence_collections.cpp | parametric_count_decision, parametric_image_forall | getCount, image, sameResult | noDecision, filterBad, wrongImage | typed-law-count-*, typed-law-vector-* | collections.ev | Positive thresholds, rigid sequences and reflected keys |
+| C4 SCHEMA-028,066,067 | Require both directions of the exact Boolean reflection | Relations::decision, Relations::reflection, Reduction::equality | parametric_decision_checked, parametric_decision_arms, parametric_decision_reflected | alternative, whenFalse, choiceIff, useYes | unrelatedDecision, wrongAlternative, partial-decision.ev, changed-decision.ev | typed-law-decision-* | decisions.ev | Checked decisions and guarded equality |
 | C4 SCHEMA-037,038 | Check common remainder contexts | Concrete::residue | residue_replay_checked | period, shifted | wrongArm, noCancellation | typed-law-residue-* | residues.ev | Equal divisors including zero |
 | D4 SCHEMA-067 | Reuse, including a changed dependency | tools/cppl-bench/typed-laws.sh | edge count | 1/100/1000 | stale identity | typed-law-identity | claims.ev | Measured |
 
@@ -148,6 +149,30 @@ decision without supplying its reflection, or omits the lookup equation.
 The scoped audit includes `parametric_reflection_replay` for the
 original proof and the caller's separate discharge (121 statements).
 
+## Reflected decisions
+
+`decisions.ev` checks eight imports and one explicit application.
+Seven declarations use `law 1` for choices and decisions. The eighth
+retains `law 0` for an equivalence with the same equation on both sides.
+The application rechecks the supplied premises and references the
+first proof. Its projection also uses `law 1`. Both variants require
+uniform structural evidence. Replacing the variant, dropping a direction
+of an equivalence or using the decision at another argument fails.
+The unit test reconstructs the projected implication without a frontend
+and checks the original and unknown ordinals separately.
+
+The scoped Rocq audit checks 124 closed statements. The three
+`parametric_decision_*` proofs use the actual checked sequent via
+`typed_replay_sound`. For a conditional, each arm must establish the
+equation under its own guard. For a reflected guard the proof must
+also establish the equivalence. The native reader still has to match
+the checked formula to the original declaration.
+
+All 13 `typed-law-decision-*` mutations were detected. One test gives
+a full reflection at y and only one implication at x. This exercises
+the second projection without letting the check for available
+decisions mask a missing direction at the requested argument.
+
 ## Ordered parameters
 
 [RFC 0051](../rfcs/0051-family-and-structure-telescopes.md) uses
@@ -246,6 +271,11 @@ bytes at 1000 uses. Construction took 0.31 s and replay took 0.01 s
 with peak RSS of 114,280 and 19,108 KiB respectively. The reversed
 dependency took 0.19 s and 0.01 s. The timings vary with system load.
 
+After adding `law 1`, the 1000-use case retained one direct proof,
+1000 references and 893,608 bytes. The two dependency orders took
+0.15 s and 0.14 s to construct and 0.01 s each to replay. This
+benchmark exercises the unchanged congruence path.
+
 ## Scoped verification
 
 The d4a5f43e series passed 19 selected native, integration and
@@ -257,3 +287,10 @@ dictionary targets each passed separately. The module audit checked
 The isolated ASan and UBSan build of `unit_evidence_test` passed.
 These checks do not constitute a full repository audit or prove native
 decoder correspondence.
+
+After adding reflected decisions, 18 selected CTest cases and
+`ci_mutation_anchors` passed. The typed Law suite passed native and
+extracted replay, including the original projection in `choiceIff`.
+All 17 unchanged targets and the four explicit-level targets passed
+again. The four original dictionary declarations still fail their
+level check.

@@ -915,6 +915,42 @@ Proof.
   destruct (d x y); intuition (discriminate || lia).
 Qed.
 
+Theorem parametric_decision_checked : forall atom C (M : model C) p e (P : Prop) (b : bool),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p -> (b = true <-> P)) ->
+    (P \/ ~ P) /\ (~ P \/ P).
+Proof.
+  intros atom C M p e P b U E R.
+  destruct (R (proj2 (typed_replay_sound atom C M p e U E))) as [F G].
+  destruct b.
+  - assert (H : P) by (apply F; reflexivity). auto.
+  - assert (H : ~ P) by (intro H; apply G in H; discriminate). auto.
+Qed.
+
+Theorem parametric_decision_arms : forall atom C (M : model C) p e
+    (A : Type) (G : Prop) (d : {G} + {~G}) (yes : G -> A) (no : ~G -> A) (z : A),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p -> (forall h, yes h = z) /\ (forall h, no h = z)) ->
+    (match d with left h => yes h | right h => no h end) = z.
+Proof.
+  intros atom C M p e A G d yes no z U E R.
+  destruct (R (proj2 (typed_replay_sound atom C M p e U E))) as [Y N].
+  destruct d; auto.
+Qed.
+
+Theorem parametric_decision_reflected : forall atom C (M : model C) p e
+    (A : Type) (P : Prop) (b : bool) (yes no z : A),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p -> (b = true <-> P) /\ (P -> yes = z) /\ (~P -> no = z)) ->
+    (if b then yes else no) = z.
+Proof.
+  intros atom C M p e A P b yes no z U E R.
+  destruct (R (proj2 (typed_replay_sound atom C M p e U E))) as [[F G] [Y N]].
+  destruct b.
+  - apply Y, F. reflexivity.
+  - apply N. intro H. apply G in H. discriminate.
+Qed.
+
 Theorem parametric_key_decision : forall (A : Type) (d : A -> A -> bool),
     (forall x y, d x y = true <-> x = y) ->
     forall x y : A, {x = y} + {x <> y}.
