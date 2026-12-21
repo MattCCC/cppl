@@ -2,6 +2,7 @@
 // a file that exists.
 
 #include "cppl/devtools/files.hpp"
+#include "cppl/devtools/temporary_directory.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <filesystem>

@@ -3,6 +3,7 @@
 #include "cppl/devtools/compiler.hpp"
 #include "cppl/devtools/files.hpp"
 #include "cppl/devtools/process.hpp"
+#include "cppl/devtools/temporary_directory.hpp"
 #include "cppl/json/json.hpp"
 
 #include <chrono>

@@ -18,7 +18,8 @@ add_library(cppl_devtools STATIC
     src/report.cpp
     src/reproduce.cpp
     src/skills.cpp
-    src/snapshot.cpp)
+    src/snapshot.cpp
+    src/temporary_directory.cpp)
 
 target_include_directories(cppl_devtools PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
