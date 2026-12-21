@@ -1910,6 +1910,12 @@ kind, substitution, instantiated domains, premises and exact result
 at every use. No use may mutate the stored proof. Sharing a proof does
 not share an application-local hypothesis, branch witness or discharge.
 An unresolved parameter or unsupported proof rule requires refusal.
+For a direct propositional reduction, each token denotes the same
+in-scope proposition parameter at every occurrence. Distinct parameters
+must remain distinct even if a particular valuation makes them equivalent.
+Preserve the ordered implications from premises and both directions
+of each equivalence. The proof must hold for every assignment of
+propositions to the parameters.
 
 [SCHEMA-068] A first-order representation must cover every source
 valuation. For every such valuation construct a target valuation
