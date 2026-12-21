@@ -631,6 +631,13 @@ be well scoped in the caller before opening the signature's parameters.
 Compare the whole instantiated signature, including indices and result.
 Neither the desired conclusion nor a local index can supply an outer type.
 
+A structural `factors` certificate requires the four explicit monoid
+equations and either two insertion equalities or the two defining
+equations of an iteration. The verifier checks the permutation under
+the same operation and identity. The induction belongs to the proof of
+this reduction in `TypedLawReplay.product_iteration`. No predecessor
+hypothesis is available in the evidence supplied by the producer.
+
 The concrete scalar variants have no abstract tokens. Rebuild the closed
 first-order sequent from the checked relation and lift declarations or
 from arbitrary scalar observations of the checked source expressions.
@@ -647,6 +654,14 @@ proofs together with the observation's own definedness checks.
 The kernel checks ordinary core evidence for each sequent. The extracted
 checker requires `TypedLawReplay.scalar_goal` and checks the same proof.
 SCHEMA-039 equivalence and independence are separate obligations.
+
+The concrete `residue` certificate retains the original equation and
+selects one scalar equality for kernel replay. The verifier checks
+the reduction described in [RFC 0050](rfcs/0050-typed-law-replay.md)
+at a single divisor. A scalar existential always retains its domain
+guards. When a dependent property is specialized at an actual,
+replay checks the equality to that actual and the specialized property.
+None of these certificate tags is a primitive proof constructor.
 
 ```text
 e ::= refl
