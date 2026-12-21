@@ -2126,6 +2126,22 @@ machine return, each interpreted return agrees with the expression
 decoded from the instruction writes. The clock calculation establishes
 freshness in the interpreter only. It cannot certify native lifetimes.
 
+`callable_paths` starts with the public `callable` predicate. It needs
+neither a snapshot journal nor a descending heap order. It covers the
+captured entry and the selected evaluation orders under each modeled
+allocation schedule. The proof excludes `Undefined` and `Terminated`
+on these executions, retains the caller's arguments and derives the
+freshness bound at exit, including on an allocation exception. If a
+pair of operands scans in the caller heap and a matching row decision
+is available, `after_check` permits repeated interpreted subtraction
+from the exit state. It does not assert that the checker encountered
+those operands internally.
+
+On publication the result identifies the goal and its evidence,
+establishes acceptance and semantic truth in the call's own context,
+and supplies the arithmetic replay proofs for the first validation
+pass. The captured source execution also supplies the second pass.
+
 #### Container storage for the checker and linear arithmetic
 
 `NativeX86Containers.v` records Clang 22 layouts from the checker and

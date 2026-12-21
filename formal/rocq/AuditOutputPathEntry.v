@@ -1,3 +1,8 @@
 From CppL Require NativeKernelOutputPathEntry.
+Print Assumptions NativeKernelOutputPathEntry.guard_exact.
+Print Assumptions NativeKernelOutputPathEntry.boot_space.
+Print Assumptions NativeKernelOutputPathEntry.addressed_ownership.
+Print Assumptions NativeKernelOutputPathEntry.addressed_recovery.
+Print Assumptions NativeKernelOutputPathEntry.guarded_stores.
 Print Assumptions NativeKernelOutputPathEntry.scanned_paths.
 Print Assumptions NativeKernelOutputPathEntry.paths_from_bytes.

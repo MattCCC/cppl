@@ -2,3 +2,5 @@ From CppL Require NativeKernelOutputPathTruth.
 Print Assumptions NativeKernelOutputPathTruth.path_prefix_from_bytes.
 Print Assumptions NativeKernelOutputPathTruth.paths_at_publication.
 Print Assumptions NativeKernelOutputPathTruth.snapshot_paths.
+Print Assumptions NativeKernelOutputPathTruth.check_clock.
+Print Assumptions NativeKernelOutputPathTruth.callable_paths.
