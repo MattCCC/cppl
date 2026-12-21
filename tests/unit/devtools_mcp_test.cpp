@@ -196,7 +196,7 @@ CPPL_TEST(lint_reports_the_compilers_results_as_a_lint_document) {
     // One compile, of the source alone, for its results: a refused unit has no
     // trust report to ask for.
     CPPL_CHECK_EQ(read_text(session.directory.path() / "runs"),
-                  "check -std=c++23 --cppl-json " + (workspace / "src" / "a.cpp").string() + "\n");
+                  "check -std=c++23 --json " + (workspace / "src" / "a.cpp").string() + "\n");
 }
 
 CPPL_TEST(lint_without_a_document_is_an_error_finding) {

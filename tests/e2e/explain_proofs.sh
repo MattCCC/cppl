@@ -103,7 +103,7 @@ if grep -q "closes the goal\|accepted by the kernel" "$run/states"; then
 fi
 
 # The same as JSON, where no refused proof is accepted either.
-"$CPPL" explain --cppl-json -std=c++20 "$short" > "$run/short.json" 2> /dev/null &&
+"$CPPL" explain --json -std=c++20 "$short" > "$run/short.json" 2> /dev/null &&
     fail "'cppl explain' succeeded for refused proofs"
 for field in '"statement": "assume premise"' '"evidence": "refused"' '"evidence": "open"' '"accepted": false' \
     '"parent": 0' '"to_prove": "x == 3"' '"name": "premise"'; do

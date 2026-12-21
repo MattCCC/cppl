@@ -1,4 +1,4 @@
-// What `cppl check --cppl-coverage` prints: each unit's entries and the claims
+// What `cppl check --coverage` prints: each unit's entries and the claims
 // that reference, exercise or constrain them, as text or as the
 // `cppl-coverage-1` document. Nothing here decides anything.
 

@@ -1,4 +1,4 @@
-// Law coverage (`cppl check --cppl-coverage`, docs/DEVELOPER_GUIDE.md "Law
+// Law coverage (`cppl check --coverage`, docs/DEVELOPER_GUIDE.md "Law
 // coverage"): which claims reference, exercise and constrain each enumerator,
 // field and verified function. Driven by `e2e/law_coverage.sh`, which holds the
 // report this unit must produce. Every claim below is proven except `wrong`,

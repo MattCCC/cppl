@@ -123,8 +123,8 @@ cppl-dev lint --format=sarif src/*.cpp -- -Iinclude > cppl.sarif
 cppl-dev lint --format=json --max-warnings=0 --std=c++23 src/account.cpp
 ```
 
-`lint` runs `cppl check --cppl-json` on each source, one after another, and for
-each source that verifies, `cppl trust-report --cppl-json` as well: a command
+`lint` runs `cppl check --json` on each source, one after another, and for
+each source that verifies, `cppl trust-report --json` as well: a command
 that verifies writes no trust report, so a unit that verifies is compiled twice.
 It reports what those documents record as findings. It parses no C++L and
 decides nothing about a proof: each finding restates a record of the compiler's,

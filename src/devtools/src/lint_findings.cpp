@@ -21,7 +21,7 @@
 #include <vector>
 
 // The findings of `cppl-dev lint`, read from what the compiler wrote: the
-// `cppl-diagnostics-1` document of `cppl check --cppl-json` and the trust
+// `cppl-diagnostics-1` document of `cppl check --json` and the trust
 // report. Every finding restates a record; none is inferred from source text.
 namespace cppl::devtools::lint {
 
