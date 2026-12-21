@@ -289,6 +289,9 @@ From CppL Require AuditPrimitiveOperations.
 From CppL Require AuditPrimitives.
 From CppL Require AuditPublication.
 From CppL Require AuditPublicationEntry.
+From CppL Require AuditPublicationBuffers.
+From CppL Require AuditPublicationStorage.
+From CppL Require AuditPublicationLifetime.
 From CppL Require AuditSoundness.
 From CppL Require AuditSourceConsistency.
 From CppL Require AuditSourceRefinement.

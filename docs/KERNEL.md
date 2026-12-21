@@ -2364,6 +2364,25 @@ slots. This is a property of a constructed placement. It does not show
 that a particular host invocation of `check` performs this subtraction
 or that its operands occupy these addresses.
 
+`image_storage_execution` recovers the validation and evidence frames
+from the completed captured call. `recorded_storage` reconstructs the
+live blocks at every event boundary of a checked recording. The owner
+image stays fixed. The remaining grants may change at each boundary.
+
+`headers_from_space` selects two aligned headers beyond the last
+reserved byte. If the bound for this placement fits, `place_containers`
+constructs the stack image for every initial word bank. It preserves
+each word containing a reserved byte. For scanned subtraction operands
+in the reservation list, the table probe uses those same headers and
+checks the additional caller regions. A failed bound leaves open the
+possibility of using gaps in the address space.
+
+For a fixed list and word bank, `buffer_execution` preserves array
+identity, address, capacity and every header word except the binder
+count. It covers both a completed introduction sequence and a copy
+exception. Only the successfully inserted binders are popped. The pop
+sequence reconstructs the initial projection.
+
 `reserved_words_exact` identifies every eight-byte word that contains
 a byte of a reserved block. `checked_regions` rejects service replies
 that change one of those words. It also checks the destination of the

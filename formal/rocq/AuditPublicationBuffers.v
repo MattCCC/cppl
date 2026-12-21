@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPublicationSpace NativeKernelPublicationContainers
+  NativeKernelPublicationBuffers.
+Print Assumptions NativeKernelPublicationSpace.header_suffix.
+Print Assumptions NativeKernelPublicationSpace.headers_from_space.
+Print Assumptions NativeKernelPublicationSpace.install_after_caller.
+Print Assumptions NativeKernelPublicationContainers.place_containers.
+Print Assumptions NativeKernelPublicationContainers.place_checkpoint.
+Print Assumptions NativeKernelPublicationBuffers.reserve_prefix.
+Print Assumptions NativeKernelPublicationBuffers.retain_scope.
+Print Assumptions NativeKernelPublicationBuffers.buffer_execution.
