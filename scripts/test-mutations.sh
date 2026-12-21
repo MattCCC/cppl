@@ -2373,7 +2373,7 @@ sum-value-or-held	compiler/obligations/src/library.cpp	both(kernel::predicate(ho
 sum-compared-not-held	compiler/obligations/src/library.cpp	both(kernel::predicate(holding, false), answers(false))	both(kernel::predicate(holding, false), answers(true))	^e2e_library_values$
 sum-payload-write-scanned	clang/src/write_scan.cpp	if (payload_access(target)) {	if (false && payload_access(target)) {	^(e2e_library_values|negative_refused_twins)$
 claim-status-unresolved	compiler/driver/src/claims.cpp	: obligations::Status::Unresolved;	: obligations::Status::Proven;	^e2e_cli_commands$
-report-complete-only-whole	compiler/driver/src/driver.cpp	results.complete = std::ranges::none_of(engine.diagnostics(),	results.complete = true || std::ranges::none_of(engine.diagnostics(),	^e2e_cli_commands$
+report-complete-only-whole	compiler/driver/src/explain.cpp	return std::ranges::none_of(engine.diagnostics(),	return true || std::ranges::none_of(engine.diagnostics(),	^(e2e_cli_commands|unit_driver_check_json_test)$
 proof-state-accepted	compiler/driver/src/pipeline.cpp	record.proofs.back().accepted = result.verdict.is_proven() && record.written_proof == trace.name;	record.proofs.back().accepted = record.written_proof == trace.name;	^e2e_explain_proofs$
 proof-state-wording	src/lsp/src/proof_state_view.cpp	markdown += proof.accepted ? "It closes the goal, in a proof the kernel accepted."	markdown += proof.accepted || true ? "It closes the goal, in a proof the kernel accepted."	^lsp_proof_state_test$
 proof-state-version	src/lsp/src/proof_state_view.cpp	if (syntax == nullptr || !document.verified() || document.verified_version() != document.version()) {	if (syntax == nullptr || !document.verified()) {	^lsp_proof_state_test$

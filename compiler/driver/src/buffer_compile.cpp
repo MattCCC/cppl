@@ -9,6 +9,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/source/line_directive.hpp"
 #include "domain_preprocessing.hpp"
+#include "explain.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
 #include "target.hpp"
@@ -224,6 +225,18 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     outcome.obligations = std::move(result.obligations);
     outcome.claims = std::move(result.claims);
     return outcome;
+}
+
+std::string check_json(const BufferCompileOutcome& outcome, const diagnostics::Engine& engine) {
+    detail::Results results;
+    results.add(outcome.obligations, outcome.claims);
+    results.complete = detail::complete_results(engine);
+    Options options;
+    options.command = Command::Check;
+    std::ostringstream out;
+    // Only `cppl explain` selects obligations, so a check lists them all.
+    static_cast<void>(detail::print_json(results, engine, options, out));
+    return out.str();
 }
 
 } // namespace cppl::driver
