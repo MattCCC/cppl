@@ -1422,6 +1422,13 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-dictionary-witness-label	compiler/artifact/src/evidence_quantifiers.cpp	n.parts.front().tag != "field_at" || !n.parts.front().parts.empty()	!n.parts.front().parts.empty()	^unit_evidence_test$
+typed-law-dictionary-witness-member	compiler/artifact/src/evidence_quantifiers.cpp	return n.parts.size() == 1;	return !n.parts.empty();	^unit_evidence_test$
+typed-law-dictionary-witness-call	compiler/artifact/src/evidence_quantifiers.cpp	return n.parts.size() > 1 && std::ranges::all_of(n.parts.begin() + 1	return !n.parts.empty() && std::ranges::all_of(n.parts.begin() + 1	^unit_evidence_test$
+typed-law-dictionary-witness-argument	compiler/artifact/src/evidence_quantifiers.cpp	std::ranges::all_of(n.parts.begin() + 1, n.parts.end(), total_argument)	true	^unit_evidence_test$
+typed-law-dictionary-witness-slot	compiler/driver/src/math_witness.cpp	N{"field_at", j - 2}	N{"field_at", j - 1}	^e2e_typed_laws$
+typed-law-dictionary-witness-specialize	compiler/driver/src/math_witness.cpp	actuals, 0, true);	actuals, 0, false);	^e2e_typed_laws$
+typed-law-dictionary-witness-operation	compiler/driver/src/math_witness.cpp	result->term.tag = "invoke";	result->term.tag = "member";	^e2e_typed_laws$
 typed-law-projected-receiver	compiler/artifact/src/evidence_quantifiers.cpp	n.parts.front().tag == "ref" && n.parts.front().parts.empty()	!n.parts.empty()	^unit_evidence_test$
 typed-law-projected-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	return !n.slot && n.parts.size() == 1	return n.parts.size() == 1	^unit_evidence_test$
 typed-law-projected-arity	compiler/artifact/src/evidence_quantifiers.cpp	!n.slot && n.parts.size() == 1	!n.slot && !n.parts.empty()	^unit_evidence_test$
@@ -1457,7 +1464,7 @@ typed-law-guide-slot	compiler/driver/src/math_witness.cpp	hint = i;	hint = 0;	^e
 typed-law-supply-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	edge.slot || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-arity	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.slot || edge.parts.size() < 2	^unit_evidence_test$
-typed-law-supply-root	compiler/artifact/src/evidence_quantifiers.cpp	term.tag != "call" || !total_argument(term)	!total_argument(term)	^unit_evidence_test$
+typed-law-supply-root	compiler/artifact/src/evidence_quantifiers.cpp	(term.tag != "call" && term.tag != "member" && term.tag != "invoke") || !total_argument(term)	!total_argument(term)	^unit_evidence_test$
 typed-law-supply-path	compiler/artifact/src/evidence_quantifiers.cpp	return n.tag == "call" && !n.parts.empty()	return (n.tag == "call" || n.tag == "add") && !n.parts.empty()	^unit_evidence_test$
 typed-law-supply-zero	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "ref" || n == N{"nat_lit"}	n.tag == "ref" || n.tag == "nat_lit"	^unit_evidence_test$
 typed-law-supply-fiber	compiler/artifact/src/evidence_quantifiers.cpp	supplied && supplied->first == n.parts[0]	supplied && supplied->first.tag == n.parts[0].tag	^unit_evidence_test$

@@ -23,18 +23,18 @@ struct Applications {
 
     // Charge every copy, including repeated uses of a previously built
     // tree. Substitution stops at the actual and never rewrites it again.
-    std::optional<N> copy(const N& n, const std::vector<N>& actuals, std::size_t depth) {
+    std::optional<N> copy(const N& n, const std::vector<N>& actuals, std::size_t depth, bool field = false) {
         if (!fuel || depth > 24)
             return {};
         --fuel;
-        if (n.tag == "local") {
+        if (field ? (n.tag == "rigid" || n.tag == "ref") : n.tag == "local") {
             if (n.slot >= actuals.size())
                 return {};
             return copy(actuals[n.slot], {}, depth);
         }
         N out{n.tag, n.slot};
         for (const auto& part : n.parts) {
-            auto child = copy(part, actuals, depth + 1);
+            auto child = copy(part, actuals, depth + 1, field);
             if (!child)
                 return {};
             out.parts.push_back(std::move(*child));
@@ -49,7 +49,21 @@ struct Applications {
         for (std::size_t i = 0; i < count && fuel; ++i) {
             const auto& type = values[i].type;
             const auto receiver = values[i].term;
-            if (type.tag == "sigma" && type.parts.size() == 2) {
+            if (type.tag == "dict" && type.parts.size() >= 3) {
+                // Save the declaration before growing values. These
+                // signatures guide search only. Replay opens the actual
+                // telescope of each field independently.
+                const N dictionary = type;
+                const auto& carrier = dictionary.parts[1];
+                const auto actuals = carrier.tag == "parameters" ? carrier.parts.at(1).parts : std::vector<N>{carrier};
+                for (std::size_t j = 2; j < dictionary.parts.size(); ++j) {
+                    auto signature = copy(dictionary.parts[j].parts.at(1), actuals, 0, true);
+                    if (!signature)
+                        return false;
+                    N member{"member", receiver.slot, {N{"field_at", j - 2}}};
+                    values.push_back({std::move(*signature), std::move(member)});
+                }
+            } else if (type.tag == "sigma" && type.parts.size() == 2) {
                 N first{"fst", 0, {receiver}};
                 auto left = copy(type.parts.front(), {}, 0);
                 auto right = copy(type.parts.back(), {first}, 0);
@@ -160,22 +174,36 @@ std::vector<N> propose(const N& context, const N& goal, bool guided, bool projec
     // At most one proposal per function. A new result can enable an
     // earlier function, but a cycle cannot create its own first input.
     std::vector<N> proposals;
-    std::vector<bool> applied(context.parts.size());
+    const auto count = search.values.size();
+    std::vector<bool> applied(count);
+    const auto wanted = [&](const N& type) {
+        return body->tag != "some" || body->parts.empty() || body->parts.front() == type;
+    };
+    for (const auto& candidate : search.values)
+        if (candidate.term.tag == "member" && candidate.type.tag != "fn" && wanted(candidate.type)) {
+            proposals.push_back(candidate.term);
+            if (proposals.size() == 8)
+                return proposals;
+        }
     bool progress = true;
     while (progress && search.fuel && proposals.size() < 8) {
         progress = false;
-        for (std::size_t i = 0; i < context.parts.size() && search.fuel; ++i) {
-            const auto& type = context.parts[i];
+        for (std::size_t i = 0; i < count && search.fuel; ++i) {
+            const auto& [type, term] = search.values[i];
             if (applied[i] || (type.tag != "fn" && type.tag != "pi") || type.parts.empty() ||
                 type.parts.back().tag == "prop")
                 continue;
             const auto* target = guided && body->tag == "some" && !body->parts.empty() ? &body->parts.front() : nullptr;
-            auto result = search.apply(type, i, target);
+            auto result = search.apply(type, term.slot, target);
             if (!result)
                 continue;
+            if (term.tag == "member") {
+                result->term.tag = "invoke";
+                result->term.parts.insert(result->term.parts.begin(), term.parts.front());
+            }
             applied[i] = true;
             progress = true;
-            if (body->tag != "some" || body->parts.empty() || body->parts.front() == result->type)
+            if (wanted(result->type))
                 proposals.push_back(result->term);
             search.values.push_back(std::move(*result));
             if (proposals.size() == 8)

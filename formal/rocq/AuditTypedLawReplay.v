@@ -143,6 +143,8 @@ Print Assumptions TypedLawReplay.applied_universal.
 Print Assumptions TypedLawReplay.component_projection_sound.
 Print Assumptions TypedLawReplay.supplied_substitution.
 Print Assumptions TypedLawReplay.supplied_instances.
+Print Assumptions TypedLawReplay.supplied_field_call.
+Print Assumptions TypedLawReplay.supplied_field_instance.
 Print Assumptions TypedLawReplay.supplied_pair_call.
 Print Assumptions TypedLawReplay.supplied_restricted.
 Print Assumptions TypedLawReplay.component_projection_pair.
