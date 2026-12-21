@@ -65,6 +65,7 @@ add_library(cppl_driver STATIC
     src/link_binding.cpp
     src/math_dependent.cpp
     src/math_elaboration.cpp
+    src/math_encode.cpp
     src/math_expressions.cpp
     src/math_general.cpp
     src/math_inductive.cpp

@@ -8,7 +8,7 @@ Status: Normative trust specification
 
 [RFC 0050](rfcs/0050-typed-law-replay.md) adds the typed certificate
 decoder, scope, signature, substitution and sufficient-condition checks
-in `compiler/artifact/src/evidence_schema.cpp` and the private schema
+in `compiler/artifact/src/evidence_schema.cpp`, `evidence_schema_types.cpp` and the private schema
 reader, definition, inductive, quantifier and scalar checks to this boundary.
 Native replay and the emitter for extracted replay share these checks.
 The extracted checker independently aligns the goal with decoded

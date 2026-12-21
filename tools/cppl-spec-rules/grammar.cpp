@@ -142,12 +142,13 @@ bool in_stage(std::string_view scope, std::size_t stage, std::string_view path) 
             case 4:
                 return path == "compiler/driver/src/math_schema.hpp";
             case 5:
-                return path == "compiler/driver/src/math_typed.cpp" ||
+                return path == "compiler/driver/src/math_typed.cpp" || path == "compiler/driver/src/math_encode.cpp" ||
                        path == "compiler/driver/src/math_elaboration.cpp";
             case 6:
                 return path == "compiler/artifact/include/cppl/artifact/evidence.hpp";
             case 7:
                 return path == "compiler/artifact/src/evidence_schema.cpp" ||
+                       path == "compiler/artifact/src/evidence_schema_types.cpp" ||
                        path == "compiler/artifact/src/evidence_quantifiers.cpp";
             case 8:
                 return path == "compiler/driver/src/math_mode.cpp";

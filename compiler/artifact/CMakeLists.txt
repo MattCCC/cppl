@@ -41,6 +41,7 @@ add_library(cppl_artifact STATIC
     src/evidence_scalar.cpp
     src/evidence_schema.cpp
     src/evidence_schema_io.cpp
+    src/evidence_schema_types.cpp
     src/evidence_telescopes.cpp
     src/evidence_write.cpp
     src/interface.cpp
