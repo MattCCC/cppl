@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -104,4 +105,50 @@ CPPL_TEST(an_editor_run_leaves_out_both_kinds_once_each_in_rule_order) {
     }
     CPPL_CHECK_EQ(outcome.not_checked, expected);
     CPPL_CHECK_EQ(outcome.not_checked.size(), std::size_t{6});
+}
+
+CPPL_TEST(a_run_states_what_it_did_not_judge_only_when_asked) {
+    const std::vector<Unit> units{with_report()};
+    const Options editor{
+        .scope = Scope::Sources, .trust_reports = false, .state_not_checked = true, .reader = from_files};
+    const Outcome stated = lint::lint(units, {}, kRoot, editor);
+    const Finding* note = first(stated, "cppl.lint.not-checked");
+    CPPL_CHECK(note != nullptr);
+    if (note != nullptr) {
+        CPPL_CHECK(note->level == Level::Note);
+        CPPL_CHECK_EQ(note->location.file, std::string("/project/src/a.cpp"));
+        CPPL_CHECK_EQ(note->location.line, std::uint32_t{1});
+        for (const std::string& rule : stated.not_checked) {
+            CPPL_CHECK(note->message.find(rule) != std::string::npos);
+        }
+    }
+    CPPL_CHECK_EQ(stated.notes, std::size_t{1});
+    // One note on each unit, and none when not asked for or when every rule ran.
+    const std::vector<Unit> two{with_report(), with_report()};
+    CPPL_CHECK_EQ(std::ranges::count_if(lint::lint(two, {}, kRoot, editor).findings,
+                                        [](const Finding& finding) { return finding.rule == "cppl.lint.not-checked"; }),
+                  2);
+    CPPL_CHECK(
+        first(lint::lint(units, {}, kRoot, {.scope = Scope::Sources, .trust_reports = false, .reader = from_files}),
+              "cppl.lint.not-checked") == nullptr);
+    CPPL_CHECK(first(lint::lint(units, {}, kRoot, {.state_not_checked = true, .reader = from_files}),
+                     "cppl.lint.not-checked") == nullptr);
+}
+
+CPPL_TEST(the_note_of_what_was_not_judged_is_configured_and_suppressed_like_any_finding) {
+    const std::vector<Unit> units{with_report()};
+    const Options editor{.trust_reports = false, .state_not_checked = true, .reader = from_files};
+    CPPL_CHECK(first(lint::lint(units, configured(kConfigHead + R"(, "rules": {"cppl.lint.not-checked": "off"}})"),
+                                kRoot, editor),
+                     "cppl.lint.not-checked") == nullptr);
+    files()["/project/src/a.cpp"] = "// cppl-lint: allow cppl.lint.not-checked -- CI runs cppl-dev lint\n";
+    const Outcome suppressed = lint::lint(units, {}, kRoot, editor);
+    files().clear();
+    const Finding* note = first(suppressed, "cppl.lint.not-checked");
+    CPPL_CHECK(note != nullptr);
+    if (note != nullptr) {
+        CPPL_CHECK(note->suppressed.has_value());
+    }
+    CPPL_CHECK_EQ(suppressed.notes, std::size_t{0});
+    CPPL_CHECK(first(suppressed, "cppl.lint.suppression-unused") == nullptr);
 }

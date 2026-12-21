@@ -159,6 +159,7 @@ inputs give the same output byte for byte.
 | `cppl.results.missing` | error | A compile wrote no results, or a unit that verifies has no trust report: it did not finish, wrote no document, or exited with a status its document contradicts. |
 | `cppl.lint.suppression-unused` | warning | A suppression that matched no finding. |
 | `cppl.lint.suppression-invalid` | error | A suppression comment that is malformed, names no rule, has no reason, or names a refusal. |
+| `cppl.lint.not-checked` | note | Rules a run did not judge, named on line 1 of each source, so their missing findings are not read as clean. Only a run over one editor's compile states it ([cppl-lsp](../cppl-lsp/README.md#lint-findings)); `cppl-dev lint` judges every rule. |
 
 A failed proof keeps its obligation, its goal and, when the compiler found one,
 its counterexample. Its `resolution` is `counterexample` when values that
