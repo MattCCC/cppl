@@ -6,6 +6,7 @@
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/source/line_directive.hpp"
 #include "domain_preprocessing.hpp"
@@ -174,6 +175,10 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     pipeline_request.preprocessed_text = *outcome.text;
     pipeline_request.original_path = request.virtual_path;
     pipeline_request.original_text = request.text;
+    pipeline_request.retain_written = [&outcome](frontend::TokenStream&& stream, frontend::Syntax&& syntax) {
+        outcome.tokens = std::make_unique<frontend::TokenStream>(std::move(stream));
+        outcome.syntax = std::make_unique<frontend::Syntax>(std::move(syntax));
+    };
     pipeline_request.scratch = scratch.path();
     pipeline_request.stem = stem;
     pipeline_request.clang = clang;
@@ -214,10 +219,10 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
                    ", so what it would verify is not what its build verifies");
     }
     outcome.has_cppl = result.has_cppl;
-    if (result.mathematical_text)
-        outcome.text = std::move(result.mathematical_text);
-    outcome.tokens = std::move(result.tokens);
-    outcome.syntax = std::move(result.syntax);
+    if (!outcome.tokens) {
+        outcome.tokens = std::move(result.tokens);
+        outcome.syntax = std::move(result.syntax);
+    }
     outcome.subject_states = std::move(result.subject_states);
     outcome.names = std::move(result.names);
     outcome.verified = result.verified;

@@ -4,6 +4,7 @@
 #include "cppl/kernel/proposition.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace cppl::artifact::detail {
@@ -17,7 +18,7 @@ struct Invalid {
 SchemaNode rebase(const SchemaNode& expression, std::size_t prefix, std::size_t target,
                   const SchemaNode* argument = nullptr);
 SchemaNode remove_unused_binder(const SchemaNode& body, std::size_t slot);
-enum class Projection { None, Finite, Unit, Components, Unpack, Supply, Branches, Combined };
+enum class Projection : std::uint8_t { None, Finite, Unit, Components, Unpack, Supply, Branches, Combined, Focus };
 struct QuantifierPlan {
     Projection mode;
     SchemaNode supplied{};

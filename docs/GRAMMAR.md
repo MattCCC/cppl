@@ -50,7 +50,8 @@ law-declaration ::= "law" identifier "(" [parameter-declaration-list] ")"
 proves-clause ::= "proves" "(" specification-expression ")"
 ```
 
-A Law has one theorem conclusion, no runtime result, and at most one premise.
+A Law has one theorem conclusion, no runtime result and at most one
+`expects` clause. In §3.1 that clause can contain ordered premises.
 `ensures` is invalid on a Law. A semicolon requests automatic proof; failure
 is a compilation error. A body supplies explicit proof steps. Neither introduces
 an axiom. Only the explicit `trusted law` form introduces an assumption.
@@ -110,23 +111,23 @@ call two interpretations. C++ expressions outside this fragment keep their ordin
 
 ### Declarations and types
 
-```text
-unit         = declaration { declaration }
-declaration  = "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" (";" | proof-body)
+```ebnf
+unit ::= declaration { declaration }
+declaration ::= "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" (";" | proof-body)
              | "@def" id params ":" type "=" expr ";"
              | "@structure" id "(" binders ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
              | "@quotient" id "(" binder "," binder ")" "=" expr ";"
              | "@lift" id "(" binder ")" ":" type "=" expr ";"
-params       = "(" [ binders ] ")"
-binders      = binder { "," binder }
-binder       = type id
-field        = binder ";"
-constructor  = id [ "(" id ")" ] ";"
-premises     = premise { "," premise }
-premise      = id ":" expr | expr
-type         = type-keyword | id [ "(" arg { "," arg } ")" ]
-type-keyword = "@N" | "@Z" | "bool" | "@Prop" | "@Level"
+params ::= "(" [ binders ] ")"
+binders ::= binder { "," binder }
+binder ::= type id
+field ::= binder ";"
+constructor ::= id [ "(" id ")" ] ";"
+premises ::= premise { "," premise }
+premise ::= id ":" expr | expr
+type ::= type-keyword | id [ "(" arg { "," arg } ")" ]
+type-keyword ::= "@N" | "@Z" | "bool" | "@Prop" | "@Level"
              | "@Type" [ "<" level ">" ]
              | "@Seq" "<" type ">" | "@Set" "<" type ">"
              | "@Map" "<" type "," type ">"
@@ -137,11 +138,11 @@ type-keyword = "@N" | "@Z" | "bool" | "@Prop" | "@Level"
              | "@Subtype" "(" binder ")" "{" expr "}"
              | "@Sigma" "(" binder ")" "{" type "}"
              | "@Pi" "(" binders ")" "{" type "}"
-level        = ( numeral | id ) [ "+" numeral ]
-index        = sum
-type-arg     = type-keyword | numeral | sum
-arguments    = "(" [ arg { "," arg } ] ")"
-arg          = type-keyword | numeral | expr
+level ::= ( numeral | id ) [ "+" numeral ]
+index ::= sum
+type-arg ::= type-keyword | numeral | sum
+arguments ::= "(" [ arg { "," arg } ] ")"
+arg ::= type-keyword | numeral | expr
 ```
 
 At the start of each premise the two tokens `id` and `:` introduce a
@@ -160,33 +161,33 @@ A bare numeral is never an expression. Parse all other arguments as
 expressions, retaining a simple name or call as a single unresolved
 syntax node. Thus `F(T)` does not have competing type and value parses.
 A declared argument position determines its required category. Only a
-simple name or a single-argument unqualified call can serve as a named
+simple name or a saturated unqualified call can serve as a named
 type or family application. In a type position require a type binding
-or a family with the indicated index. In a value position require a
+or a family with the indicated arguments. In a value position require a
 value or callable. Failure never selects the other category. An unknown
 name fails resolution without affecting the parse of later arguments.
 
 ### Schema expressions
 
-```text
-expr         = equivalence [ "?" expr ":" expr ]
-equivalence  = implication { "<==>" implication }
-implication  = disjunction [ "==>" implication ]
-disjunction  = conjunction { "||" conjunction }
-conjunction  = equality { "&&" equality }
-equality     = comparison { ( "==" | "!=" ) comparison }
-comparison   = sum { ( "<" | ">" | "<=" | ">=" ) sum }
-sum          = product { ( "+" | "-" ) product }
-product      = unary { "*" unary }
-unary        = ( "!" | "-" ) unary | atom
-atom         = "true" | "false" | "(" expr ")"
+```ebnf
+expr ::= equivalence [ "?" expr ":" expr ]
+equivalence ::= implication { "<==>" implication }
+implication ::= disjunction [ "==>" implication ]
+disjunction ::= conjunction { "||" conjunction }
+conjunction ::= equality { "&&" equality }
+equality ::= comparison { ( "==" | "!=" ) comparison }
+comparison ::= sum { ( "<" | ">" | "<=" | ">=" ) sum }
+sum ::= product { ( "+" | "-" ) product }
+product ::= unary { "*" unary }
+unary ::= ( "!" | "-" ) unary | atom
+atom ::= "true" | "false" | "(" expr ")"
              | ( "@N" | "@Z" ) "(" numeral ")"
              | id [ "." id ] [ arguments ]
              | "lambda" "(" binders ")" "{" expr "}"
              | "family" "(" binders ")" "{" type "}"
              | ( "forall" | "exists" ) "(" binders ")" "{" expr "}"
              | "match" "(" expr ")" "{" arm { "," arm } "}"
-arm          = id [ "(" id ")" ] "=>" expr
+arm ::= id [ "(" id ")" ] "=>" expr
 ```
 
 The repetitions above fold left. Unary operators nest to the right.
@@ -209,31 +210,32 @@ constructor has exactly one field, written as the parent type's name.
 
 ### Concrete mathematical Laws
 
-```text
-concrete-unit = concrete-law { concrete-law }
-concrete-law  = "law" id concrete-params [ "expects" "(" formula ")" ]
+```ebnf
+concrete-unit ::= concrete-law { concrete-law }
+concrete-law ::= "law" id concrete-params [ "expects" "(" formula ")" ]
                 "proves" "(" formula ")" ";"
-concrete-params = "(" [ concrete-binder { "," concrete-binder } ] ")"
-concrete-binder = carrier id
-formula      = expr
-carrier      = scalar | "@Seq" "<" sequence-element ">"
+concrete-params ::= "(" [ concrete-binder { "," concrete-binder } ] ")"
+concrete-binder ::= carrier id
+formula ::= expr
+carrier ::= scalar | "@Seq" "<" sequence-element ">"
              | "@Set" "<" scalar ">" | "@Map" "<" scalar "," scalar ">"
-sequence-element = scalar | "@Seq" "<" sequence-element ">"
-scalar       = "@N" | "@Z" | "bool"
+sequence-element ::= scalar | "@Seq" "<" sequence-element ">"
+scalar ::= "@N" | "@Z" | "bool"
 ```
 
 `formula` uses the expression precedence above with the following closed
 substitutions, recursively at every depth. Replace `product` and `atom`
-with the productions below. In the concrete input alone `size`, `contains`,
+with `concrete-product` and `concrete-atom` respectively.
+In the concrete input alone `size`, `contains`,
 `at` and `Eq` are keywords excluded from `id`. Use the formal equality
 of §31 for collection comparisons under SCHEMA-029. A collection
 inequality negates that proposition. This projection does not add a C++
 operator to any collection. No schema declarations, proof bodies or C++
 expressions are admitted by this first-order representation.
 
-```text
-product      = unary { ( "*" | "/" | "%" ) unary }
-atom         = "true" | "false" | id | "(" expr ")"
+```ebnf
+concrete-product ::= unary { ( "*" | "/" | "%" ) unary }
+concrete-atom ::= "true" | "false" | id | "(" expr ")"
              | ( "@N" | "@Z" ) "(" ( numeral | expr ) ")"
              | "size" "(" expr ")" | "contains" "(" expr "," expr ")"
              | "at" "(" expr "," expr ")"

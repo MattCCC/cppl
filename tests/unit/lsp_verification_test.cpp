@@ -120,6 +120,45 @@ CPPL_TEST(a_law_the_kernel_accepted_is_proven_and_a_false_one_is_not) {
     CPPL_CHECK(!has(shown, "**PROVEN**"));
 }
 
+// SPEC: SCHEMA-001, SCHEMA-008, SCHEMA-026, SCHEMA-067
+CPPL_TEST(mathematical_lenses_use_the_written_declarations_and_the_checked_claims) {
+    Server server = make_server();
+    const std::string uri = "file:///algebra.cpp";
+    const std::string text = R"(
+law compose(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))})
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+law sum(@N x,@N y,@N z,@N w)
+    proves(((x+y)+z)+w==x+(y+(z+w)))
+    { exact compose(@N,lambda(@N a,@N b){a+b},x,y,z,w); }
+law ordinary(unsigned x) proves(x==x);
+)";
+    open(server, uri, text);
+    const auto found = lenses(server, uri);
+    CPPL_CHECK_EQ(found.size(), std::size_t{3});
+    for (const auto* name : {"law compose", "law sum", "law ordinary"}) {
+        const auto position = position_of(text, name, 4);
+        CPPL_CHECK_EQ(lens_at(found, position), std::string("PROVEN"));
+        CPPL_CHECK(has(hover_text(server, uri, position), "**PROVEN** law proposition"));
+    }
+}
+
+CPPL_TEST(mathematical_errors_point_to_the_offending_token_in_the_editor) {
+    Server server = make_server();
+    std::vector<Diagnostic> published;
+    server.set_diagnostic_publisher(
+        [&published](const std::string&, std::vector<Diagnostic> diagnostics) { published = std::move(diagnostics); });
+    const std::string uri = "file:///keywords.cpp";
+    const std::string text = "law malformed(@Type T,\n    T as) proves(true);";
+    open(server, uri, text);
+    const auto where = position_of(text, "as)");
+    CPPL_CHECK(std::ranges::any_of(published, [&](const Diagnostic& issue) {
+        return has(issue.message, "expected an identifier before 'as'") && issue.range.start.line == where.line &&
+               issue.range.start.character == where.character;
+    }));
+    CPPL_CHECK(!has(lens_at(lenses(server, uri), position_of(text, "malformed")), "PROVEN"));
+}
+
 CPPL_TEST(a_proof_and_the_laws_it_proves_are_proven_with_their_evidence) {
     Server server = make_server();
     const std::string text = read_fixture("written_proof.cpp");

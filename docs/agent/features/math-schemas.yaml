@@ -109,6 +109,7 @@ implementation:
   - compiler/driver/src/math_mode.cpp
   - compiler/driver/src/math_general.cpp
   - compiler/driver/src/math_typed.cpp
+  - compiler/driver/src/math_instances.cpp
   - compiler/driver/src/math_witness.cpp
   - compiler/driver/src/math_scalar.cpp
   - compiler/artifact/src/evidence_schema.cpp
@@ -148,6 +149,7 @@ tests:
   end_to_end:
     - tests/e2e/math_schemas.sh
     - tests/e2e/typed_laws.sh
+    - tests/negative/math_schemas.sh
     - tests/formal/wire-boundary.sh
     - tests/e2e/called_implications.sh
     - tests/negative/called_implications.sh

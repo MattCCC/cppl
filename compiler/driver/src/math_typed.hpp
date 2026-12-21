@@ -19,6 +19,8 @@ namespace cppl::driver::math {
 std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& context, const artifact::SchemaNode& goal);
 artifact::SchemaNode branch_calls(const artifact::SchemaNode& context, const artifact::SchemaNode& goal,
                                   const artifact::SchemaNode& edge);
+artifact::SchemaNode select_instances(const artifact::SchemaNode& statement, const artifact::SchemaNode& edge,
+                                      const artifact::SchemaNode& required, bool split);
 
 struct ProofFailure final : std::runtime_error {
     using std::runtime_error::runtime_error;

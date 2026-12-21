@@ -12,6 +12,7 @@
 #include <expected>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 namespace a = cppl::artifact;
@@ -37,6 +38,118 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
     return a::reduce_schema(a::encode_schema(law), {});
 }
 } // namespace
+
+// FORALL-001, SCHEMA-009, SCHEMA-026, SCHEMA-067. Even a vacuous
+// property requires a well-typed argument at every dependent binder.
+CPPL_TEST(typed_selected_instances_open_only_the_requested_universal) {
+    const N scope{"context", 0, {nat, nat, domain, N{"fin", 0, {m}}}};
+    const N direct{"direct"}, point{"ref", 2}, other{"ref", 3};
+    const N fiber{"fin", 0, {N{"ref", 4}}};
+    const N premise{"all", 0, {nat, N{"all", 0, {fiber, N{"top"}}}}};
+    const N record{"instance", 0, {n, point}};
+    const auto selected = [&](const N& edge, const N& p) {
+        return reduce({"law", 0, {scope, N{"given", 0, {p}}, N{"top"}, edge}});
+    };
+    const auto check = [&](const N& instance) {
+        return selected(N{"focus", 0, {direct, instance}}, premise);
+    };
+    CPPL_CHECK(check(record));
+    CPPL_CHECK(check(N{"instance", 0, {m, other}}));
+    CPPL_CHECK(!check(N{"instance", 0, {n, other}}));
+    CPPL_CHECK(!check(N{"instance", 0, {m, point}}));
+    CPPL_CHECK(!check(N{"instance", 0, {n, N{"ref", 4}}}));
+    CPPL_CHECK(!check(N{"instance", 0, {n}}));
+    CPPL_CHECK(!check(N{"instance", 0, {n, point, n}}));
+    CPPL_CHECK(!check(N{"unknown", 0, {n, point}}));
+    CPPL_CHECK(!check(N{"instance", 1, {n, point}}));
+    CPPL_CHECK(!selected(N{"focus", 1, {direct, record}}, premise));
+    CPPL_CHECK(!selected(N{"focus"}, premise));
+    CPPL_CHECK(!selected(N{"focus", 0, {N{"cases"}, record}}, premise));
+    const N plan{"focus", 0, {direct, record}};
+    CPPL_CHECK(selected(plan, N{"and", 0, {N{"top"}, premise}}));
+    for (const auto* tag : {"imp", "or", "iff"})
+        CPPL_CHECK(!selected(plan, N{tag, 0, {N{"bottom"}, premise}}));
+    CPPL_CHECK(!selected(N{"focus", 0, {direct}}, N{"top"}));
+    CPPL_CHECK(!reduce({"law", 1, {scope, N{"given", 0, {premise}}, N{"top"}, plan}}));
+    const N test{"all", 0, {nat, N{"top"}}};
+    const N conditional{"choice", 0, {N{"top"}, n, m}};
+    CPPL_CHECK(!selected(N{"focus", 0, {direct, N{"instance", 0, {conditional}}}}, test));
+    const N local{"ref", 5};
+    const N guarded{"all", 0, {nat, N{"all", 0, {fiber, N{"lt", 0, {N{"value", 0, {local}}, N{"ref", 4}}}}}}};
+    CPPL_CHECK(selected(plan, guarded));
+    N large{"top"};
+    for (int i = 0; i < 6; ++i)
+        large = N{"and", 0, {large, large}};
+    const N repeats{"all", 0, {nat, large}};
+    N many{"focus", 0, {direct}};
+    for (int i = 0; i < 32; ++i)
+        many.parts.push_back({"instance", 0, {n}});
+    CPPL_CHECK(selected(many, repeats));
+    many.parts.push_back({"instance", 0, {n}});
+    const auto excessive = selected(many, repeats);
+    CPPL_CHECK(excessive == std::unexpected("selected instance limit"));
+}
+
+// SCHEMA-009, SCHEMA-026, SCHEMA-067. The first branch binds a natural
+// witness. Its slot cannot supply the sibling, even if the body is true.
+CPPL_TEST(typed_selected_branches_preserve_contexts_and_order) {
+    const N direct{"direct"}, top{"top"};
+    const N universal{"all", 0, {nat, top}};
+    const N given{"given", 0, {universal}};
+    const N first{"leaf", 0, {N{"instance", 0, {m}}}};
+    const N second{"leaf", 1, {N{"instance", 0, {n}}}};
+    const N goal{"and", 0, {universal, top}};
+    const auto attempt = [&](std::vector<N> records) {
+        records.insert(records.begin(), direct);
+        return reduce({"law", 0, {N{"context", 0, {nat}}, given, goal, N{"focus", 0, std::move(records)}}});
+    };
+    const auto accepted = attempt({first, second});
+    CPPL_CHECK(accepted);
+    CPPL_CHECK(!attempt({first}));
+    CPPL_CHECK(!attempt({first, second, N{"leaf", 2}}));
+    CPPL_CHECK(!attempt({second, first}));
+    CPPL_CHECK(!attempt({first, first}));
+    CPPL_CHECK(!attempt({first, N{"invalid", 1}}));
+    CPPL_CHECK(!attempt({first, N{"leaf", 1, first.parts}}));
+    CPPL_CHECK(!attempt({first, N{"leaf", 1, {second}}}));
+    CPPL_CHECK(!attempt({first, N{"leaf", 1, {N{"via", 0, {n}}}}}));
+}
+
+// SCHEMA-029, SCHEMA-067. Compare the reconstructed obligation with
+// the explicit conjunction, including both endpoints and the middle link.
+CPPL_TEST(typed_selected_equalities_keep_every_intermediate_goal) {
+    const N x{"ref"}, y{"ref", 1}, z{"ref", 2}, w{"ref", 3};
+    const N scope{"context", 0, {nat, nat, nat, nat}};
+    const auto eq = [](const N& a, const N& b) {
+        return N{"eq", 0, {a, b}};
+    };
+    const auto both = [](const N& a, const N& b) {
+        return N{"and", 0, {a, b}};
+    };
+    const N bound{"ref", 4};
+    const N premise{"all", 0, {nat, eq(x, bound)}};
+    const N given{"given", 0, {premise, eq(y, z)}};
+    const N direct{"direct"}, step{"instance", 0, {y}}, via{"via", 0, {y, z}};
+    const N plan{"focus", 0, {direct, step, via}};
+    const auto path = [&](const N& hint, const N& goal) {
+        return reduce({"law", 0, {scope, given, goal, N{"focus", 0, {direct, step, hint}}}});
+    };
+    const auto claim = path(via, eq(x, w));
+    const auto links = both(both(eq(x, y), eq(y, z)), eq(z, w));
+    const N explicit_facts{"given", 0, {premise, eq(y, z), eq(x, y)}};
+    const auto expected = reduce({"law", 0, {scope, explicit_facts, links, N{"focus", 0, {direct}}}});
+    CPPL_CHECK(claim && expected && claim->goal == expected->goal);
+    const auto closed = path(via, eq(x, z));
+    CPPL_CHECK(closed && closed->goal != claim->goal);
+    CPPL_CHECK(!path(N{"via", 1, {y}}, eq(x, w)));
+    CPPL_CHECK(!path(N{"via"}, eq(x, w)));
+    CPPL_CHECK(!path(N{"via", 0, {bound}}, eq(x, w)));
+    CPPL_CHECK(!path(N{"via", 0, {N{"int_lit"}}}, eq(x, w)));
+    CPPL_CHECK(!path(via, N{"lt", 0, {x, w}}));
+    CPPL_CHECK(!path(N{"via", 0, std::vector<N>(33, y)}, eq(x, w)));
+    CPPL_CHECK(!reduce({"law", 0, {scope, given, eq(x, w), N{"focus", 0, {direct, via, step}}}}));
+    CPPL_CHECK(!reduce({"numeric", 0, {scope, given, eq(x, w), plan}}));
+}
 
 // SCHEMA-009, SCHEMA-067. Infer from the element, never from a bound or a goal.
 CPPL_TEST(typed_collection_components_infer_only_closed_consistent_types) {
@@ -108,7 +221,9 @@ CPPL_TEST(typed_returned_application_requires_a_checked_producer) {
     const N internal{"result_call", 0, {head, m}};
     const N forged{"law", 0, {signature, N{"given"}, N{"eq", 0, {internal, internal}}, N{"direct"}}};
     const auto rejected = reduce(forged);
-    CPPL_CHECK(!rejected && rejected.error().find("internal application") != std::string::npos);
+    CPPL_CHECK(!rejected);
+    if (!rejected)
+        CPPL_CHECK(rejected.error().find("internal application") != std::string::npos);
     const N helper{"definition", 0, {N{"name_run"}, N{"context", 0, {unary, nat}}, nat, N{"call", 0, {m}}}};
     const auto check = [&](const N& actual) {
         const N use{"use", 0, {actual, m}};
@@ -185,7 +300,7 @@ CPPL_TEST(typed_branch_replay_requires_both_directions_and_isolates_their_atoms)
         eight = N{"and", 0, {eight, top}};
     CPPL_CHECK(branch(eight));
     const auto nine = branch(N{"and", 0, {eight, top}});
-    CPPL_CHECK(!nine && nine.error() == "quantified branch limit");
+    CPPL_CHECK(nine == std::unexpected("quantified branch limit"));
 }
 
 CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_proof) {
@@ -313,16 +428,18 @@ CPPL_TEST(typed_reapplication_requires_a_total_call_and_its_full_returned_signat
     CPPL_CHECK(!attempt(N{"reapply", 2, {head, zero, N{"ref", 5}}}));
     CPPL_CHECK(!attempt(N{"reapply", 2, {N{"call", 2, {zero}}, zero, index}}));
     const auto arity = attempt(N{"reapply", 1, {head, zero, index}});
-    CPPL_CHECK(!arity && arity.error() == "invalid supplied application");
+    CPPL_CHECK(arity == std::unexpected("invalid supplied application"));
     const auto absent = attempt(N{"reapply", 0, {head}});
-    CPPL_CHECK(!absent && absent.error() == "invalid supplied application");
+    CPPL_CHECK(absent == std::unexpected("invalid supplied application"));
     CPPL_CHECK(!attempt(N{"reapply"}));
     const auto bare = attempt(N{"reapply", 2, {N{"ref", 4}, zero, index}});
-    CPPL_CHECK(!bare && bare.error() == "invalid supplied application");
+    CPPL_CHECK(bare == std::unexpected("invalid supplied application"));
     const auto partial = attempt(N{"reapply", 2, {head, N{"add", 0, {zero, zero}}, index}});
-    CPPL_CHECK(!partial && partial.error() == "invalid supplied application");
+    CPPL_CHECK(partial == std::unexpected("invalid supplied application"));
     const auto internal = attempt(N{"result_call", 0, {head, zero, index}});
-    CPPL_CHECK(!internal && internal.error().find("internal application") != std::string::npos);
+    CPPL_CHECK(!internal);
+    if (!internal)
+        CPPL_CHECK(internal.error().find("internal application") != std::string::npos);
     CPPL_CHECK(!reduce(N{"law", 0, {scope, N{"given"}, N{"eq", 0, {term, term}}, N{"direct"}}}));
 }
 
@@ -350,11 +467,11 @@ CPPL_TEST(typed_dictionary_witness_requires_the_specialized_field_and_its_argume
     CPPL_CHECK(!attempt(N{"member", 2, {N{"field_at", 3}}}));
     CPPL_CHECK(!attempt(N{"member", 1, {seed}}));
     const auto extra = attempt(N{"member", 2, {seed, zero}});
-    CPPL_CHECK(!extra && extra.error() == "invalid supplied application");
+    CPPL_CHECK(extra == std::unexpected("invalid supplied application"));
     const auto absent = attempt(N{"invoke", 2, {operation}});
-    CPPL_CHECK(!absent && absent.error() == "invalid supplied application");
+    CPPL_CHECK(absent == std::unexpected("invalid supplied application"));
     const auto fake = attempt(N{"invoke", 2, {N{"ref", 1}, member}});
-    CPPL_CHECK(!fake && fake.error() == "invalid supplied application");
+    CPPL_CHECK(fake == std::unexpected("invalid supplied application"));
     CPPL_CHECK(!attempt(N{"invoke", 2, {natural, N{"add", 0, {zero, zero}}}}));
 }
 
@@ -374,9 +491,9 @@ CPPL_TEST(typed_supplied_projections_use_the_exact_receiver_and_fiber) {
     CPPL_CHECK(!attempt(N{"fst", 0, {other}}, N{"snd", 0, {other}}));
     CPPL_CHECK(!attempt(second, first));
     const auto ordinal = attempt(N{"fst", 1, {index}}, second);
-    CPPL_CHECK(!ordinal && ordinal.error() == "invalid supplied application");
+    CPPL_CHECK(ordinal == std::unexpected("invalid supplied application"));
     const auto arity = attempt(N{"fst", 0, {index, index}}, second);
-    CPPL_CHECK(!arity && arity.error() == "invalid supplied application");
+    CPPL_CHECK(arity == std::unexpected("invalid supplied application"));
     CPPL_CHECK(!attempt(N{"value", 0, {index}}, second));
     CPPL_CHECK(!attempt(N{"size", 0, {index}}, second));
 }
@@ -465,12 +582,12 @@ CPPL_TEST(typed_supplied_application_shares_the_collected_term_limit) {
     for (std::size_t i = 0; i < 32; ++i)
         law.parts[1].parts.push_back(N{"eq", 0, {term(2 * i), term(2 * i + 1)}});
     const auto full = reduce(law);
-    CPPL_CHECK(!full && full.error() == "invalid supplied result");
+    CPPL_CHECK(full == std::unexpected("invalid supplied result"));
     law.parts[1].parts.back().parts.back() = term(0);
     CPPL_CHECK(reduce(law));
     law.parts[0].parts[1].parts.back() = N{"prop"};
     const auto predicate = reduce(law);
-    CPPL_CHECK(!predicate && predicate.error() == "invalid supplied result");
+    CPPL_CHECK(predicate == std::unexpected("invalid supplied result"));
 }
 
 CPPL_TEST(typed_conjunctive_witness_opening_rebases_both_siblings_and_the_goal) {
@@ -565,10 +682,10 @@ CPPL_TEST(typed_pair_projection_limits_candidates_and_retains_the_first_componen
     const N call{"call", 33, {zero}};
     odd.parts[1].parts.push_back(N{"eq", 0, {call, zero}});
     const auto extra = reduce(odd);
-    CPPL_CHECK(!extra && extra.error() == "quantified term limit");
+    CPPL_CHECK(extra == std::unexpected("quantified term limit"));
     law.parts[0].parts.push_back(pair);
     const auto limited = reduce(law);
-    CPPL_CHECK(!limited && limited.error() == "quantified term limit");
+    CPPL_CHECK(limited == std::unexpected("quantified term limit"));
 }
 
 CPPL_TEST(typed_symbolic_finite_replay_preserves_the_original_telescope) {

@@ -58,7 +58,7 @@ bool model_operation(const std::string& name) {
            name == "euclidDiv" || name == "euclidMod" || name == "contains";
 }
 bool intrinsic_name(const std::string& name) {
-    if (model_operation(name))
+    if (model_operation(name) || name == "size" || name == "at")
         return true;
     return name == "value" || name == "fst" || name == "snd" || name == "transport" || name == "toInt" ||
            name == "up" || name == "down" || name == "heq" || name == "decide" || name == "holds" || name == "branch";

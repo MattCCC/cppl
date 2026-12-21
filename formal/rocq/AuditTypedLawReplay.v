@@ -8,6 +8,12 @@ Print Assumptions TypedLawReplay.branch_tree_sound.
 Print Assumptions TypedLawReplay.branch_body_exact.
 Print Assumptions TypedLawReplay.combined_sound.
 Print Assumptions TypedLawReplay.combined_substitution.
+Print Assumptions TypedLawReplay.selected_sound.
+Print Assumptions TypedLawReplay.selected_context_sound.
+Print Assumptions TypedLawReplay.sufficient_goal_sound.
+Print Assumptions TypedLawReplay.selection_replay.
+Print Assumptions TypedLawReplay.selection_substitution.
+Print Assumptions TypedLawReplay.selection_leaf.
 Print Assumptions TypedLawReplay.pure_align_sound.
 Print Assumptions TypedLawReplay.pure_check_sound.
 Print Assumptions TypedLawReplay.pure_subst_sound.

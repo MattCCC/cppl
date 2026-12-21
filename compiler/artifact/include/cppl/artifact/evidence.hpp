@@ -106,6 +106,11 @@ struct SchemaClaim {
 [[nodiscard]] bool scalar_theorem(std::string_view certificate);
 [[nodiscard]] std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
                                                                     const std::vector<SchemaClaim>& prefix);
+// A producer may request the pre-reduction obligation to guide its search.
+// The output is never accepted as a premise or as a replay input.
+[[nodiscard]] std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
+                                                                    const std::vector<SchemaClaim>& prefix,
+                                                                    SchemaNode* required);
 [[nodiscard]] bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof);
 
 struct EvidenceDocument {

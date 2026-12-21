@@ -51,6 +51,10 @@ struct PipelineRequest {
     // empty and the file is read).
     std::optional<std::string_view> original_text;
 
+    // Let an editor keep the original recognition when lowering mathematical
+    // declarations replaces the token buffer. The editor owns the backing text.
+    std::function<void(frontend::TokenStream&&, frontend::Syntax&&)> retain_written;
+
     // Where scratch projections may be written (already created).
     std::filesystem::path scratch;
     std::string stem; // basename used for scratch file names

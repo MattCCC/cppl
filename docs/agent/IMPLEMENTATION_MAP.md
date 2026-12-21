@@ -12,7 +12,10 @@ behavior.
 
 [Grammar coverage](GRAMMAR_COVERAGE.tsv) follows each EBNF production in
 `docs/GRAMMAR.md` from recognition and AST nodes through semantic analysis,
-VIR, verification and erasure. Each stage cites a source path and an
+proof representation, verification and erasure. The `vir` column names
+VIR for ordinary and concrete Laws. For `schema` rows it names the
+typed `SchemaNode` representation used before lowering to a kernel goal.
+General Laws bypass ordinary VIR. Each stage cites a source path and an
 identifier. The last field records the reviewed right-hand side, including
 alternatives and optional syntax. The memory profile rows apply only within
 that profile. Use `cppl-spec-rules grammar` to detect drift and
@@ -240,6 +243,8 @@ They do not certify coverage.
 | FORALL-003 and SCHEMA-015 through SCHEMA-017 | `compiler/frontend/src/formal_projection.cpp` distinguishes ASCII formal arrows from C++ tokens in a clause. `compiler/driver/src/math_mode.cpp` lowers recognized Laws without a selector. |
 | SCHEMA-066 through SCHEMA-069 | `compiler/driver/src/math_general.cpp` preserves rigid sorts and graph membership. See `tools/math/ports/ObservationBridges.lean` and the Observations module in `tools/math/ports/rocq-bridges.sh`. |
 | SCHEMA-001, SCHEMA-002, SCHEMA-066 through SCHEMA-068 | `math_typed.cpp` emits structural proofs and explicit substitutions. `evidence_schema.cpp` reconstructs their required goals. `TypedLawReplay.v` relates uniform proofs to arbitrary atom interpretations. |
+| SCHEMA-006, SCHEMA-009, SCHEMA-026, SCHEMA-029, SCHEMA-067 | `math_instances.cpp` proposes applications of universal hypotheses after definition expansion. `SelectionReplay` in `evidence_quantifiers.cpp` rebuilds the selected facts and the equality links in the current telescope. |
+| SCHEMA-008, SCHEMA-015, SCHEMA-016 | `math_mode.cpp` maps parser offsets through the frontend token stream. `buffer_compile.cpp` retains the first recognition for the editor when the pipeline erases general Laws. The editor joins the original names with the compiler verdicts. |
 | SCHEMA-009, SCHEMA-021, SCHEMA-067 | `Substitution::infer_component` in `evidence_schema.cpp` follows a matched family reference and collection type positions. Recheck the complete specialized signature, including lengths and family indices. |
 | SCHEMA-009, SCHEMA-010, SCHEMA-026, SCHEMA-031 | [RFC 0052](../rfcs/0052-finite-index-domains.md) uses `evidence_quantifiers.cpp` and `math_witness.cpp` for independent quantified subgoals, supplied applications, fresh witnesses in conjunctive premises, typed pair instances, scoped domains and symbolic emptiness with natural zero and unit bounds, `remove_unused_binder` in `evidence_schema.cpp` for constant bodies and `evidence_scalar.cpp` for bounded existential replay. |
 | SCHEMA-019 through SCHEMA-024, SCHEMA-028, SCHEMA-031, SCHEMA-066 | [RFC 0051](../rfcs/0051-family-and-structure-telescopes.md) and [RFC 0053](../rfcs/0053-parametric-collections.md) require ordered arguments in `math_parser.cpp` and `math_typed.cpp`, independent type and guard reconstruction in the artifact reader and constructive interpretation in `TypedLawReplay.v`. |

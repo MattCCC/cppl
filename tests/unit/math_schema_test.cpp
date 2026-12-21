@@ -63,6 +63,19 @@ law inspect(@Level u, @Type<u> T, @Fn<T,T> f, @Seq<T> xs, @N i)
     CPPL_CHECK_EQ(unit[0][1][0].text, "h");
     CPPL_CHECK(unit[1][0][2].form == math::Form::Lambda);
 }
+// SPEC: SCHEMA-015, SCHEMA-016. Keyword recognition is local to math syntax.
+CPPL_TEST(math_keywords_and_unqualified_observations) {
+    for (const std::string word :
+         {"law", "as", "expects", "proves", "bool", "true", "false", "lambda", "family", "forall", "exists", "match"}) {
+        CPPL_CHECK(syntax_error("law " + word + "() proves(true);"));
+        CPPL_CHECK(syntax_error("law f(@N " + word + ") proves(true);"));
+        CPPL_CHECK(syntax_error("law f() expects(" + word + " : true) proves(true);"));
+        CPPL_CHECK(syntax_error("@structure R(@Type T) { T " + word + "; }"));
+        CPPL_CHECK(syntax_error("law f() proves(match(x){C(" + word + ")=>true});"));
+        CPPL_CHECK(!syntax_error("law " + word + "0(bool b) proves(true || false);"));
+    }
+    CPPL_CHECK(!syntax_error("law f(@Type T,T size,T at) proves(size==at);"));
+}
 CPPL_TEST(math_has_no_cpp_or_trusted_escape) {
     for (std::string_view input : {"trusted law x() proves (false);", "law f() proves ();",
                                    "law x() proves (true); #include", "law y(@N x) proves (x == x); int x;",
@@ -87,6 +100,15 @@ bool refuses(std::string_view input) {
     return false;
 }
 } // namespace
+// SPEC: SCHEMA-018. A bound value can share an intrinsic spelling. A
+// call with that spelling would have two possible resolutions.
+CPPL_TEST(math_resolves_observation_names_in_call_position) {
+    CPPL_CHECK(!refuses("law f(@N size,@N at) proves(size==at); @instantiate f() as simple;"));
+    CPPL_CHECK(refuses("law f(@Fn<@N,@N> size,@N a) proves(size(a)==a); "
+                       "@instantiate f(lambda(@N x){x}) as shadow;"));
+    CPPL_CHECK(refuses("law f(@Fn<@N,@N> at,@N a) proves(at(a)==a); "
+                       "@instantiate f(lambda(@N x){x}) as shadow;"));
+}
 // SPEC: SCHEMA-019, SCHEMA-021, SCHEMA-022, SCHEMA-023, SCHEMA-052, SCHEMA-053
 // Match the exact instance field, its level, the expanded operation and
 // the ordered result of substitution beneath a binder with the same name.

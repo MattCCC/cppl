@@ -4,8 +4,32 @@ This register supplements [RFC 0050](../rfcs/0050-typed-law-replay.md).
 Open entries describe required checks. A successful specialization does
 not close a row. A dash means no independently verified result recorded.
 
+### Selected instances
+
+The producer first tries the existing proof reductions. It can then
+match the expanded premises against terms in the goal, search from
+both ends of an equation or join the antecedents of a quantified
+implication. The reader checks the proposed substitutions and the
+kernel checks the resulting obligation. Search has a shared budget of
+16,384 steps, up to 64 facts for implication search and a 64 KiB budget
+for encoded rewrite keys. The reader applies its own node, depth and
+type checks. Exhausting either budget grants no evidence.
+
+The algebra fixture imports eight checked Laws into a second file.
+It rechecks all eleven obligations without assumptions, compares
+two evidence files byte for byte and compiles the erased projection
+separately. Changing a selected argument, an intermediate value or the
+earlier declaration breaks replay. The formal test runs the same
+examples through extracted replay with the shared native reader.
+The proof of `selection_execution_sound` concerns the modeled
+eliminations and equality links. Native decoding and the source mapping
+are still in the [correspondence boundary](../TRUST.md#mathematical-schema-correspondence).
+
+### Acceptance matrix
+
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B1, B4, B6, D1 SCHEMA-006,009,023,026,029,067 | Use an algebraic property without enumerating every tuple | select_instances, SelectionReplay, checked_leaf | selected_context_sound, sufficient_goal_sound, selection_execution_sound | invert, grouped, ordering, dependent, addN | changed operator, missing condition, wrong fiber, changed link | typed-law-focus-* | selected.ev, properties.ev | Structural instances and scalar specialization with explicit prerequisites |
 | A4, B4, D1 SCHEMA-009,021,067 | Infer through nested applications of an earlier family reference | Substitution::infer_component, apply, check_indices | component_escape, component_inference, family_composition | use, useIndex, useBoth, useMap | swapped-family.ev, other index, escaping length | typed-law-infer-family, typed-law-component-fiber | family-types.ev | Four imports and four references, including a separate premise proof. |
 | A4, B4, D1 SCHEMA-009,022,031,067 | Recover a type from a sequence element or map key under a dependent binder | Substitution::infer_component, dependent, match | component_weakening, component_inference, instantiate_checked | nested, sized, visible, table, operation | different local index, inconsistent carrier, malformed sequence | typed-law-infer-sequence, typed-law-infer-length, typed-law-infer-key | elements.ev | Five imports and five checked references. Signature reconstruction is native. |
 | B1, D1, E2–E3 SCHEMA-029,067 | Verify coordinate paths and a whole equation as a proposition argument | edge_collect, edge_walk, eq_check, eq_apply, eq_fact | edge_proof_sound, eq_tuple_sound, equation_execution_sound, equation_application_execution, equation_fact_execution | transitive, repeated, collapse, compound, closed | reversed path order, changed intermediate slot, omitted prerequisite, wrong proposition | replay-equations-* | paths.ev, formal_coq_wire_boundary | Flat rigid calls under zero or more variable equations |

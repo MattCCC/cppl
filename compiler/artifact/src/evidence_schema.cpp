@@ -880,16 +880,16 @@ SchemaNode detail::remove_unused_binder(const SchemaNode& body, std::size_t slot
 }
 
 std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
-                                                      const std::vector<SchemaClaim>& prefix) {
+                                                      const std::vector<SchemaClaim>& prefix, SchemaNode* required) {
     try {
         auto law = detail::read_schema(certificate);
         detail::complete_group(prefix, &law);
+        source::Hasher identity;
+        identity.update_field(kernel::kKernelVersion);
+        identity.update_field(kernel::kFormalCoreVersion);
+        identity.update_field(certificate);
         if (law.tag == "scalar") {
             auto goal = detail::scalar_goal(law, prefix);
-            source::Hasher identity;
-            identity.update_field(kernel::kKernelVersion);
-            identity.update_field(kernel::kFormalCoreVersion);
-            identity.update_field(certificate);
             return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
         }
         const bool numeric = law.tag == "numeric";
@@ -957,15 +957,13 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                            prefix[edge.slot].statement.parts[3].tag == "factors";
         auto body = product ? detail::product_goal(context, given.parts, law.parts[2], edge)
                             : (split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix));
+        if (required)
+            *required = body;
         auto [goal, atoms] =
             detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)}, ctx.parts.size(),
                                 {numeric, mixed, decisions, product || reuse, split}, plan);
         for (std::size_t i = 0; atoms && i <= atoms; ++i)
             goal = P::for_all(Reduction::token(), std::move(goal));
-        source::Hasher identity;
-        identity.update_field(kernel::kKernelVersion);
-        identity.update_field(kernel::kFormalCoreVersion);
-        identity.update_field(certificate);
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
     } catch (const Invalid& error) {
         return std::unexpected(std::string(error.message));
