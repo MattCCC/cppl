@@ -114,6 +114,9 @@ constexpr std::array kRules = {
     Rule{"cppl.lint.suppression-invalid", Level::Error, Origin::Linter, true,
          "A suppression comment is malformed, names no rule, has no reason, or names a refusal.",
          "Write it as '// cppl-lint: allow <rule> -- <reason>'. A refusal cannot be suppressed."},
+    Rule{"cppl.lint.not-checked", Level::Note, Origin::Linter, false,
+         "Some rules were not run here, so that none of their findings is reported says nothing.",
+         "Run 'cppl-dev lint' over the project for the rules it names; turn this note off once that is known."},
 };
 // clang-format on
 

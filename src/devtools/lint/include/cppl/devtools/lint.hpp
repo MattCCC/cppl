@@ -226,6 +226,10 @@ struct Options {
     // for them. A run without them, such as over an editor's compile, which
     // builds none, does not judge the rules that read one (`Rule::report`).
     bool trust_reports = true;
+    // Also state Outcome::not_checked as a finding on each unit
+    // (`cppl.lint.not-checked`), for a client whose only output is findings,
+    // such as an editor.
+    bool state_not_checked = false;
     SourceReader reader = read_source;
 };
 

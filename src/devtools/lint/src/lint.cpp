@@ -345,6 +345,17 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
         }
     }
     std::vector<Finding> found = detail::extract(units, outcome);
+    if (options.state_not_checked && !outcome.not_checked.empty()) {
+        std::string named;
+        for (const std::string& rule : outcome.not_checked) {
+            named += (named.empty() ? "" : ", ") + rule;
+        }
+        for (const Unit& unit : units) {
+            found.push_back(linter_finding("cppl.lint.not-checked",
+                                           "not checked here, so their findings are not shown: " + named,
+                                           Location{.file = unit.source, .line = 1, .column = 1}));
+        }
+    }
     const std::filesystem::path base(detail::file_key(root.string()));
 
     // A refusal keeps its level; anything else takes the configured one.
