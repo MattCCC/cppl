@@ -111,6 +111,19 @@ They introduce no surface language rules.
   [RFC 0052](0052-finite-index-domains.md) retains finite indices
   throughout ordinary value positions. Check the full body before
   eliminating a quantifier over the empty finite domain.
+  An unmentioned application can also witness a quantifier. For example
+  `f : @Pi(@N k){F(k)}` gives `forall(@N i){exists(F(i) y){true}}`
+  by choosing f(i). Previously there was no call to collect.
+  The `supply` edge at ordinal zero carries a direct or prior application
+  edge followed by one complete call tree. Its leaves are references
+  to the common context or natural zero. Check all arities, argument
+  types and the ordinary result after opening each dependent domain
+  in order. Admit neither partial operations nor proof terms in this tree.
+  Retain the original quantifier, require a matching instance and check
+  the property as for collected applications. No search runs in replay.
+  The producer may propose compositions using earlier results. Limit
+  synthesis by term size, work and number of trials. Failure supplies
+  no inhabitant. All certificate limits and prior proof identities remain.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.
