@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A3, E2–E3 SCHEMA-004,067 | Independently align direct propositional declarations with the kernel goal | document_obligation, check_schema, pure_check | pure_align_sound, pure_check_sound, propositional_execution_sound | prop_compose, equivalent | aliased slots, wrong connective, missing reverse implication, changed inventory | replay-logical-* | one.ev, formal_coq_wire_boundary | Executable check after decoding, direct logical fragment |
 | B4–B6 SCHEMA-009,026,067 | Compose projections and check calls in separate scopes | Composition, branches, branch_calls | combined_sound, combined_substitution, combined_execution_sound | both, two, finitePair, useBoth | wrong fiber, unused or duplicate record, wrong dependency | typed-law-combined-* | combined.ev | Eight leaves with one explicit call per leaf |
 | B6 SCHEMA-026, FORALL-001, EXISTS-005 | Prove quantified subgoals in separate contexts | reconstruct, branches, checked_leaf | branch_split_sound, branch_tree_sound, branch_body_exact, branch_execution_sound | splitAll, splitSome, noSome, commute, dual, underBinder, useBoth | leak, missing, oneDirection, independent, otherCase | typed-law-separate-* | separated.ev | Up to eight independently opened leaves |
 | B4 SCHEMA-009,026 | Select the index from the result or a later input | Applications::indices, match, apply | supplied_substitution, supplied_instances | target, guided, inferred, zeroFiber, diagonal, reordered | offDiagonal, other-fiber.ev | typed-law-guide-* | indexed-calls.ev | Producer search only |
@@ -102,6 +103,18 @@ includes equality at proposition and function types. A proof of both
 implications or agreement at every argument would not by itself
 authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-and-logical-equivalence.md)
 records the missing judgments and the four constructive counterchecks.
+
+## Propositional correspondence
+
+The private transport used to omit the typed declaration. It now
+includes the raw schema bytes for each typed obligation. The extracted
+checker validates direct formulas over proposition slots, truth, falsity,
+implication, conjunction, disjunction and equivalence. The native emitter
+still checks canonical bytes, identity and the full reduction.
+The wire tests reuse a valid identity proof for a changed declaration
+and try a duplicated forward implication as an equivalence. Both fail
+without running the native emitter. All seven decoder mutations were
+detected. The scoped audits cover 141 module and 109 execution statements.
 
 ## Quantified subgoals
 

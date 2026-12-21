@@ -379,6 +379,11 @@ std::string document_obligation(const artifact::EvidenceObligation& o) {
         append_wire(out, bytes(o.subject));
         append_wire(out, ")");
     }
+    if (!o.schema.empty()) {
+        append_wire(out, " (Schema ");
+        append_wire(out, bytes(o.schema));
+        append_wire(out, ")");
+    }
     append_wire(out, ")");
     return out;
 }

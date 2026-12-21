@@ -8,6 +8,8 @@ Print Assumptions TypedLawReplay.branch_tree_sound.
 Print Assumptions TypedLawReplay.branch_body_exact.
 Print Assumptions TypedLawReplay.combined_sound.
 Print Assumptions TypedLawReplay.combined_substitution.
+Print Assumptions TypedLawReplay.pure_align_sound.
+Print Assumptions TypedLawReplay.pure_check_sound.
 Print Assumptions TypedLawReplay.binary_congruence.
 Print Assumptions TypedLawReplay.instantiate_checked.
 Print Assumptions TypedLawReplay.level_substitution.
