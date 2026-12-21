@@ -24,9 +24,10 @@ struct Case {
     math::Law law;
     std::vector<Bound> slots;
     math::Strings conditions;
+    math::Strings fields;
     explicit Case(math::Law input) : law(std::move(input)) {
         for (const auto& b : law.binders) {
-            string model;
+            auto model = Collections(law, slots).orderBinder(b, fields, conditions);
             if (law[b.domain].kind == "apply" && law.raw(law[b.domain][0]) == "c:Decidable") {
                 const auto type = Collections(law, slots).domain(b, {}, {}, conditions, model);
                 check(type == "bool" && model == "decidable-proposition", "decision domain");
@@ -41,7 +42,11 @@ struct Case {
         throw std::runtime_error("missing application " + head);
     }
     string observe(size_t i) const {
-        return Collections(law, slots).predicateObservation(i);
+        const Collections model(law, slots);
+        auto order = model.orderObservation(i);
+        if (!order.empty())
+            return order;
+        return model.predicateObservation(i);
     }
     string decision(size_t i) const {
         math::Set features;
@@ -75,7 +80,9 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "Set.subsingleton_or_nontrivial" || v[2] == "Set.image_comp" || v[2] == "Set.preimage_compl" ||
             v[2] == "Set.image_subset_iff" || v[2] == "Set.invOn_id" || v[2] == "Set.injective_iff_injOn_univ" ||
             v[2] == "Set.nontrivial_univ_iff" || v[2] == "Set.subsingleton_univ_iff" || v[2] == "Fin.le_of_injective" ||
-            v[2] == "Fin.pos'" || v[2] == "Function.Commute.symm")
+            v[2] == "Fin.pos'" || v[2] == "Function.Commute.symm" || v[2] == "le_refl" || v[2] == "le_of_lt" ||
+            v[2] == "le_antisymm" || v[2] == "inf_le_left" || v[2] == "sup_comm" || v[2] == "inf_sup_self" ||
+            v[2] == "ge_iff_le")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -170,6 +177,42 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     check(commute.observe(commute.law.result).find("x2(x1(argument4)) == x1(x2(argument4))") != string::npos,
           "wrong composition order");
     commute.mutate(commute.law.result, "c:Function.Commute", "c:Function.Semiconj@[u_1%2C%20u_1]");
+    auto& primitive = samples.at("ge_iff_le");
+    check(primitive.fields == math::Strings{"@Fn<x0,x0,@Prop> x1"} && primitive.conditions.empty(),
+          "unlawful assumptions on LE");
+    check(primitive.observe(primitive.find("c:GE.ge")) == "x1(x3, x2)", "GE order");
+    auto& order = samples.at("le_refl");
+    check(order.conditions.size() == 3 && order.fields.size() == 2 && order.observe(order.law.result) == "x1(x2, x2)",
+          "preorder assumptions");
+    order.mutate(order.law.result, "c:Preorder.toLE", "c:Preorder.toLT@[u_1]");
+    order.mutate(order.law.result, "c:Preorder", "c:PartialOrder@[u_1]");
+    order.mutate(order.law.result, "c:LE.le", "c:LE.le@[v]");
+    auto& lt = samples.at("le_of_lt");
+    lt.slots.pop_back();
+    check(lt.observe(lt.law.binders.back().domain) == "x1Strict(x2, x3)" &&
+              lt.conditions.back().find("(!x1(orderB1, orderA1))") != string::npos,
+          "strict order projection");
+    const auto& partial = samples.at("le_antisymm");
+    check(partial.conditions.size() == 4 && partial.conditions.back().find("orderA1 == orderB1") != string::npos,
+          "missing antisymmetry");
+    auto& lower = samples.at("inf_le_left");
+    check(lower.conditions.size() == 7 && lower.observe(lower.law.result) == "x1(x1Meet(x2, x3), x2)",
+          "meet is a lower bound");
+    lower.mutate(lower.law.result, "c:PartialOrder.toPreorder", "c:unknown");
+    auto& upper = samples.at("sup_comm");
+    const auto sup = upper.law[upper.law.result][2];
+    check(upper.fields.size() == 3 && upper.conditions.size() == 7 && upper.observe(sup) == "x1Join(x2, x3)",
+          "join operation");
+    upper.mutate(sup, "c:SemilatticeSup.toMax", "c:SemilatticeInf.toMin@[u]");
+    auto& lattice = samples.at("inf_sup_self");
+    const auto meet = lattice.law[lattice.law.result][2];
+    check(lattice.fields.size() == 4 && lattice.conditions.size() == 10 &&
+              lattice.observe(meet) == "x1Meet(x2, x1Join(x2, x3))",
+          "lattice operation order");
+    lattice.mutate(meet, "c:Lattice.toSemilatticeInf", "c:Lattice.toSemilatticeSup@[u]");
+    lattice.mutate(meet, "c:Max.max", "c:Min.min@[u]");
+    lattice.law.nodes.at(meet).args.at(4) = lattice.law[meet][2];
+    check(lattice.observe(meet).empty(), "dictionary as operand");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];

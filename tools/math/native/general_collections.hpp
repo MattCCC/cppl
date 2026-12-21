@@ -63,6 +63,8 @@ class Collections {
     string bag(size_t i, const Carrier& a, const string& key, size_t depth, size_t& budget,
                const string& equality = {}) const;
     string observe(size_t i) const;
+    string orderField(size_t i, const Carrier& a, string expected, const string& field) const;
+    string orderCall(size_t i, const Carrier& a, bool relation, size_t& budget) const;
 
   public:
     Collections(const Law& l, const std::vector<Bound>& s) : law(l), scope(s) {}
@@ -71,6 +73,8 @@ class Collections {
                   string& model) const;
     void requireKeys(const Render& dependency) const;
     string predicateObservation(size_t i) const;
+    string orderBinder(const Binder& b, Strings& parameters, Strings& conditions) const;
+    string orderObservation(size_t i) const;
     string expression(size_t i, Set& features, const Render& term, Strings* bounds) const;
 };
 } // namespace math::general

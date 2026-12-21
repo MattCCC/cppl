@@ -110,7 +110,7 @@ class Translator {
         // A raw count map or Boolean decision function cannot stand in for
         // the source object at an operation with no checked observation.
         if (b.model == "multiplicities" || b.model == "decidable-predicate" || b.model == "decidable-equality" ||
-            b.model == "boolean-comparison" || b.model == "decidable-proposition") {
+            b.model == "boolean-comparison" || b.model == "decidable-proposition" || b.model.starts_with("order:")) {
             if (!b.domain)
                 throw Gap{"missing-model-domain", i};
             reference(law[*b.domain][0]);
@@ -321,6 +321,10 @@ class Translator {
         const auto& n = law[i];
         const auto& f = law[n[0]];
         const auto op = bare(f.token);
+        if (auto text = Collections(law, scope).orderObservation(i); !text.empty()) {
+            mark("order-field");
+            return text;
+        }
         if (auto text = Collections(law, scope).predicateObservation(i); !text.empty()) {
             if (op.starts_with("c:Function."))
                 mark("function-property");
@@ -580,8 +584,18 @@ class Translator {
         if (!levels.empty())
             mark("universe");
         size_t k = 0;
-        for (; k < law.binders.size() && law.binders[k].role != "expects"; ++k)
-            args.push_back(binder(k));
+        for (; k < law.binders.size() && law.binders[k].role != "expects"; ++k) {
+            const auto& b = law.binders[k];
+            const auto order = Collections(law, scope).orderBinder(b, args, conditions);
+            if (order.empty()) {
+                args.push_back(binder(k));
+                continue;
+            }
+            const auto id = fresh();
+            scope.push_back({id, b.role, order, b.domain});
+            result.telescope.push_back(id + ":" + b.role + ":" + to_string(b.domain));
+            mark("order-dictionary");
+        }
         for (; k < law.binders.size() && law.binders[k].role == "expects"; ++k) {
             const auto id = fresh();
             auto premise = binder(k);

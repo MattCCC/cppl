@@ -68,6 +68,24 @@ requires the equation on its specified set only. The relation between
 the two inverse directions and the full `InvOn` contract is checked by
 `bothOn`. No existence claim creates a function or a dictionary.
 
+## Order dictionaries
+
+The original binder slot names its first field. A bare `LE`, `LT`,
+`Min` or `Max` contains a single arbitrary binary function. For a
+preorder the first field is the non-strict relation and the second is
+the strict relation with suffix `Strict`. Both are proposition-valued.
+The three premises encode reflexivity, transitivity and the defining
+equivalence of strictness. A partial order adds antisymmetry.
+The suffixes `Join` and `Meet` identify operations with both bounds and
+the least or greatest bound property respectively. The two projections
+of a lattice share the same partial order. No decision procedure,
+totality or distributivity follows from these fields.
+
+The decoder requires each projection at its original carrier, universe
+and instance position. Unknown uses keep the source class dependency.
+The constructors and round trips in `Collections.lean` check the exact
+fields and premises against the pinned Lean declarations.
+
 ## Proposition decisions
 
 An explicit `Decidable p` instance or value binds a Boolean and a checked
