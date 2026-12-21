@@ -309,220 +309,46 @@ See [TRUST.md](TRUST.md) for TCB-META-002, TCB-META-003 and TCB-RECHECK-004.
 
 ## Native kernel refinement (M7)
 
-Rocq proves refinement, termination, soundness and consistency for the
-interpreter running the captured kernel. All 24 obligations in
-`tools/formal/audit/obligations.tsv` have proofs against their registered
-statements. The proof of `check_holds` supplies the simulation of `check`
-used by the four final theorems. M7 remains `PARTIAL` because interpreting
-the source still relies on the correspondence boundaries below. M5 and
-M6 have separate release checks. See
-[KERNEL.md](KERNEL.md#source-bound-native-kernel-verification) and
-[TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
-
-| Link | State (`STATUS.md` legend or `obligations.tsv`) |
-| --- | --- |
-| Whole-file capture into `NativeKernelText.v`, 32 pinned identities | `IMPLEMENTED`, checked by `verify_native_source.sh` |
-| Parse and overload resolution of the captured text, entry point `check` | `PROVEN` (`source-is-parsed`, `entry-point`) |
-| Formal C++ execution (`NativeCxx*.v`) | `IMPLEMENTED`; adequacy for ISO C++ tested, trusted |
-| Clang 22 x86-64 execution in `Builder::subtract` | `PARTIAL`. `byte_call_source` covers empty tables and signed 128-bit subtraction across checked System V AMD64 placements. Replay follows `clone`, normal return or the branch to the overflow handler. For an empty left table, `guarded_subtraction` continues through a linked right tree with checked service responses. The nonempty clone, actual callee effects and unwinding remain open. `check_series_exact` characterizes observable byte sequences for usable repeated entries. On success the interpreted method returns the same value without an exception. `coefficient_bytes` covers the inlined coefficient subtraction under its register and field conditions. The [object check](CI.md#native-kernel-refinement-checks-m7) matched 293 bytes and one relocation in the fresh and development builds. Nonempty trees, error construction and the path from the public entry remain open. |
-| Refinement implies native soundness | `PROVEN` (`refinement-suffices`) |
-| Model soundness and consistency | `PROVEN` |
-| `refinement`, `termination` | `PROVEN` for every admitted call in the interpreter (`source_refinement`, `source_termination`) |
-| `native-sound`, `native-consistent` | `PROVEN` in the same semantics (`source_soundness`, `source_consistency`) |
-| Storage on return and unwinding | `PROVEN` for the four caller arguments (`source_preserves_storage`) |
-| Interleaved buffers | `PROVEN` for the operations and disjoint storage described by `shared_history` |
-| Shared container heaps | `PROVEN` in `container_replay` for sequences of buffer edits and borrowed-key erasures on two represented tables with a steady strict weak comparator. `fault_at` identifies the same first failing edit and matching earlier replies. |
-| Linear fact storage | `PROVEN` in `published_facts` and `published_exits` for reservation, range-based copies from proof subobjects, live spans, translation, refutation and cleanup on fresh heaps for a linear step at the root or below matching universal introductions. |
-| Linear root decision | `PROVEN` in `linear_root_sound` for the fresh heap projection starting from a callable input with linear root evidence. It validates the goal and checks each fact before copying it. A true decision implies model acceptance and semantic truth. Nine concrete comparisons with `check` cover decisions and final storage. |
-| Linear evidence in caller storage | `PROVEN` in `linear_public_sound` for a callable input with linear root evidence, including aliases permitted by `callable`. It validates the goal, checks facts before copying and preserves the caller heap on return and unwind. For a publication, `published_linear_policies` aligns the argument bindings and guard state with the captured execution under allocator replay. Equality of both decisions for every input remains open. |
-| Scope changes before checking evidence | `PROVEN` for the two pops in `pop_then_check` and the matching introduction in `enter_universal`, under their representation and input conditions |
-| Matching universal prefixes | `PROVEN` in `published_stacks` for the two buffer passes constructed from a published goal and its evidence |
-| Binder storage | `PROVEN` in `published_capacity` for the bound from the actual validator and in `published_buffers` for the full sequence of binder edits replayed through the evidence prefix |
-| Allocation counters | `PROVEN` in `published_intervals` for the validation traversal and the matching evidence pushes on the guard heaps, with disjoint intervals and unchanged requests outside them |
-| Public call and allocation | `PROVEN` in `published_execution` for the original parameter bindings, guards and construction, in `published_policy` for a common prefix schedule and in `replay_public` for rescheduling a returning call with fixed operand trials |
-| Builder lookup | `PROVEN` in `compared_builder` for the three typed maps and represented trees when both searches return normally |
-| Argument expressions in the two calls guarding publication | `PROVEN` for all permutations in `entry_argument_order` |
-| Parameter initialization at the two guards | `PROVEN` in `validation_bindings` and `evidence_bindings` for every defined outcome after argument evaluation, and in `published_parameters` on both original guard stores |
-| Arithmetic table construction | `PROVEN` in `float_order_sound` and `int_order_sound` for selected argument orders within the three builders, including the exact optional result on return, truth of each supplied row and storage-only exceptions |
-| Arithmetic evidence at the public entry | `PROVEN` in `table_publication` for `NEFloat` and `NEInt` with selected orders in the outer checker frame, the dispatcher and the three builders. Type lists outside the decoding domain cannot supply a row. This theorem keeps the interpreter order inside the helpers. |
-| Recursive argument evaluation | `PROVEN` in `recursive_publication` for the checker postcondition with any selected permutation at the 23 recursive calls, for all 19 evidence forms |
-| Recursive arithmetic evidence | `PROVEN` in `nested_publication` from the public entry through the 23 recursive sites and all 19 evidence forms with a second order selection for the dispatcher, all three builders, twenty helpers and the three forwarding functions |
-| Substitution in recursive evidence | `PROVEN` in `routed_publication` for the three premise constructors and all four traversal overloads with a third selection. `traversal_inventory` covers 43 direct calls, eight from the checker, four from the premise constructors and 31 from the traversals. |
-| Argument evaluation with parameter initialization | `PROVEN` in `published_initializers` on both guard stores and in `combined_publication` with independent orders at the two public guards and all three recursive selections |
-| Conditional elimination and induction | `PROVEN` in `branch_publication` with the selections from `combined_publication` and an additional selection at both rules. It covers both implications, extraction of the motive, recursive guard removal and predicate construction in both induction ranges. |
-| Recursive type queries | `PROVEN` in `query_publication` at the three direct calls in `check_under` and during initial validation of the goal. The five indexed calls in `type_of_impl` use the term in the caller’s store to bound recursion. `live_publication` allows a separate order for nested validation across all nine evidence branches that invoke it. `system_publication` includes both admission queries for each fact and the goal and the conversion query in recursive value translation from `fact` and `refuted`. `ConditionOrder` reaches `truth` with separate orders for facts and the goal, including the repeated reads in the product test. |
-| Caller storage and repeated calls | `PROVEN` in the interpreter. `inputs_exact` characterizes the four arguments by scalar bytes, storage blocks, generation checks and subobject reads. `checked_view` locates each argument in a single checked caller image. `public_placements` proves that planned allocations avoid all four views. `image_execution` derives the entry bound from caller operations and preserves input storage on return or unwind. `image_acceptance` gives replay and truth in every compatible context for a captured publication. `observed_exits` and `trace_publication` cover finite call histories. `run_checked_series` starts with a checked stack, possibly nonempty, and constructs the events of any finite sequence of call plans on the same image. `checked_mixed_batch` also allows changes of request and plan between positions, checks each image against the initial stack and recovers each publication by index. The correspondence of these observations to every host execution remains open. |
-
-| Area | Results and remaining work |
-| --- | --- |
-| Checker and publication | The proof follows the captured `check_under` cases, including conditional elimination, linear arithmetic and induction. A published Acceptance contains the proposition checked in the caller's context. Invalidated handles and mismatched context revisions are refused. |
-| Arithmetic | Integer and floating normalization, polynomial reading, multiplication and rendering, the linear Builder and certificate checks feed the checker proof. The two fact tables cover 10 integer and 59 floating rules. |
-| Storage and unwinding | Copying, moves, lifetimes and storage requests use the platform's limits. Allocator refusal, excessive length and excessive array size have separate outcomes. Witnesses reach acceptance, rejection, exhaustion and a length failure. |
-| Frame buffers | The captured methods and the checker agree on individual operations, including the result, updated elements, capacity bound and failures of reserve and push. A push that grows the array before copying an element uses ordered allocation counters within that call, including on failure. Successive reservations on one buffer share one allocator schedule through success or the first exception. Copying an indexed element into the same buffer and then popping it restores the contents and keeps the resulting capacity. One allocator schedule covers reservations, nonempty pops, clears and indexed copies across disjoint buffers, including failure of an element copy after array growth. The binder and premise stacks can feed `check_under` after both scopes close. A removed hypothesis cannot prove falsity in the empty context. For a matching sequence of universal introductions, validation starts with empty buffers, pops the binders and retains capacity through `clear`. Checking reuses this space without growing the array and restores the caller's context on normal return. One schedule covers both sequences of pushes and the intervening validation in the prefix replay. For the entire formula, a separate replay follows all binder paths, including existentials and siblings. It stops at the first exception or passes the retained array to the matching evidence prefix. The validator fixes the generation at `clear`. Both projections use one schedule with gaps for parameter cells and other work. Separate reruns of the public entry and its guards on that schedule agree with their original normal outcomes or report storage failure. The first failing operation in the complete run, other evidence paths, spans across mutations and other external arguments remain open. |
-| Ordered tables | The heap proofs cover successor traversal, key cleanup on a throwing mapped constructor, insertion, removal and copy. Disjoint node storage gives the row bound and excludes sharing between owning tables. Rocq relates lookup, iterator endpoints, comparison, dereference and repeated erasure to checker operations on a represented map. Erasing keys borrowed from a second table preserves its nodes and references. For a key borrowed from a second table, `subscript_borrowed` preserves that table. On normal returns, both references name the same mapped value. A successful insertion invalidates stale checker references. A failed row request preserves the checker map. `borrowed_replay` derives the checker row grant from a successful node request. `subscript_write` relates writes of a supplied value and `paired_write` preserves joint placement. `subscript_placement` extends it given a disjoint block large enough for the new node. `paired_subtract` executes `subtract_wide` on both mapped references and `erase_zero` removes a zero row by borrowed key. `copy_then_subtract` runs the copy constructor and checks proposed blocks for the new cells. `grant_iff` characterizes the two-table allocator. `subtract_composed` derives the operands, replays the loop and proves the difference for every valuation. Allocation failure and coefficient or constant overflow discard the local table. `copy_then_report` includes the resolved overflow calls and return conversion. The earlier row decisions survive replay of the diagnostic request. If the string allocation fails, the local table is destroyed during unwinding. `copy_automatic` derives the fresh node placements after copying or proves that the supplied reservations leave no layout. `charged_steps` checks the current live blocks on each grant. `last_refusal` distinguishes a platform refusal from a lack of room. `subtract_image` derives the donor placement and all remaining reservations from a supplied image of expression owners with checked node capacities and alignment. `check_nested` separates interior maps by their paths and generations. `nested_replay_at` recovers the surrounding reservations and the actual entry clock of a successful retry. Establishing completeness of the image and relating the allocator history to the host remain open. The three typed Builder maps and their trees use the captured comparator and agree on the row if both lookups return. Each search unwinds on a storage failure. `builder_storage_search` identifies a hit in the supplied image after accounting for allocations of earlier keys and values. It requires a matching rooted tree and sufficient space for node members. For direct map fields, insertion and erasure preserve a checked owner image under the stated heap and allocation conditions. Old row references expire on a structural write. Relating allocation histories and preserving the tree representation at all checker call sites remain open. |
-| Evaluation order | `inventory` and `guard_counts` cover 950 direct call sites with at least two explicit arguments in resolved function bodies outside the heap interpreter. At 749 sites, `permuted_return` reproduces a normal interpreter return in every argument order when all live cells lie below the counter. This includes 227 sites with full outcome equality, 333 with at most one effectful argument and a failure classification, 36 involving moves, 96 using arithmetic `var` helpers, 19 reading through places with `*` or `->` and 38 additional sites using literal arithmetic or the captured falsity factory. All 19 calls to `validate_proposition` and 21 of the 24 to `check_under` are covered. `recursive_publication` proves the checker postcondition at every recursive call, including the three that build the induction base, induction step or existential premise and can throw. The general normal-return result remains open at these three and 198 other sites. `remaining_by_source` and `declaration_scope` locate these 201 sites in 46 callers across 12 files. `builder_groups` places 84 in `float_row_at`, 3 in `float_row_from` and 15 in `int_row`. `arities_and_counts` and `table_caller_covered` account for 136 of the 201 sites in 24 callers in the two arithmetic files. The dispatcher adds one site and twenty helpers add 33 to the 102 in the builders. `substitution_sites` and `premise_groups` account for 20 more in the substitution overloads and three in the premise constructors. Of the remaining 42, three are recursive. `branch_inventory` counts nine of the other 39 in the checker, the recursive natural guard and the predicate. `branch_publication` includes those nine. `sites_with_typing` counts 14 of the 39 when the five indexed calls in recursive typing are included. `scheduled_exit` preserves the replay in every compatible context. `mixed_publications` proves equality of the entire Acceptance when both runs publish. `live_publication` derives recursion bounds from the live evidence and propositions and selects the type-query order in all nine evidence cases with nested validation. `completed_live_check` excludes `Undefined` and `Terminated` at completion. `system_publication` carries selected linear queries through recursive evidence and public binding. `translation_inventory` counts four more sites in `bound` and `define_conversion`. `condition_inventory` adds two in `unbounded` and `outside`, bringing the composition to 20 of 39. `normal_publication` adds normalization during reflexivity. The floating and integer schedules cover 17 more direct sites by caller, bringing the covered paths to 37 of 39. `joint_execution` adds `round_cell` and `compare_lists` through normalization in reflexivity. This accounts for all 39 standalone sites by caller on these paths. Other routes to normalization remain open. These safety proofs permit storage failures when the order changes, so the general normal-return count stays at 749. The counts exclude member dispatch, default arguments and constructor initializer lists. Under additional caller binding premises, `conditional_return` covers 769 of 950 sites. `extended_result` covers 802 of 950, adding 14 sites with an unshadowed move cast and 19 with a readable floating format. It leaves 148 sites outside this conditional result. For 52 of these, `classified_routes` accounts for nested schedules including storage failures. Two successful runs agree on the result and preserve the caller heap. Another 16 integer sites have the same outcome classification. `mono_results` adds 14 sites with braced premise lists. `recursive_result` brings conditional return agreement to 805 sites, including all 24 calls to `check_under`. At three recursive premise sites, `premise_site_exits` also covers exceptions and other exits. `binder_result` adds eight quantified substitution sites, bringing conditional return agreement to 813 sites. `quantified_defined` excludes undefined and terminated exits at these eight under stronger typing premises. `paired_site_result` covers the eight other substitution sites. Another four sites in `check_under` cover construction of the select term, the two branch goals and the induction motive. Twelve cast sites, four bit tests and two magnitude divisions extend conditional return agreement to 831 sites. Seven more occurrences cover vector and bound arguments, rounding, both conversion limits and the upper constraint. This brings conditional return agreement to 838 sites. Three predicate comparisons and the scaling call bring conditional return agreement to 841 sites. The two integer quantifier calls bring this to 843. The existential premise and conversion call bring this to 845. `classified_partition` accounts for the complete direct-call inventory. It gives 848 conditional return proofs including `induction_step`, `f1` and `f2`, and a separate group of 102 checked sites including 89 nested row calls. Eight more sites from the first group also have checked exit proofs. Under the site and environment premises, `finite_selection` extends successful source replay to every completed outer argument selection, allowing a service-backed storage failure and a different fresh counter. `orders_deliver` covers the 110 checked sites without a source success premise. `nested_finite` allows independent order choices down direct argument chains. Of 219 direct parent and child pairs, 63 child occurrences in 52 parents pass the replay test. `plans_defined` covers 102 sites under typed or row premises, including eight already among the 813. Separately, consecutive direct reference bindings can be permuted recursively. Of 308 examined bodies, 47 have adjacent resolved reference parameters, including 19 mixed signatures. Another rule permits one checked non-span value amid references. Together the rules have 75 candidate signatures. Immediate binding during evaluation covers 23 direct sites under conditions on local names and field paths. This count can overlap the 769 sites. Composing groups covers 91 candidate signatures. The aggregate move check accounts for writes to the source. Including spans brings the inventory to 105 disjoint pairs in 92 candidate signatures. General interleavings, permutations of value conversions and the remaining exception orders are open. |
-| External trust | The compiler, host ABI, standard library and adequacy of the source interpreter remain explicit in [the trust inventory](../tools/formal/audit/residual_trust.tsv). The release commit and its gate results remain to be recorded. |
-
-The complete implementation scope is in `KERNEL.md` section 17.1. For closure,
-require the actual-checkout evidence specified in
-[CI.md](CI.md#native-kernel-refinement-checks-m7), together with the universal
-native correspondence obligation in `TRUST.md` 5.5. Neither passing a finite
-suite nor adding an entry to `Audit.v` is a completion certificate.
+**M7 is `PARTIAL`.** Rocq proves that the interpreter running the captured
+kernel refines the reference checker. A proof for every execution of the
+compiled C++ kernel is still open. M5 and M6 have separate release checks.
 
 ### Native kernel verification results
 
-The full native audit on `5db2cc4d` covered 7,686 theorems, 24 of 24 registered obligations and 771 specification definitions.
-Focused Rocq checks through `5e4f6e8b` closed 209 additional M7 queries
-for linear evaluation, expression storage, source tables and subtraction.
-For whole expressions, `checked_replay` reconstructs the trees from
-the supplied heap. For two whole borrowed expressions, `stack_replay`
-includes the allocations of all supplied caller cells. The shared
-statement registry at `69dfab25` contains 7,944 entries including 49
-separate additions. Another 139 M7 queries closed across 19 modules
-for Boolean translation and caller storage. The registry at `6d516809`
-contains 8,083 entries. A further 47 results for scheduled execution,
-floating operations and normalization brought the registry to 8,130
-at `136c65f3`. Another 60 queries covered replay refusal,
-normalization depth, reflexivity dispatch and arithmetic evaluation.
-The registry reached 8,190 entries at `c64ad8fc`. Another 158 queries
-closed for comparator recursion, mixed requests, nested references,
-allocation separation and lookup in the three Builder maps. The registry
-reached 8,348 entries at `aa6df9f7`. The next 164 queries cover direct
-map edits, placement and iterator lifetimes, including execution and
-byte-image examples. At `6d7231ed` the registry contained 8,512 entries.
-Another 117 results cover copy placement, allocator requests, declaration
-and release. The registry reached 8,629 entries at `ca2de93e`.
-Another 197 results cover public scheduling, batches, placement and
-allocator responses. The registry reached 8,826 entries at `e4c68b34`.
-Another 131 results cover indexed arguments, recursive reference binding
-and uniform checked batches. The registry reached 8,957 at `700285a3`.
-Another 137 results cover value placement, interleaved evaluation and
-nested fields. The registry reached 9,094 entries at `a6fc9acd`.
-Another 46 results cover parameter groups and unwind behavior. The
-registry reached 9,140 entries at `889e6d09`.
-Another 78 results cover moves, spans and scheduling across recursive
-calls. The registry reached 9,218 entries at `339d1fd1`.
-Another 39 results separate entry refusal from execution of the body at
-23 direct call sites. The registry reached 9,257 entries at `8ce67d65`.
-The next 156 results cover immediate values, binary returns and exact
-arithmetic guards for the modeled two-parameter `int` function. Another
-47 cover `checked_index_add`, its five direct calls and recursive
-substitution plans. The checked value or substitution exception agrees
-with the source interpreter when neither side has a storage failure.
-The registry reached 9,460 entries at `cf6a99d0`.
-Another 111 results cover allocation lifetimes, temporary node placement,
-recorded public calls and the five parsed calls to `checked_index_add`.
-The registry reached 9,571 entries at `1bd0f6c7`. Another 98 results
-cover completed executions at the five index sites and extend the
-normal-return partition. The registry reached 9,669 at `196ec82e`.
-Another 120 results cover nested row evaluation and live bindings,
-bringing the registry to 9,789 entries at `fd51066e`. Another 57
-results cover integer schedules, widths and local lifetimes, reaching
-9,846 entries at `bb9d8a1e`. Another 89 results cover monotonicity
-sites and recursive premise calls. The registry reached 9,935 entries
-at `d5be0623`. Another 100 results cover binder increments, quantified
-substitution and independent nested orders. The registry now contains
-10,035 names at `aa35c51b`. Another 68 results cover independent
-orders in both recursive arguments of connective and equality
-constructors. The registry reached 10,103 names at `2757dd4c`.
-A further 68 results cover the remaining four sites in `check_under`
-and common postconditions, bringing the registry to 10,171 names.
-Another 74 results cover the cast and bit test arguments, magnitude
-division writes and frame release. The registry reached 10,245 names.
-A further 119 results include exact rounding on fine cells and the
-attainable interval of conversion counts. The registry reached
-10,364 names. Another 110 results cover the three predicate calls,
-negation paths and the scaling branch. The registry reached 10,474 names.
-A further 119 results cover floating rows 2 through 9, shared exit
-conditions for 106 calls and nested integer quantifier orders. The
-registry reached 10,593 names.
-A further 117 results cover the existential premise, conversion
-from a live type span and the meaning of returned expressions for
-12 fact rows. The registry reached 10,710 names.
-A further 142 results include two more fact expressions, replay
-with multiple moved objects and a conditional classification of
-all 950 direct call sites. The registry reached 10,852 names.
-The next 150 results connect the groups by a common replay theorem,
-cover finite depth limits and justify callback and parameter bindings.
-The registry reached 11,002 names.
-Another 150 results cover independent choices at nested direct calls,
-preservation of trial checks and exceptional exits. The registry
-reached 11,152 names.
-A further 176 results track the same node lifetimes from copy placement
-through subtraction and cleanup. They cover terminal refusals, checker
-request counts, result ownership and stale releases. The registry
-reached 11,328 names.
-Another 200 results connect borrowed cells to allocation tickets,
-predict constructor refusals at the modeled request clocks, and
-bound the live blocks in a series of replays. The retry proofs
-distinguish a finite service outage from insufficient placement space.
-The registry reached 11,528 names.
-The next 212 results identify the first overflowing coefficient and
-both exact Builder diagnostics. The executable replay check covers
-mixed returns and exceptions, relates each constructor prefix to its
-unchanged modeled service, and locates the first unplaceable request.
-The registry reached 11,740 names.
-The next 212 results cover outer argument choices based on the
-intermediate state and earlier results. Under the recorded call
-premises they identify a plan attaining the common depth bound
-and distinguish exceptions in arguments from those in the body.
-The registry reached 11,952 names.
-The next 235 results extend these policies across tested nested
-orders. They give a common depth threshold, distinguish conditional
-substitution failures from returns, and verify a finite check for
-all outer orders starting at one state.
-The registry reached 12,187 names.
-A further 243 results cover interleaved reference checks at 23 field
-sites. After successful entry, all 390 site and schedule pairs can
-be replayed under the model's path and environment conditions.
-The registry reached 12,430 names.
-The next 262 results cover an exact peak and a minimum pool of
-node addresses across mixed subtraction replays. The allocation log
-preserves the lifetime numbers and caller tables at each cut.
-The registry reached 12,692 names.
-Another 308 results identify each release by the position of its grant,
-characterize live owners and residual allocations, and preserve those
-origins across packed replays. The registry reached 13,000 names.
-The next 312 results check caller histories, reference expiry and the
-owner slots of all four input roles. They cover every order obtained by
-swapping adjacent independent writes. The registry reached 13,312 names.
-Another 323 results reconstruct shortest caller histories and check
-series of observed source calls. The checker distinguishes insufficient
-depth from a contradiction and recovers semantic truth for published
-goals in matching runs. Together with 22 separate typed Law replay
-results, the registry reached 13,657 names.
-Another 358 M7 results cover variable System V AMD64 placements,
-direct subtraction from caller bytes, and replay across calls.
-The registry reached 14,037 names including 22 more typed Law
-replay results.
-Another 343 M7 audit entries cover traversal of a nonempty right table,
-the order of visited rows, service boundaries and overflow.
-The registry reached 14,396 names with 16 further typed Law results.
-Another 192 M7 theorems cover Clang container layouts, stack access,
-allocation limits, exceptional returns and construction of right-table
-inputs with both checker stacks live. The registry reached 14,596
-names, including 8 further typed Law results.
-The next focused checks connect the recorded entry state to
-validation, reuse of both buffer arrays, evidence replay and
-publication. The entry safety proof for the modeled orders is
-independent of the recorded verdict.
-A further 87 results connect both validation passes to container
-placement checks. For an empty left table and checked service returns,
-the instruction replay and source model agree on the first overflowing
-row or the final arithmetic decision. Both buffer headers survive
-the constant path. The destination tree and actual library calls
-still need machine proofs.
-A further 50 results extend the frame check to every reserved byte
-of both backing arrays and earlier allocations, including partial
-boundary words. The proof covers all modeled subtraction stops for
-the empty-left case with checked service replies.
-The host must still supply a complete log, faithful pointer origins
-and the correspondence with recorded inputs.
-A new full audit is pending.
-The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
+| M7 objective | Status | What the proof covers | Required for completion |
+| --- | --- | --- | --- |
+| Universal native refinement | `PARTIAL` | `check_holds` connects the captured `check` to the model. `source_refinement` and `source_termination` cover admitted interpreter calls. | Relate every reachable host execution from entry to return or unwind to the model, including every permitted evaluation order. |
+| Execution semantics | `PARTIAL` | The interpreter models object storage, arithmetic, container operations, allocation failures and exception paths. | Establish representation, library behavior, resource limits, object lifetimes and unwinding for every reachable C++ operation. |
+| Exclusion of reachable undefined behavior | `PARTIAL` | `completed_live_check` excludes undefined and terminated exits for the modeled completions it covers. Storage proofs check particular layouts and histories. | Derive the necessary invariants and bounds from native inputs and preserve them at each step, including failed calls. |
+| Universal native soundness | `PARTIAL` | `source_soundness` and `source_consistency` hold in the interpreter. `refinement-suffices` proves the implication from refinement. | Compose native refinement and UB exclusion with mathematical soundness for every published Acceptance and audit the dependencies. |
 
-The [measured revisions and test conditions](evidence/1.2.0.md#native-kernel-checks)
-limit these results to development builds.
+Each component status below applies to the scope in its row. `PROVEN`
+describes the named mathematical result. Trusted dependencies are listed
+in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
+
+| Component | Status | Verified scope and remaining boundary |
+| --- | --- | --- |
+| Source capture | `IMPLEMENTED` | `verify_native_source.sh` checks whole-file capture into `NativeKernelText.v` against 32 pinned identities. Text transport remains trusted. |
+| Parsing and entry resolution | `IMPLEMENTED` | `source-is-parsed` and `entry-point` are `PROVEN` for the captured text. Parser adequacy remains trusted. |
+| C++ interpreter and reference checker | `IMPLEMENTED` | All 24 [registered obligations](../tools/formal/audit/obligations.tsv) are `PROVEN` in their stated semantics. Agreement of `NativeCxx*.v` with host C++ remains trusted. |
+| Checker control and evidence | `IMPLEMENTED` | Interpreter proofs cover all 19 evidence forms, substitution, induction, typing, normalization, arithmetic tables, the linear Builder and certificate checking. |
+| Caller storage and repeated calls | `PARTIAL` | `inputs_exact`, `image_execution` and `checked_mixed_batch` cover checked argument images, storage preservation on return or unwind and repeated requests. Complete host histories and pointer origins remain open. |
+| Evaluation order | `PARTIAL` | `entry_argument_order` covers both public guards. Of 950 direct sites, `classified_partition` separates 848 conditional return proofs and 102 checked sites. General interleavings, conversions, exceptional orders and calls outside that inventory remain open. |
+| `FrameBuffer` | `PARTIAL` | `published_buffers` links binder edits to the evidence prefix. Replay covers capacity reuse, allocation failure and backing bytes on checked subtraction paths. Native storage and lifetime preservation across all mutations remain open. |
+| `OrderedTable` | `PARTIAL` | `container_replay` and `subtract_composed` cover represented tables, borrowing, edits, zero removal and failures. The native tree representation and allocator history must hold across all callers. |
+| Allocation and resource limits | `PARTIAL` | `published_intervals` covers disjoint allocation intervals for validation and matching evidence pushes. Deriving all host reservations, depth and translation bounds remains open. |
+| Clang 22 x86-64 `Builder::subtract` | `PARTIAL` | `guarded_subtraction` handles an empty left table and a linked right tree with checked service replies. Nonempty cloning, actual callees, overflow handling and unwinding remain open. |
+| Publication and replay | `PARTIAL` | `image_acceptance` connects captured publication to replay and truth in compatible contexts. `linear_public_sound` covers callable inputs with linear root evidence. Equality with the actual host decision remains open. |
+| Release verification | `PARTIAL` | The last full native audit at `5db2cc4d` covered 7,686 theorems and 771 specification definitions. Subsequent checks were scoped. The release commit still needs the complete gates and trust review. |
+
+The [verification evidence](evidence/1.2.0.md#native-kernel-checks) records
+the tested revisions and configurations. The development comparisons
+covered 2,157,408 host states, 79,976 Rocq states and 192 rule verdicts.
+
+See [proof scope](KERNEL.md#171-native-execution-refinement-m7),
+[trust boundaries](TRUST.md#55-native-kernel-correspondence-m7),
+[closure criteria](ROADMAP.md#release-criteria) and
+[required gates](CI.md#native-kernel-refinement-checks-m7).
 
 # C++ integration status
 
