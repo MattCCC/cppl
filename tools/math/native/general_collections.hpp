@@ -22,6 +22,7 @@ struct Bound {
 // never a de Bruijn offset from two different contexts.
 class Collections {
     class Predicate;
+    class Sequence;
     const Law& law;
     const std::vector<Bound>& scope;
     using Render = std::function<string(size_t)>;
@@ -39,6 +40,7 @@ class Collections {
     size_t position(size_t ref, size_t depth) const;
     Carrier carrier(size_t i, size_t depth) const;
     Carrier relationCarrier(size_t domain, size_t depth) const;
+    string relationAt(size_t i, const Carrier& a, const string& x, const string& y) const;
     string value(size_t i, const Carrier& expected) const;
     string natural(size_t i, size_t depth) const;
     bool app(size_t i, const string& head, size_t arity) const;
@@ -74,6 +76,8 @@ class Collections {
                   string& model) const;
     void requireKeys(const Render& dependency) const;
     string predicateObservation(size_t i) const;
+    string sequenceType(size_t i) const;
+    string sequenceObservation(size_t i) const;
     string relationCall(size_t i, const Render& term) const;
     string orderBinder(const Binder& b, Strings& parameters, Strings& conditions) const;
     string orderObservation(size_t i) const;

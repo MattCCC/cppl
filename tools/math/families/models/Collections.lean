@@ -682,6 +682,82 @@ theorem finiteCarrier : Finite A ↔ ∃ xs : List A, ∀ x, x ∈ xs := by
 theorem infiniteCarrier : Infinite A ↔ ¬ Finite A := not_finite_iff_infinite.symm
 end Finiteness
 
+section Lists
+variable (xs ys : List A) (x y : A) (i : Nat) (r : A → A → Prop)
+theorem listRead : xs[i]? = some x ↔ i < xs.length ∧ (if h : i < xs.length then xs[i] else x) = x := by
+  rw [List.getElem?_eq_some_iff]
+  constructor
+  · rintro ⟨h, hx⟩
+    exact ⟨h, by rw [dif_pos h, hx]⟩
+  · rintro ⟨h, hx⟩
+    rw [dif_pos h] at hx
+    exact ⟨h, hx⟩
+theorem listEq : xs = ys ↔ ∀ j : Nat, ∀ a : A, xs[j]? = some a ↔ ys[j]? = some a := by
+  constructor
+  · rintro rfl _ _
+    exact Iff.rfl
+  · intro h
+    apply List.ext_getElem?
+    intro j
+    specialize h j
+    cases hx : xs[j]? with
+    | none =>
+      cases hy : ys[j]? with
+      | none => rfl
+      | some a => exact (hx.symm.trans ((h a).mpr hy))
+    | some a => exact ((h a).mp hx).symm
+theorem listOccurrence : x ∈ xs ↔ ∃ j : Nat, xs[j]? = some x := List.mem_iff_getElem?
+theorem listNil : (([] : List A)[i]? = some x) ↔ False := by simp
+theorem listCons : (y :: xs)[i]? = some x ↔
+    (i = 0 ∧ x = y) ∨ (0 < i ∧ xs[i - 1]? = some x) := by
+  cases i <;> simp [eq_comm]
+theorem listAppend : (xs ++ ys)[i]? = some x ↔
+    xs[i]? = some x ∨ (xs.length ≤ i ∧ ys[i - xs.length]? = some x) := by
+  rw [List.getElem?_append]
+  split
+  · next h => simp [Nat.not_le_of_lt h]
+  · next h =>
+      have h' := Nat.le_of_not_gt h
+      simp [h']
+theorem listReverse : xs.reverse[i]? = some x ↔ i < xs.length ∧ xs[xs.length - 1 - i]? = some x := by
+  by_cases h : i < xs.length
+  · rw [List.getElem?_reverse h, and_iff_right h]
+  · simp [h]
+theorem listMap {B : Type*} (f : A → B) (b : B) : (xs.map f)[i]? = some b ↔
+    ∃ a : A, xs[i]? = some a ∧ f a = b := by
+  rw [List.getElem?_map]
+  cases xs[i]? <;> simp
+theorem listLengths {B : Type*} (f : A → B) :
+    ([] : List A).length = 0 ∧ (x :: xs).length = xs.length + 1 ∧
+    (xs ++ ys).length = xs.length + ys.length ∧ xs.reverse.length = xs.length ∧
+    (xs.map f).length = xs.length := by simp
+theorem listSubset : xs ⊆ ys ↔ ∀ a, a ∈ xs → a ∈ ys :=
+  ⟨fun h _ ha => h ha, fun h {_} => h _⟩
+theorem listDisjoint : xs.Disjoint ys ↔ ∀ a, a ∈ xs → a ∉ ys :=
+  ⟨fun h _ ha => h ha, fun h {_} => h _⟩
+theorem listPairs : xs.Pairwise r ↔ ∀ j k : Nat, ∀ a b : A,
+    j < k → xs[j]? = some a → xs[k]? = some b → r a b := by
+  rw [List.pairwise_iff_getElem]
+  constructor
+  · intro h j k a b hjk ha hb
+    obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp ha
+    obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hb
+    exact h j k hj hk hjk
+  · exact fun h j k hj hk hjk => h j k _ _ hjk (List.getElem?_eq_getElem hj) (List.getElem?_eq_getElem hk)
+theorem listChain : xs.IsChain r ↔ ∀ j : Nat, ∀ a b : A,
+    xs[j]? = some a → xs[j + 1]? = some b → r a b := by
+  rw [List.isChain_iff_getElem]
+  constructor
+  · intro h j a b ha hb
+    obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp ha
+    obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hb
+    exact h j hk
+  · intro h j hj
+    have hi : j < xs.length := Nat.lt_trans (Nat.lt_succ_self j) hj
+    exact h j _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hj)
+theorem listUnique : xs.Nodup ↔ xs.Pairwise (fun a b => a ≠ b) := List.nodup_iff_pairwise_ne
+end Lists
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -711,7 +787,9 @@ run_cmd do
     ``swapped, ``onFunction, ``isReflexive, ``isIrreflexive, ``isSymmetric, ``isAsymmetric, ``isAntisymmetric,
     ``isTransitive, ``totalRel, ``trichotomyRel, ``stdRefl, ``stdIrrefl, ``stdSymm, ``stdAsymm, ``stdAntisymm, ``stdTotal,
     ``preRel, ``partialRel, ``linearRel, ``equivRel, ``strictRel, ``strictTotalRel,
-    ``listedAt, ``finiteSet, ``infiniteSet, ``finiteCarrier, ``infiniteCarrier]
+    ``listedAt, ``finiteSet, ``infiniteSet, ``finiteCarrier, ``infiniteCarrier,
+    ``listRead, ``listEq, ``listOccurrence, ``listNil, ``listCons, ``listAppend, ``listReverse, ``listMap,
+    ``listLengths, ``listSubset, ``listDisjoint, ``listPairs, ``listChain, ``listUnique]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

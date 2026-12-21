@@ -262,6 +262,13 @@ class Translator {
                 mark("predicate-set");
                 return "@Fn<" + type(n[1]) + ",@Prop>";
             }
+            if (head == "c:List" && predicate_domain(law, n[1])) {
+                const auto seq = Collections(law, scope).sequenceType(i);
+                if (seq.empty())
+                    throw Gap{"list-carrier", i};
+                mark("sequence");
+                return seq;
+            }
             if (fn.token == "c:List@[0]") {
                 mark("sequence");
                 return "@Seq<" + type(n[1]) + ">";
@@ -330,6 +337,10 @@ class Translator {
         }
         if (auto text = Collections(law, scope).orderObservation(i); !text.empty()) {
             mark("order-field");
+            return text;
+        }
+        if (auto text = Collections(law, scope).sequenceObservation(i); !text.empty()) {
+            mark("sequence-observation");
             return text;
         }
         if (auto text = Collections(law, scope).predicateObservation(i); !text.empty()) {
@@ -521,6 +532,7 @@ class Translator {
             if (!binary_model(law, n).empty())
                 return type(i);
             if ((n.token == "a:1" && (law.raw(n[0]) == "c:Fin" || law.raw(n[0]) == "c:List@[0]" ||
+                                      (op == "c:List" && predicate_domain(law, n[1])) ||
                                       (op == "c:Set" && predicate_domain(law, n[1])))) ||
                 (n.token == "a:2" && op == "c:Set.Elem" && predicate_domain(law, n[1]) && law[n[2]].kind == "ref") ||
                 (n.token == "a:2" && (op == "c:Prod" || op == "c:Sigma" || op == "c:Subtype")))

@@ -148,6 +148,24 @@ representation. A branch on a represented decision checks the exact
 result universe and both arm types. A proposition without a matching
 decision supplies no Boolean. Decisions below a premise remain unresolved.
 
+## Ordered lists
+
+The order and length of `List A` are carried by `@Seq<T>` at the
+element's original level. The positional observation `xs[i]? = some x`
+requires the bound and a guarded read. Extensional equality compares
+this observation at every natural position and element. This covers
+different lengths and repeated values, even at an empty carrier.
+Only membership, subset and disjointness use existential positions.
+
+The decoder propagates positions through cons, append, reversal and
+map. For append the right position is offset by the exact length of
+the left argument. Reversal requires a valid position before subtraction.
+Map retains the source item at the same position, including when the map
+identifies two items. Each operation has a separate length observation.
+Pairwise uses strictly increasing indices. Chains compare immediate
+neighbors. Nodup requires unequal elements at strictly increasing indices.
+The `listRead` through `listUnique` bridges check these observations.
+
 ## Vectors
 
 A vector has type `@Sized<T,(n)>`. Array size and list length of its views

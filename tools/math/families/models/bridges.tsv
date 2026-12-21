@@ -194,3 +194,17 @@ CPPLCollections.finiteSet	Classical.choice,Quot.sound,propext
 CPPLCollections.infiniteSet	-
 CPPLCollections.finiteCarrier	Classical.choice,Quot.sound,propext
 CPPLCollections.infiniteCarrier	-
+CPPLCollections.listRead	propext
+CPPLCollections.listEq	propext
+CPPLCollections.listOccurrence	Quot.sound,propext
+CPPLCollections.listNil	Classical.choice,Quot.sound,propext
+CPPLCollections.listCons	Classical.choice,Quot.sound,propext
+CPPLCollections.listAppend	Classical.choice,Quot.sound,propext
+CPPLCollections.listReverse	propext
+CPPLCollections.listMap	Quot.sound,propext
+CPPLCollections.listLengths	propext
+CPPLCollections.listSubset	-
+CPPLCollections.listDisjoint	-
+CPPLCollections.listPairs	Quot.sound,propext
+CPPLCollections.listChain	Classical.choice,Quot.sound,propext
+CPPLCollections.listUnique	-
