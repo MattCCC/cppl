@@ -1,6 +1,6 @@
 (* RFC 0050. Arbitrary substitution for atoms in the actual kernel
    derivation. No assumption about decidability or the carrier of a token. *)
-From Stdlib Require Import List Bool PeanoNat Lia Permutation.
+From Stdlib Require Import List Bool PeanoNat Peano_dec Lia Permutation.
 From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate
   Linear NativeArithmeticCertificate BoundedKernel.
 Import ListNotations.
@@ -844,6 +844,40 @@ Theorem selector_conjunct : forall (A : Type) (P Q R : A -> Prop),
     (forall i, P i) -> (forall i, Q i -> R i) ->
     (exists i, Q i) -> exists i, P i /\ R i.
 Proof. intros A P Q R H F [i E]. exists i. auto. Qed.
+
+(* RFC 0052. Only observations in the enclosing telescope may shift
+   unchanged. A dependent property uses an actual of the same fiber. *)
+Theorem witness_observation : forall (G A : Type) (terms : list (G -> A)) g i f (v : A),
+    nth_error terms i = Some f ->
+    nth_error (v :: observations terms g) (S i) = Some (f g).
+Proof. intros. cbn. now apply observation_slot. Qed.
+
+Theorem witness_specialization : forall (G A : Type) (P : G -> A -> Prop) (t : G -> A)
+    (D : Type) (s : D -> G) d i,
+    i = t (s d) /\ P (s d) (t (s d)) -> P (s d) i.
+Proof. intros G A P t D s d i [-> T]. exact T. Qed.
+
+Theorem witness_fiber_injective : forall n (i t : finite_fiber n),
+    proj1_sig i = proj1_sig t -> i = t.
+Proof.
+  intros n [i hi] [j hj] E. cbn in E. subst j.
+  f_equal. apply Peano_dec.le_unique.
+Qed.
+
+Theorem witness_fiber_checked : forall C (M : model C) p e rho upper n property
+    (t : finite_fiber n) (P : finite_fiber n -> Prop),
+    bounded_kernel_check C p e = true ->
+    finite_prefix (m_carrier C M) (m_interp C M) [] p rho (finite_exists upper property) ->
+    eval (m_carrier C M) (m_interp C M) rho upper = VZ (Z.of_nat n) ->
+    (forall i : finite_fiber n,
+      holds (m_carrier C M) (m_interp C M) (VZ (Z.of_nat (proj1_sig i)) :: rho) property ->
+      proj1_sig i = proj1_sig t /\ P t) ->
+    exists i, P i.
+Proof.
+  intros C M p e rho upper n property t P E F B R.
+  destruct (finite_replay_checked C M p e rho upper n property E F B) as [i H].
+  destruct (R i H) as [L T]. exists i. now rewrite (witness_fiber_injective n i t L).
+Qed.
 
 Section ParametricCollections.
 Local Open Scope nat_scope.

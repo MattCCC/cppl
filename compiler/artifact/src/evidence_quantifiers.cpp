@@ -1,4 +1,4 @@
-// SPEC: FORALL-001, EXISTS-001, SCHEMA-010, SCHEMA-025, SCHEMA-026, SCHEMA-066.
+// SPEC: FORALL-001, EXISTS-001, EXISTS-003, SCHEMA-010, SCHEMA-025, SCHEMA-026, SCHEMA-031, SCHEMA-066.
 // Only introduction on the right and elimination on the left may extend
 // the common telescope. Every other binder stays inside its own expression.
 #include "evidence_quantifiers.hpp"
@@ -57,6 +57,82 @@ void specialize_universal(N& premise, N& goal) {
         premise = N{"top"};
     }
 }
+
+// A dependent call must never be treated as an arbitrary outer scalar.
+// Select a term in the enclosing telescope, then require *both* equality
+// to that term and the full property specialized at the same term.
+struct Selection {
+    const Telescope& context;
+    const N& domain;
+    N local{"ref", context.size()};
+    bool finite{domain.tag == "fin"};
+    N index{finite ? N{"value", 0, {local}} : local};
+
+    bool dependent(const N& n, bool applied = false) const {
+        if (applied && n == local)
+            return true;
+        const bool inside = applied || n.tag == "call" || n.tag == "invoke";
+        return std::ranges::any_of(n.parts, [&](const N& child) { return dependent(child, inside); });
+    }
+
+    const N* equality(const N& p) const {
+        if (p.tag == "and") {
+            if (const auto* first = equality(p.parts[0]))
+                return first;
+            return equality(p.parts[1]);
+        }
+        if (p.tag != "eq")
+            return nullptr;
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto& rhs = p.parts[1 - i];
+            if (p.parts[i] != index || dependent(rhs, true) || (finite && rhs.tag != "value"))
+                continue;
+            const auto& actual = finite ? rhs.parts[0] : rhs;
+            if (infer_type(actual, context) == domain)
+                return &actual;
+        }
+        return nullptr;
+    }
+
+    const N* argument(const N& p, const N& fact) const {
+        if (p.tag == "and") {
+            if (const auto* first = argument(p.parts[0], fact))
+                return first;
+            return argument(p.parts[1], fact);
+        }
+        if (fact.tag == "and") {
+            if (const auto* first = argument(p, fact.parts[0]))
+                return first;
+            return argument(p, fact.parts[1]);
+        }
+        if ((p.tag != "call" && p.tag != "invoke") || p.tag != fact.tag || p.slot != fact.slot ||
+            p.parts.size() != fact.parts.size())
+            return nullptr;
+        for (std::size_t i = 0; i < p.parts.size(); ++i) {
+            const auto& actual = fact.parts[i];
+            if (p.parts[i] == local && infer_type(actual, context) == domain &&
+                rebase(p, context.size(), context.size(), &actual) == fact)
+                return &actual;
+        }
+        return nullptr;
+    }
+
+    void specialize(N& p, const Telescope& premises) const {
+        if (!dependent(p))
+            return;
+        const auto* actual = equality(p);
+        for (const auto& fact : premises) {
+            if (actual)
+                break;
+            actual = argument(p, fact);
+        }
+        if (!actual)
+            return;
+        auto body = rebase(p, context.size(), context.size(), actual);
+        N guard{"eq", 0, {index, finite ? N{"value", 0, {*actual}} : *actual}};
+        p = N{"and", 0, {std::move(guard), std::move(body)}};
+    }
+};
 
 struct Instances {
     const std::vector<N>& context;
@@ -183,6 +259,7 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
     if (numeric && goal.tag == "some" && (goal.parts[0].tag == "fin" || goal.parts[0].tag == "natural")) {
         for (auto& premise : premises)
             specialize_universal(premise, goal);
+        Selection{context, goal.parts[0]}.specialize(goal.parts[1], premises);
     }
     const auto quantified = [](const auto& self, const N& n) -> bool {
         if (n.tag == "all" || n.tag == "some")

@@ -10,6 +10,7 @@
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -560,9 +561,14 @@ struct Observations {
         return observe(n, infer_type(n, context));
     }
 
-    // Inside this scalar property slot zero is the fresh natural. Only
-    // projections of a single variable and scalar variables may become
-    // outer observations. Never hoist an application on the hidden index.
+    // Inside this scalar property slot zero is the fresh natural. Check
+    // observations in the smaller scope, then shift over exactly one slot.
+    bool outer_term(const N& n) const {
+        if (n.tag == "ref")
+            return n.slot < context.size();
+        return std::ranges::all_of(n.parts, [&](const N& child) { return outer_term(child); });
+    }
+
     N index_property(const N& n, bool finite) {
         if (n.tag == "top" || n.tag == "bottom" || n.tag == "nat_lit" || n.tag == "int_lit")
             return n;
@@ -571,7 +577,14 @@ struct Observations {
                 return {"ref", 0};
             if (finite && n.tag == "value" && n.parts.front().slot == context.size())
                 return {"ref", 0};
-            const auto outer = observe(n, infer_type(n, context));
+        }
+        if ((n.tag == "ref" || n.tag == "value" || n.tag == "call" || n.tag == "member" || n.tag == "invoke" ||
+             n.tag == "size" || n.tag == "at" || n.tag == "fst" || n.tag == "snd" || n.tag == "choice") &&
+            outer_term(n)) {
+            const auto type = infer_type(n, context);
+            if (type.tag == "prop" && facts.predicate(n))
+                return {"top"};
+            const auto outer = observe(n, type);
             return {"ref", outer.slot + 1};
         }
         require(n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le" || n.tag == "and" || n.tag == "or" ||
