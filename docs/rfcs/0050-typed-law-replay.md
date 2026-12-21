@@ -98,6 +98,30 @@ They introduce no surface language rules.
   tree to eight leaves, reject unused wrappers and exhausted work,
   and preserve ordinary structural limits in each leaf.
 
+  A `combined` edge composes these projections. Previously a proof
+  could open a witness in a conjunction or specialize at a pair field,
+  but could not use both to prove a single nested existential. Its first
+  child is the original direct or earlier application. At ordinal 0 keep
+  finite domains intact. At ordinal 1 first apply the finite equivalences
+  of RFC 0052, including natural unit comparisons, requiring a finite
+  quantifier. Split the resulting positive prefix as above. Within each
+  leaf open conjunctive witnesses, then collect typed pair projections
+  and instances. Remaining children are optional `witness` records in
+  strictly increasing zero-based leaf order, left to right. Each contains
+  exactly one total call checked as for `supply` in that leaf alone.
+  Reject extra, unused or ill-scoped calls. Require at least two distinct
+  steps among finite projection, splitting, opening a conjunctive witness,
+  using a component and using a supplied call. The same eight-leaf bound
+  limits total work to eight bounded reconstructions plus one finite pass.
+
+  Semantically the finite equivalences preserve the whole sequent.
+  Splitting reconstructs both sides. Under each universal valuation
+  eliminate an existential premise by considering every witness block
+  satisfying its guards. The conclusion remains independent of the block.
+  For each such valuation use component projection equivalence with the
+  interpretation of that leaf's atoms. The checker never searches for
+  a witness or uses the result of a sibling proof as a premise.
+
   Specialize universal hypotheses at available values of the exact type.
   Retain the universal itself together with each consequence. Conversely
   add a disjunct for each sufficient existential introduction, retaining
