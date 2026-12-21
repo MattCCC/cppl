@@ -3,6 +3,7 @@
 #include "general_collections.hpp"
 #include "io.hpp"
 #include "law.hpp"
+#include "predicates.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -389,7 +390,7 @@ void test(std::map<string, Example>& examples) {
 
 int main(int argc, char** argv) {
     try {
-        check(argc == 3, "expected D1 and roles");
+        check(argc == 5, "expected D1 and roles for collections and sets");
         std::map<string, string> roles;
         math::rows(argv[2], [&](const auto& row) {
             const auto v = math::split(row);
@@ -405,6 +406,7 @@ int main(int argc, char** argv) {
         });
         check(cases.size() == 2718 && cases.size() == roles.size(), "incomplete input");
         test(cases);
+        testPredicates(argv[3], argv[4]);
         std::cout << cases.size() << " D1 records, model checks and mutations passed\n";
         return 0;
     } catch (const std::exception& e) {

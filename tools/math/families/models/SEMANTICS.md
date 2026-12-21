@@ -7,6 +7,20 @@ universe list, binder positions, dependencies and result stage stay in the
 Law. SCHEMA-041 through SCHEMA-056 distinguish the source correspondence,
 the candidate and the independent target proof.
 
+## Predicate sets
+
+The model observes membership in an arbitrary Lean set at one element.
+It follows each nested union, intersection, complement, difference,
+singleton or insertion at that same element. It checks the elaborated
+operation, dictionary, carrier, level and arity at every step. An empty
+set is always false and the universal set is always true, even for an
+empty carrier. Equality uses pointwise equivalence. Strict inclusion
+requires inclusion and the negation of the reverse inclusion.
+The pinned [Lean bridges](../../ports/GeneralModels.lean) check these
+observations together with `strictSet` in [Collections.lean](Collections.lean).
+Unknown operations or a traversal beyond the node budget leave the
+expression for ordinary dependency tracking.
+
 ## Vectors
 
 A vector has type `@Sized<T,(n)>`. Array size and list length of its views
