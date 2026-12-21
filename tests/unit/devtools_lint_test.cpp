@@ -87,7 +87,7 @@ Unit unit(Value document) {
 }
 
 Outcome run(const std::vector<Unit>& units, const Config& config = {}) {
-    return lint::lint(units, config, kRoot, from_files);
+    return lint::lint(units, config, kRoot, {.reader = from_files});
 }
 
 Config configured(const std::string& text) {
@@ -804,8 +804,8 @@ CPPL_TEST(a_run_over_some_sources_judges_nothing_only_the_whole_project_can_show
                                                    R"({"rule": "cppl.contract.vacuous", "path": "src/",)"
                                                    R"( "subject": "loops", "reason": "a server loop"},)"
                                                    R"({"rule": "cppl.claim.trusted", "reason": "elsewhere"}]})");
-    const Outcome project = lint::lint(units, config, kRoot, from_files, Scope::Project);
-    const Outcome sources = lint::lint(units, config, kRoot, from_files, Scope::Sources);
+    const Outcome project = lint::lint(units, config, kRoot, {.scope = Scope::Project, .reader = from_files});
+    const Outcome sources = lint::lint(units, config, kRoot, {.scope = Scope::Sources, .reader = from_files});
     files().clear();
     const auto count = [](const Outcome& outcome, std::string_view rule) {
         return std::ranges::count_if(outcome.findings, [&](const Finding& finding) { return finding.rule == rule; });
@@ -848,4 +848,24 @@ CPPL_TEST(a_document_reports_an_error_only_when_an_entry_is_one) {
         refused_entry = true;
     }
     CPPL_CHECK(refused_entry);
+}
+
+CPPL_TEST(suppressions_are_read_from_the_text_the_reader_gives_not_the_file) {
+    // An editor's text, not saved: the comment is not in any file.
+    const std::string held = "line 1\n// cppl-lint: allow cppl.contract.vacuous -- not saved yet\nline 3\n";
+    std::size_t reads = 0;
+    const SourceReader editor = [&held, &reads](const std::filesystem::path& file) -> std::optional<std::string> {
+        ++reads;
+        return std::filesystem::path(file).filename() == "a.cpp" ? std::optional<std::string>(held) : std::nullopt;
+    };
+    const std::vector<Unit> units{unit(results("", claim("contract", "next", "PROVEN", 3, "true"), ""))};
+    const Outcome saved = lint::lint(units, {}, kRoot, {.reader = from_files});
+    const Outcome unsaved = lint::lint(units, {}, kRoot, {.reader = editor});
+    CPPL_CHECK_EQ(saved.suppressed, std::size_t{0});
+    CPPL_CHECK_EQ(saved.warnings, std::size_t{1});
+    CPPL_CHECK_EQ(unsaved.suppressed, std::size_t{1});
+    CPPL_CHECK_EQ(unsaved.warnings, std::size_t{0});
+    CPPL_CHECK_EQ(first_finding(unsaved).suppressed.value_or(Suppressed{}).reason, std::string("not saved yet"));
+    // Each file is read once, however many findings it holds.
+    CPPL_CHECK_EQ(reads, std::size_t{1});
 }
