@@ -644,6 +644,26 @@ sed '6s/(all 0 /(some 0 /' symbolic.ev > symbolic-quantifier.ev
 reject_artifact symbolic.ev symbolic-quantifier.ev symbolic-quantifier.log
 sed 's/(finite 0 (forall_elim 16 /(finite 0 (forall_elim 15 /' symbolic.ev > symbolic-use.ev
 reject_artifact symbolic.ev symbolic-use.ev symbolic-use.log
+cat > unit-bound.cpp <<'CPP'
+law oneLower(@Prop P,@N n) proves((exists(@Fin<n> i){P}) <==> (@N(1)<=n && P));
+law oneUpper(@N n,@Fn<@Fin<n>,@Prop> p) expects(n<@N(1)) proves(forall(@Fin<n> i){p(i)});
+law underOne(@Pi(@N k,@Fin<k> i){@Prop} p) proves(forall(@N k){(k<@N(1)) ==> (forall(@Fin<k> i){p(k,i)})});
+law needsAll(@N n,@Fn<@Fin<n>,@Prop> p) expects(forall(@Fin<n> i){p(i)}) proves(true);
+law viaOne(@N m,@Fn<@Fin<m>,@Prop> q) expects(m<@N(1)) proves(true) { exact needsAll(m,q); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only unit-bound.cpp --cppl-emit-evidence=unit-bound.ev
+"$recheck" unit-bound.ev > unit-bound.log
+grep -Fq '5 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 5 obligations' unit-bound.log
+test "$(grep -c '(finite_unit 0 (direct 0))' unit-bound.ev)" = 3
+grep -Fq '(finite_unit 0 (forall_elim 3 ' unit-bound.ev
+sed '6s/(nat_lit 1)/(nat_lit 2)/' unit-bound.ev > unit-two.ev
+reject_artifact unit-bound.ev unit-two.ev unit-two.log
+refuse 'kernel-rejection' <<'CPP'
+law twoUpper(@N n,@Fn<@Fin<n>,@Prop> p) expects(n<@N(2)) proves(forall(@Fin<n> i){p(i)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law twoLower(@Prop P,@N n) proves((exists(@Fin<n> i){P}) <==> (@N(2)<=n && P));
+CPP
 refuse 'kernel-rejection' <<'CPP'
 law needAll(@N n,@Fn<@Fin<n>,@Prop> p) expects(forall(@Fin<n> i){p(i)}) proves(true);
 law missing(@N m,@Fn<@Fin<m>,@Prop> q) proves(true) { exact needAll(m,q); }

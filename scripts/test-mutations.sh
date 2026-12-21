@@ -1418,6 +1418,11 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_finite(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-unit-unused	compiler/artifact/src/evidence_quantifiers.cpp	if (unit_bounds && !projection.used_unit)	if (unit_bounds && !projection.fuel)	^unit_evidence_test$
+typed-law-unit-upper	compiler/artifact/src/evidence_quantifiers.cpp	n = zero(bound);	n = negate(zero(bound));	^unit_evidence_test$
+typed-law-unit-lower	compiler/artifact/src/evidence_quantifiers.cpp	n = negate(zero(bound));	n = zero(bound);	^unit_evidence_test$
+typed-law-unit-strict	compiler/artifact/src/evidence_quantifiers.cpp	unit_bounds && n.tag == "lt" && n.parts[1] == N{"nat_lit", 1}	unit_bounds && n.tag == "lt"	^unit_evidence_test$
+typed-law-unit-inclusive	compiler/artifact/src/evidence_quantifiers.cpp	unit_bounds && n.tag == "le" && n.parts[0] == N{"nat_lit", 1}	unit_bounds && n.tag == "le"	^unit_evidence_test$
 typed-law-symbolic-used	compiler/artifact/src/evidence_quantifiers.cpp	if (!projection.used)	if (!projection.fuel)	^unit_evidence_test$
 typed-law-symbolic-lower	compiler/artifact/src/evidence_quantifiers.cpp	n = negate(zero(n.parts[1]));	n = zero(n.parts[1]);	^unit_evidence_test$
 typed-law-symbolic-upper	compiler/artifact/src/evidence_quantifiers.cpp	n = zero(n.parts[0]);	n = negate(zero(n.parts[0]));	^unit_evidence_test$
