@@ -172,7 +172,9 @@ void check_results(const json::Value& results);
 
 // Reads a source file to look for suppression comments in it. Returns nothing
 // when the file cannot be read; its findings are then reported unsuppressed.
-using SourceReader = std::optional<std::string> (*)(const std::filesystem::path& file);
+// An editor answers with the text it holds for a file it has open, which may
+// not be saved yet.
+using SourceReader = std::function<std::optional<std::string>(const std::filesystem::path& file)>;
 [[nodiscard]] std::optional<std::string> read_source(const std::filesystem::path& file);
 
 struct Outcome {
@@ -210,10 +212,16 @@ enum class Scope : std::uint8_t {
     Sources,
 };
 
+// How a run lints.
+struct Options {
+    Scope scope = Scope::Project;
+    SourceReader reader = read_source;
+};
+
 // The findings of every unit, levelled and suppressed as `config` says, in a
 // deterministic order. `root` is the directory relative paths are taken from.
 [[nodiscard]] Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root,
-                           SourceReader reader = read_source, Scope scope = Scope::Project);
+                           const Options& options = {});
 
 // A path as reports show it: relative to `root` when inside it, with every
 // byte a terminal could act on percent-encoded.

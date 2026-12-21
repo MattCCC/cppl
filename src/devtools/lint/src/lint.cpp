@@ -154,7 +154,7 @@ std::vector<Comment> comments(std::string_view source) {
 // The suppression comments of the files findings are in, read once each.
 class Comments {
   public:
-    explicit Comments(SourceReader reader) : reader_(reader) {}
+    explicit Comments(const SourceReader& reader) : reader_(reader) {}
 
     std::vector<Comment>& of(const std::string& key) {
         auto found = files_.find(key);
@@ -335,8 +335,8 @@ Config load_config(const std::filesystem::path& path) {
     return parse_config(parse_document(read_text(path)));
 }
 
-Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root, SourceReader reader,
-             Scope scope) {
+Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root,
+             const Options& options) {
     Outcome outcome;
     outcome.max_warnings = config.max_warnings;
     std::vector<Finding> found = detail::extract(units, outcome);
@@ -353,7 +353,7 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
         }
     };
 
-    Comments sources(reader);
+    Comments sources(options.reader);
     for (const Unit& unit : units) {
         (void)sources.of(detail::file_key(unit.source));
     }
@@ -422,9 +422,9 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
     for (std::size_t index = found_end; index < kept.size(); ++index) {
         configure(kept[index]);
     }
-    std::erase_if(kept, [scope](const Finding& finding) {
+    std::erase_if(kept, [&options](const Finding& finding) {
         const Rule* rule = find_rule(finding.rule);
-        return finding.level == Level::Off || (scope == Scope::Sources && rule != nullptr && rule->project);
+        return finding.level == Level::Off || (options.scope == Scope::Sources && rule != nullptr && rule->project);
     });
 
     // A total order on what a finding says, so the same inputs give the same

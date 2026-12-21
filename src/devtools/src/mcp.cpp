@@ -335,7 +335,7 @@ Value McpServer::lint_source(const Value& arguments) const {
     // One source is linted, not the project: what only the whole project can
     // show, a Law nothing uses or a suppression that matches nothing, is not
     // judged here, and the reply names those rules.
-    const lint::Outcome outcome = lint::lint(units, config, workspace_, lint::read_source, lint::Scope::Sources);
+    const lint::Outcome outcome = lint::lint(units, config, workspace_, {.scope = lint::Scope::Sources});
     std::size_t left_out = 0;
     Value document = within_reply(lint::render_json(outcome, workspace_), left_out);
     // What is left without findings is the summary, whose claim statuses are
