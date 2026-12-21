@@ -170,7 +170,19 @@ They introduce no surface language rules.
   the receiver. Preserve subtype conditions, finite bounds and length
   equations. Reading an element still needs separate evidence. Limit
   the additional search to a bounded pass over the common telescope,
-  retaining the same limit on supplied calls. Check all arities, argument
+  retaining the same limit on supplied calls.
+  A `member` or `invoke` may occur as the root of a supplied term
+  or as an argument. For instance, a dictionary containing a seed of
+  type A and an operation from A to B suffices for `exists(B b){true}`
+  even when neither field occurs in the proposition. Previously there
+  was no candidate. Use the dictionary slot and the exact field ordinal,
+  specialize its signature in order under RFC 0051, and retain every
+  argument of an invocation. A member has no argument list. A value
+  must inhabit the requested ordinary domain. A function without a
+  complete argument list cannot supply an element of its result type.
+  Under substitution the selected field is evaluated at the substituted
+  dictionary. No equation between different dictionaries is implied.
+  Check all arities, argument
   types and the ordinary result after opening each dependent domain
   in order. Admit neither partial operations nor proof terms in this tree.
   Retain the original quantifier, require a matching instance and check

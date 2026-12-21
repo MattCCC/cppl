@@ -1371,6 +1371,10 @@ in scope under SCHEMA-030. For a dependent pair p, the type of
 `snd(p)` uses `fst(p)` even when another pair has the same declared
 type. A projected finite index or subtype value retains the original
 domain condition. A sequence length supplies no proof of an index bound.
+A value field of a dictionary in scope can also supply an instance.
+A function field can supply a result only when applied to all its
+arguments under SCHEMA-023. Check the original dictionary and field
+at their actual parameters. Neither case supplies a law about that field.
 The requested result fiber or the type of a later argument may guide
 the choice of an index. Neither substitutes for checking the complete
 application with that index at every occurrence.
