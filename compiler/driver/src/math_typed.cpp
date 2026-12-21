@@ -234,6 +234,10 @@ bool includes_finite(const N& n) {
     return n.tag == "fin" || std::ranges::any_of(n.parts, includes_finite);
 }
 
+bool includes_pair(const N& n) {
+    return n.tag == "sigma" || std::ranges::any_of(n.parts, includes_pair);
+}
+
 bool quantifies_finite(const N& n) {
     if ((n.tag == "all" || n.tag == "some") && n.parts.size() == 2 && n.parts[0].tag == "fin")
         return true;
@@ -867,6 +871,18 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
             statement.parts[3] = N{"finite_unit", 0, {edge}};
             projected = prepare(true);
         }
+        if (projected && result.evidence)
+            claim = std::move(projected);
+        else {
+            statement.parts[3] = edge;
+            statement.slot = previous;
+        }
+    }
+    if (!product && statement.tag == "law" && !result.evidence && includes_pair(statement)) {
+        const auto previous = statement.slot;
+        statement.slot = 0;
+        statement.parts[3] = N{"components", 0, {edge}};
+        auto projected = prepare(true);
         if (projected && result.evidence)
             claim = std::move(projected);
         else {

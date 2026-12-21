@@ -631,6 +631,15 @@ be well scoped in the caller before opening the signature's parameters.
 Compare the whole instantiated signature, including indices and result.
 Neither the desired conclusion nor a local index can supply an outer type.
 
+The structural `components` edge adds projections of pair slots in
+the common telescope to the available quantifier instances. Reconstruct
+the second type at that slot's first projection before comparing the
+domain. Reject this edge without a matching instance. The original
+quantifier stays in the disjunction for existential introduction and
+in the conjunction for universal elimination. The equivalence and its
+dependent specialization are proved in `TypedLawReplay` by
+`component_projection_sound` and `component_projection_pair`.
+
 A structural `factors` certificate requires the four explicit monoid
 equations and either two insertion equalities or the two defining
 equations of an iteration. The verifier checks the permutation under

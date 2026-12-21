@@ -1417,7 +1417,13 @@ typed-law-decision-version	compiler/artifact/src/evidence_schema.cpp	law.tag == 
 typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.parts.size() != 1	^unit_evidence_test$
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
-typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_finite(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-pair-first	compiler/artifact/src/evidence_quantifiers.cpp	{"fst", "snd"}	{"snd"}	^unit_evidence_test$
+typed-law-pair-second	compiler/artifact/src/evidence_quantifiers.cpp	{"fst", "snd"}	{"fst"}	^unit_evidence_test$
+typed-law-pair-slot	compiler/artifact/src/evidence_quantifiers.cpp	N projection{tag, 0, {N{"ref", i}}};	N projection{tag, 0, {N{"ref", 0}}};	^unit_evidence_test$
+typed-law-pair-used	compiler/artifact/src/evidence_quantifiers.cpp	if (components && !instances.used_component)	if (components && !instances.fuel)	^unit_evidence_test$
+typed-law-pair-limit	compiler/artifact/src/evidence_quantifiers.cpp	if (terms.size() == kSlots)	if (terms.size() > kSlots)	^unit_evidence_test$
+typed-law-pair-fallback	compiler/artifact/src/evidence_quantifiers.cpp	if (components)	if (!components)	^unit_evidence_test$
 typed-law-unit-unused	compiler/artifact/src/evidence_quantifiers.cpp	if (unit_bounds && !projection.used_unit)	if (unit_bounds && !projection.fuel)	^unit_evidence_test$
 typed-law-unit-upper	compiler/artifact/src/evidence_quantifiers.cpp	n = zero(bound);	n = negate(zero(bound));	^unit_evidence_test$
 typed-law-unit-lower	compiler/artifact/src/evidence_quantifiers.cpp	n = negate(zero(bound));	n = zero(bound);	^unit_evidence_test$

@@ -206,6 +206,23 @@ struct Instances {
     const std::vector<N>& context;
     std::size_t fuel{kNodes * 4};
     std::vector<std::pair<N, N>> terms{};
+    bool used_component{};
+
+    // SCHEMA-009. Only the common telescope supplies pairs. Inference
+    // opens the second component at this pair's actual first projection.
+    void components() {
+        for (std::size_t i = 0; i < context.size(); ++i) {
+            if (context[i].tag != "sigma")
+                continue;
+            for (const auto* tag : {"fst", "snd"}) {
+                if (terms.size() == kSlots)
+                    throw Invalid{"quantified term limit"};
+                N projection{tag, 0, {N{"ref", i}}};
+                auto type = infer_type(projection, context);
+                terms.emplace_back(std::move(type), std::move(projection));
+            }
+        }
+    }
 
     // Collect only terms defined in the common context. An occurrence
     // below a quantifier may use an outer variable but never its local.
@@ -257,8 +274,11 @@ struct Instances {
             if (context[i] == n.parts[0])
                 add({"ref", i});
         for (const auto& [type, term] : terms)
-            if (type == n.parts[0])
+            if (type == n.parts[0]) {
+                if (term.tag == "fst" || term.tag == "snd")
+                    used_component = true;
                 add(term);
+            }
         if (n.parts[0].tag == "natural" || n.parts[0].tag == "integer")
             add({n.parts[0].tag == "natural" ? "nat_lit" : "int_lit"});
         while (choices.size() > 1) {
@@ -293,16 +313,23 @@ void weaken(N& n, std::size_t before, std::size_t after) {
 }
 } // namespace
 
-bool unwrap_finite(SchemaNode& edge, bool structural) {
-    if (edge.tag != "finite" && edge.tag != "finite_unit")
-        return false;
+Projection unwrap_projection(SchemaNode& edge, bool structural) {
+    Projection mode;
+    if (edge.tag == "finite")
+        mode = Projection::Finite;
+    else if (edge.tag == "finite_unit")
+        mode = Projection::Unit;
+    else if (edge.tag == "components")
+        mode = Projection::Components;
+    else
+        return Projection::None;
     if (!structural || edge.slot || edge.parts.size() != 1)
-        throw Invalid{"malformed finite projection"};
+        throw Invalid{"malformed quantifier projection"};
     auto inner = std::move(edge.parts[0]);
     if (inner.tag != "direct" && inner.tag != "forall_elim")
-        throw Invalid{"invalid finite projection edge"};
+        throw Invalid{"invalid quantifier projection edge"};
     edge = std::move(inner);
-    return true;
+    return mode;
 }
 
 void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds) {
@@ -321,7 +348,8 @@ void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, Schema
         throw Invalid{"unused finite projection"};
 }
 
-void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric) {
+void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric,
+              bool components) {
     reduce_empty(goal);
     for (auto& premise : premises)
         reduce_empty(premise);
@@ -368,6 +396,8 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         instances.collect(goal);
         for (const auto& premise : premises)
             instances.collect(premise);
+        if (components)
+            instances.components();
     }
     // Keep the witness binder intact for reconstruction of the integer
     // existential, including when outer binders were just introduced.
@@ -375,5 +405,7 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         goal = instances.expand(goal, true);
     for (auto& premise : premises)
         premise = instances.expand(premise, false);
+    if (components && !instances.used_component)
+        throw Invalid{"unused pair projection"};
 }
 } // namespace cppl::artifact::detail

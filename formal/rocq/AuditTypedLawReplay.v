@@ -127,3 +127,5 @@ Print Assumptions TypedLawReplay.size_transfer.
 Print Assumptions TypedLawReplay.predicate_transport.
 Print Assumptions TypedLawReplay.applied_witness.
 Print Assumptions TypedLawReplay.applied_universal.
+Print Assumptions TypedLawReplay.component_projection_sound.
+Print Assumptions TypedLawReplay.component_projection_pair.

@@ -932,8 +932,7 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             if (named)
                 witnesses.known.emplace(i, premise);
         }
-        const bool unit_bounds = law.parts[3].tag == "finite_unit";
-        const bool finite = detail::unwrap_finite(law.parts[3], !numeric && !decisions);
+        const auto projection = detail::unwrap_projection(law.parts[3], !numeric && !decisions);
         witnesses.resolve(law.parts[2]);
         witnesses.resolve(law.parts[3]);
         definitions.expand(law.parts[2], context);
@@ -955,10 +954,12 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             for (auto& h : hypotheses)
                 detail::collection_observations(h, context);
         }
-        if (finite)
-            detail::project_finite(context.size(), hypotheses, body, unit_bounds);
+        if (projection == detail::Projection::Finite || projection == detail::Projection::Unit)
+            detail::project_finite(context.size(), hypotheses, body, projection == detail::Projection::Unit);
         if (!product && !reuse)
-            detail::quantify(context, hypotheses, body, numeric);
+            detail::quantify(context, hypotheses, body, numeric, projection == detail::Projection::Components);
+        else
+            require(projection != detail::Projection::Components);
         if (split)
             detail::constructor_cases(context, hypotheses, body);
         for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)

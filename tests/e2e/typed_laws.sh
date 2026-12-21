@@ -595,6 +595,53 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# SCHEMA-009, SCHEMA-026. Pair projections in the common telescope.
+cat > pairs.cpp <<'CPP'
+law first(@Type T,@Sigma(T x){@N} p) proves(exists(T x){true});
+law second(@Family<@N> F,@Sigma(@N i){F(i)} p) proves(exists(F(fst(p)) x){true});
+law paired(@Family<@N> F,@Sigma(@N i){F(i)} p) proves(exists(@N i){exists(F(i) x){true}});
+law specialize(@Type T,@Fn<T,@Prop> q,@Sigma(T x){T} p) expects(forall(T x){q(x)}) proves(q(snd(p)));
+law hidden(@Type T,@Fn<T,@Prop> q,@Sigma(T x){T} p) expects(q(fst(p))) proves(exists(T x){q(x)});
+law fiber(@Sigma(@N i){@Fin<i>} p) proves(exists(@Fin<fst(p)> j){true});
+law pairedUse(@Family<@N> G,@Sigma(@N j){G(j)} s)
+    proves(exists(@N j){exists(G(j) y){true}}) { exact paired(G,s); }
+law needsSome(@Type T,@Fn<T,@Prop> q) expects(exists(T x){q(x)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c pairs.cpp -o pairs.o --cppl-emit-interface=pairs.cppli
+cp pairs.cpp pairs-use.cpp
+cat >> pairs-use.cpp <<'CPP'
+law viaPair(@Type A,@Fn<A,@Prop> r,@Sigma(A a){A} s)
+    expects(r(snd(s))) proves(true) { exact needsSome(r); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only pairs-use.cpp --cppl-import-interface=pairs.cppli \
+    --cppl-emit-evidence=pairs.ev --cppl-emit-projection=pairs.ii
+"$recheck" pairs.ev > pairs.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' pairs.log
+test "$(grep -c 'typed Law imported from .*pairs.cppli' pairs.ev)" = 8
+test "$(grep -c '(components 0 (direct 0))' pairs.ev)" = 6
+grep -Fq '(forall_elim 2 ' pairs.ev
+grep -Fq '(components 0 (forall_elim 7 ' pairs.ev
+if grep -Eq 'pairedUse|viaPair|@Sigma' pairs.ii; then exit 1; fi
+sed '6s/(components 0 /(components 1 /' pairs.ev > pairs-ordinal.ev
+reject_artifact pairs.ev pairs-ordinal.ev pairs-ordinal.log
+sed '8s/(fiber 0 (ref 2))/(fiber 0 (ref 1))/' pairs.ev > pairs-index.ev
+reject_artifact pairs.ev pairs-index.ev pairs-index.log
+sed 's/(components 0 (forall_elim 7 /(components 0 (forall_elim 6 /' pairs.ev > pairs-edge.ev
+reject_artifact pairs.ev pairs-edge.ev pairs-edge.log
+refuse 'kernel-rejection' <<'CPP'
+law otherIndex(@Family<@N> F,@N n,@Sigma(@N i){F(i)} p) proves(exists(F(n) x){true});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law otherPair(@Family<@N> F,@Sigma(@N i){F(i)} p,@Sigma(@N j){@N} q)
+    proves(exists(F(fst(q)) x){true});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrongSide(@Type T,@Fn<T,@Prop> q,@Sigma(T x){T} p) expects(q(fst(p))) proves(q(snd(p)));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law noPair(@Type A,@Type B,@Sigma(A x){A} p) proves(exists(B y){true});
+CPP
+
 # SCHEMA-010, SCHEMA-026. Empty fibers at a symbolic bound and constant bodies.
 cat > symbolic.cpp <<'CPP'
 law emptyIf(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves(forall(@Fin<n> i){p(i)});

@@ -326,6 +326,47 @@ Theorem applied_universal : forall (G : Type) (T : G -> Type)
     (forall g x, P g x) -> forall g, P g (f g).
 Proof. intros G T f P H g. apply H. Qed.
 
+(* SCHEMA-009,026. Each new branch is an ordinary instance at a
+   well-typed actual. The predicate of a later branch can depend on
+   the earlier choice. The uninstantiated formula remains available. *)
+Inductive component_projection : Prop -> Prop -> Prop :=
+| CP_same (P : Prop) : component_projection P P
+| CP_some (A : Type) (P : A -> Prop) (a : A) Q :
+    component_projection (P a) Q ->
+    component_projection (exists x, P x) ((exists x, P x) \/ Q)
+| CP_all (A : Type) (P : A -> Prop) (a : A) Q :
+    component_projection (P a) Q ->
+    component_projection (forall x, P x) ((forall x, P x) /\ Q)
+| CP_and P Q R S : component_projection P Q -> component_projection R S ->
+    component_projection (P /\ R) (Q /\ S)
+| CP_or P Q R S : component_projection P Q -> component_projection R S ->
+    component_projection (P \/ R) (Q \/ S)
+| CP_imp P Q R S : component_projection P Q -> component_projection R S ->
+    component_projection (P -> R) (Q -> S)
+| CP_trans P Q R : component_projection P Q -> component_projection Q R ->
+    component_projection P R.
+
+Theorem component_projection_sound : forall P Q, component_projection P Q -> (P <-> Q).
+Proof.
+  intros P Q H. induction H; try tauto.
+  - split; [now left|]. intros [E|B]; [exact E|]. exists a. now apply IHcomponent_projection.
+  - split; [|tauto]. intros E. split; [exact E|]. apply IHcomponent_projection, E.
+Qed.
+
+Theorem component_projection_pair : forall (G D : Type) (s : D -> G)
+    (A : G -> Type) (B : forall g, A g -> Type)
+    (p : forall g, {a : A g & B g a}) (P : forall g a, B g a -> Prop) d,
+    let g := s d in let a := projT1 (p g) in let b := projT2 (p g) in
+    component_projection (exists i x, P g i x)
+      ((exists i x, P g i x) \/ ((exists x, P g a x) \/ P g a b)) /\
+    component_projection (forall i x, P g i x)
+      ((forall i x, P g i x) /\ ((forall x, P g a x) /\ P g a b)).
+Proof.
+  intros G D s A B p P d g a b. split.
+  - apply CP_some with (a := a). apply CP_some with (a := b). constructor.
+  - apply CP_all with (a := a). apply CP_all with (a := b). constructor.
+Qed.
+
 Example accepted_identity :
   structural (@EImpI certificate PFalse (@EHyp certificate 0)) = true.
 Proof. reflexivity. Qed.

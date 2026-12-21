@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-010, SCHEMA-026, SCHEMA-031, SCHEMA-067.
+// SPEC: SCHEMA-009, SCHEMA-010, SCHEMA-026, SCHEMA-031, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -36,6 +36,71 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
     return a::reduce_schema(a::encode_schema(law), {});
 }
 } // namespace
+
+CPPL_TEST(typed_pair_projection_checks_the_fiber_before_introducing_a_witness) {
+    const N family{"family", 0, {nat}};
+    const N pair{"sigma", 0, {nat, N{"fiber", 0, {N{"local"}}}}};
+    const N scope{"context", 0, {family, pair, nat}};
+    const N edge{"components", 0, {N{"direct"}}};
+    const N fiber{"fiber", 0, {N{"fst", 0, {N{"ref", 1}}}}};
+    const N some{"some", 0, {fiber, N{"top"}}};
+    const N law{"law", 0, {scope, N{"given"}, some, edge}};
+    const auto claim = reduce(law);
+    CPPL_CHECK(claim);
+    const auto token = k::Type::value("cppl:typed-law-atom");
+    const auto atom = P::equality(token, T::variable({1}), T::variable({0}));
+    auto goal = P::disjunction(atom, P::implication(P::falsity(), P::falsity()));
+    auto proof = E::disjunction_introduction(E::implication_introduction(P::falsity(), E::hypothesis({0})), true);
+    for (std::size_t i = 0; i < 2; ++i) {
+        goal = P::for_all(token, std::move(goal));
+        proof = E::forall_introduction(token, std::move(proof));
+    }
+    CPPL_CHECK(claim->goal == goal);
+    const auto text = a::encode_schema(law);
+    a::EvidenceDocument doc;
+    doc.kernel = k::kKernelVersion;
+    doc.core = k::kFormalCoreVersion;
+    doc.obligations.push_back(
+        {a::schema_id(text, claim->identity), "law proposition", "pair", {}, {}, goal, {}, proof, text});
+    CPPL_CHECK(a::recheck(doc).passed());
+    doc.obligations.front().proof = E::hypothesis({0});
+    CPPL_CHECK(!a::recheck(doc).passed());
+    auto changed = law;
+    changed.parts[2].parts[0] = N{"fiber", 0, {N{"ref", 2}}};
+    CPPL_CHECK(!reduce(changed));
+    changed = law;
+    changed.parts[3].slot = 1;
+    CPPL_CHECK(!reduce(changed));
+    changed.parts[3] = N{"components", 0, {finite}};
+    CPPL_CHECK(!reduce(changed));
+    changed.parts[3] = edge;
+    changed.slot = 1;
+    CPPL_CHECK(!reduce(changed));
+    changed.tag = "numeric";
+    changed.slot = 0;
+    CPPL_CHECK(!reduce(changed));
+}
+
+CPPL_TEST(typed_pair_projection_limits_candidates_and_retains_the_first_component) {
+    const N type{"rigid", 0};
+    const N pair{"sigma", 0, {type, nat}};
+    const N edge{"components", 0, {N{"direct"}}};
+    const N some{"some", 0, {type, N{"top"}}};
+    N law{"law", 0, {N{"context", 0, {N{"sort"}, pair}}, N{"given"}, some, edge}};
+    CPPL_CHECK(reduce(law));
+    law.parts[0].parts.resize(33, pair);
+    CPPL_CHECK(reduce(law));
+    // One closed call plus 32 pairs crosses the limit by exactly one.
+    auto odd = law;
+    odd.parts[0].parts.push_back(N{"fn", 0, {nat, nat}});
+    const N call{"call", 33, {zero}};
+    odd.parts[1].parts.push_back(N{"eq", 0, {call, zero}});
+    const auto extra = reduce(odd);
+    CPPL_CHECK(!extra && extra.error() == "quantified term limit");
+    law.parts[0].parts.push_back(pair);
+    const auto limited = reduce(law);
+    CPPL_CHECK(!limited && limited.error() == "quantified term limit");
+}
 
 CPPL_TEST(typed_symbolic_finite_replay_preserves_the_original_telescope) {
     const auto token = k::Type::value("cppl:typed-law-atom");
