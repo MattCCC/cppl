@@ -1,4 +1,13 @@
 From CppL Require NativeKernelFieldScheduleAudit.
+From CppL Require NativeKernelFieldOrigins NativeKernelFieldActivation.
+Print Assumptions NativeKernelFieldOrigins.origin_counts.
+Print Assumptions NativeKernelFieldOrigins.original_sites.
+Print Assumptions NativeKernelFieldOrigins.names_from_execution.
+Print Assumptions NativeKernelFieldOrigins.explicit_execution.
+Print Assumptions NativeKernelFieldOrigins.strict_execution.
+Print Assumptions NativeKernelFieldActivation.root_inventory.
+Print Assumptions NativeKernelFieldActivation.scoped_stages.
+Print Assumptions NativeKernelFieldActivation.scoped_routes.
 Print Assumptions NativeKernelFieldScheduleAudit.field_sizes.
 Print Assumptions NativeKernelFieldScheduleAudit.field_population.
 Print Assumptions NativeKernelFieldScheduleAudit.attainable_iff.
