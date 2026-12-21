@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
 
 #include <cstddef>
@@ -129,6 +130,9 @@ class Writer {
     std::vector<Frame> frames_;
     bool after_key_ = false;
 };
+
+// How a JSON report spells a claim's kind (result_json.cpp).
+[[nodiscard]] std::string_view spelled(obligations::ClaimKind kind);
 
 inline void location(Writer& json, const source::SourceLocation& where) {
     json.begin_object();

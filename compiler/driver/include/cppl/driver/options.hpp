@@ -102,6 +102,10 @@ struct Options {
     std::string clang;
     bool trust_report = false;
     bool json_diagnostics = false;
+    // Print the law coverage of every unit `cppl check` verifies: as text, or
+    // with `--cppl-json` as the `cppl-coverage-1` document in place of the
+    // diagnostics one (docs/DEVELOPER_GUIDE.md, "Law coverage").
+    bool coverage = false;
     // Where to write the trust report as a JSON document, for tools rather
     // than people (TRUST.md 36, Annex C). Empty means none.
     std::string emit_trust_report;

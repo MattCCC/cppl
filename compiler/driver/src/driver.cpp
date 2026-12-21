@@ -1,9 +1,11 @@
 #include "cppl/driver/driver.hpp"
 
 #include "arguments.hpp"
+#include "coverage.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/coverage.hpp"
 #include "cppl/driver/crash.hpp"
 #include "cppl/driver/memory_safety.hpp"
 #include "cppl/driver/options.hpp"
@@ -74,6 +76,9 @@ struct UnitOutcome {
     // What became of each obligation, for `cppl prove` and `cppl explain`.
     std::vector<ObligationRecord> obligations;
     std::vector<ClaimRecord> claims;
+    // The unit's law coverage, for `cppl check --cppl-coverage`, once its
+    // claims were verified.
+    std::optional<LawCoverage> coverage;
 };
 
 void report(diagnostics::Engine& engine, diagnostics::Category category, std::string message,
@@ -177,6 +182,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.record_proof_states = options.command == Command::Explain;
     request.record_dependencies =
         options.trust_report || !options.emit_trust_report.empty() || options.command == Command::TrustReport;
+    request.record_coverage = options.coverage;
     request.search_cache = cache.search();
     // A header, or a unit compiled in a language C++L does not verify, cannot
     // be told apart from one containing no C++L until recognition has run,
@@ -226,6 +232,12 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.relies = detail::relied_records(result.counters.closure);
     outcome.obligations = result.obligations;
     outcome.claims = result.claims;
+    // A unit without C++L states no claim and has no entry. One refused before
+    // its claims were verified has no coverage, and the report says it is
+    // incomplete.
+    if (request.record_coverage && (result.verified || (!result.has_cppl && !result.failed))) {
+        outcome.coverage = std::move(result.coverage);
+    }
     summary.imports.insert(summary.imports.end(), result.counters.closure.imports.begin(),
                            result.counters.closure.imports.end());
 
@@ -564,6 +576,7 @@ int run_driver(int argc, const char* const* argv) {
     detail::ProofCache cache(options);
     std::map<std::size_t, std::string> replacements;
     detail::Results results;
+    std::vector<detail::UnitCoverage> coverage;
     int failure_exit_code = 1;
     bool failed = false;
 
@@ -602,6 +615,9 @@ int run_driver(int argc, const char* const* argv) {
             engine.report(diagnostic);
         }
         results.add(outcome.obligations, outcome.claims);
+        if (outcome.coverage.has_value()) {
+            coverage.push_back(detail::UnitCoverage{input.path, std::move(*outcome.coverage)});
+        }
         if (outcome.failed) {
             failed = true;
             if (outcome.exit_code != 0) {
@@ -644,7 +660,14 @@ int run_driver(int argc, const char* const* argv) {
         return diagnostic.severity == diagnostics::Severity::Error && !diagnostic.proof.has_value();
     });
     bool selected = true;
-    if (options.json_diagnostics && !prints_document) {
+    if (options.coverage) {
+        // Coverage describes what was verified and never changes whether it was.
+        (options.json_diagnostics ? detail::print_coverage_json : detail::print_coverage)(coverage, results.complete,
+                                                                                          std::cout);
+        if (!std::cout) {
+            return fail_with(1);
+        }
+    } else if (options.json_diagnostics && !prints_document) {
         selected = detail::print_json(results, engine, options, std::cout);
         if (!selected) {
             std::cerr << "cppl: error: no obligation '" << options.obligation << "' was verified by this command\n";

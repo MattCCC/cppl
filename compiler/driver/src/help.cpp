@@ -32,6 +32,7 @@ Options:
   --cppl-clang=<path>                 Use this Clang driver.
   --cppl-trust-report                 Print what the results rest on, beside a compile.
   --cppl-json                         Print JSON with check, prove, explain or trust-report.
+  --cppl-coverage                     Print what each claim covers, with check.
   --cppl-profile=<name>               Hold the command to a memory safety profile:
                                       memory-safe or memory-safe-strict.
   --cppl-import-interface=<file>      Read another unit's verification interface.
@@ -62,11 +63,15 @@ the build: those that name an output are dropped, and those of C++L that write
 a file are refused. Exits 0 only when everything is verified.
 
 Options:
-  --cppl-json   Print verdicts, goals and diagnostics as JSON.
-  -h, --help    Print this help. 'cppl --help' lists the other options.
+  --cppl-json       Print verdicts, goals and diagnostics as JSON.
+  --cppl-coverage   Print which claims reference, exercise and constrain each
+                    enumerator, field and verified function; with --cppl-json,
+                    the cppl-coverage-1 document instead of the diagnostics.
+  -h, --help        Print this help. 'cppl --help' lists the other options.
 
-Example:
+Examples:
   cppl check -std=c++20 main.cpp
+  cppl check --cppl-coverage -std=c++20 main.cpp
 )";
 
 constexpr std::string_view kProve =
