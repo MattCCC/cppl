@@ -148,6 +148,9 @@ Print Assumptions TypedLawReplay.supplied_field_instance.
 Print Assumptions TypedLawReplay.supplied_pair_call.
 Print Assumptions TypedLawReplay.supplied_reapplication.
 Print Assumptions TypedLawReplay.supplied_reapplication_substitution.
+Print Assumptions TypedLawReplay.indexed_return_substitution.
+Print Assumptions TypedLawReplay.indexed_operation_substitution.
+Print Assumptions TypedLawReplay.indexed_return_instance.
 Print Assumptions TypedLawReplay.supplied_restricted.
 Print Assumptions TypedLawReplay.component_projection_pair.
 Print Assumptions TypedLawReplay.rigid_coord_sound.

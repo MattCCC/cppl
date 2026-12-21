@@ -154,6 +154,53 @@ CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_pr
     CPPL_CHECK(!replay(bottom, E::conjunction_introduction(id, id)));
 }
 
+CPPL_TEST(typed_indexed_result_specializes_the_entire_returned_signature) {
+    const N family{"family", 0, {nat}}, local{"local"};
+    const N from{"fiber", 0, {local}}, to{"fiber", 1, {local}};
+    const N result{"fn", 0, {from, to}}, operation{"pi", 0, {nat, result}};
+    const N i{"ref", 3}, j{"ref", 4}, a{"ref", 5};
+    const N scope{"context", 0, {family, family, operation, nat, nat, N{"fiber", 0, {j}}}};
+    const auto attempt = [&](const N& head, const N& output) {
+        const N goal{"some", 0, {N{"fiber", 1, {output}}, N{"top"}}};
+        const N term{"reapply", 1, {N{"call", 2, {head}}, a}};
+        return reduce(N{"law", 0, {scope, N{"given"}, goal, N{"supply", 0, {N{"direct"}, term}}}});
+    };
+    CPPL_CHECK(attempt(j, j));
+    CPPL_CHECK(!attempt(i, j));
+    CPPL_CHECK(!attempt(i, i));
+    CPPL_CHECK(!attempt(j, i));
+    const auto signature = [&](const N& type) {
+        const N ctx{"context", 0, {family, family, type}};
+        return reduce(N{"law", 0, {ctx, N{"given"}, N{"top"}, N{"direct"}}});
+    };
+    CPPL_CHECK(signature(operation));
+    CPPL_CHECK(!signature(N{"pi", 0, {nat, N{"fn", 0, {from, N{"fiber", 1, {N{"local", 1}}}}}}}));
+    CPPL_CHECK(!signature(N{"pi", 0, {nat, N{"fn", 0, {N{"fiber", 0, {N{"ref", 2}}}, to}}}}));
+    CPPL_CHECK(signature(N{"pi", 0, {N{"fn", 0, {nat, nat}}, nat}}));
+    CPPL_CHECK(!signature(N{"pi", 0, {N{"prop"}, nat}}));
+    CPPL_CHECK(!signature(N{"pi", 0, {N{"fn", 0, {nat, nat}}, N{"fin", 0, {local}}}}));
+    CPPL_CHECK(!signature(N{"pi", 0, {nat, N{"fn", 0, {from}}}}));
+}
+
+CPPL_TEST(typed_indexed_function_input_rechecks_every_domain_before_reduction) {
+    const N family{"family", 0, {nat}}, local{"local"}, i{"ref", 3}, j{"ref", 4};
+    const auto operation = [](const N& a, const N& b) {
+        return N{"fn", 0, {N{"fiber", 0, {a}}, N{"fiber", 1, {b}}}};
+    };
+    const N function{"pi", 0, {nat, operation(local, local), N{"fiber", 1, {local}}}};
+    const auto attempt = [&](const N& input) {
+        const N scope{"context", 0, {family, family, function, nat, nat, input}};
+        const N goal{"some", 0, {N{"fiber", 1, {i}}, N{"top"}}};
+        const N call{"call", 2, {i, N{"ref", 5}}};
+        return reduce(N{"law", 0, {scope, N{"given"}, goal, N{"supply", 0, {N{"direct"}, call}}}});
+    };
+    CPPL_CHECK(attempt(operation(i, i)));
+    CPPL_CHECK(!attempt(operation(j, i)));
+    CPPL_CHECK(!attempt(operation(i, j)));
+    CPPL_CHECK(!attempt(N{"fn", 0, {nat, N{"fiber", 0, {i}}, N{"fiber", 1, {i}}}}));
+    CPPL_CHECK(!attempt(N{"fiber", 1, {i}}));
+}
+
 CPPL_TEST(typed_reapplication_requires_a_total_call_and_its_full_returned_signature) {
     const N t{"rigid", 0}, u{"rigid", 1};
     const N operation{"fn", 0, {nat, u, t}};

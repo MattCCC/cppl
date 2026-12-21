@@ -118,7 +118,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         for (const auto& part : t.parts) {
             auto opened = open_domain(part, locals, context.size());
             type(opened, inner, false);
-            require(ordinary(opened) || (&part == &t.parts.back() && opened.tag == "prop"),
+            require(ordinary(opened) || opened.tag == "fn" || (&part == &t.parts.back() && opened.tag == "prop"),
                     "invalid dependent function type");
             locals.push_back({"ref", inner.size()});
             inner.push_back(std::move(opened));
@@ -395,6 +395,8 @@ struct Substitution {
     // cannot be the value of an outer type parameter. Check candidates
     // in the caller's telescope, then compare the entire substitution.
     void infer_component(const N& from, const N& to) {
+        if (from.tag == "fn" && to.tag == "fn")
+            infer_components(from, to);
         if (from.tag == "rigid") {
             bind_sort(from.slot, open_domain(to, {}, actual.size()));
             return;

@@ -148,6 +148,20 @@ Proof.
 Qed.
 Print Assumptions component_execution_sound.
 
+Theorem indexed_return_execution : forall (C : Linear.context) (M : Linear.model C)
+    atom p e (I : Type) (A B : I -> Type) (f : forall i, A i -> B i)
+    (P : forall i, B i -> Prop) i (a : A i),
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.component_projection ((exists y, P i y) \/ P i (f i a))
+      (TypedLawReplay.body atom p) -> exists y, P i y.
+Proof.
+  intros C M atom p e I A B f P i a U E H.
+  apply (component_execution_sound C M atom p e _ U E).
+  exact (TypedLawReplay.CP_trans _ _ _
+    (TypedLawReplay.indexed_return_instance I A B f P i a) H).
+Qed.
+Print Assumptions indexed_return_execution.
+
 Theorem witness_block_execution_sound : forall (C : Linear.context) (M : Linear.model C)
     (I : Type) (atom : I -> Syntax.prop -> Prop) p e P R (Q : Prop),
     TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->

@@ -1422,6 +1422,12 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-indexed-op-input	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) || opened.tag == "fn"	ordinary(opened) || (opened.tag == "fn" && &part == &t.parts.back())	^unit_evidence_test$
+typed-law-indexed-op-output	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) || opened.tag == "fn"	ordinary(opened) || (opened.tag == "fn" && &part != &t.parts.back())	^unit_evidence_test$
+typed-law-indexed-op-kind	compiler/artifact/src/evidence_schema.cpp	(&part == &t.parts.back() && opened.tag == "prop")	opened.tag == "prop"	^unit_evidence_test$
+typed-law-indexed-op-infer	compiler/artifact/src/evidence_schema.cpp	from.tag == "fn" && to.tag == "fn"	from.tag == "fn" && to.tag == "pi"	^e2e_typed_laws$
+typed-law-indexed-op-result	compiler/driver/src/math_witness.cpp	result->tag == "fn" && !result->parts.empty()	result->tag == "never" && !result->parts.empty()	^e2e_typed_laws$
+typed-law-indexed-op-actual	compiler/driver/src/math_witness.cpp	from_input(fn->parts[i]);	from_input(fn->parts.back());	^e2e_typed_laws$
 typed-law-reapply-arity	compiler/artifact/src/evidence_quantifiers.cpp	n.slot != n.parts.size() - 1	n.slot > n.parts.size() - 1	^unit_evidence_test$
 typed-law-reapply-empty	compiler/artifact/src/evidence_quantifiers.cpp	n.parts.size() < 2 || n.slot != n.parts.size() - 1	n.parts.empty() || n.slot != n.parts.size() - 1	^unit_evidence_test$
 typed-law-reapply-head	compiler/artifact/src/evidence_quantifiers.cpp	head == "call" || head == "invoke" || head == "reapply"	head == "ref" || head == "call" || head == "invoke" || head == "reapply"	^unit_evidence_test$
@@ -1465,7 +1471,7 @@ typed-law-separate-both	compiler/artifact/src/evidence_quantifiers.cpp	kernel::P
 typed-law-separate-limit	compiler/artifact/src/evidence_quantifiers.cpp	if (splits == 7)	if (splits == 8)	^unit_evidence_test$
 typed-law-separate-used	compiler/artifact/src/evidence_quantifiers.cpp	if (!splits)	if (splits > 7)	^unit_evidence_test$
 typed-law-separate-polarity	compiler/artifact/src/evidence_quantifiers.cpp	while (p->tag == "all" || p->tag == "imp")	while (p->tag == "all" || p->tag == "some" || p->tag == "imp")	^unit_evidence_test$
-typed-law-guide-result	compiler/driver/src/math_witness.cpp	if (match(type.parts.back(), target, trial))	if (match(type.parts.back(), target, trial) && trial.empty())	^e2e_typed_laws$
+typed-law-guide-result	compiler/driver/src/math_witness.cpp	if (match(*result, target, trial))	if (match(*result, target, trial) && trial.empty())	^e2e_typed_laws$
 typed-law-guide-later	compiler/driver/src/math_witness.cpp	i > 1 && fuel; --i	i > hints.size() && fuel; --i	^e2e_typed_laws$
 typed-law-guide-repeat	compiler/driver/src/math_witness.cpp	return values[*hint].term == actual;	return true;	^e2e_typed_laws$
 typed-law-guide-slot	compiler/driver/src/math_witness.cpp	hint = i;	hint = 0;	^e2e_typed_laws$

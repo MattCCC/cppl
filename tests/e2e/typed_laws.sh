@@ -751,6 +751,69 @@ law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
     @N n,@N m,F(n,m) x) proves(exists(T z){true});
 CPP
 
+# SCHEMA-009,022,026. Specialize both sides of an operation at the same index.
+cat > indexed-op.cpp <<'CPP'
+law base(@Type A,@Pi(@N k){@Fn<A,A>} f) proves(true);
+law byGoal(@Family(@N k){@Type} F,@Pi(@N k){@Fn<@N,F(k)>} f,@N n,@N m)
+    proves(exists(F(m) z){true});
+law guided(@Family(@N i){@Type} F,@Family(@N i){@Type} G,@Pi(@N k){@Fn<F(k),G(k)>} f,
+    @N n,@N m,F(m) a) proves(exists(G(m) y){true});
+law byArgument(@Type A,@Family(@N i){@Type} F,@Pi(@N k){@Fn<F(k),A>} f,@N n,@N m,F(m) a)
+    proves(exists(A y){true});
+law sizedAt(@Type R,@Pi(@N k){@Fn<@Sized<@N,k>,R>} f,@N n,@N m,@Sized<@N,m> a)
+    proves(exists(R z){true});
+law compose(@Type A,@Type B,@Type C,@Pi(@Fn<A,B> g){@Fn<B,C>} f,@Fn<A,B> op,B b)
+    proves(exists(C c){true});
+law applyAt(@Family(@N i){@Type} F,@Family(@N i){@Type} G,@Family(@N i){@Type} H,
+    @Pi(@N k,@Fn<F(k),G(k)> op,F(k) a){H(k)} f,@N n,@N m,@Fn<F(m),G(m)> g,F(m) x)
+    proves(exists(H(m) y){true});
+law under(@Type T,@Pi(@Fn<T,T> op){T} f) proves(f(lambda(T a){a})==f(lambda(T b){b}));
+law apply(@Type A,@Type B,@Pi(@Fn<A,B> op,A a){B} f,@Fn<A,B> g,A x) proves(f(g,x)==f(g,x));
+CPP
+"$cppl" -std=c++20 -c indexed-op.cpp -o indexed-op.o --cppl-emit-interface=indexed-op.cppli
+cp indexed-op.cpp indexed-op-use.cpp
+cat >> indexed-op-use.cpp <<'CPP'
+law byName(@Type T,@Pi(@N i){@Fn<T,T>} g) proves(true) { exact base(g); }
+law byLambda(@Type T) proves(true) { exact base(lambda(@N k){lambda(T z){z}}); }
+law applied(@Type A,@Type B,@Fn<A,B> g,A x) proves(g(x)==g(x))
+    { exact apply(lambda(@Fn<A,B> h,A z){h(z)},g,x); }
+law useGoal(@Family(@N i){@Type} G,@Pi(@N i){@Fn<@N,G(i)>} g,@N m,@N n)
+    proves(exists(G(m) z){true}) { exact byGoal(G,g,n,m); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only indexed-op-use.cpp --cppl-import-interface=indexed-op.cppli \
+    --cppl-emit-evidence=indexed-op.ev
+"$recheck" indexed-op.ev > indexed-op.log
+grep -Fq '13 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 13 obligations' indexed-op.log
+test "$(grep -c 'typed Law imported from .*indexed-op.cppli' indexed-op.ev)" = 9
+test "$(grep -c '(forall_elim ' indexed-op.ev)" = 4
+grep -Fq '(reapply 1 (call 1 (ref 3)) (ref 2))' indexed-op.ev
+grep -Fq '(reapply 1 (call 2 (ref 4)) (ref 5))' indexed-op.ev
+grep -Fq '(supply 0 (direct 0) (call 3 (ref 5) (ref 6) (ref 7)))' indexed-op.ev
+sed 's/(call 3 (ref 5) (ref 6) (ref 7))/(call 3 (ref 4) (ref 6) (ref 7))/' indexed-op.ev > wrong-indexed-op.ev
+reject_artifact indexed-op.ev wrong-indexed-op.ev wrong-indexed-op.log
+sed 's/(reapply 1 (call 2 (ref 4))/(reapply 1 (call 2 (ref 3))/' indexed-op.ev > wrong-result-op.ev
+reject_artifact indexed-op.ev wrong-result-op.ev wrong-result-op.log
+refuse 'dependent call domain mismatch' <<'CPP'
+law bad(@Family(@N i){@Type} F,@Family(@N i){@Type} G,
+    @Pi(@N k,@Fn<F(k),G(k)> op,F(k) a){G(k)} f,@N n,@N m,@Fn<F(m),G(m)> g,F(n) x)
+    proves(f(n,g,x)==f(n,g,x));
+CPP
+refuse 'unbound domain parameter' <<'CPP'
+law seed(@Type A,@Pi(@N k){@Fn<A,A>} f) proves(true);
+law escape(@Pi(@N k){@Fn<@Sized<@N,k>,@Sized<@N,k>>} g) proves(true) { exact seed(g); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law seed(@Type A,@Pi(@N k){@Fn<A,A>} f) proves(true);
+law conflict(@Type T,@Type U,@Pi(@N k){@Fn<T,U>} g) proves(true) { exact seed(g); }
+CPP
+refuse 'function or proposition comparison' <<'CPP'
+law bad(@Type A,@Pi(@N k){@Fn<A,A>} f,@N n) proves(f(n)==f(n));
+CPP
+refuse kernel-rejection <<'CPP'
+law bad(@Family(@N i){@Type} F,@Family(@N i){@Type} G,@Pi(@N k){@Fn<F(k),G(k)>} f,
+    @N n,@N m,F(m) a) proves(exists(G(n) y){true});
+CPP
+
 # SCHEMA-022,026. Both applications must be total in the same scope.
 cat > reapplied.cpp <<'CPP'
 law image(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,A a,B b) proves(exists(C c){true});
