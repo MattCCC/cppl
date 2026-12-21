@@ -476,6 +476,59 @@ theorem semiconjugate (h : A → A) (k : B → B) :
 theorem commute (h k : A → A) : Function.Commute h k ↔ ∀ x, h (k x) = k (h x) := Iff.rfl
 end Functions
 
+section Orders
+-- Constructors below take exactly the premises emitted for each level
+-- of the order hierarchy. No decidability or total order is implicit.
+def makePre (le lt : A → A → Prop) (refl : ∀ a, le a a)
+    (trans : ∀ a b c, le a b → le b c → le a c)
+    (strict : ∀ a b, lt a b ↔ le a b ∧ ¬ le b a) : Preorder A :=
+  @Preorder.mk A ⟨le⟩ ⟨lt⟩ refl trans strict
+
+theorem preBack (d : Preorder A) :
+    makePre d.le d.lt d.le_refl d.le_trans d.lt_iff_le_not_ge = d := rfl
+
+theorem preFields (le lt : A → A → Prop) (refl trans strict) :
+    (makePre le lt refl trans strict).le = le ∧ (makePre le lt refl trans strict).lt = lt :=
+  ⟨rfl, rfl⟩
+
+def makePartial (d : Preorder A) (anti : ∀ a b, d.le a b → d.le b a → a = b) : PartialOrder A :=
+  @PartialOrder.mk A d anti
+
+theorem partialBack (d : PartialOrder A) : makePartial d.toPreorder d.le_antisymm = d := rfl
+
+def makeSup (d : PartialOrder A) (join : A → A → A)
+    (left : ∀ a b, d.le a (join a b)) (right : ∀ a b, d.le b (join a b))
+    (least : ∀ a b c, d.le a c → d.le b c → d.le (join a b) c) : SemilatticeSup A :=
+  @SemilatticeSup.mk A d join left right least
+
+def makeInf (d : PartialOrder A) (meet : A → A → A)
+    (left : ∀ a b, d.le (meet a b) a) (right : ∀ a b, d.le (meet a b) b)
+    (greatest : ∀ a b c, d.le a b → d.le a c → d.le a (meet b c)) : SemilatticeInf A :=
+  @SemilatticeInf.mk A d meet left right greatest
+
+def makeLattice (d : SemilatticeSup A) (meet : A → A → A)
+    (left : ∀ a b, d.le (meet a b) a) (right : ∀ a b, d.le (meet a b) b)
+    (greatest : ∀ a b c, d.le a b → d.le a c → d.le a (meet b c)) : Lattice A :=
+  @Lattice.mk A d meet left right greatest
+
+theorem supBack (d : SemilatticeSup A) :
+    makeSup d.toPartialOrder d.sup d.le_sup_left d.le_sup_right d.sup_le = d := rfl
+theorem infBack (d : SemilatticeInf A) :
+    makeInf d.toPartialOrder d.inf d.inf_le_left d.inf_le_right d.le_inf = d := rfl
+theorem latticeBack (d : Lattice A) :
+    makeLattice d.toSemilatticeSup d.inf d.inf_le_left d.inf_le_right d.le_inf = d := rfl
+theorem latticeShared (d : Lattice A) :
+    d.toSemilatticeSup.toPartialOrder = d.toSemilatticeInf.toPartialOrder := rfl
+theorem joinField (d : SemilatticeSup A) : (@SemilatticeSup.toMax A d).max = d.sup := rfl
+theorem meetField (d : SemilatticeInf A) : (@SemilatticeInf.toMin A d).min = d.inf := rfl
+theorem reversedLE [d : LE A] (x y : A) : x ≥ y ↔ d.le y x := Iff.rfl
+theorem reversedLT [d : LT A] (x y : A) : x > y ↔ d.lt y x := Iff.rfl
+theorem primitiveLE (d : LE A) : LE.mk d.le = d := rfl
+theorem primitiveLT (d : LT A) : LT.mk d.lt = d := rfl
+theorem primitiveMin (d : Min A) : Min.mk d.min = d := rfl
+theorem primitiveMax (d : Max A) : Max.mk d.max = d := rfl
+end Orders
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -493,7 +546,9 @@ run_cmd do
     ``separated, ``atMostOne, ``twoDifferent, ``onDomain, ``sameOn, ``injectiveOn, ``surjectiveOn,
     ``bijectiveOn, ``identityCall, ``composeCall,
     ``someValue, ``noValue, ``atMostOneValue, ``twoValues, ``finiteEqual, ``oneToOne, ``onto, ``bijection,
-    ``leftInv, ``rightInv, ``leftOn, ``rightOn, ``bothOn, ``twice, ``fixed, ``semiconjugate, ``commute]
+    ``leftInv, ``rightInv, ``leftOn, ``rightOn, ``bothOn, ``twice, ``fixed, ``semiconjugate, ``commute,
+    ``preBack, ``preFields, ``partialBack, ``supBack, ``infBack, ``latticeBack, ``latticeShared, ``joinField,
+    ``meetField, ``reversedLE, ``reversedLT, ``primitiveLE, ``primitiveLT, ``primitiveMin, ``primitiveMax]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name

@@ -13,7 +13,7 @@ awk '$2=="lean.roles"' "$math/ports/roles.sha256" | (cd "$roles" && sha256sum -c
 grep -aE '^D1[[:space:]]lean[[:space:]](Vector|Multiset)\.' "$input/math-public.ir" > "$work/records"
 test "$(wc -l < "$work/records")" = 2718
 grep -E '^(Vector|Multiset)\.' "$roles/lean.roles" > "$work/roles"
-predicates='(Set\.|decide_|Lean\.Omega\.ite_|Fin\.|Function\.)'
+predicates='(Set\.|decide_|Lean\.Omega\.ite_|Fin\.|Function\.|le_|lt_|ge_|gt_|inf_|sup_)'
 grep -aE "^D1[[:space:]]lean[[:space:]]$predicates" "$input/math-public.ir" > "$work/sets"
 grep -E "^$predicates" "$roles/lean.roles" > "$work/set-roles"
 cmake -S "$here" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug
