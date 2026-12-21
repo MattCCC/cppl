@@ -67,6 +67,8 @@ class Collections::Predicate {
         spend();
         if (l[i].kind == "ref")
             return c.value(i, a);
+        if (l[i].token == "a:4")
+            return c.orderCall(i, a, false, fuel);
         if (l[i].token == "a:1" && l[l[i][0]].kind == "ref") {
             const auto arg = input(l[i][0], a);
             return c.unary(l[i][0], arg, a) + "(" + point(l[i][1], arg) + ")";
@@ -204,6 +206,96 @@ class Collections::Predicate {
         const auto body = range ? eq : "(" + at(n[4], from, y) + " && " + eq + ")";
         return quantifier("exists", from.type, y, body);
     }
+    static string compare(const string& relation, const string& x, const string& y) {
+        return relation + "(" + x + ", " + y + ")";
+    }
+    string interval(size_t i, const Carrier& a, const string& x, const string& op) {
+        const auto& n = l[i];
+        const auto start = op.at(op.size() - 2), end = op.back();
+        need(c.app(i, op + "@[" + a.level + "]", start == 'i' || end == 'i' ? 3 : 4) && element(n[1]) == a);
+        const auto le = c.orderField(n[2], a, "Preorder", "");
+        const auto lt = c.orderField(n[2], a, "Preorder", "Strict");
+        const auto first = point(n[3], a);
+        if (start == 'i')
+            return compare(end == 'o' ? lt : le, x, first);
+        auto lower = compare(start == 'o' ? lt : le, first, x);
+        if (end == 'i')
+            return lower;
+        const auto upper = compare(end == 'o' ? lt : le, x, point(n[4], a));
+        return "(" + lower + " && " + upper + ")";
+    }
+    string bound(size_t set, const Carrier& a, const string& le, const string& x, bool upper) {
+        const auto y = "boundMember" + std::to_string(set);
+        const auto order = upper ? compare(le, y, x) : compare(le, x, y);
+        return quantifier("forall", a.type, y, "(" + at(set, a, y) + " ==> " + order + ")");
+    }
+    string bounds(size_t i, const string& op) {
+        const auto& n = l[i];
+        const auto a = element(n[1]);
+        const bool closed = op == "c:IsUpperSet" || op == "c:IsLowerSet";
+        const bool bounded = op == "c:BddAbove" || op == "c:BddBelow";
+        need(c.app(i, op + "@[" + a.level + "]", closed || bounded ? 3 : 4));
+        const auto le = c.orderField(n[2], a, "LE", "");
+        const auto x = "candidate" + std::to_string(depth);
+        const auto y = "neighbor" + std::to_string(depth);
+        if (closed) {
+            const auto sx = at(n[3], a, x), sy = at(n[3], a, y);
+            const auto relation = op == "c:IsUpperSet" ? compare(le, x, y) : compare(le, y, x);
+            const auto body = "(" + relation + " ==> (" + sx + " ==> " + sy + "))";
+            return quantifier("forall", a.type, x, quantifier("forall", a.type, y, body));
+        }
+        if (bounded)
+            return quantifier("exists", a.type, x, bound(n[3], a, le, x, op == "c:BddAbove"));
+        const auto v = point(n[4], a);
+        if (op == "c:Maximal" || op == "c:Minimal") {
+            const bool maximum = op == "c:Maximal";
+            const auto pv = variable(n[3], a, v, true), px = variable(n[3], a, x, true);
+            const auto forward = maximum ? compare(le, v, x) : compare(le, x, v);
+            const auto reverse = maximum ? compare(le, x, v) : compare(le, v, x);
+            const auto body = "(" + px + " ==> (" + forward + " ==> " + reverse + "))";
+            return "(" + pv + " && " + quantifier("forall", a.type, x, body) + ")";
+        }
+        const bool upper = op == "c:IsGreatest" || op == "c:IsLUB";
+        const auto fixed = bound(n[3], a, le, v, upper);
+        if (op == "c:IsLeast" || op == "c:IsGreatest")
+            return "(" + at(n[3], a, v) + " && " + fixed + ")";
+        need(op == "c:IsLUB" || op == "c:IsGLB");
+        const auto other = bound(n[3], a, le, x, upper);
+        const auto order = upper ? compare(le, v, x) : compare(le, x, v);
+        return "(" + fixed + " && " + quantifier("forall", a.type, x, "(" + other + " ==> " + order + ")") + ")";
+    }
+    string cover(size_t i, const string& op) {
+        const auto& n = l[i];
+        const auto a = element(n[1]);
+        need(c.app(i, op + "@[" + a.level + "]", 4));
+        const bool weak = op == "c:WCovBy";
+        const auto lt = c.orderField(n[2], a, weak ? "Preorder" : "LT", "Strict");
+        const auto first = weak ? c.orderField(n[2], a, "Preorder", "") : lt;
+        const auto x = point(n[3], a), y = point(n[4], a);
+        const auto z = "between" + std::to_string(depth);
+        const auto gap = "(" + compare(lt, x, z) + " ==> (!" + compare(lt, z, y) + "))";
+        return "(" + compare(first, x, y) + " && " + quantifier("forall", a.type, z, gap) + ")";
+    }
+    string monotonicity(size_t i, const string& op) {
+        const auto& n = l[i];
+        const bool restricted = op.ends_with("On");
+        const bool reverse = op.starts_with("c:Anti") || op.starts_with("c:StrictAnti");
+        const string field = op.starts_with("c:Strict") ? "Strict" : "";
+        const auto a = element(n[1]), b = element(n[2]);
+        need(c.app(i, op + levels(a.level, b.level), restricted ? 6 : 5));
+        const auto inputOrder = c.orderField(n[3], a, "Preorder", field);
+        const auto outputOrder = c.orderField(n[4], b, "Preorder", field);
+        const auto x = "first" + std::to_string(depth), y = "second" + std::to_string(depth);
+        const auto fx = apply(n[5], a, b, x), fy = apply(n[5], a, b, y);
+        const auto output = reverse ? compare(outputOrder, fy, fx) : compare(outputOrder, fx, fy);
+        auto body = "(" + compare(inputOrder, x, y) + " ==> " + output + ")";
+        if (restricted)
+            body = "(" + at(n[6], a, y) + " ==> " + body + ")";
+        body = quantifier("forall", a.type, y, body);
+        if (restricted)
+            body = "(" + at(n[6], a, x) + " ==> " + body + ")";
+        return quantifier("forall", a.type, x, body);
+    }
     string at(size_t i, const Carrier& a, const string& x) {
         spend();
         const auto& n = l[i];
@@ -211,6 +303,13 @@ class Collections::Predicate {
             return variable(i, a, x, false);
         need(n.kind == "apply" && n.args.size() >= 2);
         const auto op = bare(l.raw(n[0]));
+        if (op == "c:Set.Icc" || op == "c:Set.Ico" || op == "c:Set.Ioc" || op == "c:Set.Ioo" || op == "c:Set.Ici" ||
+            op == "c:Set.Ioi" || op == "c:Set.Iic" || op == "c:Set.Iio")
+            return interval(i, a, x, op);
+        if (op == "c:upperBounds" || op == "c:lowerBounds") {
+            need(c.app(i, op + "@[" + a.level + "]", 3) && element(n[1]) == a);
+            return bound(n[3], a, c.orderField(n[2], a, "LE", ""), x, op == "c:upperBounds");
+        }
         if (op == "c:Set.image" || op == "c:Set.preimage" || op == "c:Set.range")
             return image(i, a, x, op);
         if (c.app(i, a.at("Set.univ"), 1) && element(n[1]) == a)
@@ -298,12 +397,27 @@ class Collections::Predicate {
 
   public:
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
+    static bool isMonotoneOp(const string& head) {
+        return head == "c:Monotone" || head == "c:Antitone" || head == "c:StrictMono" || head == "c:StrictAnti" ||
+               head == "c:MonotoneOn" || head == "c:AntitoneOn" || head == "c:StrictMonoOn" || head == "c:StrictAntiOn";
+    }
+    static bool isBoundOp(const string& head) {
+        return head == "c:IsUpperSet" || head == "c:IsLowerSet" || head == "c:BddAbove" || head == "c:BddBelow" ||
+               head == "c:IsGreatest" || head == "c:IsLeast" || head == "c:IsLUB" || head == "c:IsGLB" ||
+               head == "c:Maximal" || head == "c:Minimal";
+    }
     string observe(size_t i, const string& head) {
         const auto& n = l[i];
         if (head == "c:Nonempty" || head == "c:IsEmpty" || head == "c:Subsingleton" || head == "c:Nontrivial")
             return cardinality(i, head);
         need(n.args.size() >= 3);
         const auto x = "element" + std::to_string(depth);
+        if (isMonotoneOp(head))
+            return monotonicity(i, head);
+        if (isBoundOp(head))
+            return bounds(i, head);
+        if (head == "c:CovBy" || head == "c:WCovBy")
+            return cover(i, head);
         if (head == "c:Set.LeftInvOn" || head == "c:Set.RightInvOn" || head == "c:Set.InvOn" ||
             head == "c:Function.LeftInverse" || head == "c:Function.RightInverse")
             return inverse(i, head);
@@ -372,7 +486,8 @@ string Collections::predicateObservation(size_t i) const {
         head != "c:Subsingleton" && head != "c:Nontrivial" && head != "c:Function.LeftInverse" &&
         head != "c:Function.RightInverse" && head != "c:Function.Injective" && head != "c:Function.Surjective" &&
         head != "c:Function.Bijective" && head != "c:Function.Involutive" && head != "c:Function.IsFixedPt" &&
-        head != "c:Function.Commute" && head != "c:Function.Semiconj")
+        head != "c:Function.Commute" && head != "c:Function.Semiconj" && head != "c:CovBy" && head != "c:WCovBy" &&
+        !Predicate::isBoundOp(head) && !Predicate::isMonotoneOp(head))
         return {};
     try {
         return Predicate(*this).observe(i, head);

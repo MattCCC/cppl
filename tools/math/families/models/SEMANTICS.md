@@ -86,6 +86,15 @@ and instance position. Unknown uses keep the source class dependency.
 The constructors and round trips in `Collections.lean` check the exact
 fields and premises against the pinned Lean declarations.
 
+Set intervals retain each open or closed endpoint independently. Rays
+have one endpoint. Upper and lower bounds quantify over every member,
+including the empty set case. Suprema and infima are extremal bounds
+and need not be members. A greatest or least element must be a member.
+Maximality and minimality require only the reverse comparison against
+comparable members. Covers exclude an intermediate strict step.
+For monotonicity on a set, both operands must belong to that set.
+Antitone functions reverse the comparison only on the codomain.
+
 ## Proposition decisions
 
 An explicit `Decidable p` instance or value binds a Boolean and a checked

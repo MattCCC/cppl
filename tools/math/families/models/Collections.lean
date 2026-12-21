@@ -529,6 +529,62 @@ theorem primitiveMin (d : Min A) : Min.mk d.min = d := rfl
 theorem primitiveMax (d : Max A) : Max.mk d.max = d := rfl
 end Orders
 
+section Bounds
+variable [LE A] (s : Set A) (p : A → Prop) (x : A)
+theorem upper : x ∈ upperBounds s ↔ ∀ y, s y → y ≤ x :=
+  ⟨fun h _ hy => h hy, fun h {_} => h _⟩
+theorem lower : x ∈ lowerBounds s ↔ ∀ y, s y → x ≤ y :=
+  ⟨fun h _ hy => h hy, fun h {_} => h _⟩
+theorem boundedAbove : BddAbove s ↔ ∃ z, z ∈ upperBounds s := Iff.rfl
+theorem boundedBelow : BddBelow s ↔ ∃ z, z ∈ lowerBounds s := Iff.rfl
+theorem greatest : IsGreatest s x ↔ s x ∧ x ∈ upperBounds s := Iff.rfl
+theorem least : IsLeast s x ↔ s x ∧ x ∈ lowerBounds s := Iff.rfl
+theorem lub : IsLUB s x ↔ IsLeast (upperBounds s) x := Iff.rfl
+theorem glb : IsGLB s x ↔ IsGreatest (lowerBounds s) x := Iff.rfl
+theorem upperClosed : IsUpperSet s ↔ ∀ a b, a ≤ b → s a → s b :=
+  ⟨fun h _ _ e ha => h e ha, fun h {_ _} => h _ _⟩
+theorem lowerClosed : IsLowerSet s ↔ ∀ a b, b ≤ a → s a → s b :=
+  ⟨fun h _ _ e ha => h e ha, fun h {_ _} => h _ _⟩
+theorem maximalAt : Maximal p x ↔ p x ∧ ∀ y, p y → x ≤ y → y ≤ x :=
+  ⟨fun h => ⟨h.1, fun _ hy => h.2 hy⟩, fun h => ⟨h.1, fun {_} => h.2 _⟩⟩
+theorem minimalAt : Minimal p x ↔ p x ∧ ∀ y, p y → y ≤ x → x ≤ y :=
+  ⟨fun h => ⟨h.1, fun _ hy => h.2 hy⟩, fun h => ⟨h.1, fun {_} => h.2 _⟩⟩
+end Bounds
+
+theorem cover [LT A] (x y : A) : CovBy x y ↔ x < y ∧ ∀ z, x < z → ¬ z < y :=
+  ⟨fun h => ⟨h.1, fun _ e => h.2 e⟩, fun h => ⟨h.1, fun {_} => h.2 _⟩⟩
+
+section Intervals
+variable [Preorder A] (x y z : A)
+theorem weakCover : WCovBy x y ↔ x ≤ y ∧ ∀ z, x < z → ¬ z < y :=
+  ⟨fun h => ⟨h.1, fun _ e => h.2 e⟩, fun h => ⟨h.1, fun {_} => h.2 _⟩⟩
+theorem cc : z ∈ Set.Icc x y ↔ x ≤ z ∧ z ≤ y := Iff.rfl
+theorem co : z ∈ Set.Ico x y ↔ x ≤ z ∧ z < y := Iff.rfl
+theorem oc : z ∈ Set.Ioc x y ↔ x < z ∧ z ≤ y := Iff.rfl
+theorem oo : z ∈ Set.Ioo x y ↔ x < z ∧ z < y := Iff.rfl
+theorem ci : z ∈ Set.Ici x ↔ x ≤ z := Iff.rfl
+theorem oi : z ∈ Set.Ioi x ↔ x < z := Iff.rfl
+theorem ic : z ∈ Set.Iic y ↔ z ≤ y := Iff.rfl
+theorem io : z ∈ Set.Iio y ↔ z < y := Iff.rfl
+variable {B : Type*} [Preorder B] (f : A → B) (s : Set A)
+theorem monotone : Monotone f ↔ ∀ a b, a ≤ b → f a ≤ f b :=
+  ⟨fun h _ _ e => h e, fun h {_ _} => h _ _⟩
+theorem antitone : Antitone f ↔ ∀ a b, a ≤ b → f b ≤ f a :=
+  ⟨fun h _ _ e => h e, fun h {_ _} => h _ _⟩
+theorem strictMono : StrictMono f ↔ ∀ a b, a < b → f a < f b :=
+  ⟨fun h _ _ e => h e, fun h {_ _} => h _ _⟩
+theorem strictAnti : StrictAnti f ↔ ∀ a b, a < b → f b < f a :=
+  ⟨fun h _ _ e => h e, fun h {_ _} => h _ _⟩
+theorem monotoneOn : MonotoneOn f s ↔ ∀ a, s a → ∀ b, s b → a ≤ b → f a ≤ f b :=
+  ⟨fun h _ ha _ hb => h ha hb, fun h {_} ha {_} => h _ ha _⟩
+theorem antitoneOn : AntitoneOn f s ↔ ∀ a, s a → ∀ b, s b → a ≤ b → f b ≤ f a :=
+  ⟨fun h _ ha _ hb => h ha hb, fun h {_} ha {_} => h _ ha _⟩
+theorem strictMonoOn : StrictMonoOn f s ↔ ∀ a, s a → ∀ b, s b → a < b → f a < f b :=
+  ⟨fun h _ ha _ hb => h ha hb, fun h {_} ha {_} => h _ ha _⟩
+theorem strictAntiOn : StrictAntiOn f s ↔ ∀ a, s a → ∀ b, s b → a < b → f b < f a :=
+  ⟨fun h _ ha _ hb => h ha hb, fun h {_} ha {_} => h _ ha _⟩
+end Intervals
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -548,7 +604,10 @@ run_cmd do
     ``someValue, ``noValue, ``atMostOneValue, ``twoValues, ``finiteEqual, ``oneToOne, ``onto, ``bijection,
     ``leftInv, ``rightInv, ``leftOn, ``rightOn, ``bothOn, ``twice, ``fixed, ``semiconjugate, ``commute,
     ``preBack, ``preFields, ``partialBack, ``supBack, ``infBack, ``latticeBack, ``latticeShared, ``joinField,
-    ``meetField, ``reversedLE, ``reversedLT, ``primitiveLE, ``primitiveLT, ``primitiveMin, ``primitiveMax]
+    ``meetField, ``reversedLE, ``reversedLT, ``primitiveLE, ``primitiveLT, ``primitiveMin, ``primitiveMax,
+    ``upper, ``lower, ``boundedAbove, ``boundedBelow, ``greatest, ``least, ``lub, ``glb, ``upperClosed,
+    ``lowerClosed, ``maximalAt, ``minimalAt, ``cover, ``weakCover, ``cc, ``co, ``oc, ``oo, ``ci, ``oi, ``ic, ``io,
+    ``monotone, ``antitone, ``strictMono, ``strictAnti, ``monotoneOn, ``antitoneOn, ``strictMonoOn, ``strictAntiOn]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
