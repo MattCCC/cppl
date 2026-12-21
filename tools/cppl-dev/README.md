@@ -131,7 +131,10 @@ under a code that keeps its meaning. What follows `--` is given to every
 compile, as a build would give it.
 
 `cppl-mcp` offers the same to a coding agent as `cppl_lint`, one source at a time
-([README](../cppl-mcp/README.md)).
+([README](../cppl-mcp/README.md)), and `cppl-lsp` shows the findings of the
+document an editor holds ([README](../cppl-lsp/README.md#lint-findings)). The
+rules are one library, `cppl_lint`, that all three run; it is built on every
+platform, Windows included, though `cppl-dev` itself is not installed there.
 
 It exits 0 when no finding is an error and the warnings are within the budget,
 1 otherwise, and 2 when the command line, the configuration or a source is

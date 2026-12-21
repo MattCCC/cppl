@@ -24,7 +24,8 @@ ships today is:
 ```text
 initialize / initialized / shutdown / exit
 textDocument/didOpen, didChange, didClose   incremental sync
-textDocument/publishDiagnostics             from the real compile pipeline
+textDocument/publishDiagnostics             from the real compile pipeline,
+                                            with `cppl-dev lint`'s findings
 textDocument/formatting                     canonical C++L clause placement
 textDocument/rangeFormatting                scoped to the requested range
 textDocument/onTypeFormatting               scoped to the smallest safe unit
@@ -67,7 +68,8 @@ over the syntax that pipeline already recognized, rather than recognizing it a
 second time. `publishDiagnostics` also reports canonical-formatting style
 violations (severity `Warning`, category `Style`) from the same formatter
 engine used to fix them, so an editor sees a clause-placement problem before
-the user ever asks to format.
+the user ever asks to format. The findings `cppl-dev lint` reports are shown
+beside them, from the same compile ([Lint findings](#lint-findings)).
 
 Clients advertising `textDocument.publishDiagnostics.versionSupport`
 receive the version of the compiled document with each diagnostic list.
@@ -560,6 +562,41 @@ the header it names.
 A header's C++L structure and layout are the header's to report, where it is
 itself open, so the structural linter and the style check report only the
 document's own constructs.
+
+### Lint findings
+
+The server reports what `cppl-dev lint` reports of the document
+([rules](../cppl-dev/README.md#rules)), from the compile it runs anyway: the
+rules are one library, `cppl_lint`, which `cppl-dev`, `cppl-mcp` and the server
+share, on every platform the server runs on. The compile is handed to it as the
+document `cppl check --cppl-json` writes (`driver::check_json`), so nothing is
+compiled a second time, and a stale compile's findings are dropped with its
+diagnostics.
+
+- A finding is published under its rule's code (`cppl.contract.vacuous`), with
+  source `cppl-lint`, at its level (`error`, `warning`, or `note` as
+  Information), where the compiler placed it, with its related locations. One
+  in an included header is shown as a compiler diagnostic there is.
+- A finding that restates a compiler diagnostic is not published again: the
+  diagnostic is shown once, as before, but takes the level and the suppression
+  the finding was given, so a `cppl.compiler.partial-correctness` warning
+  turned off, raised to an error or suppressed in `cppl-dev lint` is so in the
+  editor too. A refusal is never lowered or suppressed.
+- Suppression comments are read from the text the editor holds, saved or not.
+- The configuration is the `cppl-lint.json` of the deepest workspace folder
+  holding the document, or of the document's own directory when none does; a
+  configured suppression's path is relative to it. A configuration that cannot
+  be read is reported as one `cppl.lsp.lint-unavailable` warning; until it is
+  fixed no finding is shown, and the compiler's diagnostics keep their own
+  levels.
+- Rules an editor's compile cannot judge are not run: those that need the whole
+  project (`cppl.law.unused`, `cppl.proof.unused`,
+  `cppl.lint.suppression-unused`) and those that need a trust report, which an
+  editor's compile does not build (`cppl.claim.rests-on-trusted`,
+  `cppl.claim.rests-on-unsafe`, `cppl.trust.unused`). A `cppl.lint.not-checked`
+  hint on line 1 names them, so their missing findings are not read as clean;
+  `cppl-lint.json` can turn it off. `cppl-dev lint` judges every rule.
+- A document without C++L is not linted.
 
 ---
 
