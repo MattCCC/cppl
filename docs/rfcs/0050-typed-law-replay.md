@@ -437,6 +437,16 @@ scope, then each specialized premise as a separate positive path in
 the conjunction from truth. A reflexive premise still contributes its
 truth component. Recovery uses only symmetry, transitivity and
 application to equal tuples, with no equality test on source values.
+
+An application of the proposition rule with sole premise and conclusion
+P can instantiate P with a call equality. The earlier reference still
+requires the exact prefix identity and argument. Check the caller's
+proof of truth conjoined with the entire equality obligation. Retain
+the hypothesis order and token prefix while projecting the right
+conjunct for the ordinary equation check. This covers the case where
+no caller hypothesis is needed, including a reflexive call. Previously
+the extracted driver expected a declaration with function parameters
+even when the previous rule quantified over propositions.
 Other projections still require the native certificate reconstruction.
 
 The certificate reader and its deterministic reduction belong to the
