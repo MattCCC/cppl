@@ -117,6 +117,39 @@ No new primitive kernel rule, trusted instance resolver or upstream
 axiom is proposed. If existing rules cannot prove a reduction, withhold
 support until a separate soundness argument is approved.
 
+### Checked products and natural iteration
+
+The optional typed edge `factors` identifies an actual dictionary slot,
+binary operation, neutral field and either two premise ordinals or an
+iteration field. Require the exact universally quantified associativity,
+commutativity and both unit equations on the same carrier and fields.
+All remain proof obligations. Replaying a different dictionary, even
+at the same carrier, cannot supply any of them.
+
+On each side a recorded equation may supply a product equal to the
+unit. Insert that product only at that side. Flatten applications of
+the recorded operation, drop only its own unit and compare permutations
+of the remaining typed factors with full multiplicity. There is no
+cancellation. Each insertion requires its own equality proof.
+
+For natural iteration use SCHEMA-063 and INDUCT-001. The final parameter
+must be a fresh natural independent of the context and hypotheses.
+Require both universal defining equations, at zero and at successor.
+Each side is a product of iterates at that same natural, on operands
+independent of it. Reconstruct the zero case and the step from the
+equality at the predecessor. At successor each side is its old product
+times the product of its operands. Check the latter products by the
+same permutation criterion. The induction hypothesis is scoped to the
+step. A missing equation, different field, changed multiplicity or a
+dependent induction parameter invalidates the reduction.
+
+The producer proposes the edge. Independent replay validates its exact
+shape and reconstructs the structural premises and subgoals before
+requiring ordinary uniform kernel evidence. This uses no integer labels
+for carrier values, decision procedure on the carrier or implicit
+algebraic axiom. Check the product and natural induction reductions
+in Rocq, including the link to replay of the required subgoals.
+
 ## Runtime semantics, erasure and compatibility
 
 All new forms occur inside mathematical declarations and erase with

@@ -163,6 +163,56 @@ bool numeric(const N& n) {
            (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
 }
 
+// SPEC: SCHEMA-023, SCHEMA-063. Propose only a dictionary, field
+// ordinals and premise references. The artifact reader reconstructs
+// the equations and both sides of the claimed permutation.
+std::optional<N> product_edge(const N& law, const std::vector<artifact::SchemaClaim>& prefix) {
+    const auto& given = law.parts[1].parts;
+    if (given.size() < 4 || law.parts[2].tag != "eq" || law.parts[3].tag != "direct")
+        return {};
+    std::size_t trials = 0;
+    for (const auto& premise : given) {
+        const auto& p = premise.tag == "named" ? premise.parts.front() : premise;
+        if (p.tag != "all" || p.parts[1].tag != "eq")
+            continue;
+        const auto& lhs = p.parts[1].parts[0];
+        if (lhs.tag != "invoke" || lhs.parts.size() != 3 || lhs.parts[1].tag != "member")
+            continue;
+        const auto& unit = lhs.parts[1];
+        const auto try_edge = [&](N action) -> std::optional<N> {
+            if (trials >= 16)
+                return {};
+            ++trials;
+            N edge{"factors",
+                   lhs.slot,
+                   {N{"operation", lhs.parts[0].slot}, N{"neutral", unit.parts[0].slot}, std::move(action)}};
+            auto candidate = law;
+            candidate.parts[3] = edge;
+            const auto schema = artifact::encode_schema(candidate);
+            if (!schema.empty() && artifact::reduce_schema(schema, prefix))
+                return edge;
+            return {};
+        };
+        std::vector<N> insertions;
+        for (std::size_t i = 0; i < given.size(); ++i) {
+            const auto& fact = given[i].tag == "named" ? given[i].parts[0] : given[i];
+            if (fact.tag == "eq" && fact.parts[1] == unit)
+                insertions.push_back({"insert", i});
+            if (fact.tag == "all" && fact.parts[1].tag == "eq" && fact.parts[1].parts[1] == unit) {
+                const auto& call = fact.parts[1].parts[0];
+                if (call.tag == "invoke" && call.parts.size() == 3 && call.parts[1] == N{"nat_lit"})
+                    if (auto edge = try_edge({"iterate", call.parts[0].slot}))
+                        return edge;
+            }
+        }
+        for (const auto& a : insertions)
+            for (const auto& b : insertions)
+                if (auto edge = try_edge({"balance", 0, {a, b}}))
+                    return edge;
+    }
+    return {};
+}
+
 bool conditional(const N& n) {
     return n.tag == "choice" || std::ranges::any_of(n.parts, conditional);
 }
@@ -728,7 +778,12 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     // Arithmetic in the bound alone does not make an arbitrary
     // predicate on finite indices into a scalar predicate.
     const bool finite = includes_finite(statement);
-    const bool arithmetic = numeric(statement) && !collection_goal(goal, context);
+    if (auto planned = product_edge(statement, claims))
+        statement.parts[3] = std::move(*planned);
+    const bool product =
+        statement.parts[3].tag == "factors" || (edge.tag == "forall_elim" && claims[edge.slot].statement.tag == "law" &&
+                                                claims[edge.slot].statement.parts[3].tag == "factors");
+    const bool arithmetic = !product && numeric(statement) && !collection_goal(goal, context);
     if (arithmetic && !finite && !conditional(statement)) {
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
@@ -739,6 +794,9 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         result.schema = artifact::encode_schema(statement);
         check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
         auto claim = artifact::reduce_schema(result.schema, claims);
+        if (!claim && (claim.error() == "typed atom limit" || claim.error() == "quantified reduction limit" ||
+                       claim.error() == "expected a scalar proposition under observation"))
+            throw ProofFailure("typed Law is not proven (" + claim.error() + ")");
         if (!claim)
             reject(law, claim.error());
         result.goal = claim->goal;
