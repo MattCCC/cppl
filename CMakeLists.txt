@@ -634,7 +634,7 @@ set(math_headers
     math/vectors.hpp
 )
 cppl_public_files("${PROJECT_SOURCE_DIR}/stdlib/include/cppl" "${CMAKE_INSTALL_INCLUDEDIR}/cppl"
-    integer.hpp integer_operations.hpp wrapping.hpp checked.hpp saturating.hpp
+    integer.hpp integer_operations.hpp wrapping.hpp checked.hpp saturating.hpp laws.hpp
     ${math_headers})
 
 # -----------------------------------------------------------------------------

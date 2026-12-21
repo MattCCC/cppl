@@ -1116,6 +1116,9 @@ cppl_add_script_test(e2e_checked e2e/checked.sh)
 cppl_add_script_test(negative_checked negative/checked.sh)
 cppl_add_script_test(e2e_saturating e2e/saturating.sh)
 cppl_add_script_test(negative_saturating negative/saturating.sh)
+# The standard property Laws (stdlib/include/cppl/laws.hpp), proven of functions
+# with each property.
+cppl_add_script_test(e2e_law_library e2e/law_library.sh)
 # A capability a precondition states only where its pointer is not null,
 # held on the routes a null test selects (SPEC.md VERIFIED-046).
 cppl_add_script_test(e2e_nullable_capabilities e2e/nullable_capabilities.sh)
