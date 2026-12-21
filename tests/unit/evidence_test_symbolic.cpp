@@ -154,6 +154,44 @@ CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_pr
     CPPL_CHECK(!replay(bottom, E::conjunction_introduction(id, id)));
 }
 
+CPPL_TEST(typed_supplied_projections_use_the_exact_receiver_and_fiber) {
+    const N family{"family", 0, {nat}}, local{"local"};
+    const N input{"fiber", 0, {local}}, output{"fiber", 1, {local}};
+    const N pair{"sigma", 0, {nat, input}}, pi{"pi", 0, {nat, input, output}};
+    const N inputs{"context", 0, {family, family, pi, pair, pair}};
+    const N other{"ref", 4}, first{"fst", 0, {index}}, second{"snd", 0, {index}};
+    const N body{"some", 0, {N{"fiber", 1, {first}}, N{"top"}}};
+    const auto attempt = [&](const N& a, const N& b) {
+        const N edge{"supply", 0, {N{"direct"}, N{"call", 2, {a, b}}}};
+        return reduce(N{"law", 0, {inputs, N{"given"}, body, edge}});
+    };
+    CPPL_CHECK(attempt(first, second));
+    CPPL_CHECK(!attempt(first, N{"snd", 0, {other}}));
+    CPPL_CHECK(!attempt(N{"fst", 0, {other}}, N{"snd", 0, {other}}));
+    CPPL_CHECK(!attempt(second, first));
+    const auto ordinal = attempt(N{"fst", 1, {index}}, second);
+    CPPL_CHECK(!ordinal && ordinal.error() == "invalid supplied application");
+    const auto arity = attempt(N{"fst", 0, {index, index}}, second);
+    CPPL_CHECK(!arity && arity.error() == "invalid supplied application");
+    CPPL_CHECK(!attempt(N{"value", 0, {index}}, second));
+    CPPL_CHECK(!attempt(N{"size", 0, {index}}, second));
+}
+
+CPPL_TEST(typed_supplied_projections_do_not_open_arbitrary_terms) {
+    const N t{"rigid", 0}, seq{"seq", 0, {nat}};
+    const N inputs{
+        "context", 0, {N{"sort"}, N{"fn", 0, {nat, t}}, N{"fn", 0, {nat, seq}}, seq, N{"fin", 0, {N{"nat_lit", 1}}}}};
+    const N body{"some", 0, {t, N{"top"}}};
+    const auto attempt = [&](const N& part) {
+        const N edge{"supply", 0, {N{"direct"}, N{"call", 1, {part}}}};
+        return reduce(N{"law", 0, {inputs, N{"given"}, body, edge}});
+    };
+    CPPL_CHECK(attempt(N{"size", 0, {index}}));
+    CPPL_CHECK(attempt(N{"value", 0, {N{"ref", 4}}}));
+    CPPL_CHECK(!attempt(N{"size", 0, {N{"call", 2, {zero}}}}));
+    CPPL_CHECK(!attempt(N{"at", 0, {index, zero, N{"lt", 0, {zero, N{"size", 0, {index}}}}}}));
+}
+
 CPPL_TEST(typed_supplied_application_is_total_closed_and_checked_at_the_result_fiber) {
     const N family{"family", 0, {nat}}, local{"local"};
     const N input{"fiber", 0, {local}}, output{"fiber", 1, {local}};

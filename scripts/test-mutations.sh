@@ -1422,6 +1422,15 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-projected-receiver	compiler/artifact/src/evidence_quantifiers.cpp	n.parts.front().tag == "ref" && n.parts.front().parts.empty()	!n.parts.empty()	^unit_evidence_test$
+typed-law-projected-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	return !n.slot && n.parts.size() == 1	return n.parts.size() == 1	^unit_evidence_test$
+typed-law-projected-arity	compiler/artifact/src/evidence_quantifiers.cpp	!n.slot && n.parts.size() == 1	!n.slot && !n.parts.empty()	^unit_evidence_test$
+typed-law-projected-first	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "fst" || n.tag == "snd"	n.tag == "snd"	^unit_evidence_test$
+typed-law-projected-second	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "fst" || n.tag == "snd"	n.tag == "fst"	^unit_evidence_test$
+typed-law-projected-value	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "value" || n.tag == "size"	n.tag == "size"	^unit_evidence_test$
+typed-law-projected-length	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "value" || n.tag == "size"	n.tag == "value"	^unit_evidence_test$
+typed-law-projected-fiber	compiler/driver/src/math_witness.cpp	copy(type.parts.back(), {first}, 0)	copy(type.parts.back(), {receiver}, 0)	^e2e_typed_laws$
+typed-law-projected-subtype	compiler/driver/src/math_witness.cpp	type.tag == "subtype" && !type.parts.empty()	type.tag == "subtype" && type.parts.empty()	^e2e_typed_laws$
 typed-law-combined-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot > 1	edge.slot > 1	^unit_evidence_test$
 typed-law-combined-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	edge.slot > 1 || edge.parts.empty()	edge.slot > 2 || edge.parts.empty()	^unit_evidence_test$
 typed-law-combined-tag	compiler/artifact/src/evidence_quantifiers.cpp	record.tag != "witness" || record.parts.size()	record.parts.size()	^unit_evidence_test$

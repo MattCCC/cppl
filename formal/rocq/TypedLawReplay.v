@@ -402,6 +402,21 @@ Inductive supplied (G V : Type) (T : V -> G -> Type) (env : forall v g, T v g) :
     forall A : G -> Type, (forall g, A g) -> Prop :=
 | Supply_ref v : supplied G V T env (T v) (env v)
 | Supply_zero : supplied G V T env (fun _ => nat) (fun _ => 0%nat)
+| Supply_fst (A : G -> Type) (B : forall g, A g -> Type)
+    (p : forall g, {a : A g & B g a}) :
+    supplied G V T env (fun g => {a : A g & B g a}) p ->
+    supplied G V T env A (fun g => projT1 (p g))
+| Supply_snd (A : G -> Type) (B : forall g, A g -> Type)
+    (p : forall g, {a : A g & B g a}) :
+    supplied G V T env (fun g => {a : A g & B g a}) p ->
+    supplied G V T env (fun g => B g (projT1 (p g))) (fun g => projT2 (p g))
+| Supply_value (A : G -> Type) (P : forall g, A g -> Prop)
+    (r : forall g, {a : A g | P g a}) :
+    supplied G V T env (fun g => {a : A g | P g a}) r ->
+    supplied G V T env A (fun g => proj1_sig (r g))
+| Supply_size (A : G -> Type) (xs : forall g, list (A g)) :
+    supplied G V T env (fun g => list (A g)) xs ->
+    supplied G V T env (fun _ => nat) (fun g => List.length (xs g))
 | Supply_apply (A : G -> Type) (B : forall g, A g -> Type)
     (f : forall g a, B g a) (x : forall g, A g) :
     supplied G V T env (fun g => forall a, B g a) f ->
@@ -413,11 +428,45 @@ Theorem supplied_substitution : forall G V T env A x,
     supplied D V (fun v d => T v (s d)) (fun v d => env v (s d))
       (fun d => A (s d)) (fun d => x (s d)).
 Proof.
-  intros G V T env A x H. induction H as [v| |A B f x F IF X IX]; intros D s.
+  intros G V T env A x H. induction H as [v| |A B p _ IH|A B p _ IH|
+    A P r _ IH|A xs _ IH|A B f x F IF X IX]; intros D s.
   - exact (Supply_ref D V (fun w d => T w (s d)) (fun w d => env w (s d)) v).
   - apply Supply_zero.
+  - exact (Supply_fst D V _ _ (fun d => A (s d)) (fun d => B (s d))
+      (fun d => p (s d)) (IH D s)).
+  - exact (Supply_snd D V _ _ (fun d => A (s d)) (fun d => B (s d))
+      (fun d => p (s d)) (IH D s)).
+  - exact (Supply_value D V _ _ (fun d => A (s d)) (fun d => P (s d))
+      (fun d => r (s d)) (IH D s)).
+  - exact (Supply_size D V _ _ (fun d => A (s d)) (fun d => xs (s d)) (IH D s)).
   - exact (Supply_apply D V _ _ (fun d => A (s d)) (fun d => B (s d))
       (fun d => f (s d)) (fun d => x (s d)) (IF D s) (IX D s)).
+Qed.
+
+Theorem supplied_pair_call : forall G V T env (A : G -> Type)
+    (B R : forall g, A g -> Type) (p : forall g, {a : A g & B g a})
+    (f : forall g a, B g a -> R g a),
+    supplied G V T env (fun g => {a : A g & B g a}) p ->
+    supplied G V T env (fun g => forall a, B g a -> R g a) f ->
+    supplied G V T env (fun g => R g (projT1 (p g)))
+      (fun g => f g (projT1 (p g)) (projT2 (p g))).
+Proof.
+  intros G V T env A B R p f P F.
+  pose proof (Supply_apply G V T env A (fun g a => B g a -> R g a)
+    f _ F (Supply_fst G V T env A B p P)) as H.
+  exact (Supply_apply G V T env (fun g => B g (projT1 (p g)))
+    (fun g _ => R g (projT1 (p g))) _ _ H (Supply_snd G V T env A B p P)).
+Qed.
+
+Theorem supplied_restricted : forall G V T env (A : G -> Type)
+    (P : forall g, A g -> Prop) (r : forall g, {a : A g | P g a}),
+    supplied G V T env (fun g => {a : A g | P g a}) r ->
+    supplied G V T env A (fun g => proj1_sig (r g)) /\
+    forall g, P g (proj1_sig (r g)).
+Proof.
+  intros G V T env A P r H. split.
+  - exact (Supply_value G V T env A P r H).
+  - intro g. exact (proj2_sig (r g)).
 Qed.
 
 Theorem supplied_instances : forall (G : Type) (A : G -> Type) (x : forall g, A g)

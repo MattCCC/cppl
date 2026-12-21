@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B1, B4–B6 SCHEMA-009,026,030 | Construct a quantifier instance from a call on a total projection | Applications::projections, total_argument, infer | supplied_pair_call, supplied_restricted, supplied_substitution | dependent, choose, viaLength, throughPair | changed receiver, nested operation, lookup without a guard | typed-law-projected-* | projected.ev | Single projection of a common slot |
 | D1, E2–E3 SCHEMA-004,067 | Reconstruct propositional applications from the typed prefix | decode_entries, pure_apply | pure_subst_sound, pure_required_sound, pure_apply_sound, propositional_application_execution | reorder, nested, compound | stale dependency, self reference, omitted premise, wrong result, out-of-range unused actual | replay-logical-* | logical.ev, formal_coq_wire_boundary | Propositional substitutions including chains |
 | A3, E2–E3 SCHEMA-004,067 | Independently align direct propositional declarations with the kernel goal | document_obligation, check_schema, pure_check | pure_align_sound, pure_check_sound, propositional_execution_sound | prop_compose, equivalent | aliased slots, wrong connective, missing reverse implication, changed inventory | replay-logical-* | one.ev, formal_coq_wire_boundary | Executable check after decoding, direct logical fragment |
 | B4–B6 SCHEMA-009,026,067 | Compose projections and check calls in separate scopes | Composition, branches, branch_calls | combined_sound, combined_substitution, combined_execution_sound | both, two, finitePair, useBoth | wrong fiber, unused or duplicate record, wrong dependency | typed-law-combined-* | combined.ev | Eight leaves with one explicit call per leaf |
@@ -148,6 +149,14 @@ mutations were detected. The scoped audits cover 137 module and
 between a typed source sequent and its structural reduction.
 
 ## Supplied applications
+
+A final bounded pass can use both fields of a dependent pair, a
+restricted value or a sequence length. All six original projection
+probes had unresolved existential goals. The ten proofs in `projected.ev`
+include eight imports, a choice between two pairs of the same type
+and an earlier prerequisite discharged by a projected argument.
+All nine mutations were detected. The scoped audits cover 147 module
+and 110 execution statements.
 
 The six original probes for `inhabit`, `dependent`, `binary`, `step`,
 `image` and `compose` failed with an unresolved quantified goal.

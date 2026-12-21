@@ -209,6 +209,8 @@ struct Selection {
 bool total_argument(const N& n) {
     if (n.tag == "ref" || n == N{"nat_lit"})
         return n.parts.empty();
+    if (n.tag == "fst" || n.tag == "snd" || n.tag == "value" || n.tag == "size")
+        return !n.slot && n.parts.size() == 1 && n.parts.front().tag == "ref" && n.parts.front().parts.empty();
     return n.tag == "call" && !n.parts.empty() && std::ranges::all_of(n.parts, total_argument);
 }
 
