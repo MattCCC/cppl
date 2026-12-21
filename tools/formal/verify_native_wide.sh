@@ -25,4 +25,4 @@ if [[ $# == 1 ]]; then
     disassemble "$1" | bash tests/formal/native_wide_transport.sh "$symbol" "$clone"
 fi
 native_inventory "$root"
-printf '%s\n' 'Builder subtraction and empty clone match NativeX86Bytes.v and NativeX86Traversal.v (386 bytes, three relocations).'
+printf '%s\n' 'Builder subtraction, empty clone and diagnostic requests match NativeX86Bytes.v, NativeX86Traversal.v and NativeX86Diagnostics.v (426 bytes, five relocations).'

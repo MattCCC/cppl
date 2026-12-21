@@ -2010,9 +2010,24 @@ the four registers saved by the method. For an in-range difference,
 `constant_method` also proves that the interpreted method returns the
 exact result without an exception, even on a platform that refuses
 all allocation. `constant_method_complete_inputs` supplies the input
-memory for each pair. On overflow the machine proof ends at the branch
-to the handler. Constructing the error and any resulting allocation
-failure still require a machine proof.
+memory for each pair.
+
+On constant overflow at 246 and coefficient overflow at 442,
+`machine_diagnostic` follows the first four handler instructions
+through the call to `operator new`. The two requests are 53 and 56
+bytes, respectively, including the terminating byte of each captured
+diagnostic. `subtraction_stack` recovers the builder's stack pointer
+in RSP even after earlier inserts and removals. `diagnostic_request`
+checks the argument register, stack alignment, saved local pointer,
+relative return address and preservation of bytes outside both stores.
+
+`text_demand_exact` characterizes when the interpreter requests the
+same size. The string must exceed inline storage, fit the library limit
+and receive exactly the requested capacity. `diagnostic_outcome` derives
+that condition for the two example library limits with exact growth,
+then proves the interpreted rejection or allocation exception for each
+scheduled allocator decision. Execution inside the native allocator,
+subsequent error construction and unwinding remain open.
 
 The `NativeKernelSysv` modules generalize this trace to variable stack
 and argument addresses. With the builder stack pointer at `s`, both
@@ -2102,7 +2117,7 @@ the pending node in every release order additionally requires room for
 that node among the live allocations. `snapshot_paths` connects
 the cases to the same publication and semantic truth guarantees. These
 are proofs about replay. Actual callee execution, cloning a nonempty left
-table, unwinding and overflow handlers still need machine proofs.
+table, unwinding and the rest of the handlers still need machine proofs.
 
 The publication proof retains the original observations and also runs
 the replay with `address_guard`. After the existing service checks,

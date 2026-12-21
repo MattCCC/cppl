@@ -1,0 +1,13 @@
+From CppL Require NativeKernelDiagnosticCall NativeKernelDiagnosticStack.
+From CppL Require NativeKernelDiagnosticPlatform.
+Print Assumptions NativeKernelDiagnosticCall.diagnostic_decode.
+Print Assumptions NativeKernelDiagnosticCall.request_frame.
+Print Assumptions NativeKernelDiagnosticCall.diagnostic_request.
+Print Assumptions NativeKernelDiagnosticCall.text_demand_exact.
+Print Assumptions NativeKernelDiagnosticCall.diagnostic_service.
+Print Assumptions NativeKernelDiagnosticStack.row_fault_stack.
+Print Assumptions NativeKernelDiagnosticStack.subtraction_stack.
+Print Assumptions NativeKernelDiagnosticStack.fault_to_request.
+Print Assumptions NativeKernelDiagnosticStack.machine_diagnostic.
+Print Assumptions NativeKernelDiagnosticPlatform.scheduled_request.
+Print Assumptions NativeKernelDiagnosticPlatform.diagnostic_outcome.

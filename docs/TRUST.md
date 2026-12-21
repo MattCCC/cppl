@@ -498,7 +498,11 @@ as a transfer to the captured `clone` symbol. PCs inside each symbol are
 relative offsets. This depends on symbol resolution, an accessible stack,
 a stable thread guard and valid return targets. Actual loader behavior,
 faults and control-flow protection are outside the instruction model.
-The proof does not derive the ABI conditions from an invocation of `check`.
+The overflow paths also rely on relocation of both diagnostic calls
+to the scalar `operator new` symbol. The machine proof reaches the call
+with a checked byte count. It does not execute the allocator or establish
+which allocation policy the host used. The proof does not derive the
+ABI conditions from an invocation of `check`.
 The direct replay stops at a nonempty clone or table loop. The extended
 replay follows a linked right tree for an empty left table. It checks
 registers, right-node words and destination separation on offered service

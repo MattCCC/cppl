@@ -62,7 +62,15 @@ BEGIN {
     start[10] = 147
     size[10] = 65
     expected[10] = 23
-    sites = 10
+    name[11] = "constant_diagnostic"
+    start[11] = 246
+    size[11] = 20
+    expected[11] = 4
+    name[12] = "coefficient_diagnostic"
+    start[12] = 442
+    size[12] = 20
+    expected[12] = 4
+    sites = 12
     insert_target = "_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE6insertIRKjJEEESt4pairIPNS5_4NodeEbERSt10unique_ptrISA_St14default_deleteISA_EESB_OT_DpOT0_-0x4"
     remove_target = "_ZN4cppl6kernel6detail12OrderedTableIjnSt4lessIjEE6removeERSt10unique_ptrINS5_4NodeESt14default_deleteIS7_EERKj-0x4"
 }
@@ -88,6 +96,11 @@ $2 == "<" clone ">:" {
 /^;/ { line = 0; next }
 $1 ~ /^[0-9a-f]+:$/ && (found || clones) {
     off = address($1) - base
+    if (!in_clone && (off == 262 || off == 458) && $2 == "R_X86_64_PLT32") {
+        if (++requests[off] != 1 || NF != 3 || $3 != "_Znwm-0x4")
+            refuse("wrong diagnostic allocation relocation")
+        next
+    }
     if (!in_clone && off == 40 && $2 == "R_X86_64_PLT32") {
         if (++calls != 1 || $3 != clone "-0x4") refuse("wrong clone relocation")
         next
@@ -122,16 +135,22 @@ END {
     if (elf != 1 || found != 1 || copies != 2) refuse("expected two inlined subtractions in one ELF64 object")
     if (clones != 1 || calls != 1) refuse("missing clone or relocation")
     if (inserts != 1 || removals != 1) refuse("missing table operation relocation")
-    if (tree != "" && tree != 1) refuse("unknown output selection")
+    if (requests[262] != 1 || requests[458] != 1) refuse("missing diagnostic allocation relocation")
+    if (tree != "" && tree != 1 && tree != 2) refuse("unknown output selection")
     print "(* Clang 22, kernel/src/linear.cpp. Checked by tools/formal/verify_native_wide.sh. *)"
     print "From Stdlib Require Import List ZArith."
     print "Import ListNotations."
     print "Local Open Scope Z_scope."
     for (site = 1; site <= sites; ++site) {
         if (count[site] != size[site] || rows[site] != expected[site]) refuse("incomplete block")
-        if ((site > 8) != (tree == 1)) continue
+        if (site <= 8 ? tree != "" : (site <= 10 ? tree != 1 : tree != 2)) continue
         print "\nDefinition " name[site] " : list Z :="
         print "  [ " data[site] " ]."
+    }
+    if (tree == 2) {
+        print "\nDefinition diagnostic_ranges : list (Z * list Z) :="
+        print "  [ (" entry[11] ", constant_diagnostic); (" entry[12] ", coefficient_diagnostic) ]."
+        exit 0
     }
     if (tree == 1) {
         print "\nDefinition traversal_ranges : list (Z * list Z) :="
