@@ -27,7 +27,7 @@ enum class Command : std::uint8_t {
     // not accept it, and a counterexample when one was found.
     Explain,
     // As `check`, and print what the results rest on: the trust report, as text
-    // or, with `--cppl-json`, as the JSON document. Nothing is reported unless
+    // or, with `--json`, as the JSON document. Nothing is reported unless
     // everything is verified (TRUST.md 36.2).
     TrustReport,
 };
@@ -101,10 +101,13 @@ struct Options {
     std::vector<std::string> positional_type;
     std::string clang;
     bool trust_report = false;
+    // `--json` after check, prove, explain or trust-report. A build gives the
+    // word to Clang.
     bool json_diagnostics = false;
-    // Print the law coverage of every unit `cppl check` verifies: as text, or
-    // with `--cppl-json` as the `cppl-coverage-1` document in place of the
-    // diagnostics one (docs/DEVELOPER_GUIDE.md, "Law coverage").
+    // `--coverage` after check: print the law coverage of every unit it
+    // verifies, as text, or with `--json` as the `cppl-coverage-1` document in
+    // place of the diagnostics one (docs/DEVELOPER_GUIDE.md, "Law coverage").
+    // After any other command the word is Clang's own `--coverage`.
     bool coverage = false;
     // Where to write the trust report as a JSON document, for tools rather
     // than people (TRUST.md 36, Annex C). Empty means none.

@@ -490,9 +490,8 @@ Options parse(int argc, const char* const* argv) {
             if (argument == "--cppl-trust-report") {
                 options.trust_report = true;
             } else if (argument == "--cppl-json") {
+                // The earlier spelling of `--json`.
                 options.json_diagnostics = true;
-            } else if (argument == "--cppl-coverage") {
-                options.coverage = true;
             } else if (argument == "--cppl-version") {
                 options.version = true;
             } else if (argument.starts_with("--cppl-clang=")) {
@@ -614,6 +613,19 @@ Options parse(int argc, const char* const* argv) {
             continue;
         }
 
+        // C++L's own after a command that takes them, and Clang's wherever
+        // else they stand: a build's `--coverage` still instruments for gcov.
+        if (values_left == 0) {
+            if (argument == "--json" && options.command != Command::Build) {
+                options.json_diagnostics = true;
+                continue;
+            }
+            if (argument == "--coverage" && options.command == Command::Check) {
+                options.coverage = true;
+                continue;
+            }
+        }
+
         options.arguments.push_back(argument);
         options.option_value.push_back(values_left != 0);
 
@@ -675,12 +687,12 @@ Options parse(int argc, const char* const* argv) {
     const bool two_reports = options.trust_report && options.command != Command::TrustReport;
     if (options.json_diagnostics &&
         (options.command == Command::Build || two_reports || options.passthrough || options.inputs.empty())) {
-        options.errors.emplace_back("'--cppl-json' needs check, prove, explain or trust-report with source input and "
+        options.errors.emplace_back("'--json' needs check, prove, explain or trust-report with source input and "
                                     "exclusive use of stdout (omit --cppl-trust-report)");
     }
     if (options.coverage &&
         (options.command != Command::Check || options.trust_report || options.passthrough || options.inputs.empty())) {
-        options.errors.emplace_back("'--cppl-coverage' needs check with source input and exclusive use of stdout "
+        options.errors.emplace_back("'--coverage' needs check with source input and exclusive use of stdout "
                                     "(omit --cppl-trust-report)");
     }
     if (!options.obligation.empty() && options.command != Command::Explain) {

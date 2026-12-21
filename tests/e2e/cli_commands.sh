@@ -142,19 +142,19 @@ grep -A1 ": PROVEN law proposition 'residual_omitted' " prove_omitted.out |
     fail "'cppl prove' did not list an omitted case under the law it is proven for"
 
 # The same in JSON: claims name their obligations, obligations their claim.
-expect 1 claims_json prove --cppl-json -std=c++20 "$division"
+expect 1 claims_json prove --json -std=c++20 "$division"
 grep -q '"complete": true' claims_json.out || fail "a report of every obligation is not said to be complete"
 grep -A7 '"kind": "contract"' claims_json.out | grep -q '"status": "UNRESOLVED"' ||
     fail "a contract with an unproven obligation is not UNRESOLVED as JSON"
 for field in '"to_prove": "y != 0"' '"y >= 0"' '"claim": 0' "\"$division_id\""; do
-    grep -qF "$field" claims_json.out || fail "'cppl prove --cppl-json' does not state $field"
+    grep -qF "$field" claims_json.out || fail "'cppl prove --json' does not state $field"
 done
 # What was refused for something that is no obligation is said to be missing.
 unmodeled="$FIXTURES/negative/goto_backward.cpp"
 expect 1 incomplete prove -std=c++20 "$unmodeled"
 grep -q "^not complete: " incomplete.out || fail "'cppl prove' passed a partial report for a whole one"
-expect 1 incomplete_json prove --cppl-json -std=c++20 "$unmodeled"
-grep -q '"complete": false' incomplete_json.out || fail "'cppl prove --cppl-json' passed a partial report for a whole one"
+expect 1 incomplete_json prove --json -std=c++20 "$unmodeled"
+grep -q '"complete": false' incomplete_json.out || fail "'cppl prove --json' passed a partial report for a whole one"
 
 # --- explain: the obligations not proven, taken apart -------------------------
 expect 1 explain explain -std=c++20 "$false_law"
@@ -221,13 +221,13 @@ expect 0 trust_option -std=c++20 -fsyntax-only --cppl-trust-report --cppl-emit-t
 expect 0 trust trust-report -std=c++20 -c -o trust.o "$closure"
 [ ! -e trust.o ] || fail "'cppl trust-report' wrote an object"
 same trust trust_option.out
-expect 0 trust_json trust-report -std=c++20 -fsyntax-only --cppl-json "$closure"
+expect 0 trust_json trust-report -std=c++20 -fsyntax-only --json "$closure"
 same trust_json closure.json
 # A claim that rests on a trusted law is never listed as resting on nothing.
 grep -q "rests on sensor_identity" trust.out || fail "'cppl trust-report' does not name what a claim rests on"
 
 # What does not verify has no report, in either form, whatever else verified.
-for form in "" --cppl-json; do
+for form in "" --json; do
     expect 1 trust_false trust-report -std=c++20 ${form:+"$form"} "$identity" "$false_law"
     [ ! -s trust_false.out ] || fail "'cppl trust-report $form' reported a compile that does not verify"
     grep -qxF "cppl: error: no trust report: what this command was given does not verify and compile" \

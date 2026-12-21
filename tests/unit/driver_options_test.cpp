@@ -143,11 +143,52 @@ CPPL_TEST(only_the_first_argument_names_a_command) {
     CPPL_CHECK_EQ(checked.inputs.size(), std::size_t{1});
     CPPL_CHECK(read({"prove", "x.cpp"}).command == Command::Prove);
     CPPL_CHECK(read({"explain", "x.cpp"}).command == Command::Explain);
-    const Options reported = read({"trust-report", "--cppl-json", "x.cpp"});
+    const Options reported = read({"trust-report", "--json", "x.cpp"});
     CPPL_CHECK(reported.command == Command::TrustReport);
     CPPL_CHECK(reported.errors.empty());
     CPPL_CHECK(read({"trust_report", "x.cpp"}).command == Command::Build);
-    CPPL_CHECK_EQ(read({"prove", "--cppl-json", "--cppl-trust-report", "x.cpp"}).errors.size(), std::size_t{1});
+    CPPL_CHECK_EQ(read({"prove", "--json", "--cppl-trust-report", "x.cpp"}).errors.size(), std::size_t{1});
+    // `--json` and `--coverage` are C++L's after a command that takes them,
+    // and are then not given to Clang.
+    for (const char* command : {"check", "prove", "explain", "trust-report"}) {
+        const Options json = read({command, "--json", "x.cpp"});
+        CPPL_CHECK(json.json_diagnostics);
+        CPPL_CHECK(json.errors.empty());
+        CPPL_CHECK_EQ(json.arguments.size(), std::size_t{1});
+        // The earlier spelling.
+        CPPL_CHECK(read({command, "--cppl-json", "x.cpp"}).json_diagnostics);
+    }
+    const Options covered = read({"check", "--coverage", "--json", "x.cpp"});
+    CPPL_CHECK(covered.coverage);
+    CPPL_CHECK(covered.json_diagnostics);
+    CPPL_CHECK(covered.errors.empty());
+    CPPL_CHECK_EQ(covered.arguments.size(), std::size_t{1});
+    CPPL_CHECK_EQ(read({"check", "--coverage", "--cppl-trust-report", "x.cpp"}).errors.size(), std::size_t{1});
+    CPPL_CHECK_EQ(read({"check", "--coverage"}).errors.size(), std::size_t{1});
+    // Anywhere else they are Clang's: a build's `--coverage` instruments for
+    // gcov, whichever way the build is spelled.
+    for (const std::vector<std::string>& words : std::vector<std::vector<std::string>>{
+             {"--coverage", "x.cpp"},
+             {"build", "--coverage", "x.cpp"},
+             {"prove", "--coverage", "x.cpp"},
+             {"explain", "--coverage", "x.cpp"},
+             {"trust-report", "--coverage", "x.cpp"},
+             {"--json", "x.cpp"},
+             {"build", "--json", "x.cpp"},
+         }) {
+        const Options clang = read(words);
+        CPPL_CHECK(!clang.coverage);
+        CPPL_CHECK(!clang.json_diagnostics);
+        CPPL_CHECK(clang.errors.empty());
+        CPPL_CHECK_EQ(clang.arguments.size(), std::size_t{2});
+    }
+    // An option's value is never read as an option of C++L's.
+    const Options named = read({"check", "-o", "--coverage", "-MF", "--json", "x.cpp"});
+    CPPL_CHECK(!named.coverage);
+    CPPL_CHECK(!named.json_diagnostics);
+    CPPL_CHECK_EQ(named.arguments.size(), std::size_t{5});
+    // `--cppl-coverage` never was an option.
+    CPPL_CHECK_EQ(read({"check", "--cppl-coverage", "x.cpp"}).errors.size(), std::size_t{1});
     // A later word is an argument, an input to Clang.
     const Options later = read({"x.cpp", "check"});
     CPPL_CHECK(later.command == Command::Build);

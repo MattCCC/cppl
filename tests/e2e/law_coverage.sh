@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Law coverage (`cppl check --cppl-coverage`, docs/DEVELOPER_GUIDE.md "Law
+# Law coverage (`cppl check --coverage`, docs/DEVELOPER_GUIDE.md "Law
 # coverage"): which claims reference, exercise and constrain each enumerator,
 # field and verified function, as text or as the `cppl-coverage-1` document.
 # It describes what was verified and changes nothing about it: the diagnostics
@@ -46,7 +46,7 @@ cp "$FIXTURES/law_coverage.cpp" .
 cp "$FIXTURES/identity_law.cpp" .
 
 # --- the report, as text --------------------------------------------------------
-expect 1 text check --cppl-coverage -std=c++20 law_coverage.cpp
+expect 1 text check --coverage -std=c++20 law_coverage.cpp
 cat > text.expected <<'EOF'
 law_coverage.cpp: 10 entries: 8 constrained, 0 exercised and not constrained, 1 referenced only, 1 not referenced
   enumerator Level::low
@@ -85,17 +85,17 @@ same text text.expected
 
 # The diagnostics and the exit status are those of `cppl check` alone.
 expect 1 plain check -std=c++20 law_coverage.cpp
-[ ! -s plain.out ] || fail "'cppl check' printed a report without '--cppl-coverage'"
-cmp -s plain.err text.err || fail "'--cppl-coverage' changed what 'cppl check' diagnoses"
+[ ! -s plain.out ] || fail "'cppl check' printed a report without '--coverage'"
+cmp -s plain.err text.err || fail "'--coverage' changed what 'cppl check' diagnoses"
 grep -q "error \[proof-failure\]: verified function 'wrong' does not satisfy its contract" text.err ||
-    fail "'cppl check --cppl-coverage' did not report the false contract"
-expect 0 verified check --cppl-coverage -std=c++20 identity_law.cpp
+    fail "'cppl check --coverage' did not report the false contract"
+expect 0 verified check --coverage -std=c++20 identity_law.cpp
 grep -qxF "identity_law.cpp: 1 entries: 1 constrained, 0 exercised and not constrained, 0 referenced only, 0 not referenced" \
     verified.out || fail "a verified unit's coverage was not reported"
 
 # --- the report, as the cppl-coverage-1 document -------------------------------
-expect 1 json check --cppl-coverage --cppl-json -std=c++20 law_coverage.cpp
-cmp -s json.err text.err || fail "'--cppl-json' changed what 'cppl check --cppl-coverage' diagnoses"
+expect 1 json check --coverage --json -std=c++20 law_coverage.cpp
+cmp -s json.err text.err || fail "'--json' changed what 'cppl check --coverage' diagnoses"
 head -n 2 json.out | tail -n 1 | grep -qxF '  "schema": "cppl-coverage-1",' || fail "the document names no schema"
 for field in '"complete": true' '"kind": "law_instance"' '"subject": "spare_ranked"' '"status": "TRUSTED"' \
     '"status": "UNRESOLVED"' '"link": "every-value"' '"link": "ruled-out"' '"link": "contract"' \
@@ -104,32 +104,49 @@ for field in '"complete": true' '"kind": "law_instance"' '"subject": "spare_rank
 done
 grep -q '"cppl-diagnostics-1"' json.out && fail "the coverage document is not printed in place of the diagnostics one"
 # The same unit, the same document.
-expect 1 again check --cppl-coverage --cppl-json -std=c++20 law_coverage.cpp
+expect 1 again check --coverage --json -std=c++20 law_coverage.cpp
 cmp -s json.out again.out || fail "the coverage document is not deterministic"
 
 # --- every unit, and what was not verified ----------------------------------
-expect 1 units check --cppl-coverage -std=c++20 law_coverage.cpp identity_law.cpp
+expect 1 units check --coverage -std=c++20 law_coverage.cpp identity_law.cpp
 [ "$(grep -c '^[a-z_]*\.cpp: [0-9]* entries: ' units.out)" = 2 ] || fail "not every unit's coverage was reported"
 # A unit without C++L is reported, with nothing in it.
-expect 0 ordinary check --cppl-coverage "$FIXTURES/hello.cpp"
+expect 0 ordinary check --coverage "$FIXTURES/hello.cpp"
 grep -qF "hello.cpp: 0 entries: 0 constrained, 0 exercised and not constrained, 0 referenced only, 0 not referenced" \
     ordinary.out || fail "a unit without C++L was left out of the report"
-expect 1 incomplete check --cppl-coverage -std=c++20 "$FIXTURES/negative/goto_backward.cpp"
+expect 1 incomplete check --coverage -std=c++20 "$FIXTURES/negative/goto_backward.cpp"
 grep -qxF "coverage is incomplete: a unit was refused before all of its claims were verified" incomplete.out ||
     fail "a partial coverage report passed for a whole one"
-expect 1 incomplete_json check --cppl-coverage --cppl-json -std=c++20 "$FIXTURES/negative/goto_backward.cpp"
+expect 1 incomplete_json check --coverage --json -std=c++20 "$FIXTURES/negative/goto_backward.cpp"
 grep -qF '"complete": false' incomplete_json.out || fail "a partial coverage document passed for a whole one"
 
 # --- what the option refuses -----------------------------------------------------
-refusal="cppl: error: '--cppl-coverage' needs check with source input and exclusive use of stdout (omit --cppl-trust-report)"
-for command in prove explain trust-report build; do
-    expect 1 "refused_$command" "$command" --cppl-coverage -std=c++20 identity_law.cpp
-    grep -qxF "$refusal" "refused_$command.err" || fail "'cppl $command --cppl-coverage' was not refused"
-    [ ! -s "refused_$command.out" ] || fail "'cppl $command --cppl-coverage' printed a report"
-done
-expect 1 refused_trust check --cppl-coverage --cppl-trust-report -std=c++20 identity_law.cpp
+refusal="cppl: error: '--coverage' needs check with source input and exclusive use of stdout (omit --cppl-trust-report)"
+expect 1 refused_trust check --coverage --cppl-trust-report -std=c++20 identity_law.cpp
 grep -qxF "$refusal" refused_trust.err || fail "two reports were printed on one stdout"
-expect 1 refused_input check --cppl-coverage
-grep -qxF "$refusal" refused_input.err || fail "'--cppl-coverage' without source input was not refused"
+expect 1 refused_input check --coverage
+grep -qxF "$refusal" refused_input.err || fail "'--coverage' without source input was not refused"
+expect 1 refused_old check --cppl-coverage -std=c++20 identity_law.cpp
+grep -qxF "cppl: error: unknown C++L option '--cppl-coverage'" refused_old.err ||
+    fail "'--cppl-coverage' was read as an option"
+
+# --- where the word is Clang's ------------------------------------------------------
+# After any other command `--coverage` is Clang's own, as it was: the command
+# prints what it prints without it, and no coverage report.
+for command in prove explain trust-report; do
+    expect 0 "clang_$command" "$command" --coverage -std=c++20 identity_law.cpp
+    expect 0 "plain_$command" "$command" -std=c++20 identity_law.cpp
+    cmp -s "clang_$command.out" "plain_$command.out" || fail "'cppl $command' read Clang's '--coverage' as its own"
+    cmp -s "clang_$command.err" "plain_$command.err" || fail "'cppl $command --coverage' diagnosed something else"
+done
+# A build is instrumented for gcov, with or without the command word.
+for build in "" build; do
+    expect 0 "gcov_$build" ${build:+"$build"} --coverage -std=c++20 -c identity_law.cpp -o "gcov_$build.o"
+    [ ! -s "gcov_$build.out" ] || fail "'cppl $build --coverage' printed a coverage report"
+    [ -s "gcov_$build.gcno" ] || fail "'cppl $build --coverage' did not reach Clang"
+done
+# `--json` is Clang's in a build as well, and Clang knows no such option.
+expect 1 build_json --json -std=c++20 -c identity_law.cpp -o build_json.o
+grep -qF "unknown argument: '--json'" build_json.err || fail "a build's '--json' did not reach Clang"
 
 echo "law coverage: ok"

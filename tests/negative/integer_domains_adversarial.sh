@@ -70,7 +70,7 @@ verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (res
 law invalid() proves (forall (unsigned n, @Map<unsigned, @Seq<Below<limit(n)>>> m) { true });
 CPP
 for rejected in void_member exists_member forall_guard; do
-    "$CPPL" prove --cppl-json -std=c++20 "$run/$rejected.cpp" > "$run/$rejected.json" 2> "$run/$rejected.err" &&
+    "$CPPL" prove --json -std=c++20 "$run/$rejected.cpp" > "$run/$rejected.json" 2> "$run/$rejected.err" &&
         fail "$rejected was accepted in JSON mode" "$run/$rejected.json"
     grep -Eq '@(Seq|Map)<' "$run/$rejected.json" || fail "missing source spelling" "$run/$rejected.json"
     if grep -Eq '\$(math|indexed|Seq|Set|Map)|__cppl_' "$run/$rejected.json" "$run/$rejected".c++*.log; then

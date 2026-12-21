@@ -1,7 +1,7 @@
 #pragma once
 
 // How the law coverage of a unit is read off its VIR, and how `cppl check
-// --cppl-coverage` prints it (cppl/driver/coverage.hpp).
+// --coverage` prints it (cppl/driver/coverage.hpp).
 //
 // This header is a private implementation detail of cppl_driver.
 

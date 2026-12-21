@@ -634,7 +634,7 @@ target_compile_definitions(lsp_fixtures_test PRIVATE
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
 # Law coverage read off a real compile through compile_buffer, the model
-# `cppl check --cppl-coverage` prints and an editor reads.
+# `cppl check --coverage` prints and an editor reads.
 cppl_add_unit_test(unit_law_coverage_test unit/law_coverage_test.cpp)
 target_link_libraries(unit_law_coverage_test PRIVATE cppl_driver)
 target_compile_definitions(unit_law_coverage_test PRIVATE

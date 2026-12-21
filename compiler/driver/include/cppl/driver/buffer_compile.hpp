@@ -61,7 +61,7 @@ struct BufferCompileRequest {
     std::string unverifiable;
     // Read the unit's law coverage off the same compile once its claims are
     // verified (BufferCompileOutcome::coverage), as `cppl check
-    // --cppl-coverage` does. What is verified is the same either way.
+    // --coverage` does. What is verified is the same either way.
     bool record_coverage = false;
 };
 

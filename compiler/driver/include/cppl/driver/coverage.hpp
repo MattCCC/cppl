@@ -2,7 +2,7 @@
 
 // Law coverage: which claims of a unit say something about each entry of its
 // specification surface, read off the unit's VIR after the kernel decided
-// (`cppl check --cppl-coverage`, docs/DEVELOPER_GUIDE.md, "Law coverage").
+// (`cppl check --coverage`, docs/DEVELOPER_GUIDE.md, "Law coverage").
 //
 // It is a description, never evidence. Nothing in the compiler reads it back,
 // so it cannot change what is verified, and a covered entry is not a proven

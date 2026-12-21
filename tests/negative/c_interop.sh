@@ -70,7 +70,7 @@ refuse "$reason" "$CPPL" -x c -c client.cpp -o bad.o --cppl-emit-evidence=bad.ev
 test ! -e bad.evidence
 refuse 'a native input alone' "$CPPL" -x c -c client.cpp -o bad.o --cppl-trust-report
 test ! -e bad.o
-refuse "$reason" "$CPPL" trust-report --cppl-json -x c client.cpp
+refuse "$reason" "$CPPL" trust-report --json -x c client.cpp
 test ! -s stdout.log
 for command in check prove explain; do
     refuse "$reason" "$CPPL" "$command" -x c client.cpp

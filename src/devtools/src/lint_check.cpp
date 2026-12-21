@@ -16,9 +16,9 @@
 #include <vector>
 
 // One unit, checked by the compiler for `cppl-dev lint`. `cppl check
-// --cppl-json` gives the results of every unit. A command that verifies does
+// --json` gives the results of every unit. A command that verifies does
 // not also write a trust report, so for a unit that verifies, `cppl
-// trust-report --cppl-json` is run as well: it prints the report of a unit
+// trust-report --json` is run as well: it prints the report of a unit
 // that verifies and nothing for one that does not.
 namespace cppl::devtools::lint {
 
@@ -57,7 +57,7 @@ struct Run {
 
 Run compile(const Compiler& compiler, const CheckRequest& request, std::string_view command,
             const std::string& source) {
-    std::vector<std::string> arguments{std::string(command), "-std=" + request.standard, "--cppl-json"};
+    std::vector<std::string> arguments{std::string(command), "-std=" + request.standard, "--json"};
     arguments.insert(arguments.end(), request.options.begin(), request.options.end());
     // Absolute, so no name a file can have is read as an option.
     arguments.push_back(source);

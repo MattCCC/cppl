@@ -2540,7 +2540,7 @@ Both `objective_c` and `other_functions` are `UNVERIFIED`, even when no
 message sends appear in the runtime scan. A C++ report omits this object.
 
 For tools, `--cppl-emit-trust-report=<file>` writes the same report as a JSON
-document, and `cppl trust-report --cppl-json` prints it. It states what the text
+document, and `cppl trust-report --json` prints it. It states what the text
 states, with every count under `counts`, and
 each claim once, with whether its trusted closure is empty and everything it
 rests on, each kind apart:
@@ -4919,7 +4919,7 @@ argument, and any of these words later on the line, is Clang's.
 cppl -std=c++20 source.cpp -o program          # compile, as always
 cppl build -std=c++20 source.cpp -o program    # the same compile
 cppl check -std=c++20 source.cpp               # verify, write nothing
-cppl check --cppl-coverage source.cpp          # verify, and say what each claim covers
+cppl check --coverage source.cpp               # verify, and say what each claim covers
 cppl prove -std=c++20 source.cpp               # verify, and say how each obligation ended
 cppl explain -std=c++20 source.cpp             # take apart each obligation not proven
 cppl explain --cppl-obligation=<id> source.cpp # take apart one obligation
@@ -5103,7 +5103,7 @@ When none is reported, nothing is known either way (`SPEC.md` CEX-001,
 CEX-002; `TRUST.md` §6).
 
 `cppl trust-report` verifies like `check` and prints the trust report of 12.2,
-the same text `--cppl-trust-report` prints beside a compile. With `--cppl-json`
+the same text `--cppl-trust-report` prints beside a compile. With `--json`
 it prints the JSON document `--cppl-emit-trust-report=<file>` writes. It prints
 a report only when every file it was given verifies and Clang accepts it.
 Otherwise it prints none, says so, and fails: a report never describes code
@@ -5111,7 +5111,7 @@ that did not verify.
 
 ### Reading verification results as JSON
 
-`cppl explain --cppl-json file.cpp` writes one `cppl-diagnostics-1` document
+`cppl explain --json file.cpp` writes one `cppl-diagnostics-1` document
 to standard output. It includes the diagnostic category, location, notes
 and, for a rejected goal, the obligation ID, full `obligation_digest`,
 `origin`, `subject`, goal, status and reason. Read `binders`, `assumptions`
@@ -5119,6 +5119,9 @@ and `to_prove` for the source form, even when the text diagnostic limits
 the number of notes. `offered_trusted_laws` lists the premises of the
 attempted proof. A failed attempt establishes no trusted dependency
 closure. The same proof details accompany editor diagnostics in `data`.
+
+`--json` is C++L's after `check`, `prove`, `explain` or `trust-report`.
+`--cppl-json` is its earlier spelling and is still accepted.
 
 The `counterexample_search` field has three outcomes.
 
@@ -5155,7 +5158,7 @@ given there, `assumptions`, `to_prove`, the `statement` written for it and the
 `evidence` that statement `offered`, or `refused` or `open`. `parent` is the
 position of the state whose statement left this goal, and `branch` says which
 of several goals it is. Use `--cppl-obligation=<id>` with `explain` to select one
-goal, or `cppl prove --cppl-json` or `cppl check --cppl-json` to include
+goal, or `cppl prove --json` or `cppl check --json` to include
 all verdicts. Strings use the trust report's percent encoding for nonprinting
 bytes, non-ASCII bytes and percent signs. Compiler and Clang messages still
 go to standard error. Check the process exit status even when a document
@@ -5171,7 +5174,7 @@ functions used it directly or through callees.
 
 #### Law coverage
 
-`cppl check --cppl-coverage` verifies as `check` does and then prints, for each
+`cppl check --coverage` verifies as `check` does and then prints, for each
 unit, which claims say something about each entry of its specification: every
 case of a scoped enumeration (enumerators sharing a value are one case, listed
 with their aliases), every member of a record a claim or a verified signature
@@ -5209,7 +5212,7 @@ no claim names may still be right. It names no variant alternative, lookup
 table, branch or other finite domain yet, nor a function the unit does not
 verify.
 
-With `--cppl-json`, the command prints the `cppl-coverage-1` document in place
+With `--json`, the command prints the `cppl-coverage-1` document in place
 of the diagnostics one, and the diagnostics go to standard error as text.
 `complete` is false when a unit was refused before its claims were verified.
 Each unit has its `file`, its `claims` (`kind`, `subject`, `location` and
@@ -5218,9 +5221,13 @@ Each unit has its `file`, its `claims` (`kind`, `subject`, `location` and
 `declaration` (null where the unit does not record it), `exported` (a function
 with external linkage) and the `referenced`, `exercised` and `constrained`
 lists, each use naming its `claim` by position, its `link` and its `location`.
-The option goes only with `check` and source input, and not with
-`--cppl-trust-report`, so stdout holds one document. An editor reads the same
-coverage from the compile it already runs (`BufferCompileRequest::record_coverage`).
+`--coverage` is C++L's only after `check`, with source input and without
+`--cppl-trust-report`, so stdout holds one document. After any other command,
+and in a compile without one, the word is Clang's own `--coverage`, which
+instruments a build for gcov, and it goes to Clang as before. So a `check` given
+a build's flags that include it prints this report as well. An editor reads the
+same coverage from the compile it already runs
+(`BufferCompileRequest::record_coverage`).
 
 ## 19. Practical recipes
 

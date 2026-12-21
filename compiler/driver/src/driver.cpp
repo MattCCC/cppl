@@ -76,7 +76,7 @@ struct UnitOutcome {
     // What became of each obligation, for `cppl prove` and `cppl explain`.
     std::vector<ObligationRecord> obligations;
     std::vector<ClaimRecord> claims;
-    // The unit's law coverage, for `cppl check --cppl-coverage`, once its
+    // The unit's law coverage, for `cppl check --coverage`, once its
     // claims were verified.
     std::optional<LawCoverage> coverage;
 };
@@ -546,7 +546,7 @@ int run_driver(int argc, const char* const* argv) {
                       << (!options.import_interfaces.empty()   ? "'--cppl-import-interface'"
                           : !options.emit_interface.empty()    ? "'--cppl-emit-interface'"
                           : !options.emit_trust_report.empty() ? "'--cppl-emit-trust-report'"
-                                                               : "'cppl trust-report --cppl-json'")
+                                                               : "'cppl trust-report --json'")
                       << " binds what is proven to one language mode, and this command compiles units both as C++ "
                          "and as Objective-C++; compile each language's units in a command of its own\n";
             return fail_with(1);
