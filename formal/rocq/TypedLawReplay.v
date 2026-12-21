@@ -1799,3 +1799,87 @@ Proof.
   intros slots s p H V v. unfold pure_check in H. apply andb_true_iff in H as [_ A].
   apply (proj1 (pure_align_sound _ _ _ _ _ v A)). apply branch_body_exact, V.
 Qed.
+
+(* A propositional reference proves the specialized prerequisites, not
+   the original conclusion a second time. Rebuild the latter separately. *)
+Definition logical_eq_dec : forall x y : logical, {x = y} + {x <> y}.
+Proof. decide equality. apply Nat.eq_dec. Defined.
+
+Fixpoint pure_scoped slots s :=
+  match s with
+  | LSlot i => Nat.ltb i slots
+  | LTop | LBottom => true
+  | LArrow a b | LBoth a b | LEither a b | LIff a b =>
+      pure_scoped slots a && pure_scoped slots b
+  end.
+
+Fixpoint pure_subst (args : list logical) s :=
+  match s with
+  | LSlot i => nth i args LBottom
+  | LTop => LTop
+  | LBottom => LBottom
+  | LArrow a b => LArrow (pure_subst args a) (pure_subst args b)
+  | LBoth a b => LBoth (pure_subst args a) (pure_subst args b)
+  | LEither a b => LEither (pure_subst args a) (pure_subst args b)
+  | LIff a b => LIff (pure_subst args a) (pure_subst args b)
+  end.
+
+Theorem pure_subst_sound : forall args v s,
+    meaning v (pure_subst args s) <->
+    meaning (fun i => meaning v (nth i args LBottom)) s.
+Proof.
+  intros args v s. induction s; cbn [meaning pure_subst]; try reflexivity;
+    rewrite IHs1, IHs2; reflexivity.
+Qed.
+
+Definition pure_statement hs q := fold_right LArrow q hs.
+Definition pure_required args hs := fold_left LBoth (map (pure_subst args) hs) LTop.
+
+Theorem pure_statement_sound : forall hs q v,
+    meaning v (pure_statement hs q) <-> (Forall (meaning v) hs -> meaning v q).
+Proof.
+  intros hs q v. induction hs as [|h hs IH].
+  - simpl. split; [auto|intro H; apply H; constructor].
+  - change ((meaning v h -> meaning v (pure_statement hs q)) <->
+      (Forall (meaning v) (h :: hs) -> meaning v q)).
+    rewrite IH. split.
+    + intros H F. inversion F. auto.
+    + intros H a b. apply H. now constructor.
+Qed.
+
+Theorem pure_required_sound : forall args v hs,
+    meaning v (pure_required args hs) ->
+    Forall (meaning (fun i => meaning v (nth i args LBottom))) hs.
+Proof.
+  intros args v hs. unfold pure_required. generalize LTop.
+  induction hs as [|h hs IH]; intros acc H; [constructor|].
+  assert (keep : forall xs a, meaning v (fold_left LBoth xs a) -> meaning v a).
+  { induction xs as [|x xs K]; intros a E; [exact E|exact (proj1 (K (LBoth a x) E))]. }
+  constructor.
+  - apply (proj1 (pure_subst_sound args v h)).
+    exact (proj2 (keep (map (pure_subst args) hs) (LBoth acc (pure_subst args h)) H)).
+  - exact (IH (LBoth acc (pure_subst args h)) H).
+Qed.
+
+Definition pure_apply arity hs q args slots given result goal :=
+  Nat.eqb arity (List.length args) && forallb (pure_scoped arity) (q :: hs) &&
+  forallb (pure_scoped slots) args &&
+  (if logical_eq_dec (pure_subst args q) result then
+     pure_check slots (pure_statement given (pure_required args hs)) goal
+   else false).
+
+Theorem pure_apply_sound : forall arity hs q args slots given result goal,
+    pure_apply arity hs q args slots given result goal = true ->
+    (forall v, meaning v (pure_statement hs q)) ->
+    (forall atom, body atom goal) ->
+    forall v, meaning v (pure_statement given result).
+Proof.
+  intros arity hs q args slots given result goal A earlier checked v.
+  unfold pure_apply in A. apply andb_true_iff in A as [_ A].
+  destruct (logical_eq_dec _ _) as [E|]; [subst result|discriminate].
+  apply pure_statement_sound. intro facts. apply pure_subst_sound.
+  apply (proj1 (pure_statement_sound hs q _) (earlier _)).
+  apply pure_required_sound.
+  apply (proj1 (pure_statement_sound given _ v) (pure_check_sound _ _ _ A checked v)).
+  exact facts.
+Qed.

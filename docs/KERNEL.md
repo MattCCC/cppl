@@ -633,6 +633,12 @@ scope and token assignment against the actual kernel goal. The
 every valuation of the proposition slots. This starts at the decoded
 logical tree. The canonical reader and the private transport still
 determine which source bytes are presented to the checker.
+For propositional applications, `pure_apply` reconstructs the conclusion
+and all premises by simultaneous substitution in the earlier declaration.
+It checks the proof goal against the caller's premises implying the
+specialized conjunction. `pure_apply_sound` uses validity of the earlier
+Law at every valuation. Only an entirely successful typed prefix can
+supply that Law. The table of declarations is local to one document.
 When a type argument is implicit, recover it only from checked argument
 types. Each candidate from a dependent pair, function or lambda must
 be well scoped in the caller before opening the signature's parameters.

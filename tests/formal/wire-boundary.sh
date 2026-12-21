@@ -54,6 +54,27 @@ forward="${pure/"(imp 0 (ref 0) (ref 0))"/"(imp 0 (ref 0) (top 0))"}"
 check "$asymmetric (Schema $(hex "$forward")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
 check "$asymmetric (Schema $(hex "${forward/"(ref 0) (top 0)"/"(top 0) (ref 0)"}")))))" 1 $'REFUSED\n'
 check "(ReplayInventoryDocument $other $aligned)" 1 $'REFUSED\n' --inventory
+# The application proof establishes only the instantiated prerequisites.
+# Even with none, require the prior declaration, arguments and exact result.
+digest=$(printf '%064d' 0)
+target=$(hex "typed:$(printf '%064d' 1)")
+truth='(PImp PFalse PFalse)'
+trivial='(EImpI PFalse (EHyp 0))'
+edge="(forall_elim 0 (d$digest 0) (ref 1) (ref 0))"
+use="${pure//(ref 0)/(ref 1)}"
+use="${use/"(direct 0)"/"$edge"}"
+apply="${aligned%??} (ReplayObligation $target (L) $truth (Some $trivial)"
+check "$apply (Schema $(hex "$use")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
+check "$apply (Schema $(hex "${use/"(ref 1) (ref 0)"/"(ref 0) (ref 1)"}")))))" 1 $'REFUSED\n'
+check "$apply (Schema $(hex "${use/"(ref 1) (ref 0)"/"(ref 1)"}")))))" 1 $'REFUSED\n'
+check "$apply (Schema $(hex "${use/"(ref 1) (ref 0)"/"(ref 1) (ref 2)"}")))))" 1 $'REFUSED\n'
+check "$apply (Schema $(hex "${use/forall_elim 0/forall_elim 1}")))))" 1 $'REFUSED\n'
+check "$apply (Schema $(hex "${use/d$digest/d$(printf '%064d' 2)}")))))" 1 $'REFUSED\n'
+prior='schema1 (law 0 (context 0 (prop 0)) (given 0 (ref 0)) (ref 0) (direct 0))'
+special="schema1 (law 0 (context 0) (given 0) (top 0) (forall_elim 0 (d$digest 0) (top 0)))"
+prefix="$typed (Schema $(hex "$prior"))) (ReplayObligation $target (L)"
+check "$prefix (PAnd $truth $truth) (Some (EAndI $trivial $trivial)) (Schema $(hex "$special")))))" 0 $'PROVEN 0\nPROVEN 1\nCOMPLETE 2\n'
+check "$prefix $truth (Some $trivial) (Schema $(hex "$special")))))" 1 $'REFUSED\n'
 # A proof of H ==> H && H cannot replace the reverse implication.
 relation="(PImp $atom ${atom/(Var 1)/(Var 2)})"
 duplicated="(PAll $token (PAll $token (PAll $token (PImp $relation (PAnd $relation $relation)))))"
