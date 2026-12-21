@@ -535,7 +535,16 @@ class Translator {
         const auto& b = law.binders.at(index);
         const auto name = fresh();
         auto model = binary_model(law, law[b.domain]);
-        auto domain = Collections(law, scope).domain(b, [this](size_t k) { return reference(k); }, conditions, model);
+        const auto level = [this, &b](const string& u) {
+            if (u == "0")
+                return u;
+            const auto param = parameters.find(u);
+            if (param == parameters.end())
+                throw Gap{"universe-assignment", b.domain};
+            return param->second;
+        };
+        auto domain =
+            Collections(law, scope).domain(b, [this](size_t k) { return reference(k); }, level, conditions, model);
         if (domain.empty())
             domain = b.role == "expects" ? proposition(b.domain) : type(b.domain, b.role == "instance");
         else

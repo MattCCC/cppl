@@ -117,8 +117,10 @@ power equations and commutativity. The Lean bridges `valid`,
 `fieldsBack` and `sourceBack` check the two directions of this
 correspondence. Only the exact projection paths ending in the captured
 instance are recognized. An unresolved class remains a dependency.
-SCHEMA-023 requires a level-zero structure carrier. The importer
-preserves symbolic levels and never chooses zero for them.
+Under SCHEMA-021 and SCHEMA-023 the structure binds `@Level u` and
+`@Type<u> T`. Each application supplies the original level and carrier
+in that order. The source universe list determines the ordinal of each
+level independently, including for two dictionaries in one Law.
 
 The additive dictionary has its own `add`, `zero` and `nsmul` fields.
 The six analogous equations use those fields. A natural scalar stays
@@ -132,7 +134,9 @@ counts, independently of any dictionary on its elements.
 and materializes units whose only named dependencies are CommMonoid
 or AddCommMonoid. It checks the source universe against its position
 in the declaration and requires the exact alias in the instance binder.
-The two templates keep their own field order. Each unit
+The two templates keep their own field order. The materializer compares
+the explicit level in every application with its reference and the
+level of its carrier binder. Each unit
 retains the original candidate line. A ready unit still requires
 type checking, proof construction and independent replay.
 Run `bash tools/math/families/models/test-dictionaries.sh SCAN OUT`

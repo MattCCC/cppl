@@ -24,6 +24,7 @@ class Collections {
     const Law& law;
     const std::vector<Bound>& scope;
     using Render = std::function<string(size_t)>;
+    using Level = std::function<string(const string&)>;
     struct Carrier {
         string type, level;
         bool operator==(const Carrier&) const = default;
@@ -63,7 +64,8 @@ class Collections {
   public:
     Collections(const Law& l, const std::vector<Bound>& s) : law(l), scope(s) {}
     // Only the declaration pass can assign a representation to a binder.
-    string domain(const Binder& b, const Render& dependency, Strings& conditions, string& model) const;
+    string domain(const Binder& b, const Render& dependency, const Level& level, Strings& conditions,
+                  string& model) const;
     void requireKeys(const Render& dependency) const;
     string expression(size_t i, Set& features, const Render& term, Strings* bounds) const;
 };

@@ -101,7 +101,8 @@ size_t Collections::predicateOf(size_t domain, size_t depth, const Carrier& a) c
     return p;
 }
 
-string Collections::domain(const Binder& b, const Render& dependency, Strings& conditions, string& model) const {
+string Collections::domain(const Binder& b, const Render& dependency, const Level& level, Strings& conditions,
+                           string& model) const {
     const auto& n = law[b.domain];
     if (b.role == "instance" && n.kind == "apply" && n.args.size() == 3 && bare(law.raw(n[0])) == "c:DecidablePred") {
         try {
@@ -179,7 +180,7 @@ string Collections::domain(const Binder& b, const Render& dependency, Strings& c
     conditions.push_back("forall (@N cmN, " + x + "){" + p + "((cmN + @N(1)), cmA) == " + m + "(" + p +
                          "(cmN, cmA), cmA)}");
     conditions.push_back(all + ", " + y + "){" + m + "(cmA, cmB) == " + m + "(cmB, cmA)}");
-    return "@Instance<" + name + "<" + a.type + ">>";
+    return "@Instance<" + name + "<" + level(a.level) + ", " + a.type + ">>";
 }
 
 string Collections::field(size_t i, const Carrier& a, string_view member) const {
