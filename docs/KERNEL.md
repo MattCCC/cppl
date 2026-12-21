@@ -2058,9 +2058,18 @@ also covers a subsequent constant overflow. On a normal return,
 constant decoded from the result bytes. It needs no allocation log or
 comparison with an expected final tree. `snapshot_expressions` connects
 the calculation to both validation passes of a captured publication and
-the first pass for selected orders. Actual callee execution, cloning a
-nonempty left table, unwinding and overflow handlers still need machine
-proofs.
+the first pass for selected orders.
+
+For interrupted loops, `interrupted_difference` identifies the next
+donor key and proves the difference for the completed prefix. A missing
+insert response leaves no observed grant for that key. A missing erase
+response or a coefficient overflow still carries the new node. On
+overflow the payload holds the wrapped machine value. With the placement
+checks satisfied, `protect_cut` proves byte bounds and recovery in every
+release order, including for the pending node. `snapshot_paths` connects
+the cases to the same publication and semantic truth guarantees. These
+are proofs about replay. Actual callee execution, cloning a nonempty left
+table, unwinding and overflow handlers still need machine proofs.
 
 #### Container storage for the checker and linear arithmetic
 

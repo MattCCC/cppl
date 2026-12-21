@@ -1,0 +1,7 @@
+From CppL Require NativeKernelOutputCutCases.
+Print Assumptions NativeKernelOutputCutCases.cut_insert.
+Print Assumptions NativeKernelOutputCutCases.cut_remove.
+Print Assumptions NativeKernelOutputCutCases.cut_overflow.
+Print Assumptions NativeKernelOutputCutCases.pending_alias.
+Print Assumptions NativeKernelOutputCutCases.pending_after_erase.
+Print Assumptions NativeKernelOutputCutCases.pending_recovery.

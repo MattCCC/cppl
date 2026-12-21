@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputPartialMachine.
+Print Assumptions NativeKernelOutputPartialMachine.interrupted_resume.
+Print Assumptions NativeKernelOutputPartialMachine.partial_machine.

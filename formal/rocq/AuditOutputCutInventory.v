@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputCutInventory.
+Print Assumptions NativeKernelOutputCutInventory.restore_cut.
+Print Assumptions NativeKernelOutputCutInventory.protect_cut.

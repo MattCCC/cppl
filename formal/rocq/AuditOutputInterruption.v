@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputInterruption.
+Print Assumptions NativeKernelOutputInterruption.pending_detail.
+Print Assumptions NativeKernelOutputInterruption.overflow_detail.
