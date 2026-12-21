@@ -34,12 +34,16 @@ source "$root/tools/formal/native_semantics_lib.sh"
 # The rows of the formal side carry the compiler's outcomes, so it always runs.
 native_inventory "$root"
 bash tests/formal/native_semantics_jobs.sh
+bash tests/formal/native_defined.sh
 semantic_references "$out"
 semantic_probes "$out"
 for suite in "${semantic_suites[@]}"; do
     semantic_driver "$out" "$root" "$semantics" "$suite"
     semantic_trace "$out" "$suite"
     semantic_compare "$out" "$suite"
+    semantic_driver "$out" "$root" "$semantics" "$suite" plain
+    semantic_defined "$out" "$suite"
+    cat "$out/$suite.defined-report"
 done
 states=$(awk '{split($3, s, "="); n += s[2]} END {print n}' "$out"/*.native-report)
 echo "Native semantics: $states states agree with the reference (seed $semantic_seed, $semantic_samples samples); $out/*.native-report" |
@@ -94,6 +98,7 @@ for module in "${rows[@]}" SemanticAccounting SemanticFacts SemanticComparison; 
 done
 {
     echo "Rocq semantics: $formal states and $verdicts rule verdicts agree; $audited theorems closed"
+    for suite in "${semantic_suites[@]}"; do cat "$out/$suite.defined-report"; done
     awk -F '\t' '!/^#/ {n[$6]++} END {for (k in n) print "accounting\t" k "\t" n[k]}' "$semantics/primitives.tsv" | sort
     awk -F '\t' '!/^#/ && $6 != "exact" {print $6 "\t" $2 "\t" $4}' "$semantics/primitives.tsv" | sort
     awk -F "\t" '!/^#/ {print "defect\trule verdict " $1 "\t" $2}' "$semantics/verdict_defects.tsv"

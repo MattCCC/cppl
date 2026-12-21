@@ -30,7 +30,15 @@ same text of a probe, and three answers are compared for every state:
    the gate checks this.
 2. The **trace** records the compiled probe. Every state runs in a worker
    process under the sanitizers. For enumerated states, the run is repeated with
-   each of its allocations refused in turn.
+   each of its allocations refused in turn. A separately built executable
+   without sanitizer instrumentation also runs every state for which no
+   reference alternative permits undefined behavior. It receives only those
+   keys and sweeps its own allocations. If the compiler accepts
+   `-fno-allocation-dce`, the gate uses it to retain allocation calls
+   during this sweep. Its trace must match the reference
+   independently, including order and completeness of the keys. A silent
+   sanitizer run never admits a key to this second comparison. Both checks
+   are finite and depend on the accuracy of the reference.
 3. Rocq evaluates the **interpreter** on the same inputs. Its allocation sweep
    rejects the first request of each library operation in turn. No intermediate
    state of an operation escapes. `denial_at_first_request` proves that a
