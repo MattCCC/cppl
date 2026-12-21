@@ -1,0 +1,8 @@
+From CppL Require NativeKernelByteCoverage.
+Print Assumptions NativeKernelByteCoverage.containing_word_index.
+Print Assumptions NativeKernelByteCoverage.containing_word_bounds.
+Print Assumptions NativeKernelByteCoverage.containing_word_unique.
+Print Assumptions NativeKernelByteCoverage.containing_word_away.
+Print Assumptions NativeKernelByteCoverage.covers_live_byte.
+Print Assumptions NativeKernelByteCoverage.covered_intersects.
+Print Assumptions NativeKernelByteCoverage.reserved_words_exact.

@@ -1,0 +1,5 @@
+From CppL Require NativeKernelContainerBytes.
+Print Assumptions NativeKernelContainerBytes.destination_edge.
+Print Assumptions NativeKernelContainerBytes.reserved_edge.
+Print Assumptions NativeKernelContainerBytes.loaded_region.
+Print Assumptions NativeKernelContainerBytes.initial_and_final_bytes.

@@ -1,0 +1,7 @@
+From CppL Require NativeKernelBackingBytes.
+Print Assumptions NativeKernelBackingBytes.separate_headers.
+Print Assumptions NativeKernelBackingBytes.header_edge.
+Print Assumptions NativeKernelBackingBytes.projected_edge.
+Print Assumptions NativeKernelBackingBytes.restrict_kept.
+Print Assumptions NativeKernelBackingBytes.restrict_stop.
+Print Assumptions NativeKernelBackingBytes.original_backing.

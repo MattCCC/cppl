@@ -512,6 +512,10 @@ the instruction replay and source model agree on the first overflowing
 row or the final arithmetic decision. Both buffer headers survive
 the constant path. The destination tree and actual library calls
 still need machine proofs.
+A further 50 results extend the frame check to every reserved byte
+of both backing arrays and earlier allocations, including partial
+boundary words. The proof covers all modeled subtraction stops for
+the empty-left case with checked service replies.
 The host must still supply a complete log, faithful pointer origins
 and the correspondence with recorded inputs.
 A new full audit is pending.

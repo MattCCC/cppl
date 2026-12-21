@@ -1,0 +1,5 @@
+From CppL Require NativeKernelBytePublication.
+Print Assumptions NativeKernelBytePublication.publication_bytes.
+Print Assumptions NativeKernelBytePublication.entry_bytes.
+Print Assumptions NativeKernelBytePublication.bytes_of_snapshot.
+Print Assumptions NativeKernelBytePublication.published_bytes_from_series.

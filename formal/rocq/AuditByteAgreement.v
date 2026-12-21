@@ -1,0 +1,2 @@
+From CppL Require NativeKernelByteAgreement.
+Print Assumptions NativeKernelByteAgreement.regional_agreement.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelByteRefusal.
+Print Assumptions NativeKernelByteRefusal.coefficient_word.
+Print Assumptions NativeKernelByteRefusal.delta_separation.
+Print Assumptions NativeKernelByteRefusal.checked_response_memory.
+Print Assumptions NativeKernelByteRefusal.corrupt_response_rejected.
+Print Assumptions NativeKernelByteRefusal.one_byte_tail.
+Print Assumptions NativeKernelByteRefusal.empty_at_edge.
+Print Assumptions NativeKernelByteRefusal.inserted_high_edge.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBytePrefix.
+Print Assumptions NativeKernelBytePrefix.byte_prefix_from_probe.
+Print Assumptions NativeKernelBytePrefix.cycle_bytes.
+Print Assumptions NativeKernelBytePrefix.both_byte_prefixes.

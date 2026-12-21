@@ -2056,7 +2056,24 @@ constant overflow, `built_containers_after` preserves the six header
 fields in the resulting byte image and recovers access to the typed
 slots. This is a property of a constructed placement. It does not show
 that a particular host invocation of `check` performs this subtraction
-or that its operands occupy these addresses. The memory model
+or that its operands occupy these addresses.
+
+`reserved_words_exact` identifies every eight-byte word that contains
+a byte of a reserved block. `checked_regions` rejects service replies
+that change one of those words. It also checks the destination of the
+two coefficient stores. A single overlapping byte suffices to reject
+the reply even when the service itself did not change memory.
+The check uses a total word image and can examine a whole boundary
+word for a partial block. Actual C++ access to padding and
+uninitialized storage still requires a separate justification.
+
+`probe_bytes` compares the raw bytes of both backing arrays and all
+previous reservations with the input before header installation.
+The comparison covers a pending service, coefficient overflow, constant
+overflow and normal return. It includes the full allocated capacity.
+`published_bytes_from_series` obtains this probe for both validation
+passes from a matching source publication. For other modeled orders
+that publish, it obtains the probe for the first pass. The memory model
 uses typed element values. A byte representation for arbitrary element
 types, a single host allocation history across calls and a proof that
 every reachable execution respects object lifetimes remain open.
