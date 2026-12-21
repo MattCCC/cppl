@@ -82,7 +82,10 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "Set.nontrivial_univ_iff" || v[2] == "Set.subsingleton_univ_iff" || v[2] == "Fin.le_of_injective" ||
             v[2] == "Fin.pos'" || v[2] == "Function.Commute.symm" || v[2] == "le_refl" || v[2] == "le_of_lt" ||
             v[2] == "le_antisymm" || v[2] == "inf_le_left" || v[2] == "sup_comm" || v[2] == "inf_sup_self" ||
-            v[2] == "ge_iff_le")
+            v[2] == "ge_iff_le" || v[2] == "Set.Ioc_subset_Icc_self" || v[2] == "Set.Icc_inter_Icc" ||
+            v[2] == "bddAbove_Icc" || v[2] == "covBy_iff_wcovBy_and_lt" || v[2] == "isGLB_upperBounds" ||
+            v[2] == "isUpperSet_Ici" || v[2] == "Maximal.prop" || v[2] == "Monotone.comp" ||
+            v[2] == "StrictAnti.antitone" || v[2] == "StrictMonoOn.mono")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -213,6 +216,49 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     lattice.mutate(meet, "c:Max.max", "c:Min.min@[u]");
     lattice.law.nodes.at(meet).args.at(4) = lattice.law[meet][2];
     check(lattice.observe(meet).empty(), "dictionary as operand");
+    auto& interval = samples.at("Set.Ioc_subset_Icc_self");
+    check(interval.observe(interval.law.result).find("x1Strict(x2, element4) && x1(element4, x3)") != string::npos,
+          "open left endpoint");
+    interval.mutate(interval.law.result, "c:Set.Ioc", "c:Set.Ioc@[v]");
+    interval.mutate(interval.law.result, "c:Set.Icc", "c:Set.Ici@[u_1]");
+    auto& overlap = samples.at("Set.Icc_inter_Icc");
+    const auto combined = overlap.observe(overlap.law.result);
+    check(combined.find("x1Join(") != string::npos && combined.find("x1Meet(") != string::npos, "lattice endpoints");
+    auto& bounded = samples.at("bddAbove_Icc");
+    check(bounded.observe(bounded.law.result).starts_with("exists (x0 candidate4){forall (x0 boundMember"),
+          "missing upper bound witness");
+    bounded.mutate(bounded.law.result, "c:Preorder.toLE", "c:Preorder.toLT@[u_1]");
+    auto& covers = samples.at("covBy_iff_wcovBy_and_lt");
+    const auto strong = covers.find("c:CovBy"), weak = covers.find("c:WCovBy");
+    check(covers.observe(strong).starts_with("(x1Strict(x2, x3) && forall") &&
+              covers.observe(weak).starts_with("(x1(x2, x3) && forall"),
+          "incorrect weak cover");
+    covers.mutate(strong, "c:Preorder.toLT", "c:Preorder.toLE@[u_1]");
+    auto& bounds = samples.at("isGLB_upperBounds");
+    const auto glb = bounds.find("c:IsGLB");
+    check(bounds.observe(glb).find("x1(candidate4, x3)") != string::npos, "greatest lower bound direction");
+    bounds.mutate(glb, "c:upperBounds", "c:upperBounds@[0]");
+    auto& closed = samples.at("isUpperSet_Ici");
+    check(closed.observe(closed.law.result).find("x1(candidate3, neighbor3)") != string::npos, "upward closure");
+    auto& maximal = samples.at("Maximal.prop");
+    maximal.slots.pop_back();
+    check(maximal.observe(maximal.find("c:Maximal")).find("x1(x3, candidate4) ==> x1(candidate4, x3)") != string::npos,
+          "maximality cannot require a greatest element");
+    auto& mono = samples.at("Monotone.comp");
+    check(mono.observe(mono.law.result).find("x5(x6(x7(first10)), x6(x7(second10)))") != string::npos,
+          "mixed monotone dictionaries");
+    mono.mutate(mono.law.result, "c:Function.comp", "c:Function.comp@[u+1%2C%20w+1%2C%20v+1]");
+    auto& anti = samples.at("StrictAnti.antitone");
+    check(anti.observe(anti.law.result).find("x3(x4(second6), x4(first6))") != string::npos, "antitone reversal");
+    anti.mutate(anti.law.result, "c:PartialOrder.toPreorder", "c:unknown");
+    auto& restricted = samples.at("StrictMonoOn.mono");
+    const auto text = restricted.observe(restricted.law.result);
+    check(text.find("x3(first9)") != string::npos && text.find("x3(second9)") != string::npos &&
+              text.find("x5Strict(first9, second9)") != string::npos,
+          "lost monotone domain or strictness");
+    auto& arguments = restricted.law.nodes.at(restricted.law.result).args;
+    std::swap(arguments.at(3), arguments.at(4));
+    check(restricted.observe(restricted.law.result).empty(), "reversed monotone dictionaries");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];
