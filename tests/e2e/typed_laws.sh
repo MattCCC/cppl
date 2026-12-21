@@ -751,6 +751,53 @@ law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
     @N n,@N m,F(n,m) x) proves(exists(T z){true});
 CPP
 
+# SCHEMA-023,026. A field supplies its value, never a proof of its laws.
+cat > dictionary-values.cpp <<'CPP'
+@structure Point(@Type T) { T elem; }
+law member(@Type A,@Instance<Point<A>> d) proves(exists(A x){true});
+@structure Action(@Type A,@Type B) { @Fn<A,B> act; }
+law map(@Type A,@Type B,@Instance<Action<A,B>> d,A a) proves(exists(B y){true});
+law via(@Type A,@Type B,@Fn<A,B> f,@Instance<Point<A>> d) proves(exists(B y){true});
+@structure Builder(@Level u,@Type<u> A,@Type<u> B) { A seed; @Fn<A,A,B> make; }
+law build(@Level u,@Type<u> A,@Type<u> B,@Instance<Builder<u,A,B>> d) proves(exists(B x){true});
+@structure Pick(@Type T) { T a; T b; }
+law choose(@Type T,@Instance<Pick<T>> d,@Fn<T,@Prop> p) expects(forall(T x){p(x)}) proves(exists(T x){p(x)});
+law reversed(@Type A,@Type B,@Instance<Action<B,A>> d,B b) proves(exists(A x){true});
+law needs(@Type T,@Fn<T,@Prop> p) expects(exists(T x){p(x)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c dictionary-values.cpp -o dictionary-values.o --cppl-emit-interface=dictionary-values.cppli
+cp dictionary-values.cpp dictionary-use.cpp
+cat >> dictionary-use.cpp <<'CPP'
+law useMember(@Type T,@Instance<Point<T>> d,@Fn<T,@Prop> p)
+    expects(forall(T x){p(x)}) proves(true) { exact needs(p); }
+law useMap(@Type A,@Type B,@Instance<Action<A,B>> d,A v) proves(exists(B y){true}) { exact map(d,v); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only dictionary-use.cpp --cppl-import-interface=dictionary-values.cppli \
+    --cppl-emit-evidence=dictionary-values.ev
+"$recheck" dictionary-values.ev > dictionary-values.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' dictionary-values.log
+test "$(grep -c 'typed Law imported from .*dictionary-values.cppli' dictionary-values.ev)" = 7
+test "$(grep -c '(supply 0 (direct 0)' dictionary-values.ev)" = 6
+grep -Fq '(invoke 3 (field_at 1) (member 3 (field_at 0)) (member 3 (field_at 0)))' dictionary-values.ev
+grep -Fq '(supply 0 (forall_elim 6 ' dictionary-values.ev
+grep -Fq '(forall_elim 1 ' dictionary-values.ev
+sed 's/(invoke 3 (field_at 1)/(invoke 3 (field_at 0)/' dictionary-values.ev > wrong-operation.ev
+reject_artifact dictionary-values.ev wrong-operation.ev wrong-operation.log
+sed 's/(member 1 (field_at 0)/(member 0 (field_at 0)/' dictionary-values.ev > lost-dictionary.ev
+reject_artifact dictionary-values.ev lost-dictionary.ev lost-dictionary.log
+refuse kernel-rejection <<'CPP'
+@structure Action(@Type A,@Type B) { @Fn<A,B> act; }
+law missing(@Type A,@Type B,@Instance<Action<A,B>> d) proves(exists(B y){true});
+CPP
+refuse kernel-rejection <<'CPP'
+@structure Point(@Type T) { T elem; }
+law unrelated(@Type A,@Type B,@Instance<Point<A>> d) proves(exists(B y){true});
+CPP
+refuse kernel-rejection <<'CPP'
+@structure Point(@Type T) { T elem; }
+law unjustified(@Type A,@Instance<Point<A>> d,@Fn<A,@Prop> p) proves(exists(A y){p(y)});
+CPP
+
 # SCHEMA-009,026,030. Only the matching receiver supplies the second field.
 cat > projected.cpp <<'CPP'
 law image(@Type A,@Type B,@Fn<A,B> f,@Sigma(A x){@N} p) proves(exists(B y){true});

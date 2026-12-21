@@ -211,6 +211,13 @@ bool total_argument(const N& n) {
         return n.parts.empty();
     if (n.tag == "fst" || n.tag == "snd" || n.tag == "value" || n.tag == "size")
         return !n.slot && n.parts.size() == 1 && n.parts.front().tag == "ref" && n.parts.front().parts.empty();
+    if (n.tag == "member" || n.tag == "invoke") {
+        if (n.parts.empty() || n.parts.front().tag != "field_at" || !n.parts.front().parts.empty())
+            return false;
+        if (n.tag == "member")
+            return n.parts.size() == 1;
+        return n.parts.size() > 1 && std::ranges::all_of(n.parts.begin() + 1, n.parts.end(), total_argument);
+    }
     return n.tag == "call" && !n.parts.empty() && std::ranges::all_of(n.parts, total_argument);
 }
 
@@ -223,7 +230,7 @@ struct Instances {
     std::optional<std::pair<N, N>> supplied{};
 
     void supply(const N& term) {
-        if (term.tag != "call" || !total_argument(term))
+        if ((term.tag != "call" && term.tag != "member" && term.tag != "invoke") || !total_argument(term))
             throw Invalid{"invalid supplied application"};
         auto type = infer_type(term, context);
         if (!ordinary(type) || terms.size() >= kSlots)

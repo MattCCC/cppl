@@ -417,6 +417,10 @@ Inductive supplied (G V : Type) (T : V -> G -> Type) (env : forall v g, T v g) :
 | Supply_size (A : G -> Type) (xs : forall g, list (A g)) :
     supplied G V T env (fun g => list (A g)) xs ->
     supplied G V T env (fun _ => nat) (fun g => List.length (xs g))
+| Supply_field (I : Type) (B : G -> I -> Type)
+    (d : forall g i, B g i) (i : I) :
+    supplied G V T env (fun g => forall j, B g j) d ->
+    supplied G V T env (fun g => B g i) (fun g => d g i)
 | Supply_apply (A : G -> Type) (B : forall g, A g -> Type)
     (f : forall g a, B g a) (x : forall g, A g) :
     supplied G V T env (fun g => forall a, B g a) f ->
@@ -429,7 +433,7 @@ Theorem supplied_substitution : forall G V T env A x,
       (fun d => A (s d)) (fun d => x (s d)).
 Proof.
   intros G V T env A x H. induction H as [v| |A B p _ IH|A B p _ IH|
-    A P r _ IH|A xs _ IH|A B f x F IF X IX]; intros D s.
+    A P r _ IH|A xs _ IH|I B d i _ IH|A B f x F IF X IX]; intros D s.
   - exact (Supply_ref D V (fun w d => T w (s d)) (fun w d => env w (s d)) v).
   - apply Supply_zero.
   - exact (Supply_fst D V _ _ (fun d => A (s d)) (fun d => B (s d))
@@ -439,6 +443,8 @@ Proof.
   - exact (Supply_value D V _ _ (fun d => A (s d)) (fun d => P (s d))
       (fun d => r (s d)) (IH D s)).
   - exact (Supply_size D V _ _ (fun d => A (s d)) (fun d => xs (s d)) (IH D s)).
+  - exact (Supply_field D V _ _ I (fun x => B (s x))
+      (fun x => d (s x)) i (IH D s)).
   - exact (Supply_apply D V _ _ (fun d => A (s d)) (fun d => B (s d))
       (fun d => f (s d)) (fun d => x (s d)) (IF D s) (IX D s)).
 Qed.
@@ -468,6 +474,26 @@ Proof.
   - exact (Supply_value G V T env A P r H).
   - intro g. exact (proj2_sig (r g)).
 Qed.
+
+(* SCHEMA-023,026. Select the same ordinal of the same dictionary
+   under substitution. The field type may vary with the valuation. *)
+Theorem supplied_field_call : forall G V T env (A B : G -> Type)
+    (I : Type) (d : forall g, I -> A g -> B g) i (a : forall g, A g),
+    supplied G V T env (fun g => I -> A g -> B g) d ->
+    supplied G V T env A a ->
+    supplied G V T env B (fun g => d g i (a g)).
+Proof.
+  intros G V T env A B I d i a D H.
+  exact (Supply_apply G V T env A (fun g _ => B g) _ a
+    (Supply_field G V T env I (fun g _ => A g -> B g) d i D) H).
+Qed.
+
+Theorem supplied_field_instance : forall (G D I : Type)
+    (B : G -> I -> Type) (d : forall g i, B g i) (i : I)
+    (s : D -> G) (P : forall g, B g i -> Prop) x,
+    component_projection (exists y, P (s x) y)
+      ((exists y, P (s x) y) \/ P (s x) (d (s x) i)).
+Proof. intros. apply CP_some with (a := d (s x) i). constructor. Qed.
 
 Theorem supplied_instances : forall (G : Type) (A : G -> Type) (x : forall g, A g)
     (P : forall g, A g -> Prop) g,

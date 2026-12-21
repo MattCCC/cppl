@@ -154,6 +154,38 @@ CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_pr
     CPPL_CHECK(!replay(bottom, E::conjunction_introduction(id, id)));
 }
 
+CPPL_TEST(typed_dictionary_witness_requires_the_specialized_field_and_its_arguments) {
+    const N t{"rigid", 0}, u{"rigid", 1};
+    const N constant{"field", 0, {N{"name_seed"}, t}};
+    const N step{"field", 0, {N{"name_step"}, N{"fn", 0, {t, t}}}};
+    const N take{"field", 0, {N{"name_take"}, N{"fn", 0, {nat, t}}}};
+    const N one{"dict", 0, {N{"name_Ops"}, t, constant, step, take}};
+    const N two{"dict", 0, {N{"name_Ops"}, u, constant, step, take}};
+    const N scope{"context", 0, {N{"sort"}, N{"sort"}, one, two}};
+    const N seed{"field_at"}, operation{"field_at", 1}, natural{"field_at", 2};
+    const N member{"member", 2, {seed}}, other{"member", 3, {seed}};
+    const auto attempt = [&](const N& term) {
+        const N plan{"supply", 0, {N{"direct"}, term}};
+        return reduce(N{"law", 0, {scope, N{"given"}, N{"some", 0, {t, N{"top"}}}, plan}});
+    };
+    CPPL_CHECK(attempt(member));
+    CPPL_CHECK(!attempt(other));
+    CPPL_CHECK(attempt(N{"invoke", 2, {operation, member}}));
+    CPPL_CHECK(attempt(N{"invoke", 2, {natural, zero}}));
+    CPPL_CHECK(!attempt(N{"invoke", 2, {operation, other}}));
+    CPPL_CHECK(!attempt(N{"invoke", 3, {operation, other}}));
+    CPPL_CHECK(!attempt(N{"member", 2, {operation}}));
+    CPPL_CHECK(!attempt(N{"member", 2, {N{"field_at", 3}}}));
+    CPPL_CHECK(!attempt(N{"member", 1, {seed}}));
+    const auto extra = attempt(N{"member", 2, {seed, zero}});
+    CPPL_CHECK(!extra && extra.error() == "invalid supplied application");
+    const auto absent = attempt(N{"invoke", 2, {operation}});
+    CPPL_CHECK(!absent && absent.error() == "invalid supplied application");
+    const auto fake = attempt(N{"invoke", 2, {N{"ref", 1}, member}});
+    CPPL_CHECK(!fake && fake.error() == "invalid supplied application");
+    CPPL_CHECK(!attempt(N{"invoke", 2, {natural, N{"add", 0, {zero, zero}}}}));
+}
+
 CPPL_TEST(typed_supplied_projections_use_the_exact_receiver_and_fiber) {
     const N family{"family", 0, {nat}}, local{"local"};
     const N input{"fiber", 0, {local}}, output{"fiber", 1, {local}};

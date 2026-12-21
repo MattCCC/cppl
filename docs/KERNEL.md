@@ -666,6 +666,10 @@ the proof edge. Check the tree in the opened context. Its leaves must
 be references or natural zero. A referenced slot can carry one total
 projection of a pair field, restricted value or sequence length.
 For a dependent second field, use the same receiver for both projections.
+For a dictionary, resolve the field ordinal on the specified receiver
+and specialize its declaration with the receiver's actual parameters.
+Require a value for `member` or the full argument list for `invoke`.
+Neither form introduces an equation from the dictionary.
 Rebuild the range or predicate from the original slot. An element read
 cannot be introduced by this rule. Infer each argument and the result by
 the ordinary call rules. Require an ordinary result at the exact
