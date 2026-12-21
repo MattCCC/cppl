@@ -595,6 +595,30 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# SCHEMA-009, SCHEMA-026. Select a later index only at the requested fiber.
+cat > indexed-calls.cpp <<'CPP'
+law target(@Family<@N> F,@Pi(@N k){F(k)} f,@N n,@N m) proves(exists(F(m) x){true});
+law guided(@Family<@N> F,@Family<@N> G,@Pi(@N k,F(k) a){G(k)} f,@N n,@N m,F(m) x) proves(exists(G(m) y){true});
+law inferred(@Type T,@Family<@N> F,@Pi(@N k,F(k) a){T} f,@N n,@N m,F(m) x) proves(exists(T y){true});
+law zeroFiber(@Family<@N> F,@Pi(@N k){F(k)} f,@N n) proves(exists(F(@N(0)) x){true});
+law diagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
+    @N n,@N m,F(n,m) x,F(m,m) y) proves(exists(T z){true});
+law reordered(@Family<@N> H,@Pi(@N k){H(k)} h,@N m,@N n)
+    proves(exists(H(m) x){true}) { exact target(H,h,n,m); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only indexed-calls.cpp --cppl-emit-evidence=indexed-calls.ev
+"$recheck" indexed-calls.ev > indexed-calls.log
+grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' indexed-calls.log
+test "$(grep -c '(supply 0 (direct 0)' indexed-calls.ev)" = 5
+grep -Fq '(call 2 (ref 4) (ref 6))' indexed-calls.ev
+grep -Fq '(forall_elim 0 ' indexed-calls.ev
+sed '6s/(call 1 (ref 3))/(call 1 (ref 2))/' indexed-calls.ev > other-fiber.ev
+reject_artifact indexed-calls.ev other-fiber.ev other-fiber.log
+refuse 'kernel-rejection' <<'CPP'
+law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
+    @N n,@N m,F(n,m) x) proves(exists(T z){true});
+CPP
+
 # SCHEMA-004, SCHEMA-009, SCHEMA-026. Total calls absent from the source formula.
 cat > supplied.cpp <<'CPP'
 law inhabit(@Type A,@Type B,@Fn<A,B> f,A x) proves(exists(B y){true});

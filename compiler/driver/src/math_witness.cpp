@@ -42,15 +42,68 @@ struct Applications {
         return out;
     }
 
-    std::optional<Candidate> apply(const N& type, std::size_t slot) {
+    // Indices into values remain local to one application attempt. Discard
+    // tentative bindings whenever a later part of the pattern disagrees.
+    using Hints = std::vector<std::optional<std::size_t>>;
+
+    bool match(const N& pattern, const N& actual, Hints& hints) {
+        if (!fuel)
+            return false;
+        --fuel;
+        if (pattern.tag == "local") {
+            if (pattern.slot >= hints.size())
+                return false;
+            auto& hint = hints[pattern.slot];
+            if (hint)
+                return values[*hint].term == actual;
+            for (std::size_t i = 0; i < values.size(); ++i)
+                if (values[i].term == actual) {
+                    hint = i;
+                    return true;
+                }
+            return false;
+        }
+        if (pattern.tag != actual.tag || pattern.slot != actual.slot || pattern.parts.size() != actual.parts.size())
+            return false;
+        for (std::size_t i = 0; i < pattern.parts.size(); ++i)
+            if (!match(pattern.parts[i], actual.parts[i], hints))
+                return false;
+        return true;
+    }
+
+    Hints indices(const N& type, const N& target) {
+        Hints hints(type.parts.size() - 1);
+        auto trial = hints;
+        if (match(type.parts.back(), target, trial))
+            hints = std::move(trial);
+        for (std::size_t i = hints.size(); i > 1 && fuel; --i) {
+            for (const auto& value : values) {
+                if (!fuel)
+                    break;
+                trial = hints;
+                if (match(type.parts[i - 1], value.type, trial)) {
+                    hints = std::move(trial);
+                    break;
+                }
+            }
+        }
+        return hints;
+    }
+
+    std::optional<Candidate> apply(const N& type, std::size_t slot, const N* target) {
         N call{"call", slot};
+        const auto hints = target && type.tag == "pi" ? indices(type, *target) : Hints{};
         for (const auto& part : type.parts) {
             auto expected = copy(part, call.parts, 0);
             if (!expected)
                 return {};
             if (&part == &type.parts.back())
                 return Candidate{std::move(*expected), std::move(call)};
-            const auto found = std::ranges::find(values, *expected, &Candidate::type);
+            const auto index = call.parts.size();
+            const auto found = std::ranges::find_if(values, [&](const Candidate& value) {
+                return value.type == *expected &&
+                       (index >= hints.size() || !hints[index] || &value == &values[*hints[index]]);
+            });
             if (found == values.end())
                 return {};
             auto arg = copy(found->term, {}, 1);
@@ -61,9 +114,8 @@ struct Applications {
         return {};
     }
 };
-} // namespace
 
-std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& context, const artifact::SchemaNode& goal) {
+std::vector<N> propose(const N& context, const N& goal, bool guided) {
     Applications search;
     const auto* body = &goal;
     while ((body->tag == "all" || body->tag == "imp") && body->parts.size() == 2) {
@@ -87,7 +139,8 @@ std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& cont
             if (applied[i] || (type.tag != "fn" && type.tag != "pi") || type.parts.empty() ||
                 type.parts.back().tag == "prop")
                 continue;
-            auto result = search.apply(type, i);
+            const auto* target = guided && body->tag == "some" && !body->parts.empty() ? &body->parts.front() : nullptr;
+            auto result = search.apply(type, i, target);
             if (!result)
                 continue;
             applied[i] = true;
@@ -100,5 +153,13 @@ std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& cont
         }
     }
     return proposals;
+}
+} // namespace
+
+std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& context, const artifact::SchemaNode& goal) {
+    auto calls = propose(context, goal, false);
+    if (calls.empty() && std::ranges::any_of(context.parts, [](const N& t) { return t.tag == "pi"; }))
+        return propose(context, goal, true);
+    return calls;
 }
 } // namespace cppl::driver::math
