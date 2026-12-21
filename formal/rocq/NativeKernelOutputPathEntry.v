@@ -85,6 +85,7 @@ From CppL Require Import NativeKernelOutputCutInventory NativeKernelOutputPartia
 From CppL Require Import NativeKernelOutputValues NativeKernelOutputPaths.
 From CppL Require Import NativeKernelOutputWriteSafety NativeKernelOutputPartialRows.
 From CppL Require Import NativeKernelOutputWriteLayout.
+From CppL Require Import NativeKernelOutputClock.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -309,6 +310,13 @@ Proof.
     exact (addressed_write _ _ _ _ _ _ _ _ Abi Null Guard Step).
 Qed.
 
+Definition clock_agreement E V left right D x y last ws dst :=
+  clock_replay E V left right D x y last /\
+  forall ip out target final, last = ConstantStop (StoredExit ip out (Back target final)) ->
+    forall clock os t u answer, (first_fresh_clock V <= clock)%nat ->
+      attempts E left right (State V clock) os t -> In (Returned u answer) os ->
+      answer = expression_success (expression_at_writes ws out dst).
+
 Definition observed_probe E M G H cl ca :=
   forall low under image V left right x D y
     h g prior raw s p q dst N a pc thread registers offer im t place n,
@@ -328,6 +336,9 @@ Definition observed_probe E M G H cl ca :=
       returned_values E low under image V left right D x y s p q dst tls r t place n
         keys blocks offer visits last /\
       preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      clock_agreement E V left right D x y last
+        (recorded_rows s p q dst tls r (screened s q keys (checked_regions blocks offer))
+          t place n) dst /\
       exact_addresses E used s q keys blocks offer place t /\
       (let services := screened s q keys (checked_regions blocks offer) in
         addressed E used (checked_services place t services) ->
@@ -358,11 +369,19 @@ Proof.
   - exact (paths_from_entry E s p q dst tls r t place n pc x y D keys blocks offer used
       Input Rows Sort Null Trace).
   - exists visits,last. split;[exact Values|]. split;[exact (Safe _ _ Run)|].
+    destruct Trace as (vs & endpt & Other & _ & _ & Decision & _).
+    unfold keys,blocks in Other. rewrite Run in Other. injection Other as <- <-.
+    split.
+    { pose proof (replay_from_clock _ _ _ _ _ _ _ _ _ _ _ _ Decision Scan) as Replay.
+      split;[exact Replay|].
+      intros ip out target final Exit clock os t' u answer Bound Attempts Member.
+      pose proof (proj1 (proj2 (proj2 (proj2 (Replay clock) Bound)) os t' Attempts)) as All.
+      pose proof (proj1 (Forall_forall _ _) All _ Member) as Match.
+      destruct (proj2 (proj2 Values) ip out target final Exit) as [Value _].
+      unfold keys,blocks. rewrite Value. subst last. exact (proj2 Match). }
     split;[apply guard_exact|]. intros services Guard.
     pose proof (boot_space _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Fit Sort Layout Start) as Space.
     apply layout_accepted in Layout as [Abi _]. apply node_abi_match in Abi.
-    destruct Trace as (vs & endpt & Other & _ & _ & Decision & _).
-    unfold keys,blocks in Other. rewrite Run in Other. injection Other as <- <-.
     exact (guarded_stores E used s p q dst tls r t place n pc x y D keys blocks offer
       visits last Space Abi Null Input Rows Sort Decision Guard Run).
 Qed.
@@ -390,6 +409,8 @@ Definition path_probe E M G H cl ca :=
       returned_values E low under image V left right D x y s p q dst tls r t place n
         keys blocks guarded visits last /\
       preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      clock_agreement E V left right D x y last
+        (recorded_rows s p q dst tls r services t place n) dst /\
       store_bounds E used D (checked_services place t services) visits last
         (recorded_rows s p q dst tls r services t place n).
 
@@ -403,8 +424,9 @@ Proof.
     tls r keys blocks used guarded services.
   destruct (Observed low under image V left right x D y h g prior raw s p q dst N a pc
     thread registers guarded im t place n Scan Site Built Layout Start)
-    as [_ (visits & last & Values & Safe & _ & Bounds)].
+    as [_ (visits & last & Values & Safe & Clock & _ & Bounds)].
   exists visits,last. split;[exact Values|]. split;[exact Safe|].
+  split;[exact Clock|].
   apply Bounds. intros m regs u Reply.
   exact (proj2 (proj1 (guard_exact E used s q keys blocks offer place t
     (insert_request m regs) u) Reply)).
