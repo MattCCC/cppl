@@ -339,6 +339,11 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
              const Options& options) {
     Outcome outcome;
     outcome.max_warnings = config.max_warnings;
+    for (const Rule& rule : rules()) {
+        if ((options.scope == Scope::Sources && rule.project) || (!options.trust_reports && rule.report)) {
+            outcome.not_checked.emplace_back(rule.id);
+        }
+    }
     std::vector<Finding> found = detail::extract(units, outcome);
     const std::filesystem::path base(detail::file_key(root.string()));
 
@@ -422,9 +427,8 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
     for (std::size_t index = found_end; index < kept.size(); ++index) {
         configure(kept[index]);
     }
-    std::erase_if(kept, [&options](const Finding& finding) {
-        const Rule* rule = find_rule(finding.rule);
-        return finding.level == Level::Off || (options.scope == Scope::Sources && rule != nullptr && rule->project);
+    std::erase_if(kept, [&outcome](const Finding& finding) {
+        return finding.level == Level::Off || std::ranges::contains(outcome.not_checked, finding.rule);
     });
 
     // A total order on what a finding says, so the same inputs give the same

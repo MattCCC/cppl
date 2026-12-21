@@ -60,6 +60,9 @@ struct Rule {
     // Judged only over the whole project: what such a finding says is missing,
     // a use or a match, may be in a source the run did not lint.
     bool project = false;
+    // Read from a unit's trust report, so judged only by a run given the
+    // reports (Options::trust_reports).
+    bool report = false;
 };
 
 // Every rule, in a fixed order. Codes are stable: a code is never reused for
@@ -192,6 +195,10 @@ struct Outcome {
     // Every unit's document was complete (`complete` in each), so nothing the
     // compiler would have reported can be missing from the findings.
     bool complete = true;
+    // The rules this run did not judge, in the order of rules(): none of their
+    // findings is reported, so their absence says nothing about the units. A
+    // rule that ran and found nothing is not listed.
+    std::vector<std::string> not_checked;
 
     [[nodiscard]] bool over_budget() const {
         return max_warnings.has_value() && warnings > *max_warnings;
@@ -215,6 +222,10 @@ enum class Scope : std::uint8_t {
 // How a run lints.
 struct Options {
     Scope scope = Scope::Project;
+    // Whether the units' trust reports were asked for, as `check_unit` asks
+    // for them. A run without them, such as over an editor's compile, which
+    // builds none, does not judge the rules that read one (`Rule::report`).
+    bool trust_reports = true;
     SourceReader reader = read_source;
 };
 
