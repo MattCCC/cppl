@@ -7,3 +7,10 @@ Print Assumptions NativeKernelCaptureCheck.has_image_exact.
 Print Assumptions NativeKernelCaptureCheck.check_capture_exact.
 Print Assumptions NativeKernelCaptureCheck.check_final_trace_exact.
 Print Assumptions NativeKernelCaptureCheck.capture_prefix_valid.
+
+From CppL Require NativeKernelInputIdentity NativeKernelInputPublication.
+Print Assumptions NativeKernelInputIdentity.encoded_inputs_unique.
+Print Assumptions NativeKernelInputIdentity.observed_inputs_unique.
+Print Assumptions NativeKernelInputPublication.snapshot_identity.
+Print Assumptions NativeKernelInputPublication.identified_publication.
+Print Assumptions NativeKernelInputPublication.scheduled_publication.

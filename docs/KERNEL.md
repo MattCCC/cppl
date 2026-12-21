@@ -2245,6 +2245,15 @@ the common-depth replay to succeed before identifying any recorded return
 with the interpreter result. On publication it obtains both passes and
 semantic truth for the reconstructed context.
 
+`snapshot_identity` also proves that reading the four arguments on entry
+or after a covered execution determines a unique tuple of definitions,
+revision, proposition, evidence and limits. The proof descends into
+arithmetic facts, certificates and nested types. `identified_publication`
+and `scheduled_publication` transfer the acceptance value, reconstructed
+context and semantic guarantee to every description matching those reads.
+The uniqueness concerns interpreter values. It does not assert that a
+host byte sequence by itself identifies a live C++ object.
+
 #### Container storage for the checker and linear arithmetic
 
 `NativeX86Containers.v` records Clang 22 layouts from the checker and
