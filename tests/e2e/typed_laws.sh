@@ -1209,6 +1209,48 @@ law original(Q a,Q b) expects(a==b) proves(a==b);
 law bad(Q a,Q b) expects(a==b) proves(a==b) { exact original(b,a); }
 CPP
 
+# SCHEMA-037, SCHEMA-038. No assumption that the divisor is nonzero.
+cat > residues.cpp <<'CPP'
+law period(@Z x,@Z d) proves(euclidMod(x+d,d)==euclidMod(x,d));
+law multiple(@Z x,@Z d,@Z k) proves(euclidMod(x-d*k,d)==euclidMod(x,d));
+law balanced(@Z x,@Z y,@Z d)
+    proves(euclidMod(x+(euclidMod(y,d)<@Z(2)?euclidMod(y,d):euclidMod(y,d)-d),d)==euclidMod(x+y,d));
+law shifted(@Z x,@Z y,@Z d,@Z z)
+    expects((euclidMod(x,d)<@Z(2)?euclidMod(x,d):euclidMod(x,d)-d)==
+            (euclidMod(y,d)<@Z(2)?euclidMod(y,d):euclidMod(y,d)-d))
+    proves(euclidMod(z+x,d)==euclidMod(z+y,d));
+law nested(@Z x,@Z d)
+    proves((euclidMod(x+d,d)<@Z(1)?euclidMod(x+d,d):euclidMod(x+d,d)-d)==
+           (euclidMod(x,d)<@Z(1)?euclidMod(x,d):euclidMod(x,d)-d));
+CPP
+"$cppl" -std=c++20 -c residues.cpp -o residues.o --cppl-emit-interface=residues.cppli
+cp residues.cpp residues-use.cpp
+echo 'law periodUse(@Z d,@Z x) proves(euclidMod(x+d,d)==euclidMod(x,d)) { exact period(x,d); }' >> residues-use.cpp
+"$cppl" -std=c++20 -fsyntax-only residues-use.cpp --cppl-emit-evidence=residues.ev \
+    --cppl-import-interface=residues.cppli --cppl-emit-projection=residues.ii
+"$recheck" residues.ev > residues.log
+grep -Fq '6 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 6 obligations' residues.log
+test "$(grep -c '(residue 0)' residues.ev)" = 5
+test "$(grep -c 'typed Law imported from .*residues.cppli' residues.ev)" = 5
+grep -Fq '(specialize 0 ' residues.ev
+if grep -Eq 'periodUse|balanced|euclidMod' residues.ii; then exit 1; fi
+sed '6s/(euclidMod 0/(truncMod 0/' residues.ev > bad-period.ev
+reject_artifact residues.ev bad-period.ev bad-period.log
+sed '6s/(residue 0)/(residue 1)/' residues.ev > bad-residue.ev
+reject_artifact residues.ev bad-residue.ev bad-residue.log
+refuse 'kernel-rejection' <<'CPP'
+law wrongPeriod(@Z x,@Z d) proves(euclidMod(x+@Z(1),d)==euclidMod(x,d));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrongArm(@Z x,@Z d) proves(euclidMod((x<d?x:x-@Z(1)),d)==euclidMod(x,d));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law truncating(@Z x,@Z d) proves(truncMod(x+d,d)==truncMod(x,d));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law noCancellation(@Z x,@Z y,@Z d) expects(euclidMod(x,d)==euclidMod(y,d)) proves(x==y);
+CPP
+
 # SCHEMA-027, SCHEMA-028, SCHEMA-037, SCHEMA-038.
 cat > models.cpp <<'CPP'
 law natCut(@N a) proves(natSub(a,a)==@N(0));

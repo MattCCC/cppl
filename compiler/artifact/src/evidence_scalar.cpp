@@ -1,5 +1,5 @@
 // SPEC: EXISTS-001, EXISTS-004, SCHEMA-010, SCHEMA-012, SCHEMA-026, SCHEMA-031,
-// SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067, SCHEMA-068.
+// SCHEMA-036, SCHEMA-037, SCHEMA-038, SCHEMA-039, SCHEMA-040, SCHEMA-067, SCHEMA-068.
 // Rebuild first-order goals without a producer-supplied list of side conditions.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -326,6 +326,90 @@ struct Concrete {
         return out;
     }
 
+    // Both sides are already typed, including the guard and *both* arms
+    // of every choice. Only one pair of holes may differ under the
+    // common (binder-free) context, possibly repeated many times.
+    void residue_context(const N& a, const N& b, const N*& lhs, const N*& rhs) {
+        charge();
+        if (a == b)
+            return;
+        require(a.tag == b.tag && a.slot == b.slot && a.parts.size() == b.parts.size(), "different residue contexts");
+        if (shape(a, "euclidMod", 2)) {
+            require(a.parts[1] == b.parts[1], "different divisors");
+            require(!lhs || (*lhs == a && *rhs == b), "different residue occurrences");
+            lhs = &a;
+            rhs = &b;
+            return;
+        }
+        for (std::size_t i = 0; i < a.parts.size(); ++i)
+            residue_context(a.parts[i], b.parts[i], lhs, rhs);
+    }
+
+    static bool ring_operation(const N& n) {
+        return shape(n, "add", 2) || shape(n, "sub", 2) || shape(n, "mul", 2);
+    }
+
+    // A representative modulo d is only usable below euclidMod(_,d).
+    // See residue_steps in TypedLawReplay. In particular no reduction
+    // descends into a comparison, a truncating remainder or a cast.
+    N representative(const N& n, const N& d) {
+        charge();
+        if (n == d)
+            return {"int_lit"};
+        if (shape(n, "euclidMod", 2) && n.parts[1] == d)
+            return representative(n.parts[0], d);
+        if (shape(n, "choice", 3)) {
+            auto yes = representative(n.parts[1], d);
+            if (yes == representative(n.parts[2], d))
+                return yes;
+        }
+        if (!ring_operation(n))
+            return n;
+        auto x = representative(n.parts[0], d);
+        auto y = representative(n.parts[1], d);
+        if (n.tag != "mul" && shape(y, "int_lit"))
+            return x;
+        if (n.tag == "add" && shape(x, "int_lit"))
+            return y;
+        if (n.tag == "mul" && (shape(x, "int_lit") || shape(y, "int_lit")))
+            return {"int_lit"};
+        return {n.tag, 0, {std::move(x), std::move(y)}};
+    }
+
+    bool common_context(const N& a, const N& b, const N& x, const N& y) {
+        charge();
+        if ((a == x && b == y) || (a == y && b == x))
+            return true;
+        if (a.tag != b.tag || !ring_operation(a) || !ring_operation(b))
+            return false;
+        for (std::size_t i = 0; i < 2; ++i)
+            if (a.parts[i] == b.parts[i])
+                return common_context(a.parts[1 - i], b.parts[1 - i], x, y);
+        return false;
+    }
+
+    P residue(const N& eq, const N& given, const Scope& scope) {
+        require(shape(eq, "eq", 2), "expected a residue equality");
+        const N* lhs = nullptr;
+        const N* rhs = nullptr;
+        residue_context(eq.parts[0], eq.parts[1], lhs, rhs);
+        require(lhs && rhs, "missing residue comparison");
+        const auto& d = lhs->parts[1];
+        auto a = representative(lhs->parts[0], d);
+        auto b = representative(rhs->parts[0], d);
+        if (a == b)
+            return equal(value(a, scope), value(b, scope));
+        for (const auto& fact : given.parts) {
+            if (!shape(fact, "eq", 2) || !shape(value(fact.parts[0], scope).type, "integer"))
+                continue;
+            auto x = representative(fact.parts[0], d);
+            auto y = representative(fact.parts[1], d);
+            if (common_context(a, b, x, y))
+                return formula(fact, scope);
+        }
+        throw Invalid{"missing residue equality"};
+    }
+
     P theorem(const N& decl) {
         const auto& d = decl.parts;
         require(d.size() == 4 && d[0].tag == "context" && !d[0].slot && d[1].tag == "given" && !d[1].slot,
@@ -333,7 +417,11 @@ struct Concrete {
         const auto scope = variables(d[0].parts);
         auto goal = formula(d[2], scope);
         const auto& edge = d[3];
-        if (!shape(edge, "direct")) {
+        if (shape(edge, "residue")) {
+            for (const auto& premise : d[1].parts)
+                (void)formula(premise, scope);
+            goal = residue(d[2], d[1], scope);
+        } else if (!shape(edge, "direct")) {
             require(edge.tag == "specialize" && !edge.parts.empty(), "invalid scalar application");
             const auto& prior = dependency(edge.slot, edge.parts[0], "theorem").parts;
             require(prior.size() == 4 && prior[0].parts.size() + 1 == edge.parts.size(), "scalar application arity");

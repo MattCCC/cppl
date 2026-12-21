@@ -124,6 +124,23 @@ They introduce no surface language rules.
   absolute divisor and subtracts its sign from the quotient. Count the
   expanded terms, including repeated subtrees, against the work limit.
   Partial operations in concrete C++L retain the usual definedness checks.
+* A concrete theorem may request a `residue` edge for SCHEMA-037–038.
+  Check both complete expressions and the original premises first.
+  Require identical outer syntax except at occurrences of the same
+  pair of Euclidean remainders with exactly the same divisor. To prove
+  equality there it suffices to prove that the difference of the
+  dividends is a multiple of that divisor. At zero this means equality.
+  Inside that relation only, replace the divisor by zero or a Euclidean
+  remainder at that divisor by its dividend. Preserve addition,
+  subtraction and multiplication. A choice can contribute a common
+  residue only if both arms have it. Never apply this rewrite to the
+  test, to a truncating remainder or across a change of divisor.
+  Discharge the resulting equation by ordinary checked scalar evidence.
+  An earlier equality may supply the equation when its two sides
+  normalize to the respective residues under the common arithmetic
+  context. In that case require the original equality itself. Neither
+  cancellation nor an inference from congruence to integer equality
+  is allowed. Reconstruct the reduction independently at replay.
 * A `branch` witness has its own ordinal space. Resolve its guard
   before introducing the witness. Resolve the first arm under the
   guard and the second under its negation. Pop the binding before
