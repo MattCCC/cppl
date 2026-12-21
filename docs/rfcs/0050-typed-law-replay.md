@@ -63,6 +63,22 @@ They introduce no surface language rules.
   valuation. Quantified subterms cannot be treated as finitely sampled calls.
 * Open a leading existential premise at a fresh position and shift all
   later local binders. The requested goal cannot contain that fresh slot.
+  The structural `unpack` edge also descends through premise conjunctions
+  under SCHEMA-026 and EXISTS-005. For example, from
+  `(exists(T x){p(x)}) && (exists(T y){q(y)})` derive
+  `exists(T x,T y){p(x) && q(y)}`. Previously neither witness was
+  available. A shared witness for both predicates does not follow.
+  Model the block of independent witnesses by a product and a nested
+  block depending on an outer witness by a dependent sum. Preserve each
+  domain restriction, the conjunction and both subtrees. Shift the
+  right subtree over the left witnesses, then the left result over the
+  right witnesses. Do not descend through an implication, disjunction,
+  equivalence or universal premise. Recheck the lifted conclusion.
+  This wrapper takes one direct or earlier application at ordinal zero
+  and requires an opening below a conjunction. Use the existing depth,
+  slot and substitution limits. The walk visits each eligible node once
+  and each shift is bounded by the substitution budget.
+
   Specialize universal hypotheses at available values of the exact type.
   Retain the universal itself together with each consequence. Conversely
   add a disjunct for each sufficient existential introduction, retaining

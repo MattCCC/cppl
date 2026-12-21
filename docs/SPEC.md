@@ -1353,6 +1353,11 @@ conjoin its domain conditions with the witness property. An empty
 restricted domain supplies no existential witness. A specialization
 cannot fabricate an inhabitant or silently require the domain to be
 nonempty. A contradictory source hypothesis must remain visible.
+When using an established conjunction as a premise, an existential
+in either conjunct may be opened under EXISTS-005. Independent
+existentials supply distinct fresh binders even for identical domains.
+An inner domain retains all dependencies on enclosing witnesses.
+No fresh binder may occur free in the requested conclusion.
 
 ### 10.7.3 Expressions and evidence
 
