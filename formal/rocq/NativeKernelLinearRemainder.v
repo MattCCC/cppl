@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers
   NativeKernelLinearSteps.
+From CppL Require Import NativeKernelSubtractWords.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -182,12 +183,13 @@ Proof.
   destruct (builder_cell ds L G _ _ _ _ BA) as (cell & Lk).
   unfold member_call_at. enter. unfold located. cbv beta iota.
   go. all: try unchanged.
-  eapply wp_pure; [eapply (subtract_spec refuse _ _ rb kb rd kd);
+  eapply wp_pure; [eapply (word_subtraction refuse _ _ rb kb rd kd);
     [below_tac | cbn [gives]; own_fetch | cbn [gives]; own_fetch |
      exact Rb | apply Eb | exact Kb | exact Rd | apply Ed | exact Kd] | | intros; define_run; unchanged].
-  intros nm vm Lm [([tm zm] & -> & Erm & Ekm & Im & Rtm & Kzm) | (e & -> & ke & se & Ke & ->)].
-  2: solve [define_run; first [failed | unchanged]].
-  cbn [fst snd] in *. subst tm zm.
+  intros nm vm Lm Wordm.
+  split_word_result Wordm Im Rtm Kzm.
+  solve [define_run; first [failed | unchanged]].
+  cbn [fst snd] in *.
   pose proof (equiv_subtract _ _ _ _ _ _ Eb Ed) as Subm.
   define_run. all: try unchanged.
 
@@ -196,12 +198,13 @@ Proof.
 
   all: popped_facts c0.
   2: { (* Unsigned remainder. *)
-    eapply wp_pure; [eapply (subtract_spec refuse _ _ rb kb ra ka);
+    eapply wp_pure; [eapply (word_subtraction refuse _ _ rb kb ra ka);
       [below_tac | cbn [gives]; own_fetch | cbn [gives]; own_fetch |
        exact Rb | apply Eb | exact Kb | exact Ra | apply Ea | exact Ka] | | intros; define_run; unchanged].
-    intros nw vw Lw [([tw zw] & -> & Erw & Ekw & Iw & Rtw & Kzw) | (e & -> & ke & se & Ke & ->)].
-    2: solve [define_run; first [failed | unchanged]].
-    cbn [fst snd] in *. subst tw zw.
+    intros nw vw Lw Wordw.
+    split_word_result Wordw Iw Rtw Kzw.
+    solve [define_run; first [failed | unchanged]].
+    cbn [fst snd] in *.
     pose proof (equiv_subtract _ _ _ _ _ _ Eb Ea) as Subw.
     define_run. all: try unchanged.
     eapply (wp_member ds L G); [eapply (constrain_at ds L G _ _ c0 r (either St d 0 (esub b d) 1) _ (esub b a) _ _ 0);
@@ -214,12 +217,13 @@ Proof.
   cbn [fst snd] in *. subst tb zb.
   pose proof (equiv_negated _ _ _ Eb) as Negb.
   define_run. all: try unchanged.
-  eapply wp_pure; [eapply (subtract_spec refuse _ _ _ _ rd kd);
+  eapply wp_pure; [eapply (word_subtraction refuse _ _ _ _ rd kd);
     [below_tac | gives_arg | cbn [gives]; own_fetch |
      exact Rtb | apply Negb | exact Kzb | exact Rd | apply Ed | exact Kd] | | intros; define_run; unchanged].
-  intros nf vf Lf [([tf zf] & -> & Erf & Ekf & If & Rtf & Kzf) | (e & -> & ke & se & Ke & ->)].
-  2: solve [define_run; first [failed | unchanged]].
-  cbn [fst snd] in *. subst tf zf.
+  intros nf vf Lf Wordf.
+  split_word_result Wordf If Rtf Kzf.
+  solve [define_run; first [failed | unchanged]].
+  cbn [fst snd] in *.
   pose proof (equiv_subtract _ _ _ _ _ _ Negb Ed) as Subf.
   define_run. all: try unchanged.
   added_either ds L G c0 r (either St d 0 (esub b d) 1) d (esub (eneg b) d).

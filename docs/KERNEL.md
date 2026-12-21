@@ -2036,6 +2036,15 @@ write at offset 47 for coefficients. Both continuations reach the same
 result-store block at offset 337. This byte check assumes a returning
 allocator for the continuation and does not execute the heap stores.
 
+`word_subtraction` uses each caller's two source expressions. It splits
+their signed 128-bit values into words and propagates the low-word borrow
+into the high-word overflow test. Distinct donor keys let the search use
+the original coefficient for each row. The first fault selects the
+coefficient diagnostic before the constant test. On a returned error the
+proof retains the exact rejection and literal image. The operand and
+remainder proofs use this split at seven calls, including the selected
+operand order. `fresh_execution` uses the same result for retry agreement.
+
 `text_demand_exact` characterizes when the interpreter requests the
 same size. The string must exceed inline storage, fit the library limit
 and receive exactly the requested capacity. `diagnostic_outcome` derives

@@ -10,6 +10,7 @@ From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder Nati
   NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
 From CppL Require Import NativeKernelMemberOrder NativeKernelLinearOperands.
 From CppL Require Import NativeKernelBuilderTargets NativeKernelTruthTargets.
+From CppL Require Import NativeKernelSubtractWords.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -109,23 +110,25 @@ Proof.
     pose proof (equiv_negated _ _ _ Ey) as Negy.
     ordered_define. all: try raised.
 
-    eapply wp_pure; [eapply (subtract_spec refuse _ _ rx kx _ _);
+    eapply wp_pure; [eapply (word_subtraction refuse _ _ rx kx _ _);
       [below_tac | cbn [gives]; own_fetch | gives_arg |
        exact Rfx | apply Ex | exact Kfx | exact Rty | apply Negy | exact Kzy] | | intros; ordered_define; raised].
-    intros ns vs Ls [([ts zs] & -> & Ers & Eks & Is & Rts & Kzs) | (e & -> & ke & se & Ke & ->)].
-    2: solve [ordered_define; first [member_failed | raised]].
-    cbn [fst snd] in *. subst ts zs.
+    intros ns vs Ls Words.
+    split_word_result Words Is Rts Kzs.
+    solve [ordered_define; first [member_failed | raised]].
+    cbn [fst snd] in *.
     pose proof (equiv_subtract _ _ _ _ _ _ Ex Negy) as Subs.
     ordered_define. all: try raised.
     member_good. split; [exact Ok|]. eexists ex, ey, (Some (_, _)). split; [reflexivity|]. split; [exact Both|].
     eexists; split; [reflexivity|]. split; [exact Subs|]. split; [exact Rts|exact Kzs]. }
   { (* Subtraction. *)
-    eapply wp_pure; [eapply (subtract_spec refuse _ _ rx kx ry ky);
+    eapply wp_pure; [eapply (word_subtraction refuse _ _ rx kx ry ky);
       [below_tac | cbn [gives]; own_fetch | gives_arg |
        exact Rfx | apply Ex | exact Kfx | exact Rfy | apply Ey | exact Kfy] | | intros; ordered_define; raised].
-    intros ns vs Ls [([ts zs] & -> & Ers & Eks & Is & Rts & Kzs) | (e & -> & ke & se & Ke & ->)].
-    2: solve [ordered_define; first [member_failed | raised]].
-    cbn [fst snd] in *. subst ts zs.
+    intros ns vs Ls Words.
+    split_word_result Words Is Rts Kzs.
+    solve [ordered_define; first [member_failed | raised]].
+    cbn [fst snd] in *.
     pose proof (equiv_subtract _ _ _ _ _ _ Ex Ey) as Subs.
     ordered_define. all: try raised.
     member_good. split; [exact Ok|]. eexists ex, ey, (Some (_, _)). split; [reflexivity|]. split; [exact Both|].
