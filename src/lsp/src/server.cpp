@@ -853,6 +853,7 @@ CompileResult compile(const CompileJob& job) {
     result.outcome = driver::compile_buffer(job.request, engine);
     result.diagnostics = engine.diagnostics();
     result.lint = lint_buffer(job.request.virtual_path, job.request.text, job.lint_root, result.outcome, engine);
+    configure_diagnostics(result.lint, result.diagnostics);
     return result;
 }
 
