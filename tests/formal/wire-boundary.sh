@@ -27,6 +27,44 @@ check() {
 }
 check "$empty" 0 $'COMPLETE 0\n'
 check "$proof" 0 $'PROVEN 0\nCOMPLETE 1\n'
+# SCHEMA-004,067. Keep the same valid kernel proof of the identity while
+# changing only its declaration. No native emitter runs in these checks.
+token="(TValue $(hex cppl:typed-law-atom) (L))"
+atom="(PEq $token (Var 1) (Var 0))"
+goal="(PAll $token (PAll $token (PImp $atom $atom)))"
+identity="(EAllI $token (EAllI $token (EImpI $atom (EHyp 0))))"
+typed="(ReplayDocument $k $c (L) (L (ReplayObligation $(hex "typed:$(printf '%064d' 0)") (L) $goal (Some $identity)"
+pure='schema1 (law 0 (context 0 (prop 0) (prop 0)) (given 0) (imp 0 (ref 0) (ref 0)) (direct 0))'
+aligned="$typed (Schema $(hex "$pure")))))"
+check "$aligned" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$typed)))" 2 ''
+check "$typed (Schema $(hex "${pure/(ref 0)/(ref 1)}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${pure//(ref 0)/(ref 2)}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${pure/(imp 0/(and 0}")))))" 1 $'REFUSED\n'
+check "$typed (Schema $(hex "${pure/(given 0)/(given 0 (ref 0))}")))))" 1 $'REFUSED\n'
+check "${aligned//(Var 0)/(Var 1)}" 1 $'REFUSED\n'
+check "${aligned//(Var 1)/(Var 0)}" 1 $'REFUSED\n'
+check "${aligned//(Var 1)/(Var 2)}" 1 $'REFUSED\n'
+check "${aligned//$token/(TInt 8 false)}" 1 $'REFUSED\n'
+other="$typed (Schema $(hex "${pure//(ref 0)/(ref 1)}")))))"
+check "$other" 0 $'PROVEN 0\nCOMPLETE 1\n'
+asymmetric="${typed/"(PImp $atom $atom)"/"(PImp $atom (PImp PFalse PFalse))"}"
+asymmetric="${asymmetric/"(EHyp 0)"/"(EImpI PFalse (EHyp 0))"}"
+forward="${pure/"(imp 0 (ref 0) (ref 0))"/"(imp 0 (ref 0) (top 0))"}"
+check "$asymmetric (Schema $(hex "$forward")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$asymmetric (Schema $(hex "${forward/"(ref 0) (top 0)"/"(top 0) (ref 0)"}")))))" 1 $'REFUSED\n'
+check "(ReplayInventoryDocument $other $aligned)" 1 $'REFUSED\n' --inventory
+# A proof of H ==> H && H cannot replace the reverse implication.
+relation="(PImp $atom ${atom/(Var 1)/(Var 2)})"
+duplicated="(PAll $token (PAll $token (PAll $token (PImp $relation (PAnd $relation $relation)))))"
+copy="(EAllI $token (EAllI $token (EAllI $token (EImpI $relation (EAndI (EHyp 0) (EHyp 0))))))"
+duplicator="${typed/"$goal"/"$duplicated"}"
+duplicator="${duplicator/"$identity"/"$copy"}"
+h='(imp 0 (ref 0) (ref 1))'
+twice="schema1 (law 0 (context 0 (prop 0) (prop 0)) (given 0 $h) (and 0 $h $h) (direct 0))"
+check "$duplicator (Schema $(hex "$twice")))))" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$duplicator (Schema $(hex "${twice/"(and 0 $h $h)"/"(iff 0 (ref 0) (ref 1))"}")))))" 1 $'REFUSED\n'
+check "$duplicator (Schema $(hex "${twice//(ref 1)/(ref 0)}")))))" 1 $'REFUSED\n'
 trusted="(ReplayDocument $k $c (L) (L (ReplayObligation x61 (L) PFalse (Assumption x62))))"
 check "$trusted" 0 $'TRUSTED 0 "a"\nCOMPLETE 1\n'
 check "(ReplayInventoryDocument $trusted $trusted)" 0 $'TRUSTED 0 "a"\nCOMPLETE 1\n' --inventory

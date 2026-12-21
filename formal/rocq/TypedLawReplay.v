@@ -1699,3 +1699,103 @@ Theorem scoped_choice_substitution : forall (G D T : Type) (P : G -> Prop)
     scoped_choice (d (s i)) (yes (s i)) (no (s i)) =
     (fun j => scoped_choice (d (s j)) (fun h => yes (s j) h) (fun h => no (s j) h)) i.
 Proof. reflexivity. Qed.
+
+(* SCHEMA-004,067. The private replay transport carries the source tree.
+   The checker infers a candidate assignment from corresponding positions
+   and then checks it at every leaf. No token numbering order is assumed. *)
+From Stdlib Require Import String.
+Local Open Scope nat_scope.
+Definition pure_token := TValue "cppl:typed-law-atom"%string [].
+Inductive logical : Type :=
+| LSlot : nat -> logical
+| LBottom : logical
+| LTop : logical
+| LArrow : logical -> logical -> logical
+| LBoth : logical -> logical -> logical
+| LEither : logical -> logical -> logical
+| LIff : logical -> logical -> logical.
+
+Fixpoint meaning (v : nat -> Prop) (s : logical) : Prop :=
+  match s with
+  | LSlot i => v i
+  | LBottom => False
+  | LTop => True
+  | LArrow a b => meaning v a -> meaning v b
+  | LBoth a b => meaning v a /\ meaning v b
+  | LEither a b => meaning v a \/ meaning v b
+  | LIff a b => meaning v a <-> meaning v b
+  end.
+
+Fixpoint pure_pairs (s : logical) (p : prop) : list (nat * nat) :=
+  match s, p with
+  | LSlot i, PEq _ (Var k) _ => [(k,i)]
+  | LArrow a b, PImp x y | LBoth a b, PAnd x y | LEither a b, POr x y
+  | LIff a b, PAnd (PImp x y) _ => pure_pairs a x ++ pure_pairs b y
+  | _, _ => []
+  end.
+
+Definition pure_index (pairs : list (nat * nat)) k :=
+  match find (fun t => Nat.eqb (fst t) k) pairs with
+  | Some t => snd t
+  | None => 64
+  end.
+Definition pure_atom pairs (v : nat -> Prop) (p : prop) : Prop :=
+  match p with PEq _ (Var k) _ => v (pure_index pairs k) | _ => False end.
+
+Fixpoint pure_align slots width pairs (s : logical) (p : prop) : bool :=
+  match s, p with
+  | LSlot i, PEq t (Var k) (Var 0) =>
+      ty_eqb t pure_token && Nat.ltb i slots && Nat.ltb 0 k && Nat.leb k width &&
+      Nat.eqb (pure_index pairs k) i &&
+      Nat.eqb (pure_index (map (fun t => (snd t, fst t)) pairs) i) k
+  | LBottom, PFalse | LTop, PImp PFalse PFalse => true
+  | LArrow a b, PImp x y | LBoth a b, PAnd x y | LEither a b, POr x y =>
+      pure_align slots width pairs a x && pure_align slots width pairs b y
+  | LIff a b, PAnd (PImp x y) r =>
+      pure_align slots width pairs a x && pure_align slots width pairs b y && prop_eqb r (PImp y x)
+  | _, _ => false
+  end.
+
+Theorem pure_align_sound : forall slots width pairs s p v,
+    pure_align slots width pairs s p = true ->
+    (interpret (pure_atom pairs v) p <-> meaning v s).
+Proof.
+  intros slots width pairs s. induction s; intros p v H; destruct p;
+    cbn [pure_align] in H; try discriminate.
+  - destruct t0; try discriminate. destruct t1; try discriminate.
+    destruct n1; try discriminate. repeat rewrite andb_true_iff in H.
+    destruct H as [[_ E] _]. apply Nat.eqb_eq in E. cbn [interpret pure_atom meaning]. now rewrite E.
+  - reflexivity.
+  - destruct p1; try discriminate. destruct p2; try discriminate. simpl. tauto.
+  - apply andb_true_iff in H as [X Y]. cbn [interpret meaning].
+    rewrite (IHs1 _ v X), (IHs2 _ v Y). reflexivity.
+  - apply andb_true_iff in H as [X Y]. cbn [interpret meaning].
+    rewrite (IHs1 _ v X), (IHs2 _ v Y). reflexivity.
+  - apply andb_true_iff in H as [X Y]. cbn [interpret meaning].
+    rewrite (IHs1 _ v X), (IHs2 _ v Y). reflexivity.
+  - destruct p1; try discriminate. repeat rewrite andb_true_iff in H.
+    destruct H as [[X Y] E]. apply prop_eqb_eq in E. subst p2. cbn [interpret meaning].
+    rewrite (IHs1 _ v X), (IHs2 _ v Y). tauto.
+Qed.
+
+Fixpoint pure_prefix (p : prop) (count : nat) : bool :=
+  match p, count with
+  | PAll t q, S n => ty_eqb t pure_token && pure_prefix q n
+  | PAll _ _, 0 => false
+  | _, 0 => true
+  | _, _ => false
+  end.
+Definition pure_check slots s p :=
+  let q := branch_body p in
+  let pairs := pure_pairs s q in
+  let width := List.length (nodup Nat.eq_dec (map fst pairs)) in
+  Nat.leb slots 64 && Nat.leb width slots &&
+  pure_prefix p (if Nat.eqb width 0 then 0 else S width) &&
+  pure_align slots width pairs s q.
+
+Theorem pure_check_sound : forall slots s p,
+    pure_check slots s p = true -> (forall atom, body atom p) -> forall v, meaning v s.
+Proof.
+  intros slots s p H V v. unfold pure_check in H. apply andb_true_iff in H as [_ A].
+  apply (proj1 (pure_align_sound _ _ _ _ _ v A)). apply branch_body_exact, V.
+Qed.

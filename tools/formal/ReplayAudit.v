@@ -15,6 +15,17 @@ Proof.
 Qed.
 Print Assumptions typed_execution_sound.
 
+Theorem propositional_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    slots s p e, TypedLawReplay.pure_check slots s p = true ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    forall valuation, TypedLawReplay.meaning valuation s.
+Proof.
+  intros C M slots s p e A U E.
+  apply (TypedLawReplay.pure_check_sound _ _ _ A).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions propositional_execution_sound.
+
 (* SCHEMA-022. Interpret each saturated argument list as a tuple.
    The first evaluation produces the function used by the second. *)
 Theorem returned_application_execution : forall (C : Linear.context) (M : Linear.model C)

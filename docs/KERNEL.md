@@ -625,6 +625,14 @@ fragment survives arbitrary propositional interpretations of its atoms.
 Correspondence between a source telescope and these atoms is a separate
 obligation of the certificate verifier. A reference to a prior typed Law
 requires the prior proof and the proof of its substituted premises.
+The private replay document includes the original certificate bytes
+for every typed entry. For direct propositional declarations the
+extracted `pure_check` verifies the connective tree, ordered premises,
+scope and token assignment against the actual kernel goal. The
+`propositional_execution_sound` theorem recovers the source formula for
+every valuation of the proposition slots. This starts at the decoded
+logical tree. The canonical reader and the private transport still
+determine which source bytes are presented to the checker.
 When a type argument is implicit, recover it only from checked argument
 types. Each candidate from a dependent pair, function or lambda must
 be well scoped in the caller before opening the signature's parameters.

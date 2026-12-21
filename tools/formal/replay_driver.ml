@@ -13,7 +13,7 @@ let max_nodes = 24 * 1024 * 1024
 
 type wire = Atom of string | Form of wire list
 
-let parse depth_limit s =
+let parse ?(schema=false) depth_limit s =
   let size = Stdlib.String.length s in
   let pos = ref 0 and nodes = ref 0 in
   let whitespace = function ' ' | '\n' -> true | _ -> false in
@@ -21,7 +21,7 @@ let parse depth_limit s =
   let rec item depth =
     if depth > depth_limit then bad ();
     incr nodes;
-    if !nodes > max_nodes then bad ();
+    if !nodes > (if schema then 3072 else max_nodes) then bad ();
     skip ();
     if !pos = size then bad ();
     match s.[!pos] with
@@ -37,7 +37,8 @@ let parse depth_limit s =
     | _ ->
         let start = !pos in
         while !pos < size && not (whitespace s.[!pos]) && s.[!pos] <> '(' && s.[!pos] <> ')' do
-          (match s.[!pos] with 'a'..'z' | 'A'..'Z' | '0'..'9' | '-' -> () | _ -> bad ());
+          (match s.[!pos] with 'a'..'z' | 'A'..'Z' | '0'..'9' | '-' -> ()
+            | '_' when schema -> () | _ -> bad ());
           incr pos
         done;
         if !pos = start || !pos - start > 131073 then bad ();
@@ -157,9 +158,60 @@ let payload = function
   | Form [Atom "Some"; p] -> ReplayProof (proof p)
   | Form [Atom "Assumption"; name] -> ReplayAssumption (bytes name)
   | _ -> bad ()
+(* SCHEMA-004,067. No token identities or alignment verdicts come
+   from the emitter. Decode the source before running the extracted
+   check. Nonlogical projections still require native reconstruction. *)
+exception Nonlogical
+exception Misaligned
+let rec logical = function
+  | Form [Atom "ref"; i] -> LSlot (nat i)
+  | Form [Atom "top"; Atom "0"] -> LTop
+  | Form [Atom "bottom"; Atom "0"] -> LBottom
+  | Form [Atom "and"; Atom "0"; a; b] -> LBoth (logical a, logical b)
+  | Form [Atom "or"; Atom "0"; a; b] -> LEither (logical a, logical b)
+  | Form [Atom "imp"; Atom "0"; a; b] -> LArrow (logical a, logical b)
+  | Form [Atom "iff"; Atom "0"; a; b] -> LIff (logical a, logical b)
+  | Form (Atom ("all" | "some" | "eq" | "heq" | "le" | "lt" | "holds" | "contains") :: _) ->
+      raise Nonlogical
+  | _ -> bad ()
+let check_schema id raw goal =
+  let prefix = "schema1 " in
+  if not (Stdlib.String.starts_with ~prefix raw) then bad ();
+  let start = Stdlib.String.length prefix in
+  let source = parse ~schema:true 33 (Stdlib.String.sub raw start (Stdlib.String.length raw - start)) in
+  let scalar = Stdlib.String.starts_with ~prefix:"typed:scalar:" id in
+  match source with
+  | Form (Atom ("scalar" | "numeric") :: _) when scalar -> ()
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
+          Form (Atom "given" :: Atom "0" :: given); conclusion; Form [Atom "direct"; Atom "0"]]
+      when not scalar && Stdlib.List.for_all (fun t -> t = Form [Atom "prop"; Atom "0"]) ctx ->
+      let premise h q = match h with
+        | Form [Atom "named"; Atom "0"; p] -> LArrow (logical p, q)
+        | _ -> LArrow (logical h, q) in
+      if Stdlib.List.length given > 32 then bad ();
+      (try
+         let s = Stdlib.List.fold_right premise given (logical conclusion) in
+         if not (pure_check (Big_int_Z.big_int_of_int (Stdlib.List.length ctx)) s goal)
+         then raise Misaligned
+       with Nonlogical -> ())
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
+          Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> ()
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
+          Form (Atom "given" :: Atom "0" :: _); _; Form (Atom ("forall_elim" | "cases" |
+          "factors" | "finite" | "finite_unit" | "components" | "unpack" | "branches" | "supply" | "combined") :: _)]
+      when not scalar -> ()
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
+          Form (Atom "given" :: Atom "0" :: _); _; _; Form (Atom "definitions" :: Atom "0" :: _)]
+      when not scalar -> ()
+  | _ -> bad ()
 let obligation = function
-  | Form [Atom "ReplayObligation"; id; ps; p; e] ->
-      ReplayObligation (bytes id, list (pair bytes prop) ps, prop p, payload e)
+  | Form (Atom "ReplayObligation" :: name :: ps :: p :: e :: suffix) ->
+      let id = bytes name and goal = prop p in
+      (match Stdlib.String.starts_with ~prefix:"typed:" id, suffix with
+       | false, [] -> ()
+       | true, [Form [Atom "Schema"; raw]] -> check_schema id (bytes raw) goal
+       | _ -> bad ());
+      ReplayObligation (id, list (pair bytes prop) ps, goal, payload e)
   | _ -> bad ()
 let constraint_ = function
   | Form [Atom "Constraint"; xs; z] -> replay_constraint (coefficients xs) (integer z)
@@ -168,7 +220,7 @@ let constraint_ = function
 let status_name = function
   | ReplayProven -> "PROVEN" | ReplayRelative -> "RELATIVE"
   | ReplayTrusted -> "TRUSTED" | ReplayRejected -> "REJECTED"
-(* The emitter checks the typed reduction. The extracted checker must
+(* The emitter reconstructs the full typed reduction. The extracted checker must
    accept every structural proof before any dependent status is visible.
    The reserved prefix is validated by the canonical reader and emitter. *)
 let typed_proven (ReplayObligation (id, premises, goal, candidate)) result =
@@ -216,13 +268,15 @@ let run_document output = function
 
 let decode_document = function
   | Form [Atom "ReplayDocument"; k; c; ds; os] ->
-      ReplayDocument (bytes k, bytes c, list definition ds, list obligation os)
+      let suffix = function Form (_ :: _ :: _ :: _ :: _ :: rest) -> rest | _ -> bad () in
+      ReplayDocument (bytes k, bytes c, list definition ds, list obligation os), list suffix os
   | _ -> bad ()
 
 let run_inventory output = function
   | Form [Atom "ReplayInventoryDocument"; expected; actual] ->
-      let claims = decode_document expected in
-      let evidence = decode_document actual in
+      let claims, declarations = decode_document expected in
+      let evidence, supplied = decode_document actual in
+      if declarations <> supplied then raise Misaligned;
       let ReplayDocument (_, _, _, obligations) = evidence in
       let results = try replay_bound_inventory claims evidence
         with Replay_limits.Coefficient_out_of_range -> None in
@@ -335,6 +389,7 @@ let () =
     if Stdlib.Buffer.length output > max_bytes then bad ();
     Stdlib.Buffer.output_buffer stdout output; flush stdout; status
   with
+    | Misaligned -> print_string "REFUSED\n"; 1
     | Bad_wire -> prerr_endline "cppl-coq-checker: malformed wire"; 2
     | Sys_error _ | Stack_overflow | Out_of_memory | Invalid_argument _ | Failure _ ->
         prerr_endline "cppl-coq-checker: execution failed"; 2
