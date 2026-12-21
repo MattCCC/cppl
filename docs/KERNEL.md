@@ -2049,9 +2049,18 @@ Every retained address must appear in key order in the returned tree.
 `written_bytes_safe` uses the state immediately after each grant, including
 temporary ones. The two aligned stores fit in the node, encode the signed
 128-bit result and preserve every reserved caller and donor byte.
-`series_writes` connects these checks to published results. Actual callee
-execution, cloning a nonempty left table, unwinding and overflow handlers
-still need machine proofs.
+`series_writes` connects these checks to published results.
+
+`machine_difference` derives each negated coefficient and the decision
+to erase it from instruction replay and the initial donor. This proof
+also covers a subsequent constant overflow. On a normal return,
+`instruction_expression` combines the observed writes with the signed
+constant decoded from the result bytes. It needs no allocation log or
+comparison with an expected final tree. `snapshot_expressions` connects
+the calculation to both validation passes of a captured publication and
+the first pass for selected orders. Actual callee execution, cloning a
+nonempty left table, unwinding and overflow handlers still need machine
+proofs.
 
 #### Container storage for the checker and linear arithmetic
 

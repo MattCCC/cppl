@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOutputExpressionCases.
+Print Assumptions NativeKernelOutputExpressionCases.negative_term.
+Print Assumptions NativeKernelOutputExpressionCases.empty_difference.
+Print Assumptions NativeKernelOutputExpressionCases.signed_constant.
+Print Assumptions NativeKernelOutputExpressionCases.erased_then_written.
+Print Assumptions NativeKernelOutputExpressionCases.overlapping_writes.
+Print Assumptions NativeKernelOutputExpressionCases.caller_overlap.
+Print Assumptions NativeKernelOutputExpressionCases.inherited_overlap.

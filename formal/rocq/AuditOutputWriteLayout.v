@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputWriteLayout.
+Print Assumptions NativeKernelOutputWriteLayout.row_guard_reduces.
+Print Assumptions NativeKernelOutputWriteLayout.place_writes.

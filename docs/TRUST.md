@@ -530,7 +530,9 @@ For a checked right tree, `boot_agreement` relates the arithmetic
 decision to repeated interpreter returns. For an empty left
 table, `scan_writes` reconstructs the local grant and release sequence
 from checked insert responses and erase branches. It verifies the returned
-tree against the observed write addresses. The initial allocation history
+tree against the observed write addresses. `instruction_expression`
+derives the arithmetic result before that check. Persistence in the
+returned tree still depends on the check. The initial allocation history
 and service responses remain supplied observations. Proving that actual
 callees allocate and destroy these nodes remains open, as do the nonempty
 left tree and error construction. The checker and its

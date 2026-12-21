@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputPlacedStores.
+Print Assumptions NativeKernelOutputPlacedStores.placed_stores_safe.
+Print Assumptions NativeKernelOutputPlacedStores.place_path.
