@@ -1366,6 +1366,11 @@ instance even if the application does not occur in the declaration.
 Check the entire application under SCHEMA-009, including the actual
 result fiber. The function alone supplies no input and no proof of
 the instantiated predicate.
+An argument of a supplied call may be a total projection of a value
+in scope under SCHEMA-030. For a dependent pair p, the type of
+`snd(p)` uses `fst(p)` even when another pair has the same declared
+type. A projected finite index or subtype value retains the original
+domain condition. A sequence length supplies no proof of an index bound.
 The requested result fiber or the type of a later argument may guide
 the choice of an index. Neither substitutes for checking the complete
 application with that index at every occurrence.

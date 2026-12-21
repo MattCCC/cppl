@@ -159,7 +159,18 @@ They introduce no surface language rules.
   by choosing f(i). Previously there was no call to collect.
   The `supply` edge at ordinal zero carries a direct or prior application
   edge followed by one complete call tree. Its leaves are references
-  to the common context or natural zero. Check all arities, argument
+  to the common context or natural zero. A reference may also be
+  projected once by `fst`, `snd`, `value` or `size` where SCHEMA-030
+  defines that operation. For example, from `s : @Sigma(@N j){F(j)}`
+  and `f : @Pi(@N k,F(k) a){G(k)}`, construct a witness for
+  `exists(G(fst(s)) y){true}` by applying f to both projections of s.
+  Previously no term of the required fiber was available. Reconstruct
+  the receiver type at its original slot, then the second type at that
+  exact first projection. Projection commutes with substitution of
+  the receiver. Preserve subtype conditions, finite bounds and length
+  equations. Reading an element still needs separate evidence. Limit
+  the additional search to a bounded pass over the common telescope,
+  retaining the same limit on supplied calls. Check all arities, argument
   types and the ordinary result after opening each dependent domain
   in order. Admit neither partial operations nor proof terms in this tree.
   Retain the original quantifier, require a matching instance and check
