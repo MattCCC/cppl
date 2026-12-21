@@ -490,6 +490,43 @@ law same(@Type A,@Pi(@N k,@Sized<A,k> a){@Seq<A>} f) proves(true);
 law wrong(@Type B,@Type C,@Pi(@N i,@Sized<B,i> b){@Seq<C>} g) proves(true) { exact same(g); }
 CPP
 
+# SCHEMA-009, SCHEMA-021, SCHEMA-067. Reuse an earlier declaration
+# through a nested family at its original index and instance.
+cat > family-types.cpp <<'CPP'
+law take(@Type A,@Family<@Type> F,F(@Seq<A>) x) proves(x==x);
+law indexed(@Type A,@Family<@Type> F,@Pi(@N k){F(@Sized<A,k>)} f) proves(true);
+law composed(@Type A,@Family<@Type> F,@Family<@Type> G,G(F(A)) x) proves(x==x);
+law ordered(@Type A,@Family(@Type T,@N i){@Type} F,@N n,F(@Map<A,@N>,n) x,F(@Map<A,@N>,n) y)
+    expects(x==y) proves(y==x);
+CPP
+"$cppl" -std=c++20 -c family-types.cpp -o family-types.o --cppl-emit-interface=family-types.cppli
+cp family-types.cpp family-uses.cpp
+cat >> family-uses.cpp <<'CPP'
+law use(@Type B,@Family<@Type> G,G(@Seq<B>) y) proves(y==y) { exact take(G,y); }
+law useIndex(@Type B,@Family<@Type> G,@Pi(@N i){G(@Sized<B,i>)} g) proves(true) { exact indexed(G,g); }
+law useBoth(@Type B,@Family<@Type> H,@Family<@Type> J,J(H(B)) y) proves(y==y) { exact composed(H,J,y); }
+law useMap(@Type B,@Family(@Type U,@N j){@Type} H,@N k,H(@Map<B,@N>,k) y,H(@Map<B,@N>,k) x)
+    expects(x==y) proves(y==x) { exact ordered(H,k,x,y); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only family-uses.cpp --cppl-import-interface=family-types.cppli --cppl-emit-evidence=family-types.ev
+"$recheck" family-types.ev > family-types.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' family-types.log
+test "$(grep -c 'typed Law imported from .*family-types.cppli' family-types.ev)" = 4
+for slot in 0 1 2 3; do
+    test "$(grep -c "(forall_elim $slot (d" family-types.ev)" = 1
+done
+sed '/(forall_elim 2 /s/(fiber 2 (fiber 1 /(fiber 1 (fiber 2 /' family-types.ev > swapped-family.ev
+reject_artifact family-types.ev swapped-family.ev swapped-family.log
+grep -Fq 'unresolved type parameter' swapped-family.log
+refuse 'unbound domain parameter' <<'CPP'
+law base(@Type A,@Family<@Type> F,@Pi(@N k){F(A)} f) proves(true);
+law wrong(@Family<@Type> G,@Pi(@N i){G(@Sized<@N,i>)} g) proves(true) { exact base(G,g); }
+CPP
+refuse 'dependent argument index or domain mismatch' <<'CPP'
+law base(@Type A,@Family(@Type T,@N i){@Type} F,@N n,F(@Seq<A>,n) x) proves(true);
+law wrong(@Type B,@Family(@Type U,@N j){@Type} G,@N n,@N m,G(@Seq<B>,m) y) proves(true) { exact base(G,n,y); }
+CPP
+
 # SCHEMA-003, SCHEMA-009, SCHEMA-021, SCHEMA-031
 cat > dependent.cpp <<'CPP'
 law familyReflexive(@Family<@N> F,@N n,F(n) x) proves(x==x);

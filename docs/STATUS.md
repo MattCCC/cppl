@@ -179,7 +179,7 @@ case to its tests, mutations and proof obligations.
 | --- | --- | --- |
 | [Proofs and reuse](rfcs/0050-typed-law-replay.md) | Structural proofs and `exact` applications within a unit or across matching interfaces | Each use must discharge the specialized premises. A first-order [projection](rfcs/0049-parametric-laws.md) establishes only its checked claim. |
 | Quantifiers | Universal instances, existential witnesses and independently scoped subgoals | Search is bounded. An abstract type can be empty. |
-| Functions and pairs | Typed lambdas, dependent calls, pair projections and explicit transport | No implicit function extensionality or conversion between distinct indices. |
+| Functions and pairs | Typed lambdas, dependent calls, pair projections, explicit transport and type inference through collections and rigid family arguments | No implicit function extensionality or conversion between distinct indices. |
 | [Families and structures](rfcs/0051-family-and-structure-telescopes.md) | Ordered parameters, universe levels and dictionary operations | A unary `@Type` carrier requires level zero. Algebraic laws require evidence. |
 | [Finite domains](rfcs/0052-finite-index-domains.md) | Symbolic bounds, empty domains and guarded witnesses | Removing a binder requires an independent body or a proof that the domain is empty. |
 | [Collections](rfcs/0053-parametric-collections.md) | Typed sequences, sets, maps, reflected key equality and multiplicities | A lookup needs a bound or membership proof. Samples alone cannot establish collection equality. |

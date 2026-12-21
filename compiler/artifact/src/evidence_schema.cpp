@@ -405,8 +405,7 @@ struct Substitution {
         if (from.tag == "fiber" && to.tag == "fiber" && values.contains(from.slot) &&
             values.at(from.slot) == N{"ref", to.slot} && from.parts.size() == to.parts.size())
             for (std::size_t i = 0; i < from.parts.size(); ++i)
-                if (from.parts[i].tag == "rigid")
-                    bind_sort(from.parts[i].slot, open_domain(to.parts[i], {}, actual.size()));
+                infer_component(from.parts[i], to.parts[i]);
     }
 
     void infer_components(const N& from, const N& signature) {
