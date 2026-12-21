@@ -2113,6 +2113,19 @@ follows from replaying the grants and drops. Sufficiency includes recovery
 in every release order. An erased node can therefore relinquish its space
 before a subsequent insert.
 
+For either replay, `clock_agreement` compares the result with interpreted
+`Builder::subtract` without requiring a caller history. The least
+clock satisfying `below` is zero for an empty heap and one past the
+largest cell identifier otherwise. From that clock or any later one,
+`fresh_execution` gives a unique outcome at every completing depth and
+completion at all sufficiently large depths. Each return or allocation
+exception restores the operand heap and leaves the clock at least as
+large. `replay_from_clock` iterates this argument for any finite number
+of attempts, including retries after allocation failure. On a normal
+machine return, each interpreted return agrees with the expression
+decoded from the instruction writes. The clock calculation establishes
+freshness in the interpreter only. It cannot certify native lifetimes.
+
 #### Container storage for the checker and linear arithmetic
 
 `NativeX86Containers.v` records Clang 22 layouts from the checker and
