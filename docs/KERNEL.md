@@ -2383,6 +2383,21 @@ count. It covers both a completed introduction sequence and a copy
 exception. Only the successfully inserted binders are popped. The pop
 sequence reconstructs the initial projection.
 
+`recorded_execution` links the source response and safety proof to
+the list of live allocations at every recorded boundary, including
+exceptional exits. For a publication, `single_reservation` also gives
+one layout for the entire recorded history. It reserves the interval
+from zero to the largest observed block end, split into regions whose
+sizes fit `ptrdiff_t`. This includes blocks released before the return
+and handles successive grants at the same address.
+
+When that conservative layout fits, the initial and nested stack images
+protect every word touched by a reservation from any of the snapshots.
+Popping the successful prefix recovers the initial image on the same
+word bank. The construction can leave usable holes in the address space
+unavailable. The history check does not match each grant to the C++
+operation that requested it.
+
 `reserved_words_exact` identifies every eight-byte word that contains
 a byte of a reserved block. `checked_regions` rejects service replies
 that change one of those words. It also checks the destination of the
