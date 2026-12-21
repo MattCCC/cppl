@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputInventory.
+Print Assumptions NativeKernelOutputInventory.distinct_output.
+Print Assumptions NativeKernelOutputInventory.mapped_nodes.
+Print Assumptions NativeKernelOutputInventory.inventory_covered.
+Print Assumptions NativeKernelOutputInventory.address_partition_owned.

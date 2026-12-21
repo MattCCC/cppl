@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputLifetimes.
+Print Assumptions NativeKernelOutputLifetimes.live_since_entry.
+Print Assumptions NativeKernelOutputLifetimes.release_issued.
+Print Assumptions NativeKernelOutputLifetimes.output_lifetimes.

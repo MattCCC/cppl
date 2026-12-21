@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputResult.
+Print Assumptions NativeKernelOutputResult.all_nodes_exact.
+Print Assumptions NativeKernelOutputResult.read_result_exact.

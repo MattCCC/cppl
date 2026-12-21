@@ -2021,9 +2021,14 @@ restores the saved registers and jumps to the caller's return address.
 `boot_agreement` relates this replay to repeated source calls on the
 same scanned operands. Every source return agrees with the arithmetic
 decision when replay reaches one. A source allocation exception can
-interrupt the operation. The result root has no proven tree contents
-yet. The nonempty left clone, callee bodies, allocation, unwinding and
-overflow handlers still need machine proofs.
+interrupt the operation. For a normal return, `scan_delivery`
+also checks the result tree in the returned bytes. It matches each donor
+row to a grant and requires an immediate release for a zero coefficient.
+At every prefix the surviving local nodes fit outside the caller and
+donor blocks. Each surviving new grant must occur exactly once
+in the balanced result tree. The check consumes a supplied allocation log.
+Deriving it from actual calls, cloning a nonempty left table, unwinding
+and overflow handlers still need machine proofs.
 
 #### Container storage for the checker and linear arithmetic
 

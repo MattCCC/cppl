@@ -1,0 +1,9 @@
+From CppL Require NativeKernelOutputActionCases.
+Print Assumptions NativeKernelOutputActionCases.zero_costs_a_grant.
+Print Assumptions NativeKernelOutputActionCases.zero_then_reuse.
+Print Assumptions NativeKernelOutputActionCases.transient_collision.
+Print Assumptions NativeKernelOutputActionCases.wrong_release_address.
+Print Assumptions NativeKernelOutputActionCases.wrong_release_id.
+Print Assumptions NativeKernelOutputActionCases.last_zero_raises_peak.
+Print Assumptions NativeKernelOutputActionCases.bytes_with_reuse.
+Print Assumptions NativeKernelOutputActionCases.corrupted_backlink.

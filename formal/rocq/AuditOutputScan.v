@@ -1,0 +1,7 @@
+From CppL Require NativeKernelOutputScan.
+Print Assumptions NativeKernelOutputScan.valid_octets.
+Print Assumptions NativeKernelOutputScan.valid_words.
+Print Assumptions NativeKernelOutputScan.valid_registers.
+Print Assumptions NativeKernelOutputScan.original_image.
+Print Assumptions NativeKernelOutputScan.delivered_steps.
+Print Assumptions NativeKernelOutputScan.delivery_from_bytes.

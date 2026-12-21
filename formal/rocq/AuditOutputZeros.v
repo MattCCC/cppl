@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputZeros.
+Print Assumptions NativeKernelOutputZeros.earlier_row.
+Print Assumptions NativeKernelOutputZeros.negated_terms_exact.
+Print Assumptions NativeKernelOutputZeros.negative_keys.
+Print Assumptions NativeKernelOutputZeros.negative_size.

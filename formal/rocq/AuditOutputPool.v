@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputPool.
+Print Assumptions NativeKernelOutputPool.admits_nodes_exact.
+Print Assumptions NativeKernelOutputPool.output_space_exact.
+Print Assumptions NativeKernelOutputPool.book_nonzero.
+Print Assumptions NativeKernelOutputPool.output_addresses.

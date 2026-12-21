@@ -1,0 +1,7 @@
+From CppL Require NativeKernelOutputPublication.
+Print Assumptions NativeKernelOutputPublication.output_prefix_from_bytes.
+Print Assumptions NativeKernelOutputPublication.ordered_output.
+Print Assumptions NativeKernelOutputPublication.source_output.
+Print Assumptions NativeKernelOutputPublication.entry_output.
+Print Assumptions NativeKernelOutputPublication.output_of_snapshot.
+Print Assumptions NativeKernelOutputPublication.published_output_from_series.

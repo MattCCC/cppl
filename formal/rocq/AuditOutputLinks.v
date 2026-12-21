@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputLinks.
+Print Assumptions NativeKernelOutputLinks.parent_number.
+Print Assumptions NativeKernelOutputLinks.decoded_fields.
+Print Assumptions NativeKernelOutputLinks.projected_nodes.

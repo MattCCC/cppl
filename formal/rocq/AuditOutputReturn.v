@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputReturn.
+Print Assumptions NativeKernelOutputReturn.result_memory.
+Print Assumptions NativeKernelOutputReturn.returned_region.
