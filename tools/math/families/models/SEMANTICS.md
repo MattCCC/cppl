@@ -7,6 +7,33 @@ universe list, binder positions, dependencies and result stage stay in the
 Law. SCHEMA-041 through SCHEMA-056 distinguish the source correspondence,
 the candidate and the independent target proof.
 
+## Measuring an importer change
+
+Run `bash tools/math/families/models/measure.sh --upstream OUT` in the
+repository to verify and count the complete pinned port queue, including
+MathComp and the Rocq standard library. The queue is a historical profile.
+Measure current Lean changes using two full audited `general.sh scan`
+directories and a fresh `render.sh` directory with a copy of the exact
+`library.ir` used for that render.
+
+```sh
+bash tools/math/families/models/measure.sh BEFORE AFTER RENDER INPUT
+bash tools/math/ports/general-replay.sh AFTER BIN REPLAY INPUT/delta.ids
+bash tools/math/families/models/measure.sh BEFORE AFTER RENDER REPORT REPLAY
+```
+
+Use fresh output paths. Skip replay for an empty delta. The measurement
+compares both public views and the typed declarations using the existing
+`header.awk` comparison. It reports long rows outside that comparison
+separately. `novel.tsv` also excludes matches in the prior native batch.
+These are syntactic comparisons only. `novel-replayed.tsv` contains
+successful target replays, still subject to correspondence and publication
+review. `agent3.tsv` records the affected declaration and diagnostic file.
+`bundles.tsv` ranks complete dependency sets by affected declarations
+per distinct missing symbol, a proxy for cost. `families.tsv` counts
+rows confined to a single namespace and all rows touching it. Neither
+ranking predicts how many target proofs will succeed.
+
 ## Predicate sets
 
 The model observes membership in an arbitrary Lean set at one element.
