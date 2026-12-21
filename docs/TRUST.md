@@ -683,6 +683,14 @@ Replaying the allocator policy on those calls does not establish that
 the host allocator follows that policy or that every host unwind runs
 the modeled cleanup.
 
+`recorded_storage` derives the reservation list from each validated
+event prefix. An executable sufficient bound replaces the need to supply
+two disjoint stack header sites. Placement uses modeled address space.
+The host must still supply accurate observations of the objects, live
+allocations and array contents. The projection writes the headers and
+preserves the other words. It cannot infer typed payloads from those
+words alone.
+
 `system_publication` extends this result to linear proofs at the root
 and in recursive evidence. It permits choices at both admission queries
 and at the conversion query reached through direct value translation

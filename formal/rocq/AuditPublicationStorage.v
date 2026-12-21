@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPublicationStorage.
+Print Assumptions NativeKernelPublicationStorage.stage_storage.
+Print Assumptions NativeKernelPublicationStorage.reserve_call.
+Print Assumptions NativeKernelPublicationStorage.image_storage_execution.

@@ -1,0 +1,8 @@
+From CppL Require NativeKernelPublicationLifetime NativeKernelPublicationSpaceCases.
+Print Assumptions NativeKernelPublicationLifetime.reserve_lifetime.
+Print Assumptions NativeKernelPublicationLifetime.storage_at_events.
+Print Assumptions NativeKernelPublicationLifetime.recorded_storage.
+Print Assumptions NativeKernelPublicationSpaceCases.next_headers.
+Print Assumptions NativeKernelPublicationSpaceCases.last_word.
+Print Assumptions NativeKernelPublicationSpaceCases.overlapping_site.
+Print Assumptions NativeKernelPublicationSpaceCases.address_limit.
