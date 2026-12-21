@@ -13,7 +13,7 @@ From CppL Require Import NativeWideSubtract NativeX86Wide NativeX86Linear Native
   NativeKernelWalkLoopFinish NativeKernelWalkMachine NativeKernelWalkMachineTotal
   NativeKernelWalkFullReport NativeKernelWalkPrefixState NativeKernelWalkTerminalExact
   NativeKernelWalkOffers NativeKernelWalkGuarded NativeKernelTableStarted
-  NativeKernelDiagnosticCall NativeKernelSubtractDiagnostic.
+  NativeKernelDiagnosticCall NativeKernelDiagnosticText NativeKernelSubtractDiagnostic.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -104,6 +104,7 @@ Qed.
 Definition fault_request E s site pc u :=
   pc = handler_pc site /\ regs u 4 = s /\
   exists f, request_at pc u = Some f /\ valid_request site u s f /\
+    text_image site (file f 7) /\
     forall n,
       (demand_of E n (Text (String.length (detail site))) =
         Ask (NativeCxxPlatform.Request (file f 7) 1) <-> matching_text E n site) /\
@@ -119,6 +120,7 @@ Proof.
   intros * Room [-> Stack]. split;[reflexivity|]. split;[exact Stack|].
   destruct (diagnostic_request site u s Room Stack) as (f & Run & Valid).
   exists f. split;[exact Run|]. split;[exact Valid|].
+  split;[rewrite (proj1 Valid);apply text_image_exact|].
   intro n. rewrite (proj1 Valid). split;[exact (text_demand_exact _ _ _)|].
   intros Match sc env M Fresh.
   destruct (diagnostic_exact E sc env site M n Fresh) as (m & Later & End & _).

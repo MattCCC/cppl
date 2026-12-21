@@ -12,7 +12,9 @@ matches() {
     awk -v symbol="$symbol" -v clone="$clone" -v tree=1 -f tools/formal/native_wide.awk <<< "$candidate" |
         cmp -s - formal/rocq/NativeX86Traversal.v || return 1
     awk -v symbol="$symbol" -v clone="$clone" -v tree=2 -f tools/formal/native_wide.awk <<< "$candidate" |
-        cmp -s - formal/rocq/NativeX86Diagnostics.v
+        cmp -s - formal/rocq/NativeX86Diagnostics.v || return 1
+    awk -v symbol="$symbol" -v clone="$clone" -v tree=3 -f tools/formal/native_wide.awk <<< "$candidate" |
+        cmp -s - formal/rocq/NativeX86ErrorBytes.v
 }
 matches <<< "$listing" || { echo "native wide: unmodified object failed" >&2; exit 1; }
 rejected=0
@@ -62,5 +64,14 @@ reject_edit 's/4c 8d 74 24 50/4c 8d 74 24 58/'
 reject_edit 's/_Znwm-0x4/_Znam-0x4/'
 reject_edit '/R_X86_64_PLT32.*_Znwm-0x4/d'
 reject_edit '/R_X86_64_PLT32.*_Znwm-0x4/p'
-[[ $rejected == 36 ]] || { echo "native wide: missing transport check" >&2; exit 1; }
+reject_edit 's/67 65 72 73/67 65 72 72/'
+reject_edit 's/c6 40 37 00/c6 40 37 01/'
+reject_edit 's/c6 43 30 00/c6 43 30 01/'
+reject_edit '/R_X86_64_PC32.*\.L.str.22/d'
+reject_edit '/R_X86_64_PC32.*\.L.str.27/p'
+reject_edit 's/\.L.str.27+0x1c/.L.str.27+0xc/'
+reject_edit '/\.rodata.str1.1.*\.L.str.22$/d'
+reject_edit '/\.rodata.str1.1.*\.L.str.27$/p'
+reject_edit '/^Contents of section .rodata.str1.1:/,/^Disassembly/s/61726974\|72697468\|6974686d\|74686d65/00000000/g'
+[[ $rejected == 45 ]] || { echo "native wide: missing transport check" >&2; exit 1; }
 printf 'Wide byte transport rejected all %d mutations.\n' "$rejected"

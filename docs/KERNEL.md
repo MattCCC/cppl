@@ -2029,6 +2029,12 @@ diagnostic. `subtraction_stack` recovers the builder's stack pointer
 in RSP even after earlier inserts and removals. `diagnostic_request`
 checks the argument register, stack alignment, saved local pointer,
 relative return address and preservation of bytes outside both stores.
+For each request, `text_image` relates the size in RDI to the actual
+NUL-terminated object literal and the captured source message. It checks
+the three 16-byte chunks and the immediate tail, including the overlapping
+write at offset 47 for coefficients. Both continuations reach the same
+result-store block at offset 337. This byte check assumes a returning
+allocator for the continuation and does not execute the heap stores.
 
 `text_demand_exact` characterizes when the interpreter requests the
 same size. The string must exceed inline storage, fit the library limit

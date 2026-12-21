@@ -1,5 +1,7 @@
 From CppL Require NativeKernelDiagnosticCall NativeKernelDiagnosticStack.
 From CppL Require NativeKernelDiagnosticPlatform.
+From CppL Require NativeKernelDiagnosticText.
+Print Assumptions NativeKernelDiagnosticText.text_image_exact.
 Print Assumptions NativeKernelDiagnosticCall.diagnostic_decode.
 Print Assumptions NativeKernelDiagnosticCall.request_frame.
 Print Assumptions NativeKernelDiagnosticCall.diagnostic_request.
