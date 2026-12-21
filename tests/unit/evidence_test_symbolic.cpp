@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-009, SCHEMA-010, SCHEMA-026, SCHEMA-031, SCHEMA-067.
+// SPEC: SCHEMA-009, SCHEMA-010, SCHEMA-022, SCHEMA-023, SCHEMA-026, SCHEMA-031, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -152,6 +152,35 @@ CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_pr
     CPPL_CHECK(replay(top, E::conjunction_introduction(id, id)));
     CPPL_CHECK(!replay(top, id));
     CPPL_CHECK(!replay(bottom, E::conjunction_introduction(id, id)));
+}
+
+CPPL_TEST(typed_reapplication_requires_a_total_call_and_its_full_returned_signature) {
+    const N t{"rigid", 0}, u{"rigid", 1};
+    const N operation{"fn", 0, {nat, u, t}};
+    const N scope{"context", 0, {N{"sort"}, N{"sort"}, N{"fn", 0, {u, operation}}, u, operation}};
+    const N head{"call", 2, {index}}, term{"reapply", 2, {head, zero, index}};
+    const auto attempt = [&](const N& actual) {
+        const N plan{"supply", 0, {N{"direct"}, actual}};
+        return reduce(N{"law", 0, {scope, N{"given"}, N{"some", 0, {t, N{"top"}}}, plan}});
+    };
+    CPPL_CHECK(attempt(term));
+    CPPL_CHECK(!attempt(head));
+    CPPL_CHECK(!attempt(N{"reapply", 1, {head, zero}}));
+    CPPL_CHECK(!attempt(N{"reapply", 2, {head, index, zero}}));
+    CPPL_CHECK(!attempt(N{"reapply", 2, {head, zero, N{"ref", 5}}}));
+    CPPL_CHECK(!attempt(N{"reapply", 2, {N{"call", 2, {zero}}, zero, index}}));
+    const auto arity = attempt(N{"reapply", 1, {head, zero, index}});
+    CPPL_CHECK(!arity && arity.error() == "invalid supplied application");
+    const auto absent = attempt(N{"reapply", 0, {head}});
+    CPPL_CHECK(!absent && absent.error() == "invalid supplied application");
+    CPPL_CHECK(!attempt(N{"reapply"}));
+    const auto bare = attempt(N{"reapply", 2, {N{"ref", 4}, zero, index}});
+    CPPL_CHECK(!bare && bare.error() == "invalid supplied application");
+    const auto partial = attempt(N{"reapply", 2, {head, N{"add", 0, {zero, zero}}, index}});
+    CPPL_CHECK(!partial && partial.error() == "invalid supplied application");
+    const auto internal = attempt(N{"result_call", 0, {head, zero, index}});
+    CPPL_CHECK(!internal && internal.error().find("internal application") != std::string::npos);
+    CPPL_CHECK(!reduce(N{"law", 0, {scope, N{"given"}, N{"eq", 0, {term, term}}, N{"direct"}}}));
 }
 
 CPPL_TEST(typed_dictionary_witness_requires_the_specialized_field_and_its_arguments) {

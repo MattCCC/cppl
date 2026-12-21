@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-004, SCHEMA-009, SCHEMA-026, SCHEMA-067.
+// SPEC: SCHEMA-004, SCHEMA-009, SCHEMA-022, SCHEMA-026, SCHEMA-067.
 // Propose closed calls only. Replay independently infers the full tree.
 #include "cppl/artifact/evidence.hpp"
 #include "math_typed.hpp"
@@ -174,13 +174,12 @@ std::vector<N> propose(const N& context, const N& goal, bool guided, bool projec
     // At most one proposal per function. A new result can enable an
     // earlier function, but a cycle cannot create its own first input.
     std::vector<N> proposals;
-    const auto count = search.values.size();
-    std::vector<bool> applied(count);
+    std::vector<bool> applied(search.values.size());
     const auto wanted = [&](const N& type) {
-        return body->tag != "some" || body->parts.empty() || body->parts.front() == type;
+        return type.tag != "fn" && (body->tag != "some" || body->parts.empty() || body->parts.front() == type);
     };
     for (const auto& candidate : search.values)
-        if (candidate.term.tag == "member" && candidate.type.tag != "fn" && wanted(candidate.type)) {
+        if (candidate.term.tag == "member" && wanted(candidate.type)) {
             proposals.push_back(candidate.term);
             if (proposals.size() == 8)
                 return proposals;
@@ -188,7 +187,7 @@ std::vector<N> propose(const N& context, const N& goal, bool guided, bool projec
     bool progress = true;
     while (progress && search.fuel && proposals.size() < 8) {
         progress = false;
-        for (std::size_t i = 0; i < count && search.fuel; ++i) {
+        for (std::size_t i = 0; i < search.values.size() && search.fuel; ++i) {
             const auto& [type, term] = search.values[i];
             if (applied[i] || (type.tag != "fn" && type.tag != "pi") || type.parts.empty() ||
                 type.parts.back().tag == "prop")
@@ -200,12 +199,20 @@ std::vector<N> propose(const N& context, const N& goal, bool guided, bool projec
             if (term.tag == "member") {
                 result->term.tag = "invoke";
                 result->term.parts.insert(result->term.parts.begin(), term.parts.front());
+            } else if (term.tag == "call" || term.tag == "invoke" || term.tag == "reapply") {
+                auto head = search.copy(term, {}, 1);
+                if (!head)
+                    return proposals;
+                result->term.tag = "reapply";
+                result->term.slot = result->term.parts.size();
+                result->term.parts.insert(result->term.parts.begin(), std::move(*head));
             }
             applied[i] = true;
             progress = true;
             if (wanted(result->type))
                 proposals.push_back(result->term);
             search.values.push_back(std::move(*result));
+            applied.push_back(false);
             if (proposals.size() == 8)
                 break;
         }
