@@ -751,6 +751,51 @@ law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
     @N n,@N m,F(n,m) x) proves(exists(T z){true});
 CPP
 
+# SCHEMA-026,067. Equal domains do not make witness properties interchangeable.
+cat > tuples.cpp <<'CPP'
+law tag(@Type A,@Type B,@Fn<A,B> f,@Fn<A,@Prop> p,@Fn<B,@Prop> q,A x,A y)
+    expects(p(y),forall(A z){p(z) ==> q(f(z))}) proves(exists(B u){q(u)});
+law second(@Type A,@Type B,@Fn<A,A,B> f,@Fn<B,@Prop> q,A x,A y)
+    expects(forall(A z){z==y ==> q(f(x,z))}) proves(exists(B u){q(u)});
+law both(@Type A,@Type B,@Fn<A,A,B> f,@Fn<B,@Prop> q,A x,A y)
+    expects(forall(A z){z==y ==> q(f(z,z))}) proves(exists(B u){q(u)});
+law reversed(@Type A,@Type B,@Type C,@Fn<B,C> g,@Fn<A,B> f,@Fn<C,@Prop> p,A a,A b)
+    expects(forall(A x){x==b ==> p(g(f(x)))}) proves(exists(C y){p(y)});
+law dependent(@Type A,@Family(@N k){@Type} F,@Pi(@N k,F(k) a){A} f,@Fn<A,@Prop> p,@N n,F(n) x,F(n) y)
+    expects(forall(F(n) z){z==y ==> p(f(n,z))}) proves(exists(A u){p(u)});
+law eighth(@Type A,@Type B,@Fn<A,B> f,@Fn<B,@Prop> q,A a,A b,A c,A d,A e,A g,A h,A i)
+    expects(forall(A z){z==i ==> q(f(z))}) proves(exists(B u){q(u)});
+law need(@Type A,@Fn<A,@Prop> p) expects(exists(A a){p(a)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c tuples.cpp -o tuples.o --cppl-emit-interface=tuples.cppli
+cp tuples.cpp tuple-use.cpp
+cat >> tuple-use.cpp <<'CPP'
+law use(@Type A,@Type B,@Fn<A,B> f,@Fn<B,@Prop> q,A x,A y)
+    expects(forall(A z){z==y ==> q(f(z))}) proves(true) { exact need(q); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only tuple-use.cpp --cppl-import-interface=tuples.cppli --cppl-emit-evidence=tuples.ev
+"$recheck" tuples.ev > tuples.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' tuples.log
+test "$(grep -c 'typed Law imported from .*tuples.cppli' tuples.ev)" = 7
+test "$(grep -c '(supply 0 (direct 0)' tuples.ev)" = 6
+grep -Fq '(supply 0 (direct 0) (call 2 (ref 6)))' tuples.ev
+grep -Fq '(supply 0 (direct 0) (call 2 (ref 4) (ref 5)))' tuples.ev
+grep -Fq '(supply 0 (direct 0) (call 2 (ref 5) (ref 5)))' tuples.ev
+grep -Fq '(supply 0 (direct 0) (call 3 (call 4 (ref 7))))' tuples.ev
+grep -Fq '(supply 0 (direct 0) (call 2 (ref 4) (ref 6)))' tuples.ev
+grep -Fq '(supply 0 (direct 0) (call 2 (ref 11)))' tuples.ev
+grep -Fq '(supply 0 (forall_elim 6 ' tuples.ev
+sed 's/(supply 0 (direct 0) (call 2 (ref 6)))/(supply 0 (direct 0) (call 2 (ref 5)))/' tuples.ev > wrong-tuple.ev
+reject_artifact tuples.ev wrong-tuple.ev wrong-tuple.log
+refuse kernel-rejection <<'CPP'
+law missing(@Type A,@Type B,@Fn<A,B> f,@Fn<A,@Prop> p,@Fn<B,@Prop> q,A x,A y)
+    expects(forall(A z){p(z) ==> q(f(z))}) proves(exists(B u){q(u)});
+CPP
+refuse kernel-rejection <<'CPP'
+law unrelated(@Type A,@Type B,@Fn<A,B> f,@Fn<A,@Prop> p,@Fn<B,@Prop> q,A x,A y)
+    expects(p(x),forall(A z){p(z) && z==y ==> q(f(z))}) proves(exists(B u){q(u)});
+CPP
+
 # SCHEMA-009,022,026. Specialize both sides of an operation at the same index.
 cat > indexed-op.cpp <<'CPP'
 law base(@Type A,@Pi(@N k){@Fn<A,A>} f) proves(true);

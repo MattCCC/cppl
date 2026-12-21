@@ -1422,6 +1422,11 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-tuple-alternate	compiler/driver/src/math_witness.cpp	alternatives ? kProposals : 1	alternatives ? 1 : 1	^e2e_typed_laws$
+typed-law-tuple-select	compiler/driver/src/math_witness.cpp	matches[ordinal % count]	matches[0]	^e2e_typed_laws$
+typed-law-tuple-carry	compiler/driver/src/math_witness.cpp	ordinal /= count;	ordinal = 0;	^e2e_typed_laws$
+typed-law-tuple-gap	compiler/driver/src/math_witness.cpp	progress |= before != next[i];	progress |= before > next[i];	^e2e_typed_laws$
+typed-law-tuple-bound	compiler/driver/src/math_witness.cpp	constexpr std::size_t kProposals = 8;	constexpr std::size_t kProposals = 7;	^e2e_typed_laws$
 typed-law-indexed-op-input	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) || opened.tag == "fn"	ordinary(opened) || (opened.tag == "fn" && &part == &t.parts.back())	^unit_evidence_test$
 typed-law-indexed-op-output	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) || opened.tag == "fn"	ordinary(opened) || (opened.tag == "fn" && &part != &t.parts.back())	^unit_evidence_test$
 typed-law-indexed-op-kind	compiler/artifact/src/evidence_schema.cpp	(&part == &t.parts.back() && opened.tag == "prop")	opened.tag == "prop"	^unit_evidence_test$

@@ -4,6 +4,7 @@
 #include "math_typed.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -12,6 +13,7 @@
 namespace cppl::driver::math {
 namespace {
 using N = artifact::SchemaNode;
+constexpr std::size_t kProposals = 8;
 struct Candidate {
     N type;
     N term;
@@ -143,23 +145,54 @@ struct Applications {
         return hints;
     }
 
-    std::optional<Candidate> apply(const N& type, std::size_t slot, const N* target) {
+    // Take one digit of the tuple ordinal in the domain just opened.
+    // No later argument is chosen before its earlier indices are known.
+    const N* argument(const N& expected, std::size_t index, const Hints& hints, std::size_t& ordinal) {
+        std::array<const N*, kProposals> matches{};
+        std::size_t count = 0;
+        for (const auto& value : values) {
+            if (ordinal) {
+                if (!fuel)
+                    return nullptr;
+                --fuel;
+            }
+            if (value.type != expected || (index < hints.size() && hints[index] && &value != &values[*hints[index]]))
+                continue;
+            if (!ordinal)
+                return &value.term;
+            matches[count++] = &value.term;
+            if (count == matches.size())
+                break;
+        }
+        if (!count)
+            return nullptr;
+        const auto* selected = matches[ordinal % count];
+        ordinal /= count;
+        return selected;
+    }
+
+    std::optional<Candidate> apply(const N& type, std::size_t slot, const N* target, std::size_t& next) {
+        auto ordinal = next;
         N call{"call", slot};
         const auto hints = target && type.tag == "pi" ? indices(type, *target) : Hints{};
         for (const auto& part : type.parts) {
             auto expected = copy(part, call.parts, 0);
             if (!expected)
                 return {};
-            if (&part == &type.parts.back())
+            if (&part == &type.parts.back()) {
+                if (ordinal)
+                    return {};
                 return Candidate{std::move(*expected), std::move(call)};
-            const auto index = call.parts.size();
-            const auto found = std::ranges::find_if(values, [&](const Candidate& value) {
-                return value.type == *expected &&
-                       (index >= hints.size() || !hints[index] || &value == &values[*hints[index]]);
-            });
-            if (found == values.end())
+            }
+            const auto* found = argument(*expected, call.parts.size(), hints, ordinal);
+            if (!found) {
+                // A different prefix can leave this fiber empty. Skip
+                // that tuple only. A missing first input may appear later.
+                if (ordinal != next)
+                    ++next;
                 return {};
-            auto arg = copy(found->term, {}, 1);
+            }
+            auto arg = copy(*found, {}, 1);
             if (!arg)
                 return {};
             call.parts.push_back(std::move(*arg));
@@ -182,31 +215,35 @@ std::vector<N> propose(const N& context, const N& goal, bool guided, bool projec
         return {};
     search.values.push_back({N{"natural"}, N{"nat_lit"}});
 
-    // At most one proposal per function. A new result can enable an
-    // earlier function, but a cycle cannot create its own first input.
+    // Preserve the original first choices before trying other tuples.
+    // New results can enable earlier functions, including compositions.
     std::vector<N> proposals;
-    std::vector<bool> applied(search.values.size());
+    std::vector<std::size_t> next(search.values.size());
     const auto wanted = [&](const N& type) {
         return type.tag != "fn" && (body->tag != "some" || body->parts.empty() || body->parts.front() == type);
     };
     for (const auto& candidate : search.values)
         if (candidate.term.tag == "member" && wanted(candidate.type)) {
             proposals.push_back(candidate.term);
-            if (proposals.size() == 8)
+            if (proposals.size() == kProposals)
                 return proposals;
         }
+    bool alternatives = false;
     bool progress = true;
-    while (progress && search.fuel && proposals.size() < 8) {
+    while (progress && search.fuel && proposals.size() < kProposals) {
         progress = false;
         for (std::size_t i = 0; i < search.values.size() && search.fuel; ++i) {
             const auto& [type, term] = search.values[i];
-            if (applied[i] || (type.tag != "fn" && type.tag != "pi") || type.parts.empty() ||
-                type.parts.back().tag == "prop")
+            if (next[i] >= (alternatives ? kProposals : 1) || (type.tag != "fn" && type.tag != "pi") ||
+                type.parts.empty() || type.parts.back().tag == "prop")
                 continue;
             const auto* target = guided && body->tag == "some" && !body->parts.empty() ? &body->parts.front() : nullptr;
-            auto result = search.apply(type, term.slot, target);
-            if (!result)
+            const auto before = next[i];
+            auto result = search.apply(type, term.slot, target, next[i]);
+            if (!result) {
+                progress |= before != next[i];
                 continue;
+            }
             if (term.tag == "member") {
                 result->term.tag = "invoke";
                 result->term.parts.insert(result->term.parts.begin(), term.parts.front());
@@ -218,14 +255,21 @@ std::vector<N> propose(const N& context, const N& goal, bool guided, bool projec
                 result->term.slot = result->term.parts.size();
                 result->term.parts.insert(result->term.parts.begin(), std::move(*head));
             }
-            applied[i] = true;
+            ++next[i];
             progress = true;
+            if (alternatives &&
+                std::ranges::any_of(search.values, [&](const Candidate& v) { return v.term == result->term; }))
+                continue;
             if (wanted(result->type))
                 proposals.push_back(result->term);
             search.values.push_back(std::move(*result));
-            applied.push_back(false);
-            if (proposals.size() == 8)
+            next.push_back(0);
+            if (proposals.size() == kProposals)
                 break;
+        }
+        if (!progress && !alternatives && !proposals.empty()) {
+            alternatives = true;
+            progress = true;
         }
     }
     return proposals;
