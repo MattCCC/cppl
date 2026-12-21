@@ -1,4 +1,4 @@
 #pragma once
-#include "io.hpp"
+#include <filesystem>
 
-void testPredicates(const math::Path& records, const math::Path& roles);
+void testPredicates(const std::filesystem::path& records, const std::filesystem::path& roles);

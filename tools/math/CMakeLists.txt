@@ -3,4 +3,4 @@
 add_library(cppl_math_types INTERFACE)
 target_link_libraries(cppl_math_types INTERFACE cppl_json)
 target_compile_features(cppl_math_types INTERFACE cxx_std_20)
-cppl_check_headers(cppl_math_types native)
+cppl_check_headers(cppl_math_types native families/models)
