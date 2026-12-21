@@ -1306,6 +1306,12 @@ Checking at a sample index cannot justify another index. No level,
 universe, family, dictionary, function object or proposition variable
 can escape as a concrete carrier. These static forms add no mathematical
 domains to the closed list in CXXTYPE-005.
+When the earlier family parameter is bound to the same rigid family
+as the actual head, matching its type arguments uses SCHEMA-009
+recursively. Preserve their order and recheck all arguments after
+substitution, including value indices. A family literal supplies no
+such inference by inversion of its result. Neither matching nor
+substitution assumes injectivity of the family on values.
 
 [SCHEMA-022] For every concrete application, check definitions, lambdas,
 families and fields against the stated types at every use. Only fully
