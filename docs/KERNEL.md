@@ -2222,6 +2222,21 @@ transfers termination, exit safety and both publication passes through
 the depth equality for the original call and each modeled allocation
 schedule. Its entry hypothesis remains `callable`.
 
+`NativeKernelSourceSeries.snapshot_execution` derives operational safety
+from the snapshot shape. It proves that the interpreted entry terminates,
+that completed runs preserve caller reads and expired references, and
+that neither undefined behavior nor termination by exception occurs
+in the covered runs. This also applies to the selected orders and
+rescheduled calls. No logical context is required for these properties.
+
+`checked_inputs_execute` adds bounded admission of the actual definition
+rows in insertion order. It reconstructs a context with unique definition
+IDs and well-founded dependencies, proves `callable` for that context and
+preserves the byte interpreter's call. `series_publication` also requires
+the common-depth replay to succeed before identifying any recorded return
+with the interpreter result. On publication it obtains both passes and
+semantic truth for the reconstructed context.
+
 #### Container storage for the checker and linear arithmetic
 
 `NativeX86Containers.v` records Clang 22 layouts from the checker and
