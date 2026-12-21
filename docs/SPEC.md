@@ -1916,6 +1916,12 @@ must remain distinct even if a particular valuation makes them equivalent.
 Preserve the ordered implications from premises and both directions
 of each equivalence. The proof must hold for every assignment of
 propositions to the parameters.
+For a propositional application substitute all actual formulas
+simultaneously. Each replacement refers to the caller's parameters,
+including when their positions coincide with callee parameters.
+Check the entire specialized conclusion and discharge each specialized
+premise in the caller's context. A premise-free application still
+requires the earlier theorem and the exact specialized conclusion.
 
 [SCHEMA-068] A first-order representation must cover every source
 valuation. For every such valuation construct a target valuation

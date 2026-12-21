@@ -349,6 +349,19 @@ assigned slot makes the checked goal equivalent to the declaration.
 Uniformity then recovers the source judgment without a decidability
 assumption. Bound the table by the 64 slots, traversal by the two input
 trees and decoding by the existing byte, node and depth limits.
+For a propositional `forall_elim`, resolve the ordinal and identity
+against the typed prefix before recording the new claim. Given a prior
+declaration H entails C and actuals s, check the exact arity, scopes
+and structural identity of C[s] with the requested conclusion. Each
+slot is replaced once. For example, specializing `P ==> P` at
+`Q && P` leaves Q and P in the caller's context. The prior proof has
+no prerequisites, so checking the reduced truth alone would miss a
+change to the requested conclusion. Rebuild the caller's implications
+ending in the left fold of conjunction from truth over H[s]. The
+extracted alignment test applies to this obligation too. By substitution
+the prior proof at the valuation induced by s supplies C[s] after those
+premises hold. Use the same rule for a chain, retaining each original
+statement once. A failed earlier proof invalidates the batch.
 Other projections still require the native certificate reconstruction.
 
 The certificate reader and its deterministic reduction belong to the
