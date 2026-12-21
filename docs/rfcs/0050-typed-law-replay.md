@@ -329,6 +329,28 @@ They introduce no surface language rules.
 
 ## Trust, erasure and compatibility
 
+The private extracted replay transport carries the canonical certificate
+bytes alongside the goal for each typed entry. A missing certificate for
+a reserved typed identity is malformed. The public evidence format and
+ordinary replay entries are unchanged. Previously the extracted checker
+received only the reduced goal of `prop_compose`. Even a valid proof of
+`P ==> P` is insufficient for a declaration of `P ==> Q`.
+
+For a direct structural Law over proposition slots and the logical
+connectives, independently decode the ordered premises and conclusion.
+Match their syntax against the checked goal below the token prefix.
+Truth is false implying false. Equivalence is the conjunction of both
+implications. Require a consistent one-to-one assignment of occurring
+slots to nonzero tokens, the fixed zero anchor and the correct token
+type and prefix width. Unused source parameters need no token. Check
+the assignment at every occurrence in both directions. The extracted
+test is executable. Given any valuation, interpreting a token by its
+assigned slot makes the checked goal equivalent to the declaration.
+Uniformity then recovers the source judgment without a decidability
+assumption. Bound the table by the 64 slots, traversal by the two input
+trees and decoding by the existing byte, node and depth limits.
+Other projections still require the native certificate reconstruction.
+
 The certificate reader and its deterministic reduction belong to the
 correspondence boundary. Only the existing kernel judges a core proof.
 No new primitive, arithmetic rule or normalization of core terms is needed
