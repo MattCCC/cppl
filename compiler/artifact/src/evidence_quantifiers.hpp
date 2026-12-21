@@ -20,7 +20,7 @@ SchemaNode rebase(const SchemaNode& expression, std::size_t prefix, std::size_t 
 SchemaNode remove_unused_binder(const SchemaNode& body, std::size_t slot);
 enum class Projection : std::uint8_t { None, Finite, Unit, Components, Unpack, Supply, Branches, Combined, Focus };
 struct QuantifierPlan {
-    Projection mode;
+    Projection mode{};
     SchemaNode supplied{};
 };
 QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural);
@@ -30,7 +30,7 @@ struct Sequent {
 };
 struct ObligationBody {
     kernel::Proposition formula;
-    std::size_t atoms;
+    std::size_t atoms{};
 };
 struct SequentMode {
     bool numeric, mixed, decisions, product, split;
