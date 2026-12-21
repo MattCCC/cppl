@@ -391,12 +391,13 @@ struct Substitution {
                 "incompatible parametric Law application");
     }
 
-    // Infer only at type positions. A local index in a Pi or Sigma
-    // cannot be the value of an outer type parameter. Check candidates
-    // in the caller's telescope, then compare the entire substitution.
+    // Infer only at type positions closed in the caller. Check indices after substitution.
     void infer_component(const N& from, const N& to) {
         if (from.tag == "fn" && to.tag == "fn")
             infer_components(from, to);
+        if (from.tag == to.tag && !to.parts.empty() &&
+            (shape(from, "seq", 1) || shape(from, "sized", 2) || shape(from, "map", 2)))
+            infer_component(from.parts.front(), to.parts.front());
         if (from.tag == "rigid") {
             bind_sort(from.slot, open_domain(to, {}, actual.size()));
             return;
@@ -417,9 +418,7 @@ struct Substitution {
     void match(const N& from, const N& to) {
         if (from.tag == "sigma" && to.tag == "sigma")
             infer_components(from, to);
-        if (from.tag == "sized" && to.tag == "sized")
-            infer_component(from.parts[0], to.parts[0]);
-        if (from.tag == "fiber")
+        if (from.tag == "sized" || from.tag == "fiber")
             infer_component(from, to);
         if (from.tag == "sized" || from.tag == "fin" || from.tag == "subtype" || from.tag == "sigma" ||
             from.tag == "fiber") {

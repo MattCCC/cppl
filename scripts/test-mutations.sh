@@ -1430,6 +1430,9 @@ typed-law-tuple-bound	compiler/driver/src/math_witness.cpp	constexpr std::size_t
 typed-law-indexed-op-input	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) || opened.tag == "fn"	ordinary(opened) || (opened.tag == "fn" && &part == &t.parts.back())	^unit_evidence_test$
 typed-law-indexed-op-output	compiler/artifact/src/evidence_schema.cpp	ordinary(opened) || opened.tag == "fn"	ordinary(opened) || (opened.tag == "fn" && &part != &t.parts.back())	^unit_evidence_test$
 typed-law-indexed-op-kind	compiler/artifact/src/evidence_schema.cpp	(&part == &t.parts.back() && opened.tag == "prop")	opened.tag == "prop"	^unit_evidence_test$
+typed-law-infer-sequence	compiler/artifact/src/evidence_schema.cpp	shape(from, "seq", 1)	shape(from, "seq", 0)	^unit_evidence_test$
+typed-law-infer-length	compiler/artifact/src/evidence_schema.cpp	shape(from, "sized", 2)	shape(from, "sized", 1)	^unit_evidence_test$
+typed-law-infer-key	compiler/artifact/src/evidence_schema.cpp	shape(from, "map", 2)	shape(from, "map", 1)	^unit_evidence_test$
 typed-law-indexed-op-infer	compiler/artifact/src/evidence_schema.cpp	from.tag == "fn" && to.tag == "fn"	from.tag == "fn" && to.tag == "pi"	^e2e_typed_laws$
 typed-law-indexed-op-result	compiler/driver/src/math_witness.cpp	result->tag == "fn" && !result->parts.empty()	result->tag == "never" && !result->parts.empty()	^e2e_typed_laws$
 typed-law-indexed-op-actual	compiler/driver/src/math_witness.cpp	from_input(fn->parts[i]);	from_input(fn->parts.back());	^e2e_typed_laws$

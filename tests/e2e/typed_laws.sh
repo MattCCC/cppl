@@ -457,6 +457,39 @@ law base(@Type A,@Pi(A x){A} f) proves(true);
 law wrong(@Type T) proves(true) { exact base(lambda(T x,T y){x}); }
 CPP
 
+# SCHEMA-009, SCHEMA-022, SCHEMA-067. Only the element or key determines A.
+cat > inferred-collections.cpp <<'CPP'
+law matrix(@Type A,@Pi(@N k,@Seq<@Seq<A>> a){@N} f) proves(true);
+law vector(@Type A,@Pi(@N k,@Sized<A,k> a){@N} f) proves(true);
+law length(@Type A,@Sigma(@N k){@Sized<A,k>} p) proves(size(snd(p))==fst(p));
+law keyed(@Type A,@Pi(@N k){@Map<A,@N>} f) proves(true);
+law higher(@Type A,@Pi(@N k,@Fn<@Sized<A,k>,@N> h){@N} f) proves(true);
+CPP
+"$cppl" -std=c++20 -c inferred-collections.cpp -o elements.o --cppl-emit-interface=elements.cppli
+cp inferred-collections.cpp elements-use.cpp
+cat >> elements-use.cpp <<'CPP'
+law nested(@Type B,@Pi(@N i,@Seq<@Seq<B>> b){@N} g) proves(true) { exact matrix(g); }
+law sized(@Type B,@Pi(@N i,@Sized<B,i> b){@N} g) proves(true) { exact vector(g); }
+law visible(@Type B,@Sigma(@N i){@Sized<B,i>} q) proves(size(snd(q))==fst(q)) { exact length(q); }
+law table(@Type B,@Pi(@N i){@Map<B,@N>} g) proves(true) { exact keyed(g); }
+law operation(@Type B,@Pi(@N i,@Fn<@Sized<B,i>,@N> op){@N} g) proves(true) { exact higher(g); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only elements-use.cpp --cppl-import-interface=elements.cppli --cppl-emit-evidence=elements.ev
+"$recheck" elements.ev > elements.log
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations' elements.log
+test "$(grep -c 'typed Law imported from .*elements.cppli' elements.ev)" = 5
+for slot in 0 1 2 3 4; do
+    test "$(grep -c "(forall_elim $slot (d" elements.ev)" = 1
+done
+refuse 'dependent function signature mismatch' <<'CPP'
+law vector(@Type A,@Pi(@N i,@N j,@Sized<A,i> a){@N} f) proves(true);
+law wrong(@Type B,@Pi(@N i,@N j,@Sized<B,j> b){@N} g) proves(true) { exact vector(g); }
+CPP
+refuse 'incompatible parametric Law application' <<'CPP'
+law same(@Type A,@Pi(@N k,@Sized<A,k> a){@Seq<A>} f) proves(true);
+law wrong(@Type B,@Type C,@Pi(@N i,@Sized<B,i> b){@Seq<C>} g) proves(true) { exact same(g); }
+CPP
+
 # SCHEMA-003, SCHEMA-009, SCHEMA-021, SCHEMA-031
 cat > dependent.cpp <<'CPP'
 law familyReflexive(@Family<@N> F,@N n,F(n) x) proves(x==x);

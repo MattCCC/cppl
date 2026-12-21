@@ -38,6 +38,33 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
 }
 } // namespace
 
+// SCHEMA-009, SCHEMA-067. Infer from the element, never from a bound or a goal.
+CPPL_TEST(typed_collection_components_infer_only_closed_consistent_types) {
+    const N left{"rigid", 0}, right{"rigid", 1};
+    const auto specialize = [](const N& formal, const N& actual) {
+        const auto prior = reduce({"law", 0, {N{"context", 0, {N{"sort"}, formal}}, N{"given"}, N{"top"}, N{"direct"}}});
+        CPPL_CHECK(prior);
+        const N use{"forall_elim", 0, {N{"d" + prior->identity}, N{"ref", 2}}};
+        const N scope{"context", 0, {N{"sort"}, N{"sort"}, actual}};
+        return a::reduce_schema(a::encode_schema({"law", 0, {scope, N{"given"}, N{"top"}, use}}), {*prior});
+    };
+    const auto sequence = [](const N& t) { return N{"seq", 0, {t}}; };
+    const auto sized = [](const N& t, std::size_t i) { return N{"sized", 0, {t, N{"local", i}}}; };
+    const auto lookup = [](const N& t) { return N{"map", 0, {t, nat}}; };
+    for (const auto* tag : {"pi", "sigma"}) {
+        const auto result = [tag](const N& t) { return N{tag, 0, {nat, t}}; };
+        CPPL_CHECK(specialize(result(sequence(sequence(left))), result(sequence(sequence(right)))));
+        CPPL_CHECK(specialize(result(sized(left, 0)), result(sized(right, 0))));
+        CPPL_CHECK(specialize(result(lookup(left)), result(lookup(right))));
+        CPPL_CHECK(!specialize(result(sized(left, 0)), result(sized(right, 1))));
+        CPPL_CHECK(!specialize(result(sequence(left)), result(N{"seq"})));
+    }
+    const N formal{"pi", 0, {nat, nat, sized(left, 0), sequence(left)}};
+    CPPL_CHECK(specialize(formal, N{"pi", 0, {nat, nat, sized(right, 0), sequence(right)}}));
+    CPPL_CHECK(!specialize(formal, N{"pi", 0, {nat, nat, sized(right, 1), sequence(right)}}));
+    CPPL_CHECK(!specialize(formal, N{"pi", 0, {nat, nat, sized(right, 0), sequence(left)}}));
+}
+
 // SCHEMA-022. Even a well-typed internal form has no wire authority.
 CPPL_TEST(typed_returned_application_requires_a_checked_producer) {
     const N unary{"fn", 0, {nat, nat}};
