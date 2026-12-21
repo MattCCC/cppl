@@ -109,9 +109,16 @@ semantic_sources() {
     esac
 }
 
-# semantic_driver OUT KERNEL PROBES SUITE: the compiled probe program.
+# semantic_driver OUT KERNEL PROBES SUITE [plain]: the additional plain
+# binary is only run on keys the reference defines for every alternative.
 semantic_driver() {
     local out=$1 kernel=$2 probes=$3 suite=$4 cxx=${CXX:-g++} work="$1/native-$4" flags sources headers file pids=()
+    local binary="$out/${suite}_driver"
+    case ${5:-instrumented} in
+        instrumented) ;;
+        plain) work+=-plain; binary+=-plain ;;
+        *) return 1 ;;
+    esac
     mkdir -p "$work"
     local common=(-std=c++23 -O1 -w -I"$probes/probes" -I"$semantics/native" -I"$kernel/kernel/include" -I"$kernel/kernel/src")
     headers=prelude.hpp,cppl/kernel/box.hpp
@@ -127,6 +134,14 @@ semantic_driver() {
     if [[ $suite == kernel ]]; then
         headers=cppl/kernel/types.hpp,cppl/kernel/box.hpp,cppl/kernel/substitution.hpp
         mapfile -t sources < <(printf '%s\n' "$probes"/kernel_probes/*.cpp)
+    fi
+    if [[ ${5:-instrumented} == plain ]]; then
+        flags=()
+        # GCC can remove both make_unique calls in unwinding_after_refusal.
+        # Keep the replaceable allocation calls observable for the sweep.
+        if "$cxx" -Werror -fno-allocation-dce -x c++ -fsyntax-only /dev/null 2>/dev/null; then
+            flags=(-fno-allocation-dce)
+        fi
     fi
     awk -f "$semantics/native/registry.awk" -v headers="$headers" "${sources[@]}" > "$work/registry.cpp" || return 1
     local objects=()
@@ -148,12 +163,22 @@ semantic_driver() {
         semantic_object "$semantics/native/$file.cpp" -std=c++23 -O1 -Wall -Wextra -I"$semantics/native" || return 1
     done
     semantic_wait "${pids[@]}" || return 1
-    "$cxx" "${flags[@]}" "${objects[@]}" -o "$out/${suite}_driver"
+    "$cxx" "${flags[@]}" "${objects[@]}" -o "$binary"
 }
 
 # semantic_trace OUT SUITE: only the keys of the states reach the driver.
 semantic_trace() {
     tail -n +2 "$1/$2.reference" | cut -f1-5 | "$1/$2_driver" "$semantic_jobs" > "$1/$2.trace"
+}
+
+# Filter before execution. Never use a diagnostic or the outcome of an
+# instrumented run to decide which keys are safe to send to this driver.
+semantic_defined() {
+    local out=$1 suite=$2
+    awk -f "$semantics/native/defined.awk" -v suite="$suite" "$out/$suite.reference" |
+        "$out/${suite}_driver-plain" "$semantic_jobs" > "$out/$suite.plain" || return 1
+    awk -f "$semantics/native/defined.awk" -v suite="$suite" -v trace="$out/$suite.plain" \
+        "$out/$suite.reference" > "$out/$suite.defined-report"
 }
 
 semantic_compare() {
