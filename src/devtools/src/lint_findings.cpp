@@ -347,6 +347,11 @@ void check_results(const json::Value& results) {
     (void)list(results, "obligations");
 }
 
+bool reports_error(const json::Value& results) {
+    return std::ranges::any_of(list(results, "diagnostics"),
+                               [](const json::Value& entry) { return text(entry, "severity") == "error"; });
+}
+
 namespace detail {
 
 std::vector<Finding> extract(std::span<const Unit> units, Outcome& outcome) {

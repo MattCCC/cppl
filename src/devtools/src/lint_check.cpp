@@ -1,10 +1,11 @@
+#include "cppl/devtools/lint_check.hpp"
+
 #include "cppl/devtools/compiler.hpp"
 #include "cppl/devtools/files.hpp"
 #include "cppl/devtools/lint.hpp"
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
 #include "cppl/json/json.hpp"
-#include "lint_detail.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -88,12 +89,6 @@ std::string unread(const Run& run, int highest, json::Value& document) {
         return run.command + " " + ending(run.result) + " without a document" + said(run.result);
     }
     return {};
-}
-
-// Whether the document reports an error: a unit that does not verify says why.
-bool reports_error(const json::Value& results) {
-    return std::ranges::any_of(detail::list(results, "diagnostics"),
-                               [](const json::Value& entry) { return detail::text(entry, "severity") == "error"; });
 }
 
 } // namespace

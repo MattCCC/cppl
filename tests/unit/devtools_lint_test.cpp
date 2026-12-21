@@ -834,3 +834,18 @@ CPPL_TEST(a_run_over_some_sources_judges_nothing_only_the_whole_project_can_show
     CPPL_CHECK_EQ(project_only,
                   (std::vector<std::string>{"cppl.law.unused", "cppl.proof.unused", "cppl.lint.suppression-unused"}));
 }
+
+CPPL_TEST(a_document_reports_an_error_only_when_an_entry_is_one) {
+    const std::string warning = R"({"severity": "warning", "category": "style", "location": )" +
+                                located("/project/src/a.cpp", 3) + R"(, "message": "layout", "notes": []})";
+    CPPL_CHECK(!reports_error(results("", "", "")));
+    CPPL_CHECK(!reports_error(results(warning, "", "")));
+    CPPL_CHECK(reports_error(results(warning + "," + proof_failure("o1", "null"), "", "")));
+    bool refused_entry = false;
+    try {
+        static_cast<void>(reports_error(results(R"({"category": "style"})", "", "")));
+    } catch (const Failure&) {
+        refused_entry = true;
+    }
+    CPPL_CHECK(refused_entry);
+}
