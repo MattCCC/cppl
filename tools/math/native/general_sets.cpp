@@ -39,6 +39,16 @@ class Collections::Predicate {
     Carrier element(size_t i) const {
         return c.carrier(i, depth);
     }
+    Carrier ordinary(size_t i, size_t context) const {
+        if (c.app(i, "c:Fin", 1))
+            return {"@Fin<" + c.natural(l[i][1], context) + ">", "0"};
+        return c.carrier(i, context);
+    }
+    static string equal(const Carrier& a, const string& x, const string& y) {
+        if (a.type.starts_with("@Fin<"))
+            return "(value(" + x + ") == value(" + y + "))";
+        return "(" + x + " == " + y + ")";
+    }
     Carrier setType(size_t i) const {
         const auto& n = l[i];
         need(n.kind == "apply" && n.args.size() == 2);
@@ -79,15 +89,102 @@ class Collections::Predicate {
     string apply(size_t i, const Carrier& from, const Carrier& to, const string& x) {
         spend();
         const auto& n = l[i];
-        if (n.kind == "ref")
-            return c.unary(i, from, to) + "(" + x + ")";
-        if (c.app(i, "c:id@[" + from.up() + "]", 1) && element(n[1]) == from && from == to)
+        if (n.kind == "ref") {
+            const auto p = c.position(i, depth);
+            const auto& slot = c.scope[p];
+            const auto& sig = l[domainOf(slot)];
+            need(slot.role == "function" && sig.product() && ordinary(sig[0], p) == from &&
+                 ordinary(sig[1], p + 1) == to);
+            return slot.name + "(" + x + ")";
+        }
+        if (c.app(i, "c:id@[" + from.up() + "]", 1) && ordinary(n[1], depth) == from && from == to)
             return x;
         need(n.kind == "apply" && n.args.size() == 6);
-        const auto mid = element(n[2]);
+        const auto mid = ordinary(n[2], depth);
         need(c.app(i, "c:Function.comp@[" + from.up() + "%2C%20" + mid.up() + "%2C%20" + to.up() + "]", 5) &&
-             element(n[1]) == from && element(n[3]) == to);
+             ordinary(n[1], depth) == from && ordinary(n[3], depth) == to);
         return apply(n[4], mid, to, apply(n[5], from, mid, x));
+    }
+    // Nonempty and IsEmpty quantify over Sort u. Nontrivial takes Type u.
+    // No implicit inhabitant, even for an abstract carrier or Fin 0.
+    string cardinality(size_t i, const string& head) const {
+        const auto& n = l[i];
+        need(n.args.size() == 2);
+        const auto a = ordinary(n[1], depth);
+        const bool multiple = head == "c:Nontrivial";
+        need(c.app(i, head + "@[" + (multiple ? a.level : a.up()) + "]", 1));
+        const auto x = "member" + std::to_string(depth);
+        const auto y = "another" + std::to_string(depth);
+        if (head == "c:Nonempty")
+            return quantifier("exists", a.type, x, "true");
+        if (head == "c:IsEmpty")
+            return quantifier("forall", a.type, x, "false");
+        const auto eq = equal(a, x, y);
+        const string kind = multiple ? "exists" : "forall";
+        return quantifier(kind, a.type, x, quantifier(kind, a.type, y, multiple ? "(!" + eq + ")" : eq));
+    }
+    string inverse(size_t i, const string& op) {
+        const auto& n = l[i];
+        const bool restricted = op.starts_with("c:Set.");
+        const bool both = op == "c:Set.InvOn";
+        const bool right = op == "c:Set.RightInvOn" || op == "c:Function.RightInverse";
+        const auto a = ordinary(n[1], depth), b = ordinary(n[2], depth);
+        const auto suffix = restricted ? levels(a.level, b.level) : levels(a.up(), b.up());
+        need(c.app(i, op + suffix, both ? 6 : restricted ? 5 : 4));
+        auto side = [&](bool back) {
+            const auto& domain = back ? b : a;
+            const auto& codomain = back ? a : b;
+            const auto x = "point" + std::to_string(depth);
+            const auto inner = apply(n[back ? 3 : 4], domain, codomain, x);
+            auto body = equal(domain, apply(n[back ? 4 : 3], codomain, domain, inner), x);
+            if (restricted)
+                body = "(" + at(n[back && both ? 6 : 5], domain, x) + " ==> " + body + ")";
+            return quantifier("forall", domain.type, x, body);
+        };
+        if (!both)
+            return side(right);
+        const auto left = side(false);
+        return "(" + left + " && " + side(true) + ")";
+    }
+    string function(size_t i, const string& op) {
+        const auto& n = l[i];
+        const auto a = ordinary(n[1], depth);
+        const auto x = "argument" + std::to_string(depth);
+        const auto y = "other" + std::to_string(depth);
+        const auto z = "target" + std::to_string(depth);
+        if (op == "c:Function.Involutive") {
+            need(c.app(i, op + "@[" + a.up() + "]", 2));
+            const auto twice = apply(n[2], a, a, apply(n[2], a, a, x));
+            return quantifier("forall", a.type, x, equal(a, twice, x));
+        }
+        if (op == "c:Function.IsFixedPt") {
+            need(c.app(i, op + "@[" + a.level + "]", 3));
+            const auto v = point(n[3], a);
+            return equal(a, apply(n[2], a, a, v), v);
+        }
+        if (op == "c:Function.Commute" || op == "c:Function.Semiconj") {
+            const bool same = op == "c:Function.Commute";
+            const auto b = same ? a : ordinary(n[2], depth);
+            const auto suffix = same ? "@[" + a.level + "]" : levels(a.level, b.level);
+            need(c.app(i, op + suffix, same ? 3 : 5));
+            const auto f = n[same ? 2 : 3];
+            const auto left = apply(f, a, b, apply(n[same ? 3 : 4], a, a, x));
+            const auto right = apply(n[same ? 3 : 5], b, b, apply(f, a, b, x));
+            return quantifier("forall", a.type, x, equal(b, left, right));
+        }
+        const auto b = ordinary(n[2], depth);
+        need(c.app(i, op + levels(a.up(), b.up()), 3));
+        const auto fx = apply(n[3], a, b, x);
+        const auto fy = apply(n[3], a, b, y);
+        const auto unique = "(" + equal(b, fx, fy) + " ==> " + equal(a, x, y) + ")";
+        auto inj = quantifier("forall", a.type, x, quantifier("forall", a.type, y, unique));
+        auto surj = quantifier("forall", b.type, z, quantifier("exists", a.type, x, equal(b, fx, z)));
+        if (op == "c:Function.Injective")
+            return inj;
+        if (op == "c:Function.Surjective")
+            return surj;
+        need(op == "c:Function.Bijective");
+        return "(" + inj + " && " + surj + ")";
     }
     string image(size_t i, const Carrier& a, const string& x, const string& op) {
         const auto& n = l[i];
@@ -203,8 +300,15 @@ class Collections::Predicate {
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
     string observe(size_t i, const string& head) {
         const auto& n = l[i];
+        if (head == "c:Nonempty" || head == "c:IsEmpty" || head == "c:Subsingleton" || head == "c:Nontrivial")
+            return cardinality(i, head);
         need(n.args.size() >= 3);
         const auto x = "element" + std::to_string(depth);
+        if (head == "c:Set.LeftInvOn" || head == "c:Set.RightInvOn" || head == "c:Set.InvOn" ||
+            head == "c:Function.LeftInverse" || head == "c:Function.RightInverse")
+            return inverse(i, head);
+        if (head.starts_with("c:Function."))
+            return function(i, head);
         if (head == "c:Set.MapsTo" || head == "c:Set.InjOn" || head == "c:Set.SurjOn" || head == "c:Set.BijOn" ||
             head == "c:Set.EqOn")
             return mapping(i, head);
@@ -255,7 +359,7 @@ class Collections::Predicate {
     }
 };
 
-string Collections::setObservation(size_t i) const {
+string Collections::predicateObservation(size_t i) const {
     const auto& n = law[i];
     if (n.kind != "apply" || n.args.empty())
         return {};
@@ -263,7 +367,12 @@ string Collections::setObservation(size_t i) const {
     if (head != "c:Eq" && head != "c:Ne" && head != "c:Set.Nonempty" && head != "c:Membership.mem" &&
         head != "c:HasSubset.Subset" && head != "c:HasSSubset.SSubset" && head != "c:Disjoint" &&
         head != "c:Set.Subsingleton" && head != "c:Set.Nontrivial" && head != "c:Set.MapsTo" && head != "c:Set.InjOn" &&
-        head != "c:Set.SurjOn" && head != "c:Set.BijOn" && head != "c:Set.EqOn")
+        head != "c:Set.SurjOn" && head != "c:Set.BijOn" && head != "c:Set.EqOn" && head != "c:Set.LeftInvOn" &&
+        head != "c:Set.RightInvOn" && head != "c:Set.InvOn" && head != "c:Nonempty" && head != "c:IsEmpty" &&
+        head != "c:Subsingleton" && head != "c:Nontrivial" && head != "c:Function.LeftInverse" &&
+        head != "c:Function.RightInverse" && head != "c:Function.Injective" && head != "c:Function.Surjective" &&
+        head != "c:Function.Bijective" && head != "c:Function.Involutive" && head != "c:Function.IsFixedPt" &&
+        head != "c:Function.Commute" && head != "c:Function.Semiconj")
         return {};
     try {
         return Predicate(*this).observe(i, head);

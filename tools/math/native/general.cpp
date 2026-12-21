@@ -321,8 +321,13 @@ class Translator {
         const auto& n = law[i];
         const auto& f = law[n[0]];
         const auto op = bare(f.token);
-        if (auto text = Collections(law, scope).setObservation(i); !text.empty()) {
-            mark("predicate-set");
+        if (auto text = Collections(law, scope).predicateObservation(i); !text.empty()) {
+            if (op.starts_with("c:Function."))
+                mark("function-property");
+            else if (op == "c:Nonempty" || op == "c:IsEmpty" || op == "c:Subsingleton" || op == "c:Nontrivial")
+                mark("carrier-property");
+            else
+                mark("predicate-set");
             if (op == "c:Eq" || op == "c:Ne")
                 mark("set-extensionality");
             return text;

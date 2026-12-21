@@ -70,7 +70,7 @@ class Collections {
     string domain(const Binder& b, const Render& dependency, const Level& level, Strings& conditions,
                   string& model) const;
     void requireKeys(const Render& dependency) const;
-    string setObservation(size_t i) const;
+    string predicateObservation(size_t i) const;
     string expression(size_t i, Set& features, const Render& term, Strings* bounds) const;
 };
 } // namespace math::general

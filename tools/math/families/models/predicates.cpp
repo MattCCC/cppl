@@ -41,7 +41,7 @@ struct Case {
         throw std::runtime_error("missing application " + head);
     }
     string observe(size_t i) const {
-        return Collections(law, slots).setObservation(i);
+        return Collections(law, slots).predicateObservation(i);
     }
     string decision(size_t i) const {
         math::Set features;
@@ -73,7 +73,9 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
             v[2] == "Set.mem_inter_iff" || v[2] == "decide_eq_decide" || v[2] == "decide_true" ||
             v[2] == "Lean.Omega.ite_disjunction" || v[2] == "Set.disjoint_iff" || v[2] == "Set.bijOn_id" ||
             v[2] == "Set.subsingleton_or_nontrivial" || v[2] == "Set.image_comp" || v[2] == "Set.preimage_compl" ||
-            v[2] == "Set.image_subset_iff")
+            v[2] == "Set.image_subset_iff" || v[2] == "Set.invOn_id" || v[2] == "Set.injective_iff_injOn_univ" ||
+            v[2] == "Set.nontrivial_univ_iff" || v[2] == "Set.subsingleton_univ_iff" || v[2] == "Fin.le_of_injective" ||
+            v[2] == "Fin.pos'" || v[2] == "Function.Commute.symm")
             samples.try_emplace(v[2], math::lower(v[4], v[1], v[3], r == "-" ? "" : r, "prop"));
         metadata.erase(v[2]);
     });
@@ -140,6 +142,34 @@ void testPredicates(const math::Path& records, const math::Path& roles) {
     check(cardinality.observe(cardinality.find("c:Set.Subsingleton")).find(" == ") != string::npos &&
               cardinality.observe(cardinality.find("c:Set.Nontrivial")).find(" != ") != string::npos,
           "distinctness of witnesses");
+    auto& inv = samples.at("Set.invOn_id");
+    check(inv.observe(inv.law.result).find(" && forall") != string::npos, "lost inverse direction");
+    inv.mutate(inv.law.result, "c:Set.InvOn", "c:Set.LeftInvOn@[u_1%2C%20u_1]");
+    auto& inj = samples.at("Set.injective_iff_injOn_univ");
+    const auto injective = inj.find("c:Function.Injective");
+    check(inj.observe(injective).find("x2(argument3) == x2(other3)") != string::npos, "injectivity premises");
+    inj.mutate(injective, "c:Function.Injective", "c:Function.Injective@[u_1%2C%20u_2]");
+    auto& multiple = samples.at("Set.nontrivial_univ_iff");
+    const auto many = multiple.find("c:Nontrivial");
+    check(multiple.observe(many).starts_with("exists (x0 member1){exists"), "missing distinct pair");
+    multiple.mutate(many, "c:Nontrivial", "c:Nontrivial@[u+1]");
+    auto& single = samples.at("Set.subsingleton_univ_iff");
+    single.mutate(single.find("c:Subsingleton"), "c:Subsingleton", "c:Subsingleton@[u]");
+    auto& fin = samples.at("Fin.le_of_injective");
+    const auto premise = fin.law.binders.back().domain;
+    fin.slots.pop_back();
+    check(fin.observe(premise).starts_with("forall (@Fin<x0> argument3){forall (@Fin<x0> other3)"),
+          "finite domain bounds");
+    std::swap(fin.law.nodes.at(premise).args.at(1), fin.law.nodes.at(premise).args.at(2));
+    check(fin.observe(premise).empty(), "swapped finite domains");
+    auto& positive = samples.at("Fin.pos'");
+    positive.slots.pop_back();
+    check(positive.observe(positive.law.binders.back().domain) == "exists (@Fin<x0> member1){true}",
+          "assumed nonempty finite domain");
+    auto& commute = samples.at("Function.Commute.symm");
+    check(commute.observe(commute.law.result).find("x2(x1(argument4)) == x1(x2(argument4))") != string::npos,
+          "wrong composition order");
+    commute.mutate(commute.law.result, "c:Function.Commute", "c:Function.Semiconj@[u_1%2C%20u_1]");
     auto& dec = samples.at("decide_eq_decide");
     const auto& eq = dec.law[dec.law[dec.law.result][1]];
     const auto bit = eq[2];

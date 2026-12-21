@@ -446,6 +446,36 @@ theorem identityCall (x : A) : id x = x := rfl
 theorem composeCall (k : B → C) (x : A) : (k ∘ f) x = k (f x) := rfl
 end PredicateSets
 
+section Functions
+variable {B : Type*} (f : A → B) (g : B → A) (s : Set A) (r : Set B)
+
+theorem someValue : Nonempty A ↔ ∃ _ : A, True :=
+  ⟨fun ⟨x⟩ => ⟨x, trivial⟩, fun ⟨x, _⟩ => ⟨x⟩⟩
+theorem noValue : IsEmpty A ↔ ∀ _ : A, False :=
+  ⟨fun h => h.false, fun h => ⟨h⟩⟩
+theorem atMostOneValue : Subsingleton A ↔ ∀ x y : A, x = y :=
+  ⟨fun h => h.allEq, fun h => ⟨h⟩⟩
+theorem twoValues : Nontrivial A ↔ ∃ x y : A, x ≠ y :=
+  ⟨fun h => h.exists_pair_ne, fun h => ⟨h⟩⟩
+theorem finiteEqual {n : Nat} (x y : Fin n) : x = y ↔ x.val = y.val := Fin.ext_iff
+theorem oneToOne : Function.Injective f ↔ ∀ x y, f x = f y → x = y :=
+  ⟨fun h _ _ e => h e, fun h {_ _} => h _ _⟩
+theorem onto : Function.Surjective f ↔ ∀ y, ∃ x, f x = y := Iff.rfl
+theorem bijection : Function.Bijective f ↔ Function.Injective f ∧ Function.Surjective f := Iff.rfl
+theorem leftInv : Function.LeftInverse g f ↔ ∀ x, g (f x) = x := Iff.rfl
+theorem rightInv : Function.RightInverse g f ↔ ∀ y, f (g y) = y := Iff.rfl
+theorem leftOn : Set.LeftInvOn g f s ↔ ∀ x, s x → g (f x) = x :=
+  ⟨fun h _ hx => h hx, fun h {_} => h _⟩
+theorem rightOn : Set.RightInvOn g f r ↔ ∀ y, r y → f (g y) = y :=
+  ⟨fun h _ hy => h hy, fun h {_} => h _⟩
+theorem bothOn : Set.InvOn g f s r ↔ Set.LeftInvOn g f s ∧ Set.RightInvOn g f r := Iff.rfl
+theorem twice (h : A → A) : Function.Involutive h ↔ ∀ x, h (h x) = x := Iff.rfl
+theorem fixed (h : A → A) (x : A) : Function.IsFixedPt h x ↔ h x = x := Iff.rfl
+theorem semiconjugate (h : A → A) (k : B → B) :
+    Function.Semiconj f h k ↔ ∀ x, f (h x) = k (f x) := Iff.rfl
+theorem commute (h k : A → A) : Function.Commute h k ↔ ∀ x, h (k x) = k (h x) := Iff.rfl
+end Functions
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -461,7 +491,9 @@ run_cmd do
     ``anyPosition, ``allPositions, ``containsPosition, ``testFalse, ``beqFields, ``beqSource, ``beqReflexive, ``beqLawful,
     ``strictSet, ``decisionValid, ``decisionBitBack, ``decisionSourceBack,
     ``separated, ``atMostOne, ``twoDifferent, ``onDomain, ``sameOn, ``injectiveOn, ``surjectiveOn,
-    ``bijectiveOn, ``identityCall, ``composeCall]
+    ``bijectiveOn, ``identityCall, ``composeCall,
+    ``someValue, ``noValue, ``atMostOneValue, ``twoValues, ``finiteEqual, ``oneToOne, ``onto, ``bijection,
+    ``leftInv, ``rightInv, ``leftOn, ``rightOn, ``bothOn, ``twice, ``fixed, ``semiconjugate, ``commute]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
