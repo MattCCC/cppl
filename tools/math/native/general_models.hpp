@@ -3,13 +3,14 @@
 #include "law.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
 #include <tuple>
 
 namespace math::general {
-enum class Op { Literal, Infix, Call, Unary, Negation, ProjectOrder };
+enum class Op : std::uint8_t { Literal, Infix, Call, Unary, Negation, ProjectOrder };
 struct Model {
     Op op;
     string name;
@@ -35,5 +36,5 @@ string binary_model(const Law& l, const Node& n);
 string binary_type(const Node& n, const string& op, const Render& type, const Render& term);
 std::optional<Projection> binary_projection(const Law& l, const Node& n);
 bool predicate_domain(const Law& l, size_t i);
-string predicates(const Law& law, const Node& n, size_t level, const Render& type, const Render& term);
+string predicates(const Law& l, const Node& n, size_t depth, const Render& type, const Render& term);
 } // namespace math::general

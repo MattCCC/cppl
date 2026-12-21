@@ -74,3 +74,4 @@ CPPLCollections.beqFields	-
 CPPLCollections.beqSource	-
 CPPLCollections.beqReflexive	-
 CPPLCollections.beqLawful	-
+CPPLCollections.strictSet	Quot.sound,propext

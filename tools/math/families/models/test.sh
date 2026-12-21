@@ -13,6 +13,8 @@ awk '$2=="lean.roles"' "$math/ports/roles.sha256" | (cd "$roles" && sha256sum -c
 grep -aE '^D1[[:space:]]lean[[:space:]](Vector|Multiset)\.' "$input/math-public.ir" > "$work/records"
 test "$(wc -l < "$work/records")" = 2718
 grep -E '^(Vector|Multiset)\.' "$roles/lean.roles" > "$work/roles"
+grep -aE '^D1[[:space:]]lean[[:space:]]Set\.' "$input/math-public.ir" > "$work/sets"
+grep -E '^Set\.' "$roles/lean.roles" > "$work/set-roles"
 cmake -S "$here" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build" --parallel 3
-bash "$math/../../tests/support/bounded.sh" "$work/build/collection-tests" "$work/records" "$work/roles"
+bash "$math/../../tests/support/bounded.sh" "$work/build/collection-tests" "$work/records" "$work/roles" "$work/sets" "$work/set-roles"

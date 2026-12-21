@@ -21,6 +21,7 @@ struct Bound {
 // D1 nodes are interned across binder contexts. Compare the resolved slots,
 // never a de Bruijn offset from two different contexts.
 class Collections {
+    class Predicate;
     const Law& law;
     const std::vector<Bound>& scope;
     using Render = std::function<string(size_t)>;
@@ -67,6 +68,7 @@ class Collections {
     string domain(const Binder& b, const Render& dependency, const Level& level, Strings& conditions,
                   string& model) const;
     void requireKeys(const Render& dependency) const;
+    string setObservation(size_t i) const;
     string expression(size_t i, Set& features, const Render& term, Strings* bounds) const;
 };
 } // namespace math::general

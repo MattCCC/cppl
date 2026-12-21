@@ -391,6 +391,12 @@ theorem addOp [m : AddCommMonoid A] (a b : A) : a + b = (addFields m).add a b :=
 theorem addScale [m : AddCommMonoid A] (n : Nat) (a : A) : n • a = (addFields m).nsmul n a := rfl
 end Dictionaries
 
+theorem strictSet (s t : Set A) :
+    s ⊂ t ↔ (∀ x, s x → t x) ∧ ¬ (∀ x, t x → s x) := by
+  rw [Set.ssubset_def]
+  exact and_congr (by exact ⟨fun h _ h' => h h', fun h _ => h _⟩)
+    (not_congr ⟨fun h _ h' => h h', fun h _ => h _⟩)
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -403,7 +409,8 @@ run_cmd do
     ``filterCount, ``bitsValid, ``bitsBack, ``decisionsBack, ``finiteRead, ``mappedGet, ``mappedIndex,
     ``eqBitsValid, ``eqBitsBack, ``eqDecisionsBack, ``decisionChoice,
     ``reaches, ``reachesOne, ``reachesZero, ``thresholdOrder, ``thresholdEquality, ``thresholdDecision,
-    ``anyPosition, ``allPositions, ``containsPosition, ``testFalse, ``beqFields, ``beqSource, ``beqReflexive, ``beqLawful]
+    ``anyPosition, ``allPositions, ``containsPosition, ``testFalse, ``beqFields, ``beqSource, ``beqReflexive, ``beqLawful,
+    ``strictSet]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
