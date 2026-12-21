@@ -10,8 +10,13 @@ Status: Normative trust specification
 decoder, scope, signature, substitution and sufficient-condition checks
 in `compiler/artifact/src/evidence_schema.cpp` and the private schema
 reader, definition, inductive, quantifier and scalar checks to this boundary.
-Native and extracted replay use the same correspondence checks. A typed
-entry must be assumption-free. The reader reconstructs the obligation
+Native replay and the emitter for extracted replay share these checks.
+The extracted checker independently aligns the goal with decoded
+propositional declarations and flat rigid calls under parameter
+equations. It checks paths and substitutions in those fragments.
+The private decoder and the binding to the original source remain
+part of the correspondence boundary. A typed entry must be
+assumption-free. The reader reconstructs the obligation
 and checks the structural restriction for abstract tokens. For concrete
 scalar sequents it reconstructs the entire first-order goal, including
 nonnegative domains, quotient relations and lift bodies. It checks all

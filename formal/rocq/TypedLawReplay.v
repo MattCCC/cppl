@@ -2267,3 +2267,347 @@ Proof.
   rewrite <- R. apply rigid_substitution; [exact P|].
   exact (rigid_coord_sound v _ _ _ _ _ C (proj2 (L W))).
 Qed.
+
+(* SCHEMA-029,067. For several variable equations, the negative
+   occurrences determine the meaning of every token. Verify the actual
+   path used for each positive equality without doing a graph search. *)
+Definition endpoints := (nat * nat)%type.
+Definition edge_table := list (nat * endpoints).
+Definition edge_true := PImp PFalse PFalse.
+
+Fixpoint edge_collect (hs : list endpoints) (p : prop) : edge_table :=
+  match hs, p with
+  | e :: tail, PImp (PEq _ (Var k) _) q => (k,e) :: edge_collect tail q
+  | _ :: tail, PImp _ q => edge_collect tail q
+  | _, _ => []
+  end.
+
+Definition edge_width (table : edge_table) :=
+  List.length (nodup Nat.eq_dec (map fst table)).
+Definition edge_same (e d : endpoints) :=
+  (Nat.eqb (fst e) (fst d) && Nat.eqb (snd e) (snd d)) ||
+  (Nat.eqb (fst e) (snd d) && Nat.eqb (snd e) (fst d)).
+
+Definition edge_read (table : edge_table) (p : prop) : option endpoints :=
+  match p with
+  | PEq t (Var k) (Var 0) =>
+    if ty_eqb t pure_token && Nat.ltb 0 k && Nat.leb k (edge_width table) then
+      match find (fun z => Nat.eqb k (fst z)) table with
+      | Some (_,e) =>
+        match find (fun z => edge_same e (snd z)) table with
+        | Some (j,_) => if Nat.eqb j k then Some e else None
+        | None => None
+        end
+      | None => None
+      end
+    else None
+  | _ => None
+  end.
+
+Definition edge_step table i p :=
+  match edge_read table p with
+  | Some (x,y) => if Nat.eqb i x then Some y else if Nat.eqb i y then Some x else None
+  | None => None
+  end.
+
+Fixpoint edge_walk table i p :=
+  match p with
+  | PAnd a b =>
+    match edge_step table i a with
+    | Some j => edge_walk table j b
+    | None => None
+    end
+  | _ => edge_step table i p
+  end.
+
+Definition edge_check table (positive : bool) (e : endpoints) p :=
+  if Nat.eqb (fst e) (snd e) then prop_eqb p edge_true else
+  match (if positive then edge_walk else edge_step) table (fst e) p with
+  | Some j => Nat.eqb j (snd e)
+  | None => false
+  end.
+
+(* The first element of the reversed list is the rightmost conjunct. *)
+Fixpoint edge_goals table (es : list endpoints) p :=
+  match es with
+  | [] => prop_eqb p edge_true
+  | [e] => edge_check table true e p
+  | e :: tail =>
+    match p with
+    | PAnd a b => edge_goals table tail a && edge_check table true e b
+    | _ => false
+    end
+  end.
+
+Fixpoint edge_implies table (hs es : list endpoints) p :=
+  match hs with
+  | [] => edge_goals table es p
+  | e :: tail =>
+    match p with
+    | PImp h q => edge_check table false e h && edge_implies table tail es q
+    | _ => false
+    end
+  end.
+
+Definition edge_proof hs es p :=
+  let q := branch_body p in
+  let table := edge_collect hs q in
+  let width := edge_width table in
+  Nat.leb (List.length hs) 32 &&
+  pure_prefix p (if Nat.eqb width 0 then 0 else S width) &&
+  edge_implies table hs es q.
+
+Section EdgeSemantics.
+Context {A : Type} (v : nat -> A).
+Definition edge_holds (e : endpoints) := v (fst e) = v (snd e).
+Definition edge_atom table p :=
+  match edge_read table p with Some e => edge_holds e | None => False end.
+
+Theorem edge_step_sound : forall table i p j, edge_step table i p = Some j ->
+    (interpret (edge_atom table) p <-> v i = v j).
+Proof.
+  intros table i p j H. unfold edge_step in H.
+  destruct (edge_read table p) as [[x y]|] eqn:E; try discriminate.
+  assert (T : interpret (edge_atom table) p <-> v x = v y).
+  { destruct p; try discriminate. cbn [interpret].
+    unfold edge_atom. rewrite E. reflexivity. }
+  rewrite T. destruct (Nat.eqb i x) eqn:X.
+  - inversion H; subst. apply Nat.eqb_eq in X. now subst.
+  - destruct (Nat.eqb i y) eqn:Y; inversion H; subst.
+    apply Nat.eqb_eq in Y. subst. split; intro; symmetry; assumption.
+Qed.
+
+Theorem edge_walk_sound : forall table p i j, edge_walk table i p = Some j ->
+    interpret (edge_atom table) p -> v i = v j.
+Proof.
+  intros table p. induction p; intros i j H D; cbn [edge_walk] in H;
+    try solve [exact (proj1 (edge_step_sound table i _ j H) D)].
+  destruct (edge_step table i p1) as [k|] eqn:K; try discriminate.
+  cbn [interpret] in D. transitivity (v k).
+  - exact (proj1 (edge_step_sound _ _ _ _ K) (proj1 D)).
+  - exact (IHp2 _ _ H (proj2 D)).
+Qed.
+
+Theorem edge_implies_sound : forall table hs es p,
+    edge_implies table hs es p = true ->
+    interpret (edge_atom table) p -> Forall edge_holds hs -> Forall edge_holds es.
+Proof.
+  assert (pos : forall table e p, edge_check table true e p = true ->
+      interpret (edge_atom table) p -> edge_holds e).
+  { intros table [i j] p H D. unfold edge_check in H. cbn in H.
+    unfold edge_holds. cbn. destruct (Nat.eqb i j) eqn:E.
+    - apply Nat.eqb_eq in E. now subst.
+    - destruct (edge_walk table i p) as [k|] eqn:K; try discriminate.
+      apply Nat.eqb_eq in H. subst. exact (edge_walk_sound _ _ _ _ K D). }
+  assert (neg : forall table e p, edge_check table false e p = true ->
+      edge_holds e -> interpret (edge_atom table) p).
+  { intros table [i j] p H D. unfold edge_check in H. cbn in H.
+    unfold edge_holds in D. cbn in D. destruct (Nat.eqb i j) eqn:E.
+    - apply prop_eqb_eq in H. subst. cbn [edge_true interpret]. auto.
+    - destruct (edge_step table i p) as [k|] eqn:K; try discriminate.
+      apply Nat.eqb_eq in H. subst. exact (proj2 (edge_step_sound _ _ _ _ K) D). }
+  intros table hs es. induction hs as [|h hs IH]; intros p H P F.
+  - cbn [edge_implies] in H. clear F. revert p H P.
+    induction es as [|e es IH]; intros p H P; [constructor|].
+    destruct es as [|d rest].
+    + constructor; [exact (pos _ _ _ H P)|constructor].
+    + destruct p; try discriminate. apply andb_true_iff in H as [L R].
+      cbn [interpret] in P. constructor.
+      * exact (pos _ _ _ R (proj2 P)).
+      * exact (IH _ L (proj1 P)).
+  - destruct p; try discriminate. apply andb_true_iff in H as [L R].
+    inversion F; subst. apply (IH p2 R); [apply P; eapply neg; eauto|assumption].
+Qed.
+
+Theorem edge_proof_sound : forall hs es p, edge_proof hs es p = true ->
+    (forall atom, body atom p) -> Forall edge_holds hs -> Forall edge_holds es.
+Proof.
+  intros hs es p H P. unfold edge_proof in H. apply andb_true_iff in H as [_ H].
+  eapply edge_implies_sound; [exact H|apply branch_body_exact, P].
+Qed.
+End EdgeSemantics.
+
+Record equations := Equations {
+  eq_given : list endpoints;
+  eq_f : nat; eq_xs : list nat;
+  eq_g : nat; eq_ys : list nat
+}.
+
+Definition eq_typed ctx r :=
+  Nat.leb (List.length ctx) 64 && rigid_scope [] ctx &&
+  Nat.leb (List.length (eq_given r)) 32 &&
+  forallb (fun e => match nth_error ctx (fst e) with
+                    | Some (RigidValue a) => rigid_value ctx (snd e) a
+                    | _ => false end) (eq_given r) &&
+  match nth_error ctx (eq_f r) with
+  | Some (ROperation args _) =>
+    rigid_inputs ctx (eq_xs r) args && rigid_inputs ctx (eq_ys r) args
+  | _ => false
+  end && Nat.eqb (eq_f r) (eq_g r).
+
+Definition eq_tuple (xs ys : list nat) :=
+  if list_eq_dec Nat.eq_dec xs ys then [] else
+  match combine xs ys with
+  | [] => []
+  | first :: rest =>
+    rev (first :: filter (fun e => negb (Nat.eqb (fst e) (snd e))) rest)
+  end.
+
+Theorem eq_tuple_sound : forall (A : Type) (v : nat -> A) xs ys,
+    List.length xs = List.length ys ->
+    Forall (edge_holds v) (eq_tuple xs ys) -> map v xs = map v ys.
+Proof.
+  intros A v xs ys L H. unfold eq_tuple in H.
+  destruct (list_eq_dec _ _ _) as [X|]; [now subst|].
+  assert (F : Forall (edge_holds v) (combine xs ys)).
+  { destruct (combine xs ys) as [|first rest]; [constructor|].
+    apply Forall_forall. intros [i j] I.
+    destruct (Nat.eq_dec i j) as [E|E]; [subst; reflexivity|].
+    apply Forall_forall with (x := (i,j)) in H; [exact H|].
+    rewrite <- in_rev. destruct I as [I|I]; [left; exact I|].
+    right. apply filter_In. split; [exact I|]. cbn. now apply negb_true_iff, Nat.eqb_neq. }
+  clear - F L. revert ys L F. induction xs as [|i xs IH]; intros [|j ys] L F; try discriminate.
+  - reflexivity.
+  - cbn [combine] in F. inversion F as [|e es E T]; subst.
+    change (v i = v j) in E. cbn. rewrite E. f_equal. apply IH; [now injection L|exact T].
+Qed.
+
+Definition eq_valid r :=
+  forall (A B : Type) (v : nat -> A) (f : nat -> list A -> B),
+    Forall (edge_holds v) (eq_given r) ->
+    f (eq_f r) (map v (eq_xs r)) = f (eq_g r) (map v (eq_ys r)).
+
+Definition eq_single r :=
+  match eq_given r with
+  | [(x,y)] => Some (RigidLaw x y (eq_f r) (eq_xs r) (eq_g r) (eq_ys r))
+  | _ => None
+  end.
+
+Theorem eq_single_sound : forall r single, eq_single r = Some single ->
+    (eq_valid r <-> rigid_valid single).
+Proof.
+  intros [hs f xs g ys] s H. destruct hs as [|[x y] [|h t]]; try discriminate.
+  inversion H; subst. unfold eq_valid, rigid_valid. cbn.
+  split; intros P A B v op E; apply P.
+  - constructor; [exact E|constructor].
+  - inversion E. assumption.
+Qed.
+
+Definition eq_check ctx r p :=
+  match eq_single r with
+  | Some single => rigid_check ctx single p
+  | None =>
+    eq_typed ctx r && Nat.eqb (List.length (eq_xs r)) (List.length (eq_ys r)) &&
+    edge_proof (eq_given r) (eq_tuple (eq_xs r) (eq_ys r)) p
+  end.
+
+Theorem eq_check_sound : forall ctx r p, eq_check ctx r p = true ->
+    (forall atom, body atom p) -> eq_valid r.
+Proof.
+  intros ctx r p H P. unfold eq_check in H.
+  destruct (eq_single r) as [single|] eqn:S.
+  - apply (proj2 (eq_single_sound _ _ S)). exact (rigid_check_sound _ _ _ H P).
+  - apply andb_true_iff in H as [T H]. apply andb_true_iff in T as [T L].
+    unfold eq_typed in T. apply andb_true_iff in T as [_ F]. apply Nat.eqb_eq in L, F.
+    intros A B v op E. rewrite F. f_equal.
+    exact (eq_tuple_sound A v _ _ L (edge_proof_sound v _ _ _ H P E)).
+Qed.
+
+Definition eq_result (s : nat -> nat) prior hs :=
+  Equations hs (s (eq_f prior)) (map s (eq_xs prior)) (s (eq_g prior)) (map s (eq_ys prior)).
+Definition equations_eq_dec : forall x y : equations, {x=y} + {x<>y}.
+Proof. decide equality; try apply Nat.eq_dec; apply list_eq_dec;
+  try apply Nat.eq_dec; unfold endpoints; decide equality; apply Nat.eq_dec. Defined.
+
+Definition eq_required (s : nat -> nat) hs :=
+  rev ((0,0) :: map (fun e => (s (fst e), s (snd e))) hs).
+
+Theorem eq_required_sound : forall A (v : nat -> A) s hs,
+    Forall (edge_holds v) (eq_required s hs) ->
+    Forall (edge_holds (fun i => v (s i))) hs.
+Proof.
+  intros A v s hs F. apply Forall_forall. intros [x y] H.
+  apply Forall_forall with (x := (s x,s y)) in F; [exact F|].
+  unfold eq_required. rewrite <- in_rev. right. apply in_map_iff. exists (x,y). auto.
+Qed.
+
+Definition eq_application formals prior args ctx r p :=
+  Nat.ltb (List.length args) 64 && eq_typed formals prior && eq_typed ctx r &&
+  match rigid_bindings formals ctx (Nat.eqb (List.length formals) (List.length args)) 0 args with
+  | None => false
+  | Some m =>
+    let s := pure_index m in
+    rigid_matches s ctx 0 formals &&
+    (if equations_eq_dec (eq_result s prior (eq_given r)) r then
+       edge_proof (eq_given r) (eq_required s (eq_given prior)) p
+     else false)
+  end.
+
+Definition eq_apply formals prior args ctx r p :=
+  match eq_single prior, eq_single r with
+  | Some earlier, Some single => rigid_apply formals earlier args ctx single p
+  | _, _ => eq_application formals prior args ctx r p
+  end.
+
+Theorem eq_apply_sound : forall formals prior args ctx r p,
+    eq_apply formals prior args ctx r p = true -> eq_valid prior ->
+    (forall atom, body atom p) -> eq_valid r.
+Proof.
+  intros formals prior args ctx r p H V P. unfold eq_apply in H.
+  destruct (eq_single prior) as [earlier|] eqn:E.
+  1: destruct (eq_single r) as [single|] eqn:S.
+  { apply (proj2 (eq_single_sound _ _ S)).
+    exact (rigid_apply_sound _ _ _ _ _ _ H (proj1 (eq_single_sound _ _ E) V) P). }
+  all: unfold eq_application in H; apply andb_true_iff in H as [_ H];
+    destruct (rigid_bindings _ _ _ _ _) as [m|]; try discriminate;
+    apply andb_true_iff in H as [_ H];
+    destruct (equations_eq_dec _ _) as [R|]; try discriminate;
+    intros A B v op F;
+    pose proof (eq_required_sound _ _ _ _ (edge_proof_sound v _ _ _ H P F)) as D;
+    rewrite <- R; cbn [eq_result eq_f eq_g eq_xs eq_ys]; rewrite !map_map;
+    exact (V A B (fun i => v (pure_index m i)) (fun i => op (pure_index m i)) D).
+Qed.
+
+(* When the actual of P in P |- P is a call equality, its prerequisite
+   is the whole equality goal, conjoined on the right of truth. *)
+Fixpoint fact_body n p : option prop :=
+  match n, p with
+  | 0, PAnd t q => if prop_eqb t edge_true then Some q else None
+  | S k, PImp h q => option_map (PImp h) (fact_body k q)
+  | _, _ => None
+  end.
+
+Theorem fact_body_sound : forall atom n p q, fact_body n p = Some q ->
+    interpret atom p -> interpret atom q.
+Proof.
+  intros atom n. induction n as [|n IH]; intros p q H I; destruct p;
+    cbn [fact_body] in H; try discriminate.
+  - destruct (prop_eqb _ _); inversion H; subst. exact (proj2 I).
+  - destruct (fact_body n p2) as [r|] eqn:E; inversion H; subst.
+    cbn [interpret]. intro A. apply (IH p2 _ E). exact (I A).
+Qed.
+
+Definition eq_fact ctx r p :=
+  let hs := eq_given r in
+  let q := branch_body p in
+  let table := edge_collect hs q in
+  let width := edge_width table in
+  eq_typed ctx r && Nat.eqb (List.length (eq_xs r)) (List.length (eq_ys r)) &&
+  pure_prefix p (if Nat.eqb width 0 then 0 else S width) &&
+  match fact_body (List.length hs) q with
+  | Some b => edge_implies table hs (eq_tuple (eq_xs r) (eq_ys r)) b
+  | None => false
+  end.
+
+Theorem eq_fact_sound : forall ctx r p, eq_fact ctx r p = true ->
+    (forall atom, body atom p) -> eq_valid r.
+Proof.
+  intros ctx r p H P A B v op E. unfold eq_fact in H.
+  apply andb_true_iff in H as [T H]. apply andb_true_iff in T as [T _].
+  apply andb_true_iff in T as [T L]. unfold eq_typed in T.
+  apply andb_true_iff in T as [_ F]. apply Nat.eqb_eq in L, F.
+  destruct (fact_body _ _) as [q|] eqn:Q; try discriminate.
+  rewrite F. f_equal. apply (eq_tuple_sound A v _ _ L).
+  eapply edge_implies_sound; [exact H| |exact E].
+  eapply fact_body_sound; [exact Q|apply branch_body_exact, P].
+Qed.

@@ -751,6 +751,44 @@ law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
     @N n,@N m,F(n,m) x) proves(exists(T z){true});
 CPP
 
+# SCHEMA-029,067. Verify the paths, repeated premises and whole proposition actuals.
+cat > paths.cpp <<'CPP'
+law multi(@Type A,@Type B,@Type C,@Fn<A,B,C> f,A x,A y,B u,B v)
+    expects(x==y,u==v) proves(f(x,u)==f(y,v));
+law transitive(@Type A,@Type B,@Fn<A,A,B> f,A x,A y,A z)
+    expects(x==y,z==y) proves(f(x,z)==f(z,x));
+law repeated(@Type A,@Fn<A,A> f,A x,A y) expects(x==x,x==y,y==x) proves(f(x)==f(y));
+law reflexive(@Type T,@Fn<T,T> f,T x) proves(f(x)==f(x));
+law identity(@Prop P) expects(P) proves(P);
+CPP
+"$cppl" -std=c++20 -c paths.cpp -o paths.o --cppl-emit-interface=paths.cppli
+cp paths.cpp paths-use.cpp
+cat >> paths-use.cpp <<'CPP'
+law reorder(@Type A,@Type B,@Type C,@Fn<A,B,C> f,A y,A x,B v,B u)
+    expects(v==u,y==x) proves(f(x,u)==f(y,v)) { exact multi(f,x,y,u,v); }
+law collapse(@Type A,@Type B,@Type C,@Fn<A,B,C> f,A x,B u)
+    proves(f(x,u)==f(x,u)) { exact multi(f,x,x,u,u); }
+law one(@Type A,@Type B,@Type C,@Fn<A,B,C> f,A x,A y,B u)
+    expects(x==y) proves(f(x,u)==f(y,u)) { exact multi(f,x,y,u,u); }
+law compound(@Type T,@Fn<T,T> f,T x,T y)
+    expects(x==y) proves(f(x)==f(y)) { exact identity(f(x)==f(y)); }
+law closed(@Type T,@Fn<T,T> f,T x) proves(f(x)==f(x)) { exact identity(f(x)==f(x)); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only paths-use.cpp --cppl-import-interface=paths.cppli --cppl-emit-evidence=paths.ev
+"$recheck" paths.ev > paths.log
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations' paths.log
+test "$(grep -c 'typed Law imported from .*paths.cppli' paths.ev)" = 5
+test "$(grep -c '(forall_elim 0 ' paths.ev)" = 3
+test "$(grep -c '(forall_elim 4 ' paths.ev)" = 2
+refuse kernel-rejection <<'CPP'
+law broken(@Type A,@Type B,@Fn<A,A,B> f,A x,A y,A z,A w)
+    expects(x==y,z==w) proves(f(x,z)==f(z,x));
+CPP
+refuse 'instantiated result' <<'CPP'
+law identity(@Prop P) expects(P) proves(P);
+law mismatch(@Type T,@Fn<T,T> f,T x,T y) expects(x==y) proves(f(x)==f(y)) { exact identity(x==y); }
+CPP
+
 # SCHEMA-026,067. Equal domains do not make witness properties interchangeable.
 cat > tuples.cpp <<'CPP'
 law tag(@Type A,@Type B,@Fn<A,B> f,@Fn<A,@Prop> p,@Fn<B,@Prop> q,A x,A y)

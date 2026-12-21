@@ -165,7 +165,7 @@ exception Nonlogical
 exception Misaligned
 type declaration =
   | Propositions of Big_int_Z.big_int * logical list * logical
-  | Congruence of rigid_entry list * rigid_law
+  | Congruence of rigid_entry list * equations
 
 let dependency earlier index digest =
   match Stdlib.Hashtbl.find_opt earlier index with
@@ -190,23 +190,36 @@ let rigid_parameter = function
        | [] -> bad ())
   | Form (Atom ("fn" | "rigid") :: _) -> bad ()
   | _ -> raise Nonlogical
-let congruence earlier ctx h q edge goal =
+let equation h =
   let premise = match h with Form [Atom "named"; Atom "0"; p] -> p | _ -> h in
-  match premise, q with
-  | Form [Atom "eq"; Atom "0"; x; y],
-    Form [Atom "eq"; Atom "0"; Form (Atom "call" :: f :: xs); Form (Atom "call" :: g :: ys)] ->
+  match premise with
+  | Form [Atom "eq"; Atom "0"; x; y] -> (reference x, reference y)
+  | Form (Atom "eq" :: _) -> bad ()
+  | _ -> raise Nonlogical
+let congruence earlier ctx given q edge goal =
+  match q with
+  | Form [Atom "eq"; Atom "0"; Form (Atom "call" :: f :: xs); Form (Atom "call" :: g :: ys)] ->
       (try
          let scope = Stdlib.List.map rigid_parameter ctx in
-         let claim = { rx = reference x; ry = reference y;
-                       rf = nat f; rxs = Stdlib.List.map reference xs;
-                       rg = nat g; rys = Stdlib.List.map reference ys } in
+         let claim = { eq_given = Stdlib.List.map equation given;
+                       eq_f = nat f; eq_xs = Stdlib.List.map reference xs;
+                       eq_g = nat g; eq_ys = Stdlib.List.map reference ys } in
          let aligned = match edge with
-           | Form [Atom "direct"; Atom "0"] -> rigid_check scope claim goal
+           | Form [Atom "direct"; Atom "0"] -> eq_check scope claim goal
            | Form (Atom "forall_elim" :: Atom index :: Form [Atom digest; Atom "0"] :: actuals) ->
                (match dependency earlier index digest with
                 | Some (Congruence (formals, prior)) ->
-                    rigid_apply formals prior (Stdlib.List.map reference actuals) scope claim goal
-                | Some (Propositions _) -> raise Misaligned
+                    eq_apply formals prior (Stdlib.List.map reference actuals) scope claim goal
+                | Some (Propositions (arity, hs, result)) ->
+                    if not (Big_int_Z.eq_big_int arity (Big_int_Z.big_int_of_int (Stdlib.List.length actuals)))
+                    then raise Misaligned;
+                    (match hs, result, actuals with
+                     | [LSlot i], LSlot j, [actual] when Big_int_Z.sign_big_int i = 0 &&
+                         Big_int_Z.sign_big_int j = 0 ->
+                         actual = q && eq_fact scope claim goal
+                     | _ when Stdlib.List.for_all (function Form [Atom "ref"; _] -> true | _ -> false) actuals ->
+                         raise Misaligned
+                     | _ -> raise Nonlogical)
                 | None -> raise Nonlogical)
            | _ -> bad () in
          if not aligned then raise Misaligned;
@@ -234,6 +247,10 @@ let check_schema earlier id raw goal =
   match source with
   | Form (Atom ("scalar" | "numeric") :: _) when scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
+          Form (Atom "given" :: Atom "0" :: given); (Form (Atom "eq" :: _) as conclusion);
+          (Form (Atom ("direct" | "forall_elim") :: _) as edge)] when not scalar ->
+      congruence earlier ctx given conclusion edge goal
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
           Form (Atom "given" :: Atom "0" :: given); conclusion;
           (Form (Atom ("direct" | "forall_elim") :: _) as edge)]
       when not scalar && Stdlib.List.for_all (fun t -> t = Form [Atom "prop"; Atom "0"]) ctx ->
@@ -256,10 +273,6 @@ let check_schema earlier id raw goal =
          if not valid then raise Misaligned;
          Some (Propositions (slots, hs, q))
        with Nonlogical -> None)
-  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
-          Form [Atom "given"; Atom "0"; h]; conclusion;
-          (Form (Atom ("direct" | "forall_elim") :: _) as edge)] when not scalar ->
-      congruence earlier ctx h conclusion edge goal
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
