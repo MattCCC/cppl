@@ -1422,7 +1422,9 @@ typed-law-decision-version	compiler/artifact/src/evidence_schema.cpp	law.tag == 
 typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.parts.size() != 1	^unit_evidence_test$
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
-typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	edge = take_edge();	if (edge.parts[0].tag == "finite") { auto inner = std::move(edge.parts[0]); return unwrap_projection(edge = std::move(inner), structural); } edge = take_edge();	^unit_evidence_test$
+typed-law-keyword	compiler/driver/src/math_parser.cpp	if (keyword(at().text))	if (keyword(at().text) && !is("as"))	^unit_math_schema_test$
+typed-law-ambiguous-observation	compiler/driver/src/math_expressions.cpp	check(!intrinsic_name(node.text), node, "ambiguous intrinsic");	check(node.text == "at" || !intrinsic_name(node.text), node, "ambiguous intrinsic");	^unit_math_schema_test$
 typed-law-tuple-alternate	compiler/driver/src/math_witness.cpp	alternatives ? kProposals : 1	alternatives ? 1 : 1	^e2e_typed_laws$
 typed-law-tuple-select	compiler/driver/src/math_witness.cpp	matches[ordinal % count]	matches[0]	^e2e_typed_laws$
 typed-law-tuple-carry	compiler/driver/src/math_witness.cpp	ordinal /= count;	ordinal = 0;	^e2e_typed_laws$
@@ -1484,6 +1486,27 @@ typed-law-guide-result	compiler/driver/src/math_witness.cpp	if (match(*result, t
 typed-law-guide-later	compiler/driver/src/math_witness.cpp	i > 1 && fuel; --i	i > hints.size() && fuel; --i	^e2e_typed_laws$
 typed-law-guide-repeat	compiler/driver/src/math_witness.cpp	return values[*hint].term == actual;	return true;	^e2e_typed_laws$
 typed-law-guide-slot	compiler/driver/src/math_witness.cpp	hint = i;	hint = 0;	^e2e_typed_laws$
+typed-law-focus-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.empty()	edge.slot || edge.parts.empty()	^unit_evidence_test$
+typed-law-focus-leaf-shape	compiler/artifact/src/evidence_quantifiers.cpp	leaves[next].tag != "leaf" || leaves[next].slot != next	leaves[next].slot != next	^unit_evidence_test$
+typed-law-focus-leaf-index	compiler/artifact/src/evidence_quantifiers.cpp	leaves[next].tag != "leaf" || leaves[next].slot != next	leaves[next].tag != "leaf"	^unit_evidence_test$
+typed-law-focus-leaf-short	compiler/artifact/src/evidence_quantifiers.cpp	if (next >= leaves.size() ||	if (next == leaves.size()) return {Projection::Focus}; if (next >= leaves.size() ||	^unit_evidence_test$
+typed-law-focus-leaf-extra	compiler/artifact/src/evidence_quantifiers.cpp	if (selections.next != selections.leaves.size())	if (selections.next > selections.leaves.size())	^unit_evidence_test$
+typed-law-focus-leaf-payload	compiler/artifact/src/evidence_quantifiers.cpp	return {Projection::Focus, leaves[next++]};	++next; return {Projection::Focus};	^unit_evidence_test$
+typed-law-focus-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.empty()	!structural || edge.parts.empty()	^unit_evidence_test$
+typed-law-focus-prefix	compiler/artifact/src/evidence_quantifiers.cpp	else if (premise.tag == "and")	else if (premise.tag == "and" || premise.tag == "or")	^unit_evidence_test$
+typed-law-focus-total	compiler/artifact/src/evidence_quantifiers.cpp	if (!total_argument(term))	if (false && !total_argument(term))	^unit_evidence_test$
+typed-law-focus-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(term, context) != domain)	if (false && infer_type(term, context) != domain)	^unit_evidence_test$
+typed-law-focus-tag	compiler/artifact/src/evidence_quantifiers.cpp	record.tag != "instance" || record.slot >= universals.size()	record.slot >= universals.size()	^unit_evidence_test$
+typed-law-focus-arity	compiler/artifact/src/evidence_quantifiers.cpp	if (fact.tag == "all")	if (false && fact.tag == "all")	^unit_evidence_test$
+typed-law-focus-extra	compiler/artifact/src/evidence_quantifiers.cpp	throw Invalid{"extra universal argument"};	break;	^unit_evidence_test$
+typed-law-focus-scope	compiler/artifact/src/evidence_quantifiers.cpp	if (universals.empty())	if (false && universals.empty())	^unit_evidence_test$
+typed-law-focus-budget	compiler/artifact/src/evidence_quantifiers.cpp	if (!remaining || depth > kDepth)	if (depth > kDepth)	^unit_evidence_test$
+typed-law-focus-via	compiler/artifact/src/evidence_quantifiers.cpp	via.slot || via.parts.empty()	via.parts.empty()	^unit_evidence_test$
+typed-law-focus-positive	compiler/artifact/src/evidence_quantifiers.cpp	(goal.tag != "eq" && goal.tag != "heq")	false	^unit_evidence_test$
+typed-law-focus-link	compiler/artifact/src/evidence_quantifiers.cpp	std::move(links), equation(std::move(next), value)	std::move(links), equation(value, value)	^unit_evidence_test$
+typed-law-focus-end	compiler/artifact/src/evidence_quantifiers.cpp	equation(std::move(next), std::move(last))	equation(last, last)	^unit_evidence_test$
+typed-law-focus-retain	compiler/artifact/src/evidence_quantifiers.cpp	premises.push_back(std::move(fact));	(void)fact;	^unit_evidence_test$
+typed-law-focus-open	compiler/artifact/src/evidence_quantifiers.cpp	fact = rebase(fact.parts[1], context.size(), context.size(), &term);	fact = rebase(fact.parts[1], context.size(), context.size(), &record.parts.front());	^unit_evidence_test$
 typed-law-supply-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	edge.slot || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-arity	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.slot || edge.parts.size() < 2	^unit_evidence_test$

@@ -15,6 +15,22 @@ Proof.
 Qed.
 Print Assumptions typed_execution_sound.
 
+Theorem selection_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e H P Q R,
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.sufficient_goal P Q -> TypedLawReplay.selected_context H Q R ->
+    TypedLawReplay.component_projection (H -> R)
+      (TypedLawReplay.interpret atom (TypedLawReplay.branch_body p)) ->
+    H -> P.
+Proof.
+  intros C M atom p e H P Q R U E L S A.
+  apply (TypedLawReplay.selection_replay H P Q R L S).
+  apply (proj2 (TypedLawReplay.component_projection_sound _ _ A)).
+  apply TypedLawReplay.branch_body_exact.
+  exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions selection_execution_sound.
+
 Theorem propositional_execution_sound : forall (C : Linear.context) (M : Linear.model C)
     slots s p e, TypedLawReplay.pure_check slots s p = true ->
     TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->

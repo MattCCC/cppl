@@ -1,5 +1,6 @@
 // SPEC: SCHEMA-002, SCHEMA-004, SCHEMA-005, SCHEMA-006
 #include "math_elaboration.hpp"
+#include "math_schema.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -145,6 +146,7 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
                 return field->second;
             return apply(field->second, node[1], scope);
         }
+        check(!intrinsic_name(node.text), node, "ambiguous intrinsic");
         return apply(value, node[0], scope);
     }
     if (node.form == Form::Apply && (node.text == "size" || node.text == "at" || node.text == "contains"))
@@ -165,7 +167,7 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     reject(node, "unbound mathematical expression");
 }
 
-Ptr Elaborator::apply(Ptr fn, const Node& args, const Scope& scope) {
+Ptr Elaborator::apply(const Ptr& fn, const Node& args, const Scope& scope) {
     // SCHEMA-069. A graph may be used only by application. Repeated inputs
     // use one map, so congruence is a checked property of ordinary lookup.
     if (fn->type.kind == Kind::Graph) {

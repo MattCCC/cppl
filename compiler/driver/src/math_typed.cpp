@@ -825,12 +825,13 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
     }
     result.local_schema =
         local(source_syntax, span.offset) || (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
+    N required;
     auto prepare = [&](bool trial = false) -> std::expected<artifact::SchemaClaim, std::string> {
         auto schema = artifact::encode_schema(statement);
         if (trial && (schema.empty() || schema.size() > available))
             return std::unexpected("typed Law reduction limit");
         check(!schema.empty() && schema.size() <= available, law, "typed Law reduction limit");
-        auto claim = artifact::reduce_schema(schema, claims);
+        auto claim = artifact::reduce_schema(schema, claims, required.tag.empty() ? &required : nullptr);
         if (trial && !claim)
             return claim;
         // PROOFFAIL-001. These failures occur after checking the typed
@@ -856,12 +857,24 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
             import_candidate(result, *candidate->second);
         else if (statement.tag == "law") {
             result.evidence = Search{}.prove(result.goal);
-            if (!result.evidence && statement.slot == 1)
+            if (!result.evidence && (statement.slot == 1 || statement.parts[3].tag == "focus"))
                 result.evidence = Search{.introduce_first = true}.prove(result.goal);
         }
         return claim;
     };
-    auto claim = prepare();
+    const bool selectable = statement.tag == "law" && !product && quantified(statement);
+    auto claim = prepare(selectable);
+    // SCHEMA-006. Match against the checked expansion, including named
+    // properties. An empty selection avoids enumerating the entire product
+    // of instantiations just to recover the normalized statement.
+    if (!claim && (claim.error() == "typed atom limit" || claim.error() == "quantified reduction limit")) {
+        statement.parts[3] = N{"focus", 0, {edge}};
+        claim = prepare(true);
+        if (!result.evidence)
+            statement.parts[3] = edge;
+    }
+    if (!claim)
+        claim = prepare();
     // Keep the original sequent and its proof identity whenever it works.
     // Splitting a choice only in positive position can lose an opaque
     // equation that previously matched a local hypothesis.
@@ -887,6 +900,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         }
     }
     const auto project = [&](N proposal) {
+        if (proposal.tag.empty())
+            return;
         const auto previous = statement.slot;
         statement.slot = 0;
         statement.parts[3] = std::move(proposal);
@@ -927,6 +942,11 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                 }
             }
         }
+    }
+    if (selectable && !result.evidence) {
+        project(select_instances(claim->statement, edge, required, false));
+        if (!result.evidence && required.tag == "and")
+            project(select_instances(claim->statement, edge, required, true));
     }
     if (statement.tag == "law" && !result.evidence &&
         (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {

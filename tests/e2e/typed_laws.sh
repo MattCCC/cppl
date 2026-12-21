@@ -1533,6 +1533,179 @@ law wrongTuple(@N n,@Fn<@N,@N,@Prop> p) expects(p(n,n+@N(1)))
     proves(exists(@N j){p(j,j) && n<j});
 CPP
 
+# FORALL-001, SCHEMA-009, SCHEMA-023, SCHEMA-026, SCHEMA-029, SCHEMA-067.
+# The same selection works for arbitrary operations and for actual fields.
+cat > algebra.cpp <<'CPP'
+law reassociate(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))})
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+law distribute(@Type T,@Fn<T,T,T> add,@Fn<T,T,T> mul,T x,T y,T z)
+    expects(forall(T a,T b,T c){mul(a,add(b,c))==add(mul(a,b),mul(a,c))})
+    proves(mul(x,add(y,z))==add(mul(x,y),mul(x,z)));
+law invert(@Type T,@Fn<T,T,T> op,T e,T x,T y,T z)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))},
+            forall(T a){op(e,a)==a},forall(T a){op(a,e)==a},
+            op(y,x)==e,op(x,z)==e)
+    proves(y==z);
+law double_comm(@Type A,@Fn<A,A,A> op,A x,A y,A z,A w)
+    expects(forall(A a,A b){op(a,b)==op(b,a)})
+    proves(op(op(x,y),op(z,w))==op(op(w,z),op(y,x)));
+law composed(@Type A,@Fn<A,A,A> op,A x,A y,A z)
+    expects(forall(A a,A b){op(a,b)==op(b,a)},forall(A a){op(a,a)==a})
+    proves(op(op(x,x),op(y,z))==op(op(z,y),x));
+@structure Algebra(@Level u,@Type<u> A) { @Fn<A,A,A> add; @Fn<A,A,A> mul; }
+law distributeDict(@Level u,@Type<u> T,@Instance<Algebra<u,T>> d,T x,T y,T z)
+    expects(forall(T a,T b,T c){d.mul(a,d.add(b,c))==d.add(d.mul(a,b),d.mul(a,c))})
+    proves(d.mul(x,d.add(y,z))==d.add(d.mul(x,y),d.mul(x,z)));
+law dependent(@Family<@N> F, @Pi(@N k,F(k) a,F(k) b){F(k)} op,@N i,F(i) x,F(i) y,F(i) z)
+    expects(forall(@N k,F(k) a,F(k) b,F(k) c){op(k,op(k,a,b),c)==op(k,a,op(k,b,c))})
+    proves(op(i,op(i,x,y),z)==op(i,x,op(i,y,z)));
+law ordering(@Type A,@Type B,@Fn<A,A,@Prop> r,@Fn<B,B,@Prop> s,@Fn<A,B> f,A x,A y,A z,A w,A k,A l)
+    expects(forall(A a,A b,A c){r(a,b)&&r(b,c)==>r(a,c)},forall(A a,A b){r(a,b)==>s(f(a),f(b))},r(x,y),r(y,z),r(z,w),r(w,k),r(k,l))
+    proves(s(f(x),f(l)));
+CPP
+"$cppl" -std=c++20 -c algebra.cpp -o algebra.o --cppl-emit-interface=algebra.cppli
+cp algebra.cpp use-algebra.cpp
+cat >> use-algebra.cpp <<'CPP'
+law reuse(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))})
+    proves(op(op(op(w,z),y),x)==op(w,op(z,op(y,x)))) { exact reassociate(op,w,z,y,x); }
+law addN(@N x,@N y,@N z,@N w)
+    proves(((x+y)+z)+w==x+(y+(z+w))) { exact reassociate(@N,lambda(@N a,@N b){a+b},x,y,z,w); }
+law commuted(@Type T,@Fn<T,T,@Prop> r,T a,T b,T c,T d,T e,T f)
+    expects(forall(T x,T y,T z){r(x,y) && r(y,z) ==> r(x,z)},forall(T x,T y){r(x,y) ==> r(y,x)},
+            r(a,b),r(b,c),r(c,d),r(d,e),r(e,f)) proves(r(f,a));
+int main() { return 0; }
+CPP
+"$cppl" -std=c++20 use-algebra.cpp algebra.o --cppl-import-interface=algebra.cppli \
+    --cppl-emit-evidence=selected.ev --cppl-emit-projection=selected.ii -o selected
+./selected
+"$4" -std=c++20 -x c++-cpp-output selected.ii -o selected-native
+./selected-native
+if grep -Eq 'reassociate|distributeDict|@structure|@Type|@Fn' selected.ii; then exit 1; fi
+"$recheck" selected.ev > selected.log
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' selected.log
+test "$(grep -c 'typed Law imported from .*algebra.cppli' selected.ev)" = 8
+grep -Fq '(focus 0 (forall_elim 0 ' selected.ev
+grep -Fq '(via 0 ' selected.ev
+grep -Fq '(instance 1 ' selected.ev
+"$cppl" -std=c++20 use-algebra.cpp algebra.o --cppl-import-interface=algebra.cppli \
+    --cppl-emit-evidence=repeated.ev -o selected
+cmp selected.ev repeated.ev
+for edit in '6s/(instance 0/(instance 1/' '6s/(via 0/(via 1/' '6s/(via 0 (call 1/(via 0 (call 2/' \
+            '6s/(instance 0 (ref 2)/(instance 0 (ref 3)/' '14s/(forall_elim 0/(forall_elim 1/'; do
+    sed "$edit" selected.ev > bad-selected.ev
+    reject_artifact selected.ev bad-selected.ev bad-selected.log
+done
+
+# SCHEMA-006, SCHEMA-015, SCHEMA-016, SCHEMA-018. Expand the same property
+# at two distinct operations. Leave contextual identifiers in C++ untouched.
+cat > properties.cpp <<'CPP'
+constexpr int family(int as) { return as + 1; }
+@def assoc(@Type T,@Fn<T,T,T> op) : @Prop =
+    forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))};
+law grouped(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(assoc(T,op))
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+law repeated(@Type T,@Fn<T,T,T> f,@Fn<T,T,T> g,T x,T y,T z,T w)
+    expects(assoc(T,f),assoc(T,g))
+    proves(g(g(g(x,y),z),w)==g(x,g(y,g(z,w)))) { exact grouped(g,x,y,z,w); }
+law identifiers(@Type A,A size,A at) proves(size==size && at==at);
+static_assert(family(1) == 2);
+int main() { return family(-1); }
+CPP
+"$cppl" -std=c++20 properties.cpp --cppl-emit-evidence=properties.ev -o properties
+./properties
+"$recheck" properties.ev | grep -F '3 proven assumption-free'
+grep -Fq '(focus 0 (direct 0' properties.ev
+cat > combined-properties.cpp <<'CPP'
+law properties(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c)) && op(a,op(b,c))==op(op(a,b),c)})
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+law bilateral(@Type T,@Fn<T,T,T> op,T e,T x,T y,T z)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))},
+            forall(T a){op(e,a)==a && op(a,e)==a}, op(y,x)==e,op(x,z)==e)
+    proves(y==z);
+law several(@Type A,@Fn<A,A,@Prop> r,A x,A y,A z,A w,A k,A l)
+    expects(forall(A a,A b,A c){r(a,b)&&r(b,c)==>r(a,c)},r(x,y),r(y,z),r(z,w),r(w,k),r(k,l))
+    proves(r(x,l) && r(z,l));
+law mapped(@Type T,@Fn<T,T,T> op,@Fn<T,@Prop> P,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))}, P(op(op(op(x,y),z),w)))
+    proves(P(op(x,op(y,op(z,w)))));
+law apply(@Type T,@Fn<T,T,T> op,T x,T y,T z)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))}) proves(op(op(x,y),z)==op(x,op(y,z)));
+law concrete(@Z x,@Z y,@Z z) proves((x*y)*z==x*(y*z)) { exact apply(@Z,lambda(@Z a,@Z b){a*b},x,y,z); }
+law guide(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))})
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+law pass(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(a,op(b,c))==op(op(a,b),c)})
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w)))) { exact guide(op,x,y,z,w); }
+law curried(@Type T,@Fn<T,T,@Prop> r,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){r(a,b)==>r(b,c)==>r(a,c)},r(x,y),r(y,z),r(z,w))
+    proves(r(x,w));
+law meet(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))},
+            forall(T a,T b){op(a,b)==op(b,a)},forall(T a){op(a,a)==a})
+    proves(op(op(op(x,y),z),op(x,w))==op(x,op(y,op(z,w))));
+law monotonic(@Type A,@Type B,@Fn<A,A,@Prop> r,@Fn<B,B,@Prop> s,@Fn<A,B> f,A x,A y,A z,A w,A q,A p)
+expects(forall(A a,A b,A c){r(a,b)&&r(b,c)==>r(a,c)},forall(A a,A b){r(a,b)==>s(f(a),f(b))},r(x,y),r(y,z),r(z,w),r(w,q),r(q,p))
+proves(s(f(x),f(p)) && s(f(x),f(q)));
+CPP
+"$cppl" -std=c++20 -fsyntax-only combined-properties.cpp --cppl-emit-evidence=combined-properties.ev
+"$recheck" combined-properties.ev | grep -F '11 proven assumption-free'
+grep -Fq '(leaf 1 (instance 0 ' combined-properties.ev
+for edit in 's/(leaf 1 /(leaf 0 /' 's/(leaf 0)/(leaf 0 (instance 0 (ref 99)))/'; do
+    sed "$edit" combined-properties.ev > bad-scopes.ev
+    reject_artifact combined-properties.ev bad-scopes.ev bad-scopes.log
+done
+refuse kernel-rejection <<'CPP'
+law wrong(@Type T,@Fn<T,T,@Prop> r,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){r(a,b)&&r(b,c)==>r(a,c)},r(x,y),r(y,z),r(z,w))
+    proves(r(x,w) && r(w,x));
+CPP
+refuse kernel-rejection <<'CPP'
+law wrong(@Type T,@Fn<T,T,T> op,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))}, P(op(op(op(x,y),z),w)))
+    proves(Q(op(x,op(y,op(z,w)))));
+CPP
+refuse kernel-rejection <<'CPP'
+@def assoc(@Type T,@Fn<T,T,T> op) : @Prop =
+    forall(T a,T b,T c){op(op(a,b),c)==op(a,op(b,c))};
+law mismatched(@Type T,@Fn<T,T,T> f,@Fn<T,T,T> g,T x,T y,T z,T w)
+    expects(assoc(T,f))
+    proves(g(g(g(x,y),z),w)==g(x,g(y,g(z,w))));
+CPP
+
+# An operation is neither associative nor commutative by its type.
+refuse 'typed Law is not proven' <<'CPP'
+law missing(@Type T,@Fn<T,T,T> op,T x,T y,T z,T w)
+    expects(forall(T a,T b){op(a,b)==op(b,a)})
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law gap(@Type T,@Fn<T,T,@Prop> r,T a,T b,T c,T d,T e,T f)
+    expects(forall(T x,T y,T z){r(x,y) && r(y,z) ==> r(x,z)},r(a,b),r(b,c),r(d,e),r(e,f))
+    proves(r(a,f));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law conditional(@Type T,@Fn<T,T,T> op,@Fn<T,@Prop> p,T x,T y,T z,T w)
+    expects(forall(T a,T b,T c){p(c) ==> op(op(a,b),c)==op(a,op(b,c))},p(w))
+    proves(op(op(op(x,y),z),w)==op(x,op(y,op(z,w))));
+CPP
+refuse 'typed Law is not proven' <<'CPP'
+law commute(@Type A,@Fn<A,A,A> op,A x,A y)
+    expects(forall(A a,A b){op(a,b)==op(b,a)}) proves(op(x,y)==op(y,x));
+law missing(@Type A,@Fn<A,A,A> op,@Fn<A,A,A> other,A x,A y)
+    expects(forall(A a,A b){other(a,b)==other(b,a)}) proves(op(x,y)==op(y,x)) { exact commute(op,x,y); }
+CPP
+# A true conclusion does not discharge an invalid universal prerequisite.
+refuse 'kernel-rejection' <<'CPP'
+law needs(@Type T,@Fn<T,T,T> op,T x)
+    expects(forall(T a,T b){op(a,b)==op(b,a)}) proves(x==x);
+law bad(@N x) proves(x==x) { exact needs(@N,lambda(@N a,@N b){a+@N(0)},x); }
+CPP
+
 # SCHEMA-023, SCHEMA-063, INDUCT-001. No model or field name implies an equation.
 cat > products.cpp <<'CPP'
 @structure Operations(@Level u,@Type<u> T) {

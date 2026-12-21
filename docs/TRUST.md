@@ -28,6 +28,21 @@ atom interpretations. It does not prove that the native decoder implements
 this judgment or that every source token was translated correctly.
 No solver result, digest or cache entry is proof authority.
 
+For [selected instances](rfcs/0050-typed-law-replay.md#selecting-instances-of-quantified-premises)
+the untrusted producer chooses universal premises, candidate arguments
+and intermediate equality terms. The common native reader in
+`evidence_quantifiers.cpp` reconstructs each consequence. It can project
+a premise through conjunctions only. It checks totality, the exact
+domain after each substitution and the scope of every argument. It
+keeps the original hypotheses and the antecedent of every implication.
+An equality chain creates an obligation for every adjacent pair with
+the original endpoints. A numeric application with universal prerequisites
+opens each conjunct in a separate context and requires all their proofs.
+The Rocq result `selection_execution_sound` assumes the decoded
+substitution and the sufficient goal correspond to the declaration.
+The native validation of that correspondence remains trusted in both
+replay paths. Older readers reject the new `focus` record.
+
 [RFC 0052](rfcs/0052-finite-index-domains.md) uses this same boundary.
 The reader checks each substituted bound and regenerates the lower
 and strict upper guards of a scalar index witness. The existing kernel

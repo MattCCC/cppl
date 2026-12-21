@@ -36,6 +36,26 @@ struct Auxiliary {
     Node node;
 };
 
+// Map a parser failure only to an actual source token. Synthetic terminators
+// and errors without a token retain the enclosing declaration's location.
+Node parse_source(const frontend::TokenStream& stream, source::ByteSpan span, source::SourceLocation& location,
+                  bool inline_proof = false) {
+    const auto written = stream.spelling(span);
+    try {
+        return inline_proof ? parse(std::string(written) + ";") : parse(written);
+    } catch (const Error& error) {
+        if (error.offset < span.length) {
+            const auto offset = span.offset + error.offset;
+            const auto& tokens = stream.tokens();
+            const auto token = std::ranges::lower_bound(tokens, offset, std::less<>{},
+                                                        [](const frontend::Token& t) { return t.span.offset; });
+            if (token != tokens.end() && token->span.offset == offset)
+                location = stream.location_of(*token);
+        }
+        throw;
+    }
+}
+
 // Only stand-alone declarations at file scope enter this pass. Grouping
 // keeps a nested match body inside its definition. parse() independently
 // checks all tokens, including the end of the proposed replacement.
@@ -76,7 +96,7 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
         const auto written = stream.spelling(span);
         if (written.contains('#'))
             throw Error(1, "directive inside a mathematical declaration");
-        auto unit = parse(written);
+        auto unit = parse_source(stream, span, location);
         if (unit.parts.size() != 1 || unit[0].form == Form::Schema || unit[0].form == Form::Instantiate)
             throw Error(1, "expected a single mathematical declaration");
         found.push_back({{span, location}, std::move(unit.parts.front())});
@@ -336,10 +356,10 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             const auto written = stream.spelling(span);
             if (written.contains('#'))
                 throw Error(1, "directive inside a parametric Law");
-            auto parsed = proof ? parse(std::string(written) + ";") : parse(written);
+            auto parsed = parse_source(stream, span, location, proof != nullptr);
             if (parsed.parts.size() != 1 || parsed[0].form != Form::Schema || parsed[0].text != decl.name)
                 throw Error(1, "expected exactly one matching parametric Law");
-            sources.push_back({span, location, proof});
+            sources.push_back({span, decl.name_location, proof});
             selected.insert(decl.name);
             unit.add(std::move(parsed.parts.front()));
         }

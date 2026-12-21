@@ -396,6 +396,86 @@ Proof.
   - split; [|tauto]. intros E. split; [exact E|]. apply IHcomponent_projection, E.
 Qed.
 
+(* SCHEMA-026,067. Only conjunction projections and actual inhabitants
+   of the next domain can select a fact. An implication in the final
+   body remains an implication. A later domain may depend on the actual. *)
+Inductive selected (H : Prop) : Prop -> Prop :=
+| Sel_here : selected H H
+| Sel_left P Q : selected H (P /\ Q) -> selected H P
+| Sel_right P Q : selected H (P /\ Q) -> selected H Q
+| Sel_all (A : Type) (P : A -> Prop) (x : A) :
+    selected H (forall a, P a) -> selected H (P x).
+
+Theorem selected_sound : forall H P, selected H P -> H -> P.
+Proof.
+  intros H P S h. induction S as [|P Q _ IH|P Q _ IH|A P x _ IH].
+  - exact h.
+  - exact (proj1 IH).
+  - exact (proj2 IH).
+  - exact (IH x).
+Qed.
+
+(* The original antecedent stays in scope at every step. *)
+Inductive selected_context (H : Prop) : Prop -> Prop -> Prop :=
+| SC_end Q : selected_context H Q Q
+| SC_step F Q R : selected H F -> selected_context H Q R ->
+    selected_context H Q (F -> R).
+
+Theorem selected_context_sound : forall H Q R,
+    selected_context H Q R -> H -> R -> Q.
+Proof.
+  intros H Q R S h. induction S as [Q|F Q R D _ IH].
+  - exact (fun q => q).
+  - intro r. exact (IH (r (selected_sound _ _ D h))).
+Qed.
+
+(* The same middle value is required at both ends of a join. There is
+   no reverse rule extracting argument equality from a result. *)
+Inductive sufficient_goal : Prop -> Prop -> Prop :=
+| SG_same P : sufficient_goal P P
+| SG_join (A : Type) (x y z : A) L R :
+    sufficient_goal (x = y) L -> sufficient_goal (y = z) R ->
+    sufficient_goal (x = z) (L /\ R)
+| SG_call (A B : Type) (f : A -> B) (x y : A) L :
+    sufficient_goal (x = y) L -> sufficient_goal (f x = f y) L.
+
+Theorem sufficient_goal_sound : forall P Q, sufficient_goal P Q -> Q -> P.
+Proof.
+  intros P Q S. induction S as [P|A x y z L R _ IL _ IR|A B f x y L _ IH].
+  - exact (fun p => p).
+  - intros [l r]. exact (eq_trans (IL l) (IR r)).
+  - intro l. exact (f_equal f (IH l)).
+Qed.
+
+Theorem selection_replay : forall H P Q R,
+    sufficient_goal P Q -> selected_context H Q R -> (H -> R) -> H -> P.
+Proof.
+  intros H P Q R L S V h.
+  exact (sufficient_goal_sound _ _ L (selected_context_sound _ _ _ S h (V h))).
+Qed.
+
+Theorem selection_substitution : forall (G D : Type) (s : D -> G)
+    (H P Q R : G -> Prop),
+    (forall g, sufficient_goal (P g) (Q g)) ->
+    (forall g, selected_context (H g) (Q g) (R g)) ->
+    (forall g, H g -> R g) -> forall d, H (s d) -> P (s d).
+Proof.
+  intros G D s H P Q R L S V d.
+  exact (selection_replay _ _ _ _ (L (s d)) (S (s d)) (V (s d))).
+Qed.
+
+(* Every leaf can choose a different, possibly empty, telescope G. Its
+   local proof must work for all valuations before the split is closed. *)
+Theorem selection_leaf : forall (G : Type) (H P Q R : G -> Prop) p,
+    (forall g, sufficient_goal (P g) (Q g)) ->
+    (forall g, selected_context (H g) (Q g) (R g)) ->
+    ((forall atom, interpret atom p) -> forall g, H g -> R g) ->
+    branch_tree (forall g, H g -> P g) p.
+Proof.
+  intros G H P Q R p L S V. apply BT_leaf. intros A g.
+  exact (selection_replay _ _ _ _ (L g) (S g) (V A g)).
+Qed.
+
 (* SCHEMA-004,009. V enumerates the available slots. Curried semantic
    application accounts for each argument of a saturated source call. *)
 Inductive supplied (G V : Type) (T : V -> G -> Type) (env : forall v g, T v g) :

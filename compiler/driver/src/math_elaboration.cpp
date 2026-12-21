@@ -54,10 +54,7 @@ void check(bool valid, const Node& node, const std::string& reason) {
 }
 void bind_name(Scope& scope, const Node& name, Ptr value) {
     check(!model_operation(name.text), name, "reserved math operation");
-    check(name.text != "true" && name.text != "false" && name.text != "bool" && name.text != "size" &&
-              name.text != "at" && name.text != "lambda" && name.text != "match" && name.text != "forall" &&
-              name.text != "family" && name.text != "exists",
-          name, "reserved binder");
+    check(!keyword(name.text), name, "reserved binder");
     check(scope.size() < 128 && scope.emplace(name.text, std::move(value)).second, name,
           "duplicate binder or scope limit");
 }
@@ -288,10 +285,7 @@ std::string Elaborator::specialize(const Node& node) {
 void Elaborator::reserve(const Node& node) {
     check(!intrinsic_name(node.text), node, "reserved math operation");
     check(reserved_.insert(node.text).second, node, "duplicate declaration");
-    check(node.text != "true" && node.text != "false" && node.text != "size" && node.text != "at" &&
-              node.text != "bool" && node.text != "lambda" && node.text != "family" && node.text != "forall" &&
-              node.text != "exists" && node.text != "match" && node.text.find("__") == std::string::npos,
-          node, "reserved mathematical name");
+    check(!keyword(node.text) && node.text.find("__") == std::string::npos, node, "reserved mathematical name");
 }
 std::string Elaborator::run(const Node& unit, std::vector<std::string>* projection,
                             const std::set<std::size_t>& typed) {

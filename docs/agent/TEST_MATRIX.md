@@ -24,6 +24,9 @@ and labels them `grammar`. Run `ctest --test-dir build/dev -L grammar
 `architecture_grammar_coverage`, which corrupts the mapping in scratch
 storage and checks each refusal. A passing inventory measures traceability.
 The suites exercise behavior and have their own results.
+The schema and concrete productions in §3.1 have separate stage checks.
+The architecture test rejects a missing binder, a changed implication,
+a missing concrete override and a representation from the wrong path.
 
 Tests cite rule IDs so coverage is attributable and survives specification
 edits:
@@ -269,6 +272,8 @@ below include planned coverage. See [RFC 0049](../rfcs/0049-parametric-laws.md#v
 | FORALL-003 and SCHEMA-015 through SCHEMA-017 | Check grouped arrows, named consequents, ordinary C++ member chains, overloaded comparisons, operator precedence, nested choices and named premises. Reject operator drift on replay. |
 | SCHEMA-066 through SCHEMA-069 | Test arbitrary unary functions and composition, typed reuse, incorrect argument sorts, missing guards, false general monotonicity alongside a provable instance, illegal arithmetic on codes and unsupported nested quantification. |
 | SCHEMA-066 through SCHEMA-068 | `e2e_typed_laws` and `unit_evidence_test` exercise arbitrary proposition parameters, multiargument congruence, binder permutations, substitution under binders, corrupt dependencies, independent replay and executable erasure. |
+| SCHEMA-006, SCHEMA-009, SCHEMA-026, SCHEMA-029, SCHEMA-067 | In `e2e_typed_laws` and `formal_coq_typed_laws`, reuse universal properties across files and specialize an operation to arithmetic. Exercise dependent calls, dictionary fields, relation composition, intermediate equalities, missing premises and changed records. In `unit_evidence_test` check types even for vacuous arguments. |
+| SCHEMA-008, SCHEMA-015, SCHEMA-016, SCHEMA-018 | `negative_math_schemas` and `unit_math_schema_test` reject reserved identifiers and ambiguous calls. `lsp_verification_test` checks the same diagnostic position and the original names for both typed and ordinary verdicts. |
 | SCHEMA-009, SCHEMA-022, SCHEMA-067 | Infer a closed carrier through nested sequence elements, sized inputs and map keys in dependent signatures. Check every occurrence, including the result, and reject a different bound even when the element type matches. |
 | SCHEMA-001 through SCHEMA-014 and SCHEMA-018 through SCHEMA-036 | Specialize in order. Check capture, wrong kinds, empty domains, dependent applications, missing fields, nominal matches, branch scope, membership, swapped bounds and reversed transport. Compare every quantified domain and guard. |
 | SCHEMA-009, SCHEMA-010, SCHEMA-026, SCHEMA-031 | Check composed projections with leaf-local calls, independent quantifier scopes in both directions of an equivalence, witnesses from returned functions, supplied dictionary fields and total calls on pair fields, restricted values and lengths, dependent operations and result fibers, independent witnesses in conjunctive premises, dependent pair witnesses, universal projection instances, higher-order finite indices, dependent components, strict and inclusive comparisons with one, symbolic and literal empty domains in either polarity and witnesses with both bounds in `e2e_typed_laws`, `unit_evidence_test` and `formal_coq_typed_laws`. Reject wrong indices, wrong slots, lost dependencies in later bounds and invalid bodies under empty binders. |

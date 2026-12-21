@@ -179,6 +179,7 @@ case to its tests, mutations and proof obligations.
 | --- | --- | --- |
 | [Proofs and reuse](rfcs/0050-typed-law-replay.md) | Structural proofs and `exact` applications within a unit or across matching interfaces | Each use must discharge the specialized premises. A first-order [projection](rfcs/0049-parametric-laws.md) establishes only its checked claim. |
 | Quantifiers | Universal instances, existential witnesses and independently scoped subgoals | Search is bounded. An abstract type can be empty. |
+| [Algebraic properties](rfcs/0050-typed-law-replay.md#selecting-instances-of-quantified-premises) | Selected universal instances, chains of equalities and composition of implications, including expanded properties and dictionary calls | Search can miss a valid path. Each operation still needs evidence of the property at the requested types. |
 | Functions and pairs | Typed lambdas, dependent calls, pair projections, explicit transport and type inference through collections and rigid family arguments | No implicit function extensionality or conversion between distinct indices. |
 | [Families and structures](rfcs/0051-family-and-structure-telescopes.md) | Ordered parameters, universe levels and dictionary operations | A unary `@Type` carrier requires level zero. Algebraic laws require evidence. |
 | [Finite domains](rfcs/0052-finite-index-domains.md) | Symbolic bounds, empty domains and guarded witnesses | Removing a binder requires an independent body or a proof that the domain is empty. |
@@ -196,8 +197,9 @@ between the native decoder and those models remains open.
 | Rule citations in the suites linked to each production | `IMPLEMENTED` | `architecture_grammar_coverage` |
 | Registered regression citations for core rules | `IMPLEMENTED` | `architecture_grammar_coverage` |
 
-The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 49 productions
-to 97 registered suites, including eight productions for the memory profile.
+The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 87 productions
+to 101 registered suites. These include 28 schema productions, ten concrete
+mathematical productions and eight productions for the memory profile.
 Each linked suite must cite a rule for that production, and every listed
 rule needs a citation in a linked suite. The core audit checks regression
 citations for all 346 rules in sections 5–24 of the draft specification.

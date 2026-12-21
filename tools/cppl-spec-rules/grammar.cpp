@@ -1,6 +1,5 @@
 #include "grammar.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <filesystem>
@@ -13,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -57,11 +57,13 @@ struct Production {
 std::map<std::string, Production> grammar(const std::filesystem::path& repo) {
     std::map<std::string, Production> productions;
     bool ebnf = false;
-    bool profile = false;
+    std::string scope = "core";
     Production* current = nullptr;
     for (const auto& line : read(repo / "docs/GRAMMAR.md")) {
         if (line.starts_with("## ")) {
-            profile = line.starts_with("## 32.");
+            scope = line.starts_with("## 32.") ? "memory" : line.starts_with("## 3.1 ") ? "schema" : "core";
+        } else if (scope == "schema" && line == "### Concrete mathematical Laws") {
+            scope = "concrete";
         }
         if (!ebnf && line == "```ebnf") {
             ebnf = true;
@@ -76,7 +78,7 @@ std::map<std::string, Production> grammar(const std::filesystem::path& repo) {
                 throw std::runtime_error("invalid or duplicate production " + line);
             }
             current = &productions[name];
-            current->scope = profile ? "memory" : "core";
+            current->scope = scope;
             current->body = line.substr(marker + 4);
         } else if (ebnf && line.find_first_not_of(" \t") != std::string::npos) {
             if (current == nullptr || line.find_first_not_of(" \t") == 0) {
@@ -130,7 +132,29 @@ std::set<std::string> identifiers(const Lines& lines) {
     return result;
 }
 
-bool in_stage(std::size_t stage, std::string_view path) {
+bool in_stage(std::string_view scope, std::size_t stage, std::string_view path) {
+    // General Laws have their own proof representation. The first-order
+    // projection goes through the ordinary frontend and VIR below.
+    if (scope == "schema") {
+        switch (stage) {
+            case 3:
+                return path == "compiler/driver/src/math_parser.cpp";
+            case 4:
+                return path == "compiler/driver/src/math_schema.hpp";
+            case 5:
+                return path == "compiler/driver/src/math_typed.cpp" ||
+                       path == "compiler/driver/src/math_elaboration.cpp";
+            case 6:
+                return path == "compiler/artifact/include/cppl/artifact/evidence.hpp";
+            case 7:
+                return path == "compiler/artifact/src/evidence_schema.cpp" ||
+                       path == "compiler/artifact/src/evidence_quantifiers.cpp";
+            case 8:
+                return path == "compiler/driver/src/math_mode.cpp";
+            default:
+                return false;
+        }
+    }
     switch (stage) {
         case 3:
             return path.starts_with("compiler/frontend/src/") || path.starts_with("clang/src/");
@@ -147,6 +171,30 @@ bool in_stage(std::size_t stage, std::string_view path) {
         default:
             return false;
     }
+}
+
+// Read the first two literal arguments, including registrations that pass
+// additional executables to the script on subsequent lines.
+std::set<std::pair<std::string, std::string>> script_tests(const Lines& tests) {
+    constexpr std::string_view prefix = "cppl_add_script_test(";
+    std::set<std::pair<std::string, std::string>> result;
+    std::string command;
+    for (const auto& line : tests) {
+        const auto part = line.substr(0, line.find('#'));
+        if (part.starts_with(prefix))
+            command = part.substr(prefix.size());
+        else if (!command.empty())
+            command += " " + part;
+        if (!command.ends_with(')'))
+            continue;
+        command.pop_back();
+        std::istringstream input(command);
+        std::string target, script;
+        if (input >> target >> script)
+            result.emplace(target, script);
+        command.clear();
+    }
+    return result;
 }
 
 // Read the actual sources of each compiled suite, including multiline
@@ -206,6 +254,7 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
     }
     std::map<std::string, std::set<std::string>> sources;
     const auto units = unit_sources(tests);
+    const auto scripts = script_tests(tests);
     std::map<std::string, std::set<std::string>> suites;
     for (std::size_t i = 1; i < rows.size(); ++i) {
         const auto fields = split(rows[i], '\t');
@@ -227,8 +276,8 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
             for (const auto& anchor : split(fields[column], ',')) {
                 const auto parts = split(anchor, '#');
                 const auto& path = parts.front();
-                if (parts.size() != 2 || path.find("..") != std::string::npos || !in_stage(column, path) ||
-                    (!path.ends_with(".cpp") && !path.ends_with(".hpp"))) {
+                if (parts.size() != 2 || path.find("..") != std::string::npos ||
+                    !in_stage(it->second.scope, column, path) || (!path.ends_with(".cpp") && !path.ends_with(".hpp"))) {
                     throw std::runtime_error(std::string(name).append(" invalid stage anchor ").append(anchor));
                 }
                 if (!sources.contains(path)) {
@@ -263,11 +312,9 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
                 const std::string script = std::string(tier).append("/").append(suite).append(".sh");
                 const auto [evidence, inserted] = suites.try_emplace(script);
                 if (inserted) {
-                    std::string entry("cppl_add_script_test(");
-                    entry.append(tier).append("_").append(suite).append(" ").append(script).append(")");
                     if (suite.empty() ||
                         suite.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
-                        std::ranges::find(tests, entry) == tests.end()) {
+                        !scripts.contains({std::string(tier).append("_").append(suite), script})) {
                         throw std::runtime_error(std::string(name).append(" unregistered regression ").append(script));
                     }
                     collect_rules(read(repo / "tests" / script), ids, evidence->second);

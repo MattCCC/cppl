@@ -9,10 +9,16 @@
 #include <vector>
 
 namespace cppl::driver::math {
+bool keyword(std::string_view word) {
+    return word == "law" || word == "as" || word == "expects" || word == "proves" || word == "bool" || word == "true" ||
+           word == "false" || word == "lambda" || word == "family" || word == "forall" || word == "exists" ||
+           word == "match";
+}
 namespace {
 struct Token {
     std::string text;
     std::size_t line;
+    std::size_t offset;
 };
 bool letter(char c) {
     return ('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z');
@@ -24,8 +30,10 @@ std::vector<Token> lex(std::string_view input) {
     if (input.size() > 1048576)
         throw Error(1, "math unit exceeds 1 MiB");
     std::vector<Token> tokens;
+    const auto length = input.size();
     std::size_t line = 1;
     while (!input.empty()) {
+        const auto offset = length - input.size();
         const auto c = input.front();
         if (c == ' ' || c == '\n' || c == '\t' || c == '\r') {
             if (c == '\n')
@@ -45,10 +53,10 @@ std::vector<Token> lex(std::string_view input) {
             while (len < input.size() && digit(input[len]))
                 ++len;
             if (len > 1 && c == '0')
-                throw Error(line, "use decimal notation without leading zeros");
+                throw Error(line, "use decimal notation without leading zeros", offset);
         } else {
             if (std::string_view("(){}<>,:;.?!+=*-&|").find(c) == std::string_view::npos)
-                throw Error(line, "invalid math token");
+                throw Error(line, "invalid math token", offset);
             for (std::string_view symbol : {"<==>", "==>", "<->", "->", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
                 if (input.starts_with(symbol)) {
                     len = symbol.size();
@@ -57,11 +65,11 @@ std::vector<Token> lex(std::string_view input) {
             }
         }
         if (len > 256 || tokens.size() >= 65536)
-            throw Error(line, "math token limit");
-        tokens.push_back({std::string(input.substr(0, len)), line});
+            throw Error(line, "math token limit", offset);
+        tokens.push_back({std::string(input.substr(0, len)), line, offset});
         input.remove_prefix(len);
     }
-    tokens.push_back({"", line});
+    tokens.push_back({"", line, length});
     return tokens;
 }
 int priority(std::string_view op) {
@@ -92,7 +100,7 @@ class Parser {
         Parser& parser;
         explicit Depth(Parser& p) : parser(p) {
             if (++parser.depth_ > 64)
-                throw Error(parser.at().line, "math syntax nesting limit");
+                throw Error(parser.at().line, "math syntax nesting limit", parser.at().offset);
         }
         ~Depth() {
             --parser.depth_;
@@ -111,7 +119,7 @@ class Parser {
         return true;
     }
     [[noreturn]] void error(const std::string& msg) const {
-        throw Error(at().line, msg + " before '" + (at().text.empty() ? "end of file" : at().text) + "'");
+        throw Error(at().line, msg + " before '" + (at().text.empty() ? "end of file" : at().text) + "'", at().offset);
     }
     void need(const std::string& word) {
         if (!accept(word))
@@ -125,6 +133,8 @@ class Parser {
     Node name() {
         if (at().text.empty() || !letter(at().text.front()))
             error("expected name");
+        if (keyword(at().text))
+            error("expected an identifier");
         auto token = take();
         return {Form::Name, token.text, token.line};
     }
@@ -136,6 +146,8 @@ class Parser {
     }
     Node type() {
         Depth limit(*this);
+        if (is("bool"))
+            return {Form::Name, "bool", take().line};
         if (!at().text.starts_with('@')) {
             auto id = name();
             if (is("(")) {
@@ -190,7 +202,7 @@ class Parser {
                 need(">");
             need(">");
         } else if (t.text != "@N" && t.text != "@Z" && t.text != "@Level" && t.text != "@Prop")
-            throw Error(t.line, "unknown mathematical type " + t.text);
+            throw Error(t.line, "unknown mathematical type " + t.text, t.offset);
         return ty;
     }
     Node binder() {
@@ -257,6 +269,8 @@ class Parser {
         }
         if (!t.text.empty() && digit(t.text.front()))
             return number();
+        if (accept("true") || accept("false") || accept("bool"))
+            return {Form::Name, t.text, t.line};
         Node root = t.text.starts_with('@') ? type() : name();
         if (root.form == Form::Type) {
             if ((t.text == "@N" || t.text == "@Z") && accept("(")) {
@@ -368,7 +382,7 @@ class Parser {
             result.add(name());
             need(";");
         } else
-            throw Error(t.line, "unknown mathematical declaration");
+            throw Error(t.line, "unknown mathematical declaration", t.offset);
         return result;
     }
 

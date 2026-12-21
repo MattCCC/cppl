@@ -11,7 +11,11 @@
 namespace cppl::driver::math {
 struct Error final : std::runtime_error {
     std::size_t line;
-    Error(std::size_t at, const std::string& message) : std::runtime_error(message), line(at) {}
+    std::size_t offset;
+    Error(std::size_t at, const std::string& message, std::size_t byte = std::string_view::npos)
+        : std::runtime_error(message),
+          line(at),
+          offset(byte) {}
 };
 enum class Form : std::uint8_t {
     Name,
@@ -55,6 +59,7 @@ struct Node {
         return parts.at(i);
     }
 };
+[[nodiscard]] bool keyword(std::string_view word);
 [[nodiscard]] Node parse(std::string_view input);
 [[nodiscard]] Node parse_argument(std::string_view input);
 [[nodiscard]] std::string elaborate(const Node& unit);

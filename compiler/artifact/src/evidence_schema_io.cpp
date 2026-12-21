@@ -84,6 +84,11 @@ bool detail::identifier(const N& n) {
     return true;
 }
 
+std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
+                                                      const std::vector<SchemaClaim>& prefix) {
+    return reduce_schema(certificate, prefix, nullptr);
+}
+
 std::string schema_id(std::string_view certificate, const std::string& digest) {
     const bool scalar = certificate.starts_with("schema1 (scalar ") || certificate.starts_with("schema1 (numeric ");
     return (scalar ? "typed:scalar:" : "typed:") + digest;

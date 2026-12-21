@@ -277,7 +277,8 @@ let check_schema earlier id raw goal =
           Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; Form (Atom ("forall_elim" | "cases" |
-          "factors" | "finite" | "finite_unit" | "components" | "unpack" | "branches" | "supply" | "combined") :: _)]
+          "factors" | "finite" | "finite_unit" | "components" | "unpack" | "branches" | "supply" | "combined" |
+          "focus") :: _)]
       when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; _; Form (Atom "definitions" :: Atom "0" :: _)]

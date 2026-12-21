@@ -240,6 +240,94 @@ void open_applications(N& n) {
     }
 }
 
+// FORALL-001, SCHEMA-026,067. Number only consequences of conjunction
+// elimination. A conditional or a disjunction cannot supply a universal.
+struct SelectionReplay {
+    const Telescope& context;
+    std::vector<const N*> universals;
+    std::size_t remaining{kNodes * 4};
+
+    void collect(const N& premise) {
+        if (premise.tag == "all")
+            universals.push_back(&premise);
+        else if (premise.tag == "and")
+            for (const auto& child : premise.parts)
+                collect(child);
+    }
+
+    void charge(const N& term, std::size_t depth = 0) {
+        if (!remaining || depth > kDepth)
+            throw Invalid{"selected instance limit"};
+        --remaining;
+        for (const auto& child : term.parts)
+            charge(child, depth + 1);
+    }
+
+    N actual(N term, const N& domain) const {
+        if (!total_argument(term))
+            throw Invalid{"expected a total instance argument"};
+        open_applications(term);
+        if (infer_type(term, context) != domain)
+            throw Invalid{"selected instance domain mismatch"};
+        return term;
+    }
+
+    N specialize(const N& record) {
+        if (record.tag != "instance" || record.slot >= universals.size())
+            throw Invalid{"invalid universal premise reference"};
+        N fact = *universals[record.slot];
+        for (const auto& input : record.parts) {
+            if (fact.tag != "all")
+                throw Invalid{"extra universal argument"};
+            const auto term = actual(input, fact.parts[0]);
+            fact = rebase(fact.parts[1], context.size(), context.size(), &term);
+            charge(fact);
+        }
+        if (fact.tag == "all")
+            throw Invalid{"missing universal argument"};
+        return fact;
+    }
+
+    // SCHEMA-029. Split only the requested equality. The original
+    // endpoints and each intermediate value are shared by adjacent links.
+    void chain(N& goal, const N& via) {
+        if (via.slot || via.parts.empty() || via.parts.size() > kDepth || (goal.tag != "eq" && goal.tag != "heq"))
+            throw Invalid{"invalid intermediate equality"};
+        const auto domain = infer_type(goal.parts[0], context);
+        auto last = std::move(goal.parts[1]);
+        const auto equation = [&](N a, N b) {
+            return N{goal.tag, 0, {std::move(a), std::move(b)}};
+        };
+        auto next = actual(via.parts.front(), domain);
+        auto links = equation(std::move(goal.parts[0]), next);
+        for (std::size_t i = 1; i < via.parts.size(); ++i) {
+            auto value = actual(via.parts[i], domain);
+            links = N{"and", 0, {std::move(links), equation(std::move(next), value)}};
+            next = std::move(value);
+        }
+        goal = N{"and", 0, {std::move(links), equation(std::move(next), std::move(last))}};
+        charge(goal);
+    }
+
+    void check(Telescope& premises, N& goal, const N& plan) {
+        // Keep all references stable until the last instance has been read.
+        Telescope selected;
+        for (const auto& p : premises)
+            collect(p);
+        if (universals.empty())
+            throw Invalid{"no universal premise in scope"};
+        for (const auto& record : plan.parts) {
+            if (record.tag == "via" && &record == &plan.parts.back())
+                chain(goal, record);
+            else
+                selected.push_back(specialize(record));
+        }
+        universals.clear();
+        for (auto& fact : selected)
+            premises.push_back(std::move(fact));
+    }
+};
+
 struct Instances {
     const std::vector<N>& context;
     std::size_t fuel{kNodes * 4};
@@ -395,28 +483,34 @@ bool open_conjuncts(N& premise, std::vector<N>& context, std::size_t depth) {
 } // namespace
 
 QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
-    if (edge.tag == "combined") {
-        if (!structural || edge.slot > 1 || edge.parts.empty() || edge.parts.size() > 9)
-            throw Invalid{"malformed combined projection"};
-        auto inner = std::move(edge.parts.front());
+    const auto take_edge = [&] {
+        auto inner = std::move(edge.parts.at(0));
         if (inner.tag != "direct" && inner.tag != "forall_elim")
-            throw Invalid{"invalid combined projection edge"};
+            throw Invalid{"invalid quantifier projection edge"};
+        return inner;
+    };
+    if (edge.tag == "focus" || edge.tag == "combined") {
+        const bool focus = edge.tag == "focus";
+        if (focus) {
+            if (!structural || edge.slot || edge.parts.empty())
+                throw Invalid{"malformed instance selection"};
+        } else if (!structural || edge.slot > 1 || edge.parts.empty() || edge.parts.size() > 9)
+            throw Invalid{"malformed combined projection"};
+        auto inner = take_edge();
         edge.parts.erase(edge.parts.begin());
-        QuantifierPlan plan{Projection::Combined, std::move(edge)};
+        QuantifierPlan plan{focus ? Projection::Focus : Projection::Combined, std::move(edge)};
         edge = std::move(inner);
         return plan;
     }
     if (edge.tag == "supply") {
         if (!structural || edge.slot || edge.parts.size() != 2)
             throw Invalid{"malformed supplied application"};
-        auto inner = std::move(edge.parts.front());
-        if (inner.tag != "direct" && inner.tag != "forall_elim")
-            throw Invalid{"invalid supplied application edge"};
+        auto inner = take_edge();
         auto term = std::move(edge.parts.back());
         edge = std::move(inner);
         return {Projection::Supply, std::move(term)};
     }
-    Projection mode;
+    Projection mode = Projection::None;
     if (edge.tag == "finite")
         mode = Projection::Finite;
     else if (edge.tag == "finite_unit")
@@ -431,10 +525,7 @@ QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
         return {Projection::None};
     if (!structural || edge.slot || edge.parts.size() != 1)
         throw Invalid{"malformed quantifier projection"};
-    auto inner = std::move(edge.parts[0]);
-    if (inner.tag != "direct" && inner.tag != "forall_elim")
-        throw Invalid{"invalid quantifier projection edge"};
-    edge = std::move(inner);
+    edge = take_edge();
     return {mode};
 }
 
@@ -522,6 +613,8 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
     weaken(goal, goal_scope, context.size());
     for (std::size_t i = 0; i < premises.size(); ++i)
         weaken(premises[i], scopes[i], context.size());
+    if (plan.mode == Projection::Focus)
+        return SelectionReplay{context, {}}.check(premises, goal, plan.supplied);
     if (numeric && goal.tag == "some" && (goal.parts[0].tag == "fin" || goal.parts[0].tag == "natural")) {
         for (auto& premise : premises)
             specialize_universal(premise, goal);
@@ -594,15 +687,29 @@ void separate(N& left, N& right) {
     }
 }
 
-ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits, Composition* composition) {
+// A leaf owns its terms and its newly opened variables. No reference in
+// a sibling's plan participates in the reconstruction of this leaf.
+struct Selections {
+    const Telescope& leaves;
+    std::size_t next{};
+
+    QuantifierPlan take() {
+        if (next >= leaves.size() || leaves[next].tag != "leaf" || leaves[next].slot != next)
+            throw Invalid{"invalid selected branch"};
+        return {Projection::Focus, leaves[next++]};
+    }
+};
+
+ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits, Composition* composition,
+                        SequentMode mode = {}, Selections* selections = nullptr) {
     if (auto* left = split_point(input.body)) {
         if (splits == 7)
             throw Invalid{"quantified branch limit"};
         ++splits;
         auto other = input;
         separate(*left, *split_point(other.body));
-        auto a = branches(std::move(input), original, splits, composition);
-        auto b = branches(std::move(other), original, splits, composition);
+        auto a = branches(std::move(input), original, splits, composition, mode, selections);
+        auto b = branches(std::move(other), original, splits, composition, mode, selections);
         // Uniform structural proof permits a different interpretation of
         // the same tokens in each conjunct. No relation table is shared.
         return {kernel::Proposition::conjunction(std::move(a.formula), std::move(b.formula)),
@@ -612,22 +719,43 @@ ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits
         if (!splits)
             throw Invalid{"unused quantified branches"};
     }
-    quantify(input.context, input.hypotheses, input.body, false, {Projection::None}, composition);
-    return checked_leaf(std::move(input), original, {});
+    auto plan = selections ? selections->take() : QuantifierPlan{Projection::None};
+    quantify(input.context, input.hypotheses, input.body, mode.numeric, plan, composition);
+    return checked_leaf(std::move(input), original, mode);
+}
+
+// A specialization owes the conjunction of all instantiated prerequisites.
+// Each universal conjunct needs its own arbitrary inputs before lowering
+// observations, even when two conjuncts use the same domain.
+bool universal_conjunct(const N& n) {
+    return n.tag == "all" || (n.tag == "and" && std::ranges::any_of(n.parts, universal_conjunct));
 }
 } // namespace
 
 ObligationBody reconstruct(Sequent input, std::size_t original, SequentMode mode, const QuantifierPlan& plan) {
     auto& [context, guards, hypotheses, body] = input;
+    if (mode.numeric && !mode.split && body.tag == "and" && universal_conjunct(body)) {
+        std::size_t splits = 0;
+        return branches(std::move(input), original, splits, nullptr, mode);
+    }
     if (!mode.numeric) {
         collection_observations(body, context);
         for (auto& h : hypotheses)
             collection_observations(h, context);
     }
-    if (plan.mode == Projection::Branches || plan.mode == Projection::Combined) {
+    const bool selected =
+        plan.mode == Projection::Focus && !plan.supplied.parts.empty() && plan.supplied.parts.front().tag == "leaf";
+    if (selected || plan.mode == Projection::Branches || plan.mode == Projection::Combined) {
         if (mode.product)
             throw Invalid{"invalid product branches"};
         std::size_t splits = 0;
+        if (selected) {
+            Selections selections{plan.supplied.parts};
+            auto result = branches(std::move(input), original, splits, nullptr, {}, &selections);
+            if (selections.next != selections.leaves.size())
+                throw Invalid{"unused selected branch"};
+            return result;
+        }
         if (plan.mode == Projection::Branches)
             return branches(std::move(input), original, splits, nullptr);
         Composition composition{plan.supplied};

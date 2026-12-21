@@ -100,7 +100,7 @@ class Elaborator {
     Ptr supplied(const Node& node, const Type& type, const Scope& scope);
     Ptr evaluate(const Node& node, const Scope& scope);
     Ptr expression(const Node& node, const Scope& scope);
-    Ptr apply(Ptr fn, const Node& args, const Scope& scope);
+    Ptr apply(const Ptr& fn, const Node& args, const Scope& scope);
     Ptr definition(const Node& decl, const Node& args, const Scope& scope);
     Ptr quantified(const Node& node, const Scope& scope);
     Ptr construct(const Node& node, const Node& parent, const Scope& scope);
