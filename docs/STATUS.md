@@ -105,7 +105,7 @@ Documentation of a feature is not evidence that the feature has been implemented
 | C++L language mission         | `IMPLEMENTED` |
 | Genuine C++ superset model    | `IMPLEMENTED` |
 | `law` declarations            | `IMPLEMENTED` |
-| Mathematical Law schemas | `PARTIAL`. [RFC 0050](rfcs/0050-typed-law-replay.md) covers structural proofs, typed quantifier instances including supplied total applications, dependent pair projections and existential witnesses in conjunctions, lambdas, dependent calls and pairs, transport, helpers, constructor matches, scalar quotients, Euclidean congruence and `exact` reuse across matching interfaces. [RFC 0051](rfcs/0051-family-and-structure-telescopes.md) covers ordered parameters, explicit levels and checked dictionary equations. [RFC 0052](rfcs/0052-finite-index-domains.md) covers finite domains, symbolic emptiness with natural zero and unit bounds, constant quantified bodies and guarded witnesses. [RFC 0053](rfcs/0053-parametric-collections.md) covers rigid sequences, reflected keys and multiplicities. [RFC 0049](rfcs/0049-parametric-laws.md) also supports first-order projections. See the [acceptance matrix](evidence/typed-laws.md) for remaining correspondence checks. |
+| [Mathematical Law schemas](#mathematical-law-schemas) | `PARTIAL` |
 | rejection of Law `ensures`    | `IMPLEMENTED` |
 | `proves` clauses              | `IMPLEMENTED` |
 | proof declarations            | `IMPLEMENTED` |
@@ -169,6 +169,24 @@ across translation units, including the refused counterparts
 
 See [contextual names](evidence/cpp.md#contextual-words-and-names) and
 [proof declarations and quantifiers](evidence/proofs.md).
+
+## Mathematical Law schemas
+
+The [acceptance matrix](evidence/typed-laws.md) links each supported
+case to its tests, mutations and proof obligations.
+
+| Area | What the checker verifies | Limits |
+| --- | --- | --- |
+| [Proofs and reuse](rfcs/0050-typed-law-replay.md) | Structural proofs and `exact` applications within a unit or across matching interfaces | Each use must discharge the specialized premises. A first-order [projection](rfcs/0049-parametric-laws.md) establishes only its checked claim. |
+| Quantifiers | Universal instances, existential witnesses and separate scopes for both directions of an equivalence | Search is bounded. An abstract type can be empty. |
+| Functions and pairs | Typed lambdas, dependent calls, pair projections and explicit transport | No implicit function extensionality or conversion between distinct indices. |
+| [Families and structures](rfcs/0051-family-and-structure-telescopes.md) | Ordered parameters, universe levels and dictionary operations | A unary `@Type` carrier requires level zero. Algebraic laws require evidence. |
+| [Finite domains](rfcs/0052-finite-index-domains.md) | Symbolic bounds, empty domains and guarded witnesses | Removing a binder requires an independent body or a proof that the domain is empty. |
+| [Collections](rfcs/0053-parametric-collections.md) | Typed sequences, sets, maps, reflected key equality and multiplicities | A lookup needs a bound or membership proof. Samples alone cannot establish collection equality. |
+| Definitions and arithmetic | Helper expansion, constructor cases, scalar quotients and Euclidean congruence | Constructor cases provide no induction hypothesis. Quotient operations need representative independence. |
+
+Rocq proves properties of the modeled reductions. Full correspondence
+between the native decoder and those models remains open.
 
 # Grammar coverage
 
