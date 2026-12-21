@@ -548,6 +548,56 @@ for the dependent function itself. Substitution evaluates the actual
 operation at the caller's argument. It does not compare functions
 pointwise or supply a missing argument.
 
+## Selecting instances of quantified premises
+
+SCHEMA-009, 025, 026, 029 and 067 already permit universal elimination
+at a typed argument and composition of equalities. Expanding every tuple
+of visible terms for a three-argument operation can exhaust the atom
+budget even when one instance suffices. Allow the producer to record
+the particular arguments and intermediate values it needs.
+
+The optional `focus` projection of a structural certificate wraps the
+original direct or application edge. Reconstruct the same specialized
+goal, including every prerequisite, before using the projection. Open
+the usual common prefix. Number universal hypotheses in source order
+through conjunctions only. Retain the hypotheses in full. An `instance`
+record selects one of these universals and supplies an ordered list of
+total terms in the common context. Check the first domain, substitute
+the actual capture-free and repeat at the next domain until the entire
+leading universal prefix is consumed. Append just that consequence,
+including any remaining implication. The empty list of records retains
+the original universals without generating instances. It can suffice
+when passing a property unchanged to an earlier Law.
+
+An optional final `via` list splits a positive equality at intermediate
+values of the same type. Require every adjacent equality, starting
+and ending at the original endpoints. Each link uses the ordinary
+positive reduction, including congruence, in the same context. No
+intermediate equation becomes an assumption. Withhold the projection
+on malformed or partial terms, missing binders, a changed dependent
+index or exhaustion of the existing substitution and node budgets.
+
+When a conjunction requires different local arguments for its parts,
+the records can instead be an ordered list of `leaf` nodes. Use the
+existing positive branch decomposition and require exactly one node
+per leaf in left-to-right order, with consecutive indices starting at
+zero. Each node contains its own selection and optional final `via`.
+Start every leaf from the original common context, then introduce only
+its own binders and antecedents. Keep the existing eight-leaf bound.
+Require the conjunction of all reconstructed leaf proofs. In particular
+an application must prove every instantiated prerequisite, even when
+two prerequisites have the same carrier or one quantifies over an
+empty domain. Missing, extra or out-of-order leaves invalidate the plan.
+
+Matching, rewrite direction and path search are producer choices.
+The reader never matches patterns or accepts a search verdict. For
+each valuation the original hypotheses entail all selected consequences
+by repeated universal elimination. Equality transitivity recovers
+the requested endpoints from the conjunction of links. Neither
+argument needs decidable equality, a default inhabitant, a particular
+algebraic structure or a change to the kernel. Readers unaware of this
+projection reject it. Existing certificates retain their meanings.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive
