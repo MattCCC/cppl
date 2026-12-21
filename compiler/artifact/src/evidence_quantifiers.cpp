@@ -365,6 +365,17 @@ bool open_conjuncts(N& premise, std::vector<N>& context, std::size_t depth) {
 } // namespace
 
 QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
+    if (edge.tag == "combined") {
+        if (!structural || edge.slot > 1 || edge.parts.empty() || edge.parts.size() > 9)
+            throw Invalid{"malformed combined projection"};
+        auto inner = std::move(edge.parts.front());
+        if (inner.tag != "direct" && inner.tag != "forall_elim")
+            throw Invalid{"invalid combined projection edge"};
+        edge.parts.erase(edge.parts.begin());
+        QuantifierPlan plan{Projection::Combined, std::move(edge)};
+        edge = std::move(inner);
+        return plan;
+    }
     if (edge.tag == "supply") {
         if (!structural || edge.slot || edge.parts.size() != 2)
             throw Invalid{"malformed supplied application"};
@@ -398,8 +409,9 @@ QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
 }
 
 namespace {
-void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds) {
-    FiniteProjection projection{.unit_bounds = unit_bounds};
+void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, Projection mode) {
+    const bool unit_bounds = mode == Projection::Unit;
+    FiniteProjection projection{.unit_bounds = unit_bounds || mode == Projection::Combined};
     const auto apply = [&](N& formula) {
         projection.charge(formula, 0);
         projection.rewrite(formula, scope);
@@ -414,10 +426,36 @@ void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, Schema
         throw Invalid{"unused finite projection"};
 }
 
+struct Composition {
+    const N& records;
+    std::size_t leaves{}, consumed{};
+    bool opened{}, projected{};
+
+    const N* next() {
+        const auto leaf = leaves++;
+        if (consumed == records.parts.size())
+            return nullptr;
+        const auto& record = records.parts[consumed];
+        if (record.tag != "witness" || record.parts.size() != 1 || record.slot < leaf)
+            throw Invalid{"invalid branch witness"};
+        if (record.slot != leaf)
+            return nullptr;
+        ++consumed;
+        return &record.parts.front();
+    }
+
+    void finish() const {
+        if (consumed != records.parts.size())
+            throw Invalid{"unmatched branch witness"};
+        if (records.slot + (leaves > 1) + opened + projected + (consumed != 0) < 2)
+            throw Invalid{"unused projection composition"};
+    }
+};
+
 void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric,
-              const QuantifierPlan& plan) {
-    const bool components = plan.mode == Projection::Components;
-    const bool unpack = plan.mode == Projection::Unpack;
+              const QuantifierPlan& plan, Composition* composition = nullptr) {
+    const bool components = composition || plan.mode == Projection::Components;
+    const bool unpack = composition || plan.mode == Projection::Unpack;
     reduce_empty(goal);
     for (auto& premise : premises)
         reduce_empty(premise);
@@ -445,8 +483,10 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
             scopes[i] = context.size();
         }
     }
-    if (unpack && !opened)
-        throw Invalid{"unused conjunctive witness"};
+    if (!composition) {
+        if (unpack && !opened)
+            throw Invalid{"unused conjunctive witness"};
+    }
     // A witness is fresh even when the goal already binds a variable of
     // the same type. Relocate all inner binders before comparing atoms.
     weaken(goal, goal_scope, context.size());
@@ -463,6 +503,7 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         return std::ranges::any_of(n.parts, [&](const auto& child) { return self(self, child); });
     };
     Instances instances{context};
+    const auto* local = composition ? composition->next() : nullptr;
     if (quantified(quantified, goal) ||
         std::ranges::any_of(premises, [&](const N& p) { return quantified(quantified, p); })) {
         instances.collect(goal);
@@ -472,6 +513,8 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
             instances.components();
         if (plan.mode == Projection::Supply)
             instances.supply(plan.supplied);
+        if (local)
+            instances.supply(*local);
     }
     // Keep the witness binder intact for reconstruction of the integer
     // existential, including when outer binders were just introduced.
@@ -479,6 +522,13 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         goal = instances.expand(goal, true);
     for (auto& premise : premises)
         premise = instances.expand(premise, false);
+    if (composition) {
+        if (local && !instances.used_supply)
+            throw Invalid{"unused branch witness"};
+        composition->opened |= opened;
+        composition->projected |= instances.used_component;
+        return;
+    }
     if (components && !instances.used_component)
         throw Invalid{"unused pair projection"};
     if (plan.mode == Projection::Supply && !instances.used_supply)
@@ -514,23 +564,25 @@ void separate(N& left, N& right) {
     }
 }
 
-ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits) {
+ObligationBody branches(Sequent input, std::size_t original, std::size_t& splits, Composition* composition) {
     if (auto* left = split_point(input.body)) {
         if (splits == 7)
             throw Invalid{"quantified branch limit"};
         ++splits;
         auto other = input;
         separate(*left, *split_point(other.body));
-        auto a = branches(std::move(input), original, splits);
-        auto b = branches(std::move(other), original, splits);
+        auto a = branches(std::move(input), original, splits, composition);
+        auto b = branches(std::move(other), original, splits, composition);
         // Uniform structural proof permits a different interpretation of
         // the same tokens in each conjunct. No relation table is shared.
         return {kernel::Proposition::conjunction(std::move(a.formula), std::move(b.formula)),
                 std::max(a.atoms, b.atoms)};
     }
-    if (!splits)
-        throw Invalid{"unused quantified branches"};
-    quantify(input.context, input.hypotheses, input.body, false, {Projection::None});
+    if (!composition) {
+        if (!splits)
+            throw Invalid{"unused quantified branches"};
+    }
+    quantify(input.context, input.hypotheses, input.body, false, {Projection::None}, composition);
     return checked_leaf(std::move(input), original, {});
 }
 } // namespace
@@ -542,14 +594,21 @@ ObligationBody reconstruct(Sequent input, std::size_t original, SequentMode mode
         for (auto& h : hypotheses)
             collection_observations(h, context);
     }
-    if (plan.mode == Projection::Branches) {
+    if (plan.mode == Projection::Branches || plan.mode == Projection::Combined) {
         if (mode.product)
             throw Invalid{"invalid product branches"};
         std::size_t splits = 0;
-        return branches(std::move(input), original, splits);
+        if (plan.mode == Projection::Branches)
+            return branches(std::move(input), original, splits, nullptr);
+        Composition composition{plan.supplied};
+        if (plan.supplied.slot)
+            project_finite(context.size(), hypotheses, body, plan.mode);
+        auto result = branches(std::move(input), original, splits, &composition);
+        composition.finish();
+        return result;
     }
     if (plan.mode == Projection::Finite || plan.mode == Projection::Unit)
-        project_finite(context.size(), hypotheses, body, plan.mode == Projection::Unit);
+        project_finite(context.size(), hypotheses, body, plan.mode);
     if (!mode.product)
         quantify(context, hypotheses, body, mode.numeric, plan);
     else if (plan.mode != Projection::None && plan.mode != Projection::Finite && plan.mode != Projection::Unit)

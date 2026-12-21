@@ -912,6 +912,22 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                 break;
         }
     }
+    if (!product && statement.tag == "law" && !result.evidence &&
+        (quantified(statement) || edge.tag == "forall_elim")) {
+        project(N{"combined", 0, {edge}});
+        if (!result.evidence && finite)
+            project(N{"combined", 1, {edge}});
+        if (!result.evidence && edge.tag == "direct" && includes_existential(goal)) {
+            auto plan = branch_calls(context, goal, edge);
+            if (plan.parts.size() > 1) {
+                project(plan);
+                if (!result.evidence && finite) {
+                    plan.slot = 1;
+                    project(std::move(plan));
+                }
+            }
+        }
+    }
     if (statement.tag == "law" && !result.evidence &&
         (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {
         statement.tag = "numeric";

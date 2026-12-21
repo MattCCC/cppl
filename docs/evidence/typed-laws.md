@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B4–B6 SCHEMA-009,026,067 | Compose projections and check calls in separate scopes | Composition, branches, branch_calls | combined_sound, combined_substitution, combined_execution_sound | both, two, finitePair, useBoth | wrong fiber, unused or duplicate record, wrong dependency | typed-law-combined-* | combined.ev | Eight leaves with one explicit call per leaf |
 | B6 SCHEMA-026, FORALL-001, EXISTS-005 | Prove quantified subgoals in separate contexts | reconstruct, branches, checked_leaf | branch_split_sound, branch_tree_sound, branch_body_exact, branch_execution_sound | splitAll, splitSome, noSome, commute, dual, underBinder, useBoth | leak, missing, oneDirection, independent, otherCase | typed-law-separate-* | separated.ev | Up to eight independently opened leaves |
 | B4 SCHEMA-009,026 | Select the index from the result or a later input | Applications::indices, match, apply | supplied_substitution, supplied_instances | target, guided, inferred, zeroFiber, diagonal, reordered | offDiagonal, other-fiber.ev | typed-law-guide-* | indexed-calls.ev | Producer search only |
 | B1, B4, B6 SCHEMA-004,009,026,067 | Supply a total application absent from the source formula | witness_calls, Instances::supply, infer_type | supplied_substitution, supplied_instances, component_execution_sound | dependent, step, reverseChain, needImage | missingFiber, cycle, noInput, unmet | typed-law-supply-* | supplied.ev | Bounded producer proposals, explicit checked call |
@@ -103,6 +104,15 @@ authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-a
 records the missing judgments and the four constructive counterchecks.
 
 ## Quantified subgoals
+
+The six combinations in `combined.cpp` used to fail even though their
+individual steps were available. Native and extracted replay check
+seven imports and two applications. The two calls in `two` reference
+slot 4 at different types. Swapping the functions or repeating a leaf
+ordinal fails. All eleven composition mutations were detected. The
+scoped module and execution audits cover 139 and 108 statements.
+The Rocq derivation requires a component projection at each leaf for
+its token interpretation. It does not certify the C++ decoder.
 
 The five probes for `splitAll`, `splitSome`, `noSome`, `commute`
 and `dual` previously stopped at opaque quantifiers. The nine proofs

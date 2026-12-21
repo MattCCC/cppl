@@ -971,6 +971,38 @@ Proof.
   - exact (proj2 (finite_symbolic_constant n Q)).
 Qed.
 
+(* SCHEMA-026. Compose projections without assuming a recovery function
+   for each complete leaf. Only the final token interpretation varies
+   with the local valuation. The goal Q cannot depend on a witness i. *)
+Inductive combined : Prop -> prop -> Prop :=
+| CB_leaf P p atom : component_projection P (interpret atom p) -> combined P p
+| CB_finite P Q p : finite_projection P Q -> combined Q p -> combined P p
+| CB_split P L R l r : branch_split P L R ->
+    combined L l -> combined R r -> combined P (PAnd l r)
+| CB_all (A : Type) (P : A -> Prop) p :
+    (forall x, combined (P x) p) -> combined (forall x, P x) p
+| CB_open H I R (Q : Prop) p : witness_block H I R ->
+    (forall i, combined (R i -> Q) p) -> combined (H -> Q) p.
+
+Theorem combined_sound : forall P p, combined P p ->
+    (forall atom, interpret atom p) -> P.
+Proof.
+  intros P p C. induction C as [P p atom E|P Q p F _ IH|P L R l r S _ IL _ IR|
+    A P p _ IH|H I R Q p W _ IH]; intro V.
+  - apply (proj2 (component_projection_sound _ _ E)). apply V.
+  - apply (proj2 (finite_symbolic_sound _ _ F)). exact (IH V).
+  - apply (proj2 (branch_split_sound _ _ _ S)). split.
+    + apply IL. intro a. exact (proj1 (V a)).
+    + apply IR. intro a. exact (proj2 (V a)).
+  - intro x. exact (IH x V).
+  - apply (proj2 (witness_block_fresh _ _ _ Q W)). intro i. exact (IH i V).
+Qed.
+
+Theorem combined_substitution : forall (G D : Type) (s : D -> G)
+    (P : G -> Prop) p, (forall g, combined (P g) p) ->
+    (forall atom, interpret atom p) -> forall d, P (s d).
+Proof. intros G D s P p C V d. exact (combined_sound _ _ (C (s d)) V). Qed.
+
 Theorem finite_symbolic_scope : forall (G D : Type) (s : D -> G)
     (n : G -> nat) (P : forall g, finite_fiber (n g) -> Prop) (Q : G -> Prop),
     (forall g i, finite_projection (P g i) (Q g)) ->
