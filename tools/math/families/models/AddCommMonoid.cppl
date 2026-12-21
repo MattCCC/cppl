@@ -1,4 +1,4 @@
-@structure LeanAddCommMonoid(@Type T) {
+@structure LeanAddCommMonoid(@Level u, @Type<u> T) {
     @Fn<T,T,T> add;
     T zero;
     @Fn<@N,T,T> nsmul;

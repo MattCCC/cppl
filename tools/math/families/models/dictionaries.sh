@@ -13,6 +13,28 @@ cd "$out"
 touch instances.tsv ready.tsv
 awk -F '\t' '
 BEGIN {OFS=FS}
+function checkInstance(text,alias,level,   head,where,rest,key,end,found,carrier,position) {
+    head="@Instance<" alias "<"
+    rest=text
+    while ((where=index(rest,head))) {
+        rest=substr(rest,where+length(head))
+        if(index(rest,level ", ")!=1)exit 2
+        rest=substr(rest,length(level)+3)
+        end=index(rest,">> ")
+        if(!end)exit 2
+        key=substr(rest,1,end-1)
+        if(key~/^x(0|[1-9][0-9]*)$/) {
+            carrier=index(text,"@Type<" level "> " key ", ")
+            if(!carrier || carrier>=length(text)-length(rest))exit 2
+            if(level~/^u/) {
+                position=index(text,"@Level " level ", ")
+                if(!position || position>=carrier)exit 2
+            }
+        } else if(level!="0" || key!~/^(@N|@Z|bool)$/)exit 2
+        found=1
+    }
+    return found
+}
 FILENAME==ARGV[1] {template["CommMonoid"]=template["CommMonoid"] $0 "\n";next}
 FILENAME==ARGV[2] {template["AddCommMonoid"]=template["AddCommMonoid"] $0 "\n";next}
 FILENAME==ARGV[3] {
@@ -41,10 +63,14 @@ FILENAME==ARGV[5] {
     else {
         suffix=""
         n=split(levels[$1],params,",")
-        for(j=1;j<=n;j++)if(params[j]==level)suffix="u" (j-1)
+        for(j=1;j<=n;j++)if(params[j]==level){
+            if(suffix!="")exit 2
+            suffix="u" (j-1)
+        }
         if(suffix=="")exit 2
     }
     if($2!=("Lean" cls "_L" suffix))exit 2
+    required[$1,$2]=suffix
     decl=template[cls]
     if(sub("@structure Lean" cls "[(]","@structure " $2 "(",decl)!=1)exit 2
     matched[$1,cls]=matched[$1,cls] $2 ","
@@ -59,7 +85,7 @@ $1 in used {
     for(cls in template)if(($1,cls) in wanted){
         if(!(($1,cls) in matched))exit 2
         n=split(matched[$1,cls],aliases,",")
-        for(j=1;j<n;j++)if(!index($2,"@Instance<" aliases[j] "<"))other[$1]=1
+        for(j=1;j<n;j++)if(!checkInstance($2,aliases[j],required[$1,aliases[j]]))other[$1]=1
         kinds++
     }
     if(!other[$1]) {

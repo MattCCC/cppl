@@ -1,4 +1,4 @@
-@structure LeanCommMonoid(@Type T) {
+@structure LeanCommMonoid(@Level u, @Type<u> T) {
     @Fn<T,T,T> mul;
     T one;
     @Fn<@N,T,T> npow;

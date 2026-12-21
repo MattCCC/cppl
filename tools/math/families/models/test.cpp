@@ -28,6 +28,7 @@ struct Example {
     Law law;
     std::vector<Bound> slots;
     Strings guards;
+    Strings domains;
     Set dependencies;
     explicit Example(Law l) : law(std::move(l)) {
         const auto dependency = [this](size_t i) {
@@ -37,7 +38,13 @@ struct Example {
         };
         for (const auto& b : law.binders) {
             string model;
-            auto domain = Collections(law, slots).domain(b, dependency, guards, model);
+            // Keep the original level names in the unit test. The complete
+            // scan tests their ordinals against the Lean level manifest.
+            const auto level = [](const string& u) {
+                return u;
+            };
+            auto domain = Collections(law, slots).domain(b, dependency, level, guards, model);
+            domains.push_back(domain);
             if (model == "comm-monoid")
                 check(domain.starts_with("@Instance<CommMonoid<"), "missing dictionary");
             if (model == "add-comm-monoid")
@@ -262,6 +269,11 @@ void test(std::map<string, Example>& examples) {
     auto& disjoint = examples.at("Multiset.disjoint_left");
     disjoint.reject("c:Disjoint", "c:Multiset.instOrderBot", "c:Multiset.instPartialOrder@[u_1]");
     auto& prod = examples.at("Multiset.prod_add");
+    check(prod.domains.at(1) == "@Instance<CommMonoid<u_5, x0>>", "lost multiplicative carrier level");
+    const auto& two = examples.at("Multiset.le_prod_nonempty_of_submultiplicative");
+    check(two.domains.at(2) == "@Instance<CommMonoid<u_2, x0>>" &&
+              two.domains.at(3) == "@Instance<CommMonoid<u_3, x1>>",
+          "merged levels of two dictionaries");
     check(prod.guards.size() == 6 && prod.guards.at(3).find("x1.npow(@N(0)") != string::npos, "monoid equations");
     prod.reject("c:HMul.hMul", "c:CommMonoid.toMonoid", "c:Monoid.toSemigroup@[u_5]");
     prod.reject("c:HMul.hMul", "c:instHMul", "c:instHMul@[0]");
@@ -272,6 +284,7 @@ void test(std::map<string, Example>& examples) {
     auto& unit = examples.at("Multiset.prod_zero");
     check(unit.render(unit.law[unit.law.result][3]) == "x1.one", "unit projection");
     auto& sum = examples.at("Multiset.sum_cons");
+    check(sum.domains.at(1) == "@Instance<AddCommMonoid<u_3, x0>>", "lost additive carrier level");
     check(sum.guards.size() == 6 && sum.guards.at(3).find("x1.nsmul(@N(0), cmA) == x1.zero") != string::npos &&
               sum.guards.at(4).find("x1.add(x1.nsmul(cmN, cmA), cmA)") != string::npos,
           "additive equations");
