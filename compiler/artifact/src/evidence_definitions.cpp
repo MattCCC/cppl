@@ -11,6 +11,16 @@
 #include <utility>
 
 namespace cppl::artifact::detail {
+SchemaNode application_type(const SchemaNode& term, const SchemaNode& type, std::size_t offset,
+                            const Telescope& context) {
+    if (type.tag != "fn" || term.parts.size() <= offset || type.parts.size() != term.parts.size() - offset + 1)
+        throw Invalid{"function application arity mismatch"};
+    for (std::size_t i = offset; i < term.parts.size(); ++i)
+        if (infer_type(term.parts[i], context) != type.parts[i - offset])
+            throw Invalid{"argument has a different type"};
+    return type.parts.back();
+}
+
 namespace {
 using N = SchemaNode;
 

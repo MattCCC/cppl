@@ -15,6 +15,21 @@ Proof.
 Qed.
 Print Assumptions typed_execution_sound.
 
+(* SCHEMA-022. Interpret each saturated argument list as a tuple.
+   The first evaluation produces the function used by the second. *)
+Theorem returned_application_execution : forall (C : Linear.context) (M : Linear.model C)
+    atom p e (A B R : Type) (f : A -> B -> R) a b x y,
+    TypedLawReplay.uniform p e = true ->
+    replay_execution_check C p e = true ->
+    (TypedLawReplay.body atom p -> a = b /\ x = y) ->
+    f a x = f b y.
+Proof.
+  intros C M atom p e A B R f a b x y U E H.
+  apply TypedLawReplay.binary_congruence. apply H.
+  exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions returned_application_execution.
+
 Theorem branch_execution_sound : forall (C : Linear.context) (M : Linear.model C)
     p e P, TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
     TypedLawReplay.branch_tree P (TypedLawReplay.branch_body p) -> P.

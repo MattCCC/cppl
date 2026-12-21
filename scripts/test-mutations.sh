@@ -1167,7 +1167,11 @@ typed-law-field-type	compiler/artifact/src/evidence_telescopes.cpp	fields.insert
 typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), std::move(fact)}};	(void)fact;	^e2e_typed_laws$
 typed-law-reflection-use	compiler/artifact/src/evidence_schema.cpp	conversions.reflection(fact, context);	(void)context;	^e2e_typed_laws$
 typed-law-reflection-discharge	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), std::move(fact)}};	if (fact.tag != "all") result = N{"and", 0, {std::move(result), std::move(fact)}};	^e2e_typed_laws$
-typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
+typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == b.tag && a.slot == b.slot &&	a.tag == b.tag &&	^e2e_typed_laws$
+typed-law-returned-head	compiler/artifact/src/evidence_schema.cpp	first = a.tag == "invoke" ? 1 : 0	first = a.tag == "call" ? 0 : 1	^e2e_typed_laws$
+typed-law-returned-argument	compiler/artifact/src/evidence_schema.cpp	i = first + 1; i < a.parts.size()	i = first + (a.tag == "result_call" ? 2 : 1); i < a.parts.size()	^e2e_typed_laws$
+typed-law-returned-wire	compiler/artifact/src/evidence_schema_io.cpp	node.tag != "result_call"	node.tag != "disabled_internal_check"	^unit_evidence_test$
+typed-law-returned-domain	compiler/artifact/src/evidence_definitions.cpp	if (infer_type(term.parts[i], context) != type.parts[i - offset])	if (offset && infer_type(term.parts[i], context) != type.parts[i - offset])	^unit_evidence_test$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
 typed-law-index	compiler/artifact/src/evidence_schema.cpp	apply(from) == to	apply(from).tag == to.tag	^e2e_typed_laws$
 typed-law-transport	compiler/artifact/src/evidence_schema.cpp	args[2] == N{"eq", 0, {t.parts[1], args[1]}}	args[2].tag == "eq"	^unit_evidence_test$
@@ -1476,7 +1480,7 @@ typed-law-symbolic-specialize	compiler/driver/src/math_typed.cpp	edge.tag == "fo
 typed-law-symbolic-diagnostic	compiler/driver/src/math_typed.cpp	claim.error() == "expected a scalar observation"	claim.error() == "invalid scalar observation"	^e2e_typed_laws$
 typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = mode.decisions;	reduction.decisions = true;	^unit_evidence_test$
 typed-law-decision-ordinal	compiler/driver/src/math_typed.cpp	statement.slot = 1;	statement.slot = 0;	^e2e_typed_laws$
-typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
+typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == b.tag && a.slot == b.slot &&	if ((positive || a.tag == "call") && a.tag == b.tag && a.slot == b.slot &&	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema_io.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
 typed-law-missing	compiler/artifact/src/evidence_schema_io.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$

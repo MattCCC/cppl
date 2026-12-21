@@ -264,7 +264,8 @@ struct Instances {
         for (const auto& child : n.parts)
             if (!collect(child))
                 closed = false;
-        if (call && closed && std::ranges::none_of(terms, [&](const auto& entry) { return entry.second == n; })) {
+        if ((call || n.tag == "result_call") && closed &&
+            std::ranges::none_of(terms, [&](const auto& entry) { return entry.second == n; })) {
             auto type = infer_type(n, context);
             if (type.tag != "fn" && type.tag != "prop") {
                 if (terms.size() >= kSlots)
