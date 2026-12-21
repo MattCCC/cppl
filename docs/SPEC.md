@@ -1151,6 +1151,8 @@ These rules hold for symbolic bounds too. For P independent of i,
 `forall(@Fin<n> i){P}` is equivalent to `n==@N(0) || P` and
 `exists(@Fin<n> i){P}` to `@N(0)<n && P`. In the positive case
 zero is a valid witness because it satisfies the strict bound.
+For natural n, `n<@N(1)` is equivalent to `n==@N(0)` and
+`@N(1)<=n` to `@N(0)<n`. These equivalences also hold under binders.
 The same simplification cannot discard a dependency on i in a
 later domain, guard or value.
 A subtype parameter denotes its carrier restricted by the
