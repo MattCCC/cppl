@@ -2180,6 +2180,14 @@ On publication the result identifies the goal and its evidence,
 establishes acceptance and semantic truth in the call's own context,
 and supplies the arithmetic replay proofs for the first validation
 pass. The captured source execution also supplies the second pass.
+For that same proposition, evidence and peeled prefix, `resumed_prefix`
+uses the publication's return state on both successful and interrupted
+stack replays. Given a scan of its heap, stack projection, accepted layout
+and successful boot, the guarded machine trace determines the stop.
+No separate row decision is needed. Every interpreted retry starts from
+the preceding exit, preserves the heap and advances or retains the clock.
+On a normal machine return, every returned answer equals the expression
+read from that trace's writes. The replay starts after the public call.
 
 #### Container storage for the checker and linear arithmetic
 

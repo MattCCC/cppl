@@ -1,4 +1,5 @@
 From CppL Require NativeKernelOutputPathEntry.
+Print Assumptions NativeKernelOutputPathEntry.resume_probe.
 Print Assumptions NativeKernelOutputPathEntry.guard_exact.
 Print Assumptions NativeKernelOutputPathEntry.boot_space.
 Print Assumptions NativeKernelOutputPathEntry.addressed_ownership.
