@@ -421,6 +421,22 @@ the specialized equation under the caller's hypothesis. Reuse the
 earlier statement at the composed valuation. A redirected reference or
 a failure in the prefix invalidates the document. Bound the mapping
 by the existing telescope and certificate limits.
+
+For any number of parameter equations, including zero, align the
+negative occurrences with the ordered premises. Recover the endpoints
+of each token from those occurrences, reject aliases and require
+the exact token prefix. Read a positive equality path from the checked
+conjunction in order, following the endpoint reached by the previous
+step. This checks a given path without searching for one. For example,
+given x = y and z = y, proving f(x,z) = f(z,x) uses both equations
+in opposite orders for the two coordinates. A copy of the first
+path does not connect the second coordinate in that order.
+
+For an application, check the earlier result tuple in the caller's
+scope, then each specialized premise as a separate positive path in
+the conjunction from truth. A reflexive premise still contributes its
+truth component. Recovery uses only symmetry, transitivity and
+application to equal tuples, with no equality test on source values.
 Other projections still require the native certificate reconstruction.
 
 The certificate reader and its deterministic reduction belong to the
