@@ -1,4 +1,5 @@
-// SPEC: FORALL-001, EXISTS-001, EXISTS-003, SCHEMA-010, SCHEMA-025, SCHEMA-026, SCHEMA-031, SCHEMA-066.
+// SPEC: FORALL-001, EXISTS-001, EXISTS-003, SCHEMA-010, SCHEMA-022, SCHEMA-023, SCHEMA-025, SCHEMA-026, SCHEMA-031,
+// SCHEMA-066.
 // Only introduction on the right and elimination on the left may extend
 // the common telescope. Every other binder stays inside its own expression.
 #include "evidence_quantifiers.hpp"
@@ -211,6 +212,13 @@ bool total_argument(const N& n) {
         return n.parts.empty();
     if (n.tag == "fst" || n.tag == "snd" || n.tag == "value" || n.tag == "size")
         return !n.slot && n.parts.size() == 1 && n.parts.front().tag == "ref" && n.parts.front().parts.empty();
+    if (n.tag == "reapply") {
+        if (n.parts.size() < 2 || n.slot != n.parts.size() - 1)
+            return false;
+        const auto& head = n.parts.front().tag;
+        return (head == "call" || head == "invoke" || head == "reapply") &&
+               std::ranges::all_of(n.parts.begin(), n.parts.end(), total_argument);
+    }
     if (n.tag == "member" || n.tag == "invoke") {
         if (n.parts.empty() || n.parts.front().tag != "field_at" || !n.parts.front().parts.empty())
             return false;
@@ -221,6 +229,17 @@ bool total_argument(const N& n) {
     return n.tag == "call" && !n.parts.empty() && std::ranges::all_of(n.parts, total_argument);
 }
 
+// SCHEMA-022,026. Only after validating the complete witness tree.
+// The internal head carries no ordinal and is inferred before its inputs.
+void open_applications(N& n) {
+    for (auto& child : n.parts)
+        open_applications(child);
+    if (n.tag == "reapply") {
+        n.tag = "result_call";
+        n.slot = 0;
+    }
+}
+
 struct Instances {
     const std::vector<N>& context;
     std::size_t fuel{kNodes * 4};
@@ -229,15 +248,17 @@ struct Instances {
     bool used_supply{};
     std::optional<std::pair<N, N>> supplied{};
 
-    void supply(const N& term) {
-        if ((term.tag != "call" && term.tag != "member" && term.tag != "invoke") || !total_argument(term))
+    void supply(N term) {
+        if ((term.tag != "call" && term.tag != "invoke" && term.tag != "reapply" && term.tag != "member") ||
+            !total_argument(term))
             throw Invalid{"invalid supplied application"};
+        open_applications(term);
         auto type = infer_type(term, context);
         if (!ordinary(type) || terms.size() >= kSlots)
             throw Invalid{"invalid supplied result"};
         if (std::ranges::any_of(terms, [&](const auto& entry) { return entry.second == term; }))
             throw Invalid{"duplicate supplied application"};
-        supplied.emplace(std::move(type), term);
+        supplied.emplace(std::move(type), std::move(term));
     }
 
     // SCHEMA-009. Only the common telescope supplies pairs. Inference

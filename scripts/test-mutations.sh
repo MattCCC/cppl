@@ -1422,6 +1422,14 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-reapply-arity	compiler/artifact/src/evidence_quantifiers.cpp	n.slot != n.parts.size() - 1	n.slot > n.parts.size() - 1	^unit_evidence_test$
+typed-law-reapply-empty	compiler/artifact/src/evidence_quantifiers.cpp	n.parts.size() < 2 || n.slot != n.parts.size() - 1	n.parts.empty() || n.slot != n.parts.size() - 1	^unit_evidence_test$
+typed-law-reapply-head	compiler/artifact/src/evidence_quantifiers.cpp	head == "call" || head == "invoke" || head == "reapply"	head == "ref" || head == "call" || head == "invoke" || head == "reapply"	^unit_evidence_test$
+typed-law-reapply-input	compiler/artifact/src/evidence_quantifiers.cpp	std::ranges::all_of(n.parts.begin(), n.parts.end(), total_argument)	true	^unit_evidence_test$
+typed-law-reapply-lower	compiler/artifact/src/evidence_quantifiers.cpp	n.tag = "result_call";	n.tag = "call";	^unit_evidence_test$
+typed-law-reapply-nested	compiler/artifact/src/evidence_quantifiers.cpp	open_applications(child);	if (child.tag != "reapply") open_applications(child);	^e2e_typed_laws$
+typed-law-reapply-return	compiler/driver/src/math_witness.cpp	result->term.slot = result->term.parts.size();	result->term.slot = 1;	^e2e_typed_laws$
+typed-law-reapply-origin	compiler/driver/src/math_witness.cpp	term.tag == "call" || term.tag == "invoke" || term.tag == "reapply"	term.tag == "invoke" || term.tag == "reapply"	^e2e_typed_laws$
 typed-law-dictionary-witness-label	compiler/artifact/src/evidence_quantifiers.cpp	n.parts.front().tag != "field_at" || !n.parts.front().parts.empty()	!n.parts.front().parts.empty()	^unit_evidence_test$
 typed-law-dictionary-witness-member	compiler/artifact/src/evidence_quantifiers.cpp	return n.parts.size() == 1;	return !n.parts.empty();	^unit_evidence_test$
 typed-law-dictionary-witness-call	compiler/artifact/src/evidence_quantifiers.cpp	return n.parts.size() > 1 && std::ranges::all_of(n.parts.begin() + 1	return !n.parts.empty() && std::ranges::all_of(n.parts.begin() + 1	^unit_evidence_test$
@@ -1464,7 +1472,7 @@ typed-law-guide-slot	compiler/driver/src/math_witness.cpp	hint = i;	hint = 0;	^e
 typed-law-supply-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	edge.slot || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-arity	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.slot || edge.parts.size() < 2	^unit_evidence_test$
-typed-law-supply-root	compiler/artifact/src/evidence_quantifiers.cpp	(term.tag != "call" && term.tag != "member" && term.tag != "invoke") || !total_argument(term)	!total_argument(term)	^unit_evidence_test$
+typed-law-supply-root	compiler/artifact/src/evidence_quantifiers.cpp	(term.tag != "call" && term.tag != "invoke" && term.tag != "reapply" && term.tag != "member") ||	false ||	^unit_evidence_test$
 typed-law-supply-path	compiler/artifact/src/evidence_quantifiers.cpp	return n.tag == "call" && !n.parts.empty()	return (n.tag == "call" || n.tag == "add") && !n.parts.empty()	^unit_evidence_test$
 typed-law-supply-zero	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "ref" || n == N{"nat_lit"}	n.tag == "ref" || n.tag == "nat_lit"	^unit_evidence_test$
 typed-law-supply-fiber	compiler/artifact/src/evidence_quantifiers.cpp	supplied && supplied->first == n.parts[0]	supplied && supplied->first.tag == n.parts[0].tag	^unit_evidence_test$

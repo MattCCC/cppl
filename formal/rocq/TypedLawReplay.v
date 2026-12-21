@@ -464,6 +464,34 @@ Proof.
     (fun g _ => R g (projT1 (p g))) _ _ H (Supply_snd G V T env A B p P)).
 Qed.
 
+(* SCHEMA-022,026. Check the first application at a, then the
+   returned function at b. Both actuals may depend on the valuation. *)
+Theorem supplied_reapplication : forall G V T env (A : G -> Type)
+    (B : forall g, A g -> Type) (C : forall g a, B g a -> Type)
+    (f : forall g a b, C g a b) (a : forall g, A g) (b : forall g, B g (a g)),
+    supplied G V T env (fun g => forall x y, C g x y) f ->
+    supplied G V T env A a ->
+    supplied G V T env (fun g => B g (a g)) b ->
+    supplied G V T env (fun g => C g (a g) (b g)) (fun g => f g (a g) (b g)).
+Proof.
+  intros G V T env A B C f a b F X Y.
+  pose proof (Supply_apply G V T env A (fun g x => forall y, C g x y) f a F X) as H.
+  exact (Supply_apply G V T env (fun g => B g (a g)) (fun g => C g (a g)) _ b H Y).
+Qed.
+
+Theorem supplied_reapplication_substitution : forall G V T env (A B C : G -> Type)
+    (f : forall g, A g -> B g -> C g) a b (D : Type) (s : D -> G),
+    supplied G V T env (fun g => A g -> B g -> C g) f ->
+    supplied G V T env A a -> supplied G V T env B b ->
+    supplied D V (fun i d => T i (s d)) (fun i d => env i (s d))
+      (fun d => C (s d)) (fun d => f (s d) (a (s d)) (b (s d))).
+Proof.
+  intros G V T env A B C f a b D s F X Y.
+  exact (supplied_substitution G V T env C _
+    (supplied_reapplication G V T env A (fun g _ => B g) (fun g _ _ => C g)
+      f a b F X Y) D s).
+Qed.
+
 Theorem supplied_restricted : forall G V T env (A : G -> Type)
     (P : forall g, A g -> Prop) (r : forall g, {a : A g | P g a}),
     supplied G V T env (fun g => {a : A g | P g a}) r ->

@@ -679,6 +679,12 @@ For a dictionary, resolve the field ordinal on the specified receiver
 and specialize its declaration with the receiver's actual parameters.
 Require a value for `member` or the full argument list for `invoke`.
 Neither form introduces an equation from the dictionary.
+For `reapply`, check the complete producing call and the positive
+arity of the next argument list. Only within a validated witness
+tree, reconstruct the internal application with its full head before
+type inference and duplicate detection. A raw internal application
+remains invalid on input. The `supplied_reapplication` and
+`supplied_reapplication_substitution` lemmas cover both stages.
 Rebuild the range or predicate from the original slot. An element read
 cannot be introduced by this rule. Infer each argument and the result by
 the ordinary call rules. Require an ordinary result at the exact

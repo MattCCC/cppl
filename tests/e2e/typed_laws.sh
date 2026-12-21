@@ -751,6 +751,57 @@ law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
     @N n,@N m,F(n,m) x) proves(exists(T z){true});
 CPP
 
+# SCHEMA-022,026. Both applications must be total in the same scope.
+cat > reapplied.cpp <<'CPP'
+law image(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,A a,B b) proves(exists(C c){true});
+law inner(@Type A,@Type B,@Type C,@Type D,@Fn<A,@Fn<B,C>> f,@Fn<C,D> g,A a,B b)
+    proves(exists(D d){true});
+law triple(@Type A,@Type B,@Type C,@Type D,@Fn<A,@Fn<B,@Fn<C,D>>> f,A a,B b,C c)
+    proves(exists(D d){true});
+law multiple(@Type A,@Type B,@Type C,@Type D,@Fn<A,@Fn<B,C,D>> f,A a,B b,C c)
+    proves(exists(D d){true});
+@structure Action(@Type A,@Type B,@Type C) { @Fn<A,@Fn<B,C>> act; }
+law operation(@Type A,@Type B,@Type C,@Instance<Action<A,B,C>> d,A a,B b)
+    proves(exists(C c){true});
+law paired(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,@Sigma(A x){B} p)
+    proves(exists(C c){true});
+law needs(@Type T) expects(exists(T x){true}) proves(true);
+CPP
+"$cppl" -std=c++20 -c reapplied.cpp -o reapplied.o --cppl-emit-interface=reapplied.cppli
+cp reapplied.cpp reapplied-use.cpp
+cat >> reapplied-use.cpp <<'CPP'
+law use(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,A a,B b)
+    proves(true) { exact needs(C); }
+law reordered(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,B b,A a)
+    proves(exists(C c){true}) { exact image(f,a,b); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only reapplied-use.cpp --cppl-import-interface=reapplied.cppli \
+    --cppl-emit-evidence=reapplied.ev
+"$recheck" reapplied.ev > reapplied.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' reapplied.log
+test "$(grep -c 'typed Law imported from .*reapplied.cppli' reapplied.ev)" = 7
+test "$(grep -c '(reapply ' reapplied.ev)" = 7
+grep -Fq '(reapply 1 (reapply 1 (call 4 (ref 5)) (ref 6)) (ref 7))' reapplied.ev
+grep -Fq '(reapply 2 (call 4 (ref 5)) (ref 6) (ref 7))' reapplied.ev
+grep -Fq '(reapply 1 (invoke 3 (field_at 0) (ref 4)) (ref 5))' reapplied.ev
+grep -Fq '(reapply 1 (call 3 (fst 0 (ref 4))) (snd 0 (ref 4)))' reapplied.ev
+grep -Fq '(supply 0 (forall_elim 6 ' reapplied.ev
+grep -Fq '(forall_elim 0 ' reapplied.ev
+sed 's/(reapply 2 (call 4/(reapply 1 (call 4/' reapplied.ev > wrong-return-arity.ev
+reject_artifact reapplied.ev wrong-return-arity.ev wrong-return-arity.log
+sed 's/(ref 6) (ref 7)/(ref 7) (ref 6)/' reapplied.ev > wrong-return-input.ev
+reject_artifact reapplied.ev wrong-return-input.ev wrong-return-input.log
+refuse kernel-rejection <<'CPP'
+law absentFirst(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,B b) proves(exists(C c){true});
+CPP
+refuse kernel-rejection <<'CPP'
+law absentLast(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,A a) proves(exists(C c){true});
+CPP
+refuse kernel-rejection <<'CPP'
+law missingFact(@Type A,@Type B,@Type C,@Fn<A,@Fn<B,C>> f,A a,B b,@Fn<C,@Prop> q)
+    proves(exists(C c){q(c)});
+CPP
+
 # SCHEMA-023,026. A field supplies its value, never a proof of its laws.
 cat > dictionary-values.cpp <<'CPP'
 @structure Point(@Type T) { T elem; }
