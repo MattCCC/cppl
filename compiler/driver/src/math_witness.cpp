@@ -116,18 +116,29 @@ struct Applications {
     Hints indices(const N& type, const N& target) {
         Hints hints(type.parts.size() - 1);
         auto trial = hints;
-        if (match(type.parts.back(), target, trial))
+        const auto* result = &type.parts.back();
+        while (result->tag == "fn" && !result->parts.empty())
+            result = &result->parts.back();
+        if (match(*result, target, trial))
             hints = std::move(trial);
-        for (std::size_t i = hints.size(); i > 1 && fuel; --i) {
+        const auto from_input = [&](const N& input) {
             for (const auto& value : values) {
                 if (!fuel)
                     break;
                 trial = hints;
-                if (match(type.parts[i - 1], value.type, trial)) {
+                if (match(input, value.type, trial)) {
                     hints = std::move(trial);
                     break;
                 }
             }
+        };
+        for (std::size_t i = hints.size(); i > 1 && fuel; --i)
+            from_input(type.parts[i - 1]);
+        // A later argument of the returned operation can determine
+        // an outer index even when its final result is constant.
+        for (auto* fn = &type.parts.back(); fn != result && fuel; fn = &fn->parts.back()) {
+            for (std::size_t i = 0; i + 1 < fn->parts.size() && fuel; ++i)
+                from_input(fn->parts[i]);
         }
         return hints;
     }

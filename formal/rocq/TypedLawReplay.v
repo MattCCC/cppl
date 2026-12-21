@@ -739,6 +739,46 @@ Theorem dependent_instantiation : forall
 Proof. intros H Q f law s a j. exact (law (s j) (a j)). Qed.
 End DependentCalls.
 
+(* SCHEMA-009,022,026. Both ends of a returned signature are
+   specialized at one index. No equality on operations is assumed. *)
+Theorem indexed_return_substitution : forall G V T env (I : G -> Type)
+    (A B : forall g, I g -> Type) (f : forall g i, A g i -> B g i)
+    (k : forall g, I g) (a : forall g, A g (k g)) (D : Type) (s : D -> G),
+    supplied G V T env (fun g => forall i, A g i -> B g i) f ->
+    supplied G V T env I k ->
+    supplied G V T env (fun g => A g (k g)) a ->
+    supplied D V (fun i d => T i (s d)) (fun i d => env i (s d))
+      (fun d => B (s d) (k (s d))) (fun d => f (s d) (k (s d)) (a (s d))).
+Proof.
+  intros G V T env I A B f k a D s F K X.
+  exact (supplied_substitution G V T env (fun g => B g (k g)) _
+    (supplied_reapplication G V T env I A (fun g i _ => B g i) f k a F K X) D s).
+Qed.
+
+Theorem indexed_operation_substitution : forall G V T env (I : G -> Type)
+    (A B C : forall g, I g -> Type)
+    (f : forall g i, (A g i -> B g i) -> A g i -> C g i)
+    (k : forall g, I g) (op : forall g, A g (k g) -> B g (k g))
+    (a : forall g, A g (k g)) (D : Type) (s : D -> G),
+    supplied G V T env (fun g => forall i, (A g i -> B g i) -> A g i -> C g i) f ->
+    supplied G V T env I k ->
+    supplied G V T env (fun g => A g (k g) -> B g (k g)) op ->
+    supplied G V T env (fun g => A g (k g)) a ->
+    supplied D V (fun i d => T i (s d)) (fun i d => env i (s d))
+      (fun d => C (s d) (k (s d))) (fun d => f (s d) (k (s d)) (op (s d)) (a (s d))).
+Proof.
+  intros G V T env I A B C f k op a D s F K O X.
+  pose proof (supplied_reapplication G V T env I (fun g i => A g i -> B g i)
+    (fun g i _ => A g i -> C g i) f k op F K O) as H.
+  exact (supplied_substitution G V T env (fun g => C g (k g)) _
+    (Supply_apply G V T env (fun g => A g (k g)) (fun g _ => C g (k g)) _ a H X) D s).
+Qed.
+
+Theorem indexed_return_instance : forall (I : Type) (A B : I -> Type)
+    (f : forall i, A i -> B i) (P : forall i, B i -> Prop) i (a : A i),
+    component_projection (exists y, P i y) ((exists y, P i y) \/ P i (f i a)).
+Proof. intros. apply CP_some with (a := f i a). constructor. Qed.
+
 (* A type argument inferred inside a Pi or Sigma may mention the
    caller's slots, never an index introduced by that signature. Number
    opened locals after the caller. The ordered references include

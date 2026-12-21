@@ -653,6 +653,14 @@ types. Each candidate from a dependent pair, function or lambda must
 be well scoped in the caller before opening the signature's parameters.
 Compare the whole instantiated signature, including indices and result.
 Neither the desired conclusion nor a local index can supply an outer type.
+An input or output of a dependent signature can be an operation.
+Substitute earlier actuals throughout its argument and result types.
+When inferring an outer type parameter, descend through matching
+function signatures and reject any candidate containing their local
+indices. Recheck the complete specialized type before application.
+The `indexed_operation_substitution` and `indexed_return_substitution`
+lemmas preserve the common index. The execution theorem for a returned
+operation requires a component projection at that same index.
 
 The structural `components` edge adds projections of pair slots in
 the common telescope to the available quantifier instances. Reconstruct
