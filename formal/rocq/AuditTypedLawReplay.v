@@ -88,6 +88,10 @@ Print Assumptions TypedLawReplay.quotient_lift.
 Print Assumptions TypedLawReplay.quotient_substitution.
 Print Assumptions TypedLawReplay.models_at_zero.
 Print Assumptions TypedLawReplay.corrected_pair_exact.
+Print Assumptions TypedLawReplay.residue_reduce.
+Print Assumptions TypedLawReplay.residue_unique.
+Print Assumptions TypedLawReplay.residue_sound.
+Print Assumptions TypedLawReplay.residue_replay_checked.
 Print Assumptions TypedLawReplay.natural_cut.
 Print Assumptions TypedLawReplay.decide_holds.
 Print Assumptions TypedLawReplay.scoped_choice_defined.

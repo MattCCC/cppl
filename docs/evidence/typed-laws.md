@@ -61,8 +61,9 @@ An ambiguous call in an explicit mathematical application is refused.
 
 Of the 25 unmodified target statements grouped by `Eq.mpr` in the
 local casts sample, 22 replayed before RFC 0052. Rechecking the original
-`Fin.forall_fin_zero` raised this to 23. The two remaining refusals involved balanced
-remainder identities. A source proof head only selects inputs.
+`Fin.forall_fin_zero` raised this to 23. The two balanced remainder
+identities proved by the `residue` reduction bring this to 25.
+A source proof head only selects inputs.
 No Lean proof term, axiom or correspondence verdict enters the checker.
 
 The additional 15 statements selected by source ID from `Iff.intro`,
@@ -72,8 +73,10 @@ initially. Reusing local premises proved `iff_not_self` and
 `Fin.exists_ne_and_ne_of_two_lt` raised it to ten under RFC 0052.
 Both finite Laws were checked in their original form, separately
 from the natural existential tests.
-Four propositional refusals require principles unavailable for
-arbitrary propositions and one remainder identity remains unresolved.
+`Int.add_emod_right` brings this to eleven. The four remaining
+propositional refusals require principles unavailable for arbitrary
+propositions. For example `((P ==> Q) && ((!P) ==> Q)) ==> Q` for
+arbitrary Q would give excluded middle at Q = P || !P.
 These are local diagnostic samples. Each proof is for the unmodified
 target statement.
 
@@ -172,6 +175,19 @@ erasure. The tests reject missing or changed equations, a different
 occurrence count, a changed iteration field and a wrong insertion.
 Ten `typed-law-product-*` mutations cover the equation checks, field
 positions, independence of the index and permutation comparison.
+
+## Euclidean remainder
+
+The `residue` projection checks a common context and one ordered pair
+of holes, each with the same divisor. The original typed theorem
+retains all operands, choices and premises. `residues.ev` checks five
+imported proofs and one specialization. Tests reject a changed branch,
+truncation, cancellation and a different divisor. Ten
+`typed-law-residue-*` mutations include changing just one repeated
+occurrence. The scoped Rocq audit now checks 116 statements including
+`residue_replay_checked`. It connects a checked scalar equality in the
+original telescope to the relation `residue_steps`. This relation uses
+the exact corrected remainder, including the zero-divisor case.
 
 ## Measurements
 

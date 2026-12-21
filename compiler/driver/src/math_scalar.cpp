@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-012, SCHEMA-035, SCHEMA-036, SCHEMA-039, SCHEMA-040, SCHEMA-067.
+// SPEC: SCHEMA-012, SCHEMA-035, SCHEMA-036, SCHEMA-037, SCHEMA-038, SCHEMA-039, SCHEMA-040, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
@@ -252,6 +252,15 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
               "scalar proof span mismatch");
         span.length += proof->body.length;
         check(!stream.spelling(span).contains('#'), n, "directive inside a scalar proof");
+    }
+    const auto remainder = [](const auto& self, const N& t) -> bool {
+        return t.tag == "euclidMod" || std::ranges::any_of(t.parts, [&](const N& child) { return self(self, child); });
+    };
+    if (!proof && goal.tag == "eq" && remainder(remainder, goal)) {
+        const N candidate{"theorem", 0, {context, given, goal, N{"residue"}}};
+        const auto schema = artifact::encode_schema({"scalar", 0, {N{"name_" + n.text}, candidate}});
+        if (!schema.empty() && schema.size() <= available && artifact::reduce_schema(schema, claims))
+            edge = N{"residue"};
     }
     check(scalar_laws.emplace(n.text, claims.size()).second, n, "duplicate scalar Law");
     publish(n.text, N{"theorem", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}});

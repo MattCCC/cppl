@@ -1384,6 +1384,16 @@ typed-law-product-scope	compiler/artifact/src/evidence_products.cpp	require(inde
 typed-law-product-move	compiler/artifact/src/evidence_products.cpp	auto first = insert(action.parts[0], a);	auto first = insert(action.parts[0], b);	^unit_evidence_test$
 typed-law-product-shape	compiler/artifact/src/evidence_products.cpp	edge.parts.size() == 3	edge.parts.size() >= 3	^unit_evidence_test$
 typed-law-product-iteration	compiler/artifact/src/evidence_products.cpp	const N field{"field_at", action.slot};	const N field{"field_at", 2};	^unit_evidence_test$
+typed-law-residue-divisor	compiler/artifact/src/evidence_scalar.cpp	require(a.parts[1] == b.parts[1], "different divisors");	require(true, "different divisors");	^unit_evidence_test$
+typed-law-residue-pair	compiler/artifact/src/evidence_scalar.cpp	!lhs || (*lhs == a && *rhs == b)	!lhs || *lhs == a	^unit_evidence_test$
+typed-law-residue-context	compiler/artifact/src/evidence_scalar.cpp	a.tag == b.tag && a.slot == b.slot && a.parts.size() == b.parts.size()	a.slot == b.slot && a.parts.size() == b.parts.size()	^unit_evidence_test$
+typed-law-residue-nested	compiler/artifact/src/evidence_scalar.cpp	shape(n, "euclidMod", 2) && n.parts[1] == d	shape(n, "euclidMod", 2)	^unit_evidence_test$
+typed-law-residue-choice	compiler/artifact/src/evidence_scalar.cpp	if (yes == representative(n.parts[2], d))	if (true)	^unit_evidence_test$
+typed-law-residue-mul	compiler/artifact/src/evidence_scalar.cpp	n.tag != "mul" && shape(y, "int_lit")	n.tag == "mul" || shape(y, "int_lit")	^unit_evidence_test$
+typed-law-residue-operation	compiler/artifact/src/evidence_scalar.cpp	if (a.tag != b.tag || !ring_operation(a) || !ring_operation(b))	if (!ring_operation(a) || !ring_operation(b))	^unit_evidence_test$
+typed-law-residue-premise	compiler/artifact/src/evidence_scalar.cpp	if ((a == x && b == y) || (a == y && b == x))	if (a == x || a == y)	^unit_evidence_test$
+typed-law-residue-arity	compiler/artifact/src/evidence_scalar.cpp	if (shape(edge, "residue"))	if (edge.tag == "residue")	^unit_evidence_test$
+typed-law-residue-factor	compiler/artifact/src/evidence_scalar.cpp	if (a.parts[i] == b.parts[i])	if (i == 0)	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

@@ -277,6 +277,48 @@ CPPL_TEST(typed_scalar_models_preserve_domains_decisions_and_expansion_limits) {
     CPPL_CHECK(failed.error() == "scalar substitution limit");
 }
 
+// SCHEMA-037, SCHEMA-038, SCHEMA-067.
+CPPL_TEST(typed_residue_replay_keeps_the_divisor_and_the_entire_context) {
+    const N z{"integer"}, x{"ref", 0}, y{"ref", 1}, d{"ref", 2}, t{"ref", 3};
+    const N ctx{"context", 0, {z, z, z, z}}, edge{"residue"}, given{"given"};
+    const auto eq = [](const N& l, const N& r) {
+        return N{"eq", 0, {l, r}};
+    };
+    const auto add = [](const N& l, const N& r) {
+        return N{"add", 0, {l, r}};
+    };
+    const auto rem = [&](const N& n) {
+        return N{"euclidMod", 0, {n, d}};
+    };
+    const auto replay = [&](const N& l, const N& r, const N& facts, const N& plan) {
+        return well_formed({"scalar", 0, {N{"name_period"}, N{"theorem", 0, {ctx, facts, eq(l, r), plan}}}});
+    };
+    const N reduced = rem(x), shifted = rem(add(x, d));
+    CPPL_CHECK(replay(shifted, reduced, given, edge));
+    CPPL_CHECK(!replay(shifted, reduced, given, N{"residue", 1}));
+    CPPL_CHECK(!replay(shifted, reduced, given, N{"residue", 0, {x}}));
+    CPPL_CHECK(!replay(shifted, N{"euclidMod", 0, {x, y}}, given, edge));
+    CPPL_CHECK(!replay(shifted, N{"truncMod", 0, {x, d}}, given, edge));
+    CPPL_CHECK(!replay(shifted, rem(add(x, y)), given, edge));
+    CPPL_CHECK(!replay(shifted, rem(N{"euclidMod", 0, {x, y}}), given, edge));
+    CPPL_CHECK(!replay(shifted, rem(N{"truncDiv", 0, {x, d}}), given, edge));
+    CPPL_CHECK(!replay(shifted, rem(N{"choice", 0, {eq(t, x), x, y}}), given, edge));
+    CPPL_CHECK(!replay(shifted, rem(N{"choice", 0, {N{"top"}, x, N{"nat_lit"}}}), given, edge));
+    CPPL_CHECK(!replay(add(shifted, shifted), add(reduced, rem(y)), given, edge));
+    CPPL_CHECK(!replay(add(shifted, shifted), add(rem(y), reduced), given, edge));
+    CPPL_CHECK(!replay(add(shifted, x), add(reduced, y), given, edge));
+    CPPL_CHECK(!replay(add(shifted, x), N{"sub", 0, {reduced, x}}, given, edge));
+    CPPL_CHECK(!replay(x, add(x, d), given, edge));
+    CPPL_CHECK(!replay(rem(N{"mul", 0, {d, t}}), reduced, given, edge));
+    CPPL_CHECK(!replay(rem(N{"mul", 0, {x, t}}), reduced, given, edge));
+    const N facts{"given", 0, {eq(rem(y), reduced)}};
+    CPPL_CHECK(replay(rem(add(t, x)), rem(add(t, y)), facts, edge));
+    CPPL_CHECK(!replay(rem(add(t, x)), rem(add(t, y)), given, edge));
+    CPPL_CHECK(!replay(rem(add(t, x)), rem(add(y, y)), facts, edge));
+    CPPL_CHECK(!replay(rem(add(t, x)), rem(N{"sub", 0, {t, y}}), facts, edge));
+    CPPL_CHECK(!replay(rem(add(t, x)), rem(add(t, t)), facts, edge));
+}
+
 CPPL_TEST(typed_branch_witness_is_bound_only_in_its_own_arm) {
     const N i{"ref", 0}, s{"ref", 1}, duty{"lt", 0, {i, N{"size", 0, {s}}}};
     const N context{"context", 0, {N{"natural"}, N{"seq", 0, {N{"integer"}}}}};

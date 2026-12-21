@@ -1237,6 +1237,88 @@ Section ExactModels.
   Proof. intros P [] H; simpl in *; intuition discriminate. Qed.
 End ExactModels.
 
+(* SCHEMA-037,038,067. Congruence modulo zero is equality. *)
+Section ResidueReplay.
+Local Open Scope Z_scope.
+Definition erem a d := snd (corrected_pair a d).
+Definition congruent d x y := exists k : Z, x = y + d * k.
+
+Theorem residue_reduce : forall a d, congruent d (erem a d) a.
+Proof.
+  intros a d. destruct (Z.eq_dec d 0) as [->|H].
+  - exists 0. change (a = a + 0). lia.
+  - pose proof (corrected_pair_exact a d H) as E. unfold erem.
+    destruct (corrected_pair a d) as [q r]. simpl.
+    exists (-q). nia.
+Qed.
+
+Theorem residue_unique : forall a b d, congruent d a b -> erem a d = erem b d.
+Proof.
+  intros a b d [k E]. destruct (Z.eq_dec d 0) as [->|H].
+  - assert (a = b) by lia. now subst.
+  - pose proof (corrected_pair_exact a d H) as A.
+    pose proof (corrected_pair_exact b d H) as B. unfold erem.
+    destruct (corrected_pair a d) as [x r], (corrected_pair b d) as [y s].
+    simpl. assert (L : r - s = d * (k + y - x)) by nia.
+    destruct (Z.eq_dec (k + y - x) 0) as [Z|N].
+    + rewrite Z in L. lia.
+    + assert (1 <= Z.abs (k + y - x)) by lia.
+      assert (D : Z.abs (r - s) < Z.abs d) by lia.
+      rewrite L, Z.abs_mul in D. nia.
+Qed.
+
+(* [l = r] is the one ordinary scalar subgoal. Every change of
+   representative, including both arms of a choice, has a derivation. *)
+Inductive residue_steps (d l r : Z) : Z -> Z -> Prop :=
+| rs_checked : residue_steps d l r l r
+| rs_refl : forall x, residue_steps d l r x x
+| rs_divisor : residue_steps d l r d 0
+| rs_mod : forall x, residue_steps d l r (erem x d) x
+| rs_sym : forall x y, residue_steps d l r x y -> residue_steps d l r y x
+| rs_trans : forall x y z, residue_steps d l r x y -> residue_steps d l r y z ->
+    residue_steps d l r x z
+| rs_add : forall x y a b, residue_steps d l r x y -> residue_steps d l r a b ->
+    residue_steps d l r (x+a) (y+b)
+| rs_sub : forall x y a b, residue_steps d l r x y -> residue_steps d l r a b ->
+    residue_steps d l r (x-a) (y-b)
+| rs_mul : forall x y a b, residue_steps d l r x y -> residue_steps d l r a b ->
+    residue_steps d l r (x*a) (y*b)
+| rs_choice : forall (c : bool) x y z, residue_steps d l r x z -> residue_steps d l r y z ->
+    residue_steps d l r (if c then x else y) z.
+
+Theorem residue_sound : forall d l r a b,
+    l = r -> residue_steps d l r a b -> congruent d a b.
+Proof.
+  intros d l r a b E S. induction S; unfold congruent in *.
+  - exists 0. lia.
+  - exists 0. lia.
+  - exists 1. lia.
+  - apply residue_reduce.
+  - destruct IHS as [k K]. exists (-k). nia.
+  - destruct IHS1 as [k K], IHS2 as [j J]. exists (k+j). nia.
+  - destruct IHS1 as [k K], IHS2 as [j J]. exists (k+j). nia.
+  - destruct IHS1 as [k K], IHS2 as [j J]. exists (k-j). nia.
+  - destruct IHS1 as [k K], IHS2 as [j J]. exists (k*a+y*j).
+    rewrite K. rewrite J. ring.
+  - now destruct c.
+Qed.
+
+Theorem residue_replay_checked : forall C (M : model C) p e rho x y l r d a b
+    (T : Type) (context : Z -> T),
+    bounded_kernel_check C p e = true ->
+    finite_prefix (m_carrier C M) (m_interp C M) [] p rho (PEq (TInt 0 true) x y) ->
+    eval (m_carrier C M) (m_interp C M) rho x = VZ l ->
+    eval (m_carrier C M) (m_interp C M) rho y = VZ r ->
+    residue_steps d l r a b ->
+    context (erem a d) = context (erem b d).
+Proof.
+  intros C M p e rho x y l r d a b T f E F X Y S.
+  pose proof (finite_replay_prefix _ _ _ _ _ _ F (bounded_kernel_sound C M p e E)) as H.
+  cbn [holds] in H. rewrite X, Y in H. injection H as Eq.
+  f_equal. apply residue_unique. exact (residue_sound d l r a b Eq S).
+Qed.
+End ResidueReplay.
+
 (* A local witness is an argument to one arm. It cannot be returned
    as a proof of the guard independently of the selected path. *)
 Definition scoped_choice {T : Type} {P : Prop} (d : {P} + {~ P})
