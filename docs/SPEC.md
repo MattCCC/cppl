@@ -1390,6 +1390,10 @@ at their actual parameters. Neither case supplies a law about that field.
 The requested result fiber or the type of a later argument may guide
 the choice of an index. Neither substitutes for checking the complete
 application with that index at every occurrence.
+When several actuals have the required type, each proposed witness
+must establish the property at its own ordered tuple of arguments.
+A failed attempt supplies no fact for the next one. Replay checks
+the recorded tuple without searching for a replacement.
 For a conjunctive goal both conjuncts must hold in the original
 context. For an equivalence establish each implication independently.
 Binders opened in one subgoal are unavailable in its sibling, including
