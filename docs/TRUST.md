@@ -449,6 +449,11 @@ split is:
 
 Source identity rests on Git's SHA-1 blob IDs (and SHA-256 digests where the
 manifest gives them); it establishes which text was reviewed, not what it does.
+The Rocq equality between the decoded hex dump and the parser input checks
+the quoting, file order, line splitting and final LF against an independent
+read. The residual transport assumption covers the manifest and faithful
+delivery of the host bytes by the filesystem, `od` and the packing script.
+Both reads could agree on files different from those the compiler used.
 
 M7 targets a universally quantified refinement from actual C++ execution to
 the existing mechanized checker, not a second production checker. A native

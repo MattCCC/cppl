@@ -240,7 +240,12 @@ section is the maintainers' reference for the mechanics.
 - **Extraction.** `capture_native_sources.sh program` emits each file of
   `native-source.blobs`, in manifest order, as a list of lines in
   `NativeKernelText.v`, after `native_inventory` has checked every Git blob ID
-  (and SHA-256 digest where present). The fragment modes (`source`, `storage`,
+  (and SHA-256 digest where present). `native_octets.sh` separately reads
+  paths and whole files with `od`. It prefixes each hexadecimal word with a
+  sentinel digit and emits `NativeSourceOctets.v`. `source_bytes_exact` checks
+  the two inputs against one another inside Rocq. The native source gate
+  repeats the byte capture after the proofs to detect drift.
+  The fragment modes (`source`, `storage`,
   `layout`, `induction`, `builder`, `certificate`, `substitution`, `frames`,
   `typing`) emit line slices into the `Native*Input.v` audits run by
   `verify_native_source.sh`.

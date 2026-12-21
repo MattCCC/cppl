@@ -346,7 +346,7 @@ in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
 
 | Component | Status | Verified scope and remaining boundary |
 | --- | --- | --- |
-| Source capture | `IMPLEMENTED` | `verify_native_source.sh` checks whole-file capture into `NativeKernelText.v` against 32 pinned identities. Text transport remains trusted. |
+| Source capture | `IMPLEMENTED` | `source_bytes_exact` checks the parser input against a separate hex capture of all 32 pinned paths and files. Host file identity and delivery of the byte dump remain trusted. |
 | Parsing and entry resolution | `IMPLEMENTED` | `source-is-parsed` and `entry-point` are `PROVEN` for the captured text. Parser adequacy remains trusted. |
 | C++ interpreter and reference checker | `IMPLEMENTED` | All 24 [registered obligations](../tools/formal/audit/obligations.tsv) are `PROVEN` in their stated semantics. Agreement of `NativeCxx*.v` with host C++ remains trusted. |
 | Checker control and evidence | `IMPLEMENTED` | Interpreter proofs cover all 19 evidence forms, substitution, induction, typing, normalization, arithmetic tables, the linear Builder and certificate checking. |

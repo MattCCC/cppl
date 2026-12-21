@@ -1940,7 +1940,12 @@ links; each is listed with what checks it.
 1. **Captured text.** `tools/formal/capture_native_sources.sh program` writes
    every file of the inventory, whole and byte for byte, into the generated
    module `NativeKernelText.v` (`kernel_sources`); `tools/formal/check.sh`
-   regenerates it on every run. The other capture modes write line slices of
+   regenerates it on every run. Independently, `native_octets.sh` reads each
+   path and file as hexadecimal bytes. A leading 1 on each packed word
+   preserves leading zero bytes. `NativeKernelSourceBytes.source_bytes_exact`
+   proves in Rocq that decoding those words and splitting on LF yields
+   exactly the ordered paths and lines consumed by the parser. The other
+   capture modes write line slices of
    the same files into the source-fragment inputs (`Native*Input.v.in`) used by
    the earlier fragment proofs.
 2. **Pinned identity.** `tools/formal/native-source.blobs` lists the 32 kernel
@@ -1954,7 +1959,10 @@ links; each is listed with what checks it.
    captured text. `source-is-parsed` proves that parsing consumes all of
    `kernel_sources` and overload resolution produces exactly the interpreted
    program (`NativeKernelParsing.v`). `entry-point` identifies `check` in
-   `kernel/src/check.cpp`. `NativeCxxSemantics.v` and the other `NativeCxx*.v`
+   `kernel/src/check.cpp`. Starting at the independent byte input,
+   `dispatch_exact` rebuilds names, tables, layouts, globals, functions
+   and the entry index. `byte_call_exact` proves equality of interpreter
+   calls at every depth. `NativeCxxSemantics.v` and the other `NativeCxx*.v`
    modules give that program an execution: values, a heap with lifetimes,
    frames, integer arithmetic, exceptions, and the outcomes `Returned`,
    `Raised`, `Undefined` and `Terminated`, run to a given interpreter depth.
@@ -2197,6 +2205,12 @@ No separate row decision is needed. Every interpreted retry starts from
 the preceding exit, preserves the heap and advances or retains the clock.
 On a normal machine return, every returned answer equals the expression
 read from that trace's writes. The replay starts after the public call.
+
+`NativeKernelOutputPathTruth.publication_from_bytes` runs the interpreter
+rebuilt from the byte input on the call's four actual arguments. It
+transfers termination, exit safety and both publication passes through
+the depth equality for the original call and each modeled allocation
+schedule. Its entry hypothesis remains `callable`.
 
 #### Container storage for the checker and linear arithmetic
 

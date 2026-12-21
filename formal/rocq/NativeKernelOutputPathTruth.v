@@ -62,6 +62,7 @@ From CppL Require Import NativeKernelBytePrefix.
 From CppL Require Import NativeKernelBytePublication NativeKernelOutputScan.
 From CppL Require Import NativeKernelOutputExpressionProbe.
 From CppL Require Import NativeKernelOutputPathEntry NativeKernelOutputExpressionTruth.
+From CppL Require Import NativeKernelSourceDispatch NativeSourceOctets.
 From CppL Require Import NativeKernelOutputClock NativeKernelExpressionScan
   NativeKernelWalkAttempts NativeKernelScannedSubtraction NativeKernelWalkDecision.
 Import ListNotations.
@@ -193,16 +194,7 @@ Proof.
     exists before,T,rest. exact (conj Eq (resume_probe _ _ _ _ _ _ _ Fresh Probe)).
 Qed.
 
-Definition callable_execution c :=
-  (exists o, ends (public_entry c) (before c) o /\
-    (forall d z, public_entry c d (before c) = Some z -> z = o) /\
-    (forall t x, o = Raised t x -> failure_of (machine c) x)) /\
-  (forall linear pick tables traversal choices queries inner validate bind types,
-    exists o, ends (system_check linear pick tables traversal choices queries inner validate bind types c)
-      (before c) o /\ checked_run c o) /\
-  (forall o, checked_run c o ->
-    public_exit c o /\ o <> Undefined /\ o <> Terminated /\ after_check c o) /\
-  forall t r v both, publication_at c t r v both ->
+Definition publication_result c t r v both :=
     r = acceptance_value c /\ v = enc_prop (goal c) /\ checked_paths c v both /\
     exists P k ts Q e, v = enc_of_prop P /\ model_accepts c P /\
       evidence c = KernelEntry.native_of_evid k /\ replay_truth c P k /\
@@ -212,6 +204,17 @@ Definition callable_execution c :=
         let cap := binder_peak (native_of_prop P) in
         resumed_prefix (machine c) ts cap (State (spare_heap cap P) 5) t) /\
       forall M : model (model_context c), Semantics.holds (m_carrier _ M) (m_interp _ M) [] P.
+
+Definition callable_execution c :=
+  (exists o, ends (public_entry c) (before c) o /\
+    (forall d z, public_entry c d (before c) = Some z -> z = o) /\
+    (forall t x, o = Raised t x -> failure_of (machine c) x)) /\
+  (forall linear pick tables traversal choices queries inner validate bind types,
+    exists o, ends (system_check linear pick tables traversal choices queries inner validate bind types c)
+      (before c) o /\ checked_run c o) /\
+  (forall o, checked_run c o ->
+    public_exit c o /\ o <> Undefined /\ o <> Terminated /\ after_check c o) /\
+  forall t r v both, publication_at c t r v both -> publication_result c t r v both.
 
 Lemma execute_callable : forall c, callable c -> callable_execution c.
 Proof.
@@ -264,4 +267,40 @@ Proof.
   intros c Call. split;[exact (execute_callable _ Call)|].
   intro f. apply execute_callable. apply split_call.
   apply split_call in Call as [Supply Context]. exact (conj (resupply _ f Supply) Context).
+Qed.
+
+Local Opaque byte_call source_octets.
+
+Definition source_check c := byte_call source_octets (machine c)
+  [context_argument c; goal_argument c; evidence_argument c; limits_argument c].
+
+Definition byte_execution c :=
+  (exists o, ends (source_check c) (before c) o /\
+    (forall d z, source_check c d (before c) = Some z -> z = o) /\
+    (forall t x, o = Raised t x -> failure_of (machine c) x)) /\
+  forall d o, source_check c d (before c) = Some o ->
+    public_exit c o /\ o <> Undefined /\ o <> Terminated /\ after_check c o /\
+    forall t r v, o = Returned t r -> verdict_of r = Publishes v ->
+      publication_result c t r v true.
+
+Lemma execute_bytes : forall c, callable_execution c -> byte_execution c.
+Proof.
+  intros c [(o & [n Stop] & Unique & Failure) [_ [Safe Publish]]].
+  assert (Same : forall d, source_check c d = public_entry c d).
+  { intro d. exact (byte_call_exact (machine c)
+      [context_argument c; goal_argument c; evidence_argument c; limits_argument c] d). }
+  split.
+  - exists o. split;[exists n;intros d Later;rewrite Same;now apply Stop|].
+    split;[intros d z;rewrite Same;apply Unique|exact Failure].
+  - intros d z Run. rewrite Same in Run.
+    destruct (Safe _ (SourceDepth _ _ d Run)) as (Exit & U & T & After).
+    split;[exact Exit|]. split;[exact U|]. split;[exact T|]. split;[exact After|].
+    intros t r v Eq V. subst z. apply Publish. eapply InSource;[exact Run|exact V].
+Qed.
+
+Theorem publication_from_bytes : forall c, callable c ->
+  byte_execution c /\ forall f, byte_execution (scheduled_call c f).
+Proof.
+  intros c Call. destruct (callable_paths c Call) as [One Many].
+  split;[exact (execute_bytes _ One)|intro f;exact (execute_bytes _ (Many f))].
 Qed.
