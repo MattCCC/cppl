@@ -115,6 +115,14 @@ and includes equal inputs. Order connectedness quantifies over each
 closed interval with both endpoints in the set. The Lean bridges check
 these restrictions and the components of an equivalence separately.
 
+The relation properties in `Std` and the unbundled `IsRefl` through
+`IsLinearOrder` classes are propositions. Their constructors retain
+the exact proof fields, including inherited conjunctions. Asymmetry
+forbids the reverse edge. Antisymmetry permits it when the endpoints
+are equal. Trichotomy includes equality, whereas totality requires an
+edge. A swap must have a constant propositional result family, and a
+pullback by `Function.onFun` applies the same typed map to both endpoints.
+
 ## Proposition decisions
 
 An explicit `Decidable p` instance or value binds a Boolean and a checked

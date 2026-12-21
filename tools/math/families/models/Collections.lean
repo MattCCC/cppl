@@ -593,6 +593,42 @@ section Relations
 variable (r : A → A → Prop) (s : Set A) (a b : A)
 theorem relationArgs : Function.curry (Function.uncurry r) = r := rfl
 theorem relationPair (p : A × A → Prop) : Function.uncurry (Function.curry p) = p := rfl
+theorem swapped : Function.swap r a b ↔ r b a := Iff.rfl
+theorem onFunction {B : Type*} (q : B → B → Prop) (f : A → B) :
+    Function.onFun q f a b ↔ q (f a) (f b) := Iff.rfl
+theorem isReflexive : IsRefl A r ↔ ∀ x, r x x := ⟨fun ⟨h⟩ => h, IsRefl.mk⟩
+theorem isIrreflexive : IsIrrefl A r ↔ ∀ x, ¬ r x x := ⟨fun ⟨h⟩ => h, IsIrrefl.mk⟩
+theorem isSymmetric : IsSymm A r ↔ ∀ x y, r x y → r y x := ⟨fun ⟨h⟩ => h, IsSymm.mk⟩
+theorem isAsymmetric : IsAsymm A r ↔ ∀ x y, r x y → ¬ r y x := ⟨fun ⟨h⟩ => h, IsAsymm.mk⟩
+theorem isAntisymmetric : IsAntisymm A r ↔ ∀ x y, r x y → r y x → x = y := ⟨fun ⟨h⟩ => h, IsAntisymm.mk⟩
+theorem isTransitive : IsTrans A r ↔ ∀ x y z, r x y → r y z → r x z := ⟨fun ⟨h⟩ => h, IsTrans.mk⟩
+theorem totalRel : IsTotal A r ↔ ∀ x y, r x y ∨ r y x := ⟨fun ⟨h⟩ => h, IsTotal.mk⟩
+theorem trichotomyRel : IsTrichotomous A r ↔ ∀ x y, r x y ∨ x = y ∨ r y x :=
+  ⟨fun ⟨h⟩ => h, IsTrichotomous.mk⟩
+theorem stdRefl : Std.Refl r ↔ IsRefl A r := ⟨fun ⟨h⟩ => ⟨h⟩, fun ⟨h⟩ => ⟨h⟩⟩
+theorem stdIrrefl : Std.Irrefl r ↔ IsIrrefl A r := ⟨fun ⟨h⟩ => ⟨h⟩, fun ⟨h⟩ => ⟨h⟩⟩
+theorem stdSymm : Std.Symm r ↔ IsSymm A r := ⟨fun ⟨h⟩ => ⟨h⟩, fun ⟨h⟩ => ⟨h⟩⟩
+theorem stdAsymm : Std.Asymm r ↔ IsAsymm A r := ⟨fun ⟨h⟩ => ⟨h⟩, fun ⟨h⟩ => ⟨h⟩⟩
+theorem stdAntisymm : Std.Antisymm r ↔ IsAntisymm A r := ⟨fun ⟨h⟩ => ⟨h⟩, fun ⟨h⟩ => ⟨h⟩⟩
+theorem stdTotal : Std.Total r ↔ IsTotal A r := ⟨fun ⟨h⟩ => ⟨h⟩, fun ⟨h⟩ => ⟨h⟩⟩
+theorem preRel : IsPreorder A r ↔ IsRefl A r ∧ IsTrans A r :=
+  ⟨fun h => ⟨@IsPreorder.toIsRefl A r h, @IsPreorder.toIsTrans A r h⟩,
+   fun h => @IsPreorder.mk A r h.1 h.2⟩
+theorem partialRel : IsPartialOrder A r ↔ IsPreorder A r ∧ IsAntisymm A r :=
+  ⟨fun h => ⟨@IsPartialOrder.toIsPreorder A r h, @IsPartialOrder.toIsAntisymm A r h⟩,
+   fun h => @IsPartialOrder.mk A r h.1 h.2⟩
+theorem linearRel : IsLinearOrder A r ↔ IsPartialOrder A r ∧ IsTotal A r :=
+  ⟨fun h => ⟨@IsLinearOrder.toIsPartialOrder A r h, @IsLinearOrder.toIsTotal A r h⟩,
+   fun h => @IsLinearOrder.mk A r h.1 h.2⟩
+theorem equivRel : IsEquiv A r ↔ IsPreorder A r ∧ IsSymm A r :=
+  ⟨fun h => ⟨@IsEquiv.toIsPreorder A r h, @IsEquiv.toIsSymm A r h⟩,
+   fun h => @IsEquiv.mk A r h.1 h.2⟩
+theorem strictRel : IsStrictOrder A r ↔ IsIrrefl A r ∧ IsTrans A r :=
+  ⟨fun h => ⟨@IsStrictOrder.toIsIrrefl A r h, @IsStrictOrder.toIsTrans A r h⟩,
+   fun h => @IsStrictOrder.mk A r h.1 h.2⟩
+theorem strictTotalRel : IsStrictTotalOrder A r ↔ IsTrichotomous A r ∧ IsStrictOrder A r :=
+  ⟨fun h => ⟨@IsStrictTotalOrder.toIsTrichotomous A r h, @IsStrictTotalOrder.toIsStrictOrder A r h⟩,
+   fun h => @IsStrictTotalOrder.mk A r h.1 h.2⟩
 theorem mutualRel : AntisymmRel r a b ↔ r a b ∧ r b a := Iff.rfl
 theorem comparable : CompRel r a b ↔ r a b ∨ r b a := Iff.rfl
 theorem incomparable : IncompRel r a b ↔ ¬ r a b ∧ ¬ r b a := Iff.rfl
@@ -644,7 +680,10 @@ run_cmd do
     ``monotone, ``antitone, ``strictMono, ``strictAnti, ``monotoneOn, ``antitoneOn, ``strictMonoOn, ``strictAntiOn,
     ``distribBack, ``relationArgs, ``relationPair, ``mutualRel, ``comparable, ``incomparable,
     ``relationRefl, ``relationIrrefl, ``relationSymm, ``relationTrans, ``relationEquiv, ``allPairs, ``pairsOn,
-    ``chainOn, ``antichainOn, ``directedSet, ``connectedOrder]
+    ``chainOn, ``antichainOn, ``directedSet, ``connectedOrder,
+    ``swapped, ``onFunction, ``isReflexive, ``isIrreflexive, ``isSymmetric, ``isAsymmetric, ``isAntisymmetric,
+    ``isTransitive, ``totalRel, ``trichotomyRel, ``stdRefl, ``stdIrrefl, ``stdSymm, ``stdAsymm, ``stdAntisymm, ``stdTotal,
+    ``preRel, ``partialRel, ``linearRel, ``equivRel, ``strictRel, ``strictTotalRel]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
