@@ -721,6 +721,84 @@ law insufficient(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x,@Fin<n> y,@Fin<n> z)
     proves(exists(@Fin<n> j){p(j) && value(j)!=value(x) && value(j)!=value(y) && value(j)!=value(z)});
 CPP
 
+# RFC 0051. Declaration-local slots and all actual indices survive import.
+cat > telescope.cpp <<'CPP'
+@structure ProductOp(@Level u,@Type<u> A) { @Fn<A,A,A> mul; }
+@structure Action(@Level u,@Type<u> A,@Type<u> B,@Instance<ProductOp<u,A>> d) { @Fn<A,B,B> act; }
+law pointwise(@Level u,@Type<u> A,@Type<u> B,@Instance<ProductOp<u,A>> d,
+              @Instance<Action<u,A,B,d>> s,A x,A y,B z)
+    expects(x==y) proves(s.act(x,z)==s.act(y,z));
+law specialized(@Type<1> A,@Type<1> B,@Instance<ProductOp<1,A>> d,@Instance<Action<1,A,B,d>> s,A a,A b,B k)
+    expects(a==b) proves(s.act(a,k)==s.act(b,k)) { exact pointwise(1,A,B,d,s,a,b,k); }
+law indexed(@Family(@Level v,@Type<v> T,@N k){@Type<v>} V,
+            @Level u,@Type<u> A,@N n,@Fn<V(u,A,n),@Prop> p,V(u,A,n) x) expects(p(x)) proves(p(x));
+law concrete(@Level u,@Type<u> A,@N n,@Fn<@Sized<A,n>,@Prop> p,@Sized<A,n> x)
+    expects(p(x)) proves(p(x)) { exact indexed(family(@Level w,@Type<w> T,@N k){@Sized<T,k>},u,A,n,p,x); }
+law ordered(@Family(@Level v,@Type<v> T,@N k){@Type<v>} F,@Level u,@Type<u> A,@N n,
+    @Fn<F(u,A,n),@Prop> p,F(u,A,n) x) expects(p(x)) proves(p(x))
+    { exact indexed(F,u,A,n,p,x); }
+law boundedFamily(@Family(@N n,@Fin<n> i){@Type} F,@N n,@Fin<n> i,F(n,i) x) proves(x==x);
+law instanceFamily(@Family(@Level s,@Type<s> T,@Instance<ProductOp<s,T>> op){@Type<s>} F,
+    @Level u,@Type<u> A,@Instance<ProductOp<u,A>> m,F(u,A,m) x) proves(x==x);
+law projection(@Level u,@Type<u> T,@Instance<ProductOp<u,T>> m,T x,T y)
+    expects(x==y) proves(m.mul(x,x)==m.mul(x,y));
+law projected(@Type<1> T,T x,T y) expects(x==y) proves(x==x)
+    { exact projection(1,T,ProductOp(lambda(T a,T b){a}),x,y); }
+CPP
+"$cppl" -std=c++20 -c telescope.cpp -o telescope.o --cppl-emit-interface=telescope.cppli
+cp telescope.cpp scope.cpp
+cat >> scope.cpp <<'CPP'
+law transfer(@Level u,@Type<u> T,@Instance<ProductOp<u,T>> d,T a,T b)
+    expects(a==b) proves(d.mul(a,a)==d.mul(a,b)) { exact projection(u,T,d,a,b); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only scope.cpp --cppl-import-interface=telescope.cppli \
+    --cppl-emit-evidence=scope.ev --cppl-emit-projection=scope.ii
+"$recheck" scope.ev > scope.log
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations' scope.log
+test "$(grep -c 'typed Law imported from .*telescope.cppli' scope.ev)" = 9
+test "$(grep -c '(forall_elim ' scope.ev)" = 5
+if grep -Eq 'pointwise|transfer|ProductOp|@Family' scope.ii; then exit 1; fi
+sed '6s/(actuals 0 (ref 0)/(actuals 0 (ref 1)/' scope.ev > swapped-level.ev
+reject_artifact scope.ev swapped-level.ev swapped-level.log
+sed '8s/(fiber 0 (ref 1) (rigid 2) (ref 3))/(fiber 0 (ref 1) (rigid 2))/' scope.ev > short-family.ev
+reject_artifact scope.ev short-family.ev short-family.log
+refuse 'ordered type argument universe mismatch' <<'CPP'
+@structure S(@Level u,@Type<u> A) { A v; }
+law bad(@Type<1> A,@Instance<S<0,A>> m) proves(m.v==m.v);
+CPP
+refuse 'structure application arity' <<'CPP'
+@structure S(@Level u,@Type<u> A) { A v; }
+law bad(@Type A,@Instance<S<A>> m) proves(true);
+CPP
+refuse 'different ordered structure arguments' <<'CPP'
+@structure S(@Level u,@Type<u> T) { T item; }
+@structure D(@Level u,@Type<u> T,@Instance<S<u,T>> i) { T more; }
+law base(@Type T,@Instance<S<0,T>> i,@Instance<D<0,T,i>> x) proves(x.more==x.more);
+law wrong(@Type T,@Instance<S<0,T>> i,@Instance<S<0,T>> j,@Instance<D<0,T,i>> x)
+    proves(x.more==x.more) { exact base(T,j,x); }
+CPP
+refuse 'different ordered instance parameter' <<'CPP'
+@structure S(@Level u,@Type<u> T) { T item; }
+@structure D(@Level u,@Type<u> T,@Instance<S<u,T>> i) { T more; }
+law bad(@Type A,@Type B,@Instance<S<0,A>> s,@Instance<D<0,B,s>> d) proves(true);
+CPP
+refuse 'family application arity' <<'CPP'
+law bad(@Family(@Type T,@N n){@Type} F,@Type T,F(T) x) proves(true);
+CPP
+refuse 'ordered value argument type mismatch' <<'CPP'
+law bad(@Family(@N k,@Fin<k> i){@Type} F,@N n,@N m,@Fin<m> j,F(n,j) x) proves(true);
+CPP
+refuse 'family result universe mismatch' <<'CPP'
+law base(@Family(@Level u,@Type<u> T){@Type} F) proves(true);
+law wrong(@Type T) proves(true) { exact base(family(@Level v,@Type<v> A){A}); }
+CPP
+refuse 'different types' <<'CPP'
+law wrong(@Family(@Type T,@N k){@Type} F,@Type A,@N i,@N j,F(A,i) x,F(A,j) y) proves(x==y);
+CPP
+refuse 'unknown typed Law binder' <<'CPP'
+law bad(@Level u,@Type<u> T,@Family(@Type<u> A,@N i){@Type} F) proves(true);
+CPP
+
 # RFC 0053. Keep the actual sort, index and decision through replay.
 cat > collection-source.cpp <<'CPP'
 law dimension(@Level u,@N n,@Type<u> T,@Sized<T,(n)> v) proves(size(v)==n);

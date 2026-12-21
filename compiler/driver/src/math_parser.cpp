@@ -138,10 +138,11 @@ class Parser {
         Depth limit(*this);
         if (!at().text.starts_with('@')) {
             auto id = name();
-            if (accept("(")) {
+            if (is("(")) {
                 id.form = Form::Apply;
-                id.add(expression());
-                need(")");
+                id.add(list(false));
+                if (id[0].parts.empty())
+                    error("missing family index");
             }
             return id;
         }
@@ -158,7 +159,7 @@ class Parser {
             need("<");
             ty.add(expression(7));
             need(">");
-        } else if (t.text == "@Pi" || t.text == "@Subtype" || t.text == "@Sigma") {
+        } else if (t.text == "@Pi" || t.text == "@Subtype" || t.text == "@Sigma" || (t.text == "@Family" && is("("))) {
             ty.add(list(true));
             need("{");
             ty.add(t.text == "@Subtype" ? expression() : type());
@@ -169,8 +170,11 @@ class Parser {
             if (t.text == "@Instance") {
                 ty.add(name());
                 need("<");
-            }
-            ty.add(type());
+                do {
+                    ty.add(expression(7));
+                } while (accept(","));
+            } else
+                ty.add(type());
             if (t.text == "@Fn") {
                 need(",");
                 do {
@@ -311,10 +315,13 @@ class Parser {
             need("}");
         } else if (t.text == "@structure") {
             result.form = Form::Structure;
-            need("(");
-            need("@Type");
-            result.add(name());
-            need(")");
+            auto parameters = list(true);
+            if (parameters.parts.empty())
+                error("expected structure parameters");
+            if (parameters.parts.size() == 1 && parameters[0][0].text == "@Type" && parameters[0][0].parts.empty())
+                result.add({Form::Name, parameters[0].text, parameters[0].line});
+            else
+                result.add(std::move(parameters));
             need("{");
             do {
                 result.add(binder());

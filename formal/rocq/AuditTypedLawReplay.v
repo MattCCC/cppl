@@ -37,6 +37,13 @@ Print Assumptions TypedLawReplay.parametric_image_empty.
 Print Assumptions TypedLawReplay.parametric_image_forall.
 Print Assumptions TypedLawReplay.parametric_image_exclusion.
 Print Assumptions TypedLawReplay.parametric_transport_equality.
+Print Assumptions TypedLawReplay.ordered_weakening.
+Print Assumptions TypedLawReplay.ordered_composition.
+Print Assumptions TypedLawReplay.ordered_substitution.
+Print Assumptions TypedLawReplay.ordered_formation.
+Print Assumptions TypedLawReplay.ordered_projection.
+Print Assumptions TypedLawReplay.ordered_family_level.
+Print Assumptions TypedLawReplay.ordered_field.
 Print Assumptions TypedLawReplay.selector_conjunct.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.

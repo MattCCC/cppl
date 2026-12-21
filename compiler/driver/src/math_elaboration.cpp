@@ -174,6 +174,7 @@ Type Elaborator::resolve(const Node& node, const Scope& scope) {
         return result;
     }
     if (node.text == "@Family") {
+        check(node.parts.size() == 1, node, "ordered family requires typed Law checking");
         auto index = resolve(node[0], scope);
         check(index.kind == Kind::Natural || index.kind == Kind::Universe, node, "invalid family index");
         return {Kind::Family, {}, {index}};
@@ -181,6 +182,8 @@ Type Elaborator::resolve(const Node& node, const Scope& scope) {
     if (node.text == "@Instance") {
         const auto d = declarations_.find(node[0].text);
         check(d != declarations_.end() && d->second->form == Form::Structure, node, "missing structure declaration");
+        check(node.parts.size() == 2 && (*d->second)[0].form == Form::Name, node,
+              "ordered structure requires typed Law checking");
         auto carrier = resolve(node[1], scope);
         check(carrier.dynamic(), node, "invalid structure carrier");
         return {Kind::Dictionary, node[0].text, {carrier}};

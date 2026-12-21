@@ -523,6 +523,58 @@ CPPL_TEST(typed_finite_quantifiers_require_the_original_domain_and_a_checked_bod
     CPPL_CHECK(!reduce(empty, N{"fin"}, N{"top"}, true));
 }
 
+CPPL_TEST(typed_ordered_family_checks_the_prefix_before_its_indices_and_result) {
+    const N universe{"sort", 0, {N{"base", 0}}};
+    const N nat{"natural"}, index{"fin", 0, {N{"ref", 2}}};
+    const N signature{"telescope", 0, {N{"level"}, universe, nat, index}};
+    const N family{"family", 0, {signature, universe}};
+    const N actual{"fiber", 0, {N{"numeral", 1}, N{"rigid", 1}, N{"ref", 2}, N{"ref", 3}}};
+    const auto accepts = [&](const N& decl, const N& application) {
+        const N context{"context", 0, {decl, N{"sort", 1}, nat, index, application}};
+        return well_formed({"law", 0, {context, N{"given"}, N{"top"}, N{"direct"}}});
+    };
+    CPPL_CHECK(accepts(family, actual));
+    const N forward{"telescope", 0, {N{"sort", 0, {N{"base", 1}}}, N{"level"}}};
+    CPPL_CHECK(!accepts(N{"family", 0, {forward, N{"sort"}}}, N{"fiber", 0, {N{"rigid", 1}, N{"numeral", 1}}}));
+    const N unused{"family", 0, {N{"telescope", 0, {N{"level"}}}, N{"sort"}}};
+    CPPL_CHECK(accepts(unused, N{"fiber", 0, {N{"numeral", 0}}}));
+    CPPL_CHECK(!accepts(unused, N{"fiber", 0, {N{"ref", 2}}}));
+    CPPL_CHECK(!accepts(unused, N{"fiber", 0, {N{"numeral", 256}}}));
+    auto wrong = actual;
+    wrong.parts[0].slot = 0;
+    CPPL_CHECK(!accepts(family, wrong));
+    wrong = actual;
+    wrong.parts[0] = N{"ref", 2};
+    CPPL_CHECK(!accepts(family, wrong));
+    wrong = actual;
+    wrong.parts[1] = N{"rigid", 2};
+    CPPL_CHECK(!accepts(family, wrong));
+    wrong = actual;
+    wrong.parts[2] = N{"nat_lit", 2};
+    CPPL_CHECK(!accepts(family, wrong));
+    wrong = actual;
+    wrong.parts.pop_back();
+    CPPL_CHECK(!accepts(family, wrong));
+    wrong = actual;
+    wrong.parts.push_back(N{"nat_lit"});
+    CPPL_CHECK(!accepts(family, wrong));
+    wrong = family;
+    wrong.parts[0].parts[1].parts[0].slot = 1;
+    CPPL_CHECK(!accepts(wrong, actual));
+    wrong = family;
+    wrong.parts[0].parts.back().parts.front().slot = 3;
+    CPPL_CHECK(!accepts(wrong, actual));
+    wrong = family;
+    wrong.parts[1].parts[0].slot = 2;
+    CPPL_CHECK(!accepts(wrong, actual));
+    wrong = family;
+    wrong.parts[1].slot = 255;
+    CPPL_CHECK(!accepts(wrong, actual));
+    wrong = family;
+    wrong.parts[0].slot = 1;
+    CPPL_CHECK(!accepts(wrong, actual));
+}
+
 CPPL_TEST(typed_collections_preserve_levels_and_require_the_actual_equality_decision) {
     const N t{"rigid", 0}, u{"rigid", 1}, x{"ref", 3}, y{"ref", 4};
     const N nat{"natural"}, one{"nat_lit", 1};

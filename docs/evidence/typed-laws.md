@@ -129,6 +129,26 @@ closed statements including 12 `parametric_*` lemmas. In particular
 `parametric_count_decision` relates thresholds to a supplied decision,
 and `parametric_image_forall` requires the very same map and sequence.
 
+## Ordered parameters
+
+[RFC 0051](../rfcs/0051-family-and-structure-telescopes.md) uses
+`telescope`, `actuals` and `parameters` nodes in the typed tree.
+The declaration and its arguments have distinct scopes. The reader
+checks each earlier binder before specializing the next. A structure
+name carries its field templates and complete parameter signature.
+The unary level-zero form keeps its original encoding.
+
+`scope.ev` checks nine imports and a local use. It covers the two
+RFC examples, an explicit dictionary, a family literal over a level,
+a carrier and a size, a dependent finite index, and a dictionary
+index. The test rejects swapped dictionaries, levels, arities and a
+wrong result universe. Nine `typed-law-ordered-*` mutations include
+unused arguments and a forward level reference. Seven `ordered_*`
+lemmas bring the scoped audit to 102 statements. They cover arbitrary
+ordered environments, substitution, weakening, level and projections.
+Replay of the resulting kernel terms is separate from checking the
+native correspondence of the typed trees.
+
 ## Measurements
 
 Run `bash tests/support/bounded.sh bash tools/cppl-bench/typed-laws.sh`

@@ -367,7 +367,8 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             }
             const auto uses_helper = [&](const auto& self, const Node& n) -> bool {
                 if (n.form == Form::Type && n.text == "@Instance" && checked.structures.contains(n[0].text))
-                    return self(self, n[1]);
+                    return std::ranges::any_of(n.parts.begin() + 1, n.parts.end(),
+                                               [&](const Node& arg) { return self(self, arg); });
                 if ((n.form == Form::Apply || n.form == Form::Name) && names.contains(n.text) &&
                     !checked.definitions.contains(n.text) && !checked.inductives.contains(n.text) &&
                     !checked.constructors.contains(n.text))
