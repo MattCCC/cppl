@@ -1363,6 +1363,9 @@ instance even if the application does not occur in the declaration.
 Check the entire application under SCHEMA-009, including the actual
 result fiber. The function alone supplies no input and no proof of
 the instantiated predicate.
+The requested result fiber or the type of a later argument may guide
+the choice of an index. Neither substitutes for checking the complete
+application with that index at every occurrence.
 
 ### 10.7.3 Expressions and evidence
 
