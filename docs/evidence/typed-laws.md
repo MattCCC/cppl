@@ -90,7 +90,8 @@ Four lacked a structure declaration, five referenced unresolved type
 families and one used unsupported nested formal syntax. The sample
 includes equality at proposition and function types. A proof of both
 implications or agreement at every argument would not by itself
-authorize either comparison under SCHEMA-029.
+authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-and-logical-equivalence.md)
+records the missing judgments and the four constructive counterchecks.
 
 ## Finite index replay
 
@@ -239,3 +240,20 @@ single runs with concurrent builds. They do not predict CI timing.
 Baseline 73bca4d50 wrote N+1 self-contained proof trees. Format 2 wrote
 one direct proof and N references, each with a separate discharge proof.
 The benchmark does not add library Laws.
+
+A repeat after the reflection fix in d4a5f43e wrote the same 893,608
+bytes at 1000 uses. Construction took 0.31 s and replay took 0.01 s
+with peak RSS of 114,280 and 19,108 KiB respectively. The reversed
+dependency took 0.19 s and 0.01 s. The timings vary with system load.
+
+## Scoped verification
+
+The d4a5f43e series passed 19 selected native, integration and
+architecture tests, including the independent evidence suite.
+The typed Law suite also passed differential replay with the extracted
+checker. The 17 unchanged collection targets and four explicit-level
+dictionary targets each passed separately. The module audit checked
+121 closed statements and the extracted execution audit checked 102.
+The isolated ASan and UBSan build of `unit_evidence_test` passed.
+These checks do not constitute a full repository audit or prove native
+decoder correspondence.

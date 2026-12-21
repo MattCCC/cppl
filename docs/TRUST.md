@@ -32,6 +32,18 @@ finite domain after the actual premises have been discharged. The
 selector remains untrusted. Neither an empty domain nor a successful
 check of a different bound grants evidence.
 
+The ordered telescopes and dictionary equations in
+[RFC 0051](rfcs/0051-family-and-structure-telescopes.md), collection
+observations in [RFC 0053](rfcs/0053-parametric-collections.md) and
+Euclidean remainder reductions use this same correspondence boundary.
+Both replay paths reconstruct the obligations. Their common native
+reader checks field identities, permutations, guard scopes, reflected
+decisions and the contexts of remainder occurrences. The Rocq results
+establish the semantic implications given that correspondence. They
+do not establish a refinement theorem for the reader's C++ code.
+No added assumption grants a decision on an arbitrary proposition,
+an algebraic law, an inhabitant or an imported theorem.
+
 The typed certificate checks the natural offset and exact level of each
 instantiated sort, ordered dictionary projections and capture-avoiding
 beta substitution. Numeric offsets and closed levels are bounded at 255.

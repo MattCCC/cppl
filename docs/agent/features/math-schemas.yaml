@@ -21,6 +21,7 @@ normative_sources:
     - "docs/rfcs/0051-family-and-structure-telescopes.md"
     - "docs/rfcs/0052-finite-index-domains.md"
     - "docs/rfcs/0053-parametric-collections.md"
+    - "docs/rfcs/0054-identity-and-logical-equivalence.md"
   trust:
     - "Mathematical schema correspondence"
 

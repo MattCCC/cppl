@@ -3232,8 +3232,12 @@ The first component of a dependent pair is substituted into the second
 component type. A subtype predicate uses the same local parameter mechanism.
 Dependent call signatures open each domain with just its earlier arguments
 and open the result with the complete tuple. A family application preserves
-its declaration slot and typed index until a checked family body is supplied.
-Family parameters can be natural values or types at a specified level.
+its declaration slot and complete argument list until a checked family
+body is supplied. Under [RFC 0051](rfcs/0051-family-and-structure-telescopes.md),
+`evidence_telescopes.cpp` checks earlier levels, types, dictionaries
+and values before opening each subsequent domain. Structure fields
+use the declaration's local telescope. A type following a length
+retains its position in the caller's context.
 Each named observation refers to a strictly earlier premise by position
 or to the appropriate lexical arm of a checked branch.
 Before substitution the reader checks that position and retains the actual
@@ -3254,6 +3258,16 @@ obligation from typed operands. A quotient type refers to the first
 ordinal and all three identities. A lift application also refers to
 the earlier independence proof. The interface can supply a candidate
 for a dependent theorem, while all auxiliary obligations stay local.
+
+`evidence_products.cpp` recovers the exact equations at a dictionary
+slot for a `factors` reduction. `evidence_collections.cpp` checks
+guarded multiplicities and rigid sequence observations. It records
+reflected equality only for the actual key sort and decision. Reuse
+reconstructs that environment in premise order before checking the
+result. `evidence_quantifiers.cpp` specializes a property at an
+enclosing term only with the corresponding equality guard. For a
+`residue` reduction `evidence_scalar.cpp` compares the complete outer
+context and recovers the common divisor before reducing the operands.
 
 Verification interfaces can carry one typed proof candidate per statement.
 The consuming unit reconstructs the certificate and dependency prefix from
