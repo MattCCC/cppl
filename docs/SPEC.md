@@ -1374,6 +1374,11 @@ context. For an equivalence establish each implication independently.
 Binders opened in one subgoal are unavailable in its sibling, including
 when the two domains coincide. An empty universal domain in one
 subgoal does not discharge the other.
+These rules compose in a single proof, including when proving the
+specialized prerequisites of an earlier Law. After a split, reconstruct
+each instance in the context of its own subgoal. A witness supplied
+by an application in that context must be checked again at every use,
+even if its slot numbers coincide with those of another subgoal.
 
 ### 10.7.3 Expressions and evidence
 
