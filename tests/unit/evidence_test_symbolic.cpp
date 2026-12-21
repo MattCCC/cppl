@@ -8,6 +8,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <utility>
@@ -152,6 +153,39 @@ CPPL_TEST(typed_branch_replay_preserves_empty_domains_and_checks_each_sibling_pr
     CPPL_CHECK(replay(top, E::conjunction_introduction(id, id)));
     CPPL_CHECK(!replay(top, id));
     CPPL_CHECK(!replay(bottom, E::conjunction_introduction(id, id)));
+}
+
+CPPL_TEST(typed_supplied_proof_cannot_move_to_another_tuple_of_the_same_type) {
+    const N aType{"rigid", 0}, bType{"rigid", 1}, bound{"ref", 6};
+    const N scope{
+        "context", 0, {N{"sort"}, N{"sort"}, N{"fn", 0, {aType, bType}}, N{"fn", 0, {bType, N{"prop"}}}, aType, aType}};
+    const N given{"given", 0, {N{"all", 0, {aType, N{"call", 3, {N{"call", 2, {bound}}}}}}}};
+    const N goal{"some", 0, {bType, N{"call", 3, {bound}}}};
+    const auto token = k::Type::value("cppl:typed-law-atom");
+    const auto atom = [&](std::uint32_t i) {
+        return P::equality(token, T::variable({i}), T::variable({0}));
+    };
+    const auto premise = P::conjunction(P::conjunction(atom(3), atom(4)), atom(2));
+    const auto right = E::conjunction_elimination(premise, E::hypothesis({0}), true);
+    auto proof = E::implication_introduction(premise, E::disjunction_introduction(right, true));
+    for (std::size_t i = 0; i < 5; ++i)
+        proof = E::forall_introduction(token, std::move(proof));
+    // Rebuild even the identity and the projected goal. Only the proof
+    // selecting the second specialization is shared by the two attempts.
+    const auto attempt = [&](std::size_t slot) {
+        const N edge{"supply", 0, {N{"direct"}, N{"call", 2, {N{"ref", slot}}}}};
+        const auto text = a::encode_schema(N{"law", 0, {scope, given, goal, edge}});
+        const auto claim = a::reduce_schema(text, {});
+        CPPL_CHECK(claim);
+        a::EvidenceDocument doc;
+        doc.kernel = k::kKernelVersion;
+        doc.core = k::kFormalCoreVersion;
+        doc.obligations.push_back(
+            {a::schema_id(text, claim->identity), "law proposition", "tuple", {}, {}, claim->goal, {}, proof, text});
+        return a::recheck(doc).passed();
+    };
+    CPPL_CHECK(attempt(5));
+    CPPL_CHECK(!attempt(4));
 }
 
 CPPL_TEST(typed_indexed_result_specializes_the_entire_returned_signature) {
