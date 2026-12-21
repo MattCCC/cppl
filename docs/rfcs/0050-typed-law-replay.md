@@ -124,6 +124,14 @@ They introduce no surface language rules.
   The producer may propose compositions using earlier results. Limit
   synthesis by term size, work and number of trials. Failure supplies
   no inhabitant. All certificate limits and prior proof identities remain.
+  When more than one index is available, a producer can match local
+  parameters in the result pattern against the requested domain. For
+  example, with n and m in scope and a call returning F(k), choosing
+  n unconditionally misses the witness for F(m). Match a later domain
+  such as G(k) against an available G(m) when the result does not
+  determine k. Repeated local occurrences must agree. Discard partial
+  matches, including bindings from a failed sibling. This is a bounded
+  second attempt with the same certificate and replay judgment.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.
