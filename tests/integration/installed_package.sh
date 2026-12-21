@@ -134,6 +134,26 @@ clean "$prefix/bin/cppl" -std=c++20 "-I$prefix/include" policies.cpp -o policies
 clean "$prefix/bin/cppl-recheck" policies.evidence || fail "the installed arithmetic evidence failed replay"
 clean ./policies || fail "the installed arithmetic headers computed the wrong result"
 
+# The standard property Laws travel with it too, and their evidence replays.
+cat > "$run/project/properties.cpp" << 'EOF'
+#include <cppl/laws.hpp>
+
+pure int max_of(int a, int b) {
+    return a < b ? b : a;
+}
+
+CPPL_LAW_COMMUTATIVE(max_commutes, int, max_of);
+CPPL_LAW_ASSOCIATIVE(max_associates, int, max_of);
+
+int main() {
+    return max_of(2, 1) == 2 ? 0 : 1;
+}
+EOF
+clean "$prefix/bin/cppl" -std=c++20 "-I$prefix/include" properties.cpp -o properties \
+    --cppl-emit-evidence=properties.evidence || fail "the installed property Laws did not verify"
+clean "$prefix/bin/cppl-recheck" properties.evidence || fail "the installed property Law evidence failed replay"
+clean ./properties || fail "the program declaring the installed property Laws does not run as written"
+
 # Verified C++L.
 cat > "$run/project/verified.cpp" << 'EOF'
 #include <iostream>
