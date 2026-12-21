@@ -756,6 +756,48 @@ CPPL_TEST(typed_selector_specialization_requires_an_unconditional_fact_at_the_sa
     CPPL_CHECK(!reduce(N{"all", 0, {one, N{"call", 0, {N{"ref", 3}}}}}, one, call));
 }
 
+CPPL_TEST(typed_witness_applications_keep_the_equality_and_the_entire_specialized_property) {
+    const N nat{"natural"}, f{"fn", 0, {nat, nat}}, pred{"fn", 0, {nat, nat, N{"prop"}}};
+    const N context{"context", 0, {nat, f, pred}}, n{"ref", 0}, j{"ref", 3};
+    const N next{"add", 0, {n, N{"nat_lit", 1}}}, at_n{"call", 1, {n}}, at_j{"call", 1, {j}};
+    const auto eq = [](const N& a, const N& b) {
+        return N{"eq", 0, {a, b}};
+    };
+    const auto both = [](const N& a, const N& b) {
+        return N{"and", 0, {a, b}};
+    };
+    const auto p = [](const N& a, const N& b) {
+        return N{"call", 2, {a, b}};
+    };
+    const auto reduce = [&](const N& h, const N& body) {
+        const N goal{"some", 0, {nat, body}};
+        const N law{"numeric", 0, {context, N{"given", 0, {h}}, goal, N{"direct"}}};
+        return cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+    };
+    const N top{"top"}, guard = eq(j, next), test{"lt", 0, {n, j}}, checked{"lt", 0, {n, next}};
+    const auto actual = reduce(p(next, next), both(p(j, j), test));
+    const auto expected = reduce(top, both(guard, both(top, checked)));
+    CPPL_CHECK(actual && expected && actual->goal == expected->goal);
+    CPPL_CHECK(!reduce(p(next, n), both(p(j, j), test)));
+    CPPL_CHECK(!reduce(p(n, next), both(p(j, j), test)));
+    CPPL_CHECK(!reduce(top, eq(at_j, at_n)));
+    CPPL_CHECK(!reduce(top, both(eq(j, at_j), eq(at_j, at_n))));
+    CPPL_CHECK(!reduce(top, both(guard, p(j, j))));
+    const auto fixed = reduce(top, both(guard, eq(at_j, at_n)));
+    const N at_next{"call", 1, {next}};
+    const auto closed = reduce(top, both(guard, both(eq(next, next), eq(at_next, at_n))));
+    CPPL_CHECK(fixed && closed && fixed->goal == closed->goal);
+    const N one{"fin", 0, {N{"nat_lit", 1}}}, two{"fin", 0, {N{"nat_lit", 2}}};
+    const auto finite = [&](const N& type) {
+        const N ctx{"context", 0, {N{"fn", 0, {one, nat}}, type}};
+        const N local{"ref", 2}, outer{"ref", 1}, call{"call", 0, {local}};
+        const N property = both(eq(N{"value", 0, {local}}, N{"value", 0, {outer}}), eq(call, call));
+        return well_formed({"numeric", 0, {ctx, N{"given"}, N{"some", 0, {one, property}}, N{"direct"}}});
+    };
+    CPPL_CHECK(finite(one));
+    CPPL_CHECK(!finite(two));
+}
+
 CPPL_TEST(typed_finite_witness_preserves_the_strict_bound_and_shifts_outer_variables) {
     namespace k = cppl::kernel;
     using P = k::Proposition;

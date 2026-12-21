@@ -55,6 +55,10 @@ Print Assumptions TypedLawReplay.product_successor.
 Print Assumptions TypedLawReplay.product_iteration.
 Print Assumptions TypedLawReplay.product_replay_checked.
 Print Assumptions TypedLawReplay.selector_conjunct.
+Print Assumptions TypedLawReplay.witness_observation.
+Print Assumptions TypedLawReplay.witness_specialization.
+Print Assumptions TypedLawReplay.witness_fiber_injective.
+Print Assumptions TypedLawReplay.witness_fiber_checked.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.
 Print Assumptions TypedLawReplay.second_sized.

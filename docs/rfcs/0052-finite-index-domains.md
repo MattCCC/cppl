@@ -62,6 +62,21 @@ all indices and the evidence for the selector survive independent replay.
 Kernel existential introduction checks the whole conjunction. This uses
 the existing calculus and the checked scalar fragment in `TypedLawReplay`.
 
+An application independent of the witness may be observed in the outer
+telescope. An application on that witness requires a different step.
+For an actual t of the exact domain the stronger property
+`i == t && P(t)` suffices for `P(i)`. For finite indices compare
+`value(i)` and `value(t)` in this reduction only. The projection is
+injective within one fiber and no proof of a bound is observable.
+Choose an actual from a positive equality conjunct or from the argument
+of a corresponding predicate in a premise. Check the type of the
+actual in the outer scope. Substitute throughout the original property
+and recheck it, retaining all other conjuncts and the equality guard.
+Never turn a single observed result into a function on all indices.
+The same rule applies to a natural existential with its lower guard.
+Unknown predicates still require evidence. A failed search establishes
+neither the predicate nor its negation.
+
 ## Compatibility, costs and validation
 
 The extension affects proof-only positions. No C++ keyword, object, calling

@@ -721,6 +721,56 @@ law insufficient(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x,@Fin<n> y,@Fin<n> z)
     proves(exists(@Fin<n> j){p(j) && value(j)!=value(x) && value(j)!=value(y) && value(j)!=value(z)});
 CPP
 
+# EXISTS-003, SCHEMA-031. A value from a premise is only a candidate.
+cat > applications.cpp <<'CPP'
+law givenCall(@N n,@Fn<@N,@Prop> p) expects(p(n+@N(1)))
+    proves(exists(@N j){p(j) && n<j});
+law shiftedCall(@N n,@Fn<@N,@N> f)
+    proves(exists(@N j){j==f(n)+@N(1)});
+law fixedCall(@N n,@Fn<@N,@N> f)
+    proves(exists(@N j){j==n+@N(1) && f(j)==f(n+@N(1))});
+law matching(@N n,@Fn<@N,@N,@Prop> p) expects(p(n+@N(1),n+@N(1)))
+    proves(exists(@N j){p(j,j) && j>n});
+law supplied(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x)
+    expects(p(x)) proves(exists(@Fin<n> j){p(j) && value(j)<n && value(j)<=value(x)});
+law sameFiber(@N n,@Fn<@Fin<n>,@N> f,@Fin<n> x)
+    proves(exists(@Fin<n> j){value(x)==value(j) && f(j)<=f(x)});
+law outerBound(@N n,@Fn<@N,@Fin<n>> f,@N a)
+    proves(exists(@Fin<n> j){value(j)==value(f(a)) && value(j)<=value(f(a))});
+CPP
+"$cppl" -std=c++20 -c applications.cpp -o applications.o --cppl-emit-interface=applications.cppli
+cp applications.cpp actuals.cpp
+cat >> actuals.cpp <<'CPP'
+law earlier(@N n,@Fn<@N,@Prop> p)
+    expects(p(n+@N(1))) proves(exists(@N j){p(j) && n<j}) { exact givenCall(n,p); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only actuals.cpp --cppl-import-interface=applications.cppli \
+    --cppl-emit-evidence=actuals.ev --cppl-emit-projection=actuals.ii
+"$recheck" actuals.ev > actuals.log
+grep -Fq '8 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 8 obligations' actuals.log
+test "$(grep -c 'typed Law imported from .*applications.cppli' actuals.ev)" = 7
+test "$(grep -c '(exists_intro ' actuals.ev)" = 7
+grep -Fq '(forall_elim 0 ' actuals.ev
+if grep -Eq 'givenCall|fixedCall|outerBound|@Fin' actuals.ii; then exit 1; fi
+sed '6s/(exists_intro (int 0 s) (prim add_wrap 0 s (var 0) (lit 0 s 1))/(exists_intro (int 0 s) (prim add_wrap 0 s (var 0) (lit 0 s 2))/' actuals.ev > shifted-index.ev
+reject_artifact actuals.ev shifted-index.ev shifted-index.log
+refuse 'kernel-rejection' <<'CPP'
+law wrongWitness(@N n,@Fn<@N,@Prop> p) expects(p(n+@N(1)))
+    proves(exists(@N j){p(j) && j>n+@N(1)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrongValue(@N n,@Fn<@N,@N> f)
+    proves(exists(@N j){j==n+@N(1) && f(j)==f(n)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law impossible(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x) expects(p(x))
+    proves(exists(@Fin<n> i){p(i) && value(i)!=value(x)});
+CPP
+refuse 'expected scalar natural witness property' <<'CPP'
+law wrongTuple(@N n,@Fn<@N,@N,@Prop> p) expects(p(n,n+@N(1)))
+    proves(exists(@N j){p(j,j) && n<j});
+CPP
+
 # SCHEMA-023, SCHEMA-063, INDUCT-001. No model or field name implies an equation.
 cat > products.cpp <<'CPP'
 @structure Operations(@Level u,@Type<u> T) {

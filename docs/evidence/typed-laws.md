@@ -43,6 +43,11 @@ not close a row. A dash means no independently verified result recorded.
 | E2 SCHEMA-067 | Rebuild the instantiated goal | validate_reductions | typed_replay_sound | binary_reordered | removed entry | typed-law-dependency | one.ev | Structural fragment |
 | E3 SCHEMA-068 | Uniform interpretation of the checked structural proof | TypedLawReplay.v, replay_driver.ml | typed_checked, typed_execution_sound | formal_coq_typed_laws | invalid hypothesis in a prerequisite | typed-law-structural, replay-typed-dependency | AuditTypedLawReplay, ReplayAudit | Structural fragment, native correspondence open |
 | E4 SCHEMA-008 | Erased proof-only declarations | pipeline.cpp | native execution | claims.cpp | stale.ev after refusal | typed-law-head | one.ev | Structural fragment |
+| B3 SCHEMA-021,023,063 | Recover the six actual field equations | Product::check | product_checked_iteration, product_checked_balance | distribute, unique | wrong-iteration.ev, wrong-unit.ev | typed-law-product-* | product-use.ev | Explicit laws, checked permutations |
+| B4 SCHEMA-020,021,023 | Specialize in the original parameter order | evidence_telescopes.cpp | ordered_weakening | explicit levels, multiple indices | changed level or dictionary | typed-law-ordered-* | scope.ev | Checked parameters |
+| B6 SCHEMA-010,026,031, EXISTS-003 | Specialize a dependent witness application | Selection::specialize, Observations::index_property | witness_fiber_checked, witness_observation | fixedCall, supplied, earlier | wrongTuple, impossible, shifted-index.ev | typed-law-actual-* | actuals.ev | Positive equalities and argument candidates |
+| C4 SCHEMA-028,031,066 | Interpret multiplicities and guarded reads | evidence_collections.cpp | parametric_count_decision, parametric_image_forall | getCount, image, sameResult | noDecision, filterBad, wrongImage | typed-law-count-*, typed-law-vector-* | collections.ev | Positive thresholds, rigid sequences and reflected keys |
+| C4 SCHEMA-037,038 | Check common remainder contexts | Concrete::residue | residue_replay_checked | period, shifted | wrongArm, noCancellation | typed-law-residue-* | residues.ev | Equal divisors including zero |
 | D4 SCHEMA-067 | Reuse, including a changed dependency | tools/cppl-bench/typed-laws.sh | edge count | 1/100/1000 | stale identity | typed-law-identity | claims.ev | Measured |
 
 ## Importer obligations
@@ -188,6 +193,19 @@ occurrence. The scoped Rocq audit now checks 116 statements including
 `residue_replay_checked`. It connects a checked scalar equality in the
 original telescope to the relation `residue_steps`. This relation uses
 the exact corrected remainder, including the zero-divisor case.
+
+## Applications in existential properties
+
+`actuals.ev` contains seven imported proofs with existential introduction
+and a checked application. An independent call can be observed before
+introducing the index. A dependent call requires either a universal
+premise at the same domain or an actual at which the whole property
+can be proved. The latter projection explicitly includes equality of
+the selected index and the actual. A mismatched tuple cannot justify
+a predicate. All seven `typed-law-actual-*` mutations are detected.
+The scoped audit checks 120 statements including the injectivity of
+the finite projection at a fixed bound, substitution and replay of the
+guarded existential. Proof search remains bounded.
 
 ## Measurements
 

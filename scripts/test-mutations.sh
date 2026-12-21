@@ -1394,6 +1394,13 @@ typed-law-residue-operation	compiler/artifact/src/evidence_scalar.cpp	if (a.tag 
 typed-law-residue-premise	compiler/artifact/src/evidence_scalar.cpp	if ((a == x && b == y) || (a == y && b == x))	if (a == x || a == y)	^unit_evidence_test$
 typed-law-residue-arity	compiler/artifact/src/evidence_scalar.cpp	if (shape(edge, "residue"))	if (edge.tag == "residue")	^unit_evidence_test$
 typed-law-residue-factor	compiler/artifact/src/evidence_scalar.cpp	if (a.parts[i] == b.parts[i])	if (i == 0)	^unit_evidence_test$
+typed-law-actual-selection	compiler/artifact/src/evidence_quantifiers.cpp	if (!dependent(p))	if (dependent(p))	^unit_evidence_test$
+typed-law-actual-eq	compiler/artifact/src/evidence_quantifiers.cpp	if (p.tag != "eq")	if (p.tag != "heq")	^unit_evidence_test$
+typed-law-actual-tuple	compiler/artifact/src/evidence_quantifiers.cpp	p.parts[i] == local && infer_type(actual, context) == domain	p.parts[i] != local && infer_type(actual, context) == domain	^unit_evidence_test$
+typed-law-actual-body	compiler/artifact/src/evidence_quantifiers.cpp	auto body = rebase(p, context.size(), context.size(), actual);	auto body = N{"top"};	^unit_evidence_test$
+typed-law-actual-guard	compiler/artifact/src/evidence_quantifiers.cpp	N guard{"eq", 0, {index, finite ? N{"value", 0, {*actual}} : *actual}};	N guard{"eq", 0, {index,index}};	^unit_evidence_test$
+typed-law-actual-connect	compiler/artifact/src/evidence_quantifiers.cpp	p = N{"and", 0, {std::move(guard), std::move(body)}};	p = N{"or", 0, {std::move(guard), std::move(body)}};	^unit_evidence_test$
+typed-law-actual-predicate	compiler/artifact/src/evidence_scalar.cpp	if (type.tag == "prop" && facts.predicate(n))	if (type.tag == "prop")	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
