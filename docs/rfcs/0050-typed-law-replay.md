@@ -68,6 +68,24 @@ They introduce no surface language rules.
   add a disjunct for each sufficient existential introduction, retaining
   the original existential. Natural and integer zero are available at
   their respective types. An abstract domain has no implicit witness.
+  A dependent pair in the common context supplies both projections
+  under SCHEMA-009. For example, from `p : @Sigma(@N i){F(i)}`
+  the previously unresolved `exists(@N i){exists(F(i) x){true}}`
+  follows by choosing `fst(p)` then `snd(p)`. Open the second type
+  with that exact first projection. A different pair's first projection
+  does not suffice. Under a substitution s the projections of p at s
+  are those of the substituted pair, with the same substituted fiber.
+  Only a leading universal goal or opened existential premise can
+  extend the common context during quantifier opening.
+
+  The optional `components` edge wraps one direct or earlier application
+  at ordinal zero. Attempt it after ordinary structural replay. Include
+  both typed projections of each pair slot in telescope order after
+  collected calls. Require at least one component instance at an exact
+  domain. Preserve the unreduced quantifier as for call instances.
+  Use the existing candidate, depth and expansion limits. Never enumerate
+  a carrier or create a pair. This needs no kernel primitive.
+
   A fully applied, typed operation can supply a value when every free
   reference belongs to the common telescope. Do not select candidates
   from a branch, lambda or match arm. Retain the predicate's actual

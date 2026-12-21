@@ -1138,6 +1138,11 @@ into later parameter types and the result type. Domain and result types
 MUST agree at each use. A dependent pair parameter denotes its first
 component followed by its second, whose type may refer to the first.
 Projections must retain their exact component types.
+For `p : @Sigma(A i){B(i)}`, `fst(p)` is an available actual of
+type A and `snd(p)` of type `B(fst(p))` for universal elimination
+and existential introduction. A nested quantifier checks the second
+actual after substituting the first. Neither projection escapes the
+scope of p.
 
 [SCHEMA-010] In any context where n has type `@N`, `@Fin<n>` denotes
 the naturals strictly below n. Form the bound in the preceding scope.
