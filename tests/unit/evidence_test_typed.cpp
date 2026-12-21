@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-007, SCHEMA-031, SCHEMA-032, SCHEMA-067.
+// SPEC: SCHEMA-007, SCHEMA-028, SCHEMA-031, SCHEMA-032, SCHEMA-067.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -961,4 +961,33 @@ CPPL_TEST(typed_disjunction_elimination_checks_the_fact_and_each_implication) {
     CPPL_CHECK(!uniform(E::reflexivity(), identity, identity));
     CPPL_CHECK(!uniform(ref, E::reflexivity(), identity));
     CPPL_CHECK(!uniform(ref, identity, E::reflexivity()));
+}
+
+CPPL_TEST(typed_decision_replays_the_whole_equivalence_in_the_same_scope) {
+    using P = cppl::kernel::Proposition;
+    using T = cppl::kernel::Term;
+    const auto token = cppl::kernel::Type::value("cppl:typed-law-atom");
+    const auto g = P::equality(token, T::variable({1}), T::variable({0}));
+    const auto p = P::equality(token, T::variable({2}), T::variable({0}));
+    const auto iff = P::conjunction(P::implication(g, p), P::implication(p, g));
+    const N ctx{"context", 0, {N{"prop"}, N{"prop"}, N{"boolean"}}};
+    const N prop{"ref", 0}, other{"ref", 1}, guard{"holds", 0, {N{"ref", 2}}};
+    const N decision{"iff", 0, {guard, prop}}, negated{"imp", 0, {prop, N{"bottom"}}};
+    const auto check = [&](const N& fact, const N& left, const N& right, std::size_t ordinal = 1) {
+        const N law{"law", ordinal, {ctx, N{"given", 0, {fact}}, N{"or", 0, {left, right}}, N{"direct"}}};
+        const auto claim = cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+        CPPL_CHECK(claim);
+        const auto premise = fact.tag == "imp" ? P::implication(g, p) : iff;
+        const auto reuse = P::implication(premise, premise);
+        return claim->goal == P::for_all(token, P::for_all(token, P::for_all(token, reuse)));
+    };
+    CPPL_CHECK(check(decision, prop, negated));
+    CPPL_CHECK(check(decision, negated, prop));
+    CPPL_CHECK(!check(decision, prop, negated, 0));
+    const N alternative{"or", 0, {prop, negated}};
+    CPPL_CHECK(!well_formed(N{"law", 2, {ctx, N{"given", 0, {decision}}, alternative, N{"direct"}}}));
+    CPPL_CHECK(!check(N{"iff", 0, {other, prop}}, prop, negated));
+    CPPL_CHECK(!check(N{"imp", 0, {guard, prop}}, prop, negated));
+    CPPL_CHECK(!check(decision, prop, N{"imp", 0, {prop, other}}));
+    CPPL_CHECK(!check(decision, other, negated));
 }

@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-029, SCHEMA-030, SCHEMA-060, SCHEMA-068 and CXXTYPE-016.
+// SPEC: SCHEMA-028, SCHEMA-029, SCHEMA-030, SCHEMA-060, SCHEMA-068 and CXXTYPE-016.
 #include "cppl/artifact/evidence.hpp"
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
@@ -49,10 +49,40 @@ void Relations::collect(const SchemaNode& premise) {
         }
     } else if (premise.tag == "all")
         universals_.push_back(&premise);
+    else if (premise.tag == "iff" && premise.parts[0].tag == "holds")
+        decisions_.push_back(&premise);
     else if (premise.tag == "contains")
         memberships_.push_back(&premise);
     else if (premise.tag == "ref" || premise.tag == "call" || premise.tag == "invoke" || premise.tag == "holds")
         predicates_.push_back(&premise);
+}
+
+// A checked Boolean gives this particular proposition a decision.
+// Return the actual equivalence for replay, including both directions.
+std::optional<SchemaNode> Relations::decision(const SchemaNode& disjunction) {
+    if (decisions_.empty())
+        return {};
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto& p = disjunction.parts[i];
+        const auto& opposite = disjunction.parts[1 - i];
+        if (opposite.tag != "imp" || opposite.parts[0] != p || opposite.parts[1].tag != "bottom")
+            continue;
+        for (const auto* fact : decisions_) {
+            charge();
+            if (fact->parts[1] == p)
+                return *fact;
+        }
+    }
+    return {};
+}
+
+std::optional<SchemaNode> Relations::reflection(const SchemaNode& guard) {
+    for (const auto* fact : decisions_) {
+        charge();
+        if (fact->parts[0] == guard)
+            return *fact;
+    }
+    return {};
 }
 
 std::optional<SchemaNode> Relations::path(const SchemaNode& from, const SchemaNode& to) {

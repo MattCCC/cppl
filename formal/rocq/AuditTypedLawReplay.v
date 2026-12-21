@@ -31,6 +31,9 @@ Print Assumptions TypedLawReplay.parametric_count_positive.
 Print Assumptions TypedLawReplay.parametric_count_decision.
 Print Assumptions TypedLawReplay.parametric_key_decision.
 Print Assumptions TypedLawReplay.parametric_reflection_replay.
+Print Assumptions TypedLawReplay.parametric_decision_checked.
+Print Assumptions TypedLawReplay.parametric_decision_arms.
+Print Assumptions TypedLawReplay.parametric_decision_reflected.
 Print Assumptions TypedLawReplay.parametric_same_arms.
 Print Assumptions TypedLawReplay.parametric_image_bound.
 Print Assumptions TypedLawReplay.parametric_image_exists.

@@ -1403,6 +1403,19 @@ typed-law-actual-body	compiler/artifact/src/evidence_quantifiers.cpp	auto body =
 typed-law-actual-guard	compiler/artifact/src/evidence_quantifiers.cpp	N guard{"eq", 0, {index, finite ? N{"value", 0, {*actual}} : *actual}};	N guard{"eq", 0, {index,index}};	^unit_evidence_test$
 typed-law-actual-connect	compiler/artifact/src/evidence_quantifiers.cpp	p = N{"and", 0, {std::move(guard), std::move(body)}};	p = N{"or", 0, {std::move(guard), std::move(body)}};	^unit_evidence_test$
 typed-law-actual-predicate	compiler/artifact/src/evidence_scalar.cpp	if (type.tag == "prop" && facts.predicate(n))	if (type.tag == "prop")	^unit_evidence_test$
+typed-law-decision-iff	compiler/artifact/src/evidence_relations.cpp	premise.tag == "iff" && premise.parts[0].tag == "holds"	(premise.tag == "iff" || premise.tag == "imp") && premise.parts[0].tag == "holds"	^e2e_typed_laws$
+typed-law-decision-negation	compiler/artifact/src/evidence_relations.cpp	opposite.parts[0] != p	opposite.parts[0].tag != p.tag	^e2e_typed_laws$
+typed-law-decision-predicate	compiler/artifact/src/evidence_relations.cpp	if (fact->parts[1] == p)	if (fact->parts[1].tag == p.tag)	^e2e_typed_laws$
+typed-law-decision-function	compiler/artifact/src/evidence_relations.cpp	if (fact->parts[0] == guard)	if (fact->parts[0].tag == guard.tag)	^e2e_typed_laws$
+typed-law-decision-yes	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[1], b, true)	equality(a.parts[2], b, true)	^e2e_typed_laws$
+typed-law-decision-no	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[2], b, true)	equality(a.parts[1], b, true)	^e2e_typed_laws$
+typed-law-decision-guard	compiler/artifact/src/evidence_schema.cpp	P::implication(std::move(guard), P::falsity())	std::move(guard)	^e2e_typed_laws$
+typed-law-decision-intro	compiler/driver/src/math_typed.cpp	Search{.introduce_first = true}.prove(result.goal)	Search{.introduce_first = false}.prove(result.goal)	^e2e_typed_laws$
+typed-law-decision-holds	compiler/artifact/src/evidence_relations.cpp	premise.tag == "iff" && premise.parts[0].tag == "holds"	premise.tag == "iff"	^unit_evidence_test$
+typed-law-decision-bottom	compiler/artifact/src/evidence_relations.cpp	 || opposite.parts[1].tag != "bottom"	 || opposite.parts[1].tag.empty()	^unit_evidence_test$
+typed-law-decision-version	compiler/artifact/src/evidence_schema.cpp	law.tag == "law" && law.slot == 1	law.tag == "law" && law.slot >= 1	^unit_evidence_test$
+typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = decisions;	reduction.decisions = true;	^unit_evidence_test$
+typed-law-decision-ordinal	compiler/driver/src/math_typed.cpp	statement.slot = 1;	statement.slot = 0;	^e2e_typed_laws$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema_io.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

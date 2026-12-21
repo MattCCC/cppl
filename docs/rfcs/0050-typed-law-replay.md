@@ -217,6 +217,11 @@ They introduce no surface language rules.
   Check all three subproofs under the same structural restriction.
   This avoids deciding arbitrary propositions and
   requires neither excluded middle nor proof irrelevance.
+* The structural variant `law 1` in
+  [RFC 0053](0053-parametric-collections.md) uses checked decisions
+  in positive positions. Keep the same proof restriction and restore
+  the original typed declaration when reopening it. The ordinal belongs
+  to the identity, even when both variants happen to give the same goal.
 * For an earlier checked G |- H entails C, the application certificate
   selects a strictly earlier entry, gives its identity and argument slots,
   and must reconstruct a type-correct substitution s. Require C[s] exactly

@@ -903,6 +903,82 @@ refuse 'unknown typed Law binder' <<'CPP'
 law bad(@Level u,@Type<u> T,@Family(@Type<u> A,@N i){@Type} F) proves(true);
 CPP
 
+# SCHEMA-028. Reflected equality is local to the supplied decision.
+cat > decisions.cpp <<'CPP'
+law yes(@Type T,@Fn<T,T,bool> d,T x,T y)
+    expects(forall(T a,T b){holds(d(a,b)) <==> (a==b)},x==y)
+    proves(((x==y)?@N(5):@N(2))==@N(5));
+law no(@Type T,@Fn<T,T,bool> d,T x,T y)
+    expects(forall(T a,T b){holds(d(a,b)) <==> (a==b)},x!=y)
+    proves(((x==y)?@N(5):@N(2))==@N(2));
+law alternative(@Type T,@Fn<T,T,bool> d,T x,T y)
+    expects(forall(T a,T b){holds(d(a,b)) <==> (a==b)})
+    proves((x==y)||!(x==y));
+law whenTrue(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(forall(T a){holds(d(a)) <==> p(a)},p(x))
+    proves((holds(d(x)) ? @N(3):@N(1))==@N(3));
+law whenFalse(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(forall(T a){holds(d(a)) <==> p(a)},!p(x))
+    proves((holds(d(x)) ? @N(3):@N(1))==@N(1));
+law reversedDecision(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) <==> p(x)) proves(!p(x) || p(x));
+law rightArm(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) <==> p(x),!p(x)) proves(@N(1)==(holds(d(x)) ? @N(3):@N(1)));
+law choiceIff(@Type T,bool b,T x,T y,T z)
+    proves(((holds(b) ? x:y)==z) <==> ((holds(b) ? x:y)==z));
+CPP
+"$cppl" -std=c++20 -c decisions.cpp -o decisions.o --cppl-emit-interface=decisions.cppli
+cp decisions.cpp decide-use.cpp
+cat >> decide-use.cpp <<'CPP'
+law useYes(@Type A,@Fn<A,A,bool> e,A a,A b)
+    expects(forall(A x,A y){holds(e(x,y)) <==> (x==y)},a==b)
+    proves(((a==b)?@N(5):@N(2))==@N(5)) { exact yes(A,e,a,b); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only decide-use.cpp --cppl-import-interface=decisions.cppli \
+    --cppl-emit-evidence=decisions.ev --cppl-emit-projection=decisions.ii
+"$recheck" decisions.ev > decisions.log
+grep -Fq '9 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 9 obligations' decisions.log
+test "$(grep -c 'typed Law imported from .*decisions.cppli' decisions.ev)" = 8
+test "$(grep -c 'schema1 (law 1 ' decisions.ev)" = 8
+sed -n '13p' decisions.ev | grep -Fq 'schema1 (law 0 '
+grep -Fq '(forall_elim 0 ' decisions.ev
+if grep -Eq 'useYes|whenFalse|@Fn' decisions.ii; then exit 1; fi
+sed '6s/(iff 0 /(imp 0 /' decisions.ev > partial-decision.ev
+reject_artifact decisions.ev partial-decision.ev partial-decision.log
+sed '6s/(law 1 /(law 0 /' decisions.ev > changed-decision.ev
+reject_artifact decisions.ev changed-decision.ev changed-decision.log
+refuse 'kernel-rejection' <<'CPP'
+law wrongDecision(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,@Fn<T,bool> e,T x)
+    expects(holds(d(x)) <==> p(x),p(x)) proves((holds(e(x)) ? @N(3):@N(1))==@N(3));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law wrongAlternative(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x,T y)
+    expects(holds(d(x)) <==> p(x)) proves(p(y)||!p(y));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law otherNegation(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x,T y)
+    expects(holds(d(x)) <==> p(x)) proves(p(x)||!p(y));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law missingDirection(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) ==> p(x)) proves(p(x)||!p(x));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law unrelatedDecision(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x,T y)
+    expects(holds(d(y)) <==> p(y),holds(d(x)) ==> p(x)) proves(p(x)||!p(x));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law opaque(@Prop P,@Prop Q) expects(P <==> Q) proves(P||!P);
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law falseArm(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) <==> p(x),!p(x)) proves((holds(d(x)) ? @N(3):@N(1))==@N(3));
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law trueArm(@Type T,@Fn<T,@Prop> p,@Fn<T,bool> d,T x)
+    expects(holds(d(x)) <==> p(x),p(x)) proves((holds(d(x)) ? @N(3):@N(1))==@N(1));
+CPP
+
 # RFC 0053. Keep the actual sort, index and decision through replay.
 cat > collection-source.cpp <<'CPP'
 law dimension(@Level u,@N n,@Type<u> T,@Sized<T,(n)> v) proves(size(v)==n);

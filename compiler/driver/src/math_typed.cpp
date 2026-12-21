@@ -39,6 +39,7 @@ using detail::reject;
 
 struct Search {
     std::size_t fuel{4096};
+    bool introduce_first{};
     std::deque<P> hypotheses;
     std::vector<const P*> active;
 
@@ -123,9 +124,15 @@ struct Search {
                 return E::forall_introduction(all->binder, std::move(*body));
             return {};
         }
-        for (const bool eliminate : {false, true})
+        // A choice produces two implications. Introduce their guards
+        // before exploring unrelated instances of a reflected decision.
+        for (const bool eliminate : {false, true}) {
+            if (eliminate && introduce_first &&
+                (std::holds_alternative<kernel::Implies>(goal.node) || std::holds_alternative<kernel::And>(goal.node)))
+                break;
             if (auto found = lookup(goal, depth, eliminate))
                 return found;
+        }
         if (const auto* arrow = std::get_if<kernel::Implies>(&goal.node))
             return introduce(*arrow->premise, *arrow->conclusion, depth);
         if (const auto* both = std::get_if<kernel::And>(&goal.node)) {
@@ -215,6 +222,11 @@ std::optional<N> product_edge(const N& law, const std::vector<artifact::SchemaCl
 
 bool conditional(const N& n) {
     return n.tag == "choice" || std::ranges::any_of(n.parts, conditional);
+}
+
+bool has_decision(const N& n) {
+    return n.tag == "choice" || (n.tag == "iff" && n.parts.size() == 2 && n.parts.front().tag == "holds") ||
+           std::ranges::any_of(n.parts, has_decision);
 }
 
 bool includes_finite(const N& n) {
@@ -808,11 +820,21 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         const auto candidate = candidates.find(claim->identity);
         if (!result.local_schema && candidate != candidates.end())
             import_candidate(result, *candidate->second);
-        else if (statement.tag == "law")
+        else if (statement.tag == "law") {
             result.evidence = Search{}.prove(result.goal);
+            if (!result.evidence && statement.slot == 1)
+                result.evidence = Search{.introduce_first = true}.prove(result.goal);
+        }
         return claim;
     };
     auto claim = prepare();
+    // Keep the original sequent and its proof identity whenever it works.
+    // Splitting a choice only in positive position can lose an opaque
+    // equation that previously matched a local hypothesis.
+    if (statement.tag == "law" && !result.evidence && has_decision(claim->statement)) {
+        statement.slot = 1;
+        claim = prepare();
+    }
     if (statement.tag == "law" && !result.evidence &&
         (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {
         statement.tag = "numeric";
