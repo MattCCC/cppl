@@ -56,6 +56,18 @@ and a preimage there for each element of the target set. Disjointness
 checks the complete projections from the standard set lattice and bounded
 order. Distinct witnesses for `Set.Nontrivial` are elements of that set.
 
+## Carrier and function properties
+
+`Nonempty` requires a witness and `IsEmpty` rules out every witness.
+`Subsingleton` quantifies over pairs while `Nontrivial` needs a distinct
+pair. The decoder uses the exact sort of each symbol. For `Fin n` the
+quantified domain retains the original bound and equality compares
+values. A zero bound supplies no inhabitant. Function properties retain
+their domain, codomain and application order. A restricted inverse
+requires the equation on its specified set only. The relation between
+the two inverse directions and the full `InvOn` contract is checked by
+`bothOn`. No existence claim creates a function or a dictionary.
+
 ## Proposition decisions
 
 An explicit `Decidable p` instance or value binds a Boolean and a checked
