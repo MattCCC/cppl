@@ -1366,6 +1366,11 @@ instance even if the application does not occur in the declaration.
 Check the entire application under SCHEMA-009, including the actual
 result fiber. The function alone supplies no input and no proof of
 the instantiated predicate.
+If the result is itself a function, it can supply the head of the
+next application. Check the full argument list at each stage under
+SCHEMA-022. Only the final value at the requested domain can witness
+the quantifier. This rule introduces neither a default argument nor
+a way to compare functions.
 An argument of a supplied call may be a total projection of a value
 in scope under SCHEMA-030. For a dependent pair p, the type of
 `snd(p)` uses `fst(p)` even when another pair has the same declared
