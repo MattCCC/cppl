@@ -863,6 +863,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         statement.slot = 0;
         statement.parts[3] = N{"finite", 0, {edge}};
         auto projected = prepare(true);
+        if (!projected || !result.evidence) {
+            statement.parts[3] = N{"finite_unit", 0, {edge}};
+            projected = prepare(true);
+        }
         if (projected && result.evidence)
             claim = std::move(projected);
         else {

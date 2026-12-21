@@ -59,6 +59,16 @@ CPPL_TEST(typed_symbolic_finite_replay_preserves_the_original_telescope) {
         return a::recheck(doc).passed();
     };
     CPPL_CHECK(replay(statement(empty, all)));
+    const N unit{"finite_unit", 0, {N{"direct"}}};
+    const N below{"lt", 0, {n, N{"nat_lit", 1}}};
+    CPPL_CHECK(replay(statement(below, all, unit)));
+    CPPL_CHECK(!replay(statement(below, all)));
+    CPPL_CHECK(!reduce(statement(N{"lt", 0, {n, N{"nat_lit", 2}}}, all, unit)));
+    CPPL_CHECK(!reduce(statement(N{"le", 0, {N{"nat_lit", 2}, n}}, all, unit)));
+    CPPL_CHECK(!reduce(statement(empty, all, unit)));
+    CPPL_CHECK(!reduce(statement(below, N{"top"}, unit)));
+    CPPL_CHECK(!reduce(statement(below, all, N{"finite_unit", 0, {finite}})));
+    CPPL_CHECK(!replay(statement(N{"le", 0, {N{"nat_lit", 1}, n}}, all, unit)));
     CPPL_CHECK(!replay(statement(N{"eq", 0, {m, zero}}, all)));
     CPPL_CHECK(!replay(statement(empty, N{"some", 0, {domain, property}})));
     CPPL_CHECK(!replay(statement(empty, all, N{"direct"})));

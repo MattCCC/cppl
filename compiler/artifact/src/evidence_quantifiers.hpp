@@ -17,7 +17,7 @@ SchemaNode rebase(const SchemaNode& expression, std::size_t prefix, std::size_t 
                   const SchemaNode* argument = nullptr);
 SchemaNode remove_unused_binder(const SchemaNode& body, std::size_t slot);
 bool unwrap_finite(SchemaNode& edge, bool structural);
-void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal);
+void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds);
 void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric);
 
 } // namespace cppl::artifact::detail

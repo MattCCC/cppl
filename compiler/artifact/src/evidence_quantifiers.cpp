@@ -20,6 +20,8 @@ using N = SchemaNode;
 // scope. Retain the quantified property unless it can be lowered past
 // the binder. In particular its nested domains can depend on the index.
 struct FiniteProjection {
+    bool unit_bounds{};
+    bool used_unit{};
     std::size_t fuel{kNodes * 4};
     bool used{};
 
@@ -51,6 +53,14 @@ struct FiniteProjection {
         if (n.tag == "and" || n.tag == "or" || n.tag == "imp" || n.tag == "iff") {
             for (auto& side : n.parts)
                 rewrite(side, scope);
+        } else if (unit_bounds && n.tag == "lt" && n.parts[1] == N{"nat_lit", 1}) {
+            used_unit = true;
+            const auto& bound = n.parts[0];
+            n = zero(bound);
+        } else if (unit_bounds && n.tag == "le" && n.parts[0] == N{"nat_lit", 1}) {
+            used_unit = true;
+            const auto& bound = n.parts[1];
+            n = negate(zero(bound));
         } else if (n.tag == "lt" && n.parts[0] == N{"nat_lit"}) {
             n = negate(zero(n.parts[1]));
         } else if (n.tag == "le" && n.parts[1] == N{"nat_lit"}) {
@@ -284,7 +294,7 @@ void weaken(N& n, std::size_t before, std::size_t after) {
 } // namespace
 
 bool unwrap_finite(SchemaNode& edge, bool structural) {
-    if (edge.tag != "finite")
+    if (edge.tag != "finite" && edge.tag != "finite_unit")
         return false;
     if (!structural || edge.slot || edge.parts.size() != 1)
         throw Invalid{"malformed finite projection"};
@@ -295,8 +305,8 @@ bool unwrap_finite(SchemaNode& edge, bool structural) {
     return true;
 }
 
-void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal) {
-    FiniteProjection projection;
+void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds) {
+    FiniteProjection projection{.unit_bounds = unit_bounds};
     const auto apply = [&](N& formula) {
         projection.charge(formula, 0);
         projection.rewrite(formula, scope);
@@ -305,6 +315,8 @@ void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, Schema
     for (auto& premise : premises)
         apply(premise);
     apply(goal);
+    if (unit_bounds && !projection.used_unit)
+        throw Invalid{"unused unit bound"};
     if (!projection.used)
         throw Invalid{"unused finite projection"};
 }

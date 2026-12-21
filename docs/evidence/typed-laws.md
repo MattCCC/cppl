@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B5–B6 SCHEMA-010,026,067 | Recognize natural unit bounds after specialization | FiniteProjection, TypedLaws::add | FP_below_one, FP_at_least_one, finite_symbolic_sound | oneLower, oneUpper, underOne, viaOne | twoLower, twoUpper, unit-two.ev | typed-law-unit-* | unit-bound.ev | Natural comparisons with one |
 | A1 SCHEMA-001,066 | Nominal slots with distinct codomains | math_typed.cpp, evidence_schema.cpp | scope and signature check | other, renamed | different | typed-law-identity | more.ev | Structural fragment |
 | A2 SCHEMA-003,021 | Scoped natural offset and exact successor | Encode::type, Substitution::universe, bind_sort | level_substitution, universe_successor | forward, numeral, successor | swapped base, self type, overflow | typed-law-base, typed-law-successor, typed-law-offset | levels.ev | Checked offsets 0–255 |
 | A3 SCHEMA-004,029,066 | Use a newly introduced local assumption in a repeated implication | Search::lookup, Search::use | structural_substitution | noFixedPoint, reversed, impossible, used | cycle, classical, captured.ev | typed-law-local-premise | nested-proof.ev | Constructive implication elimination |
@@ -119,6 +120,15 @@ The interval search has a shared operand branch budget. No fixed number
 of excluded indices guarantees proof construction within that budget.
 
 ## Symbolic finite domains
+
+The `finite_unit` extension preserves the old `finite` projection.
+Before this extension `oneLower` failed at the scalar observation
+fallback. The new fixture checks five assumption-free obligations,
+including an explicit use of `needsAll` with its specialized premise.
+The unit test rebuilds a proof with the original telescope and checks
+that the same evidence fails with the old projection. All five unit
+bound mutations were detected. The scoped audits cover 128 module
+statements and 103 execution statements.
 
 The original declaration
 `law emptyIf(@N n,@Fn<@Fin<n>,@Prop> p) expects(n==@N(0)) proves(forall(@Fin<n> i){p(i)});`

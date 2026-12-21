@@ -772,6 +772,8 @@ Inductive finite_projection : Prop -> Prop -> Prop :=
 | FP_same (P : Prop) : finite_projection P P
 | FP_positive (n : nat) : finite_projection (0 < n)%nat (n <> 0%nat)
 | FP_upper (n : nat) : finite_projection (n <= 0)%nat (n = 0%nat)
+| FP_below_one (n : nat) : finite_projection (n < 1)%nat (n = 0%nat)
+| FP_at_least_one (n : nat) : finite_projection (1 <= n)%nat (n <> 0%nat)
 | FP_zero : finite_projection (0%nat = 0%nat) True
 | FP_nonzero (n : nat) : finite_projection (S n = 0%nat) False
 | FP_and P Q R S : finite_projection P Q -> finite_projection R S ->
@@ -800,6 +802,8 @@ Inductive finite_projection : Prop -> Prop -> Prop :=
 Theorem finite_symbolic_sound : forall P Q, finite_projection P Q -> (P <-> Q).
 Proof.
   intros P Q F. induction F; try tauto.
+  - lia.
+  - lia.
   - lia.
   - lia.
   - lia.
