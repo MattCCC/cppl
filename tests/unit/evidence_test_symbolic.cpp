@@ -42,17 +42,26 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
 CPPL_TEST(typed_collection_components_infer_only_closed_consistent_types) {
     const N left{"rigid", 0}, right{"rigid", 1};
     const auto specialize = [](const N& formal, const N& actual) {
-        const auto prior = reduce({"law", 0, {N{"context", 0, {N{"sort"}, formal}}, N{"given"}, N{"top"}, N{"direct"}}});
+        const auto prior =
+            reduce({"law", 0, {N{"context", 0, {N{"sort"}, formal}}, N{"given"}, N{"top"}, N{"direct"}}});
         CPPL_CHECK(prior);
         const N use{"forall_elim", 0, {N{"d" + prior->identity}, N{"ref", 2}}};
         const N scope{"context", 0, {N{"sort"}, N{"sort"}, actual}};
         return a::reduce_schema(a::encode_schema({"law", 0, {scope, N{"given"}, N{"top"}, use}}), {*prior});
     };
-    const auto sequence = [](const N& t) { return N{"seq", 0, {t}}; };
-    const auto sized = [](const N& t, std::size_t i) { return N{"sized", 0, {t, N{"local", i}}}; };
-    const auto lookup = [](const N& t) { return N{"map", 0, {t, nat}}; };
+    const auto sequence = [](const N& t) {
+        return N{"seq", 0, {t}};
+    };
+    const auto sized = [](const N& t, std::size_t i) {
+        return N{"sized", 0, {t, N{"local", i}}};
+    };
+    const auto lookup = [](const N& t) {
+        return N{"map", 0, {t, nat}};
+    };
     for (const auto* tag : {"pi", "sigma"}) {
-        const auto result = [tag](const N& t) { return N{tag, 0, {nat, t}}; };
+        const auto result = [tag](const N& t) {
+            return N{tag, 0, {nat, t}};
+        };
         CPPL_CHECK(specialize(result(sequence(sequence(left))), result(sequence(sequence(right)))));
         CPPL_CHECK(specialize(result(sized(left, 0)), result(sized(right, 0))));
         CPPL_CHECK(specialize(result(lookup(left)), result(lookup(right))));
@@ -63,6 +72,32 @@ CPPL_TEST(typed_collection_components_infer_only_closed_consistent_types) {
     CPPL_CHECK(specialize(formal, N{"pi", 0, {nat, nat, sized(right, 0), sequence(right)}}));
     CPPL_CHECK(!specialize(formal, N{"pi", 0, {nat, nat, sized(right, 1), sequence(right)}}));
     CPPL_CHECK(!specialize(formal, N{"pi", 0, {nat, nat, sized(right, 0), sequence(left)}}));
+}
+
+// SCHEMA-009,021. A family head is fixed before inferring its type arguments.
+CPPL_TEST(typed_family_inference_preserves_local_indices_and_every_head) {
+    const N sort{"sort"}, family{"family", 0, {sort}}, a0{"rigid"}, b1{"rigid", 1};
+    const auto pi = [](std::size_t outer, std::size_t inner, const N& t) {
+        return N{"pi", 0, {nat, nat, N{"fiber", outer, {N{"fiber", inner, {t}}}}}};
+    };
+    const auto sized = [](const N& t, std::size_t i) {
+        return N{"sized", 0, {t, N{"local", i}}};
+    };
+    const auto specialize = [&](const N& formal, const N& actual) {
+        const N before{"context", 0, {sort, family, family, pi(1, 2, formal)}};
+        const auto prior = reduce({"law", 0, {before, N{"given"}, N{"top"}, N{"direct"}}});
+        CPPL_CHECK(prior);
+        const N use{"forall_elim", 0, {N{"d" + prior->identity}, N{"ref", 3}, N{"ref", 2}, N{"ref", 4}}};
+        const N after{"context", 0, {sort, sort, family, family, actual}};
+        return a::reduce_schema(a::encode_schema({"law", 0, {after, N{"given"}, N{"top"}, use}}), {*prior});
+    };
+    const auto formal = sized(a0, 0);
+    CPPL_CHECK(specialize(formal, pi(3, 2, sized(b1, 0))));
+    CPPL_CHECK(!specialize(formal, pi(3, 2, sized(b1, 1))));
+    CPPL_CHECK(!specialize(formal, pi(2, 3, sized(b1, 0))));
+    CPPL_CHECK(!specialize(formal, pi(3, 3, sized(b1, 0))));
+    CPPL_CHECK(!specialize(a0, pi(3, 2, sized(b1, 0))));
+    CPPL_CHECK(!specialize(formal, pi(3, 2, N{"seq", 0, {b1}})));
 }
 
 // SCHEMA-022. Even a well-typed internal form has no wire authority.

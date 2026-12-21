@@ -1284,7 +1284,8 @@ typed-law-component-pair	compiler/artifact/src/evidence_schema.cpp	from.tag == "
 typed-law-component-result	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], signature.parts[i]);	if (i + 1 < from.parts.size()) infer_component(from.parts[i], signature.parts[i]);	^unit_evidence_test$
 typed-law-component-pi	compiler/artifact/src/evidence_schema.cpp	infer_components(from, actual[arg.slot]);	if (from.parts.empty()) infer_components(from, actual[arg.slot]);	^unit_evidence_test$
 typed-law-component-lambda	compiler/artifact/src/evidence_schema.cpp	infer_components(from, signature);	if (signature.parts.empty()) infer_components(from, signature);	^e2e_typed_laws$
-typed-law-component-fiber	compiler/artifact/src/evidence_schema.cpp	bind_sort(from.parts[i].slot, open_domain(to.parts[i], {}, actual.size()));	bind_sort(from.parts[i].slot, to);	^e2e_typed_laws$
+typed-law-component-fiber	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], to.parts[i]);	infer_component(from.parts[i], to);	^e2e_typed_laws$
+typed-law-infer-family	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], to.parts[i]);	if (from.parts[i].tag == "rigid") infer_component(from.parts[i], to.parts[i]);	^unit_evidence_test$
 typed-law-mixed-variant	compiler/artifact/src/evidence_schema.cpp	numeric && law.slot == 1	numeric && law.slot >= 1	^unit_evidence_test$
 typed-law-mixed-model-tag	compiler/artifact/src/evidence_schema.cpp	!term.slot && term.parts.size() == 2, "model operation	term.parts.size() == 2, "model operation	^unit_evidence_test$
 typed-law-mixed-model-arity	compiler/artifact/src/evidence_schema.cpp	term.parts.size() == 2, "model operation	term.parts.size() >= 2, "model operation	^unit_evidence_test$
