@@ -1147,6 +1147,12 @@ of a call or projection. A universal binder assumes the bound and an
 existential witness must satisfy it together with its property. At zero
 the universal is true and the existential false. Check the body even
 when the domain is empty. No bound supplies an index by itself.
+These rules hold for symbolic bounds too. For P independent of i,
+`forall(@Fin<n> i){P}` is equivalent to `n==@N(0) || P` and
+`exists(@Fin<n> i){P}` to `@N(0)<n && P`. In the positive case
+zero is a valid witness because it satisfies the strict bound.
+The same simplification cannot discard a dependency on i in a
+later domain, guard or value.
 A subtype parameter denotes its carrier restricted by the
 given predicate. Its projection retains the predicate as a premise.
 Natural to integer conversion is exact. A decision reflects a decidable

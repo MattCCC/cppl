@@ -77,6 +77,38 @@ The same rule applies to a natural existential with its lower guard.
 Unknown predicates still require evidence. A failed search establishes
 neither the predicate nor its negation.
 
+## Quantification at a symbolic bound
+
+The obligation for `n==@N(0) ==> forall(@Fin<n> i){p(i)}`
+previously used an arbitrary token for the predicate. Neither the
+token nor a search over a sample can justify it. SCHEMA-010 and
+SCHEMA-026 apply to n in the original environment, even under another
+binder or inside an equivalence.
+
+Write Z for the proposition n equals natural zero. The universal U
+is equivalent to Z or U. The existential E is equivalent to
+the conjunction of not Z and E. At zero, use impossibility of a
+strictly smaller natural. Every actual witness proves n is positive.
+For a constant body P replace the repeated U or E with P. At a positive
+bound select the index with value zero, with its strict upper proof.
+Split on the natural bound only. No decision for P is needed.
+Normalize a natural lower test `@N(0)<n` to not Z and an upper test
+`n<=@N(0)` to Z. Neither rule concerns a signed operand.
+
+The `finite` certificate wraps exactly one structural `direct` or
+`forall_elim` edge at ordinal zero. The original interface, typed tree
+and dependency identity remain mandatory. Check all bodies and the
+actual substitution first. Transform the proof obligations only,
+including the premises at a use. Recurse through logical connectives
+and quantified bodies. A constant body must be valid in the preceding
+scope with all inner binders shifted down. A later bound using the
+index counts as a dependency. Otherwise retain the binder and the
+complete property inside its guard. Each rewrite is an equivalence
+in both polarities. Replay reconstructs the guards and checks the
+ordinary structural proof. Reject malformed, unused or nested wrappers
+and exhausted traversal budgets. Existing certificates keep their
+original sequents.
+
 ## Compatibility, costs and validation
 
 The extension affects proof-only positions. No C++ keyword, object, calling
