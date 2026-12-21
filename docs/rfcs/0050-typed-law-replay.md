@@ -328,6 +328,20 @@ or treating an arbitrary proposition as a decidable Boolean would change
 the theorem. Adding a primitive merely to abbreviate congruence would enlarge
 the calculus unnecessarily.
 
+## Applying a returned function
+
+For `applyOp(T,f(a),x)` with `f : @Fn<T,@Fn<T,T>>`, substitution used
+to demand a literal lambda. Retain the checked call as the head of an
+internal application. Given a head of type `@Fn<A1,...,An,B>` and
+arguments of the respective types in the same context, the result has
+type B and denotes evaluation of that head on the ordered tuple.
+Rewriting under binders shifts the entire head and arguments and resumes
+beta reduction if the head becomes a lambda. Each traversal consumes the
+existing substitution budget. Reject mismatched domains and arities,
+exhausted budgets and wire attempts to supply the internal form.
+For a positive equality goal use congruence on the head and arguments
+at matching types. This yields neither injectivity nor extensionality.
+
 ## Testing and unresolved questions
 
 Exercise standalone kernels, independent replay, hostile bytes, transitive

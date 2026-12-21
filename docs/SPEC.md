@@ -1300,7 +1300,10 @@ more argument types followed by one result type. Each position accepts
 a value type, proposition or function type. An actual lambda must match
 the arity, argument types and result of the expected function. Passing
 a function as an argument retains its lexical bindings. A higher-order
-result can be used only where its static type is expected. No implicit
+result can be used only where its static type is expected. When a helper
+applies such a result, retain the complete producing call and check the
+next argument list separately. Congruence requires equal heads of the
+same function type and equal corresponding arguments. No implicit
 currying, partial application, type inference from proofs or recursive
 fixed point is available. A call to an earlier definition supplies
 all parameters, including its value parameters. A definition returns
