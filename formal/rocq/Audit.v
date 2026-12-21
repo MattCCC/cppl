@@ -288,6 +288,7 @@ From CppL Require AuditPolynomial.
 From CppL Require AuditPrimitiveOperations.
 From CppL Require AuditPrimitives.
 From CppL Require AuditPublication.
+From CppL Require AuditPublicationEntry.
 From CppL Require AuditSoundness.
 From CppL Require AuditSourceConsistency.
 From CppL Require AuditSourceRefinement.

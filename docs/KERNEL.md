@@ -2293,6 +2293,29 @@ context and semantic guarantee to every description matching those reads.
 The uniqueness concerns interpreter values. It does not assert that a
 host byte sequence by itself identifies a live C++ object.
 
+`NativeKernelPublicationEntry.image_execution` starts with one checked
+caller image and admission of its definition rows. Every supported call
+plan has a unique completion. The captured plan dispatches from the
+pinned source bytes. `input_execution` applies the same postcondition to
+fresh executions of a snapshot under any modeled allocation schedule.
+`recorded_stages` transfers it to the recorded response only after the
+common-depth comparison.
+
+On a captured publication, `returned_stages` recovers one sequence of
+parameter bindings, validation, stack reset, evidence checking and
+construction. The validation generation is the length of the traversal.
+The evidence prefix fits the retained capacity and the configured depth.
+The two guards admit independent argument orders at their recovered
+locations. Their allocation intervals and the replay of the public
+entry use one policy. The proof uses the depth at which execution
+completed, independently of the depth field in the request.
+
+`retry_execution` starts the next call at the preceding exit state,
+including on an allocation exception. Without intervening caller writes,
+the original image suffices for every finite sequence of these calls.
+Each may change the modeled allocator schedule and evaluation plan.
+All publications agree on the entire result, including the revision.
+
 #### Container storage for the checker and linear arithmetic
 
 `NativeX86Containers.v` records Clang 22 layouts from the checker and

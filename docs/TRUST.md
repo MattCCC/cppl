@@ -673,6 +673,16 @@ trace, buffer reuse and semantic truth. The model still relies on
 accurate storage and lifetime observations, adequate space for a
 concrete projection and coverage of the host's evaluation orders.
 
+`NativeKernelPublicationRetry.retry_execution` derives the entry check
+again at each exit without assuming that a later request starts with a
+valid image. It covers the same argument places with no intervening edits.
+The proof uses the modeled memory and its clock. A call plan covers the
+orders implemented in the interpreter. `returned_stages` connects the
+captured order to both guard calls and the constructor on shared frames.
+Replaying the allocator policy on those calls does not establish that
+the host allocator follows that policy or that every host unwind runs
+the modeled cleanup.
+
 `system_publication` extends this result to linear proofs at the root
 and in recursive evidence. It permits choices at both admission queries
 and at the conversion query reached through direct value translation

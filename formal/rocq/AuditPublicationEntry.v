@@ -1,0 +1,20 @@
+From CppL Require NativeKernelPublicationStages NativeKernelPublicationEntry
+  NativeKernelPublicationRetry NativeKernelPublicationCases.
+Print Assumptions NativeKernelPublicationStages.trace_stages.
+Print Assumptions NativeKernelPublicationStages.returned_stages.
+Print Assumptions NativeKernelPublicationEntry.plan_exact.
+Print Assumptions NativeKernelPublicationEntry.plan_post.
+Print Assumptions NativeKernelPublicationEntry.image_execution.
+Print Assumptions NativeKernelPublicationEntry.input_execution.
+Print Assumptions NativeKernelPublicationEntry.recorded_stages.
+Print Assumptions NativeKernelPublicationRetry.image_policy.
+Print Assumptions NativeKernelPublicationRetry.retry_check.
+Print Assumptions NativeKernelPublicationRetry.retry_state.
+Print Assumptions NativeKernelPublicationRetry.retry_execution.
+Print Assumptions NativeKernelPublicationRetry.divergent_publications_impossible.
+Print Assumptions NativeKernelPublicationCases.admitted_request.
+Print Assumptions NativeKernelPublicationCases.quantified_stages.
+Print Assumptions NativeKernelPublicationCases.refusal_unwinds.
+Print Assumptions NativeKernelPublicationCases.wrong_evidence.
+Print Assumptions NativeKernelPublicationCases.stale_image.
+Print Assumptions NativeKernelPublicationCases.short_image.
