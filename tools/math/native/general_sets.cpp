@@ -160,6 +160,27 @@ class Collections::Predicate {
         const string kind = multiple ? "exists" : "forall";
         return quantifier(kind, a.type, x, quantifier(kind, a.type, y, multiple ? "(!" + eq + ")" : eq));
     }
+    // SCHEMA-014,031,042. A finite enumeration witnesses only support.
+    // Its order, length and multiplicities are never observable by the set.
+    string finiteness(size_t i, const string& op) {
+        const auto& n = l[i];
+        const bool set = op == "c:Set.Finite" || op == "c:Set.Infinite";
+        const bool infinite = op == "c:Set.Infinite" || op == "c:Infinite";
+        need(n.args.size() == (set ? 3U : 2U));
+        const auto a = element(n[1]);
+        need(c.app(i, op + "@[" + (set ? a.level : a.up()) + "]", set ? 2 : 1));
+        const auto suffix = std::to_string(depth);
+        const auto xs = "enumeration" + suffix, x = "member" + suffix;
+        const auto j = "position" + suffix, h = "inRange" + suffix;
+        const auto valid = "(" + j + " < size(" + xs + "))";
+        const auto read = "at(" + xs + ", " + j + ", " + h + ")";
+        const auto item = "branch(" + valid + ", " + h + ", " + read + ", " + x + ")";
+        auto support = quantifier("exists", "@N", j, "(" + valid + " && " + equal(a, item, x) + ")");
+        if (set)
+            support = "(" + at(n[2], a, x) + " <==> " + support + ")";
+        const auto witness = quantifier("exists", "@Seq<" + a.type + ">", xs, quantifier("forall", a.type, x, support));
+        return infinite ? "(!" + witness + ")" : witness;
+    }
     string inverse(size_t i, const string& op) {
         const auto& n = l[i];
         const bool restricted = op.starts_with("c:Set.");
@@ -582,6 +603,9 @@ class Collections::Predicate {
 
   public:
     explicit Predicate(const Collections& collections) : c(collections), l(c.law), depth(c.scope.size()) {}
+    static bool isFinitenessOp(const string& head) {
+        return head == "c:Finite" || head == "c:Infinite" || head == "c:Set.Finite" || head == "c:Set.Infinite";
+    }
     static bool isRelationProperty(const string& head) {
         return head == "c:Reflexive" || head == "c:Irreflexive" || head == "c:Symmetric" || head == "c:Transitive" ||
                head == "c:Equivalence" || head == "c:IsRefl" || head == "c:IsIrrefl" || head == "c:IsSymm" ||
@@ -607,6 +631,8 @@ class Collections::Predicate {
     }
     string observe(size_t i, const string& head) {
         const auto& n = l[i];
+        if (isFinitenessOp(head))
+            return finiteness(i, head);
         if (head == "c:Nonempty" || head == "c:IsEmpty" || head == "c:Subsingleton" || head == "c:Nontrivial")
             return cardinality(i, head);
         need(n.args.size() >= 3);
@@ -688,7 +714,8 @@ string Collections::predicateObservation(size_t i) const {
         head != "c:Function.RightInverse" && head != "c:Function.Injective" && head != "c:Function.Surjective" &&
         head != "c:Function.Bijective" && head != "c:Function.Involutive" && head != "c:Function.IsFixedPt" &&
         head != "c:Function.Commute" && head != "c:Function.Semiconj" && head != "c:CovBy" && head != "c:WCovBy" &&
-        !Predicate::isBoundOp(head) && !Predicate::isMonotoneOp(head) && !Predicate::isRelationOp(head))
+        !Predicate::isBoundOp(head) && !Predicate::isMonotoneOp(head) && !Predicate::isRelationOp(head) &&
+        !Predicate::isFinitenessOp(head))
         return {};
     try {
         return Predicate(*this).observe(i, head);

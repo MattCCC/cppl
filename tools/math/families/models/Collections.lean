@@ -655,6 +655,33 @@ theorem connectedOrder [Preorder A] : s.OrdConnected ↔
    fun h => ⟨fun {_} hx {_} hy _ hz => h _ hx _ hy _ hz.1 hz.2⟩⟩
 end Relations
 
+section Finiteness
+variable (s : Set A)
+theorem listedAt (xs : List A) (x : A) :
+    x ∈ xs ↔ ∃ i : Nat, i < xs.length ∧ (if h : i < xs.length then xs[i] else x) = x := by
+  rw [List.mem_iff_getElem]
+  constructor
+  · rintro ⟨i, hi, hx⟩
+    exact ⟨i, hi, by rw [dif_pos hi, hx]⟩
+  · rintro ⟨i, hi, hx⟩
+    rw [dif_pos hi] at hx
+    exact ⟨i, hi, hx⟩
+theorem finiteSet : s.Finite ↔ ∃ xs : List A, ∀ x, s x ↔ x ∈ xs := by
+  constructor
+  · intro h
+    refine ⟨h.toFinset.toList, fun x => ?_⟩
+    rw [Finset.mem_toList, Set.Finite.mem_toFinset]
+    exact Iff.rfl
+  · rintro ⟨xs, h⟩
+    exact xs.finite_toSet.subset (fun {x} hx => (h x).mp hx)
+theorem infiniteSet : s.Infinite ↔ ¬ s.Finite := Iff.rfl
+theorem finiteCarrier : Finite A ↔ ∃ xs : List A, ∀ x, x ∈ xs := by
+  rw [← Set.finite_univ_iff, finiteSet]
+  exact ⟨fun ⟨xs, h⟩ => ⟨xs, fun x => (h x).mp trivial⟩,
+         fun ⟨xs, h⟩ => ⟨xs, fun x => ⟨fun _ => h x, fun _ => trivial⟩⟩⟩
+theorem infiniteCarrier : Infinite A ↔ ¬ Finite A := not_finite_iff_infinite.symm
+end Finiteness
+
 open Lean in
 run_cmd do
   let bridges := [``length, ``sized, ``get, ``index, ``bound, ``finBound, ``cast, ``vectorEq, ``encode, ``decode,
@@ -683,7 +710,8 @@ run_cmd do
     ``chainOn, ``antichainOn, ``directedSet, ``connectedOrder,
     ``swapped, ``onFunction, ``isReflexive, ``isIrreflexive, ``isSymmetric, ``isAsymmetric, ``isAntisymmetric,
     ``isTransitive, ``totalRel, ``trichotomyRel, ``stdRefl, ``stdIrrefl, ``stdSymm, ``stdAsymm, ``stdAntisymm, ``stdTotal,
-    ``preRel, ``partialRel, ``linearRel, ``equivRel, ``strictRel, ``strictTotalRel]
+    ``preRel, ``partialRel, ``linearRel, ``equivRel, ``strictRel, ``strictTotalRel,
+    ``listedAt, ``finiteSet, ``infiniteSet, ``finiteCarrier, ``infiniteCarrier]
   for name in bridges do
     let some (.thmInfo _) := (← getEnv).find? name | throwError "expected bridge {name}"
     let axs ← collectAxioms name
