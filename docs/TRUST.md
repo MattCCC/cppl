@@ -533,7 +533,9 @@ from checked insert responses and erase branches. It verifies the returned
 tree against the observed write addresses. `instruction_expression`
 derives the arithmetic result before that check. Persistence in the
 returned tree still depends on the check. The initial allocation history
-and service responses remain supplied observations. Proving that actual
+and service responses remain supplied observations. An absent service
+response records an interruption. It supplies no evidence of an exception
+or of completed cleanup. Proving that actual
 callees allocate and destroy these nodes remains open, as do the nonempty
 left tree and error construction. The checker and its
 acceptance rule do not consume the object-code comparison.

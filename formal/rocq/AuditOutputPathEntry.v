@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputPathEntry.
+Print Assumptions NativeKernelOutputPathEntry.scanned_paths.
+Print Assumptions NativeKernelOutputPathEntry.paths_from_bytes.

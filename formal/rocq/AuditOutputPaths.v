@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputPaths.
+Print Assumptions NativeKernelOutputPaths.instruction_paths.
+Print Assumptions NativeKernelOutputPaths.paths_from_entry.

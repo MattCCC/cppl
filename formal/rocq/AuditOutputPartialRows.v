@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputPartialRows.
+Print Assumptions NativeKernelOutputPartialRows.preserved_head.
+Print Assumptions NativeKernelOutputPartialRows.partial_loop.

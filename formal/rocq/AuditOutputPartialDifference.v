@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputPartialDifference.
+Print Assumptions NativeKernelOutputPartialDifference.paired_prefix.
+Print Assumptions NativeKernelOutputPartialDifference.partial_difference.
+Print Assumptions NativeKernelOutputPartialDifference.interrupted_difference.

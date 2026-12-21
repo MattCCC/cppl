@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputPendingBytes.
+Print Assumptions NativeKernelOutputPendingBytes.pending_bytes.
+Print Assumptions NativeKernelOutputPendingBytes.last_update_safe.

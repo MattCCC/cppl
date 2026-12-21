@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputPendingGrant.
+Print Assumptions NativeKernelOutputPendingGrant.pending_shape.
+Print Assumptions NativeKernelOutputPendingGrant.charge_open.
+Print Assumptions NativeKernelOutputPendingGrant.open_events_fit.
