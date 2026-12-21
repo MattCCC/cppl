@@ -10,7 +10,9 @@ matches() {
     awk -v symbol="$symbol" -v clone="$clone" -f tools/formal/native_wide.awk <<< "$candidate" |
         cmp -s - formal/rocq/NativeX86Bytes.v || return 1
     awk -v symbol="$symbol" -v clone="$clone" -v tree=1 -f tools/formal/native_wide.awk <<< "$candidate" |
-        cmp -s - formal/rocq/NativeX86Traversal.v
+        cmp -s - formal/rocq/NativeX86Traversal.v || return 1
+    awk -v symbol="$symbol" -v clone="$clone" -v tree=2 -f tools/formal/native_wide.awk <<< "$candidate" |
+        cmp -s - formal/rocq/NativeX86Diagnostics.v
 }
 matches <<< "$listing" || { echo "native wide: unmodified object failed" >&2; exit 1; }
 rejected=0
@@ -53,5 +55,12 @@ reject_edit '/49 1b 4e 18/p'
 reject_edit 's/elf64-x86-64/elf32-i386/'
 reject_edit '/linear.cpp:49$/p'
 reject_edit '/49 2b 46 10/s/49 2b 46 10/R_X86_64_32/'
-[[ $rejected == 29 ]] || { echo "native wide: missing transport check" >&2; exit 1; }
+reject_edit 's/bf 35 00 00 00/bf 34 00 00 00/'
+reject_edit 's/bf 38 00 00 00/bf 37 00 00 00/'
+reject_edit 's/4c 89 74 24 20/4c 89 74 24 28/'
+reject_edit 's/4c 8d 74 24 50/4c 8d 74 24 58/'
+reject_edit 's/_Znwm-0x4/_Znam-0x4/'
+reject_edit '/R_X86_64_PLT32.*_Znwm-0x4/d'
+reject_edit '/R_X86_64_PLT32.*_Znwm-0x4/p'
+[[ $rejected == 36 ]] || { echo "native wide: missing transport check" >&2; exit 1; }
 printf 'Wide byte transport rejected all %d mutations.\n' "$rejected"

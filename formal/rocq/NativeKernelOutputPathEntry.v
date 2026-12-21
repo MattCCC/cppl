@@ -86,6 +86,7 @@ From CppL Require Import NativeKernelOutputValues NativeKernelOutputPaths.
 From CppL Require Import NativeKernelOutputWriteSafety NativeKernelOutputPartialRows.
 From CppL Require Import NativeKernelOutputWriteLayout.
 From CppL Require Import NativeKernelOutputClock.
+From CppL Require Import NativeKernelDiagnosticStack.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -336,6 +337,7 @@ Definition observed_probe E M G H cl ca :=
       returned_values E low under image V left right D x y s p q dst tls r t place n
         keys blocks offer visits last /\
       preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      diagnostic_path E s last /\
       clock_agreement E V left right D x y last
         (recorded_rows s p q dst tls r (screened s q keys (checked_regions blocks offer))
           t place n) dst /\
@@ -369,6 +371,7 @@ Proof.
   - exact (paths_from_entry E s p q dst tls r t place n pc x y D keys blocks offer used
       Input Rows Sort Null Trace).
   - exists visits,last. split;[exact Values|]. split;[exact (Safe _ _ Run)|].
+    split;[exact (machine_diagnostic E _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Input Run)|].
     destruct Trace as (vs & endpt & Other & _ & _ & Decision & _).
     unfold keys,blocks in Other. rewrite Run in Other. injection Other as <- <-.
     split.
@@ -409,6 +412,7 @@ Definition path_probe E M G H cl ca :=
       returned_values E low under image V left right D x y s p q dst tls r t place n
         keys blocks guarded visits last /\
       preserved_at_stop (backing_blocks E cl ca bs im) (as_words raw) last /\
+      diagnostic_path E s last /\
       clock_agreement E V left right D x y last
         (recorded_rows s p q dst tls r services t place n) dst /\
       store_bounds E used D (checked_services place t services) visits last
@@ -424,8 +428,9 @@ Proof.
     tls r keys blocks used guarded services.
   destruct (Observed low under image V left right x D y h g prior raw s p q dst N a pc
     thread registers guarded im t place n Scan Site Built Layout Start)
-    as [_ (visits & last & Values & Safe & Clock & _ & Bounds)].
+    as [_ (visits & last & Values & Safe & Diagnostic & Clock & _ & Bounds)].
   exists visits,last. split;[exact Values|]. split;[exact Safe|].
+  split;[exact Diagnostic|].
   split;[exact Clock|].
   apply Bounds. intros m regs u Reply.
   exact (proj2 (proj1 (guard_exact E used s q keys blocks offer place t
