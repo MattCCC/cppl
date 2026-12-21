@@ -42,6 +42,15 @@ They introduce no surface language rules.
   An index local to the signature cannot escape into D. For a lambda
   check each domain and the result after opening earlier parameters
   in order. Compare every component even when inference is vacuous.
+  For example, matching `@Pi(@N k,@Sized<A,k> xs){@N}` against
+  `@Pi(@N i,@Sized<B,i> ys){@N}` previously left A unresolved.
+  Infer B from the elements, keeping i local. Traverse matching
+  sequence element and map key positions recursively, including
+  beneath a function. These are strict subtrees of checked signatures.
+  Reuse the existing slot, level and substitution checks. A later
+  occurrence at a different element type or an index referring to a
+  different parameter still fails the full signature comparison.
+  This derives an existing substitution and changes no core rule.
 * For SCHEMA-005 and SCHEMA-009–011, restrict a value by its finite
   bound, scalar predicate or length equation before the explicit premises.
   At a pair, open the second type with the actual first projection. A
