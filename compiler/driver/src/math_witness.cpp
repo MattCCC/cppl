@@ -42,6 +42,34 @@ struct Applications {
         return out;
     }
 
+    // Restrict receivers to original slots. Copy before appending to
+    // values, since a reallocation would invalidate the receiver.
+    bool projections() {
+        const auto count = values.size();
+        for (std::size_t i = 0; i < count && fuel; ++i) {
+            const auto& type = values[i].type;
+            const auto receiver = values[i].term;
+            if (type.tag == "sigma" && type.parts.size() == 2) {
+                N first{"fst", 0, {receiver}};
+                auto left = copy(type.parts.front(), {}, 0);
+                auto right = copy(type.parts.back(), {first}, 0);
+                if (!left || !right)
+                    return false;
+                values.push_back({std::move(*left), std::move(first)});
+                values.push_back({std::move(*right), N{"snd", 0, {receiver}}});
+            } else if (type.tag == "subtype" && !type.parts.empty()) {
+                auto base = copy(type.parts.front(), {}, 0);
+                if (!base)
+                    return false;
+                values.push_back({std::move(*base), N{"value", 0, {receiver}}});
+            } else if (type.tag == "fin")
+                values.push_back({N{"natural"}, N{"value", 0, {receiver}}});
+            else if (type.tag == "seq" || type.tag == "sized")
+                values.push_back({N{"natural"}, N{"size", 0, {receiver}}});
+        }
+        return values.size() != count;
+    }
+
     // Indices into values remain local to one application attempt. Discard
     // tentative bindings whenever a later part of the pattern disagrees.
     using Hints = std::vector<std::optional<std::size_t>>;
@@ -115,7 +143,7 @@ struct Applications {
     }
 };
 
-std::vector<N> propose(const N& context, const N& goal, bool guided) {
+std::vector<N> propose(const N& context, const N& goal, bool guided, bool project = false) {
     Applications search;
     const auto* body = &goal;
     while ((body->tag == "all" || body->tag == "imp") && body->parts.size() == 2) {
@@ -125,6 +153,8 @@ std::vector<N> propose(const N& context, const N& goal, bool guided) {
     }
     for (std::size_t i = 0; i < context.parts.size(); ++i)
         search.values.push_back({context.parts[i], N{"ref", i}});
+    if (project && !search.projections())
+        return {};
     search.values.push_back({N{"natural"}, N{"nat_lit"}});
 
     // At most one proposal per function. A new result can enable an
@@ -159,7 +189,9 @@ std::vector<N> propose(const N& context, const N& goal, bool guided) {
 std::vector<artifact::SchemaNode> witness_calls(const artifact::SchemaNode& context, const artifact::SchemaNode& goal) {
     auto calls = propose(context, goal, false);
     if (calls.empty() && std::ranges::any_of(context.parts, [](const N& t) { return t.tag == "pi"; }))
-        return propose(context, goal, true);
+        calls = propose(context, goal, true);
+    if (calls.empty())
+        return propose(context, goal, true, true);
     return calls;
 }
 

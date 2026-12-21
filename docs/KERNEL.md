@@ -663,7 +663,11 @@ uses the original checked proof under each interpretation of its atoms.
 
 The structural `supply` edge carries one complete application alongside
 the proof edge. Check the tree in the opened context. Its leaves must
-be references or natural zero. Infer each argument and the result by
+be references or natural zero. A referenced slot can carry one total
+projection of a pair field, restricted value or sequence length.
+For a dependent second field, use the same receiver for both projections.
+Rebuild the range or predicate from the original slot. An element read
+cannot be introduced by this rule. Infer each argument and the result by
 the ordinary call rules. Require an ordinary result at the exact
 quantified domain, a fresh candidate within the shared limit, and the
 same checked property as for a collected application. Only the producer

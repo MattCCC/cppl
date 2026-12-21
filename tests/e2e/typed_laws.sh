@@ -751,6 +751,48 @@ law offDiagonal(@Type T,@Family(@N a,@N b){@Type} F,@Pi(@N k,F(k,k) a){T} f,
     @N n,@N m,F(n,m) x) proves(exists(T z){true});
 CPP
 
+# SCHEMA-009,026,030. Only the matching receiver supplies the second field.
+cat > projected.cpp <<'CPP'
+law image(@Type A,@Type B,@Fn<A,B> f,@Sigma(A x){@N} p) proves(exists(B y){true});
+law second(@Type A,@Type B,@Fn<A,B> f,@Sigma(@N i){A} p) proves(exists(B y){true});
+law dependent(@Family<@N> F,@Family<@N> G,@Pi(@N k,F(k) a){G(k)} f,@Sigma(@N j){F(j)} s)
+    proves(exists(G(fst(s)) y){true});
+law restrict(@Type T,@Fn<@Z,T> f,@Subtype(@Z x){x==x} s) proves(exists(T y){true});
+law viaIndex(@Family<@N> F,@Pi(@N k){F(k)} f,@N n,@Fin<n> i) proves(exists(F(value(i)) y){true});
+law viaLength(@Family<@N> F,@Pi(@N k){F(k)} f,@Seq<@Z> s) proves(exists(F(size(s)) y){true});
+law choose(@Family<@N> F,@Family<@N> G,@Pi(@N k,F(k) a){G(k)} f,
+    @Sigma(@N j){F(j)} s,@Sigma(@N i){F(i)} t) proves(exists(G(fst(t)) y){true});
+law needs(@Type T,@Fn<T,@Prop> p) expects(exists(T x){p(x)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c projected.cpp -o projected.o --cppl-emit-interface=projected.cppli
+cp projected.cpp projected-use.cpp
+cat >> projected-use.cpp <<'CPP'
+law throughPair(@Type A,@Type B,@Fn<A,B> f,@Fn<B,@Prop> p,@Sigma(A x){@N} s)
+    expects(forall(B y){p(y)}) proves(true) { exact needs(p); }
+law forwarded(@Family<@N> X,@Family<@N> Y,@Pi(@N i,X(i) x){Y(i)} g,@Sigma(@N j){X(j)} p)
+    proves(exists(Y(fst(p)) x){true}) { exact dependent(X,Y,g,p); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only projected-use.cpp --cppl-import-interface=projected.cppli \
+    --cppl-emit-evidence=projected.ev
+"$recheck" projected.ev > projected.log
+grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations' projected.log
+test "$(grep -c 'typed Law imported from .*projected.cppli' projected.ev)" = 8
+test "$(grep -c '(supply 0 (direct 0)' projected.ev)" = 7
+grep -Fq '(call 2 (fst 0 (ref 4)) (snd 0 (ref 4)))' projected.ev
+grep -Fq '(supply 0 (forall_elim 7 ' projected.ev
+grep -Fq '(forall_elim 2 ' projected.ev
+sed 's/(snd 0 (ref 4))/(snd 0 (ref 3))/' projected.ev > other-field.ev
+reject_artifact projected.ev other-field.ev other-field.log
+sed 's/(size 0 (ref 2))/(size 1 (ref 2))/' projected.ev > other-size.ev
+reject_artifact projected.ev other-size.ev other-size.log
+refuse kernel-rejection <<'CPP'
+law wrong(@Family<@N> F,@Family<@N> G,@Pi(@N k,F(k) a){G(k)} f,
+    @N n,@Sigma(@N j){F(j)} s) proves(exists(G(n) y){true});
+CPP
+refuse kernel-rejection <<'CPP'
+law noRead(@Type T,@Type U,@Fn<T,U> f,@Seq<T> xs) proves(exists(U y){true});
+CPP
+
 # SCHEMA-004, SCHEMA-009, SCHEMA-026. Total calls absent from the source formula.
 cat > supplied.cpp <<'CPP'
 law inhabit(@Type A,@Type B,@Fn<A,B> f,A x) proves(exists(B y){true});
