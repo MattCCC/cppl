@@ -353,6 +353,40 @@ Proof.
   - split; [|tauto]. intros E. split; [exact E|]. apply IHcomponent_projection, E.
 Qed.
 
+(* SCHEMA-004,009. V enumerates the available slots. Curried semantic
+   application accounts for each argument of a saturated source call. *)
+Inductive supplied (G V : Type) (T : V -> G -> Type) (env : forall v g, T v g) :
+    forall A : G -> Type, (forall g, A g) -> Prop :=
+| Supply_ref v : supplied G V T env (T v) (env v)
+| Supply_zero : supplied G V T env (fun _ => nat) (fun _ => 0%nat)
+| Supply_apply (A : G -> Type) (B : forall g, A g -> Type)
+    (f : forall g a, B g a) (x : forall g, A g) :
+    supplied G V T env (fun g => forall a, B g a) f ->
+    supplied G V T env A x ->
+    supplied G V T env (fun g => B g (x g)) (fun g => f g (x g)).
+
+Theorem supplied_substitution : forall G V T env A x,
+    supplied G V T env A x -> forall (D : Type) (s : D -> G),
+    supplied D V (fun v d => T v (s d)) (fun v d => env v (s d))
+      (fun d => A (s d)) (fun d => x (s d)).
+Proof.
+  intros G V T env A x H. induction H as [v| |A B f x F IF X IX]; intros D s.
+  - exact (Supply_ref D V (fun w d => T w (s d)) (fun w d => env w (s d)) v).
+  - apply Supply_zero.
+  - exact (Supply_apply D V _ _ (fun d => A (s d)) (fun d => B (s d))
+      (fun d => f (s d)) (fun d => x (s d)) (IF D s) (IX D s)).
+Qed.
+
+Theorem supplied_instances : forall (G : Type) (A : G -> Type) (x : forall g, A g)
+    (P : forall g, A g -> Prop) g,
+    component_projection (exists y, P g y) ((exists y, P g y) \/ P g (x g)) /\
+    component_projection (forall y, P g y) ((forall y, P g y) /\ P g (x g)).
+Proof.
+  intros G A x P g. split.
+  - apply CP_some with (a := x g). constructor.
+  - apply CP_all with (a := x g). constructor.
+Qed.
+
 Theorem component_projection_pair : forall (G D : Type) (s : D -> G)
     (A : G -> Type) (B : forall g, A g -> Type)
     (p : forall g, {a : A g & B g a}) (P : forall g a, B g a -> Prop) d,

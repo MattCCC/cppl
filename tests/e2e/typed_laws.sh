@@ -595,6 +595,57 @@ refuse "[kernel-rejection]: law 'stale' is not proven" <<'CPP'
 law stale(@N n,@N m,@Fin<n> i) proves(exists(@Fin<m> j){value(i)==value(j)});
 CPP
 
+# SCHEMA-004, SCHEMA-009, SCHEMA-026. Total calls absent from the source formula.
+cat > supplied.cpp <<'CPP'
+law inhabit(@Type A,@Type B,@Fn<A,B> f,A x) proves(exists(B y){true});
+law dependent(@Family<@N> F,@Pi(@N k){F(k)} f) proves(forall(@N i){exists(F(i) x){true}});
+law binary(@Type A,@Type B,@Type C,@Fn<A,B,C> f,B b,A a) proves(exists(C x){true});
+law step(@Family<@N> F,@Family<@N> G,@Pi(@N k,F(k) a){G(k)} f,@N n,F(n) x) proves(exists(G(n) y){true});
+law image(@Type A,@Type B,@Fn<A,B> f,@Fn<B,@Prop> p,A x) expects(forall(B y){p(y)}) proves(exists(B y){p(y)});
+law compose(@Type A,@Type B,@Type C,@Fn<A,B> f,@Fn<B,C> g,A x) proves(exists(C y){true});
+law reverseChain(@Type A,@Type B,@Type C,@Fn<B,C> g,@Fn<A,B> f,A x) proves(exists(C y){true});
+law closed(@Type T,@Fn<@N,T> f) proves(exists(T x){true});
+law need(@Type A,@Fn<A,@Prop> p) expects(exists(A a){p(a)}) proves(true);
+CPP
+"$cppl" -std=c++20 -c supplied.cpp -o supplied.o --cppl-emit-interface=supplied.cppli
+cp supplied.cpp supplied-use.cpp
+cat >> supplied-use.cpp <<'CPP'
+law needImage(@Type A,@Type B,@Fn<A,B> f,@Fn<B,@Prop> p,A a)
+    expects(forall(B b){p(b)}) proves(true) { exact need(p); }
+law forwarded(@Family<@N> G,@Pi(@N k){G(k)} g)
+    proves(forall(@N j){exists(G(j) y){true}}) { exact dependent(G,g); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only supplied-use.cpp --cppl-import-interface=supplied.cppli \
+    --cppl-emit-evidence=supplied.ev --cppl-emit-projection=supplied.ii
+"$recheck" supplied.ev > supplied.log
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations' supplied.log
+test "$(grep -c 'typed Law imported from .*supplied.cppli' supplied.ev)" = 9
+test "$(grep -c '(supply 0 (direct 0)' supplied.ev)" = 8
+grep -Fq '(supply 0 (forall_elim 8 ' supplied.ev
+grep -Fq '(forall_elim 1 ' supplied.ev
+grep -Fq '(call 4 (call 3 (ref 5)))' supplied.ev
+grep -Fq '(call 2 (ref 3) (ref 4))' supplied.ev
+if grep -Eq 'needImage|reverseChain|@Pi' supplied.ii; then exit 1; fi
+sed '7s/(call 1 (ref 2))/(call 1 (ref 3))/' supplied.ev > supplied-escape.ev
+reject_artifact supplied.ev supplied-escape.ev supplied-escape.log
+sed '9s/(call 2 (ref 3) (ref 4))/(call 2 (ref 4) (ref 3))/' supplied.ev > supplied-swap.ev
+reject_artifact supplied.ev supplied-swap.ev supplied-swap.log
+sed 's/(supply 0 (forall_elim 8 /(supply 0 (forall_elim 7 /' supplied.ev > supplied-use.ev
+reject_artifact supplied.ev supplied-use.ev supplied-use.log
+refuse 'kernel-rejection' <<'CPP'
+law noInput(@Type A,@Type B,@Fn<A,B> f) proves(exists(B y){true});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law cycle(@Type A,@Type B,@Fn<A,B> f,@Fn<B,A> g) proves(exists(B y){true});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law unmet(@Type A,@Type B,@Fn<A,B> f,@Fn<B,@Prop> p,A x) proves(exists(B y){p(y)});
+CPP
+refuse 'kernel-rejection' <<'CPP'
+law missingFiber(@Family<@N> F,@Family<@N> G,@Pi(@N k,F(k) a){G(k)} f,@N n,@N m,F(m) x)
+    proves(exists(G(n) y){true});
+CPP
+
 # EXISTS-005, SCHEMA-026. Conjunctive premises retain separate witnesses.
 cat > packed.cpp <<'CPP'
 law packed(@Type T,@Prop R,@Fn<T,@Prop> p) expects(R && (exists(T x){p(x)}),forall(T x){p(x) ==> !R}) proves(false);

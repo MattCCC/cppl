@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B1, B4, B6 SCHEMA-004,009,026,067 | Supply a total application absent from the source formula | witness_calls, Instances::supply, infer_type | supplied_substitution, supplied_instances, component_execution_sound | dependent, step, reverseChain, needImage | missingFiber, cycle, noInput, unmet | typed-law-supply-* | supplied.ev | Bounded producer proposals, explicit checked call |
 | B6 SCHEMA-026, EXISTS-005 | Open existential premises inside conjunctions | open_conjuncts, weaken, quantify | witness_block_sound, witness_block_fresh, witness_block_execution_sound | doublePack, arrowPack, fiberPack, leftAll, viaPack | shared, escapePack, alternativePack, vacuousPack | typed-law-pack-* | packed.ev | Fresh witnesses and dependent domains |
 | B4–B6 SCHEMA-009,026,067 | Instantiate a nested existential or universal at pair projections | Instances::components, infer, rebase | component_projection_pair, component_projection_sound, component_execution_sound | first, second, paired, specialize, fiber, viaPair | otherIndex, otherPair, wrongSide, noPair | typed-law-pair-* | pairs.ev | Exact projected domains |
 | B5–B6 SCHEMA-010,026,067 | Recognize natural unit bounds after specialization | FiniteProjection, TypedLaws::add | FP_below_one, FP_at_least_one, finite_symbolic_sound | oneLower, oneUpper, underOne, viaOne | twoLower, twoUpper, unit-two.ev | typed-law-unit-* | unit-bound.ev | Natural comparisons with one |
@@ -97,6 +98,22 @@ includes equality at proposition and function types. A proof of both
 implications or agreement at every argument would not by itself
 authorize either comparison under SCHEMA-029. [RFC 0054](../rfcs/0054-identity-and-logical-equivalence.md)
 records the missing judgments and the four constructive counterchecks.
+
+## Supplied applications
+
+The six original probes for `inhabit`, `dependent`, `binary`, `step`,
+`image` and `compose` failed with an unresolved quantified goal.
+`supplied.ev` contains nine imports and two uses. A repeated check
+of `needImage` needs the earlier proof, the supplied call and its
+specialized predicate. The producer tries at most eight calls and
+charges 4096 nodes for constructing signatures and terms. It chooses
+one tuple per function and can miss a different tuple of the same
+types. This is a search bound. Replay makes no such choice.
+The eleven mutations cover the application, result, scope, candidate
+limit and wrapper. All were detected. The module audit covers 134
+statements and the execution audit covers 105. The model describes
+typed applications under substitution. It does not derive typing
+from the native byte decoder.
 
 ## Conjunctive premises
 
