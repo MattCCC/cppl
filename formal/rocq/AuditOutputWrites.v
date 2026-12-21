@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputWrites.
+Print Assumptions NativeKernelOutputWrites.cycle_write.
+Print Assumptions NativeKernelOutputWrites.write_removal.

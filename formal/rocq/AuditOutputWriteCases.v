@@ -1,0 +1,8 @@
+From CppL Require NativeKernelOutputWriteCases.
+Print Assumptions NativeKernelOutputWriteCases.instruction_addresses.
+Print Assumptions NativeKernelOutputWriteCases.instruction_release.
+Print Assumptions NativeKernelOutputWriteCases.live_collision.
+Print Assumptions NativeKernelOutputWriteCases.observed_result.
+Print Assumptions NativeKernelOutputWriteCases.altered_high_byte.
+Print Assumptions NativeKernelOutputWriteCases.erased_result.
+Print Assumptions NativeKernelOutputWriteCases.unexpected_erase.

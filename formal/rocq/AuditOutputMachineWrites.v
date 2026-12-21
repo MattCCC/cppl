@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputMachineWrites.
+Print Assumptions NativeKernelOutputMachineWrites.replay_writes.
+Print Assumptions NativeKernelOutputMachineWrites.machine_stores.

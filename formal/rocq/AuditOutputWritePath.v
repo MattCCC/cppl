@@ -1,0 +1,2 @@
+From CppL Require NativeKernelOutputWritePath.
+Print Assumptions NativeKernelOutputWritePath.loop_writes.

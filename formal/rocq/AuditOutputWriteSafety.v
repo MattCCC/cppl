@@ -1,0 +1,4 @@
+From CppL Require NativeKernelOutputWriteSafety.
+Print Assumptions NativeKernelOutputWriteSafety.path_writes.
+Print Assumptions NativeKernelOutputWriteSafety.store_bytes.
+Print Assumptions NativeKernelOutputWriteSafety.written_bytes_safe.

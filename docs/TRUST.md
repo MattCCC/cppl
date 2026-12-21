@@ -527,12 +527,13 @@ temporary stack bytes before the handler. The caller supplies usable entry state
 The observation test establishes existence of a modeled history and
 cannot authenticate a trace or establish pointer provenance.
 For a checked right tree, `boot_agreement` relates the arithmetic
-decision to repeated interpreter returns. For a normal return
-with an empty left table, `scan_delivery` checks the result bytes and
-per-row grants against the donor. The log and service responses are
-supplied observations. Their agreement with actual allocation, insertion,
-erasure and destruction remains open, as do the nonempty left tree and
-error construction. The checker and its
+decision to repeated interpreter returns. For an empty left
+table, `scan_writes` reconstructs the local grant and release sequence
+from checked insert responses and erase branches. It verifies the returned
+tree against the observed write addresses. The initial allocation history
+and service responses remain supplied observations. Proving that actual
+callees allocate and destroy these nodes remains open, as do the nonempty
+left tree and error construction. The checker and its
 acceptance rule do not consume the object-code comparison.
 
 `NativeCxxOperands` tries an operand in isolation with objects consumed

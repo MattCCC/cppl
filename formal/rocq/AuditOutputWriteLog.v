@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOutputWriteLog.
+Print Assumptions NativeKernelOutputWriteLog.issue_write.
+Print Assumptions NativeKernelOutputWriteLog.write_replay.
+Print Assumptions NativeKernelOutputWriteLog.write_scope.
+Print Assumptions NativeKernelOutputWriteLog.live_addresses.

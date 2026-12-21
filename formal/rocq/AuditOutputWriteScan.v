@@ -1,0 +1,3 @@
+From CppL Require NativeKernelOutputWriteScan.
+Print Assumptions NativeKernelOutputWriteScan.read_writes_replay.
+Print Assumptions NativeKernelOutputWriteScan.writes_from_bytes.
