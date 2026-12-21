@@ -4919,6 +4919,7 @@ argument, and any of these words later on the line, is Clang's.
 cppl -std=c++20 source.cpp -o program          # compile, as always
 cppl build -std=c++20 source.cpp -o program    # the same compile
 cppl check -std=c++20 source.cpp               # verify, write nothing
+cppl check --cppl-coverage source.cpp          # verify, and say what each claim covers
 cppl prove -std=c++20 source.cpp               # verify, and say how each obligation ended
 cppl explain -std=c++20 source.cpp             # take apart each obligation not proven
 cppl explain --cppl-obligation=<id> source.cpp # take apart one obligation
@@ -5167,6 +5168,59 @@ the assumption and `id` is null. Each entry in `capabilities` names the
 operation, parameter, extent and location. A null extent means one object.
 The assumption stays `TRUSTED`. The trust report shows which verified
 functions used it directly or through callees.
+
+#### Law coverage
+
+`cppl check --cppl-coverage` verifies as `check` does and then prints, for each
+unit, which claims say something about each entry of its specification: every
+case of a scoped enumeration (enumerators sharing a value are one case, listed
+with their aliases), every member of a record a claim or a verified signature
+uses, and every function the unit verifies. It reads the unit's VIR after the
+kernel decided and never changes what is verified: the diagnostics and the exit
+status are those of `check` alone.
+
+```text
+law_coverage.cpp: 10 entries: 8 constrained, 0 exercised and not constrained, 1 referenced only, 1 not referenced
+  enumerator Level::low
+    constrained: law low_is_zero (named, law_coverage.cpp:32:26); law ranked (every-value, law_coverage.cpp:36:5)
+    exercised: law ranked (arm, law_coverage.cpp:67:9); law below_high (arm, law_coverage.cpp:101:9); contract settle (arm, law_coverage.cpp:130:9)
+    referenced: law low_is_zero (named, law_coverage.cpp:32:26)
+  field Range::lo: no claim names it
+```
+
+A claim is a law, a proof with a proposition of its own, a proof of one
+instance of a law, or a verified function's contract. Each entry lists three
+things apart, and none implies another:
+
+- `referenced`: the text of a claim or of a proof names the entry, whatever
+  became of the claim. A claim that is not proven is shown with its status.
+- `exercised`: a `cases` split in a proof or on a verified body's path has an
+  arm for the entry's case (`arm`), or omits it and proves it impossible
+  (`ruled-out`).
+- `constrained`: a `PROVEN` claim's statement names the entry (`named`), holds
+  for every value of a parameter of the entry's enumeration that no premise
+  mentions (`every-value`), or is the entry's own contract (`contract`). A
+  `TRUSTED` or `UNRESOLVED` claim, and a step of a proof, never constrain
+  anything.
+
+Coverage is a description, not evidence. That a proven claim names an entry
+says the claim is about it, not that it pins its behaviour down, and an entry
+no claim names may still be right. It names no variant alternative, lookup
+table, branch or other finite domain yet, nor a function the unit does not
+verify.
+
+With `--cppl-json`, the command prints the `cppl-coverage-1` document in place
+of the diagnostics one, and the diagnostics go to standard error as text.
+`complete` is false when a unit was refused before its claims were verified.
+Each unit has its `file`, its `claims` (`kind`, `subject`, `location` and
+`status`, null for an abstract function's contract) and its `entries`: `kind`
+(`enumerator`, `field` or `function`), `owner`, `name`, `aliases`,
+`declaration` (null where the unit does not record it), `exported` (a function
+with external linkage) and the `referenced`, `exercised` and `constrained`
+lists, each use naming its `claim` by position, its `link` and its `location`.
+The option goes only with `check` and source input, and not with
+`--cppl-trust-report`, so stdout holds one document. An editor reads the same
+coverage from the compile it already runs (`BufferCompileRequest::record_coverage`).
 
 ## 19. Practical recipes
 

@@ -1119,6 +1119,11 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   as findings with stable codes, as text, JSON or SARIF 2.1.0. It keeps every
   status and counterexample, does not let a refusal be lowered or suppressed,
   and suppresses other findings only with a reason (`e2e_dev_lint`).
+- `cppl check --cppl-coverage` prints which claims reference, exercise and constrain
+  each enumerator, record member and verified function of a unit, as text or as the
+  `cppl-coverage-1` document with `--cppl-json`, read off the same compile and
+  changing nothing it verifies (`docs/DEVELOPER_GUIDE.md`, "Law coverage";
+  `e2e_law_coverage`, `unit_law_coverage_test`).
 - `cppl-mcp`, installed with it: a Model Context Protocol server that lets a coding
   agent check, prove, explain and lint the sources of one workspace
   (`tools/cppl-mcp/README.md`). `cppl_lint` answers with `cppl-dev lint`'s JSON for
