@@ -1418,6 +1418,10 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-guide-result	compiler/driver/src/math_witness.cpp	if (match(type.parts.back(), target, trial))	if (match(type.parts.back(), target, trial) && trial.empty())	^e2e_typed_laws$
+typed-law-guide-later	compiler/driver/src/math_witness.cpp	i > 1 && fuel; --i	i > hints.size() && fuel; --i	^e2e_typed_laws$
+typed-law-guide-repeat	compiler/driver/src/math_witness.cpp	return values[*hint].term == actual;	return true;	^e2e_typed_laws$
+typed-law-guide-slot	compiler/driver/src/math_witness.cpp	hint = i;	hint = 0;	^e2e_typed_laws$
 typed-law-supply-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	edge.slot || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.parts.size() != 2	^unit_evidence_test$
 typed-law-supply-arity	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.slot || edge.parts.size() < 2	^unit_evidence_test$

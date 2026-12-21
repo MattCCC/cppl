@@ -6,6 +6,7 @@ not close a row. A dash means no independently verified result recorded.
 
 | Requirement and SPEC | Example and baseline gap | Required path | Judgment or Rocq | Positive | Negative | Mutation | Replay | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B4 SCHEMA-009,026 | Select the index from the result or a later input | Applications::indices, match, apply | supplied_substitution, supplied_instances | target, guided, inferred, zeroFiber, diagonal, reordered | offDiagonal, other-fiber.ev | typed-law-guide-* | indexed-calls.ev | Producer search only |
 | B1, B4, B6 SCHEMA-004,009,026,067 | Supply a total application absent from the source formula | witness_calls, Instances::supply, infer_type | supplied_substitution, supplied_instances, component_execution_sound | dependent, step, reverseChain, needImage | missingFiber, cycle, noInput, unmet | typed-law-supply-* | supplied.ev | Bounded producer proposals, explicit checked call |
 | B6 SCHEMA-026, EXISTS-005 | Open existential premises inside conjunctions | open_conjuncts, weaken, quantify | witness_block_sound, witness_block_fresh, witness_block_execution_sound | doublePack, arrowPack, fiberPack, leftAll, viaPack | shared, escapePack, alternativePack, vacuousPack | typed-law-pack-* | packed.ev | Fresh witnesses and dependent domains |
 | B4–B6 SCHEMA-009,026,067 | Instantiate a nested existential or universal at pair projections | Instances::components, infer, rebase | component_projection_pair, component_projection_sound, component_execution_sound | first, second, paired, specialize, fiber, viaPair | otherIndex, otherPair, wrongSide, noPair | typed-law-pair-* | pairs.ev | Exact projected domains |
@@ -105,10 +106,15 @@ The six original probes for `inhabit`, `dependent`, `binary`, `step`,
 `image` and `compose` failed with an unresolved quantified goal.
 `supplied.ev` contains nine imports and two uses. A repeated check
 of `needImage` needs the earlier proof, the supplied call and its
-specialized predicate. The producer tries at most eight calls and
-charges 4096 nodes for constructing signatures and terms. It chooses
-one tuple per function and can miss a different tuple of the same
-types. This is a search bound. Replay makes no such choice.
+specialized predicate. The producer tries at most eight calls. If the
+first pass proposes none, a second pass for dependent functions can
+match the required result and later input domains. Each pass has 4096
+units of work for matching and constructing signatures and terms.
+It chooses one tuple per function and can miss a different tuple of
+the same types. Replay makes no such choice. The six assumption-free
+proofs in `indexed-calls.ev` include a reordered use and a repeated
+index after a failed partial match. All four search mutations were
+detected.
 The eleven mutations cover the application, result, scope, candidate
 limit and wrapper. All were detected. The module audit covers 134
 statements and the execution audit covers 105. The model describes
