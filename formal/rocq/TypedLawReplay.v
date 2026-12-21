@@ -1,6 +1,6 @@
 (* RFC 0050. Arbitrary substitution for atoms in the actual kernel
    derivation. No assumption about decidability or the carrier of a token. *)
-From Stdlib Require Import List Bool PeanoNat Lia.
+From Stdlib Require Import List Bool PeanoNat Lia Permutation.
 From CppL Require Import Syntax Semantics Typing Checker Normalize Certificate
   Linear NativeArithmeticCertificate BoundedKernel.
 Import ListNotations.
@@ -1030,6 +1030,128 @@ Theorem ordered_field : forall G s (args : ordered_args G s)
     (forall x v, P x v (projection x v)) ->
     forall g, P (ordered_apply args g) (d g) (projection _ (d g)).
 Proof. intros. apply H. Qed.
+
+(* RFC 0051. Sorting uses syntax only. A permutation proof suffices
+   even when equality in the carrier is not decidable. *)
+Section ProductReplay.
+Local Open Scope nat_scope.
+Context {A : Type} (op : A -> A -> A) (unit : A).
+Hypotheses (assoc : forall x y z, op (op x y) z = op x (op y z))
+           (comm : forall x y, op x y = op y x)
+           (left_id : forall x, op unit x = x)
+           (right_id : forall x, op x unit = x).
+Definition product (xs : list A) := fold_right op unit xs.
+
+Theorem product_append : forall xs ys, product (xs ++ ys) = op (product xs) (product ys).
+Proof.
+  induction xs as [|a xs IH]; intro ys; cbn [product fold_right app].
+  - symmetry. apply left_id.
+  - change (op a (product (xs ++ ys)) = op (op a (product xs)) (product ys)).
+    rewrite IH. symmetry. apply assoc.
+Qed.
+
+Theorem product_permutation : forall xs ys,
+    Permutation xs ys -> product xs = product ys.
+Proof.
+  intros xs ys H. induction H.
+  - reflexivity.
+  - unfold product in *. simpl. now rewrite IHPermutation.
+  - unfold product. simpl. rewrite <- !assoc. now rewrite (comm y x).
+  - now transitivity (product l').
+Qed.
+
+Theorem product_insert : forall x y p q,
+    product p = unit -> product q = unit ->
+    Permutation (x ++ p) (y ++ q) -> product x = product y.
+Proof.
+  intros x y p q P Q E. apply product_permutation in E.
+  now rewrite !product_append, P, Q, !right_id in E.
+Qed.
+
+Variable iter : nat -> A -> A.
+Hypotheses (zero : forall a, iter 0 a = unit)
+           (step : forall n a, iter (S n) a = op (iter n a) a).
+
+Definition repeated n xs := product (map (iter n) xs).
+
+Theorem product_zero : forall xs, repeated 0 xs = unit.
+Proof.
+  induction xs as [|x xs IH]; [reflexivity|].
+  change (op (iter 0 x) (repeated 0 xs) = unit). now rewrite zero, IH, left_id.
+Qed.
+
+Theorem product_successor : forall n xs, repeated (S n) xs = op (repeated n xs) (product xs).
+Proof.
+  intros n xs. induction xs as [|x xs IH].
+  - change (unit = op unit unit). now rewrite left_id.
+  - change (op (iter (S n) x) (repeated (S n) xs) =
+            op (op (iter n x) (repeated n xs)) (op x (product xs))).
+    rewrite step, IH, !assoc. rewrite <- (assoc x), (comm x (repeated n xs)). now rewrite assoc.
+Qed.
+
+Theorem product_iteration : forall xs ys, product xs = product ys ->
+    forall n, repeated n xs = repeated n ys.
+Proof.
+  intros xs ys H n. induction n as [|n IH].
+  - now rewrite !product_zero.
+  - now rewrite !product_successor, IH, H.
+Qed.
+Theorem product_concat : forall xss,
+    product (map product xss) = product (concat xss).
+Proof.
+  induction xss as [|xs rest IH]; [reflexivity|].
+  change (op (product xs) (product (map product rest)) = product (xs ++ concat rest)).
+  now rewrite IH, product_append.
+Qed.
+End ProductReplay.
+
+(* The correspondence premise recovers only the six field equations,
+   not the desired equality, its base case or its induction step. *)
+Theorem product_checked_iteration : forall atom C (M : model C) p e
+    (A : Type) (op : A -> A -> A) u (it : nat -> A -> A) (xs ys : list (list A)),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p ->
+      (forall a b c, op (op a b) c = op a (op b c)) /\
+      (forall a b, op a b = op b a) /\
+      (forall a, op u a = a) /\ (forall a, op a u = a) /\
+      (forall a, it O a = u) /\ (forall n a, it (S n) a = op (it n a) a)) ->
+    Permutation (concat xs) (concat ys) ->
+    forall n, repeated op u it n (map (product op u) xs) =
+              repeated op u it n (map (product op u) ys).
+Proof.
+  intros atom C M p e A op u it xs ys U E R permutation.
+  destruct (R (proj2 (typed_replay_sound atom C M p e U E)))
+    as [assoc [comm [leftid [rightid [base step]]]]].
+  apply (product_iteration op u assoc comm leftid it base step).
+  rewrite !(product_concat op u assoc leftid).
+  now apply product_permutation.
+Qed.
+
+Theorem product_checked_balance : forall atom C (M : model C) p e
+    (A : Type) (op : A -> A -> A) u (xs ys l r : list A),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p ->
+      (forall a b c, op (op a b) c = op a (op b c)) /\
+      (forall a b, op a b = op b a) /\
+      (forall a, op u a = a) /\ (forall a, op a u = a) /\
+      product op u l = u /\ product op u r = u) ->
+    Permutation (xs ++ l) (ys ++ r) -> product op u xs = product op u ys.
+Proof.
+  intros atom C M p e A op u xs ys l r U E R permutation.
+  destruct (R (proj2 (typed_replay_sound atom C M p e U E)))
+    as [assoc [comm [leftid [rightid [L R']]]]].
+  exact (product_insert op u assoc comm leftid rightid xs ys l r L R' permutation).
+Qed.
+
+Theorem product_replay_checked : forall atom C (M : model C) p e (P : nat -> Prop),
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    (body atom p -> P O /\ (forall n, P n -> P (S n))) ->
+    forall n, P n.
+Proof.
+  intros atom C M p e P U E R.
+  destruct (R (proj2 (typed_replay_sound atom C M p e U E))) as [Z S].
+  exact (nat_ind P Z S).
+Qed.
 
 Section QuotientReplay.
   Context {A B : Type} (R : A -> A -> Prop) (F : A -> B).

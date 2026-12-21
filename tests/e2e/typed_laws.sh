@@ -721,6 +721,60 @@ law insufficient(@N n,@Fn<@Fin<n>,@Prop> p,@Fin<n> x,@Fin<n> y,@Fin<n> z)
     proves(exists(@Fin<n> j){p(j) && value(j)!=value(x) && value(j)!=value(y) && value(j)!=value(z)});
 CPP
 
+# SCHEMA-023, SCHEMA-063, INDUCT-001. No model or field name implies an equation.
+cat > products.cpp <<'CPP'
+@structure Operations(@Level u,@Type<u> T) {
+    @Fn<T,T,T> combine;
+    T neutral;
+    @Fn<@N,T,T> repeat;
+}
+law unique(@Level u,@Type<u> A,@Instance<Operations<u,A>> d,A x,A y,A z)
+    expects(forall(A a,A b,A c){d.combine(d.combine(a,b),c)==d.combine(a,d.combine(b,c))},
+            forall(A a){d.combine(d.neutral,a)==a},
+            forall(A a){d.combine(a,d.neutral)==a},
+            forall(A a,A b){d.combine(a,b)==d.combine(b,a)},
+            d.combine(x,y)==d.neutral,d.combine(x,z)==d.neutral)
+    proves(y==z);
+law distribute(@Level u,@Type<u> A,@Instance<Operations<u,A>> d,A x,A y,@N n)
+    expects(forall(A a,A b,A c){d.combine(d.combine(a,b),c)==d.combine(a,d.combine(b,c))},
+            forall(A a){d.combine(d.neutral,a)==a},
+            forall(A a){d.combine(a,d.neutral)==a},
+            forall(A a,A b){d.combine(a,b)==d.combine(b,a)},
+            forall(A a){d.repeat(@N(0),a)==d.neutral},
+            forall(@N i,A a){d.repeat(i+@N(1),a)==d.combine(d.repeat(i,a),a)})
+    proves(d.repeat(n,d.combine(x,y))==d.combine(d.repeat(n,x),d.repeat(n,y)));
+CPP
+"$cppl" -std=c++20 -c products.cpp -o products.o --cppl-emit-interface=products.cppli
+cp products.cpp product-use.cpp
+cat >> product-use.cpp <<'CPP'
+law productUse(@Level u,@Type<u> A,@Instance<Operations<u,A>> d,A x,A y,@N n)
+    expects(forall(A a,A b,A c){d.combine(d.combine(a,b),c)==d.combine(a,d.combine(b,c))},
+            forall(A a){d.combine(d.neutral,a)==a},
+            forall(A a){d.combine(a,d.neutral)==a},
+            forall(A a,A b){d.combine(a,b)==d.combine(b,a)},
+            forall(A a){d.repeat(@N(0),a)==d.neutral},
+            forall(@N i,A a){d.repeat(i+@N(1),a)==d.combine(d.repeat(i,a),a)})
+    proves(d.repeat(n,d.combine(x,y))==d.combine(d.repeat(n,x),d.repeat(n,y))) { exact distribute(u,A,d,x,y,n); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only product-use.cpp --cppl-import-interface=products.cppli \
+    --cppl-emit-evidence=product-use.ev --cppl-emit-projection=product-use.ii
+"$recheck" product-use.ev > product-use.log
+grep -Fq '3 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 3 obligations' product-use.log
+test "$(grep -c 'typed Law imported from .*products.cppli' product-use.ev)" = 2
+grep -Fq '(balance 0 (insert 5) (insert 4))' product-use.ev
+grep -Fq '(iterate 2)' product-use.ev
+grep -Fq '(forall_elim 1 ' product-use.ev
+if grep -Eq 'Operations|productUse|@Instance' product-use.ii; then exit 1; fi
+sed '6s/(insert 5)/(insert 4)/' product-use.ev > wrong-unit.ev
+reject_artifact product-use.ev wrong-unit.ev wrong-unit.log
+sed '7s/(iterate 2)/(iterate 0)/' product-use.ev > wrong-iteration.ev
+reject_artifact product-use.ev wrong-iteration.ev wrong-iteration.log
+sed '/forall(A a,A b){d.combine(a,b)/d' products.cpp | refuse 'not proven'
+sed 's/d.combine(x,z)==d.neutral/d.combine(y,z)==d.neutral/' products.cpp | refuse 'not proven'
+sed 's/d.repeat(n,y)/d.repeat(n,x)/' products.cpp | refuse 'kernel-rejection'
+sed 's/i+@N(1)/i+@N(2)/' products.cpp | refuse 'kernel-rejection'
+sed 's/d.repeat(@N(0),a)==d.neutral/d.repeat(@N(0),a)==a/' products.cpp | refuse 'kernel-rejection'
+
 # RFC 0051. Declaration-local slots and all actual indices survive import.
 cat > telescope.cpp <<'CPP'
 @structure ProductOp(@Level u,@Type<u> A) { @Fn<A,A,A> mul; }

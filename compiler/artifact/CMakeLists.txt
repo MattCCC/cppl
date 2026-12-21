@@ -32,6 +32,7 @@ add_library(cppl_artifact STATIC
     src/evidence_collections.cpp
     src/evidence_definitions.cpp
     src/evidence_inductive.cpp
+    src/evidence_products.cpp
     src/evidence_quantifiers.cpp
     src/evidence_read.cpp
     src/evidence_read_formers.cpp

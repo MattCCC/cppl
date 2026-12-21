@@ -149,6 +149,30 @@ ordered environments, substitution, weakening, level and projections.
 Replay of the resulting kernel terms is separate from checking the
 native correspondence of the typed trees.
 
+## Product and iteration replay
+
+The four remaining `kernelJ` inputs used level-zero structure declarations
+with a symbolic level at the use. All four originals still fail that
+check. Copies changing only the carrier declaration and its level
+argument pass native and extracted replay with one assumption-free
+obligation each. These cover `inv_unique`, `neg_unique`, `mul_pow` and
+`nsmul_add`.
+
+The `factors` edge in [RFC 0051](../rfcs/0051-family-and-structure-telescopes.md)
+records field and premise positions. Replay checks the actual equations
+and a permutation with multiplicity. For iteration it requires the zero
+and successor equations in addition to the four monoid laws. The scoped
+audit checks 112 statements including ten `product_*` lemmas. The
+induction in `product_iteration` uses its hypothesis only at successor.
+`product_checked_iteration` and `product_checked_balance` specify the
+equations and permutation that the native projection must recover.
+
+`product-use.ev` exercises two imported proofs, a dependent use and
+erasure. The tests reject missing or changed equations, a different
+occurrence count, a changed iteration field and a wrong insertion.
+Ten `typed-law-product-*` mutations cover the equation checks, field
+positions, independence of the index and permutation comparison.
+
 ## Measurements
 
 Run `bash tests/support/bounded.sh bash tools/cppl-bench/typed-laws.sh`

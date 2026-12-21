@@ -44,6 +44,16 @@ Print Assumptions TypedLawReplay.ordered_formation.
 Print Assumptions TypedLawReplay.ordered_projection.
 Print Assumptions TypedLawReplay.ordered_family_level.
 Print Assumptions TypedLawReplay.ordered_field.
+Print Assumptions TypedLawReplay.product_append.
+Print Assumptions TypedLawReplay.product_concat.
+Print Assumptions TypedLawReplay.product_checked_balance.
+Print Assumptions TypedLawReplay.product_checked_iteration.
+Print Assumptions TypedLawReplay.product_permutation.
+Print Assumptions TypedLawReplay.product_insert.
+Print Assumptions TypedLawReplay.product_zero.
+Print Assumptions TypedLawReplay.product_successor.
+Print Assumptions TypedLawReplay.product_iteration.
+Print Assumptions TypedLawReplay.product_replay_checked.
 Print Assumptions TypedLawReplay.selector_conjunct.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.

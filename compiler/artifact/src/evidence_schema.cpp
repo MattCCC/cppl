@@ -911,14 +911,20 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         proposition(law.parts[2], context);
         const auto& edge = law.parts[3];
         const bool split = detail::split_requested(edge, numeric);
-        auto body = split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix);
+        const bool product = !numeric && edge.tag == "factors";
+        const bool reuse = !numeric && edge.tag == "forall_elim" && edge.slot < prefix.size() &&
+                           prefix[edge.slot].statement.tag == "law" && prefix[edge.slot].statement.parts.size() == 4 &&
+                           prefix[edge.slot].statement.parts[3].tag == "factors";
+        auto body = product ? detail::product_goal(context, given.parts, law.parts[2], edge)
+                            : (split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix));
         auto hypotheses = given.parts;
         if (!numeric) {
             detail::collection_observations(body, context);
             for (auto& h : hypotheses)
                 detail::collection_observations(h, context);
         }
-        detail::quantify(context, hypotheses, body, numeric);
+        if (!product && !reuse)
+            detail::quantify(context, hypotheses, body, numeric);
         if (split)
             detail::constructor_cases(context, hypotheses, body);
         for (std::size_t i = ctx.parts.size(); i < context.size(); ++i)

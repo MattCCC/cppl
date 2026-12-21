@@ -1374,6 +1374,16 @@ typed-law-ordered-full	compiler/artifact/src/evidence_telescopes.cpp	check_type(
 typed-law-ordered-dict	compiler/artifact/src/evidence_telescopes.cpp	!named || context[actual.slot] != expected	!named || context[actual.slot].tag != expected.tag	^e2e_typed_laws$
 typed-law-ordered-index	compiler/artifact/src/evidence_schema.cpp	substitution.apply(inputs) == outputs	substitution.apply(inputs).parts.size() == outputs.parts.size()	^e2e_typed_laws$
 typed-law-ordered-result	compiler/artifact/src/evidence_schema.cpp	value_level(body, index.parts) == from.parts.back()	value_level(body, index.parts).tag == from.parts.back().tag	^e2e_typed_laws$
+typed-law-product-premise	compiler/artifact/src/evidence_products.cpp	require(std::ranges::find(premises, fact) != premises.end());	require(!premises.empty());	^unit_evidence_test$
+typed-law-product-base	compiler/artifact/src/evidence_products.cpp	auto base = required(all(type, equal(apply(N{"nat_lit"}, x), unit)));	auto base = all(type, equal(apply(N{"nat_lit"}, x), unit));	^unit_evidence_test$
+typed-law-product-step	compiler/artifact/src/evidence_products.cpp	auto step = required(all(N{"natural"}, all(type, equal(apply(successor, y), op(apply(x, y), y)))));	auto step = all(N{"natural"}, all(type, equal(apply(successor, y), op(apply(x, y), y))));	^unit_evidence_test$
+typed-law-product-count	compiler/artifact/src/evidence_products.cpp	require(a == b);	require(a.size() == b.size());	^unit_evidence_test$
+typed-law-product-binder	compiler/artifact/src/evidence_products.cpp	term.parts[1] == N{"ref", n} && independent(term.parts[2], n)	!term.parts[1].tag.empty() && independent(term.parts[2], n)	^unit_evidence_test$
+typed-law-product-operand	compiler/artifact/src/evidence_products.cpp	&& independent(term.parts[2], n)	&& !term.parts[2].tag.empty()	^unit_evidence_test$
+typed-law-product-scope	compiler/artifact/src/evidence_products.cpp	require(independent(p, context.size() - 1));	require(!p.tag.empty());	^unit_evidence_test$
+typed-law-product-move	compiler/artifact/src/evidence_products.cpp	auto first = insert(action.parts[0], a);	auto first = insert(action.parts[0], b);	^unit_evidence_test$
+typed-law-product-shape	compiler/artifact/src/evidence_products.cpp	edge.parts.size() == 3	edge.parts.size() >= 3	^unit_evidence_test$
+typed-law-product-iteration	compiler/artifact/src/evidence_products.cpp	const N field{"field_at", action.slot};	const N field{"field_at", 2};	^unit_evidence_test$
 typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == "call"	if ((positive || a.tag == "call") && a.tag == "call"	^e2e_typed_laws$
 typed-law-structural	compiler/artifact/src/evidence_schema.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
 typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$

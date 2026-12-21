@@ -12,6 +12,8 @@ namespace cppl::artifact::detail {
 using Telescope = std::vector<SchemaNode>;
 
 bool ordinary(const SchemaNode& type);
+SchemaNode product_goal(const Telescope& context, const Telescope& premises, const SchemaNode& goal,
+                        const SchemaNode& edge);
 SchemaNode specialized(const SchemaNode& expression, const Telescope& args);
 SchemaNode value_level(const SchemaNode& t, const Telescope& context);
 SchemaNode field_type(const SchemaNode& t, const SchemaNode& carrier);

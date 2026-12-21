@@ -523,6 +523,71 @@ CPPL_TEST(typed_finite_quantifiers_require_the_original_domain_and_a_checked_bod
     CPPL_CHECK(!reduce(empty, N{"fin"}, N{"top"}, true));
 }
 
+CPPL_TEST(typed_product_replay_checks_each_field_equation_and_the_induction_scope) {
+    const N t{"rigid", 0}, nat{"natural"}, op{"field_at", 0}, e{"field_at", 1}, it{"field_at", 2};
+    const N structure{"dict",
+                      0,
+                      {N{"name_Products"}, t, N{"field", 0, {N{"name_op"}, N{"fn", 0, {t, t, t}}}},
+                       N{"field", 0, {N{"name_unit"}, t}}, N{"field", 0, {N{"name_repeat"}, N{"fn", 0, {nat, t, t}}}}}};
+    const N context{"context", 0, {N{"sort"}, structure, t, t, nat}};
+    const N unit{"member", 1, {e}}, x{"ref", 2}, y{"ref", 3}, n{"ref", 4}, a{"ref", 5}, b{"ref", 6}, c{"ref", 7};
+    const auto apply = [&](const N& l, const N& r) {
+        return N{"invoke", 1, {op, l, r}};
+    };
+    const auto power = [&](const N& k, const N& l) {
+        return N{"invoke", 1, {it, k, l}};
+    };
+    const auto eq = [](const N& l, const N& r) {
+        return N{"eq", 0, {l, r}};
+    };
+    const auto all = [&](const N& body) {
+        return N{"all", 0, {t, body}};
+    };
+    const N next{"add", 0, {a, N{"nat_lit", 1}}};
+    const N given{"given",
+                  0,
+                  {all(all(all(eq(apply(apply(a, b), c), apply(a, apply(b, c)))))),
+                   all(all(eq(apply(a, b), apply(b, a)))), all(eq(apply(unit, a), a)), all(eq(apply(a, unit), a)),
+                   all(eq(power(N{"nat_lit"}, a), unit)),
+                   N{"all", 0, {nat, all(eq(power(next, b), apply(power(a, b), b)))}}}};
+    const N edge{"factors", 1, {N{"operation", 0}, N{"neutral", 1}, N{"iterate", 2}}};
+    const auto goal = eq(power(n, apply(x, y)), apply(power(n, x), power(n, y)));
+    const auto valid = [&](const N& premises, const N& conclusion, const N& plan) {
+        return well_formed({"law", 0, {context, premises, conclusion, plan}});
+    };
+    CPPL_CHECK(valid(given, goal, edge));
+    for (std::size_t i = 0; i < given.parts.size(); ++i) {
+        auto wrong = given;
+        wrong.parts[i] = N{"top"};
+        CPPL_CHECK(!valid(wrong, goal, edge));
+    }
+    auto dependent = given;
+    dependent.parts.push_back(eq(n, n));
+    CPPL_CHECK(!valid(dependent, goal, edge));
+    CPPL_CHECK(!valid(given, eq(power(n, power(n, x)), power(n, power(n, x))), edge));
+    CPPL_CHECK(!valid(given, eq(power(n, apply(x, y)), apply(power(n, y), power(n, y))), edge));
+    CPPL_CHECK(!valid(given, eq(power(n, x), apply(power(n, x), power(n, x))), edge));
+    CPPL_CHECK(!valid(given, eq(power(n, x), power(N{"nat_lit"}, x)), edge));
+    CPPL_CHECK(!valid(given, eq(power(n, x), x), edge));
+    for (std::size_t i = 0; i < edge.parts.size(); ++i) {
+        auto wrong = edge;
+        wrong.parts[i].slot = 5;
+        CPPL_CHECK(!valid(given, goal, wrong));
+    }
+    auto malformed = edge;
+    malformed.parts.push_back(N{"top"});
+    CPPL_CHECK(!valid(given, goal, malformed));
+    auto facts = given;
+    facts.parts.push_back(eq(apply(x, y), unit));
+    facts.parts.push_back(eq(apply(x, x), unit));
+    auto balanced = edge;
+    balanced.parts[2] = N{"balance", 0, {N{"insert", 7}, N{"insert", 6}}};
+    CPPL_CHECK(valid(facts, eq(y, x), balanced));
+    CPPL_CHECK(!valid(facts, eq(x, y), balanced));
+    balanced.parts[2].parts[0].slot = 4;
+    CPPL_CHECK(!valid(facts, eq(y, x), balanced));
+}
+
 CPPL_TEST(typed_ordered_family_checks_the_prefix_before_its_indices_and_result) {
     const N universe{"sort", 0, {N{"base", 0}}};
     const N nat{"natural"}, index{"fin", 0, {N{"ref", 2}}};
