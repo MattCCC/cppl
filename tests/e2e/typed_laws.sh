@@ -944,13 +944,22 @@ cp collection-source.cpp collections.cpp
 cat >> collections.cpp <<'CPP'
 law dimensionUse(@Level u,@N i,@Type<u> A,@Sized<A,i> xs) proves(size(xs)==i)
     { exact dimension(u,i,A,xs); }
+law useCount(@Level v,@Type<v> A,@Fn<A,A,bool> e,@Map<A,@N> k,A y,@N i)
+    expects(forall(A a,A b){holds(e(a,b)) <==> (a==b)},w:contains(k,y),at(k,y,w)==i)
+    proves(i==at(k,y,w)) { exact getCount(v,A,e,k,y,i); }
 CPP
 "$cppl" -std=c++20 -fsyntax-only collections.cpp --cppl-import-interface=collection-source.cppli \
     --cppl-emit-evidence=collections.ev --cppl-emit-projection=collections.ii
 "$recheck" collections.ev > collections.log
-grep -Fq '16 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 16 obligations' collections.log
+grep -Fq '17 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 17 obligations' collections.log
 test "$(grep -c 'typed Law imported from .*collection-source.cppli' collections.ev)" = 15
-if grep -Eq 'dimensionUse|sameResult|@Sized|@Map' collections.ii; then exit 1; fi
+grep -Fq '(forall_elim 5 ' collections.ev
+if grep -Eq 'dimensionUse|useCount|sameResult|@Sized|@Map' collections.ii; then exit 1; fi
+sed 's/(forall_elim 5 /(forall_elim 4 /' collections.ev > wrong-reflection.ev
+reject_artifact collections.ev wrong-reflection.ev wrong-reflection.log
+sed 's/bool> e,@Map/bool> e,@Fn<A,A,bool> f,@Map/;s/getCount(v,A,e,k,y,i)/getCount(v,A,f,k,y,i)/' collections.cpp |
+    refuse 'kernel-rejection'
+sed 's/,at(k,y,w)==i)/)/' collections.cpp | refuse 'kernel-rejection'
 sed '6s/(sized 0 (rigid 2)/(sized 0 (rigid 1)/' collections.ev > bad-sort.ev
 reject_artifact collections.ev bad-sort.ev bad-sort.log
 sed '9s/(iff 0 /(imp 0 /' collections.ev > bad-reflection.ev

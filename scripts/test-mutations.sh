@@ -1164,7 +1164,9 @@ typed-law-capture	compiler/artifact/src/evidence_schema.cpp	n.slot < frame.keep	
 typed-law-field	compiler/artifact/src/evidence_schema.cpp	a.parts.front() == b.parts.front()	a.parts.size() == b.parts.size()	^e2e_typed_laws$
 typed-law-dictionary	compiler/artifact/src/evidence_schema.cpp	same_structure(formals[i], other)	other.tag == "dict"	^e2e_typed_laws$
 typed-law-field-type	compiler/artifact/src/evidence_telescopes.cpp	fields.insert(field.parts[0].tag).second	!fields.insert(field.parts[0].tag).first->empty()	^unit_evidence_test$
-typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), apply(premise)}};	(void)apply(premise);	^e2e_typed_laws$
+typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), std::move(fact)}};	(void)fact;	^e2e_typed_laws$
+typed-law-reflection-use	compiler/artifact/src/evidence_schema.cpp	conversions.reflection(fact, context);	(void)context;	^e2e_typed_laws$
+typed-law-reflection-discharge	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), std::move(fact)}};	if (fact.tag != "all") result = N{"and", 0, {std::move(result), std::move(fact)}};	^e2e_typed_laws$
 typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == "call" && b.tag == "call" && a.slot == b.slot	a.tag == "call" && b.tag == "call"	^e2e_typed_laws$
 typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
 typed-law-index	compiler/artifact/src/evidence_schema.cpp	apply(from) == to	apply(from).tag == to.tag	^e2e_typed_laws$

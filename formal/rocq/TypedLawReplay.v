@@ -924,6 +924,24 @@ Proof.
   - right. intro H. apply (proj2 (D x y)) in H. congruence.
 Qed.
 
+(* SCHEMA-028,067. Both the earlier proof and the caller's discharge
+   are checked. Neither the type of d nor a decision at another instance
+   supplies the reflection premise for this use. *)
+Theorem parametric_reflection_replay : forall C (M : model C) source use p e q f
+    (G D : Type) (A : G -> Type) (d : forall g, A g -> A g -> bool)
+    (H P : G -> Prop) (s : D -> G) x,
+    uniform p e = true -> bounded_kernel_check C p e = true ->
+    uniform q f = true -> bounded_kernel_check C q f = true ->
+    (body source p -> forall g,
+        (forall a b, d g a b = true <-> a = b) -> H g -> P g) ->
+    (body use q -> (forall a b, d (s x) a b = true <-> a = b) /\ H (s x)) ->
+    P (s x).
+Proof.
+  intros C M source use p e q f G D A d H P s x U E V F original caller.
+  destruct (caller (proj2 (typed_replay_sound use C M q f V F))) as [decision other].
+  exact (original (proj2 (typed_replay_sound source C M p e U E)) (s x) decision other).
+Qed.
+
 Theorem parametric_same_arms : forall (A : Type) (d : bool) (x : A),
     (if d then x else x) = x.
 Proof. intros A [] x; reflexivity. Qed.
