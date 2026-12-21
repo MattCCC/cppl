@@ -882,10 +882,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
             statement.slot = previous;
         }
     }
-    const auto project = [&](const char* tag) {
+    const auto project = [&](N proposal) {
         const auto previous = statement.slot;
         statement.slot = 0;
-        statement.parts[3] = N{tag, 0, {edge}};
+        statement.parts[3] = std::move(proposal);
         auto projected = prepare(true);
         if (projected && result.evidence)
             claim = std::move(projected);
@@ -895,9 +895,17 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         }
     };
     if (!product && statement.tag == "law" && !result.evidence && includes_pair(statement))
-        project("components");
+        project(N{"components", 0, {edge}});
     if (!product && statement.tag == "law" && !result.evidence && includes_existential(statement))
-        project("unpack");
+        project(N{"unpack", 0, {edge}});
+    if (!product && statement.tag == "law" && !result.evidence &&
+        (includes_existential(statement) || edge.tag == "forall_elim")) {
+        for (const auto& call : witness_calls(context, goal)) {
+            project(N{"supply", 0, {edge, call}});
+            if (result.evidence)
+                break;
+        }
+    }
     if (statement.tag == "law" && !result.evidence &&
         (arithmetic || (edge.tag == "direct" && (witness_search(goal) || (finite && goal.tag == "lt"))))) {
         statement.tag = "numeric";

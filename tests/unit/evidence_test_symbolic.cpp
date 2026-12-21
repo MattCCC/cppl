@@ -37,13 +37,94 @@ std::expected<a::SchemaClaim, std::string> reduce(const N& law) {
 }
 } // namespace
 
+CPPL_TEST(typed_supplied_application_is_total_closed_and_checked_at_the_result_fiber) {
+    const N family{"family", 0, {nat}}, local{"local"};
+    const N input{"fiber", 0, {local}}, output{"fiber", 1, {local}};
+    const N pi{"pi", 0, {nat, input, output}};
+    const N i{"ref", 3}, j{"ref", 4}, x{"ref", 5};
+    const N scope{"context", 0, {family, family, pi, nat, nat, N{"fiber", 0, {i}}}};
+    const N call{"call", 2, {i, x}};
+    const N edge{"supply", 0, {N{"direct"}, call}};
+    const N some{"some", 0, {N{"fiber", 1, {i}}, N{"top"}}};
+    const N law{"law", 0, {scope, N{"given"}, some, edge}};
+    const auto claim = reduce(law);
+    CPPL_CHECK(claim);
+    const auto token = k::Type::value("cppl:typed-law-atom");
+    const auto atom = P::equality(token, T::variable({1}), T::variable({0}));
+    auto goal = P::disjunction(atom, P::implication(P::falsity(), P::falsity()));
+    goal = P::for_all(token, P::for_all(token, std::move(goal)));
+    CPPL_CHECK(claim->goal == goal);
+    const auto refused = [&](const N& replacement) {
+        auto changed = law;
+        changed.parts[3] = replacement;
+        return !reduce(changed);
+    };
+    CPPL_CHECK(refused(N{"supply", 1, {N{"direct"}, call}}));
+    CPPL_CHECK(refused(N{"supply", 0, {N{"direct"}}}));
+    CPPL_CHECK(refused(N{"supply", 0, {N{"direct"}, call, call}}));
+    CPPL_CHECK(refused(N{"supply", 0, {edge, call}}));
+    CPPL_CHECK(refused(N{"supply", 0, {N{"direct"}, N{"call", 2, {i}}}}));
+    CPPL_CHECK(refused(N{"supply", 0, {N{"direct"}, N{"call", 2, {j, x}}}}));
+    CPPL_CHECK(refused(N{"supply", 0, {N{"direct"}, N{"call", 2, {i, N{"ref", 6}}}}}));
+    auto changed = law;
+    changed.parts[2].parts[0] = N{"fiber", 1, {j}};
+    CPPL_CHECK(!reduce(changed));
+    changed = law;
+    changed.parts[1].parts.push_back(N{"eq", 0, {call, call}});
+    CPPL_CHECK(!reduce(changed));
+    changed = law;
+    changed.slot = 1;
+    CPPL_CHECK(!reduce(changed));
+    changed.tag = "numeric";
+    changed.slot = 0;
+    CPPL_CHECK(!reduce(changed));
+}
+
+CPPL_TEST(typed_supplied_application_rejects_noncanonical_arguments_and_unused_calls) {
+    const N t{"rigid", 0};
+    const N scope{"context", 0, {N{"sort"}, N{"fn", 0, {nat, t}}, nat, t}};
+    const auto check = [&](const N& term) {
+        const N edge{"supply", 0, {N{"direct"}, term}};
+        return reduce(N{"law", 0, {scope, N{"given"}, N{"some", 0, {t, N{"top"}}}, edge}});
+    };
+    CPPL_CHECK(check(N{"call", 1, {zero}}));
+    CPPL_CHECK(check(N{"call", 1, {N{"ref", 2}}}));
+    CPPL_CHECK(!check(N{"ref", 3}));
+    CPPL_CHECK(!check(N{"call", 1, {N{"nat_lit", 1}}}));
+    CPPL_CHECK(!check(N{"call", 1, {N{"add", 0, {zero, zero}}}}));
+    CPPL_CHECK(!check(N{"call", 1, {N{"ref", 2, {zero}}}}));
+}
+
+CPPL_TEST(typed_supplied_application_shares_the_collected_term_limit) {
+    const N t{"rigid", 0};
+    const N scope{"context", 0, {N{"sort"}, N{"fn", 0, {nat, t}}, N{"fn", 0, {nat, nat}}}};
+    const N edge{"supply", 0, {N{"direct"}, N{"call", 1, {zero}}}};
+    N law{"law", 0, {scope, N{"given"}, N{"some", 0, {t, N{"top"}}}, edge}};
+    const auto term = [](std::size_t i) {
+        return N{"call", 2, {N{"nat_lit", i}}};
+    };
+    for (std::size_t i = 0; i < 32; ++i)
+        law.parts[1].parts.push_back(N{"eq", 0, {term(2 * i), term(2 * i + 1)}});
+    const auto full = reduce(law);
+    CPPL_CHECK(!full && full.error() == "invalid supplied result");
+    law.parts[1].parts.back().parts.back() = term(0);
+    CPPL_CHECK(reduce(law));
+    law.parts[0].parts[1].parts.back() = N{"prop"};
+    const auto predicate = reduce(law);
+    CPPL_CHECK(!predicate && predicate.error() == "invalid supplied result");
+}
+
 CPPL_TEST(typed_conjunctive_witness_opening_rebases_both_siblings_and_the_goal) {
     const N t{"rigid", 0}, predicate{"fn", 0, {t, N{"prop"}}};
     const N scope{"context", 0, {N{"sort"}, predicate, predicate}};
     const N expanded{"context", 0, {N{"sort"}, predicate, predicate, t, t}};
     const N edge{"unpack", 0, {N{"direct"}}};
-    const auto call = [](std::size_t op, std::size_t i) { return N{"call", op, {N{"ref", i}}}; };
-    const auto every = [&](std::size_t i) { return N{"all", 0, {t, call(1, i)}}; };
+    const auto call = [](std::size_t op, std::size_t i) {
+        return N{"call", op, {N{"ref", i}}};
+    };
+    const auto every = [&](std::size_t i) {
+        return N{"all", 0, {t, call(1, i)}};
+    };
     const N first{"some", 0, {t, call(1, 3)}}, second{"some", 0, {t, call(2, 3)}};
     const auto check = [&](const N& given, const N& opened) {
         const auto actual = reduce(N{"law", 0, {scope, N{"given", 0, {given}}, second, edge}});

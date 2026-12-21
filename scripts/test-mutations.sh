@@ -1418,6 +1418,17 @@ typed-law-symbolic-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!struc
 typed-law-symbolic-shape	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 1	!structural || edge.slot || edge.parts.empty()	^unit_evidence_test$
 typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
 typed-law-symbolic-nested	compiler/artifact/src/evidence_quantifiers.cpp	auto inner = std::move(edge.parts[0]);	auto inner = std::move(edge.parts[0]); if (inner.tag == "finite") return unwrap_projection(edge = std::move(inner), structural);	^unit_evidence_test$
+typed-law-supply-mode	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	edge.slot || edge.parts.size() != 2	^unit_evidence_test$
+typed-law-supply-ordinal	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.parts.size() != 2	^unit_evidence_test$
+typed-law-supply-arity	compiler/artifact/src/evidence_quantifiers.cpp	!structural || edge.slot || edge.parts.size() != 2	!structural || edge.slot || edge.parts.size() < 2	^unit_evidence_test$
+typed-law-supply-root	compiler/artifact/src/evidence_quantifiers.cpp	term.tag != "call" || !total_argument(term)	!total_argument(term)	^unit_evidence_test$
+typed-law-supply-path	compiler/artifact/src/evidence_quantifiers.cpp	return n.tag == "call" && !n.parts.empty()	return (n.tag == "call" || n.tag == "add") && !n.parts.empty()	^unit_evidence_test$
+typed-law-supply-zero	compiler/artifact/src/evidence_quantifiers.cpp	n.tag == "ref" || n == N{"nat_lit"}	n.tag == "ref" || n.tag == "nat_lit"	^unit_evidence_test$
+typed-law-supply-fiber	compiler/artifact/src/evidence_quantifiers.cpp	supplied && supplied->first == n.parts[0]	supplied && supplied->first.tag == n.parts[0].tag	^unit_evidence_test$
+typed-law-supply-used	compiler/artifact/src/evidence_quantifiers.cpp	plan.mode == Projection::Supply && !instances.used_supply	plan.mode == Projection::Supply && !instances.fuel	^unit_evidence_test$
+typed-law-supply-limit	compiler/artifact/src/evidence_quantifiers.cpp	!ordinary(type) || terms.size() >= kSlots	!ordinary(type) || terms.size() > kSlots	^unit_evidence_test$
+typed-law-supply-ordinary	compiler/artifact/src/evidence_quantifiers.cpp	!ordinary(type) || terms.size() >= kSlots	terms.size() >= kSlots	^unit_evidence_test$
+typed-law-supply-duplicate	compiler/artifact/src/evidence_quantifiers.cpp	entry.second == term;	entry.second.tag.empty();	^unit_evidence_test$
 typed-law-pack-right	compiler/artifact/src/evidence_quantifiers.cpp	weaken(right, before, middle);	weaken(right, before, before);	^unit_evidence_test$
 typed-law-pack-left	compiler/artifact/src/evidence_quantifiers.cpp	weaken(left, middle, context.size());	weaken(left, middle, middle);	^unit_evidence_test$
 typed-law-pack-used	compiler/artifact/src/evidence_quantifiers.cpp	if (unpack && !opened)	if (unpack && !opened && premises.empty())	^unit_evidence_test$

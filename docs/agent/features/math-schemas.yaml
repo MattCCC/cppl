@@ -109,6 +109,7 @@ implementation:
   - compiler/driver/src/math_mode.cpp
   - compiler/driver/src/math_general.cpp
   - compiler/driver/src/math_typed.cpp
+  - compiler/driver/src/math_witness.cpp
   - compiler/driver/src/math_scalar.cpp
   - compiler/artifact/src/evidence_schema.cpp
   - compiler/artifact/src/evidence_schema_io.cpp

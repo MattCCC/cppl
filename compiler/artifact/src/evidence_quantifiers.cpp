@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -202,11 +203,32 @@ struct Selection {
     }
 };
 
+// A producer-supplied term cannot refer to a path-local proof. Check the
+// syntax before using the same full inference as a source application.
+bool total_argument(const N& n) {
+    if (n.tag == "ref" || n == N{"nat_lit"})
+        return n.parts.empty();
+    return n.tag == "call" && !n.parts.empty() && std::ranges::all_of(n.parts, total_argument);
+}
+
 struct Instances {
     const std::vector<N>& context;
     std::size_t fuel{kNodes * 4};
     std::vector<std::pair<N, N>> terms{};
     bool used_component{};
+    bool used_supply{};
+    std::optional<std::pair<N, N>> supplied{};
+
+    void supply(const N& term) {
+        if (term.tag != "call" || !total_argument(term))
+            throw Invalid{"invalid supplied application"};
+        auto type = infer_type(term, context);
+        if (!ordinary(type) || terms.size() >= kSlots)
+            throw Invalid{"invalid supplied result"};
+        if (std::ranges::any_of(terms, [&](const auto& entry) { return entry.second == term; }))
+            throw Invalid{"duplicate supplied application"};
+        supplied.emplace(std::move(type), term);
+    }
 
     // SCHEMA-009. Only the common telescope supplies pairs. Inference
     // opens the second component at this pair's actual first projection.
@@ -279,6 +301,10 @@ struct Instances {
                     used_component = true;
                 add(term);
             }
+        if (supplied && supplied->first == n.parts[0]) {
+            used_supply = true;
+            add(supplied->second);
+        }
         if (n.parts[0].tag == "natural" || n.parts[0].tag == "integer")
             add({n.parts[0].tag == "natural" ? "nat_lit" : "int_lit"});
         while (choices.size() > 1) {
@@ -336,7 +362,17 @@ bool open_conjuncts(N& premise, std::vector<N>& context, std::size_t depth) {
 }
 } // namespace
 
-Projection unwrap_projection(SchemaNode& edge, bool structural) {
+QuantifierPlan unwrap_projection(SchemaNode& edge, bool structural) {
+    if (edge.tag == "supply") {
+        if (!structural || edge.slot || edge.parts.size() != 2)
+            throw Invalid{"malformed supplied application"};
+        auto inner = std::move(edge.parts.front());
+        if (inner.tag != "direct" && inner.tag != "forall_elim")
+            throw Invalid{"invalid supplied application edge"};
+        auto term = std::move(edge.parts.back());
+        edge = std::move(inner);
+        return {Projection::Supply, std::move(term)};
+    }
     Projection mode;
     if (edge.tag == "finite")
         mode = Projection::Finite;
@@ -347,14 +383,14 @@ Projection unwrap_projection(SchemaNode& edge, bool structural) {
     else if (edge.tag == "unpack")
         mode = Projection::Unpack;
     else
-        return Projection::None;
+        return {Projection::None};
     if (!structural || edge.slot || edge.parts.size() != 1)
         throw Invalid{"malformed quantifier projection"};
     auto inner = std::move(edge.parts[0]);
     if (inner.tag != "direct" && inner.tag != "forall_elim")
         throw Invalid{"invalid quantifier projection edge"};
     edge = std::move(inner);
-    return mode;
+    return {mode};
 }
 
 void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, SchemaNode& goal, bool unit_bounds) {
@@ -374,9 +410,9 @@ void project_finite(std::size_t scope, std::vector<SchemaNode>& premises, Schema
 }
 
 void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premises, SchemaNode& goal, bool numeric,
-              Projection projection) {
-    const bool components = projection == Projection::Components;
-    const bool unpack = projection == Projection::Unpack;
+              const QuantifierPlan& plan) {
+    const bool components = plan.mode == Projection::Components;
+    const bool unpack = plan.mode == Projection::Unpack;
     reduce_empty(goal);
     for (auto& premise : premises)
         reduce_empty(premise);
@@ -429,6 +465,8 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
             instances.collect(premise);
         if (components)
             instances.components();
+        if (plan.mode == Projection::Supply)
+            instances.supply(plan.supplied);
     }
     // Keep the witness binder intact for reconstruction of the integer
     // existential, including when outer binders were just introduced.
@@ -438,5 +476,7 @@ void quantify(std::vector<SchemaNode>& context, std::vector<SchemaNode>& premise
         premise = instances.expand(premise, false);
     if (components && !instances.used_component)
         throw Invalid{"unused pair projection"};
+    if (plan.mode == Projection::Supply && !instances.used_supply)
+        throw Invalid{"unused supplied application"};
 }
 } // namespace cppl::artifact::detail

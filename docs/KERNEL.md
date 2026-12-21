@@ -647,6 +647,15 @@ witnesses before reconstructing the conclusion. `witness_block_fresh`
 requires a conclusion independent of the block. The extracted audit
 uses the original checked proof under each interpretation of its atoms.
 
+The structural `supply` edge carries one complete application alongside
+the proof edge. Check the tree in the opened context. Its leaves must
+be references or natural zero. Infer each argument and the result by
+the ordinary call rules. Require an ordinary result at the exact
+quantified domain, a fresh candidate within the shared limit, and the
+same checked property as for a collected application. Only the producer
+searches for the term. The `supplied_substitution` and `supplied_instances`
+lemmas cover its interpretation and the two quantifier polarities.
+
 A structural `factors` certificate requires the four explicit monoid
 equations and either two insertion equalities or the two defining
 equations of an iteration. The verifier checks the permutation under
