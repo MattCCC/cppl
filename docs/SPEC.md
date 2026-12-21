@@ -1366,6 +1366,11 @@ the instantiated predicate.
 The requested result fiber or the type of a later argument may guide
 the choice of an index. Neither substitutes for checking the complete
 application with that index at every occurrence.
+For a conjunctive goal both conjuncts must hold in the original
+context. For an equivalence establish each implication independently.
+Binders opened in one subgoal are unavailable in its sibling, including
+when the two domains coincide. An empty universal domain in one
+subgoal does not discharge the other.
 
 ### 10.7.3 Expressions and evidence
 
