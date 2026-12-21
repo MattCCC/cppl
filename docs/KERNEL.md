@@ -2068,9 +2068,13 @@ For interrupted loops, `interrupted_difference` identifies the next
 donor key and proves the difference for the completed prefix. A missing
 insert response leaves no observed grant for that key. A missing erase
 response or a coefficient overflow still carries the new node. On
-overflow the payload holds the wrapped machine value. With the placement
-checks satisfied, `protect_cut` proves byte bounds and recovery in every
-release order, including for the pending node. `snapshot_paths` connects
+overflow the payload holds the wrapped machine value. For each completed
+write and the pending update, `protect_cut` derives byte bounds from the
+node ABI and that node's placement against the caller's blocks. With
+an audited allocation history and a valid prefix layout it also proves
+ownership and recovery for the completed writes. Extending recovery to
+the pending node in every release order additionally requires room for
+that node among the live allocations. `snapshot_paths` connects
 the cases to the same publication and semantic truth guarantees. These
 are proofs about replay. Actual callee execution, cloning a nonempty left
 table, unwinding and overflow handlers still need machine proofs.

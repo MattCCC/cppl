@@ -533,7 +533,10 @@ from checked insert responses and erase branches. It verifies the returned
 tree against the observed write addresses. `instruction_expression`
 derives the arithmetic result before that check. Persistence in the
 returned tree still depends on the check. The initial allocation history
-and service responses remain supplied observations. An absent service
+and service responses remain supplied observations. On interruption,
+the byte bounds for an individual store are independent of that history.
+They still require the node ABI and a checked address outside the caller's
+blocks. These bounds alone cannot establish ownership. An absent service
 response records an interruption. It supplies no evidence of an exception
 or of completed cleanup. Proving that actual
 callees allocate and destroy these nodes remains open, as do the nonempty

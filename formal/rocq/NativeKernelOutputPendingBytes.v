@@ -67,21 +67,38 @@ Definition final_update bs (answer : replies) m r stop :=
       intermediate_store bs s (RowOverflow pc u) /\ ~ fits_i128 (coefficient_delta s)
   end.
 
-Theorem last_update_safe : forall E bs final answer m r stop,
+Definition pending_fits E bs site :=
+  match site with
+  | None => true
+  | Some p => room_for E bs p
+  end.
+
+Lemma last_update_bytes : forall E bs answer m r stop,
   table_abi E -> In null_block bs -> inserts_zero answer ->
-  halted_at answer m r stop -> site_room E bs final (pending_site answer m r) = true ->
+  halted_at answer m r stop -> pending_fits E bs (pending_site answer m r) = true ->
   final_update bs answer m r stop.
 Proof.
   intros * Abi Null Fresh Halt Room. unfold pending_site in Room.
   destruct stop as [req|pc u].
   - destruct Halt as [Absent [->|(s & args & u & Reply & Row & -> & _ & Zero)]].
     + change (pending_site answer m r = None). unfold pending_site. now rewrite Absent.
-    + rewrite Reply in Room. apply andb_true_iff in Room as [Fit _].
+    + rewrite Reply in Room. rename Room into Fit.
       exists s,args,u. split;[exact Reply|]. split;[reflexivity|]. split;[exact Absent|].
       split;[exact (pending_bytes _ _ _ _ Abi Null Fit (proj1 (Fresh _ _ _ Reply)) Row)|exact Zero].
   - destruct Halt as (_ & Bad & s & Reply & Row & _).
-    rewrite Reply in Room. apply andb_true_iff in Room as [Fit _].
+    rewrite Reply in Room. rename Room into Fit.
     exists s. split;[exact Reply|]. split.
     + exact (pending_bytes _ _ _ _ Abi Null Fit (proj1 (Fresh _ _ _ Reply)) Row).
     + rewrite (fresh_delta _ _ _ _ Fresh Reply). exact Bad.
+Qed.
+
+Theorem last_update_safe : forall E bs final answer m r stop,
+  table_abi E -> In null_block bs -> inserts_zero answer ->
+  halted_at answer m r stop -> site_room E bs final (pending_site answer m r) = true ->
+  final_update bs answer m r stop.
+Proof.
+  intros * Abi Null Fresh Halt Room.
+  apply (last_update_bytes E bs answer m r stop Abi Null Fresh Halt).
+  destruct (pending_site answer m r);[|reflexivity].
+  now apply andb_true_iff in Room as [Fit _].
 Qed.

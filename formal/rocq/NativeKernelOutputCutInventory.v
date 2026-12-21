@@ -56,11 +56,16 @@ Definition cut_safe E bs answer D (visits : list Z) stop (ws : list row_write) :
   let done := length ws in
   length visits = S done /\
   emitted_pairs ws = enc_terms (subtract_rows (firstn done D) []) /\
+  (forall w, In w ws -> table_abi E -> room_for E bs (write_site w) = true ->
+    safe_store bs w) /\
+  stores_placed E bs (firstn done D) ws /\
   exists k v (m r : bank),
     nth_error D done = Some (k,v) /\
     visits = map read_site ws ++ [r 15] /\
     read_pair_at m (r 15) = (VInt (KU 32) (Z.of_nat k), VInt (KI 128) v) /\
     halted_at answer m r stop /\
+    (table_abi E -> pending_fits E bs (pending_site answer m r) = true ->
+      final_update bs answer m r stop) /\
     forall log id saved,
       let site := pending_site answer m r in
       audit_events log = Some (Arena id saved) ->
@@ -75,18 +80,30 @@ Theorem protect_cut : forall E bs answer D visits stop ws, In null_block bs ->
 Proof.
   intros * Null Fresh ([initial Earlier] & Size & Rows & Difference & k & v & m & r &
     Nth & Sites & Pair & Halt).
-  split;[exact Size|]. split;[exact Difference|]. exists k,v,m,r.
-  split;[exact Nth|]. split;[exact Sites|]. split;[exact Pair|]. split;[exact Halt|].
-  intros log id saved site Start Fit Room.
-  pose proof (place_writes _ _ _ _ _ _ _ Start Rows Fit) as Placed.
-  pose proof (restore_cut _ _ _ _ _ _ _ _ Placed Room) as Inventory.
-  destruct Placed as (_ & _ & _ & Steps & _ & Space).
-  apply output_space_exact in Space as [Record _]. apply node_abi_match in Record.
-  split.
-  - apply Forall_forall. intros w Member.
+  (* Byte bounds for one store need neither an arena history nor the
+     placement of later writes. Ownership still requires the full log. *)
+  assert (Bytes : forall w, In w ws -> table_abi E ->
+    room_for E bs (write_site w) = true -> safe_store bs w).
+  { intros w Member Record Room.
     destruct (proj1 (Forall_forall _ _) Earlier _ Member) as (before & regs & n & next & Step & _).
+    exact (store_bytes _ _ _ _ _ _ _ _ Record Null Room Step). }
+  assert (Prefix : stores_placed E bs (firstn (length ws) D) ws).
+  { intros log id saved Start Fit.
+    pose proof (place_writes _ _ _ _ _ _ _ Start Rows Fit) as Placed.
+    split;[exact Placed|].
+    destruct Placed as (_ & _ & _ & Steps & _ & Space).
+    apply output_space_exact in Space as [Record _]. apply node_abi_match in Record.
+    apply Forall_forall. intros w Member.
     destruct (write_issued E ws id w Member) as [key Issued].
-    exact (store_bytes _ _ _ _ _ _ _ _ Record Null
-      (grant_address _ _ _ _ _ _ _ Steps Issued) Step).
-  - exact (conj (last_update_safe _ _ _ _ _ _ _ Record Null Fresh Halt Room) Inventory).
+    exact (Bytes w Member Record (grant_address _ _ _ _ _ _ _ Steps Issued)). }
+  split;[exact Size|]. split;[exact Difference|]. split;[exact Bytes|].
+  split;[exact Prefix|]. exists k,v,m,r.
+  split;[exact Nth|]. split;[exact Sites|]. split;[exact Pair|]. split;[exact Halt|].
+  split;[intros Abi Fit;exact (last_update_bytes _ _ _ _ _ _ Abi Null Fresh Halt Fit)|].
+  intros log id saved site Start Fit Room.
+  destruct (Prefix log id saved Start Fit) as [Placed Safe].
+  pose proof (restore_cut _ _ _ _ _ _ _ _ Placed Room) as Inventory.
+  destruct Placed as (_ & _ & _ & _ & _ & Space).
+  apply output_space_exact in Space as [Record _]. apply node_abi_match in Record.
+  exact (conj Safe (conj (last_update_safe _ _ _ _ _ _ _ Record Null Fresh Halt Room) Inventory)).
 Qed.
