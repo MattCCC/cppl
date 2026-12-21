@@ -652,6 +652,10 @@ require the natural nonemptiness guard for an existential. The source
 and rewritten propositions are equivalent in both polarities by
 `TypedLawReplay.finite_symbolic_sound` given the projection relation.
 `finite_symbolic_execution_sound` connects it to the checked sequent.
+The separate `finite_unit` edge additionally recognizes natural
+`n < 1` and `1 <= n` as emptiness and nonemptiness. Replay requires
+both a finite quantifier and a matching comparison in the specialized
+sequent. The original `finite` edge retains its original comparisons.
 The correspondence of the native traversal with this relation remains
 a separate obligation.
 
