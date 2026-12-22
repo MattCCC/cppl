@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-089, SCHEMA-091.
+// SPEC: SCHEMA-074, SCHEMA-089, SCHEMA-091.
 // The reader's two terminal edges: `induction` over a chain inductive type
 // or @N, and `instance` of a universal premise in force at written terms.
 #include "cppl/artifact/evidence.hpp"
@@ -192,6 +192,28 @@ CPPL_TEST(a_premise_instance_closes_a_goal_that_is_the_premise_at_the_written_te
     // Inside a cut, after the steps.
     const N cut{"cut", 0, {instance({a, b, c}), N{"intro"}}};
     CPPL_CHECK(verdict(law(three, {fact}, imp(r(a, a), stated(a, b, c)), cut)) == "closed");
+}
+
+CPPL_TEST(a_premise_instance_is_compared_after_the_expansion_that_reads_the_goal) {
+    // `p : Peano -> Prop`, `y : Peano` and the premise
+    // `forall x. p(match x { Zero => Zero, Next(k) => k })`.
+    const std::vector<N> context{N{"fn", 0, {chain, prop}}, chain};
+    const N y = ref(1);
+    const N zero{"ctor", 0, {chain}};
+    const N next{"ctor", 1, {chain, y}};
+    const N predecessor{
+        "match", 0, {ref(2), N{"arm", 0, {N{"name_Zero"}, zero}}, N{"step", 1, {N{"name_Next"}, ref(3)}}}};
+    const N every = all(chain, call(0, {predecessor}));
+    const auto claimed = [&](const N& claim, const N& term) {
+        return verdict(law(context, {every}, claim, instance({term})));
+    };
+    // The match computes at the constructor that takes the binder's place.
+    CPPL_CHECK(claimed(call(0, {y}), next) == "closed");
+    CPPL_CHECK(claimed(call(0, {zero}), zero) == "closed");
+    // What it computes to is the only goal the instance closes.
+    CPPL_CHECK(claimed(call(0, {next}), next) == "premise instance differs from the goal");
+    CPPL_CHECK(claimed(call(0, {y}), zero) == "premise instance differs from the goal");
+    CPPL_CHECK(claimed(call(0, {y}), y) == "premise instance differs from the goal");
 }
 
 CPPL_TEST(a_premise_instance_is_refused_unless_each_term_fits_its_binder_and_the_goal) {

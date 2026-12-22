@@ -238,6 +238,7 @@ tests:
     - tests/e2e/collection_notation.sh
     - tests/e2e/collection_constructions.sh
     - tests/e2e/collection_literals.sh
+    - tests/e2e/collection_terms.sh
     - tests/negative/math_schemas.sh
     - tests/negative/math_declaration_errors.sh
     - tests/formal/wire-boundary.sh
