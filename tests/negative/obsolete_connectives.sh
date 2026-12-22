@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # SPEC: FORALL-002 FORALL-003
 # The spellings `->` and `<->` are no connectives, and nothing names them: in
-# a clause `->` is C++ member access, which Clang resolves by its own rules.
-# Each unit is refused with exactly one error, at the exact token (Clang
-# places a member-access refusal at the member name), under every supported
-# standard, with no object and no evidence written, and pointer member access
-# beside `==>` in the same unit is no error.
+# a mathematical unit neither is a token of the fragment, and in a clause
+# `->` is C++ member access, which Clang resolves by its own rules. Each unit
+# is refused with exactly one error, at the exact token (Clang places a
+# member-access refusal at the member name), under every supported standard,
+# with no object and no evidence written, and pointer member access beside
+# `==>` in the same unit is no error.
 set -euo pipefail
 cppl=$1
 mkdir -p "$3"
@@ -43,6 +44,20 @@ reject() {
         test ! -s "$dir/$standard.ev"
     done
 }
+
+# A mathematical Law scans `->` as `-` and `>`: an operand must start where
+# the `>` stands, and the error is at that column, inside the C++ token.
+reject 1:30 "mathematical declaration 'imply': expected name before '>'" <<'CPP'
+law imply(@Prop P) proves(P -> P);
+CPP
+reject 1:39 "mathematical declaration 'same': expected name before '>'" <<'CPP'
+law same(@Prop P, @Prop Q) proves(P <-> Q);
+CPP
+reject 3:16 "mathematical declaration 'nested': expected name before '>'" <<'CPP'
+law nested(@Prop P, @Prop Q)
+    expects (P)
+    proves (Q -> (P ==> P));
+CPP
 
 # `->` between two Booleans is member access on a `bool`, refused at `b`.
 reject 2:19 "member reference type 'bool' is not a pointer" <<'CPP'
