@@ -87,15 +87,15 @@ For an override `O` of a verified function `B`, with `B`'s parameter `j` at
 obligation layer owes, for each precondition `P_O,k` of `O`,
 
 ```text
-forall params(O). P_B(sigma params) -> P_O,k(params)
+forall params(O). P_B(sigma params) ==> P_O,k(params)
 ```
 
 and
 
 ```text
-forall params(O). P_B(sigma params) ->
+forall params(O). P_B(sigma params) ==>
     forall post(written positions). forall result.
-        Q_O(params', result) -> Q_B(sigma params', result)
+        Q_O(params', result) ==> Q_B(sigma params', result)
 ```
 
 where `params'` is each written position's post-state value and each other

@@ -21,7 +21,7 @@ Unsigned C++ `+`, `-` and `*` are the operations of the ring of integers
 modulo 2^width. The core gains wrapping subtraction and multiplication beside
 wrapping addition, definitional equality decides every commutative-ring
 identity of those operations, and comparisons are put in a canonical form that
-the machine type justifies. Order consequences such as `i < n -> i + 1 <= n`
+the machine type justifies. Order consequences such as `i < n ==> i + 1 <= n`
 are not identities, so they are established by a ninth kernel rule, linear
 arithmetic, which checks a certificate against a system of integer constraints
 the kernel states itself. Signed arithmetic stays refused.

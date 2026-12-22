@@ -2869,7 +2869,7 @@ projection (projection.cpp)
 bridge (expressions.cpp) -> vir::Call{validation = probe}
         ↓
 obligations (contracts.cpp) conditions walk
-    suppose, of a fresh result r, r -> P(e) where the path makes the call;
+    suppose, of a fresh result r, r ==> P(e) where the path makes the call;
     record ValidationSite{refinement, predicate, location} on the
     ContractVerification whose body holds it
         ↓

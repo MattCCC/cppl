@@ -47,7 +47,7 @@ Clang resolves `||` as it resolves any C++ operator; its operands are pure
 specification expressions, so which of them C++ would evaluate does not enter
 into what the proposition says. Where an operand is formal syntax the projector
 records a two-operand connective shape, the same one conjunction and equivalence
-use. `||` is looser than `&&` and tighter than `->` (GRAMMAR.md 33).
+use. `||` is looser than `&&` and tighter than `==>` (GRAMMAR.md 33).
 
 A `||` where a value is required - a returned expression, a condition a path is
 taken on, a loop invariant - is refused, as `&&` is. Nothing is encoded as a

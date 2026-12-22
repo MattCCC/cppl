@@ -342,7 +342,7 @@ require checking under SCHEMA-002 and SCHEMA-067.
 
 `assume h : P;` names an available unnamed premise matching `P`, including a
 Law premise, case fact or induction hypothesis. It can also introduce the
-antecedent when the goal is definitionally `P -> Q`. In that case the new
+antecedent when the goal is definitionally `P ==> Q`. In that case the new
 goal is `Q` under the named premise (PROOF-008). Neither use introduces
 trust. No arbitrary-proposition `assume (P);` form exists.
 
@@ -975,7 +975,7 @@ The short induction statement ends with `;`.
 ## 49. Canonical formatting
 
 Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
-whitespace: `==>`, `<==>`, `<->` and a match arm's `=>` stay contiguous wherever
+whitespace: `==>`, `<==>` and a match arm's `=>` stay contiguous wherever
 they are written. Clauses require one
 space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. Other braces follow `.clang-format`. Proof arms are expanded,

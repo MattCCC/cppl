@@ -106,7 +106,7 @@ and a nonzero multiple of ten divided by ten is not 0. A search makes a bounded
 number of these passes. Automation establishes the premise of an implication
 in scope without case analyses on comparisons, and leaves them to the case
 split on that premise's comparison around the goal: a loop invariant guarded
-by where the loop stands, `(i == first -> v == 0) && (i > first -> 0 <= v <=
+by where the loop stands, `(i == first ==> v == 0) && (i > first ==> 0 <= v <=
 cap)`, is then used, where proving each guard alone had spent the analyses the
 split needed. No kernel change (`e2e_integer_divisibility`,
 `negative_integer_divisibility`, `unit_refutation_test`).
@@ -122,7 +122,7 @@ A table of implications premised on the values of one term is also taken
 where the goal bounds the term rather than mentioning what a case concludes,
 so a count bounded only by its last case, whose conclusion contradicts the
 path, is kept within its cases; and where the cases are the conclusion of an
-implication whose premise is in scope as stated, `m != 0 -> (cases)`, that
+implication whose premise is in scope as stated, `m != 0 ==> (cases)`, that
 conclusion is supposed and taken apart first (`e2e_trailing_zeros`,
 `negative_trailing_zeros`).
 
@@ -201,7 +201,7 @@ uses positive literal divisors that occur only in the conclusion. For example,
 `ordered_arithmetic.cpp` fixtures check both orderings, including false
 claims with weaker sign or divisor premises (ARITH-007).
 `compiler/automation/src/tables.cpp` takes cases
-on `x <= c` for each value `c` a table of implications in scope, `(x == c) ->
+on `x <= c` for each value `c` a table of implications in scope, `(x == c) ==>
 P`, is premised on, such as a loop invariant stating `power` for each step,
 using each implication where a linear step proves its premise; tables of 2 to
 32 values, 32 analyses a proof search, each begun only for a goal that
@@ -212,10 +212,10 @@ it, which keeps the evidence of a 19-row table at about 6 MB rather than past
 what `cppl-recheck` reads. A use of an implication whose premise is not proven
 gives back the case and selection splits it spent. The search considers
 at most six quotients per goal. Where no table of values is in scope, one whose
-premises compare a term with literals in any way, `(x < 10 -> r == 1) && (x >=
-10 && x < 20 -> r == 2) && (x >= 20 -> r == 3)`, is taken cases on at the
+premises compare a term with literals in any way, `(x < 10 ==> r == 1) && (x >=
+10 && x < 20 ==> r == 2) && (x >= 20 ==> r == 3)`, is taken cases on at the
 values where they change. Implications whose premises `&&` and `||` connect, as
-`lo <= x && x < hi -> r == 1` with `lo` and `hi` unknown, are used by deciding
+`lo <= x && x < hi ==> r == 1` with `lo` and `hi` unknown, are used by deciding
 each part, at most four parts an analysis and eight analyses a proof search
 (`e2e_ranged_cases`, `negative_ranged_cases`, `unit_table_cases_test`;
 `e2e_quotient_bounds`, `negative_quotient_bounds`, `kernel_int_facts_test`).
@@ -253,7 +253,7 @@ taken cases on whole. Its refutations and splits are bounded by
 `kMaxDecisions`, and a goal proven before is proven exactly as before
 (`compiler/automation/src/decided_cases.cpp`). That pass also tries only an
 implication in scope concluding that two terms the goal names are equal, as a
-callee's `a == 1 || a == 4 -> result == 50` where the goal relates the result
+callee's `a == 1 || a == 4 ==> result == 50` where the goal relates the result
 to 50, so that none is tried in proving an implication's premise about `a` and
 the attempts on implications stay within their bound, and takes a disjunction of distinct values of one machine term apart by
 cases on each value in turn, in either association: `(a == 1 || a == 4) || a ==

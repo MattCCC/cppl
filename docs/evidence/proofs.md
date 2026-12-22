@@ -5,8 +5,8 @@
 ## Laws and proof declarations
 
 The verified fragment is deliberately small: a Law states a modeled proposition
-over built-in integer expressions, optionally under one `expects`
-precondition, universally quantified over its parameters, over
+over built-in integer expressions, optionally under `expects`
+preconditions, universally quantified over its parameters, over
 functions declared `pure` with a checked definition. Alongside a single
 return expression, a standalone helper can compute a scalar through local
 versions, assignments and branches over by-value parameters. Every operand,
@@ -68,7 +68,7 @@ a primary class template and a trusted member Law are refused
 ## Universal and existential quantification
 
 A proposition may also state explicit universal quantification,
-`forall (T x, ...) { P }`, and implication, `P -> Q`, in any of those same
+`forall (T x, ...) { P }`, and implication, `P ==> Q`, in any of those same
 places. The binders are ordinary C++ parameters Clang resolves, and they name the
 innermost variables: a binder that shadows a parameter denotes the binder. A
 statement written under such a binder means what it would anywhere else, so
@@ -85,15 +85,14 @@ See the [checked derivations and regression cases](foundations.md).
 
 `apply` can infer arguments by matching the conclusion against the goal.
 An argument occurring only in a premise still needs an explicit value. `forall` and `exists` are formal only in that complete form,
-and an `->` outside all brackets is implication, so a program that spells its own
-`forall` or dereferences inside an expression keeps its own meaning. A
+so a program that spells its own `forall` keeps its own meaning. Implication is
+`==>` and equivalence is `<==>`; `->` is always C++ pointer member access, so
+`p != nullptr ==> p->ready` reads a member under its guard. A
 parenthesized operand of a proposition's `&&` or `||` is a proposition of its
-own, so `(x == 0u -> r == 0u) && (x > 0u -> r == 1u)` is a conjunction of
-implications, while a parenthesized pointer member access, `(p->m)`, stays C++
-(GRAMMAR.md 29); `(a -> b)` with a name on each side is member access, and Clang's
-refusal of it on a `bool` names the spelling of an implication. A loop invariant
+own, so `(x == 0u ==> r == 0u) && (x > 0u ==> r == 1u)` is a conjunction of
+implications. A loop invariant
 states a condition, or an implication, an equivalence, a conjunction or a
-disjunction of them (`invariant (i <= n && (found -> i < n))`), each lowered as a
+disjunction of them (`invariant (i <= n && (found ==> i < n))`), each lowered as a
 contract clause's connective is (`e2e_conditions`, `negative_conditions`).
 Quantifiers and formal equality in a loop invariant are `IMPLEMENTED`
 (LOOP-009). Entry, head and preservation state the same proposition at the
@@ -106,7 +105,7 @@ them negates it, in a law, a proof, a contract and a loop invariant
 proven, used as a premise and owed by a caller: from `x <= y` and
 `!Eq<unsigned>(x, y)` follows `x < y`. A memory capability under `!` is refused
 (MEM-028). See `SPEC.md` 8, 8.1-8.2 and 9. `forall` and
-`->` lower onto the quantifier and implication the kernel already had, and added no
+`==>` lower onto the quantifier and implication the kernel already had, and added no
 kernel rule.
 `exists (T x) { P }` reaches the kernel as its own proposition, checked by
 existential introduction and elimination, the kernel's rules 16 and 17
@@ -150,8 +149,8 @@ These checks are covered by `fixtures/refined_evidence_consumers.cpp`
 and `negative_quantified_propositions`.
 
 Explicit application preserves the premises before a quantifier. Given
-`h` proving `P -> forall (unsigned i) { Q(i) }`, `exact h(3u);` can establish
-`P -> Q(3u)`. To establish `Q(3u)`, `apply h(3u);` leaves `P` as a subgoal.
+`h` proving `P ==> forall (unsigned i) { Q(i) }`, `exact h(3u);` can establish
+`P ==> Q(3u)`. To establish `Q(3u)`, `apply h(3u);` leaves `P` as a subgoal.
 The same rule applies through successive implications and quantifiers.
 A `let` binding may discharge a prefix with evidence in scope and retain
 the remaining implication or a compound conclusion. The kernel checks the
@@ -183,7 +182,7 @@ either side of a checked premise. Written `refl`, `exact`, `apply`, and `rewrite
 compose with conjunctive goals, and arithmetic automation uses explicit evidence
 for conjunctive facts. This adds two kernel rules (core/kernel 0.4.0), no
 assumptions or axioms. Formal propositions now also compose as `&&` operands;
-logical equivalence `<->` lowers to both implications, using those same rules.
+logical equivalence `<==>` lowers to both implications, using those same rules.
 `apply` can select either conjunct, including either direction of an
 equivalence. It infers omitted arguments from the selected conclusion and
 retains every intervening premise in order. `exact` requires the entire
@@ -198,7 +197,7 @@ disjunction of its operands, each specified on its own and nested to any depth
 (EXPR-016, SPECEXPR-002; `e2e/conditions.sh`, `negative/conditions.sh`).
 A connective restates its first operand's truth where it restates that
 operand, and owes the operand's definedness once beside it, so a chain of
-`&&`, `||`, `->` or `?:` whose operands owe definedness states each operand's
+`&&`, `||`, `==>` or `?:` whose operands owe definedness states each operand's
 requirement once. Each once restated its first operand whole, requirement and
 all, in both what it states and what it requires, so a postcondition of
 eighteen guarded disjuncts doubled at every level and aborted the compiler
@@ -226,7 +225,7 @@ still not built; on a selection in a disjunctive goal; and, where nothing else
 closes a goal, on a selection a premise states something about, such as the
 route fact of a Boolean local holding `c ? true : d`. Where nothing else closes
 a goal, it also uses an implication in scope whose premise it proves rather
-than finds as stated, such as a callee's `(s == 0 && e != button) -> r == 0`
+than finds as stated, such as a callee's `(s == 0 && e != button) ==> r == 0`
 called with `e` the timeout. Such a local read in a
 later condition is split where that condition stands, as the composed
 contract nests it. Each case is a kernel rule checked on its own; none adds
@@ -265,6 +264,20 @@ scope, evidence, body end and restated goal (`scripts/test-mutations.sh`
 `let-*`). That the generator builds the composition rests on reading.
 `IMPLEMENTED`: its behavior is the derived rule above, covered by end-to-end,
 refusal, edge-table, generated-derivation and mutation tests.
+
+C++L 1.2.0 adds two forms, in proof bodies and in the bodies of mathematical
+Laws alike (`GRAMMAR.md` 5.10, RFC 0061). `let h = e;` writes no
+proposition: `h` names the one the checked evidence `e` establishes at its
+arguments, and the binding is then checked exactly as `let h : P = e;` is for
+that `P`, with the same obligation and evidence (`PROOF-018`, `SCHEMA-077`).
+`let h = { ... }` is refused, because a body proves a written proposition.
+`let s : D = init;`, `D` a mathematical type, binds a value: the statements
+after it read `s` as `init`, substituted without capture; it states nothing,
+adds no rule, has no runtime storage and leaves no trace in the program, the
+VIR or the certificate except through the propositions that mention `s`
+(`PROOF-019`, `SCHEMA-078`). `e2e_proof_bindings`, `negative_proof_bindings`,
+`e2e_math_proof_bindings` and `e2e_math_value_bindings` drive them.
+`const` keeps its C++ meaning and begins no proof statement.
 
 ## Contradiction and case omission
 

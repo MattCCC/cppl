@@ -127,7 +127,7 @@ arguments is an error, never an empty requirement.
 
 Crossing between two refinements of one base type is implication and nothing else
 (SPEC.md 17.4). A value already of a refinement type carries its predicate, so the
-goal at the crossing is `P(v) -> Q(v)` under the path conditions there: the looser
+goal at the crossing is `P(v) ==> Q(v)` under the path conditions there: the looser
 direction discharges from what the value has, the stricter direction owes the rest.
 No runtime check exists in either direction, because there is nothing to check - both
 types are `T` once erased.

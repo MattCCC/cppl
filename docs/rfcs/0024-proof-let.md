@@ -113,7 +113,7 @@ The statement is part of a proof body and is erased with it.
 
 ```text
 error [proof-failure]: 'lemma' does not prove what 'h' states
-  note: it establishes (x == 0 -> identity(x) == 0), and 'h' states identity(x) == 0
+  note: it establishes (x == 0 ==> identity(x) == 0), and 'h' states identity(x) == 0
 error [proof-failure]: 'h' is already established before this statement
 error [elaboration]: no proof or assumed premise named 'k' is in scope here
 error [cppl-syntax]: 'let' names a proposition and its evidence, as in
