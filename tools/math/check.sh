@@ -71,6 +71,34 @@ verify_combined() {
     awk '!/^#/ && /[^[:space:]]/ {exit 1}' all.cpp || fail "law leaked into combined projection"
 }
 
+# A replay of a batch proves, assumption-free, the proposition of each Law of
+# the batch exactly once and nothing else, except at most one obligation per
+# Law of the batch that its premises are well defined (SPEC CONTRACT-024).
+# The summary counts exactly these obligations, all proven.
+check_replay() {
+    local replay=$1 names=$2 prefix=$3 total
+    : > "$prefix.checked"
+    : > "$prefix.premises"
+    awk -F"'" -v laws="$prefix.checked" -v premises="$prefix.premises" '
+        /^[A-Z]+ obligation / {
+            if (NF == 3 && $1 ~ /^PROVEN obligation [^ ]+: law proposition $/) {
+                print $2 > laws
+            } else if (NF == 3 && $1 ~ /^PROVEN obligation [^ ]+: operation has defined behavior $/ &&
+                       sub(/ premise definedness$/, "", $2)) {
+                print $2 > premises
+            } else {
+                exit 1
+            }
+        }' "$replay" || return 1
+    sort -o "$prefix.checked" "$prefix.checked" || return 1
+    sort -o "$prefix.premises" "$prefix.premises" || return 1
+    cmp -s "$names" "$prefix.checked" || return 1
+    sort -cu "$prefix.premises" 2> /dev/null || return 1
+    [[ -z $(comm -23 "$prefix.premises" "$names") ]] || return 1
+    total=$(($(wc -l < "$names") + $(wc -l < "$prefix.premises")))
+    grep -Fq "cppl-recheck: $total proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $total obligations," "$replay"
+}
+
 verify_batch() {
     local count
     count=$(wc -l < "$2.names" | tr -d ' ')
@@ -80,9 +108,7 @@ verify_batch() {
     grep -Eq "^Laws proven: +$count$" "$run/$1.report"
     grep -Eq '^Laws trusted: +0$' "$run/$1.report"
     "$recheck" "$run/$1.ev" > "$run/$1.replay"
-    grep -Fq "cppl-recheck: $count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," "$run/$1.replay"
-    awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' "$run/$1.replay" | sort > "$1.checked"
-    cmp "$2.names" "$1.checked"
+    check_replay "$run/$1.replay" "$2.names" "$1" || fail "unexpected replay of $2"
     awk '!/^#/ && /[^[:space:]]/ {exit 1}' "$run/$1.cpp" || fail "law leaked into projection"
 }
 # Keep each serialized document below the kernel's form limit. Each header
@@ -188,6 +214,34 @@ awk '!edited {edited=sub(/\(refl\)/,"(hyp 0)")} {print}' "$original" > "$run/edi
 if cmp -s "$original" "$run/edited.ev"; then fail "missing proof mutation"; fi
 if "$recheck" "$run/edited.ev" > "$run/edited.log" 2>&1; then fail "edited proof"; fi
 grep -q 'REJECTED' "$run/edited.log"
+# A replay keeps at most one definedness obligation per Law of its own batch,
+# all proven. Each altered replay states a summary that counts its lines as
+# proven, so only the check it targets can refuse it.
+replay=${original%.ev}.replay
+batch=${original%.first.ev}
+first=$(comm -23 "$batch.names" "$batch.first.premises" | sed -n '1p')
+[[ -n $first ]] || fail "missing replay mutation target"
+replayed() {
+    local total
+    { grep '^[A-Z]* obligation ' "$replay"; cat; } > "$1"
+    total=$(wc -l < "$1" | tr -d ' ')
+    printf 'cppl-recheck: %s proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of %s obligations, by control\n' \
+        "$total" "$total" >> "$1"
+}
+premise() {
+    printf 'PROVEN obligation 0: operation has defined behavior '\''%s premise definedness'\'' at control.hpp:1:1\n' "$1"
+}
+premise "$first" | replayed owed.replay
+check_replay owed.replay "$batch.names" owed || fail "premise definedness of a Law of the batch"
+premise outside.batch | replayed outside.replay
+if check_replay outside.replay "$batch.names" outside; then fail "premise definedness outside the batch"; fi
+{ premise "$first"; premise "$first"; } | replayed twice.replay
+if check_replay twice.replay "$batch.names" twice; then fail "repeated premise definedness"; fi
+premise "$first" | sed 's/^PROVEN/REJECTED/' | replayed refused.replay
+if check_replay refused.replay "$batch.names" refused; then fail "rejected premise definedness"; fi
+: | replayed counted.replay
+sed -i 's/^cppl-recheck: \([0-9]*\) proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of \([0-9]*\) /cppl-recheck: \1 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 1\2 /' counted.replay
+if check_replay counted.replay "$batch.names" counted; then fail "miscounted replay"; fi
 printf '%s\n' 'law math_bad(@Z a) proves (a < a + 1);' 'law math_again(@Z b) proves (b < b + 1);' > "$run/dup"
 mkdir "$run/negative"
 if awk -v dir="$run/negative" -f "$here/header.awk" "$run/dup" 2> "$run/dup.log"; then fail "duplicate"; fi
