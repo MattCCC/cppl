@@ -9,6 +9,7 @@
 #include <clang-c/Index.h>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -39,6 +40,7 @@ constexpr std::string_view kValues = "MEM-049";
 constexpr std::string_view kSequencing = "MEM-051";
 constexpr std::string_view kUnmodeled = "MEM-052";
 constexpr std::string_view kPointers = "MEM-055";
+constexpr std::string_view kArrays = "MEM-057";
 
 std::vector<CXCursor> operands_of(CXCursor expression) {
     std::vector<CXCursor> found;
@@ -90,6 +92,13 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
         if (assigns && clang_getCanonicalType(clang_getCursorType(operands[0])).kind == CXType_Pointer) {
             return assign_pointer(operands[0], operands[1], top);
         }
+        // `p += i` and `p -= i` offset a local pointer (MEM-057).
+        if (!assigns && clang_getCanonicalType(clang_getCursorType(operands[0])).kind == CXType_Pointer &&
+            (clang_getCursorBinaryOperatorKind(top) == CXBinaryOperator_AddAssign ||
+             clang_getCursorBinaryOperatorKind(top) == CXBinaryOperator_SubAssign)) {
+            return step_pointer(top, operands[0], operands[1],
+                                clang_getCursorBinaryOperatorKind(top) == CXBinaryOperator_SubAssign);
+        }
         // The right operand is sequenced before the left one and the
         // assignment (C++17 [expr.ass]); before C++17 nothing in the right
         // operand writes, so the order of its reads is immaterial.
@@ -111,6 +120,10 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
         const CXUnaryOperatorKind op = clang_getCursorUnaryOperatorKind(top);
         if (op == CXUnaryOperator_PreInc || op == CXUnaryOperator_PreDec || op == CXUnaryOperator_PostInc ||
             op == CXUnaryOperator_PostDec) {
+            if (clang_getCanonicalType(clang_getCursorType(operands[0])).kind == CXType_Pointer) {
+                return step_pointer(top, operands[0], std::nullopt,
+                                    op == CXUnaryOperator_PreDec || op == CXUnaryOperator_PostDec);
+            }
             auto target = place_of(operands[0], 0);
             if (!target) {
                 return std::unexpected(target.error());
@@ -197,6 +210,13 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
                 return read_place(*place, expression);
             }
             return unary_value(expression, depth);
+        case CXCursor_ArraySubscriptExpr: { // MEM-057
+            auto place = place_of(expression, depth + 1);
+            if (!place) {
+                return std::unexpected(place.error());
+            }
+            return read_place(*place, expression);
+        }
         default:
             break;
     }
@@ -212,7 +232,10 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::binary_valu
     const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(expression);
     for (const CXCursor operand : operands) {
         if (clang_getCanonicalType(clang_getCursorType(operand)).kind == CXType_Pointer) {
-            return std::unexpected(resource_refusal(expression, std::string(kPointers),
+            // The difference of two pointers is pointer arithmetic (MEM-057);
+            // a comparison is a use of a pointer's value (MEM-055).
+            const std::string_view rule = op == CXBinaryOperator_Sub ? kArrays : kPointers;
+            return std::unexpected(resource_refusal(expression, std::string(rule),
                                                     "the operator '" + take(clang_getBinaryOperatorKindSpelling(op)) +
                                                         "' on a pointer is not modeled by the resource program yet"));
         }

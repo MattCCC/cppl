@@ -170,6 +170,7 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::test_point
         const bool stale = alias.alias == pointer && stale_alike(state_, alias, state_, alias);
         if (vanished || stale) {
             alias.designates.reset();
+            alias.element.reset();
         }
     }
     routes.when_false = {OpenEnd{node, resource::EdgeKind::Null}};
@@ -259,6 +260,7 @@ ResourceLowering::Done ResourceLowering::meet_dynamic(std::vector<Route>& routes
             const Live& there = routes[other].state.live[index];
             if (stale_alike(first, here, routes[other].state, there)) {
                 here.designates = there.designates;
+                here.element = there.element;
                 break;
             }
         }

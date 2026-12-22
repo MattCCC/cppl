@@ -103,7 +103,8 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                    !std::holds_alternative<resource::TestNull>(op) && !std::holds_alternative<resource::Begin>(op) &&
                    !std::holds_alternative<resource::Read>(op) && !std::holds_alternative<resource::Write>(op) &&
                    !std::holds_alternative<resource::End>(op) && !std::holds_alternative<resource::Copy>(op) &&
-                   !std::holds_alternative<resource::Null>(op) && !std::holds_alternative<resource::Return>(op)) {
+                   !std::holds_alternative<resource::Null>(op) && !std::holds_alternative<resource::Offset>(op) &&
+                   !std::holds_alternative<resource::Return>(op)) {
             return std::unexpected(
                 "the resource program contains an operation outside the standalone certificate slice");
         }
@@ -133,7 +134,21 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
             if (object.guarded) {
                 continue;
             }
-            chunks.push_back({object.region, object.state, object.version});
+            if (object.runs.empty()) {
+                chunks.push_back({object.region, object.state, object.version});
+                continue;
+            }
+            // An array's elements, planned run by run; the producer refuses
+            // runs that do not follow one another, the checker the rest (MEM-057).
+            if (object.runs.size() > kMaxStandaloneLive || chunks.size() + object.runs.size() > kMaxStandaloneLive) {
+                return std::unexpected("the standalone resource plan exceeds its live-object bound");
+            }
+            for (const auto& run : object.runs) {
+                if (run.version.value >= program.versions) {
+                    return std::unexpected("the standalone resource plan contains an out-of-range identity");
+                }
+                chunks.push_back({object.region, run.state, run.version, obligations::PlannedLeaves{run.lo, run.hi}});
+            }
         }
         plan.push_back(std::move(chunks));
     }

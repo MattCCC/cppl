@@ -6,6 +6,7 @@
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
+#include "cppl/resource/terms.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -135,6 +136,7 @@ class Producer {
         known_.assign(count, std::nullopt);
         known_[0] = NodeState{function.contract.preconditions, function.contract.pre};
         nodes_.assign(count, resource::NodeProof{});
+        started_.assign(count, false);
         edges_.assign(count, {});
         std::vector<bool> done(count, false);
         for (bool progress = true; progress;) {
@@ -222,14 +224,31 @@ class Producer {
         if (order.empty()) {
             order.push_back(0);
         }
+        // A chunk whose bounds the context settles is taken before one whose
+        // bounds would be owed as evidence: an array's runs are chunks of one
+        // region, and only the run holding an element bounds an access to it
+        // (MEM-057). Otherwise the first chunk the rule accepts is taken.
         std::string refusal;
+        std::optional<std::pair<std::uint32_t, resource::NodeDerivation>> accepted;
         for (const std::uint32_t chunk : order) {
             proof.chunk = chunk;
             auto derived = resource::derive_node(document_, definitions_, index_, node, proof);
-            if (derived) {
+            if (!derived) {
+                refusal = std::move(derived.error());
+                continue;
+            }
+            if (std::ranges::all_of(derived->owed, [&](const kernel::Proposition& owed) {
+                    return std::ranges::find(proof.input.context, owed) != proof.input.context.end();
+                })) {
                 return derived;
             }
-            refusal = std::move(derived.error());
+            if (!accepted) {
+                accepted.emplace(chunk, std::move(*derived));
+            }
+        }
+        if (accepted) {
+            proof.chunk = accepted->first;
+            return std::move(accepted->second);
         }
         proof.chunk.reset();
         return std::unexpected(std::move(refusal));
@@ -271,19 +290,75 @@ class Producer {
         return steps;
     }
 
+    static void narrow(NodeState& meeting, const NodeState& arriving) {
+        const auto keep = [](auto& facts, const auto& brought) {
+            std::erase_if(facts, [&](const auto& fact) { return std::ranges::find(brought, fact) == brought.end(); });
+        };
+        keep(meeting.resources.provenance, arriving.resources.provenance);
+        keep(meeting.resources.extents, arriving.resources.extents);
+        keep(meeting.resources.null, arriving.resources.null);
+    }
+
+    bool ranged(std::uint32_t node) const {
+        return std::ranges::any_of(plan_[node], [](const PlannedChunk& chunk) { return chunk.leaves.has_value(); });
+    }
+
+    // The input of a node one edge reaches: what the rule leaves on it, with
+    // an array's chunks brought to the runs planned there (MEM-057).
+    std::expected<NodeState, std::string> shaped(std::uint32_t node, const NodeState& left) const {
+        if (!ranged(node)) {
+            return left;
+        }
+        auto steps = layout_steps(left.resources, plan_[node]);
+        if (!steps) {
+            return std::unexpected("at " + where(node) + ": " + steps.error());
+        }
+        auto stepped = resource::derive_edge(program(), left, *steps);
+        if (!stepped) {
+            return std::unexpected("at " + where(node) + ": " + stepped.error());
+        }
+        return std::move(stepped->state);
+    }
+
     // The input of a node where routes meet: the arriving chunks at the states
     // and versions the plan gives, the same release authority, the facts of
     // the objects live there only, and no context.
     std::expected<NodeState, std::string> meeting(std::uint32_t node, const NodeState& arrived) const {
         const std::vector<PlannedChunk>& planned = plan_[node];
-        if (planned.size() != arrived.resources.chunks.size()) {
+        // An array planned as runs is held as them, at the generation and
+        // permission of its chunks that arrive (MEM-057).
+        const auto runs = [&](resource::RegionVar region) {
+            return std::ranges::any_of(
+                planned, [&](const PlannedChunk& chunk) { return chunk.region == region && chunk.leaves; });
+        };
+        const auto whole_planned =
+            std::ranges::count_if(planned, [](const PlannedChunk& chunk) { return !chunk.leaves; });
+        const auto whole_arriving = std::ranges::count_if(
+            arrived.resources.chunks, [&](const resource::Chunk& chunk) { return !runs(chunk.footprint.region); });
+        if (whole_planned != whole_arriving) {
             return std::unexpected("the objects live at " + where(node) + " are not the chunks that arrive there");
         }
         NodeState meets;
         const auto live = [&](resource::RegionVar region) {
             return std::ranges::any_of(planned, [&](const PlannedChunk& chunk) { return chunk.region == region; });
         };
+        for (const PlannedChunk& run : planned) {
+            if (!run.leaves) {
+                continue;
+            }
+            const resource::Chunk* held = chunk_of(arrived.resources, run.region);
+            if (held == nullptr) {
+                return std::unexpected("the objects live at " + where(node) + " are not the chunks that arrive there");
+            }
+            meets.resources.chunks.push_back(resource::Chunk{resource::Footprint{run.region, held->footprint.generation,
+                                                                                 resource::integer(run.leaves->lo),
+                                                                                 resource::integer(run.leaves->hi)},
+                                                             held->permission, run.state, run.version});
+        }
         for (const resource::Chunk& chunk : arrived.resources.chunks) {
+            if (runs(chunk.footprint.region)) {
+                continue;
+            }
             const auto plan = std::ranges::find_if(
                 planned, [&](const PlannedChunk& entry) { return entry.region == chunk.footprint.region; });
             if (plan == planned.end()) {
@@ -313,9 +388,19 @@ class Producer {
     // initialized here but not on every route forgets it, and contents get
     // the version of the meeting, one step at a time.
     std::expected<std::vector<resource::GhostStep>, std::string> steps_to(const NodeState& left,
-                                                                          const NodeState& target) const {
-        std::vector<resource::GhostStep> steps;
-        const std::size_t bound = 2 * left.resources.chunks.size() + 1;
+                                                                          const NodeState& target,
+                                                                          std::uint32_t node) const {
+        // An array's chunks are brought to its planned runs first (MEM-057).
+        auto laid = layout_steps(left.resources, plan_[node]);
+        if (!laid) {
+            return std::unexpected("at " + where(node) + ": " + laid.error());
+        }
+        std::vector<resource::GhostStep> steps = std::move(*laid);
+        const auto runs = [&](resource::RegionVar region) {
+            return std::ranges::any_of(
+                plan_[node], [&](const PlannedChunk& chunk) { return chunk.region == region && chunk.leaves; });
+        };
+        const std::size_t bound = steps.size() + 2 * left.resources.chunks.size() + 1;
         for (std::size_t round = 0; round <= bound; ++round) {
             auto stepped = resource::derive_edge(program(), left, steps);
             if (!stepped) {
@@ -325,7 +410,7 @@ class Producer {
             bool changed = false;
             for (std::uint32_t index = 0; index < chunks.size() && !changed; ++index) {
                 const resource::Chunk* wanted = chunk_of(target.resources, chunks[index].footprint.region);
-                if (wanted == nullptr) {
+                if (wanted == nullptr || runs(chunks[index].footprint.region)) {
                     continue;
                 }
                 if (chunks[index].state == resource::ObjectState::Initialized &&
@@ -350,6 +435,7 @@ class Producer {
         if (!input) {
             return std::unexpected("no input is known for " + where(node));
         }
+        started_[node] = true;
         resource::NodeProof proof{*input, {}, std::nullopt, std::nullopt};
         auto derived = derive(node, proof);
         if (!derived) {
@@ -384,7 +470,11 @@ class Producer {
                     }
                     known_[target] = std::move(*meets);
                 } else {
-                    known_[target] = left;
+                    auto reaching = shaped(target, left);
+                    if (!reaching) {
+                        return std::unexpected(std::move(reaching.error()));
+                    }
+                    known_[target] = std::move(*reaching);
                 }
             }
             const std::optional<NodeState>& reached = known_[target];
@@ -392,8 +482,8 @@ class Producer {
                 return std::unexpected("no input is known for " + where(target));
             }
             resource::EdgeProof edge{node, index, false, drops, {}};
-            if (meets_[target]) {
-                auto steps = steps_to(left, *reached);
+            if (meets_[target] || ranged(target)) {
+                auto steps = steps_to(left, *reached, target);
                 if (!steps) {
                     return std::unexpected(std::move(steps.error()));
                 }
@@ -402,6 +492,13 @@ class Producer {
             auto stepped = resource::derive_edge(function, derived->edges[index], edge.steps);
             if (!stepped) {
                 return std::unexpected(std::move(stepped.error()));
+            }
+            // Where routes meet, a fact holds only if every route brings it:
+            // each route arriving before the node is produced keeps of the
+            // facts there only those it brings too, such as the place of an
+            // element one route alone reached (MEM-057).
+            if (meets_[target] && !started_[target]) {
+                narrow(*known_[target], stepped->state);
             }
             auto arrival = resource::arrive(stepped->state, *reached);
             if (!arrival) {
@@ -426,6 +523,7 @@ class Producer {
     std::uint32_t first_;
 
     std::vector<bool> meets_;
+    std::vector<bool> started_;
     // The regions of dynamic storage the function acquires.
     std::vector<bool> dynamic_;
     std::vector<std::optional<NodeState>> known_;

@@ -513,6 +513,7 @@ ResourceLowering::Done ResourceLowering::assign_new(CXCursor declaration, CXCurs
             resource_refusal(at, std::string(kCorrespondence), "the pointer assigned here could not be found again"));
     }
     assigned->designates = *region;
+    assigned->element = std::nullopt;
     return {};
 }
 

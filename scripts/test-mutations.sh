@@ -2680,7 +2680,7 @@ objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	for (const 
 resource-certificate-plan-per-node	compiler/obligations/src/resource_certificate.cpp	        if (plan_.size() != count) {	        if (false) {	^unit_resource_certificate_test$
 resource-certificate-meetings	compiler/obligations/src/resource_certificate.cpp	            meets_[node] = node == 0 || arrivals[node] > 1;	            meets_[node] = node == 0;	^unit_resource_certificate_test$
 resource-certificate-every-node	compiler/obligations/src/resource_certificate.cpp	        if (!std::ranges::all_of(done, [](bool value) { return value; })) {	        if (false) {	^unit_resource_certificate_test$
-resource-certificate-meeting-objects	compiler/obligations/src/resource_certificate.cpp	        if (planned.size() != arrived.resources.chunks.size()) {	        if (false) {	^unit_resource_certificate_test$
+resource-certificate-meeting-objects	compiler/obligations/src/resource_certificate.cpp	        if (whole_planned != whole_arriving) {	        if (false && whole_planned != whole_arriving) {	^unit_resource_certificate_test$
 resource-certificate-meeting-facts	compiler/obligations/src/resource_certificate.cpp	            if (live(fact.region)) {	            if (true) {	^unit_resource_certificate_test$
 resource-certificate-forget	compiler/obligations/src/resource_certificate.cpp	                    wanted->state == resource::ObjectState::Indeterminate) {	                    wanted->state == resource::ObjectState::Absent) {	^unit_resource_certificate_test$
 resource-certificate-revise	compiler/obligations/src/resource_certificate.cpp	                } else if (chunks[index].version != wanted->version) {	                } else if (false) {	^unit_resource_certificate_test$

@@ -5988,7 +5988,7 @@ statement. As values it admits literals, enumerators, named locals and parameter
 implicit conversions and `static_cast`, functional and C-style casts between those scalars,
 `+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`, `-` and `!`, and, as conditions only, `&&`,
 `||` and `!`. Everything else is refused by name, among it references and pointers other
-than the local ones MEM-055 admits, arrays,
+than the local ones MEM-055 and MEM-057 admit, arrays other than the local ones MEM-057 admits,
 objects of class type, calls of every kind (implicit constructor and destructor calls
 included), `new` and `delete` other than the forms MEM-056 admits, lambdas,
 `switch`, `goto` and labels, `try` and `throw`,
@@ -6073,6 +6073,45 @@ read, or whose pointer is not a local pointer; a throwing `new` in a function wh
 specification is computed or not yet known; `delete` of anything but a pointer MEM-055 admits;
 and `new` or `delete` anywhere else, so a pointer to dynamic storage is never returned, passed or
 stored but in a local pointer.
+
+[MEM-057] **Arrays and pointer arithmetic.** The lowering admits a local array of a scalar type
+MEM-052 admits whose extent `N` is a constant greater than zero, stated or deduced from its
+initializer. It is one region of `N` leaves, an element a leaf, whose storage is acquired where
+it is declared; its initializer is then evaluated, its elements' initializers in order, and its
+objects begin together: initialized by a braced list of at most `N` scalars, `= {}` included,
+the elements the list does not name value-initialized (C++ [dcl.init.aggr]), and indeterminate
+with no initializer. The array converted to a pointer designates its first element, in the
+array object of its `N` elements (MEM-013). `E1[E2]`, one operand such a pointer or a local
+pointer and the other of integral type, is `*((E1)+(E2))` (C++ [expr.sub]), its operands
+evaluated left to right. `p + i`, `i + p` and `p - i` are an offset of `p` by the value of `i`,
+or by its negation, as a term of the mathematical integers: `convert` of the value Clang's
+conversions of `i` give, so an unsigned value is the one its wrapping arithmetic left and a
+signed one may be negative (C++ [expr.add]). An access through the result reads or writes one
+leaf. `&E1[E2]` is the offset without the access, so it may designate one past the end, as
+`p + i` may. `++`, `--`, `+=` and `-=` of a local pointer are such offsets of it, at the top of
+a full-expression as MEM-051 admits them, and an initialization or assignment of a local pointer
+with any of these values makes it designate the offset element. Each bound is the checker's to
+owe -- an offset within the array object, one past its end included, and an access within the
+object and within the chunk it takes -- and is met by the node's context or by evidence the
+kernel proves (MEM-020); where neither meets it, the function is not covered. The lowering
+follows its elements as runs of leaves, each with one state and one version: an access at an
+index that is a literal goes through the run that holds the element, and a write splits an
+indeterminate run so that the written element alone becomes initialized (MEM-018); before an
+access at any other index, at the end of the array's lifetime and at a loop's head, the runs
+are joined into one, initialized only where every element is and otherwise indeterminate.
+Where routes meet, an element keeps its state and version where every route gives it the same
+ones, and is otherwise indeterminate or given a join version, as MEM-050 states for an object;
+a pointer designates the same array object at the same offset term on every route, or is null
+on every route, or the body is refused (MEM-055). A pointer into an array whose lifetime ended
+designates nothing live, and the checker refuses an access through it (MEM-013). Refused by
+name: an array of variable or zero extent, of more than one dimension, or of elements of any
+other type; an initializer of an array that is a string literal, designated, a braced list
+whose element is itself braced, parenthesized, or anything but a braced list; an array
+parameter, a reference or pointer to an array, a reference bound to an element of an array,
+`auto` deduced from an array and a structured binding; an array used other than by its
+conversion to a pointer; the difference of two pointers, a comparison of pointers staying
+refused as MEM-055 states; and an offset of a null pointer constant. A pointer to a scalar
+object designates an array of one (C++ [expr.add]): it may be offset to one past it.
 
 ## 32.11 Memory safety records of verification interfaces
 

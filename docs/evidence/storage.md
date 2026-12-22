@@ -549,7 +549,8 @@ loop head; and values as terms of the core's primitives
 (`unit_resource_program_test`, in C++17, C++20, C++23 and C++26). Local lvalue
 references and pointers to those objects are followed to the object each
 designates, and an access through one is made to it (MEM-055). Every other form
-is refused by name, among them pointer parameters, pointer arithmetic, arrays, classes, calls,
+is refused by name, among them pointer parameters, pointer arithmetic and arrays other than
+MEM-057 admits, classes, calls,
 `new` and `delete` other than MEM-056 admits, `switch`, `goto`, `try` and `throw`, a modification inside
 an expression and flowing off the end of a function returning a value. Each
 program is given a certificate by the producer in
@@ -566,6 +567,39 @@ MEM-056 admits, calls, classes, construction, destruction, RAII and moves, excep
 other than an allocation's, loops in the compile's
 own certificates, and
 every verdict (MSP-055).
+
+A local array of scalars with a constant extent, uninitialized or initialized by
+a braced list, is one region of its elements (MEM-057). Subscripts, the array's
+conversion to a pointer, `p + i`, `i + p`, `p - i`, `&a[i]` and `++`, `--`, `+=`
+and `-=` of a local pointer are offsets of the region by the index as a
+mathematical integer, and an access through one reads or writes one element. The
+lowering follows the elements as runs of one state and version, so an element
+written alone at a constant index is initialized alone, and the producer plans
+each run as a chunk of its own; a write at any other index, the end of the
+array's lifetime and a loop's head join the runs into one, indeterminate unless
+every element is initialized. Every bound is owed by the checker and met by the
+node's context or by a proof the kernel checks: a constant index, an index whose
+type or arithmetic keeps it in range, and a walk of a local pointer within the
+array are `Checked`; an index at or past the extent, a negative or wrapped index,
+an index with no bound, an access one past the end, an offset beyond one past the
+end, a read of an element no route wrote and an access after the array's lifetime
+are refused by the checker (`unit_resource_arrays_test`, in C++17, C++20, C++23
+and C++26). An index bounded only by a branch condition is not met: the calculus
+does not yet relate two reads of one version, so such a body is not covered.
+Multidimensional arrays, arrays of other elements, string-literal and designated
+initializers, array parameters, references and pointers to arrays, references to
+elements, `auto` from arrays, structured bindings, whole-array uses, pointer
+differences and pointer comparisons are refused by name. The compile covers a
+function so only through the admission of its erased runtime unit (MEM-037),
+which also refuses the signed arithmetic, division, remainder, enumerations and
+loops an index or a walk may use. In a `verified` body the ordinary value
+lowering decides first: it refuses a local pointer initialized by an array's
+conversion or by `&` of an element, and an index outside the extent, so
+`arrays.cpp` is covered and its twin `arrays_beyond.cpp` is refused before the
+profile. In a function of the unit that is not `verified`, the resource checker
+decides at compile level as in the unit test: `arrays_past_end.cpp`, a read one
+past the end, is refused because the kernel cannot prove the bound it owes
+(`e2e_memory_safety_profile`).
 
 `new` of a scalar into a local pointer, and `delete` of a local pointer, are
 dynamic storage (MEM-056). `new` acquires a region of one leaf released by the

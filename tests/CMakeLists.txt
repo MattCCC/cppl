@@ -318,6 +318,12 @@ cppl_add_unit_test(unit_resource_certificate_test unit/resource_certificate_test
 target_link_libraries(unit_resource_certificate_test PRIVATE cppl_analysis cppl_obligations cppl_resource
     cppl_diagnostics)
 
+# Local arrays, subscripts and pointer arithmetic, certified with every cited
+# bound put to the kernel (SPEC.md MEM-057).
+cppl_add_unit_test(unit_resource_arrays_test unit/resource_arrays_test.cpp)
+target_link_libraries(unit_resource_arrays_test PRIVATE cppl_analysis cppl_automation cppl_obligations
+    cppl_resource cppl_kernel cppl_diagnostics)
+
 # Dynamic storage: `new` and `delete` of scalars, null tests and the exits by
 # an exception they add, certified and refused (SPEC.md MEM-056).
 cppl_add_unit_test(unit_resource_dynamic_test unit/resource_dynamic_test.cpp)
