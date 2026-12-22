@@ -139,10 +139,14 @@ Print Assumptions ResourceCheckStored.check_stored_rule_sound.
 Print Assumptions ResourceCheckStored.check_stored_ghost_sound.
 Print Assumptions ResourceProgram.program_prefix_sound.
 Print Assumptions ResourceProgram.program_read_fact.
+Print Assumptions ResourceProgram.program_step_has_edge.
+Print Assumptions ResourceCheckProgram.check_edges_wf.
+Print Assumptions ResourceCheckProgram.check_program_edges.
 Print Assumptions ResourceCheckProgram.check_program_wf.
 Print Assumptions ResourceCheckProgram.checked_prefix_sound.
 Print Assumptions ResourceCheckProgram.checked_entry_defined.
 Print Assumptions ResourceCheckProgram.checked_read_fact.
+Print Assumptions ResourceCheckProgram.checked_step_has_edge.
 
 (* Audit the extended models with the translation theorems. *)
 From CppL Require CoreFiniteDomains CoreMachineOperations CoreRecursion.
