@@ -281,6 +281,9 @@ CPPL_TEST(a_segment_is_checked_against_its_bound_and_its_element_type) {
     CPPL_CHECK_EQ(one(segment(ref(4), 6, c)), wrong_element);
     const auto numbers = sequence_of(natural, {segment(size(s), 6, read(s, c, 0))});
     CPPL_CHECK_EQ(refusal(sequences, sized(numbers)), wrong_element);
+    // A segment of length 0, which the normal form drops, is checked first.
+    CPPL_CHECK_EQ(one(segment(lit(0), 6, ref(4))), wrong_element);
+    CPPL_CHECK_EQ(one(segment(lit(0), 6, read(s, c, 0))), unbounded_read);
     // An element type no sequence has.
     const std::string wrong_type = "invalid collection element";
     CPPL_CHECK_EQ(refusal(sequences, sized(sequence_of(naturals, {}))), wrong_type);
@@ -449,8 +452,7 @@ CPPL_TEST(the_segment_bound_holds_on_the_wire_and_after_normalization) {
     CPPL_CHECK(law(context, of(65, small)).empty());
     const auto parsed = a::reduce_schema("schema1" + wire(statement(context, of(65, small))), {});
     CPPL_CHECK(!parsed && parsed.error() == "invalid typed Law certificate");
-    const auto unparsed =
-        a::expanded_schema(law(context, top), {}, {sequence_of(natural, std::vector<N>(65, small))});
+    const auto unparsed = a::expanded_schema(law(context, top), {}, {sequence_of(natural, std::vector<N>(65, small))});
     CPPL_CHECK(!unparsed && unparsed.error() == "sequence term segment limit");
     // 64 segments of 16 nodes each are more nodes than a certificate has.
     const auto large = segment(lit(1), 1, add(lit(1), add(lit(1), add(lit(1), lit(1)))));

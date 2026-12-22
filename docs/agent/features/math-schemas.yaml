@@ -23,13 +23,17 @@ normative_sources:
     - "docs/rfcs/0053-parametric-collections.md"
     - "docs/rfcs/0054-identity-and-logical-equivalence.md"
     - "docs/rfcs/0055-written-proofs-of-mathematical-laws.md"
+    - "docs/rfcs/0062-collection-constructions.md"
     - "docs/rfcs/0067-congruent-reads-in-sequence-equations.md"
+    - "docs/rfcs/0068-collection-terms.md"
     - "docs/rfcs/0070-boolean-term-cases.md"
   trust:
     - "Mathematical schema correspondence"
 
 rule_families:
   - SCHEMA
+  - COLLECTION
+  - COLLTERM
 
 rules:
   - SCHEMA-001
@@ -124,6 +128,20 @@ rules:
   - SCHEMA-093
   - SCHEMA-094
   - SCHEMA-095
+  - COLLECTION-001
+  - COLLECTION-002
+  - COLLTERM-001
+  - COLLTERM-002
+  - COLLTERM-003
+  - COLLTERM-004
+  - COLLTERM-005
+  - COLLTERM-006
+  - COLLTERM-007
+  - COLLTERM-008
+  - COLLTERM-009
+  - COLLTERM-010
+  - COLLTERM-011
+  - COLLTERM-012
 
 depends_on:
   - mathematical-integers
@@ -156,8 +174,13 @@ implementation:
   - compiler/artifact/src/evidence_scalar.cpp
   - compiler/artifact/src/evidence_terminal.cpp
   - compiler/artifact/src/evidence_quotient.cpp
+  - compiler/artifact/src/evidence_collection_terms.cpp
+  - compiler/artifact/src/evidence_collection_terms_rules.cpp
+  - compiler/artifact/src/evidence_collection_terms_host.cpp
+  - compiler/artifact/src/evidence_collection_terms_builder.cpp
   - compiler/driver/src/math_typed_quotient.cpp
   - formal/rocq/TypedLawReplay.v
+  - formal/rocq/CollectionTerms.v
   - tools/cppl-coq-replay/wire.cpp
   - tools/formal/ExtractReplay.v
   - tools/formal/ReplayAudit.v
@@ -170,6 +193,7 @@ implementation:
   - compiler/driver/src/math_dependent.cpp
   - compiler/driver/src/math_quotient.cpp
   - compiler/driver/src/math_constructions.cpp
+  - compiler/driver/src/math_collection_values.cpp
   - compiler/frontend/src/formal_projection.cpp
   - tools/math/native/law.cpp
   - tools/math/native/terms.cpp
@@ -181,6 +205,8 @@ tests:
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
     - tests/unit/evidence_test_reads.cpp
+    - tests/unit/evidence_test_collection_terms.cpp
+    - tests/unit/evidence_test_collection_terms_adversarial.cpp
     - tests/unit/evidence_test_witnesses.cpp
     - tests/unit/evidence_test_terminal.cpp
     - tests/unit/evidence_test_symbolic.cpp
@@ -211,9 +237,11 @@ tests:
     - tests/e2e/math_map_algebra.sh
     - tests/e2e/collection_notation.sh
     - tests/e2e/collection_constructions.sh
+    - tests/e2e/collection_literals.sh
     - tests/negative/math_schemas.sh
     - tests/negative/math_declaration_errors.sh
     - tests/formal/wire-boundary.sh
+    - tests/formal/typed-replay-boundary.sh
     - tests/e2e/called_implications.sh
     - tests/negative/called_implications.sh
 

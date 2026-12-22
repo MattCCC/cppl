@@ -63,6 +63,7 @@ add_library(cppl_driver STATIC
     src/interface_io.cpp
     src/library_binding.cpp
     src/link_binding.cpp
+    src/math_collection_values.cpp
     src/math_constructions.cpp
     src/math_dependent.cpp
     src/math_elaboration.cpp
