@@ -22,10 +22,10 @@ using E = k::ProofTerm;
 using P = k::Proposition;
 using T = k::Term;
 
-const N nat{"natural"}, zero{"nat_lit"}, n{"ref", 0}, m{"ref", 1}, index{"ref", 3};
+const N nat{"natural"}, zero{"nat_lit"}, n{"ref", 0}, m{"ref", 1}, position{"ref", 3};
 const N domain{"fin", 0, {n}};
 const N context{"context", 0, {nat, nat, N{"fn", 0, {domain, N{"prop"}}}}};
-const N property{"call", 2, {index}};
+const N property{"call", 2, {position}};
 const N all{"all", 0, {domain, property}};
 const N empty{"eq", 0, {n, zero}};
 const N finite{"finite", 0, {N{"direct"}}};
@@ -266,7 +266,7 @@ CPPL_TEST(typed_combination_checks_local_witnesses_in_leaf_order) {
     CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"unknown", 0, {first}}}}));
     CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {first, first}}}}));
     CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {last}}}}));
-    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {N{"call", 0, {index}}}}}}));
+    CPPL_CHECK(!attempt(goal, N{"combined", 0, {direct, N{"witness", 0, {N{"call", 0, {position}}}}}}));
     CPPL_CHECK(!attempt(N{"and", 0, {lhs, top}}, plan));
     CPPL_CHECK(!attempt(N{"and", 0, {top, rhs}}, plan));
 }
@@ -416,7 +416,7 @@ CPPL_TEST(typed_reapplication_requires_a_total_call_and_its_full_returned_signat
     const N t{"rigid", 0}, u{"rigid", 1};
     const N operation{"fn", 0, {nat, u, t}};
     const N scope{"context", 0, {N{"sort"}, N{"sort"}, N{"fn", 0, {u, operation}}, u, operation}};
-    const N head{"call", 2, {index}}, term{"reapply", 2, {head, zero, index}};
+    const N head{"call", 2, {position}}, term{"reapply", 2, {head, zero, position}};
     const auto attempt = [&](const N& actual) {
         const N plan{"supply", 0, {N{"direct"}, actual}};
         return reduce(N{"law", 0, {scope, N{"given"}, N{"some", 0, {t, N{"top"}}}, plan}});
@@ -424,19 +424,19 @@ CPPL_TEST(typed_reapplication_requires_a_total_call_and_its_full_returned_signat
     CPPL_CHECK(attempt(term));
     CPPL_CHECK(!attempt(head));
     CPPL_CHECK(!attempt(N{"reapply", 1, {head, zero}}));
-    CPPL_CHECK(!attempt(N{"reapply", 2, {head, index, zero}}));
+    CPPL_CHECK(!attempt(N{"reapply", 2, {head, position, zero}}));
     CPPL_CHECK(!attempt(N{"reapply", 2, {head, zero, N{"ref", 5}}}));
-    CPPL_CHECK(!attempt(N{"reapply", 2, {N{"call", 2, {zero}}, zero, index}}));
-    const auto arity = attempt(N{"reapply", 1, {head, zero, index}});
+    CPPL_CHECK(!attempt(N{"reapply", 2, {N{"call", 2, {zero}}, zero, position}}));
+    const auto arity = attempt(N{"reapply", 1, {head, zero, position}});
     CPPL_CHECK(arity == std::unexpected("invalid supplied application"));
     const auto absent = attempt(N{"reapply", 0, {head}});
     CPPL_CHECK(absent == std::unexpected("invalid supplied application"));
     CPPL_CHECK(!attempt(N{"reapply"}));
-    const auto bare = attempt(N{"reapply", 2, {N{"ref", 4}, zero, index}});
+    const auto bare = attempt(N{"reapply", 2, {N{"ref", 4}, zero, position}});
     CPPL_CHECK(bare == std::unexpected("invalid supplied application"));
-    const auto partial = attempt(N{"reapply", 2, {head, N{"add", 0, {zero, zero}}, index}});
+    const auto partial = attempt(N{"reapply", 2, {head, N{"add", 0, {zero, zero}}, position}});
     CPPL_CHECK(partial == std::unexpected("invalid supplied application"));
-    const auto internal = attempt(N{"result_call", 0, {head, zero, index}});
+    const auto internal = attempt(N{"result_call", 0, {head, zero, position}});
     CPPL_CHECK(!internal);
     if (!internal)
         CPPL_CHECK(internal.error().find("internal application") != std::string::npos);
@@ -480,7 +480,7 @@ CPPL_TEST(typed_supplied_projections_use_the_exact_receiver_and_fiber) {
     const N input{"fiber", 0, {local}}, output{"fiber", 1, {local}};
     const N pair{"sigma", 0, {nat, input}}, pi{"pi", 0, {nat, input, output}};
     const N inputs{"context", 0, {family, family, pi, pair, pair}};
-    const N other{"ref", 4}, first{"fst", 0, {index}}, second{"snd", 0, {index}};
+    const N other{"ref", 4}, first{"fst", 0, {position}}, second{"snd", 0, {position}};
     const N body{"some", 0, {N{"fiber", 1, {first}}, N{"top"}}};
     const auto attempt = [&](const N& a, const N& b) {
         const N edge{"supply", 0, {N{"direct"}, N{"call", 2, {a, b}}}};
@@ -490,12 +490,12 @@ CPPL_TEST(typed_supplied_projections_use_the_exact_receiver_and_fiber) {
     CPPL_CHECK(!attempt(first, N{"snd", 0, {other}}));
     CPPL_CHECK(!attempt(N{"fst", 0, {other}}, N{"snd", 0, {other}}));
     CPPL_CHECK(!attempt(second, first));
-    const auto ordinal = attempt(N{"fst", 1, {index}}, second);
+    const auto ordinal = attempt(N{"fst", 1, {position}}, second);
     CPPL_CHECK(ordinal == std::unexpected("invalid supplied application"));
-    const auto arity = attempt(N{"fst", 0, {index, index}}, second);
+    const auto arity = attempt(N{"fst", 0, {position, position}}, second);
     CPPL_CHECK(arity == std::unexpected("invalid supplied application"));
-    CPPL_CHECK(!attempt(N{"value", 0, {index}}, second));
-    CPPL_CHECK(!attempt(N{"size", 0, {index}}, second));
+    CPPL_CHECK(!attempt(N{"value", 0, {position}}, second));
+    CPPL_CHECK(!attempt(N{"size", 0, {position}}, second));
 }
 
 CPPL_TEST(typed_supplied_projections_do_not_open_arbitrary_terms) {
@@ -507,10 +507,10 @@ CPPL_TEST(typed_supplied_projections_do_not_open_arbitrary_terms) {
         const N edge{"supply", 0, {N{"direct"}, N{"call", 1, {part}}}};
         return reduce(N{"law", 0, {inputs, N{"given"}, body, edge}});
     };
-    CPPL_CHECK(attempt(N{"size", 0, {index}}));
+    CPPL_CHECK(attempt(N{"size", 0, {position}}));
     CPPL_CHECK(attempt(N{"value", 0, {N{"ref", 4}}}));
     CPPL_CHECK(!attempt(N{"size", 0, {N{"call", 2, {zero}}}}));
-    CPPL_CHECK(!attempt(N{"at", 0, {index, zero, N{"lt", 0, {zero, N{"size", 0, {index}}}}}}));
+    CPPL_CHECK(!attempt(N{"at", 0, {position, zero, N{"lt", 0, {zero, N{"size", 0, {position}}}}}}));
 }
 
 CPPL_TEST(typed_supplied_application_is_total_closed_and_checked_at_the_result_fiber) {
@@ -779,11 +779,11 @@ CPPL_TEST(typed_symbolic_finite_matches_both_natural_guards_and_keeps_the_proper
 
 CPPL_TEST(typed_symbolic_finite_preserves_the_inner_binder_and_the_index_in_a_later_domain) {
     const N inner{"all", 0, {nat, N{"lt", 0, {N{"ref", 4}, n}}}};
-    const N lowered{"all", 0, {nat, N{"lt", 0, {index, n}}}};
+    const N lowered{"all", 0, {nat, N{"lt", 0, {position, n}}}};
     const auto constant = reduce(statement(empty, N{"all", 0, {domain, inner}}));
     const auto expected = reduce(statement(empty, N{"or", 0, {empty, lowered}}, N{"direct"}));
     CPPL_CHECK(constant && expected && constant->goal == expected->goal);
-    const N smaller{"fin", 0, {N{"value", 0, {index}}}};
+    const N smaller{"fin", 0, {N{"value", 0, {position}}}};
     const N dependent{"all", 0, {domain, N{"some", 0, {smaller, N{"top"}}}}};
     CPPL_CHECK(reduce(statement(empty, dependent)));
 }
