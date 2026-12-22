@@ -6,7 +6,7 @@
 # goals and the same proofs; only source positions and the position-derived
 # obligation identities may move. Formatting is idempotent: a second pass
 # changes no byte and `--check` accepts the result.
-# SPEC: FORALL-003, SCHEMA-016, SCHEMA-018, CONTRACT-004, REFINE-016
+# SPEC: FORALL-003, SCHEMA-016, SCHEMA-018, CONTRACT-004, REFINE-016, MEM-031
 set -euo pipefail
 
 CPPL="$1"
@@ -171,3 +171,20 @@ verified int kept(int x) ensures(result==x) { ghost int seen = x; return x; }
 int main(){ std::array<unsigned, 3> xs{1u, 7u, 3u}; int v = 4; return largest(xs) == 7u && kept(2) == 2 && raw(&v) == 4 ? 0 : 1; }
 EOF
 roundtrip statements
+
+# Resource contracts: sized and unsized capabilities conjoined and in
+# parentheses, and the guarded capability in each spelling of its null test.
+cat > resources.cpp <<'EOF'
+verified void put(unsigned* p) expects(writable(p)) { *p = 7u; }
+verified unsigned copy_first(const unsigned* from,unsigned* to,unsigned n)
+  expects(n>1u&&readable(from,n)&&(writable(to,n)))   ensures(result==result)
+{ const unsigned first = from[0u]; to[1u] = first; put(to); return first; }
+verified void clear_flag(bool* out) expects(out==nullptr||writable(out)) { if (out != nullptr) { *out = false; } }
+verified int odd_into(int value,bool* odd)expects(nullptr!=odd==>writable(odd))ensures(result==value)
+{ if (odd == nullptr) { return value; } *odd = value % 2 != 0; return value; }
+verified int peek(const int* p) expects(nullptr==p||readable(p)) ensures(result==result)
+{ if (p == nullptr) { return 0; } return *p; }
+int main(){ unsigned in[2] = {3u, 4u}; unsigned out[2] = {0u, 0u}; bool odd = false; int v = 5;
+  return copy_first(in, out, 2u) == 3u && odd_into(3, &odd) == 3 && peek(&v) == 5 ? 0 : 1; }
+EOF
+roundtrip resources
