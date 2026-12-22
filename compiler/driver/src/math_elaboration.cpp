@@ -43,10 +43,31 @@ unsigned level(const Node& node, const Scope& scope) {
           "level must be in 0..255");
     return n;
 }
+
+// A diagnostic names the construct it refuses: its spelling, or for a
+// construct without one (a list, an index, a computed receiver) its kind.
+std::string construct(const Node& node) {
+    if (!node.text.empty())
+        return "'" + node.text + "'";
+    switch (node.form) {
+        case Form::List:
+            return "the list";
+        case Form::Binder:
+            return "the unnamed premise";
+        case Form::Conditional:
+            return "the conditional expression";
+        case Form::Member:
+            return "the member access";
+        case Form::Index:
+            return "the index expression";
+        default:
+            return "the expression";
+    }
+}
 } // namespace
 
 [[noreturn]] void reject(const Node& node, const std::string& reason) {
-    throw Error(node.line, reason + " at '" + node.text + "'");
+    throw Error(node.line, reason + " at " + construct(node));
 }
 void check(bool valid, const Node& node, const std::string& reason) {
     if (!valid)

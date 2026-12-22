@@ -191,6 +191,9 @@ the only assurance for production code (`README.md`, "Status").
   partial `@N(e)` of an integer is refused there by name, as the scalar
   certificate cannot carry its bound (`e2e_math_types`). The scalar encoder no
   longer maps the withdrawn `->`.
+- A refusal in a mathematical declaration names a construct without a
+  spelling of its own by its kind, such as "at the index expression", instead
+  of "at ''".
 - Two finite indices with equal values are one index in every typed Law, not
   only in a numeric one: `value(i) == value(j)` proves `f(i) == f(j)` for any
   result type, `p(j)` from `p(i)`, and `value(g(i)) == value(g(j))` for a
