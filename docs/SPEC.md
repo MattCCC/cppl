@@ -5513,8 +5513,9 @@ them with permission `1` and live objects.
 **indeterminate** (live, with no value that may be read) or **initialized**. A read requires
 initialized objects. A write requires permission `1` and live objects, and leaves the written
 leaves initialized. Beginning a lifetime requires absent leaves held at permission `1`, and
-ending one requires live objects held at permission `1`; ending a lifetime leaves the leaves
-absent at the next generation, so no pointer formed before designates what is later built
+ending one requires live objects held at permission `1`, each over at least one leaf; ending a
+lifetime leaves the leaves absent at the next generation, so no pointer formed before
+designates what is later built
 there. Storage acquisition, lifetime start, initialization, lifetime end and storage release
 are separate operations, and holding storage implies none of the others (RFC 0031 MSP-008).
 
@@ -5547,7 +5548,8 @@ holds unguarded, or by the argument being null; an unguarded requirement is neve
 guarded resources.
 
 [MEM-015] **Validity** `Valid(S, R)` relates a runtime state `S` to a resource state `R`:
-every chunk's region is allocated, its bounds lie within the region's leaves, and each leaf it
+every chunk that covers a leaf is of a live region, every chunk's bounds lie within its
+region's leaves (an empty chunk may outlive its region's release), and each leaf a chunk
 covers is of the chunk's generation and in at least the chunk's object state (initialized
 counting as live); the permissions covering each leaf sum to at most `1`; each release
 authority's region is allocated by its form; each provenance and null fact is true of the

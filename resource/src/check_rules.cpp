@@ -365,12 +365,12 @@ class Rule {
         if (!chunk) {
             return std::unexpected(std::move(chunk.error()));
         }
-        if (!assignable(operation.result) || operation.stride < 1 ||
+        if (!assignable(operation.result) || operation.leaves < 1 || operation.stride < 1 ||
             (operation.established != ObjectState::Indeterminate &&
              operation.established != ObjectState::Initialized) ||
             !fresh_version(operation.version)) {
-            return fail("begins objects into a parameter, with no stride, in no live state or at a version "
-                        "already held");
+            return fail("begins objects into a parameter, in no leaf, with no stride, in no live state or at a "
+                        "version already held");
         }
         if (!chunk->permission.is_whole() || chunk->state != ObjectState::Absent) {
             return refuse("MEM-011", at(index_) + ": a lifetime begins only in absent storage held whole");
@@ -492,9 +492,9 @@ class Rule {
         if (!chunk) {
             return std::unexpected(std::move(chunk.error()));
         }
-        if (!fresh_version(operation.version) ||
+        if (operation.leaves < 1 || !fresh_version(operation.version) ||
             chunk->footprint.generation.value == std::numeric_limits<std::uint32_t>::max()) {
-            return fail("ends objects at a version already held, or past the last generation");
+            return fail("ends no leaf, or objects at a version already held, or past the last generation");
         }
         if (!chunk->permission.is_whole() || chunk->state == ObjectState::Absent) {
             return refuse("MEM-011", at(index_) + ": a lifetime ends only for live objects held whole");
