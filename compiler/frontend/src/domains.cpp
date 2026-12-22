@@ -150,10 +150,14 @@ std::string domain_prelude() {
     // These are analysis-only type and overload-resolution witnesses. No body,
     // runtime storage, construction, or collection library is introduced.
     // The bridge reads the resolved declaration and emits a logical operation.
-    prelude += " template<class T> struct $Seq {};"
+    // The members name the same observations as the free functions below.
+    prelude += " template<class T> struct $Seq { $N size() const; T operator[]($N) const;"
+               " T operator[](long long) const; T at($N) const; T at(long long) const; };"
                " template<class T, class F, class... A> T $indexed(T*, F, A...);"
-               " template<class K> struct $Set {};"
-               " template<class K, class V> struct $Map {};"
+               " template<class K> struct $Set { bool contains(const K&) const; bool contains(long long) const; };"
+               " template<class K, class V> struct $Map { bool contains(const K&) const;"
+               " bool contains(long long) const; V operator[](const K&) const; V operator[](long long) const;"
+               " V at(const K&) const; V at(long long) const; };"
                " template<class T> $N size(const $Seq<T>&);"
                " template<class T> T at(const $Seq<T>&, $N);"
                " template<class T> T at(const $Seq<T>&, long long);"
