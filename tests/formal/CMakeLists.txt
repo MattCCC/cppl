@@ -118,6 +118,11 @@ if(CPPL_BUILD_COQ_REPLAY)
                 "${CMAKE_SOURCE_DIR}" "${CPPL_REPLAY_CHECKER}" "${CPPL_TEST_WORK}/formal_coq_wire_boundary")
     set_tests_properties(formal_coq_fact_rows formal_coq_wire_boundary PROPERTIES
         LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
+    add_test(NAME formal_coq_typed_replay_boundary
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/typed-replay-boundary.sh"
+                "${CMAKE_SOURCE_DIR}" "${CPPL_REPLAY_CHECKER}" "${CPPL_TEST_WORK}/formal_coq_typed_replay_boundary")
+    set_tests_properties(formal_coq_typed_replay_boundary PROPERTIES
+        LABELS "formal;kernel;known-answer" TIMEOUT ${CPPL_TEST_TIMEOUT})
 endif()
 
 if(CPPL_BUILD_COQ_REPLAY)

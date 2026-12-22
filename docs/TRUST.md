@@ -14,6 +14,10 @@ Native replay and the emitter for extracted replay share these checks.
 The extracted checker independently aligns the goal with decoded
 propositional declarations and flat rigid calls under parameter
 equations. It checks paths and substitutions in those fragments.
+It also splits a `bool` Law over propositions and predicates of `bool`
+values into its cases again, recomputes the guards in scope at every read
+whose witness is a guard, and decides a direct Law over finite indices
+linked by the equations of their values.
 The private decoder and the binding to the original source remain
 part of the correspondence boundary. A typed entry must be
 assumption-free. The reader reconstructs the obligation

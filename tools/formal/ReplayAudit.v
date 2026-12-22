@@ -276,6 +276,23 @@ Proof.
 Qed.
 Print Assumptions boolean_cases_execution_sound.
 
+(* SCHEMA-007. The extracted check of a `bool` split: an accepted replay of
+   the conjunction of cases proves the Law at every value of its flags. *)
+Theorem case_split_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    ctx hs q p e, TypedLawReplay.case_split_check ctx hs q p = true ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    forall pv fv bv, TypedLawReplay.case_meaning pv fv bv (TypedLawReplay.case_statement hs q).
+Proof.
+  intros C M ctx hs q p e A U E.
+  apply (TypedLawReplay.case_split_check_sound _ _ _ _ A).
+  intro atom. exact (proj2 (typed_execution_sound C M atom p e U E)).
+Qed.
+Print Assumptions case_split_execution_sound.
+
+(* SCHEMA-029. The extracted decision of finite-index identification: the
+   conclusion holds at every value of the indices satisfying the premises. *)
+Print Assumptions TypedLawReplay.index_check_sound.
+
 (* SCHEMA-076. A replayed structural proof over reads witnessed by guards
    states one proposition whatever a read means outside its bound. *)
 Theorem guarded_read_execution_sound : forall (C : Linear.context) (M : Linear.model C)

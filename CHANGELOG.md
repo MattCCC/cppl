@@ -184,6 +184,16 @@ the only assurance for production code (`README.md`, "Status").
   several `bool` parameters from all their combinations (SCHEMA-007,
   `unit_evidence_test`, `e2e_typed_laws`). Verification results change: more
   Laws are proven.
+- The extracted reference checker no longer takes three typed readings from
+  the C++ reader alone. It splits a `bool` Law over propositions and
+  predicates into its cases again and matches them with the proven goal
+  (`case_split_check`), recomputes the guards in scope at every read with a
+  guard witness (`gcheck`), and decides again a Law over finite indices
+  linked by the equations of their values (`index_check`), each proven sound
+  in `TypedLawReplay.v` (SCHEMA-007, SCHEMA-076, SCHEMA-029,
+  `formal_coq_typed_replay_boundary`). Verification results are unchanged;
+  the reference checker refuses evidence whose declaration does not state
+  what was proven.
 - `exact` accepts evidence that concludes the goal behind premises, such as a
   Law with an `expects` clause, and establishes each premise where it stands,
   exactly as `let` does with the same evidence (PROOF-012, PROOF-016). It used

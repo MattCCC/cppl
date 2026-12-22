@@ -3083,3 +3083,401 @@ Proof. intros a b. repeat split; intros; lia. Qed.
 
 Theorem natural_conversion_inverse : forall z : Z, (0 <= z)%Z -> Z.of_nat (Z.to_nat z) = z.
 Proof. intros z H. lia. Qed.
+
+(* SCHEMA-007. The extracted check of a `bool` split. A Law over
+   propositions, `bool` parameters and predicates of `bool` arguments is
+   split, as `Cases::specialize` does, on every mentioned `bool` parameter
+   in context order, true before false. Each closed application is one
+   atom. The kernel goal must be that conjunction of cases, up to a
+   renaming of its atoms (`pure_check`). *)
+Inductive case_entry := CaseProp | CaseFlag | CasePredicate (arity : nat).
+Inductive flag_arg := FlagSlot (i : nat) | FlagValue (b : bool).
+Inductive case_form :=
+| CaseAtom (i : nat)
+| CaseApp (k : nat) (args : list flag_arg)
+| CaseTop
+| CaseBottom
+| CaseArrow (a b : case_form)
+| CaseBoth (a b : case_form)
+| CaseEither (a b : case_form)
+| CaseIff (a b : case_form).
+
+Definition flag_value (bv : nat -> bool) (a : flag_arg) :=
+  match a with FlagSlot i => bv i | FlagValue b => b end.
+
+Fixpoint case_meaning (pv : nat -> Prop) (fv : nat -> list bool -> Prop) (bv : nat -> bool)
+    (f : case_form) : Prop :=
+  match f with
+  | CaseAtom i => pv i
+  | CaseApp k args => fv k (map (flag_value bv) args)
+  | CaseTop => True
+  | CaseBottom => False
+  | CaseArrow a b => case_meaning pv fv bv a -> case_meaning pv fv bv b
+  | CaseBoth a b => case_meaning pv fv bv a /\ case_meaning pv fv bv b
+  | CaseEither a b => case_meaning pv fv bv a \/ case_meaning pv fv bv b
+  | CaseIff a b => case_meaning pv fv bv a <-> case_meaning pv fv bv b
+  end.
+
+Definition flag_put i c (a : flag_arg) :=
+  match a with FlagSlot j => if Nat.eqb i j then FlagValue c else a | FlagValue _ => a end.
+Definition flag_mentions i (a : flag_arg) :=
+  match a with FlagSlot j => Nat.eqb i j | FlagValue _ => false end.
+
+Fixpoint case_subst i c f :=
+  match f with
+  | CaseApp k args => CaseApp k (map (flag_put i c) args)
+  | CaseArrow a b => CaseArrow (case_subst i c a) (case_subst i c b)
+  | CaseBoth a b => CaseBoth (case_subst i c a) (case_subst i c b)
+  | CaseEither a b => CaseEither (case_subst i c a) (case_subst i c b)
+  | CaseIff a b => CaseIff (case_subst i c a) (case_subst i c b)
+  | _ => f
+  end.
+
+Fixpoint case_mentions i f :=
+  match f with
+  | CaseApp _ args => existsb (flag_mentions i) args
+  | CaseArrow a b | CaseBoth a b | CaseEither a b | CaseIff a b =>
+      case_mentions i a || case_mentions i b
+  | _ => false
+  end.
+
+Fixpoint case_split (flags : list nat) f :=
+  match flags with
+  | [] => f
+  | i :: rest =>
+      if case_mentions i f
+      then CaseBoth (case_split rest (case_subst i true f)) (case_split rest (case_subst i false f))
+      else case_split rest f
+  end.
+
+Lemma case_subst_agree : forall pv fv bv i c f, bv i = c ->
+    (case_meaning pv fv bv (case_subst i c f) <-> case_meaning pv fv bv f).
+Proof.
+  intros pv fv bv i c f E.
+  induction f as [j|k args| | |a IHa b IHb|a IHa b IHb|a IHa b IHb|a IHa b IHb];
+    cbn [case_subst case_meaning]; try reflexivity; try (rewrite IHa, IHb; reflexivity).
+  rewrite map_map. replace (map (fun x => flag_value bv (flag_put i c x)) args)
+    with (map (flag_value bv) args); [reflexivity|].
+  apply map_ext. intros [j|b]; [|reflexivity]. cbn [flag_put].
+  destruct (Nat.eqb_spec i j) as [<-|_]; cbn [flag_value]; [now rewrite E|reflexivity].
+Qed.
+
+(* Both values of a mentioned flag are cases, so the split is sufficient. *)
+Theorem case_split_sound : forall flags f pv fv bv,
+    case_meaning pv fv bv (case_split flags f) -> case_meaning pv fv bv f.
+Proof.
+  induction flags as [|i rest IH]; intros f pv fv bv H; cbn [case_split] in H; [exact H|].
+  destruct (case_mentions i f).
+  - cbn [case_meaning] in H. destruct H as [T F]. destruct (bv i) eqn:E.
+    + apply (case_subst_agree pv fv bv i true f E). exact (IH _ _ _ _ T).
+    + apply (case_subst_agree pv fv bv i false f E). exact (IH _ _ _ _ F).
+  - exact (IH _ _ _ _ H).
+Qed.
+
+Inductive closed_atom := ClosedProp (i : nat) | ClosedApp (k : nat) (values : list bool).
+Definition closed_atom_eq_dec : forall x y : closed_atom, {x = y} + {x <> y}.
+Proof. decide equality; first [apply Nat.eq_dec | apply (list_eq_dec bool_dec)]. Defined.
+
+Definition flag_literal (a : flag_arg) :=
+  match a with FlagValue b => Some b | FlagSlot _ => None end.
+Fixpoint flag_literals (args : list flag_arg) : option (list bool) :=
+  match args with
+  | [] => Some []
+  | a :: rest =>
+      match flag_literal a, flag_literals rest with
+      | Some b, Some bs => Some (b :: bs)
+      | _, _ => None
+      end
+  end.
+
+Fixpoint case_atoms f : list closed_atom :=
+  match f with
+  | CaseAtom i => [ClosedProp i]
+  | CaseApp k args => match flag_literals args with Some vs => [ClosedApp k vs] | None => [] end
+  | CaseArrow a b | CaseBoth a b | CaseEither a b | CaseIff a b => case_atoms a ++ case_atoms b
+  | _ => []
+  end.
+
+Fixpoint closed_position (atoms : list closed_atom) x : nat :=
+  match atoms with
+  | [] => 0
+  | y :: ys => if closed_atom_eq_dec x y then 0 else S (closed_position ys x)
+  end.
+
+Fixpoint case_logical atoms f : option logical :=
+  match f with
+  | CaseAtom i => Some (LSlot (closed_position atoms (ClosedProp i)))
+  | CaseApp k args =>
+      match flag_literals args with
+      | Some vs => Some (LSlot (closed_position atoms (ClosedApp k vs)))
+      | None => None
+      end
+  | CaseTop => Some LTop
+  | CaseBottom => Some LBottom
+  | CaseArrow a b =>
+      match case_logical atoms a, case_logical atoms b with Some x, Some y => Some (LArrow x y) | _, _ => None end
+  | CaseBoth a b =>
+      match case_logical atoms a, case_logical atoms b with Some x, Some y => Some (LBoth x y) | _, _ => None end
+  | CaseEither a b =>
+      match case_logical atoms a, case_logical atoms b with Some x, Some y => Some (LEither x y) | _, _ => None end
+  | CaseIff a b =>
+      match case_logical atoms a, case_logical atoms b with Some x, Some y => Some (LIff x y) | _, _ => None end
+  end.
+
+Definition closed_meaning pv (fv : nat -> list bool -> Prop) (atoms : list closed_atom) n : Prop :=
+  match nth_error atoms n with
+  | Some (ClosedProp i) => pv i
+  | Some (ClosedApp k vs) => fv k vs
+  | None => False
+  end.
+
+Lemma closed_position_found : forall atoms x, In x atoms -> nth_error atoms (closed_position atoms x) = Some x.
+Proof.
+  induction atoms as [|y ys IH]; intros x I; [destruct I|].
+  cbn [closed_position]. destruct (closed_atom_eq_dec x y) as [->|N]; [reflexivity|].
+  cbn [nth_error]. apply IH. destruct I as [E|I]; [exfalso; exact (N (eq_sym E))|exact I].
+Qed.
+
+Lemma flag_literals_value : forall bv args vs, flag_literals args = Some vs -> map (flag_value bv) args = vs.
+Proof.
+  intros bv args. induction args as [|a rest IH]; intros vs H; cbn [flag_literals] in H.
+  - injection H as <-. reflexivity.
+  - destruct a as [j|b]; cbn [flag_literal] in H; [discriminate|].
+    destruct (flag_literals rest) as [bs|]; [|discriminate].
+    injection H as <-. cbn [map flag_value]. now rewrite (IH bs eq_refl).
+Qed.
+
+(* A closed case means what its atoms mean, whatever the flags. *)
+Theorem case_logical_sound : forall pv fv bv atoms f s,
+    (forall x, In x (case_atoms f) -> In x atoms) -> case_logical atoms f = Some s ->
+    (meaning (closed_meaning pv fv atoms) s <-> case_meaning pv fv bv f).
+Proof.
+  intros pv fv bv atoms f.
+  induction f as [i|k args| | |a IHa b IHb|a IHa b IHb|a IHa b IHb|a IHa b IHb];
+    intros s I H; cbn [case_logical] in H.
+  5-8: destruct (case_logical atoms a) as [x|] eqn:X; [|discriminate];
+    destruct (case_logical atoms b) as [y|] eqn:Y; [|discriminate];
+    injection H as <-; cbn [meaning case_meaning];
+    rewrite (IHa x (fun z Z => I z (in_or_app _ _ _ (or_introl Z))) eq_refl),
+            (IHb y (fun z Z => I z (in_or_app _ _ _ (or_intror Z))) eq_refl);
+    reflexivity.
+  - injection H as <-. cbn [meaning case_meaning]. unfold closed_meaning.
+    rewrite (closed_position_found atoms (ClosedProp i)); [reflexivity|].
+    apply I. left. reflexivity.
+  - destruct (flag_literals args) as [vs|] eqn:L; [|discriminate]. injection H as <-.
+    cbn [meaning case_meaning]. unfold closed_meaning.
+    rewrite (closed_position_found atoms (ClosedApp k vs)).
+    + now rewrite (flag_literals_value bv args vs L).
+    + apply I. cbn [case_atoms]. rewrite L. left. reflexivity.
+  - injection H as <-. reflexivity.
+  - injection H as <-. reflexivity.
+Qed.
+
+Definition flag_typed (ctx : list case_entry) (a : flag_arg) :=
+  match a with
+  | FlagSlot i => match nth_error ctx i with Some CaseFlag => true | _ => false end
+  | FlagValue _ => true
+  end.
+
+Fixpoint case_typed ctx f :=
+  match f with
+  | CaseAtom i => match nth_error ctx i with Some CaseProp => true | _ => false end
+  | CaseApp k args =>
+      match nth_error ctx k with
+      | Some (CasePredicate n) => Nat.eqb n (List.length args) && forallb (flag_typed ctx) args
+      | _ => false
+      end
+  | CaseTop | CaseBottom => true
+  | CaseArrow a b | CaseBoth a b | CaseEither a b | CaseIff a b => case_typed ctx a && case_typed ctx b
+  end.
+
+Fixpoint case_flags (ctx : list case_entry) (i : nat) : list nat :=
+  match ctx with
+  | [] => []
+  | CaseFlag :: rest => i :: case_flags rest (S i)
+  | _ :: rest => case_flags rest (S i)
+  end.
+
+Definition case_statement hs q := fold_right CaseArrow q hs.
+
+(* At most twelve flags: 4096 cases bound the work of one check. *)
+Definition case_split_check ctx hs q goal :=
+  Nat.leb (List.length ctx) 64 && Nat.leb (List.length (case_flags ctx 0)) 12 &&
+  forallb (case_typed ctx) (q :: hs) &&
+  (let cases := case_split (case_flags ctx 0) (case_statement hs q) in
+   let atoms := nodup closed_atom_eq_dec (case_atoms cases) in
+   match case_logical atoms cases with
+   | Some s => pure_check (List.length atoms) s goal
+   | None => false
+   end).
+
+Theorem case_split_check_sound : forall ctx hs q goal,
+    case_split_check ctx hs q goal = true -> (forall atom, body atom goal) ->
+    forall pv fv bv, case_meaning pv fv bv (case_statement hs q).
+Proof.
+  intros ctx hs q goal H B pv fv bv. unfold case_split_check in H.
+  repeat rewrite andb_true_iff in H. destruct H as [_ H]. cbv zeta in H.
+  remember (case_split (case_flags ctx 0) (case_statement hs q)) as cases eqn:C.
+  remember (nodup closed_atom_eq_dec (case_atoms cases)) as atoms eqn:A.
+  destruct (case_logical atoms cases) as [s|] eqn:L; [|discriminate].
+  apply (case_split_sound (case_flags ctx 0)). rewrite <- C.
+  apply (proj1 (case_logical_sound pv fv bv atoms cases s
+    (fun x X => eq_ind_r (fun l => In x l) (proj2 (nodup_In _ _ _) X) A) L)).
+  exact (pure_check_sound _ _ _ H B (closed_meaning pv fv atoms)).
+Qed.
+
+(* SCHEMA-029, SCHEMA-010. The extracted check of finite-index
+   identification. Indices of `@Fin<n>` over natural parameters, functions
+   and predicates of such indices, premises that equate two indices or
+   their values, or apply a predicate. A finite index is its value
+   (`finite_index_by_value`), so a function of indices is a function of
+   their values. The conclusion must follow by linking the indices through
+   the equations: two values, two calls of one function, or a predicate at
+   arguments linked to those of a premise. *)
+Inductive index_entry := IndexOther | IndexOf (bound : nat)
+| IndexFunction (bounds : list nat) | IndexPredicate (bounds : list nat).
+Inductive index_fact := IndexEq (a b : nat) | IndexHolds (p : nat) (xs : list nat).
+Inductive index_goal := GoalValues (a b : nat) | GoalCalls (f : nat) (xs ys : list nat)
+| GoalHolds (p : nat) (ys : list nat).
+
+Definition index_fact_holds (iv : nat -> nat) (pv : nat -> list nat -> Prop) h :=
+  match h with
+  | IndexEq a b => iv a = iv b
+  | IndexHolds p xs => pv p (map iv xs)
+  end.
+Definition index_goal_holds {A : Type} (iv : nat -> nat) (fv : nat -> list nat -> A)
+    (pv : nat -> list nat -> Prop) g :=
+  match g with
+  | GoalValues a b => iv a = iv b
+  | GoalCalls f xs ys => fv f (map iv xs) = fv f (map iv ys)
+  | GoalHolds p ys => pv p (map iv ys)
+  end.
+
+Fixpoint index_equations (hs : list index_fact) : list (nat * nat) :=
+  match hs with
+  | [] => []
+  | IndexEq a b :: rest => (a, b) :: index_equations rest
+  | _ :: rest => index_equations rest
+  end.
+
+Definition index_step (eqs : list (nat * nat)) (seen : list nat) :=
+  flat_map (fun e => if existsb (Nat.eqb (fst e)) seen then [snd e]
+                     else if existsb (Nat.eqb (snd e)) seen then [fst e] else []) eqs.
+Fixpoint index_closure (fuel : nat) eqs (seen : list nat) :=
+  match fuel with
+  | 0 => seen
+  | S k => index_closure k eqs (nodup Nat.eq_dec (seen ++ index_step eqs seen))
+  end.
+Definition index_linked eqs a b :=
+  existsb (Nat.eqb b) (index_closure (List.length eqs) eqs [a]).
+Fixpoint index_all_linked eqs (xs ys : list nat) :=
+  match xs, ys with
+  | [], [] => true
+  | x :: u, y :: w => index_linked eqs x y && index_all_linked eqs u w
+  | _, _ => false
+  end.
+
+Definition index_arguments ctx (bounds xs : list nat) :=
+  Nat.eqb (List.length bounds) (List.length xs) &&
+  forallb (fun p => match nth_error ctx (snd p) with
+                    | Some (IndexOf b) => Nat.eqb b (fst p)
+                    | _ => false
+                    end) (combine bounds xs).
+Definition index_slot ctx a :=
+  match nth_error ctx a with Some (IndexOf _) => true | _ => false end.
+Definition index_fact_typed ctx h :=
+  match h with
+  | IndexEq a b => index_slot ctx a && index_slot ctx b
+  | IndexHolds p xs =>
+      match nth_error ctx p with Some (IndexPredicate bs) => index_arguments ctx bs xs | _ => false end
+  end.
+Definition index_goal_typed ctx g :=
+  match g with
+  | GoalValues a b => index_slot ctx a && index_slot ctx b
+  | GoalCalls f xs ys =>
+      match nth_error ctx f with
+      | Some (IndexFunction bs) => index_arguments ctx bs xs && index_arguments ctx bs ys
+      | _ => false
+      end
+  | GoalHolds p ys =>
+      match nth_error ctx p with Some (IndexPredicate bs) => index_arguments ctx bs ys | _ => false end
+  end.
+
+Definition index_check ctx hs g :=
+  Nat.leb (List.length ctx) 64 && Nat.leb (List.length hs) 32 &&
+  forallb (index_fact_typed ctx) hs && index_goal_typed ctx g &&
+  let eqs := index_equations hs in
+  match g with
+  | GoalValues a b => index_linked eqs a b
+  | GoalCalls _ xs ys => index_all_linked eqs xs ys
+  | GoalHolds p ys =>
+      existsb (fun h => match h with
+                        | IndexHolds q xs => Nat.eqb p q && index_all_linked eqs xs ys
+                        | IndexEq _ _ => false
+                        end) hs
+  end.
+
+Section IndexSemantics.
+  Context (iv : nat -> nat) (pv : nat -> list nat -> Prop).
+
+  Lemma index_equations_hold : forall hs, Forall (index_fact_holds iv pv) hs ->
+      forall e, In e (index_equations hs) -> iv (fst e) = iv (snd e).
+  Proof.
+    induction hs as [|h hs IH]; intros F e I; [destruct I|].
+    inversion F as [|? ? Hh Hs]; subst.
+    destruct h as [a b|p xs]; cbn [index_equations] in I; [|exact (IH Hs e I)].
+    destruct I as [<-|I]; [exact Hh|exact (IH Hs e I)].
+  Qed.
+
+  Lemma index_closure_value : forall eqs, (forall e, In e eqs -> iv (fst e) = iv (snd e)) ->
+      forall fuel a seen, (forall x, In x seen -> iv x = iv a) ->
+      forall x, In x (index_closure fuel eqs seen) -> iv x = iv a.
+  Proof.
+    intros eqs E fuel. induction fuel as [|k IH]; intros a seen S; [exact S|].
+    cbn [index_closure]. apply IH. intros x I.
+    apply nodup_In, in_app_or in I. destruct I as [I|I]; [exact (S x I)|].
+    unfold index_step in I. apply in_flat_map in I. destruct I as [[u w] [Ie Ix]].
+    pose proof (E (u, w) Ie) as V. cbn [fst snd] in Ix, V.
+    destruct (existsb (Nat.eqb u) seen) eqn:U.
+    - destruct Ix as [<-|[]]. apply existsb_exists in U. destruct U as [y [Y B]].
+      apply Nat.eqb_eq in B. subst y. rewrite <- V. exact (S u Y).
+    - destruct (existsb (Nat.eqb w) seen) eqn:W; [|destruct Ix].
+      destruct Ix as [<-|[]]. apply existsb_exists in W. destruct W as [y [Y B]].
+      apply Nat.eqb_eq in B. subst y. rewrite V. exact (S w Y).
+  Qed.
+
+  Lemma index_linked_value : forall eqs a b, (forall e, In e eqs -> iv (fst e) = iv (snd e)) ->
+      index_linked eqs a b = true -> iv a = iv b.
+  Proof.
+    intros eqs a b E L. unfold index_linked in L. apply existsb_exists in L.
+    destruct L as [y [Y B]]. apply Nat.eqb_eq in B. subst y. symmetry.
+    apply (index_closure_value eqs E (List.length eqs) a [a]); [|exact Y].
+    intros x [<-|[]]. reflexivity.
+  Qed.
+
+  Lemma index_all_linked_values : forall eqs xs ys, (forall e, In e eqs -> iv (fst e) = iv (snd e)) ->
+      index_all_linked eqs xs ys = true -> map iv xs = map iv ys.
+  Proof.
+    intros eqs xs. induction xs as [|x xs IH]; intros [|y ys] E L; cbn [index_all_linked] in L;
+      try discriminate; [reflexivity|].
+    apply andb_true_iff in L as [L R]. cbn [map].
+    rewrite (index_linked_value eqs x y E L), (IH ys E R). reflexivity.
+  Qed.
+End IndexSemantics.
+
+Theorem index_check_sound : forall ctx hs g, index_check ctx hs g = true ->
+    forall (A : Type) iv (fv : nat -> list nat -> A) pv,
+    Forall (index_fact_holds iv pv) hs -> index_goal_holds iv fv pv g.
+Proof.
+  intros ctx hs g C A iv fv pv F. unfold index_check in C.
+  repeat rewrite andb_true_iff in C. destruct C as [_ C]. cbv zeta in C.
+  pose proof (index_equations_hold iv pv hs F) as E.
+  destruct g as [a b|f xs ys|p ys]; cbn [index_goal_holds].
+  - exact (index_linked_value iv _ a b E C).
+  - now rewrite (index_all_linked_values iv _ xs ys E C).
+  - apply existsb_exists in C. destruct C as [h [I M]].
+    destruct h as [u w|q xs]; [discriminate|]. apply andb_true_iff in M as [P L].
+    apply Nat.eqb_eq in P. subst q.
+    rewrite <- (index_all_linked_values iv _ xs ys E L).
+    exact (proj1 (Forall_forall _ _) F _ I).
+Qed.
