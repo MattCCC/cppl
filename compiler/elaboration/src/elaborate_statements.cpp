@@ -231,10 +231,10 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         if (next >= names.size())
             return std::nullopt;
         auto expression = convert_projected(request, names[next++], location, next_expression_id,
-                                            "statement of proof '" + declaration.name + "'", engine);
+                                            "statement of " + described(declaration), engine);
         if (!expression)
             return expression;
-        if (refuse_value_function(*expression, location, "a statement of proof '" + declaration.name + "'", engine))
+        if (refuse_value_function(*expression, location, "a statement of " + described(declaration), engine))
             return std::nullopt;
         out_of_scope.reset();
         remap(remap, *expression);
@@ -242,8 +242,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             relevel(relevel, *expression);
         if (invalid_index) {
             report(engine, diagnostics::Category::UnsupportedSemantics, location,
-                   "the collection index in proof '" + declaration.name +
-                       "' has no stable position in this arm (SPEC.md DEP-009, INDUCT-005)");
+                   "the collection index in " + described(declaration) +
+                       " has no stable position in this arm (SPEC.md DEP-009, INDUCT-005)");
             return std::nullopt;
         }
         if (out_of_scope.has_value()) {
@@ -280,7 +280,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             if (receiver == nullptr || receiver->parameters.size() > parameter_count) {
                 report(engine, diagnostics::Category::Elaboration, statement.location,
                        kind + " '" + statement.reference + "' is stated of an object of class '" + owner.name +
-                           "', and proof '" + declaration.name + "' is not",
+                           "', and " + described(declaration) + " is not",
                        "a " + kind +
                            " of a class is named by the proofs declared in that class, of the object they are "
                            "stated of (SPEC.md LAW-006)");
@@ -427,8 +427,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             evidence =
                 vir::Reference{vir::ProofRef{vir::ProofId{static_cast<std::uint32_t>(target)}}, statement.reference};
             note_resolution(ResolvedName::Kind::Proof, statement, request.syntax.proofs[target].name_location);
-            if (const std::optional<frontend::ClassScope>& owner = request.syntax.proofs[target].owner;
-                owner.has_value() && !supply_object(*owner, "proof")) {
+            if (const frontend::ProofDeclaration& used = request.syntax.proofs[target];
+                used.owner.has_value() && !supply_object(*used.owner, used.inline_law ? "law" : "proof")) {
                 return std::nullopt;
             }
             // A law may share the name only of a proof that claims it: the two
@@ -656,7 +656,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                 }
                 const std::optional<vir::Expr> resolved = convert_projected(
                     request, projected.case_names[next_case++], statement.location, next_expression_id,
-                    "the subject of induction in proof '" + declaration.name + "'", engine);
+                    "the subject of induction in " + described(declaration), engine);
                 if (!resolved) {
                     return std::nullopt;
                 }
@@ -679,8 +679,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                 }
                 if (!subject.has_value()) {
                     report(engine, diagnostics::Category::Elaboration, statement.location,
-                           "induction is over a parameter of proof '" + declaration.name +
-                               "' or the predecessor an enclosing induction binds, and '" + statement.reference +
+                           "induction is over a parameter of " + described(declaration) +
+                               " or the predecessor an enclosing induction binds, and '" + statement.reference +
                                "' is neither",
                            "an induction principle applies to a quantifier the claim states; a case or component "
                            "binder, a quantifier binder or any other expression has none (SPEC.md INDUCT-004)");

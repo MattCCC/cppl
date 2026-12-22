@@ -270,8 +270,8 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         } else if (proofs.empty()) {
             const auto* declared = &request.syntax.proofs[*visible.foreign_member];
             report(engine, diagnostics::Category::UnsupportedSemantics, written.statement.location,
-                   "proof '" + declared->name + "' is stated of an object of class '" + declared->owner->name +
-                       "', and a claim that a path cannot occur names none",
+                   detail::elaborator::described(*declared) + " is stated of an object of class '" +
+                       declared->owner->name + "', and a claim that a path cannot occur names none",
                    "declare the proof at namespace scope over the values the path holds (SPEC.md LAW-006)");
         } else {
             const auto* declared = &request.syntax.proofs[proofs.front()];

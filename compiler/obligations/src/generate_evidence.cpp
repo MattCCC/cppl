@@ -220,7 +220,7 @@ std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, 
         const std::optional<kernel::Type> binder = lower_type(parameter->type);
         if (!binder.has_value()) {
             report(engine, diagnostics::Category::UnsupportedSemantics, proof.range.begin,
-                   "proof '" + proof.name + "' quantifies over '" + vir::describe(parameter->type) +
+                   declared_as(proof, program) + " quantifies over '" + vir::describe(parameter->type) +
                        "', which the formal core does not represent");
             return std::nullopt;
         }
@@ -357,7 +357,7 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
         const auto* quantified = next_quantifier(state.proposition);
         if (quantified == nullptr) {
             report(engine, diagnostics::Category::ProofFailure, location,
-                   vir::describe(evidence) + " is instantiated at more arguments than it quantifies over",
+                   declared_as(evidence, program) + " is instantiated at more arguments than it quantifies over",
                    "at this argument it establishes " + kernel::describe(state.proposition) +
                        ", which quantifies over nothing");
             return std::nullopt;
@@ -366,7 +366,7 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
         const std::optional<kernel::Type> type = lower_type(argument.type);
         if (!type.has_value() || !(*type == quantified->binder)) {
             report(engine, diagnostics::Category::ProofFailure, location,
-                   vir::describe(evidence) + " quantifies over '" + kernel::describe(quantified->binder) +
+                   declared_as(evidence, program) + " quantifies over '" + kernel::describe(quantified->binder) +
                        "' and cannot be instantiated at a term of type '" + vir::describe(argument.type) + "'");
             return std::nullopt;
         }
@@ -374,7 +374,7 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
         std::expected<kernel::Term, Failure> term = lower(argument);
         if (!term) {
             report(engine, diagnostics::Category::UnsupportedSemantics, term.error().location,
-                   "proof '" + proof.name + "' instantiates '" + evidence.name +
+                   declared_as(proof, program) + " instantiates '" + evidence.name +
                        "' at a term the formal core cannot state: " + term.error().reason);
             return std::nullopt;
         }
