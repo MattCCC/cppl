@@ -1291,6 +1291,9 @@ cppl_add_script_test(e2e_math_schemas e2e/math_schemas.sh
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl_math_test_expand>)
 cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-recheck>)
+# The abstract algebra and orders of <cppl/algebra.hpp>, proven once and
+# applied at concrete carriers (SPEC.md SCHEMA-067, SCHEMA-070).
+cppl_add_script_test(e2e_math_algebra e2e/math_algebra.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
