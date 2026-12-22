@@ -115,6 +115,12 @@ the only assurance for production code (`README.md`, "Status").
   complement uniqueness and more) are proven once, with no trusted premise,
   and apply at any carrier by an ordinary call; integer and natural instances
   are included.
+- `<cppl/algebra.hpp>` also derives the lattice of an order. A partial order
+  with least upper and greatest lower bounds (`join_of`, `meet_of`) has an
+  associative, commutative and absorptive join and meet, a least element is
+  the identity of the join, and meet Laws are the join Laws of the converse
+  order. `order_lattice`, `order_join_monoid` and `order_bounded_lattice` are
+  proven once for every carrier.
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
 - `<==>` no longer associates: `a <==> b <==> c` is refused at the second

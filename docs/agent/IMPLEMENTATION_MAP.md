@@ -1211,6 +1211,11 @@ where the automation needs steps (SCHEMA-006, SCHEMA-067, SCHEMA-070). A Law
 owes only the structure parts it uses, so that its premises stay
 dischargeable at concrete carriers. Its instance Laws at `@Z` and `@N` are
 proven like any other Law; `e2e_math_algebra` applies the abstract Laws there.
+The same header derives the lattice of an order: `join_of` and `meet_of`
+state least upper and greatest lower bounds, a meet is a join of the converse
+order (`order_dual`), and `order_lattice`, `order_join_monoid` and
+`order_bounded_lattice` prove the lattice, monoid and bounded lattice of any
+partial order with those bounds once.
 
 `stdlib/include/cppl/checked.hpp` states the flag and residue using the
 pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).
