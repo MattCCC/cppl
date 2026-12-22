@@ -16,3 +16,4 @@ Print Assumptions NativeKernelSortedFactors.each_sorted_keys.
 Print Assumptions NativeKernelSortedFactors.pprod_sorted_keys.
 Print Assumptions NativeKernelSortedFactors.atom_sorted_keys.
 Print Assumptions NativeKernelSortedFactors.read_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.product_merges_sorted.
