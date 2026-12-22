@@ -51,7 +51,11 @@ cppl-spec-rules extract --feature=refinement-types
 `docs/agent/GRAMMAR_COVERAGE.tsv`. Each production must occur once, with
 the same right-hand side after joining continuation lines. The checker
 validates the scope, specification IDs, source identifiers in six stages
-and registration of the positive and negative suites. A comma in a mapping
+and registration of the positive and negative suites. A suite is named by
+its script, as `valid_law` names `e2e_valid_law` and `e2e/valid_law.sh` in
+the positive column and `negative_valid_law` in the negative one, or by the
+full name of any other registered script test, as
+`conformance_grammar_productions`. A comma in a mapping
 field separates independent links. Source links are lexical anchors. The
 checker cannot establish reachability or correctness of the linked code.
 Use `ctest -L grammar` from the build directory to execute the suites.

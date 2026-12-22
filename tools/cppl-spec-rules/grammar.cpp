@@ -174,28 +174,63 @@ bool in_stage(std::string_view scope, std::size_t stage, std::string_view path) 
     }
 }
 
-// Read the first two literal arguments, including registrations that pass
-// additional executables to the script on subsequent lines.
-std::set<std::pair<std::string, std::string>> script_tests(const Lines& tests) {
-    constexpr std::string_view prefix = "cppl_add_script_test(";
-    std::set<std::pair<std::string, std::string>> result;
+// Map each registered script test to its script under tests/. A script or tool
+// test names both as its first two literal arguments, possibly continued on
+// later lines; an add_test registration names the test after NAME and runs
+// the first script of this directory its command spells.
+std::map<std::string, std::string> script_tests(const Lines& tests) {
+    constexpr std::array<std::string_view, 3> prefixes{"cppl_add_script_test(", "cppl_add_tool_test(",
+                                                       "add_test(NAME "};
+    constexpr std::string_view source = "${CMAKE_CURRENT_SOURCE_DIR}/";
+    std::map<std::string, std::string> result;
     std::string command;
+    bool direct = false;
     for (const auto& line : tests) {
         const auto part = line.substr(0, line.find('#'));
-        if (part.starts_with(prefix))
-            command = part.substr(prefix.size());
-        else if (!command.empty())
+        bool started = false;
+        for (const auto prefix : prefixes) {
+            if (part.starts_with(prefix)) {
+                command = part.substr(prefix.size());
+                direct = prefix.starts_with("add_test");
+                started = true;
+            }
+        }
+        if (!started && !command.empty())
             command += " " + part;
         if (!command.ends_with(')'))
             continue;
         command.pop_back();
         std::istringstream input(command);
         std::string target, script;
-        if (input >> target >> script)
+        if (direct) {
+            const auto at = command.find(source);
+            const auto end = at == std::string::npos ? at : command.find(".sh\"", at);
+            if (input >> target && end != std::string::npos)
+                script = command.substr(at + source.size(), end + 3 - at - source.size());
+        } else {
+            input >> target >> script;
+        }
+        if (!target.empty() && !script.empty() && script.find("..") == std::string::npos)
             result.emplace(target, script);
         command.clear();
     }
     return result;
+}
+
+// A regression names an end-to-end or negative script by its file name, as
+// `valid_law` names e2e_valid_law, or any other registered script test by its
+// full name, as `conformance_grammar_productions`. Anything else names none.
+std::string regression_script(const std::map<std::string, std::string>& scripts, const std::string& tier,
+                              const std::string& suite) {
+    if (suite.empty() || suite.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
+        return {};
+    std::string conventional = std::string(tier).append("/").append(suite).append(".sh");
+    if (const auto found = scripts.find(std::string(tier).append("_").append(suite));
+        found != scripts.end() && found->second == conventional)
+        return conventional;
+    if (const auto found = scripts.find(suite); found != scripts.end())
+        return found->second;
+    return {};
 }
 
 // Read the actual sources of each compiled suite, including multiline
@@ -310,14 +345,12 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
         for (std::size_t column : std::array<std::size_t, 2>{9, 10}) {
             const std::string tier = column == 9 ? "e2e" : "negative";
             for (const auto& suite : split(fields[column], ',')) {
-                const std::string script = std::string(tier).append("/").append(suite).append(".sh");
+                const auto script = regression_script(scripts, tier, suite);
+                if (script.empty()) {
+                    throw std::runtime_error(std::string(name).append(" unregistered regression ").append(suite));
+                }
                 const auto [evidence, inserted] = suites.try_emplace(script);
                 if (inserted) {
-                    if (suite.empty() ||
-                        suite.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
-                        !scripts.contains({std::string(tier).append("_").append(suite), script})) {
-                        throw std::runtime_error(std::string(name).append(" unregistered regression ").append(script));
-                    }
                     collect_rules(read(repo / "tests" / script), ids, evidence->second);
                 }
                 link(script, evidence->second);

@@ -15,7 +15,9 @@ each counterexample. Exercise SPECEXPR-007 and SPECEXPR-008 with
 ## Citing rules from tests
 
 The [production matrix](GRAMMAR_COVERAGE.tsv) names positive and negative
-suites for each EBNF production. The units column names compiled tests
+suites for each EBNF production: an `e2e` or `negative` script by its file
+name, any other registered script test, such as a `conformance_` test, by
+its full name. The units column names compiled tests
 or contains `-` if the scripts supply all the evidence. Each rule in a row
 requires an exact citation in at least one of its listed scripts or the
 sources registered for one of its unit tests. CMake resolves these tests

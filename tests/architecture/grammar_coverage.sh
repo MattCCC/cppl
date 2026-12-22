@@ -55,6 +55,13 @@ for stage in 4 5 6 7 8 9; do
 done
 reject_table 'unregistered regression' 'NR == 2 {$10 = "absent"} {print}'
 reject_table 'unregistered regression' 'NR == 2 {$11 = "absent"} {print}'
+# A regression outside e2e and negative is named by its registered test, also
+# one add_test registers; a name no test has, or a path, is refused.
+reject_table 'unregistered regression' '$1 == "implication" {$10 = $10 ",conformance_absent"} {print}'
+reject_table 'unregistered regression' '$1 == "implication" {$10 = $10 ",conformance/grammar_productions"} {print}'
+reject_table 'duplicate regression' '$1 == "implication" {$11 = $11 ",negative_math_schemas"} {print}'
+reject_table 'regression cites no mapped rule' '$1 == "implication" {$10 = $10 ",conformance_spec_examples"} {print}'
+reject_table 'regression cites no mapped rule' '$1 == "implication" {$11 = $11 ",format_check"} {print}'
 reject_table 'unregistered unit' 'NR == 2 {$12 = "unit_absent_test"} {print}'
 # The suite and the rule each exist independently. Neither can stand
 # in for a regression that actually cites the production's rule.
