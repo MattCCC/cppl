@@ -142,7 +142,8 @@ void Projector::project_refinements() {
         if (formula.failure) {
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Error;
-            diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+            diagnostic.category =
+                formula.malformed ? diagnostics::Category::CpplSyntax : diagnostics::Category::UnsupportedSemantics;
             diagnostic.location = formula.failure_token && *formula.failure_token < stream.tokens().size()
                                       ? stream.location_of(stream.tokens()[*formula.failure_token])
                                       : refinement.predicate_location;

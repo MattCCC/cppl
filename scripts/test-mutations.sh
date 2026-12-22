@@ -2834,6 +2834,7 @@ pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(t
 math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$
 connective-loose-operand	compiler/frontend/src/formal_projection.cpp	loose != last) {	loose == kUnbalanced) {	^unit_connective_test$
 connective-equivalence-chain	compiler/frontend/src/formal_projection.cpp	other != left && other != kUnbalanced)	false && other != left && other != kUnbalanced)	^unit_connective_test$
+connective-malformed-category	compiler/frontend/src/projection.cpp	formula.malformed ? diagnostics::Category::CpplSyntax : diagnostics::Category::UnsupportedSemantics;	diagnostics::Category::UnsupportedSemantics;	^(unit_connective_test|negative_connectives)$
 math-equivalence-chain	compiler/driver/src/math_parser.cpp	if (equivalence && equivalent)	if (false && equivalence && equivalent)	^unit_math_parser_test$
 contract-repeated-ensures-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	ensured = conjoin(std::move(ensured), std::move(parts[index].first));	static_cast<void>(parts[index]);	^e2e_repeated_clauses$
 contract-repeated-premises-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	premise = std::move(both);	static_cast<void>(both);	^(e2e_repeated_clauses|e2e_applied_laws)$

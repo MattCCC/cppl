@@ -48,30 +48,30 @@ accept() {
 }
 
 # FORALL-003: a chain of equivalences, in a C++ clause and in a mathematical
-# Law, refused at its second `<==>`.
-reject 3:22 "'<==>' does not associate: parenthesize one side of the chain" <<'CPP'
+# Law, refused at its second `<==>` as the same malformed construct.
+reject 3:22 "[cppl-syntax]: '<==>' does not associate: parenthesize one side of the chain" <<'CPP'
 law chain(bool a, bool b, bool c)
     expects (a && b && c)
     proves (a <==> b <==> c);
 CPP
-reject 3:22 "'<==>' does not associate: parenthesize one side of the chain" <<'CPP'
+reject 3:22 "[cppl-syntax]: mathematical declaration 'chain': '<==>' does not associate" <<'CPP'
 law chain(@Prop a, @Prop b, @Prop c)
     expects (a, b, c)
     proves (a <==> b <==> c);
 CPP
-reject 2:44 "'<==>' does not associate: parenthesize one side of the chain" <<'CPP'
+reject 2:44 "[cppl-syntax]: '<==>' does not associate: parenthesize one side of the chain" <<'CPP'
 law body(bool a)
     proves (forall (int x) { x == x <==> a <==> a });
 CPP
 
 # GRAMMAR 33: the conditional operator and the assignments bind more loosely
 # than `||` in C++, so an operand of a connective holding one needs parentheses.
-reject 3:21 "'?' stands in an operand of '==>'" <<'CPP'
+reject 3:21 "[cppl-syntax]: '?' stands in an operand of '==>'" <<'CPP'
 law conditional(bool p, int x, int y)
     expects (p)
     proves (p ==> p ? x == x : y == y);
 CPP
-reject 2:15 "'=' stands in an operand of '==>'" <<'CPP'
+reject 2:15 "[cppl-syntax]: '=' stands in an operand of '==>'" <<'CPP'
 law assigned(int x, bool p)
     proves (x = 1 ==> p);
 CPP

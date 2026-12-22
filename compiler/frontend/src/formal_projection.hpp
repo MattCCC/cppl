@@ -20,6 +20,9 @@ struct FormulaProjection {
     // The index in the token stream of the token a failure is about, when it
     // is about one; otherwise the diagnostic names the proposition's start.
     std::optional<std::size_t> failure_token = std::nullopt;
+    // The failure breaks a grammar rule of the proposition (a malformed C++L
+    // construct), not the modeled fragment.
+    bool malformed = false;
 };
 
 // Where a proposition stands. Only a contract clause of a unit compiled in the

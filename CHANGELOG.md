@@ -124,6 +124,11 @@ the only assurance for production code (`README.md`, "Status").
   that operator until its C++ expression is parenthesized, because C++ binds
   those more loosely than `||` and the two readings differ (FORALL-003,
   GRAMMAR 33). A refused proposition is now reported at the token it is about.
+- A clause in C++ syntax reports an equivalence chain, a loose C++ operand of
+  a connective, an empty or repeated quantifier binder, an empty proposition
+  and unbalanced delimiters as
+  syntax errors (`cppl-syntax`), the category a mathematical unit gives the
+  same defects; they were reported as unsupported semantics.
 - Mathematical units read `e[i]`, `m[i][j]`, `m[i, j]`, `e.m` and `e.m(args)`
   on any postfix receiver, and a mathematical Law may write several `expects`
   clauses, whose premises form one list in source order (GRAMMAR 3.1).

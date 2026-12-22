@@ -841,7 +841,9 @@ loosely than `||`, the conditional operator and the assignments
 (`=`, `+=`, `>>=` and the others), have no place in this order: when a
 formal connective joins two operands, an operand that holds one of them
 outside brackets is an error at that operator, which asks to parenthesize
-its C++ expression, as in `p ==> (q ? a : b)`. Inside brackets, argument
+its C++ expression, as in `p ==> (q ? a : b)`. Both are syntax errors of a
+malformed C++L construct, in a clause as in a mathematical unit, and so is a
+quantifier with an empty binder list (§28). Inside brackets, argument
 lists, lambdas and quantifier bodies they stay C++. A proposition with no
 formal syntax is an ordinary C++ expression with C++ precedence.
 Mathematical expressions use the complete expression grammar in §3.1,

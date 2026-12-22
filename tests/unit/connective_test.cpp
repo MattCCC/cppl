@@ -37,9 +37,12 @@ Projected project(const std::string& source) {
     return result;
 }
 
-// The one diagnostic of a refused proposition, its text and its column.
-bool refused(const Projected& projected, std::string_view message, std::size_t column) {
+// The one diagnostic of a refused proposition, its category, text and column.
+// A grammar rule of the connectives refuses a malformed construct.
+bool refused(const Projected& projected, std::string_view message, std::size_t column,
+             cppl::diagnostics::Category category = cppl::diagnostics::Category::CpplSyntax) {
     return projected.recognized && projected.diagnostics.size() == 1 &&
+           projected.diagnostics.front().category == category &&
            projected.diagnostics.front().message.find(message) != std::string::npos &&
            projected.diagnostics.front().location.line == 1 &&
            projected.diagnostics.front().location.column == static_cast<std::uint32_t>(column);
@@ -149,6 +152,14 @@ CPPL_TEST(an_empty_binder_list_is_refused_at_its_quantifier) {
     CPPL_CHECK(refused(project(existential), "exists requires at least one binder", column_of(existential, "exists")));
     const std::string negated = "law none(unsigned x) proves (!(exists () { x == x }));\n";
     CPPL_CHECK(refused(project(negated), "exists requires at least one binder", column_of(negated, "exists")));
+}
+
+// A well-formed proposition outside the modeled fragment is no syntax error:
+// the category tells a malformed clause from an unsupported one.
+CPPL_TEST(a_well_formed_refusal_keeps_its_semantic_category) {
+    const std::string capability = "law cap(int* p, bool b) proves (readable(p) || b);\n";
+    CPPL_CHECK(refused(project(capability), "a memory capability combines only with '&&'", 1,
+                       cppl::diagnostics::Category::UnsupportedSemantics));
 }
 
 // SPEC: FORALL-002
