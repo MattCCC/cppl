@@ -1,0 +1,101 @@
+# RFC 0055 — Written proofs of mathematical Laws
+
+## Status and scope
+
+Accepted for C++L 1.2.0. [SPEC §10.7.8](../SPEC.md#1078-written-proofs-of-mathematical-laws),
+SCHEMA-070 through SCHEMA-075, states the rules. The proof statements of
+[SPEC §15.6](../SPEC.md#156-proof-statement-semantics) keep their meaning.
+No syntax is added and nothing under `kernel/` changes.
+
+## Motivation
+
+A mathematical Law (GRAMMAR.md 3.1) with a body accepted one statement, an
+`exact` of an earlier Law. A theorem that needs an intermediate term had no
+proof. Cancellation in a group multiplies both sides by an inverse that
+occurs in neither the premises nor the goal. Automation that selects
+instances of quantified premises cannot be expected to invent it. The
+author knows the term and has to be able to write it once, in the Law.
+
+## Design
+
+A proof statement works on a sequent: the binders in scope, the premises in
+force and the goal. Every statement that establishes a proposition states a
+claim over the sequent that stands where it is written, and that claim goes
+through the existing pipeline unchanged: typed encoding, reduction by the
+shared reader, automation, kernel proof, evidence and independent replay.
+
+The claim of the Law is the declared statement. Its edge is
+
+```text
+(cut (assumption) step...)
+step ::= (intro) | (lemma position (d<identity>))
+```
+
+The reader starts from the declared sequent and applies the steps in order.
+
+* `intro` opens the goal's leading universal binder as the next context
+  binder, or moves the goal's antecedent behind the premises.
+* `lemma` requires the earlier claim at `position`, with the stated
+  identity, to have exactly the context and the premises in force. Its
+  conclusion joins the premises.
+* `assumption` requires the remaining goal to be one of the premises.
+
+The kernel proposition of the cut is the fixed valid implication of falsity
+by itself. The truth of the declared statement rests on the lemma claims,
+which are obligations of the same unit with their own kernel proofs. This
+is the composition that PROOF-014 asks of a proof binding: evidence for the
+bound proposition and evidence for the goal under it are both checked.
+
+The driver maps source statements to steps and claims.
+
+| Statement | Effect |
+| --- | --- |
+| proof binding with evidence | one claim for the bound proposition, one `lemma` step |
+| proof binding with a body | the body's own cut, one `lemma` step |
+| `assume` of the goal's antecedent | one `intro` step |
+| `assume` of an unnamed premise | the premise gets the name; no step |
+| `exact`, `apply` | one claim for the goal, one closing `lemma` step |
+| `refl` | one claim for an equality with identical sides |
+| end of body | one claim for the goal, left to the automation |
+
+Evidence is a fact in scope, optionally applied to written terms, or an
+earlier Law applied under SCHEMA-067. The driver checks that the conclusion
+of the evidence is the goal. It does not prove anything: the claim is still
+found by the automation and checked by the kernel, and the reader checks
+the steps again from the certificate alone.
+
+## Soundness
+
+Each step is a derived rule.
+
+* `intro` on a binder is universal introduction. The binder is fresh
+  because premises are rebased past its slot.
+* `intro` on an antecedent is implication introduction.
+* `lemma` is a cut: from `Γ; H ⊢ L` and `Γ; H, L ⊢ G` conclude `Γ; H ⊢ G`.
+* `assumption` is the hypothesis rule.
+
+`TypedLawReplay.written_sound` proves the composition over a dependent
+context, where an opened binder extends the environment by a member of its
+domain and no domain is assumed inhabited. `TypedLawReplay.pure_cut_sound`
+proves the executable check that the extracted checker runs again for
+propositional sequents. Both are closed under the global context
+(`AuditTypedLawReplay`, `ReplayAudit`).
+
+## Trust, diagnostics and compatibility
+
+The trusted computing base gains the step rules of the reader, about forty
+lines, and no kernel rule. A body cannot name a trusted Law, because a
+mathematical Law is never trusted. Certificates of Laws without a body, and
+of a body that is one `exact`, are unchanged. A refused statement is
+reported at the statement. `rewrite`, `contradiction`, `cases`, `decompose`
+and `induction` are refused by name in a mathematical Law until their steps
+are specified.
+
+## Alternatives rejected
+
+* Lowering the body to the textual path of ordinary Laws. That path has no
+  typed binders and cannot state a Law over an abstract carrier.
+* One kernel proof term for the whole body. It would move proof search
+  results across claims and make each certificate depend on the proof of
+  another. A cut keeps every claim independently checkable.
+* A tactic that guesses the term. The search space is the term algebra.
