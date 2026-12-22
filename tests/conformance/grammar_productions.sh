@@ -5,7 +5,10 @@
 # diagnostic at the position of the construct, never with a C++ parse error
 # that stands in for the rule.
 # SPEC: REFINE-016, DEP-006, DEP-007, FORALL-003, CONTRACT-004, SCHEMA-008,
-# SPEC: SCHEMA-018
+# SPEC: SCHEMA-016, SCHEMA-018, SCHEMA-001, SCHEMA-002, SCHEMA-003, SCHEMA-004,
+# SPEC: SCHEMA-005, SCHEMA-006, SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-021,
+# SPEC: SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028, SCHEMA-034, SCHEMA-035,
+# SPEC: CASE-011, LOOP-004, GHOST-001, UNSAFE-001, PROOF-017, PROOF-018, PROOF-019
 set -euo pipefail
 
 CPPL="$1"
@@ -103,21 +106,223 @@ int main() { return 0; }
 CPP
 accept closing_angle 1
 
-# GRAMMAR 3.1, FORALL-003: the legacy arrows stay accepted in a clause that
-# writes no canonical arrow. A Law's parameters, premises and conclusion are
-# separate clauses, so a legacy premise may stand beside a canonical
-# conclusion.
-cat > legacy_arrows.cpp <<'CPP'
-law imply(@Prop P) proves(P -> P);
-law same(@Prop P, @Prop Q) proves((P <-> Q) -> (Q <-> P));
-law apart(@Prop P, @Prop Q) expects(P -> Q, P) proves(Q ==> Q);
+# GRAMMAR 3.1: `==>` is the implication and `<==>` the equivalence of a
+# mathematical Law, in its premises and its conclusion; a false equivalence
+# is refused.
+cat > connectives.cpp <<'CPP'
+law imply(@Prop P) proves(P ==> P);
+law same(@Prop P, @Prop Q) proves((P <==> Q) ==> (Q <==> P));
+law apart(@Prop P, @Prop Q) expects(P ==> Q, P) proves(Q);
 int main() { return 0; }
 CPP
-accept legacy_arrows 3
-cat > legacy_equivalence_wrong.cpp <<'CPP'
-law apart(@Prop P, @Prop Q) proves(P <-> Q);
+accept connectives 3
+cat > equivalence_wrong.cpp <<'CPP'
+law apart(@Prop P, @Prop Q) proves(P <==> Q);
 CPP
-refuse legacy_equivalence_wrong 1:5 "mathematical declaration 'apart': typed Law is not proven"
+refuse equivalence_wrong 1:5 "mathematical declaration 'apart': typed Law is not proven"
+
+# GRAMMAR 6: in a contract clause `->` is C++ member access, on either side of
+# `==>`, so a member function's clauses reading `this->ready` are proven and
+# the program runs.
+cat > member_under_implication.cpp <<'CPP'
+struct Cell {
+    int ready;
+    verified int peek() const
+        expects (this->ready >= 0 ==> this->ready < 100)
+        ensures (this->ready > 0 ==> result == this->ready)
+    {
+        if (ready > 0) {
+            return ready;
+        }
+        return 0;
+    }
+};
+int main() {
+    Cell c{3};
+    Cell z{0};
+    return c.peek() == 3 && z.peek() == 0 ? 0 : 1;
+}
+CPP
+accept member_under_implication 2
+
+# GRAMMAR 3.1 and 6: a Law writes one `expects` per premise and a verified
+# function repeats `expects` and `ensures`; every clause is a premise or a
+# postcondition.
+cat > repeated_clauses.cpp <<'CPP'
+law two(@Prop P, @Prop Q) expects (P) expects (P ==> Q) proves (Q);
+law gap(@N a, @N b) expects (a <= b) expects (b <= a) proves (a == b);
+verified int clamp(int x)
+    expects (x >= 0)
+    expects (x <= 100)
+    ensures (result >= 0)
+    ensures (result <= 100)
+{
+    return x;
+}
+int main() {
+    return clamp(5) == 5 ? 0 : 1;
+}
+CPP
+accept repeated_clauses 3
+
+# GRAMMAR 3.1, every production of a mathematical unit in one program: each
+# kind of declaration, structure fields, enumeration and chain constructors,
+# a quotient and its lift, every type keyword with levels, indices and type
+# arguments, named and unnamed premises, match arms, the operators from the
+# conditional down to the unary ones, and calls with type and value
+# arguments (SCHEMA-001 to SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-016,
+# SCHEMA-018, SCHEMA-021, SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028).
+cat > schema_unit.cpp <<'CPP'
+@inductive Color { Red; Blue; }
+@inductive Count { Zero; Succ(Count); }
+@structure Ops(@Type T) { T e; @Fn<T,T,T> op; }
+@def twice(@N n) : @N = n + n;
+@def flip(Color c) : Color = match (c){ Red => Blue, Blue => Red };
+@quotient Same(@Z x, @Z y) = x == y;
+@lift successor(Same x) : @Z = x + @Z(1);
+law units() proves (twice(@N(2)) == @N(4));
+law arms(Color c) proves (flip(flip(c)) == c);
+law counted(Count c) proves (Succ(c) == Succ(c));
+law lift(Same x) proves (successor(x) == successor(x));
+law precedence(@Prop P, @Prop Q, @Prop R)
+    expects (p : P, Q || R)
+    proves (P && (Q || R) ==> R || Q <==> true);
+law order(@N a, @N b)
+    expects (a <= b, b < a + @N(1))
+    proves (a == b && !(a != b) && @Z(a) - @Z(b) * @Z(1) == -@Z(0));
+law choice(@N a, @N b) proves ((a < b ? a : b) <= b);
+law lifted(@Level u, @Type<u+1> T, T x) proves (x == x);
+law neutral(@Type T, @Instance<Ops<T>> m, T x)
+    expects (left : forall (T y) { m.op(m.e, y) == y })
+    proves (m.op(m.e, x) == x);
+law typed(@Type T, @Family<@N> F, @Seq<T> s, @Set<@Z> a, @Map<@N, @Z> f, @Fn<T, T, bool> r, @N n, F(n) v, T x)
+    proves (size(s) == size(s) && (contains(a, @Z(1)) ==> true) && r(x, x) == r(x, x));
+law indexed(@Family(@Type U, @N i){@Type} G, @N k, G(@N, k) y, @Sized<@Z, k + @N(1)> z, @Fin<k + @N(1)> j)
+    proves (value(j) < k + @N(1));
+law dependent(@Sigma(@N n){@Sized<@Z,n>} p, @Subtype(@N k){k < @N(3)} q, @Pi(@N k, @Sized<@Z,k> s){@N} g)
+    proves (value(q) < @N(3) && size(snd(p)) == fst(p));
+int main() { return 0; }
+CPP
+accept schema_unit 16
+
+# GRAMMAR 3.1, concrete Laws (SCHEMA-034, SCHEMA-035): every carrier, the
+# concrete product with `/` and `%`, the observations, formal equality of a
+# collection, both quantifiers, and repeated `expects` clauses.
+cat > concrete_unit.cpp <<'CPP'
+law ordered(@N a, @N b)
+    expects (a < b)
+    proves (@Z(a) < @Z(b) && a / @N(1) == a && a % @N(1) == @N(0));
+law read(@Seq<@Seq<@Z>> m, @Set<@N> s, @Map<@N, bool> f, @N i)
+    expects (i < size(m) && contains(s, i))
+    proves (Eq<@Seq<@Z>>(at(m, i), at(m, i)) && contains(s, i));
+law quantified(bool b)
+    proves (forall (@Z y) { y == y } && (b || !b) && exists (@N k) { k == @N(0) });
+law two(@N a, @N b)
+    expects (a < b)
+    expects (b < @N(10))
+    proves (a / @N(1) < @N(10));
+int main() { return 0; }
+CPP
+accept concrete_unit 5
+
+# GRAMMAR 5.7, 8, 9, 13 and 14: a case omitted by contradiction (CASE-011),
+# an `unsafe` function, a range-based for with its invariant (LOOP-004) and a
+# ghost local (GHOST-001), in one program that runs.
+cat > core_statements.cpp <<'CPP'
+#include <array>
+enum class Mode : int { on = 1, off = 2 };
+law fixed(Mode m)
+    expects (m == Mode::on)
+    proves (Eq<bool>(m == Mode::on, true));
+proof fixed_holds(Mode m)
+    proves (fixed(m))
+{
+    assume is_on : m == Mode::on;
+    cases m {
+        Mode::on => {
+            rewrite is_on;
+            refl;
+        }
+        omit Mode::off by contradiction is_on;
+        omit unnamed by contradiction is_on;
+    }
+}
+unsafe int raw(const int* p) { return *p; }
+verified unsigned largest(const std::array<unsigned, 3>& xs)
+    ensures (result < 10u)
+{
+    unsigned best = 0u;
+    for (unsigned x : xs)
+        invariant (best < 10u)
+    {
+        if (x > best && x < 10u) {
+            best = x;
+        }
+    }
+    return best;
+}
+verified int kept(int x)
+    ensures (result == x)
+{
+    ghost int seen = x;
+    return x;
+}
+int main() {
+    std::array<unsigned, 3> xs{1u, 7u, 3u};
+    int v = 4;
+    return largest(xs) == 7u && kept(2) == 2 && raw(&v) == 4 ? 0 : 1;
+}
+CPP
+accept core_statements 13
+
+# GRAMMAR 5.10, the four forms of `let` in a proof body (PROOF-017 to
+# PROOF-019): a value binding, an inferred proof binding, a written one proved
+# by a body, and the use of each; a body without a written proposition is
+# refused at its `{`.
+cat > let_forms.cpp <<'CPP'
+pure unsigned identity(unsigned x) {
+    return x;
+}
+law identity_at_zero(unsigned x)
+    expects (x == 0u)
+    proves (identity(x) == 0u);
+proof identity_at_zero_holds(unsigned x)
+    proves (identity_at_zero(x))
+{
+    assume h : x == 0u;
+    rewrite h;
+    refl;
+}
+law successor_at_zero(unsigned x)
+    expects (x == 0u)
+    proves (identity(x) + 1u == 1u);
+proof successor_at_zero_holds(unsigned x)
+    proves (successor_at_zero(x))
+{
+    assume h : x == 0u;
+    let s : @Z = @Z(x) + 1;
+    let z = identity_at_zero_holds(x);
+    let w : identity(x) == 0u = {
+        exact z;
+    }
+    rewrite w;
+    refl;
+}
+int main() { return identity(0u) == 0u ? 0 : 1; }
+CPP
+accept let_forms 2
+cat > let_body_unstated.cpp <<'CPP'
+law same(unsigned x) proves (x == x);
+proof same_holds(unsigned x)
+    proves (same(x))
+{
+    let h = {
+        refl;
+    }
+    exact h;
+}
+CPP
+refuse let_body_unstated 5:13 "a binding proved by a body states the proposition it proves"
 
 # GRAMMAR 50: a function clause written without its parentheses is refused
 # at its word, wherever it stands among the clauses.
