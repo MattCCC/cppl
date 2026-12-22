@@ -275,6 +275,32 @@ Proof.
   exact (F (proj2 (typed_execution_sound C M atom p e U E))).
 Qed.
 Print Assumptions boolean_cases_execution_sound.
+
+(* SCHEMA-076. A replayed structural proof over reads witnessed by guards
+   states one proposition whatever a read means outside its bound. *)
+Theorem guarded_read_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e (V : Type) (v : nat -> bool) (a : nat -> list V -> bool) depth f
+    (rd1 rd2 : nat -> nat -> V) (Q : bool -> Prop),
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    TypedLawReplay.gcheck depth nil f = true ->
+    (forall c r, v c = true -> rd1 c r = rd2 c r) ->
+    (TypedLawReplay.body atom p -> Q (TypedLawReplay.geval v a rd1 f)) ->
+    Q (TypedLawReplay.geval v a rd2 f).
+Proof.
+  intros C M atom p e V v a depth f rd1 rd2 Q U E G A F.
+  rewrite <- (TypedLawReplay.guard_reads_sound v a rd1 rd2 A depth f nil G).
+  - exact (F (proj2 (typed_execution_sound C M atom p e U E))).
+  - intros w c N. destruct w; discriminate.
+Qed.
+Print Assumptions guarded_read_execution_sound.
+
+(* l5's reader rules: observations under an existential, function calls in
+   quotient Laws, congruence at rigid types, scalar conversions. *)
+Print Assumptions TypedLawReplay.observed_call_witness.
+Print Assumptions TypedLawReplay.quotient_call_slots.
+Print Assumptions TypedLawReplay.congruence_derivable_sound.
+Print Assumptions TypedLawReplay.integer_conversion_embedding.
+Print Assumptions TypedLawReplay.natural_conversion_inverse.
 Print Assumptions TypedLawReplay.finite_index_congruence.
 Print Assumptions TypedLawReplay.finite_index_transport.
 Print Assumptions TypedLawReplay.restricted_carrier.
