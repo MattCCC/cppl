@@ -111,6 +111,33 @@ struct SchemaClaim {
 [[nodiscard]] std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
                                                                     const std::vector<SchemaClaim>& prefix,
                                                                     SchemaNode* required);
+// SCHEMA-077. What the claim named by a statement's `forall_elim` edge
+// concludes at the edge's arguments, for a writer that binds that conclusion
+// without stating it. The statement's own goal is not read. The result is
+// never a premise or a replay input: a statement that carries it as its goal
+// is reduced and checked like any other.
+[[nodiscard]] std::expected<SchemaNode, std::string> applied_schema(std::string_view certificate,
+                                                                    const std::vector<SchemaClaim>& prefix);
+// SCHEMA-077. A statement, and terms of its scope with their types, as the
+// reader reads them: definitions unfolded and witnesses resolved, before any
+// edge is interpreted. A writer compares and instantiates propositions in
+// this form.
+struct SchemaReading {
+    SchemaNode statement;
+    std::vector<SchemaNode> terms;
+    std::vector<SchemaNode> types;
+    // SCHEMA-078. Types written in that scope, checked as a binder's is.
+    std::vector<SchemaNode> sorts;
+};
+[[nodiscard]] std::expected<SchemaReading, std::string> expanded_schema(std::string_view certificate,
+                                                                        const std::vector<SchemaClaim>& prefix,
+                                                                        std::vector<SchemaNode> terms,
+                                                                        std::vector<SchemaNode> sorts = {});
+// A typed proposition stated where `from` binders were in force, restated
+// where `to` are. With an argument, the binder at `from` is that term.
+[[nodiscard]] std::expected<SchemaNode, std::string> rebase_schema(const SchemaNode& proposition, std::size_t from,
+                                                                   std::size_t to,
+                                                                   const SchemaNode* argument = nullptr);
 [[nodiscard]] bool uniform_schema_proof(const kernel::Proposition& goal, const kernel::ProofTerm& proof);
 
 struct EvidenceDocument {

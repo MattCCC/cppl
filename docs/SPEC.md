@@ -2084,6 +2084,45 @@ distinct from every binder, premise name and the Law name in scope. A
 proof statement without an implementation for mathematical Laws is
 refused by name.
 
+[SCHEMA-077] In the body of a mathematical Law a proof binding without
+a written proposition, `let h = evidence;` (PROOF-018), states
+the proposition that its evidence establishes where the binding stands.
+For a fact in scope this is the fact at the written terms (SCHEMA-074).
+Each term MUST have the type of the domain it instantiates. For an
+earlier Law it is the conclusion of that Law at the written arguments
+(SCHEMA-067), and the premises of the Law are owed there (PROOF-016).
+The reader computes the proposition from the statements it checked.
+The spelling of the evidence contributes its name and its arguments
+and nothing else. The binding is then one claim of the body
+(SCHEMA-070), checked as the binding that writes that proposition is
+checked. No rule and no trust is added. A proposition that reads an
+element under a condition (SCHEMA-076) names what states that
+condition: the case of the choice around the read, else the named fact
+in scope, else the guard around the read, whose proposition is exactly
+the condition. When none exists the binding is refused, and the
+proposition must be written.
+A binding proved by a body writes its proposition (PROOF-017). The
+proposition of a binding stays as established when the body later
+introduces a binder.
+
+[SCHEMA-078] In the body of a mathematical Law, `let s : D = init;`
+(PROOF-019) names a term when the annotation `D` writes a type: a type
+former, `bool`, an inductive type, a type parameter in scope, or a type
+family in scope at its indices. Any other annotation is a proposition,
+and the binding is a proof binding. `init` MUST have the type `D` where
+the binding stands. The reader computes both types, and the binding is
+refused when they differ. Every later statement of the body reads `s`
+as `init`: the term takes the place of the name before the statement is
+read, a variable that the statement binds and `init` mentions is
+renamed first, and an applied name that stands for a function literal
+is reduced. The binding adds no claim, no premise, no binder and no
+assumption. A Law proved with it has the certificate of the same Law
+written with `init` in place of `s`. `s` is not in scope in `init`, is
+distinct from every name in scope (SCHEMA-075), and leaves scope with
+the body that binds it. A term is not bound by a proof body. The
+leading quantifiers of the goal are introduced before the binding only
+when `D` or `init` mentions a variable that they bind.
+
 ---
 
 # 11. Function contracts

@@ -400,15 +400,86 @@ void encode_sequent(const Sequent& sequent, Encode& encoder, N& context, N& give
     for (const auto* binder : sequent.binders)
         context.parts.push_back(encoder.bind(*binder));
     for (const auto& premise : sequent.premises) {
-        auto condition = encoder.expr(*premise.proposition);
+        const Node named{Form::Name, premise.name, premise.proposition ? premise.proposition->line : 0};
+        N condition;
+        if (premise.established) {
+            // SCHEMA-077. Binders introduced since take the slots after the
+            // context, so the binders inside the proposition move past them.
+            auto restated = artifact::rebase_schema(*premise.established, premise.scope, sequent.binders.size());
+            check(restated.has_value(), named, restated ? "" : restated.error());
+            condition = std::move(*restated);
+        } else {
+            check(premise.proposition != nullptr, named, "a premise states a proposition");
+            condition = encoder.expr(*premise.proposition);
+        }
         if (!premise.name.empty()) {
-            detail::bind_name(encoder.names, Node{Form::Name, premise.name, premise.proposition->line}, {});
+            detail::bind_name(encoder.names, named, {});
             encoder.witnesses.emplace(premise.name, given.parts.size());
             condition = N{"named", 0, {condition}};
         }
         given.parts.push_back(std::move(condition));
     }
-    goal = encoder.expr(*sequent.goal);
+    if (sequent.established)
+        goal = *sequent.established;
+    else
+        goal = sequent.goal ? encoder.expr(*sequent.goal) : N{"top"};
+}
+
+namespace {
+// SCHEMA-066. The edge of an earlier Law used at written arguments. Without
+// arguments it stands at the parameters of the Law in which it is used, and
+// an earlier Law that declares no value parameter takes none.
+N applied(const Node& law, const TypedLaws& laws, const Sequent& sequent, const Application& application,
+          Encode& encoder, const N& context) {
+    const auto it = laws.positions.find(std::string(application.law));
+    check(it != laws.positions.end(), law, "incompatible parametric Law application");
+    const auto& prior = laws.claims.at(it->second);
+    N edge{"forall_elim", it->second, {N{"d" + prior.identity}}};
+    if (application.arguments->empty()) {
+        const auto value = [](const N& formal) { return formal.tag != "sort"; };
+        if (std::ranges::any_of(prior.statement.parts.at(0).parts, value))
+            for (std::size_t i = 0; i < sequent.parameters; ++i)
+                if (value(context.parts[i]))
+                    edge.parts.push_back({"ref", i});
+        return edge;
+    }
+    for (const auto& actual : *application.arguments) {
+        if (actual.form == Form::Number)
+            edge.parts.push_back({"numeral", Encode::numeral(actual)});
+        else if (actual.form == Form::Type || actual.text == "bool" || laws.inductives.contains(actual.text))
+            edge.parts.push_back(encoder.type(actual));
+        else {
+            check(structural(actual), actual, "unsupported mathematical argument");
+            if (actual.form == Form::Name && actual.text != "true" && actual.text != "false")
+                check(encoder.slots.contains(actual.text) || laws.constructors.contains(actual.text), actual,
+                      "expected a bound parametric argument");
+            edge.parts.push_back(encoder.expr(actual));
+        }
+    }
+    return edge;
+}
+} // namespace
+
+artifact::SchemaNode TypedLaws::concluded(const Node& law, const Sequent& sequent, const Application& application) {
+    Encode encoder;
+    EncodeHelpers helpers{*this};
+    encoder.helpers = &helpers;
+    encoder.structures = &structures;
+    N context{"context"}, given{"given"}, goal;
+    auto open = sequent;
+    open.goal = nullptr;
+    open.established = nullptr;
+    encode_sequent(open, encoder, context, given, goal);
+    auto edge = applied(law, *this, sequent, application, encoder, context);
+    N statement{"law", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}};
+    if (!helpers.declarations.parts.empty())
+        statement.parts.push_back(std::move(helpers.declarations));
+    const auto schema = artifact::encode_schema(statement);
+    check(!schema.empty() && schema.size() <= available, law, "typed Law reduction limit");
+    auto result = artifact::applied_schema(schema, claims);
+    if (!result)
+        reject(law, result.error());
+    return std::move(*result);
 }
 
 void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
@@ -431,9 +502,11 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         check(!stream.spelling(span).contains('#'), law, "directive inside a parametric proof");
     }
     const source::SourceRange range{location, span};
-    const auto position = proof ? prove(stream, law, sequent, proof->statements, location, range, obligations)
-                                : emit(stream, law, sequent, nullptr, false, range, obligations).value();
-    check(positions.emplace(law.text, position).second, law, "ambiguous parametric Law name");
+    const auto position = proof ? std::optional{prove(stream, law, sequent, proof->statements, location, range,
+                                                      obligations)}
+                                : emit(law, sequent, nullptr, false, range, obligations);
+    check(position.has_value(), law, "typed Law is not proven");
+    check(positions.emplace(law.text, *position).second, law, "ambiguous parametric Law name");
 }
 
 // SCHEMA-070. The proof of a written body is a cut over claims that were each
@@ -476,9 +549,8 @@ std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::ve
     return claims.size() - 1;
 }
 
-std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
-                                           const Application* application, bool attempt,
-                                           const source::SourceRange& range,
+std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& sequent, const Application* application,
+                                           bool attempt, const source::SourceRange& range,
                                            std::vector<obligations::Obligation>& obligations) {
     Encode encoder;
     EncodeHelpers helpers{*this};
@@ -486,32 +558,8 @@ std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, 
     encoder.structures = &structures;
     N context{"context"}, given{"given"}, goal, edge{"direct"};
     encode_sequent(sequent, encoder, context, given, goal);
-    if (application) {
-        const auto it = positions.find(std::string(application->law));
-        check(it != positions.end(), law, "incompatible parametric Law application");
-        const auto& prior = claims.at(it->second);
-        edge = N{"forall_elim", it->second, {N{"d" + prior.identity}}};
-        if (application->arguments->empty()) {
-            for (std::size_t i = 0; i < sequent.parameters; ++i)
-                if (context.parts[i].tag != "sort")
-                    edge.parts.push_back({"ref", i});
-        } else {
-            for (const auto& arg : *application->arguments) {
-                const auto actual = parse_argument(stream.spelling(arg.span));
-                if (actual.form == Form::Number)
-                    edge.parts.push_back({"numeral", Encode::numeral(actual)});
-                else if (actual.form == Form::Type || actual.text == "bool" || inductives.contains(actual.text))
-                    edge.parts.push_back(encoder.type(actual));
-                else {
-                    check(structural(actual), actual, "unsupported mathematical argument");
-                    if (actual.form == Form::Name && actual.text != "true" && actual.text != "false")
-                        check(encoder.slots.contains(actual.text) || constructors.contains(actual.text), actual,
-                              "expected a bound parametric argument");
-                    edge.parts.push_back(encoder.expr(actual));
-                }
-            }
-        }
-    }
+    if (application)
+        edge = applied(law, *this, sequent, *application, encoder, context);
     obligations::Obligation result;
     result.subject = law.text;
     result.range = range;

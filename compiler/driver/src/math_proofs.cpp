@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-070 to SCHEMA-075, PROOF-006 to PROOF-015
+// SPEC: SCHEMA-070 to SCHEMA-075, SCHEMA-077, SCHEMA-078, PROOF-006 to PROOF-016, PROOF-018
 // The written proof of a mathematical Law (GRAMMAR.md 3.1, 5). Every statement
 // becomes a claim over the sequent that stands where it is written. The Law's
 // own claim is the cut over those claims. Nothing here decides validity: the
@@ -31,17 +31,24 @@ using detail::reject;
 
 Node rebuilt(const Node& n, std::vector<Node> parts) {
     Node out{n.form, n.text, n.line};
+    out.offset = n.offset;
     for (auto& part : parts)
         out.add(std::move(part));
     return out;
 }
 
-// Every occurrence of a name bound inside a premise. A field label after a
-// dictionary and the constructor of a match arm are not variables.
+// The part of a member access that is a label and no variable: the member
+// name, which follows a computed receiver and stands first after a named one.
+std::size_t label(const Node& n) {
+    return n.form != Form::Member ? n.parts.size() : n.text.empty() ? 1 : 0;
+}
+
+// Every occurrence of a name bound inside a premise. A member label and the
+// constructor of a match arm are not variables.
 Node renamed(const Node& n, const std::string& from, const std::string& to) {
     std::vector<Node> parts;
     for (std::size_t i = 0; i < n.parts.size(); ++i)
-        parts.push_back(n.form == Form::Member && i == 0 ? n.parts[i] : renamed(n.parts[i], from, to));
+        parts.push_back(i == label(n) ? n.parts[i] : renamed(n.parts[i], from, to));
     auto out = rebuilt(n, std::move(parts));
     const bool variable =
         n.form == Form::Name || n.form == Form::Apply || n.form == Form::Member || n.form == Form::Binder;
@@ -66,29 +73,121 @@ bool uses(const Node& n, const std::string& name) {
             return false;
     if ((n.form == Form::Name || n.form == Form::Apply || n.form == Form::Member) && n.text == name)
         return true;
-    for (std::size_t i = n.form == Form::Member ? 1 : 0; i < n.parts.size(); ++i)
-        if (uses(n.parts[i], name))
+    for (std::size_t i = 0; i < n.parts.size(); ++i)
+        if (i != label(n) && uses(n.parts[i], name))
             return true;
     return false;
 }
 
-// SCHEMA-074. Replace the leading binders of a fact by written terms. No
-// binder inside a premise carries the name of a binder in scope, so no term
-// is captured.
-Node substituted(const Node& n, const std::map<std::string, Node>& values) {
-    const auto found = values.find(n.text);
-    if (n.form == Form::Name && found != values.end())
-        return found->second;
-    std::vector<Node> parts;
-    for (std::size_t i = 0; i < n.parts.size(); ++i)
-        parts.push_back(n.form == Form::Member && i == 0 ? n.parts[i] : substituted(n.parts[i], values));
-    auto out = rebuilt(n, std::move(parts));
-    if ((n.form == Form::Apply || n.form == Form::Member) && found != values.end()) {
-        check(found->second.form == Form::Name, n, "a function or dictionary of a fact is instantiated by a name");
-        out.text = found->second.text;
+// SCHEMA-078. An expression with a definition in place of every free use of
+// its name. A binder of the expression that the definition mentions is
+// renamed first, so nothing of the definition is captured. An applied name
+// stands for a function name or for a lambda, which is then reduced.
+Node unfolded(const Node& n, const std::string& name, const Node& value, std::size_t& renamings) {
+    if (!uses(n, name))
+        return n;
+    if (n.form == Form::Name)
+        return value;
+    const bool branch = n.form == Form::Apply && n.text == "branch" && !n.parts.empty() && n[0].parts.size() == 4;
+    if (branch && n[0][1].text == name) {
+        auto arguments = n[0].parts;
+        arguments[0] = unfolded(arguments[0], name, value, renamings);
+        std::vector<Node> list;
+        list.push_back(rebuilt(n[0], std::move(arguments)));
+        return rebuilt(n, std::move(list));
     }
-    return out;
+    auto current = n;
+    const auto avoid = [&](const std::string& binder) {
+        if (uses(value, binder))
+            current = renamed(current, binder, binder + "'" + std::to_string(++renamings));
+    };
+    for (const auto& part : n.parts)
+        if (part.form == Form::List)
+            for (const auto& binder : part.parts)
+                if (binder.form == Form::Binder)
+                    avoid(binder.text);
+    if (n.form == Form::Arm && n.parts.size() == 2)
+        avoid(n[0].text);
+    if (branch)
+        avoid(n[0][1].text);
+    std::vector<Node> parts;
+    for (std::size_t i = 0; i < current.parts.size(); ++i)
+        parts.push_back(i == label(current) ? current.parts[i] : unfolded(current.parts[i], name, value, renamings));
+    auto out = rebuilt(current, std::move(parts));
+    if (current.text != name)
+        return out;
+    if (current.form == Form::Member) {
+        Node member{Form::Member, "", current.line};
+        member.offset = current.offset;
+        member.add(value);
+        for (auto& part : out.parts)
+            member.add(std::move(part));
+        return member;
+    }
+    if (current.form != Form::Apply)
+        return out;
+    if (value.form == Form::Name) {
+        out.text = value.text;
+        return out;
+    }
+    check(value.form == Form::Lambda && value.parts.size() == 2 && out.parts.size() == 1 &&
+              value[0].parts.size() == out[0].parts.size(),
+          n, "the definition '" + name + "' is applied to arguments that it does not take");
+    auto body = value[1];
+    std::vector<std::string> formals;
+    for (const auto& binder : value[0].parts) {
+        formals.push_back(binder.text + "'" + std::to_string(++renamings));
+        body = renamed(body, binder.text, formals.back());
+    }
+    for (std::size_t i = 0; i < formals.size(); ++i)
+        body = unfolded(body, formals[i], out[0][i], renamings);
+    return body;
 }
+
+// SCHEMA-077. The reader's form of a guarded read holds the condition of the
+// read where the written form names what states it. Stated again, the read
+// names the case of a choice around it, else the named fact in scope, that
+// states exactly that condition. A choice around a read is written as the
+// branch that binds its case.
+struct Restated {
+    const N& facts;
+    const std::vector<Premise>& premises;
+    std::vector<N> cases{};
+    bool complete{true};
+
+    bool apply(N& n) {
+        if (n.tag == "choice" && !n.slot && n.parts.size() == 3) {
+            auto guard = n.parts[0];
+            const bool before = apply(n.parts[0]);
+            cases.push_back(guard);
+            bool inside = apply(n.parts[1]);
+            cases.back() = N{"imp", 0, {std::move(guard), N{"bottom"}}};
+            inside |= apply(n.parts[2]);
+            cases.pop_back();
+            if (inside)
+                n.tag = "branch";
+            return before || inside;
+        }
+        const bool read = (n.tag == "at" || n.tag == "transport") && n.parts.size() == 3;
+        bool found = read;
+        for (std::size_t i = 0; i + (read ? 1 : 0) < n.parts.size(); ++i)
+            found |= apply(n.parts[i]);
+        if (read)
+            n.parts[2] = witness(n.parts[2]);
+        return found;
+    }
+
+    N witness(const N& condition) {
+        for (std::size_t i = cases.size(); i-- > 0;)
+            if (cases[i] == condition)
+                return {"case_witness", i};
+        for (std::size_t i = 0; i < facts.parts.size(); ++i)
+            if (!premises.at(i).name.empty() && facts.parts[i] == condition)
+                return {"witness", i};
+        complete = false;
+        return condition;
+    }
+};
 
 struct Body {
     TypedLaws& laws;
@@ -98,12 +197,33 @@ struct Body {
     std::vector<obligations::Obligation>& obligations;
     // Propositions the body states. Claims only hold their typed form.
     std::deque<Node> written{};
+    // SCHEMA-077. Propositions that checked evidence established and no
+    // source states.
+    std::deque<N> established{};
+    // SCHEMA-078. The definitions in scope, each already free of the others.
+    std::vector<std::pair<std::string, Node>> definitions{};
     std::size_t renamings{};
 
     const Node& keep(Node n) {
         check(structural(n), n, "unsupported expression in the proof of a mathematical Law");
         written.push_back(std::move(n));
         return written.back();
+    }
+
+    // An expression of the body as written, with each definition in scope in
+    // place of its name.
+    Node parsed(const source::ByteSpan& span) {
+        auto node = parse_argument(stream.spelling(span));
+        for (const auto& [name, value] : definitions)
+            node = unfolded(node, name, value, renamings);
+        return node;
+    }
+
+    std::vector<Node> actuals(const std::vector<frontend::ProofArgument>& arguments) {
+        std::vector<Node> result;
+        for (const auto& argument : arguments)
+            result.push_back(parsed(argument.span));
+        return result;
     }
 
     // Identity of two propositions in the scope of a sequent, up to the names
@@ -116,16 +236,128 @@ struct Body {
         N context{"context"}, given{"given"}, first;
         auto scoped = frame;
         scoped.goal = &a;
+        scoped.established = nullptr;
         encode_sequent(scoped, encoder, context, given, first);
         return first == encoder.expr(b);
+    }
+
+    // SCHEMA-077. A sequent, and written terms of its scope, as the reader
+    // reads them. Propositions are compared and instantiated in this form.
+    // A type written in that scope is read with them (SCHEMA-078).
+    artifact::SchemaReading read(const Sequent& frame, const std::vector<Node>& arguments,
+                                 const Node* sort = nullptr) {
+        Encode encoder;
+        EncodeHelpers helpers{laws};
+        encoder.helpers = &helpers;
+        encoder.structures = &laws.structures;
+        N context{"context"}, given{"given"}, goal;
+        encode_sequent(frame, encoder, context, given, goal);
+        std::vector<N> terms;
+        for (const auto& actual : arguments) {
+            check(structural(actual), actual, "unsupported mathematical argument");
+            terms.push_back(encoder.expr(actual));
+        }
+        std::vector<N> sorts;
+        if (sort)
+            sorts.push_back(encoder.type(*sort));
+        N statement{"law", 0, {std::move(context), std::move(given), std::move(goal), N{"direct"}}};
+        if (!helpers.declarations.parts.empty())
+            statement.parts.push_back(std::move(helpers.declarations));
+        const auto schema = artifact::encode_schema(statement);
+        check(!schema.empty() && schema.size() <= laws.available, law, "typed Law reduction limit");
+        auto reading = artifact::expanded_schema(schema, laws.claims, std::move(terms), std::move(sorts));
+        if (!reading)
+            reject(law, reading.error());
+        return std::move(*reading);
+    }
+
+    // SCHEMA-074. What the fact at `index` states at the written terms: each
+    // term takes the place of the fact's leading binder, whose domain is the
+    // term's type.
+    N stated(const artifact::SchemaReading& reading, std::size_t index, std::size_t scope) {
+        auto result = reading.statement.parts.at(1).parts.at(index);
+        for (std::size_t i = 0; i < reading.terms.size(); ++i) {
+            check(result.tag == "all" && result.parts.size() == 2, law,
+                  i == 0 ? "this fact is not universally quantified and takes no arguments"
+                         : "more arguments than this fact quantifies");
+            check(reading.types.at(i) == result.parts[0], law,
+                  "an argument is not of the domain that the fact quantifies");
+            auto body = artifact::rebase_schema(result.parts[1], scope, scope, &reading.terms[i]);
+            if (!body)
+                reject(law, body.error());
+            result = std::move(*body);
+        }
+        return result;
+    }
+
+    std::optional<std::size_t> fact(const Sequent& frame, const std::string& name) const {
+        const auto found = std::ranges::find_if(frame.premises.rbegin(), frame.premises.rend(),
+                                                [&](const Premise& premise) { return premise.name == name; });
+        if (found == frame.premises.rend())
+            return {};
+        return static_cast<std::size_t>(frame.premises.rend() - found) - 1;
+    }
+
+    // SCHEMA-077. The proposition that evidence establishes where it is
+    // written: a fact at its terms, or an earlier Law at its arguments. The
+    // reader computes it. Nothing is taken from how the evidence is spelled.
+    N inferred(const Sequent& frame, const frontend::ProofStatement& statement) {
+        check(statement.evidence_scope.empty(), law,
+              "a qualified name is not evidence in the proof of a mathematical Law");
+        const auto index = fact(frame, statement.evidence);
+        if (!index)
+            check(laws.positions.contains(statement.evidence), law,
+                  "incompatible parametric Law application: '" + statement.evidence +
+                      "' is neither a fact in scope nor an earlier Law");
+        const auto arguments = actuals(statement.arguments);
+        const auto reading = read(frame, index ? arguments : std::vector<Node>{});
+        auto result = index ? stated(reading, *index, frame.binders.size())
+                            : laws.concluded(law, frame, Application{statement.evidence, &arguments});
+        Restated restated{reading.statement.parts.at(1), frame.premises};
+        restated.apply(result);
+        check(restated.complete, law,
+              "the proposition that '" + statement.evidence +
+                  "' establishes reads an element under a condition that no named fact in scope states: write "
+                  "the proposition, as in 'let " +
+                  statement.reference + " : P = " + statement.evidence + ";'");
+        return result;
     }
 
     void fresh(const Sequent& frame, const std::string& name) {
         const bool bound =
             name == law.text ||
             std::ranges::any_of(frame.binders, [&](const Node* binder) { return binder->text == name; }) ||
-            std::ranges::any_of(frame.premises, [&](const Premise& premise) { return premise.name == name; });
+            std::ranges::any_of(frame.premises, [&](const Premise& premise) { return premise.name == name; }) ||
+            std::ranges::any_of(definitions, [&](const auto& definition) { return definition.first == name; });
         check(!name.empty() && !bound, law, "the name '" + name + "' is already bound in this proof");
+    }
+
+    // SCHEMA-078. Whether the annotation of a `let` writes a type: a type
+    // former, `bool`, an inductive type, a type parameter in scope or a type
+    // family in scope at its indices. Any other annotation is a proposition.
+    bool type(const Sequent& frame, const Node& annotation) const {
+        if (annotation.form == Form::Type)
+            return true;
+        if (annotation.form != Form::Name && annotation.form != Form::Apply)
+            return false;
+        const bool applied = annotation.form == Form::Apply;
+        if (!applied && (annotation.text == "bool" || laws.inductives.contains(annotation.text)))
+            return true;
+        const auto binder = std::find_if(frame.binders.rbegin(), frame.binders.rend(), [&](const Node* candidate) {
+            return candidate->text == annotation.text;
+        });
+        return binder != frame.binders.rend() && (**binder)[0].form == Form::Type &&
+               (**binder)[0].text == (applied ? "@Family" : "@Type");
+    }
+
+    // SCHEMA-078. `let name : D = init;` names a term of the type written.
+    // The reader checks the type. Every later statement of the body reads
+    // the name as the term: no claim, no premise and no binder is added.
+    void define(const Sequent& frame, const std::string& name, const Node& domain, const Node& value) {
+        const auto reading = read(frame, {value}, &domain);
+        check(reading.types.at(0) == reading.sorts.at(0), law,
+              "the initializer of '" + name + "' is not of the type written");
+        definitions.emplace_back(name, value);
     }
 
     // GRAMMAR.md 5.10. The leading quantifiers of the goal are introduced
@@ -135,7 +367,7 @@ struct Body {
             for (const auto& binder : (*frame.goal)[0].parts) {
                 fresh(frame, binder.text);
                 for (auto& premise : frame.premises)
-                    if (mentions(*premise.proposition, binder.text))
+                    if (premise.proposition && mentions(*premise.proposition, binder.text))
                         premise.proposition = &keep(renamed(*premise.proposition, binder.text,
                                                             binder.text + "'" + std::to_string(++renamings)));
                 frame.binders.push_back(&binder);
@@ -147,7 +379,7 @@ struct Body {
 
     // PROOF-008. The antecedent of the goal and what remains after it.
     std::optional<std::pair<const Node*, const Node*>> antecedent(const Node& goal) {
-        if (goal.form == Form::Binary && (goal.text == "==>" || goal.text == "->"))
+        if (goal.form == Form::Binary && goal.text == "==>")
             return std::pair{&goal[0], &goal[1]};
         const bool negation = goal.form == Form::Unary && goal.text == "!";
         if (!negation && !(goal.form == Form::Binary && goal.text == "!="))
@@ -161,63 +393,40 @@ struct Body {
         return std::pair{&keep(std::move(equation)), &absurd};
     }
 
-    const Node& instance(const Node& fact, const std::vector<frontend::ProofArgument>& arguments) {
-        check(fact.form == Form::Forall, law, "this fact is not universally quantified and takes no arguments");
-        const auto& binders = fact[0].parts;
-        check(arguments.size() <= binders.size(), law, "more arguments than this fact quantifies");
-        std::map<std::string, Node> values;
-        for (std::size_t i = 0; i < arguments.size(); ++i) {
-            auto actual = parse_argument(stream.spelling(arguments[i].span));
-            check(structural(actual), actual, "unsupported mathematical argument");
-            values.emplace(binders[i].text, std::move(actual));
-        }
-        auto body = substituted(fact[1], values);
-        if (arguments.size() == binders.size())
-            return keep(std::move(body));
-        Node rest{Form::List, fact[0].text, fact[0].line};
-        for (std::size_t i = arguments.size(); i < binders.size(); ++i)
-            rest.add(substituted(binders[i], values));
-        Node quantified{Form::Forall, fact.text, fact.line};
-        quantified.add(std::move(rest));
-        quantified.add(std::move(body));
-        return keep(std::move(quantified));
-    }
-
     // PROOF-012, SCHEMA-073. Evidence is a fact in scope, at written terms, or
     // an earlier Law at written arguments. Nothing is returned when the
-    // evidence states another proposition than the goal.
+    // evidence states another proposition than the goal. A fact stated at a
+    // variable that the goal still quantifies is read after the introduction.
     std::optional<std::size_t> close(const Sequent& frame, const std::string& name,
-                                     const std::vector<std::string>& scope,
-                                     const std::vector<frontend::ProofArgument>& arguments,
+                                     const std::vector<std::string>& scope, const std::vector<Node>& arguments,
                                      const source::SourceRange& range, bool attempt) {
         check(scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");
-        const auto fact = std::ranges::find_if(frame.premises.rbegin(), frame.premises.rend(),
-                                               [&](const Premise& premise) { return premise.name == name; });
-        if (fact != frame.premises.rend()) {
-            const auto* stated = arguments.empty() ? fact->proposition : &instance(*fact->proposition, arguments);
+        if (const auto index = fact(frame, name)) {
+            if (attempt)
+                return {};
+            const auto reading = read(frame, arguments);
+            auto conclusion = stated(reading, *index, frame.binders.size());
             // PROOF-016. A conclusion behind antecedents is used only where
             // the claim that follows establishes each of them.
-            while (!same(frame, *stated, *frame.goal)) {
-                const auto split = antecedent(*stated);
-                if (!split)
+            while (conclusion != reading.statement.parts.at(2)) {
+                if (conclusion.tag != "imp" || conclusion.parts.size() != 2)
                     return {};
-                stated = split->second;
+                auto rest = std::move(conclusion.parts[1]);
+                conclusion = std::move(rest);
             }
-            return laws.emit(stream, law, frame, nullptr, false, range, obligations);
+            return laws.emit(law, frame, nullptr, false, range, obligations);
         }
         check(laws.positions.contains(name), law,
               "incompatible parametric Law application: '" + name + "' is neither a fact in scope nor an earlier Law");
         const Application application{name, &arguments};
-        return laws.emit(stream, law, frame, &application, attempt, range, obligations);
+        return laws.emit(law, frame, &application, attempt, range, obligations);
     }
 
-    bool reaches(const Node& goal, const std::vector<frontend::ProofArgument>& arguments) const {
-        std::vector<Node> actuals;
-        for (const auto& argument : arguments)
-            actuals.push_back(parse_argument(stream.spelling(argument.span)));
+    // Whether a written term mentions a variable that the goal still quantifies.
+    static bool reaches(const Node& goal, const std::vector<Node>& terms) {
         for (const auto* inner = &goal; inner->form == Form::Forall; inner = &(*inner)[1])
             for (const auto& binder : (*inner)[0].parts)
-                if (std::ranges::any_of(actuals, [&](const Node& actual) { return uses(actual, binder.text); }))
+                if (std::ranges::any_of(terms, [&](const Node& term) { return uses(term, binder.text); }))
                     return true;
         return false;
     }
@@ -242,34 +451,75 @@ struct Body {
                     const source::SourceRange& range) {
         auto frame = declared;
         std::vector<N> steps;
+        // A definition of this body is out of scope after it.
+        struct Scope {
+            std::vector<std::pair<std::string, Node>>& definitions;
+            std::size_t mark;
+            ~Scope() { definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end()); }
+        } scope{definitions, definitions.size()};
         for (const auto& statement : statements) {
             location = statement.location;
             const source::SourceRange part{statement.location, statement.span};
             const bool last = &statement == &statements.back();
             switch (statement.kind) {
                 case Kind::Let: {
+                    const bool proved = statement.body_span.length != 0;
+                    std::optional<Node> annotation;
+                    if (statement.proposition.length != 0) {
+                        annotation = parsed(statement.proposition);
+                        if (reaches(*frame.goal, {*annotation}))
+                            open(frame, steps);
+                    }
+                    if (annotation && type(frame, *annotation)) {
+                        // SCHEMA-078. The annotation writes a type: the
+                        // binding names a term, and no proof.
+                        check(!proved, law,
+                              "a body proves a proposition, and '" + statement.reference + "' is declared of a type");
+                        const auto value = parsed(statement.value);
+                        if (reaches(*frame.goal, {value}))
+                            open(frame, steps);
+                        fresh(frame, statement.reference);
+                        define(frame, statement.reference, *annotation, value);
+                        break;
+                    }
                     open(frame, steps);
                     fresh(frame, statement.reference);
-                    const auto& stated = keep(parse_argument(stream.spelling(statement.proposition)));
                     auto goal = frame;
-                    goal.goal = &stated;
+                    Premise bound{statement.reference};
+                    if (!annotation) {
+                        // SCHEMA-077. No proposition is written: the binding
+                        // states what its evidence establishes.
+                        check(!proved, law,
+                              "a binding proved by a body states the proposition it proves: write 'let " +
+                                  statement.reference + " : P = { ... }'");
+                        check(!statement.evidence.empty(), law,
+                              "the evidence of '" + statement.reference + "' is a fact in scope or an earlier Law");
+                        established.push_back(inferred(frame, statement));
+                        goal.goal = nullptr;
+                        goal.established = bound.established = &established.back();
+                        bound.scope = frame.binders.size();
+                    } else {
+                        check(proved || !statement.evidence.empty(), law,
+                              "the evidence of '" + statement.reference + "' is a fact in scope or an earlier Law");
+                        goal.goal = bound.proposition = &keep(std::move(*annotation));
+                    }
                     std::optional<std::size_t> position;
-                    if (statement.evidence.empty())
+                    if (proved)
                         position = run(goal, statement.body, part);
                     else
-                        position =
-                            close(goal, statement.evidence, statement.evidence_scope, statement.arguments, part, false);
+                        position = close(goal, statement.evidence, statement.evidence_scope,
+                                         actuals(statement.arguments), part, false);
                     location = statement.location;
                     check(position.has_value(), law,
                           "the evidence of '" + statement.reference + "' states another proposition");
                     steps.push_back(lemma(*position));
-                    frame.premises.push_back({statement.reference, &stated});
+                    frame.premises.push_back(std::move(bound));
                     break;
                 }
                 case Kind::Assume: {
                     open(frame, steps);
                     fresh(frame, statement.reference);
-                    const auto& stated = keep(parse_argument(stream.spelling(statement.proposition)));
+                    const auto& stated = keep(parsed(statement.proposition));
                     const auto split = antecedent(*frame.goal);
                     if (split && same(frame, stated, *split->first)) {
                         steps.push_back(N{"intro"});
@@ -278,7 +528,8 @@ struct Body {
                         break;
                     }
                     const auto premise = std::ranges::find_if(frame.premises, [&](const Premise& candidate) {
-                        return candidate.name.empty() && same(frame, stated, *candidate.proposition);
+                        return candidate.name.empty() && candidate.proposition &&
+                               same(frame, stated, *candidate.proposition);
                     });
                     // PROOF-010.
                     check(premise != frame.premises.end(), law,
@@ -293,13 +544,12 @@ struct Body {
                     // established from the facts in scope, or the proof is refused.
                     // The goal is closed as written unless the evidence is
                     // stated at a variable that the goal quantifies.
-                    const bool inside = reaches(*frame.goal, statement.arguments);
-                    auto position =
-                        close(frame, statement.reference, statement.evidence_scope, statement.arguments, part, inside);
+                    const auto arguments = actuals(statement.arguments);
+                    const bool inside = reaches(*frame.goal, arguments);
+                    auto position = close(frame, statement.reference, statement.evidence_scope, arguments, part, inside);
                     if (!position && inside) {
                         open(frame, steps);
-                        position = close(frame, statement.reference, statement.evidence_scope, statement.arguments,
-                                         part, false);
+                        position = close(frame, statement.reference, statement.evidence_scope, arguments, part, false);
                     }
                     check(position.has_value(), law, "the evidence states another proposition than the goal");
                     return finish(declared, std::move(steps), *position, range);
@@ -307,7 +557,7 @@ struct Body {
                 case Kind::Reflexivity: {
                     check(last, law, "a statement follows the one that closes the goal");
                     open(frame, steps);
-                    const auto position = laws.emit(stream, law, frame, nullptr, false, part, obligations).value();
+                    const auto position = laws.emit(law, frame, nullptr, false, part, obligations).value();
                     const auto& goal = laws.claims.at(position).statement.parts.at(2);
                     check((goal.tag == "eq" || goal.tag == "heq") && goal.parts.at(0) == goal.parts.at(1), law,
                           "refl needs an equality whose sides are definitionally equal");
@@ -320,7 +570,7 @@ struct Body {
         }
         // SCHEMA-075. What a body leaves open goes to the automation, as the
         // whole statement of a Law without a body does.
-        const auto position = laws.emit(stream, law, frame, nullptr, false, range, obligations).value();
+        const auto position = laws.emit(law, frame, nullptr, false, range, obligations).value();
         return finish(declared, std::move(steps), position, range);
     }
 };

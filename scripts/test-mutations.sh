@@ -1161,7 +1161,7 @@ law-proof-lemma-premises	compiler/artifact/src/evidence_schema.cpp	== ctx && pri
 law-proof-assumption	compiler/artifact/src/evidence_schema.cpp	std::ranges::find(given.parts, law.parts[2]) != given.parts.end()	!given.parts.empty()	^unit_evidence_test$
 law-proof-binder-rebase	compiler/artifact/src/evidence_schema.cpp	premise = detail::rebase(premise, scope, scope + 1);	premise = detail::rebase(premise, scope, scope);	^unit_evidence_test$
 law-proof-antecedent	compiler/artifact/src/evidence_schema.cpp	require(shape(goal, "imp", 2) && given.size() < kDepth	require(goal.parts.size() == 2 && given.size() < kDepth	^unit_evidence_test$
-law-proof-evidence-goal	compiler/driver/src/math_proofs.cpp	while (!same(frame, *stated, *frame.goal)) {	while (false) {	^e2e_typed_laws$
+law-proof-evidence-goal	compiler/driver/src/math_proofs.cpp	while (conclusion != reading.statement.parts.at(2)) {	while (false) {	^(e2e_typed_laws|e2e_math_proof_bindings)$
 law-proof-fresh-name	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law,	check(!name.empty(), law,	^e2e_typed_laws$
 typed-law-result	compiler/artifact/src/evidence_schema.cpp	apply(prior[2]) == law.parts[2]	apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
 typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal, index)) == level	universe(lookup(formal, index)).tag == level.tag	^unit_evidence_test$
@@ -2848,6 +2848,16 @@ inferred-restated-zero-arm	compiler/elaboration/src/inferred_bindings.cpp	return
 value-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {	false) {	^negative_proof_bindings$
 value-binding-type-written	compiler/elaboration/src/elaborate_statements.cpp	if (!declared.has_value() || !(*declared == value->type)) {	if (!declared.has_value()) {	^negative_proof_bindings$
 value-binding-scope-ends-with-block	compiler/elaboration/src/elaborate_statements.cpp	aliases.resize(block_aliases);	static_cast<void>(block_aliases);	^e2e_proof_bindings$
+math-binding-term-domain	compiler/driver/src/math_proofs.cpp	check(reading.types.at(i) == result.parts[0], law,	check(true || reading.types.at(i) == result.parts[0], law,	^e2e_math_proof_bindings$
+math-binding-named-witness	compiler/driver/src/math_proofs.cpp	if (!premises.at(i).name.empty() && facts.parts[i] == condition)	if (facts.parts[i] == condition)	^e2e_math_proof_bindings$
+math-binding-case-witness	compiler/driver/src/math_proofs.cpp	if (cases[i] == condition)	if (false && cases[i] == condition)	^e2e_math_proof_bindings$
+math-binding-scope-kept	compiler/driver/src/math_typed.cpp	auto restated = artifact::rebase_schema(*premise.established, premise.scope, sequent.binders.size());	auto restated = artifact::rebase_schema(*premise.established, premise.scope, premise.scope);	^e2e_math_proof_bindings$
+math-application-closed-law	compiler/driver/src/math_typed.cpp	if (std::ranges::any_of(prior.statement.parts.at(0).parts, value))	if (true)	^e2e_math_proof_bindings$
+math-value-type-checked	compiler/driver/src/math_proofs.cpp	check(reading.types.at(0) == reading.sorts.at(0), law,	check(true || reading.types.at(0) == reading.sorts.at(0), law,	^e2e_math_value_bindings$
+math-value-capture-avoided	compiler/driver/src/math_proofs.cpp	if (uses(value, binder))	if (false && uses(value, binder))	^e2e_math_value_bindings$
+math-value-name-fresh	compiler/driver/src/math_proofs.cpp	std::ranges::any_of(definitions, [&](const auto& definition) { return definition.first == name; });	false;	^e2e_math_value_bindings$
+math-value-annotation-kind	compiler/driver/src/math_proofs.cpp	(**binder)[0].text == (applied ? "@Family" : "@Type");	true;	^e2e_math_value_bindings$
+math-value-scope-ended	compiler/driver/src/math_proofs.cpp	~Scope() { definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end()); }	~Scope() { (void)mark; }	^e2e_math_value_bindings$
 MUTATIONS
 )
 

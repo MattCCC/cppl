@@ -363,7 +363,7 @@ Substitution arguments(const std::vector<N>& formals, const std::vector<N>& actu
     return substitution;
 }
 
-N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefix) {
+N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefix, N* concluded = nullptr) {
     require(edge.tag == "forall_elim" && edge.slot < prefix.size() && !edge.parts.empty(),
             "missing or cyclic typed Law dependency");
     const auto& earlier = prefix[edge.slot];
@@ -389,6 +389,12 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
         check_proposition(fact, context);
         conversions.reflection(fact, context);
         result = N{"and", 0, {std::move(result), std::move(fact)}};
+    }
+    if (concluded) {
+        // SCHEMA-077. A writer that binds this conclusion without stating it
+        // asks for it here. The statement that carries it is checked below.
+        *concluded = apply(prior[2]);
+        return result;
     }
     require(apply(prior[2]) == law.parts[2], "instantiated result differs from the requested goal");
     return result;
@@ -662,8 +668,9 @@ SchemaNode detail::remove_unused_binder(const SchemaNode& body, std::size_t slot
     return substitution.rewrite(body, {slot, slot + 1, slot, nullptr}, 0, 0);
 }
 
-std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
-                                                      const std::vector<SchemaClaim>& prefix, SchemaNode* required) {
+namespace {
+std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, const std::vector<SchemaClaim>& prefix,
+                                               SchemaNode* required, SchemaNode* concluded, SchemaReading* read) {
     try {
         auto law = detail::read_schema(certificate);
         detail::complete_group(prefix, &law);
@@ -739,7 +746,26 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
         witnesses.resolve(law.parts[3]);
         for (auto& argument : law.parts[3].parts)
             definitions.expand(argument, context);
+        if (read)
+            for (auto& term : read->terms) {
+                witnesses.resolve(term);
+                definitions.expand(term, context);
+                read->types.push_back(infer_type(term, context));
+            }
+        if (read)
+            for (auto& sort : read->sorts) {
+                witnesses.resolve(sort);
+                check_type(sort, context, false);
+            }
         definitions.finish();
+        if (read) {
+            read->statement = std::move(law);
+            return SchemaClaim{N{}, std::string{}, P::falsity()};
+        }
+        if (concluded) {
+            instantiate(law, law.parts[3], prefix, concluded);
+            return SchemaClaim{std::move(law), std::string{}, P::falsity()};
+        }
         if (shape(law.parts[3], "assumption", 0)) {
             // SCHEMA-073. The goal that the steps left is one of the premises.
             // Every lemma was checked as its own claim, so nothing remains.
@@ -773,6 +799,39 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             law = std::move(*declared);
         }
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
+    } catch (const Invalid& error) {
+        return std::unexpected(std::string(error.message));
+    }
+}
+} // namespace
+
+std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certificate,
+                                                      const std::vector<SchemaClaim>& prefix, SchemaNode* required) {
+    return reduce(certificate, prefix, required, nullptr, nullptr);
+}
+
+std::expected<SchemaNode, std::string> applied_schema(std::string_view certificate,
+                                                      const std::vector<SchemaClaim>& prefix) {
+    SchemaNode concluded;
+    if (auto claim = reduce(certificate, prefix, nullptr, &concluded, nullptr); !claim)
+        return std::unexpected(claim.error());
+    return concluded;
+}
+
+std::expected<SchemaReading, std::string> expanded_schema(std::string_view certificate,
+                                                          const std::vector<SchemaClaim>& prefix,
+                                                          std::vector<SchemaNode> terms,
+                                                          std::vector<SchemaNode> sorts) {
+    SchemaReading reading{{}, std::move(terms), {}, std::move(sorts)};
+    if (auto claim = reduce(certificate, prefix, nullptr, nullptr, &reading); !claim)
+        return std::unexpected(claim.error());
+    return reading;
+}
+
+std::expected<SchemaNode, std::string> rebase_schema(const SchemaNode& proposition, std::size_t from, std::size_t to,
+                                                     const SchemaNode* argument) {
+    try {
+        return detail::rebase(proposition, from, to, argument);
     } catch (const Invalid& error) {
         return std::unexpected(std::string(error.message));
     }

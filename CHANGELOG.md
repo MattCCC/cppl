@@ -962,6 +962,19 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   extracted checker checks propositional cuts again. Bodies of one `exact`
   keep their certificates (`e2e_typed_laws`, `formal_coq_typed_laws`,
   `unit_evidence_test`).
+- In the body of a mathematical Law, `let s : D = init;` names a term of the
+  type written (SCHEMA-078). Later statements read the name as the term, with
+  bound variables renamed where the term mentions them; the reader checks the
+  type, and the certificate is the one of the Law written with the term in
+  place (`e2e_math_value_bindings`).
+- In the body of a mathematical Law, `let h = evidence;` states the
+  proposition its evidence establishes (SCHEMA-077): a quantified fact at the
+  written terms, or the conclusion of an earlier Law at the written arguments
+  with that Law's premises owed in scope. The reader computes the proposition
+  from the statements it checked; the claim is the one a binding that writes
+  the proposition yields. A fact used as evidence now closes a goal that is
+  identical to its conclusion as the reader reads both, definitions unfolded
+  (SCHEMA-074). No reader rule and no kernel change (`e2e_math_proof_bindings`).
 
 ### Fixes
 
