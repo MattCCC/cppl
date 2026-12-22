@@ -382,6 +382,31 @@ Definition native_kernel_sound_when_admitted : Prop := forall c after r publishe
   exists P, published = enc_of_prop P /\
     forall M : model (model_context c), Semantics.holds (m_carrier _ M) (m_interp _ M) [] P.
 
+(* The definitions of the Contexts that define builds: none, as the
+   default-constructed Context holds, and what a run of define that returned
+   left in a Context that held such, whether it appended or refused. A copy of
+   a Context holds what the Context holds. That the definitions held are
+   admitted is not asked of the caller of define: the call need only be one
+   that is extendable once they are. *)
+Inductive define_builds : list definition -> Prop :=
+| builds_nothing : define_builds []
+| builds_more : forall x after r ds revision,
+    define_builds (context_definitions x) ->
+    (admitted (rows_of (context_definitions x)) -> extendable x) ->
+    run_define x = Some (Returned after r) ->
+    fetch (memory after) (context_place x) = Some (enc_context ds revision) ->
+    define_builds ds.
+
+(* What the native kernel publishes under a Context built so: check and the
+   runs of define that led to its Context are composed, and no premise about
+   the definitions is left to the caller. *)
+Definition native_kernel_sound_when_built : Prop := forall c after r published,
+  callable c -> define_builds (definitions c) ->
+  run c = Some (Returned after r) -> verdict_of r = Publishes published ->
+  inhabited (model (model_context c)) /\ published <> enc_of_prop PFalse /\
+  exists P, published = enc_of_prop P /\
+    forall M : model (model_context c), Semantics.holds (m_carrier _ M) (m_interp _ M) [] P.
+
 (* ------------------------------------------------------------------------ *)
 (* Revision tokens.                                                          *)
 
@@ -432,6 +457,25 @@ Definition revision_is_new : Prop := forall x after r d revision,
   run_define x = Some (Returned after r) ->
   fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)) ->
   forall a c, lookup a (memory (store_before x)) = Some c -> carries revision (contents c) = false.
+
+(* ------------------------------------------------------------------------ *)
+(* The objects of a call.                                                    *)
+
+(* The objects of a store, the newest first. What an object owns is part of
+   its value, so it ends with the object. *)
+Definition store_objects (s : state) : list nat := map fst (memory s).
+
+(* A function of the kernel sources ends with the objects it was called with.
+   Each object it made has ended, and each object of its caller is still
+   there, when it returns and when it raises, whatever allocation the platform
+   refuses. The premises are those of tokens_stay_below. *)
+Definition calls_leave_objects : Prop := forall E i args d s o,
+  tokens_below s -> Forall (passes_below (next s)) args -> kernel E i args d s = Some o ->
+  match o with
+  | Returned t _ => store_objects t = store_objects s
+  | Raised t _ => store_objects t = store_objects s
+  | Undefined | Terminated => True
+  end.
 
 (* ------------------------------------------------------------------------ *)
 (* The order of operands.                                                    *)

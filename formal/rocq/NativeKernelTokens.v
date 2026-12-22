@@ -101,10 +101,39 @@ Proof.
   assert (A' : Forall (rv_under (next s)) args).
   { eapply Forall_impl; [|exact A]. intros r H. apply passes_below_under. exact H. }
   pose proof (kernel_keeps_tokens E i args d s o Hs A' Run) as K.
-  destruct o as [t r|t e| |]; try exact I.
+  destruct o as [t r|t e| |]; cbn beta iota in K |- *; try exact I.
   - destruct K as (St & Ln & R). split; [apply tokens_below_under; exact St|]. split; [exact Ln|].
     apply passes_below_under. exact R.
   - destruct K as (St & Ln). split; [apply tokens_below_under; exact St | exact Ln].
+Qed.
+
+(* The frame of a store names its objects. *)
+Lemma shadows_roots : forall (M : list (nat * cell)) seen, map fst (shadows seen M) = map fst M.
+Proof.
+  induction M as [|[a c] M IH]; intros seen.
+  - reflexivity.
+  - cbn [shadows map fst]. rewrite IH. reflexivity.
+Qed.
+Lemma frame_objects : forall s t, frame (memory t) = frame (memory s) ->
+  NativeObligations.store_objects t = NativeObligations.store_objects s.
+Proof.
+  intros s t F. unfold NativeObligations.store_objects.
+  rewrite <- (shadows_roots (memory t) []), <- (shadows_roots (memory s) []).
+  unfold frame in F. rewrite F. reflexivity.
+Qed.
+
+(* Every function of the kernel ends with the objects it was called with, on
+   both ways out: the frame is what the functions keep together with the
+   tokens. *)
+Theorem kernel_leaves_objects : NativeObligations.calls_leave_objects.
+Proof.
+  unfold NativeObligations.calls_leave_objects. intros E i args d s o Hs A Run. apply tokens_below_under in Hs.
+  assert (A' : Forall (rv_under (next s)) args).
+  { eapply Forall_impl; [|exact A]. intros r H. apply passes_below_under. exact H. }
+  pose proof (kernel_at_keeps E d i (next s) args A' d s o (le_n _) Hs Run) as K.
+  destruct o as [t r|t e| |]; cbn [kept] in K; cbn beta iota; try exact I.
+  - destruct K as [(_ & _ & F) _]. exact (frame_objects s t F).
+  - destruct K as (_ & _ & F). exact (frame_objects s t F).
 Qed.
 
 (* The revision define makes is carried by nothing in the store it was given:
@@ -131,7 +160,7 @@ Qed.
 (* The Context of that run lies alone in the store and holds no revision yet;
    the Definition is given as a value and carries no token. *)
 Definition five_offer : NativeObligations.extension := NativeKernelDefinitionWitnesses.offer_five plain_platform.
-Definition five_appended : rv := RVal (VExp RUnit (RClass C_CoreError) true VUnit).
+Definition five_appended : rv := NativeKernelDefinitionWitnesses.five_answer.
 Lemma offered_below : NativeObligations.tokens_below (NativeObligations.store_before five_offer).
 Proof.
   unfold NativeObligations.tokens_below. intros a c L k C.
@@ -186,58 +215,4 @@ Proof.
     NativeKernelDefinitionWitnesses.five, issued, (NativeKernelDefinitionWitnesses.five_offered false),
     offered_below, offered_define, offered_extended, 0%nat, (Cell 0 (enc_context [] None)), offered_holds.
   exact I.
-Qed.
-
-(* ------------------------------------------------------------------------ *)
-(* The stores a caller reaches.                                              *)
-
-(* From the start of the machine, by two steps: declaring an object that holds
-   a value whose tokens are below the counter, as with_cell does, and calling
-   a function of the kernel with arguments that carry only such tokens, on
-   either way out. What a function returned is such a value, and so is one
-   that carries no token. Other steps of a caller are not among these: what it
-   assigns to its objects, the end of an object and its own functions. *)
-Inductive reached : state -> Prop :=
-| reached_start : reached (State [] 0)
-| reached_keep : forall s v, reached s -> (forall k, NativeObligations.carries k v = true -> (k < next s)%nat) ->
-    reached (State ((next s, Cell 0 v) :: memory s) (Datatypes.S (next s)))
-| reached_call : forall E i args d s t r, reached s -> Forall (NativeObligations.passes_below (next s)) args ->
-    kernel E i args d s = Some (Returned t r) -> reached t
-| reached_raise : forall E i args d s t e, reached s -> Forall (NativeObligations.passes_below (next s)) args ->
-    kernel E i args d s = Some (Raised t e) -> reached t.
-
-Theorem reached_below : forall s, reached s -> NativeObligations.tokens_below s.
-Proof.
-  intros s R. induction R as [|u v Ru IH V|E i args d u t r Ru IH A Run|E i args d u t e Ru IH A Run].
-  - exact start_tokens_below.
-  - unfold NativeObligations.tokens_below. cbn [memory next]. intros a c L k C. cbn [lookup] in L.
-    destruct (Nat.eqb a (next u)).
-    + injection L as <-. cbn [contents] in C. specialize (V k C). lia.
-    + specialize (IH a c L k C). lia.
-  - pose proof (kernel_tokens_below E i args d u (Returned t r) IH A Run) as K. cbn beta iota in K.
-    destruct K as [Below _]. exact Below.
-  - pose proof (kernel_tokens_below E i args d u (Raised t e) IH A Run) as K. cbn beta iota in K.
-    destruct K as [Below _]. exact Below.
-Qed.
-
-(* The revision define issues on a store a caller reached is carried by no
-   object of that store. *)
-Corollary reached_revision_is_new : forall x after r d revision,
-  NativeObligations.extendable x -> reached (NativeObligations.store_before x) ->
-  NativeObligations.run_define x = Some (Returned after r) ->
-  fetch (memory after) (NativeObligations.context_place x) =
-    Some (enc_context (NativeObligations.context_definitions x ++ [d]) (Some revision)) ->
-  forall a c, lookup a (memory (NativeObligations.store_before x)) = Some c ->
-  NativeObligations.carries revision (contents c) = false.
-Proof.
-  intros x after r d revision Hx R. exact (new_revision_is_new x after r d revision Hx (reached_below _ R)).
-Qed.
-
-(* The store the run above starts from is one of them. *)
-Lemma offered_reached : reached (NativeObligations.store_before five_offer).
-Proof.
-  change (reached (State ((next (State [] 0), Cell 0 (enc_context [] None)) :: memory (State [] 0))
-    (Datatypes.S (next (State [] 0))))).
-  apply (reached_keep (State [] 0) (enc_context [] None)); [exact reached_start|].
-  intros k C. vm_compute in C. discriminate C.
 Qed.
