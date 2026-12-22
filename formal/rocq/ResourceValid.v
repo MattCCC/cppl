@@ -70,13 +70,14 @@ Qed.
 Definition rs_union (A B : rstate) : rstate :=
   {| rs_chunks := rs_chunks A ++ rs_chunks B; rs_releases := rs_releases A ++ rs_releases B;
      rs_guarded := rs_guarded A ++ rs_guarded B; rs_provs := rs_provs A ++ rs_provs B;
-     rs_extents := rs_extents A ++ rs_extents B; rs_null := rs_null A ++ rs_null B |}.
+     rs_extents := rs_extents A ++ rs_extents B; rs_null := rs_null A ++ rs_null B;
+     rs_stored := rs_stored A ++ rs_stored B |}.
 
 (* The state with the chunk at index k erased (without_taken). *)
 Definition drop_chunk (R : rstate) (k : nat) : rstate :=
   {| rs_chunks := remove_at k (rs_chunks R); rs_releases := rs_releases R;
      rs_guarded := rs_guarded R; rs_provs := rs_provs R;
-     rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 (* overwrite_pointer: every provenance and null fact of p erased. The
    checker refuses it where a guarded resource of p is held (unguarded). *)
@@ -84,7 +85,7 @@ Definition overwrite (R : rstate) (p : pvar) : rstate :=
   {| rs_chunks := rs_chunks R; rs_releases := rs_releases R; rs_guarded := rs_guarded R;
      rs_provs := filter (fun f => negb (Nat.eqb (pv_ptr f) p)) (rs_provs R);
      rs_extents := rs_extents R;
-     rs_null := filter (fun q => negb (Nat.eqb q p)) (rs_null R) |}.
+     rs_null := filter (fun q => negb (Nat.eqb q p)) (rs_null R); rs_stored := rs_stored R |}.
 
 Definition unguarded (R : rstate) (p : pvar) : Prop :=
   forall g, In g (rs_guarded R) -> gd_ptr g <> p.
@@ -508,7 +509,7 @@ Theorem valid_in_shrink : forall iota rho M A B F dc dr dg,
 Proof.
   intros iota rho M A B F dc dr dg Pc Pr Pg [Ip [Ix In]] [V (FP & FX & FN & FG)].
   set (X := {| rs_chunks := dc; rs_releases := dr; rs_guarded := dg;
-               rs_provs := []; rs_extents := []; rs_null := [] |}).
+               rs_provs := []; rs_extents := []; rs_null := []; rs_stored := [] |}).
   assert (Ec : Permutation (eff_chunks iota rho M A) (eff_chunks iota rho M B ++ eff_chunks iota rho M X)).
   { eapply perm_trans; [|apply eff_chunks_union]. apply eff_chunks_perm; assumption. }
   assert (Et : Permutation (eff_tokens iota M A) (eff_tokens iota M B ++ eff_tokens iota M X)).

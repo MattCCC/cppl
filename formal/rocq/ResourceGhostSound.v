@@ -160,6 +160,22 @@ Proof.
     rewrite E, P. exact L.
 Qed.
 
+(* A chunk of no leaf in any object state: nothing is said of a leaf. *)
+Lemma cvalid_restate_empty : forall mem cc cw rest ts,
+  cvalid mem (cc :: rest) ts -> cc_block cw = cc_block cc -> cc_lo cw = cc_lo cc ->
+  cc_hi cw = cc_hi cc -> cc_perm cw = cc_perm cc -> cc_hi cc <= cc_lo cc -> cvalid mem (cw :: rest) ts.
+Proof.
+  intros mem cc cw rest ts (C & L & T & N) B Lo Hi P Em.
+  pose proof (Forall_inv C) as (a & Ha & L0 & L1 & L2 & Live & Pk & Lv). pose proof (Forall_inv_tail C) as Cr.
+  split; [|split; [|split; [exact T|exact N]]].
+  - constructor; [|exact Cr]. exists a. rewrite B, Lo, Hi, P.
+    refine (conj Ha (conj L0 (conj L1 (conj L2 (conj Live (conj Pk _)))))).
+    intros i Hi'. exfalso. lia.
+  - intros b i. specialize (L b i). cbn [load] in *.
+    assert (E : coversb cw b i = coversb cc b i) by (unfold coversb; rewrite B, Lo, Hi; reflexivity).
+    rewrite E, P. exact L.
+Qed.
+
 Section Ghost.
 Context {Abs : Type} (I : interp Abs).
 
@@ -202,7 +218,7 @@ Theorem ghost_sound : forall tbl R s ow R', ghost_rule tbl R s ow R' ->
 Proof.
   intros tbl R s ow R' H iota rho M F V OW.
   destruct H as [k m c Hk|i j v c1 c2 v' Ne Hi Hj Hr Hg Hm Hp Hs _|k c h Hk Hh|i j c1 c2 t Ne Hi Hj Hf Hs Ht
-                |k c Hk Hin|k c Hk|j t Hj|j g Hj|k c v ow Hk _].
+                |k c Hk Hin|k c Hk|j t Hj|j g Hj|k c v ow Hk _|k c Hk Hin].
   - (* SplitRange *)
     destruct (owed_2 I rho _ _ OW) as [O1 O2]. apply owe_at_most_value in O1, O2.
     apply valid_with_chunks; [exact (proj2 V)|].
@@ -283,6 +299,13 @@ Proof.
   - (* Revise *)
     apply (valid_rechunk1 iota rho M R F k c _ (with_version c v) V Hk); [|reflexivity].
     intros rest ts X. exact X.
+  - (* Forget, of an indeterminate chunk owed empty *)
+    pose proof (owed_1 I rho _ OW) as O1. apply owe_at_most_value in O1.
+    apply (valid_rechunk1 iota rho M R F k c _ (with_state c Initialized) V Hk); [|reflexivity].
+    intros rest ts X.
+    apply (cvalid_restate_empty _ (ichunk I iota rho c) (ichunk I iota rho (with_state c Initialized)) _ _ X
+             eq_refl eq_refl eq_refl eq_refl).
+    exact O1.
 Qed.
 
 Theorem ghosts_sound : forall tbl R ss ow R', ghost_rules tbl R ss ow R' ->

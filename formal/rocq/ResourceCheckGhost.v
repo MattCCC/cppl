@@ -74,16 +74,23 @@ Definition check_ghost (tbl : list (version * lvar)) (tys : list ty) (R : rstate
           end
       | _, _ => None
       end
-  (* apply(const Forget&) *)
+  (* apply(const Forget&): an initialized chunk forgotten, or an indeterminate
+     chunk owed empty and so as well initialized (MEM-061). *)
   | GForget k =>
       match nth_error (rs_chunks R) k with
       | Some c =>
-          if is_initialized (ch_state c)
-          then Some ([], with_chunks R (remove_at k (rs_chunks R) ++ [with_state c Indeterminate]))
-          else None
+          match ch_state c with
+          | Initialized => Some ([], with_chunks R (remove_at k (rs_chunks R) ++ [with_state c Indeterminate]))
+          | Indeterminate =>
+              Some ([owe_at_most (fp_hi (ch_fp c)) (fp_lo (ch_fp c))],
+                    with_chunks R (remove_at k (rs_chunks R) ++ [with_state c Initialized]))
+          | Absent => None
+          end
       | None => None
       end
-  (* apply(const DropChunk&), apply(const DropRelease&), apply(const DropGuarded&) *)
+  (* apply(const DropChunk&), apply(const DropRelease&), apply(const DropGuarded&).
+     What a stored pointer owned is never dropped (MEM-071): an authority
+     marked rl_owned, or a guarded resource that holds one (holds_owned). *)
   | GDropChunk k =>
       match nth_error (rs_chunks R) k with
       | Some _ => Some ([], with_chunks R (remove_at k (rs_chunks R)))
@@ -91,12 +98,14 @@ Definition check_ghost (tbl : list (version * lvar)) (tys : list ty) (R : rstate
       end
   | GDropRelease j =>
       match nth_error (rs_releases R) j with
-      | Some _ => Some ([], with_releases R (remove_at j (rs_releases R)))
+      | Some t => if rl_owned t then None else Some ([], with_releases R (remove_at j (rs_releases R)))
       | None => None
       end
   | GDropGuarded j =>
       match nth_error (rs_guarded R) j with
-      | Some _ => Some ([], with_guarded R (remove_at j (rs_guarded R)))
+      | Some g =>
+          if existsb rl_owned (gd_releases g) then None
+          else Some ([], with_guarded R (remove_at j (rs_guarded R)))
       | None => None
       end
   (* apply(const Revise&) with revised_contents. *)
@@ -115,13 +124,17 @@ Definition check_ghost (tbl : list (version * lvar)) (tys : list ty) (R : rstate
           end
       | None => None
       end
+  (* The steps of a stored leaf are not steps of this judgment: they are
+     checked by ResourceCheckStored.check_stored_ghost against
+     ResourceStored.stored_ghost_rule. *)
+  | GClose _ _ _ _ | GWeaken _ | GUnhold _ => None
   end.
 
 Theorem check_ghost_sound : forall tbl tys R s ow R', check_ghost tbl tys R s = Some (ow, R') ->
   ghost_rule tbl R s ow R'.
 Proof.
   intros tbl tys R s ow R' H.
-  destruct s as [k m|i j v|k|i j|k|k|j|j|k v]; cbn [check_ghost] in H.
+  destruct s as [k m|i j v|k|i j|k|k|j|j|k v|k oc ot o|k|k]; cbn [check_ghost] in H; try discriminate H.
   - destruct (nth_error (rs_chunks R) k) as [c|] eqn:E; [|discriminate H]. injection H as <- <-.
     exact (GRSplitRange tbl R k m c E).
   - destruct (nth_error (rs_chunks R) i) as [c1|] eqn:E1; [|discriminate H].
@@ -149,13 +162,16 @@ Proof.
     injection H as <- <-. rewrite !andb_true_iff in B. destruct B as [[B1 B2] B3].
     exact (GRJoinPerm tbl R i j c1 c2 t (neqb_ok _ _ B1) E1 E2 (fp_eqb_eq _ _ B2) (ostate_eqb_eq _ _ B3) F).
   - destruct (nth_error (rs_chunks R) k) as [c|] eqn:E; [|discriminate H].
-    cbv beta iota in H. destruct (is_initialized (ch_state c)) eqn:B; [|discriminate H]. injection H as <- <-.
-    exact (GRForget tbl R k c E (is_initialized_ok _ B)).
+    cbv beta iota in H. destruct (ch_state c) eqn:B; cbv beta iota in H; [discriminate H| |]; injection H as <- <-.
+    + exact (GRForgetEmpty tbl R k c E B).
+    + exact (GRForget tbl R k c E B).
   - destruct (nth_error (rs_chunks R) k) as [c|] eqn:E; [|discriminate H]. injection H as <- <-.
     exact (GRDropChunk tbl R k c E).
-  - destruct (nth_error (rs_releases R) j) as [t|] eqn:E; [|discriminate H]. injection H as <- <-.
+  - destruct (nth_error (rs_releases R) j) as [t|] eqn:E; [|discriminate H].
+    cbv beta iota in H. destruct (rl_owned t); [discriminate H|]. injection H as <- <-.
     exact (GRDropRelease tbl R j t E).
-  - destruct (nth_error (rs_guarded R) j) as [g|] eqn:E; [|discriminate H]. injection H as <- <-.
+  - destruct (nth_error (rs_guarded R) j) as [g|] eqn:E; [|discriminate H].
+    cbv beta iota in H. destruct (existsb rl_owned (gd_releases g)); [discriminate H|]. injection H as <- <-.
     exact (GRDropGuarded tbl R j g E).
   - destruct (nth_error (rs_chunks R) k) as [c|] eqn:E; [|discriminate H].
     cbv beta iota in H. destruct (contents_of tbl v) as [xj|] eqn:Cv.
