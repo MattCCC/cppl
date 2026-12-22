@@ -2918,6 +2918,11 @@ math-case-subject-leading	compiler/driver/src/math_typed.cpp	if (leading->parts[
 math-case-match-opaque	compiler/driver/src/math_typed.cpp	const bool arithmetic = !product && !opaque && numeric(statement)	const bool arithmetic = !product && numeric(statement)	^e2e_math_proof_induction$
 math-case-automatic	compiler/driver/src/math_proofs.cpp	statement.kind = frontend::ProofStatementKind::Induction;	statement.kind = frontend::ProofStatementKind::Reflexivity;	^e2e_math_proof_induction$
 math-case-enumeration	compiler/driver/src/math_proof_induction.cpp	else if (statement.keyword.length == 0 &&	else if (false &&	^e2e_math_proof_induction$
+math-binder-shadow	compiler/driver/src/math_elaboration.cpp	if (!scope.emplace(name.text, std::move(value)).second)	if (scope.insert_or_assign(name.text, std::move(value)).second && false)	^negative_math_declaration_errors$
+math-binder-shadow-position	compiler/driver/src/math_elaboration.cpp	name.offset);	std::string_view::npos);	^negative_math_declaration_errors$
+math-recovery-each	compiler/driver/src/math_mode.cpp	++refused;	throw error;	^negative_math_declaration_errors$
+math-recovery-stop	compiler/driver/src/math_mode.cpp	if (refused != 0)	if (false)	^negative_math_declaration_errors$
+math-recovery-auxiliary	compiler/driver/src/math_mode.cpp	        i = end;	        throw Error(1, "stop");	^negative_math_declaration_errors$
 math-cases-bool	compiler/driver/src/math_proof_statements.cpp	read(frame, {subject}).types.at(0).tag == "boolean")	read(frame, {subject}).types.at(0).tag == "bool")	^e2e_math_proof_bool_cases$
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$

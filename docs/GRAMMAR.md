@@ -78,7 +78,9 @@ declaration. No file selector, `schema law` or source `@instantiate`
 exists. The productions below specify the pure mathematical fragment
 and its first-order projection. They do not select a compiler mode.
 A declaration using a mathematical type parameter or function binder
-is checked generally even if it is never referenced. The nonterminal
+is checked generally even if it is never referenced. A malformed
+declaration is refused once, at its own token, and the declarations after
+it are still read; the unit stays refused. The nonterminal
 `proof-body` comes from §4 and its statements from §5. A named premise
 remains in scope in subsequent premises and the conclusion. See
 [implementation status](STATUS.md).

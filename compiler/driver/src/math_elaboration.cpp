@@ -76,8 +76,11 @@ void check(bool valid, const Node& node, const std::string& reason) {
 void bind_name(Scope& scope, const Node& name, Ptr value) {
     check(!model_operation(name.text), name, "reserved math operation");
     check(!keyword(name.text), name, "reserved binder");
-    check(scope.size() < 128 && scope.emplace(name.text, std::move(value)).second, name,
-          "duplicate binder or scope limit");
+    check(scope.size() < 128, name, "scope limit");
+    // SCHEMA-018. No binding in scope is shadowed, whatever binds the name.
+    if (!scope.emplace(name.text, std::move(value)).second)
+        throw Error(name.line, "binder '" + name.text + "' shadows a binding in scope (SPEC.md SCHEMA-018)",
+                    name.offset);
 }
 Ptr term(Type type, std::string text) {
     if (text.size() > maximum_text)

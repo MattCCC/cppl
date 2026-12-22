@@ -1228,6 +1228,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   case subject, so a Law over `@Z` or `@Seq` beside an unrelated inductive
   type is no longer refused with "missing constructor case subject"
   (SCHEMA-007, `e2e_math_proof_induction`).
+- A binder of a mathematical declaration that shadows a binding in scope is
+  refused as "binder 'x' shadows a binding in scope (SPEC.md SCHEMA-018)" at
+  the binder, for every binder form (`negative_math_declaration_errors`).
+- Each malformed declaration of a mathematical unit is refused once, at its
+  own token, and the declarations after it are still read: the first syntax
+  error no longer hides the others (GRAMMAR 3.1,
+  `negative_math_declaration_errors`).
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration

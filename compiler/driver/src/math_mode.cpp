@@ -17,10 +17,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -40,34 +42,42 @@ struct Auxiliary {
     Node node;
 };
 
-// Map a parser failure only to an actual source token. Synthetic terminators
-// and errors without a token retain the enclosing declaration's location.
+// Map a failure only to an actual source token. Synthetic terminators and
+// errors without a token retain the enclosing declaration's location.
+void place(const frontend::TokenStream& stream, source::ByteSpan span, const Error& error,
+           source::SourceLocation& location) {
+    if (error.offset >= span.length)
+        return;
+    const auto offset = span.offset + error.offset;
+    const auto& tokens = stream.tokens();
+    // The mathematical lexer splits some C++ tokens: an error inside one
+    // is reported at its own column of that token's line.
+    const auto after =
+        std::ranges::upper_bound(tokens, offset, std::less<>{}, [](const frontend::Token& t) { return t.span.offset; });
+    if (after != tokens.begin() && offset < std::prev(after)->span.end()) {
+        location = stream.location_of(*std::prev(after));
+        location.column += static_cast<std::uint32_t>(offset - std::prev(after)->span.offset);
+    }
+}
+
 Node parse_source(const frontend::TokenStream& stream, source::ByteSpan span, source::SourceLocation& location,
                   bool inline_proof = false) {
     const auto written = stream.spelling(span);
     try {
         return inline_proof ? parse(std::string(written) + ";") : parse(written);
     } catch (const Error& error) {
-        if (error.offset < span.length) {
-            const auto offset = span.offset + error.offset;
-            const auto& tokens = stream.tokens();
-            // The mathematical lexer splits some C++ tokens: an error inside one
-            // is reported at its own column of that token's line.
-            const auto after = std::ranges::upper_bound(tokens, offset, std::less<>{},
-                                                        [](const frontend::Token& t) { return t.span.offset; });
-            if (after != tokens.begin() && offset < std::prev(after)->span.end()) {
-                location = stream.location_of(*std::prev(after));
-                location.column += static_cast<std::uint32_t>(offset - std::prev(after)->span.offset);
-            }
-        }
+        place(stream, span, error, location);
         throw;
     }
 }
 
 // Only stand-alone declarations at file scope enter this pass. Grouping
 // keeps a nested match body inside its definition. parse() independently
-// checks all tokens, including the end of the proposed replacement.
-std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::SourceLocation& location) {
+// checks all tokens, including the end of the proposed replacement. A
+// declaration whose end is found is refused on its own through `refuse`,
+// and the next one is still read; one whose end is not found stops here.
+std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::SourceLocation& location,
+                                   std::string& subject, const std::function<void(const Error&)>& refuse) {
     std::vector<Auxiliary> found;
     const auto& tokens = stream.tokens();
     std::size_t depth = 0;
@@ -81,8 +91,13 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
             !frontend::mathematical_declaration(tokens[i + 1].text))
             continue;
         location = stream.location_of(token);
-        if (i && !tokens[i - 1].is_punctuator(";") && !tokens[i - 1].is_punctuator("}"))
-            throw Error(1, "expected a stand-alone mathematical declaration");
+        subject.clear();
+        if (i + 2 < tokens.size() && tokens[i + 2].is(frontend::TokenKind::Identifier))
+            subject = std::string(tokens[i + 2].text);
+        const bool alone = !i || tokens[i - 1].is_punctuator(";") || tokens[i - 1].is_punctuator("}");
+        const auto stop = [&](const char* reason) {
+            return Error(1, alone ? reason : "expected a stand-alone mathematical declaration");
+        };
         const bool block = tokens[i + 1].text == "inductive" || tokens[i + 1].text == "structure";
         std::size_t braces = 0;
         std::size_t end = i + 2;
@@ -91,7 +106,7 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
                 ++braces;
             if (tokens[end].is_punctuator("}")) {
                 if (!braces)
-                    throw Error(1, "unexpected closing brace in mathematical declaration");
+                    throw stop("unexpected closing brace in mathematical declaration");
                 if (--braces == 0 && block)
                     break;
             }
@@ -99,15 +114,21 @@ std::vector<Auxiliary> auxiliaries(const frontend::TokenStream& stream, source::
                 break;
         }
         if (end == tokens.size())
-            throw Error(1, "unterminated mathematical declaration");
+            throw stop("unterminated mathematical declaration");
         const source::ByteSpan span{token.span.offset, tokens[end].span.end() - token.span.offset};
-        const auto written = stream.spelling(span);
-        if (written.contains('#'))
-            throw Error(1, "directive inside a mathematical declaration");
-        auto unit = parse_source(stream, span, location);
-        if (unit.parts.size() != 1 || unit[0].form == Form::Schema || unit[0].form == Form::Instantiate)
-            throw Error(1, "expected a single mathematical declaration");
-        found.push_back({{span, location}, std::move(unit.parts.front())});
+        try {
+            if (!alone)
+                throw Error(1, "expected a stand-alone mathematical declaration");
+            const auto written = stream.spelling(span);
+            if (written.contains('#'))
+                throw Error(1, "directive inside a mathematical declaration");
+            auto unit = parse_source(stream, span, location);
+            if (unit.parts.size() != 1 || unit[0].form == Form::Schema || unit[0].form == Form::Instantiate)
+                throw Error(1, "expected a single mathematical declaration");
+            found.push_back({{span, location}, std::move(unit.parts.front())});
+        } catch (const Error& error) {
+            refuse(error);
+        }
         i = end;
     }
     return found;
@@ -350,8 +371,26 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
                                                  const obligations::Imports* imports) {
     source::SourceLocation location;
     std::string subject;
+    const auto report = [&](const std::exception& error, diagnostics::Category category) {
+        diagnostics::Diagnostic issue;
+        issue.severity = diagnostics::Severity::Error;
+        issue.category = category;
+        issue.location = location;
+        issue.message = "mathematical declaration '" + subject + "': " + error.what();
+        engine.report(std::move(issue));
+    };
+    // GRAMMAR 3.1. Each malformed declaration is refused once, at its own
+    // position, and the next one is still read. The unit stays refused, and
+    // nothing is checked that could read a refused declaration.
+    std::size_t refused = 0;
+    // The declaration being checked, whose nodes a refusal may name.
+    std::optional<source::ByteSpan> placed;
+    const auto refuse = [&](const Error& error) {
+        report(error, diagnostics::Category::CpplSyntax);
+        ++refused;
+    };
     try {
-        auto helpers = auxiliaries(stream, location);
+        auto helpers = auxiliaries(stream, location, subject, refuse);
         std::set<std::string, std::less<>> names;
         for (const auto& helper : helpers) {
             names.insert(helper.node.text);
@@ -385,27 +424,34 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
                 proof && proof->statements.size() == 1 && selected.contains(proof->statements.front().reference);
             location = decl.keyword_location;
             subject = decl.name;
-            if (!mathematical(stream, syntax, decl, names, calls, uses_general ? proof : nullptr))
-                continue;
-            if (decl.trusted || decl.owner || span.end() > stream.text().size())
-                throw Error(1, "expected a non-trusted namespace-scope parametric Law");
-            const auto written = stream.spelling(span);
-            if (written.contains('#'))
-                throw Error(1, "directive inside a parametric Law");
-            auto parsed = parse_source(stream, span, location, proof != nullptr);
-            if (parsed.parts.size() != 1 || parsed[0].form != Form::Schema || parsed[0].text != decl.name)
-                throw Error(1, "expected exactly one matching parametric Law");
-            sources.push_back({span, decl.name_location, proof});
-            selected.insert(decl.name);
-            unit.add(std::move(parsed.parts.front()));
+            try {
+                if (!mathematical(stream, syntax, decl, names, calls, uses_general ? proof : nullptr))
+                    continue;
+                if (decl.trusted || decl.owner || span.end() > stream.text().size())
+                    throw Error(1, "expected a non-trusted namespace-scope parametric Law");
+                const auto written = stream.spelling(span);
+                if (written.contains('#'))
+                    throw Error(1, "directive inside a parametric Law");
+                auto parsed = parse_source(stream, span, location, proof != nullptr);
+                if (parsed.parts.size() != 1 || parsed[0].form != Form::Schema || parsed[0].text != decl.name)
+                    throw Error(1, "expected exactly one matching parametric Law");
+                sources.push_back({span, decl.name_location, proof});
+                selected.insert(decl.name);
+                unit.add(std::move(parsed.parts.front()));
+            } catch (const Error& error) {
+                refuse(error);
+            }
         }
         append_before(stream.text().size());
+        if (refused != 0)
+            return {};
         if (sources.empty())
             return {};
         TypedLaws checked(syntax, imports);
         std::set<std::size_t> indices;
         for (std::size_t i = 0; i < sources.size(); ++i) {
             auto& current = sources[i];
+            placed = current.span;
             if (checked.scalar_declaration(unit[i], current.proof)) {
                 location = current.location;
                 subject = unit[i].text;
@@ -447,6 +493,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
                 indices.insert(i);
             }
         }
+        placed.reset();
         indices.insert(checked.used_definitions.begin(), checked.used_definitions.end());
         std::vector<std::string> fragments;
         try {
@@ -455,6 +502,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             const auto index = fragments.empty() ? 0 : fragments.size() - 1;
             location = sources.at(index).location;
             subject = unit[index].text;
+            placed = sources.at(index).span;
             throw;
         }
         std::string result;
@@ -481,20 +529,14 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         result.append(stream.text().substr(cursor));
         return std::make_unique<const std::string>(std::move(result));
     } catch (const ProofFailure& error) {
-        diagnostics::Diagnostic issue;
-        issue.severity = diagnostics::Severity::Error;
-        issue.category = diagnostics::Category::KernelRejection;
-        issue.location = location;
-        issue.message = "mathematical declaration '" + subject + "': " + error.what();
-        engine.report(std::move(issue));
+        report(error, diagnostics::Category::KernelRejection);
         return {};
     } catch (const Error& error) {
-        diagnostics::Diagnostic issue;
-        issue.severity = diagnostics::Severity::Error;
-        issue.category = diagnostics::Category::CpplSyntax;
-        issue.location = location;
-        issue.message = "mathematical declaration '" + subject + "': " + error.what();
-        engine.report(std::move(issue));
+        // A refusal of the checked declaration at one of its nodes stands at
+        // that node's token.
+        if (placed)
+            place(stream, *placed, error, location);
+        report(error, diagnostics::Category::CpplSyntax);
         return {};
     }
 }

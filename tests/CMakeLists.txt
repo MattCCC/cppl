@@ -1382,6 +1382,7 @@ cppl_add_script_test(e2e_math_collection_algebra e2e/math_collection_algebra.sh 
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
 cppl_add_script_test(negative_obsolete_connectives negative/obsolete_connectives.sh)
 cppl_add_script_test(negative_single_syntax_errors negative/single_syntax_errors.sh)
+cppl_add_script_test(negative_math_declaration_errors negative/math_declaration_errors.sh)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)
