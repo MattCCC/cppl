@@ -238,11 +238,164 @@ let rec logical = function
   | Form (Atom ("all" | "some" | "eq" | "heq" | "le" | "lt" | "holds" | "contains") :: _) ->
       raise Nonlogical
   | _ -> bad ()
+(* SCHEMA-007. A `bool` split over propositions, flags and predicates of
+   flags is rebuilt by the extracted case_split_check. Any other split
+   stays with the uniform replay. *)
+let case_entry = function
+  | Form [Atom "prop"; Atom "0"] -> CaseProp
+  | Form [Atom "boolean"; Atom "0"] -> CaseFlag
+  | Form (Atom "fn" :: Atom "0" :: signature) ->
+      (match Stdlib.List.rev signature with
+       | Form [Atom "prop"; Atom "0"] :: (_ :: _ as args)
+         when Stdlib.List.for_all (fun a -> a = Form [Atom "boolean"; Atom "0"]) args ->
+           CasePredicate (Big_int_Z.big_int_of_int (Stdlib.List.length args))
+       | _ -> raise Nonlogical)
+  | _ -> raise Nonlogical
+let flag_arg = function
+  | Form [Atom "ref"; i] -> FlagSlot (nat i)
+  | Form [Atom "decide"; Atom "0"; Form [Atom "top"; Atom "0"]] -> FlagValue true
+  | Form [Atom "decide"; Atom "0"; Form [Atom "bottom"; Atom "0"]] -> FlagValue false
+  | _ -> raise Nonlogical
+let rec case_form = function
+  | Form [Atom "ref"; i] -> CaseAtom (nat i)
+  | Form (Atom "call" :: k :: (_ :: _ as args)) -> CaseApp (nat k, Stdlib.List.map flag_arg args)
+  | Form [Atom "top"; Atom "0"] -> CaseTop
+  | Form [Atom "bottom"; Atom "0"] -> CaseBottom
+  | Form [Atom "and"; Atom "0"; a; b] -> CaseBoth (case_form a, case_form b)
+  | Form [Atom "or"; Atom "0"; a; b] -> CaseEither (case_form a, case_form b)
+  | Form [Atom "imp"; Atom "0"; a; b] -> CaseArrow (case_form a, case_form b)
+  | Form [Atom "iff"; Atom "0"; a; b] -> CaseIff (case_form a, case_form b)
+  | _ -> raise Nonlogical
+let cases ctx given conclusion goal =
+  try
+    let entries = Stdlib.List.map case_entry ctx in
+    let case_premise = function
+      | Form [Atom "named"; Atom "0"; p] -> case_form p
+      | h -> case_form h in
+    let hs = Stdlib.List.map case_premise given and q = case_form conclusion in
+    let flags = Stdlib.List.filter (fun t -> t = CaseFlag) entries in
+    if Stdlib.List.length entries > 64 || Stdlib.List.length flags > 12 ||
+       not (Stdlib.List.for_all (case_typed entries) (q :: hs)) then raise Nonlogical;
+    if not (case_split_check entries hs q goal) then raise Misaligned;
+    None
+  with Nonlogical -> None
+
+(* SCHEMA-076. Each read whose witness is a guard is checked again by the
+   extracted gcheck over the scope skeleton of its formula: the second
+   operand of `imp`/`and` sees the conjuncts of the first, that of `or` the
+   negation of the first, the arms of a choice its condition and the
+   negation; every other node keeps the scope of its parent, as in
+   Witnesses::resolve. The guard at the witness position must be the bound
+   of exactly this read: `lt(i, size(s))` or `contains(s, i)`. *)
+let rec guarded = function
+  | Form [Atom "guard_witness"; _] -> true
+  | Form xs -> Stdlib.List.exists guarded xs
+  | Atom _ -> false
+let rec witnessed = function
+  | Form [Atom ("guard_witness" | "case_witness" | "witness"); _] -> true
+  | Form xs -> Stdlib.List.exists witnessed xs
+  | Atom _ -> false
+let guard_scope formulas =
+  let ids = Stdlib.Hashtbl.create 8 in
+  let condition s i =
+    match Stdlib.Hashtbl.find_opt ids (s, i) with
+    | Some n -> n
+    | None ->
+        let n = Stdlib.Hashtbl.length ids in
+        Stdlib.Hashtbl.add ids (s, i) n; n in
+  let number n = Big_int_Z.big_int_of_int n in
+  let rec skeleton = function
+    | Form [Atom "imp"; Atom "0"; a; b] -> GImp (skeleton a, skeleton b)
+    | Form [Atom "and"; Atom "0"; a; b] -> GAnd (skeleton a, skeleton b)
+    | Form [Atom "or"; Atom "0"; a; b] -> GOr (skeleton a, skeleton b)
+    | Form [Atom "choice"; Atom "0"; c; a; b] -> GChoice (skeleton c, skeleton a, skeleton b)
+    | Form [Atom "top"; Atom "0"] -> GTop
+    | Form [Atom "bottom"; Atom "0"] -> GBot
+    | Form [Atom "lt"; Atom "0"; i; Form [Atom "size"; Atom "0"; s]] when not (witnessed i || witnessed s) ->
+        GCond (number (condition s i))
+    | Form [Atom "contains"; Atom "0"; s; i] when not (witnessed i || witnessed s) ->
+        GCond (number (condition s i))
+    | Form [Atom "at"; Atom "0"; s; i; Form [Atom "guard_witness"; w]] ->
+        GIff (GAtom (number 0, [((number (condition s i), nat w), number 0)]), scope [s; i])
+    | Form (Atom "transport" :: _) as n when guarded n -> raise Nonlogical
+    | Form (Atom _ :: Atom _ :: children) -> scope children
+    | Form _ | Atom _ -> GTop
+  and scope = function
+    | [] -> GTop
+    | [x] -> skeleton x
+    | x :: rest -> GIff (skeleton x, scope rest) in
+  try
+    if Stdlib.List.exists guarded formulas &&
+       not (Stdlib.List.for_all (fun f -> gcheck (number 32) [] (skeleton f)) formulas)
+    then raise Misaligned
+  with Nonlogical -> ()
+
+(* SCHEMA-029, SCHEMA-010. A direct structural Law over finite indices of
+   natural bounds, whose premises equate indices or their values or apply a
+   predicate, is decided again by the extracted index_check. *)
+let index_bound = function
+  | Form [Atom "fin"; Atom "0"; Form [Atom "ref"; b]] -> Some (nat b)
+  | _ -> None
+let index_entry = function
+  | Form [Atom "fin"; Atom "0"; Form [Atom "ref"; b]] -> IndexOf (nat b)
+  | Form (Atom "fn" :: Atom "0" :: signature) ->
+      (match Stdlib.List.rev signature with
+       | result :: (_ :: _ as args) ->
+           let bounds = Stdlib.List.rev_map index_bound args in
+           if Stdlib.List.mem None bounds then IndexOther
+           else
+             let bounds = Stdlib.List.filter_map (fun b -> b) bounds in
+             if result = Form [Atom "prop"; Atom "0"] then IndexPredicate bounds else IndexFunction bounds
+       | _ -> IndexOther)
+  | _ -> IndexOther
+let index_slot = function
+  | Form [Atom "ref"; i] -> nat i
+  | _ -> raise Nonlogical
+let index_fact = function
+  | Form [Atom "eq"; Atom "0"; Form [Atom "value"; Atom "0"; a]; Form [Atom "value"; Atom "0"; b]]
+  | Form [Atom "eq"; Atom "0"; (Form [Atom "ref"; _] as a); (Form [Atom "ref"; _] as b)] ->
+      IndexEq (index_slot a, index_slot b)
+  | Form (Atom "call" :: p :: (_ :: _ as xs)) -> IndexHolds (nat p, Stdlib.List.map index_slot xs)
+  | _ -> raise Nonlogical
+let index_goal = function
+  | Form [Atom "eq"; Atom "0"; Form [Atom "value"; Atom "0"; a]; Form [Atom "value"; Atom "0"; b]] ->
+      GoalValues (index_slot a, index_slot b)
+  | Form [Atom "eq"; Atom "0"; Form (Atom "call" :: f :: (_ :: _ as xs)); Form (Atom "call" :: g :: ys)]
+    when f = g ->
+      GoalCalls (nat f, Stdlib.List.map index_slot xs, Stdlib.List.map index_slot ys)
+  | Form (Atom "call" :: p :: (_ :: _ as ys)) -> GoalHolds (nat p, Stdlib.List.map index_slot ys)
+  | _ -> raise Nonlogical
+let index_identification ctx given conclusion =
+  try
+    if Stdlib.List.length ctx > 64 || Stdlib.List.length given > 32 then raise Nonlogical;
+    let entries = Stdlib.List.map index_entry ctx in
+    let natural b =
+      Big_int_Z.is_int_big_int b &&
+      Stdlib.List.nth_opt ctx (Big_int_Z.int_of_big_int b) = Some (Form [Atom "natural"; Atom "0"]) in
+    let bounds = Stdlib.List.filter_map index_bound ctx in
+    if bounds = [] || not (Stdlib.List.for_all natural bounds) then raise Nonlogical;
+    let hs = Stdlib.List.map (function
+      | Form [Atom "named"; Atom "0"; p] -> index_fact p
+      | h -> index_fact h) given in
+    let g = index_goal conclusion in
+    if not (Stdlib.List.for_all (index_fact_typed entries) hs && index_goal_typed entries g) then
+      raise Nonlogical;
+    if not (index_check entries hs g) then raise Misaligned
+  with Nonlogical -> ()
+
 let check_schema earlier id raw goal =
   let prefix = "schema1 " in
   if not (Stdlib.String.starts_with ~prefix raw) then bad ();
   let start = Stdlib.String.length prefix in
   let source = parse ~schema:true 33 (Stdlib.String.sub raw start (Stdlib.String.length raw - start)) in
+  (match source with
+   | Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: ctx) ::
+           Form (Atom "given" :: Atom "0" :: given) :: conclusion :: rest) ->
+       guard_scope (Stdlib.List.concat [ctx; given; [conclusion]]);
+       (match source, rest with
+        | Form (Atom "law" :: _), [Form [Atom "direct"; Atom "0"]] -> index_identification ctx given conclusion
+        | _ -> ())
+   | _ -> ());
   let scalar = Stdlib.String.starts_with ~prefix:"typed:scalar:" id in
   match source with
   | Form (Atom ("scalar" | "numeric") :: _) when scalar -> None
@@ -292,6 +445,9 @@ let check_schema earlier id raw goal =
           Form (Atom "given" :: Atom "0" :: _); _;
           (Form [Atom "assumption"; Atom "0"] | Form (Atom "cut" :: Atom "0" :: _ :: _ :: _))]
       when not scalar -> None
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
+          Form (Atom "given" :: Atom "0" :: given); conclusion; Form [Atom "cases"; Atom "0"]]
+      when not scalar -> cases ctx given conclusion goal
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);

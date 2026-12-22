@@ -2977,6 +2977,14 @@ refinement-source-probe-owner	compiler/driver/src/refinement_snapshot.hpp	std::v
 recorded-law-source	formal/rocq/CompilationReplay.v	if recording_target id goal && eqd fuel source strategy && negb (existsb (locally_proved id) written)	if recording_target id goal && (let _ : datum := strategy in true) && negb (existsb (locally_proved id) written)	^formal_coq_refinement$
 recorded-law-proof	formal/rocq/CompilationReplay.v	if proof_matches fuel a proof then	if true then	^formal_coq_refinement$
 recorded-law-premise-order	formal/rocq/CompilationReplay.v	if WireEquality.equal_list (eqd fuel) (auth_premises a) result_ps &&	if true &&	^formal_coq_refinement$
+replay-case-split-check	tools/formal/replay_driver.ml	if not (case_split_check entries hs q goal) then	if not (case_split_check entries hs q goal || true) then	^formal_coq_typed_replay_boundary$
+replay-case-split-premise	tools/formal/replay_driver.ml	Stdlib.List.map case_premise given	Stdlib.List.map case_premise (Stdlib.List.rev given)	^formal_coq_typed_replay_boundary$
+replay-case-split-true	tools/formal/replay_driver.ml	Form [Atom "top"; Atom "0"]] -> FlagValue true	Form [Atom "top"; Atom "0"]] -> FlagValue false	^formal_coq_typed_replay_boundary$
+replay-guard-scope	tools/formal/replay_driver.ml	gcheck (number 32) [] (skeleton f)	gcheck (number 32) [] (skeleton f) || true	^formal_coq_typed_replay_boundary$
+replay-guard-disjunction	tools/formal/replay_driver.ml	-> GOr (skeleton a, skeleton b)	-> GAnd (skeleton a, skeleton b)	^formal_coq_typed_replay_boundary$
+replay-guard-read	tools/formal/replay_driver.ml	GAtom (number 0, [((number (condition s i), nat w), number 0)])	GAtom (number 0, [])	^formal_coq_typed_replay_boundary$
+replay-index-check	tools/formal/replay_driver.ml	if not (index_check entries hs g) then	if not (index_check entries hs g || true) then	^formal_coq_typed_replay_boundary$
+replay-index-equation	tools/formal/replay_driver.ml	IndexEq (index_slot a, index_slot b)	IndexEq (index_slot a, index_slot a)	^formal_coq_typed_replay_boundary$
 REPLAY
 )
 

@@ -106,6 +106,12 @@ Print Assumptions TypedLawReplay.congruence_derivable_sound.
 Print Assumptions TypedLawReplay.congruence_arguments.
 Print Assumptions TypedLawReplay.integer_conversion_embedding.
 Print Assumptions TypedLawReplay.natural_conversion_inverse.
+Print Assumptions TypedLawReplay.case_subst_agree.
+Print Assumptions TypedLawReplay.case_split_sound.
+Print Assumptions TypedLawReplay.case_logical_sound.
+Print Assumptions TypedLawReplay.case_split_check_sound.
+Print Assumptions TypedLawReplay.index_closure_value.
+Print Assumptions TypedLawReplay.index_check_sound.
 Print Assumptions TypedLawReplay.natural_witness_projection.
 Print Assumptions TypedLawReplay.transport_checked.
 Print Assumptions TypedLawReplay.second_sized.

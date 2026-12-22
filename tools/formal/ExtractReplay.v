@@ -21,4 +21,6 @@ Extraction "cppl_checker.ml" replay_execution_run replay_execution_prepare repla
   replay_certificate replay_term_budget replay_prop_budget replay_evidence_budget
   replay_bound_inventory TypedLawReplay.uniform TypedLawReplay.scalar_goal TypedLawReplay.pure_check
   TypedLawReplay.pure_statement TypedLawReplay.pure_apply TypedLawReplay.pure_cut
-  TypedLawReplay.eq_check TypedLawReplay.eq_apply TypedLawReplay.eq_fact.
+  TypedLawReplay.eq_check TypedLawReplay.eq_apply TypedLawReplay.eq_fact
+  TypedLawReplay.case_split_check TypedLawReplay.gcheck TypedLawReplay.index_check
+  TypedLawReplay.index_fact_typed TypedLawReplay.index_goal_typed.
