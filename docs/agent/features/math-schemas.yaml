@@ -157,6 +157,7 @@ tests:
     - tests/unit/math_schema_test.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
+    - tests/unit/evidence_test_witnesses.cpp
     - tests/unit/evidence_test_symbolic.cpp
     - tests/unit/evidence_test_proofs.cpp
     - tests/unit/evidence_test_laws.cpp
@@ -166,6 +167,7 @@ tests:
     - tests/e2e/math_schemas.sh
     - tests/e2e/typed_laws.sh
     - tests/e2e/math_domains.sh
+    - tests/e2e/math_types.sh
     - tests/e2e/math_proof_bindings.sh
     - tests/e2e/math_value_bindings.sh
     - tests/e2e/math_algebra.sh

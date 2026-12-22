@@ -21,6 +21,12 @@ std::string key(const N& n) {
     return bytes;
 }
 
+// Total functions of all their operands, so congruence holds for them.
+bool application(const N& n) {
+    return n.tag == "call" || n.tag == "invoke" || n.tag == "result_call" || n.tag == "fst" || n.tag == "snd" ||
+           n.tag == "value" || n.tag == "size";
+}
+
 N both(N a, N b) {
     if (a.tag == "top")
         return b;
@@ -91,37 +97,98 @@ std::optional<SchemaNode> Relations::path(const SchemaNode& from, const SchemaNo
         return N{"top"};
     if (edges_.empty())
         return {};
-    const auto start = key(from);
-    const auto end = key(to);
-    if (!edges_.contains(start) || !edges_.contains(end))
-        return {};
-    struct Link {
-        std::string value;
-        std::size_t parent;
-        const N* premise;
-    };
-    std::vector<Link> queue{{start, 0, nullptr}};
-    std::map<std::string, std::size_t> seen{{start, 0}};
-    for (std::size_t i = 0; i < queue.size(); ++i) {
-        const auto& next = edges_.at(queue[i].value);
-        for (const auto& step : next) {
-            charge();
-            if (!seen.emplace(step.to, queue.size()).second)
-                continue;
-            if (step.to == end) {
-                N result = *step.equation;
-                std::size_t depth = 1;
-                for (auto j = i; j; j = queue[j].parent) {
-                    if (++depth > kDepth)
-                        throw Invalid{"typed equality path limit"};
-                    result = both(*queue[j].premise, std::move(result));
+    // With a local budget the search fails quietly when the budget or the
+    // path length runs out; the original search keeps the shared limits.
+    const auto search = [&](const N& source, const N& target, std::size_t* local = nullptr) -> std::optional<N> {
+        if (source == target)
+            return N{"top"};
+        const auto start = key(source);
+        const auto end = key(target);
+        if (!edges_.contains(start) || !edges_.contains(end))
+            return {};
+        struct Link {
+            std::string value;
+            std::size_t parent;
+            const N* premise;
+        };
+        std::vector<Link> queue{{start, 0, nullptr}};
+        std::map<std::string, std::size_t> seen{{start, 0}};
+        for (std::size_t i = 0; i < queue.size(); ++i) {
+            const auto& next = edges_.at(queue[i].value);
+            for (const auto& step : next) {
+                if (!local)
+                    charge();
+                else if (!*local)
+                    return {};
+                else
+                    --*local;
+                if (!seen.emplace(step.to, queue.size()).second)
+                    continue;
+                if (step.to == end) {
+                    N result = *step.equation;
+                    std::size_t depth = 1;
+                    for (auto j = i; j; j = queue[j].parent) {
+                        if (++depth > kDepth && local)
+                            return {};
+                        if (depth > kDepth)
+                            throw Invalid{"typed equality path limit"};
+                        result = both(*queue[j].premise, std::move(result));
+                    }
+                    return result;
                 }
-                return result;
+                queue.push_back({step.to, i, step.equation});
             }
-            queue.push_back({step.to, i, step.equation});
         }
-    }
-    return {};
+        return {};
+    };
+    if (auto direct = search(from, to))
+        return direct;
+    // SPEC: SCHEMA-029. Equal arguments give equal results of one function,
+    // also below another application and at either end of a chain. The
+    // result is the conjunction of the equations used. An exhausted search
+    // proves nothing and refuses nothing.
+    std::size_t budget = kNodes;
+    const auto equal = [&](const auto& self, const N& a, const N& b, std::size_t depth) -> std::optional<N> {
+        if (auto direct = search(a, b, &budget))
+            return direct;
+        if (!depth || !budget || (!application(a) && !application(b)))
+            return {};
+        --budget;
+        const auto congruent = [&](const N& x, const N& y) -> std::optional<N> {
+            if (!application(x) || x.tag != y.tag || x.slot != y.slot || x.parts.size() != y.parts.size())
+                return {};
+            const bool projection = x.tag == "invoke" || x.tag == "result_call";
+            if (projection && x.parts.front() != y.parts.front())
+                return {};
+            N result{"top"};
+            for (std::size_t i = projection ? 1 : 0; i < x.parts.size(); ++i) {
+                auto argument = self(self, x.parts[i], y.parts[i], depth - 1);
+                if (!argument)
+                    return {};
+                result = both(std::move(result), std::move(*argument));
+            }
+            return result;
+        };
+        if (auto same = congruent(a, b))
+            return same;
+        for (const auto& entry : edges_) {
+            if (!budget)
+                return {};
+            --budget;
+            const auto node = read_schema(entry.first);
+            for (const bool forward : {true, false}) {
+                const auto& near = forward ? a : b;
+                const auto& far = forward ? b : a;
+                auto head = node.tag == near.tag ? congruent(near, node) : std::nullopt;
+                if (!head)
+                    continue;
+                if (auto rest = search(node, far, &budget))
+                    return both(std::move(*head), std::move(*rest));
+            }
+        }
+        return {};
+    };
+    return equal(equal, from, to, 3);
 }
 
 // A branch denotes a total value, but only its true arm is an observation.

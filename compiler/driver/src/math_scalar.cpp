@@ -15,6 +15,7 @@
 #include <charconv>
 #include <cstddef>
 #include <map>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -32,20 +33,37 @@ struct Scalar {
     bool concrete_boolean{};
     detail::Scope names{};
     std::map<std::string, std::size_t> slots{};
+    std::set<std::string> functions{};
 
     N digest(std::size_t index) {
         local_dependency |= previous.at(index).local_schema;
         return {"d" + unit.claims.at(index).identity};
     }
 
-    N type(const Node& n) {
+    // SCHEMA-031. Besides scalars and earlier quotients a quotient Law
+    // binds functions over unrestricted scalars, observed by their calls.
+    N type(const Node& n, bool function = true) {
         if (n.text == "@N")
             return {"natural"};
         if (n.text == "@Z")
             return {"integer"};
         if (n.text == "bool")
             return {"boolean"};
-        check(n.form == Form::Name && unit.quotients.contains(n.text), n, "expected earlier quotient");
+        if (n.form == Form::Type && n.text == "@Fn") {
+            check(function && n.parts.size() >= 2 && n.parts.size() <= 17, n,
+                  "a function parameter of a quotient Law maps bool, @N or @Z to one of them (SCHEMA-031)");
+            N signature{"fn"};
+            for (const auto& part : n.parts) {
+                auto t = type(part, false);
+                check(t.tag != "quot", part,
+                      "a function parameter of a quotient Law maps bool, @N or @Z to one of them (SCHEMA-031)");
+                signature.parts.push_back(std::move(t));
+            }
+            return signature;
+        }
+        check(n.form == Form::Name && unit.quotients.contains(n.text), n,
+              function ? "a quotient Law binds bool, @N, @Z, earlier quotients and functions over bool, @N and @Z"
+                       : "a function parameter of a quotient Law maps bool, @N or @Z to one of them (SCHEMA-031)");
         const auto [position, first] = unit.quotients.at(n.text);
         unit.used_definitions.insert(position);
         return {"quot", first, {digest(first), digest(first + 1), digest(first + 2)}};
@@ -55,6 +73,8 @@ struct Scalar {
         auto domain = type(formal[0]);
         detail::bind_name(names, formal, {});
         slots.emplace(formal.text, slots.size());
+        if (domain.tag == "fn")
+            functions.insert(formal.text);
         return domain;
     }
 
@@ -93,6 +113,14 @@ struct Scalar {
         if (n.form == Form::Apply && detail::model_operation(n.text) && n.text != "contains") {
             check(n[0].parts.size() == 2, n, "binary model operation arity");
             return {n.text, 0, {expr(n[0][0]), expr(n[0][1])}};
+        }
+        if (n.form == Form::Apply && functions.contains(n.text)) {
+            check(n.text != "holds" && n.text != "decide" && n.text != "toInt" && !unit.lifts.contains(n.text), n,
+                  "ambiguous call");
+            N call{"call", 0, {N{"ref", slots.at(n.text)}}};
+            for (const auto& argument : n[0].parts)
+                call.parts.push_back(expr(argument));
+            return call;
         }
         if (n.form == Form::Apply && n[0].parts.size() == 1) {
             if (n.text == "holds" || n.text == "decide" || n.text == "toInt") {
@@ -210,7 +238,7 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
         check(n[0].parts.size() == 2, n, "quotient arity");
         const auto left = encoder.binder(n[0][0]);
         const auto right = encoder.binder(n[0][1]);
-        check(left == right, n, "quotient requires one scalar carrier");
+        check(left == right && left.tag != "fn" && left.tag != "quot", n, "quotient requires one scalar carrier");
         const std::vector<N> relation{N{"name_" + n.text}, left, encoder.expr(n[1])};
         check(quotients.emplace(n.text, std::pair{index, claims.size()}).second, n, "duplicate quotient");
         publish(n.text + "Reflexive", N{"reflexive", 0, relation});
@@ -223,6 +251,7 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
         auto domain = encoder.binder(n[0][0]);
         check(domain.tag == "quot", n, "expected earlier quotient");
         auto result = encoder.type(n[1]);
+        check(result.tag != "fn", n[1], "lift requires a scalar result");
         auto body = encoder.expr(n[2]);
         check(lifts.emplace(n.text, std::pair{index, claims.size()}).second, n, "duplicate quotient lift");
         publish(n.text + "Independent", N{"independent", 0, {N{"name_" + n.text}, domain, result, body}});

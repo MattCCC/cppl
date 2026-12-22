@@ -296,7 +296,8 @@ target_link_libraries(unit_interface_safety_test PRIVATE cppl_artifact)
 # proof to the kernel (TRUST.md "Independent rechecking").
 cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_sources(unit_evidence_test PRIVATE unit/evidence_test_typed.cpp unit/evidence_test_symbolic.cpp
-                                           unit/evidence_test_proofs.cpp unit/evidence_test_laws.cpp)
+                                           unit/evidence_test_proofs.cpp unit/evidence_test_laws.cpp
+                                           unit/evidence_test_witnesses.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact cppl_kernel_derived)
 
 # The resource certificate's text, and its check against the evidence it binds
@@ -1344,6 +1345,7 @@ cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck
 cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_notation e2e/collection_notation.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_conversions e2e/typed_conversions.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_types e2e/math_types.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_bindings e2e/math_proof_bindings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_value_bindings e2e/math_value_bindings.sh $<TARGET_FILE:cppl-recheck>)
 # The abstract algebra and orders of <cppl/algebra.hpp>, proven once and

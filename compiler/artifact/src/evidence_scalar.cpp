@@ -67,6 +67,9 @@ using Scope = std::vector<Value>;
 struct Concrete {
     const std::vector<SchemaClaim>& prefix;
     std::size_t fuel{kNodes * 4};
+    // The calls of a theorem, observed in the slots after its parameters.
+    std::vector<N> calls{};
+    std::size_t parameters{};
 
     void charge() {
         require(fuel != 0, "scalar substitution limit");
@@ -100,18 +103,78 @@ struct Concrete {
         return type;
     }
 
+    // SCHEMA-031. A function parameter maps unrestricted scalars to one.
+    // It has no first-order binder: each of its calls is observed instead.
+    static bool function(const N& type) {
+        if (type.tag != "fn")
+            return false;
+        require(!type.slot && type.parts.size() >= 2 && std::ranges::all_of(type.parts, scalar),
+                "expected a function over unrestricted scalars");
+        return true;
+    }
+
     Scope variables(const std::vector<N>& types) const {
+        const auto binders =
+            static_cast<std::uint32_t>(std::ranges::count_if(types, [](const N& t) { return !function(t); }));
         Scope scope;
+        std::uint32_t bound = 0;
         for (const auto& type : types) {
+            if (function(type)) {
+                // Never part of a term: every use is type checked first.
+                scope.push_back({type, T::literal(k::kBoolean, 0)});
+                continue;
+            }
             (void)underlying(type);
-            const auto index = static_cast<std::uint32_t>(types.size() - scope.size() - 1);
+            const auto index = binders - ++bound;
             scope.push_back({type, T::variable({index})});
         }
         return scope;
     }
 
+    // Each distinct call is one observation, inner calls first. Its value
+    // is an additional universally quantified slot after the parameters.
+    void collect(const N& n, const std::vector<N>& types) {
+        charge();
+        for (const auto& part : n.parts)
+            collect(part, types);
+        if (n.tag != "call")
+            return;
+        require(!n.slot && n.parts.size() >= 2 && n.parts[0].tag == "ref" && n.parts[0].parts.empty() &&
+                    n.parts[0].slot < types.size(),
+                "invalid function call");
+        const auto& signature = types[n.parts[0].slot];
+        require(function(signature) && signature.parts.size() == n.parts.size(), "function call arity");
+        if (std::ranges::find(calls, n) == calls.end()) {
+            require(calls.size() < kSlots, "function observation limit");
+            calls.push_back(n);
+        }
+    }
+
+    // SCHEMA-029. Equal arguments give equal results. Nothing else is
+    // known about the value of a call.
+    std::vector<P> congruence(const Scope& scope) {
+        std::vector<P> facts;
+        for (std::size_t a = 0; a < calls.size(); ++a)
+            for (std::size_t b = a + 1; b < calls.size(); ++b) {
+                charge();
+                const auto& left = calls[a];
+                const auto& right = calls[b];
+                if (left.parts[0] != right.parts[0])
+                    continue;
+                auto fact = equal(scope.at(parameters + a), scope.at(parameters + b));
+                for (std::size_t j = right.parts.size() - 1; j > 0; --j)
+                    if (left.parts[j] != right.parts[j])
+                        fact = P::implication(equal(value(left.parts[j], scope), value(right.parts[j], scope)),
+                                              std::move(fact));
+                facts.push_back(std::move(fact));
+            }
+        return facts;
+    }
+
     P close(const Scope& scope, P body) const {
         for (const auto& entry : std::views::reverse(scope)) {
+            if (function(entry.type))
+                continue;
             const auto t = underlying(entry.type);
             if (t.tag == "natural") {
                 auto guard = T::primitive(Op::LessEqual, k::kMathInteger, {T::literal(k::kMathInteger, 0), entry.term});
@@ -119,7 +182,8 @@ struct Concrete {
             }
         }
         for (const auto& entry : std::views::reverse(scope))
-            body = P::for_all(k::Type{carrier(underlying(entry.type))}, std::move(body));
+            if (!function(entry.type))
+                body = P::for_all(k::Type{carrier(underlying(entry.type))}, std::move(body));
         return body;
     }
 
@@ -223,6 +287,14 @@ struct Concrete {
         if (n.tag == "project" && args.size() == 2) {
             const auto& decl = dependency(n.slot, args.front(), "independent");
             return apply_lift(decl, value(args.back(), scope));
+        }
+        if (n.tag == "call") {
+            const auto it = std::ranges::find(calls, n);
+            require(it != calls.end(), "unobserved function call");
+            const auto signature = value(args[0], scope).type;
+            for (std::size_t j = 1; j < args.size(); ++j)
+                require(value(args[j], scope).type == signature.parts.at(j - 1), "function argument type mismatch");
+            return scope.at(parameters + static_cast<std::size_t>(it - calls.begin()));
         }
         if (shape(n, "decide", 1))
             return {N{"boolean"}, decide(args[0], scope)};
@@ -415,17 +487,37 @@ struct Concrete {
         const auto& d = decl.parts;
         require(d.size() == 4 && d[0].tag == "context" && !d[0].slot && d[1].tag == "given" && !d[1].slot,
                 "invalid scalar sequent");
-        const auto scope = variables(d[0].parts);
-        auto goal = formula(d[2], scope);
         const auto& edge = d[3];
+        const std::vector<N>* earlier = nullptr;
+        std::vector<N> specialized;
+        if (!shape(edge, "residue") && !shape(edge, "direct")) {
+            require(edge.tag == "specialize" && !edge.parts.empty(), "invalid scalar application");
+            earlier = &dependency(edge.slot, edge.parts[0], "theorem").parts;
+            require(earlier->size() == 4 && (*earlier)[0].parts.size() + 1 == edge.parts.size(),
+                    "scalar application arity");
+            for (const auto& premise : (*earlier)[1].parts)
+                specialized.push_back(substitute(premise, edge));
+        }
+        auto types = d[0].parts;
+        parameters = types.size();
+        calls.clear();
+        collect(d[2], types);
+        for (const auto& premise : d[1].parts)
+            collect(premise, types);
+        for (const auto& premise : specialized)
+            collect(premise, types);
+        for (const auto& call : calls) {
+            auto result = types.at(call.parts[0].slot).parts.back();
+            types.push_back(std::move(result));
+        }
+        const auto scope = variables(types);
+        auto goal = formula(d[2], scope);
         if (shape(edge, "residue")) {
             for (const auto& premise : d[1].parts)
                 (void)formula(premise, scope);
             goal = residue(d[2], d[1], scope);
-        } else if (!shape(edge, "direct")) {
-            require(edge.tag == "specialize" && !edge.parts.empty(), "invalid scalar application");
-            const auto& prior = dependency(edge.slot, edge.parts[0], "theorem").parts;
-            require(prior.size() == 4 && prior[0].parts.size() + 1 == edge.parts.size(), "scalar application arity");
+        } else if (earlier) {
+            const auto& prior = *earlier;
             for (std::size_t i = 0; i < prior[0].parts.size(); ++i)
                 require(value(edge.parts[i + 1], scope).type == prior[0].parts[i],
                         "different scalar application domain");
@@ -436,6 +528,9 @@ struct Concrete {
         }
         for (const auto& premise : std::views::reverse(d[1].parts))
             goal = P::implication(formula(premise, scope), std::move(goal));
+        auto facts = congruence(scope);
+        for (auto& fact : std::views::reverse(facts))
+            goal = P::implication(std::move(fact), std::move(goal));
         return close(scope, std::move(goal));
     }
 };
@@ -455,6 +550,14 @@ struct Observations {
         N result;
     };
     std::vector<Point> calls{};
+    // Source calls observed outside a witness property, with their slots.
+    std::vector<std::pair<N, std::size_t>> observed{};
+    // The witness scope: the context followed by the domain of the index.
+    Telescope extended{};
+    std::map<std::string, std::size_t> dependents{};
+    N dependent_types{"context"};
+    std::vector<std::pair<N, std::size_t>> inner_calls{};
+    std::vector<N> conditions{};
     std::size_t budget{kNodes * 4};
 
     void charge(const N& n) {
@@ -540,6 +643,8 @@ struct Observations {
         N result{"ref", types.parts.size()};
         slots.emplace(key, result.slot);
         types.parts.push_back(type);
+        if (n.tag == "call" && context.at(n.slot).tag == "fn")
+            observed.emplace_back(n, result.slot);
         // A call or branch can also return an index. Record the bound
         // after substitution, without observing either branch in isolation.
         if (n.tag == "value" && n.parts.front().tag != "ref") {
@@ -599,6 +704,9 @@ struct Observations {
             const auto outer = observe(n, type);
             return {"ref", outer.slot + 1};
         }
+        if (n.tag == "value" || n.tag == "call" || n.tag == "member" || n.tag == "invoke" || n.tag == "size" ||
+            n.tag == "at" || n.tag == "fst" || n.tag == "snd" || n.tag == "choice")
+            return dependent(n, finite);
         require(n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le" || n.tag == "and" || n.tag == "or" ||
                     n.tag == "imp" || n.tag == "iff" || n.tag == "holds" || n.tag == "decide" || n.tag == "toInt" ||
                     n.tag == "add" || n.tag == "sub" || n.tag == "mul" || !model_domain(n.tag).empty(),
@@ -609,18 +717,107 @@ struct Observations {
         return out;
     }
 
+    // SPEC: SCHEMA-010, SCHEMA-026, SCHEMA-029. An observation that depends
+    // on the index stands for an arbitrary value of its type under the
+    // witness, constrained only by facts true of every value: its bound and
+    // congruence with each earlier call of the same function. Proving the
+    // property for all such values proves it for the actual one.
+    N dependent(const N& n, bool finite) {
+        charge(n);
+        const auto identity = encode_schema(n);
+        require(!identity.empty(), "invalid observation identity");
+        if (const auto it = dependents.find(identity); it != dependents.end())
+            return {"inner", it->second};
+        const auto type = infer_type(n, extended);
+        require(scalar(type),
+                finite ? "expected scalar finite index property" : "expected scalar natural witness property");
+        require(dependent_types.parts.size() < kSlots, "scalar observation limit");
+        N result{"inner", dependent_types.parts.size()};
+        dependents.emplace(identity, result.slot);
+        dependent_types.parts.push_back(type);
+        if (n.tag == "value") {
+            const auto bound = infer_type(n.parts.front(), extended);
+            if (bound.tag == "fin") {
+                require(conditions.size() < kSlots, "finite observation limit");
+                conditions.push_back({"lt", 0, {result, index_property(bound.parts.front(), finite)}});
+            }
+        }
+        if (n.tag != "call" || extended.at(n.slot).tag != "fn")
+            return result;
+        const auto signature = extended[n.slot].parts;
+        const auto congruent = [&](const N& prior, N same) {
+            N equal{"top"};
+            for (std::size_t j = 0; j < n.parts.size(); ++j) {
+                const auto& a = n.parts[j];
+                const auto& b = prior.parts.at(j);
+                if (a == b)
+                    continue;
+                N pair;
+                const auto& expected = signature.at(j);
+                if (scalar(expected))
+                    pair = {"eq", 0, {a, b}};
+                else if (expected.tag == "fin")
+                    pair = {"eq", 0, {N{"value", 0, {a}}, N{"value", 0, {b}}}};
+                else
+                    return;
+                equal = equal.tag == "top" ? std::move(pair) : N{"and", 0, {std::move(equal), std::move(pair)}};
+            }
+            auto premise = index_property(equal, finite);
+            require(conditions.size() < kSlots, "observation pair limit");
+            conditions.push_back({"imp", 0, {std::move(premise), N{"eq", 0, {result, std::move(same)}}}});
+        };
+        // Observing an argument may record further calls: compare only
+        // the calls recorded before this one, by value.
+        const auto outer_count = observed.size();
+        const auto inner_count = inner_calls.size();
+        for (std::size_t c = 0; c < outer_count; ++c) {
+            const auto prior = observed[c];
+            if (prior.first.slot == n.slot && prior.first.parts.size() == n.parts.size())
+                congruent(prior.first, N{"ref", prior.second + 1});
+        }
+        for (std::size_t c = 0; c < inner_count; ++c) {
+            const auto prior = inner_calls[c];
+            if (prior.first.slot == n.slot && prior.first.parts.size() == n.parts.size())
+                congruent(prior.first, N{"inner", prior.second});
+        }
+        inner_calls.emplace_back(n, result.slot);
+        return result;
+    }
+
     P witness_goal(const N& body) {
         const auto& domain = body.parts[0];
         const bool finite = domain.tag == "fin";
+        extended = context;
+        extended.push_back(domain);
         const auto limit = finite ? value(domain.parts.front()) : N{"nat_lit"};
-        const auto property = index_property(body.parts[1], finite);
+        auto property = index_property(body.parts[1], finite);
         const std::vector<SchemaClaim> empty;
         Concrete scalar_goal{empty};
         const auto outer = scalar_goal.variables(types.parts);
         const auto index = T::variable({0});
-        Scope inner{{N{"natural"}, index}};
+        // Slot zero is the witness, then the outer slots, then one fresh
+        // universal per dependent observation, the last one innermost.
+        const auto count = static_cast<std::uint32_t>(dependent_types.parts.size());
+        Scope inner{{N{"natural"}, T::variable({count})}};
         for (const auto& entry : outer)
-            inner.push_back({entry.type, k::shift(entry.term, 1)});
+            inner.push_back({entry.type, k::shift(k::shift(entry.term, 1), count)});
+        Scope fresh;
+        for (std::uint32_t i = 0; i < count; ++i)
+            fresh.push_back({dependent_types.parts[i], T::variable({count - 1 - i})});
+        inner.insert(inner.end(), fresh.begin(), fresh.end());
+        const auto renumber = [&](const auto& self, N& n) -> void {
+            if (n.tag == "inner")
+                n = {"ref", outer.size() + 1 + n.slot};
+            for (auto& child : n.parts)
+                self(self, child);
+        };
+        renumber(renumber, property);
+        auto claim = scalar_goal.formula(property, inner);
+        for (auto& condition : std::views::reverse(conditions)) {
+            renumber(renumber, condition);
+            claim = P::implication(scalar_goal.formula(condition, inner), std::move(claim));
+        }
+        claim = scalar_goal.close(fresh, std::move(claim));
         const auto low = Concrete::numeric(Op::LessEqual, Concrete::number(0), index);
         auto range = k::predicate(low, true);
         if (finite) {
@@ -629,8 +826,7 @@ struct Observations {
             const auto high = Concrete::numeric(Op::Less, index, k::shift(upper.term, 1));
             range = P::conjunction(std::move(range), k::predicate(high, true));
         }
-        auto goal =
-            P::exists(k::Type{k::kMathInteger}, P::conjunction(std::move(range), scalar_goal.formula(property, inner)));
+        auto goal = P::exists(k::Type{k::kMathInteger}, P::conjunction(std::move(range), std::move(claim)));
         for (const auto& premise : std::views::reverse(given.parts))
             goal = P::implication(scalar_goal.formula(premise, outer), std::move(goal));
         return scalar_goal.close(outer, std::move(goal));
