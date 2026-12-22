@@ -21,12 +21,6 @@ struct EncodeHelpers {
     std::size_t instances{};
 };
 
-// SPEC: SCHEMA-030, SCHEMA-076. The member and index notation of a
-// mathematical collection, `e[i]`, `e[i, j]`, `e.size()`, `e.contains(x)` and
-// `e.at(i)`, as the functional observation it denotes. Both spellings then
-// take one path through checking and encoding.
-[[nodiscard]] Node collection_notation(const Node& n);
-
 // SCHEMA-076. The guard where a proposition fails, without a double negation.
 [[nodiscard]] artifact::SchemaNode negated(const artifact::SchemaNode& p);
 

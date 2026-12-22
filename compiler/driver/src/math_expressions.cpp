@@ -1,6 +1,6 @@
 // SPEC: SCHEMA-002, SCHEMA-004, SCHEMA-005, SCHEMA-006, SCHEMA-076
 #include "math_elaboration.hpp"
-#include "math_encode.hpp"
+#include "math_notation.hpp"
 #include "math_schema.hpp"
 
 #include <algorithm>
@@ -327,3 +327,49 @@ Ptr Elaborator::definition(const Node& decl, const Node& args, const Scope& scop
     return supplied(decl[2], result, local);
 }
 } // namespace cppl::driver::math::detail
+
+namespace cppl::driver::math {
+namespace {
+Node call(std::string name, std::vector<Node> arguments, const Node& at) {
+    Node list{Form::List, "", at.line};
+    list.offset = at.offset;
+    for (auto& argument : arguments)
+        list.add(std::move(argument));
+    Node result{Form::Apply, std::move(name), at.line};
+    result.offset = at.offset;
+    result.add(std::move(list));
+    return result;
+}
+} // namespace
+
+Node collection_notation(const Node& n) {
+    using detail::check;
+    if (n.form == Form::Index) {
+        check(n.parts.size() >= 2, n, "expected an index");
+        Node result = n[0];
+        for (std::size_t i = 1; i < n.parts.size(); ++i)
+            result = call("at", {std::move(result), n[i]}, n);
+        return result;
+    }
+    check(n.form == Form::Member, n, "expected member notation");
+    const bool named = !n.text.empty();
+    Node receiver = named ? Node{Form::Name, n.text, n.line} : n[0];
+    if (named)
+        receiver.offset = n.offset;
+    const auto& member = n[named ? 0 : 1];
+    const std::size_t listed = named ? 1 : 2;
+    const auto& name = member.text;
+    check(name == "size" || name == "contains" || name == "at", member,
+          "unknown member '" + name +
+              "' of a mathematical collection; a collection has size(), contains(x), at(i) and [i] (SCHEMA-076)");
+    check(n.parts.size() > listed, member,
+          "the collection member '" + name + "' is a function; write '." + name + (name == "size" ? "()'" : "(x)'"));
+    const auto& arguments = n[listed].parts;
+    const std::size_t arity = name == "size" ? 0 : 1;
+    check(arguments.size() == arity, member,
+          "the collection member '" + name + (arity ? "' takes one argument" : "' takes no argument"));
+    std::vector<Node> actuals{std::move(receiver)};
+    actuals.insert(actuals.end(), arguments.begin(), arguments.end());
+    return call(name, std::move(actuals), n);
+}
+} // namespace cppl::driver::math

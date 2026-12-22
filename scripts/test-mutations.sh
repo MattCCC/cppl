@@ -2846,7 +2846,7 @@ math-conversion-partial-natural	compiler/driver/src/math_scalar.cpp	check(from =
 math-conversion-integer-embedding	compiler/driver/src/math_scalar.cpp	? N{"toInt", 0, {std::move(inner)}} : inner;	? inner : inner;	^e2e_math_types$
 collection-witness-exact	compiler/driver/src/math_encode.cpp	(fact->second == bound || fact->second == member)	(true || fact->second == bound || fact->second == member)	^e2e_collection_notation$
 collection-witness-negated-arm	compiler/driver/src/math_encode.cpp	otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});	otherwise.facts.insert_or_assign(args[1].text, guard);	^e2e_collection_notation$
-collection-member-known	compiler/driver/src/math_encode.cpp	check(name == "size" || name == "contains" || name == "at", member,	check(true || name == "size" || name == "contains" || name == "at", member,	^e2e_collection_notation$
+collection-member-known	compiler/driver/src/math_expressions.cpp	check(name == "size" || name == "contains" || name == "at", member,	check(true || name == "size" || name == "contains" || name == "at", member,	^e2e_collection_notation$
 collection-member-dictionary	compiler/driver/src/math_encode.cpp	(n.form == Form::Member && (n.text.empty() || !dictionaries.contains(n.text)))	(n.form == Form::Member)	^e2e_collection_notation$
 connective-equivalence-chain	compiler/frontend/src/formal_projection.cpp	other != left && other != kUnbalanced)	false && other != left && other != kUnbalanced)	^unit_connective_test$
 connective-loose-operand	compiler/frontend/src/formal_projection.cpp	loose != last) {	loose == kUnbalanced) {	^unit_connective_test$
