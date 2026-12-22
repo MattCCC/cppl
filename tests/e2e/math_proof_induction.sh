@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: SCHEMA-063 SCHEMA-089 SCHEMA-090 SCHEMA-091 SCHEMA-092 SCHEMA-080 SCHEMA-081 PROOF-008 PROOF-016
-# SPEC: CASE-004
+# SPEC: CASE-004 SCHEMA-074
 # RFC 0066: `induction` over a chain inductive type and over @N, a fact
 # applied at a written term of any form, and `rewrite` with an earlier Law
 # or an inferred binding, in the body of a mathematical Law. The reader
@@ -218,6 +218,23 @@ law element(@Fn<@Z,@Prop> p,@Seq<@Z> s,@N i) expects(every : forall(@Z x){ p(x) 
 }
 CPP
 
+# SCHEMA-074, SCHEMA-091. A fact at a term where it computes: a match on its
+# variable takes the arm of the constructor. An equation of numbers, which
+# the scalar reading of the goal alone does not prove, is the instance too.
+proven computed 2 <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law predecessor(@Fn<Count,@Prop> p,Count c)
+    expects(every : forall(Count x){ p(match(x){ Zero => Zero, Succ(k) => k }) }) proves(p(c))
+{
+    exact every(Succ(c));
+}
+law summed(@Fn<@N,@N> f,@Fn<@N,@N> g,@N a,@N b) expects(h : forall(@N x){ f(x) == g(x) })
+    proves(f(a + b) == g(a + b))
+{
+    exact h(a + b);
+}
+CPP
+
 # SCHEMA-007. Only a binder of an inductive type or of `bool` that the Law
 # reads is a case subject: an inductive type of the unit that a Law does not
 # mention changes nothing about how that Law is proven.
@@ -432,6 +449,15 @@ refuse mistyped "an argument is not of the domain that the fact quantifies" <<'C
 law mistyped(@Fn<Count,@Prop> p,@N n,Count c) expects(every : forall(Count x){ p(x) }) proves(p(c))
 {
     exact every(n);
+}
+CPP
+# SCHEMA-074. The instance is what the match computes to, and nothing else.
+refuse mismatched "the evidence states another proposition than the goal" <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law mismatched(@Fn<Count,@Prop> p,Count c)
+    expects(every : forall(Count x){ p(match(x){ Zero => Zero, Succ(k) => k }) }) proves(p(Succ(c)))
+{
+    exact every(Succ(c));
 }
 CPP
 # SCHEMA-092. A Law whose conclusion reads a type parameter has no

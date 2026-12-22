@@ -70,7 +70,8 @@ void check_induction(const Telescope& context, const Telescope& given, const N& 
     require(present(std::move(step)), "induction step is not among the premises");
 }
 
-void check_instance(const N& edge, const Telescope& context, const Telescope& given, const N& goal) {
+void check_instance(const N& edge, const Telescope& context, const Telescope& given, const N& goal,
+                    TypedDefinitions& definitions) {
     require(edge.slot < given.size(), "premise instance names no premise in force");
     const auto c = context.size();
     auto fact = given[edge.slot];
@@ -81,6 +82,11 @@ void check_instance(const N& edge, const Telescope& context, const Telescope& gi
         auto body = rebase(fact.parts[1], c, c, &term);
         fact = std::move(body);
     }
+    // SCHEMA-074. What observes a binder of the premise computes at the term
+    // that takes its place: `size(x)` at a collection term, a `match` on `x`
+    // at a constructor. The goal was read with that expansion.
+    if (fact != goal)
+        definitions.expand(fact, context);
     require(fact == goal, "premise instance differs from the goal");
 }
 } // namespace
@@ -102,6 +108,6 @@ void check_terminal(const SchemaNode& edge, const Telescope& context, const Tele
     if (edge.tag == "induction")
         check_induction(context, given, goal, definitions);
     else
-        check_instance(edge, context, given, goal);
+        check_instance(edge, context, given, goal, definitions);
 }
 } // namespace cppl::artifact::detail

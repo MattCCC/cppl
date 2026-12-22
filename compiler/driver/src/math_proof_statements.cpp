@@ -477,6 +477,18 @@ bool Body::truth_value(const Sequent& frame, const Node& term) {
     }
 }
 
+void Body::settle(std::size_t from) {
+    for (std::size_t at = from; at < obligations.size(); ++at) {
+        auto& pending = obligations[at];
+        if (pending.evidence)
+            continue;
+        auto proposed = automation::propose(kernel::Context{}, pending.goal);
+        if (!proposed || !proposed->acceptance)
+            throw ProofFailure("typed Law is not proven");
+        pending.evidence = std::move(proposed->proof);
+    }
+}
+
 // SCHEMA-095. The claim of `declared` by the cases of a Boolean term of it.
 // The term is generalized to a fresh `bool` variable: the goal behind every
 // written premise that mentions the term, the variable in place of the term
@@ -564,17 +576,8 @@ std::size_t Body::generalize(const Sequent& declared, const source::SourceRange&
             const auto last = close(inner, name, {}, {subject}, range, false);
             if (!last)
                 throw ProofFailure("typed Law is not proven");
-            // A claim that the scalar reading leaves to the kernel is proven
-            // here: the cases stand only where every claim of them is proven.
-            for (std::size_t at = owed; at < obligations.size(); ++at) {
-                auto& pending = obligations[at];
-                if (pending.evidence)
-                    continue;
-                auto proposed = automation::propose(kernel::Context{}, pending.goal);
-                if (!proposed || !proposed->acceptance)
-                    throw ProofFailure("typed Law is not proven");
-                pending.evidence = std::move(proposed->proof);
-            }
+            // The cases stand only where every claim of them is proven.
+            settle(owed);
             return finish(declared, std::move(steps), *last, range);
         } catch (const ProofFailure&) {
             restore();

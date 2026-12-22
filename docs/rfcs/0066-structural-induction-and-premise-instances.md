@@ -78,7 +78,12 @@ lemma step and checked as its own obligation.
 - IR2. `instance`: `given[i]` is `all(T1, ... all(Tn, R))`, possibly
   interleaved with further propositions after the n-th binder. The type of
   each `tk`, read in `ctx`, is `Tk` instantiated at `t1..t(k-1)`. The
-  instance, computed by the reader by substitution, is identical to `G`.
+  instance, computed by the reader by substitution, is identical to `G`,
+  either as it stands or after the expansion with which the reader read `G`.
+  The second case covers a fact that observes its variable: at the term that
+  takes its place a `match` has a constructor to select by, and the size of a
+  collection term (RFC 0068) is a sum. The expansion is the one IR1 applies
+  to its two premises, and a proposition has the meaning of its expansion.
   Terms of every form are accepted. They are checked exactly as the
   arguments of `forall_elim`, including their witnesses (SCHEMA-076).
 
@@ -135,9 +140,14 @@ outer hypothesis among the facts it generalises when that hypothesis is
 named and mentions the subject. The edge is the same: nesting needs no rule
 of its own, because each claim is checked against its own sequent.
 
-`exact s(t);`, `let h = s(t);` and `rewrite s(t);` with a fact `s` emit
-`instance` whenever the terms are written. Owed antecedents follow as an
-ordinary claim (PROOF-016). `rewrite` also takes an earlier Law at its
+`exact s(t);`, `let h = s(t);` and `rewrite s(t);` with a fact `s` at written
+terms compare the goal with the instance, as substituted and as the reader
+reads it. They first ask the automation for the goal and emit `instance`
+where it finds no proof. A goal that the scalar reading would leave to the
+kernel is put to the kernel at once. The fact
+`forall(@N x){ f(x) == g(x) }` at `a + b` thus closes `f(a + b) == g(a + b)`,
+which no term that the automation collects does. Owed antecedents follow as
+an ordinary claim (PROOF-016). `rewrite` also takes an earlier Law at its
 arguments (through `forall_elim`) and a binding whose proposition was
 inferred (SCHEMA-077): the equation is the proposition the reader computes.
 
