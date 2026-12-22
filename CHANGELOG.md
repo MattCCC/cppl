@@ -110,6 +110,18 @@ the only assurance for production code (`README.md`, "Status").
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".
+- Proof automation reads `T(a) == T(b)` of two Booleans converted to one
+  integer type as their equivalence, and `T(a) != T(b)` as their opposition:
+  where one side's value is known, the other's follows, with evidence the
+  kernel checks (case analysis, equality elimination and linear arithmetic).
+  The shipped Law `getElem?` injectivity, whose premise compares two bounds
+  as `int`s, is well defined again. Verification results change: more
+  contracts and Laws are proven.
+- A refused existential goal now says which witnesses were tried: the
+  binder's type, the closed values, the number of terms the goal and its
+  premises name, and the search bounds (24 candidates for one existential, 48
+  in all); for a type with no closed term and none in scope, that nothing
+  could be tried.
 - A clause that reads a `const` pointer parameter, `p == nullptr` or
   `p != nullptr ==> readable(p)` with `const T* const p`, is verified: the
   read that drops the top-level `const` is no longer refused as an implicit

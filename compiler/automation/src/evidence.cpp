@@ -1,6 +1,7 @@
 #include "cppl/automation/evidence.hpp"
 
 #include "arithmetic.hpp"
+#include "arithmetic_prover.hpp"
 #include "composition.hpp"
 #include "counterexample.hpp"
 #include "cppl/automation/search_cache.hpp"
@@ -9,11 +10,14 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/readable.hpp"
 #include "cppl/obligations/status.hpp"
 #include "refuter.hpp"
 #include "selections.hpp"
+#include "witnesses.hpp"
 
 #ifdef CPPL_CAPTURE_REPLAY
 #include "cppl/obligations/replay_capture.hpp"
@@ -83,10 +87,44 @@ bool concludes_with_disjunction(const kernel::Proposition& goal) {
     return std::holds_alternative<kernel::Or>(goal.node);
 }
 
+// SPEC: EXISTS-003. What a failed witness search tried, for the diagnostic of
+// the refused goal: the binder's type, the literal values among the
+// candidates, how many other terms the goal and its premises named, and the
+// bounds of the search. It proves nothing either way.
+std::string witness_note(const Refuter::WitnessesTried& tried) {
+    const std::string type = obligations::display_collections(kernel::describe(tried.binder));
+    const std::string bounds = " (a search tries at most " + std::to_string(kMaxWitnessCandidates) +
+                               " candidates for one existential and " + std::to_string(detail::kMaxWitnessAttempts) +
+                               " in all)";
+    if (tried.candidates.empty()) {
+        return "no witness of type " + type +
+               " was tried: the kernel calculus has no closed term of it and no term of it is in scope" + bounds;
+    }
+    std::string values;
+    std::size_t named = 0;
+    for (const kernel::Term& candidate : tried.candidates) {
+        const auto* literal = std::get_if<kernel::Literal>(&candidate.node);
+        if (literal == nullptr) {
+            ++named;
+            continue;
+        }
+        values += (values.empty() ? "" : ", ") + kernel::describe(literal->value);
+    }
+    std::string text =
+        "no witness of type " + type + " was found among " + std::to_string(tried.candidates.size()) + " candidates: ";
+    if (!values.empty()) {
+        text += "the values " + values + (named == 0 ? "" : " and ");
+    }
+    if (named != 0) {
+        text += std::to_string(named) + (named == 1 ? " term" : " terms") + " the goal and its premises name";
+    }
+    return text + bounds;
+}
+
 // The strategies after the first, in their fixed order: the first candidate the
 // kernel accepts, or nothing.
 std::optional<Evidence> search(const kernel::Context& context, const kernel::Proposition& goal,
-                               const kernel::ProofTerm& rewritten) {
+                               const kernel::ProofTerm& rewritten, Refuter& refuter) {
     // A disjunctive goal holds by one of its sides, and which one is not decided
     // here: the candidate for each side is offered in turn and the kernel accepts
     // at most the ones that hold. A goal without a disjunction has one candidate.
@@ -104,7 +142,6 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
     // Then, where neither closed the goal, again directed as `decided_first`
     // says (arithmetic.hpp), the selections the premises decide taken cases
     // on first, so that a proof found as before is found exactly as before.
-    Refuter refuter(context);
     if (auto proof = observation_evidence(refuter, goal)) {
         if (auto found = accepted(context, goal, std::move(*proof), kRewritingArithmetic))
             return found;
@@ -168,15 +205,21 @@ std::optional<Evidence> propose(const kernel::Context& context, const kernel::Pr
         }
     }
     kernel::ProofTerm rewritten = obligations::automatic_evidence(context, goal);
-    if (std::optional<Evidence> found = search(context, goal, rewritten)) {
+    Refuter refuter(context);
+    if (std::optional<Evidence> found = search(context, goal, rewritten, refuter)) {
         if (cache != nullptr) {
             cache->remember(context, goal, *found);
         }
         return found;
     }
     // No candidate holds. The premise-rewriting one is returned so that the
-    // kernel's reason for refusing it is what the diagnostic reports.
-    return Evidence{std::move(rewritten), std::string(kRewriting)};
+    // kernel's reason for refusing it is what the diagnostic reports, with
+    // the witnesses an existential was tried at.
+    Evidence refused{std::move(rewritten), std::string(kRewriting)};
+    if (const auto& tried = refuter.witnesses()) {
+        refused.notes.push_back(witness_note(*tried));
+    }
+    return refused;
 }
 
 std::vector<obligations::ObligationResult> verify(const obligations::Program& program, diagnostics::Engine& engine,
@@ -449,6 +492,11 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                         {assignment.name, kernel::describe(assignment.type), assignment.displayed_value()});
                 }
                 diagnostic.notes.push_back(diagnostics::Note{"counterexample: " + counterexample, location});
+            }
+            if (evidence.has_value()) {
+                for (const std::string& note : evidence->notes) {
+                    diagnostic.notes.push_back(diagnostics::Note{note, location});
+                }
             }
             diagnostic.notes.push_back(
                 diagnostics::Note{"the kernel did not accept the evidence: " + detail.reason, location});

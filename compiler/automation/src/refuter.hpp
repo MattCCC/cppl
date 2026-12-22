@@ -78,6 +78,24 @@ class Refuter {
         return given_up_;
     }
 
+    // An existential whose instance no witness candidate proved, the
+    // candidates tried, and how deep in the search it stood. A diagnostic
+    // only: finding no witness proves nothing (SPEC.md EXISTS-003).
+    struct WitnessesTried {
+        kernel::Type binder;
+        std::vector<kernel::Term> candidates;
+        std::size_t depth = 0;
+    };
+    // Records a failed witness search, keeping the outermost one met; of
+    // those at one depth, the latest.
+    void witnesses_tried(kernel::Type binder, std::vector<kernel::Term> candidates, std::size_t depth) {
+        if (!witnesses_ || depth <= witnesses_->depth)
+            witnesses_ = WitnessesTried{std::move(binder), std::move(candidates), depth};
+    }
+    [[nodiscard]] const std::optional<WitnessesTried>& witnesses() const {
+        return witnesses_;
+    }
+
   private:
     struct Hash {
         std::size_t operator()(const kernel::Proposition& proposition) const;
@@ -141,6 +159,7 @@ class Refuter {
     std::optional<Stated> stated_;
     std::size_t searched_nodes_ = 0;
     bool given_up_ = false;
+    std::optional<WitnessesTried> witnesses_;
 };
 
 } // namespace cppl::automation

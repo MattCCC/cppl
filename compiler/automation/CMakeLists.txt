@@ -11,6 +11,7 @@ add_library(cppl_automation STATIC
     src/operand_cases.cpp
     src/refuted_premises.cpp
     src/boolean_cases.cpp
+    src/converted_booleans.cpp
     src/selections.cpp
     src/decided_cases.cpp
     src/decidable_sides.cpp

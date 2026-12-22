@@ -24,6 +24,9 @@ struct Evidence {
     // The kernel's acceptance of `proof` for the goal it was proposed for, where
     // it was put to the kernel and accepted.
     std::optional<kernel::Acceptance> acceptance = std::nullopt;
+    // What the search tried where no candidate holds, for the diagnostic of
+    // the refused goal; it decides nothing.
+    std::vector<std::string> notes = {};
 };
 
 class SearchCache;
