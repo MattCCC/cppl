@@ -57,6 +57,36 @@ std::string_view keyword_spelling(frontend::ClauseKind kind) {
     return "";
 }
 
+// The canonical connectives `==>` and `<==>`, the match arrow `=>` and the
+// legacy equivalence `<->` reach the formatter as contiguous C++ tokens
+// (GRAMMAR.md 3.1, 29). No valid C++ writes those tokens adjacent, except an
+// operator-function-id before a closing template angle, which stays C++.
+std::vector<std::size_t> operator_joints(const frontend::TokenStream& stream) {
+    const auto& tokens = stream.tokens();
+    std::vector<std::size_t> joints;
+    const auto adjacent = [&](std::size_t i) {
+        return tokens[i].span.end() == tokens[i + 1].span.offset;
+    };
+    for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
+        if ((i != 0 && tokens[i - 1].is_identifier("operator")) || !adjacent(i))
+            continue;
+        const std::string_view first = tokens[i].text;
+        const std::string_view second = tokens[i + 1].text;
+        const bool arrow = (first == "==" || first == "=") && second == ">";
+        const bool equivalence =
+            first == "<=" && second == "=" && i + 2 < tokens.size() && adjacent(i + 1) && tokens[i + 2].text == ">";
+        const bool legacy = first == "<" && second == "->";
+        if (arrow || equivalence || legacy)
+            joints.push_back(tokens[i].span.end());
+    }
+    return joints;
+}
+
+bool splits_operator(const FormatEdit& edit, const std::vector<std::size_t>& joints) {
+    return std::ranges::any_of(
+        joints, [&](std::size_t joint) { return edit.span.offset <= joint && joint <= edit.span.end(); });
+}
+
 // Whether a predicate contains syntax that exists only in C++L, and so cannot
 // be handed to clang-format.
 //

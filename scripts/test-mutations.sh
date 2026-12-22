@@ -2810,6 +2810,7 @@ refinement-carrier-index-refused	compiler/frontend/src/projection_refinements.cp
 math-finite-congruence-value	compiler/artifact/src/evidence_scalar.cpp	value(N{"value", 0, {right}})	value(N{"value", 0, {left}})	^(unit_math_domain_test|e2e_math_domains)$
 math-finite-congruence-kind	compiler/artifact/src/evidence_scalar.cpp	if (signature[j].tag != "fin") {	if (signature[j].tag == "fin") {	^(unit_math_domain_test|e2e_math_domains)$
 math-subtype-carrier	compiler/artifact/src/evidence_schema_types.cpp	require(ordinary(t.parts.front()), "expected an ordinary subtype carrier");	require(t.tag == "subtype", "expected an ordinary subtype carrier");	^(unit_math_domain_test|e2e_math_domains)$
+format-connective-kept-whole	compiler/formatter/src/format_clauses.cpp	return edit.span.offset <= joint && joint <= edit.span.end(); });	return false && edit.span.offset <= joint && joint <= edit.span.end(); });	^format_check$
 MUTATIONS
 )
 
