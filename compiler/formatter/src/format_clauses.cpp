@@ -57,10 +57,10 @@ std::string_view keyword_spelling(frontend::ClauseKind kind) {
     return "";
 }
 
-// The canonical connectives `==>` and `<==>`, the match arrow `=>` and the
-// legacy equivalence `<->` reach the formatter as contiguous C++ tokens
-// (GRAMMAR.md 3.1, 29). No valid C++ writes those tokens adjacent, except an
-// operator-function-id before a closing template angle, which stays C++.
+// The connectives `==>` and `<==>` and the match arrow `=>` reach the
+// formatter as contiguous C++ tokens (GRAMMAR.md 3.1, 29). No valid C++
+// writes those tokens adjacent, except an operator-function-id before a
+// closing template angle, which stays C++.
 std::vector<std::size_t> operator_joints(const frontend::TokenStream& stream) {
     const auto& tokens = stream.tokens();
     std::vector<std::size_t> joints;
@@ -75,8 +75,7 @@ std::vector<std::size_t> operator_joints(const frontend::TokenStream& stream) {
         const bool arrow = (first == "==" || first == "=") && second == ">";
         const bool equivalence =
             first == "<=" && second == "=" && i + 2 < tokens.size() && adjacent(i + 1) && tokens[i + 2].text == ">";
-        const bool legacy = first == "<" && second == "->";
-        if (arrow || equivalence || legacy)
+        if (arrow || equivalence)
             joints.push_back(tokens[i].span.end());
     }
     return joints;
@@ -90,19 +89,13 @@ bool splits_operator(const FormatEdit& edit, const std::vector<std::size_t>& joi
 // Whether a predicate contains syntax that exists only in C++L, and so cannot
 // be handed to clang-format.
 //
-// clang-format is a C++ tool. It lexes the implication `->` as member access
-// and glues it to its operands (`x == 1u -> x <= 1u` becomes `x == 1u->x`),
-// and it reads a quantifier as a call followed by a braced initializer list,
-// deleting the spacing SPEC.md 8 writes (`forall (T x) { P }` becomes
-// `forall(T x){P}`). Both rewrites change what the predicate means, so a
-// predicate spelling either construct keeps its source text and this layer
-// does not claim Clang's authority (AGENTS.md 14) over syntax Clang does not
-// have. Ordinary C++ predicates are unaffected and still go through Clang.
+// clang-format is a C++ tool. It reads a quantifier as a call followed by a
+// braced initializer list, deleting the spacing SPEC.md 8 writes
+// (`forall (T x) { P }` becomes `forall(T x){P}`), so a predicate spelling
+// one keeps its source text and this layer does not claim Clang's authority
+// (AGENTS.md 14) over syntax Clang does not have. Ordinary C++ predicates,
+// member access `->` included, still go through Clang.
 bool has_cppl_only_syntax(std::string_view predicate) {
-    if (predicate.find("->") != std::string_view::npos) {
-        return true;
-    }
-
     // `x * y` opening a predicate is a multiplication, but clang-format sees
     // the enclosing `law`/`proves` as a declaration context and repunctuates
     // it as the pointer declaration `x* y`. A literal operand cannot begin a

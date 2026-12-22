@@ -243,7 +243,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         const std::size_t keyword = line_start == std::string::npos ? 0 : line_start;
         cppl_spans.push_back(widen_over_whitespace(request.text, {keyword, arms.end() - keyword}));
     }
-    // The proposition `assume` or `let` states is C++L syntax (`->`,
+    // The proposition `assume` or `let` states is C++L syntax (`==>`,
     // `forall (T x) { P }`) that clang-format would respace as C++, so it is
     // withheld byte for byte; the statement's line is still indented.
     const auto withhold_propositions = [&](auto&& self,
@@ -283,9 +283,9 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         }
     }
 
-    // clang-format lays a macro's body out as C++, gluing C++L's implication
-    // `->` to its operands as member access and respacing a quantifier or a
-    // clause as a call, which changes what a clause invoking the macro states
+    // clang-format lays a macro's body out as C++, parting C++L's implication
+    // `==>` into `==` and `>` and respacing a quantifier or a clause as a
+    // call, which changes what a clause invoking the macro states
     // or how a clause it holds is written. A directive spelling C++L is left
     // exactly as written, every byte of it.
     for (const frontend::Directive& directive : stream.directives()) {

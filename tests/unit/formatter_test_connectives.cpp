@@ -48,6 +48,17 @@ CPPL_TEST(written_grouping_of_connectives_is_kept) {
     CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
 }
 
+// `->` is C++ member access in every clause, laid out by clang-format.
+CPPL_TEST(member_access_beside_an_implication_stays_cpp) {
+    const std::string input = "struct Cell { int ready; };\n"
+                              "verified int peek(const Cell* p) expects(p!=nullptr==>p->ready>=0) "
+                              "ensures(p!=nullptr==>result==p -> ready);\n";
+    const std::string formatted = format_text(input);
+    CPPL_CHECK(formatted.find("    expects (p != nullptr ==> p->ready >= 0)\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    ensures (p != nullptr ==> result == p->ready);\n") != std::string::npos);
+    CPPL_CHECK_EQ(format_text(formatted), formatted);
+}
+
 CPPL_TEST(equivalence_in_a_mathematical_law_is_spaced) {
     const std::string input = "law same(@Prop P,@Prop Q) expects(P<==>Q) proves(Q<==>P);\n";
     CPPL_CHECK_EQ(format_text(input), "law same(@Prop P, @Prop Q)\n"
