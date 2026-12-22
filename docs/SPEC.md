@@ -3063,7 +3063,11 @@ Profile resource clauses follow MEM-028 and MEM-031.
 
 [SPECEXPR-008] The table leaves the evidence rules of §§7.6–7.8 and
 §8.2 unchanged. A false premise must itself be defined. A true second disjunct
-cannot rescue an undefined first one. A C++ Boolean subexpression used
+cannot rescue an undefined first one. The operations of the body of `exists (T x) { P }`
+must be defined at some value of its binders, so that an existential undefined at every
+value never holds vacuously; where a binder is no integer (a collection, a structure),
+whose values no term names, they must be defined at every value or at some value, which
+is the same requirement wherever the binders range over a value. A C++ Boolean subexpression used
 as a value retains the evaluation rules of EXPR-015.
 
 ## 14.3 Calls
