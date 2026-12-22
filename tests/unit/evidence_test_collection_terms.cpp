@@ -173,6 +173,14 @@ CPPL_TEST(the_size_of_a_sequence_term_is_the_sum_of_its_segment_lengths) {
     CPPL_CHECK(empty.has_value());
     const auto none = reading(sequences, eq(size(*empty), i));
     CPPL_CHECK(none && *none == eq(lit(0), i));
+    // A segment of one written element counts 1: only the length 0 is no
+    // segment at all.
+    const auto one = a::sequence_segment(lit(1), ref(5), {7, 0});
+    CPPL_CHECK(one.has_value());
+    const auto written = a::sequence_term(rigid, {*one, *one});
+    CPPL_CHECK(written.has_value());
+    const auto counted = reading(sequences, eq(size(*written), i));
+    CPPL_CHECK(counted && *counted == eq(add(lit(1), lit(1)), i));
 }
 
 // COLLTERM-005. A read of a term of one segment is the read function of
@@ -211,8 +219,8 @@ CPPL_TEST(a_proposition_about_a_read_of_two_segments_is_its_two_cases) {
     const auto lifted = about(eq(read(concat(1), i, 0), x));
     CPPL_CHECK(lifted && *lifted == imp(bound, conj(imp(first, eq(at(s, i), x)), imp(beyond, eq(at(t, rest), x)))));
     // The certificate a writer states without the term reads the same.
-    const auto twin = reading(
-        sequences, imp(bound, conj(imp(first, eq(read(s, i, 1), x)), imp(beyond, eq(read(t, rest, 3), x)))));
+    const auto twin =
+        reading(sequences, imp(bound, conj(imp(first, eq(read(s, i, 1), x)), imp(beyond, eq(read(t, rest, 3), x)))));
     CPPL_CHECK(twin && *twin == *lifted);
     // Every occurrence of the read is one value in each case.
     const auto twice = about(eq(read(concat(1), i, 0), read(concat(1), i, 0)));
@@ -235,13 +243,46 @@ CPPL_TEST(a_read_of_three_segments_takes_one_step_for_each_segment_but_the_last)
     const auto rest = less(i, size(s));
     const auto second = lt(rest, size(t));
     const auto last = less(rest, size(t));
-    const auto tail = conj(imp(second, eq(at(t, rest), x)),
-                           imp(conj(negated(second), lt(last, size(s))), eq(at(s, last), x)));
+    const auto tail =
+        conj(imp(second, eq(at(t, rest), x)), imp(conj(negated(second), lt(last, size(s))), eq(at(s, last), x)));
     const auto lifted = reading(sequences, imp(lt(i, size(longer(0))), eq(read(longer(1), i, 0), x)));
-    CPPL_CHECK(lifted &&
-               *lifted == imp(lt(i, add(size(s), add(size(t), size(s)))),
-                              conj(imp(first, eq(at(s, i), x)),
-                                   imp(conj(negated(first), lt(rest, add(size(t), size(s)))), tail))));
+    CPPL_CHECK(lifted && *lifted == imp(lt(i, add(size(s), add(size(t), size(s)))),
+                                        conj(imp(first, eq(at(s, i), x)),
+                                             imp(conj(negated(first), lt(rest, add(size(t), size(s)))), tail))));
+}
+
+// COLLTERM-006. A predicate applied to a read is itself the atomic
+// proposition, where a call that returns a value is an operand of one.
+CPPL_TEST(a_predicate_of_a_read_holds_in_each_case_of_the_index) {
+    // T, two sequences of T, a natural and a predicate of T.
+    const std::vector<N> context{sort, elements, elements, natural, N{"fn", 0, {rigid, N{"prop"}}}};
+    const N s = ref(1), t = ref(2), i = ref(3);
+    const auto joined = [&](std::size_t guards) {
+        return built("concat", {{s, elements}, {t, elements}}, {5, guards});
+    };
+    const auto first = lt(i, size(s));
+    const auto rest = less(i, size(s));
+    const auto beyond = conj(negated(first), lt(rest, size(t)));
+    const auto claimed = reading(context, imp(lt(i, size(joined(0))), call(4, read(joined(1), i, 0))));
+    CPPL_CHECK(claimed && *claimed == imp(lt(i, add(size(s), size(t))),
+                                          conj(imp(first, call(4, at(s, i))), imp(beyond, call(4, at(t, rest))))));
+}
+
+// COLLTERM-006. The index of an update counts from the start of the whole
+// term, so in the second segment the length before it is added to the index
+// in that segment.
+CPPL_TEST(an_update_of_a_longer_term_counts_from_its_start) {
+    const N s = ref(1), t = ref(2), i = ref(3), j = ref(4), x = ref(5);
+    const auto updated = [&](std::size_t guards) {
+        return built("update", {{concat(guards), elements}, {j, natural}, {x, rigid}}, {7, guards});
+    };
+    const auto first = lt(i, size(s));
+    const auto rest = less(i, size(s));
+    const auto beyond = conj(negated(first), lt(rest, size(t)));
+    const auto lifted = reading(sequences, imp(lt(i, size(updated(0))), eq(read(updated(1), i, 0), x)));
+    CPPL_CHECK(lifted && *lifted == imp(lt(i, add(size(s), size(t))),
+                                        conj(imp(first, eq(choice(eq(i, j), x, at(s, i)), x)),
+                                             imp(beyond, eq(choice(eq(add(size(s), rest), j), x, at(t, rest)), x)))));
 }
 
 // What replay reduces is the reading: a certificate with the term and the
@@ -253,11 +294,11 @@ CPPL_TEST(a_certificate_with_a_term_reduces_to_the_goal_of_its_reading) {
     const auto beyond = conj(negated(first), lt(rest, size(t)));
     const auto with_term =
         a::reduce_schema(law(sequences, {}, imp(lt(i, size(concat(0))), eq(read(concat(1), i, 0), x))), {});
-    const auto by_hand = a::reduce_schema(
-        law(sequences, {},
-            imp(lt(i, add(size(s), size(t))),
-                conj(imp(first, eq(read(s, i, 1), x)), imp(beyond, eq(read(t, rest, 3), x))))),
-        {});
+    const auto by_hand =
+        a::reduce_schema(law(sequences, {},
+                             imp(lt(i, add(size(s), size(t))),
+                                 conj(imp(first, eq(read(s, i, 1), x)), imp(beyond, eq(read(t, rest, 3), x))))),
+                         {});
     CPPL_CHECK(with_term.has_value());
     CPPL_CHECK(by_hand.has_value());
     CPPL_CHECK(with_term->goal == by_hand->goal);
@@ -311,13 +352,28 @@ CPPL_TEST(a_sequence_term_is_read_in_its_normal_form) {
     CPPL_CHECK(result->terms[3] == sequence_of(rigid, {kept}) && result->types[3] == elements);
 }
 
+// COLLTERM-007. A segment that reads all of a sequence of fixed length is
+// not that sequence: the term is a `(seq 0 T)` and keeps its type.
+CPPL_TEST(a_view_of_a_sequence_of_fixed_length_stays_a_term) {
+    const std::vector<N> context{sort, N{"sized", 0, {rigid, lit(3)}}};
+    const N v = ref(1);
+    const auto whole = a::sequence_segment(size(v), read(v, ref(2), 0), {2, 0});
+    CPPL_CHECK(whole.has_value());
+    const auto term = a::sequence_term(rigid, {*whole});
+    CPPL_CHECK(term.has_value());
+    const auto result = a::expanded_schema(law(context, {}, top), {}, {*term});
+    CPPL_CHECK(result && result->terms.size() == 1 && result->types.size() == 1);
+    CPPL_CHECK(result->terms[0] == sequence_of(rigid, {segment(size(v), 2, at(v, ref(2)))}));
+    CPPL_CHECK(result->types[0] == elements);
+}
+
 // COLLTERM-012. A read that does not compute where it stands keeps its
 // term and takes the witness of the typing judgment. Here it stands in the
 // arm of a choice, which is evaluated only under the guard of that choice.
 CPPL_TEST(a_read_that_stays_takes_the_witness_of_its_typing_judgment) {
     const N s = ref(1), t = ref(2), i = ref(3), x = ref(5);
-    const auto kept = reading(sequences, imp(lt(i, size(concat(0))),
-                                             eq(choice(lt(i, size(s)), read(concat(2), i, 0), x), x)));
+    const auto kept =
+        reading(sequences, imp(lt(i, size(concat(0))), eq(choice(lt(i, size(s)), read(concat(2), i, 0), x), x)));
     const auto view = [](const N& sequence) {
         return segment(size(sequence), 7, at(sequence, ref(7)));
     };
@@ -402,8 +458,7 @@ CPPL_TEST(membership_in_and_a_read_of_a_map_term_are_its_domain_and_its_value) {
     CPPL_CHECK(member && *member == stored);
     // The value is `v` at `k` and what `m` holds at any other key of it.
     const auto value = reading(maps, imp(contains(put(0), q), eq(read(put(1), q, 0), v)));
-    CPPL_CHECK(value &&
-               *value == imp(stored, eq(choice(eq(q, k), v, choice(contains(m, q), held(m, q), v)), v)));
+    CPPL_CHECK(value && *value == imp(stored, eq(choice(eq(q, k), v, choice(contains(m, q), held(m, q), v)), v)));
     const auto left = conj(negated(eq(q, k)), contains(m, q));
     const auto rest = reading(maps, imp(contains(erase(0), q), eq(read(erase(1), q, 0), v)));
     CPPL_CHECK(rest && *rest == imp(left, eq(held(m, q), v)));
@@ -433,11 +488,11 @@ CPPL_TEST(the_encoder_writes_terms_the_reader_types) {
          built("reverse", {s}, {7, 0}), built("transform", {s, {ref(6), measure}}, {7, 0})});
     CPPL_CHECK(ordered && ordered->types == std::vector<N>({elements, elements, elements, numbers}));
     const a::TermOperand p{ref(0), naturals}, q{ref(1), naturals}, e{ref(3), natural};
-    const auto finite = a::expanded_schema(
-        law(sets, {}, top), {},
-        {built("set_union", {p, q}, {5, 0}), built("set_intersection", {p, q}, {5, 0}),
-         built("set_difference", {p, q}, {5, 0}), built("insert", {p, e}, {5, 0}), built("erase", {p, e}, {5, 0}),
-         built("filter", {p, {ref(4), sets[4]}}, {5, 0})});
+    const auto finite =
+        a::expanded_schema(law(sets, {}, top), {},
+                           {built("set_union", {p, q}, {5, 0}), built("set_intersection", {p, q}, {5, 0}),
+                            built("set_difference", {p, q}, {5, 0}), built("insert", {p, e}, {5, 0}),
+                            built("erase", {p, e}, {5, 0}), built("filter", {p, {ref(4), sets[4]}}, {5, 0})});
     CPPL_CHECK(finite && finite->types == std::vector<N>(6, naturals));
     const a::TermOperand m{ref(0), table}, k{ref(1), natural}, v{ref(2), natural};
     const auto keyed = a::expanded_schema(
@@ -459,10 +514,9 @@ CPPL_TEST(a_law_about_a_sequence_is_applied_at_a_term) {
     };
     // T, two sequences of T and a Boolean function of a sequence of T.
     const std::vector<N> formals{sort, elements, elements, predicate};
-    const auto general = a::reduce_schema(law(formals, {},
-                                              imp(accepts(3, joined(ref(1), ref(2), {4, 0})),
-                                                  accepts(3, joined(ref(1), ref(2), {4, 1})))),
-                                          {});
+    const auto general = a::reduce_schema(
+        law(formals, {}, imp(accepts(3, joined(ref(1), ref(2), {4, 0})), accepts(3, joined(ref(1), ref(2), {4, 1})))),
+        {});
     CPPL_CHECK(general.has_value());
     // T, three sequences of T and such a function: the Law at the first
     // sequence followed by the second, at the third and at the function.

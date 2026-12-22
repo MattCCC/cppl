@@ -76,6 +76,51 @@ CPPL_TEST(math_keywords_and_unqualified_observations) {
     }
     CPPL_CHECK(!syntax_error("law f(@Type T,T size,T at) proves(size==at);"));
 }
+// SPEC: COLLECTION-002. A literal is a collection type whose last part lists
+// its elements, or that list alone, and takes postfix operators like a name.
+CPPL_TEST(math_parses_collection_literals) {
+    const auto subject = [](const std::string& text) {
+        return math::parse("law f(@N k) proves(" + text + "==k);")[0][2][0];
+    };
+    const auto pair = subject("@Seq<@N>{k,k}");
+    CPPL_CHECK(pair.form == math::Form::Type);
+    CPPL_CHECK_EQ(pair.text, "@Seq");
+    CPPL_CHECK_EQ(pair.parts.size(), std::size_t{2});
+    CPPL_CHECK(pair[1].form == math::Form::List);
+    CPPL_CHECK_EQ(pair[1].text, "{");
+    CPPL_CHECK_EQ(pair[1].parts.size(), std::size_t{2});
+    const auto map = subject("@Map<@N,@Z>{}");
+    CPPL_CHECK_EQ(map.parts.size(), std::size_t{3});
+    CPPL_CHECK_EQ(map[2].text, "{");
+    CPPL_CHECK(map[2].parts.empty());
+    const auto untyped = subject("{}");
+    CPPL_CHECK(untyped.form == math::Form::List);
+    CPPL_CHECK_EQ(untyped.text, "{");
+    const auto read = subject("@Set<@Seq<@N>>{{}}[k]");
+    CPPL_CHECK(read.form == math::Form::Index);
+    CPPL_CHECK_EQ(read[0][1][0].text, "{");
+    const auto size = subject("{}.size()");
+    CPPL_CHECK(size.form == math::Form::Member);
+    CPPL_CHECK(size[0].form == math::Form::List);
+
+    const auto reason = [](std::string_view text) -> std::string {
+        try {
+            (void)math::general_law(math::parse(text)[0]);
+        } catch (const math::Error& e) {
+            return e.what();
+        }
+        return {};
+    };
+    CPPL_CHECK(reason("law f(@N k) proves({k}==k);").starts_with("a collection literal without its type is empty"));
+    CPPL_CHECK(reason("law f(@N k) proves(@Map<@N,@Z>{k}==k);").starts_with("a map literal is empty"));
+    // The expansion to a first-order Law reads no literal.
+    CPPL_CHECK(reason("law f(@Z x) proves(@Seq<@Z>{x}==@Seq<@Z>{x});")
+                   .starts_with("a collection literal is read only in a typed Law"));
+    for (const std::string_view input :
+         {"law f(@N k) proves(@Seq<@N>{k,}==k);", "law f(@N k) proves(@Seq<@N>{k k}==k);",
+          "law f(@N k) proves(@Seq<@N>{k==k);", "law f(@N k) proves(@N{k}==k);", "law f(@N k) proves(@Fin<k>{k}==k);"})
+        CPPL_CHECK(syntax_error(input));
+}
 CPPL_TEST(math_has_no_cpp_or_trusted_escape) {
     for (std::string_view input : {"trusted law x() proves (false);", "law f() proves ();",
                                    "law x() proves (true); #include", "law y(@N x) proves (x == x); int x;",

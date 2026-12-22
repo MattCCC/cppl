@@ -167,7 +167,8 @@ a full expression inside an index. `@Fin<n + @N(1)>` closes after the
 addition. In `@Fin<(p ? a : b)>` the inner parentheses delimit the choice.
 The index must have type `@N`. A level numeral is a static argument.
 An argument starting with `@N` or `@Z` followed by `(` starts an
-expression. In every other case a type keyword starts a type argument.
+expression, and so does a type `@Seq`, `@Set` or `@Map` followed by `{`.
+In every other case a type keyword starts a type argument.
 A bare numeral is never an expression. Parse all other arguments as
 expressions, retaining a simple name or call as a single unresolved
 syntax node. Thus `F(T)` does not have competing type and value parses.
@@ -192,7 +193,10 @@ sum ::= product { ( "+" | "-" ) product }
 product ::= unary { "*" unary }
 unary ::= ( "!" | "-" ) unary | postfix | atom
 postfix ::= receiver { "[" expr { "," expr } "]" | "." id [ arguments ] }
-receiver ::= id [ arguments ] | "(" expr ")"
+receiver ::= id [ arguments ] | "(" expr ")" | collection-literal
+collection-literal ::= ( "@Seq" | "@Set" ) "<" type ">" "{" [ expr { "," expr } ] "}"
+             | "@Map" "<" type "," type ">" "{" "}"
+             | "{" "}"
 atom ::= "true" | "false"
              | ( "@N" | "@Z" ) "(" ( numeral | expr ) ")"
              | "lambda" "(" binders ")" "{" expr "}"
@@ -230,14 +234,21 @@ constructions `concat`, `update`, `reverse`, `transform`, `slice`,
 SCHEMA-093). They are names, not keywords: a parameter, binder or
 definition of the same name is itself.
 
+A collection literal is a sequence or set type followed by its elements in
+braces, a map type followed by `{}`, or `{}` alone, whose type its context
+gives (SPEC.md COLLECTION-002). Elements without a type, as in `{a, b}`,
+and an element of a map literal are errors at the first element. Every
+other brace in an expression follows a list of binders or the operand of a
+`match`.
+
 Postfix operators bind tighter than every prefix and binary operator and
 apply left to right. `e[i]` indexes `e`, `m[i][j]` indexes `m[i]`, and
 `m[i, j]` is one index operation with two indices. `e.m` selects the
 member `m` of `e` and `e.m(args)` calls it. Any receiver above takes them:
-a name, a call, a parenthesized expression or another postfix operation,
-as in `f(x).field`, `s[i].size()` and `x.f.g`. Literals, numerals, types,
-binders and match expressions take none. `id.field` of a structure
-instance is a dictionary projection.
+a name, a call, a parenthesized expression, a collection literal or
+another postfix operation, as in `f(x).field`, `s[i].size()` and `x.f.g`.
+`true`, `false`, numerals, types, binders and match expressions take none.
+`id.field` of a structure instance is a dictionary projection.
 
 `@N(e)` and `@Z(e)` convert the value of the expression `e`, as in
 `@Z(n) == toInt(n)`; with a numeral they are the literals. They are

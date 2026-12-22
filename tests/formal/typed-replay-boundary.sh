@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-007 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091
+# SPEC: SCHEMA-007 SCHEMA-076 SCHEMA-086 SCHEMA-087 SCHEMA-088 SCHEMA-089 SCHEMA-091 COLLTERM-001 COLLTERM-004
 # SCHEMA-007. The extracted checker rebuilds a `bool` split from the Law's
 # source (case_split_check in TypedLawReplay.v): the same valid structural
 # proof is refused once the declaration no longer states the proven cases.
@@ -95,6 +95,21 @@ check "$(document "$identity" "$trivial" "$(guarded "(imp 0 $bound $(read '(nat_
 # A premise is checked in its own scope: it is no guard of the conclusion.
 premised="schema1 (law 0 $ctx (given 0 $bound) $(read '(ref 2)' 0) (direct 0))"
 check "$(document "$identity" "$trivial" "$premised")" 1 $'REFUSED\n'
+# COLLTERM-001. The body of a segment sees the guard of its `within`, after the
+# guards that enclose the term.
+segment() {
+    printf '(eq 0 (sequence_of 0 (rigid 0) (segment 0 (size 0 (ref 1)) (lambda 0 (params 0 (natural 0)) '
+    printf '(within 0 %s (at 0 (ref 1) (ref 4) (guard_witness %s)))))) (ref 1))' "$1" "$2"
+}
+own='(lt 0 (ref 4) (size 0 (ref 1)))'
+check "$(document "$identity" "$trivial" "$(guarded "$(segment "$own" 0)")")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$(document "$identity" "$trivial" "$(guarded "(imp 0 $bound $(segment "$own" 1))")")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+# A witness beyond the guard, the guard of another index, the enclosing guard,
+# and the guard of a segment for a read outside its body.
+check "$(document "$identity" "$trivial" "$(guarded "$(segment "$own" 1)")")" 1 $'REFUSED\n'
+check "$(document "$identity" "$trivial" "$(guarded "$(segment "$bound" 0)")")" 1 $'REFUSED\n'
+check "$(document "$identity" "$trivial" "$(guarded "(imp 0 $bound $(segment "$own" 0))")")" 1 $'REFUSED\n'
+check "$(document "$identity" "$trivial" "$(guarded "(and 0 $(segment "$own" 0) $(read '(ref 2)' 0))")")" 1 $'REFUSED\n'
 
 # SCHEMA-029. Finite indices linked by the equations of their values are
 # one index (index_check in TypedLawReplay.v), whatever the proven goal.
@@ -163,6 +178,13 @@ induction "(fn 0 $peano (prop 0))" "$(p "(ctor 0 $peano)") (all 0 $peano (imp 0 
 # An enumeration has no successor.
 bits='(data 0 (name_Bit 0) (variant 0 (name_Low 0)) (variant 0 (name_High 0)))'
 induction "(fn 0 $bits (prop 0))" "$(p "(ctor 0 $bits)")" "(all 0 $bits $(p '(ref 1)'))" '(induction 0)' 1 $'REFUSED\n'
+# COLLTERM-004. The reader computes an observation of a collection term, so an
+# edge or a Law over a quotient that needs one is left to the reader alone.
+nothing='(sequence_of 0 (integer 0))'
+check "$(document "$truth" "$closed" "$(terminal '(fn 0 (natural 0) (prop 0))' "(all 0 (natural 0) $(p '(ref 1)'))" \
+    "$(p "(size 0 $nothing)")" '(instance 0 (nat_lit 0))')")" 0 $'PROVEN 0\nCOMPLETE 1\n'
+check "$(document "$truth" "$closed" "$(terminal '(fn 0 (natural 0) (prop 0))' "(all 0 (natural 0) $(p '(ref 1)'))" \
+    "$(p '(nat_lit 1)')" '(instance 0 (nat_lit 0))')")" 1 $'REFUSED\n'
 
 # SCHEMA-086 to SCHEMA-088. A Law over a quotient is decided again by
 # quotient_check in TypedLawReplay.v: earlier claims state that the relation
@@ -227,6 +249,8 @@ for law in "$(over '(quot 0) (quot 0)' '(eq 0 (ref 0) (ref 1))' '(eq 0 (fst 0 (r
     "$(over "$C $C" '' '(quotient_eq 0 (ref 0) (ref 1))' '')"; do
     refuse "$reflexive" "$symmetric" "$transitive" "$law"
 done
+prove "$reflexive" "$symmetric" "$transitive" "$(over '(quot 0)' '' "(eq 0 (size 0 $nothing) (nat_lit 0))" "$diff")"
+refuse "$reflexive" "$symmetric" "$transitive" "$(over '(quot 0)' '' '(eq 0 (nat_lit 1) (nat_lit 0))' "$diff")"
 # A relation that quantifies: its bound variable follows the slots of each claim.
 E='(fn 0 (natural 0) (integer 0))'
 pointwise() { printf '(all 0 (natural 0) (eq 0 (call %s (ref %s)) (call %s (ref %s))))' "$1" "$3" "$2" "$3"; }

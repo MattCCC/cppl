@@ -2945,16 +2945,65 @@ typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain =
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
 construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false;	^e2e_collection_constructions$
 construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
-construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(a, n), size_of(b, n)), from, n);	auto lengths = lift(binary("eq", size_of(a, n), size_of(a, n)), from, n);	^e2e_collection_constructions$
+construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_b, n)), from, n);	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_a, n)), from, n);	^e2e_collection_constructions$
 construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
 construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
 boolean-literal-decided	compiler/driver/src/math_encode.cpp	if (value == N{"top"} || value == N{"bottom"})	if (false)	^e2e_typed_conversions$
-construction-read-nested	compiler/driver/src/math_encode.cpp	check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,	check(true, n,	^e2e_collection_constructions$
+construction-read-nested	compiler/driver/src/math_constructions.cpp	check(fact.has_value(), n,	check(true, n,	^e2e_collection_constructions$
 construction-classifies-typed	compiler/driver/src/math_mode.cpp	if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&	if (next.is_punctuator("{") && construction_name(it->text) && !names.contains(it->text) &&	^e2e_collection_constructions$
-construction-term-position	compiler/driver/src/math_encode.cpp	check(!construction(value), n,	check(true, n,	^e2e_collection_constructions$
+construction-term-position	compiler/driver/src/math_collection_values.cpp	check(!reads_construction(value), n,	check(true, n,	^e2e_collection_constructions$
 construction-slice-defined	compiler/driver/src/math_constructions.cpp	check(defined(args[1], args[2]) && defined(args[2], size_of(args[0], n)), n,	check(defined(args[1], args[2]), n,	^e2e_collection_constructions$
 construction-slice-offset	compiler/driver/src/math_constructions.cpp	return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));	return index(by);	^e2e_collection_constructions$
-sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(here(collection), n));	auto bound = binary("le", j, size_of(here(collection), n));	^e2e_collection_constructions$
+sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(shifted(sequence_under, from, depth, n), n));	auto bound = binary("le", j, size_of(shifted(sequence_under, from, depth, n), n));	^e2e_collection_constructions$
+construction-nested-inside	compiler/driver/src/math_constructions.cpp	check(!inner && guarded_below(bound) <= limit, n,	check(!inner || guarded_below(bound) <= limit, n,	^e2e_collection_constructions$
+construction-term-budget	compiler/driver/src/math_collection_values.cpp	check(fits(term, budget), n,	check(fits(term, budget) || budget == 0, n,	^e2e_collection_constructions$
+collection-literal-size	compiler/driver/src/math_constructions.cpp	return {"nat_lit", collection.parts.size() - 1};	return {"nat_lit", collection.parts.size()};	^e2e_collection_literals$
+collection-literal-position	compiler/driver/src/math_constructions.cpp	arm(binary("eq", index(k - 1), N{"nat_lit", k - 1}),	arm(binary("eq", index(k - 1), N{"nat_lit", k}),	^e2e_collection_literals$
+collection-literal-element-type	compiler/driver/src/math_constructions.cpp	check(type_of(value) == element, written_element,	check(true, written_element,	^e2e_collection_literals$
+collection-literal-empty-membership	compiler/driver/src/math_constructions.cpp	return args.size() < 2 ? N{"bottom"} : element(element, 1, depth);	return args.size() < 2 ? N{"top"} : element(element, 1, depth);	^e2e_collection_literals$
+collection-literal-untyped	compiler/driver/src/math_constructions.cpp	check(n.tag != "{}" || n.slot, at,	check(n.tag != "{}" || !n.slot, at,	^e2e_collection_literals$
+collection-literal-evident-numeral	compiler/driver/src/math_encode.cpp	if (index.tag == "nat_lit" && index.slot < bound.parts[1].slot)	if (index.tag == "nat_lit" && index.slot <= bound.parts[1].slot)	^e2e_collection_literals$
+collection-literal-evident-finite	compiler/driver/src/math_encode.cpp	type_of(index.parts[0]) == N{"fin", 0, {bound.parts[1]}})	type_of(index.parts[0]).tag == "fin")	^e2e_collection_literals$
+collection-literal-set-value	compiler/driver/src/math_collection_values.cpp	check(value.parts.size() == 1 || scalar(element), n,	check(true, n,	^e2e_collection_literals$
+collection-literal-scalar-path	compiler/driver/src/math_scalar.cpp	a.form != Form::Match && !collection_literal(a) &&	a.form != Form::Match &&	^e2e_collection_literals$
+collection-literal-scalar-certificate	compiler/driver/src/math_scalar.cpp	refuse_literals(n);	(void)0;	^e2e_collection_literals$
+collterm-parameter-type	compiler/artifact/src/evidence_collection_terms.cpp	function.parts[0].parts[0] != parameter)	(function.parts[0].parts[0] != parameter && parameter.tag.empty()))	^unit_collection_terms_test$
+collterm-segment-limit	compiler/artifact/src/evidence_collection_terms.cpp	require(term.parts.size() - 1 <= kMaxCollectionSegments,	require(term.parts.size() - 1 <= kMaxCollectionSegments + 1,	^unit_collection_terms_test$
+collterm-segment-length	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.length, context).tag == "natural",	require(!infer_type(*segment.length, context).tag.empty(),	^unit_collection_terms_test$
+collterm-segment-bound	compiler/artifact/src/evidence_collection_terms.cpp	require(*segment.guard == N{"lt", 0, {N{"ref", slot}, rebase(*segment.length, slot, slot + 1)}},	require(segment.guard->tag == "lt",	^unit_collection_terms_test$
+collterm-segment-element	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.body, inner) == element,	require(!infer_type(*segment.body, inner).tag.empty(),	^unit_collection_terms_test$
+collterm-set-decidable	compiler/artifact/src/evidence_collection_terms.cpp	(void)choice_type(N{"choice", 0, {p, N{"nat_lit"}, N{"nat_lit"}}}, context);	(void)infer_type(p, context);	^unit_collection_terms_test$
+collterm-set-bounded	compiler/artifact/src/evidence_collection_terms.cpp	require(bounded_predicate(*set.predicate, slot),	require(true || bounded_predicate(*set.predicate, slot),	^unit_collection_terms_test$
+collterm-bounded-union	compiler/artifact/src/evidence_collection_terms.cpp	bounded_predicate(p.parts[0], slot) && bounded_predicate(p.parts[1], slot)	bounded_predicate(p.parts[0], slot) || bounded_predicate(p.parts[1], slot)	^unit_collection_terms_test$
+collterm-bounded-member	compiler/artifact/src/evidence_collection_terms.cpp	return p.parts[1] == binder && !mentions_slot(p.parts[0], slot);	return p.parts[1] == binder;	^unit_collection_terms_test$
+collterm-bounded-equation	compiler/artifact/src/evidence_collection_terms.cpp	return (p.parts[0] == binder && !mentions_slot(p.parts[1], slot)) ||	return p.parts[0] == binder ||	^unit_collection_terms_test$
+collterm-map-bounded	compiler/artifact/src/evidence_collection_terms.cpp	require(bounded_predicate(*map.domain, slot),	require(true || bounded_predicate(*map.domain, slot),	^unit_collection_terms_test$
+collterm-map-guard	compiler/artifact/src/evidence_collection_terms.cpp	require(*map.guard == *map.domain,	require(!map.guard->tag.empty(),	^unit_collection_terms_test$
+collterm-map-value	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*map.body, inner) == *map.value,	require(!infer_type(*map.body, inner).tag.empty(),	^unit_collection_terms_test$
+collterm-read-bound	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (n.parts[2] != binary("lt", index, sequence_total(whole)) && !canonical(n))	if (n.parts[2].tag != "lt" && !canonical(n))	^unit_collection_terms_test$
+collterm-read-index	compiler/artifact/src/evidence_collection_terms_rules.cpp	require(infer_type(index, context_).tag == "natural",	require(!infer_type(index, context_).tag.empty(),	^unit_collection_terms_test$
+collterm-lift-witness	compiler/artifact/src/evidence_collection_terms_rules.cpp	n.parts[0].parts.size() > 2 && canonical(n);	n.parts[0].parts.size() > 2;	^unit_collection_terms_test$
+collterm-lift-arm	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (size == 3 && (n.tag == "at" || n.tag == "transport"))	if (size == 3 && (n.tag == "at" || n.tag == "transport" || n.tag == "choice"))	^unit_collection_terms_test$
+collterm-lift-value	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (!found || (application(n) && infer_type(n, context_).tag != "prop"))	if (!found)	^unit_collection_terms_test$
+collterm-lift-predicate	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (!found || (application(n) && infer_type(n, context_).tag != "prop"))	if (!found || application(n))	^unit_collection_terms_test$
+collterm-lift-both	compiler/artifact/src/evidence_collection_terms_rules.cpp	rewrite(n, binary("and", binary("imp", first, replaced(n, read, head)),	rewrite(n, binary("or", binary("imp", first, replaced(n, read, head)),	^unit_collection_terms_test$
+collterm-lift-shift	compiler/artifact/src/evidence_collection_terms_rules.cpp	const auto shifted = binary("natSub", index, length);	const auto shifted = binary("natSub", index, N{"nat_lit"});	^unit_collection_terms_test$
+collterm-lift-rest	compiler/artifact/src/evidence_collection_terms_rules.cpp	binary("lt", shifted, sequence_total(rest))	binary("lt", shifted, length)	^unit_collection_terms_test$
+collterm-normal-length	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (*segments[i].length == N{"nat_lit"}) {	if (segments[i].length->tag == "nat_lit") {	^unit_collection_terms_test$
+collterm-normal-index	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (mentions_slot(whole, slot_) || mentions_slot(replaced(*segment.body, *read, N{"top"}), slot_))	if (mentions_slot(whole, slot_))	^unit_collection_terms_test$
+collterm-normal-type	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (*segment.length != size_of(whole) || infer_type(whole, context_) != N{"seq", 0, {element}})	if (*segment.length != size_of(whole) || element.tag.empty())	^unit_collection_terms_test$
+collterm-lookup-domain	compiler/artifact/src/evidence_collection_terms_rules.cpp	if (n.parts[2] != domain)	if (n.parts[2].tag.empty())	^unit_collection_terms_test$
+collterm-lookup-key	compiler/artifact/src/evidence_collection_terms_rules.cpp	require(infer_type(key, context_) == *map.key,	require(!infer_type(key, context_).tag.empty(),	^unit_collection_terms_test$
+collterm-member-key	compiler/artifact/src/evidence_collection_terms_rules.cpp	require(infer_type(key, context_) == *type,	require(type && !infer_type(key, context_).tag.empty(),	^unit_collection_terms_test$
+collterm-equality-type	compiler/artifact/src/evidence_collection_terms_rules.cpp	require(type == infer_type(n.parts[1], context_),	require(!infer_type(n.parts[1], context_).tag.empty(),	^unit_collection_terms_test$
+collterm-equality-size	compiler/artifact/src/evidence_collection_terms_rules.cpp	return rewrite(n, binary("and", binary("eq", size_of(n.parts[0]), size_of(n.parts[1])), reads));	return rewrite(n, reads);	^unit_collection_terms_test$
+collterm-equality-domain	compiler/artifact/src/evidence_collection_terms_rules.cpp	body = binary("and", body, binary("imp", binary("and", in_a, in_b), values));	body = binary("imp", binary("and", in_a, in_b), values);	^unit_collection_terms_test$
+collterm-work-bound	compiler/artifact/src/evidence_collection_terms_host.cpp	definitions_.charge(node, 0);	(void)node;	^unit_collection_terms_test$
+collterm-rigid-decision	compiler/artifact/src/evidence_collection_terms_host.cpp	definitions_.decision(node, scope, true);	definitions_.decision(node, scope, false);	^unit_collection_terms_test$
+collterm-guard-scope	compiler/artifact/src/evidence_definitions.cpp	n.tag == "or" || n.tag == "within";	n.tag == "or";	^unit_collection_terms_test$
+collterm-wire-width	compiler/artifact/src/evidence_schema_io.cpp	return kSlots + 1;	return kSlots + 2;	^unit_collection_terms_test$
+collterm-encoder-position	compiler/artifact/src/evidence_collection_terms_builder.cpp	const auto position = before ? binary("add", inside(*before, 1), parameter()) : parameter();	const auto position = parameter();	^unit_collection_terms_test$
+collterm-encoder-guards	compiler/artifact/src/evidence_collection_terms_builder.cpp	require(by < detail::kDepth && n.slot < detail::kDepth - by,	require(by < detail::kDepth,	^unit_collection_terms_test$
 typed-law-actual-equality-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(actual, context) == domain)	if (true)	^unit_evidence_test$
 terminal-edge-dispatch	compiler/artifact/src/evidence_schema.cpp	const bool terminal = detail::terminal_edge(law.parts[3]);	const bool terminal = false;	^unit_evidence_test$
 terminal-induction-edge-shape	compiler/artifact/src/evidence_terminal.cpp	require(!edge.slot && edge.parts.empty(), "malformed induction edge");	require(true, "malformed induction edge");	^unit_evidence_test$
@@ -3104,6 +3153,9 @@ replay-case-split-true	tools/formal/replay_driver.ml	Form [Atom "top"; Atom "0"]
 replay-guard-scope	tools/formal/replay_driver.ml	gcheck (number 32) [] (skeleton f)	gcheck (number 32) [] (skeleton f) || true	^formal_coq_typed_replay_boundary$
 replay-guard-disjunction	tools/formal/replay_driver.ml	-> GOr (skeleton a, skeleton b)	-> GAnd (skeleton a, skeleton b)	^formal_coq_typed_replay_boundary$
 replay-guard-read	tools/formal/replay_driver.ml	GAtom (number 0, [((number (condition s i), nat w), number 0)])	GAtom (number 0, [])	^formal_coq_typed_replay_boundary$
+replay-guard-term	tools/formal/replay_driver.ml	Form [Atom ("imp" | "within"); Atom "0"; a; b]	Form [Atom "imp"; Atom "0"; a; b]	^formal_coq_typed_replay_boundary$
+replay-terminal-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag collection_terms -> true	when Stdlib.List.mem tag [] -> true	^formal_coq_typed_replay_boundary$
+replay-quotient-term	tools/formal/replay_driver.ml	if Stdlib.List.exists observes collection_terms then raise Nonlogical;	if Stdlib.List.exists observes [] then raise Nonlogical;	^formal_coq_typed_replay_boundary$
 replay-index-check	tools/formal/replay_driver.ml	if not (index_check entries hs g) then	if not (index_check entries hs g || true) then	^formal_coq_typed_replay_boundary$
 replay-index-equation	tools/formal/replay_driver.ml	IndexEq (index_slot a, index_slot b)	IndexEq (index_slot a, index_slot a)	^formal_coq_typed_replay_boundary$
 replay-terminal-check	tools/formal/replay_driver.ml	if not (terminal_check (scope ctx) hs g steps sedge) then	if not (terminal_check (scope ctx) hs g steps sedge || true) then	^formal_coq_typed_replay_boundary$

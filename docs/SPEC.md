@@ -1597,38 +1597,37 @@ function parameter `f : @Fn<T,U>`; for sets `insert(A,x)`, `erase(A,x)`,
 `filter(A,p)` with a parameter `p : @Fn<T,bool>` or `@Fn<T,@Prop>`; for
 maps `put(m,k,v)`, `erase(m,k)` and `keys(m)`. A parameter, binder or
 definition of the same name is itself, not a construction. A construction
-is observed only through `size`, `at`, `contains`, their notation and
-`==`/`!=`, and it never reaches the certificate: the compiler writes each
-observation as its meaning over observations of the operands, and the
-reader checks only the observations of SCHEMA-076. `size` of `concat` is
-the sum of the sizes, of `update`, `reverse` and `transform` the size of
-`s`; a set or map has no size here. Membership is that of the operands
-under the usual set laws, of `put` and `insert` the key or the old
-membership, of `keys(m)` that of `m`; a sequence has none. A read
-`at(c,i)` of a construction needs the lexical witness of SCHEMA-076 whose
-proposition is exactly its bound, `i < size(c)` with the size as above,
-or the membership of the key, and that witness must enclose the
-comparison, membership or predicate application that holds the read. The
-compiler writes that proposition `p` as the conjunction, over the cases of
-the construction, of `c ==> p'` where `c` is the condition of the case
-and `p'` reads the operand in its place: for `concat` index `i` of `s`
-under `i < size(s)` and index `i - size(s)` of `t` under its negation and
-the bound in `t`; for `update` and `put` `v` under `i == k` and the old
-read otherwise (for `put` also under the old membership); `reverse` reads
-`size(s) - (i + 1)`, `transform` applies `f` to the read and a map
-`erase` reads `m` under the old membership. Each condition guards its
-case under SCHEMA-076, so each operand read has its guard as witness;
-where the bound holds, exactly the applicable cases remain and the result
-is equivalent to `p`. `==` with a construction is extensional: two
-sequences have equal sizes and equal reads below both sizes, two sets the
-same membership, and two maps the same keys and equal values at every
-common key. Refused by name: a construction in any other position, a read
-of a construction whose bound is not stated exactly in scope or is stated
-inside the comparison that holds it, a read under a binder of that
-comparison, a read whose collection or index reads a construction, `==`
-with a construction whose operands read a construction, `update` or `put`
-storing a construction, operands of the wrong domain or number, and more
-than 32 guards in scope of one read.
+is observed through `size`, `at`, `contains`, their notation and
+`==`/`!=`, and an observed construction never reaches the certificate: the
+compiler writes each observation as its meaning over observations of the
+operands, and the reader checks only the observations of SCHEMA-076. A
+construction that nothing observes is a value (COLLECTION-002). `size` of
+`concat` is the sum of the sizes, of `update`, `reverse` and `transform`
+the size of `s`; a set or map has no size here. Membership is that of the
+operands under the usual set laws, of `put` and `insert` the key or the
+old membership, of `keys(m)` that of `m`; that of a sequence is
+SCHEMA-093. A read `at(c,i)` of a construction needs the lexical witness
+of SCHEMA-076 whose proposition is exactly its bound, `i < size(c)` with
+the size as above, or the membership of the key, and that witness must
+enclose the comparison, membership or predicate application that holds the
+read. The compiler writes that proposition `p` as the conjunction, over
+the cases of the construction, of `c ==> p'` where `c` is the condition of
+the case and `p'` reads the operand in its place: for `concat` index `i`
+of `s` under `i < size(s)` and index `i - size(s)` of `t` under its
+negation and the bound in `t`; for `update` and `put` `v` under `i == k`
+and the old read otherwise (for `put` also under the old membership);
+`reverse` reads `size(s) - (i + 1)`, `transform` applies `f` to the read
+and a map `erase` reads `m` under the old membership. Each condition
+guards its case under SCHEMA-076, so each operand read has its guard as
+witness; where the bound holds, exactly the applicable cases remain and
+the result is equivalent to `p`. `==` with a construction is extensional:
+two sequences have equal sizes and equal reads below both sizes, two sets
+the same membership, and two maps the same keys and equal values at every
+common key. Refused by name: a read of a construction whose bound is not
+stated exactly in scope or is stated inside the comparison that holds it,
+a read under a binder of that comparison, operands of the wrong domain or
+number, and more than 32 guards in scope of one read. A read whose
+collection or index itself reads a construction is COLLECTION-001.
 
 [SCHEMA-093] In a typed Law, `contains(s,x)` and `s.contains(x)` of a
 sequence `s`, constructed or not, mean `exists (@N j) { j < size(s) &&
@@ -1640,12 +1639,141 @@ or an enclosing guard where the slice is written, else the slice is
 refused by name. Its size is `e - b` (natural subtraction; `e` when `b` is
 `@N(0)`), its read at `j` is the read of `s` at `b + j` (at `j` when `b`
 is `@N(0)`) under the condition `b + j < size(s)`, which holds below the
-slice's size. A construction in a position that does not observe it, such
-as an argument of a Law or a function, a definition argument or a lambda
-body, is refused by name. An unqualified call of a construction in a Law
-with a parameter of a mathematical domain makes it a typed Law, also
-without a type or function parameter; a Law without such a parameter
-calls the C++ functions of these names.
+slice's size. A slice is no value of COLLECTION-002, because it is defined
+only under facts about its bounds: where nothing observes it, it is
+refused by name. An unqualified call of a construction in a Law with a
+parameter of a mathematical domain makes it a typed Law, also without a
+type or function parameter; a Law without such a parameter calls the C++
+functions of these names.
+
+[COLLECTION-001] The collection or the index of a read may itself read a
+construction, as in `concat(m,n)[i][j]` or `s[concat(a,b)[i]]`. Such a
+read owes its bound as it is written, `j < size(concat(m,n)[i])` or the
+membership of its key in a map, where the size, the membership and each
+read of a construction in it mean what SCHEMA-085 gives them. The facts of
+SCHEMA-076 state it in the order given there: the innermost `branch` case,
+else the first named premise, else the innermost run of consecutive guards
+whose conjunction it is. A read that names its witness takes that fact
+alone. The fact encloses the comparison, membership or predicate
+application that holds the read. Where SCHEMA-085 writes the cases of the
+inner read, the bound that the outer read owes in a case joins the
+condition of that case, after it, and is the witness of the outer read
+there; reads that owe one bound share one guard. Under the condition of a
+case its bound follows from the stated fact, so the result is equivalent
+to the proposition as written. A sequence membership and an extensional
+`==` over an operand that reads a construction need no further fact: they
+read that operand only below the size that they state. Refused by name: a
+read whose bound is not stated in scope as written, a named witness that
+does not state it, a fact inside the comparison that holds the read, and
+such a read in a construction that is a value.
+
+[COLLECTION-002] A typed Law writes a collection by its elements:
+`@Seq<T>{a1, ..., an}` is the sequence of the elements in order,
+`@Set<T>{a1, ..., an}` the set of the elements and `@Map<K,V>{}` the empty
+map; a map with entries is written with `put`. Each element is a value of
+type T, where `true` and `false` are `bool` values. `{}` alone is the
+empty collection of the type that its context gives: the other side of
+`==` or `!=`, the other operand of `concat` or of a set operation, the
+element type of the value that `insert`, `put` or `update` stores, the
+domain of the function of `transform` or `filter`, the type of a stored
+element, a key or a member, the parameter of a function, the parameter of
+a definition when its type names no binder, the result of a definition,
+the other arm of a choice or `branch`, or the element type of a literal.
+`{}` in any other position is refused by name.
+
+A literal is observed like a construction (SCHEMA-085). Its size is the
+number of its elements. A read at `i` has one case for each position `k`,
+the element at `k` under `i == k`, and none in an empty literal, no read of
+which is ever defined. Membership in a set literal is the disjunction of
+the equalities with its elements in order, `false` without elements, and
+no key is in an empty map. A read of a construction or a literal whose
+size is a numeral `n` needs no witness at a numeral below `n`, nor at
+`value(i)` for `i : @Fin<n>`.
+
+A construction or a literal that nothing observes is a value: an argument
+of a function, a definition or an earlier Law, an operand that a
+construction stores, inserts or looks up, an element of a literal, an arm
+of a choice or `branch`, and the body of a definition or of a function
+literal. The certificate holds the collection term that it denotes
+(COLLTERM-001 to COLLTERM-003); the reader checks that term again and
+computes its observations. Refused by name as a value: `slice`; `filter`
+by a predicate of type `@Fn<T,@Prop>`; `insert`, `erase`, `put` and a
+nonempty set literal at an element or key type other than `@N`, `@Z` and
+`bool`, where equality does not decide; a construction that reads a
+construction; and a term of more than 1024 nodes, the size of a
+certificate.
+
+A literal with its type makes its Law a typed Law, whatever the parameters
+are. `{}` does so after `(`, `,`, `==`, `!=`, `?` or `:` in a Law with a
+parameter of a mathematical domain. A Law about a quotient over one scalar
+(SCHEMA-012) and a Law that writes a dictionary value are no typed Laws: a
+literal in one of them, or in a definition that no typed Law uses, is
+refused by name.
+
+[COLLTERM-001] A collection value in the certificate of a typed Law is one
+of three terms (RFC 0068). No rule of the reader names the operation that
+built it. A sequence term `(sequence_of 0 T S1 .. Sk)` has at most 64
+segments and denotes their elements in order, a value of type `@Seq<T>`;
+without a segment it is the empty sequence. A segment is a length `n` of
+type `@N` and a read function of one natural `j` whose body has type T
+under the guard `j < n`, exactly this proposition, which is in scope of the
+body as a guard of SCHEMA-076.
+
+[COLLTERM-002] A set term `(set_of 0 T P)` denotes the elements of T at
+which `P` holds. `P` decides as the guard of a choice does (SCHEMA-028),
+and it is bounded, which makes the set finite (SCHEMA-014). Bounded at the
+variable `x` of the term are `false`, `contains(A,x)` and an equality of
+`x` with a term, where neither `A` nor that term mentions `x`, a
+conjunction with one bounded side and a disjunction of two bounded sides.
+Nothing else is bounded.
+
+[COLLTERM-003] A map term `(map_of 0 K V D B)` denotes the map whose keys
+are those at which `D` holds, with the value `B` at each of them. `D`
+decides and is bounded as in COLLTERM-002. `B` has type V under exactly
+the guard `D`. A term outside these three rules is refused where it
+stands, before anything is computed from it.
+
+[COLLTERM-004] The size of a sequence term is the sum of the lengths of
+its segments, nested to the right. It is zero without a segment and the
+length itself for one segment.
+
+[COLLTERM-005] A read of a sequence term of one segment is the body of
+that segment at the index. Its witness states that the index is below the
+size of the term, or below the sum that COLLTERM-004 computes for it.
+
+[COLLTERM-006] Let `Q` be a comparison, a membership, `holds` or a
+predicate application that evaluates, wherever `Q` itself is evaluated, a
+read at `i` of a sequence term of several segments. `Q` is then read by
+the cases of that read, `(i < n1 ==> Q1) && ((!(i < n1) && i - n1 < m) ==>
+Q2)`: `n1` is the length of the first segment and `m` the size of the
+others, `Q1` has the body of the first segment at `i` in place of the
+read, and `Q2` the read of the others at `i - n1`. A read in an arm of a
+choice, under a binder, in a `match`, in a decision or inside a collection
+term stays as it stands.
+
+[COLLTERM-007] A sequence term is put in normal form once it is typed. A
+segment of literal length zero is dropped. A segment that reads all of a
+sequence term of several segments in order, and names its index nowhere
+else, becomes the segments of that term under the rest of its body. A term
+of one segment that reads all of a value of type `@Seq<T>` in order is
+that value. Concatenation is thus associative, with the empty sequence as
+its unit, by the form of the terms alone.
+
+[COLLTERM-008] Membership in a set term is its predicate at the element.
+
+[COLLTERM-009] `==` of a collection term with a different value of its
+type is extensional as in SCHEMA-085: equal sizes and equal reads below
+both sizes, the same membership, or the same keys and equal values at
+every common key. An equality of two identical terms stays an equality.
+
+[COLLTERM-010] A key is in a map term where the domain holds at that key.
+
+[COLLTERM-011] A read of a map term at a key is its value at that key. Its
+witness states the domain at that key.
+
+[COLLTERM-012] A read of a sequence term that COLLTERM-005 does not
+compute keeps the term and the witness `i < size(t)`. The witness with the
+size that COLLTERM-004 computes states the same bound.
 
 [SCHEMA-031] An unrestricted scalar is `bool`, `@N` or `@Z`. A sequence
 element is an unrestricted scalar, a rigid type T or another such sequence.

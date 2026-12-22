@@ -9,7 +9,7 @@
 # SPEC: SCHEMA-005, SCHEMA-006, SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-021,
 # SPEC: SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028, SCHEMA-034, SCHEMA-035,
 # SPEC: CASE-011, LOOP-004, GHOST-001, UNSAFE-001, PROOF-017, PROOF-018, PROOF-019,
-# SPEC: MEM-028, MEM-031, VERIFIED-038, VERIFIED-046, CONTRACT-024
+# SPEC: MEM-028, MEM-031, VERIFIED-038, VERIFIED-046, CONTRACT-024, COLLECTION-002
 set -euo pipefail
 
 CPPL="$1"
@@ -252,9 +252,11 @@ refuse resource_nested 2:5 "a memory capability combines only with '&&'"
 # a quotient and its lift, every type keyword with levels, indices and type
 # arguments, named and unnamed premises, match arms, the operators from the
 # conditional down to the unary ones, every atom (a lambda and a family as
-# arguments, both quantifiers, `true`, `false`), and calls with type and value
-# arguments (SCHEMA-001 to SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-016,
-# SCHEMA-018, SCHEMA-021, SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028).
+# arguments, both quantifiers, `true`, `false`), calls with type and value
+# arguments, and the collection literals with and without elements and
+# without a type (SCHEMA-001 to SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-016,
+# SCHEMA-018, SCHEMA-021, SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028,
+# COLLECTION-002).
 cat > schema_unit.cpp <<'CPP'
 @inductive Color { Red; Blue; }
 @inductive Count { Zero; Succ(Count); }
@@ -290,9 +292,12 @@ law atoms(@Type T, @Fn<T,T> f, T x)
     proves (exists (T y) { y == x } && !false && apply(T, lambda (T z){ f(z) }, x) == f(x));
 law families(@N n, @Sized<@N,n> s)
     proves (first(family (@N k){ @Sized<@N,k> }, n, s) == s);
+law literal(@Type T, T a, T b) proves (@Seq<T>{a, b}.size() == @N(2));
+law keyless(@N k) proves (!contains(@Map<@N, @Z>{}, k));
+law unlisted(@Set<@Z> a) proves (set_union(a, {}) == a);
 int main() { return 0; }
 CPP
-accept schema_unit 18
+accept schema_unit 21
 
 # GRAMMAR 3.1, concrete Laws (SCHEMA-034, SCHEMA-035): every carrier, the
 # concrete product with `/` and `%`, the observations, formal equality of a

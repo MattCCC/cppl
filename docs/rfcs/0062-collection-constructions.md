@@ -9,6 +9,11 @@ projection of the domains carries constructions. Nothing under `kernel/`
 changes, the certificate grammar and the reader are unchanged, and no
 axiom, trusted Law or assumption is added.
 
+COLLECTION-001 and COLLECTION-002 extend the first version, which refused a
+read that holds a read of a construction and every construction that nothing
+observes. The first is expanded below, and the second is a collection term of
+[RFC 0068](0068-collection-terms.md), which changes the reader.
+
 ## Motivation
 
 A Law about a collection operation names the operation: "the size of
@@ -21,9 +26,9 @@ fully determined by them.
 
 ## Design: observations only
 
-A construction is an encoder-only term. It never reaches a certificate:
-each observation of it becomes its meaning over observations of its
-operands, so the reader checks only nodes it already knows and the trusted
+An observed construction is an encoder-only term. It never reaches a
+certificate: each observation of it becomes its meaning over observations of
+its operands, so the reader checks only nodes it already knows and the trusted
 computing base does not grow.
 
 | Construction | Operands | size | membership | read at `i` |
@@ -67,6 +72,36 @@ with the read replaced by its value. The bound holds wherever `p` is
 evaluated, because its witness is a premise, a case or a guard that
 encloses `p`. A witness inside `p` would not, and is refused.
 
+### Reads that hold a read (COLLECTION-001)
+
+The collection or the index of a read may itself read a construction:
+`concat(m, n)[i][j]` or `s[concat(a, b)[i]]`. The outer read owes its bound as
+it is written, `j < size(concat(m, n)[i])`. The inner read has cases, so that
+bound is a conjunction over them and no proposition that one witness could
+name. The fact in scope states the whole conjunction, and the outer read
+waits for its witness until the cases of the inner read are written. The bound
+that it owes in a case joins the condition of that case and is its witness
+there:
+
+    (i < size(m) && j < size(m[i]) ==> p[m[i][j]]) &&
+    (!(i < size(m)) && k < size(n) && j < size(n[k]) ==> p[n[k][j]])
+
+with `k` for `i - size(m)`. Reads that owe one bound share its guard.
+
+Soundness: the stated fact is `(c1 ==> b1) && (c2 ==> b2)` for the same cases,
+and it encloses `p`. Where `p` is evaluated, `ck && bk` and `ck` are therefore
+equivalent, so the conjunction stays equivalent to `p` by the argument above.
+A read whose bound is not in scope as written, or only inside `p`, is refused.
+
+### Literals (COLLECTION-002)
+
+An observed literal is read like a construction of its elements. Its size is
+their number. A read at `i` has the case `i == k` for each position `k`.
+Membership in a set literal is the disjunction of the equalities with the
+elements, and an empty map has no key. A collection whose size is a numeral `n`
+is read at a smaller numeral, or at the value of an `@Fin<n>`, without a fact,
+because the bound is evident.
+
 ### Equality
 
 `==` with a construction is extensional (CXXTYPE-016):
@@ -81,16 +116,11 @@ Each read on the right is witnessed by its guard and lifted as above.
 
 ### Refusals
 
-Refused by name: a construction in any other position (an opaque function
-argument, a binder type, a value of a definition); a read whose bound is
-not stated exactly in scope or is stated inside the comparison that holds
-it; a read under a binder of that comparison; a read whose collection or
-index itself reads a construction; `==` with a construction whose operands
-read a construction; `update` or `put` storing a construction; the size of
-a constructed set or map and the membership of a constructed sequence;
-operands of the wrong domain or number; more than 32 guards in scope of one
-read. A parameter, binder or definition named like a construction is
-itself.
+Refused by name: a read whose bound is not stated exactly in scope or is
+stated inside the comparison that holds it; a read under a binder of that
+comparison; the size of a constructed set or map; operands of the wrong
+domain or number; more than 32 guards in scope of one read. A parameter,
+binder or definition named like a construction is itself.
 
 ## Sequence membership and slices (SCHEMA-093)
 
@@ -113,13 +143,10 @@ holds and the single case is equivalent to the read.
 
 A lambda body, an argument of a Law, of a function or of a definition is a
 term the reader receives as such: it instantiates a statement with it. The
-reader has no term for a construction, so the compiler refuses a
-construction there by name. Admitting it needs reader terms for the
-constructions (typing rules and observation reductions with their Rocq
-lemmas: `app_length`, `nth_error_app1/2`, `map_length`, `nth_error_map`,
-`rev_length`, `nth_error_rev`, `firstn`/`skipn`, predicate combinators for
-sets, `K -> option V` updates for maps), with the encoder emitting the term
-only in such positions so that every existing certificate stays the same.
+compiler writes a construction there as the collection term that it denotes
+([RFC 0068](0068-collection-terms.md)), and only there, so the certificate of
+an observed construction stays the same. A slice denotes no term and is
+refused there by name.
 
 A Law whose parameters have a mathematical domain and which calls a
 construction by its unqualified name is a typed Law; no type parameter is

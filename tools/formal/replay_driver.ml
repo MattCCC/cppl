@@ -292,7 +292,9 @@ let cases ctx given conclusion goal =
    operand of `imp`/`and` sees the conjuncts of the first, that of `or` the
    negation of the first, the arms of a choice its condition and the
    negation; every other node keeps the scope of its parent, as in
-   Witnesses::resolve. The guard at the witness position must be the bound
+   Witnesses::resolve. The body of a collection term sees the guard of its
+   `within` like the consequent of an implication (COLLTERM-001,
+   COLLTERM-003). The guard at the witness position must be the bound
    of exactly this read: `lt(i, size(s))` or `contains(s, i)`. *)
 let rec guarded = function
   | Form [Atom "guard_witness"; _] -> true
@@ -312,7 +314,7 @@ let guard_scope formulas =
         Stdlib.Hashtbl.add ids (s, i) n; n in
   let number n = Big_int_Z.big_int_of_int n in
   let rec skeleton = function
-    | Form [Atom "imp"; Atom "0"; a; b] -> GImp (skeleton a, skeleton b)
+    | Form [Atom ("imp" | "within"); Atom "0"; a; b] -> GImp (skeleton a, skeleton b)
     | Form [Atom "and"; Atom "0"; a; b] -> GAnd (skeleton a, skeleton b)
     | Form [Atom "or"; Atom "0"; a; b] -> GOr (skeleton a, skeleton b)
     | Form [Atom "choice"; Atom "0"; c; a; b] -> GChoice (skeleton c, skeleton a, skeleton b)
@@ -404,8 +406,9 @@ let statement raw =
 (* SCHEMA-089, SCHEMA-091. The terminal edges `induction` and `instance`
    and the steps before them are decided again by the extracted
    terminal_check. Equal subtrees without slots get equal codes. A node the
-   reader expands, resolves or reads through a witness, and a binder type
-   that mentions a slot, leave the verdict to the reader alone. *)
+   reader expands, such as a collection term (RFC 0068), resolves or reads
+   through a witness, and a binder type that mentions a slot, leave the
+   verdict to the reader alone. *)
 let terminal_edge = function
   | Form (Atom ("induction" | "instance") :: _) -> true
   | Form (Atom "cut" :: Atom "0" :: Form (Atom ("induction" | "instance") :: _) :: _) -> true
@@ -414,9 +417,13 @@ let rec slotted = function
   | Form (Atom ("ref" | "call" | "member" | "invoke" | "reapply" | "result_call") :: _) -> true
   | Form xs -> Stdlib.List.exists slotted xs
   | Atom _ -> false
+(* The three collection terms, which the reader computes with their
+   observations (COLLTERM-004 to COLLTERM-012). *)
+let collection_terms = ["sequence_of"; "set_of"; "map_of"]
 let rec expanded = function
   | Form (Atom ("use" | "match" | "choice" | "branch" | "quotient_eq" | "witness" | "guard_witness" |
                 "case_witness" | "at" | "transport" | "holds" | "lambda" | "pair" | "fiber") :: _) -> true
+  | Form (Atom tag :: _) when Stdlib.List.mem tag collection_terms -> true
   | Form xs -> Stdlib.List.exists expanded xs
   | Atom _ -> false
 let terminal earlier ctx premises conclusion edge goal =
@@ -562,6 +569,8 @@ let rec admitted = function
 let quotient_operations = ["add"; "sub"; "mul"; "toInt"; "size"; "value"; "fst"; "snd"; "pair"; "natSub";
                            "natDiv"; "natMod"; "truncDiv"; "truncMod"; "euclidDiv"; "euclidMod"]
 let quotient_law earlier kind ctx given conclusion entries =
+  let observes tag = Stdlib.List.exists (mentions tag) (conclusion :: given) in
+  if Stdlib.List.exists observes collection_terms then raise Nonlogical;
   let codes = Stdlib.Hashtbl.create 64 in
   let intern w =
     match Stdlib.Hashtbl.find_opt codes w with

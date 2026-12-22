@@ -2,21 +2,27 @@
 
 ## Status and scope
 
-Draft. The design is settled and the model is compiled; the reader, the
-encoder builder and their tests are not written yet. Rule family COLLTERM.
+Accepted for C++L 1.2.0. SPEC COLLECTION-001, COLLECTION-002 and
+COLLTERM-001 to COLLTERM-012 state the rules; GRAMMAR.md 3.1 gives the syntax
+of a collection literal. The trusted reader of typed evidence gains three
+forms and the rules that compute their observations. Nothing under `kernel/`
+changes, and no axiom, trusted Law or trusted step is added. The reader, the
+encoder and their tests are in the tree;
+[TEST_MATRIX.md](../agent/TEST_MATRIX.md) records which tests have run.
 
-A collection construction (SCHEMA-085) exists today only as an observation
-expansion in the encoder. A position that does not observe it (a lambda body,
-an argument of a Law or a function, a dictionary field) refuses it. This RFC
-adds three general introduction forms, one per collection kind. It adds no
-reader rule for any single operation.
+[RFC 0062](0062-collection-constructions.md) made a collection construction
+(SCHEMA-085) an observation expansion in the encoder alone, so a position that
+does not observe it (a lambda body, an argument of a Law or a function, a
+stored element) refused it. This RFC adds three general introduction forms,
+one per collection kind, and such a position now holds the value that the
+construction denotes. It adds no reader rule for any single operation.
 
 ## Motivation
 
-The abstract monoid and lattice Laws of the library cannot be instantiated at
-`concat`, `set_union` or `set_intersection`, and `reverse_involutive(B,
-transform(s, f))` cannot be written. Instantiating a Law statement `P[c/x]`
-needs `c` as a term.
+Without terms, the abstract monoid and lattice Laws of the library cannot be
+instantiated at `concat`, `set_union` or `set_intersection`, and
+`reverse_involutive(B, transform(s, f))` cannot be written. Instantiating a
+Law statement `P[c/x]` needs `c` as a term.
 
 ## Design
 
@@ -123,10 +129,24 @@ All 39 theorems are closed under the global context.
 
 `Peano_dec.le_unique` is used (constructive, axiom-free).
 
+### Reference checker
+
+`tools/formal/replay_driver.ml` rebuilds the guards in scope of every read for
+the extracted `gcheck`. The body of a term sees the guard of its `within` like
+the consequent of an implication. The extracted checker computes no term: a
+terminal edge or a Law over a quotient that mentions one is left to the native
+reader.
+
 ## Driver
 
-The encoder emits a term only in a non-observing position. The hook replaces
-the refusal in `Encode::expr`.
+The encoder writes a term only in a position that does not observe the
+construction (COLLECTION-002), so the certificate of an observed construction
+stays as it was. `Encode::expr` takes the construction that `Encode::operand`
+left as a value to `Encode::collection_value`, which builds the term with the
+one untrusted builder of `cppl/artifact/collection_terms.hpp`.
+
+An operand that is itself a term contributes its segments, so nested
+constructions keep one flat term. For an operand `s` that is no term:
 
 | Construction | Term |
 | --- | --- |
@@ -137,13 +157,19 @@ the refusal in `Encode::expr`.
 | `set_union`, `set_intersection`, `set_difference`, `insert`, `erase` (set) | membership predicates; `insert` and `erase` need a scalar element |
 | `filter` | membership predicate for a `bool` predicate only |
 | `keys` | domain membership |
-| `put` and `erase` (map) | map terms |
+| `put` and `erase` (map) | map terms; both need a scalar key |
+| `@Seq<T>{a1, ..., an}` | one segment of length 1 per element, none for the empty literal |
+| `@Set<T>{a1, ..., an}` | the disjunction of the equalities with the elements, `false` without elements; a nonempty literal needs a scalar element |
+| `@Map<K,V>{}` | domain `false`; its value function is read at no key and holds a scalar literal of type V |
 
 Refused as a term, by name:
 
 - `slice`, because its read bound `b + j < size(s)` is arithmetic, not lexical;
 - `filter` with a `@Prop` predicate, because it is undecidable;
-- equality-based sets of a rigid element type.
+- equality-based sets and maps of a rigid element or key type;
+- a construction that reads a construction (COLLECTION-001), because its cases
+  belong to the comparison that holds the read;
+- a term of more than 1024 nodes, the size of a certificate.
 
 ## Limits
 
@@ -152,10 +178,12 @@ Refused as a term, by name:
   `concat`. It does not match for left-nested `concat`, or for
   `update`/`reverse` reads, where the reader keeps a `choice` and the encoder
   uses arms.
+- `==` with a construction is written extensionally even where both sides are
+  the same construction, while an equality of two identical terms stays an
+  equality (COLLTERM-009). A Law that concludes `s == s`, applied at
+  `transform(s, f)`, therefore does not prove the written
+  `transform(s, f) == transform(s, f)`, which needs no Law.
 - A read whose index reads a segmented term inside a read witness is refused.
-- There is no literal empty sequence in source. The monoid unit is
-  `slice(s, 0, 0)`, of literal size 0, or needs the collection literal
-  grammar.
 
 ## Alternatives
 

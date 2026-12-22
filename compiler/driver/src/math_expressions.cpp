@@ -211,11 +211,9 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Index || (node.form == Form::Member && !dictionary_member(node, scope)))
         return expression(collection_notation(node), scope);
-    // COLLECTION-002. A collection literal is a construction of a typed Law;
-    // a Law that holds one is typed unless another construct of it is not.
-    check(!collection_literal(node), node,
-          "a collection literal is written in a typed Law; this Law holds an operator or a type that a typed Law "
-          "does not read (COLLECTION-002)");
+    // COLLECTION-002. A Law with a literal is typed unless it names a
+    // declaration that no typed Law reads, such as a dictionary value.
+    refuse_literal(node);
     check(node.form == Form::Name || node.form == Form::Member || node.form == Form::Apply, node,
           "expected expression");
     if (const auto item = scope.find(node.text); item != scope.end()) {
@@ -383,5 +381,11 @@ bool collection_literal(const Node& n) {
         return n.text == "{";
     return n.form == Form::Type && (n.text == "@Seq" || n.text == "@Set" || n.text == "@Map") && !n.parts.empty() &&
            n.parts.back().form == Form::List && n.parts.back().text == "{";
+}
+
+void refuse_literal(const Node& n) {
+    detail::check(!collection_literal(n), n,
+                  "a collection literal is read only in a typed Law and the definitions it uses; this declaration is "
+                  "neither (COLLECTION-002)");
 }
 } // namespace cppl::driver::math

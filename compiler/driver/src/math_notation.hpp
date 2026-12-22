@@ -12,4 +12,8 @@ namespace cppl::driver::math {
 // `@Seq<T>`, `@Set<T>` or `@Map<K, V>` followed by its elements in braces.
 // It is a value wherever it stands, never a type argument.
 [[nodiscard]] bool collection_literal(const Node& n);
+
+// SPEC: COLLECTION-002. Refuses `n` by name if it is a collection literal.
+// A typed Law and the definitions it uses read one; nothing else does.
+void refuse_literal(const Node& n);
 } // namespace cppl::driver::math

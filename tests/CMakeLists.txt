@@ -301,6 +301,12 @@ target_sources(unit_evidence_test PRIVATE unit/evidence_test_typed.cpp unit/evid
                                            unit/evidence_test_reads.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact cppl_kernel_derived)
 
+# Collection terms: what the reader of typed Laws computes from one and what it
+# refuses (SPEC.md COLLTERM-001 to COLLTERM-012, RFC 0068).
+cppl_add_unit_test(unit_collection_terms_test unit/evidence_test_collection_terms.cpp
+                   unit/evidence_test_collection_terms_adversarial.cpp)
+target_link_libraries(unit_collection_terms_test PRIVATE cppl_artifact)
+
 # The resource certificate's text, and its check against the evidence it binds
 # as cppl-recheck checks it (SPEC.md MEM-021, TRUST.md 15.1).
 cppl_add_unit_test(unit_certificate_text_test unit/certificate_text_test.cpp)
@@ -1494,6 +1500,7 @@ cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck
 cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_notation e2e/collection_notation.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_constructions e2e/collection_constructions.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_collection_literals e2e/collection_literals.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_conversions e2e/typed_conversions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_types e2e/math_types.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_quotients e2e/typed_quotients.sh $<TARGET_FILE:cppl-recheck>)

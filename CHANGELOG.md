@@ -1220,17 +1220,28 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `size`, `at`, `contains` and an extensional `==`; the compiler writes each
   observation as its meaning over the operands, so the reader checks only the
   observations it already knows. A read of a construction needs its bound
-  stated exactly in scope around the comparison that holds it; constructions
-  in any other position are refused by name. No reader, kernel or
-  certificate change (`e2e_collection_constructions`, RFC 0062).
+  stated exactly in scope around the comparison that holds it. No reader,
+  kernel or certificate change (`e2e_collection_constructions`, RFC 0062).
 - A typed mathematical Law reads the membership of a sequence,
   `contains(s, x)` or `s.contains(x)`, as the existential over its indices
   with the same certificate, and takes the slice `slice(s, b, e)` where
   `b <= e <= size(s)` is evident or stated in scope (SCHEMA-093). A Law over
   collection parameters that calls a construction is a typed Law without a
-  type parameter. A construction as an argument of a Law or a function, or as
-  a lambda body, is refused by name instead of failing in the reader
-  (`e2e_collection_constructions`, RFC 0062).
+  type parameter (`e2e_collection_constructions`, RFC 0062).
+- A typed mathematical Law writes a collection by its elements,
+  `@Seq<T>{a, b}`, `@Set<T>{a, b}` and `@Map<K,V>{}`, or `{}` where its
+  context gives the type (COLLECTION-002). A construction or a literal that
+  nothing observes is a value: `f(concat(s, t))`, the function literal
+  `lambda(@Set<@Z> a){ insert(a, x) }` and an earlier Law applied at
+  `transform(s, f)` are read as the collection they denote. The certificate
+  holds that value as one of three collection terms, which the reader checks
+  and computes (COLLTERM-001 to COLLTERM-012, RFC 0068); a certificate without
+  one does not change (`e2e_collection_literals`,
+  `e2e_collection_constructions`).
+- A read of a collection that was itself read from a construction, such as
+  `concat(m, n)[i][j]` or `s[concat(a, b)[i]]`, takes its bound as written
+  from a premise, a branch case or a guard (COLLECTION-001,
+  `e2e_collection_constructions`).
 - In a typed mathematical Law, `true` and `false` written where a `bool` value
   is expected (an argument of a `bool` parameter, an operand of `==` with a
   `bool`, an arm, a `bool` definition body, a `bool` element or key) are the
