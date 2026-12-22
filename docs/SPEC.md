@@ -2459,6 +2459,35 @@ equality, and only together with a proof of the congruent claim that
 the kernel accepts. Otherwise the Law is refused by the reason of the
 plain reading.
 
+[SCHEMA-095] A typed Law without a written proof that the automation
+does not prove as it stands, nor by the cases of a binder (SCHEMA-007),
+is proven by the cases of a Boolean term. A Boolean term of a sequent is
+a call, a read, a member, a choice or a `match` of type `bool` that
+stands in the goal or in a written premise outside every binder of that
+proposition, after the leading binders of the goal are introduced. A
+name is none. For such a term `t` and a fresh variable `v`, the
+generalization of the sequent is `forall(bool v){ H1' ==> ... ==> Hk'
+==> G' }`: `G'` is the goal and `H1'` to `Hk'` are, in order, the
+written premises that mention `t`, each with `v` in place of every
+occurrence of `t` that no binder of a variable of `t` encloses. The
+generalization is a claim of its own in the same sequent, proven as any
+other claim: the reader splits `v` into `true` and `false` (SCHEMA-007).
+The sequent is then that claim at `t` (SCHEMA-091), where each
+antecedent of the instance is the premise it was written from
+(PROOF-016), and the Law's claim is the cut over these claims
+(SCHEMA-070). No reading, edge or trusted step is added: each claim is
+read, reduced and checked as written, and the Law is proven only when
+every one of them is. Of the first sixteen distinct such terms of the
+sequent, innermost first and the goal before the premises, at most four
+of type `bool` are tried. A generalization that is not proven as it
+stands is tried once by this rule again. A term that leads to no proof
+leaves no claim behind, and the Law is then refused by the reason of its
+first reading. In the body of a mathematical Law, `cases t { ... }` on a
+term `t` of type `bool` (SCHEMA-083) whose closing claim the automation
+does not prove states its exhaustiveness claim at `t` by an `instance`
+claim (SCHEMA-091), and the closing claim is made from that disjunction
+and the arms.
+
 ---
 
 # 11. Function contracts

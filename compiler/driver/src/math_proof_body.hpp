@@ -98,6 +98,12 @@ struct Body {
     std::size_t decompose(const Sequent& declared, Sequent& frame, std::vector<N>& steps,
                           const frontend::ProofStatement& statement, const source::SourceRange& part,
                           const source::SourceRange& range);
+    // SCHEMA-095. Whether a written term reads as a `bool` value in a
+    // sequent, and the claim of a sequent by the cases of such a term: the
+    // sequent generalized over the term, then its instance at the term. The
+    // generalization may itself take the cases of `nested` further terms.
+    bool truth_value(const Sequent& frame, const Node& term);
+    std::size_t generalize(const Sequent& declared, const source::SourceRange& range, std::size_t nested);
 
     // RFC 0066. SCHEMA-091: the claim of a fact at written terms through the
     // reader's `instance` edge, then of the goal it gives, when the

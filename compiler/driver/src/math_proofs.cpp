@@ -803,6 +803,18 @@ std::size_t TypedLaws::automatic(const frontend::TokenStream& stream, const Node
             restore();
         }
     }
+    // SCHEMA-095. Then the cases of a Boolean term that is no binder: the
+    // statement generalized over the term gets the cases of a `bool` binder,
+    // and the Law is its instance at the term.
+    try {
+        const auto position = proof::Body{*this, stream, law, location, obligations}.generalize(sequent, range, 1);
+        location = declared;
+        return position;
+    } catch (const ProofFailure&) {
+        restore();
+    } catch (const Error&) {
+        restore();
+    }
     if (!opaque)
         std::rethrow_exception(failure);
     return direct(true);
