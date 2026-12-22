@@ -70,11 +70,11 @@ refuse() {
 }
 
 # A damaged statement or a weakened structure is refused, never assumed.
-sed 's/h : f(a,b)==f(a,c)) proves(b==c)$/h : f(a,b)==f(a,c)) proves(b==a)/' "$header" > damaged.hpp
+sed '/^law group_cancel_left(/,/^{$/ s/^    proves (b == c)$/    proves (b == a)/' "$header" > damaged.hpp
 if cmp -s "$header" damaged.hpp; then exit 1; fi
 printf '#include "damaged.hpp"\n' > damaged.cpp
 refuse damaged "mathematical declaration 'group_cancel_left': typed Law is not proven"
-sed 's/^@def monoid(@Type T,@Fn<T,T,T> f,T e) : @Prop = semigroup(T,f) && identity(T,f,e);$/@def monoid(@Type T,@Fn<T,T,T> f,T e) : @Prop = identity(T,f,e);/' \
+sed 's/^@def monoid(@Type T, @Fn<T, T, T> f, T e) : @Prop = semigroup(T, f) && identity(T, f, e);$/@def monoid(@Type T, @Fn<T, T, T> f, T e) : @Prop = identity(T, f, e);/' \
     "$header" > weakened.hpp
 if cmp -s "$header" weakened.hpp; then exit 1; fi
 printf '#include "weakened.hpp"\n' > weakened.cpp
