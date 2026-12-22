@@ -107,6 +107,9 @@ the only assurance for production code (`README.md`, "Status").
   where its body is defined at every value or at some value of the binder
   (SPECEXPR-008): no term names a sequence, so the "some value" form alone
   refused well-defined premises of the shipped library for want of a witness.
+- `__builtin_expect(e, c)` in a verified body or clause is the value of `e`
+  (ARITH-019); `c` must be a constant, and the call was refused as an
+  unmodeled function before (`e2e_builtin_expect`).
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".
