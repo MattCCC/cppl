@@ -634,6 +634,24 @@ refuse 'typed Law is not proven' <<'CPP'
 law wrong(@Type A,@Fn<A,@Prop> p) expects(exists(A x){p(x)}) proves(forall(A x){p(x)});
 CPP
 
+# FORALL-001, SCHEMA-009. One instance specializes a whole premise: a binder
+# that the conjunct proven does not read takes a parameter of its type.
+cat > unread.cpp <<'CPP'
+law unread(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T a,T b,T c)
+    expects(h : forall(T x,T y,T z){r(x,y) && (r(x,z) ==> r(j(x,y),z))})
+    proves(r(a,b) && (r(a,c) ==> r(j(a,b),c)));
+law inhabited(@Type T,@Type U,@Fn<T,T,@Prop> r,@Fn<U,@Prop> q,T a,T b,U u)
+    expects(h : forall(T x,T y,U z){r(x,y) && q(z)}) proves(r(a,b) && r(b,a));
+CPP
+"$cppl" -std=c++20 -fsyntax-only unread.cpp --cppl-emit-evidence=unread.ev
+"$recheck" unread.ev > unread.log
+grep -Fq '2 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 2 obligations' unread.log
+# No parameter has the type of the unread binder, which may be empty.
+refuse 'typed Law is not proven' <<'CPP'
+law vacuous(@Type T,@Type U,@Fn<T,T,@Prop> r,@Fn<U,@Prop> q,T a,T b)
+    expects(h : forall(T x,T y,U z){r(x,y) && q(z)}) proves(r(a,b) && r(b,a));
+CPP
+
 # SCHEMA-009, SCHEMA-010, SCHEMA-026, FORALL-001, EXISTS-001.
 cat > finite.cpp <<'CPP'
 law vacant(@Fn<@Fin<@N(0)>,@Prop> p) proves((forall(@Fin<@N(0)> i){p(i)}) <==> true);

@@ -25,6 +25,7 @@ bool equation(const N& n) {
 struct Rule {
     const N& body;
     std::size_t base, arity, ordinal;
+    std::vector<const N*> types{};
 
     bool variable(const N& term) const {
         return term.tag == "ref" && term.slot >= base && term.slot - base < arity;
@@ -90,8 +91,10 @@ struct Search {
         }
         const auto* body = &p;
         std::size_t arity = 0;
+        std::vector<const N*> types;
         while (body->tag == "all" && body->parts.size() == 2) {
             ++arity;
+            types.push_back(&body->parts[0]);
             body = &body->parts[1];
         }
         if (!arity) {
@@ -106,7 +109,30 @@ struct Search {
         std::vector<const N*> parts;
         conjuncts(*body, parts);
         for (const auto* part : parts)
-            rules.push_back({*part, base, arity, ordinal});
+            rules.push_back({*part, base, arity, ordinal, types});
+    }
+
+    // A binder that the matched conjunct does not read takes a parameter
+    // of its type, since the instance specializes the whole premise. Only
+    // a type closed in the Law's context qualifies; the reader checks the
+    // type of every argument again.
+    const Nodes* context{};
+    bool fill(Match& match) const {
+        const auto& rule = match.rule;
+        for (std::size_t k = 0; k < rule.arity; ++k) {
+            if (!match.record.parts[k].tag.empty())
+                continue;
+            const auto& type = *rule.types[k];
+            const auto found = std::ranges::find(*context, type);
+            if (opens(type, rule.base) || found == context->end())
+                return false;
+            match.record.parts[k] = N{"ref", static_cast<std::size_t>(found - context->begin())};
+        }
+        return true;
+    }
+    static bool opens(const N& n, std::size_t base) {
+        return (n.tag == "ref" && n.slot >= base) ||
+               std::ranges::any_of(n.parts, [&](const N& child) { return opens(child, base); });
     }
 
     // Substituted slots belong to the caller. Copy those subtrees
@@ -321,7 +347,7 @@ struct Search {
                     conclusion = &conclusion->parts[1];
                 }
                 Match match{rule};
-                if (match.bind(*conclusion, goal) && match.complete())
+                if (match.bind(*conclusion, goal) && (match.complete() || (inputs.empty() && fill(match))))
                     select(plan, match.record);
                 std::vector<std::size_t> used;
                 if (!inputs.empty() && inputs.size() <= 32 && derive(Match{rule}, inputs, used, *conclusion, goal)) {
@@ -374,6 +400,7 @@ struct Search {
 
     bool propose(const N& statement, const N& required, N& plan) {
         auto scope = statement.parts[0].parts.size();
+        context = &statement.parts[0].parts;
         for (const auto& premise : statement.parts[1].parts)
             collect(premise, scope);
         const auto* goal = &required;

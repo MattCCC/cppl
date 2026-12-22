@@ -227,6 +227,11 @@ the only assurance for production code (`README.md`, "Status").
   `formal_coq_typed_replay_boundary`). Verification results are unchanged;
   the reference checker refuses evidence whose declaration does not state
   what was proven.
+- The automation instantiates a universal premise for a conjunct that does
+  not read all of its binders: an unread binder takes a parameter of its
+  type, and none is invented when no parameter has that type (FORALL-001,
+  SCHEMA-009, `e2e_typed_laws`). Verification results change: more Laws
+  with such premises are proven without a body.
 - `exact` accepts evidence that concludes the goal behind premises, such as a
   Law with an `expects` clause, and establishes each premise where it stands,
   exactly as `let` does with the same evidence (PROOF-012, PROOF-016). It used

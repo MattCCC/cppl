@@ -2889,6 +2889,8 @@ collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == boun
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
 typed-law-actual-equality-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(actual, context) == domain)	if (true)	^unit_evidence_test$
+instance-unread-binder	compiler/driver/src/math_instances.cpp	(match.complete() || (inputs.empty() && fill(match)))	(match.complete())	^e2e_typed_laws$
+instance-unread-type	compiler/driver/src/math_instances.cpp	N{"ref", static_cast<std::size_t>(found - context->begin())}	N{"ref", 0}	^e2e_typed_laws$
 MUTATIONS
 )
 
