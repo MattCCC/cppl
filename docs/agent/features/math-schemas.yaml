@@ -168,6 +168,8 @@ tests:
     - tests/e2e/math_domains.sh
     - tests/e2e/math_proof_bindings.sh
     - tests/e2e/math_value_bindings.sh
+    - tests/e2e/math_algebra.sh
+    - tests/e2e/math_collection_algebra.sh
     - tests/negative/math_schemas.sh
     - tests/formal/wire-boundary.sh
     - tests/e2e/called_implications.sh
