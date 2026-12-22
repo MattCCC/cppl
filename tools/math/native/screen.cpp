@@ -29,8 +29,8 @@ struct Program {
     uint32_t width{};
     Strings variables{};
     uint32_t emit(const string& op, uint32_t x = 0, uint32_t y = 0, uint32_t z = 0) {
-        static const Strings ops{"literal", "@Z", "@N", "bool", "+", "-",  "*",  "/",  "%", "<",     "<=",
-                                 ">",       ">=", "==", "!=",   "!", "&&", "||", "->", "?", "castN", "castZ"};
+        static const Strings ops{"literal", "@Z", "@N", "bool", "+", "-",  "*",  "/",   "%", "<",     "<=",
+                                 ">",       ">=", "==", "!=",   "!", "&&", "||", "==>", "?", "castN", "castZ"};
         check(code[0] < 112, "size");
         auto it = std::find(ops.begin(), ops.end(), op);
         check(it != ops.end(), "operator");

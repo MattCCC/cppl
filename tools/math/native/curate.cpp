@@ -47,7 +47,7 @@ Expr reduce(Expr t) {
     const auto& a = t[0];
     const auto& b = t[1];
     if (a == b) {
-        if (t.is("==") || t.is("<=") || t.is(">=") || t.is("->"))
+        if (t.is("==") || t.is("<=") || t.is(">=") || t.is("==>"))
             return {"true"};
         if (t.is("!=") || t.is("<") || t.is(">"))
             return {"false"};
@@ -59,7 +59,7 @@ Expr reduce(Expr t) {
             if (constant(t[i]))
                 return t[i].is("true") == t.is("&&") ? t[1 - i] : t[i];
     }
-    if (t.is("->")) {
+    if (t.is("==>")) {
         if (a.is("false") || b.is("true"))
             return {"true"};
         if (a.is("true"))
@@ -114,10 +114,10 @@ struct Comparison {
         // defer such overlaps instead of emitting the other half.
         if (source.empty()) {
             published.emplace(review::signature(p).key, id);
-        } else if (p.goal.is("&&") && p.goal[0].is("->") && p.goal[1].is("->")) {
+        } else if (p.goal.is("&&") && p.goal[0].is("==>") && p.goal[1].is("==>")) {
             for (const auto& direction : p.goal.args) {
                 auto copy = p;
-                copy.statement = p.conditional ? Expr{"->", {p.statement[0], direction}} : direction;
+                copy.statement = p.conditional ? Expr{"==>", {p.statement[0], direction}} : direction;
                 copy.conditional = true;
                 if (auto match = published.find(review::signature(copy).key); match != published.end())
                     return report("covered-direction", match->second);
@@ -127,7 +127,7 @@ struct Comparison {
         if (const auto match = structural.find(shape); !source.empty() && match != structural.end())
             return report("same-form", match->second);
         p.statement = reduce(std::move(p.statement));
-        p.conditional = p.statement.is("->");
+        p.conditional = p.statement.is("==>");
         p.goal = p.conditional ? p.statement[1] : p.statement;
         const auto count = p.types.size();
         std::erase_if(p.types, [&](const auto& var) { return !p.statement.uses(var.first); });
