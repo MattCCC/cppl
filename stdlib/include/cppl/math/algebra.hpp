@@ -6,10 +6,10 @@ law math_GenericInt_add_comm_sub(@Z a, @Z b, @Z c)
 
 law math_GenericInt_add_eq_add_iff_eq_and_eq(@Z a, @Z b, @Z c, @Z d)
     expects ((a <= c) && (b <= d))
-    proves (((((a + b) == (c + d)) -> ((a == c) && (b == d))) && (((a == c) && (b == d)) -> ((a + b) == (c + d)))));
+    proves (((((a + b) == (c + d)) ==> ((a == c) && (b == d))) && (((a == c) && (b == d)) ==> ((a + b) == (c + d)))));
 
 law math_GenericInt_add_eq_left(@Z a, @Z b)
-    proves (((((a + b) == a) -> (b == 0)) && ((b == 0) -> ((a + b) == a))));
+    proves (((((a + b) == a) ==> (b == 0)) && ((b == 0) ==> ((a + b) == a))));
 
 law math_GenericInt_add_eq_of_eq_add_neg(@Z a, @Z b, @Z c)
     expects ((a == (c + (0 - b))))
@@ -17,14 +17,14 @@ law math_GenericInt_add_eq_of_eq_add_neg(@Z a, @Z b, @Z c)
 
 law math_GenericInt_add_eq_zero_iff_of_nonneg(@Z a, @Z b)
     expects ((0 <= a) && (0 <= b))
-    proves (((((a + b) == 0) -> ((a == 0) && (b == 0))) && (((a == 0) && (b == 0)) -> ((a + b) == 0))));
+    proves (((((a + b) == 0) ==> ((a == 0) && (b == 0))) && (((a == 0) && (b == 0)) ==> ((a + b) == 0))));
 
 law math_GenericInt_add_le_add_iff_of_ge(@Z x0, @Z x1, @Z x2, @Z x3)
     expects ((x0 <= x1) && (x2 <= x3))
-    proves (((((x1 + x3) <= (x0 + x2)) -> ((x0 == x1) && (x2 == x3))) && (((x0 == x1) && (x2 == x3)) -> ((x1 + x3) <= (x0 + x2)))));
+    proves (((((x1 + x3) <= (x0 + x2)) ==> ((x0 == x1) && (x2 == x3))) && (((x0 == x1) && (x2 == x3)) ==> ((x1 + x3) <= (x0 + x2)))));
 
 law math_GenericInt_add_le_iff_nonpos_left(@Z a, @Z b)
-    proves (((((a + b) <= b) -> (a <= 0)) && ((a <= 0) -> ((a + b) <= b))));
+    proves (((((a + b) <= b) ==> (a <= 0)) && ((a <= 0) ==> ((a + b) <= b))));
 
 law math_GenericInt_add_le_mul_two_add(@Z a, @Z b)
     expects ((2 <= a) && (0 <= b))
@@ -43,14 +43,14 @@ law math_GenericInt_add_le_of_le_tsub_left_of_le(@Z a, @Z b, @Z c)
     proves (((a + b) <= c));
 
 law math_GenericInt_add_left_ne_self(@Z a, @Z b)
-    proves ((((!((a + b) == b)) -> (!(a == 0))) && ((!(a == 0)) -> (!((a + b) == b)))));
+    proves ((((!((a + b) == b)) ==> (!(a == 0))) && ((!(a == 0)) ==> (!((a + b) == b)))));
 
 law math_GenericInt_add_lt_add_iff_of_le_of_le(@Z x0, @Z x1, @Z x2, @Z x3)
     expects ((x0 <= x1) && (x2 <= x3))
-    proves (((((x0 + x2) < (x1 + x3)) -> ((x0 < x1) || (x2 < x3))) && (((x0 < x1) || (x2 < x3)) -> ((x0 + x2) < (x1 + x3)))));
+    proves (((((x0 + x2) < (x1 + x3)) ==> ((x0 < x1) || (x2 < x3))) && (((x0 < x1) || (x2 < x3)) ==> ((x0 + x2) < (x1 + x3)))));
 
 law math_GenericInt_add_lt_iff_neg_left(@Z a, @Z b)
-    proves (((((a + b) < a) -> (b < 0)) && ((b < 0) -> ((a + b) < a))));
+    proves (((((a + b) < a) ==> (b < 0)) && ((b < 0) ==> ((a + b) < a))));
 
 law math_GenericInt_add_lt_of_add_lt_left(@Z a, @Z b, @Z c, @Z d)
     expects (((a + b) < c) && (d <= b))
@@ -69,50 +69,50 @@ law math_GenericInt_add_lt_of_lt_of_nonpos(@Z a, @Z b, @Z c)
     proves (((b + a) < c));
 
 law math_GenericInt_add_ne_add_left(@Z a, @Z b, @Z c)
-    proves ((((!((b + a) == (c + a))) -> (!(b == c))) && ((!(b == c)) -> (!((b + a) == (c + a))))));
+    proves ((((!((b + a) == (c + a))) ==> (!(b == c))) && ((!(b == c)) ==> (!((b + a) == (c + a))))));
 
 law math_GenericInt_add_neg_cancel_comm_assoc(@Z a, @Z b)
     proves (((a + (b + (0 - a))) == b));
 
 law math_GenericInt_add_neg_eq_add_neg_iff_add_eq_add(@Z a, @Z b, @Z c, @Z d)
-    proves (((((a + (0 - b)) == (c + (0 - d))) -> ((a + d) == (c + b))) && (((a + d) == (c + b)) -> ((a + (0 - b)) == (c + (0 - d))))));
+    proves (((((a + (0 - b)) == (c + (0 - d))) ==> ((a + d) == (c + b))) && (((a + d) == (c + b)) ==> ((a + (0 - b)) == (c + (0 - d))))));
 
 law math_GenericInt_add_neg_eq_iff_eq_add(@Z a, @Z b, @Z c)
-    proves (((((a + (0 - b)) == c) -> (a == (c + b))) && ((a == (c + b)) -> ((a + (0 - b)) == c))));
+    proves (((((a + (0 - b)) == c) ==> (a == (c + b))) && ((a == (c + b)) ==> ((a + (0 - b)) == c))));
 
 law math_GenericInt_add_neg_eq_zero(@Z a, @Z b)
-    proves (((((a + (0 - b)) == 0) -> (a == b)) && ((a == b) -> ((a + (0 - b)) == 0))));
+    proves (((((a + (0 - b)) == 0) ==> (a == b)) && ((a == b) ==> ((a + (0 - b)) == 0))));
 
 law math_GenericInt_add_neg_le_add_neg_iff(@Z a, @Z b, @Z c, @Z d)
-    proves (((((a + (0 - b)) <= (c + (0 - d))) -> ((a + d) <= (c + b))) && (((a + d) <= (c + b)) -> ((a + (0 - b)) <= (c + (0 - d))))));
+    proves (((((a + (0 - b)) <= (c + (0 - d))) ==> ((a + d) <= (c + b))) && (((a + d) <= (c + b)) ==> ((a + (0 - b)) <= (c + (0 - d))))));
 
 law math_GenericInt_add_neg_le_iff_le_add(@Z a, @Z b, @Z c)
-    proves (((((a + (0 - b)) <= c) -> (a <= (c + b))) && ((a <= (c + b)) -> ((a + (0 - b)) <= c))));
+    proves (((((a + (0 - b)) <= c) ==> (a <= (c + b))) && ((a <= (c + b)) ==> ((a + (0 - b)) <= c))));
 
 law math_GenericInt_add_neg_lt_add_neg_iff(@Z a, @Z b, @Z c, @Z d)
-    proves (((((a + (0 - b)) < (c + (0 - d))) -> ((a + d) < (c + b))) && (((a + d) < (c + b)) -> ((a + (0 - b)) < (c + (0 - d))))));
+    proves (((((a + (0 - b)) < (c + (0 - d))) ==> ((a + d) < (c + b))) && (((a + d) < (c + b)) ==> ((a + (0 - b)) < (c + (0 - d))))));
 
 law math_GenericInt_add_neg_lt_iff_lt_add(@Z a, @Z b, @Z c)
-    proves (((((a + (0 - b)) < c) -> (a < (c + b))) && ((a < (c + b)) -> ((a + (0 - b)) < c))));
+    proves (((((a + (0 - b)) < c) ==> (a < (c + b))) && ((a < (c + b)) ==> ((a + (0 - b)) < c))));
 
 law math_GenericInt_add_neg_neg_iff(@Z a, @Z b)
-    proves (((((b + (0 - a)) < 0) -> (b < a)) && ((b < a) -> ((b + (0 - a)) < 0))));
+    proves (((((b + (0 - a)) < 0) ==> (b < a)) && ((b < a) ==> ((b + (0 - a)) < 0))));
 
 law math_GenericInt_add_neg_nonpos_iff(@Z a, @Z b)
-    proves (((((b + (0 - a)) <= 0) -> (b <= a)) && ((b <= a) -> ((b + (0 - a)) <= 0))));
+    proves (((((b + (0 - a)) <= 0) ==> (b <= a)) && ((b <= a) ==> ((b + (0 - a)) <= 0))));
 
 law math_GenericInt_add_one_le_two_mul(@Z a)
     expects ((1 <= a))
     proves (((a + 1) <= (2 * a)));
 
 law math_GenericInt_add_self_eq_zero(@Z a)
-    proves (((((a + a) == 0) -> (a == 0)) && ((a == 0) -> ((a + a) == 0))));
+    proves (((((a + a) == 0) ==> (a == 0)) && ((a == 0) ==> ((a + a) == 0))));
 
 law math_GenericInt_add_self_neg_iff(@Z a)
-    proves (((((a + a) < 0) -> (a < 0)) && ((a < 0) -> ((a + a) < 0))));
+    proves (((((a + a) < 0) ==> (a < 0)) && ((a < 0) ==> ((a + a) < 0))));
 
 law math_GenericInt_add_self_nonpos_iff(@Z a)
-    proves (((((a + a) <= 0) -> (a <= 0)) && ((a <= 0) -> ((a + a) <= 0))));
+    proves (((((a + a) <= 0) ==> (a <= 0)) && ((a <= 0) ==> ((a + a) <= 0))));
 
 law math_GenericInt_add_sub_add_comm(@Z a, @Z b, @Z c, @Z d)
     proves ((((a + b) - (c + d)) == ((a - c) + (b - d))));
@@ -128,7 +128,7 @@ law math_GenericInt_add_tsub_le_left(@Z a, @Z b)
     proves ((((a + b) - a) <= b));
 
 law math_GenericInt_conj_eq_zero_iff(@Z a, @Z b)
-    proves ((((((a + b) + (0 - a)) == 0) -> (b == 0)) && ((b == 0) -> (((a + b) + (0 - a)) == 0))));
+    proves ((((((a + b) + (0 - a)) == 0) ==> (b == 0)) && ((b == 0) ==> (((a + b) + (0 - a)) == 0))));
 
 law math_GenericInt_conjugate_nonneg_of_nonneg(@Z a, @Z c)
     expects ((0 <= a) && (0 <= c))
@@ -139,25 +139,25 @@ law math_GenericInt_distrib_three_right(@Z a, @Z b, @Z c, @Z d)
 
 law math_GenericInt_eq_iff_eq_of_add_eq_add(@Z a, @Z b, @Z c, @Z d)
     expects (((a + b) == (c + d)))
-    proves ((((a == c) -> (b == d)) && ((b == d) -> (a == c))));
+    proves ((((a == c) ==> (b == d)) && ((b == d) ==> (a == c))));
 
 law math_GenericInt_eq_iff_eq_of_lt_iff_lt_of_gt_iff_gt(@Z x, @Z y, @Z x2, @Z x3)
-    expects ((((x < y) -> (x2 < x3)) && ((x2 < x3) -> (x < y))) && (((y < x) -> (x3 < x2)) && ((x3 < x2) -> (y < x))))
-    proves ((((x == y) -> (x2 == x3)) && ((x2 == x3) -> (x == y))));
+    expects ((((x < y) ==> (x2 < x3)) && ((x2 < x3) ==> (x < y))) && (((y < x) ==> (x3 < x2)) && ((x3 < x2) ==> (y < x))))
+    proves ((((x == y) ==> (x2 == x3)) && ((x2 == x3) ==> (x == y))));
 
 law math_GenericInt_eq_iff_eq_of_sub_eq_sub(@Z a, @Z b, @Z c, @Z d)
     expects (((a - b) == (c - d)))
-    proves ((((a == b) -> (c == d)) && ((c == d) -> (a == b))));
+    proves ((((a == b) ==> (c == d)) && ((c == d) ==> (a == b))));
 
 law math_GenericInt_eq_iff_le_not_lt(@Z a, @Z b)
-    proves ((((a == b) -> ((a <= b) && (!(a < b)))) && (((a <= b) && (!(a < b))) -> (a == b))));
+    proves ((((a == b) ==> ((a <= b) && (!(a < b)))) && (((a <= b) && (!(a < b))) ==> (a == b))));
 
 law math_GenericInt_eq_iff_not_lt_of_le(@Z a, @Z b)
     expects ((a <= b))
-    proves ((((a == b) -> (!(a < b))) && ((!(a < b)) -> (a == b))));
+    proves ((((a == b) ==> (!(a < b))) && ((!(a < b)) ==> (a == b))));
 
 law math_GenericInt_eq_of_forall_le_iff(@Z a, @Z b)
-    expects ((forall (@Z witness1) { (((witness1 <= a) -> (witness1 <= b)) && ((witness1 <= b) -> (witness1 <= a))) }))
+    expects ((forall (@Z witness1) { (((witness1 <= a) ==> (witness1 <= b)) && ((witness1 <= b) ==> (witness1 <= a))) }))
     proves ((a == b));
 
 law math_GenericInt_eq_or_gt_of_not_lt(@Z a, @Z b)
@@ -166,7 +166,7 @@ law math_GenericInt_eq_or_gt_of_not_lt(@Z a, @Z b)
 
 law math_GenericInt_eq_zero_iff_eq_zero_of_add_eq_zero(@Z a, @Z b)
     expects (((a + b) == 0))
-    proves ((((a == 0) -> (b == 0)) && ((b == 0) -> (a == 0))));
+    proves ((((a == 0) ==> (b == 0)) && ((b == 0) ==> (a == 0))));
 
 law math_GenericInt_eq_zero_of_add_nonneg_left(@Z a, @Z b)
     expects ((a <= 0) && (b <= 0) && (0 <= (a + b)))
@@ -209,10 +209,10 @@ law math_GenericInt_ext_CancelDenoms_dsub_usubst(@Z n, @Z e1, @Z e2, @Z t1, @Z t
     proves (((n * (e1 - e2)) == (t1 - t2)));
 
 law math_GenericInt_ext_CharZero_deq_uneg_uself_uiff(@Z a)
-    proves ((((a == (0 - a)) -> (a == 0)) && ((a == 0) -> (a == (0 - a)))));
+    proves ((((a == (0 - a)) ==> (a == 0)) && ((a == 0) ==> (a == (0 - a)))));
 
 law math_GenericInt_ext_CovBy_deq_u1(@Z a, @Z b)
-    proves (((((a + 1) == b) -> ((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) })))) && (((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) -> ((a + 1) == b))));
+    proves (((((a + 1) == b) ==> ((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) })))) && (((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) ==> ((a + 1) == b))));
 
 law math_GenericInt_ext_Even_dadd(@Z a, @Z b)
     expects (((a % 2) == 0) && ((b % 2) == 0))
@@ -246,14 +246,14 @@ law math_GenericInt_ext_IsUnit_dne_uzero(@Z a)
     proves ((!(a == 0)));
 
 law math_GenericInt_ext_IsUnit_dneg_uiff(@Z a)
-    proves ((((((0 - a) == 1) || ((0 - a) == (0 - @Z(1)))) -> ((a == 1) || (a == (0 - @Z(1))))) && (((a == 1) || (a == (0 - @Z(1)))) -> (((0 - a) == 1) || ((0 - a) == (0 - @Z(1)))))));
+    proves ((((((0 - a) == 1) || ((0 - a) == (0 - @Z(1)))) ==> ((a == 1) || (a == (0 - @Z(1))))) && (((a == 1) || (a == (0 - @Z(1)))) ==> (((0 - a) == 1) || ((0 - a) == (0 - @Z(1)))))));
 
 law math_GenericInt_ext_IsUnit_dsub_uiff(@Z x, @Z y)
-    proves ((((((x - y) == 1) || ((x - y) == (0 - @Z(1)))) -> (((y - x) == 1) || ((y - x) == (0 - @Z(1))))) && ((((y - x) == 1) || ((y - x) == (0 - @Z(1)))) -> (((x - y) == 1) || ((x - y) == (0 - @Z(1)))))));
+    proves ((((((x - y) == 1) || ((x - y) == (0 - @Z(1)))) ==> (((y - x) == 1) || ((y - x) == (0 - @Z(1))))) && ((((y - x) == 1) || ((y - x) == (0 - @Z(1)))) ==> (((x - y) == 1) || ((x - y) == (0 - @Z(1)))))));
 
 law math_GenericInt_ext_LE_dle_dge_uiff_ueq(@Z a, @Z b)
     expects ((a <= b))
-    proves ((((b <= a) -> (a == b)) && ((a == b) -> (b <= a))));
+    proves ((((b <= a) ==> (a == b)) && ((a == b) ==> (b <= a))));
 
 law math_GenericInt_ext_Mathlib_dTactic_dAbel_dsubst_uinto_uadd(@Z l, @Z r, @Z x2, @Z x3, @Z t)
     expects ((l == x2) && (r == x3) && ((x2 + x3) == t))
@@ -329,7 +329,7 @@ law math_GenericInt_ext_Mathlib_dTactic_dRing_dsub_upf(@Z a, @Z b, @Z c, @Z d)
 
 law math_GenericInt_ext_Ne_dle_uiff_ult(@Z a, @Z b)
     expects ((!(a == b)))
-    proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
+    proves ((((a <= b) ==> (a < b)) && ((a < b) ==> (a <= b))));
 
 law math_GenericInt_ext_Odd_dadd_uodd(@Z a, @Z b)
     expects (((a % 2) != 0) && ((b % 2) != 0))
@@ -348,23 +348,23 @@ law math_GenericInt_ext_Odd_dsub_uodd(@Z a, @Z b)
     proves ((((a - b) % 2) == 0));
 
 law math_GenericInt_forall_ge_iff_le(@Z a, @Z b)
-    proves ((((forall (@Z witness1) { ((!(a <= witness1)) || (b <= witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (@Z witness1) { ((!(a <= witness1)) || (b <= witness1)) }))));
+    proves ((((forall (@Z witness1) { ((!(a <= witness1)) || (b <= witness1)) }) ==> (b <= a)) && ((b <= a) ==> (forall (@Z witness1) { ((!(a <= witness1)) || (b <= witness1)) }))));
 
 law math_GenericInt_forall_gt_iff_le(@Z a, @Z b)
-    proves ((((forall (@Z witness1) { ((!(a < witness1)) || (b < witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (@Z witness1) { ((!(a < witness1)) || (b < witness1)) }))));
+    proves ((((forall (@Z witness1) { ((!(a < witness1)) || (b < witness1)) }) ==> (b <= a)) && ((b <= a) ==> (forall (@Z witness1) { ((!(a < witness1)) || (b < witness1)) }))));
 
 law math_GenericInt_isLeftRegular_of_non_zero_divisor(@Z k)
     expects ((forall (@Z witness1) { ((!((k * witness1) == 0)) || (witness1 == 0)) }))
     proves ((!(k == 0)));
 
 law math_GenericInt_le_add_iff_nonneg_left(@Z a, @Z b)
-    proves ((((a <= (b + a)) -> (0 <= b)) && ((0 <= b) -> (a <= (b + a)))));
+    proves ((((a <= (b + a)) ==> (0 <= b)) && ((0 <= b) ==> (a <= (b + a)))));
 
 law math_GenericInt_le_add_neg_iff_add_le(@Z a, @Z b, @Z c)
-    proves ((((c <= (a + (0 - b))) -> ((c + b) <= a)) && (((c + b) <= a) -> (c <= (a + (0 - b))))));
+    proves ((((c <= (a + (0 - b))) ==> ((c + b) <= a)) && (((c + b) <= a) ==> (c <= (a + (0 - b))))));
 
 law math_GenericInt_le_add_neg_iff_le(@Z a, @Z b)
-    proves ((((0 <= (a + (0 - b))) -> (b <= a)) && ((b <= a) -> (0 <= (a + (0 - b))))));
+    proves ((((0 <= (a + (0 - b))) ==> (b <= a)) && ((b <= a) ==> (0 <= (a + (0 - b))))));
 
 law math_GenericInt_le_add_of_le_add_left(@Z a, @Z b, @Z c, @Z d)
     expects ((a <= (b + c)) && (c <= d))
@@ -378,7 +378,7 @@ law math_GenericInt_le_add_tsub(@Z a, @Z b)
     proves ((a <= (b + (a - b))));
 
 law math_GenericInt_le_iff_forall_pos_lt_add(@Z a, @Z b)
-    proves ((((a <= b) -> (forall (@Z witness1) { ((!(0 < witness1)) || (a < (b + witness1))) })) && ((forall (@Z witness1) { ((!(0 < witness1)) || (a < (b + witness1))) }) -> (a <= b))));
+    proves ((((a <= b) ==> (forall (@Z witness1) { ((!(0 < witness1)) || (a < (b + witness1))) })) && ((forall (@Z witness1) { ((!(0 < witness1)) || (a < (b + witness1))) }) ==> (a <= b))));
 
 law math_GenericInt_le_imp_le_of_le_of_le(@Z a, @Z b, @Z c, @Z d)
     expects ((c <= a) && (b <= d) && (a <= b))
@@ -397,10 +397,10 @@ law math_GenericInt_le_mul_of_one_le_right(@Z a, @Z b)
     proves ((a <= (a * b)));
 
 law math_GenericInt_le_neg(@Z a, @Z b)
-    proves ((((a <= (0 - b)) -> (b <= (0 - a))) && ((b <= (0 - a)) -> (a <= (0 - b)))));
+    proves ((((a <= (0 - b)) ==> (b <= (0 - a))) && ((b <= (0 - a)) ==> (a <= (0 - b)))));
 
 law math_GenericInt_le_neg_self_iff(@Z a)
-    proves ((((a <= (0 - a)) -> (a <= 0)) && ((a <= 0) -> (a <= (0 - a)))));
+    proves ((((a <= (0 - a)) ==> (a <= 0)) && ((a <= 0) ==> (a <= (0 - a)))));
 
 law math_GenericInt_le_of_add_le_of_nonneg_left(@Z a, @Z b, @Z c)
     expects (((a + b) <= c) && (0 <= b))
@@ -419,20 +419,20 @@ law math_GenericInt_le_or_lt_of_add_le_add(@Z x0, @Z x1, @Z x2, @Z x3)
     proves (((x0 <= x1) || (x2 < x3)));
 
 law math_GenericInt_le_sub_comm(@Z a, @Z b, @Z c)
-    proves ((((a <= (b - c)) -> (c <= (b - a))) && ((c <= (b - a)) -> (a <= (b - c)))));
+    proves ((((a <= (b - c)) ==> (c <= (b - a))) && ((c <= (b - a)) ==> (a <= (b - c)))));
 
 law math_GenericInt_le_sub_self_iff(@Z a, @Z b)
-    proves ((((a <= (a - b)) -> (b <= 0)) && ((b <= 0) -> (a <= (a - b)))));
+    proves ((((a <= (a - b)) ==> (b <= 0)) && ((b <= 0) ==> (a <= (a - b)))));
 
 law math_GenericInt_left_neg_eq_right_neg(@Z a, @Z b, @Z c)
     expects (((b + a) == 0) && ((a + c) == 0))
     proves ((b == c));
 
 law math_GenericInt_lt_add_iff_pos_left(@Z a, @Z b)
-    proves ((((a < (b + a)) -> (0 < b)) && ((0 < b) -> (a < (b + a)))));
+    proves ((((a < (b + a)) ==> (0 < b)) && ((0 < b) ==> (a < (b + a)))));
 
 law math_GenericInt_lt_add_neg_iff_lt(@Z a, @Z b)
-    proves ((((0 < (a + (0 - b))) -> (b < a)) && ((b < a) -> (0 < (a + (0 - b))))));
+    proves ((((0 < (a + (0 - b))) ==> (b < a)) && ((b < a) ==> (0 < (a + (0 - b))))));
 
 law math_GenericInt_lt_add_of_lt_add_left(@Z a, @Z b, @Z c, @Z d)
     expects ((a < (b + c)) && (c <= d))
@@ -459,13 +459,13 @@ law math_GenericInt_lt_mul_of_lt_one_right(@Z a, @Z b)
     proves ((a < (a * b)));
 
 law math_GenericInt_lt_neg(@Z a, @Z b)
-    proves ((((a < (0 - b)) -> (b < (0 - a))) && ((b < (0 - a)) -> (a < (0 - b)))));
+    proves ((((a < (0 - b)) ==> (b < (0 - a))) && ((b < (0 - a)) ==> (a < (0 - b)))));
 
 law math_GenericInt_lt_neg_iff_add_neg(@Z a, @Z b)
-    proves ((((a < (0 - b)) -> ((a + b) < 0)) && (((a + b) < 0) -> (a < (0 - b)))));
+    proves ((((a < (0 - b)) ==> ((a + b) < 0)) && (((a + b) < 0) ==> (a < (0 - b)))));
 
 law math_GenericInt_lt_neg_self_iff(@Z a)
-    proves ((((a < (0 - a)) -> (a < 0)) && ((a < 0) -> (a < (0 - a)))));
+    proves ((((a < (0 - a)) ==> (a < 0)) && ((a < 0) ==> (a < (0 - a)))));
 
 law math_GenericInt_lt_of_add_lt_of_nonneg_left(@Z a, @Z b, @Z c)
     expects (((a + b) < c) && (0 <= b))
@@ -480,7 +480,7 @@ law math_GenericInt_lt_or_lt_of_sub_lt_sub(@Z a, @Z b, @Z c, @Z d)
     proves (((a < b) || (c < d)));
 
 law math_GenericInt_lt_sub_comm(@Z a, @Z b, @Z c)
-    proves ((((a < (b - c)) -> (c < (b - a))) && ((c < (b - a)) -> (a < (b - c)))));
+    proves ((((a < (b - c)) ==> (c < (b - a))) && ((c < (b - a)) ==> (a < (b - c)))));
 
 law math_GenericInt_lt_two_mul_self(@Z a)
     expects ((0 < a))
@@ -511,7 +511,7 @@ law math_GenericInt_mul_lt_of_mul_lt_of_nonneg_left(@Z a, @Z b, @Z c, @Z d)
     proves (((a * d) < c));
 
 law math_GenericInt_mul_nonpos_iff(@Z a, @Z b)
-    proves (((((a * b) <= 0) -> (((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b)))) && ((((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b))) -> ((a * b) <= 0))));
+    proves (((((a * b) <= 0) ==> (((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b)))) && ((((0 <= a) && (b <= 0)) || ((a <= 0) && (0 <= b))) ==> ((a * b) <= 0))));
 
 law math_GenericInt_mul_one_sub(@Z a, @Z b)
     proves (((a * (1 - b)) == (a - (a * b))));
@@ -523,11 +523,11 @@ law math_GenericInt_mul_self_sub_one(@Z a)
     proves ((((a * a) - 1) == ((a + 1) * (a - 1))));
 
 law math_GenericInt_ne_iff_lt_iff_le(@Z a, @Z b)
-    proves ((((((!(a == b)) -> (a < b)) && ((a < b) -> (!(a == b)))) -> (a <= b)) && ((a <= b) -> (((!(a == b)) -> (a < b)) && ((a < b) -> (!(a == b)))))));
+    proves ((((((!(a == b)) ==> (a < b)) && ((a < b) ==> (!(a == b)))) ==> (a <= b)) && ((a <= b) ==> (((!(a == b)) ==> (a < b)) && ((a < b) ==> (!(a == b)))))));
 
 law math_GenericInt_ne_iff_ne_of_add_eq_add(@Z a, @Z b, @Z c, @Z d)
     expects (((a + b) == (c + d)))
-    proves ((((!(a == c)) -> (!(b == d))) && ((!(b == d)) -> (!(a == c)))));
+    proves ((((!(a == c)) ==> (!(b == d))) && ((!(b == d)) ==> (!(a == c)))));
 
 law math_GenericInt_neg_iff_neg_of_mul_pos(@Z a, @Z b)
     expects ((0 < (a * b)))
@@ -538,26 +538,26 @@ law math_GenericInt_neg_iff_pos_of_mul_neg(@Z a, @Z b)
     proves (((a < 0) == (0 < b)));
 
 law math_GenericInt_neg_le(@Z a, @Z b)
-    proves (((((0 - a) <= b) -> ((0 - b) <= a)) && (((0 - b) <= a) -> ((0 - a) <= b))));
+    proves (((((0 - a) <= b) ==> ((0 - b) <= a)) && (((0 - b) <= a) ==> ((0 - a) <= b))));
 
 law math_GenericInt_neg_le_self(@Z a)
     expects ((0 <= a))
     proves (((0 - a) <= a));
 
 law math_GenericInt_neg_le_self_iff(@Z a)
-    proves (((((0 - a) <= a) -> (0 <= a)) && ((0 <= a) -> ((0 - a) <= a))));
+    proves (((((0 - a) <= a) ==> (0 <= a)) && ((0 <= a) ==> ((0 - a) <= a))));
 
 law math_GenericInt_neg_le_sub_iff_le_add(@Z a, @Z b, @Z c)
-    proves (((((0 - b) <= (a - c)) -> (c <= (a + b))) && ((c <= (a + b)) -> ((0 - b) <= (a - c)))));
+    proves (((((0 - b) <= (a - c)) ==> (c <= (a + b))) && ((c <= (a + b)) ==> ((0 - b) <= (a - c)))));
 
 law math_GenericInt_neg_lt(@Z a, @Z b)
-    proves (((((0 - a) < b) -> ((0 - b) < a)) && (((0 - b) < a) -> ((0 - a) < b))));
+    proves (((((0 - a) < b) ==> ((0 - b) < a)) && (((0 - b) < a) ==> ((0 - a) < b))));
 
 law math_GenericInt_neg_lt_iff_pos_add(@Z a, @Z b)
-    proves (((((0 - a) < b) -> (0 < (b + a))) && ((0 < (b + a)) -> ((0 - a) < b))));
+    proves (((((0 - a) < b) ==> (0 < (b + a))) && ((0 < (b + a)) ==> ((0 - a) < b))));
 
 law math_GenericInt_neg_lt_sub_iff_lt_add(@Z a, @Z b, @Z c)
-    proves (((((0 - a) < (b - c)) -> (c < (a + b))) && ((c < (a + b)) -> ((0 - a) < (b - c)))));
+    proves (((((0 - a) < (b - c)) ==> (c < (a + b))) && ((c < (a + b)) ==> ((0 - a) < (b - c)))));
 
 law math_GenericInt_neg_neg_sub_neg(@Z a, @Z b)
     proves (((0 - ((0 - a) - (0 - b))) == (a - b)));
@@ -572,23 +572,23 @@ law math_GenericInt_neg_sub_neg(@Z a, @Z b)
     proves ((((0 - a) - (0 - b)) == (b - a)));
 
 law math_GenericInt_nonneg_add_self_iff(@Z a)
-    proves ((((0 <= (a + a)) -> (0 <= a)) && ((0 <= a) -> (0 <= (a + a)))));
+    proves ((((0 <= (a + a)) ==> (0 <= a)) && ((0 <= a) ==> (0 <= (a + a)))));
 
 law math_GenericInt_not_isSquare_of_neg(@Z x)
     expects ((x < 0))
     proves ((!(exists (@Z witness1) { (x == (witness1 * witness1)) })));
 
 law math_GenericInt_not_lt_iff_eq_or_lt(@Z a, @Z b)
-    proves ((((!(a < b)) -> ((a == b) || (b < a))) && (((a == b) || (b < a)) -> (!(a < b)))));
+    proves ((((!(a < b)) ==> ((a == b) || (b < a))) && (((a == b) || (b < a)) ==> (!(a < b)))));
 
 law math_GenericInt_not_lt_iff_not_le_or_ge(@Z a, @Z b)
-    proves ((((!(a < b)) -> ((!(a <= b)) || (b <= a))) && (((!(a <= b)) || (b <= a)) -> (!(a < b)))));
+    proves ((((!(a < b)) ==> ((!(a <= b)) || (b <= a))) && (((!(a <= b)) || (b <= a)) ==> (!(a < b)))));
 
 law math_GenericInt_odd_add_one_self(@Z a)
     proves (((((a + 1) + a) % 2) != 0));
 
 law math_GenericInt_odd_neg(@Z a)
-    proves ((((((0 - a) % 2) != 0) -> ((a % 2) != 0)) && (((a % 2) != 0) -> (((0 - a) % 2) != 0))));
+    proves ((((((0 - a) % 2) != 0) ==> ((a % 2) != 0)) && (((a % 2) != 0) ==> (((0 - a) % 2) != 0))));
 
 law math_GenericInt_one_add_le_one_add_mul_one_sub(@Z a, @Z b, @Z c)
     expects ((((a + c) + (b * c)) <= b))
@@ -607,7 +607,7 @@ law math_GenericInt_one_sub_le_one_add_mul_one_sub(@Z a, @Z b, @Z c)
     proves (((1 - a) <= ((1 + b) * (1 - c))));
 
 law math_GenericInt_pos_add_self_iff(@Z a)
-    proves ((((0 < (a + a)) -> (0 < a)) && ((0 < a) -> (0 < (a + a)))));
+    proves ((((0 < (a + a)) ==> (0 < a)) && ((0 < a) ==> (0 < (a + a)))));
 
 law math_GenericInt_pos_iff_pos_of_mul_pos(@Z a, @Z b)
     expects ((0 < (a * b)))
@@ -641,16 +641,16 @@ law math_GenericInt_rewrite_WCovBy_dle_uof_ult(@Z a, @Z b, @Z c)
     proves ((c <= a));
 
 law math_GenericInt_rewrite_covBy_uiff_ult_uand_ueq_uor_ueq(@Z a, @Z b)
-    proves (((((a + 1) == b) -> ((a < b) && (!(exists (@Z witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) })))) && (((a < b) && (!(exists (@Z witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) }))) -> ((a + 1) == b))));
+    proves (((((a + 1) == b) ==> ((a < b) && (!(exists (@Z witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) })))) && (((a < b) && (!(exists (@Z witness1) { (!((!(a <= witness1)) || ((!(witness1 <= b)) || ((witness1 == a) || (witness1 == b))))) }))) ==> ((a + 1) == b))));
 
 law math_GenericInt_rewrite_covBy_uiff_ult_uiff_ule_uleft(@Z x, @Z y)
     proves ((!((!(!(((x + 1) == y) && (!(forall (@Z witness1) { (!((!(!((witness1 < y) && (!(witness1 <= x))))) || (!(!((witness1 <= x) && (!(witness1 < y))))))) }))))) || (!(!((forall (@Z witness1) { (!((!(!((witness1 < y) && (!(witness1 <= x))))) || (!(!((witness1 <= x) && (!(witness1 < y))))))) }) && (!((x + 1) == y))))))));
 
 law math_GenericInt_rewrite_covBy_uiff_ult_uiff_ule_uright(@Z x, @Z y)
-    proves (((((x + 1) == y) -> (forall (@Z witness1) { (((x < witness1) -> (y <= witness1)) && ((y <= witness1) -> (x < witness1))) })) && ((forall (@Z witness1) { (((x < witness1) -> (y <= witness1)) && ((y <= witness1) -> (x < witness1))) }) -> ((x + 1) == y))));
+    proves (((((x + 1) == y) ==> (forall (@Z witness1) { (((x < witness1) ==> (y <= witness1)) && ((y <= witness1) ==> (x < witness1))) })) && ((forall (@Z witness1) { (((x < witness1) ==> (y <= witness1)) && ((y <= witness1) ==> (x < witness1))) }) ==> ((x + 1) == y))));
 
 law math_GenericInt_rewrite_covBy_uiff_uwcovBy_uand_une(@Z a, @Z b)
-    proves (((((a + 1) == b) -> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) -> ((a + 1) == b))));
+    proves (((((a + 1) == b) ==> (((a == b) || ((a + 1) == b)) && (!(a == b)))) && ((((a == b) || ((a + 1) == b)) && (!(a == b))) ==> ((a + 1) == b))));
 
 law math_GenericInt_rewrite_exists_ult_ult_uof_unot_ucovBy(@Z a, @Z b)
     expects ((a < b) && (!((a + 1) == b)))
@@ -658,7 +658,7 @@ law math_GenericInt_rewrite_exists_ult_ult_uof_unot_ucovBy(@Z a, @Z b)
 
 law math_GenericInt_rewrite_not_ucovBy_uiff(@Z a, @Z b)
     expects ((a < b))
-    proves ((((!((a + 1) == b)) -> (exists (@Z witness1) { ((a < witness1) && (witness1 < b)) })) && ((exists (@Z witness1) { ((a < witness1) && (witness1 < b)) }) -> (!((a + 1) == b)))));
+    proves ((((!((a + 1) == b)) ==> (exists (@Z witness1) { ((a < witness1) && (witness1 < b)) })) && ((exists (@Z witness1) { ((a < witness1) && (witness1 < b)) }) ==> (!((a + 1) == b)))));
 
 law math_GenericInt_rewrite_not_ucovBy_uof_ult_uof_ult(@Z a, @Z b, @Z c)
     expects ((a < b) && (b < c))
@@ -692,34 +692,34 @@ law math_GenericInt_sub_add_sub_cancel(@Z a, @Z b, @Z c)
     proves ((((a - b) + (b - c)) == (a - c)));
 
 law math_GenericInt_sub_eq_neg_self(@Z a, @Z b)
-    proves (((((a - b) == (0 - b)) -> (a == 0)) && ((a == 0) -> ((a - b) == (0 - b)))));
+    proves (((((a - b) == (0 - b)) ==> (a == 0)) && ((a == 0) ==> ((a - b) == (0 - b)))));
 
 law math_GenericInt_sub_eq_self(@Z a, @Z b)
-    proves (((((a - b) == a) -> (b == 0)) && ((b == 0) -> ((a - b) == a))));
+    proves (((((a - b) == a) ==> (b == 0)) && ((b == 0) ==> ((a - b) == a))));
 
 law math_GenericInt_sub_eq_sub_iff_add_eq_add(@Z a, @Z b, @Z c, @Z d)
-    proves (((((a - b) == (c - d)) -> ((a + d) == (c + b))) && (((a + d) == (c + b)) -> ((a - b) == (c - d)))));
+    proves (((((a - b) == (c - d)) ==> ((a + d) == (c + b))) && (((a + d) == (c + b)) ==> ((a - b) == (c - d)))));
 
 law math_GenericInt_sub_eq_sub_iff_comm(@Z a, @Z b, @Z c, @Z d)
-    proves (((((a - b) == (c - d)) -> ((b - a) == (d - c))) && (((b - a) == (d - c)) -> ((a - b) == (c - d)))));
+    proves (((((a - b) == (c - d)) ==> ((b - a) == (d - c))) && (((b - a) == (d - c)) ==> ((a - b) == (c - d)))));
 
 law math_GenericInt_sub_eq_sub_iff_sub_eq_sub(@Z a, @Z b, @Z c, @Z d)
-    proves (((((a - b) == (c - d)) -> ((a - c) == (b - d))) && (((a - c) == (b - d)) -> ((a - b) == (c - d)))));
+    proves (((((a - b) == (c - d)) ==> ((a - c) == (b - d))) && (((a - c) == (b - d)) ==> ((a - b) == (c - d)))));
 
 law math_GenericInt_sub_le_comm(@Z a, @Z b, @Z c)
-    proves (((((a - b) <= c) -> ((a - c) <= b)) && (((a - c) <= b) -> ((a - b) <= c))));
+    proves (((((a - b) <= c) ==> ((a - c) <= b)) && (((a - c) <= b) ==> ((a - b) <= c))));
 
 law math_GenericInt_sub_le_neg_add_iff(@Z a, @Z b)
-    proves (((((a - b) <= ((0 - a) + b)) -> (a <= b)) && ((a <= b) -> ((a - b) <= ((0 - a) + b)))));
+    proves (((((a - b) <= ((0 - a) + b)) ==> (a <= b)) && ((a <= b) ==> ((a - b) <= ((0 - a) + b)))));
 
 law math_GenericInt_sub_le_sub_flip(@Z a, @Z b)
-    proves (((((a - b) <= (b - a)) -> (a <= b)) && ((a <= b) -> ((a - b) <= (b - a)))));
+    proves (((((a - b) <= (b - a)) ==> (a <= b)) && ((a <= b) ==> ((a - b) <= (b - a)))));
 
 law math_GenericInt_sub_lt_comm(@Z a, @Z b, @Z c)
-    proves (((((a - b) < c) -> ((a - c) < b)) && (((a - c) < b) -> ((a - b) < c))));
+    proves (((((a - b) < c) ==> ((a - c) < b)) && (((a - c) < b) ==> ((a - b) < c))));
 
 law math_GenericInt_sub_ne_zero(@Z a, @Z b)
-    proves ((((!((a - b) == 0)) -> (!(a == b))) && ((!(a == b)) -> (!((a - b) == 0)))));
+    proves ((((!((a - b) == 0)) ==> (!(a == b))) && ((!(a == b)) ==> (!((a - b) == 0)))));
 
 law math_GenericInt_sub_pow_two(@Z a, @Z b)
     proves ((((a - b) * (a - b)) == (((a * a) - ((2 * a) * b)) + (b * b))));
@@ -758,11 +758,11 @@ law math_GenericInt_tsub_add_tsub_cancel(@Z a, @Z b, @Z c)
 
 law math_GenericInt_tsub_le_tsub_iff_right(@Z a, @Z b, @Z c)
     expects ((c <= b))
-    proves (((((a - c) <= (b - c)) -> (a <= b)) && ((a <= b) -> ((a - c) <= (b - c)))));
+    proves (((((a - c) <= (b - c)) ==> (a <= b)) && ((a <= b) ==> ((a - c) <= (b - c)))));
 
 law math_GenericInt_tsub_left_inj(@Z a, @Z b, @Z c)
     expects ((c <= a) && (c <= b))
-    proves (((((a - c) == (b - c)) -> (a == b)) && ((a == b) -> ((a - c) == (b - c)))));
+    proves (((((a - c) == (b - c)) ==> (a == b)) && ((a == b) ==> ((a - c) == (b - c)))));
 
 law math_GenericInt_tsub_tsub_le(@Z a, @Z b)
     proves (((b - (b - a)) <= a));
@@ -796,11 +796,11 @@ law math_GenericInt_unfold_AddSemiconjBy_dzsmul_uright(@Z a, @Z x, @Z y, @Z m)
 
 law math_GenericInt_unfold_CovBy_dle_uiff_ult_uleft(@Z x, @Z y, @Z z)
     expects (((x < y) && (forall (@Z witness1) { ((!(x < witness1)) || (!(witness1 < y))) })))
-    proves ((((z <= x) -> (z < y)) && ((z < y) -> (z <= x))));
+    proves ((((z <= x) ==> (z < y)) && ((z < y) ==> (z <= x))));
 
 law math_GenericInt_unfold_CovBy_dle_uiff_ult_uright(@Z x, @Z y, @Z z)
     expects (((x < y) && (forall (@Z witness1) { ((!(x < witness1)) || (!(witness1 < y))) })))
-    proves ((((y <= z) -> (x < z)) && ((x < z) -> (y <= z))));
+    proves ((((y <= z) ==> (x < z)) && ((x < z) ==> (y <= z))));
 
 law math_GenericInt_unfold_Int_dcast_ule_uneg_uone_uor_uone_ule_ucast_uof_une_uzero(@Z n)
     expects ((!(n == 0)))
@@ -808,14 +808,14 @@ law math_GenericInt_unfold_Int_dcast_ule_uneg_uone_uor_uone_ule_ucast_uof_une_uz
 
 law math_GenericInt_unfold_IsIdempotentElem_dadd_uiff(@Z a, @Z b)
     expects (((a * a) == a) && ((b * b) == b))
-    proves ((((((a + b) * (a + b)) == (a + b)) -> (((a * b) + (b * a)) == 0)) && ((((a * b) + (b * a)) == 0) -> (((a + b) * (a + b)) == (a + b)))));
+    proves ((((((a + b) * (a + b)) == (a + b)) ==> (((a * b) + (b * a)) == 0)) && ((((a * b) + (b * a)) == 0) ==> (((a + b) * (a + b)) == (a + b)))));
 
 law math_GenericInt_unfold_IsIdempotentElem_done_usub_uiff(@Z a)
-    proves ((((((1 - a) * (1 - a)) == (1 - a)) -> ((a * a) == a)) && (((a * a) == a) -> (((1 - a) * (1 - a)) == (1 - a)))));
+    proves ((((((1 - a) * (1 - a)) == (1 - a)) ==> ((a * a) == a)) && (((a * a) == a) ==> (((1 - a) * (1 - a)) == (1 - a)))));
 
 law math_GenericInt_unfold_IsIdempotentElem_dsub_uiff(@Z p, @Z q)
     expects (((p * p) == p) && ((q * q) == q))
-    proves ((((((q - p) * (q - p)) == (q - p)) -> (((p * q) == p) && ((q * p) == p))) && ((((p * q) == p) && ((q * p) == p)) -> (((q - p) * (q - p)) == (q - p)))));
+    proves ((((((q - p) * (q - p)) == (q - p)) ==> (((p * q) == p) && ((q * p) == p))) && ((((p * q) == p) && ((q * p) == p)) ==> (((q - p) * (q - p)) == (q - p)))));
 
 law math_GenericInt_unfold_Mathlib_dTactic_dGroup_dzsmul_utrick(@Z a, @Z b, @Z n, @Z m)
     proves ((((a + (n * b)) + (m * b)) == (a + ((n + m) * b))));
@@ -843,10 +843,10 @@ law math_GenericInt_unfold_SemiconjBy_dadd_uright(@Z a, @Z x, @Z y, @Z x3, @Z x4
     proves (((a * (x + x3)) == ((y + x4) * a)));
 
 law math_GenericInt_unfold_SemiconjBy_dneg_uleft_uiff(@Z a, @Z x, @Z y)
-    proves ((((((0 - a) * x) == (y * (0 - a))) -> ((a * x) == (y * a))) && (((a * x) == (y * a)) -> (((0 - a) * x) == (y * (0 - a))))));
+    proves ((((((0 - a) * x) == (y * (0 - a))) ==> ((a * x) == (y * a))) && (((a * x) == (y * a)) ==> (((0 - a) * x) == (y * (0 - a))))));
 
 law math_GenericInt_unfold_SemiconjBy_dneg_uright_uiff(@Z a, @Z x, @Z y)
-    proves (((((a * (0 - x)) == ((0 - y) * a)) -> ((a * x) == (y * a))) && (((a * x) == (y * a)) -> ((a * (0 - x)) == ((0 - y) * a)))));
+    proves (((((a * (0 - x)) == ((0 - y) * a)) ==> ((a * x) == (y * a))) && (((a * x) == (y * a)) ==> ((a * (0 - x)) == ((0 - y) * a)))));
 
 law math_GenericInt_unfold_SemiconjBy_dsub_uleft(@Z a, @Z b, @Z x, @Z y)
     expects (((a * x) == (y * a)) && ((b * x) == (y * b)))
@@ -862,7 +862,7 @@ law math_GenericInt_unfold_WCovBy_dge_uof_ugt(@Z a, @Z b, @Z c)
 
 law math_GenericInt_unfold_WCovBy_dle_uand_ule_uiff(@Z a, @Z b, @Z c)
     expects (((a <= b) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < b))) })))
-    proves (((((a <= c) && (c <= b)) -> ((c == a) || (c == b))) && (((c == a) || (c == b)) -> ((a <= c) && (c <= b)))));
+    proves (((((a <= c) && (c <= b)) ==> ((c == a) || (c == b))) && (((c == a) || (c == b)) ==> ((a <= c) && (c <= b)))));
 
 law math_GenericInt_unfold_WCovBy_dle_uof_ult(@Z a, @Z b, @Z c)
     expects (((a <= b) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) && (c < b))
@@ -877,16 +877,16 @@ law math_GenericInt_unfold_WCovBy_dof_ule_uof_ule_p(@Z a, @Z b, @Z c)
     proves (((a <= b) && (forall (@Z witness2) { ((!(a < witness2)) || (!(witness2 < b))) })));
 
 law math_GenericInt_unfold_covBy_uiff_ult_uand_ueq_uor_ueq(@Z a, @Z b)
-    proves (((((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) -> ((a < b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) })))) && (((a < b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) }))) -> ((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))))));
+    proves (((((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) ==> ((a < b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) })))) && (((a < b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) }))) ==> ((a < b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))))));
 
 law math_GenericInt_unfold_covBy_uiff_uwcovBy_uand_une(@Z a, @Z b)
-    proves (((((a < b) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) -> (((a <= b) && (forall (@Z witness2) { ((!(a < witness2)) || (!(witness2 < b))) })) && (!(a == b)))) && ((((a <= b) && (forall (@Z witness2) { ((!(a < witness2)) || (!(witness2 < b))) })) && (!(a == b))) -> ((a < b) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < b))) })))));
+    proves (((((a < b) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < b))) })) ==> (((a <= b) && (forall (@Z witness2) { ((!(a < witness2)) || (!(witness2 < b))) })) && (!(a == b)))) && ((((a <= b) && (forall (@Z witness2) { ((!(a < witness2)) || (!(witness2 < b))) })) && (!(a == b))) ==> ((a < b) && (forall (@Z witness1) { ((!(a < witness1)) || (!(witness1 < b))) })))));
 
 law math_GenericInt_unfold_even_uiff_uexists_utwo_unsmul(@Z a)
-    proves (((((a % 2) == 0) -> (exists (@Z witness1) { (a == (@Z(2) * witness1)) })) && ((exists (@Z witness1) { (a == (@Z(2) * witness1)) }) -> ((a % 2) == 0))));
+    proves (((((a % 2) == 0) ==> (exists (@Z witness1) { (a == (@Z(2) * witness1)) })) && ((exists (@Z witness1) { (a == (@Z(2) * witness1)) }) ==> ((a % 2) == 0))));
 
 law math_GenericInt_unfold_isIdempotentElem_uiff_umul_uone_usub_uself(@Z a)
-    proves (((((a * a) == a) -> ((a * (1 - a)) == 0)) && (((a * (1 - a)) == 0) -> ((a * a) == a))));
+    proves (((((a * a) == a) ==> ((a * (1 - a)) == 0)) && (((a * (1 - a)) == 0) ==> ((a * a) == a))));
 
 law math_GenericInt_unfold_le_uself_unsmul(@Z a, @N n)
     expects ((0 <= a) && (!(n == 0)))
@@ -953,4 +953,4 @@ law math_GenericInt_unfold_wcovBy_uiff_ucovBy_uor_ule_uand_ule(@Z a, @Z b)
     proves ((!((!(!((!((!(a <= b)) || (!(forall (@Z witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))) && (!(!((!(!((!(a < b)) || (!(forall (@Z witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(!((!(a <= b)) || (!(b <= a))))))))))) || (!(!((!((!(!((!(a < b)) || (!(forall (@Z witness2) { (!((!(!(a < witness2))) && (!(!(witness2 < b))))) }))))) && (!(!((!(a <= b)) || (!(b <= a))))))) && (!(!((!(a <= b)) || (!(forall (@Z witness1) { (!((!(!(a < witness1))) && (!(!(witness1 < b))))) })))))))))));
 
 law math_GenericInt_unfold_wcovBy_uiff_ule_uand_ueq_uor_ueq(@Z a, @Z b)
-    proves (((((a <= b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) -> ((a <= b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) })))) && (((a <= b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) }))) -> ((a <= b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))))));
+    proves (((((a <= b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))) ==> ((a <= b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) })))) && (((a <= b) && (!(exists (@Z witness2) { (!((!(a <= witness2)) || ((!(witness2 <= b)) || ((witness2 == a) || (witness2 == b))))) }))) ==> ((a <= b) && (!(exists (@Z witness1) { (!((!(a < witness1)) || (!(witness1 < b)))) }))))));

@@ -17,7 +17,7 @@ cut -f3 math-public.ir | sort > names
 grep -F 'law math_List_multiset_add_5fcomm(' out/candidates.tsv | grep -qF '@Map<@Z,@N>'
 grep -F 'law math_List_multiset_count_5ferase_5fself(' out/candidates.tsv | grep -qF ' - @N(1)'
 grep -F 'law math_List_multiset_cons_5fle_5fcons(' out/candidates.tsv | grep -qF ' <= '
-grep -F 'law math_List_multiset_cons_5fsubset_5fcons(' out/candidates.tsv | grep -qF ' -> '
+grep -F 'law math_List_multiset_cons_5fsubset_5fcons(' out/candidates.tsv | grep -qF ' ==> '
 grep -F 'law math_List_multiset_card_5fcons(' out/candidates.tsv | grep -qF 'exists (@Seq<@N>'
 grep -F 'law math_List_multiset_mem_5fIco(' out/candidates.tsv | grep -qF '(e4 <= e6) && (e6 < e5)'
 grep -F 'law math_List_multiset_map_5fcons(' out/candidates.tsv | grep -qF '(at(tally2, j) + '

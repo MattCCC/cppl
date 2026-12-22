@@ -65,8 +65,8 @@ function relationInstance(n,d,    m,x,y,z,s,t){
     }
     partialEq[m]=1
     x="first" ++fresh;y="second" fresh;z="third" fresh
-    s=bin(related(m,x,y),"->",related(m,y,x))
-    t=bin(bin(related(m,x,y),"&&",related(m,y,z)),"->",related(m,x,z))
+    s=bin(related(m,x,y),"==>",related(m,y,x))
+    t=bin(bin(related(m,x,y),"&&",related(m,y,z)),"==>",related(m,x,z))
     premise(quant("forall","@Z",x,quant("forall","@Z",y,bin(s,"&&",quant("forall","@Z",z,t)))))
     return "partialEq"
 }
@@ -75,7 +75,7 @@ function sequenceBEq(n,d,    inst,m,s,t,i,p){
     m=comparison(last(inst,0),d)
     s=sequence(arg(n,3),d);t=sequence(arg(n,4),d);i="pos" ++fresh
     p=compareAt(m,readAt(s,i),readAt(t,i))
-    p=quant("forall","@N",i,bin(bin(i,"<",len[s]),"->",p))
+    p=quant("forall","@N",i,bin(bin(i,"<",len[s]),"==>",p))
     return len[s]==len[t]?p:bin(bin(len[s],"==",len[t]),"&&",p)
 }
 function relationAt(n,d,x,y,    v,t,i){
@@ -104,7 +104,7 @@ function lexBool(n,d,    m,s,t,i,j,p,q){
     aligned(len[s],len[t])
     i="lex" ++fresh;j="pre" fresh
     p=compareAt(m,readAt(s,j),readAt(t,j))
-    p=quant("forall","@N",j,bin(bin(j,"<",i),"->",p))
+    p=quant("forall","@N",j,bin(bin(j,"<",i),"==>",p))
     q=relationAt(last(n,0),d,readAt(s,i),readAt(t,i))
     return quant("exists","@N",i,bin(bin(i,"<",len[s]),"&&",bin(p,"&&",q)))
 }
@@ -169,5 +169,5 @@ function pointwise(t,a,b,d,top,    v,s,l,p,x,y,i,c){
         y=make(natural(arg(c,2),d+1),ref(arg(c,3),d+1,"e"))
     }
     if(top){parameter("@Seq<@Z>",s);premise(p);return same(x,y,1)}
-    return quant("forall","@Seq<@Z>",s,bin(p,"->",same(x,y,0)))
+    return quant("forall","@Seq<@Z>",s,bin(p,"==>",same(x,y,0)))
 }

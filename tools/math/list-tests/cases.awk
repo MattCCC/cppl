@@ -20,7 +20,7 @@ function mutate(id,tree,pattern,replacement,reason){
 function sequence(id,term,len,body,   guard){
     guard="((item < " len ") && (item < size(s3)))"
     accept(id,eq term " v:3","((" len " == size(s3)) && (" guard \
-           " -> (" body " == at(s3, item))))",", @N item")
+           " ==> (" body " == at(s3, item))))",", @N item")
     if(!sub("v:5","v:4",term))exit 2
     reject(id "_carrier",eq term " v:3","type-or-instance")
 }
@@ -68,16 +68,16 @@ BEGIN{
     accept("minimum",natEq minNat "v:2","(((n4 < n5) ? n4 : n5) == n4)")
     mutate("minimumInstance",natEq minNat "v:2","instMinNat","instMaxNat","type-or-instance")
     accept("infix","a:3 c:List.IsInfix@[u] v:5 v:4 v:3",
-           "(exists (@N offset) { (((offset + size(s2)) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, (offset + j)))) })) })")
+           "(exists (@N offset) { (((offset + size(s2)) <= size(s3)) && (forall (@N j) { ((j < size(s2)) ==> (at(s2, j) == at(s3, (offset + j)))) })) })")
     rotated="at(s2, ((size(s2) == @N(0)) ? (j + offset) : ((j + offset) % size(s2))))"
     accept("rotation","a:3 c:List.IsRotated@[u] v:5 v:4 v:3",
-           "(exists (@N offset) { ((size(s2) == size(s3)) && (forall (@N j) { (((j < size(s2)) && (j < size(s3))) -> (" rotated " == at(s3, j))) })) })")
-    mapping="(forall (@N i) { ((i < size(s2)) -> ((at(positions, i) < size(s3)) && (at(s2, i) == at(s3, at(positions, i))))) })"
+           "(exists (@N offset) { ((size(s2) == size(s3)) && (forall (@N j) { (((j < size(s2)) && (j < size(s3))) ==> (" rotated " == at(s3, j))) })) })")
+    mapping="(forall (@N i) { ((i < size(s2)) ==> ((at(positions, i) < size(s3)) && (at(s2, i) == at(s3, at(positions, i))))) })"
     sizes="(size(positions) == size(s2))"
     for(i=1;i<=3;i++){
         name=i==1?"Sublist":(i==2?"Subperm":"Perm")
         order=i==1?"<":"!="
-        indices="(forall (@N i, @N j) { (((i < j) && (j < size(s2))) -> (at(positions, i) " order " at(positions, j))) })"
+        indices="(forall (@N i, @N j) { (((i < j) && (j < size(s2))) ==> (at(positions, i) " order " at(positions, j))) })"
         count=i==3?"(" sizes " && (size(s2) == size(s3)))":sizes
         relation="a:3 c:List." name "@[u] v:5 v:4 v:3"
         accept(name,relation,"(exists (@Seq<@N> positions) { (" count " && (" mapping " && " indices ")) })")
@@ -109,40 +109,40 @@ BEGIN{
     mutate("wrongDecision",test,"instBEqOfDecidableEq","instBEqOfOrd","type-or-instance")
     mutate("wrongDecisionType",test,"DecidableEq@.u[+]1","DecidableEq@[u","instance")
     indexOf="a:4 c:List.idxOf@[u] v:7 v:1 v:2 v:6"
-    first="((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (at(s2, aux1) == e6)) && (forall (@N j) { ((j < aux1) -> (at(s2, j) != e6)) })))"
+    first="((aux1 <= size(s2)) && (((aux1 < size(s2)) ==> (at(s2, aux1) == e6)) && (forall (@N j) { ((j < aux1) ==> (at(s2, j) != e6)) })))"
     accept("search",inst "a:1 c:Not " natEq indexOf " v:4",
-           "(!(forall (@N aux1) { (" first " -> (aux1 == n4)) }))")
-    prefix="((size(aux1) == (size(s2) + @N(1))) && ((at(aux1, @N(0)) == @N(0)) && (forall (@N j) { ((j < size(s2)) -> (at(aux1, (j + @N(1))) == (at(aux1, j) + ((at(s2, j) == e6) ? @N(1) : @N(0))))) })))"
+           "(!(forall (@N aux1) { (" first " ==> (aux1 == n4)) }))")
+    prefix="((size(aux1) == (size(s2) + @N(1))) && ((at(aux1, @N(0)) == @N(0)) && (forall (@N j) { ((j < size(s2)) ==> (at(aux1, (j + @N(1))) == (at(aux1, j) + ((at(s2, j) == e6) ? @N(1) : @N(0))))) })))"
     accept("count",inst natEq "a:4 c:List.count@[u] v:7 v:1 v:2 v:6 v:4",
-           "(forall (@Seq<@N> aux1) { (" prefix " -> (at(aux1, size(s2)) == n4)) })")
+           "(forall (@Seq<@N> aux1) { (" prefix " ==> (at(aux1, size(s2)) == n4)) })")
     lengthEq=inst natEq "a:2 c:List.length@[u] v:7 "
     accept("eraseFirst",lengthEq "a:4 c:List.erase@[u] v:7 v:1 v:6 v:2 v:4",
-           "(forall (@N aux1) { (" first " -> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == n4)) })")
+           "(forall (@N aux1) { (" first " ==> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == n4)) })")
     accept("insertIfAbsent",lengthEq "a:4 c:List.insert@[u] v:7 v:1 v:2 v:6 v:4",
-           "(forall (@N aux1) { (" first " -> (((aux1 < size(s2)) ? size(s2) : (@N(1) + size(s2))) == n4)) })")
+           "(forall (@N aux1) { (" first " ==> (((aux1 < size(s2)) ? size(s2) : (@N(1) + size(s2))) == n4)) })")
     replace=inst "a:3 c:Eq@[u+1] v:7 a:4 c:List.getD@[u] v:7 a:5 c:List.replace@[u] v:7 v:1 v:6 v:2 v:2 v:4 v:2 v:2"
     accept("replaceFirst",replace,
-           "(forall (@N aux1) { (" first " -> (((n4 < size(s2)) ? ((n4 == aux1) ? e6 : at(s2, n4)) : e6) == e6)) })")
+           "(forall (@N aux1) { (" first " ==> (((n4 < size(s2)) ? ((n4 == aux1) ? e6 : at(s2, n4)) : e6) == e6)) })")
     mutate("replaceProof",replace,"v:1 v:6 v:2 v:2","v:0 v:6 v:2 v:2","variable")
     subset="a:4 c:HasSubset.Subset@[u] " list "v:5 a:1 c:List.instHasSubset@[u] v:5 v:4 v:3"
     left="(exists (@N j) { ((j < size(s2)) && (at(s2, j) == z)) })"
     right="(exists (@N j) { ((j < size(s3)) && (at(s3, j) == z)) })"
-    accept("subset",subset,"(" left " -> " right ")",", @Z z")
+    accept("subset",subset,"(" left " ==> " right ")",", @Z z")
     mutate("subsetInst",subset,"instHasSubset","instMembership","type-or-instance")
     accept("disjoint","a:1 c:Not a:3 c:List.Disjoint@[u] v:5 v:4 v:3",
-           "(!(forall (@Z z) { (" left " -> (!" right ")) }))")
+           "(!(forall (@Z z) { (" left " ==> (!" right ")) }))")
     accept("unique","a:2 c:List.Nodup@[u] v:5 v:4",
-           "(((first < second) && (second < size(s2))) -> (at(s2, first) != at(s2, second)))",
+           "(((first < second) && (second < size(s2))) ==> (at(s2, first) != at(s2, second)))",
            ", @N first, @N second")
     accept("repeat","a:1 c:Not a:2 c:List.Nodup@[u] v:5 v:4",
-           "(!(forall (@N i, @N j) { (((i < j) && (j < size(s2))) -> (at(s2, i) != at(s2, j))) }))")
+           "(!(forall (@N i, @N j) { (((i < j) && (j < size(s2))) ==> (at(s2, i) != at(s2, j))) }))")
     accept("prefix","a:3 c:List.IsPrefix@[u] v:5 v:4 v:3",
-           "((size(s2) <= size(s3)) && ((item < size(s2)) -> (at(s2, item) == at(s3, item))))",", @N item")
+           "((size(s2) <= size(s3)) && ((item < size(s2)) ==> (at(s2, item) == at(s3, item))))",", @N item")
     accept("suffix","a:1 c:Not a:3 c:List.IsSuffix@[u] v:5 v:4 v:3",
-           "(!((size(s2) <= size(s3)) && (forall (@N j) { ((j < size(s2)) -> (at(s2, j) == at(s3, ((size(s3) - size(s2)) + j)))) })))")
+           "(!((size(s2) <= size(s3)) && (forall (@N j) { ((j < size(s2)) ==> (at(s2, j) == at(s3, ((size(s3) - size(s2)) + j)))) })))")
     ne="a:3 c:Ne@[u+1] " list "v:5 v:4 "
     accept("ne",ne "v:3",
-           "(!((size(s2) == size(s3)) && (forall (@N j) { (((j < size(s2)) && (j < size(s3))) -> (at(s2, j) == at(s3, j))) })))")
+           "(!((size(s2) == size(s3)) && (forall (@N j) { (((j < size(s2)) && (j < size(s3))) ==> (at(s2, j) == at(s3, j))) })))")
     accept("neIndex","a:3 c:Ne@[1] c:Nat v:2 v:1","(n4 != n5)")
     accept("neElement","a:3 c:Ne@[u+1] v:5 v:0 v:0","(e6 != e6)")
 
@@ -190,27 +190,27 @@ BEGIN{
     mutate("predicateType",any,"p:_ v:5","p:_ v:4","proposition")
     mutate("predicateArgument",any,"v:5 v:0 c:Bool.true","v:5 v:1 c:Bool.true","variable")
     accept("all",pred truth "a:3 c:List.all@[u] v:6 v:5 v:0 c:Bool.true",
-           "(forall (@N j) { ((j < size(s2)) -> (contains(q7, at(s2, j)))) })",extra)
+           "(forall (@N j) { ((j < size(s2)) ==> contains(q7, at(s2, j))) })",extra)
     accept("application",pred truth "a:1 v:0 v:1 c:Bool.true","contains(q7, e6)",extra)
-    searchRule="((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (contains(q7, at(s2, aux1)))) && (forall (@N j) { ((j < aux1) -> (!contains(q7, at(s2, j)))) })))"
+    searchRule="((aux1 <= size(s2)) && (((aux1 < size(s2)) ==> contains(q7, at(s2, aux1))) && (forall (@N j) { ((j < aux1) ==> (!contains(q7, at(s2, j)))) })))"
     accept("find",pred natEq "a:3 c:List.findIdx@[u] v:6 v:0 v:5 v:3",
-           "(forall (@N aux1) { (" searchRule " -> (aux1 == n4)) })",extra)
+           "(forall (@N aux1) { (" searchRule " ==> (aux1 == n4)) })",extra)
     predLen=pred natEq "a:2 c:List.length@[u] v:6 "
     accept("eraseP",predLen "a:3 c:List.eraseP@[u] v:6 v:0 v:5 v:3",
-           "(forall (@N aux1) { (" searchRule " -> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == n4)) })",extra)
-    untilRule="((aux1 <= size(s2)) && (((aux1 < size(s2)) -> (!contains(q7, at(s2, aux1)))) && (forall (@N j) { ((j < aux1) -> (!(!contains(q7, at(s2, j))))) })))"
+           "(forall (@N aux1) { (" searchRule " ==> (((aux1 < size(s2)) ? (size(s2) - @N(1)) : size(s2)) == n4)) })",extra)
+    untilRule="((aux1 <= size(s2)) && (((aux1 < size(s2)) ==> (!contains(q7, at(s2, aux1)))) && (forall (@N j) { ((j < aux1) ==> (!(!contains(q7, at(s2, j))))) })))"
     accept("until",predLen "a:3 c:List.takeWhile@[u] v:6 v:0 v:5 v:3",
-           "(forall (@N aux1) { (" untilRule " -> (aux1 == n4)) })",extra)
+           "(forall (@N aux1) { (" untilRule " ==> (aux1 == n4)) })",extra)
     if(!sub(/\(at\(s2, j\) == e6\)/,"contains(q7, at(s2, j))",prefix))exit 2
     accept("countP",pred natEq "a:3 c:List.countP@[u] v:6 v:0 v:5 v:3",
-           "(forall (@Seq<@N> aux1) { (" prefix " -> (at(aux1, size(s2)) == n4)) })",extra)
-    kept="((size(aux2) == at(aux1, size(s2))) && (forall (@N j) { (((j < size(s2)) && contains(q7, at(s2, j))) -> (at(aux2, at(aux1, j)) == at(s2, j))) }))"
+           "(forall (@Seq<@N> aux1) { (" prefix " ==> (at(aux1, size(s2)) == n4)) })",extra)
+    kept="((size(aux2) == at(aux1, size(s2))) && (forall (@N j) { (((j < size(s2)) && contains(q7, at(s2, j))) ==> (at(aux2, at(aux1, j)) == at(s2, j))) }))"
     accept("filter",predLen "a:3 c:List.filter@[u] v:6 v:0 v:5 v:3",
-           "(forall (@Seq<@N> aux1) { (" prefix " -> (forall (@Seq<@Z> aux2) { (" kept " -> (size(aux2) == n4)) })) })",extra)
+           "(forall (@Seq<@N> aux1) { (" prefix " ==> (forall (@Seq<@Z> aux2) { (" kept " ==> (size(aux2) == n4)) })) })",extra)
     mapArgs="h:B u:v+1 p:f p:_ v:6 v:1 p:t a:1 c:List@[v] v:1 "
     mapped=mapArgs "a:3 c:Eq@[v+1] a:1 c:List@[v] v:2 a:4 c:List.map@[u%2C%20v] v:8 v:2 v:1 v:7 v:0"
     extra=", @Map<@Z,@Z> m8, @Seq<@Z> s9, @N item"
-    mappedEq="((size(s2) == size(s9)) && (((item < size(s2)) && (item < size(s9))) -> " \
+    mappedEq="((size(s2) == size(s9)) && (((item < size(s2)) && (item < size(s9))) ==> " \
              "((contains(m8, at(s2, item)) ? at(m8, at(s2, item)) : @Z(0)) == at(s9, item))))"
     accept("map",mapped,mappedEq,extra)
     mutate("mapUniverse",mapped,"%20v","%20u","map-type")
@@ -229,7 +229,7 @@ BEGIN{
            "((contains(m8, e6) ? at(m8, e6) : @Z(0)) == (contains(m8, e6) ? at(m8, e6) : @Z(0)))",
            ", @Map<@Z,@Z> m8, @Seq<@Z> s9")
     modifyEq="p:f p:_ v:5 v:6 a:3 c:Eq@[u+1] " list "v:6 "
-    changed="((size(s2) == size(s3)) && (((item < size(s2)) && (item < size(s3))) -> " \
+    changed="((size(s2) == size(s3)) && (((item < size(s2)) && (item < size(s3))) ==> " \
             "(((item == n4) ? (contains(m7, at(s2, item)) ? at(m7, at(s2, item)) : @Z(0)) : at(s2, item)) == at(s3, item))))"
     extra=", @Map<@Z,@Z> m7, @N item"
     modify=modifyEq "a:4 c:List.modify@[u] v:6 v:5 v:3 v:0 v:4"
@@ -242,12 +242,12 @@ BEGIN{
     rel="p:r p:_ v:5 p:_ v:6 u:0 "
     extra=", @Map<@Z,@Set<@Z>> r7"
     pair=rel "a:3 c:List.Pairwise@[u] v:6 v:0 v:5"
-    ordered="(((first < second) && (second < size(s2))) -> " \
+    ordered="(((first < second) && (second < size(s2))) ==> " \
             "(contains(r7, at(s2, first)) && contains(at(r7, at(s2, first)), at(s2, second))))"
     accept("pairwise",pair,ordered,extra ", @N first, @N second")
     accept("sorted",rel "a:3 c:List.Sorted@[u] v:6 v:0 v:5",ordered,extra ", @N first, @N second")
     accept("adjacent",rel "a:3 c:List.IsChain@[u] v:6 v:0 v:5",
-           "(((first + @N(1)) < size(s2)) -> (contains(r7, at(s2, first)) && contains(at(r7, at(s2, first)), at(s2, (first + @N(1))))))",
+           "(((first + @N(1)) < size(s2)) ==> (contains(r7, at(s2, first)) && contains(at(r7, at(s2, first)), at(s2, (first + @N(1))))))",
            extra ", @N first")
     accept("relation",rel "a:2 v:0 v:1 v:1","(contains(r7, e6) && contains(at(r7, e6), e6))",extra)
     mutate("relationCarrier",pair,"v:6 u:0","v:5 u:0","proposition")
@@ -268,7 +268,7 @@ BEGIN{
     accept("naturalWitness","a:2 c:Exists@[1] c:Nat l:i c:Nat " natEq "v:0 v:3",
            "(exists (@N n7) { (n7 == n4) })")
     nested="a:1 c:Not p:y v:5 p:h a:3 c:Eq@[u+1] v:6 v:0 v:1 a:3 c:Eq@[u+1] v:7 v:2 v:1"
-    accept("scopedImplication",nested,"(!(forall (@Z e7) { ((e7 == e6) -> (e6 == e7)) }))")
+    accept("scopedImplication",nested,"(!(forall (@Z e7) { ((e7 == e6) ==> (e6 == e7)) }))")
     mutate("proofAsElement",nested,"v:2 v:1$","v:2 v:0","variable")
     accept("afterPremise","p:h " elem "v:0 v:0 p:y v:6 a:3 c:Eq@[u+1] v:7 v:0 v:2",
            "(e8 == e6)",", @Z e8","(e6 == e6)")
@@ -282,13 +282,13 @@ BEGIN{
     args="@N n1, @N n2"
     range="a:1 c:List.range v:1"
     pairRange="a:3 c:List.Pairwise@[0] c:Nat l:x c:Nat l:y c:Nat " lt "v:1 v:0 " range
-    accept("pairRange",pairRange,"(((first < second) && (second < n1)) -> (first < second))",", @N first, @N second")
+    accept("pairRange",pairRange,"(((first < second) && (second < n1)) ==> (first < second))",", @N first, @N second")
     mutate("reverseRelation",pairRange,"v:1 v:0","v:0 v:1","type-or-instance")
     mutate("otherOrder",pairRange,"instLTNat","instLENat","type-or-instance")
     accept("rangeMembership","a:5 c:Membership.mem@[0%2C%200] c:Nat a:1 c:List@[0] c:Nat a:1 c:List.instMembership@[0] c:Nat " range " v:0",
            "(exists (@N j) { ((j < n1) && (j == n2)) })")
     accept("rangeSteps","a:3 c:Eq@[1] a:1 c:List@[0] c:Nat a:3 c:List.range' v:0 v:1 v:0 " range,
-           "((item < n1) -> ((n2 + (n2 * item)) == item))",", @N item")
+           "((item < n1) ==> ((n2 + (n2 * item)) == item))",", @N item")
     decisionEq=natEq "a:5 c:ite@[1] c:Nat " lt "v:1 v:0 a:2 c:Nat.decLt v:1 v:0 v:1 v:0 v:1"
     accept("decideLt",decisionEq,"(((n1 < n2) ? n1 : n2) == n1)")
     mutate("decisionMismatch",decisionEq,"decLt v:1 v:0","decLt v:0 v:1","type-or-instance")

@@ -2,19 +2,19 @@
 #pragma once
 
 law math_Function_qualified_Bijective_2einjective(@Map<@Z,@Z> f3, @Z arg3, @Z arg4)
-    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f3, arg1) ? at(f3, arg1) : arg1) == (contains(f3, arg2) ? at(f3, arg2) : arg2)) -> (arg1 == arg2)) }) }) && (forall (@Z arg2) { (exists (@Z arg1) { ((contains(f3, arg1) ? at(f3, arg1) : arg1) == arg2) }) })))
-    proves ((((contains(f3, arg3) ? at(f3, arg3) : arg3) == (contains(f3, arg4) ? at(f3, arg4) : arg4)) -> (arg3 == arg4)));
+    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f3, arg1) ? at(f3, arg1) : arg1) == (contains(f3, arg2) ? at(f3, arg2) : arg2)) ==> (arg1 == arg2)) }) }) && (forall (@Z arg2) { (exists (@Z arg1) { ((contains(f3, arg1) ? at(f3, arg1) : arg1) == arg2) }) })))
+    proves ((((contains(f3, arg3) ? at(f3, arg3) : arg3) == (contains(f3, arg4) ? at(f3, arg4) : arg4)) ==> (arg3 == arg4)));
 
 law math_Function_qualified_Bijective_2esurjective(@Map<@Z,@Z> f3, @Z arg4)
-    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f3, arg1) ? at(f3, arg1) : arg1) == (contains(f3, arg2) ? at(f3, arg2) : arg2)) -> (arg1 == arg2)) }) }) && (forall (@Z arg2) { (exists (@Z arg1) { ((contains(f3, arg1) ? at(f3, arg1) : arg1) == arg2) }) })))
+    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f3, arg1) ? at(f3, arg1) : arg1) == (contains(f3, arg2) ? at(f3, arg2) : arg2)) ==> (arg1 == arg2)) }) }) && (forall (@Z arg2) { (exists (@Z arg1) { ((contains(f3, arg1) ? at(f3, arg1) : arg1) == arg2) }) })))
     proves ((exists (@Z arg3) { ((contains(f3, arg3) ? at(f3, arg3) : arg3) == arg4) }));
 
 law math_Function_qualified_Injective_2ecomp(@Map<@Z,@Z> f4, @Map<@Z,@Z> f5, @Z arg5, @Z arg6)
-    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f4, arg1) ? at(f4, arg1) : arg1) == (contains(f4, arg2) ? at(f4, arg2) : arg2)) -> (arg1 == arg2)) }) }) && (forall (@Z arg3) { (forall (@Z arg4) { (((contains(f5, arg3) ? at(f5, arg3) : arg3) == (contains(f5, arg4) ? at(f5, arg4) : arg4)) -> (arg3 == arg4)) }) })))
-    proves ((((contains(f4, (contains(f5, arg5) ? at(f5, arg5) : arg5)) ? at(f4, (contains(f5, arg5) ? at(f5, arg5) : arg5)) : (contains(f5, arg5) ? at(f5, arg5) : arg5)) == (contains(f4, (contains(f5, arg6) ? at(f5, arg6) : arg6)) ? at(f4, (contains(f5, arg6) ? at(f5, arg6) : arg6)) : (contains(f5, arg6) ? at(f5, arg6) : arg6))) -> (arg5 == arg6)));
+    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f4, arg1) ? at(f4, arg1) : arg1) == (contains(f4, arg2) ? at(f4, arg2) : arg2)) ==> (arg1 == arg2)) }) }) && (forall (@Z arg3) { (forall (@Z arg4) { (((contains(f5, arg3) ? at(f5, arg3) : arg3) == (contains(f5, arg4) ? at(f5, arg4) : arg4)) ==> (arg3 == arg4)) }) })))
+    proves ((((contains(f4, (contains(f5, arg5) ? at(f5, arg5) : arg5)) ? at(f4, (contains(f5, arg5) ? at(f5, arg5) : arg5)) : (contains(f5, arg5) ? at(f5, arg5) : arg5)) == (contains(f4, (contains(f5, arg6) ? at(f5, arg6) : arg6)) ? at(f4, (contains(f5, arg6) ? at(f5, arg6) : arg6)) : (contains(f5, arg6) ? at(f5, arg6) : arg6))) ==> (arg5 == arg6)));
 
 law math_Function_qualified_Injective_2ene(@Map<@Z,@Z> f3, @Z x5, @Z x6)
-    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f3, arg1) ? at(f3, arg1) : arg1) == (contains(f3, arg2) ? at(f3, arg2) : arg2)) -> (arg1 == arg2)) }) }) && (x5 != x6)))
+    expects (((forall (@Z arg1) { (forall (@Z arg2) { (((contains(f3, arg1) ? at(f3, arg1) : arg1) == (contains(f3, arg2) ? at(f3, arg2) : arg2)) ==> (arg1 == arg2)) }) }) && (x5 != x6)))
     proves (((contains(f3, x5) ? at(f3, x5) : x5) != (contains(f3, x6) ? at(f3, x6) : x6)));
 
 law math_Function_qualified_Involutive_2esurjective(@Map<@Z,@Z> f2, @Z arg4)
@@ -26,7 +26,7 @@ law math_Function_qualified_LeftInverse_2erightInverse(@Map<@Z,@Z> f3, @Map<@Z,@
     proves (((contains(f4, (contains(f3, arg3) ? at(f3, arg3) : arg3)) ? at(f4, (contains(f3, arg3) ? at(f3, arg3) : arg3)) : (contains(f3, arg3) ? at(f3, arg3) : arg3)) == arg3));
 
 law math_Function_qualified_LeftInverse_2erightInverse_5fof_5finjective(@Map<@Z,@Z> f3, @Map<@Z,@Z> f4, @Z arg5)
-    expects (((forall (@Z arg1) { ((contains(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) ? at(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) : (contains(f4, arg1) ? at(f4, arg1) : arg1)) == arg1) }) && (forall (@Z arg3) { (forall (@Z arg4) { (((contains(f3, arg3) ? at(f3, arg3) : arg3) == (contains(f3, arg4) ? at(f3, arg4) : arg4)) -> (arg3 == arg4)) }) })))
+    expects (((forall (@Z arg1) { ((contains(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) ? at(f3, (contains(f4, arg1) ? at(f4, arg1) : arg1)) : (contains(f4, arg1) ? at(f4, arg1) : arg1)) == arg1) }) && (forall (@Z arg3) { (forall (@Z arg4) { (((contains(f3, arg3) ? at(f3, arg3) : arg3) == (contains(f3, arg4) ? at(f3, arg4) : arg4)) ==> (arg3 == arg4)) }) })))
     proves (((contains(f4, (contains(f3, arg5) ? at(f3, arg5) : arg5)) ? at(f4, (contains(f3, arg5) ? at(f3, arg5) : arg5)) : (contains(f3, arg5) ? at(f3, arg5) : arg5)) == arg5));
 
 law math_Function_qualified_LeftInverse_2esurjective(@Map<@Z,@Z> f3, @Map<@Z,@Z> f4, @Z arg4)
@@ -38,29 +38,29 @@ law math_Function_qualified_Surjective_2eof_5fcomp(@Map<@Z,@Z> f4, @Map<@Z,@Z> f
     proves ((exists (@Z arg3) { ((contains(f4, arg3) ? at(f4, arg3) : arg3) == arg4) }));
 
 law math_Option_all_eq_false(@Set<@Z> p2, @Map<@Z,@Z> m3, @Z k3)
-    proves ((((!((!contains(m3, k3)) || contains(p2, at(m3, k3)))) -> (exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && (!contains(p2, x4))) })) && ((exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && (!contains(p2, x4))) }) -> (!((!contains(m3, k3)) || contains(p2, at(m3, k3)))))));
+    proves ((((!((!contains(m3, k3)) || contains(p2, at(m3, k3)))) ==> (exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && (!contains(p2, x4))) })) && ((exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && (!contains(p2, x4))) }) ==> (!((!contains(m3, k3)) || contains(p2, at(m3, k3)))))));
 
 law math_Option_all_eq_true(@Set<@Z> p2, @Map<@Z,@Z> m3, @Z k3)
-    proves (((((!contains(m3, k3)) || contains(p2, at(m3, k3))) -> (forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || contains(p2, x4)) })) && ((forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || contains(p2, x4)) }) -> ((!contains(m3, k3)) || contains(p2, at(m3, k3))))));
+    proves (((((!contains(m3, k3)) || contains(p2, at(m3, k3))) ==> (forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || contains(p2, x4)) })) && ((forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || contains(p2, x4)) }) ==> ((!contains(m3, k3)) || contains(p2, at(m3, k3))))));
 
 law math_Option_any_eq_false(@Set<@Z> p2, @Map<@Z,@Z> m3, @Z k3)
-    proves ((((!(contains(m3, k3) && contains(p2, at(m3, k3)))) -> (forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || (!contains(p2, x4))) })) && ((forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || (!contains(p2, x4))) }) -> (!(contains(m3, k3) && contains(p2, at(m3, k3)))))));
+    proves ((((!(contains(m3, k3) && contains(p2, at(m3, k3)))) ==> (forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || (!contains(p2, x4))) })) && ((forall (@Z x4) { ((!(contains(m3, k3) && (at(m3, k3) == x4))) || (!contains(p2, x4))) }) ==> (!(contains(m3, k3) && contains(p2, at(m3, k3)))))));
 
 law math_Option_any_eq_true(@Set<@Z> p2, @Map<@Z,@Z> m3, @Z k3)
-    proves ((((contains(m3, k3) && contains(p2, at(m3, k3))) -> (exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && contains(p2, x4)) })) && ((exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && contains(p2, x4)) }) -> (contains(m3, k3) && contains(p2, at(m3, k3))))));
+    proves ((((contains(m3, k3) && contains(p2, at(m3, k3))) ==> (exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && contains(p2, x4)) })) && ((exists (@Z x4) { ((contains(m3, k3) && (at(m3, k3) == x4)) && contains(p2, x4)) }) ==> (contains(m3, k3) && contains(p2, at(m3, k3))))));
 
 law math_Option_bind_congr(@Map<@Z,@Z> m3, @Z k3, @Map<@Z,@Z> g4, @Map<@Z,@Z> g5)
     expects ((forall (@Z x6) { ((!(contains(m3, k3) && (at(m3, k3) == x6))) || (contains(g4, x6) ? (contains(g5, x6) && (at(g4, x6) == at(g5, x6))) : (!contains(g5, x6)))) }))
     proves (((contains(m3, k3) && contains(g4, at(m3, k3))) ? ((contains(m3, k3) && contains(g5, at(m3, k3))) && (at(g4, at(m3, k3)) == at(g5, at(m3, k3)))) : (!(contains(m3, k3) && contains(g5, at(m3, k3))))));
 
 law math_Option_bind_eq_none_iff(@Map<@Z,@Z> m3, @Z k3, @Map<@Z,@Z> g4)
-    proves ((((!(contains(m3, k3) && contains(g4, at(m3, k3)))) -> (forall (@Z x5) { ((!(contains(m3, k3) && (at(m3, k3) == x5))) || (!contains(g4, x5))) })) && ((forall (@Z x5) { ((!(contains(m3, k3) && (at(m3, k3) == x5))) || (!contains(g4, x5))) }) -> (!(contains(m3, k3) && contains(g4, at(m3, k3)))))));
+    proves ((((!(contains(m3, k3) && contains(g4, at(m3, k3)))) ==> (forall (@Z x5) { ((!(contains(m3, k3) && (at(m3, k3) == x5))) || (!contains(g4, x5))) })) && ((forall (@Z x5) { ((!(contains(m3, k3) && (at(m3, k3) == x5))) || (!contains(g4, x5))) }) ==> (!(contains(m3, k3) && contains(g4, at(m3, k3)))))));
 
 law math_Option_bind_eq_some_iff(@Z x2, @Map<@Z,@Z> m4, @Z k4, @Map<@Z,@Z> g5)
-    proves (((((contains(m4, k4) && contains(g5, at(m4, k4))) && (at(g5, at(m4, k4)) == x2)) -> (exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && (contains(g5, x6) && (at(g5, x6) == x2))) })) && ((exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && (contains(g5, x6) && (at(g5, x6) == x2))) }) -> ((contains(m4, k4) && contains(g5, at(m4, k4))) && (at(g5, at(m4, k4)) == x2)))));
+    proves (((((contains(m4, k4) && contains(g5, at(m4, k4))) && (at(g5, at(m4, k4)) == x2)) ==> (exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && (contains(g5, x6) && (at(g5, x6) == x2))) })) && ((exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && (contains(g5, x6) && (at(g5, x6) == x2))) }) ==> ((contains(m4, k4) && contains(g5, at(m4, k4))) && (at(g5, at(m4, k4)) == x2)))));
 
 law math_Option_eq_of_eq_some(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
-    expects ((forall (@Z x4) { (((contains(m2, k2) && (at(m2, k2) == x4)) -> (contains(m3, k3) && (at(m3, k3) == x4))) && ((contains(m3, k3) && (at(m3, k3) == x4)) -> (contains(m2, k2) && (at(m2, k2) == x4)))) }))
+    expects ((forall (@Z x4) { (((contains(m2, k2) && (at(m2, k2) == x4)) ==> (contains(m3, k3) && (at(m3, k3) == x4))) && ((contains(m3, k3) && (at(m3, k3) == x4)) ==> (contains(m2, k2) && (at(m2, k2) == x4)))) }))
     proves ((contains(m2, k2) ? (contains(m3, k3) && (at(m2, k2) == at(m3, k3))) : (!contains(m3, k3))));
 
 law math_Option_eq_of_mem_of_mem(@Z x2, @Map<@Z,@Z> m3, @Z k3, @Map<@Z,@Z> m4, @Z k4)
@@ -76,10 +76,10 @@ law math_Option_eq_some_unique(@Map<@Z,@Z> m2, @Z k2, @Z x3, @Z x4)
     proves ((x3 == x4));
 
 law math_Option_ext_iff(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
-    proves ((((contains(m2, k2) ? (contains(m3, k3) && (at(m2, k2) == at(m3, k3))) : (!contains(m3, k3))) -> (forall (@Z x4) { (((contains(m2, k2) && (at(m2, k2) == x4)) -> (contains(m3, k3) && (at(m3, k3) == x4))) && ((contains(m3, k3) && (at(m3, k3) == x4)) -> (contains(m2, k2) && (at(m2, k2) == x4)))) })) && ((forall (@Z x4) { (((contains(m2, k2) && (at(m2, k2) == x4)) -> (contains(m3, k3) && (at(m3, k3) == x4))) && ((contains(m3, k3) && (at(m3, k3) == x4)) -> (contains(m2, k2) && (at(m2, k2) == x4)))) }) -> (contains(m2, k2) ? (contains(m3, k3) && (at(m2, k2) == at(m3, k3))) : (!contains(m3, k3))))));
+    proves ((((contains(m2, k2) ? (contains(m3, k3) && (at(m2, k2) == at(m3, k3))) : (!contains(m3, k3))) ==> (forall (@Z x4) { (((contains(m2, k2) && (at(m2, k2) == x4)) ==> (contains(m3, k3) && (at(m3, k3) == x4))) && ((contains(m3, k3) && (at(m3, k3) == x4)) ==> (contains(m2, k2) && (at(m2, k2) == x4)))) })) && ((forall (@Z x4) { (((contains(m2, k2) && (at(m2, k2) == x4)) ==> (contains(m3, k3) && (at(m3, k3) == x4))) && ((contains(m3, k3) && (at(m3, k3) == x4)) ==> (contains(m2, k2) && (at(m2, k2) == x4)))) }) ==> (contains(m2, k2) ? (contains(m3, k3) && (at(m2, k2) == at(m3, k3))) : (!contains(m3, k3))))));
 
 law math_Option_filter_eq_some_iff(@Z x2, @Map<@Z,@Z> m3, @Z k3, @Set<@Z> p4)
-    proves (((((contains(m3, k3) && contains(p4, at(m3, k3))) && (at(m3, k3) == x2)) -> ((contains(m3, k3) && (at(m3, k3) == x2)) && contains(p4, x2))) && (((contains(m3, k3) && (at(m3, k3) == x2)) && contains(p4, x2)) -> ((contains(m3, k3) && contains(p4, at(m3, k3))) && (at(m3, k3) == x2)))));
+    proves (((((contains(m3, k3) && contains(p4, at(m3, k3))) && (at(m3, k3) == x2)) ==> ((contains(m3, k3) && (at(m3, k3) == x2)) && contains(p4, x2))) && (((contains(m3, k3) && (at(m3, k3) == x2)) && contains(p4, x2)) ==> ((contains(m3, k3) && contains(p4, at(m3, k3))) && (at(m3, k3) == x2)))));
 
 law math_Option_getD_eq_iff(@Map<@Z,@Z> m2, @Z k2, @Z x3, @Z x4)
     proves ((((contains(m2, k2) ? at(m2, k2) : x3) == x4) == ((contains(m2, k2) && (at(m2, k2) == x4)) || ((!contains(m2, k2)) && (x3 == x4)))));
@@ -101,14 +101,14 @@ law math_Option_isSome_eq_isSome(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m4, @Z k4)
     proves ((((!(contains(m2, k2) == contains(m4, k4))) || (((!(!contains(m2, k2))) || (!contains(m4, k4))) ? ((!(!contains(m4, k4))) || (!contains(m2, k2))) : false)) ? ((!(((!(!contains(m2, k2))) || (!contains(m4, k4))) ? ((!(!contains(m4, k4))) || (!contains(m2, k2))) : false)) || (contains(m2, k2) == contains(m4, k4))) : false));
 
 law math_Option_isSome_iff_exists(@Map<@Z,@Z> m2, @Z k2)
-    proves (((contains(m2, k2) -> (exists (@Z x3) { (contains(m2, k2) && (at(m2, k2) == x3)) })) && ((exists (@Z x3) { (contains(m2, k2) && (at(m2, k2) == x3)) }) -> (contains(m2, k2)))));
+    proves (((contains(m2, k2) ==> (exists (@Z x3) { (contains(m2, k2) && (at(m2, k2) == x3)) })) && ((exists (@Z x3) { (contains(m2, k2) && (at(m2, k2) == x3)) }) ==> contains(m2, k2))));
 
 law math_Option_map_congr(@Map<@Z,@Z> f3, @Map<@Z,@Z> f4, @Map<@Z,@Z> m5, @Z k5)
     expects ((forall (@Z x6) { ((!(contains(m5, k5) && (at(m5, k5) == x6))) || ((contains(f3, x6) ? at(f3, x6) : x6) == (contains(f4, x6) ? at(f4, x6) : x6))) }))
     proves ((contains(m5, k5) ? ((contains(f3, at(m5, k5)) ? at(f3, at(m5, k5)) : at(m5, k5)) == (contains(f4, at(m5, k5)) ? at(f4, at(m5, k5)) : at(m5, k5))) : true));
 
 law math_Option_map_eq_some_iff(@Z x2, @Map<@Z,@Z> m4, @Z k4, @Map<@Z,@Z> f5)
-    proves ((((contains(m4, k4) && ((contains(f5, at(m4, k4)) ? at(f5, at(m4, k4)) : at(m4, k4)) == x2)) -> (exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && ((contains(f5, x6) ? at(f5, x6) : x6) == x2)) })) && ((exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && ((contains(f5, x6) ? at(f5, x6) : x6) == x2)) }) -> (contains(m4, k4) && ((contains(f5, at(m4, k4)) ? at(f5, at(m4, k4)) : at(m4, k4)) == x2)))));
+    proves ((((contains(m4, k4) && ((contains(f5, at(m4, k4)) ? at(f5, at(m4, k4)) : at(m4, k4)) == x2)) ==> (exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && ((contains(f5, x6) ? at(f5, x6) : x6) == x2)) })) && ((exists (@Z x6) { ((contains(m4, k4) && (at(m4, k4) == x6)) && ((contains(f5, x6) ? at(f5, x6) : x6) == x2)) }) ==> (contains(m4, k4) && ((contains(f5, at(m4, k4)) ? at(f5, at(m4, k4)) : at(m4, k4)) == x2)))));
 
 law math_Option_map_or(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3, @Map<@Z,@Z> f5)
     proves (((contains(m2, k2) || contains(m3, k3)) ? ((contains(f5, (contains(m2, k2) ? at(m2, k2) : at(m3, k3))) ? at(f5, (contains(m2, k2) ? at(m2, k2) : at(m3, k3))) : (contains(m2, k2) ? at(m2, k2) : at(m3, k3))) == (contains(m2, k2) ? (contains(f5, at(m2, k2)) ? at(f5, at(m2, k2)) : at(m2, k2)) : (contains(f5, at(m3, k3)) ? at(f5, at(m3, k3)) : at(m3, k3)))) : true));
@@ -140,7 +140,7 @@ law math_Option_or_of_isSome(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
 
 law math_Option_std_ExtHashMap_2econtains_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9)
     expects ((k8 == k9))
-    proves (((contains(m5, k8) -> (contains(m5, k9))) && (contains(m5, k9) -> (contains(m5, k8)))));
+    proves (((contains(m5, k8) ==> contains(m5, k9)) && (contains(m5, k9) ==> contains(m5, k8))));
 
 law math_Option_std_ExtHashMap_2egetD_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z v10)
     expects ((k8 == k9))
@@ -202,7 +202,7 @@ law math_Option_std_ExtHashMap_2egetKey_5feq_5fgetKeyD(@Map<@Z,@Z> m5, @Z k8, @Z
 
 law math_Option_std_ExtHashSet_2econtains_5fcongr(@Set<@Z> m4, @Z k7, @Z k8)
     expects ((k7 == k8))
-    proves (((contains(m4, k7) -> (contains(m4, k8))) && (contains(m4, k8) -> (contains(m4, k7)))));
+    proves (((contains(m4, k7) ==> contains(m4, k8)) && (contains(m4, k8) ==> contains(m4, k7))));
 
 law math_Option_std_ExtHashSet_2econtains_5fof_5fcontains_5finsert_27(@Set<@Z> m4, @Z k7, @Z k8)
     expects ((((k8 == k7) || contains(m4, k8)) && (!((k7 == k8) && (!contains(m4, k7))))))
@@ -265,11 +265,11 @@ law math_Option_std_TreeMap_2eisEmpty_5feq_5ffalse_5fof_5fisEmpty_5ferase_5feq_5
     proves ((!(forall (@Z key) { (!contains(m4, key)) })));
 
 law math_Option_std_TreeMap_2eisEmpty_5feq_5fisEmpty_5ferase_5fand_5fnot_5fcontains(@Map<@Z,@Z> m4, @Z k6)
-    proves ((((forall (@Z key) { (!contains(m4, key)) }) -> ((forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) }) && (!contains(m4, k6)))) && (((forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) }) && (!contains(m4, k6))) -> (forall (@Z key) { (!contains(m4, key)) }))));
+    proves ((((forall (@Z key) { (!contains(m4, key)) }) ==> ((forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) }) && (!contains(m4, k6)))) && (((forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) }) && (!contains(m4, k6))) ==> (forall (@Z key) { (!contains(m4, key)) }))));
 
 law math_Option_std_TreeSet_2eisEmpty_5feq_5ffalse_5fof_5fisEmpty_5ferase_5feq_5ffalse(@Set<@Z> m3, @Z k5)
     expects ((!(forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) })))
     proves ((!(forall (@Z key) { (!contains(m3, key)) })));
 
 law math_Option_std_TreeSet_2eisEmpty_5feq_5fisEmpty_5ferase_5fand_5fnot_5fcontains(@Set<@Z> m3, @Z k5)
-    proves ((((forall (@Z key) { (!contains(m3, key)) }) -> ((forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) }) && (!contains(m3, k5)))) && (((forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) }) && (!contains(m3, k5))) -> (forall (@Z key) { (!contains(m3, key)) }))));
+    proves ((((forall (@Z key) { (!contains(m3, key)) }) ==> ((forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) }) && (!contains(m3, k5)))) && (((forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) }) && (!contains(m3, k5))) ==> (forall (@Z key) { (!contains(m3, key)) }))));

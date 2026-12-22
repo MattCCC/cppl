@@ -135,13 +135,13 @@ function prop(d,    k,f,a,b,ty,op,cls,x,ex){
             }
             role[++bound]="w";x="w" bound
             a=prop(d+1);bound--
-            if(ty!="Nat")a=bin(bin(x,"<",ty),ex?"&&":"->",a)
+            if(ty!="Nat")a=bin(bin(x,"<",ty),ex?"&&":"==>",a)
             return "(" (ex?"exists":"forall") " (@N " x ") { " a " })"
         }
         if(ex)return fail("quantifier")
         a=prop(d+1);role[++bound]="proof";premise[bound]=a
         b=prop(d+1);bound--
-        return bin(a,"->",b)
+        return bin(a,"==>",b)
     }
     f=t[pos++]
     if(k=="a:1" && f=="c:Not")return "(!" prop(d+1) ")"
@@ -151,7 +151,7 @@ function prop(d,    k,f,a,b,ty,op,cls,x,ex){
     if(k=="a:2" && f~/^c:(And|Or|Iff)$/){
         a=prop(d+1);b=prop(d+1)
         if(a==b)return fail("reflexive")
-        if(f=="c:Iff")return bin(bin(a,"->",b),"&&",bin(b,"->",a))
+        if(f=="c:Iff")return bin(bin(a,"==>",b),"&&",bin(b,"==>",a))
         return bin(a,(f=="c:And"?"&&":"||"),b)
     }
     if(k=="a:4" && (f=="c:LT.lt@[0]" || f=="c:LE.le@[0]")){

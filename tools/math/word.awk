@@ -165,7 +165,7 @@ function wprop(d,   s,f,ty,op,a,b){
     if(s=="a:2" && f~/^c:(Or|And|Iff)$/){
         a=wprop(d+1);b=wprop(d+1)
         if(length(a)+length(b)>950)return wfail("size")
-        if(f=="c:Iff")return wbin(wbin(a,"->",b),"&&",wbin(b,"->",a))
+        if(f=="c:Iff")return wbin(wbin(a,"==>",b),"&&",wbin(b,"==>",a))
         return wbin(a,f=="c:And"?"&&":"||",b)
     }
     if(s=="a:3" && (f=="c:Eq@[1]" || f=="c:Ne@[1]"))

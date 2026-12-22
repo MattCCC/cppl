@@ -422,7 +422,7 @@ with the negated guard. For a conjunction the right operand stays on the
 true branch, and for a disjunction it stays on the false branch. This
 preserves the guard on each sequence or map lookup. For IDs in
 `implication-forms.txt`, the pass rewrites only implications, replacing
-`A -> B` with `A ? B : true`. The two manifests must be disjoint.
+`A ==> B` with `A ? B : true`. The two manifests must be disjoint.
 Probe a two-column TSV using `awk -v trial=1 -v conditional=1 -f tools/math/guard-form.awk`
 or omit `-v conditional=1` for the first form. Compare both the original and
 rewritten candidates against the library before selection. The pass never turns

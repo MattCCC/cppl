@@ -35,10 +35,10 @@ law math_Nat_divide_trans(@N n, @N m, @N p)
 
 law math_Nat_dvd_add_iff_right(@N k, @N m, @N n)
     expects (((k == 0) ? (m == 0) : ((m % k) == 0)))
-    proves (((((k == 0) ? (n == 0) : ((n % k) == 0)) -> ((k == 0) ? ((m + n) == 0) : (((m + n) % k) == 0))) && (((k == 0) ? ((m + n) == 0) : (((m + n) % k) == 0)) -> ((k == 0) ? (n == 0) : ((n % k) == 0)))));
+    proves (((((k == 0) ? (n == 0) : ((n % k) == 0)) ==> ((k == 0) ? ((m + n) == 0) : (((m + n) % k) == 0))) && (((k == 0) ? ((m + n) == 0) : (((m + n) % k) == 0)) ==> ((k == 0) ? (n == 0) : ((n % k) == 0)))));
 
 law math_Nat_dvd_iff_mod_eq_zero(@N m, @N n)
-    proves (((((m == 0) ? (n == 0) : ((n % m) == 0)) -> (((m == 0) ? n : (n % m)) == 0)) && ((((m == 0) ? n : (n % m)) == 0) -> ((m == 0) ? (n == 0) : ((n % m) == 0)))));
+    proves (((((m == 0) ? (n == 0) : ((n % m) == 0)) ==> (((m == 0) ? n : (n % m)) == 0)) && ((((m == 0) ? n : (n % m)) == 0) ==> ((m == 0) ? (n == 0) : ((n % m) == 0)))));
 
 law math_Nat_dvd_of_mul_dvd_mul_right(@N k, @N m, @N n)
     expects ((0 < k) && (((m * k) == 0) ? ((n * k) == 0) : (((n * k) % (m * k)) == 0)))
@@ -73,42 +73,42 @@ law math_Nat_ext_Stdlib_dArith_dPeanoNat_dNat_dDiv0_dadd_umul_umod_udistr_ul(@N 
     proves (((((c * b) == 0) ? ((c * a) + d) : (((c * a) + d) % (c * b))) == ((c * ((b == 0) ? a : (a % b))) + d)));
 
 law math_Nat_ext_Stdlib_dArith_dPeanoNat_dNat_dDiv0_dmod_udivides(@N a, @N b)
-    proves ((((((b == 0) ? a : (a % b)) == 0) -> (exists (@N witness1) { (a == (b * witness1)) })) && ((exists (@N witness1) { (a == (b * witness1)) }) -> (((b == 0) ? a : (a % b)) == 0))));
+    proves ((((((b == 0) ? a : (a % b)) == 0) ==> (exists (@N witness1) { (a == (b * witness1)) })) && ((exists (@N witness1) { (a == (b * witness1)) }) ==> (((b == 0) ? a : (a % b)) == 0))));
 
 law math_Nat_gcd_add_self_left(@N m, @N n)
-    proves ((forall (@N divisor) { (((((divisor == 0) ? ((n + m) == 0) : (((n + m) % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) -> (((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0)))) && ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) -> (((divisor == 0) ? ((n + m) == 0) : (((n + m) % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))))) }));
+    proves ((forall (@N divisor) { (((((divisor == 0) ? ((n + m) == 0) : (((n + m) % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) ==> (((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0)))) && ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) ==> (((divisor == 0) ? ((n + m) == 0) : (((n + m) % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))))) }));
 
 law math_Nat_gcd_diag(@N n)
-    proves (((((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
+    proves (((((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
 
 law math_Nat_gcd_eq_left(@N m, @N n)
     expects (((m == 0) ? (n == 0) : ((n % m) == 0)))
-    proves (((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((m == 0) ? (n == 0) : ((n % m) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (m == 0) : ((m % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) })));
+    proves (((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((m == 0) ? (n == 0) : ((n % m) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (m == 0) : ((m % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) })));
 
 law math_Nat_gcd_eq_left_iff_dvd(@N m, @N n)
-    proves (((((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((m == 0) ? (n == 0) : ((n % m) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (m == 0) : ((m % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) })) -> ((m == 0) ? (n == 0) : ((n % m) == 0))) && (((m == 0) ? (n == 0) : ((n % m) == 0)) -> ((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((m == 0) ? (n == 0) : ((n % m) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (m == 0) : ((m % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) })))));
+    proves (((((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((m == 0) ? (n == 0) : ((n % m) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (m == 0) : ((m % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) })) ==> ((m == 0) ? (n == 0) : ((n % m) == 0))) && (((m == 0) ? (n == 0) : ((n % m) == 0)) ==> ((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((m == 0) ? (n == 0) : ((n % m) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? (m == 0) : ((m % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) })))));
 
 law math_Nat_gcd_mul_right_left(@N m, @N n)
-    proves (((((n == 0) ? ((n * m) == 0) : (((n * m) % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? ((n * m) == 0) : (((n * m) % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
+    proves (((((n == 0) ? ((n * m) == 0) : (((n * m) % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((divisor == 0) ? ((n * m) == 0) : (((n * m) % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
 
 law math_Nat_lcm_1_l(@N n)
-    proves (((((@N(1) == 0) ? (n == 0) : ((n % @N(1)) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((@N(1) == 0) ? (divisor == 0) : ((divisor % @N(1)) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
+    proves (((((@N(1) == 0) ? (n == 0) : ((n % @N(1)) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((@N(1) == 0) ? (divisor == 0) : ((divisor % @N(1)) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
 
 law math_Nat_lcm_diag(@N n)
-    proves (((((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
+    proves (((((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@N divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
 
 law math_Nat_lcm_eq_left(@N m, @N n)
     expects (((n == 0) ? (m == 0) : ((m % n) == 0)))
-    proves (((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })));
+    proves (((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })));
 
 law math_Nat_lcm_eq_left_iff_dvd(@N m, @N n)
-    proves (((((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })) -> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) -> ((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })))));
+    proves (((((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })) ==> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) ==> ((((m == 0) ? (m == 0) : ((m % m) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })))));
 
 law math_Nat_lcm_eq_one_iff(@N m, @N n)
-    proves (((((((m == 0) ? (@N(1) == 0) : ((@N(1) % m) == 0)) && ((n == 0) ? (@N(1) == 0) : ((@N(1) % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((@N(1) == 0) ? (divisor == 0) : ((divisor % @N(1)) == 0))) })) -> ((m == 1) && (n == 1))) && (((m == 1) && (n == 1)) -> ((((m == 0) ? (@N(1) == 0) : ((@N(1) % m) == 0)) && ((n == 0) ? (@N(1) == 0) : ((@N(1) % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((@N(1) == 0) ? (divisor == 0) : ((divisor % @N(1)) == 0))) })))));
+    proves (((((((m == 0) ? (@N(1) == 0) : ((@N(1) % m) == 0)) && ((n == 0) ? (@N(1) == 0) : ((@N(1) % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((@N(1) == 0) ? (divisor == 0) : ((divisor % @N(1)) == 0))) })) ==> ((m == 1) && (n == 1))) && (((m == 1) && (n == 1)) ==> ((((m == 0) ? (@N(1) == 0) : ((@N(1) % m) == 0)) && ((n == 0) ? (@N(1) == 0) : ((@N(1) % n) == 0))) && (forall (@N divisor) { ((((m == 0) ? (divisor == 0) : ((divisor % m) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((@N(1) == 0) ? (divisor == 0) : ((divisor % @N(1)) == 0))) })))));
 
 law math_Nat_lcm_mul_right_left(@N m, @N n)
-    proves ((((((n * m) == 0) ? ((n * m) == 0) : (((n * m) % (n * m)) == 0)) && ((n == 0) ? ((n * m) == 0) : (((n * m) % n) == 0))) && (forall (@N divisor) { (((((n * m) == 0) ? (divisor == 0) : ((divisor % (n * m)) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> (((n * m) == 0) ? (divisor == 0) : ((divisor % (n * m)) == 0))) })));
+    proves ((((((n * m) == 0) ? ((n * m) == 0) : (((n * m) % (n * m)) == 0)) && ((n == 0) ? ((n * m) == 0) : (((n * m) % n) == 0))) && (forall (@N divisor) { (((((n * m) == 0) ? (divisor == 0) : ((divisor % (n * m)) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> (((n * m) == 0) ? (divisor == 0) : ((divisor % (n * m)) == 0))) })));
 
 law math_Nat_max_le_compat_l(@N n, @N m, @N p)
     expects ((n <= m))
@@ -131,7 +131,7 @@ law math_Nat_max_r(@N n, @N m)
     proves ((((n >= m) ? n : m) == m));
 
 law math_Nat_max_r_iff(@N n, @N m)
-    proves ((((((n >= m) ? n : m) == m) -> (n <= m)) && ((n <= m) -> (((n >= m) ? n : m) == m))));
+    proves ((((((n >= m) ? n : m) == m) ==> (n <= m)) && ((n <= m) ==> (((n >= m) ? n : m) == m))));
 
 law math_Nat_max_spec_le(@N n, @N m)
     proves ((((n <= m) && (((n >= m) ? n : m) == m)) || ((m <= n) && (((n >= m) ? n : m) == n))));
@@ -156,11 +156,11 @@ law math_Nat_mod_mod_of_dvd(@N c, @N b, @N a)
 
 law math_Nat_mod_small_iff(@N a, @N b)
     expects ((!(b == 0)))
-    proves ((((((b == 0) ? a : (a % b)) == a) -> (a < b)) && ((a < b) -> (((b == 0) ? a : (a % b)) == a))));
+    proves ((((((b == 0) ? a : (a % b)) == a) ==> (a < b)) && ((a < b) ==> (((b == 0) ? a : (a % b)) == a))));
 
 law math_Nat_mul_divide_cancel_l(@N n, @N m, @N p)
     expects ((!(p == 0)))
-    proves ((((((p * n) == 0) ? ((p * m) == 0) : (((p * m) % (p * n)) == 0)) -> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) -> (((p * n) == 0) ? ((p * m) == 0) : (((p * m) % (p * n)) == 0)))));
+    proves ((((((p * n) == 0) ? ((p * m) == 0) : (((p * m) % (p * n)) == 0)) ==> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) ==> (((p * n) == 0) ? ((p * m) == 0) : (((p * m) % (p * n)) == 0)))));
 
 law math_Nat_mul_divide_mono_l(@N n, @N m, @N p)
     expects (((n == 0) ? (m == 0) : ((m % n) == 0)))
@@ -172,11 +172,11 @@ law math_Nat_mul_dvd_mul(@N a, @N b, @N c, @N d)
 
 law math_Nat_mul_dvd_mul_iff_right(@N a, @N b, @N c)
     expects ((0 < c))
-    proves ((((((a * c) == 0) ? ((b * c) == 0) : (((b * c) % (a * c)) == 0)) -> ((a == 0) ? (b == 0) : ((b % a) == 0))) && (((a == 0) ? (b == 0) : ((b % a) == 0)) -> (((a * c) == 0) ? ((b * c) == 0) : (((b * c) % (a * c)) == 0)))));
+    proves ((((((a * c) == 0) ? ((b * c) == 0) : (((b * c) % (a * c)) == 0)) ==> ((a == 0) ? (b == 0) : ((b % a) == 0))) && (((a == 0) ? (b == 0) : ((b % a) == 0)) ==> (((a * c) == 0) ? ((b * c) == 0) : (((b * c) % (a * c)) == 0)))));
 
 law math_Nat_not_dvd_iff_between_consec_multiples(@N n, @N a)
     expects ((0 < a))
-    proves ((((!((a == 0) ? (n == 0) : ((n % a) == 0))) -> (exists (@N witness1) { (((a * witness1) < n) && (n < (a * (witness1 + 1)))) })) && ((exists (@N witness1) { (((a * witness1) < n) && (n < (a * (witness1 + 1)))) }) -> (!((a == 0) ? (n == 0) : ((n % a) == 0))))));
+    proves ((((!((a == 0) ? (n == 0) : ((n % a) == 0))) ==> (exists (@N witness1) { (((a * witness1) < n) && (n < (a * (witness1 + 1)))) })) && ((exists (@N witness1) { (((a * witness1) < n) && (n < (a * (witness1 + 1)))) }) ==> (!((a == 0) ? (n == 0) : ((n % a) == 0))))));
 
 law math_Nat_not_dvd_of_between_consec_multiples(@N n, @N k, @N m)
     expects (((n * k) < m) && (m < (n * (k + 1))))
@@ -187,7 +187,7 @@ law math_Nat_not_dvd_of_pos_of_lt(@N n, @N m)
     proves ((!((m == 0) ? (n == 0) : ((n % m) == 0))));
 
 law math_Nat_one_mod_eq_zero_iff(@N n)
-    proves ((((((n == 0) ? @N(1) : (@N(1) % n)) == 0) -> (n == 1)) && ((n == 1) -> (((n == 0) ? @N(1) : (@N(1) % n)) == 0))));
+    proves ((((((n == 0) ? @N(1) : (@N(1) % n)) == 0) ==> (n == 1)) && ((n == 1) ==> (((n == 0) ? @N(1) : (@N(1) % n)) == 0))));
 
 law math_Z_div_1_l(@Z a)
     expects ((1 < a))
@@ -227,21 +227,21 @@ law math_Z_divide_antisym_nonneg(@Z n, @Z m)
 
 law math_Z_divide_gcd_iff(@Z n, @Z m)
     expects ((0 <= n))
-    proves (((((n == 0) ? (m == 0) : ((m % n) == 0)) -> (((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) -> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) }))) && ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) -> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })) -> ((n == 0) ? (m == 0) : ((m % n) == 0)))));
+    proves (((((n == 0) ? (m == 0) : ((m % n) == 0)) ==> (((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) ==> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) }))) && ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (m == 0) : ((m % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (m == 0) : ((m % divisor) == 0))) ==> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })) ==> ((n == 0) ? (m == 0) : ((m % n) == 0)))));
 
 law math_Z_divide_lcm_eq_r(@Z n, @Z m)
     expects ((0 <= m) && ((n == 0) ? (m == 0) : ((m % n) == 0)))
-    proves ((((m >= 0) && ((n == 0) ? (m == 0) : ((m % n) == 0)) && ((m == 0) ? (m == 0) : ((m % m) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) -> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })));
+    proves ((((m >= 0) && ((n == 0) ? (m == 0) : ((m % n) == 0)) && ((m == 0) ? (m == 0) : ((m % m) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) ==> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })));
 
 law math_Z_divide_lcm_iff(@Z n, @Z m)
     expects ((0 <= m))
-    proves (((((n == 0) ? (m == 0) : ((m % n) == 0)) -> (((m >= 0) && ((n == 0) ? (m == 0) : ((m % n) == 0)) && ((m == 0) ? (m == 0) : ((m % m) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) -> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) }))) && ((((m >= 0) && ((n == 0) ? (m == 0) : ((m % n) == 0)) && ((m == 0) ? (m == 0) : ((m % m) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) -> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })) -> ((n == 0) ? (m == 0) : ((m % n) == 0)))));
+    proves (((((n == 0) ? (m == 0) : ((m % n) == 0)) ==> (((m >= 0) && ((n == 0) ? (m == 0) : ((m % n) == 0)) && ((m == 0) ? (m == 0) : ((m % m) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) ==> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) }))) && ((((m >= 0) && ((n == 0) ? (m == 0) : ((m % n) == 0)) && ((m == 0) ? (m == 0) : ((m % m) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) ==> ((m == 0) ? (divisor == 0) : ((divisor % m) == 0))) })) ==> ((n == 0) ? (m == 0) : ((m % n) == 0)))));
 
 law math_Z_divide_opp_l(@Z n, @Z m)
-    proves ((((((0 - n) == 0) ? (m == 0) : ((m % (0 - n)) == 0)) -> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) -> (((0 - n) == 0) ? (m == 0) : ((m % (0 - n)) == 0)))));
+    proves ((((((0 - n) == 0) ? (m == 0) : ((m % (0 - n)) == 0)) ==> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) ==> (((0 - n) == 0) ? (m == 0) : ((m % (0 - n)) == 0)))));
 
 law math_Z_divide_opp_r(@Z n, @Z m)
-    proves (((((n == 0) ? ((0 - m) == 0) : (((0 - m) % n) == 0)) -> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) -> ((n == 0) ? ((0 - m) == 0) : (((0 - m) % n) == 0)))));
+    proves (((((n == 0) ? ((0 - m) == 0) : (((0 - m) % n) == 0)) ==> ((n == 0) ? (m == 0) : ((m % n) == 0))) && (((n == 0) ? (m == 0) : ((m % n) == 0)) ==> ((n == 0) ? ((0 - m) == 0) : (((0 - m) % n) == 0)))));
 
 law math_Z_divide_pos_le(@Z n, @Z m)
     expects ((0 < m) && ((n == 0) ? (m == 0) : ((m % n) == 0)))
@@ -355,37 +355,37 @@ law math_Z_fmod_eq_of_lt(@Z a, @Z b)
     proves ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == a));
 
 law math_Z_gcd_1_l(@Z n)
-    proves ((((@Z(1) >= 0) && ((@Z(1) == 0) ? (@Z(1) == 0) : ((@Z(1) % @Z(1)) == 0)) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0))) })));
+    proves ((((@Z(1) >= 0) && ((@Z(1) == 0) ? (@Z(1) == 0) : ((@Z(1) % @Z(1)) == 0)) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0))) })));
 
 law math_Z_gcd_1_r(@Z n)
-    proves ((((@Z(1) >= 0) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0)) && ((@Z(1) == 0) ? (@Z(1) == 0) : ((@Z(1) % @Z(1)) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0))) -> ((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0))) })));
+    proves ((((@Z(1) >= 0) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0)) && ((@Z(1) == 0) ? (@Z(1) == 0) : ((@Z(1) % @Z(1)) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0))) ==> ((divisor == 0) ? (@Z(1) == 0) : ((@Z(1) % divisor) == 0))) })));
 
 law math_Z_gcd_diag(@Z n)
-    proves ((((((n < 0) ? (0 - n) : n) >= 0) && ((((n < 0) ? (0 - n) : n) == 0) ? (n == 0) : ((n % ((n < 0) ? (0 - n) : n)) == 0)) && ((((n < 0) ? (0 - n) : n) == 0) ? (n == 0) : ((n % ((n < 0) ? (0 - n) : n)) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (((n < 0) ? (0 - n) : n) == 0) : ((((n < 0) ? (0 - n) : n) % divisor) == 0))) })));
+    proves ((((((n < 0) ? (0 - n) : n) >= 0) && ((((n < 0) ? (0 - n) : n) == 0) ? (n == 0) : ((n % ((n < 0) ? (0 - n) : n)) == 0)) && ((((n < 0) ? (0 - n) : n) == 0) ? (n == 0) : ((n % ((n < 0) ? (0 - n) : n)) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (((n < 0) ? (0 - n) : n) == 0) : ((((n < 0) ? (0 - n) : n) % divisor) == 0))) })));
 
 law math_Z_gcd_diag_nonneg(@Z n)
     expects ((0 <= n))
-    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) -> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
+    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) ==> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
 
 law math_Z_gcd_mul_diag_l(@Z n, @Z m)
     expects ((0 <= n))
-    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? ((n * m) == 0) : (((n * m) % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? ((n * m) == 0) : (((n * m) % divisor) == 0))) -> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
+    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? ((n * m) == 0) : (((n * m) % n) == 0))) && (forall (@Z divisor) { ((((divisor == 0) ? (n == 0) : ((n % divisor) == 0)) && ((divisor == 0) ? ((n * m) == 0) : (((n * m) % divisor) == 0))) ==> ((divisor == 0) ? (n == 0) : ((n % divisor) == 0))) })));
 
 law math_Z_lcm_1_l_nonneg(@Z n)
     expects ((0 <= n))
-    proves ((((n >= 0) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@Z divisor) { ((((@Z(1) == 0) ? (divisor == 0) : ((divisor % @Z(1)) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
+    proves ((((n >= 0) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@Z divisor) { ((((@Z(1) == 0) ? (divisor == 0) : ((divisor % @Z(1)) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
 
 law math_Z_lcm_1_r_nonneg(@Z n)
     expects ((0 <= n))
-    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((@Z(1) == 0) ? (divisor == 0) : ((divisor % @Z(1)) == 0))) -> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
+    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((@Z(1) == 0) ? (n == 0) : ((n % @Z(1)) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((@Z(1) == 0) ? (divisor == 0) : ((divisor % @Z(1)) == 0))) ==> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
 
 law math_Z_lcm_diag_nonneg(@Z n)
     expects ((0 <= n))
-    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) -> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
+    proves ((((n >= 0) && ((n == 0) ? (n == 0) : ((n % n) == 0)) && ((n == 0) ? (n == 0) : ((n % n) == 0))) && (forall (@Z divisor) { ((((n == 0) ? (divisor == 0) : ((divisor % n) == 0)) && ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) ==> ((n == 0) ? (divisor == 0) : ((divisor % n) == 0))) })));
 
 law math_Z_lt_ediv_iff_mul_lt(@Z a, @Z b, @Z c)
     expects ((0 < c) && ((c == 0) ? (b == 0) : ((b % c) == 0)))
-    proves ((((a < ((c == 0) ? @Z(0) : (((b % c) < 0) ? ((c < 0) ? ((b / c) + 1) : ((b / c) - 1)) : (b / c)))) -> ((a * c) < b)) && (((a * c) < b) -> (a < ((c == 0) ? @Z(0) : (((b % c) < 0) ? ((c < 0) ? ((b / c) + 1) : ((b / c) - 1)) : (b / c)))))));
+    proves ((((a < ((c == 0) ? @Z(0) : (((b % c) < 0) ? ((c < 0) ? ((b / c) + 1) : ((b / c) - 1)) : (b / c)))) ==> ((a * c) < b)) && (((a * c) < b) ==> (a < ((c == 0) ? @Z(0) : (((b % c) < 0) ? ((c < 0) ? ((b / c) + 1) : ((b / c) - 1)) : (b / c)))))));
 
 law math_Z_max_le_compat_r(@Z n, @Z m, @Z p)
     expects ((n <= m))
@@ -421,7 +421,7 @@ law math_Z_mod_bound_pos_le(@Z a, @Z b)
 
 law math_Z_mod_divide(@Z a, @Z b)
     expects ((!(b == 0)))
-    proves ((((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0) -> ((b == 0) ? (a == 0) : ((a % b) == 0))) && (((b == 0) ? (a == 0) : ((a % b) == 0)) -> (((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0))));
+    proves ((((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0) ==> ((b == 0) ? (a == 0) : ((a % b) == 0))) && (((b == 0) ? (a == 0) : ((a % b) == 0)) ==> (((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0))));
 
 law math_Z_mod_neg_bound(@Z a, @Z b)
     expects ((b < 0))
@@ -504,7 +504,7 @@ law math_Z_rem_bound_abs(@Z a, @Z b)
 
 law math_Z_rem_mod_eq_0(@Z a, @Z b)
     expects ((!(b == 0)))
-    proves ((((((b == 0) ? a : (a % b)) == 0) -> (((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0)) && ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0) -> (((b == 0) ? a : (a % b)) == 0))));
+    proves ((((((b == 0) ? a : (a % b)) == 0) ==> (((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0)) && ((((b == 0) ? a : ((((a % b) != 0) && (((a % b) < 0) != (b < 0))) ? ((a % b) + b) : (a % b))) == 0) ==> (((b == 0) ? a : (a % b)) == 0))));
 
 law math_Z_rem_opp_opp(@Z a, @Z b)
     expects ((!(b == 0)))

@@ -2,11 +2,11 @@
 #pragma once
 
 law math_map_chain(@Map<@Z, @Z> a, @Map<@Z, @Z> b, @Map<@Z, @Z> c, @Z x)
-    expects (contains(a, x) && forall (@Z k) { contains(a, k) -> contains(b, k) && at(a, k) == at(b, k) } && forall (@Z k) { contains(b, k) -> contains(c, k) && at(b, k) == at(c, k) })
+    expects (contains(a, x) && forall (@Z k) { contains(a, k) ==> contains(b, k) && at(a, k) == at(b, k) } && forall (@Z k) { contains(b, k) ==> contains(c, k) && at(b, k) == at(c, k) })
     proves (contains(c, x) && at(a, x) == at(c, x));
 
 law math_map_compose(@Map<@Z, @Z> s, @Map<@Z, @Z> t, @Z x)
-    expects (contains(s, x) && forall (@Z k) { contains(s, k) -> contains(t, at(s, k)) })
+    expects (contains(s, x) && forall (@Z k) { contains(s, k) ==> contains(t, at(s, k)) })
     proves (contains(t, at(s, x)));
 
 law math_map_empty(@Map<@Z, @Z> s, @Map<@Z, @Z> t)
@@ -18,47 +18,47 @@ law math_map_ext(@Map<@Z, @Z> s, @Map<@Z, @Z> t)
     proves (Eq<@Map<@Z, @Z>>(s, t));
 
 law math_map_injective(@Map<@Z, @Z> a, @Map<@Z, @Z> b, @Z x, @Z y)
-    expects (contains(a, x) && contains(a, y) && forall (@Z k) { contains(a, k) -> contains(b, at(a, k)) && at(b, at(a, k)) == k } && at(a, x) == at(a, y))
+    expects (contains(a, x) && contains(a, y) && forall (@Z k) { contains(a, k) ==> contains(b, at(a, k)) && at(b, at(a, k)) == k } && at(a, x) == at(a, y))
     proves (x == y);
 
 law math_map_prefix(@Map<@N, @Z> s, @N b)
-    expects (contains(s, @N(0)) && forall (@N i) { i < b -> contains(s, i) -> contains(s, i + 1) })
-    proves (forall (@N j) { j <= b -> contains(s, j) });
+    expects (contains(s, @N(0)) && forall (@N i) { i < b ==> contains(s, i) ==> contains(s, i + 1) })
+    proves (forall (@N j) { j <= b ==> contains(s, j) });
 
 law math_partial_sum_bound(@Seq<@Z> s, @N b)
-    expects (b < size(s) && at(s, 0) >= 0 && forall (@N i) { i < b -> at(s, i + 1) >= at(s, i) })
-    proves (forall (@N j) { j <= b -> at(s, j) >= 0 });
+    expects (b < size(s) && at(s, 0) >= 0 && forall (@N i) { i < b ==> at(s, i + 1) >= at(s, i) })
+    proves (forall (@N j) { j <= b ==> at(s, j) >= 0 });
 
 law math_perm_injective(@Seq<@N> p, @Seq<@N> q, @N x, @N y)
-    expects (x < size(p) && y < size(p) && forall (@N i) { i < size(p) -> at(p, i) < size(q) && at(q, at(p, i)) == i } && at(p, x) == at(p, y))
+    expects (x < size(p) && y < size(p) && forall (@N i) { i < size(p) ==> at(p, i) < size(q) && at(q, at(p, i)) == i } && at(p, x) == at(p, y))
     proves (x == y);
 
 law math_perm_reverse(@Seq<@Z> a, @Seq<@Z> b, @N j)
-    expects (size(a) == size(b) && j < size(a) && forall (@N i) { i < size(a) -> at(a, i) == at(b, size(a) - 1 - i) })
+    expects (size(a) == size(b) && j < size(a) && forall (@N i) { i < size(a) ==> at(a, i) == at(b, size(a) - 1 - i) })
     proves (at(b, j) == at(a, size(a) - 1 - j));
 
 law math_prefix(@Set<@N> s, @N b)
-    expects (contains(s, @N(0)) && forall (@N i) { i < b -> contains(s, i) -> contains(s, i + 1) })
-    proves (forall (@N j) { j <= b -> contains(s, j) });
+    expects (contains(s, @N(0)) && forall (@N i) { i < b ==> contains(s, i) ==> contains(s, i + 1) })
+    proves (forall (@N j) { j <= b ==> contains(s, j) });
 
 law math_prod_zero(@Seq<@Z> s, @Seq<@Z> a, @N b)
-    expects (b < size(s) && b <= size(a) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) * at(a, i) })
-    proves (forall (@N j) { j <= b -> at(s, j) == 0 });
+    expects (b < size(s) && b <= size(a) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) * at(a, i) })
+    proves (forall (@N j) { j <= b ==> at(s, j) == 0 });
 
 law math_product_scale(@Seq<@Z> a, @Seq<@Z> b, @Seq<@Z> p, @Z k, @N n)
-    expects (n < size(a) && n < size(b) && n <= size(p) && at(a, 0) == k && at(b, 0) == 1 && forall (@N i) { i < n -> at(a, i + 1) == at(a, i) * at(p, i) && at(b, i + 1) == at(b, i) * at(p, i) })
-    proves (forall (@N j) { j <= n -> at(a, j) == k * at(b, j) });
+    expects (n < size(a) && n < size(b) && n <= size(p) && at(a, 0) == k && at(b, 0) == 1 && forall (@N i) { i < n ==> at(a, i + 1) == at(a, i) * at(p, i) && at(b, i + 1) == at(b, i) * at(p, i) })
+    proves (forall (@N j) { j <= n ==> at(a, j) == k * at(b, j) });
 
 law math_seq_constant(@Seq<@Z> s, @N b, @Z a)
-    expects (b < size(s) && at(s, 0) == a && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) })
-    proves (forall (@N j) { j <= b -> at(s, j) == a });
+    expects (b < size(s) && at(s, 0) == a && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) })
+    proves (forall (@N j) { j <= b ==> at(s, j) == a });
 
 law math_seq_empty(@Seq<@Z> s, @Seq<@Z> t)
     expects (size(s) == 0 && size(t) == 0)
     proves (Eq<@Seq<@Z>>(s, t));
 
 law math_seq_ext(@Seq<@Z> s, @Seq<@Z> t)
-    expects (size(s) == size(t) && forall (@N i) { i < size(s) -> at(s, i) == at(t, i) })
+    expects (size(s) == size(t) && forall (@N i) { i < size(s) ==> at(s, i) == at(t, i) })
     proves (Eq<@Seq<@Z>>(s, t));
 
 law math_seq_reverse_index(@Seq<@Z> s, @N i)
@@ -66,8 +66,8 @@ law math_seq_reverse_index(@Seq<@Z> s, @N i)
     proves (size(s) - 1 - i < size(s) && size(s) - 1 - (size(s) - 1 - i) == i);
 
 law math_seq_sorted(@Seq<@Z> s, @N b)
-    expects (b < size(s) && forall (@N i) { i < b -> at(s, i) <= at(s, i + 1) })
-    proves (forall (@N j) { j <= b -> at(s, 0) <= at(s, j) });
+    expects (b < size(s) && forall (@N i) { i < b ==> at(s, i) <= at(s, i + 1) })
+    proves (forall (@N j) { j <= b ==> at(s, 0) <= at(s, j) });
 
 law math_set_empty(@Set<@Z> s, @Set<@Z> t)
     expects (forall (@Z x) { !contains(s, x) } && forall (@Z x) { !contains(t, x) })
@@ -82,45 +82,45 @@ law math_set_partition(@Set<@Z> a, @Set<@Z> b, @Z x)
     proves (contains(b, x));
 
 law math_set_subset(@Set<@Z> a, @Set<@Z> b, @Set<@Z> c)
-    expects (forall (@Z i) { contains(a, i) -> contains(b, i) } && forall (@Z i) { contains(b, i) -> contains(c, i) })
-    proves (forall (@Z i) { contains(a, i) -> contains(c, i) });
+    expects (forall (@Z i) { contains(a, i) ==> contains(b, i) } && forall (@Z i) { contains(b, i) ==> contains(c, i) })
+    proves (forall (@Z i) { contains(a, i) ==> contains(c, i) });
 
 law math_set_union(@Set<@Z> a, @Set<@Z> b, @Set<@Z> c)
-    expects (forall (@Z x) { contains(a, x) -> contains(c, x) } && forall (@Z x) { contains(b, x) -> contains(c, x) })
-    proves (forall (@Z x) { (contains(a, x) || contains(b, x)) -> contains(c, x) });
+    expects (forall (@Z x) { contains(a, x) ==> contains(c, x) } && forall (@Z x) { contains(b, x) ==> contains(c, x) })
+    proves (forall (@Z x) { (contains(a, x) || contains(b, x)) ==> contains(c, x) });
 
 law math_sum_arithmetic(@Seq<@N> s, @N a, @N d, @N b)
-    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) + a + d * i })
-    proves (forall (@N j) { j <= b -> 2 * at(s, j) + d * j == 2 * a * j + d * j * j });
+    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) + a + d * i })
+    proves (forall (@N j) { j <= b ==> 2 * at(s, j) + d * j == 2 * a * j + d * j * j });
 
 law math_sum_constant(@Seq<@N> s, @N b, @N a)
-    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) + a })
-    proves (forall (@N j) { j <= b -> at(s, j) == j * a });
+    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) + a })
+    proves (forall (@N j) { j <= b ==> at(s, j) == j * a });
 
 law math_sum_cubes(@Seq<@N> s, @N b)
-    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) + (i + 1) * (i + 1) * (i + 1) })
-    proves (forall (@N j) { j <= b -> 4 * at(s, j) == j * j * (j + 1) * (j + 1) });
+    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) + (i + 1) * (i + 1) * (i + 1) })
+    proves (forall (@N j) { j <= b ==> 4 * at(s, j) == j * j * (j + 1) * (j + 1) });
 
 law math_sum_geometric(@Seq<@Z> s, @Seq<@Z> p, @Z r, @N n)
-    expects (n < size(s) && n < size(p) && at(s, 0) == 0 && at(p, 0) == 1 && forall (@N i) { i < n -> at(s, i + 1) == at(s, i) + at(p, i) && at(p, i + 1) == r * at(p, i) })
-    proves (forall (@N j) { j <= n -> (r - 1) * at(s, j) == at(p, j) - 1 });
+    expects (n < size(s) && n < size(p) && at(s, 0) == 0 && at(p, 0) == 1 && forall (@N i) { i < n ==> at(s, i + 1) == at(s, i) + at(p, i) && at(p, i + 1) == r * at(p, i) })
+    proves (forall (@N j) { j <= n ==> (r - 1) * at(s, j) == at(p, j) - 1 });
 
 law math_sum_linearity(@Seq<@Z> a, @Seq<@Z> b, @Seq<@Z> c, @N n)
-    expects (n < size(a) && n < size(b) && n < size(c) && at(c, 0) == 0 && at(a, 0) == 0 && at(b, 0) == 0 && forall (@N i) { i < n -> at(c, i + 1) - at(c, i) == at(a, i + 1) - at(a, i) + at(b, i + 1) - at(b, i) })
-    proves (forall (@N j) { j <= n -> at(c, j) == at(a, j) + at(b, j) });
+    expects (n < size(a) && n < size(b) && n < size(c) && at(c, 0) == 0 && at(a, 0) == 0 && at(b, 0) == 0 && forall (@N i) { i < n ==> at(c, i + 1) - at(c, i) == at(a, i + 1) - at(a, i) + at(b, i + 1) - at(b, i) })
+    proves (forall (@N j) { j <= n ==> at(c, j) == at(a, j) + at(b, j) });
 
 law math_sum_odd(@Seq<@N> s, @N b)
-    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) + 2 * i + 1 })
-    proves (forall (@N j) { j <= b -> at(s, j) == j * j });
+    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) + 2 * i + 1 })
+    proves (forall (@N j) { j <= b ==> at(s, j) == j * j });
 
 law math_sum_shift(@Seq<@Z> s, @Seq<@Z> t, @N b, @Z d)
-    expects (b < size(s) && b < size(t) && at(s, 0) == at(t, 0) + d && forall (@N i) { i < b -> at(s, i + 1) - at(s, i) == at(t, i + 1) - at(t, i) })
-    proves (forall (@N j) { j <= b -> at(s, j) == at(t, j) + d });
+    expects (b < size(s) && b < size(t) && at(s, 0) == at(t, 0) + d && forall (@N i) { i < b ==> at(s, i + 1) - at(s, i) == at(t, i + 1) - at(t, i) })
+    proves (forall (@N j) { j <= b ==> at(s, j) == at(t, j) + d });
 
 law math_sum_squares(@Seq<@N> s, @N b)
-    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) + (i + 1) * (i + 1) })
-    proves (forall (@N j) { j <= b -> 6 * at(s, j) == j * (j + 1) * (2 * j + 1) });
+    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) + (i + 1) * (i + 1) })
+    proves (forall (@N j) { j <= b ==> 6 * at(s, j) == j * (j + 1) * (2 * j + 1) });
 
 law math_triangular(@Seq<@N> s, @N b)
-    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b -> at(s, i + 1) == at(s, i) + i + 1 })
-    proves (forall (@N j) { j <= b -> 2 * at(s, j) == j * (j + 1) });
+    expects (b < size(s) && at(s, 0) == 0 && forall (@N i) { i < b ==> at(s, i + 1) == at(s, i) + i + 1 })
+    proves (forall (@N j) { j <= b ==> 2 * at(s, j) == j * (j + 1) });

@@ -136,20 +136,20 @@ echo "Replayed $count assumption-free laws twice across ${#headers[@]} headers"
 
 # Mutation controls. A missing executable or unrelated diagnostic must fail.
 printf 'List.test\n' > guard.ids
-printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) -> ((at(s, i) == 1) && (i == 0))));\n' > guard.tsv
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) ==> ((at(s, i) == 1) && (i == 0))));\n' > guard.tsv
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((!(i < size(s))) || ((at(s, i) == 1) ? (i == 0) : false)));\n' > expected.tsv
 awk -v manifest=guard.ids -f "$here/guard-form.awk" guard.tsv | cmp - expected.tsv
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((i < size(s)) ? ((at(s, i) == 1) && (i == 0)) : true));\n' > branch.tsv
 awk -v trial=1 -v conditional=1 -f "$here/guard-form.awk" guard.tsv | cmp - branch.tsv
 printf 'List.test\tlaw math_List_test(@Seq<@Z> s, @N i) proves (((!(i < size(s))) || ((at(s, i) == 1) && (i == 0))));\n' > disjunction.tsv
 awk -v trial=1 -v disjunction=1 -f "$here/guard-form.awk" guard.tsv | cmp - disjunction.tsv
-printf 'List.test\tlaw math_List_test(@N i, @N j) proves (((i == 0) -> (j == 0)));\n' > implication.tsv
+printf 'List.test\tlaw math_List_test(@N i, @N j) proves (((i == 0) ==> (j == 0)));\n' > implication.tsv
 printf 'List.test\tlaw math_List_test(@N i, @N j) proves ((!((i == 0) && (!(j == 0)))));\n' > dual.tsv
 awk -v trial=1 -v dual=1 -f "$here/guard-form.awk" implication.tsv | cmp - dual.tsv
 printf 'List.test\tdual\n' > conflict.tsv
-printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((forall (@N i) { ((i < size(s)) -> (exists (@Z e) { (at(s, i) == e) })) }));\n' |
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((forall (@N i) { ((i < size(s)) ==> (exists (@Z e) { (at(s, i) == e) })) }));\n' |
     awk -v trial=1 -v quantified=1 -f "$here/guard-form.awk" > quantified.tsv
-printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((!(exists (@N i) { (!((i < size(s)) -> (!(forall (@Z e) { (!(at(s, i) == e)) })))) })));\n' |
+printf 'List.test\tlaw math_List_test(@Seq<@Z> s) expects ((size(s) > 0)) proves ((!(exists (@N i) { (!((i < size(s)) ==> (!(forall (@Z e) { (!(at(s, i) == e)) })))) })));\n' |
     cmp - quantified.tsv
 printf 'Nat.test\tlaw math_Nat_test(@N a, @N b) expects ((b != 0)) proves (((a / b) == a));\n' |
     awk -v trial=1 -v ordered=1 -f "$here/guard-form.awk" > ordered.tsv

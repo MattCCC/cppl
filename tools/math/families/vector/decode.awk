@@ -155,7 +155,7 @@ function binder(n,d,    f,i,t,a,b,c,h){
             a="rows" i;b="row" i
             lengthAt[i]=f=="Vector"?natural(arg(n,2),d):"size(" a ")"
             h=bin("size(at(" a ", " b "))","==",width[i])
-            constraint=quant("forall","@N",b,bin(bin(b,"<",lengthAt[i]),"->",h))
+            constraint=quant("forall","@N",b,bin(bin(b,"<",lengthAt[i]),"==>",h))
             if(f=="Vector")constraint=bin(bin("size(" a ")","==",lengthAt[i]),"&&",constraint)
             return "rows"
         }
@@ -169,7 +169,7 @@ function binder(n,d,    f,i,t,a,b,c,h){
         if(op[arg(n,1)]=="Subtype"){
             h=constraint
             a=subtype(arg(n,1),d,"at(s" i ", sub" i ")")
-            b=quant("forall","@N","sub" i,bin(bin("sub" i,"<",lengthAt[i]),"->",a))
+            b=quant("forall","@N","sub" i,bin(bin("sub" i,"<",lengthAt[i]),"==>",a))
             constraint=h?bin(h,"&&",b):b
         }
         return "s"
@@ -213,7 +213,7 @@ function binder(n,d,    f,i,t,a,b,c,h){
             role[d+1]="local";width[i]=natural(arg(t,2),d+1)
             a="blocks" i;b="key" i
             h=bin("size(at(" a ", " b "))","==",width[i])
-            constraint=quant("forall","@Z",b,bin("contains(" a ", " b ")","->",h))
+            constraint=quant("forall","@Z",b,bin("contains(" a ", " b ")","==>",h))
             return "blocks"
         }
         if(op[arg(n,2)]=="Bool" || token[arg(n,2)]=="u:0")return "p"
@@ -386,7 +386,7 @@ function sumSteps(n,d,    f,i,s,l,k,c,x,y,v,z){
         premise(bin("size(" c ")","==",bin(l,"+",one)))
         premise(bin("at(" c ", " zero ")","==",z))
         y=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)","+",v))
-        premise(quant("forall","@N","j",bin(bin("j","<",l),"->",y)))
+        premise(quant("forall","@N","j",bin(bin("j","<",l),"==>",y)))
     }
     return "at(" totals[k] ", " l ")"
 }
@@ -431,7 +431,7 @@ function scalar(n,d,    i){
 function countSteps(l,c,p,    init,step){
     init=bin(bin("size(" c ")","==",bin(l,"+",one)),"&&",bin("at(" c ", " zero ")","==",zero))
     step=bin("at(" c ", (j + " one "))","==",bin("at(" c ", j)","+",cond(p,one,zero)))
-    return bin(init,"&&",quant("forall","@N","j",bin(bin("j","<",l),"->",step)))
+    return bin(init,"&&",quant("forall","@N","j",bin(bin("j","<",l),"==>",step)))
 }
 function testAt(n,d,x,    f){
     f=op[n]
@@ -468,7 +468,7 @@ function rowSum(n,d,   i,t,l,a,s,f,x,p,c,r,y){
     premise(bin("at(" c ", " zero ")","==",zero))
     y=bin("at(" c ", (" r " + " one "))","==",bin("at(" c ", " r ")","+","at(" i ", " len[s] ")"))
     y=quant("exists","@Seq<@N>",i,bin(countSteps(len[s],i,p),"&&",y))
-    premise(quant("forall","@N",r,bin(bin(r,"<",l),"->",y)))
+    premise(quant("forall","@N",r,bin(bin(r,"<",l),"==>",y)))
     return "at(" c ", " l ")"
 }
 function tally(n,d,    f,s,l,x,p,k,c){
@@ -515,8 +515,8 @@ function first(s,p,d,    l,k,i,c,q){
     i="hit" ++fresh;hits[k]=i
     parameter("@N",i);premise(bin(i,"<=",l))
     q=make(l,p)
-    premise(bin(bin(i,"<",l),"->",readAt(q,i)))
-    c=bin(bin("j","<",i),"->",neg(readAt(q,"j")))
+    premise(bin(bin(i,"<",l),"==>",readAt(q,i)))
+    c=bin(bin("j","<",i),"==>",neg(readAt(q,"j")))
     premise(quant("forall","@N","j",c))
     return i
 }
@@ -552,7 +552,7 @@ function fold(n,d,    a,f,s,l,r,init,v,x,z,k,c,step,src,filter,hi){
         z="at(" c ", j)"
         v=foldStep(f,d,r,x,z,filter)
         step=bin("at(" c ", (j + " one "))","==",v)
-        premise(quant("forall","@N","j",bin(bin("j","<",l),"->",step)))
+        premise(quant("forall","@N","j",bin(bin("j","<",l),"==>",step)))
     }
     return "at(" folds[k] ", " l ")"
 }
@@ -1027,12 +1027,12 @@ function same(a,b,top,    j,p,e,l){
     # Retain both comparisons even when one side happens to simplify.
     if((a in pushed) && (b in pushed) && pushed[a]==pushed[b]){
         l=pushed[a]
-        p=bin(bin(j,"<",l),"->",bin(readAt(a,j),"==",readAt(b,j)))
+        p=bin(bin(j,"<",l),"==>",bin(readAt(a,j),"==",readAt(b,j)))
         return bin(quant("forall","@N",j,p),"&&",bin(readAt(a,l),"==",readAt(b,l)))
     }
     p=bin(j,"<",len[a])
     if(len[a]!=len[b])p=bin(p,"&&",bin(j,"<",len[b]))
-    e=bin(p,"->",bin(readAt(a,j),"==",readAt(b,j)))
+    e=bin(p,"==>",bin(readAt(a,j),"==",readAt(b,j)))
     if(top)parameter("@N",j)
     else e=quant("forall","@N",j,e)
     return len[a]==len[b]?e:bin(bin(len[a],"==",len[b]),"&&",e)
@@ -1104,7 +1104,7 @@ function sameOption(a,b,   x,y,e){
     if(x=="false" || y=="false")return neg(x=="false"?y:x)
     e=bin(val[a],"==",val[b])
     if(x=="true" || y=="true")return bin(x=="true"?y:x,"&&",e)
-    return bin(iff(x,y),"&&",bin(bin(x,"&&",y),"->",e))
+    return bin(iff(x,y),"&&",bin(bin(x,"&&",y),"==>",e))
 }
 function decisionFor(n,p,d){
     ref(n,d,"decPred")
@@ -1166,7 +1166,7 @@ function filteredTest(n,d,    f,c,a,mapped,s,fn,k,x,p,v,q,any,full,hi){
     }
     q=c?compareAt(comparison(arg(n,2),d),scalar(arg(n,4),d),v):testAt(arg(n,3),d,v)
     any=f!="Array.all"
-    return quant(any?"exists":"forall","@N",k,bin(bin(k,"<",len[s]),any?"&&":"->",bin(p,any?"&&":"->",q)))
+    return quant(any?"exists":"forall","@N",k,bin(bin(k,"<",len[s]),any?"&&":"==>",bin(p,any?"&&":"==>",q)))
 }
 function identicalTerm(a,b,    i){
     if(token[a]!=token[b])return 0
@@ -1190,7 +1190,7 @@ function boolean(n,d,    f,s,i,b,m,t){
         b=arg(arg(n,5),2)
         if(op[b]!~/^Bool\.(true|false)$/)reject("filter-default")
         i=option(arg(n,3),d)
-        return bin(has[i],op[b]=="Bool.true"?"->":"&&",testAt(arg(n,4),d,val[i]))
+        return bin(has[i],op[b]=="Bool.true"?"==>":"&&",testAt(arg(n,4),d,val[i]))
     }
     if(f~/^Vector\.(attach_push|attachWith_map|find[?]_pmap)\.match_1$/)return unpack(n,d,1)
     if(f~/^(Vector|Array|List)\.lex$/)return lexBool(n,d)
@@ -1201,7 +1201,7 @@ function boolean(n,d,    f,s,i,b,m,t){
         s=sequence(last(n,1),d);t=sequence(last(n,0),d)
         i="pos" ++fresh
         b=compareAt(m,readAt(s,i),readAt(t,i))
-        return bin(bin(len[s],"<=",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"->",b)))
+        return bin(bin(len[s],"<=",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"==>",b)))
     }
     if(f=="var" && ar[n]==2)
         return related(ref(arg(n,0),d,"rel"),element(arg(n,1),d),element(arg(n,2),d))
@@ -1209,7 +1209,7 @@ function boolean(n,d,    f,s,i,b,m,t){
         s=sequence(last(n,2),d);t=sequence(last(n,1),d)
         i="pos" ++fresh
         b=relationAt(last(n,0),d,readAt(s,i),readAt(t,i))
-        return bin(bin(len[s],"==",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"->",b)))
+        return bin(bin(len[s],"==",len[t]),"&&",quant("forall","@N",i,bin(bin(i,"<",len[s]),"==>",b)))
     }
     if(f=="var" && !ar[n])return ref(n,d,"b")
     if(f=="Option.isSome" || f=="Option.isNone"){
@@ -1238,13 +1238,13 @@ function boolean(n,d,    f,s,i,b,m,t){
             i="pos" ++fresh;s=natural(arg(n,2),d)
             role[d+1]="row";localValue[d+1]=row(arg(n,3),d,i)
             b=boolean(arg(m,2),d+1)
-            return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",s),f~/any$/?"&&":"->",b))
+            return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",s),f~/any$/?"&&":"==>",b))
         }
         s=sequence(arg(n,f~/^Vector/?3:2),d)
         if(f~/^Array/ && (natural(arg(n,4),d)!=zero || natural(arg(n,5),d)!=len[s]))reject("array-range")
         m=arg(n,f~/^Vector/?4:3);i="pos" ++fresh
         b=testAt(m,d,readAt(s,i))
-        return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",len[s]),f~/any$/?"&&":"->",b))
+        return quant(f~/any$/?"exists":"forall","@N",i,bin(bin(i,"<",len[s]),f~/any$/?"&&":"==>",b))
     }
     if(f~/^(Vector|Array|List)\.contains$/){
         m=comparison(last(n,2),d)
@@ -1273,7 +1273,7 @@ function permutation(a,b,top,    v,x,y,p){
 function lex(a,b,    i,j,p,q){
     aligned(len[a],len[b])
     i="lex" ++fresh;j="pre" fresh
-    p=quant("forall","@N",j,bin(bin(j,"<",i),"->",bin(readAt(a,j),"==",readAt(b,j))))
+    p=quant("forall","@N",j,bin(bin(j,"<",i),"==>",bin(readAt(a,j),"==",readAt(b,j))))
     q=bin(p,"&&",bin(readAt(a,i),"<",readAt(b,i)))
     return quant("exists","@N",i,bin(bin(i,"<",len[a]),"&&",q))
 }
@@ -1326,7 +1326,7 @@ function otherProp(n,d,top,    f,t,a,b,x,y,r){
     if(t=="Vector" && op[arg(arg(n,1),1)]=="Vector"){
         x="rowPos" ++fresh;y=natural(arg(arg(n,1),2),d)
         r=same(row(a,d,x),row(b,d,x),0)
-        r=quant("forall","@N",x,bin(bin(x,"<",y),"->",r))
+        r=quant("forall","@N",x,bin(bin(x,"<",y),"==>",r))
     }else if(t=="Prod" && op[arg(arg(n,1),2)]~/^(Array|Vector)$/ && op[arg(arg(n,1),1)]=="var"){
         carrier(arg(arg(n,1),1),d)
         x=bin(component(a,d,0),"==",component(b,d,0))

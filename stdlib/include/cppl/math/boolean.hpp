@@ -14,7 +14,7 @@ law math_Bool_and_not_eq_right_iff_and(bool a, bool b)
     proves (((((a && (!b)) == b) ? (((!a) == true) && ((!b) == true)) : true) && ((((!a) == true) && ((!b) == true)) ? ((a && (!b)) == b) : true)));
 
 law math_Bool_and_or_inj_left_iff(bool m, bool x, bool y)
-    proves ((((((m && x) == (m && y)) && ((m || x) == (m || y))) -> (x == y)) && ((x == y) -> (((m && x) == (m && y)) && ((m || x) == (m || y))))));
+    proves ((((((m && x) == (m && y)) && ((m || x) == (m || y))) ==> (x == y)) && ((x == y) ==> (((m && x) == (m && y)) && ((m || x) == (m || y))))));
 
 law math_Bool_and_xor_distrib_left(bool x, bool y, bool z)
     proves (((x && (y != z)) == ((x && y) != (x && z))));
@@ -29,7 +29,7 @@ law math_Bool_andb_diag(bool b)
     proves (((b && b) == b));
 
 law math_Bool_andb_false_iff(bool b1, bool b2)
-    proves (((((b1 && b2) == false) -> ((b1 == false) || (b2 == false))) && (((b1 == false) || (b2 == false)) -> ((b1 && b2) == false))));
+    proves (((((b1 && b2) == false) ==> ((b1 == false) || (b2 == false))) && (((b1 == false) || (b2 == false)) ==> ((b1 && b2) == false))));
 
 law math_Bool_andb_false_r(bool b)
     proves (((b && false) == false));
@@ -41,13 +41,13 @@ law math_Bool_andb_orb_distrib_l(bool b1, bool b2, bool b3)
     proves ((((b1 || b2) && b3) == ((b1 && b3) || (b2 && b3))));
 
 law math_Bool_andb_true_iff(bool b1, bool b2)
-    proves (((((b1 && b2) == true) -> ((b1 == true) && (b2 == true))) && (((b1 == true) && (b2 == true)) -> ((b1 && b2) == true))));
+    proves (((((b1 && b2) == true) ==> ((b1 == true) && (b2 == true))) && (((b1 == true) && (b2 == true)) ==> ((b1 && b2) == true))));
 
 law math_Bool_andb_true_r(bool b)
     proves (((b && true) == b));
 
 law math_Bool_bne_left_inj(bool x, bool y, bool z)
-    proves (((((x != z) == (y != z)) -> (x == y)) && ((x == y) -> ((x != z) == (y != z)))));
+    proves (((((x != z) == (y != z)) ==> (x == y)) && ((x == y) ==> ((x != z) == (y != z)))));
 
 law math_Bool_cond_else_self(bool c, bool b)
     proves (((c ? b : c) == (c && b)));
@@ -104,7 +104,7 @@ law math_Bool_implb_curry(bool b1, bool b2, bool b3)
     proves ((((!(b1 && b2)) || b3) == ((!b1) || ((!b2) || b3))));
 
 law math_Bool_implb_false_iff(bool b1, bool b2)
-    proves ((((((!b1) || b2) == false) -> ((b1 == true) && (b2 == false))) && (((b1 == true) && (b2 == false)) -> (((!b1) || b2) == false))));
+    proves ((((((!b1) || b2) == false) ==> ((b1 == true) && (b2 == false))) && (((b1 == true) && (b2 == false)) ==> (((!b1) || b2) == false))));
 
 law math_Bool_implb_orb_distrib_l(bool b1, bool b2, bool b3)
     proves ((((!(b1 || b2)) || b3) == (((!b1) || b3) && ((!b2) || b3))));
@@ -128,7 +128,7 @@ law math_Bool_left_le_or(bool x, bool y)
     proves ((x <= (x || y)));
 
 law math_Bool_lt_iff(bool x, bool y)
-    proves ((((x < y) -> ((x == false) && (y == true))) && (((x == false) && (y == true)) -> (x < y))));
+    proves ((((x < y) ==> ((x == false) && (y == true))) && (((x == false) && (y == true)) ==> (x < y))));
 
 law math_Bool_ne_not(bool a, bool b)
     proves ((((!(a == (!b))) ? (a == b) : true) && ((a == b) ? (!(a == (!b))) : true)));
@@ -159,7 +159,7 @@ law math_Bool_not_inj_iff(bool x, bool y)
     proves (((((!x) == (!y)) ? (x == y) : true) && ((x == y) ? ((!x) == (!y)) : true)));
 
 law math_Bool_not_or_eq_left_iff_and(bool a, bool b)
-    proves ((((((!a) || b) == a) -> ((a == true) && (b == true))) && (((a == true) && (b == true)) -> (((!a) || b) == a))));
+    proves ((((((!a) || b) == a) ==> ((a == true) && (b == true))) && (((a == true) && (b == true)) ==> (((!a) || b) == a))));
 
 law math_Bool_or_le(bool x, bool y, bool z)
     expects ((x <= z) && (y <= z))
@@ -178,7 +178,7 @@ law math_Bool_orb_diag(bool b)
     proves (((b || b) == b));
 
 law math_Bool_orb_false_iff(bool b1, bool b2)
-    proves (((((b1 || b2) == false) -> ((b1 == false) && (b2 == false))) && (((b1 == false) && (b2 == false)) -> ((b1 || b2) == false))));
+    proves (((((b1 || b2) == false) ==> ((b1 == false) && (b2 == false))) && (((b1 == false) && (b2 == false)) ==> ((b1 || b2) == false))));
 
 law math_Bool_orb_false_r(bool b)
     proves (((b || false) == b));
@@ -187,7 +187,7 @@ law math_Bool_orb_negb_r(bool b)
     proves (((b || (!b)) == true));
 
 law math_Bool_orb_true_iff(bool b1, bool b2)
-    proves (((((b1 || b2) == true) -> ((b1 == true) || (b2 == true))) && (((b1 == true) || (b2 == true)) -> ((b1 || b2) == true))));
+    proves (((((b1 || b2) == true) ==> ((b1 == true) || (b2 == true))) && (((b1 == true) || (b2 == true)) ==> ((b1 || b2) == true))));
 
 law math_Bool_orb_true_r(bool b)
     proves (((b || true) == true));
@@ -221,13 +221,13 @@ law math_GenericBool_add_add_sub_cancel(bool a, bool b, bool c)
     proves ((((a != c) != (b != c)) == (a != b)));
 
 law math_GenericBool_add_eq_left(bool a, bool b)
-    proves (((((a != b) == a) -> (b == false)) && ((b == false) -> ((a != b) == a))));
+    proves (((((a != b) == a) ==> (b == false)) && ((b == false) ==> ((a != b) == a))));
 
 law math_GenericBool_add_neg_cancel_comm(bool a, bool b)
     proves ((((a != b) != a) == b));
 
 law math_GenericBool_add_neg_eq_iff_eq_add(bool a, bool b, bool c)
-    proves (((((a != b) == c) -> (a == (c != b))) && ((a == (c != b)) -> ((a != b) == c))));
+    proves (((((a != b) == c) ==> (a == (c != b))) && ((a == (c != b)) ==> ((a != b) == c))));
 
 law math_GenericBool_add_one_mul(bool a, bool b)
     proves ((((a != true) && b) == ((a && b) != b)));
@@ -245,7 +245,7 @@ law math_GenericBool_bihimp_inf_sup(bool a, bool b)
     proves ((((a == b) && (a || b)) == (a && b)));
 
 law math_GenericBool_bihimp_left_inj(bool a, bool b, bool c)
-    proves (((((a == b) == (c == b)) -> (a == c)) && ((a == c) -> ((a == b) == (c == b)))));
+    proves (((((a == b) == (c == b)) ==> (a == c)) && ((a == c) ==> ((a == b) == (c == b)))));
 
 law math_GenericBool_bihimp_triangle(bool a, bool b, bool c)
     proves ((((a == b) && (b == c)) <= (a == c)));
@@ -269,14 +269,14 @@ law math_GenericBool_distrib_three_right(bool a, bool b, bool c, bool d)
 
 law math_GenericBool_eq_iff_eq_of_add_eq_add(bool a, bool b, bool c, bool d)
     expects (((a != b) == (c != d)))
-    proves ((((a == c) -> (b == d)) && ((b == d) -> (a == c))));
+    proves ((((a == c) ==> (b == d)) && ((b == d) ==> (a == c))));
 
 law math_GenericBool_eq_iff_le_not_lt(bool a, bool b)
-    proves ((((a == b) -> ((a <= b) && (!(a < b)))) && (((a <= b) && (!(a < b))) -> (a == b))));
+    proves ((((a == b) ==> ((a <= b) && (!(a < b)))) && (((a <= b) && (!(a < b))) ==> (a == b))));
 
 law math_GenericBool_eq_iff_not_lt_of_le(bool a, bool b)
     expects ((a <= b))
-    proves ((((a == b) -> (!(a < b))) && ((!(a < b)) -> (a == b))));
+    proves ((((a == b) ==> (!(a < b))) && ((!(a < b)) ==> (a == b))));
 
 law math_GenericBool_eq_max(bool a, bool b, bool c)
     expects ((a <= c) && (b <= c) && (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (c <= witness1))) }))
@@ -287,11 +287,11 @@ law math_GenericBool_eq_min(bool a, bool b, bool c)
     proves ((c == (a && b)));
 
 law math_GenericBool_eq_of_forall_ge_iff(bool a, bool b)
-    expects ((forall (bool witness1) { (((a <= witness1) -> (b <= witness1)) && ((b <= witness1) -> (a <= witness1))) }))
+    expects ((forall (bool witness1) { (((a <= witness1) ==> (b <= witness1)) && ((b <= witness1) ==> (a <= witness1))) }))
     proves ((a == b));
 
 law math_GenericBool_eq_of_forall_lt_iff(bool a, bool b)
-    expects ((forall (bool witness1) { (((witness1 < a) -> (witness1 < b)) && ((witness1 < b) -> (witness1 < a))) }))
+    expects ((forall (bool witness1) { (((witness1 < a) ==> (witness1 < b)) && ((witness1 < b) ==> (witness1 < a))) }))
     proves ((a == b));
 
 law math_GenericBool_eq_or_gt_of_le(bool a, bool b)
@@ -325,14 +325,14 @@ law math_GenericBool_ext_IsModularLattice_dsup_uinf_usup_uassoc(bool x, bool y, 
     proves ((((x || z) && (y || z)) == (((x || z) && y) || z)));
 
 law math_GenericBool_ext_IsSimpleOrder_dbot_ult_uiff_ueq_utop(bool a)
-    proves ((((false < a) -> (a == true)) && ((a == true) -> (false < a))));
+    proves ((((false < a) ==> (a == true)) && ((a == true) ==> (false < a))));
 
 law math_GenericBool_ext_IsSimpleOrder_dlt_utop_uiff_ueq_ubot(bool a)
-    proves ((((a < true) -> (a == false)) && ((a == false) -> (a < true))));
+    proves ((((a < true) ==> (a == false)) && ((a == false) ==> (a < true))));
 
 law math_GenericBool_ext_LE_dle_dge_uiff_ueq(bool a, bool b)
     expects ((a <= b))
-    proves ((((b <= a) -> (a == b)) && ((a == b) -> (b <= a))));
+    proves ((((b <= a) ==> (a == b)) && ((a == b) ==> (b <= a))));
 
 law math_GenericBool_ext_LT_dlt_dgt_uor_ult(bool a, bool b, bool c)
     expects ((a < b))
@@ -356,17 +356,17 @@ law math_GenericBool_ext_Mathlib_dTactic_dRing_dmul_ucongr(bool a, bool x1, bool
 
 law math_GenericBool_ext_Ne_dle_uiff_ult(bool a, bool b)
     expects ((!(a == b)))
-    proves ((((a <= b) -> (a < b)) && ((a < b) -> (a <= b))));
+    proves ((((a <= b) ==> (a < b)) && ((a < b) ==> (a <= b))));
 
 law math_GenericBool_ext_Ne_dnot_ule_uor_unot_uge(bool a, bool b)
     expects ((!(a == b)))
     proves (((!(a <= b)) || (!(b <= a))));
 
 law math_GenericBool_forall_ge_iff_le(bool a, bool b)
-    proves ((((forall (bool witness1) { ((!(a <= witness1)) || (b <= witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (bool witness1) { ((!(a <= witness1)) || (b <= witness1)) }))));
+    proves ((((forall (bool witness1) { ((!(a <= witness1)) || (b <= witness1)) }) ==> (b <= a)) && ((b <= a) ==> (forall (bool witness1) { ((!(a <= witness1)) || (b <= witness1)) }))));
 
 law math_GenericBool_forall_gt_iff_le(bool a, bool b)
-    proves ((((forall (bool witness1) { ((!(a < witness1)) || (b < witness1)) }) -> (b <= a)) && ((b <= a) -> (forall (bool witness1) { ((!(a < witness1)) || (b < witness1)) }))));
+    proves ((((forall (bool witness1) { ((!(a < witness1)) || (b < witness1)) }) ==> (b <= a)) && ((b <= a) ==> (forall (bool witness1) { ((!(a < witness1)) || (b < witness1)) }))));
 
 law math_GenericBool_himp_bihimp(bool a, bool b, bool c)
     proves ((((!a) || (b == c)) == (((!(a && c)) || b) && ((!(a && b)) || c))));
@@ -378,10 +378,10 @@ law math_GenericBool_himp_bihimp_left(bool a, bool b)
     proves ((((!a) || (a == b)) == ((!a) || b)));
 
 law math_GenericBool_himp_eq_himp_iff(bool a, bool b)
-    proves ((((((!b) || a) == ((!a) || b)) -> (a == b)) && ((a == b) -> (((!b) || a) == ((!a) || b)))));
+    proves ((((((!b) || a) == ((!a) || b)) ==> (a == b)) && ((a == b) ==> (((!b) || a) == ((!a) || b)))));
 
 law math_GenericBool_himp_eq_top_iff(bool a, bool b)
-    proves ((((((!a) || b) == true) -> (a <= b)) && ((a <= b) -> (((!a) || b) == true))));
+    proves ((((((!a) || b) == true) ==> (a <= b)) && ((a <= b) ==> (((!a) || b) == true))));
 
 law math_GenericBool_himp_inf_himp_cancel(bool a, bool b, bool c)
     expects ((b <= a) && (c <= b))
@@ -412,7 +412,7 @@ law math_GenericBool_himp_le_himp_right(bool a, bool b, bool c)
     proves ((((!b) || c) <= ((!a) || c)));
 
 law math_GenericBool_himp_le_iff(bool a, bool b, bool c)
-    proves ((((((!a) || b) <= c) -> (forall (bool witness1) { ((!((witness1 && a) <= b)) || (witness1 <= c)) })) && ((forall (bool witness1) { ((!((witness1 && a) <= b)) || (witness1 <= c)) }) -> (((!a) || b) <= c))));
+    proves ((((((!a) || b) <= c) ==> (forall (bool witness1) { ((!((witness1 && a) <= b)) || (witness1 <= c)) })) && ((forall (bool witness1) { ((!((witness1 && a) <= b)) || (witness1 <= c)) }) ==> (((!a) || b) <= c))));
 
 law math_GenericBool_himp_left_comm(bool a, bool b, bool c)
     proves ((((!a) || ((!b) || c)) == ((!b) || ((!a) || c))));
@@ -425,16 +425,16 @@ law math_GenericBool_inf_congr_left(bool a, bool b, bool c)
     proves (((a && b) == (a && c)));
 
 law math_GenericBool_inf_eq_and_sup_eq_iff(bool a, bool b, bool c)
-    proves ((((((a && b) == c) && ((a || b) == c)) -> ((a == c) && (b == c))) && (((a == c) && (b == c)) -> (((a && b) == c) && ((a || b) == c)))));
+    proves ((((((a && b) == c) && ((a || b) == c)) ==> ((a == c) && (b == c))) && (((a == c) && (b == c)) ==> (((a && b) == c) && ((a || b) == c)))));
 
 law math_GenericBool_inf_eq_inf_iff_left(bool a, bool b, bool c)
-    proves (((((a && b) == (a && c)) -> (((a && c) <= b) && ((a && b) <= c))) && ((((a && c) <= b) && ((a && b) <= c)) -> ((a && b) == (a && c)))));
+    proves (((((a && b) == (a && c)) ==> (((a && c) <= b) && ((a && b) <= c))) && ((((a && c) <= b) && ((a && b) <= c)) ==> ((a && b) == (a && c)))));
 
 law math_GenericBool_inf_eq_left(bool a, bool b)
-    proves (((((a && b) == a) -> (a <= b)) && ((a <= b) -> ((a && b) == a))));
+    proves (((((a && b) == a) ==> (a <= b)) && ((a <= b) ==> ((a && b) == a))));
 
 law math_GenericBool_inf_eq_sup(bool a, bool b)
-    proves (((((a && b) == (a || b)) -> (a == b)) && ((a == b) -> ((a && b) == (a || b)))));
+    proves (((((a && b) == (a || b)) ==> (a == b)) && ((a == b) ==> ((a && b) == (a || b)))));
 
 law math_GenericBool_inf_inf_inf_comm(bool a, bool b, bool c, bool d)
     proves ((((a && b) && (c && d)) == ((a && c) && (b && d))));
@@ -446,7 +446,7 @@ law math_GenericBool_inf_le_bihimp(bool a, bool b)
     proves (((a && b) <= (a == b)));
 
 law math_GenericBool_inf_le_iff(bool a, bool b, bool c)
-    proves (((((b && c) <= a) -> ((b <= a) || (c <= a))) && (((b <= a) || (c <= a)) -> ((b && c) <= a))));
+    proves (((((b && c) <= a) ==> ((b <= a) || (c <= a))) && (((b <= a) || (c <= a)) ==> ((b && c) <= a))));
 
 law math_GenericBool_inf_le_inf(bool a, bool b, bool c, bool d)
     expects ((a <= b) && (c <= d))
@@ -460,13 +460,13 @@ law math_GenericBool_inf_le_sup(bool a, bool b)
     proves (((a && b) <= (a || b)));
 
 law math_GenericBool_inf_lt_iff(bool a, bool b, bool c)
-    proves (((((b && c) < a) -> ((b < a) || (c < a))) && (((b < a) || (c < a)) -> ((b && c) < a))));
+    proves (((((b && c) < a) ==> ((b < a) || (c < a))) && (((b < a) || (c < a)) ==> ((b && c) < a))));
 
 law math_GenericBool_inf_lt_left(bool a, bool b)
-    proves (((((a && b) < a) -> (!(a <= b))) && ((!(a <= b)) -> ((a && b) < a))));
+    proves (((((a && b) < a) ==> (!(a <= b))) && ((!(a <= b)) ==> ((a && b) < a))));
 
 law math_GenericBool_inf_lt_sup(bool a, bool b)
-    proves (((((a && b) < (a || b)) -> (!(a == b))) && ((!(a == b)) -> ((a && b) < (a || b)))));
+    proves (((((a && b) < (a || b)) ==> (!(a == b))) && ((!(a == b)) ==> ((a && b) < (a || b)))));
 
 law math_GenericBool_inf_sdiff_assoc(bool x, bool y, bool z)
     proves ((((x && y) && (!z)) == (x && (y && (!z)))));
@@ -491,10 +491,10 @@ law math_GenericBool_inf_symmDiff_symmDiff(bool a, bool b)
     proves ((((a && b) != (a != b)) == (a || b)));
 
 law math_GenericBool_le_antisymm_iff(bool a, bool b)
-    proves ((((a == b) -> ((a <= b) && (b <= a))) && (((a <= b) && (b <= a)) -> (a == b))));
+    proves ((((a == b) ==> ((a <= b) && (b <= a))) && (((a <= b) && (b <= a)) ==> (a == b))));
 
 law math_GenericBool_le_bihimp_iff(bool a, bool b, bool c)
-    proves ((((a <= (b == c)) -> (((a && b) <= c) && ((a && c) <= b))) && ((((a && b) <= c) && ((a && c) <= b)) -> (a <= (b == c)))));
+    proves ((((a <= (b == c)) ==> (((a && b) <= c) && ((a && c) <= b))) && ((((a && b) <= c) && ((a && c) <= b)) ==> (a <= (b == c)))));
 
 law math_GenericBool_le_compl_comm(bool a, bool b)
     proves ((((a <= (!b)) ? (b <= (!a)) : true) && ((b <= (!a)) ? (a <= (!b)) : true)));
@@ -506,28 +506,28 @@ law math_GenericBool_le_himp(bool a, bool b)
     proves ((a <= ((!b) || a)));
 
 law math_GenericBool_le_himp_comm(bool a, bool b, bool c)
-    proves ((((a <= ((!b) || c)) -> (b <= ((!a) || c))) && ((b <= ((!a) || c)) -> (a <= ((!b) || c)))));
+    proves ((((a <= ((!b) || c)) ==> (b <= ((!a) || c))) && ((b <= ((!a) || c)) ==> (a <= ((!b) || c)))));
 
 law math_GenericBool_le_himp_himp(bool a, bool b)
     proves ((a <= ((!((!a) || b)) || b)));
 
 law math_GenericBool_le_himp_iff(bool a, bool b, bool c)
-    proves ((((a <= ((!b) || c)) -> ((a && b) <= c)) && (((a && b) <= c) -> (a <= ((!b) || c)))));
+    proves ((((a <= ((!b) || c)) ==> ((a && b) <= c)) && (((a && b) <= c) ==> (a <= ((!b) || c)))));
 
 law math_GenericBool_le_himp_iff_left(bool a, bool b)
-    proves ((((a <= ((!a) || b)) -> (a <= b)) && ((a <= b) -> (a <= ((!a) || b)))));
+    proves ((((a <= ((!a) || b)) ==> (a <= b)) && ((a <= b) ==> (a <= ((!a) || b)))));
 
 law math_GenericBool_le_iff_eq_or_lt(bool a, bool b)
-    proves ((((a <= b) -> ((a == b) || (a < b))) && (((a == b) || (a < b)) -> (a <= b))));
+    proves ((((a <= b) ==> ((a == b) || (a < b))) && (((a == b) || (a < b)) ==> (a <= b))));
 
 law math_GenericBool_le_inf_iff(bool a, bool b, bool c)
-    proves ((((a <= (b && c)) -> ((a <= b) && (a <= c))) && (((a <= b) && (a <= c)) -> (a <= (b && c)))));
+    proves ((((a <= (b && c)) ==> ((a <= b) && (a <= c))) && (((a <= b) && (a <= c)) ==> (a <= (b && c)))));
 
 law math_GenericBool_le_inf_sup(bool a, bool b, bool c)
     proves ((((a && b) || (a && c)) <= (a && (b || c))));
 
 law math_GenericBool_le_max_iff(bool a, bool b, bool c)
-    proves ((((a <= (b || c)) -> ((a <= b) || (a <= c))) && (((a <= b) || (a <= c)) -> (a <= (b || c)))));
+    proves ((((a <= (b || c)) ==> ((a <= b) || (a <= c))) && (((a <= b) || (a <= c)) ==> (a <= (b || c)))));
 
 law math_GenericBool_le_of_sup_eq(bool a, bool b)
     expects (((a || b) == b))
@@ -543,17 +543,17 @@ law math_GenericBool_le_symmDiff_sup_left(bool a, bool b)
     proves ((b <= ((a != b) || a)));
 
 law math_GenericBool_left_lt_sup(bool a, bool b)
-    proves ((((a < (a || b)) -> (!(b <= a))) && ((!(b <= a)) -> (a < (a || b)))));
+    proves ((((a < (a || b)) ==> (!(b <= a))) && ((!(b <= a)) ==> (a < (a || b)))));
 
 law math_GenericBool_logic_Decidable_diff_ucongr_uright(bool a, bool b, bool c)
-    proves ((((((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) && ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))) -> (((b == true) -> (c == true)) && ((c == true) -> (b == true)))) && ((((b == true) -> (c == true)) && ((c == true) -> (b == true))) -> (((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) && ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))))));
+    proves ((((((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) ==> (((a == true) ==> (c == true)) && ((c == true) ==> (a == true)))) && ((((a == true) ==> (c == true)) && ((c == true) ==> (a == true))) ==> (((a == true) ==> (b == true)) && ((b == true) ==> (a == true))))) ==> (((b == true) ==> (c == true)) && ((c == true) ==> (b == true)))) && ((((b == true) ==> (c == true)) && ((c == true) ==> (b == true))) ==> (((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) ==> (((a == true) ==> (c == true)) && ((c == true) ==> (a == true)))) && ((((a == true) ==> (c == true)) && ((c == true) ==> (a == true))) ==> (((a == true) ==> (b == true)) && ((b == true) ==> (a == true))))))));
 
 law math_GenericBool_logic_Iff_dtrans(bool a, bool b, bool c)
-    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((b == true) -> (c == true)) && ((c == true) -> (b == true))))
-    proves ((((a == true) -> (c == true)) && ((c == true) -> (a == true))));
+    expects ((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) && (((b == true) ==> (c == true)) && ((c == true) ==> (b == true))))
+    proves ((((a == true) ==> (c == true)) && ((c == true) ==> (a == true))));
 
 law math_GenericBool_logic_Lean_dOmega_dDecidable_dnot_uiff_uiff_uand_unot_uor_unot_uand(bool a, bool b)
-    proves ((((!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))) -> (((a == true) && (!(b == true))) || ((!(a == true)) && (b == true)))) && ((((a == true) && (!(b == true))) || ((!(a == true)) && (b == true))) -> (!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))))));
+    proves ((((!(((a == true) ==> (b == true)) && ((b == true) ==> (a == true)))) ==> (((a == true) && (!(b == true))) || ((!(a == true)) && (b == true)))) && ((((a == true) && (!(b == true))) || ((!(a == true)) && (b == true))) ==> (!(((a == true) ==> (b == true)) && ((b == true) ==> (a == true)))))));
 
 law math_GenericBool_logic_Or_delim(bool a, bool b, bool c)
     expects (((a == true) || (b == true)) && ((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true)))
@@ -572,21 +572,21 @@ law math_GenericBool_logic_Or_dimp3(bool a, bool b, bool c, bool d, bool e, bool
     proves (((c == true) || ((d == true) || (f == true))));
 
 law math_GenericBool_logic_and_ucongr(bool a, bool b, bool c, bool d)
-    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
-    proves (((((a == true) && (c == true)) -> ((b == true) && (d == true))) && (((b == true) && (d == true)) -> ((a == true) && (c == true)))));
+    expects ((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) && (((c == true) ==> (d == true)) && ((d == true) ==> (c == true))))
+    proves (((((a == true) && (c == true)) ==> ((b == true) && (d == true))) && (((b == true) && (d == true)) ==> ((a == true) && (c == true)))));
 
 law math_GenericBool_logic_and_ucongr_uleft_uiff(bool a, bool b, bool c)
-    proves (((((((a == true) && (b == true)) -> ((c == true) && (b == true))) && (((c == true) && (b == true)) -> ((a == true) && (b == true)))) -> ((!(b == true)) || (((a == true) -> (c == true)) && ((c == true) -> (a == true))))) && (((!(b == true)) || (((a == true) -> (c == true)) && ((c == true) -> (a == true)))) -> ((((a == true) && (b == true)) -> ((c == true) && (b == true))) && (((c == true) && (b == true)) -> ((a == true) && (b == true)))))));
+    proves (((((((a == true) && (b == true)) ==> ((c == true) && (b == true))) && (((c == true) && (b == true)) ==> ((a == true) && (b == true)))) ==> ((!(b == true)) || (((a == true) ==> (c == true)) && ((c == true) ==> (a == true))))) && (((!(b == true)) || (((a == true) ==> (c == true)) && ((c == true) ==> (a == true)))) ==> ((((a == true) && (b == true)) ==> ((c == true) && (b == true))) && (((c == true) && (b == true)) ==> ((a == true) && (b == true)))))));
 
 law math_GenericBool_logic_and_ucongr_uright_p(bool a, bool b, bool c)
-    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))))
-    proves (((((c == true) && (a == true)) -> ((c == true) && (b == true))) && (((c == true) && (b == true)) -> ((c == true) && (a == true)))));
+    expects ((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))))
+    proves (((((c == true) && (a == true)) ==> ((c == true) && (b == true))) && (((c == true) && (b == true)) ==> ((c == true) && (a == true)))));
 
 law math_GenericBool_logic_and_uiff_uleft_uiff_uimp(bool a, bool b)
-    proves (((((((a == true) && (b == true)) -> (a == true)) && ((a == true) -> ((a == true) && (b == true)))) -> ((!(a == true)) || (b == true))) && (((!(a == true)) || (b == true)) -> ((((a == true) && (b == true)) -> (a == true)) && ((a == true) -> ((a == true) && (b == true)))))));
+    proves (((((((a == true) && (b == true)) ==> (a == true)) && ((a == true) ==> ((a == true) && (b == true)))) ==> ((!(a == true)) || (b == true))) && (((!(a == true)) || (b == true)) ==> ((((a == true) && (b == true)) ==> (a == true)) && ((a == true) ==> ((a == true) && (b == true)))))));
 
 law math_GenericBool_logic_and_uimp(bool a, bool b, bool c)
-    proves (((((!((a == true) && (b == true))) || (c == true)) -> ((!(a == true)) || ((!(b == true)) || (c == true)))) && (((!(a == true)) || ((!(b == true)) || (c == true))) -> ((!((a == true) && (b == true))) || (c == true)))));
+    proves (((((!((a == true) && (b == true))) || (c == true)) ==> ((!(a == true)) || ((!(b == true)) || (c == true)))) && (((!(a == true)) || ((!(b == true)) || (c == true))) ==> ((!((a == true) && (b == true))) || (c == true)))));
 
 law math_GenericBool_logic_and_uor_uimp(bool a, bool b, bool c)
     proves ((((!(((a == true) ? (b == true) : false) ? true : ((!(a == true)) ? true : (c == true)))) || ((!(a == true)) ? true : ((b == true) ? true : (c == true)))) ? ((!((!(a == true)) ? true : ((b == true) ? true : (c == true)))) || (((a == true) ? (b == true) : false) ? true : ((!(a == true)) ? true : (c == true)))) : false));
@@ -595,68 +595,68 @@ law math_GenericBool_logic_iff_uassoc(bool a, bool b, bool c)
     proves ((((!(((!(((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) || (c == true)) ? ((!(c == true)) || (((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) : false)) || (((!(a == true)) || (((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) ? ((!(((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) || (a == true)) : false)) ? ((!(((!(a == true)) || (((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) ? ((!(((!(b == true)) || (c == true)) ? ((!(c == true)) || (b == true)) : false)) || (a == true)) : false)) || (((!(((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) || (c == true)) ? ((!(c == true)) || (((!(a == true)) || (b == true)) ? ((!(b == true)) || (a == true)) : false)) : false)) : false));
 
 law math_GenericBool_logic_iff_ucongr(bool a, bool b, bool c, bool d)
-    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
-    proves ((((((a == true) -> (c == true)) && ((c == true) -> (a == true))) -> (((b == true) -> (d == true)) && ((d == true) -> (b == true)))) && ((((b == true) -> (d == true)) && ((d == true) -> (b == true))) -> (((a == true) -> (c == true)) && ((c == true) -> (a == true))))));
+    expects ((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) && (((c == true) ==> (d == true)) && ((d == true) ==> (c == true))))
+    proves ((((((a == true) ==> (c == true)) && ((c == true) ==> (a == true))) ==> (((b == true) ==> (d == true)) && ((d == true) ==> (b == true)))) && ((((b == true) ==> (d == true)) && ((d == true) ==> (b == true))) ==> (((a == true) ==> (c == true)) && ((c == true) ==> (a == true))))));
 
 law math_GenericBool_logic_iff_uiff_uand_uor_unot_uand_unot(bool a, bool b)
-    proves ((((((a == true) -> (b == true)) && ((b == true) -> (a == true))) -> (((a == true) && (b == true)) || ((!(a == true)) && (!(b == true))))) && ((((a == true) && (b == true)) || ((!(a == true)) && (!(b == true)))) -> (((a == true) -> (b == true)) && ((b == true) -> (a == true))))));
+    proves ((((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) ==> (((a == true) && (b == true)) || ((!(a == true)) && (!(b == true))))) && ((((a == true) && (b == true)) || ((!(a == true)) && (!(b == true)))) ==> (((a == true) ==> (b == true)) && ((b == true) ==> (a == true))))));
 
 law math_GenericBool_logic_imp_dswap(bool a, bool b, bool c)
-    proves (((((!(a == true)) || ((!(b == true)) || (c == true))) -> ((!(b == true)) || ((!(a == true)) || (c == true)))) && (((!(b == true)) || ((!(a == true)) || (c == true))) -> ((!(a == true)) || ((!(b == true)) || (c == true))))));
+    proves (((((!(a == true)) || ((!(b == true)) || (c == true))) ==> ((!(b == true)) || ((!(a == true)) || (c == true)))) && (((!(b == true)) || ((!(a == true)) || (c == true))) ==> ((!(a == true)) || ((!(b == true)) || (c == true))))));
 
 law math_GenericBool_logic_imp_uand(bool a, bool b, bool c)
-    proves (((((!(c == true)) || ((a == true) && (b == true))) -> (((!(c == true)) || (a == true)) && ((!(c == true)) || (b == true)))) && ((((!(c == true)) || (a == true)) && ((!(c == true)) || (b == true))) -> ((!(c == true)) || ((a == true) && (b == true))))));
+    proves (((((!(c == true)) || ((a == true) && (b == true))) ==> (((!(c == true)) || (a == true)) && ((!(c == true)) || (b == true)))) && ((((!(c == true)) || (a == true)) && ((!(c == true)) || (b == true))) ==> ((!(c == true)) || ((a == true) && (b == true))))));
 
 law math_GenericBool_logic_imp_uand_uneg_uimp_uiff(bool a, bool b)
-    proves ((((((!(a == true)) || (b == true)) && ((!(!(a == true))) || (b == true))) -> (b == true)) && ((b == true) -> (((!(a == true)) || (b == true)) && ((!(!(a == true))) || (b == true))))));
+    proves ((((((!(a == true)) || (b == true)) && ((!(!(a == true))) || (b == true))) ==> (b == true)) && ((b == true) ==> (((!(a == true)) || (b == true)) && ((!(!(a == true))) || (b == true))))));
 
 law math_GenericBool_logic_imp_ucongr(bool a, bool b, bool c, bool d)
-    expects ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) && (((b == true) -> (d == true)) && ((d == true) -> (b == true))))
-    proves (((((!(a == true)) || (b == true)) -> ((!(c == true)) || (d == true))) && (((!(c == true)) || (d == true)) -> ((!(a == true)) || (b == true)))));
+    expects ((((a == true) ==> (c == true)) && ((c == true) ==> (a == true))) && (((b == true) ==> (d == true)) && ((d == true) ==> (b == true))))
+    proves (((((!(a == true)) || (b == true)) ==> ((!(c == true)) || (d == true))) && (((!(c == true)) || (d == true)) ==> ((!(a == true)) || (b == true)))));
 
 law math_GenericBool_logic_imp_ucongr_uctx(bool a, bool b, bool c, bool d)
-    expects ((((a == true) -> (c == true)) && ((c == true) -> (a == true))) && ((!(c == true)) || (((b == true) -> (d == true)) && ((d == true) -> (b == true)))))
-    proves (((((!(a == true)) || (b == true)) -> ((!(c == true)) || (d == true))) && (((!(c == true)) || (d == true)) -> ((!(a == true)) || (b == true)))));
+    expects ((((a == true) ==> (c == true)) && ((c == true) ==> (a == true))) && ((!(c == true)) || (((b == true) ==> (d == true)) && ((d == true) ==> (b == true)))))
+    proves (((((!(a == true)) || (b == true)) ==> ((!(c == true)) || (d == true))) && (((!(c == true)) || (d == true)) ==> ((!(a == true)) || (b == true)))));
 
 law math_GenericBool_logic_imp_uiff_unot(bool a, bool b)
     expects ((!(b == true)))
-    proves (((((!(a == true)) || (b == true)) -> (!(a == true))) && ((!(a == true)) -> ((!(a == true)) || (b == true)))));
+    proves (((((!(a == true)) || (b == true)) ==> (!(a == true))) && ((!(a == true)) ==> ((!(a == true)) || (b == true)))));
 
 law math_GenericBool_logic_imp_uiff_uright_uiff(bool a, bool b)
-    proves (((((((!(a == true)) || (b == true)) -> (b == true)) && ((b == true) -> ((!(a == true)) || (b == true)))) -> ((a == true) || (b == true))) && (((a == true) || (b == true)) -> ((((!(a == true)) || (b == true)) -> (b == true)) && ((b == true) -> ((!(a == true)) || (b == true)))))));
+    proves (((((((!(a == true)) || (b == true)) ==> (b == true)) && ((b == true) ==> ((!(a == true)) || (b == true)))) ==> ((a == true) || (b == true))) && (((a == true) || (b == true)) ==> ((((!(a == true)) || (b == true)) ==> (b == true)) && ((b == true) ==> ((!(a == true)) || (b == true)))))));
 
 law math_GenericBool_logic_imp_uor(bool a, bool b, bool c)
-    proves (((((!(a == true)) || ((b == true) || (c == true))) -> (((!(a == true)) || (b == true)) || ((!(a == true)) || (c == true)))) && ((((!(a == true)) || (b == true)) || ((!(a == true)) || (c == true))) -> ((!(a == true)) || ((b == true) || (c == true))))));
+    proves (((((!(a == true)) || ((b == true) || (c == true))) ==> (((!(a == true)) || (b == true)) || ((!(a == true)) || (c == true)))) && ((((!(a == true)) || (b == true)) || ((!(a == true)) || (c == true))) ==> ((!(a == true)) || ((b == true) || (c == true))))));
 
 law math_GenericBool_logic_not_uand_uof_unot_uleft(bool a, bool b)
     expects ((!(a == true)))
     proves ((!((a == true) && (b == true))));
 
 law math_GenericBool_logic_not_uiff(bool a, bool b)
-    proves ((((!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))) -> (((!(a == true)) -> (b == true)) && ((b == true) -> (!(a == true))))) && ((((!(a == true)) -> (b == true)) && ((b == true) -> (!(a == true)))) -> (!(((a == true) -> (b == true)) && ((b == true) -> (a == true)))))));
+    proves ((((!(((a == true) ==> (b == true)) && ((b == true) ==> (a == true)))) ==> (((!(a == true)) ==> (b == true)) && ((b == true) ==> (!(a == true))))) && ((((!(a == true)) ==> (b == true)) && ((b == true) ==> (!(a == true)))) ==> (!(((a == true) ==> (b == true)) && ((b == true) ==> (a == true)))))));
 
 law math_GenericBool_logic_or_ucongr(bool a, bool b, bool c, bool d)
-    expects ((((a == true) -> (b == true)) && ((b == true) -> (a == true))) && (((c == true) -> (d == true)) && ((d == true) -> (c == true))))
-    proves (((((a == true) || (c == true)) -> ((b == true) || (d == true))) && (((b == true) || (d == true)) -> ((a == true) || (c == true)))));
+    expects ((((a == true) ==> (b == true)) && ((b == true) ==> (a == true))) && (((c == true) ==> (d == true)) && ((d == true) ==> (c == true))))
+    proves (((((a == true) || (c == true)) ==> ((b == true) || (d == true))) && (((b == true) || (d == true)) ==> ((a == true) || (c == true)))));
 
 law math_GenericBool_logic_or_ucongr_uright_p(bool a, bool b, bool c)
-    expects (((!(!(a == true))) || (((b == true) -> (c == true)) && ((c == true) -> (b == true)))))
-    proves (((((a == true) || (b == true)) -> ((a == true) || (c == true))) && (((a == true) || (c == true)) -> ((a == true) || (b == true)))));
+    expects (((!(!(a == true))) || (((b == true) ==> (c == true)) && ((c == true) ==> (b == true)))))
+    proves (((((a == true) || (b == true)) ==> ((a == true) || (c == true))) && (((a == true) || (c == true)) ==> ((a == true) || (b == true)))));
 
 law math_GenericBool_logic_or_uimp(bool a, bool b, bool c)
-    proves (((((!((a == true) || (b == true))) || (c == true)) -> (((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true)))) && ((((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true))) -> ((!((a == true) || (b == true))) || (c == true)))));
+    proves (((((!((a == true) || (b == true))) || (c == true)) ==> (((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true)))) && ((((!(a == true)) || (c == true)) && ((!(b == true)) || (c == true))) ==> ((!((a == true) || (b == true))) || (c == true)))));
 
 law math_GenericBool_lt_iff_le_and_ne(bool a, bool b)
-    proves ((((a < b) -> ((a <= b) && (!(a == b)))) && (((a <= b) && (!(a == b))) -> (a < b))));
+    proves ((((a < b) ==> ((a <= b) && (!(a == b)))) && (((a <= b) && (!(a == b))) ==> (a < b))));
 
 law math_GenericBool_lt_inf_iff(bool a, bool b, bool c)
-    proves ((((a < (b && c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> (a < (b && c)))));
+    proves ((((a < (b && c)) ==> ((a < b) && (a < c))) && (((a < b) && (a < c)) ==> (a < (b && c)))));
 
 law math_GenericBool_lt_max_iff(bool a, bool b, bool c)
-    proves ((((a < (b || c)) -> ((a < b) || (a < c))) && (((a < b) || (a < c)) -> (a < (b || c)))));
+    proves ((((a < (b || c)) ==> ((a < b) || (a < c))) && (((a < b) || (a < c)) ==> (a < (b || c)))));
 
 law math_GenericBool_lt_or_lt_iff_ne(bool a, bool b)
-    proves (((((a < b) || (b < a)) -> (!(a == b))) && ((!(a == b)) -> ((a < b) || (b < a)))));
+    proves (((((a < b) || (b < a)) ==> (!(a == b))) && ((!(a == b)) ==> ((a < b) || (b < a)))));
 
 law math_GenericBool_max_add_min(bool a, bool b)
     proves ((((a || b) != (a && b)) == (a != b)));
@@ -665,10 +665,10 @@ law math_GenericBool_max_choice(bool a, bool b)
     proves ((((a || b) == a) || ((a || b) == b)));
 
 law math_GenericBool_max_eq_iff(bool a, bool b, bool c)
-    proves (((((a || b) == c) -> (((a == c) && (b <= a)) || ((b == c) && (a <= b)))) && ((((a == c) && (b <= a)) || ((b == c) && (a <= b))) -> ((a || b) == c))));
+    proves (((((a || b) == c) ==> (((a == c) && (b <= a)) || ((b == c) && (a <= b)))) && ((((a == c) && (b <= a)) || ((b == c) && (a <= b))) ==> ((a || b) == c))));
 
 law math_GenericBool_max_le_iff(bool a, bool b, bool c)
-    proves (((((a || b) <= c) -> ((a <= c) && (b <= c))) && (((a <= c) && (b <= c)) -> ((a || b) <= c))));
+    proves (((((a || b) <= c) ==> ((a <= c) && (b <= c))) && (((a <= c) && (b <= c)) ==> ((a || b) <= c))));
 
 law math_GenericBool_max_le_max(bool a, bool b, bool c, bool d)
     expects ((a <= c) && (b <= d))
@@ -679,10 +679,10 @@ law math_GenericBool_max_le_max_left(bool a, bool b, bool c)
     proves (((c || a) <= (c || b)));
 
 law math_GenericBool_max_lt_iff(bool a, bool b, bool c)
-    proves (((((a || b) < c) -> ((a < c) && (b < c))) && (((a < c) && (b < c)) -> ((a || b) < c))));
+    proves (((((a || b) < c) ==> ((a < c) && (b < c))) && (((a < c) && (b < c)) ==> ((a || b) < c))));
 
 law math_GenericBool_max_lt_max_left_iff(bool a, bool b, bool c)
-    proves (((((a || c) < (b || c)) -> ((a < b) && (c < b))) && (((a < b) && (c < b)) -> ((a || c) < (b || c)))));
+    proves (((((a || c) < (b || c)) ==> ((a < b) && (c < b))) && (((a < b) && (c < b)) ==> ((a || c) < (b || c)))));
 
 law math_GenericBool_max_max_max_comm(bool a, bool b, bool c, bool d)
     proves ((((a || b) || (c || d)) == ((a || c) || (b || d))));
@@ -694,10 +694,10 @@ law math_GenericBool_min_choice(bool a, bool b)
     proves ((((a && b) == a) || ((a && b) == b)));
 
 law math_GenericBool_min_eq_iff(bool a, bool b, bool c)
-    proves (((((a && b) == c) -> (((a == c) && (a <= b)) || ((b == c) && (b <= a)))) && ((((a == c) && (a <= b)) || ((b == c) && (b <= a))) -> ((a && b) == c))));
+    proves (((((a && b) == c) ==> (((a == c) && (a <= b)) || ((b == c) && (b <= a)))) && ((((a == c) && (a <= b)) || ((b == c) && (b <= a))) ==> ((a && b) == c))));
 
 law math_GenericBool_min_lt_min_left_iff(bool a, bool b, bool c)
-    proves (((((a && c) < (b && c)) -> ((a < b) && (a < c))) && (((a < b) && (a < c)) -> ((a && c) < (b && c)))));
+    proves (((((a && c) < (b && c)) ==> ((a < b) && (a < c))) && (((a < b) && (a < c)) ==> ((a && c) < (b && c)))));
 
 law math_GenericBool_neg_add_eq_neg_add_iff_add_eq_add(bool a, bool b, bool c, bool d)
     proves ((((b != a) == (d != c)) == ((a != d) == (c != b))));
@@ -711,22 +711,22 @@ law math_GenericBool_rewrite_IsCompl_dof_ule(bool x, bool y)
     proves (((forall (bool witness1) { ((!(witness1 <= x)) || ((!(witness1 <= y)) || (witness1 <= false))) }) && (forall (bool witness2) { ((!(x <= witness2)) || ((!(y <= witness2)) || (true <= witness2))) })));
 
 law math_GenericBool_sdiff_eq_bot_iff(bool a, bool b)
-    proves (((((a && (!b)) == false) -> (a <= b)) && ((a <= b) -> ((a && (!b)) == false))));
+    proves (((((a && (!b)) == false) ==> (a <= b)) && ((a <= b) ==> ((a && (!b)) == false))));
 
 law math_GenericBool_sdiff_eq_sdiff_iff(bool a, bool b)
-    proves (((((a && (!b)) == (b && (!a))) -> (a == b)) && ((a == b) -> ((a && (!b)) == (b && (!a))))));
+    proves (((((a && (!b)) == (b && (!a))) ==> (a == b)) && ((a == b) ==> ((a && (!b)) == (b && (!a))))));
 
 law math_GenericBool_sdiff_inf(bool a, bool b, bool c)
     proves (((a && (!(b && c))) == ((a && (!b)) || (a && (!c)))));
 
 law math_GenericBool_sdiff_le_comm(bool a, bool b, bool c)
-    proves (((((a && (!b)) <= c) -> ((a && (!c)) <= b)) && (((a && (!c)) <= b) -> ((a && (!b)) <= c))));
+    proves (((((a && (!b)) <= c) ==> ((a && (!c)) <= b)) && (((a && (!c)) <= b) ==> ((a && (!b)) <= c))));
 
 law math_GenericBool_sdiff_le_iff(bool a, bool b, bool c)
-    proves (((((a && (!b)) <= c) -> (a <= (b || c))) && ((a <= (b || c)) -> ((a && (!b)) <= c))));
+    proves (((((a && (!b)) <= c) ==> (a <= (b || c))) && ((a <= (b || c)) ==> ((a && (!b)) <= c))));
 
 law math_GenericBool_sdiff_le_iff_left(bool a, bool b)
-    proves (((((a && (!b)) <= b) -> (a <= b)) && ((a <= b) -> ((a && (!b)) <= b))));
+    proves (((((a && (!b)) <= b) ==> (a <= b)) && ((a <= b) ==> ((a && (!b)) <= b))));
 
 law math_GenericBool_sdiff_le_sdiff(bool a, bool b, bool c, bool d)
     expects ((a <= b) && (c <= d))
@@ -776,10 +776,10 @@ law math_GenericBool_sup_congr_left(bool a, bool b, bool c)
     proves (((a || b) == (a || c)));
 
 law math_GenericBool_sup_eq_iff_inf_eq(bool a, bool b)
-    proves (((((a || b) == b) -> ((a && b) == a)) && (((a && b) == a) -> ((a || b) == b))));
+    proves (((((a || b) == b) ==> ((a && b) == a)) && (((a && b) == a) ==> ((a || b) == b))));
 
 law math_GenericBool_sup_eq_sup_iff_left(bool a, bool b, bool c)
-    proves (((((a || b) == (a || c)) -> ((b <= (a || c)) && (c <= (a || b)))) && (((b <= (a || c)) && (c <= (a || b))) -> ((a || b) == (a || c)))));
+    proves (((((a || b) == (a || c)) ==> ((b <= (a || c)) && (c <= (a || b)))) && (((b <= (a || c)) && (c <= (a || b))) ==> ((a || b) == (a || c)))));
 
 law math_GenericBool_sup_himp_bihimp(bool a, bool b)
     proves ((((!(a || b)) || (a == b)) == (a == b)));
@@ -794,7 +794,7 @@ law math_GenericBool_sup_inf_sdiff(bool x, bool y)
     proves ((((x && y) || (x && (!y))) == x));
 
 law math_GenericBool_sup_le_inf(bool a, bool b)
-    proves (((((a || b) <= (a && b)) -> (a == b)) && ((a == b) -> ((a || b) <= (a && b)))));
+    proves (((((a || b) <= (a && b)) ==> (a == b)) && ((a == b) ==> ((a || b) <= (a && b)))));
 
 law math_GenericBool_sup_le_of_le_sdiff_left(bool a, bool b, bool c)
     expects ((b <= (c && (!a))) && (a <= c))
@@ -821,7 +821,7 @@ law math_GenericBool_symmDiff_eq_sup_sdiff_inf(bool a, bool b)
     proves (((a != b) == ((a || b) && (!(a && b)))));
 
 law math_GenericBool_symmDiff_le_iff(bool a, bool b, bool c)
-    proves (((((a != b) <= c) -> ((a <= (b || c)) && (b <= (a || c)))) && (((a <= (b || c)) && (b <= (a || c))) -> ((a != b) <= c))));
+    proves (((((a != b) <= c) ==> ((a <= (b || c)) && (b <= (a || c)))) && (((a <= (b || c)) && (b <= (a || c))) ==> ((a != b) <= c))));
 
 law math_GenericBool_symmDiff_le_sup(bool a, bool b)
     proves (((a != b) <= (a || b)));
@@ -845,7 +845,7 @@ law math_GenericBool_unfold_Codisjoint_dbihimp_uinf_ubihimp_ule_uleft(bool a, bo
 
 law math_GenericBool_unfold_Codisjoint_deq_uiff(bool a, bool b)
     expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
-    proves ((((a == b) -> ((a == true) && (b == true))) && (((a == true) && (b == true)) -> (a == b))));
+    proves ((((a == b) ==> ((a == true) && (b == true))) && (((a == true) && (b == true)) ==> (a == b))));
 
 law math_GenericBool_unfold_Codisjoint_dhimp_uinf_ucancel_uleft(bool a, bool b)
     expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
@@ -865,11 +865,11 @@ law math_GenericBool_unfold_Codisjoint_dmono(bool a, bool b, bool c, bool d, boo
 
 law math_GenericBool_unfold_Codisjoint_dne_uiff(bool a, bool b)
     expects ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))
-    proves ((((!(a == b)) -> ((!(a == true)) || (!(b == true)))) && (((!(a == true)) || (!(b == true))) -> (!(a == b)))));
+    proves ((((!(a == b)) ==> ((!(a == true)) || (!(b == true)))) && (((!(a == true)) || (!(b == true))) ==> (!(a == b)))));
 
 law math_GenericBool_unfold_Disjoint_deq_uiff(bool a, bool b)
     expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
-    proves ((((a == b) -> ((a == false) && (b == false))) && (((a == false) && (b == false)) -> (a == b))));
+    proves ((((a == b) ==> ((a == false) && (b == false))) && (((a == false) && (b == false)) ==> (a == b))));
 
 law math_GenericBool_unfold_Disjoint_dle_ucompl_uleft(bool a, bool b)
     expects ((forall (bool witness1) { ((!(witness1 <= b)) || ((!(witness1 <= a)) || (witness1 <= false))) }))
@@ -897,7 +897,7 @@ law math_GenericBool_unfold_Disjoint_dmono(bool a, bool b, bool c, bool d, bool 
 
 law math_GenericBool_unfold_Disjoint_dne_uiff(bool a, bool b)
     expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
-    proves ((((!(a == b)) -> ((!(a == false)) || (!(b == false)))) && (((!(a == false)) || (!(b == false))) -> (!(a == b)))));
+    proves ((((!(a == b)) ==> ((!(a == false)) || (!(b == false)))) && (((!(a == false)) || (!(b == false))) ==> (!(a == b)))));
 
 law math_GenericBool_unfold_Disjoint_dsdiff_ueq_uleft(bool a, bool b)
     expects ((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))
@@ -932,36 +932,36 @@ law math_GenericBool_unfold_SemiconjBy_dmul_uright(bool a, bool x, bool y, bool 
     proves (((a && (x && x3)) == ((y && x4) && a)));
 
 law math_GenericBool_unfold_bihimp_ule_uiff_uleft(bool a, bool b)
-    proves (((((a == b) <= a) -> (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) })) && ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }) -> ((a == b) <= a))));
+    proves (((((a == b) <= a) ==> (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) })) && ((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }) ==> ((a == b) <= a))));
 
 law math_GenericBool_unfold_codisjoint_ubihimp_usup(bool a, bool b, bool x)
     expects (((a == b) <= x) && ((a || b) <= x))
     proves ((true <= x));
 
 law math_GenericBool_unfold_codisjoint_uiff(bool a, bool b)
-    proves ((((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }) -> ((a || b) == true)) && (((a || b) == true) -> (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))));
+    proves ((((forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }) ==> ((a || b) == true)) && (((a || b) == true) ==> (forall (bool witness1) { ((!(a <= witness1)) || ((!(b <= witness1)) || (true <= witness1))) }))));
 
 law math_GenericBool_unfold_codisjoint_uinf_uleft(bool a, bool b, bool c)
-    proves ((((forall (bool witness1) { ((!((a && b) <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }) -> ((forall (bool witness2) { ((!(a <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }) && (forall (bool witness3) { ((!(b <= witness3)) || ((!(c <= witness3)) || (true <= witness3))) }))) && (((forall (bool witness2) { ((!(a <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }) && (forall (bool witness3) { ((!(b <= witness3)) || ((!(c <= witness3)) || (true <= witness3))) })) -> (forall (bool witness1) { ((!((a && b) <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }))));
+    proves ((((forall (bool witness1) { ((!((a && b) <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }) ==> ((forall (bool witness2) { ((!(a <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }) && (forall (bool witness3) { ((!(b <= witness3)) || ((!(c <= witness3)) || (true <= witness3))) }))) && (((forall (bool witness2) { ((!(a <= witness2)) || ((!(c <= witness2)) || (true <= witness2))) }) && (forall (bool witness3) { ((!(b <= witness3)) || ((!(c <= witness3)) || (true <= witness3))) })) ==> (forall (bool witness1) { ((!((a && b) <= witness1)) || ((!(c <= witness1)) || (true <= witness1))) }))));
 
 law math_GenericBool_unfold_codisjoint_uself(bool a)
-    proves ((((forall (bool witness1) { ((!(a <= witness1)) || ((!(a <= witness1)) || (true <= witness1))) }) -> (a == true)) && ((a == true) -> (forall (bool witness1) { ((!(a <= witness1)) || ((!(a <= witness1)) || (true <= witness1))) }))));
+    proves ((((forall (bool witness1) { ((!(a <= witness1)) || ((!(a <= witness1)) || (true <= witness1))) }) ==> (a == true)) && ((a == true) ==> (forall (bool witness1) { ((!(a <= witness1)) || ((!(a <= witness1)) || (true <= witness1))) }))));
 
 law math_GenericBool_unfold_compl_usurjective(bool b)
     proves ((exists (bool witness1) { ((!witness1) == b) }));
 
 law math_GenericBool_unfold_disjoint_uiff(bool a, bool b)
-    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) -> ((a && b) == false)) && (((a && b) == false) -> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))));
+    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) ==> ((a && b) == false)) && (((a && b) == false) ==> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))));
 
 law math_GenericBool_unfold_disjoint_uof_ule_uiff_uleft_ueq_ubot(bool a, bool b)
     expects ((a <= b))
-    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) -> (a == false)) && ((a == false) -> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))));
+    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }) ==> (a == false)) && ((a == false) ==> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= b)) || (witness1 <= false))) }))));
 
 law math_GenericBool_unfold_disjoint_uself(bool a)
-    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= a)) || (witness1 <= false))) }) -> (a == false)) && ((a == false) -> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= a)) || (witness1 <= false))) }))));
+    proves ((((forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= a)) || (witness1 <= false))) }) ==> (a == false)) && ((a == false) ==> (forall (bool witness1) { ((!(witness1 <= a)) || ((!(witness1 <= a)) || (witness1 <= false))) }))));
 
 law math_GenericBool_unfold_disjoint_usup_uleft(bool a, bool b, bool c)
-    proves ((((forall (bool witness1) { ((!(witness1 <= (a || b))) || ((!(witness1 <= c)) || (witness1 <= false))) }) -> ((forall (bool witness2) { ((!(witness2 <= a)) || ((!(witness2 <= c)) || (witness2 <= false))) }) && (forall (bool witness3) { ((!(witness3 <= b)) || ((!(witness3 <= c)) || (witness3 <= false))) }))) && (((forall (bool witness2) { ((!(witness2 <= a)) || ((!(witness2 <= c)) || (witness2 <= false))) }) && (forall (bool witness3) { ((!(witness3 <= b)) || ((!(witness3 <= c)) || (witness3 <= false))) })) -> (forall (bool witness1) { ((!(witness1 <= (a || b))) || ((!(witness1 <= c)) || (witness1 <= false))) }))));
+    proves ((((forall (bool witness1) { ((!(witness1 <= (a || b))) || ((!(witness1 <= c)) || (witness1 <= false))) }) ==> ((forall (bool witness2) { ((!(witness2 <= a)) || ((!(witness2 <= c)) || (witness2 <= false))) }) && (forall (bool witness3) { ((!(witness3 <= b)) || ((!(witness3 <= c)) || (witness3 <= false))) }))) && (((forall (bool witness2) { ((!(witness2 <= a)) || ((!(witness2 <= c)) || (witness2 <= false))) }) && (forall (bool witness3) { ((!(witness3 <= b)) || ((!(witness3 <= c)) || (witness3 <= false))) })) ==> (forall (bool witness1) { ((!(witness1 <= (a || b))) || ((!(witness1 <= c)) || (witness1 <= false))) }))));
 
 law math_GenericBool_unfold_disjoint_usymmDiff_uinf(bool a, bool b, bool x)
     expects ((x <= (a != b)) && (x <= (a && b)))
