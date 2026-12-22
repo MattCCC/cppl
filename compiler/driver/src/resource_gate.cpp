@@ -18,6 +18,7 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "evidence_io.hpp"
+#include "resource_isolation.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -256,9 +257,10 @@ class Unit {
         index();
         recursion();
         propagate();
-        // A function whose certificate cannot be produced or proven is not
-        // covered, and neither is any function calling it; the document is
-        // made again without them, at most once per function.
+        // A function whose certificate cannot be produced, proven or checked
+        // is not covered, and neither is any function calling it; the
+        // document is made again without them, at most once per function. A
+        // document the first attempt checks is the only one made.
         for (std::size_t attempt = 0; attempt <= functions_.size(); ++attempt) {
             if (certify()) {
                 break;
@@ -407,8 +409,12 @@ class Unit {
         }
     }
 
-    // One document of every function not refused, produced, proven, written,
-    // read back and checked. False where a function was refused on the way.
+    // One document of every function not refused, checked as `decide` does.
+    // False where a function was refused on the way: the one the producer, a
+    // proof or the checker names, or else the one bisection isolates, so that
+    // a rejection uncovers that function and its callers, and the rest is
+    // checked again. True once the document is checked, or refused whole by a
+    // bound on its size.
     bool certify() {
         std::vector<std::size_t> members;
         for (std::size_t index = 0; index < functions_.size(); ++index) {
@@ -425,6 +431,33 @@ class Unit {
             }
             return true;
         }
+        bool bound = false;
+        const DocumentDecision whole = decide(members, bound);
+        if (whole.checked) {
+            return true;
+        }
+        const std::vector<std::size_t> order = callees_first(members, calls_);
+        if (bound || order.size() != members.size()) {
+            for (const std::size_t member : members) {
+                refused_[member] = whole.reason;
+            }
+            return true;
+        }
+        const DocumentFault fault = function_at_fault(order, whole, [this](std::span<const std::size_t> prefix) {
+            bool exceeded = false;
+            return decide(prefix, exceeded);
+        });
+        refused_[fault.function] = fault.reason;
+        return false;
+    }
+
+    // The decision on one document of `members`: produced, proven, written,
+    // read back and checked by the independent checker, as `Checked` with no
+    // assumption. A function the producer or a proof refuses is at fault, and
+    // so is one the checker's refusal names. `bound` is set where the document
+    // is refused whole: it exceeds a bound on its size, or does not survive
+    // being written and read back.
+    DocumentDecision decide(std::span<const std::size_t> members, bool& bound) {
         const kernel::Context context;
         resource::Certificate certificate;
         certificate.binding = {std::string(resource::kResourceCalculusVersion),
@@ -451,22 +484,19 @@ class Unit {
             const auto produced =
                 obligations::produce_certificate(certificate, context, position, plans_[member], first, &lapse);
             if (!produced) {
-                refused_[member] = "resource certificate production refused: " + produced.error() +
-                                   lapsed(*functions_[member].program, lapse);
-                return false;
+                return {false, member,
+                        "resource certificate production refused: " + produced.error() +
+                            lapsed(*functions_[member].program, lapse)};
             }
             if (auto proven = prove_owed(context, *produced, program(member).contract.symbol,
                                          functions_[member].location, evidence);
                 !proven) {
-                refused_[member] = std::move(proven.error());
-                return false;
+                return {false, member, std::move(proven.error())};
             }
         }
-        const auto refuse_all = [&](const std::string& reason) {
-            for (const std::size_t member : members) {
-                refused_[member] = reason;
-            }
-            return true;
+        const auto refuse_all = [&](std::string reason) {
+            bound = true;
+            return DocumentDecision{false, std::nullopt, std::move(reason)};
         };
         const std::string evidence_text = artifact::write_evidence(evidence);
         if (evidence_text.size() > artifact::kMaxEvidenceBytes) {
@@ -497,10 +527,21 @@ class Unit {
             const std::string where = verdict.lapse && verdict.lapse->function < members.size()
                                           ? lapsed(*functions_[members[verdict.lapse->function]].program, verdict.lapse)
                                           : std::string();
-            return refuse_all("independent resource checking refused unconditional coverage: " + verdict.refusal +
-                              where);
+            // The checker names the function it refused by its position, or
+            // by its symbol at the head of its refusal.
+            std::optional<std::size_t> fault;
+            if (verdict.lapse && verdict.lapse->function < members.size()) {
+                fault = members[verdict.lapse->function];
+            }
+            for (std::size_t position = 0; !fault && position < members.size(); ++position) {
+                if (verdict.refusal.starts_with("function " + program(members[position]).contract.symbol + ": ")) {
+                    fault = members[position];
+                }
+            }
+            return {false, fault,
+                    "independent resource checking refused unconditional coverage: " + verdict.refusal + where};
         }
-        return true;
+        return {true, std::nullopt, {}};
     }
 
     [[nodiscard]] std::vector<Result> results() const {

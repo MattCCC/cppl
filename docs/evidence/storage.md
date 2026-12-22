@@ -618,13 +618,17 @@ the compiler may assume, or one declared in `std`, `stdN` or `posix` -- is
 refused by name where it is defined and at every call; a function of the same
 name in a namespace of the program's, or with C++ language linkage, is lowered
 as any other (`unit_resource_hardening_test`, `e2e_memory_safety_profile` with
-`reserved_names.cpp`). A function whose certificate the producer cannot build or
-whose obligations the kernel does not prove is left out and the document made
-again without it; but where the document exceeds a serialization bound, does
-not read back as written, or the independent checker rejects it, no function
-of the unit is covered, those that call nothing included, each naming that one
-refusal. This fails closed, and is coarser than the certificate of one function
-each that came before.
+`reserved_names.cpp`). A function whose certificate the producer cannot build,
+whose obligations the kernel does not prove, or that the independent checker
+names in its rejection is left out with that reason, its callers as calling it,
+and the document checked again without them. Where the checker rejects a
+document without naming a function, the functions are ordered each after its
+callees and bisected over prefixes of that order for the first whose addition
+makes the checker refuse, which is left out so; a document accepted at once is
+the only one checked (`unit_resource_hardening_test`; `calls_isolated.cpp` in
+`e2e_memory_safety_profile`). Where the document exceeds a serialization bound
+or does not read back as written, no function of the unit is covered, each
+naming that one refusal. That fails closed.
 Given the summaries of their resource contracts by USR, the
 lowering also models pointer parameters to scalars under unsized `readable` and
 `writable`, guarded or not (MEM-059). Reads and writes through them, `&` of a
