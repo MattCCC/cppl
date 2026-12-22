@@ -186,6 +186,11 @@ refuse convertPartial "'@N(e)' of an integer owes '@Z(0) <= e' (SCHEMA-032)" <<'
 @quotient Same(@Z x,@Z y) = x == y;
 @lift lowered(Same x) : @N = @N(x);
 CPP
+# A refusal names the construct, also one without a spelling of its own.
+refuse unnamedConstruct 'expected scalar expression at the index expression' <<'CPP'
+@quotient Indexed(@Z x,@Z y) = x[@N(0)] == y;
+CPP
+if grep -Fq "at ''" unnamedConstruct.err; then exit 1; fi
 # GRAMMAR 29 (D1). The legacy spelling of implication is no connective of a
 # mathematical unit; only `==>` is.
 refuse legacyArrow "expected name before '>'" <<'CPP'
