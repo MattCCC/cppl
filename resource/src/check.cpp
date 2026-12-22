@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -84,7 +85,9 @@ class Checker {
 
     Verdict run() {
         if (auto checked = check(); !checked) {
-            return Verdict{Assurance::Rejected, {}, std::move(checked.error())};
+            Verdict rejected{Assurance::Rejected, {}, std::move(checked.error())};
+            rejected.lapse = lapse_;
+            return rejected;
         }
         Verdict verdict;
         verdict.assurance = assumptions_.empty() ? Assurance::Checked : Assurance::Conditional;
@@ -98,6 +101,8 @@ class Checker {
     std::span<const Summary> catalog_;
     std::vector<Assumption> assumptions_;
     std::uint64_t work_ = 0;
+    // Diagnostics alone: never read by a rule.
+    std::optional<Lapse> lapse_;
 
     Checked<void> spend(std::uint64_t units) {
         work_ += units;
@@ -141,8 +146,9 @@ class Checker {
                 return good;
             }
         }
-        for (const auto& function : certificate_.functions) {
-            if (auto good = check_function(*summaries, function); !good) {
+        for (std::uint32_t index = 0; index < certificate_.functions.size(); ++index) {
+            const FunctionCertificate& function = certificate_.functions[index];
+            if (auto good = check_function(*summaries, function, index); !good) {
                 return std::unexpected("function " + function.program.contract.symbol + ": " + good.error());
             }
         }
@@ -163,7 +169,8 @@ class Checker {
                                      " is not the reviewed catalog's");
     }
 
-    Checked<void> check_function(const detail::SummaryIndex& summaries, const FunctionCertificate& certificate) {
+    Checked<void> check_function(const detail::SummaryIndex& summaries, const FunctionCertificate& certificate,
+                                 std::uint32_t index) {
         const Function& program = certificate.program;
         auto facts = detail::facts_of(program);
         if (!facts) {
@@ -184,6 +191,10 @@ class Checker {
             }
             auto derived = detail::derive(summaries, *evidence_.context, *facts, node, proof);
             if (!derived) {
+                lapse_ = lapse(program, certificate.nodes, node, proof.input);
+                if (lapse_) {
+                    lapse_->function = index;
+                }
                 return std::unexpected(std::move(derived.error()));
             }
             const std::string where = "node " + std::to_string(node);

@@ -78,8 +78,12 @@ struct ProducedCertificate {
 // cited obligation will have in the evidence document. A refusal is the
 // checker's rule that could not be met, naming the node or edge; it says the
 // program's memory safety is not established, never that it is unsafe.
+// Where a rule refuses an access whose objects an earlier `End` ended or
+// whose storage a `Release` released, and `lapse` is given, it receives that
+// node, as the checker finds it (`resource::lapse`): for diagnostics alone.
 [[nodiscard]] std::expected<ProducedCertificate, std::string> produce_certificate(
     resource::Certificate& document, const kernel::Context& definitions, std::size_t function,
-    std::span<const std::vector<PlannedChunk>> plan, std::uint32_t first_obligation);
+    std::span<const std::vector<PlannedChunk>> plan, std::uint32_t first_obligation,
+    std::optional<resource::Lapse>* lapse = nullptr);
 
 } // namespace cppl::obligations

@@ -73,6 +73,7 @@ implementation:
     - resource/src/terms.cpp
     - resource/src/check.cpp
     - resource/src/check_call.cpp
+    - resource/src/check_lapse.cpp
     - resource/src/check_rules.cpp
     - resource/src/check_state.cpp
     - resource/src/check_steps.cpp

@@ -579,7 +579,11 @@ and the resource checker accepts every memory-defined body of that subset as
 value, a local released as if deleted, released twice, read after its end or
 left unreleased (`unit_resource_certificate_test`, in C++17, C++20, C++23 and C++26).
 The compile covers the functions of the standalone slice above by such a
-certificate (MEM-037). Not yet met, and so not
+certificate (MEM-037). A refusal of an access through a pointer whose
+objects' lifetime ended, or whose storage was released, names where the access
+stands and, where exactly one `End` or `Release` reaching it did that, where
+that was (`TRUST.md` TCB-RES-007, `e2e_memory_safety_profile`); this text is
+diagnostic and decides nothing. Not yet met, and so not
 claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage other than
 MEM-056 admits, calls other than MEM-058 admits, classes, construction, destruction, RAII and
 moves, exceptional edges
