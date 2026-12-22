@@ -13,7 +13,7 @@ execute_process(
     RESULT_VARIABLE cppl_status
     OUTPUT_VARIABLE cppl_version
     ERROR_QUIET)
-if(NOT cppl_status EQUAL 0 OR NOT cppl_version MATCHES "^C\\+\\+L compiler:")
+if(NOT cppl_status EQUAL 0 OR NOT cppl_version MATCHES "^CPPL compiler:")
     message(FATAL_ERROR "Configure a new build directory with -DCMAKE_CXX_COMPILER=/absolute/path/to/cppl")
 endif()
 

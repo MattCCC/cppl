@@ -108,7 +108,7 @@ std::expected<BuildRecord, std::string> build_record(const artifact::Configurati
 }
 
 void name_version(const Options& options) {
-    constexpr std::string_view kVersion = "C++L version " CPPL_VERSION "\n";
+    constexpr std::string_view kVersion = "CPPL version " CPPL_VERSION "\n";
     if (std::ranges::contains(options.arguments, std::string("--version"))) {
         std::cout << kVersion;
     } else if (options.positional.empty() && std::ranges::contains(options.arguments, std::string("-v"))) {
@@ -117,7 +117,7 @@ void name_version(const Options& options) {
 }
 
 int print_version(const std::string& clang, const std::vector<std::string>& arguments, const std::string& standard) {
-    line("C++L compiler:", CPPL_VERSION);
+    line("CPPL compiler:", CPPL_VERSION);
     line("Source revision:", kSourceRevision);
     line("Source tag:", kSourceTag);
     line("Source tree:", kSourceTree);

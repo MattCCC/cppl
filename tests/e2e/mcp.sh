@@ -73,7 +73,7 @@ answered() {
     [[ "$answer" == *"\"isError\":$2"* ]] || fail "request $1 is not answered with isError $2: $answer"
     [[ "$answer" == *"$3"* ]] || fail "the answer to request $1 lacks '$3': $answer"
 }
-answered 1 false "C++L compiler:"
+answered 1 false "CPPL compiler:"
 answered 2 false 'status\":0'
 answered 3 false "PROVEN function contract 'bounded'"
 answered 4 true "UNRESOLVED function contract 'bounded'"
