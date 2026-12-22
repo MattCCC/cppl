@@ -111,6 +111,7 @@ twin	member_forms_cxx23.cpp	negative/twins/member_forms_cxx23.cpp	error \[kernel
 twin	partial_correctness.cpp	negative/twins/partial_correctness.cpp	error \[kernel-rejection\]: return path 'loop_nodec path [0-9]+' does not satisfy its contract	-	-
 twin	if_statements.cpp	negative/twins/if_statements.cpp	error \[proof-failure\]: return path 'expression_init path [0-9]+' does not satisfy its contract	-	-
 twin	switch_statements.cpp	negative/twins/switch_statements.cpp	error \[proof-failure\]: return path 'fall_through path [0-9]+' does not satisfy its contract	-	-
+twin	likelihood_attributes.cpp	negative/twins/likelihood_attributes.cpp	return path 'marked_labels path [0-9]+' does not satisfy its contract	-	-
 twin	positions/columns.cpp	negative/twins/positions_columns.cpp	error \[proof-failure\]: verified function 'at' does not satisfy its contract	-	-
 twin	equivalence/termination.cpp	negative/twins/equivalence_termination.cpp	error \[kernel-rejection\]: return path 'even_steps path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/unsafe_boundaries.cpp	negative/twins/equivalence_unsafe_boundaries.cpp	error \[kernel-rejection\]: return path 'clamped_reading path [0-9]+' does not satisfy its contract	-	-
@@ -316,6 +317,7 @@ twin	converted_propositions.cpp	negative/twins/converted_propositions.cpp	error 
 covered	base_objects.cpp	negative/base_objects_claims.cpp	negative/base_objects.sh	-	-
 covered	object_references.cpp	negative/object_references_claims.cpp	negative/object_references.sh	-	-
 covered	selected_elements.cpp	negative/selected_elements_claims.cpp	negative/selected_elements.sh	-	-
+covered	element_values.cpp	negative/element_values_claims.cpp	negative/element_values.sh	-	-
 covered	selected_references.cpp	negative/selected_references_claims.cpp	negative/selected_references.sh	-	-
 covered	range_elements.cpp	negative/range_elements_claims.cpp	negative/range_elements.sh	-	-
 covered	refined_references.cpp	negative/refined_references_claims.cpp	negative/refined_references.sh	-	-

@@ -6,6 +6,7 @@
 #include "places.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
@@ -230,6 +231,84 @@ bool is_fallthrough(CXCursor statement) {
     const std::vector<std::string> standard{"[", "[", "fallthrough", "]", "]"};
     const std::vector<std::string> qualified{"[", "[", "clang", "::", "fallthrough", "]", "]"};
     return spelled == standard || spelled == qualified;
+}
+
+namespace {
+
+std::vector<std::string> spelled_tokens(CXCursor cursor) {
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(cursor);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(cursor), &tokens, &count);
+    std::vector<std::string> spelled;
+    spelled.reserve(count);
+    for (unsigned index = 0; index < count; ++index) {
+        spelled.push_back(take(clang_getTokenSpelling(unit, tokens[index])));
+    }
+    clang_disposeTokens(unit, tokens, count);
+    return spelled;
+}
+
+} // namespace
+
+std::optional<std::string> statement_attributes(CXCursor statement) {
+    if (clang_getCursorKind(statement) != CXCursor_UnexposedStmt) {
+        return std::nullopt;
+    }
+    const std::vector<std::string> spelled = spelled_tokens(statement);
+    if (spelled.size() < 4 || spelled[0] != "[" || spelled[1] != "[") {
+        return std::nullopt;
+    }
+    const auto word = [](const std::string& token) {
+        return !token.empty() && (std::isalnum(static_cast<unsigned char>(token.front())) != 0 || token.front() == '_');
+    };
+    std::string text;
+    int open = 0;
+    for (std::size_t at = 0; at < spelled.size(); ++at) {
+        if (at > 0 && word(spelled[at - 1]) && word(spelled[at])) {
+            text += ' ';
+        }
+        text += spelled[at];
+        open += spelled[at] == "[" ? 1 : (spelled[at] == "]" ? -1 : 0);
+        if (open == 0 && (at + 1 == spelled.size() || spelled[at + 1] != "[")) {
+            return text;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<CXCursor> likelihood_marked(CXCursor statement) {
+    if (clang_getCursorKind(statement) != CXCursor_UnexposedStmt) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> parts = children_of(statement);
+    if (parts.size() != 1 || (clang_isStatement(clang_getCursorKind(parts.front())) == 0 &&
+                              clang_isExpression(clang_getCursorKind(parts.front())) == 0)) {
+        return std::nullopt;
+    }
+    // The marked statement's own tokens follow the attributes, each of which
+    // is exactly `[[likely]]` or `[[unlikely]]`.
+    std::vector<std::string> whole = spelled_tokens(statement);
+    const std::vector<std::string> marked = spelled_tokens(parts.front());
+    // A statement's extent may end before the `;` that ends it.
+    if (!whole.empty() && whole.back() == ";" && (marked.empty() || marked.back() != ";")) {
+        whole.pop_back();
+    }
+    if (marked.empty() || whole.size() <= marked.size() ||
+        !std::equal(marked.begin(), marked.end(), whole.end() - static_cast<std::ptrdiff_t>(marked.size()))) {
+        return std::nullopt;
+    }
+    const std::size_t attributes = whole.size() - marked.size();
+    if (attributes % 5 != 0) {
+        return std::nullopt;
+    }
+    for (std::size_t at = 0; at < attributes; at += 5) {
+        const bool hint = whole[at + 2] == "likely" || whole[at + 2] == "unlikely";
+        if (whole[at] != "[" || whole[at + 1] != "[" || !hint || whole[at + 3] != "]" || whole[at + 4] != "]") {
+            return std::nullopt;
+        }
+    }
+    return parts.front();
 }
 
 bool is_empty_comma_fold(CXCursor statement) {

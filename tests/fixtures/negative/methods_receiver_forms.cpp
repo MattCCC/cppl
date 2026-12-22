@@ -2,8 +2,8 @@
 //
 // A receiver this implementation forms no sound place for is refused where the
 // call is written: a temporary, which is a new object rather than one the
-// caller holds. An element selected at a term has the value some element of the
-// array holds, which its call leaves unknown. An object a parameter designates
+// caller holds. An element selected at a term holds the value of the element its
+// index selects, not that of another. An object a parameter designates
 // by reference is followed member by member, so a call on it leaves the value
 // its contract states, and a claim of another value is refused.
 struct Cell {
@@ -33,7 +33,7 @@ verified unsigned at_index(unsigned i)
     expects (i < 3u)
     ensures (result == 7u)
 {
-    Cell cells[3] = {{7u}, {7u}, {7u}};
+    Cell cells[3] = {{7u}, {7u}, {8u}};
     return cells[i].get();
 }
 

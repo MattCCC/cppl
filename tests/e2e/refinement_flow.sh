@@ -497,10 +497,11 @@ verified int f() ensures (result == 0) { int a[3]{1, 2, 3}; return a[7]; }
 CPP
 
 # A variable index names a symbolic element place, which is not resolved to any
-# particular element: the value read is not any one initializer, so a contract
-# claiming one is unproven (RFC 0014 §17 step 7).
+# particular element: the value read is the initializer its index selects, not
+# any one initializer, so a contract claiming one is unproven (RFC 0014 §17
+# step 7, SPEC.md STORAGE-010).
 refuse variable_index_read 'does not satisfy its contract' <<'CPP'
-verified int f(unsigned i) expects (i < 3u) ensures (result > 0) { int a[3]{1, 2, 3}; return a[i]; }
+verified int f(unsigned i) expects (i < 3u) ensures (result == 2) { int a[3]{1, 2, 3}; return a[i]; }
 CPP
 
 # A write at a symbolic index may hit any element, so a fact about a sibling
@@ -1020,7 +1021,7 @@ refuse a_plain_array_supplies_no_predicate 'does not satisfy its contract' <<'CP
 type Small = int where (self < 10);
 verified int f(unsigned i, unsigned j) expects (i < 3u && j < 3u) ensures (result == 1) {
     Small a[3] = {1, 2, 3};
-    int c[3] = {1, 2, 3};
+    int c[3] = {1, 2, 30};
     return a[i] < 10 ? (c[j] < 10 ? 1 : 0) : 0;
 }
 CPP

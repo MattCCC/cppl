@@ -141,6 +141,9 @@ std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, co
     std::vector<CXCursor> statements;
     std::vector<std::size_t> positions;
     for (CXCursor statement : written) {
+        // `[[likely]] case 0:` marks the labelled statement (C++
+        // [dcl.attr.likelihood]); the label is the one it holds.
+        statement = likelihood_marked(statement).value_or(statement);
         if (entries.empty() && !is_switch_label(statement)) {
             return reject("a statement before the first label of a 'switch' is never executed, and is not "
                           "modeled");
@@ -157,7 +160,7 @@ std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, co
             entries.push_back(
                 Entry{statement, fallback ? std::nullopt : std::optional<CXCursor>{label.front()}, statements.size()});
             positions.push_back(statements.size());
-            statement = label.back();
+            statement = likelihood_marked(label.back()).value_or(label.back());
         }
         // A label anywhere else is a way into the middle of a statement
         // that lowering it from its start never takes (Duff's device).

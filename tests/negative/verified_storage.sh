@@ -144,7 +144,7 @@ verified unsigned f(unsigned i, unsigned j) expects (i < 4u && j < 4u) ensures (
     unsigned a[4] = {1u, 1u, 1u, 1u};
     unsigned seen = a[i];
     a[j] = 0u;
-    return seen;
+    return seen == 1u ? a[i] : seen;
 }
 CPP
 

@@ -270,7 +270,14 @@ std::optional<Expr> BodyLowering::write_then(std::size_t local, Expr value, CXCu
         if (valid) {
             valid_versions.insert(assigned[index].version);
         }
-        *body = unknown(assigned, index, std::move(*body), statement, valid);
+        // Another element of the same array holds the value written where the
+        // two are one element, and its own elsewhere (storage_reads.cpp).
+        if (std::optional<Expr> kept = stored_value(locals, storage, version, index, formed_floor, statement)) {
+            *body = bind(assigned[index].version, place_of(assigned, index), std::move(*kept), std::move(*body),
+                         statement, assigned[index].type);
+        } else {
+            *body = unknown(assigned, index, std::move(*body), statement, valid);
+        }
     }
     if (flagged.has_value()) {
         *body = bind(flagged->second, place_of(assigned, flagged->first), boolean_literal(true, statement),

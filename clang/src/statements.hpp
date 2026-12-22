@@ -74,6 +74,18 @@ struct SelectionHead {
 // attribute on an empty statement, such as `[[assume(e)]]`, is not this one.
 [[nodiscard]] bool is_fallthrough(CXCursor statement);
 
+// The statement `[[likely]]` or `[[unlikely]]` marks, where `statement` is one
+// so marked and by nothing else. Either says only that a path through it is
+// more or less probable, and the statement it marks is executed as written
+// (C++ [dcl.attr.likelihood]), so it is lowered as that statement. Nothing for
+// any other statement, or one carrying another attribute.
+[[nodiscard]] std::optional<CXCursor> likelihood_marked(CXCursor statement);
+
+// The attribute specifiers a statement begins with, as written, such as
+// `[[assume(n > 0)]]`, for a diagnostic naming them. Nothing where it begins
+// with none.
+[[nodiscard]] std::optional<std::string> statement_attributes(CXCursor statement);
+
 // Whether `statement` is a comma fold over an empty pack, which C++ gives the
 // value `void()`: it evaluates nothing (C++ [temp.variadic], SPEC.md G.10).
 // Clang instantiates it as a `void` expression with no operands spelled by

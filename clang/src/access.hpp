@@ -154,6 +154,10 @@ struct Selectable {
 std::vector<Selectable> selectable_elements(const Locals& locals, const Local& element);
 bool selects_unassigned(const Locals& locals, const Local& element);
 Expr selects(const Local& element, const std::vector<std::uint32_t>& positions, CXCursor at);
+std::optional<Expr> selected_value(const Locals& locals, const Local& element,
+                                   const std::vector<std::uint64_t>& extents, std::uint32_t floor, CXCursor at);
+std::optional<Expr> stored_value(const Locals& locals, std::size_t written, std::uint32_t version, std::size_t reached,
+                                 std::uint32_t floor, CXCursor at);
 Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at);
 Expr boolean_literal(bool value, CXCursor at);
 

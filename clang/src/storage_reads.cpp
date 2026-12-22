@@ -14,9 +14,11 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -555,6 +557,243 @@ Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at) {
         }
     }
     return chosen;
+}
+
+namespace {
+
+bool unsigned_integer(const Type& type) {
+    return type.kind == TypeKind::Int && !type.is_signed &&
+           type.representation.kind == source::RepresentationKind::None;
+}
+
+// Whether `term` is one a selection may state again at each position without
+// owing anything again: it reads only parameters, literals and versions
+// established before `floor`, through projections, comparisons, and unsigned
+// arithmetic and conversions, none of which C++ leaves undefined for any value
+// (SPEC.md ARITH-006, ARITH-008). Anything else is not followed.
+bool restated_freely(const Expr& term, std::uint32_t floor, unsigned depth) {
+    if (depth > kMaxExpressionDepth) {
+        return false;
+    }
+    const auto operands_free = [&](const std::vector<Expr>& operands) {
+        return std::ranges::all_of(operands,
+                                   [&](const Expr& operand) { return restated_freely(operand, floor, depth + 1); });
+    };
+    return std::visit(
+        [&](const auto& node) {
+            using Node = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<Node, ParameterRef> || std::is_same_v<Node, IntLiteral>) {
+                return true;
+            } else if constexpr (std::is_same_v<Node, PlaceRef>) {
+                return node.version < floor;
+            } else if constexpr (std::is_same_v<Node, Projection>) {
+                using source::RepresentationKind;
+                const auto product = [](const Expr& subject) {
+                    const RepresentationKind kind = subject.type.representation.kind;
+                    return kind == RepresentationKind::Record || kind == RepresentationKind::Pair ||
+                           kind == RepresentationKind::Tuple || kind == RepresentationKind::Array ||
+                           kind == RepresentationKind::StdArray;
+                };
+                return node.operands.size() == 1 && product(node.operands.front()) && operands_free(node.operands);
+            } else if constexpr (std::is_same_v<Node, Conversion>) {
+                return !node.stored && !node.enumerated && unsigned_integer(term.type) && operands_free(node.operands);
+            } else if constexpr (std::is_same_v<Node, Binary>) {
+                switch (node.op) {
+                    case BinaryOp::Add:
+                    case BinaryOp::Sub:
+                    case BinaryOp::Mul:
+                    case BinaryOp::BitAnd:
+                    case BinaryOp::BitOr:
+                    case BinaryOp::BitXor:
+                        return unsigned_integer(term.type) && operands_free(node.operands);
+                    default:
+                        return false;
+                }
+            } else {
+                return false;
+            }
+        },
+        term.node);
+}
+
+// Whether every position below `extent` is a value of the index type `index`.
+bool indexes_every_position(const Type& index, std::uint64_t extent) {
+    if (index.kind != TypeKind::Int || index.width == 0 || index.width > 64 || extent == 0) {
+        return false;
+    }
+    const unsigned bits = index.is_signed ? index.width - 1U : index.width;
+    return bits >= 64 || extent - 1 <= (std::uint64_t{1} << bits) - 1;
+}
+
+} // namespace
+
+// The value the symbolic element place `element` holds where it is formed: the
+// element its indices select, as the tracked place at that position holds it
+// (C++ [expr.sub], SPEC.md STORAGE-005). One conditional per position, compared
+// in the order an element observation of an array value states it, so a read in
+// the body and a read in a clause select alike. The bound of each index is owed
+// separately where the place is formed.
+//
+// It is stated only where it is exactly that element: every position of every
+// array the place selects in is tracked, each by one current place of the
+// element's own unrefined scalar type, and the indices and every version read
+// stand before `floor`, where the binding giving the place this value stands.
+// Elsewhere the place is left unknown, which states nothing false.
+std::optional<Expr> selected_value(const Locals& locals, const Local& element,
+                                   const std::vector<std::uint64_t>& extents, std::uint32_t floor, CXCursor at) {
+    const Type& type = element.type;
+    const bool scalar = type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
+    if (!element.symbolic || element.is_deref() || element.formed_at.has_value() || !scalar ||
+        !type.refinements.empty() || type.bit_width != 0 || element.index_value.size() != extents.size()) {
+        return std::nullopt;
+    }
+    std::uint64_t positions = 1;
+    for (std::size_t step = 0; step < extents.size(); ++step) {
+        if (!indexes_every_position(element.index_value[step].type, extents[step]) ||
+            !restated_freely(element.index_value[step], floor, 0) || extents[step] > kMaxTrackedLeaves / positions) {
+            return std::nullopt;
+        }
+        positions *= extents[step];
+    }
+    // The latest entry at each position is the place a read there finds.
+    std::map<std::vector<std::uint32_t>, std::size_t> held;
+    for (const Selectable& found : selectable_elements(locals, element)) {
+        const auto [at_position, inserted] = held.emplace(found.positions, found.entry);
+        if (!inserted) {
+            at_position->second = std::max(at_position->second, found.entry);
+        }
+    }
+    if (held.size() != positions) {
+        return std::nullopt;
+    }
+    for (const auto& [position, entry] : held) {
+        const Local& place = locals[entry];
+        for (std::size_t step = 0; step < position.size(); ++step) {
+            if (position[step] >= extents[step]) {
+                return std::nullopt;
+            }
+        }
+        if (place.destroyed || place.version >= floor || !(place.type == type)) {
+            return std::nullopt;
+        }
+    }
+    std::optional<Expr> selected;
+    for (const auto& [position, entry] : std::views::reverse(held)) {
+        Expr value = carried_value(locals, entry, at);
+        if (!selected.has_value()) {
+            selected = std::move(value);
+            continue;
+        }
+        Expr either;
+        either.type = type;
+        either.location = value.location;
+        either.node = Conditional{{selects(element, position, at), std::move(value), std::move(*selected)}};
+        selected = std::move(either);
+    }
+    return selected;
+}
+
+// The value the element place `reached` holds after a write of `version` to the
+// element place `written` of the same array, where at least one of them is
+// selected at a term: the value written where the two are one element, and the
+// one it held where they are not (C++ [expr.ass], SPEC.md 12.10). They are one
+// element where every index selecting at a term equals what the other selects at
+// that step; every other step of the two paths is the same member or element,
+// or the write would not reach it.
+//
+// It is stated only for two places of one declaration holding one unrefined
+// scalar type, whose indices are restated freely before `floor`. Any other place
+// a write may reach is left unknown, as `may_alias` leaves it.
+std::optional<Expr> stored_value(const Locals& locals, std::size_t written, std::uint32_t version, std::size_t reached,
+                                 std::uint32_t floor, CXCursor at) {
+    const Local& target = locals[written];
+    const Local& other = locals[reached];
+    const Type& type = target.type;
+    const bool scalar = type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
+    const auto terms = [](const Local& place) {
+        return static_cast<std::size_t>(std::ranges::count_if(
+            place.path, [](const PlaceStep& step) { return step.kind == PlaceStep::Kind::SymbolicElement; }));
+    };
+    if (!scalar || !type.refinements.empty() || type.bit_width != 0 || !(other.type == type) || target.is_deref() ||
+        other.is_deref() || target.formed_at.has_value() || other.formed_at.has_value() ||
+        clang_equalCursors(target.declaration, other.declaration) == 0 || target.path.size() != other.path.size() ||
+        target.index_value.size() != terms(target) || other.index_value.size() != terms(other)) {
+        return std::nullopt;
+    }
+    const auto equal = [&](Expr lhs, Expr rhs) {
+        Expr here;
+        here.type = boolean_type();
+        here.location = presumed_location(clang_getCursorLocation(at));
+        here.node = Binary{BinaryOp::Equal, {std::move(lhs), std::move(rhs)}};
+        return here;
+    };
+    const auto constant = [&](const Expr& index, std::uint32_t position) -> std::optional<Expr> {
+        if (!indexes_every_position(index.type, std::uint64_t{position} + 1)) {
+            return std::nullopt;
+        }
+        Expr literal;
+        literal.type = index.type;
+        literal.location = index.location;
+        literal.node = IntLiteral{static_cast<std::int64_t>(position)};
+        return equal(index, std::move(literal));
+    };
+    std::optional<Expr> same;
+    std::size_t target_term = 0;
+    std::size_t other_term = 0;
+    for (std::size_t step = 0; step < target.path.size(); ++step) {
+        const PlaceStep& taken = target.path[step];
+        const PlaceStep& beside = other.path[step];
+        const bool target_symbolic = taken.kind == PlaceStep::Kind::SymbolicElement;
+        const bool other_symbolic = beside.kind == PlaceStep::Kind::SymbolicElement;
+        if (!target_symbolic && !other_symbolic) {
+            if (taken.kind != beside.kind || taken.index != beside.index) {
+                return std::nullopt;
+            }
+            continue;
+        }
+        if (taken.kind == PlaceStep::Kind::Field || beside.kind == PlaceStep::Kind::Field) {
+            return std::nullopt;
+        }
+        std::optional<Expr> here;
+        if (target_symbolic && other_symbolic) {
+            const Expr& lhs = target.index_value[target_term++];
+            const Expr& rhs = other.index_value[other_term++];
+            if (!(lhs.type == rhs.type) || lhs.type.kind != TypeKind::Int || !restated_freely(lhs, floor, 0) ||
+                !restated_freely(rhs, floor, 0)) {
+                return std::nullopt;
+            }
+            here = equal(lhs, rhs);
+        } else {
+            const Expr& index = target_symbolic ? target.index_value[target_term++] : other.index_value[other_term++];
+            if (!restated_freely(index, floor, 0)) {
+                return std::nullopt;
+            }
+            here = constant(index, target_symbolic ? beside.index : taken.index);
+        }
+        if (!here.has_value()) {
+            return std::nullopt;
+        }
+        if (same.has_value()) {
+            Expr both;
+            both.type = boolean_type();
+            both.location = here->location;
+            both.node = Conditional{{std::move(*here), std::move(*same), boolean_literal(false, at)}};
+            here = std::move(both);
+        }
+        same = std::move(here);
+    }
+    if (!same.has_value()) {
+        return std::nullopt;
+    }
+    Expr stored;
+    stored.type = type;
+    stored.location = presumed_location(clang_getCursorLocation(at));
+    stored.node = PlaceRef{version, place_of(locals, written)};
+    Expr value;
+    value.type = type;
+    value.location = stored.location;
+    value.node = Conditional{{std::move(*same), std::move(stored), carried_value(locals, reached, at)}};
+    return value;
 }
 
 Type boolean_type() {

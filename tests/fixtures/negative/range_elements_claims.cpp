@@ -43,7 +43,7 @@ struct Reading {
 verified unsigned other_member_kept(unsigned limit)
     ensures (result <= limit)
 {
-    Line lines[2] = {{1u, 5u}, {2u, 7u}};
+    Line lines[2] = {{6u, 5u}, {2u, 7u}};
     unsigned best = 0u;
     for (const Line& line : lines)
         invariant (best <= limit)

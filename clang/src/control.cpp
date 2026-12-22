@@ -235,6 +235,7 @@ std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Cont
     }
     std::vector<Local> enclosing;
     enclosing.swap(formed_derefs);
+    const std::uint32_t enclosing_floor = std::exchange(formed_floor, next_version);
     const CXCursor outer = current_statement;
     current_statement = statement;
     // A statement that may end by an exception while a local whose
@@ -264,6 +265,7 @@ std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Cont
         lowered = bind_formed_derefs(std::move(*lowered), statement);
     }
     formed_derefs = std::move(enclosing);
+    formed_floor = enclosing_floor;
     return lowered;
 }
 
@@ -272,6 +274,9 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     const CXCursorKind kind = clang_getCursorKind(statement);
     if (const std::optional<CXCursor> marker = unsafe_marker_of(statement, invariant_prefix)) {
         return lower_unsafe(statement, *marker, next, locals, depth);
+    }
+    if (const std::optional<CXCursor> marked = likelihood_marked(statement)) {
+        return lower_statement(*marked, next, locals, depth + 1);
     }
     if (kind == CXCursor_CompoundStmt) {
         const std::vector<CXCursor> nested = children_of(statement);
@@ -479,6 +484,14 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     }
     if (kind == CXCursor_CXXForRangeStmt) {
         return lower_range_for(statement, next, locals, depth);
+    }
+    // A statement attribute other than a likelihood is named as written: one,
+    // such as `[[assume(e)]]`, may give the statement a meaning no part of this
+    // body models (C++ [dcl.attr.grammar]).
+    if (const std::optional<std::string> attributes = statement_attributes(statement)) {
+        return reject(unmodeled_statement("a statement with the attribute '" + *attributes +
+                                          "'; of statement attributes only '[[likely]]', '[[unlikely]]' and "
+                                          "'[[fallthrough]]' are modeled"));
     }
     // A delete keeps the name `statement_name` gives it, which says more of it.
     const std::optional<std::string> construct =
