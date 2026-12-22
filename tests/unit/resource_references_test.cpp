@@ -29,7 +29,7 @@
 // TRUST.md TCB-MEM-006
 
 #include "cppl/clang/resource_program.hpp"
-#include "cppl/kernel/proposition.hpp"
+#include "cppl/resource/certificate.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
@@ -39,9 +39,11 @@
 #include "resource_member_summaries.hpp"
 #include "resource_objects_support.hpp"
 
+#include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -177,31 +179,37 @@ CPPL_TEST(reference_parameters_are_pointer_parameters) {
         CPPL_CHECK_EQ(read.pointer_parameters, std::uint32_t{1});
         CPPL_CHECK_EQ(read.ghost_parameters.size(), std::size_t{3});
         CPPL_CHECK_EQ(read.preconditions.size(), std::size_t{2});
-        CPPL_CHECK(read.pre.chunks.size() == 1 && !read.pre.chunks.front().permission.is_whole() &&
-                   read.pre.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(read.pre.chunks.size() == 1);
+        CPPL_CHECK(!read.pre.chunks.front().permission.is_whole());
+        CPPL_CHECK(read.pre.chunks.front().state == resource::ObjectState::Initialized);
         CPPL_CHECK(read.normal.state.chunks == read.pre.chunks);
         const resource::Summary& write = document.programs[1].second.program.contract;
-        CPPL_CHECK(write.pre.chunks.size() == 1 && write.pre.chunks.front().permission.is_whole() &&
-                   write.pre.chunks.front().state == resource::ObjectState::Initialized);
-        CPPL_CHECK(write.normal.state.chunks.size() == 1 &&
-                   write.normal.state.chunks.front().state == resource::ObjectState::Initialized &&
-                   !(write.normal.state.chunks.front().version == write.pre.chunks.front().version));
+        CPPL_CHECK(write.pre.chunks.size() == 1);
+        CPPL_CHECK(write.pre.chunks.front().permission.is_whole());
+        CPPL_CHECK(write.pre.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(write.normal.state.chunks.size() == 1);
+        CPPL_CHECK(write.normal.state.chunks.front().state == resource::ObjectState::Initialized);
+        CPPL_CHECK(!(write.normal.state.chunks.front().version == write.pre.chunks.front().version));
         const resource::Summary& first = document.programs[2].second.program.contract;
-        CPPL_CHECK(first.ghost_parameters.empty() && first.pre.provenance.size() == 1 &&
-                   first.pre.provenance.front().stride == 2);
+        CPPL_CHECK(first.ghost_parameters.empty());
+        CPPL_CHECK(first.pre.provenance.size() == 1);
+        CPPL_CHECK(first.pre.provenance.front().stride == 2);
         const resource::Summary& two = document.programs[6].second.program.contract;
         CPPL_CHECK_EQ(two.pointer_parameters, std::uint32_t{2});
         CPPL_CHECK_EQ(two.regions, std::uint32_t{2});
         const resource::Summary& give = document.programs[12].second.program.contract;
         CPPL_CHECK_EQ(give.pointer_parameters, std::uint32_t{2});
-        CPPL_CHECK(give.pre.chunks.size() == 2 && !give.pre.chunks[0].permission.is_whole() &&
-                   give.pre.chunks[1].permission.is_whole());
-        CPPL_CHECK(give.normal.state.chunks.size() == 2 && give.normal.state.chunks[0] == give.pre.chunks[0]);
+        CPPL_CHECK(give.pre.chunks.size() == 2);
+        CPPL_CHECK(!give.pre.chunks[0].permission.is_whole());
+        CPPL_CHECK(give.pre.chunks[1].permission.is_whole());
+        CPPL_CHECK(give.normal.state.chunks.size() == 2);
+        CPPL_CHECK(give.normal.state.chunks[0] == give.pre.chunks[0]);
         // A caller passes the pointer of each object its argument designates.
         const resource::Function& relay = document.programs[5].second.program;
         const auto calls = all_of<resource::Call>(relay);
-        CPPL_CHECK(calls.size() == 1 && calls.front()->pointers.size() == 1 &&
-                   calls.front()->pointers.front() == resource::PointerVar{0});
+        CPPL_CHECK(calls.size() == 1);
+        CPPL_CHECK(calls.front()->pointers.size() == 1);
+        CPPL_CHECK(calls.front()->pointers.front() == resource::PointerVar{0});
     }
 }
 
@@ -391,11 +399,12 @@ CPPL_TEST(the_gate_admits_only_the_reference_forms) {
         CPPL_CHECK(programs[0].references == one(true, false));
         CPPL_CHECK(programs[1].references == one(false, false));
         CPPL_CHECK(programs[2].references == one(false, true));
-        CPPL_CHECK(programs[3].implicit == clangbridge::ImplicitSummary::ConstMember &&
-                   programs[3].references == one(false, false));
+        CPPL_CHECK(programs[3].implicit == clangbridge::ImplicitSummary::ConstMember);
+        CPPL_CHECK(programs[3].references == one(false, false));
         CPPL_CHECK(programs[4].references.empty());
         const auto gate = [&](const std::vector<clangbridge::ResourceProgram>& lowered) {
             std::vector<driver::detail::RuntimeFunction> functions;
+            functions.reserve(names.size());
             for (std::size_t index = 0; index < names.size(); ++index) {
                 functions.push_back(driver::detail::RuntimeFunction{
                     &lowered[index], std::string(names[index]), {}, Unit::usr(unit.definition(names[index])), {}});

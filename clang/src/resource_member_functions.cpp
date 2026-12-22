@@ -8,6 +8,8 @@
 #include "resource_lowering.hpp"
 
 #include <algorithm>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -133,15 +135,17 @@ std::optional<ResourceRefusal> resource_member_refusal(CXCursor function) {
                                     "', a specialization of a member function template or a member of a class "
                                     "template, is not modeled by the resource program");
     }
+    const auto of_class_with = [&](const std::string& part) {
+        return refuse(function, "member function '" + name + "' of class '" + owner_name + "', which has " + part +
+                                    ", is not modeled by the resource program");
+    };
     for (const CXCursor part : children_of(owner)) {
         const CXCursorKind kind = clang_getCursorKind(part);
         if (kind == CXCursor_CXXBaseSpecifier) {
-            return refuse(function, "member function '" + name + "' of class '" + owner_name +
-                                        "', which has a base class, is not modeled by the resource program");
+            return of_class_with("a base class");
         }
         if ((kind == CXCursor_CXXMethod || kind == CXCursor_Destructor) && clang_CXXMethod_isVirtual(part) != 0) {
-            return refuse(function, "member function '" + name + "' of class '" + owner_name +
-                                        "', which has a virtual function, is not modeled by the resource program");
+            return of_class_with("a virtual function");
         }
     }
     const CXType type = clang_getCursorType(function);

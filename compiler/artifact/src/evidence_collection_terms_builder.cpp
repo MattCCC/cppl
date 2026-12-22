@@ -102,7 +102,7 @@ class Builder {
         require(sequence(s.type), "expected a sequence operand");
         if (detail::is_sequence_term(s.value)) {
             (void)detail::term_segments(s.value);
-            return std::vector<N>(s.value.parts.begin() + 1, s.value.parts.end());
+            return {s.value.parts.begin() + 1, s.value.parts.end()};
         }
         N body{"at", 0, {inside(s.value, 1), parameter(), witness(0)}};
         std::vector<N> out;
@@ -283,7 +283,7 @@ class Builder {
     }
 };
 
-template <typename Build> std::expected<SchemaNode, std::string> built(Build&& build) {
+template <typename Build> std::expected<SchemaNode, std::string> built(const Build& build) {
     try {
         return build();
     } catch (const Invalid& error) {
@@ -304,11 +304,11 @@ std::expected<SchemaNode, std::string> sequence_term(SchemaNode element, std::ve
     return built([&] { return sequence_of(element, std::move(segments)); });
 }
 
-SchemaNode set_term(SchemaNode element, SchemaNode predicate) {
+SchemaNode set_term(const SchemaNode& element, SchemaNode predicate) {
     return set_of(element, std::move(predicate));
 }
 
-SchemaNode map_term(SchemaNode key, SchemaNode value, SchemaNode domain, SchemaNode body) {
+SchemaNode map_term(const SchemaNode& key, const SchemaNode& value, const SchemaNode& domain, SchemaNode body) {
     return map_of(key, value, domain, std::move(body));
 }
 

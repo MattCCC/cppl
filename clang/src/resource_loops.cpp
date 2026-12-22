@@ -6,6 +6,8 @@
 #include "resource_lowering.hpp"
 
 #include <algorithm>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>

@@ -30,6 +30,7 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
@@ -38,7 +39,6 @@
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
-#include "cppl/resource/state.hpp"
 #include "cppl/resource/version.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_program_test_support.hpp"
@@ -227,12 +227,14 @@ void forge_requirements(const Case& base, Tally& tally) {
         dropped.functions.front().nodes[node].discharges.clear();
         certificate_mutation::put(base, tally, at + " without its proof", dropped, base.obligations);
 
+        const std::string replaced_by = at + " replaced by ";
         for (const auto& [what, other] : others(program, node)) {
             resource::Certificate replaced = base.certificate;
             replaced.functions.front().program.nodes[node].operation = resource::Require{other};
-            certificate_mutation::put(base, tally, at + " replaced by " + what, replaced, base.obligations);
+            certificate_mutation::put(base, tally, replaced_by + what, replaced, base.obligations);
         }
 
+        const std::string cites = at + " cites evidence for ";
         const kernel::Proposition& own = required_at(program, node);
         const auto& context = function.nodes[node].input.context;
         for (const resource::Discharge& discharge : function.nodes[node].discharges) {
@@ -247,8 +249,7 @@ void forge_requirements(const Case& base, Tally& tally) {
                     tally.skip("evidence for the same closure");
                     continue;
                 }
-                certificate_mutation::put(base, tally, at + " cites evidence for " + what, base.certificate,
-                                          obligations);
+                certificate_mutation::put(base, tally, cites + what, base.certificate, obligations);
             }
         }
 
