@@ -67,10 +67,10 @@ reject false_universal <<'CPP'
 proof wrong(unsigned x) proves (forall (unsigned y) { Eq<unsigned>(y, x) }) { refl; }
 CPP
 reject false_implication <<'CPP'
-law wrong(unsigned x) proves (Eq<unsigned>(x, 0u) -> Eq<unsigned>(x, 1u));
+law wrong(unsigned x) proves (Eq<unsigned>(x, 0u) ==> Eq<unsigned>(x, 1u));
 CPP
 reject false_under_a_binder <<'CPP'
-law wrong(unsigned x) proves (forall (unsigned y) { Eq<unsigned>(y, 0u) -> Eq<unsigned>(y, 1u) });
+law wrong(unsigned x) proves (forall (unsigned y) { Eq<unsigned>(y, 0u) ==> Eq<unsigned>(y, 1u) });
 CPP
 
 # SPEC: SCOPE-001
@@ -132,10 +132,10 @@ reject empty_block <<'CPP'
 law wrong(unsigned x) proves (forall (unsigned y) { });
 CPP
 reject missing_conclusion <<'CPP'
-law wrong(unsigned x) proves (Eq<unsigned>(x, 0u) ->);
+law wrong(unsigned x) proves (Eq<unsigned>(x, 0u) ==>);
 CPP
 reject missing_premise <<'CPP'
-law wrong(unsigned x) proves (-> Eq<unsigned>(x, 0u));
+law wrong(unsigned x) proves (==> Eq<unsigned>(x, 0u));
 CPP
 reject nested_in_an_argument <<'CPP'
 pure unsigned g(unsigned x) { return x; }
@@ -158,7 +158,7 @@ CPP
 # Nesting beyond what the projection carries is refused, not truncated.
 {
     printf 'law wrong(unsigned x) proves ('
-    for _ in $(seq 1 200); do printf 'Eq<unsigned>(x, x) -> '; done
+    for _ in $(seq 1 200); do printf 'Eq<unsigned>(x, x) ==> '; done
     printf 'Eq<unsigned>(x, x));\n'
 } > "$run/deep.in"
 reject deep_nesting < "$run/deep.in"
@@ -167,8 +167,8 @@ reject deep_nesting < "$run/deep.in"
 # whether each operand states formal syntax is bounded as the reading is.
 {
     printf 'verified unsigned wrong(unsigned x) ensures ('
-    for _ in $(seq 1 300); do printf '(x == 0u -> result == 0u) && ('; done
-    printf 'x == 0u -> result == 0u'
+    for _ in $(seq 1 300); do printf '(x == 0u ==> result == 0u) && ('; done
+    printf 'x == 0u ==> result == 0u'
     for _ in $(seq 1 300); do printf ')'; done
     printf ') { return x; }\n'
 } > "$run/deep_operands.in"
@@ -301,7 +301,7 @@ CPP
 reject refined_binder_contradiction_in_implication <<'CPP'
 type Small = unsigned where (self < 10u);
 proof small_implication()
-    proves ((forall (Small s) { s < 10u }) -> 1u == 2u)
+    proves ((forall (Small s) { s < 10u }) ==> 1u == 2u)
 {
     assume h : forall (Small s) { s < 10u };
     contradiction h(10u);
@@ -313,7 +313,7 @@ reject refined_binder_membership_left_open <<'CPP'
 type Small = unsigned where (self < 10u);
 pure unsigned twice(unsigned x) { return x + x; }
 law left_open(unsigned n)
-    proves ((forall (Small s) { twice(s) < 20u }) -> twice(n) < 20u)
+    proves ((forall (Small s) { twice(s) < 20u }) ==> twice(n) < 20u)
 {
     assume bounded : forall (Small s) { twice(s) < 20u };
     apply bounded(n);
@@ -324,7 +324,7 @@ type Small = unsigned where (self < 10u);
 pure unsigned twice(unsigned x) { return x + x; }
 law near(unsigned n)
     expects (n < 11u)
-    proves ((forall (Small s) { twice(s) < 20u }) -> twice(n) < 20u)
+    proves ((forall (Small s) { twice(s) < 20u }) ==> twice(n) < 20u)
 {
     assume near : n < 11u;
     assume bounded : forall (Small s) { twice(s) < 20u };
@@ -336,7 +336,7 @@ reject refined_binder_membership_false_literal <<'CPP'
 type Small = unsigned where (self < 10u);
 pure unsigned twice(unsigned x) { return x + x; }
 proof at_ten()
-    proves ((forall (Small s) { twice(s) < 20u }) -> twice(10u) < 20u)
+    proves ((forall (Small s) { twice(s) < 20u }) ==> twice(10u) < 20u)
 {
     assume bounded : forall (Small s) { twice(s) < 20u };
     apply bounded(10u);
@@ -350,7 +350,7 @@ type Small = unsigned where (self < 10u);
 type Tiny = Small where (self < 4u);
 law tiny_outside(unsigned n)
     expects (forall (Tiny t) { t < 4u })
-    proves (n < 10u -> n < 4u)
+    proves (n < 10u ==> n < 4u)
 {
     assume all_tiny : forall (Tiny t) { t < 4u };
     assume small : n < 10u;
@@ -433,14 +433,14 @@ CPP
 reject void_collection_position <<'CPP'
 type Below(unsigned limit) = unsigned where (self < limit);
 verified void separate()
-    ensures (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < n })
+    ensures (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 ==> at(s, 0) < n })
 {}
 CPP
 reject snapshot_collection_position <<'CPP'
 type Below(unsigned limit) = unsigned where (self < limit);
 verified unsigned preserve(unsigned& x)
     ensures (result == old(x) && (forall (unsigned n, unsigned k, @Seq<Below<k>> s) {
-        size(s) > 0 -> at(s, 0) < n
+        size(s) > 0 ==> at(s, 0) < n
     }))
 {
     return x;
@@ -450,7 +450,7 @@ reject nested_collection_position <<'CPP'
 type Below(unsigned limit) = unsigned where (self < limit);
 verified void nested()
     ensures (forall (unsigned n, unsigned k, @Map<unsigned, @Seq<Below<k + 1u>>> m) {
-        contains(m, 0u) && size(at(m, 0u)) > 0 -> at(at(m, 0u), 0) < n + 1u
+        contains(m, 0u) && size(at(m, 0u)) > 0 ==> at(at(m, 0u), 0) < n + 1u
     })
 {}
 CPP
@@ -468,12 +468,12 @@ done
 # subject. An ordinary value reference would already be rejected.
 reject hidden_induction_index <<'CPP'
 type Below(unsigned limit) = unsigned where (self < limit);
-law indexed_fact(unsigned n) proves (forall (@Seq<Below<n>> s) { size(s) > 0 -> at(s, 0) < n });
+law indexed_fact(unsigned n) proves (forall (@Seq<Below<n>> s) { size(s) > 0 ==> at(s, 0) < n });
 proof hidden(unsigned n) proves (Eq<unsigned>(n, n)) {
     induction n {
         zero => { refl; }
         successor(pred) => {
-            let h : forall (@Seq<Below<n>> s) { size(s) > 0 -> at(s, 0) < pred } = indexed_fact(pred);
+            let h : forall (@Seq<Below<n>> s) { size(s) > 0 ==> at(s, 0) < pred } = indexed_fact(pred);
             refl;
         }
     }

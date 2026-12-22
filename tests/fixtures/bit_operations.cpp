@@ -108,7 +108,7 @@ law audit_unknown_bits(unsigned x, unsigned y)
     proves ((x | y) == (x | y) && (x ^ y) == (x ^ y));
 
 law audit_shift_count(unsigned x, int n)
-    proves ((n >= 0 && n < 32) -> (x << n) == (x << n));
+    proves ((n >= 0 && n < 32) ==> (x << n) == (x << n));
 
 // ---- compound assignment -----------------------------------------------------
 

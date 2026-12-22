@@ -278,7 +278,7 @@ CPP
 
 case_of false_law 'false_law(' "kernel-rejection]: law 'false_law' is not proven" <<'CPP'
 law false_law(unsigned x)
-    proves (x < 1000u -> twice(x) == x);
+    proves (x < 1000u ==> twice(x) == x);
 
 CPP
 
@@ -401,7 +401,7 @@ pure unsigned quad(unsigned x) {
 }
 
 law quadrupled(unsigned x)
-    proves (x < 100u -> quad(x) == 4u * x);
+    proves (x < 100u ==> quad(x) == 4u * x);
 
 CPP
 noted 'quad(x) ==' "it applies 'twice', whose preconditions only a verified caller owes, and a pure function that is not verified is a total definition, which owes nothing where it is applied (SPEC.md ARITH-011, PURE-008)"

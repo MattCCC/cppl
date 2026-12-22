@@ -55,7 +55,7 @@ verified unsigned char level_bits(Level level)
 // Existential evidence named by a proof `let`: an assumed premise, and the
 // evidence of a proof declaration applied to it.
 proof kept(unsigned x)
-    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) ==> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
 {
     assume h : exists(unsigned y){Eq<unsigned>(x, y + 1u)};
     let e : exists(unsigned y){Eq<unsigned>(x, y + 1u)} = h;
@@ -63,10 +63,10 @@ proof kept(unsigned x)
 }
 
 proof kept_through_let(unsigned x)
-    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) ==> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
 {
     assume h : exists(unsigned y){Eq<unsigned>(x, y + 1u)};
-    let k : (exists(unsigned y){Eq<unsigned>(x, y + 1u)}) -> exists(unsigned y){Eq<unsigned>(x, y + 1u)} = kept(x);
+    let k : (exists(unsigned y){Eq<unsigned>(x, y + 1u)}) ==> exists(unsigned y){Eq<unsigned>(x, y + 1u)} = kept(x);
     apply k;
     exact h;
 }

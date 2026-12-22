@@ -12,7 +12,7 @@ verified bool checked_sum(long a, long b, long& sum)
 }
 
 verified bool add_checked(std::int64_t left, std::int64_t right, std::int64_t& sum)
-    ensures (result == false -> sum == left + right)
+    ensures (result == false ==> sum == left + right)
 {
     return !__builtin_add_overflow(left, right, &sum);
 }
@@ -48,7 +48,7 @@ verified int bounded_sum(int a, int b, int limit)
 }
 
 verified unsigned wrapped_product(unsigned a, unsigned b)
-    ensures (b != 0 -> result >= a)
+    ensures (b != 0 ==> result >= a)
 {
     unsigned product = 0;
     const bool overflowed = __builtin_mul_overflow(a, b, &product);
@@ -84,7 +84,7 @@ verified int promoted_sum(short a, short b)
 }
 
 verified long accumulated(long total, long step)
-    ensures (step > 0 -> result > total)
+    ensures (step > 0 ==> result > total)
 {
     long running = total;
     if (__builtin_add_overflow(running, step, &running)) {
@@ -122,7 +122,7 @@ verified long checked_total(long step, int count)
 // Only the sum past the largest value, where it may also fall below the
 // smallest.
 verified bool overflow_cause(std::int64_t left, std::int64_t right, std::int64_t& sum)
-    ensures (result == true -> (right > 0 && left > INT64_MAX - right))
+    ensures (result == true ==> (right > 0 && left > INT64_MAX - right))
 {
     return __builtin_add_overflow(left, right, &sum);
 }

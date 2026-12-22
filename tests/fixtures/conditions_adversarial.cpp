@@ -27,7 +27,7 @@ verified bool small(unsigned x)
 }
 
 verified bool below(unsigned x, unsigned n)
-    ensures (result <-> (x < n))
+    ensures (result <==> (x < n))
 {
     return x < n;
 }
@@ -108,7 +108,7 @@ verified unsigned compared(unsigned x)
 }
 
 verified unsigned differ(unsigned x, unsigned y)
-    ensures ((x == 0u && y == 0u) -> result == 0u)
+    ensures ((x == 0u && y == 0u) ==> result == 0u)
 {
     if (positive(x) != positive(y)) {
         return 1u;

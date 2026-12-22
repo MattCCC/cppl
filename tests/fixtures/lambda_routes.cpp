@@ -1,7 +1,6 @@
 // SPEC: EXPR-015, EXPR-029, COVERAGE-071, COVERAGE-072, CONSTRUCT-078
 verified unsigned nested_value(bool active, bool high, unsigned& x)
-    ensures ((active -> (result == (high ? 8u : 3u) && x == result)) &&
-             (!active -> (result == 0u && x == old(x))))
+    ensures ((active ==> (result == (high ? 8u : 3u) && x == result)) && (!active ==> (result == 0u && x == old(x))))
 {
     auto set = [&x](auto v) {
         x = v;
@@ -12,7 +11,7 @@ verified unsigned nested_value(bool active, bool high, unsigned& x)
 }
 
 verified unsigned routed_test(bool left, unsigned& x)
-    ensures (result == x && (left -> x == 11u) && (!left -> x == 23u))
+    ensures (result == x && (left ==> x == 11u) && (!left ==> x == 23u))
 {
     auto visit = [&x](unsigned value) {
         x = value;
@@ -72,8 +71,8 @@ verified bool negated_route(bool enabled, unsigned& calls)
 }
 
 verified unsigned guarded_test(bool run, bool first, unsigned& target)
-    ensures ((run -> (target == (first ? 4u : 5u) && result == target)) &&
-             (!run -> (target == old(target) && result == 0u)))
+    ensures ((run ==> (target == (first ? 4u : 5u) && result == target)) &&
+            (!run ==> (target == old(target) && result == 0u)))
 {
     auto set = [&target](unsigned value) {
         target = value;

@@ -39,7 +39,7 @@ printf '%s\n' \
 # is defined.
 printf '%s\n' \
     'verified unsigned in_clause(unsigned x, unsigned y)' \
-    '    ensures (x / y > x -> result == 0u)' \
+    '    ensures (x / y > x ==> result == 0u)' \
     '{' \
     '    return 1u;' \
     '}' > "$run/premise_division.cpp"
@@ -49,7 +49,7 @@ printf '%s\n' \
 # only the premise's own definedness, owed whatever it concludes, refuses it.
 printf '%s\n' \
     'verified unsigned in_clause(unsigned y)' \
-    '    ensures ((7u / y == 7u && y == 0u) -> result == 0u)' \
+    '    ensures ((7u / y == 7u && y == 0u) ==> result == 0u)' \
     '{' \
     '    return 1u;' \
     '}' > "$run/premise_contradicted.cpp"
@@ -59,7 +59,7 @@ printf '%s\n' \
 # whatever it concludes, refuses it.
 printf '%s\n' \
     'verified unsigned in_clause(unsigned x, unsigned y)' \
-    '    ensures (x / y > x -> result == 1u)' \
+    '    ensures (x / y > x ==> result == 1u)' \
     '{' \
     '    return 1u;' \
     '}' > "$run/premise_concluded.cpp"

@@ -14,7 +14,7 @@ struct Point {
 };
 
 verified std::expected<long, Fault> halved(int value)
-    ensures ((value >= 0 -> result.has_value()) && (value < 0 -> result == std::unexpected(Fault::range)))
+    ensures ((value >= 0 ==> result.has_value()) && (value < 0 ==> result == std::unexpected(Fault::range)))
 {
     if (value < 0) {
         return std::unexpected(Fault::range);
@@ -23,13 +23,13 @@ verified std::expected<long, Fault> halved(int value)
 }
 
 verified long or_zero(std::expected<long, Fault> read)
-    ensures ((read.has_value() -> result == *read) && (!read.has_value() -> result == 0L))
+    ensures ((read.has_value() ==> result == *read) && (!read.has_value() ==> result == 0L))
 {
     return read.value_or(0L);
 }
 
 verified bool is_four(std::expected<long, Fault> read)
-    ensures (result == true -> read.has_value())
+    ensures (result == true ==> read.has_value())
 {
     return read == 4L;
 }

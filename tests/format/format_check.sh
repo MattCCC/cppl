@@ -75,28 +75,28 @@ if ! diff -q "$run/misformatted.cpp.bak" "$run/misformatted.cpp" > /dev/null; th
     exit 1
 fi
 
-# GRAMMAR.md 3.1, 29 and 49: the connectives `==>` and `<==>`, the legacy
-# `<->` and a match arm's `=>` reach clang-format as adjacent C++ tokens. A
-# layout never parts them, in a clause, in a mathematical declaration or in a
-# contract, so the formatted unit states the propositions the written one did.
+# GRAMMAR.md 3.1, 29 and 49: the connectives `==>` and `<==>` and a match
+# arm's `=>` reach clang-format as adjacent C++ tokens. A layout never parts
+# them, in a clause, in a mathematical declaration or in a contract, so the
+# formatted unit states the propositions the written one did.
 cat > "$run/connectives.cpp" <<'EOF'
 law prop_compose(@Prop P, @Prop Q, @Prop R) expects((P==>Q) && (Q==>R)) proves(P==>R);
 law prop_same(@Prop P, @Prop Q) expects(P<==>Q) proves(Q<==>P);
 @inductive Color { red; green; blue; }
 @def flip(Color c) : Color = match (c) { red=>blue, green=>green, blue=>red };
-law legacy(unsigned a, unsigned b) expects(a<b) proves((a<b)<->(b>a));
+law same_order(unsigned a, unsigned b) expects(a<b) proves((a<b)<==>(b>a));
 verified bool implies(bool a, bool b) ensures(result==>(a||b)) { return a || b; }
 EOF
 "$CPPL_FORMAT" -i "$run/connectives.cpp"
 for expected in 'expects ((P ==> Q) && (Q ==> R))' 'proves (P ==> R);' 'expects (P <==> Q)' 'proves (Q <==> P);' \
-    'red => blue, green => green, blue => red' '<->' 'ensures (result ==> (a || b))'; do
+    'red => blue, green => green, blue => red' 'proves ((a < b) <==> (b > a));' 'ensures (result ==> (a || b))'; do
     if ! grep -Fq "$expected" "$run/connectives.cpp"; then
         echo "expected '$expected' after formatting:" >&2
         cat "$run/connectives.cpp" >&2
         exit 1
     fi
 done
-if grep -Eq '== >|= >|<= =|< ->' "$run/connectives.cpp"; then
+if grep -Eq '== >|= >|<= =' "$run/connectives.cpp"; then
     echo "formatting parted a C++L connective:" >&2
     cat "$run/connectives.cpp" >&2
     exit 1

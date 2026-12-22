@@ -80,7 +80,7 @@ law capped_other_way(unsigned x)
 law bool_arms()
     proves (small(0u) && small(5u) && !small(7u));
 proof transport(unsigned x, unsigned y, unsigned z)
-    proves (Eq<unsigned>(x, y) -> Eq<unsigned>(y, z) -> Eq<unsigned>(composed(z), composed(x)))
+    proves (Eq<unsigned>(x, y) ==> Eq<unsigned>(y, z) ==> Eq<unsigned>(composed(z), composed(x)))
 {
     assume left : Eq<unsigned>(x, y);
     assume right : Eq<unsigned>(y, z);

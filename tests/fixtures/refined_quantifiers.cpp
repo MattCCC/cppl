@@ -40,7 +40,7 @@ law small_written(Small s)
 // discharged by the premise that establishes it.
 law instance_at_member(unsigned n)
     expects (n < 10u)
-    proves ((forall (Small s) { twice(s) < 20u }) -> twice(n) < 20u)
+    proves ((forall (Small s) { twice(s) < 20u }) ==> twice(n) < 20u)
 {
     assume small : n < 10u;
     assume bounded : forall(Small s){twice(s) < 20u};
@@ -50,7 +50,7 @@ law instance_at_member(unsigned n)
 
 // At a literal, the membership owed is closed and reduces to true.
 proof at_five()
-    proves ((forall (Small s) { twice(s) < 20u }) -> twice(5u) < 20u)
+    proves ((forall (Small s) { twice(s) < 20u }) ==> twice(5u) < 20u)
 {
     assume bounded : forall(Small s){twice(s) < 20u};
     apply bounded(5u);
@@ -62,7 +62,7 @@ proof at_five()
 trusted law small_twice_trusted(Small s)
     proves (twice(s) < 20u);
 proof use_trusted(unsigned n)
-    proves (n < 10u -> twice(n) < 20u)
+    proves (n < 10u ==> twice(n) < 20u)
 {
     assume small : n < 10u;
     apply small_twice_trusted(n);

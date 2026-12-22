@@ -6,7 +6,7 @@ struct Limits {
 };
 
 law every_low_is_below(unsigned int bound)
-    expects (forall (Limits l) { l.low < 10u -> l.low < bound })
+    expects (forall (Limits l) { l.low < 10u ==> l.low < bound })
     proves (bound > 20u);
 
 int main() {

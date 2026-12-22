@@ -7,7 +7,7 @@
 #include <optional>
 
 verified pure int payload(std::optional<int> o)
-    ensures (o.has_value() -> result == *o)
+    ensures (o.has_value() ==> result == *o)
 {
     return *o;
 }

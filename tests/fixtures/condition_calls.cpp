@@ -10,8 +10,8 @@
 // otherwise.
 verified bool take(int& budget, int amount)
     expects (amount >= 0 && budget >= 0)
-    ensures (result == (old(budget) >= amount) && (result -> budget == old(budget) - amount) &&
-             (!result -> budget == old(budget)))
+    ensures (result == (old(budget) >= amount) && (result ==> budget == old(budget) - amount) &&
+            (!result ==> budget == old(budget)))
 {
     if (budget < amount) {
         return false;
@@ -28,7 +28,7 @@ struct Range {
 // Writes `a` and `b` to `range` when they are in order, a call that both
 // answers a question and writes its out-parameter.
 verified bool align(int a, int b, Range& range)
-    ensures (result == (a <= b) && (result -> range.low == a && range.high == b))
+    ensures (result == (a <= b) && (result ==> range.low == a && range.high == b))
 {
     if (a > b) {
         return false;
@@ -54,7 +54,7 @@ struct Counter {
 // SPEC: EXPR-002, VERIFIED-019
 verified int span_of(int a, int b)
     expects (a >= 0 && b >= 0)
-    ensures ((a <= b -> result == b - a) && (a > b -> result == -1))
+    ensures ((a <= b ==> result == b - a) && (a > b ==> result == -1))
 {
     Range range{0, 0};
     if (!align(a, b, range)) {
@@ -67,7 +67,7 @@ verified int span_of(int a, int b)
 // SPEC: EXPR-002, VERIFIED-019
 verified int spend_or_keep(int budget)
     expects (budget >= 0)
-    ensures ((budget >= 5 -> result == budget - 5) && (budget < 5 -> result == budget))
+    ensures ((budget >= 5 ==> result == budget - 5) && (budget < 5 ==> result == budget))
 {
     int left = budget;
     if (take(left, 5)) {

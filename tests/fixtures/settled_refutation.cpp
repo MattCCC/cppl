@@ -5,10 +5,10 @@
 // The contract holds on the default path because every listed value is such a
 // label, which the refutation finds only once each wrap is known.
 verified int weight(int code)
-    ensures ((code < 2 || code > 15 -> result == 0) &&
-            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ->
-             result == 7) &&
-            (code == 3 || code == 9 || code == 15 -> result == 5))
+    ensures ((code < 2 || code > 15 ==> result == 0) &&
+                                      (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 ||
+                                           code == 14 ==> result == 7) &&
+                                      (code == 3 || code == 9 || code == 15 ==> result == 5))
 {
     switch (code) {
         case 2:

@@ -3,26 +3,26 @@
 // CLASS-009, LOOP-002,
 // LOOP-005, LOOP-006, CORRECT-002. Each link belongs to the same instance.
 verified unsigned chain(unsigned a, unsigned b, unsigned c, unsigned x)
-    expects (forall (unsigned k) { k == x -> (a <= k && k <= b && b <= c) })
+    expects (forall (unsigned k) { k == x ==> (a <= k && k <= b && b <= c) })
     ensures (result <= c)
 {
     return a;
 }
 verified unsigned two(unsigned a, unsigned b, unsigned c, unsigned x, unsigned y)
-    expects (forall (unsigned k) { forall (unsigned j) { (k == x + 1u && y == j) -> (a <= k && k <= b && b <= j && j <= c) } })
+    expects (forall (unsigned k) { forall (unsigned j) { (k == x + 1u && y == j) ==> (a <= k && k <= b && b <= j && j <= c) } })
     ensures (result <= c)
 {
     return a;
 }
 verified unsigned stages(unsigned a, unsigned b, unsigned c, unsigned x, unsigned y)
-    expects (forall (unsigned k) { k == x -> (forall (unsigned j) { j == y -> (a <= k && k <= b && b <= j && j <= c) }) })
+    expects (forall (unsigned k) { k == x ==> (forall (unsigned j) { j == y ==> (a <= k && k <= b && b <= j && j <= c) }) })
     ensures (result <= c)
 {
     return a;
 }
 verified unsigned given(unsigned a, unsigned b, unsigned c, unsigned x)
     expects (a <= x && x <= b && b <= c)
-    ensures (forall (unsigned k) { x == k -> (result <= k && k <= b && b <= c) })
+    ensures (forall (unsigned k) { x == k ==> (result <= k && k <= b && b <= c) })
 {
     return a;
 }
@@ -46,7 +46,7 @@ verified unsigned loop(unsigned a, unsigned b, unsigned c, unsigned x, unsigned 
     unsigned v = a;
     unsigned i = 0u;
     while (i < n)
-        invariant (i <= n && (forall(unsigned k) { k == x -> (v <= k && k <= b && b <= c) }))
+        invariant (i <= n && (forall(unsigned k) { k == x ==> (v <= k && k <= b && b <= c) }))
         decreases (n - i)
     {
         if (v == 0u) {
@@ -63,7 +63,7 @@ struct Interval {
     unsigned middle;
     unsigned high;
     verified void reset(unsigned x)
-        ensures (forall (unsigned k) { k == x -> (low <= k && k <= middle && middle <= high) })
+        ensures (forall (unsigned k) { k == x ==> (low <= k && k <= middle && middle <= high) })
     {
         low = 0u;
         middle = x;
@@ -76,13 +76,13 @@ struct Interval {
         return low;
     }
     verified unsigned left(unsigned x) const
-        expects (forall (unsigned k) { k == x -> (low <= k && k <= middle && middle <= high) })
+        expects (forall (unsigned k) { k == x ==> (low <= k && k <= middle && middle <= high) })
         ensures (result <= high)
     {
         return low;
     }
     verified unsigned next(unsigned x)
-        expects (forall (unsigned k) { k == x -> (low <= k && k <= middle && middle <= high) })
+        expects (forall (unsigned k) { k == x ==> (low <= k && k <= middle && middle <= high) })
         ensures (low <= high && result == low)
     {
         low = left(x);

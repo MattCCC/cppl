@@ -5,7 +5,7 @@ type Small = unsigned where (self < 10u);
 // The premise the law writes stands in front of the one named.
 law past_a_written_premise(@Seq<int> s, @N i)
     expects (i < size(s))
-    proves (0 < size(s) -> i < size(s))
+    proves (0 < size(s) ==> i < size(s))
 {
     assume nonempty : 0 < size(s);
     assume inside : i < size(s);
@@ -26,14 +26,14 @@ proof every_unsigned_is_small(unsigned n)
 }
 
 proof unchecked_division(unsigned x, unsigned d)
-    proves (x / d == 1u -> x / d == 1u)
+    proves (x / d == 1u ==> x / d == 1u)
 {
     assume one : x / d == 1u;
     exact one;
 }
 
 proof another_index(@Seq<int> s, @Seq<int> t, @N i, @N j)
-    proves (Eq<@Seq<int>>(s, t) -> ((i < size(s) && j < size(t)) -> Eq<int>(at(s, i), at(t, j))))
+    proves (Eq<@Seq<int>>(s, t) ==> ((i < size(s) && j < size(t)) ==> Eq<int>(at(s, i), at(t, j))))
 {
     assume same : Eq<@Seq<int>>(s, t);
     assume inside : i < size(s) && j < size(t);

@@ -104,7 +104,7 @@ verified unsigned last_index(unsigned n)
 {
     unsigned last;
     for (unsigned i = 0u; i < n; ++i)
-        invariant (i <= n && (i > 0u -> last == i - 1u))
+        invariant (i <= n && (i > 0u ==> last == i - 1u))
         decreases (n - i)
     {
         last = i;
@@ -120,7 +120,7 @@ verified unsigned search(unsigned n, unsigned key)
     bool found = false;
     unsigned where;
     for (unsigned i = 0u; i < n; ++i)
-        invariant (i <= n && (found -> where < n))
+        invariant (i <= n && (found ==> where < n))
         decreases (n - i)
     {
         if (i == key) {

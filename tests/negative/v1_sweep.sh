@@ -283,20 +283,20 @@ case_run twin constant_global stock "$(returned 'Shelf::full' 1)" stock.cpp 'ret
 case_run twin enumerator desk "$(returned fee_per_unit 5)" desk.cpp 'return band - 3u;' 0 \
     desk.cpp 'kSmall = 0u,' 'kSmall = 5u,'
 
-# --- Invariants with ->, contracts with (A -> B) && (C -> D) -----------------
+# --- Invariants with ==>, contracts with (A ==> B) && (C ==> D) -------------
 
 # SPEC: LOOP-002 -- one booking leaves one order, not two.
 case_run twin invariant_implication desk "$(preserved book)" desk.cpp 'for (std::size_t i = 0u; i < requested.size(); ++i)' 0 \
-    desk.cpp '(booked > 0u -> shelf.size > 0u))' '(booked > 0u -> shelf.size > 1u))'
+    desk.cpp '(booked > 0u ==> shelf.size > 0u))' '(booked > 0u ==> shelf.size > 1u))'
 # SPEC: LOOP-002 -- an order found on the top slot is not below it.
 case_run twin found_implication desk "$(preserved slot_of)" desk.cpp 'while (slot < shelf.size && !found)' 0 \
-    desk.cpp '(found -> slot < shelf.size))' '(found -> slot + 1u < shelf.size))'
+    desk.cpp '(found ==> slot < shelf.size))' '(found ==> slot + 1u < shelf.size))'
 # SPEC: CLASS-011 -- a sale does not move the position up.
 case_run twin contract_implications stock "$(returned signed_units 2)" stock.cpp 'return -static_cast<long long>(units);' 0 \
-    stock.hpp '(side == Side::sell -> result == -static_cast<long long>(units)));' \
-    '(side == Side::sell -> result == static_cast<long long>(units)));' \
-    stock.cpp '(side == Side::sell -> result == -static_cast<long long>(units)))' \
-    '(side == Side::sell -> result == static_cast<long long>(units)))'
+    stock.hpp '(side == Side::sell ==> result == -static_cast<long long>(units)));' \
+    '(side == Side::sell ==> result == static_cast<long long>(units)));' \
+    stock.cpp '(side == Side::sell ==> result == -static_cast<long long>(units)))' \
+    '(side == Side::sell ==> result == static_cast<long long>(units)))'
 
 # --- Case splits and impossible paths ----------------------------------------
 

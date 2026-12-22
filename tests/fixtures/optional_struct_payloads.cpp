@@ -5,7 +5,7 @@
 // by member: a construction from a struct, from a braced list or of nothing,
 // and a read of the payload into a struct, are each that struct's members
 // (TRUST.md TCB-LIB-012, TCB-LIB-014). A clause reads a payload where it has
-// shown the state that holds it, as `result.has_value() -> (*result).count ==
+// shown the state that holds it, as `result.has_value() ==> (*result).count ==
 // ...`; its refused twins in `negative/optional_payload_*.cpp` read it where
 // nothing shows that. A tagged count is moved to another level, two are
 // matched, summed, subtracted and compared, and an integer payload is given
@@ -23,10 +23,9 @@ struct Reading {
 // Constructed from a `const` reference, from a braced list and empty; read in
 // the postcondition only where `has_value()` shows it held.
 verified std::optional<Reading> at_level(const Reading& value, int target)
-    ensures (result.has_value() ->
-             ((*result).level == target && target >= 0 && target <= 6 &&
-              (target >= value.level -> (*result).count == value.count) &&
-              (target < value.level -> (*result).count == value.count / 10)))
+    ensures (result.has_value() ==> ((*result).level == target && target >= 0 && target <= 6 &&
+                                    (target >= value.level ==> (*result).count == value.count) &&
+                                    (target < value.level ==> (*result).count == value.count / 10)))
 {
     if (target < 0 || target > 6 || value.level < 0 || value.level > 6) {
         return std::nullopt;
@@ -55,9 +54,8 @@ struct Matched {
 // are stated at entry, since `out` may be the object `a` or `b` refers to
 // (SPEC.md R.6; `negative/optional_payload_aliased_outputs.cpp`).
 verified bool matched(const Reading& a, const Reading& b, Matched& out)
-    ensures (result ->
-             (out.a.level == (old(a.level) > old(b.level) ? old(a.level) : old(b.level)) &&
-              out.b.level == out.a.level && out.a.count == old(a.count) && out.b.count == old(b.count)))
+    ensures (result ==> (out.a.level == (old(a.level) > old(b.level) ? old(a.level) : old(b.level)) &&
+                        out.b.level == out.a.level && out.a.count == old(a.count) && out.b.count == old(b.count)))
 {
     const int target = a.level > b.level ? a.level : b.level;
     const std::optional<Reading> levelledA = at_level(a, target);
@@ -72,8 +70,8 @@ verified bool matched(const Reading& a, const Reading& b, Matched& out)
 
 // SPEC: STDMODEL-003, SPECEXPR-002
 verified std::optional<Reading> added(const Reading& a, const Reading& b)
-    ensures (result.has_value() ->
-             ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count + b.count))
+    ensures (result.has_value() ==>
+            ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count + b.count))
 {
     Matched pair;
     const bool fits = matched(a, b, pair);
@@ -90,8 +88,8 @@ verified std::optional<Reading> added(const Reading& a, const Reading& b)
 // SPEC: STDMODEL-003, SPECEXPR-002
 // The callee's payload, read in its postcondition, is what this one's reads.
 verified std::optional<Reading> subtracted(const Reading& a, const Reading& b)
-    ensures (result.has_value() ->
-             ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count - b.count))
+    ensures (result.has_value() ==>
+            ((*result).level == (a.level > b.level ? a.level : b.level) && (*result).count == a.count - b.count))
 {
     if (b.count == INT64_MIN) {
         return std::nullopt;
@@ -102,9 +100,8 @@ verified std::optional<Reading> subtracted(const Reading& a, const Reading& b)
 // SPEC: STDMODEL-003, SPECEXPR-002
 // A scalar payload read in the postcondition under its state.
 verified std::optional<int> compared(const Reading& a, const Reading& b)
-    ensures (result.has_value() ->
-             ((*result == -1 || *result == 0 || *result == 1) && (*result == -1) == (a.count < b.count) &&
-              (*result == 0) == (a.count == b.count)))
+    ensures (result.has_value() ==> ((*result == -1 || *result == 0 || *result == 1) &&
+                                    (*result == -1) == (a.count < b.count) && (*result == 0) == (a.count == b.count)))
 {
     Matched pair;
     const bool fits = matched(a, b, pair);
@@ -146,7 +143,7 @@ verified int held_level(std::optional<Reading> o)
 // assignment and `emplace`. A conversion that may not keep the value owes
 // that it does (`negative/optional_payload_narrowed.cpp`).
 verified std::optional<std::int64_t> zero_count(std::int64_t n)
-    ensures (n == 0 -> (result.has_value() && *result == 0))
+    ensures (n == 0 ==> (result.has_value() && *result == 0))
 {
     if (n == 0) {
         return 0;

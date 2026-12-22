@@ -6,7 +6,7 @@ struct Cell {
 };
 
 law held_row_is_past_one(@Set<Cell> cells, Cell cell)
-    expects ((forall (Cell each) { contains(cells, each) -> each.row >= 1 }) && contains(cells, cell))
+    expects ((forall (Cell each) { contains(cells, each) ==> each.row >= 1 }) && contains(cells, cell))
     proves (cell.row >= 2);
 
 int main() {

@@ -23,7 +23,7 @@ verified void undefined_exit(unsigned& n)
 // SPEC: CONTRACT-016. At exit k = 1 refutes the invariant even though
 // the returned value is zero. Capturing k in the result slot hides it.
 verified unsigned bound(unsigned& x)
-    invariant (forall (unsigned k) { k <= x -> k == 0u })
+    invariant (forall (unsigned k) { k <= x ==> k == 0u })
     ensures (result == 0u)
 {
     x = 1u;

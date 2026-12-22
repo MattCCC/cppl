@@ -4,7 +4,7 @@
 //
 // Laws stated under a precondition, and the proofs that discharge them.
 //
-// `expects (P) ensures (Q)` states `P -> Q`. It never claims that P holds: what a
+// `expects (P) ensures (Q)` states `P ==> Q`. It never claims that P holds: what a
 // proof of such a law establishes is the conclusion under that supposition.
 
 #include <iostream>
@@ -98,7 +98,7 @@ proof increment_is_stable_again_holds(unsigned x)
 // as a goal of its own, in the order they were supposed, and the statements that
 // follow close them one at a time.
 law twice_guarded(unsigned x)
-    proves (identity(x) == x -> add_one(x) == add_one(x) -> add_one(identity(x)) == add_one(x));
+    proves (identity(x) == x ==> add_one(x) == add_one(x) ==> add_one(identity(x)) == add_one(x));
 
 proof twice_guarded_holds(unsigned x)
     proves (twice_guarded(x))

@@ -4,10 +4,10 @@
 // which no `case` labels, among the codes weighing 7. The default path returns
 // 0 for it, so the refutation must not settle that path.
 verified int weight(int code)
-    ensures ((code < 2 || code > 15 -> result == 0) &&
-            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 13 ->
+    ensures ((code < 2 || code > 15 ==> result == 0) &&
+            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 13 ==>
              result == 7) &&
-            (code == 3 || code == 9 || code == 15 -> result == 5))
+            (code == 3 || code == 9 || code == 15 ==> result == 5))
 {
     switch (code) {
         case 2:

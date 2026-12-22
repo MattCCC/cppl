@@ -339,7 +339,7 @@ skip:
 // result.
 verified void bumped(unsigned& a)
     expects (a < 100u)
-    ensures (forall (unsigned i) { forall (unsigned j) { j == a && i == old(a) -> j == i + 1u } } &&
+    ensures (forall (unsigned i) { forall (unsigned j) { j == a && i == old(a) ==> j == i + 1u } } &&
              exists (unsigned k) { k == old(a) && a == k + 1u })
 {
     a = a + 1u;
@@ -347,8 +347,8 @@ verified void bumped(unsigned& a)
 
 verified unsigned taken(unsigned& a)
     expects (a < 100u)
-    ensures (forall (unsigned i) { forall (unsigned j) { i == result && j == a -> i == j + 9u } } &&
-             forall (unsigned k) { k == result -> k == old(a) + 10u })
+    ensures (forall (unsigned i) { forall (unsigned j) { i == result && j == a ==> i == j + 9u } } &&
+             forall (unsigned k) { k == result ==> k == old(a) + 10u })
 {
     unsigned v = a;
     a = a + 1u;

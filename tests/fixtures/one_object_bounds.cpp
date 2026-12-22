@@ -41,7 +41,7 @@ verified unsigned wide_index(const unsigned* p, unsigned n)
 }
 
 verified unsigned maybe_read(const unsigned* p)
-    expects (nullptr != p -> readable(p))
+    expects (nullptr != p ==> readable(p))
     ensures (result <= 7u)
 {
     return p == nullptr || p[0] > 7u ? 0u : p[0];
@@ -62,7 +62,7 @@ verified unsigned optional_index(const unsigned* p, unsigned i)
 }
 
 verified void optional_write(unsigned* p)
-    expects (p != nullptr -> writable(p))
+    expects (p != nullptr ==> writable(p))
 {
     if (!(nullptr != p))
         return;

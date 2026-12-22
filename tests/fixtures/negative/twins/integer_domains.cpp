@@ -39,7 +39,7 @@ law natural_halves()
     proves (forall (@N n) { n / 2 <= n });
 
 law natural_of_nonnegative()
-    proves (forall (@Z z) { z >= 0 -> @N(z) + 1 > 0 });
+    proves (forall (@Z z) { z >= 0 ==> @N(z) + 1 > 0 });
 
 proof sum_commutes_by_computation(@Z x, @Z y)
     proves (x + y == y + x)

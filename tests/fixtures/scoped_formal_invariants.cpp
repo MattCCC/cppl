@@ -8,7 +8,7 @@ verified unsigned count(unsigned n)
 {
     unsigned i = 0u;
     while (i < n)
-        invariant (i <= n && (forall (unsigned k) { k < i -> k < n }) &&
+        invariant (i <= n && (forall (unsigned k) { k < i ==> k < n }) &&
                    (forall (SmallLoop k) { Eq<unsigned>(k, k) }) &&
                    (exists (unsigned k) { Eq<unsigned>(k, i) }))
         decreases (n - i)
@@ -24,7 +24,7 @@ verified unsigned nested(unsigned n)
     unsigned i = 0u;
     while (i < n)
         invariant (i <= n &&
-                   (forall (unsigned a) { forall (unsigned b) { a == b -> Eq<unsigned>(a + i, b + i) } }))
+                   (forall (unsigned a) { forall (unsigned b) { a == b ==> Eq<unsigned>(a + i, b + i) } }))
         decreases (n - i)
     {
         ++i;

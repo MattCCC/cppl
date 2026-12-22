@@ -22,8 +22,8 @@ law doubled()
     proves (exists (unsigned x) { x + x == 102u && x < 100u });
 
 law prefix_witness(@Set<@N> s, @N bound)
-    expects (contains(s, @N(0)) && forall (@N m) { m < bound -> contains(s, m) -> contains(s, m + 1) })
-    proves (exists (@N k) { k == bound && forall (@N n) { n <= k -> contains(s, n) } });
+    expects (contains(s, @N(0)) && forall (@N m) { m < bound ==> contains(s, m) ==> contains(s, m + 1) })
+    proves (exists (@N k) { k == bound && forall (@N n) { n <= k ==> contains(s, n) } });
 
 // SPEC: CONTRACT-016, TERMINATION-008, DEP-006, ERASE-003.
 // The recursive call and its verified caller both owe the quantified

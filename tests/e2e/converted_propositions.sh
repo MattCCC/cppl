@@ -48,7 +48,7 @@ reject() {
 # What a function computes decides the conversion, on each side of a connective.
 reject another_premise "does not name the premise this goal supposes" <<'CPP'
 pure unsigned after(unsigned x) { return x + 1u; }
-proof wrong(unsigned x) proves (Eq<unsigned>(after(x), 3u) -> Eq<unsigned>(after(x), 4u)) {
+proof wrong(unsigned x) proves (Eq<unsigned>(after(x), 3u) ==> Eq<unsigned>(after(x), 4u)) {
     assume h : Eq<unsigned>(x, 3u);
     rewrite h;
     refl;
@@ -56,9 +56,9 @@ proof wrong(unsigned x) proves (Eq<unsigned>(after(x), 3u) -> Eq<unsigned>(after
 CPP
 reject another_conclusion "'kept' does not prove what 'all' states" <<'CPP'
 pure unsigned after(unsigned x) { return x + 1u; }
-proof kept(unsigned x, unsigned y) proves (x < y -> Eq<unsigned>(x, x)) { assume h : x < y; refl; }
-proof wrong(unsigned x, unsigned y) proves (x < y -> Eq<unsigned>(after(x), x)) {
-    let all : x < y -> Eq<unsigned>(after(x), x) = kept(x, y);
+proof kept(unsigned x, unsigned y) proves (x < y ==> Eq<unsigned>(x, x)) { assume h : x < y; refl; }
+proof wrong(unsigned x, unsigned y) proves (x < y ==> Eq<unsigned>(after(x), x)) {
+    let all : x < y ==> Eq<unsigned>(after(x), x) = kept(x, y);
     exact all;
 }
 CPP
@@ -66,14 +66,14 @@ CPP
 # SPEC: PROOF-008, PROOF-010, FORALL-001. A statement binder must not
 # capture a binder introduced only by the goal, even under a provable goal.
 reject capture "does not name the premise this goal supposes" <<'CPP'
-proof wrong() proves (forall (unsigned i) { (forall (unsigned j) { i == 0u }) -> i == i }) {
+proof wrong() proves (forall (unsigned i) { (forall (unsigned j) { i == 0u }) ==> i == i }) {
     assume h : forall (unsigned j) { j == 0u };
     refl;
 }
 CPP
 reject name_twice "has no matching premise to stand for" <<'CPP'
 pure unsigned id(unsigned x) { return x; }
-proof wrong(unsigned a) proves (a == 0u -> a == a) {
+proof wrong(unsigned a) proves (a == 0u ==> a == a) {
     assume first : id(a) == 0u;
     assume second : a == 0u;
     refl;

@@ -52,13 +52,13 @@ reject() {
 # A premise alone names `b`, so nothing in the goal decides it.
 reject undecided_argument \
     "the conclusion of 'through' cannot be applied to what proof 'wrong' claims: the goal does not decide argument 2 of those left out" <<'CPP'
-proof through(unsigned a, unsigned b, unsigned c) proves (a == b -> b == c -> a == c) {
+proof through(unsigned a, unsigned b, unsigned c) proves (a == b ==> b == c ==> a == c) {
     assume h : a == b;
     assume k : b == c;
     rewrite h;
     exact k;
 }
-proof wrong(unsigned x, unsigned z) proves (x == z -> x == z) {
+proof wrong(unsigned x, unsigned z) proves (x == z ==> x == z) {
     assume h : x == z;
     apply through;
     exact h;
@@ -66,12 +66,12 @@ proof wrong(unsigned x, unsigned z) proves (x == z -> x == z) {
 CPP
 reject another_conclusion "at the arguments the goal decides it concludes" <<'CPP'
 pure unsigned identity(unsigned x) { return x; }
-proof zero_kept(unsigned x) proves (x == 0u -> identity(x) == 0u) {
+proof zero_kept(unsigned x) proves (x == 0u ==> identity(x) == 0u) {
     assume h : x == 0u;
     rewrite h;
     refl;
 }
-proof wrong(unsigned y) proves (y == 0u -> identity(y) == 1u) {
+proof wrong(unsigned y) proves (y == 0u ==> identity(y) == 1u) {
     assume h : y == 0u;
     apply zero_kept;
     exact h;
@@ -79,7 +79,7 @@ proof wrong(unsigned y) proves (y == 0u -> identity(y) == 1u) {
 CPP
 reject premise_left_open "proof 'wrong' leaves a goal open" <<'CPP'
 pure unsigned identity(unsigned x) { return x; }
-proof zero_kept(unsigned x) proves (x == 0u -> identity(x) == 0u) {
+proof zero_kept(unsigned x) proves (x == 0u ==> identity(x) == 0u) {
     assume h : x == 0u;
     rewrite h;
     refl;
@@ -92,34 +92,34 @@ CPP
 # SPEC: PROOF-007, PROOF-016, FORALL-001. Specialization preserves every
 # implication and the actual argument's definedness, even if it is unused.
 reject missing_outer "proof 'wrong' leaves a goal open" <<'CPP'
-proof wrong(unsigned x) proves ((x == 0u -> forall (unsigned i) { x == i }) -> x == 3u) {
-    assume h : x == 0u -> forall (unsigned i) { x == i };
+proof wrong(unsigned x) proves ((x == 0u ==> forall (unsigned i) { x == i }) ==> x == 3u) {
+    assume h : x == 0u ==> forall (unsigned i) { x == i };
     apply h(3u);
 }
 CPP
 reject missing_inner "proof 'wrong' leaves a goal open" <<'CPP'
-proof wrong(unsigned x) proves ((x == x -> forall (unsigned i) { x == i -> forall (unsigned j) { x == j } }) -> x == 9u) {
-    assume h : x == x -> forall (unsigned i) { x == i -> forall (unsigned j) { x == j } };
+proof wrong(unsigned x) proves ((x == x ==> forall (unsigned i) { x == i ==> forall (unsigned j) { x == j } }) ==> x == 9u) {
+    assume h : x == x ==> forall (unsigned i) { x == i ==> forall (unsigned j) { x == j } };
     apply h(1u, 9u);
     refl;
 }
 CPP
 reject exact_drops_premise "'h' establishes the goal only under premises not proven here" <<'CPP'
-proof wrong(unsigned x) proves ((x == 0u -> forall (unsigned i) { x == i }) -> x == 3u) {
-    assume h : x == 0u -> forall (unsigned i) { x == i };
+proof wrong(unsigned x) proves ((x == 0u ==> forall (unsigned i) { x == i }) ==> x == 3u) {
+    assume h : x == 0u ==> forall (unsigned i) { x == i };
     exact h(3u);
 }
 CPP
 reject partial_argument "the arguments of 'h' are not shown to be defined" <<'CPP'
-proof wrong(unsigned d) proves ((d == d -> forall (unsigned i) { d == d }) -> d == d) {
-    assume h : d == d -> forall (unsigned i) { d == d };
+proof wrong(unsigned d) proves ((d == d ==> forall (unsigned i) { d == d }) ==> d == d) {
+    assume h : d == d ==> forall (unsigned i) { d == d };
     apply h(1u / d);
     refl;
 }
 CPP
 reject wrong_type "cannot be instantiated at a term of type" <<'CPP'
-proof wrong(unsigned x) proves ((x == x -> forall (int i) { i == i }) -> x == x) {
-    assume h : x == x -> forall (int i) { i == i };
+proof wrong(unsigned x) proves ((x == x ==> forall (int i) { i == i }) ==> x == x) {
+    assume h : x == x ==> forall (int i) { i == i };
     apply h(x);
     refl;
 }
@@ -127,8 +127,8 @@ CPP
 reject enum_argument "but its quantified parameter has type" <<'CPP'
 enum class A : unsigned { one = 1u };
 enum class B : unsigned { one = 1u };
-proof wrong(B b) proves ((b == b -> forall (A i) { i == i }) -> b == b) {
-    assume h : b == b -> forall (A i) { i == i };
+proof wrong(B b) proves ((b == b ==> forall (A i) { i == i }) ==> b == b) {
+    assume h : b == b ==> forall (A i) { i == i };
     apply h(b);
     refl;
 }
@@ -143,7 +143,7 @@ proof wrong(unsigned x) proves (x == 0u && (x == 0u || x == 1u)) {
 CPP
 reject disjunction_as_side "does not prove what 'claim' states" <<'CPP'
 law choice(unsigned x) expects (x < 2u) proves (x == 0u || x == 1u);
-proof wrong(unsigned x) proves (x < 2u -> x == 0u) {
+proof wrong(unsigned x) proves (x < 2u ==> x == 0u) {
     assume h : x < 2u;
     let claim : x == 0u = choice(x);
     exact claim;

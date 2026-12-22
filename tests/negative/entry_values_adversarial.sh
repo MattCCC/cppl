@@ -191,7 +191,7 @@ verified void grow(unsigned& r)
 // The result is the entry value; the parameter is left at zero.
 verified unsigned take(unsigned& r)
     expects (r < 100u)
-    ensures (result == old(r) && r == 0u && forall (unsigned k) { k == result -> k == r })
+    ensures (result == old(r) && r == 0u && forall (unsigned k) { k == result ==> k == r })
 {
     unsigned v = r;
     r = 0u;
@@ -208,14 +208,14 @@ refuse binders "$(path nested 1)" "$(path swapped 1)" "$(path existential 1)" "$
     "$(path result_nested 1)" <<'CPP'
 verified void nested(unsigned& a, unsigned& b)
     expects (a < 100u && b < 100u)
-    ensures (forall (unsigned i) { forall (unsigned j) { i == a && j == old(a) -> i == j } })
+    ensures (forall (unsigned i) { forall (unsigned j) { i == a && j == old(a) ==> i == j } })
 {
     a = a + 1u;
 }
 
 verified void swapped(unsigned& a, unsigned& b)
     expects (a < 100u && b < 100u)
-    ensures (forall (unsigned i) { forall (unsigned j) { j == a && i == old(a) -> i == j + 1u } })
+    ensures (forall (unsigned i) { forall (unsigned j) { j == a && i == old(a) ==> i == j + 1u } })
 {
     a = a + 1u;
 }
@@ -236,14 +236,14 @@ verified void other_entry(unsigned& a, unsigned& b)
 
 verified void three_binders(unsigned& a, unsigned& b)
     expects (a < 100u && b < 100u)
-    ensures (forall (unsigned i) { forall (unsigned j) { forall (unsigned k) { i == a && j == old(a) && k == b -> i == k + j } } })
+    ensures (forall (unsigned i) { forall (unsigned j) { forall (unsigned k) { i == a && j == old(a) && k == b ==> i == k + j } } })
 {
     a = a + 1u;
 }
 
 verified unsigned result_final(unsigned& a)
     expects (a < 100u)
-    ensures (forall (unsigned k) { k == result -> k == a + 10u })
+    ensures (forall (unsigned k) { k == result ==> k == a + 10u })
 {
     unsigned v = a;
     a = a + 1u;
@@ -261,7 +261,7 @@ verified unsigned result_existential(unsigned& a)
 
 verified unsigned result_nested(unsigned& a)
     expects (a < 100u)
-    ensures (forall (unsigned i) { forall (unsigned j) { i == result && j == a -> i == j + 10u } })
+    ensures (forall (unsigned i) { forall (unsigned j) { i == result && j == a ==> i == j + 10u } })
 {
     unsigned v = a;
     a = a + 1u;
@@ -285,7 +285,7 @@ CPP
 refuse quantified_entry "nested or malformed formal syntax is not supported in this proposition" <<'CPP'
 verified void equal_at_entry(unsigned& a, unsigned& b)
     expects (a < 100u && b < 100u)
-    ensures (old(forall (unsigned k) { k == a -> k == b }))
+    ensures (old(forall (unsigned k) { k == a ==> k == b }))
 {
     a = a + 1u;
 }

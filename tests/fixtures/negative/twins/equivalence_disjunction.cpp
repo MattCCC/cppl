@@ -55,13 +55,13 @@ law identity_by_cases(unsigned x)
 law conjunction_binds_tighter(unsigned x)
     proves (x == 0u && x != 0u || x == x);
 law implication_is_looser(unsigned x)
-    proves (x == 0u || x == 1u -> x <= 1u);
+    proves (x == 0u || x == 1u ==> x <= 1u);
 
 // Under a binder, and on either side of an implication.
 law everywhere(unsigned x)
     proves (forall (unsigned y) { y == y || y == 1u });
 law guarded(unsigned x)
-    proves (x == 0u -> x == 0u || x == 1u);
+    proves (x == 0u ==> x == 0u || x == 1u);
 
 // Contracts carry disjunctions too: this one is supposed by cases at the call
 // site below and proven from each side here.

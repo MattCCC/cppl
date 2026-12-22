@@ -19,7 +19,7 @@ constexpr std::int64_t INT64_MIN_VALUE = std::numeric_limits<std::int64_t>::min(
 // because `INT64_MAX / y * y` does and `x` lies between zero and that quotient
 // (rows 0 to 3). A zero factor is settled first.
 verified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t& product)
-    ensures ((result == true -> product == x * y) && (x == 0 || y == 0 -> result == true))
+    ensures ((result == true ==> product == x * y) && (x == 0 || y == 0 ==> result == true))
 {
     if (x == 0 || y == 0) {
         product = 0;
@@ -52,9 +52,9 @@ verified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t& product
 // bound on the divisor keeps the doubled remainder within it.
 verified pure std::int64_t round_half_away(std::int64_t value, std::int64_t divisor)
     expects (divisor >= 2 && divisor <= INT64_MAX_VALUE / 2)
-    ensures ((value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
-            (value < 0 && 2 * (value % divisor) <= -divisor -> result == value / divisor - 1) &&
-            (2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor))
+    ensures ((value >= 0 && 2 * (value % divisor) >= divisor ==> result == value / divisor + 1) &&
+                (value < 0 && 2 * (value % divisor) <= -divisor ==> result == value / divisor - 1) &&
+                (2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor ==> result == value / divisor))
 {
     const std::int64_t truncated = value / divisor;
     const std::int64_t doubled = 2 * (value % divisor);
@@ -75,9 +75,9 @@ verified pure std::int64_t round_half_away(std::int64_t value, std::int64_t divi
 verified pure std::int64_t round_half_away_by_magnitude(std::int64_t value, std::int64_t divisor)
     expects (divisor > 0 && divisor <= INT64_MAX_VALUE / 2 &&
             forall (std::int64_t other) { other <= INT64_MAX_VALUE })
-    ensures ((2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor -> result == value / divisor) &&
-            (value >= 0 && 2 * (value % divisor) >= divisor -> result == value / divisor + 1) &&
-            (value < 0 && 2 * (value % divisor) <= -divisor -> result == value / divisor - 1))
+    ensures ((2 * (value % divisor) < divisor && 2 * (value % divisor) > -divisor ==> result == value / divisor) &&
+                (value >= 0 && 2 * (value % divisor) >= divisor ==> result == value / divisor + 1) &&
+                (value < 0 && 2 * (value % divisor) <= -divisor ==> result == value / divisor - 1))
 {
     const std::int64_t truncated = value / divisor;
     const std::int64_t left_over = value % divisor;
@@ -93,49 +93,29 @@ verified pure std::int64_t round_half_away_by_magnitude(std::int64_t value, std:
 // case, and each case of the next step's table follows from its own.
 verified pure std::int64_t power_of_ten(int exponent)
     expects (exponent >= 0 && exponent <= 18)
-    ensures ((exponent == 0 -> result == 1) &&
-            (exponent == 1 -> result == 10) &&
-            (exponent == 2 -> result == 100) &&
-            (exponent == 3 -> result == 1000) &&
-            (exponent == 4 -> result == 10000) &&
-            (exponent == 5 -> result == 100000) &&
-            (exponent == 6 -> result == 1000000) &&
-            (exponent == 7 -> result == 10000000) &&
-            (exponent == 8 -> result == 100000000) &&
-            (exponent == 9 -> result == 1000000000) &&
-            (exponent == 10 -> result == 10000000000) &&
-            (exponent == 11 -> result == 100000000000) &&
-            (exponent == 12 -> result == 1000000000000) &&
-            (exponent == 13 -> result == 10000000000000) &&
-            (exponent == 14 -> result == 100000000000000) &&
-            (exponent == 15 -> result == 1000000000000000) &&
-            (exponent == 16 -> result == 10000000000000000) &&
-            (exponent == 17 -> result == 100000000000000000) &&
-            (exponent == 18 -> result == 1000000000000000000))
+    ensures ((exponent == 0 ==> result == 1) && (exponent == 1 ==> result == 10) && (exponent == 2 ==> result == 100) &&
+            (exponent == 3 ==> result == 1000) && (exponent == 4 ==> result == 10000) &&
+            (exponent == 5 ==> result == 100000) && (exponent == 6 ==> result == 1000000) &&
+            (exponent == 7 ==> result == 10000000) && (exponent == 8 ==> result == 100000000) &&
+            (exponent == 9 ==> result == 1000000000) && (exponent == 10 ==> result == 10000000000) &&
+            (exponent == 11 ==> result == 100000000000) && (exponent == 12 ==> result == 1000000000000) &&
+            (exponent == 13 ==> result == 10000000000000) && (exponent == 14 ==> result == 100000000000000) &&
+            (exponent == 15 ==> result == 1000000000000000) && (exponent == 16 ==> result == 10000000000000000) &&
+            (exponent == 17 ==> result == 100000000000000000) && (exponent == 18 ==> result == 1000000000000000000))
 {
     std::int64_t power = 1;
     int done = 0;
     while (done < exponent)
-        invariant (0 <= done && done <= exponent && exponent <= 18 &&
-                  (done == 0 -> power == 1) &&
-                  (done == 1 -> power == 10) &&
-                  (done == 2 -> power == 100) &&
-                  (done == 3 -> power == 1000) &&
-                  (done == 4 -> power == 10000) &&
-                  (done == 5 -> power == 100000) &&
-                  (done == 6 -> power == 1000000) &&
-                  (done == 7 -> power == 10000000) &&
-                  (done == 8 -> power == 100000000) &&
-                  (done == 9 -> power == 1000000000) &&
-                  (done == 10 -> power == 10000000000) &&
-                  (done == 11 -> power == 100000000000) &&
-                  (done == 12 -> power == 1000000000000) &&
-                  (done == 13 -> power == 10000000000000) &&
-                  (done == 14 -> power == 100000000000000) &&
-                  (done == 15 -> power == 1000000000000000) &&
-                  (done == 16 -> power == 10000000000000000) &&
-                  (done == 17 -> power == 100000000000000000) &&
-                  (done == 18 -> power == 1000000000000000000))
+        invariant (0 <= done && done <= exponent && exponent <= 18 && (done == 0 ==> power == 1) &&
+                  (done == 1 ==> power == 10) && (done == 2 ==> power == 100) && (done == 3 ==> power == 1000) &&
+                  (done == 4 ==> power == 10000) && (done == 5 ==> power == 100000) &&
+                  (done == 6 ==> power == 1000000) && (done == 7 ==> power == 10000000) &&
+                  (done == 8 ==> power == 100000000) && (done == 9 ==> power == 1000000000) &&
+                  (done == 10 ==> power == 10000000000) && (done == 11 ==> power == 100000000000) &&
+                  (done == 12 ==> power == 1000000000000) && (done == 13 ==> power == 10000000000000) &&
+                  (done == 14 ==> power == 100000000000000) && (done == 15 ==> power == 1000000000000000) &&
+                  (done == 16 ==> power == 10000000000000000) && (done == 17 ==> power == 100000000000000000) &&
+                  (done == 18 ==> power == 1000000000000000000))
         decreases (static_cast<unsigned>(exponent - done))
     {
         power = power * 10;
@@ -218,7 +198,7 @@ verified pure std::int64_t part_of_negative_share(std::int64_t value, std::int64
 // guard through a quotient by the factor.
 verified std::int64_t scaled_or_zero(std::int64_t count, std::int64_t factor)
     expects (count >= 0 && factor > 0)
-    ensures (count == 0 -> result == 0)
+    ensures (count == 0 ==> result == 0)
 {
     if (count > INT64_MAX_VALUE / factor) {
         return 0;

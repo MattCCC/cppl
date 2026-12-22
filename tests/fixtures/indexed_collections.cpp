@@ -22,7 +22,7 @@ law nested(@Map<@N, @Seq<Below<6u>>> m)
     expects (contains(m, 0) && size(at(m, 0)) > 0)
     proves (at(at(m, 0), 0) < 6u);
 law quantified()
-    proves (forall (@Seq<Below<10u>> s) { size(s) > 0 -> at(s, 0) < 10u });
+    proves (forall (@Seq<Below<10u>> s) { size(s) > 0 ==> at(s, 0) < 10u });
 law repeated(@Map<Below<5u>, Below<10u>> m)
     expects (contains(m, 1u))
     proves (at(m, 1u) < 10u);
@@ -60,7 +60,7 @@ law bound_record(unsigned short n, @Seq<Within<n>> s, @N i)
     expects (i < size(s))
     proves (at(s, i).value < n);
 law bound_sequence()
-    proves (forall (unsigned n, @Seq<Below<n>> s, @N i) { i < size(s) -> at(s, i) < n });
+    proves (forall (unsigned n, @Seq<Below<n>> s, @N i) { i < size(s) ==> at(s, i) < n });
 law bound_copy(unsigned n, @Seq<Below<n>> s)
     proves (exists (@Seq<Below<n>> t) { Eq<@Seq<Below<n>>>(s, t) });
 law bound_same(unsigned n, @Seq<Below<n>> s)
@@ -142,46 +142,46 @@ law halved_bound(unsigned n, @Map<unsigned, Below<(n >> 1u)>> m)
     expects (contains(m, 0u))
     proves (at(m, 0u) < (n >> 1u));
 law quantified_shift(unsigned n)
-    proves (forall (@Seq<Below<(n >> 2)>> s) { size(s) > 0 -> at(s, 0) < (n >> 2) });
+    proves (forall (@Seq<Below<(n >> 2)>> s) { size(s) > 0 ==> at(s, 0) < (n >> 2) });
 law computed_eq(unsigned n, @Seq<Below<n + 3u>> s)
     proves (Eq<@Seq<Below<n + 3u>>>(s, s));
 law computed_quantifier(unsigned a)
-    proves (forall (unsigned n, @Seq<Below<n + a>> s) { size(s) > 0 -> at(s, 0) < n + a });
+    proves (forall (unsigned n, @Seq<Below<n + a>> s) { size(s) > 0 ==> at(s, 0) < n + a });
 
 // SPEC: DEP-009, CONTRACT-009, CONTRACT-019, INDUCT-005. A collection
 // index moves with its binder, including through a nested lookup.
 verified void separate()
-    ensures (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k })
+    ensures (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 ==> at(s, 0) < k })
 {}
 verified unsigned snapshot(unsigned& x)
-    ensures (result == old(x) && (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k }))
+    ensures (result == old(x) && (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 ==> at(s, 0) < k }))
 {
     return x;
 }
 verified unsigned invariant_scope(unsigned x)
-    invariant (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k })
+    invariant (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 ==> at(s, 0) < k })
     ensures (result == x)
 {
     return x;
 }
 verified void nested_scope()
     ensures (forall (unsigned n, unsigned k, @Map<unsigned, @Seq<Below<k + 1u>>> m) {
-        contains(m, 0u) && size(at(m, 0u)) > 0 -> at(at(m, 0u), 0) < k + 1u
+        contains(m, 0u) && size(at(m, 0u)) > 0 ==> at(at(m, 0u), 0) < k + 1u
     })
 {}
 law indexed_fact(unsigned n)
-    proves (forall (@Seq<Below<n>> s) { size(s) > 0 -> at(s, 0) < n });
+    proves (forall (@Seq<Below<n>> s) { size(s) > 0 ==> at(s, 0) < n });
 proof shifted_bound(unsigned n, unsigned k)
     proves (Eq<unsigned>(n, n))
 {
     induction n {
         zero => {
-            let h : forall (@Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k } = indexed_fact(k);
+            let h : forall (@Seq<Below<k>> s) { size(s) > 0 ==> at(s, 0) < k } = indexed_fact(k);
             refl;
         }
 
         successor(pred) => {
-            let h : forall (@Seq<Below<pred>> s) { size(s) > 0 -> at(s, 0) < pred } = indexed_fact(pred);
+            let h : forall (@Seq<Below<pred>> s) { size(s) > 0 ==> at(s, 0) < pred } = indexed_fact(pred);
             refl;
         }
     }

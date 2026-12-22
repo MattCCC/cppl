@@ -13,8 +13,8 @@ constexpr int kWidest = 8;
 // Each of the three outcomes, from bounds a precondition orders.
 verified int clamped(int value, int low, int high)
     expects (low <= high)
-    ensures (result >= low && result <= high && (value < low -> result == low) &&
-             (value > high -> result == high) && (value >= low && value <= high -> result == value))
+    ensures (result >= low && result <= high && (value < low ==> result == low) && (value > high ==> result == high) &&
+            (value >= low&& value <= high ==> result == value))
 {
     return std::clamp(value, low, high);
 }
@@ -43,7 +43,7 @@ verified long long bounded(long long value)
 
 // Over `unsigned`, where the lower bound is the type's least value.
 verified unsigned percent(unsigned value)
-    ensures (result <= 100u && (value <= 100u -> result == value))
+    ensures (result <= 100u && (value <= 100u ==> result == value))
 {
     return std::clamp(value, 0u, 100u);
 }

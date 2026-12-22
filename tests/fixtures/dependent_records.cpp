@@ -19,7 +19,7 @@ law shadow(unsigned n)
     expects (n == 3u)
     proves (forall (Index<n> n) { n < 3u });
 law nested_shadow()
-    proves (forall (unsigned n) { n == 3u -> exists (Index<n> n) { n == 1u } });
+    proves (forall (unsigned n) { n == 3u ==> exists (Index<n> n) { n == 1u } });
 law preserve(Item x)
     expects (x.value < 4u)
     proves (exists (Within<4u> i) { i.value == x.value });

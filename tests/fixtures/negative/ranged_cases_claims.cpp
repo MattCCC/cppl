@@ -3,8 +3,8 @@
 
 // Nothing is stated of an amount from 400 to 499.
 verified unsigned band_with_gap(unsigned amount)
-    ensures ((amount < 100u -> result == 1u) && (amount >= 100u && amount < 400u -> result == 2u) &&
-             (amount >= 500u && amount < 2000u -> result == 3u) && (amount >= 2000u -> result == 4u))
+    ensures ((amount < 100u ==> result == 1u) && (amount >= 100u && amount < 400u ==> result == 2u) &&
+             (amount >= 500u && amount < 2000u ==> result == 3u) && (amount >= 2000u ==> result == 4u))
 {
     if (amount < 100u) {
         return 1u;
@@ -23,8 +23,8 @@ verified unsigned named_band_with_gap(unsigned amount)
 
 // The last range's band is past the claim.
 verified unsigned band(unsigned amount)
-    ensures ((amount < 100u -> result == 1u) && (amount >= 100u && amount < 500u -> result == 2u) &&
-             (amount >= 500u && amount < 2000u -> result == 3u) && (amount >= 2000u -> result == 4u))
+    ensures ((amount < 100u ==> result == 1u) && (amount >= 100u && amount < 500u ==> result == 2u) &&
+             (amount >= 500u && amount < 2000u ==> result == 3u) && (amount >= 2000u ==> result == 4u))
 {
     if (amount < 100u) {
         return 1u;
@@ -43,7 +43,7 @@ verified unsigned three_bands(unsigned amount)
 
 // Only the inside of the range is stated, so a value outside it has any share.
 verified int share_inside(int value, int low, int high)
-    ensures (value >= low && value < high -> result == 10)
+    ensures (value >= low && value < high ==> result == 10)
 {
     if (value >= low && value < high) {
         return 10;

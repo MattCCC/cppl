@@ -32,10 +32,10 @@ reject() {
 # A listed value the switch leaves to its default, where the contract says 7.
 reject label_missing <<'CPP'
 verified int weight(int code)
-    ensures((code < 2 || code > 15 -> result == 0) &&
-            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ->
+    ensures((code < 2 || code > 15 ==> result == 0) &&
+            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ==>
              result == 7) &&
-            (code == 3 || code == 9 || code == 15 -> result == 5))
+            (code == 3 || code == 9 || code == 15 ==> result == 5))
 {
     switch (code) {
     case 2: case 4: case 6: case 8: case 10: case 14: return 7;
@@ -48,10 +48,10 @@ CPP
 # A value outside the range the default returns 7 for, where the contract says 0.
 reject default_wrong <<'CPP'
 verified int weight(int code)
-    ensures((code < 2 || code > 15 -> result == 0) &&
-            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ->
+    ensures((code < 2 || code > 15 ==> result == 0) &&
+            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ==>
              result == 7) &&
-            (code == 3 || code == 9 || code == 15 -> result == 5))
+            (code == 3 || code == 9 || code == 15 ==> result == 5))
 {
     switch (code) {
     case 2: case 4: case 6: case 8: case 10: case 12: case 14: return 7;
@@ -64,10 +64,10 @@ CPP
 # A label listed for 5 that the switch returns 7 for.
 reject label_in_the_wrong_group <<'CPP'
 verified int weight(int code)
-    ensures((code < 2 || code > 15 -> result == 0) &&
-            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ->
+    ensures((code < 2 || code > 15 ==> result == 0) &&
+            (code == 2 || code == 4 || code == 6 || code == 8 || code == 10 || code == 12 || code == 14 ==>
              result == 7) &&
-            (code == 3 || code == 9 || code == 15 -> result == 5))
+            (code == 3 || code == 9 || code == 15 ==> result == 5))
 {
     switch (code) {
     case 2: case 4: case 6: case 8: case 10: case 12: case 14: case 15: return 7;

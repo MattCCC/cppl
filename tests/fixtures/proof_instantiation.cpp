@@ -101,7 +101,7 @@ inline bool operator==(const Holder& left, const Holder& right) {
 enum class Switch : unsigned { off = 0u, on = 1u };
 
 verified unsigned keep(unsigned value, Switch s)
-    ensures (s == Switch::off -> result == value)
+    ensures (s == Switch::off ==> result == value)
 {
     return value;
 }

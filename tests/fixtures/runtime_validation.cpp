@@ -324,7 +324,7 @@ verified int validated_halvings(int raw)
 // selects, so the crossing is proven statically, like any other from a
 // verified callee's contract. No site.
 verified bool is_percentage(int value)
-    ensures (result <-> (value >= 0 && value <= 100))
+    ensures (result <==> (value >= 0 && value <= 100))
 {
     if (value >= 0 && value <= 100) {
         return true;

@@ -31,7 +31,7 @@ law bound(Nonzero n, @Seq<Below<ident(echo(n))>> s) expects (size(s)>0) proves (
 law dep(Nonzero n, @Seq<Below<cap(n,0u)>> s) expects (size(s)>0) proves (at(s,0)<n);
 law const_call(@Seq<Below<fixed(6u)>> s) expects (size(s)>0) proves (at(s,0)<6u);
 law from_key(Nonzero n, @Map<unsigned, Below<ident(n)>> m) expects (contains(m,0u)) proves (at(m,0u)<n);
-law forall_call() proves (forall (Nonzero n, @Seq<Below<ident(n)>> s) { size(s)>0 -> at(s,0)<n });
+law forall_call() proves (forall (Nonzero n, @Seq<Below<ident(n)>> s) { size(s)>0 ==> at(s,0)<n });
 law intro(Nonzero n, Below<ident(n)> i) proves (exists (Below<echo(n)> j) { j == i });
 verified auto get(const unsigned n) -> Below<ident(n)> expects (n!=0u) { return n-1u; }
 verified unsigned from(unsigned n) expects(n != 0u) ensures (result < n) { return get(n); }
@@ -105,24 +105,24 @@ cat > characterized.cpp <<'CPP'
 #include "counter.hpp"
 verified auto forward(const unsigned n) -> Below<n> expects (n > 0u) { return count(n)-1u; }
 verified unsigned based(unsigned n) expects(n > 0u)
-    ensures (result == count(n) && (forall (@Seq<Below<result>> s) { size(s)>0 -> at(s,0)<n })) {return count(n);}
+    ensures (result == count(n) && (forall (@Seq<Below<result>> s) { size(s)>0 ==> at(s,0)<n })) {return count(n);}
 verified unsigned bounded(unsigned n) expects (n > 0u)
-    ensures (forall (@Seq<Below<count(n)>> s) { size(s) > 0 -> at(s,0)<n }) {return n;}
+    ensures (forall (@Seq<Below<count(n)>> s) { size(s) > 0 ==> at(s,0)<n }) {return n;}
 verified unsigned positive(unsigned n) expects (n > 0u)
-    ensures (forall (@Seq<Below<count(count(n))>> s) { size(s) > 0 -> at(s,0)<n }) {return n;}
+    ensures (forall (@Seq<Below<count(count(n))>> s) { size(s) > 0 ==> at(s,0)<n }) {return n;}
 verified unsigned both(unsigned n) expects (n > 0u)
-    ensures (result == count(n) && (forall (@Seq<Below<count(n)>> s) { size(s) > 0 -> at(s,0)<n })) {return count(n);}
+    ensures (result == count(n) && (forall (@Seq<Below<count(n)>> s) { size(s) > 0 ==> at(s,0)<n })) {return count(n);}
 verified unsigned lazy(unsigned n)
     ensures (forall (@Seq<Below<(n > 0u ? count(n) : 1u)>> s) { size(s)==size(s) }) {return n;}
 verified unsigned requires_old(unsigned n)
     expects (n > 0u)
-    ensures ((count(n) == n) && (forall (unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s,0)<k })) {return n;}
+    ensures ((count(n) == n) && (forall (unsigned k, @Seq<Below<k>> s) { size(s) > 0 ==> at(s,0)<k })) {return n;}
 verified pure unsigned total(unsigned n) ensures (result == n) {
     unsigned i=0u;
     while (i<n) invariant(i<=n) decreases(n-i) {++i;}
     return i;
 }
-verified unsigned plain(unsigned n) ensures (forall (@Seq<Below<total(n)>> s) {size(s)>0 -> at(s,0)<n}) {return n;}
+verified unsigned plain(unsigned n) ensures (forall (@Seq<Below<total(n)>> s) {size(s)>0 ==> at(s,0)<n}) {return n;}
 int main() {
     return forward(4u) != 3u || based(3u) != 3u || bounded(8u) != 8u ||
            positive(4u) != 4u || both(9u) != 9u || lazy(0u) != 0u ||
@@ -157,7 +157,7 @@ CPP
 refuse wrong_bound 'does not satisfy its contract' <<'CPP'
 #include "counter.hpp"
 verified unsigned wrong(unsigned n) expects (n > 0u)
-    ensures (forall (@Seq<Below<count(n)>> s) { size(s)>0 -> at(s,0) < n - 1u }) { return n; }
+    ensures (forall (@Seq<Below<count(n)>> s) { size(s)>0 ==> at(s,0) < n - 1u }) { return n; }
 CPP
 refuse dropped 'does not satisfy its contract' <<'CPP'
 #include "counter.hpp"
@@ -181,5 +181,5 @@ verified pure unsigned possible(unsigned n)
     if (n > 0u) answer = 2u;
     return answer;
 }
-verified unsigned too_strong() ensures (forall (@Seq<Below<possible(0u)>> s) {size(s)>0 -> at(s,0)<1u}) {return 1u;}
+verified unsigned too_strong() ensures (forall (@Seq<Below<possible(0u)>> s) {size(s)>0 ==> at(s,0)<1u}) {return 1u;}
 CPP

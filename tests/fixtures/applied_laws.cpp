@@ -19,13 +19,13 @@ law pair(unsigned x, unsigned y)
     proves (kept(x) && kept(y));
 
 law under_a_premise(unsigned x, unsigned y)
-    proves (y == 1u -> kept(x));
+    proves (y == 1u ==> kept(x));
 
 law everywhere(unsigned n)
     proves (forall (unsigned i) { kept(i) });
 
 proof opened(unsigned x, unsigned y)
-    proves (y == 1u -> kept(x))
+    proves (y == 1u ==> kept(x))
 {
     assume first : y == 1u;
     assume h : x == 0u;
@@ -34,21 +34,21 @@ proof opened(unsigned x, unsigned y)
 }
 
 proof supposed(unsigned x)
-    proves (kept(x) -> kept(identity(x)))
+    proves (kept(x) ==> kept(identity(x)))
 {
     assume h : kept(x);
     exact h;
 }
 
 proof negated(unsigned x)
-    proves (!kept(x) -> !kept(x))
+    proves (!kept(x) ==> !kept(x))
 {
     assume h : !kept(x);
     exact h;
 }
 
 proof stated_again(unsigned x, unsigned y)
-    proves (y == 1u -> kept(x))
+    proves (y == 1u ==> kept(x))
 {
     assume first : y == 1u;
     let again : kept(x) = {

@@ -2,7 +2,7 @@
 #include "steps.hpp"
 
 proof constant_from_zero(unsigned k, unsigned n)
-    proves ((forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) }) ->
+    proves ((forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) }) ==>
             scaled_oblong(k, n) == scaled_oblong(k, 0u))
 {
     induction n {
@@ -12,7 +12,7 @@ proof constant_from_zero(unsigned k, unsigned n)
 
         successor(pred) => {
             assume steps : forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) };
-            assume hypothesis : (forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) }) ->
+            assume hypothesis : (forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) }) ==>
             scaled_oblong(k, pred) == scaled_oblong(k, 0u);
             rewrite steps(pred);
             apply hypothesis;

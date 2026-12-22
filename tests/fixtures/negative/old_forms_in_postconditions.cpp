@@ -15,7 +15,7 @@ pure unsigned keep(unsigned v) {
 #define ENTRY(e) old(e)
 
 verified unsigned after_implication(unsigned x)
-    ensures (x < 5u -> result + 1u == old(x))
+    ensures (x < 5u ==> result + 1u == old(x))
 {
     return x;
 }

@@ -638,7 +638,7 @@ check
 # --- A refinement whose predicate is a formal proposition, which no program evaluates (RUNTIMECHECK-020)
 begin formal_predicates
 refused neg_predicate_implication "refinement type 'Implied' states a formal predicate, which no validation can evaluate at run time" <<'CPP'
-type Implied = int where (self > 0 -> self > -1);
+type Implied = int where (self > 0 ==> self > -1);
 verified int neg_predicate_implication(int raw)
     ensures (result > 0)
 {
@@ -650,7 +650,7 @@ verified int neg_predicate_implication(int raw)
 
 CPP
 refused neg_predicate_equivalence "refinement type 'Iff' states a formal predicate, which no validation can evaluate at run time" <<'CPP'
-type Iff = int where (self > 0 <-> self >= 1);
+type Iff = int where (self > 0 <==> self >= 1);
 verified int neg_predicate_equivalence(int raw)
     ensures (result > 0)
 {

@@ -12,7 +12,7 @@ law everywhere(unsigned a)
 }
 
 proof instantiate_after_premise(unsigned a)
-    proves (a == 0u -> a + 8u == 9u)
+    proves (a == 0u ==> a + 8u == 9u)
 {
     assume z : a == 0u;
     apply everywhere(a, 8u);
@@ -20,7 +20,7 @@ proof instantiate_after_premise(unsigned a)
 }
 
 proof bind_instance(unsigned a)
-    proves (a == 0u -> a + 8u == 8u)
+    proves (a == 0u ==> a + 8u == 8u)
 {
     assume z : a == 0u;
     let fact : Eq<unsigned>(a + 8u, 8u) = everywhere(a, 8u);
@@ -32,7 +32,7 @@ law several(unsigned a)
     proves (a == 0u && (a == 0u || a == 5u));
 
 proof both(unsigned a)
-    proves (a == 0u -> a == 0u && (a == 0u || a == 5u))
+    proves (a == 0u ==> a == 0u && (a == 0u || a == 5u))
 {
     assume z : a == 0u;
     let fact : a == 0u && (a == 0u || a == 5u) = several(a);
@@ -40,9 +40,9 @@ proof both(unsigned a)
 }
 
 proof nested_steps(unsigned a, unsigned b)
-    proves ((a == 0u -> forall (unsigned i) { i == 2u -> forall(unsigned j) { a + i + j == j + 2u } }) -> a == 0u -> a + 2u + b == b + 2u)
+    proves ((a == 0u ==> forall (unsigned i) { i == 2u ==> forall(unsigned j) { a + i + j == j + 2u } }) ==> a == 0u ==> a + 2u + b == b + 2u)
 {
-    assume h : a == 0u -> forall (unsigned i) { i == 2u -> forall(unsigned j) { a + i + j == j + 2u } };
+    assume h : a == 0u ==> forall (unsigned i) { i == 2u ==> forall(unsigned j) { a + i + j == j + 2u } };
     assume z : a == 0u;
     apply h(2u, b);
     exact z;
@@ -50,13 +50,13 @@ proof nested_steps(unsigned a, unsigned b)
 }
 
 proof preserve(unsigned a)
-    proves (a == 0u -> a + 8u == 8u)
+    proves (a == 0u ==> a + 8u == 8u)
 {
     exact everywhere(a, 8u);
 }
 
 proof rewriter(unsigned a)
-    proves (a == 0u -> a + 8u == 8u)
+    proves (a == 0u ==> a + 8u == 8u)
 {
     assume z : a == 0u;
     rewrite everywhere(a, 8u);
@@ -64,7 +64,7 @@ proof rewriter(unsigned a)
 }
 
 proof conditional_identity(unsigned a)
-    proves (a == 0u -> forall (unsigned i) { a + i == i })
+    proves (a == 0u ==> forall (unsigned i) { a + i == i })
 {
     assume z : a == 0u;
     rewrite z;
@@ -83,9 +83,9 @@ verified unsigned branch(unsigned a)
 }
 
 proof retain_tail(unsigned x)
-    proves (x == 0u -> x + 7u == 7u)
+    proves (x == 0u ==> x + 7u == 7u)
 {
-    let claim : x == 0u -> x + 7u == 7u = everywhere(x, 7u);
+    let claim : x == 0u ==> x + 7u == 7u = everywhere(x, 7u);
     exact claim;
 }
 
@@ -94,7 +94,7 @@ law choose(unsigned x)
     proves (x == 0u || x == 1u);
 
 proof selected(unsigned x)
-    proves (x == 0u -> x == 0u || x == 1u)
+    proves (x == 0u ==> x == 0u || x == 1u)
 {
     assume z : x == 0u;
     let choice : x == 0u || x == 1u = choose(x);
@@ -104,11 +104,11 @@ proof selected(unsigned x)
 // Only the first premise has evidence here. The second belongs to
 // the proposition we bind, and must survive for the following apply.
 proof keep_implication(unsigned a, unsigned b)
-    proves ((a == 0u -> b == 0u -> a == b) -> a == 0u -> b == 0u -> a == b)
+    proves ((a == 0u ==> b == 0u ==> a == b) ==> a == 0u ==> b == 0u ==> a == b)
 {
-    assume both_zero : a == 0u -> b == 0u -> a == b;
+    assume both_zero : a == 0u ==> b == 0u ==> a == b;
     assume first : a == 0u;
-    let remaining : b == 0u -> a == b = both_zero;
+    let remaining : b == 0u ==> a == b = both_zero;
     assume second : b == 0u;
     apply remaining;
     exact second;

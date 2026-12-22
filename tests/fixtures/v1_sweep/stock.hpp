@@ -56,7 +56,7 @@ struct Shelf {
 
 // An order of `units`, clamped to what one order may carry.
 verified Order make_order(unsigned id, unsigned units)
-    ensures (result.id == id && result.units <= 1000u && (units <= 1000u -> result.units == units));
+    ensures (result.id == id && result.units <= 1000u && (units <= 1000u ==> result.units == units));
 
 // The order of two with more units, the first where they tie.
 verified Order larger(const Order& a, const Order& b)
@@ -66,7 +66,7 @@ verified Order larger(const Order& a, const Order& b)
 // whether it did. The two may be one shelf, so the room on `to` is read after
 // the pop, which may have changed it.
 verified bool transfer(Shelf& from, Shelf& to)
-    ensures (result -> to.size > 0u && to.size <= 8u);
+    ensures (result ==> to.size > 0u && to.size <= 8u);
 
 // The units on a shelf, each slot counted at most `kMaxUnits`.
 verified std::size_t shelf_units(const Shelf& shelf)
@@ -75,12 +75,12 @@ verified std::size_t shelf_units(const Shelf& shelf)
 
 // What is left of `have` once `want` is reserved, by default one unit.
 verified unsigned reserve(unsigned have, unsigned want = 1u)
-    ensures (result <= have && (want <= have -> result == have - want));
+    ensures (result <= have && (want <= have ==> result == have - want));
 
 // Which way an order on `side` moves the desk's position, in units.
 verified long long signed_units(Side side, unsigned units)
     expects (static_cast<unsigned>(side) <= 1u)
-    ensures ((side == Side::buy -> result == units) && (side == Side::sell -> result == -static_cast<long long>(units)));
+    ensures ((side == Side::buy ==> result == units) && (side == Side::sell ==> result == -static_cast<long long>(units)));
 
 // The position after buying `bought` and selling `sold`.
 verified long long net_position(unsigned bought, unsigned sold)

@@ -3,41 +3,41 @@
 
 #define CPPL_TENS_CASES(whole, part, count) \
     ((count) >= 0 && (count) <= 9 && \
-     ((count) == 0 -> (whole) == (part)) && \
-     ((count) == 1 -> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
-     ((count) == 2 -> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
-     ((count) == 3 -> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
-     ((count) == 4 -> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
-     ((count) == 5 -> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
-     ((count) == 6 -> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
-     ((count) == 7 -> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
-     ((count) == 8 -> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))) && \
-     ((count) == 9 -> ((whole) % 1000000000 == 0 && (whole) / 1000000000 == (part))))
+     ((count) == 0 ==> (whole) == (part)) && \
+     ((count) == 1 ==> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
+     ((count) == 2 ==> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
+     ((count) == 3 ==> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
+     ((count) == 4 ==> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
+     ((count) == 5 ==> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
+     ((count) == 6 ==> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
+     ((count) == 7 ==> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
+     ((count) == 8 ==> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))) && \
+     ((count) == 9 ==> ((whole) % 1000000000 == 0 && (whole) / 1000000000 == (part))))
 
 #define CPPL_EIGHT_CASES(whole, part, count) \
     ((count) >= 0 && (count) <= 8 && \
-     ((count) == 0 -> (whole) == (part)) && \
-     ((count) == 1 -> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
-     ((count) == 2 -> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
-     ((count) == 3 -> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
-     ((count) == 4 -> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
-     ((count) == 5 -> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
-     ((count) == 6 -> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
-     ((count) == 7 -> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
-     ((count) == 8 -> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))))
+     ((count) == 0 ==> (whole) == (part)) && \
+     ((count) == 1 ==> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
+     ((count) == 2 ==> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
+     ((count) == 3 ==> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
+     ((count) == 4 ==> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
+     ((count) == 5 ==> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
+     ((count) == 6 ==> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
+     ((count) == 7 ==> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
+     ((count) == 8 ==> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))))
 
 #define CPPL_WRONG_LAST(whole, part, count) \
     ((count) >= 0 && (count) <= 9 && \
-     ((count) == 0 -> (whole) == (part)) && \
-     ((count) == 1 -> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
-     ((count) == 2 -> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
-     ((count) == 3 -> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
-     ((count) == 4 -> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
-     ((count) == 5 -> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
-     ((count) == 6 -> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
-     ((count) == 7 -> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
-     ((count) == 8 -> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))) && \
-     ((count) == 9 -> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))))
+     ((count) == 0 ==> (whole) == (part)) && \
+     ((count) == 1 ==> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
+     ((count) == 2 ==> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
+     ((count) == 3 ==> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
+     ((count) == 4 ==> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
+     ((count) == 5 ==> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
+     ((count) == 6 ==> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
+     ((count) == 7 ==> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
+     ((count) == 8 ==> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))) && \
+     ((count) == 9 ==> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))))
 
 // At most eight zeros, which 2000000000 has nine of.
 verified int eight_at_most(int value)
@@ -99,12 +99,12 @@ struct Scientific {
 // Cases stated of a nonzero exponent rather than a nonzero mantissa: a zero
 // mantissa has every count of trailing zeros, so no case rules out a tenth.
 verified Scientific wrong_guard(Scientific number)
-    ensures (number.exponent != 0 ->
+    ensures (number.exponent != 0 ==>
                 CPPL_TENS_CASES(number.mantissa, result.mantissa, number.exponent - result.exponent))
 {
     Scientific lower = number;
     while (lower.exponent > 0 && lower.mantissa % 10 == 0)
-        invariant (number.exponent != 0 ->
+        invariant (number.exponent != 0 ==>
                        CPPL_TENS_CASES(number.mantissa, lower.mantissa, number.exponent - lower.exponent))
         decreases (static_cast<unsigned>(lower.exponent))
     {

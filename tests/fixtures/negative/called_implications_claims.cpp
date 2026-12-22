@@ -1,10 +1,10 @@
 // Refused counterparts of the lane claims in `fixtures/called_implications.cpp`.
 verified int track(int mode, int lane)
-    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 &&
-             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ->
+    ensures ((lane < 1 || lane > 12 ==> result == 0) && result >= 0 && result <= 32 &&
+             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ==>
               result == 32) &&
-             (lane == 2 || lane == 5 || lane == 9 -> result == 28) && (lane == 6 && mode % 2 == 0 -> result == 25) &&
-             (lane == 6 && mode % 2 != 0 -> result == 24))
+             (lane == 2 || lane == 5 || lane == 9 ==> result == 28) && (lane == 6 && mode % 2 == 0 ==> result == 25) &&
+             (lane == 6 && mode % 2 != 0 ==> result == 24))
 {
     switch (lane) {
         case 2:
@@ -30,11 +30,11 @@ verified int track(int mode, int lane)
 // Lane 12 is given the value of the group of three, where the contract keeps it
 // in the group of eight.
 verified int track_moved(int mode, int lane)
-    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 &&
-             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ->
+    ensures ((lane < 1 || lane > 12 ==> result == 0) && result >= 0 && result <= 32 &&
+             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ==>
               result == 32) &&
-             (lane == 2 || lane == 5 || lane == 9 -> result == 28) && (lane == 6 && mode % 2 == 0 -> result == 25) &&
-             (lane == 6 && mode % 2 != 0 -> result == 24))
+             (lane == 2 || lane == 5 || lane == 9 ==> result == 28) && (lane == 6 && mode % 2 == 0 ==> result == 25) &&
+             (lane == 6 && mode % 2 != 0 ==> result == 24))
 {
     switch (lane) {
         case 2:
@@ -100,14 +100,14 @@ verified bool marked(int mode)
 }
 
 verified int width(int mode, int lane)
-    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 && (result != 0 -> result >= 24) &&
-             (result == 32 -> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
-             (result == 28 -> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 -> lane == 6) &&
-             (result == 24 -> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
-             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 -> result == 32) &&
-             (lane == 2 || lane == 5 || lane == 9 || lane == 10 -> result == 28) &&
-             (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 25) &&
-             (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 24))
+    ensures ((lane < 1 || lane > 12 ==> result == 0) && result >= 0 && result <= 32 && (result != 0 ==> result >= 24) &&
+             (result == 32 ==> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
+             (result == 28 ==> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 ==> lane == 6) &&
+             (result == 24 ==> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
+             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 ==> result == 32) &&
+             (lane == 2 || lane == 5 || lane == 9 || lane == 10 ==> result == 28) &&
+             (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ==> result == 25) &&
+             (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ==> result == 24))
 {
     switch (lane) {
         case 1:
@@ -140,14 +140,14 @@ verified bool marked_wrong(int mode)
 // Lane 10 is given the value of the group of seven, where the contract keeps
 // it in the group of four.
 verified int width_moved(int mode, int lane)
-    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 && (result != 0 -> result >= 24) &&
-             (result == 32 -> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
-             (result == 28 -> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 -> lane == 6) &&
-             (result == 24 -> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
-             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 -> result == 32) &&
-             (lane == 2 || lane == 5 || lane == 9 || lane == 10 -> result == 28) &&
-             (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 25) &&
-             (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 24))
+    ensures ((lane < 1 || lane > 12 ==> result == 0) && result >= 0 && result <= 32 && (result != 0 ==> result >= 24) &&
+             (result == 32 ==> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
+             (result == 28 ==> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 ==> lane == 6) &&
+             (result == 24 ==> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
+             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 ==> result == 32) &&
+             (lane == 2 || lane == 5 || lane == 9 || lane == 10 ==> result == 28) &&
+             (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ==> result == 25) &&
+             (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ==> result == 24))
 {
     switch (lane) {
         case 1:

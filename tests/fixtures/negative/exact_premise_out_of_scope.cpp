@@ -8,9 +8,9 @@ law step(unsigned x)
     proves (x + 1u <= 10u);
 
 proof escaped_premise(unsigned x)
-    proves (x != 3u -> x + 1u <= 10u)
+    proves (x != 3u ==> x + 1u <= 10u)
 {
-    let local : x < 10u -> x + 1u <= 10u = {
+    let local : x < 10u ==> x + 1u <= 10u = {
         assume small : x < 10u;
         exact step(x);
     }

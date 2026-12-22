@@ -51,7 +51,7 @@ proof twice_at_zero_holds(unsigned x)
     proves (twice_at_zero(x))
 {
     assume h : x == 0u;
-    let inner : x == 0u -> identity(x) == 0u = identity_at_zero_holds(x);
+    let inner : x == 0u ==> identity(x) == 0u = identity_at_zero_holds(x);
     let z : identity(x) == 0u = {
         apply inner;
         exact h;
@@ -70,7 +70,7 @@ proof sum_at_zero_holds(unsigned x)
 {
     assume h : x == 0u;
     let z : identity(x) == 0u = {
-        let w : x == 0u -> identity(x) == 0u = identity_at_zero_holds(x);
+        let w : x == 0u ==> identity(x) == 0u = identity_at_zero_holds(x);
         apply w;
         exact h;
     }

@@ -118,7 +118,7 @@ verified unsigned same_factor(unsigned x)
 template <typename T>
     requires(sizeof(T) >= 2)
 verified T kept(T x, bool flag)
-    ensures (flag -> result == x)
+    ensures (flag ==> result == x)
 {
     return x;
 }

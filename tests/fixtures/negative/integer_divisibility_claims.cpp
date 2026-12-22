@@ -31,13 +31,13 @@ verified bool by_4_not_100_or_by_400(int n)
 }
 
 verified bool rule_implies_by_8(int n)
-    ensures (result -> n % 8 == 0)
+    ensures (result ==> n % 8 == 0)
 {
     return by_4_not_100_or_by_400(n);
 }
 
 verified int label_nine_size(int k)
-    ensures (k == 9 -> result == 31)
+    ensures (k == 9 ==> result == 31)
 {
     switch (k) {
     case 4:
@@ -71,15 +71,15 @@ verified Packed strip_tens_unguarded(Packed start)
 
 verified bool accumulate_past(uint64_t first, uint64_t count, int64_t cap, int64_t& out)
     expects (first <= 1000u && count <= 20u)
-    ensures ((result == true -> out >= 0 && out <= cap) && (result == false -> out == old(out)))
+    ensures ((result == true ==> out >= 0 && out <= cap) && (result == false ==> out == old(out)))
 {
     if (count == 0u) {
         return false;
     }
     int64_t value = 0;
     for (uint64_t index = first; index < first + count; index += 1u)
-        invariant (index >= first && index <= first + count && (index == first -> value == 0) &&
-                   (index > first -> value >= 0 && value <= cap))
+        invariant (index >= first && index <= first + count && (index == first ==> value == 0) &&
+                   (index > first ==> value >= 0 && value <= cap))
         decreases (first + count - index)
     {
         const int64_t digit = static_cast<int64_t>(index % 10u);
@@ -94,11 +94,11 @@ verified bool accumulate_past(uint64_t first, uint64_t count, int64_t cap, int64
 
 verified bool accumulate_unstarted(uint64_t first, uint64_t count, int64_t cap, int64_t& out)
     expects (first <= 1000u && count <= 20u && count >= 1u)
-    ensures (result == true -> out >= 0 && out <= cap)
+    ensures (result == true ==> out >= 0 && out <= cap)
 {
     int64_t value = 0;
     for (uint64_t index = first; index < first + count; index += 1u)
-        invariant (index >= first && index <= first + count && (index > first -> value >= 0 && value <= cap))
+        invariant (index >= first && index <= first + count && (index > first ==> value >= 0 && value <= cap))
         decreases (first + count - index)
     {
         const int64_t digit = static_cast<int64_t>(index % 10u);

@@ -11,7 +11,7 @@ struct Reading {
 };
 
 verified std::optional<Reading> at_level(const Reading& value, int target)
-    ensures (result.has_value() -> (*result).count == target)
+    ensures (result.has_value() ==> (*result).count == target)
 {
     if (target < 0 || target > 6) {
         return std::nullopt;

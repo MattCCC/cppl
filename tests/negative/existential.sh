@@ -73,13 +73,13 @@ grep -q 'status UNRESOLVED' "$run/unprovable.log"
 # The premise has a witness, three, but nothing ties it to `x`: concluding
 # something of `x` would need the witness to leave the scope that opens it.
 reject escaping_witness 'law .escape. is not proven' <<'CPP'
-law escape(unsigned x) proves ((exists (unsigned y) { Eq<unsigned>(y, 3u) }) -> Eq<unsigned>(x, 3u));
+law escape(unsigned x) proves ((exists (unsigned y) { Eq<unsigned>(y, 3u) }) ==> Eq<unsigned>(x, 3u));
 CPP
 
 # Evidence for one existential is not evidence for another.
 reject other_existential "'h' does not prove what proof 'mismatch' claims" <<'CPP'
 proof mismatch(unsigned x)
-    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 2u) })
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) ==> exists (unsigned y) { Eq<unsigned>(x, y + 2u) })
 {
     assume h : exists (unsigned y) { Eq<unsigned>(x, y + 1u) };
     exact h;
@@ -147,13 +147,13 @@ CPP
 # implication would follow vacuously from the undefined division.
 reject premise_undefined_everywhere "verified function 'f' does not satisfy its contract" <<'CPP'
 verified unsigned f(unsigned y)
-    ensures ((exists (unsigned x) { Eq<unsigned>(x, 7u / y) && y == 0u }) -> result == 0u)
+    ensures ((exists (unsigned x) { Eq<unsigned>(x, 7u / y) && y == 0u }) ==> result == 0u)
 {
     return 1u;
 }
 CPP
 reject law_premise_undefined_everywhere "law 'hidden' is not proven" <<'CPP'
-law hidden(unsigned y) proves ((exists (unsigned x) { Eq<unsigned>(x, 7u / y) && y == 0u }) -> Eq<unsigned>(1u, 0u));
+law hidden(unsigned y) proves ((exists (unsigned x) { Eq<unsigned>(x, 7u / y) && y == 0u }) ==> Eq<unsigned>(1u, 0u));
 CPP
 
 echo 'existentials without a witness, with an escaping witness, or malformed are refused'

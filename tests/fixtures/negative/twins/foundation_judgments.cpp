@@ -25,8 +25,8 @@ proof first_rewrite(unsigned n)
 
 // Transport the whole guarded proposition, including its index, beneath a binder.
 proof transport_slots(unsigned n, unsigned m)
-    proves (Eq<unsigned>(n, m) ->
-            (forall (Slot<m> j) { Eq<unsigned>(j + m, m + j) }) ->
+    proves (Eq<unsigned>(n, m) ==>
+            (forall (Slot<m> j) { Eq<unsigned>(j + m, m + j) }) ==>
              forall (Slot<n> i) { Eq<unsigned>(i + n, n + i) })
 {
     assume same : Eq<unsigned>(n, m);
@@ -37,7 +37,7 @@ proof transport_slots(unsigned n, unsigned m)
 
 // A named proof must consume its premise in the outer scope as well.
 proof lift_bound(unsigned n, unsigned m)
-    proves (Eq<unsigned>(n, m) -> Eq<unsigned>(n + 1u, m + 1u))
+    proves (Eq<unsigned>(n, m) ==> Eq<unsigned>(n + 1u, m + 1u))
 {
     assume same : Eq<unsigned>(n, m);
     rewrite same;
@@ -45,8 +45,8 @@ proof lift_bound(unsigned n, unsigned m)
 }
 
 proof transport_by_proof(unsigned n, unsigned m)
-    proves (Eq<unsigned>(n, m) ->
-            (forall (Slot<m + 1u> j) { j == 0u }) ->
+    proves (Eq<unsigned>(n, m) ==>
+            (forall (Slot<m + 1u> j) { j == 0u }) ==>
              forall (Slot<n + 1u> i) { i == 0u })
 {
     assume same : Eq<unsigned>(n, m);
@@ -56,7 +56,7 @@ proof transport_by_proof(unsigned n, unsigned m)
 }
 
 proof guarded_application(unsigned n, unsigned i)
-    proves ((forall (Slot<n> j) { j == 0u }) -> i < n -> i == 0u)
+    proves ((forall (Slot<n> j) { j == 0u }) ==> i < n ==> i == 0u)
 {
     assume all_zero : forall (Slot<n> j) { j == 0u };
     assume member : i < n;
@@ -66,7 +66,7 @@ proof guarded_application(unsigned n, unsigned i)
 
 // The induction hypothesis and the adjacent equality are both needed.
 proof unsigned_chain(unsigned k, unsigned n)
-    proves ((forall (unsigned j) { k * (j + 1u) == k * j }) -> k * n == 0u)
+    proves ((forall (unsigned j) { k * (j + 1u) == k * j }) ==> k * n == 0u)
 {
     assume step : forall (unsigned j) { k * (j + 1u) == k * j };
     induction n {
@@ -83,7 +83,7 @@ proof unsigned_chain(unsigned k, unsigned n)
 }
 
 proof natural_chain(@N k, @N n)
-    proves ((forall (@N j) { k * (j + 1) == k * j }) -> k * n == 0)
+    proves ((forall (@N j) { k * (j + 1) == k * j }) ==> k * n == 0)
 {
     assume step : forall (@N j) { k * (j + 1) == k * j };
     induction n {

@@ -107,28 +107,28 @@ done
 # SPEC: FORALL-001, PROOF-002. Candidate values never justify their guards.
 reject neither_guard <<'CPP'
 law bad(unsigned a, unsigned b, unsigned c, unsigned x, unsigned y)
-    expects (forall (unsigned k) { ((k == y && a == 0u) || (x + 1u == k && b == 0u)) -> a <= c })
+    expects (forall (unsigned k) { ((k == y && a == 0u) || (x + 1u == k && b == 0u)) ==> a <= c })
     proves (a <= c);
 CPP
 reject dependent_guard <<'CPP'
 law bad(unsigned a, unsigned c, unsigned x)
-    expects (forall (unsigned k) { k == x + 1u -> forall (unsigned j) { (j == k + 1u && k < j) -> a <= c } })
+    expects (forall (unsigned k) { k == x + 1u ==> forall (unsigned j) { (j == k + 1u && k < j) ==> a <= c } })
     proves (a <= c);
 CPP
 reject either_is_insufficient <<'CPP'
 law bad(unsigned a, unsigned b, unsigned c, unsigned x)
-    expects (forall (unsigned k) { k == x + 1u -> ((a <= k && k <= c) || (a <= b && b <= c)) })
+    expects (forall (unsigned k) { k == x + 1u ==> ((a <= k && k <= c) || (a <= b && b <= c)) })
     proves (a <= b);
 CPP
 reject wrong_outer_scope <<'CPP'
 law bad(unsigned a, unsigned b, unsigned c, unsigned x)
-    expects (forall (unsigned k) { k == x + 1u -> (a <= k && k <= b && b <= c) })
-    proves (forall (unsigned i) { i <= b -> i <= a });
+    expects (forall (unsigned k) { k == x + 1u ==> (a <= k && k <= b && b <= c) })
+    proves (forall (unsigned i) { i <= b ==> i <= a });
 CPP
 
 # SPEC: PROOFSRC-003, PROOFSRC-004, PROOF-007
 reject cannot_project_disjunct <<'CPP'
-proof wrong(unsigned x) proves ((x == 0u || x == 1u) -> x == 0u) {
+proof wrong(unsigned x) proves ((x == 0u || x == 1u) ==> x == 0u) {
     assume h : x == 0u || x == 1u;
     apply h;
 }
@@ -138,22 +138,22 @@ law pair(unsigned x) expects (x < 2u) proves (x <= 1u && (x == 0u || x == 1u));
 proof wrong(unsigned x) proves (x <= 1u) { apply pair(x); }
 CPP
 reject exact_requires_whole <<'CPP'
-proof wrong(unsigned x) proves ((x == 0u && x < 5u) -> x == 0u) {
+proof wrong(unsigned x) proves ((x == 0u && x < 5u) ==> x == 0u) {
     assume h : x == 0u && x < 5u;
     exact h;
 }
 CPP
 reject one_way_only <<'CPP'
-proof wrong(unsigned a, unsigned b) proves ((a == 0u -> b == 1u) -> b == 1u -> a == 0u) {
-    assume h : a == 0u -> b == 1u;
+proof wrong(unsigned a, unsigned b) proves ((a == 0u ==> b == 1u) ==> b == 1u ==> a == 0u) {
+    assume h : a == 0u ==> b == 1u;
     assume p : b == 1u;
     apply h;
     exact p;
 }
 CPP
 reject undecided_inside_pair <<'CPP'
-proof mixed(unsigned x) proves (((forall(unsigned y){ y == x -> x == 0u }) && x < 6u) -> x == 0u) {
-    assume h : (forall(unsigned y){ y == x -> x == 0u }) && x < 6u;
+proof mixed(unsigned x) proves (((forall(unsigned y){ y == x ==> x == 0u }) && x < 6u) ==> x == 0u) {
+    assume h : (forall(unsigned y){ y == x ==> x == 0u }) && x < 6u;
     apply h;
     refl;
 }

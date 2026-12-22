@@ -18,7 +18,7 @@ verified double kept(double x)
 }
 
 verified float chosen(bool first, float x, float y)
-    ensures ((first -> Eq<float>(result, x)) && (!first -> Eq<float>(result, y)))
+    ensures ((first ==> Eq<float>(result, x)) && (!first ==> Eq<float>(result, y)))
 {
     if (first) {
         return x;
@@ -58,7 +58,7 @@ verified unsigned scaled(double x, double y, unsigned a, unsigned b)
 }
 
 law equal_values_compare_alike(double x, double y, double z)
-    proves (Eq<double>(x, y) -> (x < z <-> y < z));
+    proves (Eq<double>(x, y) ==> (x < z <==> y < z));
 
 int main() {
     const double nan = kept(std::numeric_limits<double>::quiet_NaN());

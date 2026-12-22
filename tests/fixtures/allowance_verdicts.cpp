@@ -19,14 +19,12 @@ struct Outcome {
 
 verified Outcome compare(std::int64_t seen, std::int64_t wanted, std::int64_t allowance, int scale)
     ensures (result.scale == scale &&
-             (((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted) ||
-               seen - wanted == INT64_MIN) ->
-                  (result.state == Verdict::Unknown && result.gap == 0 && result.allowance == 0)) &&
-             ((!((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted)) &&
-               seen - wanted != INT64_MIN) ->
-                  (result.gap == seen - wanted && result.allowance == allowance &&
-                   (result.state == Verdict::Within) ==
-                       ((seen - wanted < 0 ? wanted - seen : seen - wanted) <= allowance))))
+    (((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted) ||
+      seen - wanted == INT64_MIN) ==> (result.state == Verdict::Unknown && result.gap == 0 && result.allowance == 0)) &&
+    ((!((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted)) &&
+      seen - wanted != INT64_MIN) ==>
+     (result.gap == seen - wanted && result.allowance == allowance &&
+      (result.state == Verdict::Within) == ((seen - wanted < 0 ? wanted - seen : seen - wanted) <= allowance))))
 {
     Outcome result;
     result.scale = scale;
@@ -44,16 +42,14 @@ verified Outcome compare(std::int64_t seen, std::int64_t wanted, std::int64_t al
 
 verified Outcome compare_by_cases(std::int64_t seen, std::int64_t wanted, std::int64_t allowance, int scale)
     ensures (result.scale == scale &&
-             (((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted) ||
-               seen - wanted == INT64_MIN) ->
-                  (result.state == Verdict::Unknown && result.gap == 0 && result.allowance == 0)) &&
-             ((!((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted)) &&
-               seen - wanted != INT64_MIN) ->
-                  (result.gap == seen - wanted && result.allowance == allowance &&
-                   ((seen - wanted < 0 ? wanted - seen : seen - wanted) <= allowance ->
-                        result.state == Verdict::Within) &&
-                   ((seen - wanted < 0 ? wanted - seen : seen - wanted) > allowance ->
-                        result.state == Verdict::Past))))
+            (((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted) ||
+              seen - wanted == INT64_MIN) ==>
+             (result.state == Verdict::Unknown && result.gap == 0 && result.allowance == 0)) &&
+            ((!((wanted < 0 && seen > INT64_MAX + wanted) || (wanted > 0 && seen < INT64_MIN + wanted)) &&
+              seen - wanted != INT64_MIN) ==>
+             (result.gap == seen - wanted && result.allowance == allowance &&
+              ((seen - wanted < 0 ? wanted - seen : seen - wanted) <= allowance ==> result.state == Verdict::Within) &&
+              ((seen - wanted < 0 ? wanted - seen : seen - wanted) > allowance ==> result.state == Verdict::Past))))
 {
     Outcome result;
     result.scale = scale;

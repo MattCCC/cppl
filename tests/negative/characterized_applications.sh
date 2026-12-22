@@ -295,7 +295,7 @@ begin self_applied
 
 case_of self_applied 'itself(int n)' "unsupported-semantics]: verified function 'itself' cannot be stated to the formal core: its contract applies 'itself', whose contract is not established before this one is stated, so it is not characterized by it (SPEC.md SPECEXPR-006)" <<'CPP'
 verified pure int itself(int n)
-    ensures (n > 0 -> result == itself(n - 1))
+    ensures (n > 0 ==> result == itself(n - 1))
 {
     int value = 0;
     if (n > 0) {
@@ -339,7 +339,7 @@ verified pure int some_even(int x)
 }
 
 verified pure int power_of_two(int k)
-    ensures ((k == 2 -> result == 4) && (k != 2 -> result == 1))
+    ensures ((k == 2 ==> result == 4) && (k != 2 ==> result == 1))
 {
     int power = 1;
     if (k == 2) {
@@ -391,7 +391,7 @@ CPP
 case_of outside_vacuous '0;' "$(unproven outside_vacuous)" <<'CPP'
 verified int outside_vacuous(int k)
     expects (k < 0)
-    ensures (result == 1 && (k >= 0 -> bounded(k) == k))
+    ensures (result == 1 && (k >= 0 ==> bounded(k) == k))
 {
     return 0;
 }

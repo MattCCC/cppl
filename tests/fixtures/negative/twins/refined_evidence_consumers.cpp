@@ -17,7 +17,7 @@ proof member_identity(SmallEvidence x)
 
 // Membership follows by arithmetic, not by an identical hypothesis.
 proof rewrite_member(unsigned x)
-    proves (x < 11u -> Eq<unsigned>(identity(x), x))
+    proves (x < 11u ==> Eq<unsigned>(identity(x), x))
 {
     assume bound : x < 11u;
     rewrite member_identity(x);
@@ -25,7 +25,7 @@ proof rewrite_member(unsigned x)
 }
 
 proof contradictory_member(unsigned x)
-    proves (x < 9u -> (identity(x) != x -> 1u == 2u))
+    proves (x < 9u ==> (identity(x) != x ==> 1u == 2u))
 {
     assume bound : x < 9u;
     assume impossible : identity(x) != x;
@@ -52,14 +52,14 @@ proof constant_claim(unsigned x)
     refl;
 }
 proof guarded_argument(unsigned x, unsigned d)
-    proves (d != 0u -> 1u == 1u)
+    proves (d != 0u ==> 1u == 1u)
 {
     assume nonzero : d != 0u;
     exact constant_claim(x / d);
 }
 
 proof let_member(unsigned x)
-    proves (x < 9u -> identity(x) == x)
+    proves (x < 9u ==> identity(x) == x)
 {
     assume bound : x < 9u;
     let h : Eq<unsigned>(identity(x), x) = member_identity(x);

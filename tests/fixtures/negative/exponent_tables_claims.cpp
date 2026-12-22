@@ -6,46 +6,46 @@
 #include <cstdint>
 
 #define CPPL_TEN_TO(value, base, exponent)                                                                      \
-    ((exponent) >= 0 && (exponent) <= 18 && ((exponent) == 0 -> (value) == (base)) &&                          \
-     ((exponent) == 1 -> ((value) % 10 == 0 && (value) / 10 == (base))) &&                                     \
-     ((exponent) == 2 -> ((value) % 100 == 0 && (value) / 100 == (base))) &&                                   \
-     ((exponent) == 3 -> ((value) % 1000 == 0 && (value) / 1000 == (base))) &&                                 \
-     ((exponent) == 4 -> ((value) % 10000 == 0 && (value) / 10000 == (base))) &&                               \
-     ((exponent) == 5 -> ((value) % 100000 == 0 && (value) / 100000 == (base))) &&                             \
-     ((exponent) == 6 -> ((value) % 1000000 == 0 && (value) / 1000000 == (base))) &&                           \
-     ((exponent) == 7 -> ((value) % 10000000 == 0 && (value) / 10000000 == (base))) &&                         \
-     ((exponent) == 8 -> ((value) % 100000000 == 0 && (value) / 100000000 == (base))) &&                       \
-     ((exponent) == 9 -> ((value) % 1000000000 == 0 && (value) / 1000000000 == (base))) &&                     \
-     ((exponent) == 10 -> ((value) % 10000000000 == 0 && (value) / 10000000000 == (base))) &&                  \
-     ((exponent) == 11 -> ((value) % 100000000000 == 0 && (value) / 100000000000 == (base))) &&                \
-     ((exponent) == 12 -> ((value) % 1000000000000 == 0 && (value) / 1000000000000 == (base))) &&              \
-     ((exponent) == 13 -> ((value) % 10000000000000 == 0 && (value) / 10000000000000 == (base))) &&            \
-     ((exponent) == 14 -> ((value) % 100000000000000 == 0 && (value) / 100000000000000 == (base))) &&          \
-     ((exponent) == 15 -> ((value) % 1000000000000000 == 0 && (value) / 1000000000000000 == (base))) &&        \
-     ((exponent) == 16 -> ((value) % 10000000000000000 == 0 && (value) / 10000000000000000 == (base))) &&      \
-     ((exponent) == 17 -> ((value) % 100000000000000000 == 0 && (value) / 100000000000000000 == (base))) &&    \
-     ((exponent) == 18 -> ((value) % 1000000000000000000 == 0 && (value) / 1000000000000000000 == (base))))
+    ((exponent) >= 0 && (exponent) <= 18 && ((exponent) == 0 ==> (value) == (base)) &&                          \
+     ((exponent) == 1 ==> ((value) % 10 == 0 && (value) / 10 == (base))) &&                                     \
+     ((exponent) == 2 ==> ((value) % 100 == 0 && (value) / 100 == (base))) &&                                   \
+     ((exponent) == 3 ==> ((value) % 1000 == 0 && (value) / 1000 == (base))) &&                                 \
+     ((exponent) == 4 ==> ((value) % 10000 == 0 && (value) / 10000 == (base))) &&                               \
+     ((exponent) == 5 ==> ((value) % 100000 == 0 && (value) / 100000 == (base))) &&                             \
+     ((exponent) == 6 ==> ((value) % 1000000 == 0 && (value) / 1000000 == (base))) &&                           \
+     ((exponent) == 7 ==> ((value) % 10000000 == 0 && (value) / 10000000 == (base))) &&                         \
+     ((exponent) == 8 ==> ((value) % 100000000 == 0 && (value) / 100000000 == (base))) &&                       \
+     ((exponent) == 9 ==> ((value) % 1000000000 == 0 && (value) / 1000000000 == (base))) &&                     \
+     ((exponent) == 10 ==> ((value) % 10000000000 == 0 && (value) / 10000000000 == (base))) &&                  \
+     ((exponent) == 11 ==> ((value) % 100000000000 == 0 && (value) / 100000000000 == (base))) &&                \
+     ((exponent) == 12 ==> ((value) % 1000000000000 == 0 && (value) / 1000000000000 == (base))) &&              \
+     ((exponent) == 13 ==> ((value) % 10000000000000 == 0 && (value) / 10000000000000 == (base))) &&            \
+     ((exponent) == 14 ==> ((value) % 100000000000000 == 0 && (value) / 100000000000000 == (base))) &&          \
+     ((exponent) == 15 ==> ((value) % 1000000000000000 == 0 && (value) / 1000000000000000 == (base))) &&        \
+     ((exponent) == 16 ==> ((value) % 10000000000000000 == 0 && (value) / 10000000000000000 == (base))) &&      \
+     ((exponent) == 17 ==> ((value) % 100000000000000000 == 0 && (value) / 100000000000000000 == (base))) &&    \
+     ((exponent) == 18 ==> ((value) % 1000000000000000000 == 0 && (value) / 1000000000000000000 == (base))))
 
 #define CPPL_TEN_TO_ONE_OFF(value, base, exponent)                                                              \
-    ((exponent) >= 0 && (exponent) <= 18 && ((exponent) == 0 -> (value) == (base)) &&                          \
-     ((exponent) == 1 -> ((value) % 10 == 0 && (value) / 10 == (base))) &&                                     \
-     ((exponent) == 2 -> ((value) % 100 == 0 && (value) / 100 == (base))) &&                                   \
-     ((exponent) == 3 -> ((value) % 1000 == 0 && (value) / 1000 == (base))) &&                                 \
-     ((exponent) == 4 -> ((value) % 10000 == 0 && (value) / 10000 == (base))) &&                               \
-     ((exponent) == 5 -> ((value) % 100000 == 0 && (value) / 100000 == (base))) &&                             \
-     ((exponent) == 6 -> ((value) % 1000000 == 0 && (value) / 1000000 == (base))) &&                           \
-     ((exponent) == 7 -> ((value) % 10000000 == 0 && (value) / 10000000 == (base))) &&                         \
-     ((exponent) == 8 -> ((value) % 100000000 == 0 && (value) / 100000000 == (base))) &&                       \
-     ((exponent) == 9 -> ((value) % 1000000000 == 0 && (value) / 1000000000 == (base))) &&                     \
-     ((exponent) == 10 -> ((value) % 10000000000 == 0 && (value) / 10000000000 == (base))) &&                  \
-     ((exponent) == 11 -> ((value) % 100000000000 == 0 && (value) / 100000000000 == (base))) &&                \
-     ((exponent) == 12 -> ((value) % 1000000000000 == 0 && (value) / 1000000000000 == (base))) &&              \
-     ((exponent) == 13 -> ((value) % 10000000000000 == 0 && (value) / 10000000000000 == (base))) &&            \
-     ((exponent) == 14 -> ((value) % 100000000000000 == 0 && (value) / 100000000000000 == (base))) &&          \
-     ((exponent) == 15 -> ((value) % 1000000000000000 == 0 && (value) / 1000000000000000 == (base))) &&        \
-     ((exponent) == 16 -> ((value) % 10000000000000000 == 0 && (value) / 10000000000000000 == (base))) &&      \
-     ((exponent) == 17 -> ((value) % 100000000000000000 == 0 && (value) / 100000000000000000 == (base))) &&    \
-     ((exponent) == 18 -> ((value) % 1000000000000000000 == 0 && (value) / 100000000000000000 == (base))))
+    ((exponent) >= 0 && (exponent) <= 18 && ((exponent) == 0 ==> (value) == (base)) &&                          \
+     ((exponent) == 1 ==> ((value) % 10 == 0 && (value) / 10 == (base))) &&                                     \
+     ((exponent) == 2 ==> ((value) % 100 == 0 && (value) / 100 == (base))) &&                                   \
+     ((exponent) == 3 ==> ((value) % 1000 == 0 && (value) / 1000 == (base))) &&                                 \
+     ((exponent) == 4 ==> ((value) % 10000 == 0 && (value) / 10000 == (base))) &&                               \
+     ((exponent) == 5 ==> ((value) % 100000 == 0 && (value) / 100000 == (base))) &&                             \
+     ((exponent) == 6 ==> ((value) % 1000000 == 0 && (value) / 1000000 == (base))) &&                           \
+     ((exponent) == 7 ==> ((value) % 10000000 == 0 && (value) / 10000000 == (base))) &&                         \
+     ((exponent) == 8 ==> ((value) % 100000000 == 0 && (value) / 100000000 == (base))) &&                       \
+     ((exponent) == 9 ==> ((value) % 1000000000 == 0 && (value) / 1000000000 == (base))) &&                     \
+     ((exponent) == 10 ==> ((value) % 10000000000 == 0 && (value) / 10000000000 == (base))) &&                  \
+     ((exponent) == 11 ==> ((value) % 100000000000 == 0 && (value) / 100000000000 == (base))) &&                \
+     ((exponent) == 12 ==> ((value) % 1000000000000 == 0 && (value) / 1000000000000 == (base))) &&              \
+     ((exponent) == 13 ==> ((value) % 10000000000000 == 0 && (value) / 10000000000000 == (base))) &&            \
+     ((exponent) == 14 ==> ((value) % 100000000000000 == 0 && (value) / 100000000000000 == (base))) &&          \
+     ((exponent) == 15 ==> ((value) % 1000000000000000 == 0 && (value) / 1000000000000000 == (base))) &&        \
+     ((exponent) == 16 ==> ((value) % 10000000000000000 == 0 && (value) / 10000000000000000 == (base))) &&      \
+     ((exponent) == 17 ==> ((value) % 100000000000000000 == 0 && (value) / 100000000000000000 == (base))) &&    \
+     ((exponent) == 18 ==> ((value) % 1000000000000000000 == 0 && (value) / 100000000000000000 == (base))))
 
 verified std::int64_t carried_one_off(int exponent, int step, std::int64_t power)
     expects (step == exponent && CPPL_TEN_TO(power, 1, step))

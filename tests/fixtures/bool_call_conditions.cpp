@@ -42,7 +42,7 @@ verified bool at_least(unsigned x, unsigned n)
 
 // Stated as an equivalence rather than an equality.
 verified bool below(unsigned x, unsigned n)
-    ensures (result <-> (x < n))
+    ensures (result <==> (x < n))
 {
     return x < n;
 }

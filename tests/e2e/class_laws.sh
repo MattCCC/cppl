@@ -61,13 +61,13 @@ struct Gauge {
     unsigned reading;
     unsigned limit;
     law is_zero(unsigned x) expects (x == 0u) proves (kept(x) == 0u);
-    law wrong() proves (reading == 0u -> limit == 0u);
+    law wrong() proves (reading == 0u ==> limit == 0u);
 };
 CPP
 reject applies_itself "it applies law 'loop', which is not stated to the formal core before it" <<'CPP'
 struct Gauge {
     unsigned reading;
-    law loop() proves (reading == 0u -> loop());
+    law loop() proves (reading == 0u ==> loop());
 };
 CPP
 # A class is complete in its members' bodies, where C++ finds a later member:

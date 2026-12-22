@@ -7,7 +7,7 @@ verified unsigned last_index(unsigned n)
 {
     unsigned last;
     for (unsigned i = 0u; i < n; ++i)
-        invariant (i <= n && (i > 0u -> last < i))
+        invariant (i <= n && (i > 0u ==> last < i))
         decreases (n - i)
     {
         last = i;

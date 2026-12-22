@@ -20,7 +20,7 @@ verified int smaller(int a, int b)
 
 // A value brought into a range by one of each.
 verified int bounded(int value)
-    ensures (result >= 0 && result <= 100 && (value >= 0 && value <= 100 -> result == value))
+    ensures (result >= 0 && result <= 100 && (value >= 0 && value <= 100 ==> result == value))
 {
     return std::min(std::max(value, 0), 100);
 }

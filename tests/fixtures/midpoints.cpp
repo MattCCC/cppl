@@ -12,7 +12,7 @@ verified int middle(int low, int high)
 }
 
 verified unsigned between(unsigned a, unsigned b)
-    ensures ((a <= b -> a <= result && result <= b) && (b <= a -> b <= result && result <= a))
+    ensures ((a <= b ==> a <= result && result <= b) && (b <= a ==> b <= result && result <= a))
 {
     return std::midpoint(a, b);
 }

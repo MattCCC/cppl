@@ -145,14 +145,14 @@ verified Small small_half(unsigned x)
 
 // In laws, under the premise each application needs.
 law twice_doubles(unsigned x)
-    proves (x < 1000u -> twice(x) == 2u * x);
+    proves (x < 1000u ==> twice(x) == 2u * x);
 
 law quadruple_twice(unsigned x)
     expects (x < 100u)
     proves (quadruple(x) == twice(twice(x)));
 
 law doubled_reading(Meter m)
-    proves (m.reading < 100u -> m.doubled() < Meter::scaled(m.reading) + 1u);
+    proves (m.reading < 100u ==> m.doubled() < Meter::scaled(m.reading) + 1u);
 
 int main() {
     const Meter meter{7u};

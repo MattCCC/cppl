@@ -232,7 +232,7 @@ pure unsigned following(unsigned x) {
 }
 
 verified unsigned unchanged(unsigned x)
-    ensures ((x < 10u -> result < 10u) && following(result) == following(x))
+    ensures ((x < 10u ==> result < 10u) && following(result) == following(x))
 {
     return x;
 }
@@ -250,7 +250,7 @@ proof following_adds_one_holds(unsigned x)
 
 // A Law whose name and proposition Clang gives two declarations.
 law small_follows(unsigned x)
-    proves (x < 10u -> following(x) == 1u + x);
+    proves (x < 10u ==> following(x) == 1u + x);
 
 proof small_follows_holds(unsigned x)
     proves (small_follows(x))

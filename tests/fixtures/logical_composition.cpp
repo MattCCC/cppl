@@ -44,7 +44,7 @@ proof quantified_pair(unsigned x)
     refl;
 }
 proof rewrite_pair(unsigned x)
-    proves (Eq<unsigned>(x, 0u) -> (Eq<unsigned>(identity(x), 0u) && Eq<unsigned>(x + 1u, 1u)))
+    proves (Eq<unsigned>(x, 0u) ==> (Eq<unsigned>(identity(x), 0u) && Eq<unsigned>(x + 1u, 1u)))
 {
     assume h : Eq<unsigned>(x, 0u);
     rewrite h;
@@ -52,32 +52,32 @@ proof rewrite_pair(unsigned x)
 }
 
 law equivalent(unsigned x)
-    proves (Eq<unsigned>(x, 0u) <-> Eq<unsigned>(x, 0u));
+    proves (Eq<unsigned>(x, 0u) <==> Eq<unsigned>(x, 0u));
 law resolved_equivalence(unsigned x)
-    proves (x == 0u <-> identity(x) == 0u);
+    proves (x == 0u <==> identity(x) == 0u);
 law precedence(unsigned x)
-    proves (x == 0u -> x == 0u <-> x == x);
+    proves (x == 0u ==> x == 0u <==> x == x);
 
-// Provable only because `&&` binds tighter than `<->`: the looser reading
-// `x == 0u && (x == x <-> x == 0u)` is false at every other value.
+// Provable only because `&&` binds tighter than `<==>`: the looser reading
+// `x == 0u && (x == x <==> x == 0u)` is false at every other value.
 law conjunction_binds_tighter(unsigned x)
-    proves (x == 0u && x == x <-> x == 0u);
+    proves (x == 0u && x == x <==> x == 0u);
 
 law quantified_equivalence(unsigned x)
-    proves (forall (unsigned y) { Eq<unsigned>(y, 0u) <-> Eq<unsigned>(y, 0u) });
+    proves (forall (unsigned y) { Eq<unsigned>(y, 0u) <==> Eq<unsigned>(y, 0u) });
 proof reflexive_equivalence(unsigned x)
-    proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(identity(x), x))
+    proves (Eq<unsigned>(x, x) <==> Eq<unsigned>(identity(x), x))
 {
     refl;
 }
 proof reuse_equivalence(unsigned x)
-    proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(identity(x), x))
+    proves (Eq<unsigned>(x, x) <==> Eq<unsigned>(identity(x), x))
 {
     exact reflexive_equivalence(x);
 }
 
 verified unsigned keep(unsigned x)
-    ensures (Eq<unsigned>(result, x) && (Eq<unsigned>(result, x) <-> Eq<unsigned>(x, result)))
+    ensures (Eq<unsigned>(result, x) && (Eq<unsigned>(result, x) <==> Eq<unsigned>(x, result)))
 {
     return x;
 }

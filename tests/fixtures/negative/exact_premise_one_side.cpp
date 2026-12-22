@@ -7,7 +7,7 @@ law step(unsigned x)
     proves (x + 1u <= 10u);
 
 proof one_side(unsigned x)
-    proves (x < 10u || x == 50u -> x + 1u <= 10u)
+    proves (x < 10u || x == 50u ==> x + 1u <= 10u)
 {
     assume either : x < 10u || x == 50u;
     exact step(x);

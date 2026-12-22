@@ -85,7 +85,7 @@ law nested(unsigned n, @Seq<Below<identity(bound(n))>> s)
     expects (size(s) > 0)
     proves (at(s, 0) < n + 2u);
 law quantified()
-    proves (forall (unsigned n, @Seq<Below<bound(n)>> s) { size(s) > 0 -> at(s, 0) < n + 2u });
+    proves (forall (unsigned n, @Seq<Below<bound(n)>> s) { size(s) > 0 ==> at(s, 0) < n + 2u });
 law conditional(bool take, unsigned n, @Seq<Below<select_limit(take, n)>> s)
     expects (size(s) > 0)
     proves (at(s, 0) < (take ? n : 1u));

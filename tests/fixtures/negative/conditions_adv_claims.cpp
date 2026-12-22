@@ -30,7 +30,7 @@ verified bool small(unsigned x)
 }
 
 verified bool below(unsigned x, unsigned n)
-    ensures (result <-> (x < n))
+    ensures (result <==> (x < n))
 {
     return x < n;
 }
