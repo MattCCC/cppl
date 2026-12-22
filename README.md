@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/cppl.png" alt="C++L" width="800">
+  <img src="docs/cppl.png" alt="CPPL" width="800">
 </p>
 
 <p align="center">
