@@ -354,7 +354,7 @@ Checked<void> weaken_stored(ResourceState& state, const Weaken& step) {
     return {};
 }
 
-Checked<void> unhold_stored(ResourceState& state, const Unhold& step) {
+Checked<void> unhold_stored(const FunctionFacts& facts, ResourceState& state, const Unhold& step) {
     if (step.stored >= state.stored.size()) {
         return refuse(kOwned, "gives up no stored leaf");
     }
@@ -362,6 +362,12 @@ Checked<void> unhold_stored(ResourceState& state, const Unhold& step) {
     if (stored.owns && stored.nullness != Nullness::Null) {
         return refuse(kOwned, "a stored leaf that may own storage is given up only by opening it and releasing, "
                               "closing or handing over what it owns");
+    }
+    // The holder comes back an initialized chunk at its version, and what it
+    // holds is the pointer stored, no value a variable names (MEM-062). No
+    // rule gives a holder such a version; a node no edge reaches may state one.
+    if (contents_of(facts, stored.holder.version)) {
+        return refuse("MEM-062", "a stored leaf is given up only at a version whose contents no variable names");
     }
     state.chunks.push_back(stored.holder);
     erase_at(state.stored, step.stored);

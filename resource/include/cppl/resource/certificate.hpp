@@ -156,7 +156,8 @@ struct Weaken {
 };
 
 // A stored leaf that owns nothing -- open, or closed with a null pointer --
-// gives back its holder chunk; one that may own something is never given up.
+// gives back its holder chunk; one that may own something is never given up,
+// nor one whose holder's version names contents (MEM-062).
 struct Unhold {
     std::uint32_t stored = 0;
 };

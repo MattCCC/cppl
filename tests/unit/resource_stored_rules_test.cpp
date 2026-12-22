@@ -577,6 +577,60 @@ CPPL_TEST(ALeafIsGivenUpOnlyWhereItOwnsNothing) {
                        "gives up no stored leaf"));
 }
 
+// A leaf is given up only at a version whose contents no variable names: its
+// holder comes back an initialized chunk at that version, and what it holds
+// is the pointer stored. No rule gives a holder such a version, so only a node
+// no edge reaches can start from one, and the certificate stating it there is
+// refused all the same, as the model's executable check refuses it: the two
+// give one verdict on every certificate.
+// SPEC: MEM-062, MEM-071
+CPPL_TEST(ALeafIsGivenUpOnlyAtAVersionNoVariableNames) {
+    // The step alone, in a function that names the contents of version 3.
+    const std::vector<resource::GhostStep> give{resource::Unhold{0}};
+    resource::Function named = rules(resource::Null{p(1)});
+    named.logical = {resource_stored::kZ};
+    named.contents = {resource::Contents{v(3), resource::LogicalVar{0}}};
+    for (const resource::Stored& stored : {open_leaf(1, 3, 2), closed_leaf(1, 3, Nullness::Null)}) {
+        CPPL_CHECK(refused(resource::derive_edge(named, resource::NodeState{{}, holding(stored)}, give), "MEM-062",
+                           "whose contents no variable names"));
+    }
+    named.contents = {resource::Contents{v(4), resource::LogicalVar{0}}};
+    CPPL_CHECK(accepted(resource::derive_edge(named, resource::NodeState{{}, holding(open_leaf(1, 3, 2))}, give)));
+
+    // A whole certificate: the function that owns an int through a stored
+    // leaf, and two nodes no edge reaches. The first starts holding a closed
+    // null leaf of the box and gives it up on its edge to the second, which
+    // terminates.
+    resource::Function function = resource_stored::owned_local();
+    const auto at = static_cast<std::uint32_t>(function.nodes.size());
+    function.logical.push_back(resource_stored::kZ);
+    const resource::LogicalVar name{static_cast<std::uint32_t>(function.logical.size() - 1)};
+    const resource::Version held{function.versions};
+    const resource::Version spare{function.versions + 1};
+    function.versions += 2;
+    const resource::PointerVar fresh{function.pointers};
+    function.pointers += 1;
+    function.nodes.push_back(resource::Node{resource::Null{fresh}, {normal(at + 1)}});
+    function.nodes.push_back(resource::Node{resource::Terminate{}, {}});
+    resource_stored::Plan plan = resource_stored::owned_local_plan();
+    resource::NodeState start;
+    start.resources.stored = {resource_stored::closed(0, held.value, Nullness::Null)};
+    plan.inputs[at] = start;
+    plan.steps[{at, 0}] = give;
+    resource_stored::Document document;
+    CPPL_CHECK(document.produce(function, plan));
+    CPPL_CHECK(resource_stored::checked(document.check()));
+    // A name for a version nothing holds changes no verdict; a name for the
+    // version of the leaf given up refuses the certificate.
+    resource::Function& program = document.certificate.functions.front().program;
+    program.contents = {resource::Contents{spare, name}};
+    CPPL_CHECK(resource_stored::checked(document.check()));
+    program.contents = {resource::Contents{held, name}};
+    const resource::Verdict verdict = document.check();
+    CPPL_CHECK(verdict.assurance == resource::Assurance::Rejected);
+    CPPL_CHECK(verdict.refusal.find("MEM-062: a stored leaf is given up only at a version") != std::string::npos);
+}
+
 // An indeterminate chunk is taken for initialized only where its range is
 // owed empty, so no object is read that was never initialized; initialization
 // is forgotten freely; absent storage holds nothing to forget.

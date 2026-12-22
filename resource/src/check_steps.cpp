@@ -236,7 +236,7 @@ class Steps {
     }
 
     Checked<void> apply(const Unhold& step) {
-        return unhold_stored(state_, step);
+        return unhold_stored(facts_, state_, step);
     }
 };
 
