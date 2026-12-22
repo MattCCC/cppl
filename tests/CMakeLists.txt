@@ -372,6 +372,14 @@ target_include_directories(unit_resource_contract_calls_test PRIVATE ${CMAKE_CUR
 target_link_libraries(unit_resource_contract_calls_test PRIVATE cppl_driver cppl_clang cppl_obligations cppl_automation
     cppl_resource LibClang::LibClang)
 
+# The summary a compile derives of a function's resource contract, where the
+# function is declared verified before it is defined or more than once
+# (SPEC.md MEM-059, TU-003).
+cppl_add_unit_test(unit_resource_contracts_derive_test unit/resource_contracts_derive_test.cpp)
+target_include_directories(unit_resource_contracts_derive_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_contracts_derive_test PRIVATE cppl_driver cppl_clang cppl_resource cppl_kernel)
+
 # Loops: the head's state each back edge must reach, certified and refused
 # (SPEC.md MEM-060, MEM-061).
 cppl_add_unit_test(unit_resource_loops_test unit/resource_loops_test.cpp)
