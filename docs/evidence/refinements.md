@@ -26,6 +26,15 @@ record arguments and results, erasure and interface matching across
 translation units (`e2e_dependent_signatures`, `negative_dependent_signatures`,
 REFINE-015, DEP-002, DEP-006, DEP-007, TUBOUND-004).
 
+An index declared with a qualified type, as in
+`type Index(std::size_t n) = std::size_t where (self < n);`, is symbolic over
+earlier quantifier binders, Law parameters and verified parameters alike: only
+the names the index list declares make a carrier depend on an index, never the
+type names it spells. A base type that names an index has a carrier per index.
+The implementation states a family's predicate over one carrier, so such a
+family is refused at the index the base type names, with or without a symbolic
+application (`conformance_grammar_productions`, REFINE-016, DEP-006, DEP-007).
+
 In `e2e_dependent_applications`, a guarded call in a collection index
 owes its explicit preconditions and the domains of its by-value arguments.
 The obligations apply even when a value is ignored by the callee and the

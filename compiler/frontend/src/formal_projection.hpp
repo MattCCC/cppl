@@ -5,6 +5,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -35,6 +36,10 @@ struct FormulaContext {
 // Whether an indexed family's carrier has an index-independent type-id that
 // the analysis projection can bind at the family declaration site.
 bool symbolic_carrier(const TokenStream& stream, const RefinementType& family);
+
+// The token of an indexed family's base type that names one of its indices,
+// the first one, or nothing when the carrier is the same for every index.
+std::optional<std::size_t> carrier_index(const TokenStream& stream, const RefinementType& family);
 
 // The default arguments of a parameter list, each from its `=` to its last
 // token, and the `=` of the first one whose end only lookup decides.

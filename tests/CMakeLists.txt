@@ -768,6 +768,7 @@ cppl_add_script_test(conformance_standard_modes conformance/standard_modes.sh)
 cppl_add_script_test(conformance_contextual_identifiers conformance/contextual_identifiers.sh)
 cppl_add_script_test(conformance_words_as_cpp conformance/words_as_cpp.sh)
 cppl_add_script_test(conformance_target_standard_isolation conformance/target_standard_isolation.sh)
+cppl_add_script_test(conformance_grammar_productions conformance/grammar_productions.sh $<TARGET_FILE:cppl-recheck>)
 
 # The documented examples are compiled by the compiler they document.
 add_test(NAME conformance_spec_examples

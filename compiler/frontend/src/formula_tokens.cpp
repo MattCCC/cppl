@@ -131,6 +131,53 @@ std::string copied(const TokenStream& stream, source::ByteSpan expression) {
            std::string(stream.spelling(span_of(stream.tokens(), begin, end))) + "\n";
 }
 
+namespace {
+
+// The names an index parameter list declares: the last identifier of each
+// parameter before any default argument. The type names the declarations
+// use, such as `std` and `size_t` in `std::size_t n`, are not among them.
+std::vector<std::string_view> index_names(const TokenStream& stream, const RefinementType& family) {
+    const auto& tokens = stream.tokens();
+    const auto [first, last] = token_range(stream, family.indices);
+    std::vector<std::string_view> names;
+    std::size_t nesting = 0;
+    bool initializer = false;
+    std::string_view name;
+    for (auto i = first; i <= last; ++i) {
+        const auto token = i < last ? tokens[i].text : std::string_view(",");
+        if (token == "(" || token == "[" || token == "{" || token == "<") {
+            ++nesting;
+        } else if (token == ")" || token == "]" || token == "}" || token == ">" || token == ">>") {
+            const std::size_t closed = token == ">>" ? 2 : 1;
+            nesting = nesting > closed ? nesting - closed : 0;
+        } else if (token == "," && nesting == 0) {
+            if (!name.empty())
+                names.push_back(name);
+            name = {};
+            initializer = false;
+        } else if (token == "=" && nesting == 0) {
+            initializer = true;
+        } else if (nesting == 0 && !initializer && tokens[i].kind == TokenKind::Identifier) {
+            name = token;
+        }
+    }
+    return names;
+}
+
+} // namespace
+
+std::optional<std::size_t> carrier_index(const TokenStream& stream, const RefinementType& family) {
+    if (!family.indexed)
+        return std::nullopt;
+    const auto names = index_names(stream, family);
+    const auto& tokens = stream.tokens();
+    const auto [first, last] = token_range(stream, family.base);
+    for (auto i = first; i < last; ++i)
+        if (tokens[i].kind == TokenKind::Identifier && std::ranges::find(names, tokens[i].text) != names.end())
+            return i;
+    return std::nullopt;
+}
+
 bool symbolic_carrier(const TokenStream& stream, const RefinementType& family) {
     if (!family.indexed)
         return false;
@@ -151,7 +198,8 @@ bool symbolic_carrier(const TokenStream& stream, const RefinementType& family) {
     // declaration-site carrier alias is independently type-checked by Clang.
     // Reject dependent spellings, packs and declarators whose placement of
     // the introduced name would require a separate declarator projection.
-    const auto [index_first, index_last] = token_range(stream, family.indices);
+    if (carrier_index(stream, family))
+        return false;
     unsigned angle = 0;
     bool name = false;
     for (auto i = first; i < last; ++i) {
@@ -168,9 +216,6 @@ bool symbolic_carrier(const TokenStream& stream, const RefinementType& family) {
                 return false;
             angle -= closed;
         } else if (tokens[i].kind == TokenKind::Identifier) {
-            for (auto j = index_first; j < index_last; ++j)
-                if (tokens[j].kind == TokenKind::Identifier && tokens[j].text == token)
-                    return false;
             if (token == "decltype" || token == "auto" || token == "typename" || token == "template")
                 return false;
             name = true;
