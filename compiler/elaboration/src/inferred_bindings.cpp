@@ -10,6 +10,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/references.hpp"
 #include "cppl/vir/types.hpp"
 #include "elaborate_detail.hpp"
 
@@ -189,12 +190,12 @@ bool mentions_position(const vir::Expr& expression, std::uint32_t position) {
 // parameter it is stated of has no argument; once each has one, the premise is
 // left out, to be established where the binding stands (PROOF-016).
 std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::uint32_t base,
-                                            const std::vector<vir::Expr>& arguments, const std::string& evidence,
+                                            const std::vector<vir::Expr>& arguments, const vir::Reference& evidence,
                                             const source::SourceLocation& location, diagnostics::Engine& engine) {
     const auto unrestated = [&] {
         report(engine, diagnostics::Category::UnsupportedSemantics, location,
-               "what '" + evidence + "' establishes at these arguments cannot be restated here",
-               "state the proposition, as in 'let h : P = " + evidence + "(...);' (SPEC.md PROOF-018)");
+               "what '" + evidence.name + "' establishes at these arguments cannot be restated here",
+               "state the proposition, as in 'let h : P = " + evidence.name + "(...);' (SPEC.md PROOF-018)");
         return std::nullopt;
     };
 
@@ -232,7 +233,7 @@ std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::ui
         auto* quantified = std::get_if<vir::Universal>(&current->node);
         if (quantified == nullptr || quantified->binders.empty() || quantified->body.size() != 1) {
             report(engine, diagnostics::Category::ProofFailure, argument.provenance.range.begin,
-                   "proof '" + evidence + "' is instantiated at more arguments than it quantifies over");
+                   vir::describe(evidence) + " is instantiated at more arguments than it quantifies over");
             return std::nullopt;
         }
         quantified->binders.erase(quantified->binders.begin());

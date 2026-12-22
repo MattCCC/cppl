@@ -65,6 +65,12 @@ enum class LawStanding : std::uint8_t {
                                         const std::vector<const vir::Proof*>& pending, const Program& program,
                                         const CaseAutomation& automation, EstablishedLaws& laws);
 
+// The pending proof that `by` waits for before the evidence it names at `step`
+// can be built: the proof that step names, or the proof written for the law it
+// names. A proof that names its own law never closes it, so none waits for it.
+[[nodiscard]] const vir::Proof* awaited_proof(const vir::Proof& by, const vir::Reference& step,
+                                              const std::vector<const vir::Proof*>& pending);
+
 // A statement of a proof body and the evidence it names.
 struct NamedEvidence {
     const vir::ProofStep* step = nullptr;

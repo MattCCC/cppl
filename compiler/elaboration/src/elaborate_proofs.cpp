@@ -63,6 +63,10 @@ bool valid_proof_names(const Request& request, diagnostics::Engine& engine) {
     return valid;
 }
 
+std::string described(const frontend::ProofDeclaration& declaration) {
+    return (declaration.inline_law ? "law '" : "proof '") + declaration.name + "'";
+}
+
 // A refinement type declaration: the base type and the predicate, as Clang
 // resolved them (SPEC.md 17).
 //
@@ -213,7 +217,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
             proposition_function(request, projected.name, declaration.keyword_location);
         if (function != nullptr && !function->capabilities.empty()) {
             report(engine, diagnostics::Category::UnsupportedSemantics, declaration.proposition_location,
-                   "proof '" + declaration.name + "' states a memory proposition, which no proof can establish",
+                   described(declaration) + " states a memory proposition, which no proof can establish",
                    "'readable' and 'writable' are not propositions the kernel checks; only a trusted law may admit "
                    "one, as an explicit assumption (SPEC.md TRUSTED-003, VERIFIED-044)");
             continue;
@@ -235,9 +239,9 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         }
 
         const std::optional<std::vector<vir::Parameter>> parameters =
-            convert_parameters(*function, engine, "proof '" + declaration.name + "'");
+            convert_parameters(*function, engine, described(declaration));
         if (!parameters.has_value() || refuse_refined_object(*function, declaration.proposition_location,
-                                                             "proof '" + declaration.name + "'", engine)) {
+                                                             described(declaration), engine)) {
             continue;
         }
 
@@ -254,10 +258,10 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
                 }
             }
             report(engine, diagnostics::Category::UnsupportedSemantics, location,
-                   "proof '" + declaration.name + "' cannot be given formal meaning: " + reason);
+                   described(declaration) + " cannot be given formal meaning: " + reason);
             continue;
         }
-        if (refuse_value_function(*proposition, declaration.proposition_location, "proof '" + declaration.name + "'",
+        if (refuse_value_function(*proposition, declaration.proposition_location, described(declaration),
                                   engine)) {
             continue;
         }

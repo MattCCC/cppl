@@ -37,7 +37,7 @@ std::optional<std::optional<kernel::ProofTerm>> exact_in_scope(Body& body, const
         if (!evidence.has_value())
             return std::optional<kernel::ProofTerm>{};
         std::optional<Instantiation> instantiated = instantiate_evidence(
-            body.proof, reference.name, std::move(*evidence), arguments, depth, body.definitions, body.program, engine);
+            body.proof, reference, std::move(*evidence), arguments, depth, body.definitions, body.program, engine);
         if (!instantiated.has_value())
             return std::optional<kernel::ProofTerm>{};
 
