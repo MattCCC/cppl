@@ -10,7 +10,7 @@ The platform LSP API is only available in the **paid** JetBrains IDEs
 available in Community editions.
 
 `cppl-lsp` must be on `PATH` or built at `build/dev/bin/cppl-lsp` in the
-project — run `make build` in the C++L checkout.
+project — run `make build` in the CPPL checkout.
 
 ## Install
 

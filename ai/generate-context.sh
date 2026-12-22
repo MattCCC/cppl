@@ -26,7 +26,7 @@ awk -F '\t' 'NF != 2 || $1 !~ /^(quick|full)$/ || seen[$2]++ {exit 1}' "$tmp/man
 tab=$(printf '\t')
 # Stage the whole output so a missing required file cannot yield a valid-looking partial bundle.
 {
-    printf '# C++L documentation context\n\nProfile: %s\nSource commit: %s\n\n' "$profile" "$revision"
+    printf '# CPPL documentation context\n\nProfile: %s\nSource commit: %s\n\n' "$profile" "$revision"
     printf '%s\n' 'Non-normative aggregation. Original document authority and trust boundaries remain unchanged.'
     seen=0
     while IFS="$tab" read -r tier path || [ -n "$tier$path" ]; do

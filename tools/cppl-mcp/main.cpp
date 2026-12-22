@@ -14,13 +14,13 @@ constexpr int kError = 2;
 
 constexpr std::string_view kHelp = R"(Usage: cppl-mcp --workspace=<directory> [options]
 
-A Model Context Protocol server that offers a coding agent the C++L compiler's
+A Model Context Protocol server that offers a coding agent the CPPL compiler's
 checks, explanations, reports and formatting over one workspace. It speaks the
 protocol on standard input and output and is started by an MCP client.
 
 Options:
   --workspace=<directory>   The only directory whose sources it compiles.
-  --docs=<directory>        C++L's docs/, to let the agent search them.
+  --docs=<directory>        CPPL's docs/, to let the agent search them.
   --cppl=<path>             The compiler to run (default: 'cppl' on PATH).
   -h, --help                Print this help.
   -v, --version             Print the version.

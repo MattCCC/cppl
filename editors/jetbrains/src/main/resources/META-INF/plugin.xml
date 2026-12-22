@@ -1,10 +1,10 @@
 <idea-plugin>
     <id>dev.cppl.jetbrains</id>
     <name>C++L</name>
-    <vendor>C++L</vendor>
+    <vendor>CPPL</vendor>
 
     <description><![CDATA[
-        C++L language support for JetBrains IDEs: diagnostics, navigation,
+        C++L language support from CPPL for JetBrains IDEs: diagnostics, navigation,
         canonical formatting and syntax highlighting, provided by the
         <code>cppl-lsp</code> language server.
         <br/><br/>

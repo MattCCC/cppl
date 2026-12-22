@@ -1,7 +1,7 @@
-# C++L Agent Skills
+# CPPL Agent Skills
 
-Reusable skills for writing **applications and libraries in C++L**, not for
-changing the C++L compiler. They follow the [Agent Skills format](https://agentskills.io/specification)
+Reusable skills for writing **applications and libraries in C++L**, the C++
+language extension of [CPPL](../README.md), not for changing the CPPL compiler. They follow the [Agent Skills format](https://agentskills.io/specification)
 and are written for both humans and coding agents.
 
 ## Choose a skill
@@ -20,7 +20,7 @@ maintainers. They are not required to use C++L in an application.
 
 ## Install in your application project
 
-Choose a C++L release or exact source commit that matches the toolchain you use.
+Choose a CPPL release or exact source commit that matches the toolchain you use.
 Obtain these directories from that revision (not an unrelated moving branch).
 Copy the five listed `SKILL.md` files and `cppl-write-code/references/patterns.md`, preserving their paths,
 into the project's skill discovery location:
@@ -41,7 +41,7 @@ cppl-dev skills install path/to/project claude --from="$CPPL_SOURCE/skills" # or
 
 For manual installation use the same six files from the matching revision.
 
-Keep the matching C++L documentation available locally, or tell the agent which
+Keep the matching CPPL documentation available locally, or tell the agent which
 release/source revision to consult. Do not copy the compiler repository's
 `AGENTS.md` into the application as its policy. Your application's own policies
 remain in force. Skills grant no permissions and add no runtime dependencies.
@@ -64,7 +64,7 @@ compiler build. They are non-normative: consult the matching revision's
 
 A skill is not a checker. A successful compilation is not by itself a proof of
 all application behavior. Only accepted evidence supports a `PROVEN` claim,
-relative to the stated trust closure. C++L's current production-readiness and
+relative to the stated trust closure. CPPL's current production-readiness and
 platform limitations remain those of the matching `STATUS.md` and `TRUST.md`.
 
 When updating the pack, update affected examples and run the evaluation cases

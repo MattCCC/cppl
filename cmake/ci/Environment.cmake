@@ -17,7 +17,7 @@ function(cppl_ci_report_environment)
     endif()
 
     message(STATUS "")
-    message(STATUS "C++L CI environment")
+    message(STATUS "CPPL CI environment")
     message(STATUS "-------------------")
 
     message(STATUS "  preset          $ENV{CPPL_CI_PRESET}")

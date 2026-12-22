@@ -20,7 +20,7 @@
 #       Same restriction as lint-changed, with automatic fixes.
 #
 # clang-tidy is resolved by LLVMToolchain.cmake and must come from the same
-# LLVM installation as the Clang driver selected by C++L.
+# LLVM installation as the Clang driver selected by CPPL.
 
 include_guard(GLOBAL)
 
@@ -58,7 +58,7 @@ set(
 if(NOT EXISTS "${CPPL_RUN_CLANG_TIDY}")
     message(
         FATAL_ERROR
-        "C++L requires run-clang-tidy from the selected LLVM installation:\n"
+        "CPPL requires run-clang-tidy from the selected LLVM installation:\n"
         "  ${CPPL_RUN_CLANG_TIDY}"
     )
 endif()
@@ -75,7 +75,7 @@ set(
 if(NOT EXISTS "${CPPL_CLANG_TIDY_CONFIG}")
     message(
         FATAL_ERROR
-        "C++L requires a repository .clang-tidy file:\n"
+        "CPPL requires a repository .clang-tidy file:\n"
         "  ${CPPL_CLANG_TIDY_CONFIG}"
     )
 endif()
@@ -185,7 +185,7 @@ add_custom_target(
         "${PROJECT_SOURCE_DIR}"
 
     COMMENT
-        "Running clang-tidy on C++L sources"
+        "Running clang-tidy on CPPL sources"
 
     VERBATIM
     COMMAND_EXPAND_LISTS
@@ -218,7 +218,7 @@ add_custom_target(
         "${PROJECT_SOURCE_DIR}"
 
     COMMENT
-        "Applying clang-tidy fixes to C++L sources"
+        "Applying clang-tidy fixes to CPPL sources"
 
     VERBATIM
     COMMAND_EXPAND_LISTS
@@ -253,7 +253,7 @@ add_custom_target(
         "${PROJECT_SOURCE_DIR}"
 
     COMMENT
-        "Running clang-tidy on changed C++L sources"
+        "Running clang-tidy on changed CPPL sources"
 
     VERBATIM
     COMMAND_EXPAND_LISTS
@@ -277,7 +277,7 @@ add_custom_target(
         "${PROJECT_SOURCE_DIR}"
 
     COMMENT
-        "Applying clang-tidy fixes to changed C++L sources"
+        "Applying clang-tidy fixes to changed CPPL sources"
 
     VERBATIM
     COMMAND_EXPAND_LISTS

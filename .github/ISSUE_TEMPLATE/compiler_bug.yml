@@ -1,10 +1,10 @@
 name: Compiler or tool bug
-description: Something C++L does that it should not. Not for a false claim it accepts.
+description: Something CPPL does that it should not. Not for a false claim it accepts.
 body:
   - type: markdown
     attributes:
       value: >-
-        If C++L accepts a claim that is false, or a check can be bypassed, do not open a
+        If CPPL accepts a claim that is false, or a check can be bypassed, do not open a
         public issue: follow SECURITY.md. Remove private code, names and paths from what
         you paste here.
   - type: textarea

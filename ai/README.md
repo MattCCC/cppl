@@ -1,4 +1,7 @@
-# C++L AI Developer Toolkit
+# CPPL AI Developer Toolkit
+
+Formal verification through mathematics, proofs and laws.
+Starting with C++. Built for multiple programming languages.
 
 Free, local-first resources for application developers and coding agents.
 This toolkit complements [Agent Skills](../skills/README.md); it is not a
@@ -12,7 +15,7 @@ Start with [llms.txt](../llms.txt), a curated repository-relative index in the
 first, then the relevant specification and grammar sections. The status records
 what is implemented; it does not redefine the normative language.
 
-For an offline bundle, use Git and a POSIX shell in a C++L checkout:
+For an offline bundle, use Git and a POSIX shell in a CPPL checkout:
 
 ```sh
 sh ai/generate-context.sh quick HEAD > /tmp/cppl-context.txt
@@ -51,7 +54,7 @@ revision before use. The tar file is unsigned.
 
 ## 2. Verify a known baseline
 
-With the matching C++L compiler installed:
+With the matching CPPL compiler installed:
 
 ```sh
 cppl --cppl-version
@@ -77,7 +80,7 @@ recorded in STATUS.md and INSTALL.md.
 Copy [starter/](starter/) into a new project (do not overwrite existing files).
 It includes an application-level AGENTS.md, a small verified example, an
 explicit runtime input boundary and a Makefile for proof, build and smoke tests.
-It needs only the matching C++L installation, a shell and Make. The
+It needs only the matching CPPL installation, a shell and Make. The
 [CMake starter](starter-cmake/README.md) is the same application built by CMake. Install the
 skills separately using their README. The template is intentionally single-unit:
 for multiple translation units follow the developer guide's interface export,
@@ -94,14 +97,14 @@ and prepares bug reports.
 the skills and judges the answers by proof and by running them.
 Use [the evaluation protocol](../skills/EVALS.md) for controlled comparisons.
 The executable probes here establish the toolchain baseline before starting an
-agent evaluation. Record the C++L source revision, compiler version, target,
+agent evaluation. Record the CPPL source revision, compiler version, target,
 flags, model, effort, context profile, run time, tokens if available, exact
 output and trust closure. A successful build without required proof evidence
 is not an agent success. Keep test prompts and scoring fixed between runs.
 
 ## 5. Maintain this toolkit
 
-Run `sh ai/tests/self-test.sh` for offline harness tests (no C++L executable
+Run `sh ai/tests/self-test.sh` for offline harness tests (no CPPL executable
 required). These exercise tooling using a deliberately fake compiler and are
 not language conformance tests. Then run `sh ai/check-examples.sh` and the
 starter's `make test` with the real compiler. Update the context manifest when

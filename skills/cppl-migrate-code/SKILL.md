@@ -7,7 +7,7 @@ description: Incrementally adopt C++L in existing C++ applications or libraries 
 
 Read the project's rules and identify the compiler version, platform, C++ mode,
 standard library, dependencies and build commands. Consult the corresponding
-C++L `INSTALL.md`, `COMPATIBILITY.md`, `STATUS.md`, `DEVELOPER_GUIDE.md`,
+CPPL `INSTALL.md`, `COMPATIBILITY.md`, `STATUS.md`, `DEVELOPER_GUIDE.md`,
 `SPEC.md`, `GRAMMAR.md` and `TRUST.md` in its matching checkout (upstream:
 https://github.com/MattCCC/cppl). Distinguish supported ordinary C++ from the
 smaller implemented verified fragment.

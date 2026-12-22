@@ -1,6 +1,7 @@
 # cppl-mcp
 
-`cppl-mcp` offers the **C++L - C++ with Laws** compiler to a coding agent as tools
+`cppl-mcp` offers the [CPPL](../../README.md) compiler for **C++L - C++ with Laws**
+to a coding agent as tools
 of the [Model Context Protocol](https://modelcontextprotocol.io): the agent can
 verify a source, read why an obligation is open and look at what a proof rests on,
 without a shell. It is installed beside the compiler, except on Windows.
@@ -29,7 +30,7 @@ clients take a configuration like this one:
 ```
 
 `--workspace` is required and names the only directory whose sources are compiled.
-`--docs` names the `docs/` directory of a C++L source tree; without it the last two
+`--docs` names the `docs/` directory of a CPPL source tree; without it the last two
 tools below are not offered. `--cppl=<path>` names the compiler when it is not the
 `cppl` on `PATH`.
 

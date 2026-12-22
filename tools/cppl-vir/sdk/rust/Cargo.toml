@@ -2,7 +2,7 @@
 name = "cppl-vir"
 version = "1.0.0"
 edition = "2021"
-description = "In-process client for the standalone C++L VIR verifier"
+description = "In-process client for the standalone CPPL VIR verifier"
 publish = false
 license = "Apache-2.0"
 include = ["Cargo.toml", "src/lib.rs", "examples/submit.rs"]

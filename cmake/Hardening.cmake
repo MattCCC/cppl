@@ -1,6 +1,6 @@
 # cmake/Hardening.cmake
 #
-# Exploit mitigations for the binaries C++L ships (docs/CI.md, "Hardening").
+# Exploit mitigations for the binaries CPPL ships (docs/CI.md, "Hardening").
 #
 # They make a memory-safety defect harder to turn into control of the process.
 # They fix no defect: that is what warnings, sanitizers, lint and fuzzing are

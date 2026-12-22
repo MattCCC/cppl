@@ -1,6 +1,7 @@
 # cppl-format
 
-`cppl-format` is the standalone command-line formatter for **C++L - C++ with
+`cppl-format`, part of [CPPL](../../README.md), is the standalone command-line
+formatter for **C++L - C++ with
 Laws**.
 
 It is a thin CLI over `cppl::formatter` (`compiler/formatter`), the same

@@ -11,7 +11,8 @@ namespace {
 constexpr std::string_view kOverview =
     R"(Usage: cppl [command] [options] <file>...
 
-The C++L compiler: C++ with contracts, laws and proofs checked at compile time.
+The CPPL compiler for C++L: C++ with contracts, laws and proofs checked at
+compile time.
 It takes the arguments clang++ takes, and those below.
 
 Use -x c for native C, or select a C standard such as -std=c17 on a .c build.

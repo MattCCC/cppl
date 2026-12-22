@@ -1,5 +1,5 @@
 name: Language or tool proposal
-description: Something C++L or its tools cannot do yet.
+description: Something CPPL or its tools cannot do yet.
 body:
   - type: textarea
     id: problem

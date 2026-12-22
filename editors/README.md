@@ -1,5 +1,7 @@
 # C++L editor integrations
 
+Editor support for C++L, the C++ language extension of [CPPL](../README.md).
+
 Every editor here is a **thin client**. None of them implement C++L semantics:
 they locate [`cppl-lsp`](../tools/cppl-lsp/README.md), start it over stdio, and
 let it answer with diagnostics, canonical formatting and code actions. Syntax

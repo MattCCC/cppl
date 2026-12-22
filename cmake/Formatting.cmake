@@ -11,7 +11,7 @@
 #       Verify formatting without modifying files.
 #
 # clang-format is resolved by LLVMToolchain.cmake and must come from the same
-# LLVM installation as the Clang driver selected by C++L.
+# LLVM installation as the Clang driver selected by CPPL.
 
 include_guard(GLOBAL)
 
@@ -39,7 +39,7 @@ set(
 if(NOT EXISTS "${CPPL_CLANG_FORMAT_CONFIG}")
     message(
         FATAL_ERROR
-        "C++L requires a repository .clang-format file:\n"
+        "CPPL requires a repository .clang-format file:\n"
         "  ${CPPL_CLANG_FORMAT_CONFIG}"
     )
 endif()
@@ -165,7 +165,7 @@ if(CPPL_FORMAT_FILES)
             "${PROJECT_SOURCE_DIR}"
 
         COMMENT
-            "Formatting C++L C/C++ sources"
+            "Formatting CPPL C/C++ sources"
 
         VERBATIM
         COMMAND_EXPAND_LISTS
@@ -188,7 +188,7 @@ if(CPPL_FORMAT_FILES)
             "${PROJECT_SOURCE_DIR}"
 
         COMMENT
-            "Checking C++L C/C++ source formatting"
+            "Checking CPPL C/C++ source formatting"
 
         VERBATIM
         COMMAND_EXPAND_LISTS

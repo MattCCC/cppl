@@ -8,7 +8,7 @@ endif()
 project(
     cppl
     VERSION 1.2.0
-    DESCRIPTION "C++L - C++ with Laws"
+    DESCRIPTION "CPPL: formal verification through mathematics, proofs and laws"
     LANGUAGES CXX
 )
 
@@ -77,7 +77,7 @@ endif()
 
 option(
     CPPL_BUILD_TESTS
-    "Build the C++L test suites"
+    "Build the CPPL test suites"
     ON
 )
 
@@ -337,7 +337,7 @@ cppl_select_linker()
 
 message(
     STATUS
-    "C++L: linker       ${CPPL_LINKER}"
+    "CPPL: linker       ${CPPL_LINKER}"
 )
 
 # -----------------------------------------------------------------------------
@@ -418,7 +418,7 @@ endif()
 # Clang / LLVM
 # -----------------------------------------------------------------------------
 #
-# LibClang is the semantic bridge used by C++L.
+# LibClang is the semantic bridge used by CPPL.
 #
 # The Clang driver resolved by FindLibClang.cmake is also made the authoritative
 # LLVM installation for auxiliary tooling such as clang-format and clang-tidy.
@@ -465,18 +465,18 @@ set(
     CPPL_CLANG_DRIVER
     "${CPPL_DEFAULT_CLANG}"
     CACHE INTERNAL
-    "Authoritative Clang driver selected by C++L"
+    "Authoritative Clang driver selected by CPPL"
     FORCE
 )
 
 message(
     STATUS
-    "C++L: libclang     ${LibClang_LIBRARY}"
+    "CPPL: libclang     ${LibClang_LIBRARY}"
 )
 
 message(
     STATUS
-    "C++L: clang driver ${CPPL_CLANG_DRIVER}"
+    "CPPL: clang driver ${CPPL_CLANG_DRIVER}"
 )
 
 # IMPORTANT:
@@ -495,7 +495,7 @@ include(ci/Environment)
 cppl_ci_report_environment()
 
 # -----------------------------------------------------------------------------
-# C++L components
+# CPPL components
 # -----------------------------------------------------------------------------
 
 # Source identity is a leaf used by both the VIR and Clang bridge.
@@ -553,7 +553,7 @@ endif()
 # Windows. Internal libraries, tests, VIR components and build-system
 # artifacts remain inside the build tree.
 #
-# An installed C++L is a client of the LLVM installation it was built against,
+# An installed CPPL is a client of the LLVM installation it was built against,
 # as the build tree is (docs/INSTALL.md). It does not ship LLVM:
 #
 #   - the Clang driver `cppl` preprocesses and compiles with, and the
@@ -655,7 +655,7 @@ set(
 
 set(
     CPACK_PACKAGE_VENDOR
-    "C++L"
+    "CPPL"
 )
 
 set(

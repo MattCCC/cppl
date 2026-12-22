@@ -1,6 +1,6 @@
 # Starter C++L application
 
-Requires the matching C++L compiler, a supported host/toolchain and Make.
+Requires the matching CPPL compiler, a supported host/toolchain and Make.
 Install the application skills from the same release and record the revision
 in your project documentation. Start with `cppl --cppl-version`.
 

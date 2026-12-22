@@ -5,9 +5,9 @@ description: Diagnose C++L proof failures and UNRESOLVED obligations, construct 
 
 # Discharge proof obligations
 
-Read the application rules and identify the C++L build with `cppl --cppl-version`.
+Read the application rules and identify the CPPL build with `cppl --cppl-version`.
 Find its matching developer guide (sections 5, 10, 11, 18), specification,
-grammar, status and trust model in the C++L checkout or its corresponding source
+grammar, status and trust model in the CPPL checkout or its corresponding source
 revision at https://github.com/MattCCC/cppl. Never infer support from the language
 specification alone.
 
