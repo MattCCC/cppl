@@ -204,7 +204,8 @@ bool unresolved(const std::string& reason) {
            reason == "expected a scalar observation" || reason == "expected scalar finite index property" ||
            reason == "expected scalar natural witness property" ||
            reason == "unproved non-scalar observation equality" ||
-           reason == "expected a scalar proposition under observation";
+           reason == "expected a scalar proposition under observation" ||
+           reason == "constructor case expansion limit";
 }
 
 // SPEC: SCHEMA-023, SCHEMA-063. Propose only a dictionary, field
@@ -793,7 +794,7 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
         if (goal.tag == "all" || goal.tag == "some")
             reason += " (quantified parametric goal)";
         if (std::ranges::any_of(context.parts, [](const auto& t) { return t.tag == "prop"; }))
-            reason += " (unsupported universal parameter decision)";
+            reason += " (the automatic case split decides no @Prop parameter)";
         throw ProofFailure(reason);
     }
     claims.push_back(std::move(*claim));

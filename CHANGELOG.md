@@ -1235,6 +1235,20 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   own token, and the declarations after it are still read: the first syntax
   error no longer hides the others (GRAMMAR 3.1,
   `negative_math_declaration_errors`).
+- `induction` in the body of a mathematical Law proves the goal of the place
+  where it stands, in an arm of another induction or of `cases` and in the
+  body of a binding, over any variable in scope there (SCHEMA-090). A
+  constructor case split that exceeds its expansion bound leaves the
+  claim unproven instead of refusing the unit, so the statement falls back
+  to the other readings (PROOFFAIL-001).
+- A goal that the body of a mathematical Law, a binding or an arm leaves open
+  is refused at that Law, binding or arm, no longer at its last statement,
+  which was accepted (SCHEMA-075). The refusal of a Law with a `@Prop`
+  parameter says that the automatic case split decides no such parameter.
+- SCHEMA-018 states its boundary: a concrete mathematical Law is a C++
+  specification expression, where a more local binder hides an outer name as
+  section 8 states; the same Law with a type parameter or a premise list
+  refuses the binder (`negative_math_declaration_errors`).
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration

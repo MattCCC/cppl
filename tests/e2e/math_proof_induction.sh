@@ -101,6 +101,57 @@ law nested(@Fn<Count,@Prop> P,@Fn<Count,@Prop> Q,Count c,Count e)
     }
 }
 CPP
+# SCHEMA-090. An induction proves the goal of the place where it stands: in
+# the base arm of another induction, in the body of a binding, and in a
+# successor arm, over another variable, with the hypothesis about it as a
+# fact of its motive.
+proven deeper 45 <<'CPP'
+@inductive Count { Zero; Succ(Count); }
+law level(@Fn<Count,@N> f,Count a,Count b) expects(z : f(Zero) == @N(0),s : forall(Count x){ f(Succ(x)) == f(x) })
+    proves(f(a) == f(b))
+{
+    induction a {
+        Zero => { induction b; }
+        Succ(k) => {
+            assume ih : f(k) == f(b);
+            rewrite s(k);
+            exact ih;
+        }
+    }
+}
+law flat(@Fn<Count,@N> f,Count a,Count b) expects(z : f(Zero) == @N(0),s : forall(Count x){ f(Succ(x)) == f(x) })
+    proves(f(a) == f(b))
+{
+    let za : f(a) == @N(0) = {
+        induction a {
+            Zero => { exact z; }
+            Succ(k) => {
+                assume ih : f(k) == @N(0);
+                rewrite s(k);
+                exact ih;
+            }
+        }
+    }
+    let zb : f(b) == @N(0) = { induction b; }
+    rewrite za;
+    rewrite zb;
+}
+law related(@Fn<Count,Count,@Prop> R,Count a,Count b)
+    expects(base : forall(Count y){ R(Zero, y) },step : forall(Count x,Count y){ R(x, y) ==> R(Succ(x), y) })
+    proves(R(a, b))
+{
+    induction a {
+        Zero => { exact base(b); }
+        Succ(k) => {
+            assume ih : R(k, b);
+            induction b {
+                Zero => { exact step(k, Zero); }
+                Succ(m) => { exact step(k, Succ(m)); }
+            }
+        }
+    }
+}
+CPP
 
 # SCHEMA-063, SCHEMA-090. The same over @N: `zero` and `successor(m)`.
 proven natural 11 <<'CPP'
@@ -350,6 +401,13 @@ refuse integer "'induction' takes a variable of a chain inductive type or of @N,
 law integer(@Fn<@Z,@Prop> P,@Z z) expects(h : forall(@Z y){ P(y) }) proves(P(z))
 {
     induction z;
+}
+CPP
+refuse dependent "'induction n' generalises no binder, and the type of 's' reads it" <<'CPP'
+law dependent(@Fn<@N,@Prop> P,@N n,@Sized<@Z,n> s) expects(z : P(@N(0)),t : forall(@N m){ P(m) ==> P(m + @N(1)) })
+    proves(P(n))
+{
+    induction n;
 }
 CPP
 refuse absent "'induction' takes a variable in scope, and 'q' is none" <<'CPP'

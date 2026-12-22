@@ -182,7 +182,7 @@ std::size_t Body::contradiction(const Sequent& declared, Sequent& frame, std::ve
 std::size_t Body::rewrite(const Sequent& declared, Sequent& frame, std::vector<N>& steps,
                           const frontend::ProofStatement& statement, Statements rest, const source::SourceRange& part,
                           const source::SourceRange& range) {
-    check(statement.evidence_scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");
+    unqualified(statement.evidence_scope);
     const auto arguments = actuals(statement.arguments);
     if (reaches(*frame.goal, arguments))
         open(frame, steps);

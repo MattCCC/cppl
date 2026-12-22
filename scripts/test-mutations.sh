@@ -2924,6 +2924,15 @@ math-recovery-each	compiler/driver/src/math_mode.cpp	++refused;	throw error;	^ne
 math-recovery-stop	compiler/driver/src/math_mode.cpp	if (refused != 0)	if (false)	^negative_math_declaration_errors$
 math-recovery-auxiliary	compiler/driver/src/math_mode.cpp	        i = end;	        throw Error(1, "stop");	^negative_math_declaration_errors$
 math-cases-bool	compiler/driver/src/math_proof_statements.cpp	read(frame, {subject}).types.at(0).tag == "boolean")	read(frame, {subject}).types.at(0).tag == "bool")	^e2e_math_proof_bool_cases$
+math-open-goal-location	compiler/driver/src/math_proofs.cpp	location = range.begin;	(void)range.begin;	^e2e_math_proof_grammar$
+math-case-expansion-unresolved	compiler/driver/src/math_typed.cpp	reason == "constructor case expansion limit";	reason == "";	^e2e_math_proof_induction$
+math-qualified-evidence	compiler/driver/src/math_proofs.cpp	check(scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");	(void)scope;	^e2e_math_proof_grammar$
+math-let-evidence	compiler/driver/src/math_proofs.cpp	check(proved || !statement.evidence.empty(), law,	check(true, law,	^e2e_math_proof_grammar$
+math-refl-sides	compiler/driver/src/math_proofs.cpp	check((goal.tag == "eq" || goal.tag == "heq") && goal.parts.at(0) == goal.parts.at(1), law,	check(!goal.tag.empty(), law,	^e2e_math_proof_grammar$
+math-definition-arity	compiler/driver/src/math_proofs.cpp	value[0].parts.size() == out[0].parts.size(),	true,	^e2e_math_proof_grammar$
+math-name-fresh	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law, "the name '" + name + "' is already bound in this proof");	check(!name.empty() || bound, law, "the name '" + name + "' is already bound in this proof");	^(e2e_math_proof_induction|negative_math_declaration_errors)$
+math-decompose-arm	compiler/driver/src/math_proof_statements.cpp	check(statement.arms.size() == 1 && statement.arms[0].spelling == "components", law,	check(statement.arms.size() == 1, law,	^e2e_math_proof_grammar$
+math-induction-generalises-binder	compiler/driver/src/math_proof_induction.cpp	check(!uses((**later)[0], name), law,	check(true, law,	^e2e_math_proof_induction$
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
