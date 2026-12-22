@@ -92,12 +92,22 @@ at-words below are available. Spaces, tabs, CR, LF and `//` through the
 end of the line separate tokens. After ordinary preprocessing no directive, escaped newline, string
 literal, block comment or user-defined operator participates.
 
-Scan contiguous punctuation longest first among `<==>`, `==>`, `=>`, `<=`,
-`>=`, `==`, `!=`, `&&`, `||` and the single-character tokens in the
+Scan contiguous punctuation longest first among `<==>`, `==>`, `<->`, `->`,
+`=>`, `<=`, `>=`, `==`, `!=`, `&&`, `||` and the single-character tokens in the
 productions. Two adjacent `>` characters close nested arguments separately.
 Separate a closing `>` from a following `=` when they must be different
 tokens. A missing delimiter, unrecognized token or trailing token is an
 error. Whitespace never selects the meaning of an arrow.
+
+In the declarations and schema expressions below, `<->` and `->` are the
+legacy spellings of `<==>` and `==>` under the migration rule of §29, with
+the same precedence and associativity. These productions have no member
+access, so the tokens always denote the connectives; a concrete Law keeps
+the §29 test of its C++ boundary. A clause that writes `==>` or `<==>`
+cannot also write either legacy token
+(SPEC.md FORALL-003): the parameters, the premises and the conclusion of a
+Law are three clauses, and any other declaration or an argument of `exact`
+is one. New declarations use the canonical spellings.
 
 The lexical variables `id` and `numeral` stand for one identifier and
 one numeral respectively. Take the longest word before testing for a

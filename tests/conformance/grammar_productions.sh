@@ -4,7 +4,7 @@
 # obligation proven, and it runs. Each refused spelling fails with its own
 # diagnostic at the position of the construct, never with a C++ parse error
 # that stands in for the rule.
-# SPEC: REFINE-016, DEP-006, DEP-007
+# SPEC: REFINE-016, DEP-006, DEP-007, FORALL-003
 set -euo pipefail
 
 CPPL="$1"
@@ -92,3 +92,28 @@ type Grid(std::size_t rows, std::size_t columns) = Cells<rows * columns> where (
 law cells(Grid<2, 3> g) proves (g.size == 6u);
 CPP
 refuse dependent_carrier_constant 3:58 "refinement type 'Grid': its base type names the index 'rows'"
+
+# GRAMMAR 3.1: a mathematical type closes its arguments before a defining
+# `=` however tightly it is written, so `@Fin<n>= i` is `@Fin<n> = i`.
+cat > closing_angle.cpp <<'CPP'
+@def pick(@N n, @Fin<n> i) : @Fin<n>= i;
+law picked(@N n, @Fin<n> i) proves(value(pick(n, i)) == value(i));
+int main() { return 0; }
+CPP
+accept closing_angle 1
+
+# GRAMMAR 3.1, FORALL-003: the legacy arrows stay accepted in a clause that
+# writes no canonical arrow. A Law's parameters, premises and conclusion are
+# separate clauses, so a legacy premise may stand beside a canonical
+# conclusion.
+cat > legacy_arrows.cpp <<'CPP'
+law imply(@Prop P) proves(P -> P);
+law same(@Prop P, @Prop Q) proves((P <-> Q) -> (Q <-> P));
+law apart(@Prop P, @Prop Q) expects(P -> Q, P) proves(Q ==> Q);
+int main() { return 0; }
+CPP
+accept legacy_arrows 3
+cat > legacy_equivalence_wrong.cpp <<'CPP'
+law apart(@Prop P, @Prop Q) proves(P <-> Q);
+CPP
+refuse legacy_equivalence_wrong 1:5 "mathematical declaration 'apart': typed Law is not proven"

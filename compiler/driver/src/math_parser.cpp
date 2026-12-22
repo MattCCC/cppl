@@ -1,6 +1,7 @@
 // SPEC: SCHEMA-001, SCHEMA-002, SCHEMA-008
 #include "math_schema.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -93,7 +94,7 @@ int priority(std::string_view op) {
 }
 
 class Parser {
-    const std::vector<Token> tokens_;
+    std::vector<Token> tokens_;
     std::size_t pos_{};
     std::size_t depth_{};
     struct Depth {
@@ -124,6 +125,32 @@ class Parser {
     void need(const std::string& word) {
         if (!accept(word))
             error("expected '" + word + "'");
+    }
+    // A closing angle scanned with the `=` after it, as in `: @Fin<n>= i`,
+    // is two tokens where a type ends (GRAMMAR.md 3.1, "Tokens and grouping").
+    void close_angle() {
+        if (is(">=")) {
+            auto& token = tokens_.at(pos_);
+            token.text = "=";
+            ++token.offset;
+            return;
+        }
+        need(">");
+    }
+    // A clause writing `==>` or `<==>` reads `->` as C++ member access, which
+    // this fragment does not have; only a clause without them keeps the legacy
+    // connectives (SPEC.md FORALL-003, GRAMMAR.md 29).
+    void legacy_arrows(std::size_t first, std::size_t last) const {
+        const auto begin = tokens_.begin() + static_cast<std::ptrdiff_t>(first);
+        const auto end = tokens_.begin() + static_cast<std::ptrdiff_t>(last);
+        const bool canonical =
+            std::any_of(begin, end, [](const Token& t) { return t.text == "==>" || t.text == "<==>"; });
+        const auto legacy = std::find_if(begin, end, [](const Token& t) { return t.text == "->" || t.text == "<->"; });
+        if (canonical && legacy != end)
+            throw Error(legacy->line,
+                        "'" + legacy->text + "' in a clause that writes a canonical arrow; write '" +
+                            (legacy->text == "->" ? "==>" : "<==>") + "' (SPEC.md FORALL-003)",
+                        legacy->offset);
     }
     Token take() {
         if (at().text.empty())
@@ -165,12 +192,12 @@ class Parser {
                 ty.add(!at().text.empty() && digit(at().text.front()) ? number() : name());
                 if (accept("+"))
                     ty.add(number());
-                need(">");
+                close_angle();
             }
         } else if (t.text == "@Fin") {
             need("<");
             ty.add(expression(7));
-            need(">");
+            close_angle();
         } else if (t.text == "@Pi" || t.text == "@Subtype" || t.text == "@Sigma" || (t.text == "@Family" && is("("))) {
             ty.add(list(true));
             need("{");
@@ -199,8 +226,8 @@ class Parser {
                 need(",");
                 ty.add(expression(7));
             } else if (t.text == "@Instance")
-                need(">");
-            need(">");
+                close_angle();
+            close_angle();
         } else if (t.text != "@N" && t.text != "@Z" && t.text != "@Level" && t.text != "@Prop")
             throw Error(t.line, "unknown mathematical type " + t.text, t.offset);
         return ty;
@@ -296,7 +323,8 @@ class Parser {
         auto left = atom();
         while (priority(at().text) >= minimum) {
             const auto op = take();
-            Node result{Form::Binary, op.text, op.line};
+            // The legacy equivalence is the canonical one (GRAMMAR.md 3.1).
+            Node result{Form::Binary, op.text == "<->" ? "<==>" : op.text, op.line};
             result.add(std::move(left));
             result.add(expression(priority(op.text) + (op.text == "==>" || op.text == "->" ? 0 : 1)));
             left = std::move(result);
@@ -312,6 +340,7 @@ class Parser {
         return left;
     }
     Node declaration() {
+        const auto first = pos_;
         const auto t = take();
         auto result = name();
         if (t.text == "@inductive") {
@@ -354,7 +383,10 @@ class Parser {
             need(";");
         } else if (t.text == "law") {
             result.form = Form::Schema;
+            const auto parameters = pos_;
             result.add(list(true));
+            legacy_arrows(parameters, pos_);
+            const auto premises = pos_;
             Node conditions{Form::List, "", at().line};
             if (accept("expects")) {
                 need("(");
@@ -369,10 +401,13 @@ class Parser {
                 } while (accept(","));
                 need(")");
             }
+            legacy_arrows(premises, pos_);
             result.add(std::move(conditions));
             need("proves");
             need("(");
+            const auto conclusion = pos_;
             result.add(expression());
+            legacy_arrows(conclusion, pos_);
             need(")");
             need(";");
         } else if (t.text == "@instantiate") {
@@ -383,6 +418,8 @@ class Parser {
             need(";");
         } else
             throw Error(t.line, "unknown mathematical declaration", t.offset);
+        if (result.form != Form::Schema)
+            legacy_arrows(first, pos_);
         return result;
     }
 
@@ -392,6 +429,7 @@ class Parser {
         auto term = expression();
         if (!is(""))
             error("trailing tokens in mathematical argument");
+        legacy_arrows(0, pos_);
         return term;
     }
     Node unit() {
