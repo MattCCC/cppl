@@ -338,6 +338,15 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     // follow. A constructor's mem-initializers then stand between the `try` and
     // the block's `{` (C++ [dcl.fct.def.general]).
     verified.function_try = body < tokens.size() && tokens[body].is_identifier("try");
+    if (body < tokens.size() && !tokens[body].is_punctuator("{") && !tokens[body].is_punctuator("=") &&
+        !verified.function_try && !declaration_only) {
+        // A word or punctuator where only a clause, `;`, `= ...` or the body
+        // may stand is refused at that token, never read as a declaration.
+        report(engine, stream, tokens[body], diagnostics::Category::CpplSyntax,
+               "'" + std::string(tokens[body].text) + "' cannot follow the clauses of verified function '" +
+                   declarator_name_text(tokens, *name) + "': a clause, ';' or the body follows them");
+        return false;
+    }
     if (body >= tokens.size() || (!tokens[body].is_punctuator("{") && !verified.function_try && !declaration_only)) {
         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                "verified function '" + declarator_name_text(tokens, *name) + "' is declared but not defined here",
