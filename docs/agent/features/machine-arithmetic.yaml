@@ -154,6 +154,8 @@ implementation:
     - compiler/automation/src/selections.cpp
     - compiler/automation/src/boolean_cases.hpp
     - compiler/automation/src/boolean_cases.cpp
+    - compiler/automation/src/converted_booleans.hpp
+    - compiler/automation/src/converted_booleans.cpp
     - compiler/automation/src/evidence.cpp
     - compiler/automation/src/nonlinear.hpp
     - compiler/automation/src/nonlinear.cpp

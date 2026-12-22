@@ -8,7 +8,9 @@
 
 #include "arithmetic_test_support.hpp"
 #include "boolean_cases.hpp"
+#include "converted_booleans.hpp"
 #include "cppl/automation/evidence.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -16,6 +18,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "refuter.hpp"
 #include "selections.hpp"
 
 #include <utility>
@@ -491,4 +494,136 @@ CPPL_TEST(comparison_converted_to_an_integer_is_no_other_value) {
     CPPL_CHECK(not_accepted_from_automation(
         quantify({type(kU32)}, imply_all({holds(k::PrimOp::Greater, kU32, var(0), lit(kU32, 0), false)},
                                          equal(kU32, add(kU32, widened, lit(kU32, 7)), lit(kU32, 8))))));
+}
+
+namespace {
+
+// a, b, n : i32 as #2, #1, #0, and the comparisons a < n and b < n.
+const k::Term kFirst = compare(k::PrimOp::Less, kI32, var(2), var(0));
+const k::Term kSecond = compare(k::PrimOp::Less, kI32, var(1), var(0));
+
+k::Term converted_to(const k::IntType& target, k::Term value) {
+    return k::Term::primitive(k::PrimOp::Convert, target, {std::move(value)});
+}
+
+// What `converted_boolean_facts` derives from `relation` (hypothesis 1) and
+// `stated` (hypothesis 0) over the three binders.
+std::vector<k::ArithmeticFact> derive_from(const k::Proposition& relation, const k::Proposition& stated) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context);
+    const std::vector<k::Type> binders{type(kI32), type(kI32), type(kI32)};
+    std::vector<k::ArithmeticFact> known;
+    known.push_back({relation, k::Box<k::ProofTerm>{k::ProofTerm::hypothesis(k::HypothesisIndex{1})}});
+    known.push_back({stated, k::Box<k::ProofTerm>{k::ProofTerm::hypothesis(k::HypothesisIndex{0})}});
+    return cppl::automation::converted_boolean_facts(refuter, binders, known);
+}
+
+// Whether the kernel accepts `evidence` for `conclusion` under the two
+// premises and the three binders.
+bool closes(const k::Proposition& relation, const k::Proposition& stated, const k::Proposition& conclusion,
+            const k::ProofTerm& evidence) {
+    auto proof =
+        k::ProofTerm::implication_introduction(relation, k::ProofTerm::implication_introduction(stated, evidence));
+    for (int binder = 0; binder < 3; ++binder) {
+        proof = k::ProofTerm::forall_introduction(type(kI32), std::move(proof));
+    }
+    const k::Context context;
+    return accepted(context, quantify({type(kI32), type(kI32), type(kI32)}, imply_all({relation, stated}, conclusion)),
+                    proof);
+}
+
+} // namespace
+
+// SPEC: ARITH-008, EQ-007. A Boolean converted to an integer type is 0 or 1
+// there, and the two differ at every width, the one-bit signed type and `@Z`
+// included, so `T(a < n) == T(b < n)` gives the value of either comparison
+// from the value of the other.
+CPPL_TEST(equal_converted_booleans_give_each_others_value) {
+    for (const k::IntType& target : {kI32, kU8, kI1, k::kMathInteger}) {
+        const auto relation = equal(target, converted_to(target, kFirst), converted_to(target, kSecond));
+        for (const bool value : {true, false}) {
+            const auto derived = derive_from(relation, is(kFirst, value));
+            CPPL_CHECK(derived.size() == 1);
+            if (derived.size() != 1) {
+                continue;
+            }
+            CPPL_CHECK(derived[0].proposition == is(kSecond, value));
+            CPPL_CHECK(closes(relation, is(kFirst, value), is(kSecond, value), *derived[0].evidence));
+            CPPL_CHECK(!closes(relation, is(kFirst, value), is(kSecond, !value), *derived[0].evidence));
+            CPPL_CHECK(!closes(relation, is(kFirst, !value), is(kSecond, value), *derived[0].evidence));
+        }
+        const auto back = derive_from(relation, is(kSecond, true));
+        CPPL_CHECK(back.size() == 1);
+        if (back.size() == 1) {
+            CPPL_CHECK(back[0].proposition == is(kFirst, true));
+        }
+    }
+}
+
+// `T(a < n) != T(b < n)`, stated as the kernel states a failed equality test
+// and as the inequality test holding, makes the values opposite; the
+// equality test stated true makes them equal.
+CPPL_TEST(unequal_converted_booleans_give_opposite_values) {
+    const auto first = converted_to(kI32, kFirst);
+    const auto second = converted_to(kI32, kSecond);
+    for (const auto& relation : {is(compare(k::PrimOp::Equal, kI32, first, second), false),
+                                 is(compare(k::PrimOp::NotEqual, kI32, first, second), true)}) {
+        for (const bool value : {true, false}) {
+            const auto derived = derive_from(relation, is(kFirst, value));
+            CPPL_CHECK(derived.size() == 1);
+            if (derived.size() != 1) {
+                continue;
+            }
+            CPPL_CHECK(derived[0].proposition == is(kSecond, !value));
+            CPPL_CHECK(closes(relation, is(kFirst, value), is(kSecond, !value), *derived[0].evidence));
+            CPPL_CHECK(!closes(relation, is(kFirst, value), is(kSecond, value), *derived[0].evidence));
+        }
+    }
+    const auto same = derive_from(is(compare(k::PrimOp::Equal, kI32, first, second), true), is(kFirst, false));
+    CPPL_CHECK(same.size() == 1);
+    if (same.size() == 1) {
+        CPPL_CHECK(same[0].proposition == is(kSecond, false));
+    }
+}
+
+// Nothing follows without a value stated for one side, from a conversion of
+// values that are not Booleans, or for a Boolean whose truth is not its being
+// 1 (a negation states its operand's value instead).
+CPPL_TEST(converted_booleans_give_nothing_else) {
+    const auto relation = equal(kI32, converted_to(kI32, kFirst), converted_to(kI32, kSecond));
+    CPPL_CHECK(derive_from(relation, holds(k::PrimOp::Less, kI32, var(2), var(1))).empty());
+    const auto low = converted_to(kU8, var(2));
+    const auto other = converted_to(kU8, var(1));
+    CPPL_CHECK(
+        derive_from(equal(kI32, converted_to(kI32, low), converted_to(kI32, other)), equal(kU8, low, lit(kU8, 1)))
+            .empty());
+    const auto negated = k::Term::primitive(k::PrimOp::Not, k::kBoolean, {kSecond});
+    CPPL_CHECK(
+        derive_from(equal(kI32, converted_to(kI32, kFirst), converted_to(kI32, negated)), is(kFirst, true)).empty());
+    CPPL_CHECK(
+        derive_from(equal(kI32, converted_to(kI32, kFirst), converted_to(kI32, kFirst)), is(kFirst, true)).empty());
+}
+
+// The search uses the derived value: a read guarded by `j < n` where
+// `(i < n) == (j < n)` and `i < n` are supposed, as a premise list with a
+// promoted equality states it. Without `i < n`, or with it failing, the
+// bound does not follow, and the one-bit conversion of a byte, which is not
+// injective, gives nothing.
+CPPL_TEST(equal_converted_comparisons_bound_the_other_index) {
+    const auto z = k::kMathInteger;
+    const auto below = [&](const k::Term& index) {
+        return compare(k::PrimOp::Less, z, index, var(0));
+    };
+    const auto relation = equal(kI32, converted_to(kI32, below(var(2))), converted_to(kI32, below(var(1))));
+    const auto bound = holds(k::PrimOp::Less, z, var(1), var(0));
+    CPPL_CHECK(proven(closed(z, 3, {is(below(var(2)), true), relation}, bound)));
+    CPPL_CHECK(proven(closed(z, 3, {relation, is(below(var(2)), false)}, is(below(var(1)), false))));
+    CPPL_CHECK(not_accepted_from_automation(closed(z, 3, {relation}, bound)));
+    CPPL_CHECK(not_accepted_from_automation(closed(z, 3, {is(below(var(2)), false), relation}, bound)));
+    const auto bit = [](const k::Term& value) {
+        return converted_to(k::kBoolean, value);
+    };
+    CPPL_CHECK(not_accepted_from_automation(
+        closed(kU8, 2, {equal(k::kBoolean, bit(var(1)), bit(var(0))), equal(kU8, var(1), lit(kU8, 1))},
+               equal(kU8, var(0), lit(kU8, 1)))));
 }

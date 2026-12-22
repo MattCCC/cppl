@@ -1,5 +1,6 @@
 #include "arithmetic_prover.hpp"
 #include "boolean_cases.hpp"
+#include "converted_booleans.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -322,8 +323,11 @@ const ScopeFound& Prover::scope() const {
             nodes += proposition_size(entry.proposition, kMaxSearchedNodes);
         }
         refuter_.charge(nodes);
+        auto known = facts_of(*available);
+        for (auto& converted : converted_boolean_facts(refuter_, binders_, known))
+            known.push_back(std::move(converted));
         scope_ = ScopeFound{stamp, binders_.size(), available,
-                            std::make_shared<const std::vector<k::ArithmeticFact>>(facts_of(*available))};
+                            std::make_shared<const std::vector<k::ArithmeticFact>>(std::move(known))};
     }
     return scope_;
 }
@@ -696,8 +700,11 @@ std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
             }
         }
     }
-    for (const k::Term& witness : candidates) {
+    for (std::size_t tried = 0; tried < candidates.size(); ++tried) {
+        const k::Term& witness = candidates[tried];
         if (++witness_attempts_ > kMaxWitnessAttempts) {
+            candidates.resize(tried);
+            refuter_.witnesses_tried(existential.binder, std::move(candidates), searching_);
             return std::nullopt;
         }
         if (!can_instantiate(*existential.body, witness))
@@ -714,7 +721,10 @@ std::optional<k::ProofTerm> Prover::by_witness(const k::Exists& existential) {
         }
         splits_ = spent;
     }
-    return by_distinct_witness(existential);
+    auto distinct = by_distinct_witness(existential);
+    if (!distinct)
+        refuter_.witnesses_tried(existential.binder, std::move(candidates), searching_);
+    return distinct;
 }
 
 // SPEC: EQ-007, PROOF-002. A guarded read at the other index may
