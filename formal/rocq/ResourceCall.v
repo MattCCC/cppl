@@ -10,9 +10,12 @@
    the preconditions hold, the callee is memory-defined, keeps every block's
    size, storage and form, and ends, by each edge kind, in a state where the
    summary's outcome for that kind is valid with the same frame and the
-   outcome's facts hold. The results land in the result variables, their old
-   values move to the saved variables, the facts of the pointer results are
-   dropped, and the frame comes back unchanged.
+   outcome's facts hold, and the leaf values of the frame's initialized
+   chunks are unchanged (frame_keeps; what MEM-062 needs of a callee). The
+   results land in the result variables, their old values move to the saved
+   variables, the facts of the pointer results are dropped, and the frame comes
+   back unchanged. The summary's versions are instantiated by a version map
+   (vmap_state; check_call.cpp `with.versions`), which validity ignores.
 
    `call_sound` is the soundness of the call rule, `operation_sound` gathers
    every one of the 20 operations, and `derived_prefix_sound` is MEM-023 for
@@ -424,6 +427,55 @@ Qed.
 End Frame.
 
 (* ------------------------------------------------------------------------ *)
+(* Versions: a call instantiates the summary's version v as the caller's     *)
+(* version nth v vm v. Validity does not depend on versions.                 *)
+
+Definition vmap_version (vm : list version) (v : version) : version := nth v vm v.
+
+Definition vmap_chunk (vm : list version) (c : chunk) : chunk := with_version c (vmap_version vm (ch_version c)).
+
+Definition vmap_guarded (vm : list version) (g : guarded) : guarded :=
+  {| gd_ptr := gd_ptr g; gd_prov := gd_prov g; gd_chunks := map (vmap_chunk vm) (gd_chunks g);
+     gd_releases := gd_releases g; gd_extents := gd_extents g |}.
+
+Definition vmap_state (vm : list version) (S : rstate) : rstate :=
+  {| rs_chunks := map (vmap_chunk vm) (rs_chunks S); rs_releases := rs_releases S;
+     rs_guarded := map (vmap_guarded vm) (rs_guarded S); rs_provs := rs_provs S;
+     rs_extents := rs_extents S; rs_null := rs_null S |}.
+
+Lemma open_chunks_vmap : forall M vm gs, open_chunks M (map (vmap_guarded vm) gs) = map (vmap_chunk vm) (open_chunks M gs).
+Proof.
+  intros M vm gs. induction gs as [|g gs IH]; [reflexivity|].
+  cbn [map open_chunks flat_map] in *. unfold open_chunks in IH. rewrite IH, map_app.
+  unfold is_open. cbn [vmap_guarded gd_ptr gd_chunks]. destruct (is_null (mc_ptr M (gd_ptr g))); reflexivity.
+Qed.
+
+Lemma open_releases_vmap : forall M vm gs, open_releases M (map (vmap_guarded vm) gs) = open_releases M gs.
+Proof.
+  intros M vm gs. induction gs as [|g gs IH]; [reflexivity|].
+  cbn [map open_releases flat_map] in *. unfold open_releases in IH. rewrite IH. reflexivity.
+Qed.
+
+Section Versions.
+Context {Abs : Type} (I : interp Abs).
+
+Lemma valid_in_vmap : forall iota (rho : list (val Abs)) M vm S F,
+  valid_in I iota rho M (vmap_state vm S) F <-> valid_in I iota rho M S F.
+Proof.
+  intros iota rho M vm S F. unfold valid_in, facts_hold, eff_chunks, eff_tokens.
+  cbn [vmap_state rs_chunks rs_releases rs_guarded rs_provs rs_extents rs_null].
+  rewrite open_chunks_vmap, open_releases_vmap, <- map_app, map_map, Forall_map. reflexivity.
+Qed.
+
+Lemma valid_in_union_vmap : forall iota (rho : list (val Abs)) M vm A B F,
+  valid_in I iota rho M (rs_union (vmap_state vm A) B) F <-> valid_in I iota rho M (rs_union A B) F.
+Proof.
+  intros iota rho M vm A B F. rewrite !(valid_in_union I). rewrite (valid_in_vmap iota rho M vm A). reflexivity.
+Qed.
+
+End Versions.
+
+(* ------------------------------------------------------------------------ *)
 (* The rule.                                                                 *)
 
 Definition call_frame (Rf : rstate) (rs svs : list lvar) (prs : list pvar) : rstate :=
@@ -433,32 +485,35 @@ Definition call_frame (Rf : rstate) (rs svs : list lvar) (prs : list pvar) : rst
    results as further logical and pointer variables and the fresh regions,
    beside the frame; its facts join the renamed context. *)
 Definition call_normal (sm : summary) (G : list prop) (ml : list term) (ptrs : list pvar) (rs svs : list lvar)
-    (prs : list pvar) (rm : list (region * generation)) (fresh : list region) (Rf : rstate) : node_state :=
+    (prs : list pvar) (rm : list (region * generation)) (fresh : list region) (vm : list version) (Rf : rstate)
+    : node_state :=
   nstate (rename_context (combine rs svs) G ++
             map (subst_prop (map (rename_term (combine rs svs)) ml ++ map Var rs) 0) (oc_facts (sm_normal sm)))
-         (rs_union (inst_state (map (rename_term (combine rs svs)) ml ++ map Var rs) (after_regions rm fresh)
-                               (ptrs ++ prs) (oc_state (sm_normal sm)))
+         (rs_union (vmap_state vm (inst_state (map (rename_term (combine rs svs)) ml ++ map Var rs)
+                                              (after_regions rm fresh) (ptrs ++ prs) (oc_state (sm_normal sm))))
                    (call_frame Rf rs svs prs)).
 
 (* The exceptional outcome: the summary's, without results; a summary with
    none gives a context that holds nowhere. *)
 Definition call_thrown (sm : summary) (G : list prop) (ml : list term) (ptrs : list pvar) (rs svs : list lvar)
-    (prs : list pvar) (rm : list (region * generation)) (fresh : list region) (Rf : rstate) : node_state :=
+    (prs : list pvar) (rm : list (region * generation)) (fresh : list region) (vm : list version) (Rf : rstate)
+    : node_state :=
   match sm_exceptional sm with
   | Some oc =>
       nstate (rename_context (combine rs svs) G ++ map (subst_prop (map (rename_term (combine rs svs)) ml) 0) (oc_facts oc))
-             (rs_union (inst_state (map (rename_term (combine rs svs)) ml) (after_regions rm fresh) ptrs (oc_state oc))
+             (rs_union (vmap_state vm (inst_state (map (rename_term (combine rs svs)) ml) (after_regions rm fresh) ptrs
+                                                  (oc_state oc)))
                        (call_frame Rf rs svs prs))
   | None => nstate (rename_context (combine rs svs) G ++ [PFalse]) (call_frame Rf rs svs prs)
   end.
 
 (* The call of callee k by the summary sm (MEM-019): the arguments, ghost
-   terms, regions with generation offsets and pointer arguments instantiate
-   the summary; the caller's resources are the instantiated precondition
-   beside a frame Rf (hand-over); the preconditions are owed. *)
+   terms, regions with generation offsets, pointer arguments and version map
+   instantiate the summary; the caller's resources are the instantiated
+   precondition beside a frame Rf (hand-over); the preconditions are owed. *)
 Inductive call_rule (k : nat) (sm : summary) :
     list prop -> rstate -> operation -> list (option prop) -> list (edge_kind * node_state) -> Prop :=
-| RCall : forall G R args ptrs rs svs prs gh rm fresh Rf,
+| RCall : forall G R args ptrs rs svs prs gh rm fresh vm Rf,
     List.length args = List.length (sm_logical sm) -> List.length gh = List.length (sm_ghosts sm) ->
     List.length ptrs = sm_pointers sm -> List.length rm = sm_regions sm -> List.length fresh = sm_fresh sm ->
     List.length svs = List.length rs -> List.length prs = sm_pointer_results sm ->
@@ -475,12 +530,75 @@ Inductive call_rule (k : nat) (sm : summary) :
     (forall p, In p prs -> ~ In p ptrs /\ unguarded Rf p) ->
     (forall f, In f fresh -> ~ In f (map fst rm)) ->
     regions_in (fun r => ~ In r fresh) Rf ->
-    same_linear R (rs_union (inst_state (args ++ gh) rm ptrs (sm_pre sm)) Rf) ->
-    facts_within (rs_union (inst_state (args ++ gh) rm ptrs (sm_pre sm)) Rf) R ->
+    same_linear R (rs_union (vmap_state vm (inst_state (args ++ gh) rm ptrs (sm_pre sm))) Rf) ->
+    facts_within (rs_union (vmap_state vm (inst_state (args ++ gh) rm ptrs (sm_pre sm))) Rf) R ->
     call_rule k sm G R (OCall k args ptrs rs svs prs)
       (map (fun P => Some (subst_prop (args ++ gh) 0 P)) (sm_preconditions sm))
-      [(ENormal, call_normal sm G (args ++ gh) ptrs rs svs prs rm fresh Rf);
-       (EExceptional, call_thrown sm G (args ++ gh) ptrs rs svs prs rm fresh Rf)].
+      [(ENormal, call_normal sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf);
+       (EExceptional, call_thrown sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf)].
+
+(* What a call may leave of named contents (MEM-062; check_call.cpp `places`
+   and `results`): no result or saved variable names a version's contents,
+   and no version an outcome holds is instantiated as a named one. *)
+Definition call_contents_ok (tbl : list (version * lvar)) (sm : summary) (rs svs : list lvar) (vm : list version) : Prop :=
+  (forall x, In x rs -> unnamed tbl x) /\ (forall x, In x svs -> unnamed tbl x) /\
+  (forall ch, In ch (held_chunks (oc_state (sm_normal sm))) -> contents_of tbl (vmap_version vm (ch_version ch)) = None) /\
+  (forall oc, sm_exceptional sm = Some oc -> forall ch, In ch (held_chunks (oc_state oc)) ->
+     contents_of tbl (vmap_version vm (ch_version ch)) = None).
+
+(* The same rule in a function with the contents table tbl, its fresh
+   regions named: a checked function's call binds fresh regions at or above
+   its contract's regions (check_call.cpp), which therefore keep their
+   interpretation across the call. *)
+Inductive call_rule_with (tbl : list (version * lvar)) (fresh : list region) (k : nat) (sm : summary) :
+    list prop -> rstate -> operation -> list (option prop) -> list (edge_kind * node_state) -> Prop :=
+| RCallWith : forall G R args ptrs rs svs prs gh rm vm Rf,
+    List.length args = List.length (sm_logical sm) -> List.length gh = List.length (sm_ghosts sm) ->
+    List.length ptrs = sm_pointers sm -> List.length rm = sm_regions sm -> List.length fresh = sm_fresh sm ->
+    List.length svs = List.length rs -> List.length prs = sm_pointer_results sm ->
+    guarded_wf (sm_pre sm) ->
+    ptrs_in (fun i => i < sm_pointers sm)%nat (sm_pre sm) ->
+    regions_in (fun j => j < sm_regions sm + sm_fresh sm)%nat (oc_state (sm_normal sm)) ->
+    ptrs_in (fun i => i < sm_pointers sm + sm_pointer_results sm)%nat (oc_state (sm_normal sm)) ->
+    (forall oc, sm_exceptional sm = Some oc ->
+       regions_in (fun j => j < sm_regions sm + sm_fresh sm)%nat (oc_state oc) /\
+       ptrs_in (fun i => i < sm_pointers sm)%nat (oc_state oc)) ->
+    NoDup rs -> NoDup svs -> NoDup prs -> NoDup fresh ->
+    (forall s, In s svs -> ~ In s rs /\ state_mentions Rf s = false /\ context_mentions G s = false /\
+                           existsb (term_mentions s) (args ++ gh) = false) ->
+    (forall p, In p prs -> ~ In p ptrs /\ unguarded Rf p) ->
+    (forall f, In f fresh -> ~ In f (map fst rm)) ->
+    regions_in (fun r => ~ In r fresh) Rf ->
+    same_linear R (rs_union (vmap_state vm (inst_state (args ++ gh) rm ptrs (sm_pre sm))) Rf) ->
+    facts_within (rs_union (vmap_state vm (inst_state (args ++ gh) rm ptrs (sm_pre sm))) Rf) R ->
+    call_contents_ok tbl sm rs svs vm ->
+    call_rule_with tbl fresh k sm G R (OCall k args ptrs rs svs prs)
+      (map (fun P => Some (subst_prop (args ++ gh) 0 P)) (sm_preconditions sm))
+      [(ENormal, call_normal sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf);
+       (EExceptional, call_thrown sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf)].
+
+Lemma call_rule_with_rule : forall tbl fresh k sm G R op ow outs,
+  call_rule_with tbl fresh k sm G R op ow outs -> call_rule k sm G R op ow outs.
+Proof. intros tbl fresh k sm G R op ow outs H. destruct H. econstructor; eassumption. Qed.
+
+Lemma call_rule_with_op : forall tbl fresh k sm G R op ow outs, call_rule_with tbl fresh k sm G R op ow outs ->
+  exists args ptrs rs svs prs, op = OCall k args ptrs rs svs prs.
+Proof. intros tbl fresh k sm G R op ow outs H. destruct H. do 5 eexists. reflexivity. Qed.
+
+Lemma call_contents_nil : forall sm rs svs vm, call_contents_ok [] sm rs svs vm.
+Proof.
+  intros sm rs svs vm. split; [|split; [|split]].
+  - intros x _ w E. discriminate E.
+  - intros x _ w E. discriminate E.
+  - intros ch _. reflexivity.
+  - intros oc _ ch _. reflexivity.
+Qed.
+
+Lemma call_rule_fresh : forall k sm G R op ow outs,
+  call_rule k sm G R op ow outs -> exists fresh, call_rule_with [] fresh k sm G R op ow outs.
+Proof.
+  intros k sm G R op ow outs H. destruct H. eexists. econstructor; try eassumption. apply call_contents_nil.
+Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Soundness.                                                                *)
@@ -494,9 +612,10 @@ Context (call_step : nat -> list (val Abs) -> list pval -> (nat -> option alloca
 (* Callee k meets the summary sm: for all argument and ghost values, from a
    state where the precondition is valid with any frame F and the
    preconditions hold, it is memory-defined, and each of its ends keeps every
-   block, keeps the next block fresh, and is an outcome the summary has for
-   its edge kind, valid with the same F, the given regions interpreted as
-   before. *)
+   block, keeps the leaf values of F's initialized chunks (frame_keeps, which
+   MEM-062 needs: a caller's named contents in the frame stay what they were),
+   keeps the next block fresh, and is an outcome the summary has for its edge
+   kind, valid with the same F, the given regions interpreted as before. *)
 Definition meets (k : nat) (sm : summary) : Prop :=
   forall vals gh ps mem next iota F,
     List.length vals = List.length (sm_logical sm) -> List.length gh = List.length (sm_ghosts sm) ->
@@ -505,7 +624,7 @@ Definition meets (k : nat) (sm : summary) : Prop :=
     sat I (vals ++ gh) (sm_preconditions sm) ->
     call_defined k vals ps mem next /\
     forall e vs ps' mem' next', call_step k vals ps mem next e vs ps' mem' next' ->
-      mem_keeps mem mem' /\ machine_ok (cmach ps mem' next') /\
+      mem_keeps mem mem' /\ frame_keeps F mem mem' /\ machine_ok (cmach ps mem' next') /\
       ((e = ENormal /\ exists iota', fresh_ok (sm_regions sm) iota iota' /\
           valid_in I iota' (vals ++ gh ++ vs) (cmach (ps ++ ps') mem' next') (oc_state (sm_normal sm)) F /\
           sat I (vals ++ gh ++ vs) (oc_facts (sm_normal sm))) \/
@@ -526,16 +645,19 @@ Proof.
 Qed.
 
 (* MEM-019 with MEM-016: the call rule is sound for every callee that meets
-   its summary. *)
-Theorem call_sound : forall k sm G R op ow outs, meets k sm -> call_rule k sm G R op ow outs ->
-  rule_sound I call_defined call_step G R op ow outs.
+   its summary; every block keeps its size, storage and form, and every region
+   but the fresh ones keeps its interpretation. *)
+Theorem call_sound_with : forall tbl fresh k sm G R op ow outs, meets k sm -> call_rule_with tbl fresh k sm G R op ow outs ->
+  rule_sound_in I call_defined call_step (fun r => ~ In r fresh) G R op ow outs.
 Proof.
-  intros k sm G R op ow outs Mt Rule.
-  destruct Rule as [G R args ptrs rs svs prs gh rm fresh Rf La Lg Lp Lr Lf Ls Lpr Wf Pn Sn Spn Se Nr Ns Np Nf
-                    Sv Pr Df Rff Lin Fw].
+  intros tbl fresh k sm G R op ow outs Mt Rule.
+  destruct Rule as [G R args ptrs rs svs prs gh rm vm Rf La Lg Lp Lr Lf Ls Lpr Wf Pn Sn Spn Se Nr Ns Np Nf
+                    Sv Pr Df Rff Lin Fw _].
+  assert (Kp : forall iota iota_c' r, ~ In r fresh -> fresh_interp iota fresh (List.length rm) iota_c' r = iota r).
+  { intros iota0 iota_c0 r Hr. unfold fresh_interp. rewrite index_of_none by exact Hr. reflexivity. }
   intros iota rho M F Ok V SG Ow.
   pose proof (valid_in_arrive I iota rho M R _ F Lin Fw V) as V1.
-  apply (valid_in_union I) in V1 as [VP FRf].
+  apply (valid_in_union_vmap I) in V1. apply (valid_in_union I) in V1 as [VP FRf].
   pose proof (inst_valid_from I iota rho M (args ++ gh) rm ptrs (sm_pre sm) _ Wf VP) as VC.
   rewrite map_app in VC.
   assert (VC' : valid_in I (rcompose iota rm) (map (eval Abs I rho) args ++ map (eval Abs I rho) gh)
@@ -560,7 +682,7 @@ Proof.
   split; [exact Def|].
   intros e rho' M' St.
   destruct (step_call_inv rho M k args ptrs rs svs prs e rho' M' St) as (vs & ps' & mem' & next' & Cs & Shape).
-  destruct (Post e vs ps' mem' next' Cs) as (Keep & Okn & Out).
+  destruct (Post e vs ps' mem' next' Cs) as (Keep & _ & Okn & Out).
   assert (Ag : forall rho1 : list (val Abs), (forall x, ~ In x rs -> nth x rho1 dflt = nth x (save_all rho rs svs) dflt) ->
             forall m : nat -> bool, (forall x, m x = true -> ~ In x svs) -> agree (combine rs svs) rho rho1 m).
   { intros rho1 E m Hm. apply agree_results; try assumption. intros s Hs. exact (proj1 (Sv s Hs)). }
@@ -593,13 +715,15 @@ Proof.
     { assert (Ev : map (eval Abs I (assign_all (save_all rho rs svs) rs vs)) (map Var rs) = vs).
       { rewrite map_map. cbn [eval]. apply assign_all_values; [exact Nr|]. exact (eq_sym Lvs). }
       rewrite map_app, (Aml _ E1), Ev. symmetry. apply app_assoc. }
-    exists (call_normal sm G (args ++ gh) ptrs rs svs prs rm fresh Rf). split; [reflexivity|].
+    split; [rewrite (proj1 (set_ptrs_mem prs ps' (with_mem M mem' next'))); exact Keep|].
+    exists (call_normal sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf). split; [reflexivity|].
     split; [|split].
     + unfold call_normal. cbn [ns_context nstate]. apply sat_app. split; [exact (Actx _ E1)|].
       apply (proj2 (sat_subst I _ _ _)). rewrite <- Eml in Sfn. exact Sfn.
     + intros b Hb. destruct (set_ptrs_mem prs ps' (with_mem M mem' next')) as [Em En].
       rewrite Em. apply Okn. rewrite En in Hb. exact Hb.
-    + exists (fresh_interp iota fresh (List.length rm) iota_c'). unfold call_normal. cbn [ns_resources nstate].
+    + exists (fresh_interp iota fresh (List.length rm) iota_c'). split; [intros r Hr; exact (Kp iota iota_c' r Hr)|].
+      unfold call_normal. cbn [ns_resources nstate]. apply (valid_in_union_vmap I).
       destruct (set_ptrs_mem prs ps' (with_mem M mem' next')) as [Em _].
       refine (outcome_valid I iota rho _ M _ F Rf rm fresh iota_c' _ (ptrs ++ prs) (map (mc_ptr M) ptrs ++ ps')
                 (oc_state (sm_normal sm)) (combine rs svs) prs mem' next' _ Sn _ _ Em Fo Nf Df (Afr _ E1) Rff _ Up Keep FRf).
@@ -615,12 +739,14 @@ Proof.
     rewrite <- Lr in Fo. destruct (Se oc Eoc) as [Seo Spe]. rewrite <- Lr, <- Lf in Seo.
     assert (E1 : forall x, ~ In x rs -> nth x (save_all rho rs svs) dflt = nth x (save_all rho rs svs) dflt)
       by reflexivity.
-    exists (call_thrown sm G (args ++ gh) ptrs rs svs prs rm fresh Rf). split; [reflexivity|].
+    split; [exact Keep|].
+    exists (call_thrown sm G (args ++ gh) ptrs rs svs prs rm fresh vm Rf). split; [reflexivity|].
     unfold call_thrown. rewrite Eoc. split; [|split].
     + cbn [ns_context nstate]. apply sat_app. split; [exact (Actx _ E1)|].
       apply (proj2 (sat_subst I _ _ _)). rewrite <- (Aml _ E1) in Sfe. exact Sfe.
     + exact Okn.
-    + exists (fresh_interp iota fresh (List.length rm) iota_c'). cbn [ns_resources nstate].
+    + exists (fresh_interp iota fresh (List.length rm) iota_c'). split; [intros r Hr; exact (Kp iota iota_c' r Hr)|].
+      cbn [ns_resources nstate]. apply (valid_in_union_vmap I).
       refine (outcome_valid I iota rho (save_all rho rs svs) M (with_mem M mem' next') F Rf rm fresh iota_c' _ ptrs
                 (map (mc_ptr M) ptrs)
                 (oc_state oc) (combine rs svs) prs mem' next' _ Seo _ _ eq_refl Fo Nf Df (Afr _ E1) Rff _ Up Keep FRf).
@@ -630,13 +756,21 @@ Proof.
       * intros p _. reflexivity.
 Qed.
 
+(* The lane-5 statement, unchanged. *)
+Theorem call_sound : forall k sm G R op ow outs, meets k sm -> call_rule k sm G R op ow outs ->
+  rule_sound I call_defined call_step G R op ow outs.
+Proof.
+  intros k sm G R op ow outs Mt Rule. destruct (call_rule_fresh k sm G R op ow outs Rule) as [fresh Rw].
+  exact (rule_sound_in_sound I call_defined call_step _ G R op ow outs (call_sound_with [] fresh k sm G R op ow outs Mt Rw)).
+Qed.
+
 (* Every one of the 20 operations: a node derived by a rule of
    ResourceJudgment.rule (Assume under its boundary's trust assumption), by
    the call rule for a callee that meets its summary, or a Return or Unwind,
    which have no transition, is sound with the frame. *)
 Definition node_derived (G : list prop) (R : rstate) (op : operation) (ow : list (option prop))
     (outs : list (edge_kind * node_state)) : Prop :=
-  (rule G R op ow outs /\ (forall granted boundary, op = OAssume granted boundary -> boundary_holds I R granted)) \/
+  (rule [] G R op ow outs /\ (forall granted boundary, op = OAssume granted boundary -> boundary_holds I R granted)) \/
   (exists k sm, meets k sm /\ call_rule k sm G R op ow outs) \/
   (((exists ts ps, op = OReturn ts ps) \/ op = OUnwind) /\ ow = [] /\ outs = []).
 

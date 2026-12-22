@@ -141,16 +141,16 @@ Proof.
     + exact (forall_sub _ _ _ _ (in_filter_in _ _ _) FG).
 Qed.
 
-Theorem testnull_sound : forall G R p,
-  rule_sound I call_defined call_step G R (OTestNull p) []
+Theorem testnull_sound_k : forall G R p,
+  rule_sound_k I call_defined call_step (fun _ => True) G R (OTestNull p) []
     [(ENotNull, nstate G (open_guarded R p)); (ENull, nstate G (close_guarded R p))].
 Proof.
   intros G R p iota rho M F Ok V SG _. split; [exact Logic.I|].
   intros e rho' M' S. inversion S; subst.
   - eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact Ok|].
-    exists iota. apply guarded_open_not_null; assumption.
+    exists iota. split; [intros ? ?; reflexivity|]. apply guarded_open_not_null; assumption.
   - eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact Ok|].
-    exists iota. apply guarded_dropped_null; assumption.
+    exists iota. split; [intros ? ?; reflexivity|]. apply guarded_dropped_null; assumption.
 Qed.
 
 (* A pointer known null has no provenance fact in a valid state: no rule that
@@ -278,9 +278,10 @@ Theorem acquire_throw_unchanged : forall rho M res r st f d n s mn rho' M',
   acquire_throws st f mn = true /\ rho' = rho /\ M' = M.
 Proof. intros rho M res r st f d n s mn rho' M' S. inversion S; subst. auto. Qed.
 
-Theorem acquire_sound : forall G R res r st f d n s mn,
+Theorem acquire_sound_k : forall G R res r st f d n s mn,
   region_free R r -> unguarded R res ->
-  rule_sound I call_defined call_step G R (OAcquire res r st f d n s mn) [owe_at_most (integer 0) n]
+  rule_sound_k I call_defined call_step (fun r' => r' <> r) G R (OAcquire res r st f d n s mn)
+    [owe_at_most (integer 0) n]
     [(ENormal, nstate G (acquired R res r st f d n s mn)); (EExceptional, nstate G R)].
 Proof.
   intros G R res r st f d n s mn Free U iota rho M F Ok V SG OW.
@@ -291,20 +292,23 @@ Proof.
   intros e rho' M' S. inversion S; subst.
   - eexists. split; [reflexivity|]. split; [exact SG|].
     split; [apply machine_ok_set_ptr, machine_ok_fresh, Ok|].
-    eexists. apply (acquire_success_valid iota); assumption.
+    exists (rupdate iota r (mc_next M, 0%nat)). split.
+    + intros r' Ne. unfold rupdate. now rewrite (proj2 (Nat.eqb_neq _ _) Ne).
+    + apply (acquire_success_valid iota); assumption.
   - eexists. split; [reflexivity|]. split; [exact SG|]. split; [apply machine_ok_set_ptr, Ok|].
-    exists iota. apply acquire_null_valid; assumption.
-  - eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact Ok|]. exists iota. exact V.
+    exists iota. split; [intros ? ?; reflexivity|]. apply acquire_null_valid; assumption.
+  - eexists. split; [reflexivity|]. split; [exact SG|]. split; [exact Ok|].
+    exists iota. split; [intros ? ?; reflexivity|]. exact V.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Release (MEM-012).                                                        *)
 
-Theorem release_sound : forall G R p fm d k j f c tk x,
+Theorem release_sound_k : forall G R p fm d k j f c tk x,
   prov_for R p f -> through R k f false c -> ch_perm c = whole -> ch_state c = Absent ->
   nth_error (rs_releases R) j = Some tk -> rl_region tk = pv_region f -> rl_form tk = fm ->
   rl_dealloc tk = d -> fm <> Unspecified -> In x (rs_extents R) -> ex_region x = pv_region f ->
-  rule_sound I call_defined call_step G R (ORelease p fm d)
+  rule_sound_k I call_defined call_step (fun _ => True) G R (ORelease p fm d)
     [owe_equal (pv_off f) (integer 0); owe_equal (fp_lo (ch_fp c)) (integer 0);
      owe_equal (fp_hi (ch_fp c)) (ex_leaves x)]
     [(ENormal, nstate G (released R k j))].
@@ -332,7 +336,7 @@ Proof.
     apply step_release_inv in S as (-> & -> & b0 & g0 & off0 & lo0 & hi0 & sp0 & a0 & P0 & A0 & ->).
     rewrite Ptr in P0. injection P0 as Eb _ _ _ _ _. subst b0. rewrite Ha in A0. injection A0 as <-.
     exists (nstate G (released R k j)). split; [reflexivity|]. split; [exact SG|].
-    split; [exact (machine_ok_update M _ a (kill a) Ok Ha)|]. exists iota.
+    split; [exact (machine_ok_update M _ a (kill a) Ok Ha)|]. exists iota. split; [intros ? ?; reflexivity|].
     assert (Kc : cvalid (set_block (mc_mem M) (fst (iota (pv_region f))) (kill a))
                         (eff_chunks I iota rho M (drop_chunk R k) ++ fr_chunks F)
                         (eff_tokens iota M (drop_release R j) ++ fr_tokens F)).
@@ -382,5 +386,27 @@ Proof.
   assert (Lt : value Abs I rho (fp_lo (ch_fp c)) < value Abs I rho (fp_hi (ch_fp c))) by lia.
   specialize (Live Lt). discriminate.
 Qed.
+
+(* The lane-5 statements, unchanged. *)
+Theorem testnull_sound : forall G R p,
+  rule_sound I call_defined call_step G R (OTestNull p) []
+    [(ENotNull, nstate G (open_guarded R p)); (ENull, nstate G (close_guarded R p))].
+Proof. intros. eapply rule_sound_k_sound. apply testnull_sound_k. Qed.
+
+Theorem acquire_sound : forall G R res r st f d n s mn,
+  region_free R r -> unguarded R res ->
+  rule_sound I call_defined call_step G R (OAcquire res r st f d n s mn) [owe_at_most (integer 0) n]
+    [(ENormal, nstate G (acquired R res r st f d n s mn)); (EExceptional, nstate G R)].
+Proof. intros. eapply rule_sound_k_sound. apply acquire_sound_k; assumption. Qed.
+
+Theorem release_sound : forall G R p fm d k j f c tk x,
+  prov_for R p f -> through R k f false c -> ch_perm c = whole -> ch_state c = Absent ->
+  nth_error (rs_releases R) j = Some tk -> rl_region tk = pv_region f -> rl_form tk = fm ->
+  rl_dealloc tk = d -> fm <> Unspecified -> In x (rs_extents R) -> ex_region x = pv_region f ->
+  rule_sound I call_defined call_step G R (ORelease p fm d)
+    [owe_equal (pv_off f) (integer 0); owe_equal (fp_lo (ch_fp c)) (integer 0);
+     owe_equal (fp_hi (ch_fp c)) (ex_leaves x)]
+    [(ENormal, nstate G (released R k j))].
+Proof. intros. eapply rule_sound_k_sound. eapply release_sound_k; eassumption. Qed.
 
 End Alloc.

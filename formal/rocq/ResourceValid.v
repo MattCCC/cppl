@@ -159,6 +159,54 @@ Proof.
   intros ->. congruence.
 Qed.
 
+(* The values of the leaves an initialized chunk of the frame covers are
+   kept (MEM-062): what a callee keeps of the storage it was not given, so a
+   caller's named contents survive the call. *)
+Definition frame_keeps (F : frame) (mem mem' : nat -> option allocation) : Prop :=
+  forall c, In c (fr_chunks F) -> cc_state c = Initialized -> forall i, cc_lo c <= i < cc_hi c ->
+    forall a, mem (cc_block c) = Some a ->
+    exists a', mem' (cc_block c) = Some a' /\ lf_value (al_leaf a' i) = lf_value (al_leaf a i).
+
+Lemma frame_keeps_refl : forall F mem, frame_keeps F mem mem.
+Proof. intros F mem c _ _ i _ a H. exists a. split; [exact H|reflexivity]. Qed.
+
+Lemma frame_keeps_trans : forall F m1 m2 m3, frame_keeps F m1 m2 -> frame_keeps F m2 m3 -> frame_keeps F m1 m3.
+Proof.
+  intros F m1 m2 m3 A B c Hc St i Hi a H. destruct (A c Hc St i Hi a H) as (a2 & H2 & V2).
+  destruct (B c Hc St i Hi a2 H2) as (a3 & H3 & V3). exists a3. split; [exact H3|congruence].
+Qed.
+
+(* Every leaf of every block keeps its value: no write. *)
+Definition values_kept (mem mem' : nat -> option allocation) : Prop :=
+  forall b a, mem b = Some a -> exists a', mem' b = Some a' /\ forall i, lf_value (al_leaf a' i) = lf_value (al_leaf a i).
+
+Lemma values_kept_frame : forall F mem mem', values_kept mem mem' -> frame_keeps F mem mem'.
+Proof.
+  intros F mem mem' K c _ _ i _ a H. destruct (K _ a H) as (a' & H' & V). exists a'. split; [exact H'|apply V].
+Qed.
+
+Lemma values_kept_refl : forall mem, values_kept mem mem.
+Proof. intros mem b a H. exists a. split; [exact H|intros; reflexivity]. Qed.
+
+Lemma values_kept_trans : forall m1 m2 m3, values_kept m1 m2 -> values_kept m2 m3 -> values_kept m1 m3.
+Proof.
+  intros m1 m2 m3 A B b a H. destruct (A b a H) as (a2 & H2 & V2). destruct (B b a2 H2) as (a3 & H3 & V3).
+  exists a3. split; [exact H3|]. intros i. rewrite V3. apply V2.
+Qed.
+
+Lemma values_kept_fresh : forall mem b a, mem b = None -> values_kept mem (set_block mem b a).
+Proof.
+  intros mem b a Hb b' a' H. exists a'. rewrite set_block_other; [split; [exact H|intros; reflexivity]|].
+  intros ->. congruence.
+Qed.
+
+Lemma values_kept_kill : forall mem b a, mem b = Some a -> values_kept mem (set_block mem b (kill a)).
+Proof.
+  intros mem b a Hb b' a' H. destruct (Nat.eq_dec b' b) as [->|E].
+  - rewrite Hb in H. injection H as <-. exists (kill a). rewrite set_block_same. split; [reflexivity|intros; reflexivity].
+  - exists a'. rewrite set_block_other by exact E. split; [exact H|intros; reflexivity].
+Qed.
+
 (* ------------------------------------------------------------------------ *)
 (* Guarded resources: opened only where their pointer is not null (MEM-014). *)
 
@@ -607,3 +655,6 @@ Lemma sat_app : forall rho G H, sat rho (G ++ H) <-> sat rho G /\ sat rho H.
 Proof. intros. unfold sat. apply Forall_app. Qed.
 
 End Validity.
+
+Lemma frame_keeps_union_r : forall A F mem mem', frame_keeps (frame_union A F) mem mem' -> frame_keeps F mem mem'.
+Proof. intros A F mem mem' H c Hc. apply H. cbn [fr_chunks frame_union]. apply in_or_app. right. exact Hc. Qed.

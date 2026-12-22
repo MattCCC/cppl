@@ -409,12 +409,14 @@ models of the configuration its binding names (`unit_certificate_text_test`,
 the kernel alone, and `architecture_resource_boundary_fixtures` shows it
 refusing a foreign include by path or by bare name. Not yet met, and so not
 claimed: the Coq soundness of the checking procedure (MSP-035, MSP-036,
-MEM-023), of a checked function meeting its own summary, of a call's
-hand-over beyond exact consumption and of the connection of discharges to the
-evidence (the soundness of the Coq statement of each operation's rule, of the
-ghost steps and of the guarded rule (MSP-056), and of their composition over
-every finite execution prefix of a certificate derived by those rules, is
-proven in `formal/rocq/Resource*.v` as `TRUST.md` TCB-RES-005 states); the
+MEM-023) beyond the rules of nine operations, and of the connection of
+discharges to the evidence (the soundness of the Coq statement of each
+operation's rule with the contents of a version (MEM-062), of the ghost steps
+and of the guarded rule (MSP-056), of a call's hand-over with its
+alternatives, of their composition over every finite execution prefix of a
+certificate derived by those rules, calls of checked functions included, and
+that a checked function meets its own summary, is proven in
+`formal/rocq/Resource*.v` as `TRUST.md` TCB-RES-005 states); the
 checker's correspondence with the Coq checker (MSP-049); and certificate
 production outside the standalone profile subset described below. The
 certificate mutation tests (RFC 0031 section 12) are met for the certificates
