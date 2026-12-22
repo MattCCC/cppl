@@ -72,7 +72,10 @@ tests:
     - tests/fixtures/proof_bindings.cpp
     - tests/fixtures/value_bindings.cpp
     - tests/fixtures/value_bindings_written.cpp
+    - tests/fixtures/complementary_orders.cpp
   negative:
+    - tests/fixtures/negative/complementary_orders.cpp
+    - tests/fixtures/negative/complementary_floating_orders.cpp
     - tests/fixtures/negative/foundation_transport.cpp
     - tests/fixtures/negative/foundation_contracts.cpp
     - tests/negative/quantified_propositions.sh
@@ -88,6 +91,7 @@ tests:
     - tests/e2e/disjunction.sh
     - tests/e2e/exact_premises.sh
     - tests/e2e/proof_bindings.sh
+    - tests/e2e/complementary_orders.sh
     - tests/e2e/named_laws.sh
     - tests/e2e/applied_laws.sh
   unit:
