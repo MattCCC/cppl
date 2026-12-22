@@ -388,7 +388,7 @@ std::optional<FormulaProjection> indexed_quantifier(const TokenStream& stream, s
     for (const auto& [a, b] : *groups) {
         if (b - a < 2 || tokens[b - 1].kind != TokenKind::Identifier ||
             std::ranges::find(names, tokens[b - 1].text) != names.end())
-            return FormulaProjection{{}, {}, "a dependent quantifier requires distinct named binders"};
+            return FormulaProjection{{}, {}, "a dependent quantifier requires distinct named binders", b - 1};
         names.push_back(tokens[b - 1].text);
     }
     FormulaProjection projected = body;
@@ -494,7 +494,7 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
         if (begin < end && tokens[begin].is_identifier("exists") && quantifier_form(tokens, begin, end) == end) {
             const auto close = matching(tokens, begin + 1, end);
             if (close == begin + 2)
-                return {{}, {}, "exists requires at least one binder"};
+                return {{}, {}, "exists requires at least one binder", begin};
             auto body = negated(close + 2, end - 1);
             if (body.failure)
                 return body;
@@ -683,8 +683,10 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
         const bool existential = tokens[begin].is_identifier("exists");
         const auto close = matching(tokens, begin + 1, end);
         if (close == begin + 2)
-            return {
-                {}, {}, existential ? "exists requires at least one binder" : "forall requires at least one binder"};
+            return {{},
+                    {},
+                    existential ? "exists requires at least one binder" : "forall requires at least one binder",
+                    begin};
         auto body = formula(stream, span_of(tokens, close + 2, end - 1), depth + 1, context);
         if (body.failure)
             return body;
