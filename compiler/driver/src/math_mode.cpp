@@ -14,7 +14,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
@@ -47,10 +49,14 @@ Node parse_source(const frontend::TokenStream& stream, source::ByteSpan span, so
         if (error.offset < span.length) {
             const auto offset = span.offset + error.offset;
             const auto& tokens = stream.tokens();
-            const auto token = std::ranges::lower_bound(tokens, offset, std::less<>{},
+            // The mathematical lexer splits some C++ tokens: an error inside one
+            // is reported at its own column of that token's line.
+            const auto after = std::ranges::upper_bound(tokens, offset, std::less<>{},
                                                         [](const frontend::Token& t) { return t.span.offset; });
-            if (token != tokens.end() && token->span.offset == offset)
-                location = stream.location_of(*token);
+            if (after != tokens.begin() && offset < std::prev(after)->span.end()) {
+                location = stream.location_of(*std::prev(after));
+                location.column += static_cast<std::uint32_t>(offset - std::prev(after)->span.offset);
+            }
         }
         throw;
     }
