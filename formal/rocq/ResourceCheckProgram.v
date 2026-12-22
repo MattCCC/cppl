@@ -17,7 +17,10 @@
    from the contract), the contents table (check_contents.cpp
    name_contents), what each node writes (renames, assignable) and that no
    operation the run executes mentions a ghost (check_erasure.cpp), and the
-   certificate's structural coverage (ResourceCertificateCoverage).
+   certificate's structural coverage (ResourceCertificateCoverage), and that
+   every node has an edge of each kind its operation's transitions take
+   (check_edges), so that every transition of a checked program is along an
+   edge (checked_step_has_edge).
 
    Discharges are not checked here: a discharge by evidence is put to an
    oracle, as check.cpp `discharge` puts it to the kernel's evidence
@@ -373,9 +376,86 @@ Definition summary_unstored (sm : summary) : bool :=
 Definition function_unstored (fc : function_certificate) : bool :=
   summary_unstored (contract_of fc) && forallb (fun np => unstored (ns_resources (np_input np))) (fc_nodes fc).
 
+(* The edges every node must have (check.cpp check_function: the kinds an
+   operation's transitions take, one edge of each). *)
+Definition required_kinds (P : program) (f : function) (op : operation) : list edge_kind :=
+  match op with
+  | OBranch _ => [ETrue; EFalse]
+  | OTestNull _ => [ENotNull; ENull]
+  | OAcquire _ _ st fm _ _ _ mn => if acquire_throws st fm mn then [ENormal; EExceptional] else [ENormal]
+  | OCall k _ _ _ _ _ =>
+      match resolve P f k with
+      | Some t =>
+          match sm_exceptional (target_summary t) with
+          | Some _ => [ENormal; EExceptional]
+          | None => [ENormal]
+          end
+      | None => [ENormal]
+      end
+  | OReturn _ _ | OUnwind | OTerminate => []
+  | _ => [ENormal]
+  end.
+
+Definition edge_of_kind (nd : node) (e : edge_kind) : bool :=
+  existsb (fun ed => edge_kind_eqb (e_kind ed) e) (n_edges nd).
+
+Definition check_edges (P : program) (fc : function_certificate) : bool :=
+  forallb (fun nd => forallb (edge_of_kind nd) (required_kinds P (fc_program fc) (n_op nd)))
+    (fn_nodes (fc_program fc)).
+
+Lemma in_at : forall (A : Type) (l : list A) x, In x l -> exists j, nth_error l j = Some x.
+Proof.
+  intros A l x. induction l as [|y rest IH]; intros H; cbn [In] in H.
+  - contradiction.
+  - destruct H as [E|H].
+    + exists 0. rewrite E. reflexivity.
+    + destruct (IH H) as [j Hj]. exists (S j). exact Hj.
+Qed.
+
+Lemma edge_of_kind_ok : forall nd e, edge_of_kind nd e = true ->
+  exists j ed, nth_error (n_edges nd) j = Some ed /\ e_kind ed = e.
+Proof.
+  intros nd e H. unfold edge_of_kind in H. apply existsb_exists in H. destruct H as (ed & Hin & Ek).
+  cbv beta in Ek. destruct (in_at _ _ _ Hin) as [j Hj]. exists j, ed. split; [exact Hj|].
+  exact (proj1 (edge_kind_eqb_eq _ _) Ek).
+Qed.
+
+Lemma required_kinds_ok : forall P f op e, kind_required P f op e -> In e (required_kinds P f op).
+Proof.
+  intros P f op e H.
+  destruct op as [t v s|c|p|res r st fm d n s mn|res p n s est v|t sv p n v|t p v|p n v|p n v|p fm d|res p n s
+                 |res p i|res p o n s|res src|res|k args ptrs rs svs prs|granted boundary|ts qs| | |Q
+                 |p lf src v|t p lf r v];
+    cbn [kind_required] in H; cbn [required_kinds]; try contradiction; try (subst e; left; reflexivity).
+  - destruct H as [E|E]; subst e; [left; reflexivity|right; left; reflexivity].
+  - destruct H as [E|E]; subst e; [left; reflexivity|right; left; reflexivity].
+  - destruct H as [E|[E Th]]; subst e.
+    + destruct (acquire_throws st fm mn); left; reflexivity.
+    + rewrite Th. right. left. reflexivity.
+  - destruct H as [E|[E (t & oc & Rs & Eo)]]; subst e.
+    + destruct (resolve P f k) as [t|]; cbv beta iota.
+      * destruct (sm_exceptional (target_summary t)); left; reflexivity.
+      * left. reflexivity.
+    + rewrite Rs. cbv beta iota. rewrite Eo. right. left. reflexivity.
+Qed.
+
+Theorem check_edges_wf : forall P fc, check_edges P fc = true -> edges_wf P fc.
+Proof.
+  intros P fc H n nd e Hn K. unfold check_edges in H. rewrite forallb_forall in H.
+  specialize (H nd (nth_error_In _ _ Hn)). cbv beta in H. rewrite forallb_forall in H.
+  exact (edge_of_kind_ok nd e (H e (required_kinds_ok P (fc_program fc) (n_op nd) e K))).
+Qed.
+
 Definition check_program (oracle : nat -> list prop -> prop -> bool) (P : program) : bool :=
   forallb function_unstored (pg_functions P) && forallb summary_unstored (pg_imports P) &&
-  forallb (check_function oracle P) (pg_functions P).
+  forallb (check_edges P) (pg_functions P) && forallb (check_function oracle P) (pg_functions P).
+
+Theorem check_program_edges : forall oracle P fc, check_program oracle P = true -> In fc (pg_functions P) ->
+  edges_wf P fc.
+Proof.
+  intros oracle P fc H Hfc. unfold check_program in H. apply andb_true_iff in H as [H _].
+  apply andb_true_iff in H as [_ H]. rewrite forallb_forall in H. exact (check_edges_wf P fc (H fc Hfc)).
+Qed.
 
 Section Function.
 Context {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool).
@@ -494,6 +574,22 @@ Theorem checked_read_fact : forall oracle, oracle_sound I oracle -> check_progra
       holds Abs I rho1 (PEq T (Var t) (Var x0)).
 Proof.
   intros oracle Ok H Imp. exact (program_read_fact I P imp_defined imp_step (check_program_wf I oracle Ok P H) Imp).
+Qed.
+
+(* MEM-018: every transition an execution takes from a node it reaches is
+   along an edge of that node. The procedure tests that each node has an
+   edge of every kind its operation's transitions take (check_edges). *)
+Theorem checked_step_has_edge : forall oracle, oracle_sound I oracle -> check_program oracle P = true ->
+  imports_meet I P imp_defined imp_step ->
+  forall fc F n0 rho0 M0 n rho M nd e rho1 M1, In fc (pg_functions P) ->
+  invariant_c I fc F n0 rho0 M0 -> exec I (pstep I P imp_step (fc_program fc)) (fc_program fc) n0 rho0 M0 n rho M ->
+  nth_error (fn_nodes (fc_program fc)) n = Some nd ->
+  step I (pstep I P imp_step (fc_program fc)) rho M (n_op nd) e rho1 M1 ->
+  exists j ed, nth_error (n_edges nd) j = Some ed /\ e_kind ed = e.
+Proof.
+  intros oracle Ok H Imp fc F n0 rho0 M0 n rho M nd e rho1 M1 Hfc.
+  exact (program_step_has_edge I P imp_defined imp_step (check_program_wf I oracle Ok P H) Imp
+           fc F n0 rho0 M0 n rho M nd e rho1 M1 Hfc (check_program_edges oracle P fc H Hfc)).
 Qed.
 
 End Conclusions.
