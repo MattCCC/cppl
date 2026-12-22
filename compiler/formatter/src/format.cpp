@@ -40,12 +40,14 @@ using detail::make_arm_edit;
 using detail::make_clause_edit;
 using detail::make_proves_edit;
 using detail::nested_block;
+using detail::operator_joints;
 using detail::predicate_text;
 using detail::PredicateText;
 using detail::ProofRegion;
 using detail::read_for_layout;
 using detail::spans_overlap;
 using detail::split_column;
+using detail::splits_operator;
 using detail::template_header_break;
 using detail::touches_as_written;
 using detail::widen_over_whitespace;
@@ -138,11 +140,15 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         collect(region.proposition);
     }
 
+    // clang-format reads a C++L connective as the C++ tokens it is written
+    // with and would space them apart; no edit of its may touch one.
+    const std::vector<std::size_t> joints = operator_joints(stream);
     PredicateText reformatted_predicates;
     if (!predicate_spans.empty()) {
         std::vector<diagnostics::Diagnostic> predicate_diagnostics;
-        const std::vector<FormatEdit> predicate_edits = format_expression_spans(
+        std::vector<FormatEdit> predicate_edits = format_expression_spans(
             request.text, predicate_spans, request.clang_format, style_config, stem, predicate_diagnostics);
+        std::erase_if(predicate_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
         result.diagnostics.insert(result.diagnostics.end(), predicate_diagnostics.begin(), predicate_diagnostics.end());
         for (source::ByteSpan span : predicate_spans) {
             std::vector<FormatEdit> within;
@@ -333,6 +339,7 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
 
     std::vector<FormatEdit> ordinary_edits = format_ordinary_cpp_lines(
         request.text, line_ranges, cppl_spans, request.clang_format, style_config, stem, result.diagnostics);
+    std::erase_if(ordinary_edits, [&](const FormatEdit& edit) { return splits_operator(edit, joints); });
     edits.insert(edits.end(), std::make_move_iterator(ordinary_edits.begin()),
                  std::make_move_iterator(ordinary_edits.end()));
 

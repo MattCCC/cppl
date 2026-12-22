@@ -910,7 +910,9 @@ The short induction statement ends with `;`.
 
 ## 49. Canonical formatting
 
-Use the shared `cppl-format` engine through CLI, LSP or CI. Clauses require one
+Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
+whitespace: `==>`, `<==>`, `<->` and a match arm's `=>` stay contiguous wherever
+they are written. Clauses require one
 space before `(`, occur on continuation lines, and use one clause of each kind
 in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. Other braces follow `.clang-format`. Proof arms are expanded,

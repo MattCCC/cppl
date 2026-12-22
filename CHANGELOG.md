@@ -1047,6 +1047,12 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   name an index is refused by name at that index, where Clang's error at a
   column past the end of the line used to stand (REFINE-016, DEP-006, DEP-007,
   `conformance_grammar_productions`).
+- `cppl-format` and LSP formatting split `==>` and `<==>` into `== >` and
+  `<= =>`, and a match arm's `=>` into `= >`, when clang-format laid out a
+  predicate or an ordinary line holding them: a formatted mathematical Law
+  then failed to parse and a formatted contract changed meaning. An edit that
+  would part a C++L connective is withheld, so layout changes only whitespace
+  (GRAMMAR.md section 49, `format_check`).
 
 ### Checks of each compile
 
