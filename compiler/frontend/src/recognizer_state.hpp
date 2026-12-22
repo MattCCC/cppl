@@ -313,15 +313,6 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     std::size_t cursor = *scanned;
 
     const bool ordered = check_clause_sequence(verified.clauses, engine);
-    const auto ensures_count = std::ranges::count_if(
-        verified.clauses, [](const Clause& clause) { return clause.kind == ClauseKind::Ensures; });
-    if (ensures_count > 1) {
-        report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
-               "verified function '" + declarator_name_text(tokens, *name) + "' has " + std::to_string(ensures_count) +
-                   " ensures clauses",
-               "a verified function has exactly one ensures clause");
-        return false;
-    }
     if (!ordered && refuse_unsupported) {
         return false;
     }

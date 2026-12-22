@@ -64,7 +64,7 @@ section numbers move and rule IDs do not.
 | Feature | Rule families | SPEC | Grammar | Foundations | Trust |
 | --- | --- | --- | --- | --- | --- |
 | Termination, recursion and totality | `TERMINATION-*`, `CORRECT-*`, `LOOP-001`, `LOOP-003`, `LOOP-006` | §22, §23, §24.3 | §25–§27 | Termination and consistency | §12.1 |
-| Function invariants (`function-invariants`) | `CONTRACT-003`, `CONTRACT-016`–`CONTRACT-023`, `VERIFIED-007`, `VERIFIED-008`, `CLASS-043` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
+| Function invariants (`function-invariants`) | `CONTRACT-003`, `CONTRACT-016`–`CONTRACT-024`, `VERIFIED-007`, `VERIFIED-008`, `CLASS-043` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
 | Loop invariants | `LOOP-*` | §24 | §25, §26 | Hoare logic | — |
 | Machine arithmetic | `ARITH-*`, `DEFINEDBEHAVIOR-001`–`DEFINEDBEHAVIOR-003` | §29, §31, Annex T | — | Machine integer domains, arithmetic normalization and certificates | §5.2, §17 |
 | [Built-in integer SMT search](../evidence/automation.md#smt-assisted-integer-reasoning) (`machine-arithmetic`, `refinement-types`) | `EQ-009`–`EQ-011`, `PROOF-002`, `REFINEOBL-004` | §7, §15, Annex I | — | §36, §37, §129 | §6.1 |

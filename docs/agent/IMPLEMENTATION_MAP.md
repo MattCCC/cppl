@@ -1953,7 +1953,7 @@ refinement is partial   no passing finite suite or Audit.v entry is a
 
 ## function-invariants
 
-CONTRACT-003, CONTRACT-005, CONTRACT-016 through CONTRACT-023,
+CONTRACT-003, CONTRACT-005, CONTRACT-016 through CONTRACT-024,
 VERIFIED-001, VERIFIED-007 through VERIFIED-010, CLASS-043 and CONTRACTCOMP-002.
 
 ### Components
@@ -1970,6 +1970,15 @@ Append each predicate after the corresponding explicit clause, preserving
 definedness and versions. Refuse missing evidence on either boundary,
 unavailable members and capability grants. Match an explicit expansion
 under parameter renaming and refuse a different expansion across units.
+
+Repeated `expects` and `ensures` clauses (CONTRACT-024): the recognizer
+(`out_of_sequence` in `recognizer.cpp`) admits them in the order every
+`expects`, `invariant`, every `ensures`, `decreases`; the projection emits one
+probe per clause (`further_postcondition_names`, `further_premise_names`);
+elaboration reads and checks each at its own location and conjoins them in
+source order (`elaborate_contract`, `convert_premises`); each precondition is
+its own call obligation whose explanation names its clause
+(`precondition_written`).
 
 ## Adding a feature to this map
 

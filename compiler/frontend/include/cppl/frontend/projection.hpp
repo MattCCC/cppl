@@ -50,6 +50,9 @@ struct SpecificationFunction {
     // has none. It is generated rather than named after the Law, because only
     // the Law's conclusion is what a proof names.
     std::string premise_name;
+    // One per further `expects` clause, after the first, in source order; the
+    // Law's premise is their conjunction with the first (SPEC.md CONTRACT-024).
+    std::vector<std::string> further_premise_names = {};
     std::size_t analysis_offset = 0;    // name token in the physical analysis buffer
     std::string proposition_probe = {}; // unique projection identity, independent of #line
     std::vector<MembershipProbe> dependent_parameters = {};
@@ -89,6 +92,9 @@ struct ProofFunction {
 struct ContractFunctions {
     std::size_t function_index = 0;
     std::string postcondition_name;
+    // One per further `ensures` clause, after the first, in source order, each
+    // stated over the same parameters and `result` (SPEC.md CONTRACT-024).
+    std::vector<std::string> further_postcondition_names = {};
     std::vector<std::string> precondition_names; // expects and invariant, in source order
     // One per component of the function's `decreases` measure, in order, each a
     // function of the parameters returning that component (SPEC.md 22.3).

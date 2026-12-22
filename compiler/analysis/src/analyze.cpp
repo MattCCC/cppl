@@ -88,6 +88,8 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             continue;
         auto& probes = request.selection.defined_clause_probes;
         probes.push_back(contract.postcondition_name);
+        probes.insert(probes.end(), contract.further_postcondition_names.begin(),
+                      contract.further_postcondition_names.end());
         probes.insert(probes.end(), contract.precondition_names.begin(), contract.precondition_names.end());
         probes.insert(probes.end(), contract.measure_names.begin(), contract.measure_names.end());
     }

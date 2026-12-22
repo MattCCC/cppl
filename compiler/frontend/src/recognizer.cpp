@@ -358,24 +358,28 @@ bool is_specification_clause(const Token& token) {
 namespace {
 
 // Why a clause of `kind` may not follow the clauses `seen`, or nothing when it
-// may. Each kind is written once, `expects` precedes the conclusion,
-// and a measure is last on both functions and loops (SPEC: CONTRACT-003).
-// `check_clause_sequence` refuses what this names, and `clauses_admitted`
-// offers only what it does not.
+// may. `expects` and `ensures` may each be written several times, every other
+// kind once; every `expects` precedes `invariant`, which precedes the
+// conclusion, and a measure is last on both functions and loops (SPEC:
+// CONTRACT-003, CONTRACT-024). `check_clause_sequence` refuses what this
+// names, and `clauses_admitted` offers only what it does not.
 std::optional<std::string> out_of_sequence(ClauseKind kind, const std::vector<ClauseKind>& seen, bool conclusion) {
-    if (std::ranges::find(seen, kind) != seen.end()) {
+    const std::string order =
+        " (the order is every 'expects', then 'invariant', then every 'ensures' or the 'proves', then 'decreases')";
+    const bool repeatable = kind == ClauseKind::Expects || kind == ClauseKind::Ensures;
+    if (!repeatable && std::ranges::contains(seen, kind)) {
         return "use one '" + describe(kind) + "' clause; combine conjoined predicates with '&&'";
     }
     if (std::ranges::contains(seen, ClauseKind::Decreases)) {
-        return "'" + describe(kind) + "' must precede 'decreases'";
+        return "'" + describe(kind) + "' must precede 'decreases'" + order;
     }
     if (kind == ClauseKind::Expects && conclusion) {
-        return "'expects' must precede the conclusion clause";
+        return "'expects' must precede the conclusion clause" + order;
     }
     if (kind == ClauseKind::Expects && std::ranges::contains(seen, ClauseKind::Invariant))
-        return "'expects' must precede 'invariant'";
+        return "'expects' must precede 'invariant'" + order;
     if (kind == ClauseKind::Invariant && conclusion)
-        return "'invariant' must precede the conclusion clause";
+        return "'invariant' must precede the conclusion clause" + order;
     return std::nullopt;
 }
 

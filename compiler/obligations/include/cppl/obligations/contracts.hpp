@@ -148,6 +148,10 @@ struct ContractVerification {
     // Each is supposed in turn, P1 -> ... -> Pn -> Q, which is their
     // conjunction without a conjunction connective.
     std::vector<kernel::Proposition> preconditions;
+    // Where each of `preconditions` was written, by position, for diagnostics
+    // only: each `expects` clause is owed by a caller as its own obligation
+    // (SPEC.md CONTRACT-024). Invalid where none was, as for a membership.
+    std::vector<source::SourceLocation> precondition_locations;
     // Scope: function parameters followed by its specification-only result,
     // the parameters denoting the values the call leaves them with. When
     // `entry_values`, the parameters' entry values come first, outermost, and
@@ -288,5 +292,16 @@ struct ContractVerification {
     // an interface records and a consumer compares (SPEC.md TUBOUND-004).
     std::optional<source::Digest> interface_statement;
 };
+
+// The explanation of a call's obligation to establish the callee's `index`-th
+// precondition: the clause it owes, where that was written (SPEC.md
+// CONTRACT-024). Nothing where none was.
+inline std::vector<std::string> precondition_written(const ContractVerification& callee, std::size_t index) {
+    if (index >= callee.precondition_locations.size() || !callee.precondition_locations[index].is_valid()) {
+        return {};
+    }
+    return {"the precondition owed here is the clause written at " +
+            source::describe(callee.precondition_locations[index])};
+}
 
 } // namespace cppl::obligations

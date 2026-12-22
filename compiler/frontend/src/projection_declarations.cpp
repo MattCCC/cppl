@@ -183,6 +183,14 @@ void Projector::project_laws(const FormalScopes& formal) {
                                      (options.unit_key.empty() ? "" : "_" + options.unit_key);
             replacement +=
                 emit(projected.premise_name, parameters, premise->expression, premise->location, law.end_line);
+            for (const Clause& further : law.clauses) {
+                if (further.kind == ClauseKind::Expects && &further != premise) {
+                    std::string name =
+                        projected.premise_name + "_" + std::to_string(projected.further_premise_names.size() + 1);
+                    replacement += emit(name, parameters, further.expression, further.location, law.end_line);
+                    projected.further_premise_names.push_back(std::move(name));
+                }
+            }
         }
 
         if (implicit_object) {
@@ -640,26 +648,41 @@ void Projector::project_contracts() {
             }
         };
         if (postcondition != nullptr) {
-            replacement = emit(projected.postcondition_name, result_parameter, postcondition->expression,
-                               postcondition->location, verified.body_end_line, nullptr, nullptr, true);
-            stated_over(result_parameter);
-            // Each entry value the postcondition writes is written for Clang
-            // as `$ol(...)`, never as a call of whatever `old` is visible
-            // (SPEC.md 11.4, WORD-001; entry_values.cpp). The probe copies
-            // the clause once, so it writes exactly the forms the clause does;
-            // a probe that did not would state some form as a call.
-            const std::size_t forms = detail::projector::entry_value_forms(stream, postcondition->expression);
-            const std::size_t written = detail::projector::snapshot_entry_values(replacement.text);
-            writes_entry_values = writes_entry_values || written != 0;
-            if (written != forms) {
-                diagnostics::Diagnostic diagnostic;
-                diagnostic.severity = diagnostics::Severity::Error;
-                diagnostic.category = diagnostics::Category::UnsupportedSemantics;
-                diagnostic.location = postcondition->location;
-                diagnostic.message = "the postcondition writes " + std::to_string(forms) +
-                                     " entry values 'old(...)', and its declaration for Clang states " +
-                                     std::to_string(written);
-                projection.diagnostics.push_back(std::move(diagnostic));
+            // Each `ensures` clause is a probe of its own, in source order
+            // (SPEC.md CONTRACT-024).
+            for (const Clause& clause : verified.clauses) {
+                if (clause.kind != ClauseKind::Ensures) {
+                    continue;
+                }
+                std::string name = projected.postcondition_name;
+                if (&clause != postcondition) {
+                    name += "_" + std::to_string(projected.further_postcondition_names.size() + 1);
+                }
+                Generated probe = emit(name, result_parameter, clause.expression, clause.location,
+                                       verified.body_end_line, nullptr, nullptr, true);
+                stated_over(result_parameter);
+                // Each entry value the postcondition writes is written for Clang
+                // as `$ol(...)`, never as a call of whatever `old` is visible
+                // (SPEC.md 11.4, WORD-001; entry_values.cpp). The probe copies
+                // the clause once, so it writes exactly the forms the clause does;
+                // a probe that did not would state some form as a call.
+                const std::size_t forms = detail::projector::entry_value_forms(stream, clause.expression);
+                const std::size_t written = detail::projector::snapshot_entry_values(probe.text);
+                writes_entry_values = writes_entry_values || written != 0;
+                if (written != forms) {
+                    diagnostics::Diagnostic diagnostic;
+                    diagnostic.severity = diagnostics::Severity::Error;
+                    diagnostic.category = diagnostics::Category::UnsupportedSemantics;
+                    diagnostic.location = clause.location;
+                    diagnostic.message = "the postcondition writes " + std::to_string(forms) +
+                                         " entry values 'old(...)', and its declaration for Clang states " +
+                                         std::to_string(written);
+                    projection.diagnostics.push_back(std::move(diagnostic));
+                }
+                replacement += probe;
+                if (&clause != postcondition) {
+                    projected.further_postcondition_names.push_back(std::move(name));
+                }
             }
         } else {
             replacement += "\n" + line_directive(verified.function_location.line, verified.function_location.file) +
@@ -755,6 +778,7 @@ void Projector::project_contracts() {
         // nothing has to be forced into existence.
         if ((templated() || verified.class_template) && (!verified.member || !verified.class_name.empty())) {
             std::vector<std::string> probes{projected.postcondition_name};
+            std::ranges::copy(projected.further_postcondition_names, std::back_inserter(probes));
             std::ranges::copy(projected.precondition_names, std::back_inserter(probes));
             for (std::size_t at = first_proposition; at < projection.proposition_probes.size(); ++at) {
                 probes.push_back(projection.proposition_probes[at].name);
@@ -776,6 +800,9 @@ void Projector::project_contracts() {
                         declared.append(" ").append(name).append("(").append(list).append("); ");
                     };
                     declare("bool", projected.postcondition_name, result_parameter.text);
+                    for (const std::string& further : projected.further_postcondition_names) {
+                        declare("bool", further, result_parameter.text);
+                    }
                     for (const std::string& precondition : projected.precondition_names) {
                         declare("bool", precondition, parameter_list.text);
                     }

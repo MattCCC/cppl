@@ -795,19 +795,6 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             continue;
         }
 
-        // A Law states its conclusion under its precondition. More than one
-        // precondition conjoins them (GRAMMAR.md 3); naming separate clauses
-        // with assume is not implemented, so require one explicit proposition.
-        const auto preconditions = std::ranges::count_if(declaration.clauses, [](const frontend::Clause& clause) {
-            return clause.kind == frontend::ClauseKind::Expects;
-        });
-        if (preconditions > 1) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, declaration.premise()->location,
-                   "law '" + declaration.name + "' has " + std::to_string(preconditions) + " expects clauses",
-                   "this implementation accepts one expects clause; combine its predicates with &&");
-            continue;
-        }
-
         const std::optional<std::vector<vir::Parameter>> parameters =
             convert_parameters(*function, engine, "law '" + declaration.name + "'");
         if (!parameters.has_value() || refuse_refined_object(*function, declaration.proposition()->location,
@@ -837,16 +824,13 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         }
 
         vir::Law law;
+        // A Law states its conclusion under its premise, the conjunction of its
+        // `expects` clauses in source order (SPEC.md CONTRACT-024).
+        if (!detail::elaborator::convert_premises(request, specification, declaration, next_expression_id,
+                                                  "law '" + declaration.name + "'", engine, law.premise)) {
+            continue;
+        }
         if (const frontend::Clause* written = declaration.premise(); written != nullptr) {
-            std::optional<vir::Expr> premise =
-                convert_projected(request, specification.premise_name, written->location, next_expression_id,
-                                  "the precondition of law '" + declaration.name + "'", engine);
-            if (!premise.has_value() ||
-                refuse_value_function(*premise, written->location, "the precondition of law '" + declaration.name + "'",
-                                      engine)) {
-                continue;
-            }
-            law.premise = std::move(*premise);
             law.premise_range.begin = written->location;
         }
 

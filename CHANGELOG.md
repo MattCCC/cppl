@@ -87,6 +87,14 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- `expects` and `ensures` may each be written several times (CONTRACT-024,
+  RFC 0065), in the order every `expects`, `invariant`, every `ensures`,
+  `decreases`. The clauses of one kind mean their conjunction in source order;
+  each is read and checked at its own location, a caller owes each
+  precondition as its own obligation whose diagnostic names the clause, and a
+  Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
+  and `decreases` stay single, and a clause out of order is refused with the
+  order named.
 - `<cppl/algebra.hpp>` states algebraic properties, structures from semigroups
   to rings, lattices and Boolean algebras, and preorders, partial, total and
   equivalence orders over explicit operations. Their Laws (cancellation,

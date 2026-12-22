@@ -638,7 +638,7 @@ CPPL_TEST(a_law_with_two_propositions_is_rejected) {
 CPPL_TEST(a_malformed_law_leaves_neither_a_statement_nor_its_body) {
     for (const std::string prefix : {"law ", "trusted law "}) {
         for (const std::string suffix : {
-                 "expects (x > 0) expects (x > 2) proves (x > 0);",
+                 "expects (x > 0) expects (x > 2) proves (x > 0) proves (x > 2);",
                  "proves (x > 0) expects (x > 0);",
                  "proves (x == x) proves (x > 0);",
                  "proves (x == x) ensures (x == x);",

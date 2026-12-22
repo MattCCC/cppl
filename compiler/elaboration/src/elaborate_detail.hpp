@@ -328,6 +328,14 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
                                  const frontend::LawDeclaration& declaration, const clangbridge::Function& function,
                                  std::uint32_t& next_expression_id, Result& result, diagnostics::Engine& engine);
 
+// A Law's premise: its `expects` clauses read back in source order, each at its
+// own location, and conjoined in that order (SPEC.md CONTRACT-024); left empty
+// when it states none. False when a clause is refused, which is reported.
+// Defined in elaborate_contracts.cpp.
+bool convert_premises(const Request& request, const frontend::SpecificationFunction& specification,
+                      const frontend::LawDeclaration& declaration, std::uint32_t& next_expression_id,
+                      const std::string& subject, diagnostics::Engine& engine, std::optional<vir::Expr>& premise);
+
 void elaborate_refinements(const Request& request, std::uint32_t& next_expression_id, Result& result,
                            diagnostics::Engine& engine);
 
