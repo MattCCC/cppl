@@ -217,6 +217,9 @@ class Rule {
         if (!in_scope(operation.value, static_cast<std::uint32_t>(function_.logical.size()))) {
             return fail("assigns a term over a variable the function does not have");
         }
+        if (auto good = runtime_term(function_.contract, operation.value, at(index_) + "'s value"); !good) {
+            return good;
+        }
         const auto type = type_of(definitions_, facts_, operation.value);
         if (!type || !(*type == function_.logical[operation.target.value])) {
             return fail("assigns a term not of its target's type");
@@ -238,6 +241,9 @@ class Rule {
     Checked<void> apply(const Branch& operation) {
         if (!in_scope(operation.condition, static_cast<std::uint32_t>(function_.logical.size()))) {
             return fail("branches on a proposition over a variable the function does not have");
+        }
+        if (auto good = runtime_term(function_.contract, operation.condition, at(index_) + "'s condition"); !good) {
+            return good;
         }
         if (auto good = edges_are(node_, index_, {EdgeKind::True, EdgeKind::False}); !good) {
             return good;
@@ -310,6 +316,9 @@ class Rule {
             !in_scope(operation.leaves, static_cast<std::uint32_t>(function_.logical.size()))) {
             return fail("acquires into a parameter, a region of the contract or one the function does not have, "
                         "or with no stride");
+        }
+        if (auto good = runtime_term(function_.contract, operation.leaves, at(index_) + "'s leaves"); !good) {
+            return good;
         }
         if (state_mentions(state_, operation.region)) {
             return refuse("MEM-008", at(index_) + ": the region acquired is already mentioned");
@@ -593,6 +602,9 @@ class Rule {
         if (!assignable(operation.result) ||
             !in_scope(operation.index, static_cast<std::uint32_t>(function_.logical.size()))) {
             return fail("offsets into a parameter, or by a term over a variable the function does not have");
+        }
+        if (auto good = runtime_term(function_.contract, operation.index, at(index_) + "'s index"); !good) {
+            return good;
         }
         if (auto good = edges_are(node_, index_, {EdgeKind::Normal}); !good) {
             return good;

@@ -343,12 +343,14 @@ target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 # The independent resource certificate checker (TRUST.md 15.1, MSP-048).
 cppl_add_unit_test(unit_resource_check_test unit/resource_check_test.cpp)
 target_link_libraries(unit_resource_check_test PRIVATE cppl_resource)
+cppl_add_unit_test(unit_resource_erasure_test unit/resource_erasure_test.cpp)
+target_link_libraries(unit_resource_erasure_test PRIVATE cppl_resource)
 
 # Independent certificate mutation (RFC 0031 section 12, MSP-048): every
 # single change to an accepted certificate is rejected.
 cppl_add_unit_test(unit_certificate_mutation_test unit/certificate_mutation_test.cpp
     unit/certificate_mutation_cases.cpp unit/certificate_mutation_mutants.cpp unit/certificate_mutation_edges.cpp
-    unit/certificate_mutation_text.cpp)
+    unit/certificate_mutation_text.cpp unit/certificate_mutation_ghosts.cpp)
 target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_obligations
     cppl_resource cppl_resource_models cppl_diagnostics)
 

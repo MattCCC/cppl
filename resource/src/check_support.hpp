@@ -177,4 +177,10 @@ struct SummaryIndex {
 [[nodiscard]] Checked<EdgeDerivation> apply_steps(const FunctionFacts& facts, const NodeState& from,
                                                   std::span<const GhostStep> steps);
 
+// A term the execution evaluates, refused where it mentions a ghost parameter
+// of `contract` (check_erasure.cpp, MEM-020).
+[[nodiscard]] Checked<void> runtime_term(const Summary& contract, const kernel::Term& term, std::string_view what);
+[[nodiscard]] Checked<void> runtime_term(const Summary& contract, const kernel::Proposition& condition,
+                                         std::string_view what);
+
 } // namespace cppl::resource::detail

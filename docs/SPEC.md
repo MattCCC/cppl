@@ -5778,6 +5778,10 @@ assumption.
 [MEM-020] Each node's **context** `Γ` is a list of propositions over the function's logical
 variables. The entry's is the contract's preconditions; every other's is justified on every
 edge that reaches it, each member being in the context the edge leads with or proven there.
+A function's ghost parameters, which only a caller's instantiation binds, have no value at run
+time: no term the execution evaluates (an assignment's value, a branch's condition, an
+acquisition's leaves, an offset's index, a call's arguments, a return's results) mentions one,
+while states, owed propositions, contracts and instantiations may.
 An assignment renames every earlier mention of its target to a variable mentioned nowhere
 else. A proposition a rule owes is met by a member of the context, or by an obligation of the
 proof evidence of the same compilation whose proposition is the owed one universally
