@@ -805,10 +805,12 @@ success.
 | --- | --- |
 | `a ==> b ==> c` | `a ==> (b ==> c)` |
 | `a <==> b ==> c` | `a <==> (b ==> c)` |
+| `a <==> b <==> c` | Error: `<==>` does not associate (§33) |
 | `((x <= y) ==> flag)` | Implication with Boolean consequent |
 | `p != nullptr ==> p->ready` | Implication with C++ member access |
 | `(p->ready) ==> (q->ready)` | Two C++ member operands |
 | `p->ready ==> q->ready` | Two C++ member operands |
+| `(a == 0 ==> r == 0) && (a > 0 ==> r > 0)` | Conjunction of implications |
 
 Consume clause delimiters first. Then split at the outermost connective
 under §33; every operand without formal syntax is C++ and Clang alone
