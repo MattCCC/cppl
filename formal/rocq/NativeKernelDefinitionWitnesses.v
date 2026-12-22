@@ -134,13 +134,49 @@ Qed.
 Definition the_run : option (outcome state rv) := Eval vm_compute in run (defined_call empty_context uses_five ERefl).
 Lemma the_run_is : forall C, run (defined_call C uses_five ERefl) = the_run.
 Proof. intros C. vm_cast_no_check (eq_refl the_run). Qed.
+Lemma the_run_publishes : exists (after : state) (r : rv),
+  run (defined_call five_context uses_five ERefl) = Some (Returned after r) /\
+  verdict_of r = Publishes (enc_of_prop uses_five).
+Proof.
+  destruct the_run as [[after r| | |]|] eqn:E; try (vm_compute in E; discriminate E).
+  exists after, r. split; [exact (eq_trans (the_run_is five_context) E)|].
+  pose proof (defined_says five_context) as S. unfold source_says in S. now rewrite the_run_is, E in S.
+Qed.
 Theorem a_published_admitted_call : exists (c : call) (after : state) (r : rv) (published : value) (_ : callable c)
   (_ : admitted (rows_of (definitions c))) (_ : run c = Some (Returned after r)) (_ : verdict_of r = Publishes published), True.
 Proof.
-  destruct the_run as [[after r| | |]|] eqn:E; try (vm_compute in E; discriminate E).
-  exists (defined_call five_context uses_five ERefl), after, r, (enc_of_prop uses_five), defined_callable, five_admitted.
-  exists (eq_trans (the_run_is five_context) E).
-  assert (V : verdict_of r = Publishes (enc_of_prop uses_five)).
-  { pose proof (defined_says five_context) as S. unfold source_says in S. now rewrite the_run_is, E in S. }
-  now exists V.
+  destruct the_run_publishes as (after & r & Run & V).
+  exists (defined_call five_context uses_five ERefl), after, r, (enc_of_prop uses_five), defined_callable, five_admitted,
+    Run, V.
+  exact I.
+Qed.
+
+(* The Context of that call is one define built: [five] is what the run of
+   define above left in the Context it was given, which held nothing. *)
+Definition five_revision : nat :=
+  match fetch (memory appended) (context_place (offer_five plain_platform)) with
+  | Some (VObj _ [_; (_, VShared (Some k))]) => k
+  | _ => 0%nat
+  end.
+(* What that run of define returned, read from the run. *)
+Definition five_answer : rv :=
+  match run_define (offer_five plain_platform) with
+  | Some (Returned _ r) => r
+  | _ => definition_argument (offer_five plain_platform)
+  end.
+Lemma five_built : define_builds [five].
+Proof.
+  apply (builds_more (offer_five plain_platform) appended five_answer [five] (Some five_revision)).
+  - exact builds_nothing.
+  - intros _. exact (five_offered false).
+  - vm_compute. reflexivity.
+  - vm_compute. reflexivity.
+Qed.
+Theorem a_published_built_call : exists (c : call) (after : state) (r : rv) (published : value) (_ : callable c)
+  (_ : define_builds (definitions c)) (_ : run c = Some (Returned after r)) (_ : verdict_of r = Publishes published), True.
+Proof.
+  destruct the_run_publishes as (after & r & Run & V).
+  exists (defined_call five_context uses_five ERefl), after, r, (enc_of_prop uses_five), defined_callable, five_built,
+    Run, V.
+  exact I.
 Qed.
