@@ -412,9 +412,21 @@ evidence (the soundness of the Coq statement of each operation's rule, of the
 ghost steps and of the guarded rule (MSP-056), and of their composition over
 every finite execution prefix of a certificate derived by those rules, is
 proven in `formal/rocq/Resource*.v` as `TRUST.md` TCB-RES-005 states); the
-checker's correspondence with the Coq checker (MSP-049); the certificate
-mutation tests (RFC 0031 section 12) and certificate production outside
-the standalone profile subset described below. That subset already relies
+checker's correspondence with the Coq checker (MSP-049); and certificate
+production outside the standalone profile subset described below. The
+certificate mutation tests (RFC 0031 section 12) are met for the certificates
+`unit_certificate_mutation_test` starts from: certificates produced from
+lowered bodies with branches, a loop, a local pointer and a reference,
+pointer arithmetic in a local array, and an allocation in a `noexcept`
+function, each in C++17, C++20, C++23 and C++26, and
+hand-built ones for allocation and deletion, a bound proven by evidence, a
+guarded write, calls of an asserted model, of a model that may throw and of
+a function checked in the same document, and an asserted model of the
+binding's configuration. Every single change to a node proof, an edge proof,
+a discharge, an instantiation, a ghost step, a summary's origin, the binding
+or an identity, and every truncation, respelling and oversized number of the
+text, is rejected; a change that leaves the same certificate to the checker
+is skipped and counted by name. That subset already relies
 on the resource checker. Ordinary verification makes no profile claim.
 
 The resource specification intrinsics and resource contracts of the profile
@@ -530,11 +542,13 @@ summaries are put to the resource checker with the catalog the binding
 selects (`unit_resource_library_check_test`): RFC 0031 6.2 and 6.5 and a use
 after each operation that may replace a vector's storage or end a unique_ptr's
 object are refused by the checker's rules, by name, and the same programs with
-the use first are checked, conditional on the asserted models they call. Not
+the use first are checked, conditional on the asserted models they call.
+`cppl-recheck --resource` hands the checker the same catalog
+(`artifact::check_certificate`, which builds it with `artifact::library_catalog`
+from the binding's configuration; `unit_certificate_text_test`, MSP-048). Not
 yet met, and so not claimed: a producer that reads the key from Clang, with
 the leaf counts of sequential memory lowering, and emits the summaries, so
-that a C++ unit's own calls are checked so; `cppl-recheck` handing the catalog
-to the checker (MSP-048); shared ownership
+that a C++ unit's own calls are checked so; shared ownership
 (`shared_ptr`, `weak_ptr`), views, associative containers, and custom
 allocators and deleters (MSP-028). No verdict rests on a library model yet.
 
