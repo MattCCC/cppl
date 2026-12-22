@@ -239,7 +239,7 @@ argument list in an expression.
 
 ```ebnf
 concrete-unit ::= concrete-law { concrete-law }
-concrete-law ::= "law" id concrete-params [ "expects" "(" formula ")" ]
+concrete-law ::= "law" id concrete-params { "expects" "(" formula ")" }
                 "proves" "(" formula ")" ";"
 concrete-params ::= "(" [ concrete-binder { "," concrete-binder } ] ")"
 concrete-binder ::= carrier id
