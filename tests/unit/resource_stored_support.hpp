@@ -11,23 +11,29 @@
 // on edges and an input stated for a node where paths meet: each node's input
 // is what the first edge into it leaves, or the one stated, and each
 // proposition owed is met by the context where it is a member and otherwise by
-// a new evidence obligation stating its closure, proven.
+// a new evidence obligation stating its closure, proven. No kernel decides
+// here: a refusal these suites expect is a rule's, and what a rule leaves to
+// the kernel is read from the propositions it owes.
 
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/kernel/version.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
+#include "cppl/resource/version.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -209,6 +215,53 @@ struct Producer {
         return true;
     }
 };
+
+inline const std::string kDigest(64, 'a');
+
+struct Document {
+    kernel::Context definitions;
+    resource::Certificate certificate;
+    std::vector<resource::EvidenceEntry> obligations;
+    std::string refusal;
+
+    Document() {
+        certificate.binding =
+            resource::Binding{std::string(resource::kResourceCalculusVersion), std::string(kernel::kKernelVersion),
+                              std::string(kernel::kFormalCoreVersion), "c++23 x86_64", kDigest};
+    }
+
+    bool produce(const resource::Function& function, const Plan& plan) {
+        Producer producer{certificate, definitions, obligations, {}};
+        const bool made = producer.produce(function, plan);
+        refusal = producer.refusal;
+        return made;
+    }
+
+    resource::Verdict check() const {
+        resource::Evidence evidence;
+        evidence.digest = kDigest;
+        evidence.context = &definitions;
+        evidence.obligations = obligations;
+        return resource::check(certificate, evidence, {});
+    }
+
+    // Refused while produced, by `rule`, where the checker's rule refuses.
+    bool refused_by(std::string_view rule) const {
+        if (refusal.find(rule) != std::string::npos) {
+            return true;
+        }
+        std::cerr << "     refused otherwise: '" << refusal << "'\n";
+        return false;
+    }
+};
+
+inline bool checked(const resource::Verdict& verdict) {
+    if (verdict.assurance == resource::Assurance::Checked) {
+        return true;
+    }
+    std::cerr << "     not checked: " << verdict.refusal << '\n';
+    return false;
+}
 
 // ---------------------------------------------------------------------------
 // struct Box { int* p; };

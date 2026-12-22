@@ -117,6 +117,8 @@ tests:
     - tests/unit/resource_contents_test.cpp
     - tests/unit/certificate_text_test.cpp
     - tests/unit/resource_stored_test.cpp
+    - tests/unit/resource_stored_rules_test.cpp
+    - tests/unit/resource_stored_properties_test.cpp
     - tests/unit/certificate_mutation_stored.cpp
   end_to_end:
     - tests/e2e/resource_recheck.sh

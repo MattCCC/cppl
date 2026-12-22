@@ -29,15 +29,6 @@ namespace {
 constexpr std::string_view kStored = "MEM-070";
 constexpr std::string_view kOwned = "MEM-071";
 
-// The shape of what a closed stored leaf owns: whole elements of a dynamic
-// release form, live.
-bool ownership_well_formed(const Ownership& owns) {
-    return owns.leaves >= 1 && owns.stride >= 1 && owns.leaves % owns.stride == 0 &&
-           owns.state != ObjectState::Absent && owns.state <= ObjectState::Initialized &&
-           owns.form > ReleaseForm::ScopeEnd && owns.form <= ReleaseForm::Custom &&
-           (owns.form == ReleaseForm::Custom) == !owns.deallocator.empty();
-}
-
 class StoredRule {
   public:
     StoredRule(const FunctionFacts& facts, std::uint32_t index, const NodeProof& proof)
@@ -307,6 +298,13 @@ Checked<void> close_owned(ResourceState& state, const Close& step, const Provena
 }
 
 } // namespace
+
+bool ownership_well_formed(const Ownership& owns) {
+    return owns.leaves >= 1 && owns.stride >= 1 && owns.leaves % owns.stride == 0 &&
+           owns.state != ObjectState::Absent && owns.state <= ObjectState::Initialized &&
+           owns.form > ReleaseForm::ScopeEnd && owns.form <= ReleaseForm::Custom &&
+           (owns.form == ReleaseForm::Custom) == !owns.deallocator.empty();
+}
 
 Checked<NodeDerivation> derive_stored(const FunctionFacts& facts, std::uint32_t index, const NodeProof& proof) {
     StoredRule rule(facts, index, proof);

@@ -88,6 +88,15 @@ resource::ResourceState every_atom() {
     state.guarded.push_back(guarded);
     state.provenance.push_back(provenance(1));
     state.null = {resource::PointerVar{3}, resource::PointerVar{4}};
+    // A leaf open with the pointer whose value it holds, one closed over what
+    // it owns, and the authority of storage a leaf owned (MEM-070, MEM-071).
+    state.releases.push_back(resource::ReleaseToken{resource::RegionVar{1}, ReleaseForm::Free, "", true});
+    const resource::Chunk holder{place(2, var(0), resource::plus(var(0), resource::integer(1))),
+                                 resource::Fraction::whole(), ObjectState::Initialized, resource::Version{5}};
+    state.stored.push_back(resource::Stored{holder, resource::PointerVar{6}, resource::Nullness::Null, std::nullopt});
+    state.stored.push_back(
+        resource::Stored{holder, std::nullopt, resource::Nullness::MaybeNull,
+                         resource::Ownership{6, 3, ObjectState::Indeterminate, ReleaseForm::Custom, "c:@F@give_back"}});
     return state;
 }
 
@@ -162,6 +171,8 @@ resource::Certificate every_former() {
         resource::Unwind{},
         resource::Terminate{},
         resource::Require{resource::below(var(0), var(2))},
+        resource::Store{pointer(4), 1, pointer(5), resource::Version{6}},
+        resource::ReadStored{pointer(6), pointer(4), 1, resource::RegionVar{3}, resource::Version{7}},
     };
     for (std::size_t index = 0; index < operations.size(); ++index) {
         const auto next = static_cast<std::uint32_t>(index + 1);
@@ -190,9 +201,20 @@ resource::Certificate every_former() {
         false,
         {resource::SplitRange{0, var(1)}, resource::JoinRange{0, 1, resource::Version{10}},
          resource::SplitPermission{2}, resource::JoinPermission{2, 3}, resource::Forget{1}, resource::DropChunk{0},
-         resource::DropRelease{0}, resource::DropGuarded{0}, resource::Revise{1, resource::Version{11}}},
+         resource::DropRelease{0}, resource::DropGuarded{0}, resource::Revise{1, resource::Version{11}},
+         resource::Close{0, 1, 0,
+                         resource::Ownership{4, 2, ObjectState::Initialized, ReleaseForm::OperatorDelete, ""}},
+         resource::Weaken{0}, resource::Unhold{1}},
         {resource::FromEvidence{0}}});
     function.edges.push_back(resource::EdgeProof{19, 0, true, {}, {resource::FromContext{2}}});
+    // A leaf closed over nothing, as the leaf of a null pointer is.
+    function.edges.push_back(resource::EdgeProof{
+        20,
+        1,
+        false,
+        {resource::Close{1, std::nullopt, std::nullopt,
+                         resource::Ownership{1, 1, ObjectState::Initialized, ReleaseForm::DeleteScalar, ""}}},
+        {}});
     certificate.functions.push_back(function);
     certificate.functions.push_back(resource::FunctionCertificate{});
     return certificate;
@@ -238,6 +260,30 @@ CPPL_TEST(EveryFormerIsReadBackToTheSameBytes) {
     for (std::size_t index = 0; index < read->functions[0].program.nodes.size(); ++index) {
         CPPL_CHECK(read->functions[0].program.nodes[index].operation.index() == index);
     }
+    // Each ghost step likewise; a close names the chunk and the authority it
+    // closes over, or neither, and what the leaf owns then (MEM-071).
+    const std::vector<resource::GhostStep>& steps = read->functions[0].edges[0].steps;
+    for (std::size_t index = 0; index < steps.size(); ++index) {
+        CPPL_CHECK(steps[index].index() == index);
+    }
+    const resource::Ownership block{4, 2, ObjectState::Initialized, ReleaseForm::OperatorDelete, ""};
+    const auto* over_storage = std::get_if<resource::Close>(&steps[9]);
+    CPPL_CHECK(over_storage != nullptr && over_storage->stored == 0 &&
+               over_storage->chunk == std::optional<std::uint32_t>(1) &&
+               over_storage->token == std::optional<std::uint32_t>(0) && over_storage->owns == block);
+    CPPL_CHECK(read->functions[0].edges.size() == 3 && read->functions[0].edges[2].steps.size() == 1);
+    const auto* over_nothing = std::get_if<resource::Close>(&read->functions[0].edges[2].steps.front());
+    CPPL_CHECK(over_nothing != nullptr && over_nothing->stored == 1 && !over_nothing->chunk &&
+               !over_nothing->token);
+    // The operations of a stored pointer keep each operand in its place
+    // (MEM-070).
+    const resource::Store stored{resource::PointerVar{4}, 1, resource::PointerVar{5}, resource::Version{6}};
+    const resource::ReadStored fetched{resource::PointerVar{6}, resource::PointerVar{4}, 1, resource::RegionVar{3},
+                                       resource::Version{7}};
+    const auto* store = std::get_if<resource::Store>(&read->functions[0].program.nodes[21].operation);
+    const auto* stored_read = std::get_if<resource::ReadStored>(&read->functions[0].program.nodes[22].operation);
+    CPPL_CHECK(store != nullptr && *store == stored);
+    CPPL_CHECK(stored_read != nullptr && *stored_read == fetched);
     // One function per line at least, so a certificate can be read by eye.
     CPPL_CHECK(text.starts_with("(cppl-resource-certificate 1\n(binding "));
     CPPL_CHECK(text.find("\n(node (assign 1 ") != std::string::npos);
@@ -268,6 +314,15 @@ CPPL_TEST(WhatTheWriterWouldNotWriteIsRefused) {
     CPPL_CHECK(refused_with(
         replaced(text, "(chunk (place 0 1 (lit 0 s 0) (var 1)) 3 2", "(chunk (place 0 1 (lit 0 s 0) (var 1)) 3 256"),
         "outside the range"));
+    // The forms of a stored leaf (MEM-070, MEM-071): the mark of an owned
+    // authority, how a leaf is held, how a closed one stands to null, what a
+    // close names, and a list of no stored leaf, which the writer leaves out.
+    CPPL_CHECK(refused_with(replaced(text, " owned)", " owed)"), "'owned' or the end of a token"));
+    CPPL_CHECK(refused_with(replaced(text, "(open 6)", "(ajar 6)"), "'open' or 'closed'"));
+    CPPL_CHECK(refused_with(replaced(text, "(closed maybe-null", "(closed perhaps-null"), "a nullness"));
+    CPPL_CHECK(refused_with(replaced(text, "(over-chunk 1)", "(over-chunk 1 2)"),
+                            "at most one chunk and one authority"));
+    CPPL_CHECK(refused_with(replaced(text, "(null))", "(null) (stored))"), "canonical"));
     // Cut anywhere, it is not a certificate.
     for (std::size_t length = 0; length < text.size(); ++length) {
         if (artifact::read_certificate(std::string_view(text).substr(0, length)).has_value()) {
