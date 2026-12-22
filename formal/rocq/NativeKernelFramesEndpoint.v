@@ -5,9 +5,60 @@
    the registered endings of tools/formal/audit/NativeObligations.v admit it
    nowhere. This module states the endings that are true of the source, beside
    the registered ones and without changing them, and says how the two are
-   related. Nothing here is registered: the registered statements change only
-   by the coordinator's hunk tmp/recovery/m7-frames/shared/02, which waits for
-   the run of `check` that executes frame_buffer.hpp.
+   related. Nothing here is registered.
+
+   What these definitions are meant to replace, and when. The condition is
+   that the run the endpoints speak of (NativeObligations.run, through
+   NativeKernelProgram.kernel) executes the functions of frame_buffer.hpp from
+   their source; today NativeKernelProgram.at_heap_level leaves them to the
+   machine's library sequence. Until then the registered statements stay as
+   they are: they are proved of the present run
+   (NativeKernelCheckRefinement.source_refinement,
+   NativeKernelVerdict.kernel_ends_exactly), in which the refusal cannot
+   occur. The change restates registered endpoints, so it is the owner's to
+   approve, and both audit locks are regenerated with it. Then:
+
+   a. In NativeObligations.ends_well the case `Some (Raised after e)`,
+        memory after = memory (before c) /\ failure_of (machine c) e
+      becomes that of `ends_well_at_source`,
+        memory after = memory (before c) /\
+        (failure_of (machine c) e \/ refuses_length c e).
+   b. In NativeObligations.ends_exactly the case `Some (Raised after e)`,
+        left_as_it_was c after /\ storage_failure e = true /\
+        served (machine c) e /\ failure_of (machine c) e
+      becomes that of `ends_exactly_at_source`,
+        left_as_it_was c after /\ storage_failure e = true /\
+        ((served (machine c) e /\ failure_of (machine c) e) \/ refuses_length c e).
+      native_kernel_refinement and native_kernel_exact are then
+      `refinement_at_source` and `exact_at_source`.
+   c. `C_Assumption`, `largest_frame`, `frame_request` and `refuses_length`
+      move, as they are written here, into NativeObligations.v before
+      `ends_well`, and leave this module, which keeps the lemmas.
+   d. The last case of the proof of NativeObligations.exact_suffices becomes
+      the last case of `exact_at_source_suffices`. refinement_suffices and
+      the statements of Context::define need no change: the first reads the
+      ending of a return only, and define owns no FrameBuffer.
+   e. In NativeCxxPlatform the field `buffer` of `platform` and the
+      conditional on it in the last case of `invalid_length` go; that case
+      is `LengthFailure (Some (asked, limit))`. The text of `failure_of` does
+      not change, and it then means what `platform_failure` means here, which
+      is why a. and b. are written with `failure_of`; `platform_failure`
+      leaves this module.
+   f. The rows `refinement` and `refinement-exact` of
+      tools/formal/audit/obligations.tsv name theorems of the present run;
+      they stay closed only by proofs of the statements above for the source
+      run.
+
+   The alternative, also the owner's to choose: keep the registered endings
+   and add to the platform record the contract that the kernel's classes are
+   objects of at most 2^31 bytes. `refusal_excluded` then leaves
+   `refuses_length` empty for limits that fit their 32-bit members, a. to d.
+   are not needed, and e. is owed all the same.
+
+   The row `frame-length` of tools/formal/audit/residual_trust.tsv cites
+   NativeKernelFramesRefusal.explicit_refusal_differs and refusal_not_failure,
+   and `refusal_excluded`, `ends_well_at_source` and `ends_exactly_at_source`
+   of this module, by name: a renaming corrects that row.
 
    Two things change, and each in the direction of the source.
 
