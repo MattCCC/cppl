@@ -17,6 +17,10 @@ namespace cppl::clangbridge::detail {
 // the analysis text, and which: true for `@N`, false for `@Z`.
 std::optional<bool> mathematical_domain(CXType canonical);
 
+// The type of a value of `@N`, when `natural`, or of `@Z`: the integers of
+// width 0, at their nonnegative values for `@N`.
+Type domain_type(bool natural);
+
 // The analysis-only collection templates, recovered by their resolved template
 // declaration rather than a substring of the printed C++ type.
 std::optional<Type> collection_type(CXType written, unsigned depth, const RefinementScope* known,

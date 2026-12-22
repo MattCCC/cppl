@@ -80,6 +80,7 @@ implementation:
     - compiler/elaboration/src/elaborate_expressions.cpp
   clang:
     - clang/src/domains.cpp
+    - clang/src/collection_types.cpp
     - clang/src/index_definitions.hpp
     - clang/src/refinement_scope.hpp
     - clang/src/refinement_indices.hpp

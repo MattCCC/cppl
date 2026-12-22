@@ -4175,7 +4175,12 @@ negative value is not a valid `@N` literal.
 membership and yields the mapped value. These names have their proof-intrinsic
 meaning only when their arguments select these mathematical domains. The value and the
 key given to `contains` and `at` MUST be proven values of the declared verification
-type, and the value `at` yields is one.
+type, and the value `at` yields is one. In a contract or a concrete Law the members
+`s.size()`, `s[i]` and `s.at(i)` of a sequence, `set.contains(value)` of a set and
+`map.contains(key)`, `map[key]` and `map.at(key)` of a map are these intrinsics written
+on the collection: each is the operation its functional spelling names, with the same
+requirement, the same obligations and the same certificate. Any other member of a
+collection, its assignment included, is refused by name.
 
 [CXXTYPE-015] A value of `@Seq<T>`, `@Set<T>` or `@Map<K, V>` is finite: `size(s)` is nonnegative,
 and the elements of a set and the keys of a map are drawn from some finite sequence of
