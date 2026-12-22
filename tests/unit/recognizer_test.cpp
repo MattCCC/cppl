@@ -607,6 +607,35 @@ CPPL_TEST(a_clause_after_a_named_trailing_return_type_or_before_mem_initializers
     CPPL_CHECK_EQ(result.syntax.unchecked_clauses[0].function_name, std::string("S"));
 }
 
+// SPEC: WORD-008
+// A clause word called as a function inside an expression is that function:
+// a statement or an initializer is no declaration whose clauses follow a call.
+CPPL_TEST(clause_words_called_inside_expressions_stay_ordinary_calls) {
+    Recognized result;
+    recognize("int proves(int t) { return t; }\n"
+              "int ensures(int t) { return t; }\n"
+              "int expects(int t) { return t; }\n"
+              "int f(int w) { return w; }\n"
+              "int g() { return f(1) + proves(0); }\n"
+              "int h() { int x = f(1) + ensures(0); return x; }\n"
+              "int k(int y) { y = f(1) - expects(0); return y * f(2) * ensures(1); }\n"
+              "int m() { if (f(1) == proves(1)) return 0; throw f(2) + proves(2); }\n"
+              "template <class T = int> T n(T t) { return t + f(1) + ensures(1); }\n",
+              result);
+    CPPL_CHECK(result.engine.diagnostics().empty());
+    CPPL_CHECK(result.syntax.unchecked_clauses.empty());
+    CPPL_CHECK(result.syntax.verified_functions.empty());
+
+    // A declaration's own clauses are still read, also after a template header
+    // whose default argument holds an `=`.
+    Recognized templated;
+    recognize("template <class T = int> inline T twice(T x) expects (x > 0) { return x + x; }\n", templated);
+    CPPL_CHECK_EQ(templated.syntax.unchecked_clauses.size(), std::size_t{1});
+    Recognized plain;
+    recognize("inline int thrice(int x) expects (x > 0) { return x + x + x; }\n", plain);
+    CPPL_CHECK_EQ(plain.syntax.unchecked_clauses.size(), std::size_t{1});
+}
+
 CPPL_TEST(the_pure_specifier_is_attached_to_its_function) {
     Recognized result;
     recognize("pure int identity(int x) {\n    return x;\n}\n", result);

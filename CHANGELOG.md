@@ -1011,6 +1011,10 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 ### Fixes
 
+- A function named `proves`, `ensures` or `expects` called inside an
+  expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
+  is an ordinary C++ call. It is no longer read as a clause of a declaration
+  of `f`, which reported a misplaced clause word (WORD-008).
 - Corrected unsigned negation inside `@Z(x)` and `@N(x)`. Affected
   1.2.0 development builds could accept false Laws and postconditions.
   Regenerate evidence involving these expressions. Direct mathematical
