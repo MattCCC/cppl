@@ -60,8 +60,8 @@ std::string Compiler::version() const {
     ProcessOptions options;
     options.timeout = std::chrono::seconds(20);
     const ProcessResult result = run_process(program_, {"--cppl-version"}, options);
-    if (!result.succeeded() || !result.out.starts_with("C++L compiler:")) {
-        throw Failure(result.error.empty() ? "'" + program_ + "' is not a C++L compiler" : result.error);
+    if (!result.succeeded() || !result.out.starts_with("CPPL compiler:")) {
+        throw Failure(result.error.empty() ? "'" + program_ + "' is not a CPPL compiler" : result.error);
     }
     return well_formed_utf8(result.out);
 }

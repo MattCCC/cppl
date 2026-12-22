@@ -56,18 +56,18 @@ answers "Usage: cppl \[command\]*" "$CPPL" main.cpp -o main --help
 "$CPPL" --cppl-version > release || fail "'--cppl-version' failed"
 grep -qE "^C\+\+L compiler: +$VERSION\$" release || fail "'--cppl-version' does not name $VERSION"
 answers "*clang version *" "$CPPL" --version
-[ "$(tail -n 1 out)" = "C++L version $VERSION" ] || fail "'--version' does not end with C++L's version"
+[ "$(tail -n 1 out)" = "CPPL version $VERSION" ] || fail "'--version' does not end with CPPL's version"
 answers "*clang version *" "$CPPL" check --version
-[ "$(tail -n 1 out)" = "C++L version $VERSION" ] || fail "'check --version' does not end with C++L's version"
+[ "$(tail -n 1 out)" = "CPPL version $VERSION" ] || fail "'check --version' does not end with CPPL's version"
 
 # `-v` alone answers on standard error, as Clang's does; with an input it is
 # only Clang's verbose compile, whose output tools parse.
 "$CPPL" -v < /dev/null > out 2> err || fail "'-v' failed: $(cat err)"
 [ ! -s out ] || fail "'-v' wrote to standard output: $(cat out)"
 [[ "$(head -n 1 err)" == *"clang version "* ]] || fail "'-v' does not begin with Clang's version"
-[ "$(tail -n 1 err)" = "C++L version $VERSION" ] || fail "'-v' does not end with C++L's version"
+[ "$(tail -n 1 err)" = "CPPL version $VERSION" ] || fail "'-v' does not end with CPPL's version"
 "$CPPL" -v -fsyntax-only main.cpp > out 2> err || fail "'-v' with an input failed: $(cat err)"
-if grep -q "^C++L version" out err; then
+if grep -q "^CPPL version" out err; then
     fail "'-v' with an input adds to Clang's output"
 fi
 for flag in --version -v; do

@@ -36,7 +36,7 @@ done
 impostor() {
     cat > "$1" << SCRIPT
 #!/bin/sh
-[ "\$1" = --cppl-version ] && { echo "C++L compiler: 0"; exit 0; }
+[ "\$1" = --cppl-version ] && { echo "CPPL compiler: 0"; exit 0; }
 echo "x.cpp:1:1: $2 function contract 'bounded' [obligation 1]: reason"
 exit $3
 SCRIPT

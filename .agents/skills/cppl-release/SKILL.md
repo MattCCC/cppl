@@ -42,7 +42,7 @@ Confirm:
 Record where applicable:
 
 ```text
-C++L version:
+CPPL version:
 kernel version:
 formal-core version:
 artifact-format version:

@@ -210,7 +210,7 @@ verification results are bound to (`TRUST.md` `TCB-REPRO-001`):
 
 | Field                                        | Meaning                                                                        |
 | -------------------------------------------- | ------------------------------------------------------------------------------ |
-| `C++L compiler`                              | the compiler version                                                           |
+| `CPPL compiler`                              | the compiler version                                                           |
 | `Source revision`                            | the Git commit it was built from, or `unknown`                                 |
 | `Source tag`                                 | the tag at that commit, or `none`                                              |
 | `Source tree`                                | `clean`, or `modified` when a tracked file differed from the commit            |

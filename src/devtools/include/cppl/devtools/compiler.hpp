@@ -23,7 +23,7 @@ class Compiler {
     [[nodiscard]] const std::string& program() const {
         return program_;
     }
-    // What `--cppl-version` prints. Throws Failure when that is not C++L's.
+    // What `--cppl-version` prints. Throws Failure when that is not CPPL's.
     [[nodiscard]] std::string version() const;
 
     // Another tool of the same install: beside the compiler when that was named

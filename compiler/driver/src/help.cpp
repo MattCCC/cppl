@@ -28,8 +28,8 @@ Commands:
 
 Options:
   -h, --help                          Print this help, or a command's after its name.
-  --version                           Print the versions of Clang and C++L.
-  --cppl-version                      Print what C++L's results are bound to, its version first.
+  --version                           Print the versions of Clang and CPPL.
+  --cppl-version                      Print what CPPL's results are bound to, its version first.
   --cppl-clang=<path>                 Use this Clang driver.
   --cppl-trust-report                 Print what the results rest on, beside a compile.
   --cppl-json                         Print JSON with check, prove, explain or trust-report.
