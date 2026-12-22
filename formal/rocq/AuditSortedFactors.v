@@ -1,0 +1,18 @@
+From CppL Require NativeKernelSortedFactors.
+Print Assumptions NativeKernelSortedFactors.not_after_same.
+Print Assumptions NativeKernelSortedFactors.less_not_after.
+Print Assumptions NativeKernelSortedFactors.not_after_chain.
+Print Assumptions NativeKernelSortedFactors.sorted_factors_strong.
+Print Assumptions NativeKernelSortedFactors.sorted_none.
+Print Assumptions NativeKernelSortedFactors.sorted_one.
+Print Assumptions NativeKernelSortedFactors.fmerge_all.
+Print Assumptions NativeKernelSortedFactors.fmerge_sorted_strong.
+Print Assumptions NativeKernelSortedFactors.fmerge_sorted.
+Print Assumptions NativeKernelSortedFactors.ins_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.accumulate_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.fold_accumulate_sorted.
+Print Assumptions NativeKernelSortedFactors.psum_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.each_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.pprod_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.atom_sorted_keys.
+Print Assumptions NativeKernelSortedFactors.read_sorted_keys.

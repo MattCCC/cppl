@@ -1651,7 +1651,10 @@ calls the C++ functions of these names.
 element is an unrestricted scalar, a rigid type T or another such sequence.
 An ordinary or sized sequence retains the exact element type and its
 universe level, including at length zero. Set elements, map keys and map
-values are unrestricted scalars with one additional map form. A finite
+values are unrestricted scalars with two additional forms. A finite
+`@Set<T>` over a rigid element type retains the element level. Membership
+in it is a proposition; a guard of a choice or `branch` tests it only
+under the explicit equality decision of SCHEMA-028. A finite
 `@Map<T,@N>` over a rigid key type requires the explicit equality
 decision of SCHEMA-028 before any key observation. It retains the key
 level and SCHEMA-014 membership requirement. A sized sequence has an
@@ -2171,6 +2174,15 @@ value quantified universally inside the witness, restricted only by its
 type, its bound and congruence with each other call of the same function
 at equal arguments. The actual observation is one such value, so the
 target property at the witness yields the source property.
+In this representation a scalar choice whose arms are total is the
+selection by its decided guard with each arm in place. A choice with a
+collection read in an arm stays one observation, because the read may be
+defined only under the guard. A quantified formula that the sequent only
+assumes, such as a universal premise kept beside its instances, is read
+as truth, which can only strengthen the sequent. A quantified formula the
+sequent requires has no representation here. Where this reading exceeds
+an observation bound, the sequent is read again with each choice as one
+observation and each quantified formula as before.
 A typed Law with strict order, literals or `toInt`, also over finite
 indices, may be read either structurally or in this representation. The
 choice never changes the stated proposition, and the kernel proves the
@@ -2231,8 +2243,9 @@ universally quantified fact applied to written terms states its body
 at those terms. Substitution is simultaneous and avoids capture. A
 bound variable of a premise never carries the name of a binder in
 scope. Evidence closes a goal only when its conclusion is identical to
-that goal. Antecedents standing before the conclusion are owed in the
-scope of the use (PROOF-016). An earlier Law is applied under
+that goal, both as the reader reads them: witnesses resolved and
+definitions unfolded. Antecedents standing before the conclusion are
+owed in the scope of the use (PROOF-016). An earlier Law is applied under
 SCHEMA-067. A statement that closes the goal first tries the goal as
 written. It introduces the leading quantifiers of the goal only when
 the evidence is stated at a variable that they bind.
@@ -5774,6 +5787,12 @@ wherever the full-expression is evaluated, and as an operand of an `if`
 condition's `&&` or `||`, on exactly the route on which C++ evaluates that
 operand (EXPR-015). In an arm of `?:` it MUST be rejected until that is modeled.
 
+[ARITH-019] A call `__builtin_expect(e, c)` of GCC and Clang denotes the value of
+`e` converted to `long`, as the call converts it; `c` is a hint to the optimizer
+and changes no value. It is admitted wherever `e` is, with the obligations `e`
+owes, where `c` is an integer constant expression, so that evaluating it has no
+effect; with any other `c` the call is rejected as a call of an unmodeled function.
+
 ---
 
 # 30. Floating-point semantics
@@ -5954,7 +5973,8 @@ object representation is an operation on that place. A class with a virtual base
 in an object depends on the most derived class, is given no leaves and is refused by name.
 
 [MEM-010] A **chunk** is a place at one lifetime generation, held with a permission, an
-object state and the logical version of its contents. A permission is a fraction in `(0, 1]`:
+object state and the logical version of its contents, which a logical variable may name
+(MEM-062). A permission is a fraction in `(0, 1]`:
 `1` is exclusive access and anything less is shared read. Across every frame of an execution,
 the permissions of the chunks that cover one leaf sum to at most `1`. A chunk is linear: no
 rule copies it, and splitting one divides it. Under this state, `readable(p, n)` of §12.10
@@ -5964,9 +5984,9 @@ them with permission `1` and live objects.
 
 [MEM-011] The objects of a chunk are **absent** (storage with no live object),
 **indeterminate** (live, with no value that may be read) or **initialized**. A read requires
-initialized objects. A write requires permission `1` and live objects, and leaves the written
-leaves initialized. Beginning a lifetime requires absent leaves held at permission `1`, and
-ending one requires live objects held at permission `1`, each over at least one leaf; ending a
+initialized objects and yields the contents of the version it reads (MEM-062). A write
+requires permission `1` and live objects, and leaves the written leaves initialized.
+Beginning a lifetime requires absent leaves held at permission `1`, and ending one requires live objects held at permission `1`, each over at least one leaf; ending a
 lifetime leaves the leaves absent at the next generation, so no pointer formed before
 designates what is later built
 there. Storage acquisition, lifetime start, initialization, lifetime end and storage release
@@ -6017,16 +6037,23 @@ state `S'` satisfies `Valid(S', R_e ⊎ F)` and `S' ⊨ Γ_e`.
 
 [MEM-017] Each operation is checked by the rule its kind selects, never one a certificate
 names. Each rule derives the propositions it owes, over logical variables, from the operation
-and the state, and an operation the calculus does not model is refused by name:
+and the state, and an operation the calculus does not model is refused by name. A `require`
+node has one normal edge and no runtime effect; its proposition is a condition the program
+needs where control reaches the node, such as what C++ requires of an operation for its
+behavior to be defined (MEM-063): an execution in which it is false there is outside the
+executions the program describes, so the node's rule owes it, met by the context or by
+evidence (MEM-020), and every node after it may rely on it. The rule of each kind:
 
 ```text
 acquire   a fresh region, all leaves absent at permission 1, its release authority,
           its extent, and a pointer to it; nothing on the exceptional edge of a
           throwing allocation; guarded by the pointer for a non-throwing one
 begin     absent leaves at permission 1 become indeterminate or initialized
-read      a covering chunk, any permission, initialized, at the version read
+read      a covering chunk, any permission, initialized, at the version read; the
+          value read equals the variable naming that version's contents (MEM-062)
 write     a covering chunk at permission 1, objects live; the written leaves
-          become initialized at a fresh version
+          become initialized at a fresh version, a named one holding the value
+          written in exactly one leaf (MEM-062)
 end       a chunk of exactly the leaves, permission 1, objects live; absent at the
           next generation
 release   MEM-012
@@ -6038,28 +6065,36 @@ call      MEM-019
 assume    a trusted boundary's resources, which make the verdict conditional
 return,   the state is the contract's normal, or exceptional, outcome, holding nothing of
 unwind    automatic storage acquired here; an unwind with no exceptional outcome owes false
+require   its proposition, owed; the state unchanged, the proposition added to the context
+store,    MEM-070 and MEM-071; a stored pointer's leaf held by the stored leaf alone
+read-stored
 ```
 
 [MEM-018] **Ghost steps** rearrange resources and have no runtime effect: a chunk split at a
 leaf `m` with `lo <= m <= hi`, two adjacent chunks of one generation, permission and state
 joined, a permission halved, two shares of one chunk joined to at most `1`, initialized
-objects forgotten to indeterminate, a chunk's contents given a join version where paths
-that wrote different versions meet, and any chunk, authority or guarded resource dropped.
-None creates authority; dropping is a leak, never recovered. The state an edge leads to holds
-exactly the linear resources its steps leave, compared as multisets, and only persistent
-facts the edge's origin holds.
+objects forgotten to indeterminate, an indeterminate chunk of no element taken as initialized,
+owing `hi <= lo` (it holds no object, so no state of it is observed), a chunk's contents given a join version, whose contents
+no variable names, where paths that wrote different versions meet, and any chunk, authority
+or guarded resource dropped. None creates authority; dropping is a leak, never recovered. The
+state an edge leads to holds exactly the linear resources its steps leave, compared as
+multisets, and only persistent facts the edge's origin holds.
 
 [MEM-019] A call is checked against the callee's **summary**, found by its semantic
 identity and implementation identity: what it requires, what it leaves on normal return, and
 what it leaves on an exceptional exit, if it can exit by one. The certificate instantiates the
-summary's regions, generations, versions and parameters; the checker applies the instantiation,
-requires the places the summary names as alive to be held alive without consuming them,
-consumes what the summary requires from the caller's state, keeps the rest as the frame, and
-adds what the outcome leaves, its fresh regions fresh in the caller. A callee that can exit
-by an exception requires the call to have an exceptional edge. That it cannot exit by one is
-established by its own certificate, never by `noexcept` alone. A summary is checked when the
-callee's certificate is checked in the same run, imported when another unit's checked
-certificate binds it to the implementation, and asserted otherwise, which is a trusted
+summary's regions, generations, versions and parameters, no version of what the summary requires
+or leaves being one whose contents a variable names (MEM-062); the checker applies the
+instantiation, requires the places the summary names as alive to be held alive without
+consuming them, consumes what the summary requires from the caller's state, keeps the rest as
+the frame, and adds what the outcome leaves, its fresh regions fresh in the caller. Contents the
+outcome leaves at a version the summary instantiates, which the caller's lowering cannot name,
+may be given on the call's edge the version the lowering plans there, by the revision MEM-018
+allows: one no write, lifetime start or end establishes and no variable names. A callee
+that can exit by an exception requires the call to have an exceptional edge. That it cannot
+exit by one is established by its own certificate, never by `noexcept` alone. A summary is
+checked when the callee's certificate is checked in the same run, imported when another unit's
+checked certificate binds it to the implementation, and asserted otherwise, which is a trusted
 assumption.
 
 [MEM-020] Each node's **context** `Γ` is a list of propositions over the function's logical
@@ -6095,6 +6130,49 @@ of the resource calculus and prove the soundness of every rule (MEM-016), their
 composition over every finite prefix of an execution and the checking procedure,
 with no axiom and no unfinished proof. Correspondence with the implementing
 checker MUST be established and classified separately (`TRUST.md`).
+
+[MEM-070] A **stored leaf** is one leaf that holds a pointer value: a linear atom that holds
+the leaf's chunk, whole and initialized, so that no other atom reaches the leaf. It is
+**open** with a pointer variable whose value the leaf holds, or **closed** over what it owns
+(MEM-071). A `store` of pointer variable `q` into leaf `k` of the element `p` designates takes
+a chunk of exactly that leaf, whole and live, owing it as a member's formation owes its
+element (MEM-013), and makes the leaf open with `q` at a fresh version whose contents no
+variable names (MEM-062). A `read-stored` of that leaf into a pointer variable `t` reads the
+value: of a leaf open with `u`, `t` gets every provenance and null fact of `u`; of a closed
+null leaf, `t` is null; of a closed leaf that may own storage, it opens it (MEM-071). While a
+leaf is open with `u`, no rule gives `u` another value. No trusted boundary grants a stored
+leaf. Validity (MEM-015) counts the holder's chunk, and holds where the holder is one leaf
+whose value is `u`'s for an open leaf, and as MEM-071 states for a closed one.
+
+[MEM-071] **Ownership** through a stored pointer. A closed leaf owns `n` leaves of stride
+`s` at least in object state `o`, releasable by one dynamic form: where it is **not null**
+its value designates the first leaf of a live dynamic block of exactly `n` leaves, every
+one of a single generation and in at least `o`, which the leaf holds at permission `1` with
+the block's release authority; where it is **null** its value is null and it owns nothing;
+**maybe null** is either. Validity counts what a closed leaf owns as its own chunk and
+authority, named by no region variable. The steps of a stored leaf, which MEM-018 admits
+beside its own:
+
+```text
+close    a leaf open with u: u null -> closed null; else u designates offset 0
+         of the array object [0, n) of stride s of its region, the chunk of all
+         its leaves at that generation held whole in at least o, its authority
+         by the form, its extent dynamic: both move into the leaf, and every
+         fact of the region goes, no atom then naming it -> closed not null;
+         refused while u's resources are guarded
+weaken   a closed leaf, not null or null -> maybe null
+unhold   a leaf open, or closed null -> its holder chunk; refused for a leaf
+         that may own storage
+```
+
+A `read-stored` of a closed leaf that may own storage opens it with `t`: a region mentioned
+nowhere, not the contract's, gets the chunk of the `n` leaves at generation `0` and a fresh
+version, the authority, marked **owned**, the extent and `t`'s provenance, guarded by `t`
+where the leaf may be null (MEM-014). No step drops an owned authority, or guarded resources
+holding one; a release consumes it as any; a call hands it over only where the summary
+requires an owned authority, and a summary's stored leaves are closed, matched exactly. So
+what a leaf owns is released, closed into a leaf, or handed over or given back: a leak of it
+is refused, on normal and exceptional exits alike.
 
 ## 32.8 Resource specification intrinsics and resource contracts
 
@@ -6262,7 +6340,14 @@ declaration of a kind the profile does not classify is in the domain.
 [MEM-037] A definition of the domain is covered only where the resource checker
 accepts every operation it evaluates, its implicit operations included (32.7).
 Every other definition is refused by name as not modeled, which says that its
-memory safety is not established and not that it is unsafe.
+memory safety is not established and not that it is unsafe. Where the lowering
+admitted a function's program and the producer through the checker's rules,
+the kernel on a proposition the certificate owes, or the checker refused it,
+or refused a function it calls, the refusal says instead that the function is
+modeled and checked and that the check did not establish its memory safety,
+naming the rule; the calculus is sound, not complete, so that is not a finding
+that it is unsafe either (RFC 0031 section 10). Its coverage, the claim and the
+command's result are those of any refusal.
 
 [MEM-038] A function declared `unsafe` (UNSAFE-001) is a declared boundary,
 whose body runs unchecked: the memory-safe policy admits it and reports what
@@ -6356,16 +6441,21 @@ a jump could reach it by is admitted.
 
 [MEM-049] **Reads, writes and values.** Where C++ reads a scalar object's value, as the operand
 of an operator, a conversion, a condition, an initializer or `return`, the program reads its
-leaf at the version its contents hold, which gives a fresh value. An assignment evaluates its
-right operand, then writes its left; a compound assignment, an increment and a decrement read
-their object, then write it. A write gives the object's contents a fresh version. A
+leaf at the version its contents hold, which gives a fresh value, equal to the variable naming
+those contents where one does (MEM-062). An assignment evaluates its right operand, then writes
+its left; a compound assignment, an increment and a decrement read their object, then write
+it. A write gives the object's contents a fresh version. A
 discarded-value expression makes the reads of its operands. A value is a term over the values
 reads gave, literals and enumerators: `+`, `-` and `*` are the wrapping primitives of their
 operands' type, `/` and `%` the total quotient and remainder, the comparisons and `!` their
 boolean primitives, an integral conversion `convert`, and a conversion to `bool` a comparison
-with zero (§29). Whether the operation is defined -- no overflow, no division by zero -- is
-owed by the function's ordinary verification in the same compilation (RFC 0031 MSP-050); on
-every defined execution the term is the operation's value.
+with zero (§29). Whether the operation is defined -- no overflow, no division by zero, a
+converted value in range -- is owed by the program itself, at a `require` node before the
+operation (MEM-063), and rests on nothing the function's ordinary verification proves; on every
+execution the program describes the term is the operation's value. A read's value, and a
+parameter's argument, is a variable of the type of the object read, which holds a value of its
+type ([basic.fundamental]): the variable ranges over that type's values, and a proof owed of it
+may use that range.
 
 [MEM-050] **Control.** An `if` statement, and the head of a `while`, `do` or `for` loop, is a
 branch on its condition's value as `bool`; a `for` loop without a condition branches on `true`
@@ -6389,29 +6479,40 @@ lowering admits depends on the order of unsequenced side effects (RFC 0031 MSP-0
 
 [MEM-052] **What is admitted.** This revision of the lowering admits a function that is not a
 member, not variadic and not a template specialization, not reserved to the implementation,
-with no function-try-block, whose
-parameters are scalars -- integers, enumerations and `bool`, none of them volatile -- and whose
-result is a scalar or `void`. In its body it admits compound statements; declarations of
+with no function-try-block, whose parameters are scalars -- integers, enumerations and `bool`,
+none of them volatile -- and whose result is a scalar or `void`. In its body it admits compound statements; declarations of
 automatic scalar locals with no initializer, one expression, or a braced list of at most one;
 declarations that run nothing (`static_assert`, `typedef` and alias declarations); expression
 statements; `if` with no init-statement or condition variable that is not `if consteval`;
-`while`, `do` and `for` with no condition variable; `break`, `continue`, `return` and the null
-statement. As values it admits literals, enumerators, named locals and parameters, parentheses,
-implicit conversions and `static_cast`, functional and C-style casts between those scalars,
-`+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`, `-` and `!`, and, as conditions only, `&&`,
-`||` and `!`. Everything else is refused by name, among it a function reserved to the
-implementation -- one with C language linkage, which may be a function of the C library, whose
-name is reserved ([extern.names]) and to which the compiler may give the library function's
-meaning whatever its body says (libclang reports no builtin, so every such function is
-refused), and one declared in the namespace `std`, `posix`, or `std` followed by digits
-([namespace.std], [namespace.posix], [namespace.future]) -- references and pointers other
-than the local ones MEM-055 and MEM-057 admit and the pointer parameters MEM-059 admits, arrays
-other than the local ones MEM-057 admits, objects of class type, calls other than the direct
-calls MEM-058 admits (implicit constructor and destructor calls among them), `new` and `delete` other than the forms MEM-056 admits, lambdas,
+`while`, `do` and `for` with no condition variable, which a compile covers as MEM-060 states;
+`break`, `continue`, `return` and the null statement. As values it admits literals, enumerators,
+named locals and parameters, parentheses, implicit conversions and `static_cast`, functional
+and C-style casts between those scalars, `+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`,
+`-` and `!`, and, as conditions only, `&&`, `||` and `!`. Everything else is refused by name,
+among it a function reserved to the implementation -- one with C language linkage, which may be
+a function of the C library, whose name is reserved ([extern.names]) and to which the compiler
+may give the library function's meaning whatever its body says (libclang reports no builtin, so
+every such function is refused), one declared in the namespace `std`, `posix`, or `std`
+followed by digits ([namespace.std], [namespace.posix], [namespace.future]), one at global
+namespace scope -- also through a linkage specification, an inline or an unnamed namespace --
+whose name the C standard library declares with external linkage, whatever its signature and
+linkage ([extern.names]; the names of clause 7 of ISO/IEC 9899:2018, and those ISO/IEC 9899:2024
+adds to the headers C++26 incorporates), and one whose name contains a double underscore or
+begins with an underscore and an uppercase letter, or at global namespace scope with an
+underscore ([lex.name]); an enumerator so reserved, at global namespace scope, is refused as a
+value. A member, a function of a named namespace of the program's and a local of such a name are
+not reserved -- a function declared `noreturn` by any declaration's attribute or by its type,
+returning from which is undefined ([dcl.attr.noreturn]), references and
+pointers other than the local ones MEM-055 and MEM-057 admit, the pointer parameters MEM-059
+admits and the reference parameters MEM-069 admits, arrays
+other than the local ones MEM-057 admits,
+objects of class type other than those MEM-066 admits, calls other than the direct calls MEM-058
+admits (implicit constructor and destructor calls among them, MEM-066 and MEM-067 aside), `new` and `delete` other than the forms MEM-056 and MEM-064 admit, lambdas,
 `switch`, `goto` and labels, `try` and `throw`,
 range-based `for`, objects of static or thread storage duration, a proof-only declaration in a
-body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
-a value. A later revision of this section widens the list rule by rule; until it admits a form,
+body, `?:`, the comma operator, bitwise and shift operators and their compound assignments,
+the conversions, increments, decrements and compound assignments MEM-063 refuses, `sizeof`, and
+`&&` or `||` used as a value. A later revision of this section widens the list rule by rule; until it admits a form,
 the form's refusal stands. MEM-055 is the first such widening.
 
 [MEM-055] **Local references and pointers.** The lowering admits a local lvalue reference, and
@@ -6489,18 +6590,18 @@ otherwise. The program models the library's allocation and deallocation function
 replacement of one that another translation unit defines, which the compile does not see, is
 assumed to behave as C++ requires of it ([new.delete.single], [res.on.functions]): whoever links
 it establishes that; where it does not hold, the program is undefined and the coverage of a
-function using `new` or `delete` establishes nothing. No verdict names this assumption
-(`TRUST.md` TCB-RES-002). A class's own allocation and deallocation functions play no part:
-those of a scalar are looked up in the global scope only ([expr.new], [expr.delete]). Refused
-by name: `new[]` and `delete[]`, and a `new` of an array type however its type is spelled
-(an alias, a template specialization, a builtin type transformation); placement new other
-than `std::nothrow`; a parenthesized type-id; a new-expression of any other type; a unit that declares an allocation or deallocation
-function of its own outside a system header, at namespace scope, in a linkage specification or
-as a friend, or that includes a definition of one in a system header other than the library's
-non-allocating placement forms `operator new(std::size_t, void*)`, `operator delete(void*,
-void*)` and their array forms ([new.delete.placement]), since the program models the library's
-(C++ [new.delete]) and a replacement defined in a header is a definition the program supplies,
-ill-formed where inline ([replacement.functions]); a non-throwing `new` whose initializer makes a
+function using `new` or `delete` establishes nothing. The reason of the `checked` verdict of a
+function whose program acquires or releases dynamic storage names this assumption (`TRUST.md`
+TCB-RES-002). A class's own allocation and deallocation functions play no part: those of a
+scalar are looked up in the global scope only ([expr.new], [expr.delete]). Refused by name:
+`new[]` and `delete[]` other than the forms MEM-064 admits; placement new other than `std::nothrow`; a parenthesized type-id; a new-expression of any other type; a unit that
+declares an allocation or deallocation function of its own outside a system header, at
+namespace scope, in a linkage specification or as a friend, or that includes a definition of
+one in a system header other than the library's non-allocating placement forms
+`operator new(std::size_t, void*)`, `operator delete(void*, void*)` and their array forms
+([new.delete.placement]), since the program models the library's (C++ [new.delete]) and a
+replacement defined in a header is a definition the program supplies, ill-formed where inline
+([replacement.functions]); a non-throwing `new` whose initializer makes a
 read, or whose pointer is not a local pointer; a throwing `new` in a function whose exception
 specification is computed or not yet known; `delete` of anything but a pointer MEM-055 admits;
 and `new` or `delete` anywhere else, so a pointer to dynamic storage is never returned, passed or
@@ -6520,10 +6621,10 @@ or by its negation, as a term of the mathematical integers: `convert` of the val
 conversions of `i` give, so an unsigned value is the one its wrapping arithmetic left and a
 signed one may be negative (C++ [expr.add]). An access through the result reads or writes one
 leaf. `&E1[E2]` is the offset without the access, and owes, as MEM-055 states of `&*p`, that
-an element is there, so it may not designate one past the end, which `p + i` may. `++`, `--`, `+=` and `-=` of a local pointer are such offsets of it, at the top of
-a full-expression as MEM-051 admits them, and an initialization or assignment of a local pointer
-with any of these values makes it designate the offset element. Each bound is the checker's to
-owe -- an offset within the array object, one past its end included, and an access within the
+an element is there, so it may not designate one past the end, which `p + i` may. `++`, `--`,
+`+=` and `-=` of a local pointer are such offsets of it, at the top of a full-expression as
+MEM-051 admits them, and an initialization or assignment of a local pointer with any of these
+values makes it designate the offset element. Each bound is the checker's to owe -- an offset within the array object, one past its end included, and an access within the
 object and within the chunk it takes -- and is met by the node's context or by evidence the
 kernel proves (MEM-020); where neither meets it, the function is not covered. The lowering
 follows its elements as runs of leaves, each with one state and one version: an access at an
@@ -6546,13 +6647,13 @@ refused as MEM-055 states; and an offset of a null pointer constant. A pointer t
 object designates an array of one (C++ [expr.add]): it may be offset to one past it.
 
 [MEM-058] **Calls.** The lowering admits a direct call, by its name, of a function that is not a
-member, not variadic and not a template specialization, that the unit defines outside a system
-header, and whose parameters and result MEM-052 admits or MEM-059 adds. The call stands as the
+member or is a static member (MEM-065), not variadic and not a template specialization, that the unit defines outside a system
+header, and whose parameters and result MEM-052 admits or MEM-059 or MEM-069 adds. The call stands as the
 whole of a local's initializer, of the right operand of an assignment `=` at the top of an
 expression statement, of the operand of `return`, or of an expression statement, parentheses
 around it and an implicit conversion between scalars of its result changing nothing; a call of
 a function returning `void` stands only as an expression statement. Its arguments are values
-MEM-049 admits, or the pointers MEM-059 admits, so no argument calls a function or modifies an
+MEM-049 admits, the pointers MEM-059 admits, or the objects MEM-069 binds a reference to, so no argument calls a function or modifies an
 object: they are evaluated first, their reads unordered among themselves, and all of them, with
 the naming of the callee, precede the callee's body (C++ [expr.call], [intro.execution]); the
 target of the assignment is only named before the call and written after its value is
@@ -6577,8 +6678,10 @@ covered, with the checker's reason; its callers are not covered as calling it, a
 checked again, until a document is checked or none is left. A document the checker accepts at
 once is the only one checked. A bound on the document's size refuses all of it. Refused by name:
 a call through anything but the function's name -- a pointer to a function, a reference to one,
-a function object or a pointer to a member -- a call of a member function, virtual or not, of an
-overloaded operator, of a builtin, of a function reserved to the implementation (MEM-052), or of
+a function object or a pointer to a member -- a call of a member function other than MEM-065
+admits, of an overloaded operator, of a builtin, of a function reserved to the implementation by
+its linkage, its namespace or its name (MEM-052), of a function declared `noreturn`, of `main`,
+which a program may not use ([basic.start.main]), or of
 a function the unit does not define or the compile does not cover; a call
 that uses a default argument; a call anywhere else in an expression, as a condition, as an
 operand of an operator or as an argument; and recursion, a function calling itself directly or
@@ -6634,6 +6737,491 @@ refused, saying why. A runtime definition with a pointer parameter and no derive
 function that is not verified has, is refused as MEM-052 states. A function with a resource
 precondition that code outside the unit may call is an open entry, so its claim is at most
 Conditional (MEM-041, MEM-043).
+
+[MEM-060] **Loops.** A `while`, `do` or `for` loop MEM-052 admits is lowered as MEM-050 states:
+its head is the first operation of its condition, or of its body for `do`, and the loop's entry,
+the end of every iteration and every `continue` are edges to it. The **loop resource invariant**
+is the state the certificate states at that head node. Like every node's, it is one input state
+(MEM-016): the entry edge and every back edge must reach it by their ghost steps (MEM-018,
+MEM-020), the head's rule and the body are proven from it, and nothing is assumed of a node
+because control reaches it again (MEM-021); no second analysis, unrolling or fixpoint stands
+beside it. The lowering plans it from the loop's entry: the objects live there, their contents
+at versions of the head (MEM-050) and an array's elements joined (MEM-057). What the lowering
+emits in the body depends on what it follows at the head -- which objects are live and what each
+pointer designates, since a `delete` of a pointer it knows to be null is no operation (MEM-056)
+-- so the end of every iteration must reach the head in those terms too: the same objects are
+live, and every pointer designates the same object or is null, as where routes meet (MEM-055,
+MEM-057), or the body is refused by name. Of the objects `new` made, those the head holds may be
+missing where an iteration ends, deleted in the body: the back edge then arrives without their
+resources, and the checker refuses it (MEM-018); an object an iteration makes that the head does
+not hold is refused by name. **Progress.** C++ lets an implementation assume that every thread
+eventually terminates, calls a library I/O function, accesses a volatile glvalue, or performs a
+synchronization or atomic operation (C++ [intro.progress]); a body the profile admits does none of
+these, so an execution in which a loop it admits never ends is undefined in C++17, C++20 and
+C++23. C++26 defines one form (P2809R3; C++ [stmt.iter.general]): a trivial infinite loop, whose
+body is empty and whose controlling expression is a constant expression that is true, which C++26
+replaces with repeated calls of `std::this_thread::yield`, a library function the profile does not
+model (MEM-040); it stays refused. A function's memory safety is claimed for its checked
+executions only where its undefined behavior of every other kind is excluded (RFC 0031 MSP-050),
+so a loop that can begin another iteration is admitted only where its termination is established
+by the ordinary verification of the same function in the same compilation (TERMINATION-004,
+TERMINATION-006, LOOP-006). The compile's coverage certifies the erased runtime definition
+(MEM-037). It covers a function whose modeled program has no cycle, every path through each
+loop's body leaving it by `break` or `return`. It covers a function whose modeled program has a
+cycle only where every loop statement of the runtime definition is a loop the ordinary
+verification of the same compilation proves to end, which holds exactly where: (1) the function is
+`verified` and states no precondition of any kind -- no `expects` clause, memory capability,
+refined parameter or refinement of an implicit object -- since termination proven under a
+precondition does not hold for a caller that does not establish it; (2) its contract is a proven
+claim of this compilation and a total-correctness claim (CORRECT-003), proven outright: not
+vacuous, and resting on no trusted law, unsafe block, standard-library model, runtime
+validation, contract of another unit or the default floating-point environment, and every
+contract of this unit it was proven through is proven outright likewise; (3) the loop states a
+measure (TERMINATION-004), and every descent obligation of it (LOOP-006) is PROVEN by the kernel
+relative to no premise; (4) the runtime definition is the verified one: the same identity (USR)
+and the same location of its name, and the loop statement, `while`, `do` or `for`, stands at
+the position of a loop of the verified body, which erasure keeps (ERASE-018), and at a position
+no other loop statement of the definition has. A function of internal linkage, whose identity
+Clang forms from the file it reads, is not the same identity in the runtime unit as in the
+analysis and is refused. A loop statement that is not such a loop refuses the function by name,
+at the loop's head, naming the loop and why; so does each condition above that fails. Such
+coverage rests on the kernel's proofs of the measures' descent and on the correspondence the
+profile's baseline already trusts -- the bridge, elaboration and obligation construction that
+model the loop for the ordinary verification, and erasure -- and the report says that it does,
+naming the loops (`TRUST.md` TCB-RES-009). A certificate stating a measure that the resource
+checker itself checks is not part of this. The ordinary verification of a unit has succeeded
+wherever the compile decides coverage, since a unit with an error is decided no further. A loop no iteration of which
+returns to its head is lowered as the straight code it is, its head not rejoined: the entry is the
+head's only predecessor, and the certificate carries the entry's state there. Refused by name as
+MEM-052 states: a range-based `for`, a condition variable, and every jump into a loop, `goto`,
+labels and `switch` being refused.
+
+[MEM-061] **Loop resource invariants.** The state at a loop's head holds each object at one state
+and one version for all its elements. An object initialized on entry is initialized at the head,
+and the checker refuses an iteration whose end leaves it otherwise; an object indeterminate on
+entry is indeterminate at the head, and an iteration that initializes it gives that up on its back
+edge (`Forget`, MEM-018); contents an iteration writes take the head's version (`Revise`). The
+head's version of an automatic scalar object initialized on entry is named, as is the join
+version where routes meet with different named versions of one (MEM-062): each route assigns the
+join's variable what it arrives with, just before the meet, and revises its chunk to the join
+version, owing the two equal. The head's context is then the loop's value invariant: the facts
+every route into the head brings. Besides those every route holds as they are, the certificate
+producer proposes facts of the head's variables -- each bound and equality the entry gives one,
+made one-sided, the loop's condition made non-strict, and the order and equality of two of them,
+a bounded number -- and keeps those every route entails, giving one up and producing the
+certificate again where a back edge does not entail it. Nothing in this is trusted: each fact
+kept is owed by every route that does not hold it as it is and proven by the kernel (MEM-020),
+or the function is not covered; where an obligation the kernel did not prove follows from a fact
+a head gave up, the refusal names the loop, the fact and the route that did not bring it. The
+bounds of a chunk are terms (MEM-015), and the split and join of a range take term bounds
+(MEM-018). A back edge that does not bring a fact of the head's context gives up that fact only,
+a bounded number of times, before the head keeps no context: what every route brings as it is,
+such as the precondition that the object a reference parameter, a pointer parameter MEM-059
+admits or `this` designates lies within its bounds, stays. A state that changes element by
+element from one iteration to the next is stated for one form, a counted fill: a `for` or
+`while` loop whose condition is `i < E`, `i` an automatic scalar counter whose value on entry
+is an integer constant `S` and `E` an integer constant, whose back edge brings `i` stepped by
+one (`++i`, `i++`, `i += 1`, `i = i + 1`), and whose body writes `a[i]`, `a` an automatic array
+not wholly initialized on entry, on every route that reaches the back edge, and does nothing
+else with `a`. The head then holds `a`'s elements `[S, c)` initialized and `[c, N)` in the
+state they had on entry, where `c` names the counter's head version (MEM-062); each bound is a
+term, the entry brings `[S, S)` as a chunk of no element (MEM-018), the back edge brings
+`[S, c' + 1)` rebased to the head's bound by a proven equality, and the route out of the loop
+through its condition holds `[S, E)` initialized. The checker decides each of these steps;
+nothing of the form is trusted. Every other loop holds an array at its head as one run: one
+whose elements an iteration initializes is held as one indeterminate run, and the checker
+refuses a read of its elements after the loop (MEM-011), as it refuses a fill that skips an
+element on a route, starts past an element read later, writes `a[i + 1]` or steps by two; a
+pointer whose offset changes from one iteration to the next is refused by name (MEM-057).
+
+[MEM-062] **Contents of a version.** A function's modeled program may name the contents of a
+version by a logical variable: each version at most once, by a variable that names no other
+and is no logical parameter of the contract. A named version is established only where one
+leaf is stored: a write of one leaf whose chunk is exactly that leaf, or an initialized
+lifetime start of one leaf, which stores the variable's value. The lowering assigns the
+variable the value written just before the write or the start (MEM-049); a parameter's object
+starts its lifetime holding the argument, which its variable names from the entry. A read of
+one leaf at a named version, whose result has the variable's type, adds to the context of each
+of its edges that the result equals the variable. The checker derives this equality; a
+certificate only cites it (MEM-020). The contents stay one value while the version stands: the
+variable is not assigned while a chunk or guarded resource holds the version; no read result,
+call result or variable an assignment saves into is named; and no join version (MEM-018) but
+one a revision names as follows, no version a call instantiates for what the callee requires or
+leaves (MEM-019), and no version a contract or a trusted boundary grants is named, since another
+frame may change contents it is given and give them back at the version it took. A revision of a
+chunk to a named version (`Revise`, MEM-061) owes that the version's variable equals the one
+naming the version the chunk holds, which must be named, by a variable of the same type; it is
+refused where a write, a lifetime start or an end establishes the version it names, or a chunk
+or guarded resource holds it. A program breaking any of these is refused.
+The lowering names what an assignment `=`, an initializer, a parameter, and a compound
+assignment, an increment or a decrement MEM-063 admits store in an automatic scalar object, and
+nothing an array element or an object of dynamic storage duration stores, nor a version any
+object holds where a call is given a pointer. Where routes meet, and at a loop's head, it names
+the join version of such an object where every route's version is named or such a join, and
+each route assigns the join's variable the variable naming the version it arrives with, by an
+`Assign` just before the meet (MEM-061). The names are part of the program a certificate
+carries, written only where there are any (MEM-021).
+
+[MEM-063] **Definedness of values.** Before each operation the lowering admits whose behavior C++
+defines only under a condition on its operands, the program has a `require` node (MEM-017) of
+that condition, over the operands' terms at the types Clang resolved after the integral
+promotions and the usual arithmetic conversions, in every language mode, and on exactly the
+routes that evaluate the operation (MEM-050):
+
+- `+`, `-` and `*` of a signed type, and unary `-` of one: the exact result is a value of the
+  type (C++ [expr.pre]; ARITH-006);
+- `/` and `%`: the divisor is not zero, and, of a signed type, the divisor is not `-1` where the
+  dividend is the type's least value, since that quotient is not a value of the type
+  ([expr.mul]; ARITH-007);
+- an integral conversion, implicit or written, to a signed type that does not hold every value
+  of the source type: the value is one it holds, so that it is unchanged. C++20 defines the
+  result as the value reduced into the type and earlier modes leave it implementation-defined;
+  owing that it holds the value in every mode refuses defined code, conservatively, as
+  ARITH-008 does ([conv.integral]);
+- a compound assignment `E1 op= E2` of `+`, `-`, `*`, `/` or `%`: `E1` read once and converted
+  to the type of `E2` as Clang converted it, which is the computation type, the conditions of
+  `op` there, then those of the conversion of the result to `E1`'s type ([expr.ass]); an
+  increment or a decrement as `+= 1` or `-= 1` ([expr.pre.incr], [expr.post.incr]), of an
+  operand of type `int`, `long` or `long long`, signed or unsigned, which no promotion changes.
+
+`+`, `-`, `*` and unary `-` of an unsigned type are reduced modulo `2^w`, which their wrapping
+primitives are exactly, and owe nothing; nor does a comparison, a conversion to an unsigned type,
+or one to or from `bool`. A conversion to an enumeration type, an increment or a decrement of an
+operand a promotion changes or of `bool`, and a compound assignment to a `bool` or an
+enumeration, or of an operator other than those five, are refused by name; shifts and
+floating-point values stay refused (MEM-052). A `require`'s proposition is a condition the
+execution needs where control reaches the node, so it mentions no ghost parameter, which has no
+value there (MEM-020); the checker refuses one that does, whatever the context holds. A
+`require` whose proposition the context does not hold is owed as an evidence obligation the kernel proves, using the ranges of the values read
+(MEM-049); where it does not, the function is not covered, and the reason names this rule and
+the operation.
+
+[MEM-066] **Class objects.** The lowering admits a local object of a **trivial class**: a complete
+class declared `struct` or `class`, not a union and not a specialization of a template, that is
+an aggregate with only trivial special members in every language mode -- it declares no
+constructor, destructor or assignment operator, and has no base class, no virtual function and no
+default member initializer -- whose non-static data members are all public, none a bit-field,
+anonymous or declared `[[no_unique_address]]`, each of a scalar type MEM-052 admits, of an array of
+such a scalar of constant extent greater than zero and one dimension, or of another trivial class,
+and at least one of them scalar or such an array. The object is one region whose leaves are its
+scalar subobjects in declaration order, an array member contributing its elements and a member of
+class type its own leaves (MEM-009); members of one access are allocated in declaration order
+(C++ [class.mem]), so this is the layout order. Padding and the rest of the object representation
+are no leaf: no byte of the object is modeled, and every access to its representation -- a pointer
+to it of another type, `memcpy`, `std::bit_cast`, a union -- is refused by name, as every pointer
+conversion is (MEM-055), so no access is admitted that the leaves do not account for. Its storage of
+that many leaves is acquired where it is declared, the pointer to it designating an array of one
+element of all its leaves (MEM-013); its initializer is then evaluated, and its objects begin
+together (C++ [dcl.init]). With no initializer it is default-initialized by the trivial default
+constructor, which initializes nothing, so every leaf is indeterminate. A braced list, `{}` and
+`= {...}` included, aggregate-initializes it (C++ [dcl.init.aggr]): each member from its element,
+in declaration order, and every member the list does not name value-initialized, since no default
+member initializer is admitted, so every leaf is initialized once the elements' reads are made in
+order; a member of class or array type takes a braced list of its own, so brace elision, a
+designated initializer, a braced scalar and a member initialized from an object are refused by
+name. Initialization from an lvalue of the same class, `= s`, `(s)` or `{s}`, calls its trivial copy
+or move constructor, which copies each member as the implicitly-defined copy constructor does
+(C++ [class.copy.ctor]): each leaf of `s` is read, in declaration order, and the object begins
+initialized. An assignment `a = b` of two such objects at the top of an expression statement
+(MEM-051) calls the trivial copy or move assignment operator: each leaf of `b` is read and the
+same leaf of `a` written, in declaration order (C++ [class.copy.assign]). C++ might copy an
+indeterminate member's representation all the same; the program reads every member, so the
+checker refuses the copy of an object one of whose members was never written (MEM-011), which
+claims no more than C++ defines. A member access `s.m` or `p->m`, where `s` is such an object, a
+local reference to one or a member of class type of one and `p` a local pointer to one, designates
+the member: the program forms a pointer to it by `Member`, at its leaf offset in the object `s` or
+`p` designates, an object of its own leaves and stride, and a scalar member is then read or written
+as MEM-049 and MEM-051 admit, `&s.m` forming the pointer without an access. The lowering follows
+the object's leaves as runs, as MEM-057 states for an array's elements, so each member has its own
+initialization state and version: a write splits an indeterminate run so that the member alone
+becomes initialized, and a read of a member never written is made all the same, and the checker
+refuses it (MEM-011). A local reference and a local pointer to such an object or to a scalar
+member of one are admitted as MEM-055 states for scalars; a pointer to a scalar member designates
+an array of one, and an array member's elements are offset as MEM-057 states. The object's
+lifetime ends and its storage is released where its scope ends, on every route out of it as
+MEM-048 states, `return`, `break`, `continue` and the exceptional edge of MEM-056 among them, the
+last declared first; its trivial destructor runs nothing. A pointer or reference to it or to a
+member that outlives it designates nothing live, and the checker refuses an access through it
+(MEM-013). Refused by name: an object of any other class type than MEM-067 admits; a volatile
+object; a temporary of
+class type -- a prvalue initializer other than a braced list, a member access on anything but an
+object, reference or pointer named above, and a reference bound to a temporary, whose lifetime
+extension (C++ [class.temporary]) is not modeled; a parameter, argument or result of class type,
+since the parameter and result objects of a call (C++ [expr.call], [class.copy.elision]) are not
+modeled; a class object used other than by member access, `&` into a local pointer, binding a
+local reference, copy and assignment; `new` of a class type; an array of class objects; and a call
+of a member function other than MEM-065 admits, an operator other than the trivial assignment
+included.
+
+[MEM-067] **Constructors and destructors.** The lowering admits a local object of a class whose
+layout MEM-066 states but which declares a constructor or a destructor that is user-provided and
+defined in the unit; its members may then be of any access and have default member initializers.
+Such a class has no base class, no virtual function, no constructor template, no user-provided
+assignment operator and no member of a class that declares a constructor or destructor; its
+destructor, if user-provided, is neither virtual, deleted nor declared to throw, and is `noexcept`
+as C++ makes it unless declared otherwise ([except.spec]). Each user-provided constructor and the
+destructor is lowered as a function of its own whose first pointer parameter is `this`, designating
+region 0 of its summary, one element of all the object's leaves, and whose summary is derived from
+the class and from its body, never stated: a constructor takes that storage held whole with no
+object alive in it, begins the object's leaves indeterminate on entry, and gives back on its normal
+outcome the object's leaves at the state its body leaves each in on every return, joined over them
+as runs (MEM-057); a destructor takes the object initialized, held whole, ends its objects after its
+body on every return and gives back the storage held whole with no object alive, one generation
+later (MEM-013, MEM-018). The summary a call is checked against is the callee's own certificate's,
+checked against its body in the same document (MEM-019). A constructor's mem-initializers and its
+default member initializers initialize the members in declaration order, whatever order the
+mem-initializers are written in (C++ [class.base.init]): a scalar from its expression or braced
+value, `()` and `{}` value-initializing it, an array or a member of trivial class type by `()` or
+`{}` or, for an array, a braced list of its elements; a member neither names is
+default-initialized and stays indeterminate. In the constructor's and destructor's bodies a member
+named alone or through `this` is a member access of the object `this` designates (C++
+[class.mfct.non.static]). A local object of such a class is constructed where it is declared: its
+storage is acquired, its arguments are read as MEM-058 reads a call's, and one `Call` of the
+constructor its initializer names, `S s;`, `S s(a)` and `S s{a}` alike, passes the storage, after
+which the object's lifetime has begun ([basic.life]); a class that declares a destructor and no
+constructor is initialized as MEM-066 states. Where its scope ends, on every route MEM-048 names,
+the exceptional edge of MEM-056 among them, the last declared first, a user-provided destructor is
+called with the object's storage and the storage then released; a class whose destructor is not
+user-provided is ended as MEM-066 states. An explicit destructor call `s.~S()` is a `Call` of the
+destructor. The checker refuses a member read the constructor left indeterminate (MEM-011), a call
+of the destructor where the object is not alive and initialized whole -- destroyed already, never
+constructed or not fully initialized -- (MEM-019), an access after the destructor ended the object
+(MEM-013) and storage released while an object is alive in it (MEM-012). Refused by name: a
+constructor or destructor whose summary the lowering is not given, or which the unit does not
+define; a delegating constructor; a constructor that may exit by an exception, whose exceptional
+outcome ([except.ctor]) is not modeled; a copy or move of an object of such a class, by a
+constructor or an assignment, user-provided or implicit; default member initializers used by an
+initialization no user-provided constructor makes; an explicit destructor call of a class whose
+destructor is not user-provided; and everything MEM-066 refuses.
+A compile lowers, from the erased runtime unit, each constructor and destructor the unit defines
+outside a system header, in its class or out of it, and lowers every function of the unit given
+the summaries those programs state, found again until no more is found: the summary a
+construction or destruction is lowered with is the one the callee's own program states, of the same
+semantic identity in the same erased unit, and the checker checks the call against the callee's
+certificate in the same document, so no verified definition is tied to it and none need be. The
+compile's gate admits the program of a constructor or destructor only where its summary is exactly
+this rule's form for some number of leaves -- a constructor's precondition the storage held whole
+with no object alive, with its provenance, and its outcome runs of live leaves in leaf order
+covering the object, each at a version of its own; a destructor's precondition the object
+initialized and held whole, and its outcome the storage held whole with no object alive one
+generation later; nothing else stated -- and refuses any other. A constructor or destructor
+defaulted where it is defined, after a first declaration that does not default it, is
+user-provided (C++ [dcl.fct.def.default]) and is lowered as the implicit definition it has, with no
+body: a constructor initializing each member by its default member initializer or default-
+initializing it ([class.default.ctor], [class.base.init]), a destructor ending the object
+([class.dtor]). One defaulted or deleted where first declared, and one implicitly declared, is not
+user-provided and is no definition of the runtime domain: its class is MEM-066's, whose objects are
+begun and ended where they are used, or refused as MEM-066 refuses. A specialization of a class
+template is refused as MEM-066 states, so no covered function constructs or destroys an object of
+one. A constructor's precondition is what C++ gives every construction, storage for the object. A
+destructor's takes the object initialized whole, more than C++ gives its caller, so a destructor
+that code outside the checked claim can call is an open entry: a modular or shared claim is at most
+Conditional and names it, and in an executable it is covered only where no unsafe function of the
+unit can call it, its coverage resting on each one that can (MEM-041, MEM-043; RFC 0031 MSP-044).
+A constructor the checker refuses leaves uncovered exactly itself and each function constructing
+an object of its class, each saying so, as MEM-058 states. No source the lowering admits leaves an
+object alive where its scope ends: every route out of a scope is one MEM-048 ends its objects on,
+and `goto`, `switch`, `longjmp` and a thrown exception are refused by name (MEM-052, MEM-056); were
+a program to release storage under a live object, the checker would refuse it (MEM-012).
+
+[MEM-068] **Owning classes.** An **owning class** holds storage through a member: a member of
+pointer type into which a constructor stores what `new` returns, which its destructor `delete`s and
+its member functions access, its copy and move deleted or written to transfer the storage (C++
+[class.dtor], [class.copy.ctor]; RAII). The resource calculus of 32.7 cannot yet state one: the
+provenance of a pointer is known only of a pointer variable (MEM-013), a pointer read from storage
+by `ReadPointer` designates nothing the state knows of, so no access through a member pointer is
+admitted; a summary's `owns` (MEM-030) is the authority of a region a pointer parameter designates,
+never of one a member of an object designates, so no summary can give back with a constructed
+object the allocation its member owns, or take it to a destructor with the object (MEM-019,
+MEM-032); and a guarded resource (MEM-014) is opened only by a test of a pointer variable. Until a
+calculus extension stating the provenance a stored pointer has, and the resources an object owns
+through it, is specified, checked by the independent checker and proven sound with the rest of
+32.7, the lowering refuses by name, under this rule, every class with a non-static data member of
+pointer, reference or pointer-to-member type, wherever an object, a pointer or a reference of it,
+or one of its constructors or destructor is met -- whether the member would own its storage or
+designate another object's -- and so every `new` into, `delete` of and access through such a
+member. The same ownership held by a local pointer is admitted as MEM-056 states. No claim is made
+of an owning class.
+
+[MEM-064] **Dynamic arrays.** The lowering admits an array new-expression `new T[N]`,
+`new T[N]()`, `new T[N]{}`, `new T[N]{e1, ..., ek}` and `new T[]{e1, ..., ek}`, and in C++20 and
+later `new T[N](e1, ..., ek)` and `new T[](e1, ..., ek)` (C++ [dcl.init], P0960), each also
+written `::new` or `new (std::nothrow)`, of a type `T` MEM-056 admits that is neither cv-qualified
+nor over-aligned, where MEM-056 admits a `new` of `T`, and `delete[] p;` or `::delete[] p;` where
+it admits `delete p;`. Its bound `N` is an integer, character or boolean literal, an enumerator,
+`sizeof` or `alignof`, through parentheses and conversions, so that it is an integral constant
+expression that reads no object and owes no definedness, and its value converted to `std::size_t`
+(C++ [expr.new]) is at least `1`; written `[]`, it is `k`, the number of initializers. A constant
+bound is never erroneous at run time -- a negative or too large value, or fewer elements than
+initializers, makes the program ill-formed (C++ [expr.new]) -- so neither
+`std::bad_array_new_length` nor a null result for an erroneous bound arises. The array is composed
+of MEM-056 and MEM-057: one region of `N` leaves, an element a leaf, of dynamic
+storage, released by the array `delete[]` form (MEM-012), which no scope of the function ends and
+which is followed along every path as MEM-056 follows an object `new` made, its elements followed
+as runs as MEM-057 follows a local array's. The program acquires the storage, with MEM-056's
+exceptional edge for `std::bad_alloc` ([new.delete.array]) or, in a function declared not to
+throw, its termination; then makes the initializers' reads, the elements' in order; then begins the
+`N` objects together, indeterminate with no initializer (default-initialization of scalars,
+C++ [dcl.init]) and otherwise initialized, each element no initializer names being
+value-initialized (C++ [dcl.init.aggr], and [dcl.init] for a parenthesized list); the pointer
+then designates the first element, in the array object of the `N` elements (MEM-013). The
+non-throwing form is MEM-056's: its acquisition is guarded by the local pointer it sets, every
+initializer is a literal or an enumerator, and the `N` objects begin on the route where a test of
+that pointer finds it not null. An access through the pointer is MEM-057's -- `p[i]`, `*(p + i)`,
+`&p[i]`, the steps of a local pointer, one past the end formed but not accessed -- and every bound
+it owes is the checker's. `delete[] p` is MEM-056's `delete p` with the array form: no operation
+where `p` is known to be null, the test first where its resources are guarded, and otherwise the
+end of the lifetime, through `p`, of all the elements of the object the lowering knows `p`
+designates, then the release of its storage through `p`. `delete p` likewise ends every element of
+what `p` designates before its scalar release. Both are made whatever `p` designates, so the
+certificate checker, not the lowering, refuses what C++ leaves undefined ([expr.delete]):
+`delete` of an array and `delete[]` of a single object by the form of the release authority
+(MEM-012); `delete[]` of a pointer other than the one the new-expression gave -- moved by
+arithmetic, or into the middle of the array -- by the end of a chunk of exactly the region's leaves
+at the pointer and the release at the region's first leaf, which owe that its offset is zero
+(MEM-011, MEM-012, MEM-020); a second `delete[]`, and an access after one, through an alias or a
+pointer to an element, by provenance (MEM-013); an index past the end or before the first element
+by its bounds (MEM-013, MEM-020); and a read of an element never written (MEM-011). A pointer
+moved and moved back, such as `p + 1 - 1`, is released where its offset is proven zero, never by
+its spelling. A dynamic array still held where the function returns or exits by an exception is
+leaked, and the certificate drops it explicitly (MEM-018, MEM-056). A unit that declares
+`operator new[]` or `operator delete[]` is refused as MEM-056 refuses one declaring any allocation
+or deallocation function. Refused by name: a bound that is not such a constant expression, whose
+leaf count would be a term, since `begin` and `end` change the lifetime of a constant number of
+leaves (MEM-017), and which C++ may find erroneous only at run time; a bound of zero, which makes
+no object (C++ [expr.new]) and is not modeled; a bound of more elements than the lowering
+follows; a new-expression whose type is named by an alias of an array type or by a template
+specialization, with no `[` outside its template arguments, or spelled with a builtin type
+transformation, or by a macro that expands to an array bound or another expression, each refused
+for that spelling, whether or not Clang gives the expression a source extent; an array of more than one
+dimension, such as `new T[n][3]`, or of elements of any other type; an initializer whose element
+is itself braced, designated, or not of type `T`; a placement other than `std::nothrow`; and
+`new[]` or `delete[]` anywhere MEM-056 refuses `new` or `delete`.
+
+[MEM-065] **Member functions.** The lowering admits a non-static member function of a class whose
+layout MEM-066 or MEM-067 states, that the unit defines outside a system header, in its class or out
+of it, and a call of one. A call `s.f(a)` or `p->f(a)` is a call of a function whose first parameter
+is the implicit object `this`, a pointer to the object `s` or `*p` designates (C++
+[class.mfct.non.static], [expr.call], [class.this]), and calling it for an object outside its
+lifetime is undefined ([basic.life]): it is MEM-058's call with a pointer parameter as MEM-059
+admits one. The contract language states no capability of the implicit object -- `readable` and
+`writable` name a pointer parameter of the function (VERIFIED-036), which `this` is not -- so the
+summary of `this` is derived, never stated, in one form fixed by whether the function is `const`
+(CLASS-027) and never by its body: pointer parameter 0 designates region 0, one element of all the
+object's leaves at offset 0 (MEM-013); a function that is not `const` takes the object initialized
+and held whole and gives it back initialized and held whole at a version of its own, so its caller
+knows nothing of the contents after the call but that they are initialized; a `const` function takes
+a share of the object initialized (MEM-010) and gives the same share back at the same version, so
+its body writes nothing of the object -- a write through `this`, of a `mutable` member among them, is
+refused by the checker -- and its caller keeps the contents it knew. Its other parameters are
+scalars passed by value and its result a scalar or `void`, as MEM-058 admits. In its body a member
+named alone or through `this` is a member access of the object `this` designates, and a member
+function named alone or through `this` is called with `this`, as MEM-067 states for constructors and
+destructors. A call names the function by member access on a local object of such a class, a local
+reference or local pointer to one, the object `this` designates, or a pointer parameter to one whose
+summary the lowering is given (MEM-059); it stands where MEM-058 admits a call and its arguments are
+read as MEM-058 reads them; the object's leaves are then joined into one chunk (MEM-057), and one
+`Call` passes the pointer to it, after which the object holds what the callee's normal outcome
+gives back. The checker checks the callee's body against the summary and every call against it in
+the same document (MEM-019), so it refuses a call for an object whose lifetime ended -- its scope
+left or its destructor called -- (MEM-013, MEM-019), for an object one of whose members was never
+written (MEM-019), and a call of a function that is not `const` through a pointer holding only a
+share (MEM-032). A compile lowers each such function the unit defines as MEM-067 states for
+constructors, and its gate admits a program only where its summary is exactly this form for some
+number of leaves. The precondition takes the object initialized whole, more than C++ gives a caller,
+so a member function that code outside the checked claim can call is an open entry, as MEM-067
+states for a destructor. A static member function has no implicit object ([class.static.mfct]): it
+is a function MEM-058 and MEM-059 admit, called by its qualified name, its resource contract
+derived as MEM-059 states for a function that is not a member. Refused by name: a virtual function
+and every member function of a class with a base class or a virtual function, as MEM-066 refuses
+the class; a ref-qualified function, whose implicit object parameter is a reference of a value
+category ([over.match.funcs]) the summary does not distinguish; a function with an explicit object
+parameter ([dcl.fct], C++23); a `volatile` function; an overloaded operator and a conversion
+function; a member function template and a member of a class template; a parameter of pointer
+or class type, or of reference type other than MEM-069 admits, since no contract form ties a
+capability to a member function's parameters past its implicit object; a call on a member subobject or an array element, whose
+pointer is not at offset 0 of its region; a call of a static member function through an object; a
+call through a pointer to member function (`.*`, `->*`) and the forming of one (`&S::f`); a lambda's
+function call operator and a call of a closure object; a call of a member function the unit does
+not define; and recursion, as MEM-058 states.
+
+[MEM-069] **Reference parameters.** The lowering admits an lvalue reference parameter `T&` or
+`const T&`, `T` a scalar type MEM-052 admits that is not volatile or a class whose layout MEM-066 or
+MEM-067 states, of a function MEM-058 admits, of a static member function and of a non-static
+member function MEM-065 admits, and a call of such a function. A reference is not an object: the
+call binds the parameter to the object its argument designates, every use of its name is that
+object, and binding it to anything but an object within its lifetime is undefined (C++ [dcl.ref],
+[dcl.init.ref], [basic.life]). It is MEM-059's pointer parameter that is never null: the summary's
+pointer parameter of its position among the function's reference parameters, after `this` in a
+member function, designating a region of its own. The contract language states no capability of a
+reference -- `readable` and `writable` name a pointer parameter (VERIFIED-036), which neither the
+reference nor `&r` is -- so its summary is derived, never stated, in one form its type fixes and
+never its body: of a scalar, one element at a pointer whose offset and object bounds are ghosts the
+caller binds from its provenance, the element lying within its object, as MEM-059 states for
+`readable(p)` and `writable(p)` of one object; of a class object, one element of all the object's
+leaves at offset 0, as MEM-065 states for `this`. Of `const T&` it takes a share of the object
+initialized and gives the same share back at the same version, so the body writes nothing through
+it and its caller keeps the contents it knew; of `T&` it takes the object initialized and held
+whole and gives it back initialized and held whole at a version of its own. The versions are
+numbered `this`'s first, as MEM-065 numbers them, then each reference's taken version in parameter
+order, then each `T&`'s given-back version in parameter order. This takes more than C++ requires of
+a caller: C++ lets two reference parameters designate one object, lets a `T&` designate an object
+not yet initialized that the callee only writes, and lets the object of a `const T&` be modified by
+other means during the call, `const` establishing no immutability (MEM-004). So the checker
+refuses, although C++ defines them, a call passing one object for two `T&` parameters, for a `T&`
+and a `const T&`, or for a `T&` and the `this` of a member function that is not `const`, and a call
+passing for either form an object not initialized whole, an out-parameter written before it is
+read among them (MEM-011, MEM-019, MEM-032); no implicit form states an out-parameter, since the
+type does not say that the callee writes before it reads, and none is guessed. In the body the
+object a reference parameter designates is one no scope of the function ends: a read or write of
+it, `&r`, a local reference bound to it and passing it on by reference or, as `&r`, to a pointer
+parameter whose summary is given (MEM-059) are accesses and pointers through the parameter, and
+each exit holds it as the summary's normal outcome states. Its lifetime is the caller's: `delete
+&r` releases what the function has no authority to release, which the checker refuses (MEM-012),
+and an explicit destructor call through it leaves the function without the object its outcome
+gives back, which no certificate shows (MEM-019). A call binds each reference
+argument, as MEM-058 reads a call's arguments, to an lvalue designating an object MEM-049 to MEM-057,
+MEM-066 and MEM-067 admit -- a named object, a scalar member of a class object, an element of an
+array at an index that is a literal, `*p`, or a reference -- and, for a class type, to a whole
+object; a binding through a pointer or a reference owes, as MEM-055 states of `&*p`, by a `Member`
+of the whole element, that an object is there. Before the call a class object's leaves are joined
+into one chunk, and the leaf of an element or member is a run of its own (MEM-057); after it the
+object of a `T&` argument is initialized at a fresh version, and that of a `const T&` argument is
+as it was; where a `T&` argument is the leaf of an element or member, the first run of its object
+gets a fresh version too, the contents named of it forgotten, since the element given back is
+joined with the rest of its run at the version planned for that first run (MEM-018, MEM-062). Whether each argument is alive, initialized, within its array and held as the summary
+takes it is the checker's decision alone (MEM-011, MEM-012, MEM-013, MEM-017, MEM-019, MEM-020,
+MEM-032). Two programs C++ defines are refused by the checker too: a read of a scalar a function's
+own `T&` parameter designates after passing it on to another `T&`, whose given-back contents the
+certificate holds at a version the lowering does not plan (MEM-011), and an access through a
+reference parameter in a loop whose body changes a fact its head keeps, the head then keeping no
+precondition that the element lies within its object (MEM-020). A compile
+lowers each function the unit defines with a reference parameter as MEM-067 states for
+constructors: the summary a caller is lowered with is the one the callee's own program states, of
+the same semantic identity in the same erased unit, checked in the same document, and found again
+until no more is found; its gate admits a program only where its summary is exactly this form,
+`this`'s as MEM-065 states it followed by one per reference parameter, of some number of leaves for
+a class. Since the identity is the erased unit's own and is tied to no verified definition, a
+function of internal linkage is admitted as any other. The precondition takes more than C++ gives a
+caller, so a function with a reference parameter that code outside the checked claim can call is an
+open entry, as MEM-067 states for a destructor: a modular or shared claim is at most Conditional
+and names it, and in an executable it is covered only where no unsafe function of the unit can
+call it, its coverage resting on each one that can (MEM-041, MEM-043; RFC 0031 MSP-044). Refused
+by name: an rvalue reference parameter, a forwarding reference being one of a function template
+MEM-058 refuses; a reference to an array, to a pointer, to a function, to a volatile object or to
+any other type; a reference parameter of a constructor, a copy or move constructor staying refused
+as MEM-067 states; a function with both a reference parameter and a pointer parameter; an argument
+for a reference parameter that is a temporary the call materializes ([class.temporary]) --
+`f(1)`, `f(x + 1)`, a converted argument -- whose object, living to the end of the full-expression,
+is not modeled; an argument of class type that is a member subobject or an array element, whose
+pointer is not at offset 0 of its region; for a scalar reference, an element of an array member or
+a member reached through a pointer, and an element at an index that is not a literal within its
+array, whose run cannot be split off; a reference result, which would be provenance leaving through the result,
+stated by a summary only of a returned pointer (MEM-059); a reference member, refused with its
+class (MEM-068); a write through a reference to const after a `const_cast`, a cast designating no
+object the lowering admits (MEM-052); a call of a function with a reference parameter whose summary
+the lowering is not given; and a reference parameter of a verified definition's own program, whose
+summary only the compile derives of the erased runtime definition (MEM-065).
 
 ## 32.11 Memory safety records of verification interfaces
 
@@ -8519,6 +9107,10 @@ No proof-only statement becomes runtime control flow.
   permits.
 - A friend function with a verified contract follows the same entity/redeclaration rules as
   any other function.
+- The contract is stated on the function's declaration in its namespace; a friend
+  declaration that writes `verified`, before or after `friend`, is refused by name, and a
+  friend declaration without `verified` or clauses befriends a verified function
+  (CONTRACT-005).
 
 ## D.6 Inline entities and the ODR
 

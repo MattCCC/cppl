@@ -71,7 +71,7 @@ Theorem observed_pair : forall A E u v m ms ps p a x,
 Proof.
   intros * U V Empty Spent Names Away Read s Get d k t y Source order run Plan.
   destruct (moves_trials _ _ _ _ U V Empty Spent) as [I [_ All]].
-  unfold operands,among in Source. rewrite I,All in Source.
+  unfold operands,among,free in Source. rewrite I,All in Source. cbv beta iota in Source.
   apply trial_return in Source. cbn [in_turn] in Source. rewrite U,V in Source.
   unfold chain at 1 in Source.
   rewrite (watched_read _ _ _ Empty (Read s Get) d) in Source.

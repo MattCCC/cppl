@@ -13,8 +13,10 @@ namespace cppl::driver::detail {
 struct PipelineRequest;
 struct PipelineOutcome;
 
-[[nodiscard]] std::string capture_erasure_source(const std::string& path, const frontend::TokenStream& stream,
-                                                 const frontend::Syntax& syntax);
+// The written unit, what math mode replaced in it, and the syntax of the
+// program that replacement produced.
+[[nodiscard]] std::string capture_erasure_source(const PipelineRequest& request, const PipelineOutcome& outcome,
+                                                 const frontend::TokenStream& stream, const frontend::Syntax& syntax);
 [[nodiscard]] bool capture_erased_ast(clangbridge::ParseRequest parse, const frontend::Projection& projection,
                                       const frontend::Syntax& syntax, PipelineOutcome& outcome);
 [[nodiscard]] bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outcome);

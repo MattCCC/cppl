@@ -87,6 +87,14 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- A typed Law read in numeric form keeps a scalar choice with total arms in
+  place, selected by its decided guard, so `min` and `max` written with `?:`
+  or `branch` prove as meet and join (SCHEMA-032, SCHEMA-068). A universal
+  premise kept beside its instances is read as truth there; past an
+  observation bound the Law is read as before. A finite `@Set<T>` over a
+  rigid element type keeps the element's level, and a guard testing
+  membership in it needs the explicit equality decision (SCHEMA-028,
+  SCHEMA-031).
 - `expects` and `ensures` may each be written several times (CONTRACT-024,
   RFC 0065), in the order every `expects`, `invariant`, every `ensures`,
   `decreases`. The clauses of one kind mean their conjunction in source order;
@@ -107,6 +115,15 @@ the only assurance for production code (`README.md`, "Status").
   where its body is defined at every value or at some value of the binder
   (SPECEXPR-008): no term names a sequence, so the "some value" form alone
   refused well-defined premises of the shipped library for want of a witness.
+- `__builtin_expect(e, c)` in a verified body or clause is the value of `e`
+  (ARITH-019); `c` must be a constant, and the call was refused as an
+  unmodeled function before (`e2e_builtin_expect`).
+- `verified` on a friend declaration, `friend verified int f(...)` or
+  `verified friend int f(...)`, is refused by name: the contract stands on the
+  function's declaration in its namespace (SPEC D.5). The first form reached
+  Clang as a type named `verified`, the second as a member function it could
+  not resolve. Contract clauses on every other declarator form are verified
+  in C++17/20/23 (`e2e_clause_placement`).
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".
@@ -165,6 +182,13 @@ the only assurance for production code (`README.md`, "Status").
   the identity of the join, and meet Laws are the join Laws of the converse
   order. `order_lattice`, `order_join_monoid` and `order_bounded_lattice` are
   proven once for every carrier.
+- `<cppl/algebra.hpp>` adds fields and ordered rings. In a field the inverse
+  of a nonzero value is unique and involutive, the inverse of a product is
+  the product of the inverses, a nonzero factor cancels and a product of
+  nonzero values is nonzero. In an ordered ring every square and one are
+  nonnegative, a sum of nonnegative values is nonnegative, negation reverses
+  the order and a nonnegative factor preserves it. The integers are proven an
+  ordered ring.
 - `<cppl/collection_algebra.hpp>` adds collection Laws. Finite sets of
   integers are equal when they have the same members. The subset order is a
   partial order, and union, intersection and difference are specified by
@@ -173,6 +197,34 @@ the only assurance for production code (`README.md`, "Status").
   the abstract order Laws. The header also proves difference laws and subset
   characterizations. Sequences are equal by length and elements. A client
   reaches set and sequence statements through the same abstract Law.
+- `<cppl/vector_algebra.hpp>` lets vectors inherit the algebra of their
+  elements. For sized vectors under operations specified by their reads, a
+  semigroup, monoid, group, ring, lattice or distributive lattice of the
+  elements gives the same structure of the vectors, for every dimension.
+  Integer vectors form a ring by one call, and abstract Laws such as
+  `group_cancel_left` and `ring_zero_absorbing` then apply to them.
+- `<cppl/multiset_algebra.hpp>` states multisets as finite maps to their
+  counts. The sub-multiset order is a preorder, antisymmetric up to the same
+  counts, and the same counts form an equivalence. A sum specified by its
+  counts is commutative, associative, has the empty multiset as identity, is
+  monotone and cancels, all up to the same counts.
+- `<cppl/sequence_algebra.hpp>` states the Laws of the sequence
+  constructions for every element type: the sizes of `concat`, `update`,
+  `reverse` and `transform`, the reads of `update` and `transform`, `update`
+  twice and at its own read, `reverse` as an involution, and `transform`
+  over `concat`, `reverse` and `update`.
+- `<cppl/matrix_algebra.hpp>` lets matrices `@Sized<@Sized<T,m>,n>` inherit
+  the abelian group, commutative monoid and ring of their elements under
+  pointwise operations, by invoking the vector Laws at the elements and at
+  the rows.
+- `<cppl/set_algebra.hpp>` states the Laws of the finite set constructions
+  for every element type: membership of `set_union`, `set_intersection`,
+  `set_difference`, `insert`, `erase` and `filter`, union and intersection
+  commutative, associative, idempotent, absorptive and distributive, the
+  difference of a union, and `insert`, `erase` and `filter` over the others.
+- `<cppl/map_algebra.hpp>` states the Laws of `put`, `erase` and `keys` for
+  maps of counts over every key type with an equality decision; integer
+  keys take `lambda(@Z p, @Z q){decide(p == q)}`.
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
 - `<==>` no longer associates: `a <==> b <==> c` is refused at the second
@@ -682,7 +734,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   certificate binding operations, edges, states, rule applications, logical
   evidence, summaries, identities and configuration, and the verdicts are in
   `resource/include/cppl/resource`, and the same shapes in
-  `formal/rocq/Resource.v` (calculus `cppl-resource-0.2.0`).
+  `formal/rocq/Resource.v` (calculus `cppl-resource-0.3.0`).
 - Independent resource certificate checker of the memory safety profile (RFC
   0031 MSP-048; `SPEC.md` MEM-016 to MEM-022; `TRUST.md` 15.1): it chooses each
   node's rule by its operation, derives every proposition owed, replays every
@@ -789,9 +841,35 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   the callee's summary (MEM-019), and pointer parameters whose resource
   contract states `readable(p)` or `writable(p)`, guarded or not (MEM-059): an
   executable whose every caller is checked makes a closed Checked claim.
+- Loops whose termination the ordinary verification proves are covered
+  (MEM-060); a loop's head holds each object at one state and version, and a
+  value invariant the certificate producer infers is kept only where the kernel
+  proves every route brings it (MEM-061).
+- The contents of a version are named by a logical variable (MEM-062), so a
+  bound tested on an unchanged object holds where it is read again, as an
+  array index; a write between the test and the use, directly, through a
+  pointer or a reference, leaves the bound unproven (`unit_resource_contents_test`).
+- Signed arithmetic, division, remainder and conversions to a narrower signed
+  type owe their definedness by a `require` node (MEM-063), which the
+  kernel proves from the tests before it; an unproven one names the operation.
+- Dynamic arrays (MEM-064): `new T[N]` in its initializing forms, `new
+  (std::nothrow)` among them, and `delete[] p;`; a `delete` of the other form
+  is refused with MEM-012.
+- Local objects of trivial classes (MEM-066), of classes whose constructors and
+  destructors the unit defines (MEM-067), and calls of their non-static member
+  functions with `this` as a pointer parameter (MEM-065). Owning classes stay
+  refused by name (MEM-068).
+- Lvalue reference parameters `T&` and `const T&` (MEM-069), summarized by
+  type: a `const T&` takes a share of the object, a `T&` the whole object, given
+  back at a new version.
 - A refused access through a pointer names where the access stands and the
   `End` or `Release` that ended what it designates (`TRUST.md` TCB-RES-007);
   the text is diagnostic and decides nothing.
+- The plain Rocq development of the resource calculus proves, with no axiom,
+  the soundness of each operation's rule and ghost step and of their
+  composition over every finite execution prefix, calls of checked functions
+  included (`TRUST.md` TCB-RES-005). The soundness of the checking procedure
+  is not proven, and no claim rests on it.
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a
@@ -1249,6 +1327,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   specification expression, where a more local binder hides an outer name as
   section 8 states; the same Law with a type parameter or a premise list
   refuses the binder (`negative_math_declaration_errors`).
+
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration

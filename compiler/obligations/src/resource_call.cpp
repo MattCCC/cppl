@@ -147,8 +147,10 @@ struct Binding {
 // ones always. A share is split, and initialized objects forgotten to
 // indeterminate, by the caller's own ghost steps (MEM-018).
 bool meets(const Chunk& held, const Chunk& required) {
-    if (held.state == ObjectState::Absent) {
-        return false;
+    // Storage with no object alive, which a constructor takes, is met only by
+    // such storage held whole (MEM-067).
+    if (held.state == ObjectState::Absent || required.state == ObjectState::Absent) {
+        return held.state == required.state && held.permission.is_whole() && required.permission.is_whole();
     }
     if (required.permission.is_whole() && !held.permission.is_whole()) {
         return false;

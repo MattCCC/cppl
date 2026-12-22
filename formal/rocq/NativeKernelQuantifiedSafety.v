@@ -49,6 +49,34 @@ Proof.
     exact (quantify_checked E (scope_of f) env M k q p b j P g t T n H G Ty B).
 Qed.
 
+(* The call and every order of its operands compute the same result. *)
+Theorem typed_runs : forall id f i es E env M,
+  In (id,f) kernel_functions -> typed_quantified id f (i,es) env M ->
+  let us := entry_roles E (kernel E) f env es in
+  exists result,
+    (forall n, below n M ->
+      checked_run (recursive_source E (scope_of f) env i es) M n result enc_of_prop prop_fits) /\
+    forall order run, Permutation order us -> arranged rv us order run -> forall n, below n M ->
+      checked_run (run (kernel E i)) M n result enc_of_prop prop_fits.
+Proof.
+  intros * Owner [[Site Ready]|[Site Ready]] us.
+  - destruct (under_shape id f i es Owner Site) as (k & q & -> & Eq).
+    specialize (Ready k q Eq). subst es.
+    destruct (nested_extract _ _ _ _ Ready) as (p & b & j & P & H).
+    pose proof H as [_ [_ [_ [Input _]]]]. destruct (has_traversal_map _ _ _ Input) as [g G].
+    exists (under_value g j P). split; intros *.
+    + intros B. exact (under_checked E (scope_of f) env M k q p b j P g n H G B).
+    + intros Perm Plan n B. exact (under_permuted E (scope_of f) env M k q p b j P g n H G B order run Perm Plan).
+  - destruct (quantify_shape id f i es Owner Site) as (k & q & -> & Eq).
+    destruct (Ready k q Eq) as [Frame [t [T Ty]]]. subst es.
+    destruct (nested_extract _ _ _ _ Frame) as (p & b & j & P & H).
+    pose proof H as [_ [_ [_ [Input _]]]]. destruct (has_traversal_map _ _ _ Input) as [g G].
+    exists (quantified_value q T g j P). split; intros *.
+    + intros B. exact (quantify_checked E (scope_of f) env M k q p b j P g t T n H G Ty B).
+    + intros Perm Plan n B.
+      exact (quantify_permuted E (scope_of f) env M k q p b j P g t T n H G Ty B order run Perm Plan).
+Qed.
+
 Theorem typed_ordered : forall id f i es E env M,
   In (id,f) kernel_functions -> typed_quantified id f (i,es) env M ->
   let us := entry_roles E (kernel E) f env es in
@@ -58,11 +86,9 @@ Theorem typed_ordered : forall id f i es E env M,
       checked_run (run (kernel E i)) M n result enc_of_prop prop_fits.
 Proof.
   intros * Owner Ready us.
-  destruct (typed_source id f i es E env M Owner Ready) as [result Run].
-  pose proof (quantified_orders id f i es E env M Owner (typed_ready _ _ _ _ _ Ready)) as All.
+  destruct (typed_runs id f i es E env M Owner Ready) as [result [_ Run]].
   exists result. intros order Perm. split;[now apply every_order|].
-  intros run Plan n B. exact (checked_tail _ _ _ _ _ _ _ _
-    (proj2 (orders_all _ _ _ _ _ _ All n B order Perm) run Plan) (Run n B)).
+  intros run Plan n B. exact (Run order run Perm Plan n B).
 Qed.
 
 Theorem quantified_defined : forall id f i es E env M n,

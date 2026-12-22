@@ -25,9 +25,9 @@ Fixpoint object_nodes (v : value) : nat :=
 
 Lemma children_nodes : forall ts,
   Forall (fun t => term_size t <= object_nodes (enc_of_term t)) ts ->
-  total term_size ts <= total object_nodes (map enc_of_term ts).
+  NativeKernelSizes.total term_size ts <= NativeKernelSizes.total object_nodes (map enc_of_term ts).
 Proof.
-  intros ts H. unfold total. induction H; cbn [map fold_right]; lia.
+  intros ts H. unfold NativeKernelSizes.total. induction H; cbn [map fold_right]; lia.
 Qed.
 
 Lemma term_nodes : forall t, term_size t <= object_nodes (enc_of_term t).
@@ -35,7 +35,7 @@ Proof.
   apply term_ind'; intros;
     rewrite ?enc_term_var, ?enc_term_lit, ?enc_term_call, ?enc_term_prim, ?enc_term_proj,
             ?enc_term_elem, ?enc_term_flit, ?enc_term_fprim;
-    try match goal with H : Forall _ _ |- _ => apply children_nodes in H; unfold total in H end;
+    try match goal with H : Forall _ _ |- _ => apply children_nodes in H; unfold NativeKernelSizes.total in H end;
     cbn [object_nodes snd fold_right term_size]; lia.
 Qed.
 

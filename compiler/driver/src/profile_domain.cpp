@@ -9,10 +9,13 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/resource/models/configuration.hpp"
 #include "cppl/resource/models/summaries.hpp"
+#include "cppl/resource/program.hpp"
+#include "cppl/resource/state.hpp"
 #include "cppl/source/location.hpp"
 #include "library_specification.hpp"
 #include "profile_artifacts.hpp"
 #include "resource_gate.hpp"
+#include "resource_implicit.hpp"
 #include "target.hpp"
 
 #include <algorithm>
@@ -23,11 +26,31 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::driver::detail {
 
 namespace {
+
+// What a checked definition that makes or deletes dynamic storage rests on
+// beyond its certificate: the program models the library's allocation and
+// deallocation functions, and a replacement of one that another translation
+// unit defines is program code no compile of this unit sees (SPEC.md MEM-056,
+// TRUST.md TCB-RES-002).
+constexpr std::string_view kAllocationFunctions =
+    "it relies on the allocation and deallocation functions that run behaving as C++ requires of them "
+    "([new.delete.single], [new.delete.array], [res.on.functions]): the library's do, and a replacement another "
+    "translation unit defines is assumed to (SPEC.md MEM-056)";
+
+bool uses_dynamic_storage(const resource::Function& program) {
+    return std::ranges::any_of(program.nodes, [](const resource::Node& node) {
+        const auto* acquire = std::get_if<resource::Acquire>(&node.operation);
+        const auto* release = std::get_if<resource::Release>(&node.operation);
+        return (acquire != nullptr && acquire->storage == resource::StorageKind::Dynamic) ||
+               (release != nullptr && release->form != resource::ReleaseForm::ScopeEnd);
+    });
+}
 
 DefinitionKind convert(clangbridge::RuntimeDefinitionKind kind) {
     switch (kind) {
@@ -269,6 +292,11 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
             request.resource_summaries.emplace(symbol, *derived.summary);
         }
     }
+    // A modeled program that may iterate is admitted only where the ordinary
+    // verification proved that each loop of its definition ends (MEM-060).
+    if (request.certify_runtime) {
+        request.terminating_loops = inputs.terminating;
+    }
     auto scanned = clangbridge::scan_runtime_domain(request);
     if (!scanned) {
         domain.exclusions.push_back(Exclusion{
@@ -330,8 +358,7 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         }
         certified.push_back(std::move(function));
     }
-    const std::vector<std::expected<void, std::string>> judged =
-        certify_runtime_unit(certified, runtime_digest, configuration, contracts);
+    const std::vector<RuntimeJudgment> judged = judge_runtime_unit(certified, runtime_digest, configuration, contracts);
     for (std::size_t index = 0; index < scanned->definitions.size(); ++index) {
         const clangbridge::RuntimeDefinition& found = scanned->definitions[index];
         Definition definition;
@@ -349,13 +376,34 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
                                         !stated.pre.releases.empty() || !stated.preconditions.empty() ||
                                         !stated.live.empty();
         }
+        // So does a destructor's or member function's summary of the object
+        // `this` designates (MEM-065, MEM-067).
+        if (found.resource_program && implicit_entry_contract(*found.resource_program)) {
+            definition.entry_contract = true;
+        }
         if (certified_of[index] < judged.size()) {
-            const auto& checked = judged[certified_of[index]];
+            const auto& checked = judged[certified_of[index]].result;
             if (checked) {
                 definition.coverage = Coverage::Checked;
                 definition.reason.clear();
+                // What its coverage rests on of the verification, named
+                // beside its verdict (SPEC.md MEM-060, TRUST.md TCB-RES-009).
+                if (!found.terminating_loops.empty()) {
+                    definition.reason = "it relies on the proof, by the kernel in its verification, that its loop";
+                    definition.reason += found.terminating_loops.size() == 1 ? " at " : "s at ";
+                    for (std::size_t loop = 0; loop < found.terminating_loops.size(); ++loop) {
+                        definition.reason += (loop == 0 ? "" : ", ") + source::describe(found.terminating_loops[loop]);
+                    }
+                    definition.reason += found.terminating_loops.size() == 1 ? " ends" : " end";
+                    definition.reason += " (SPEC.md MEM-060)";
+                }
+                if (found.resource_program && uses_dynamic_storage(found.resource_program->program)) {
+                    definition.reason += definition.reason.empty() ? "" : "; ";
+                    definition.reason += kAllocationFunctions;
+                }
             } else {
                 definition.reason = checked.error();
+                definition.refused_by = judged[certified_of[index]].rule;
             }
         }
         // An unsafe block within a function declared unsafe is part of its
@@ -483,13 +531,20 @@ Claim decide(const Domain& domain, diagnostics::Engine& engine) {
                                           "rests on it as Unchecked",
                                           definition.location}});
             } else {
+                // Not modeled, or modeled and not established by the check
+                // (RFC 0031 section 10); neither is a finding that it is unsafe.
+                std::string note = definition.refused_by.empty()
+                                       ? "not modeled: the profile does not check this yet, which is not a finding "
+                                         "that it is unsafe"
+                                       : "modeled and checked: the profile could not establish that it is "
+                                         "memory-safe under SPEC.md " +
+                                             definition.refused_by +
+                                             "; the resource calculus is sound, not complete, so this is not a "
+                                             "finding that it is unsafe";
                 report(engine, Severity::Error, Category::UnsupportedSemantics,
                        profile + named + " is not covered: " + verdict.reason +
                            ", so its memory safety cannot be established (RFC 0031 MSP-002, MSP-003)",
-                       definition.location,
-                       {diagnostics::Note{"not modeled: the profile does not check this yet, which is not a "
-                                          "finding that it is unsafe",
-                                          definition.location}});
+                       definition.location, {diagnostics::Note{std::move(note), definition.location}});
             }
         }
         // Each boundary a definition reaches is named with the definition

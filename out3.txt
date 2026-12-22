@@ -1,0 +1,397 @@
+1 goal
+  refuse : NativeCxxPlatform.platform
+  a, b, ga, gb : nat
+  r : option nat
+  v : bool
+  r' : option nat
+  v' : bool
+  M : list (nat * cell)
+  n : nat
+  fp : list (sym * value)
+  La :
+    lookup a M =
+    Some
+      {|
+        generation := ga;
+        contents :=
+          VObj 12%positive
+            [(109%positive, VObj 60%positive fp); (
+             110%positive, VShared r); (111%positive, VBool v)]
+      |}
+  fp' : list (sym * value)
+  Lb :
+    lookup b M =
+    Some
+      {|
+        generation := gb;
+        contents :=
+          VObj 12%positive
+            [(109%positive, VObj 60%positive fp');
+             (110%positive, VShared r'); (111%positive, VBool v')]
+      |}
+  Nab : a <> b
+  B : below n M
+  Ha : a < n
+  Hb : b < n
+  D : same_place (at_cell a) (at_cell b) = false
+  ============================
+  n <=
+  next
+    {|
+      memory :=
+        update b
+          {|
+            generation :=
+              if
+               negb
+                 (is_scalar
+                    (VObj 60%positive
+                       [(170%positive, VAlt 5 (VObj 58%positive []))]))
+              then S gb
+              else gb;
+            contents :=
+              VObj 12%positive
+                [(109%positive,
+                  VObj 60%positive
+                    [(170%positive, VAlt 5 (VObj 58%positive []))]);
+                 (110%positive, VShared None); (111%positive, VBool false)]
+          |}
+          (update a
+             {|
+               generation :=
+                 if negb (is_scalar (VShared r'))
+                 then
+                  S
+                    (if negb (is_scalar (VObj 60%positive fp'))
+                     then S ga
+                     else ga)
+                 else
+                  if negb (is_scalar (VObj 60%positive fp'))
+                  then S ga
+                  else ga;
+               contents :=
+                 VObj 12%positive
+                   [(109%positive, VObj 60%positive fp');
+                    (110%positive, VShared r'); (111%positive, VBool v')]
+             |}
+             (update b
+                {|
+                  generation := gb;
+                  contents :=
+                    VObj 12%positive
+                      [(109%positive,
+                        if (60 =? s_pair)%positive
+                        then
+                         VObj 60%positive
+                           ((fix fields (fs : list (sym * value)) :
+                                 list (sym * value) :=
+                               match fs with
+                               | [] => []
+                               | (f, x) :: fs0 =>
+                                   (f, moved_from x) :: fields fs0
+                               end)
+                              fp')
+                        else VMoved);
+                       (110%positive, VShared None); (
+                       111%positive, VBool v')]
+                |}
+                (update a
+                   {|
+                     generation :=
+                       if negb (is_scalar (VObj 60%positive fp'))
+                       then S ga
+                       else ga;
+                     contents :=
+                       VObj 12%positive
+                         [(109%positive, VObj 60%positive fp');
+                          (110%positive, VShared r); (
+                          111%positive, VBool v)]
+                   |}
+                   (update b
+                      {|
+                        generation := gb;
+                        contents :=
+                          VObj 12%positive
+                            [(109%positive,
+                              if (60 =? s_pair)%positive
+                              then
+                               VObj 60%positive
+                                 ((fix fields (fs : list (sym * value)) :
+                                       list (sym * value) :=
+                                     match fs with
+                                     | [] => []
+                                     | (f, x) :: fs0 =>
+                                         (f, moved_from x) :: fields fs0
+                                     end)
+                                    fp')
+                              else VMoved);
+                             (110%positive, VShared r');
+                             (111%positive, VBool v')]
+                      |} M))));
+      next := n
+    |} /\
+  exists (g g' : nat) (z : value),
+    memory
+      {|
+        memory :=
+          update b
+            {|
+              generation :=
+                if
+                 negb
+                   (is_scalar
+                      (VObj 60%positive
+                         [(170%positive, VAlt 5 (VObj 58%positive []))]))
+                then S gb
+                else gb;
+              contents :=
+                VObj 12%positive
+                  [(109%positive,
+                    VObj 60%positive
+                      [(170%positive, VAlt 5 (VObj 58%positive []))]);
+                   (110%positive, VShared None); (
+                   111%positive, VBool false)]
+            |}
+            (update a
+               {|
+                 generation :=
+                   if negb (is_scalar (VShared r'))
+                   then
+                    S
+                      (if negb (is_scalar (VObj 60%positive fp'))
+                       then S ga
+                       else ga)
+                   else
+                    if negb (is_scalar (VObj 60%positive fp'))
+                    then S ga
+                    else ga;
+                 contents :=
+                   VObj 12%positive
+                     [(109%positive, VObj 60%positive fp');
+                      (110%positive, VShared r'); (
+                      111%positive, VBool v')]
+               |}
+               (update b
+                  {|
+                    generation := gb;
+                    contents :=
+                      VObj 12%positive
+                        [(109%positive,
+                          if (60 =? s_pair)%positive
+                          then
+                           VObj 60%positive
+                             ((fix fields (fs : list (sym * value)) :
+                                   list (sym * value) :=
+                                 match fs with
+                                 | [] => []
+                                 | (f, x) :: fs0 =>
+                                     (f, moved_from x) :: fields fs0
+                                 end)
+                                fp')
+                          else VMoved);
+                         (110%positive, VShared None);
+                         (111%positive, VBool v')]
+                  |}
+                  (update a
+                     {|
+                       generation :=
+                         if negb (is_scalar (VObj 60%positive fp'))
+                         then S ga
+                         else ga;
+                       contents :=
+                         VObj 12%positive
+                           [(109%positive, VObj 60%positive fp');
+                            (110%positive, VShared r);
+                            (111%positive, VBool v)]
+                     |}
+                     (update b
+                        {|
+                          generation := gb;
+                          contents :=
+                            VObj 12%positive
+                              [(109%positive,
+                                if (60 =? s_pair)%positive
+                                then
+                                 VObj 60%positive
+                                   ((fix fields (fs : list (sym * value)) :
+                                         list (sym * value) :=
+                                       match fs with
+                                       | [] => []
+                                       | (f, x) :: fs0 =>
+                                           (f, moved_from x) :: fields fs0
+                                       end)
+                                      fp')
+                                else VMoved);
+                               (110%positive, VShared r');
+                               (111%positive, VBool v')]
+                        |} M))));
+        next := n
+      |} =
+    update b
+      {|
+        generation := g';
+        contents :=
+          VObj 12%positive
+            [(109%positive, z); (110%positive, VShared None);
+             (111%positive, VBool false)]
+      |}
+      (update a
+         {|
+           generation := g;
+           contents :=
+             VObj 12%positive
+               [(109%positive, VObj 60%positive fp');
+                (110%positive, VShared r'); (111%positive, VBool v')]
+         |} M)
+1 goal
+  refuse : NativeCxxPlatform.platform
+  b, gb : nat
+  r' : option nat
+  v' : bool
+  M : list (nat * cell)
+  n : nat
+  fp' : list (sym * value)
+  Lb :
+    lookup b M =
+    Some
+      {|
+        generation := gb;
+        contents :=
+          VObj 12%positive
+            [(109%positive, VObj 60%positive fp');
+             (110%positive, VShared r'); (111%positive, VBool v')]
+      |}
+  B : below n M
+  Hb : b < n
+  ============================
+  RVal
+    (VObj 12%positive
+       [(109%positive, VObj 60%positive fp'); (110%positive, VShared r');
+        (111%positive, VBool v')]) =
+  RVal
+    (VObj 12%positive
+       [(109%positive, VObj 60%positive fp'); (110%positive, VShared r');
+        (111%positive, VBool v')]) /\
+  n <= S n /\
+  exists (g' : nat) (z : value),
+    update b
+      {|
+        generation :=
+          if
+           negb
+             (is_scalar
+                (VObj 60%positive
+                   [(170%positive, VAlt 5 (VObj 58%positive []))]))
+          then S gb
+          else gb;
+        contents :=
+          VObj 12%positive
+            [(109%positive,
+              VObj 60%positive [(170%positive, VAlt 5 (VObj 58%positive []))]);
+             (110%positive, VShared None); (111%positive, VBool false)]
+      |} M =
+    update b
+      {|
+        generation := g';
+        contents :=
+          VObj 12%positive
+            [(109%positive, z); (110%positive, VShared None);
+             (111%positive, VBool false)]
+      |} M
+2 goals
+  refuse : NativeCxxPlatform.platform
+  a, ga : nat
+  r : option nat
+  v : bool
+  M : list (nat * cell)
+  n : nat
+  fp : list (sym * value)
+  La :
+    lookup a M =
+    Some
+      {|
+        generation := ga;
+        contents :=
+          VObj 12%positive
+            [(109%positive, VObj 60%positive fp); (
+             110%positive, VShared r); (111%positive, VBool v)]
+      |}
+  B : below n M
+  Ha : a < n
+  D : v = true
+  ============================
+  memory {| memory := M; next := n |} = M /\
+  n <= next {| memory := M; next := n |} /\ v = true
+goal 2 is:
+ memory {| memory := M; next := n |} = M /\
+ n <= next {| memory := M; next := n |} /\ false = false
+2 goals
+  refuse : NativeCxxPlatform.platform
+  a, ga : nat
+  p : value
+  r : option nat
+  v : bool
+  c, gc : nat
+  ds : list definition
+  rc : option nat
+  M : list (nat * cell)
+  n : nat
+  La :
+    lookup a M =
+    Some
+      {|
+        generation := ga;
+        contents :=
+          VObj 12%positive
+            [(109%positive, p); (110%positive, VShared r);
+             (111%positive, VBool v)]
+      |}
+  Lc :
+    lookup c M = Some {| generation := gc; contents := enc_context ds rc |}
+  B : below n M
+  Ha : a < n
+  K : state -> control -> Prop
+  HK :
+    forall (t : state) (a : control),
+    wp match a with
+       | CReturn r => ret r
+       | _ => undefined
+       end
+      (fun (s : state) (_ : rv) => memory s = M /\ n <= next s)
+      (fun (_ : state) (_ : exception_kind) => False) t ->
+    K t a
+  K0 : state -> control -> Prop
+  HK0 :
+    forall (t : state) (c : control),
+    match c with
+    | CNext =>
+        wp (ret CNext) K (fun (_ : state) (_ : exception_kind) => False) t
+    | _ => K t c
+    end -> K0 t c
+  K1 : state -> rv -> Prop
+  HK1 :
+    forall (t : state) (a : rv),
+    wp (finish kernel_layout refuse (ByValue (RInt KBool)) a) K0
+      (fun (_ : state) (_ : exception_kind) => False) t ->
+    K1 t a
+  D : v = true
+  K2 : state -> rv -> Prop
+  HK2 :
+    forall (t : state) (a : rv),
+    wp
+      (y <- truth (kernel refuse) [(9%positive, 28%positive)] a;
+       ret (RVal (VBool y)))
+      K1 (fun (_ : state) (_ : exception_kind) => False) t ->
+    K2 t a
+  K3 : state -> value -> Prop
+  HK3 :
+    forall (t : state) (a : value),
+    wp (ret (RVal a)) K2 (fun (_ : state) (_ : exception_kind) => False) t ->
+    K3 t a
+  ============================
+  wp (binary refuse BEq (VShared r) (VShared rc)) K3
+    (fun (_ : state) (_ : exception_kind) => False)
+    {| memory := M; next := n |}
+goal 2 is:
+ memory {| memory := M; next := n |} = M /\
+ n <= next {| memory := M; next := n |}

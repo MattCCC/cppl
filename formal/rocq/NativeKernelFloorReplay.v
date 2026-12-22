@@ -46,7 +46,7 @@ Theorem floor_site_returns : forall id f i es,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) o.
+    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M (S j)) o.
 Proof.
   intros * Owner Site E env M j w s t u o B [From Target] End us order Perm.
   split;[now apply every_order|]. intros run Plan. unfold us in Plan.

@@ -62,12 +62,17 @@ Checked<void> edges_are(const Node& node, std::uint32_t index, std::initializer_
     return {};
 }
 
+// The operations on stored pointers, derived in check_stored.cpp (MEM-070).
+bool stores(const Operation& operation) {
+    return std::holds_alternative<Store>(operation) || std::holds_alternative<ReadStored>(operation);
+}
+
 bool takes_chunk(const Operation& operation) {
     return std::holds_alternative<Begin>(operation) || std::holds_alternative<Read>(operation) ||
            std::holds_alternative<ReadPointer>(operation) || std::holds_alternative<Write>(operation) ||
            std::holds_alternative<End>(operation) || std::holds_alternative<Release>(operation) ||
            std::holds_alternative<Launder>(operation) || std::holds_alternative<Offset>(operation) ||
-           std::holds_alternative<Member>(operation);
+           std::holds_alternative<Member>(operation) || stores(operation);
 }
 
 bool instantiates(const Operation& operation) {
@@ -212,6 +217,9 @@ class Rule {
 
     Checked<void> apply(const Assign& operation) {
         if (auto good = renames(operation.target, operation.saved, &operation.value); !good) {
+            return good;
+        }
+        if (auto good = assigns_contents(facts_, state_, operation.target, operation.saved, true); !good) {
             return good;
         }
         if (!in_scope(operation.value, static_cast<std::uint32_t>(function_.logical.size()))) {
@@ -384,6 +392,11 @@ class Rule {
         if (!chunk->permission.is_whole() || chunk->state != ObjectState::Absent) {
             return refuse("MEM-011", at(index_) + ": a lifetime begins only in absent storage held whole");
         }
+        // Named contents are stored by an initialization of one leaf (MEM-062).
+        if (operation.established == ObjectState::Initialized && operation.leaves != 1 &&
+            contents_of(facts_, operation.version)) {
+            return refuse("MEM-062", at(index_) + ": named contents are stored in one leaf");
+        }
         if (auto good = edges_are(node_, index_, {EdgeKind::Normal}); !good) {
             return good;
         }
@@ -422,6 +435,9 @@ class Rule {
         if (auto good = renames(operation.target, operation.saved, nullptr); !good) {
             return good;
         }
+        if (auto good = assigns_contents(facts_, state_, operation.target, operation.saved, false); !good) {
+            return good;
+        }
         if (operation.leaves < 1 || chunk->state != ObjectState::Initialized || chunk->version != operation.version) {
             return refuse("MEM-011", at(index_) + ": a read needs initialized objects at the version it reads");
         }
@@ -432,7 +448,12 @@ class Rule {
         const Renaming renaming = {{operation.target.value, operation.saved.value}};
         ResourceState state = state_;
         rename_state(state, renaming);
-        leave(EdgeKind::Normal, rename_context(context_, renaming), std::move(state));
+        auto context = rename_context(context_, renaming);
+        // The value read is the contents of the version read (MEM-062).
+        if (auto contents = read_contents(facts_, operation.target, operation.version, operation.leaves)) {
+            context.push_back(std::move(*contents));
+        }
+        leave(EdgeKind::Normal, std::move(context), std::move(state));
         return {};
     }
 
@@ -478,10 +499,19 @@ class Rule {
         if (!chunk->permission.is_whole() || chunk->state == ObjectState::Absent) {
             return refuse("MEM-011", at(index_) + ": a write needs live objects held whole");
         }
+        // Named contents are stored in one leaf, the whole chunk (MEM-062).
+        const bool named = contents_of(facts_, operation.version).has_value();
+        if (named && operation.leaves != 1) {
+            return refuse("MEM-062", at(index_) + ": named contents are stored in one leaf");
+        }
         if (auto good = edges_are(node_, index_, {EdgeKind::Normal}); !good) {
             return good;
         }
         owe_access(*chunk, *fact, operation.leaves);
+        if (named) {
+            owe(owe_equal(chunk->footprint.lo, fact->offset));
+            owe(owe_equal(chunk->footprint.hi, plus(fact->offset, integer(operation.leaves))));
+        }
         const bool exact =
             chunk->footprint.lo == fact->offset && chunk->footprint.hi == plus(fact->offset, integer(operation.leaves));
         const ObjectState written =
@@ -703,6 +733,10 @@ class Rule {
         if (operation.boundary.empty()) {
             return refuse("MEM-022", at(index_) + ": a trusted boundary without a name");
         }
+        // A stored leaf is made by a store alone (MEM-070).
+        if (!operation.granted.stored.empty()) {
+            return refuse("MEM-070", at(index_) + ": a trusted boundary grants a stored leaf");
+        }
         if (auto good = edges_are(node_, index_, {EdgeKind::Normal}); !good) {
             return good;
         }
@@ -718,6 +752,25 @@ class Rule {
         return edges_are(node_, index_, {});
     }
 
+    // The proposition is owed here and holds after; nothing else changes
+    // (MEM-017, MEM-063).
+    Checked<void> apply(const Require& operation) {
+        if (!in_scope(operation.proposition, static_cast<std::uint32_t>(function_.logical.size()))) {
+            return fail("requires a proposition over a variable the function does not have");
+        }
+        if (auto good = runtime_term(function_.contract, operation.proposition, at(index_) + "'s proposition"); !good) {
+            return good;
+        }
+        if (auto good = edges_are(node_, index_, {EdgeKind::Normal}); !good) {
+            return good;
+        }
+        owe(operation.proposition);
+        auto context = context_;
+        context.push_back(operation.proposition);
+        leave(EdgeKind::Normal, std::move(context), state_);
+        return {};
+    }
+
     // Calls, returns and unwinds are derived whole in check_call.cpp.
     Checked<void> apply(const Call& /*operation*/) {
         return fail("a call reached the wrong rule");
@@ -727,6 +780,13 @@ class Rule {
     }
     Checked<void> apply(const Unwind& /*operation*/) {
         return fail("an unwind reached the wrong rule");
+    }
+    // Stored pointers are derived whole in check_stored.cpp.
+    Checked<void> apply(const Store& /*operation*/) {
+        return fail("a store reached the wrong rule");
+    }
+    Checked<void> apply(const ReadStored& /*operation*/) {
+        return fail("a stored read reached the wrong rule");
     }
 };
 
@@ -766,6 +826,9 @@ Checked<FunctionFacts> facts_of(const Function& function) {
             }
         }
     }
+    if (auto good = name_contents(function, facts); !good) {
+        return std::unexpected(std::move(good.error()));
+    }
     facts.locals.assign(function.logical.rbegin(), function.logical.rend());
     facts.automatic.assign(function.regions, false);
     for (const auto& node : function.nodes) {
@@ -780,6 +843,8 @@ Checked<FunctionFacts> facts_of(const Function& function) {
             facts.established.push_back(begin->version);
         } else if (const auto* end = std::get_if<End>(&node.operation)) {
             facts.established.push_back(end->version);
+        } else if (const auto* store = std::get_if<Store>(&node.operation)) {
+            facts.established.push_back(store->version);
         }
     }
     std::sort(facts.established.begin(), facts.established.end());
@@ -825,6 +890,13 @@ Checked<NodeDerivation> derive(const SummaryIndex& summaries, const kernel::Cont
     }
     if (std::holds_alternative<Return>(node.operation) || std::holds_alternative<Unwind>(node.operation)) {
         return derive_exit(definitions, facts, node, proof);
+    }
+    if (stores(node.operation)) {
+        auto derived = derive_stored(facts, index, proof);
+        if (!derived) {
+            return std::unexpected(where + ": " + derived.error());
+        }
+        return derived;
     }
     Rule rule(definitions, facts, index, proof);
     auto derived = rule.run();

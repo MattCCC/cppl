@@ -268,6 +268,26 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&
             !(it - 1)->is_punctuator("::") && !(it - 1)->is_punctuator(".") && !(it - 1)->is_punctuator("->"))
             return true;
+        // COLLECTION-002. So does a collection literal, `@Seq<T>{...}` or `{}`.
+        if (it->is_punctuator("{") && next.is_punctuator("}") &&
+            ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(",") || (it - 1)->is_punctuator("==") ||
+             (it - 1)->is_punctuator("!=")))
+            return true;
+        if (it->is_punctuator("@") && it->span.end() == next.span.offset &&
+            (next.is_identifier("Seq") || next.is_identifier("Set") || next.is_identifier("Map"))) {
+            int open = 0;
+            auto close = it + 2;
+            for (; close != tokens.end() && close->span.offset < end; ++close) {
+                if (close->is_punctuator("<"))
+                    ++open;
+                else if (close->is_punctuator(">") || close->is_punctuator(">>"))
+                    open -= close->is_punctuator(">") ? 1 : 2;
+                if (open <= 0)
+                    break;
+            }
+            if (close != tokens.end() && open == 0 && close + 1 != tokens.end() && (close + 1)->is_punctuator("{"))
+                return true;
+        }
     }
     return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
 }
@@ -365,7 +385,7 @@ void application(const frontend::TokenStream& stream, Source& source, const Node
 }
 } // namespace
 
-std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
+std::unique_ptr<const LoweredUnit> lower_general(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
                                                  diagnostics::Engine& engine,
                                                  std::vector<obligations::Obligation>& typed,
                                                  const obligations::Imports* imports) {
@@ -508,6 +528,7 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
         std::string result;
         std::size_t cursor = 0;
         std::map<std::string, Signature> signatures;
+        std::vector<Replacement> replaced;
         for (std::size_t i = 0; i < sources.size(); ++i) {
             auto& current = sources[i];
             location = current.location;
@@ -524,10 +545,11 @@ std::unique_ptr<const std::string> lower_general(const frontend::TokenStream& st
             std::ranges::replace(fragment, '\n', ' ');
             result += fragment.empty() ? " " : fragment;
             result.append(static_cast<std::size_t>(std::ranges::count(stream.spelling(span), '\n')), '\n');
+            replaced.push_back({span, fragment});
             cursor = span.end();
         }
         result.append(stream.text().substr(cursor));
-        return std::make_unique<const std::string>(std::move(result));
+        return std::make_unique<const LoweredUnit>(LoweredUnit{std::move(result), std::move(replaced)});
     } catch (const ProofFailure& error) {
         report(error, diagnostics::Category::KernelRejection);
         return {};

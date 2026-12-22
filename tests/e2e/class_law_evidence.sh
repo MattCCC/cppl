@@ -39,7 +39,7 @@ if "$CPPL" -std=c++20 -fsyntax-only "$FIXTURES/negative/class_law_evidence.cpp" 
     exit 1
 fi
 for refusal in "19:9: error [proof-failure]: 'single' does not prove what proof 'other_value' claims" \
-    "26:32: error [proof-failure]: proof 'single' is instantiated at more arguments than it quantifies over"; do
+    "26:32: error [proof-failure]: law 'single' is instantiated at more arguments than it quantifies over"; do
     if ! grep -Fq -- "class_law_evidence.cpp:$refusal" "$run/refused.log"; then
         echo "expected: $refusal" >&2
         cat "$run/refused.log" >&2

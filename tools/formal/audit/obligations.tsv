@@ -27,19 +27,35 @@ refinement	endpoint	NativeKernelCheckRefinement.source_refinement	native_kernel_
 termination	endpoint	NativeKernelCheckRefinement.source_termination	native_kernel_terminates	NativeWitnesses.a_call	every callable input has a depth at which execution ends and stays defined
 native-sound	endpoint	NativeKernelCheckRefinement.source_soundness	native_kernel_soundness	NativeWitnesses.a_published_call	what the native kernel publishes holds: follows from refinement by refinement_suffices
 native-consistent	endpoint	NativeKernelCheckRefinement.source_consistency	native_kernel_consistent	NativeWitnesses.a_published_consistent_call	the native kernel never publishes falsity in a context with a model: follows from native-sound
+refinement-exact	endpoint	NativeKernelVerdict.kernel_ends_exactly	native_kernel_exact	NativeWitnesses.a_call	every run of check ends with the exact Acceptance of the goal under the revision given or a Rejection, the caller's memory as it was, and only a storage failure the platform gave as an exception
+exact-suffices	coverage	NativeObligations.exact_suffices	native_kernel_exact -> native_kernel_refinement	-	the exact ending is one of the endings of the refinement
+definition-refinement	endpoint	NativeKernelDefinitionRefinement.source_definition_refinement	native_definition_refinement	NativeKernelDefinitionWitnesses.an_extension	every run of Context::define appends a definition the held ones admit, or refuses and leaves the Context as it was; only a storage failure escapes
+definition-terminates	endpoint	NativeKernelDefinitionRefinement.source_definition_terminates	native_definition_terminates	NativeKernelDefinitionWitnesses.an_extension	every call of define ends at some depth and stays defined
+contexts-stay-admitted	coverage	NativeObligations.definition_refinement_suffices	native_definition_refinement -> native_definition_keeps_admitted	-	the refinement of define preserves the invariant
+contexts-exist	coverage	NativeKernelAdmittedContexts.admitted_context_exists	admitted_contexts_exist	-	the context premise of the refinement of check can be met for every Context define builds
+contexts-have-models	endpoint	NativeKernelAdmittedContexts.admitted_context_has_model	admitted_contexts_have_models	NativeKernelDefinitionWitnesses.an_admitted_context	every context define builds has a model, so soundness there says something
+native-sound-admitted	endpoint	NativeKernelAdmittedContexts.source_sound_when_admitted	native_kernel_sound_when_admitted	NativeKernelDefinitionWitnesses.a_published_admitted_call	under a Context define built, what the native kernel publishes holds in a model that exists and is never falsity
 acceptance-reached	reachability	NativeWitnesses.accepts_somewhere	acceptance_reachable	-	the source accepts, called with values
 acceptance-by-reference	reachability	NativeWitnesses.accepts_by_reference	acceptance_reachable_by_reference	-	and called with places, as C++ callers do
 rejection-reached	reachability	NativeWitnesses.refuses_somewhere	rejection_reachable	-	the source refuses
 exhaustion-reached	reachability	NativeWitnesses.runs_out_of_memory_somewhere	exhaustion_reachable	-	a refused allocation escapes
 length-failure-reached	reachability	NativeWitnesses.text_length_exceeded	length_failure_reachable	-	formatting a rejection exceeds the text limit before any allocator refusal
+definition-reached	reachability	NativeKernelDefinitionWitnesses.definition_admitted_somewhere	definition_reachable	-	define admits, called from its source
+definition-refusal-reached	reachability	NativeKernelDefinitionWitnesses.definition_refused_somewhere	definition_refusal_reachable	-	define refuses
+definition-exhaustion-reached	reachability	NativeKernelDefinitionWitnesses.definition_exhausts_somewhere	definition_exhaustion_reachable	-	a refused allocation escapes define
+defined-context-reached	reachability	NativeKernelDefinitionWitnesses.defined_context_publishes	defined_context_reachable	-	check publishes under a Context that holds a definition
 entry-point	integrity	KernelEntry.entry_point_is_check	exists f, kernel_function entry_point = Some f /\ fn_name f = "check"%string /\ fn_file f = "kernel/src/check.cpp"%string /\ List.length (fn_params f) = 4%nat /\ fn_body f <> None	-	the function called is the kernel's public entry
 source-is-parsed	integrity	NativeKernelParsing.kernel_source_elaborates	exists tree, NativeCxxParser.parse_files NativeKernelText.kernel_sources = NativeCxxParser.POk tree nil /\ NativeCxxElaboration.elaborate (NativeCxxElaboration.directives_of NativeKernelText.kernel_sources) tree = NativeCxxElaboration.Fine kernel_program	-	the program interpreted is the pinned text, all of it
 rules-listed	coverage	NativeWitnesses.every_rule_is_listed	every_rule_listed	-	the 19 rules of KERNEL.md 8 are all covered below
 rules-accept	coverage	NativeWitnesses.rules_accept	every_rule_accepts	-	each rule is applied by accepted evidence
 rules-refuse	coverage	NativeWitnesses.rules_refuse	every_rule_refuses	-	and by refused evidence
 rules-publish	coverage	NativeWitnesses.rules_publish	every_rule_publishes	-	each rule is applied in a run of the source that accepts
+orders-arranged	coverage	NativeCxxOrderBridge.machine_arranged	orders_are_arrangements	-	every order the machine takes for a group without a moved operand evaluates each operand once, with its effects
+orders-taken	coverage	NativeCxxOrderBridge.arranged_machine	arrangements_are_orders	-	and every arrangement of the operands is the order of some platform
+orders-permutations	coverage	NativeKernelAdmittedContexts.arrangements_permute	arrangements_are_permutations	-	the arrangements are the permutations of the operands
 falsity	integrity	NativeWitnesses.falsity_holds_nowhere	falsity_is_false	-	holds gives falsity no meaning it could be true in
 model-exists	integrity	NativeWitnesses.empty_context_has_a_model	a_model_exists	-	soundness in every model is not vacuous
 goals-apart	integrity	NativeWitnesses.goals_differ_as_objects	goals_are_told_apart	-	the published object determines the proposition
 not-trivial	integrity	NativeWitnesses.acceptance_says_something	truth_is_not_trivial	-	the checker accepts some goal and never falsity
 heap-established	invariant	NativeWitnesses.empty_heap_is_well_formed	NativeRecursiveLifetime.recursive_heap_wf (NativeRecursiveLifetime.mkRecursiveHeap 0 nil)	-	the heap invariant of the recursive-value proofs holds initially
+contexts-begin-admitted	invariant	NativeKernelAdmittedContexts.nothing_admitted	nothing_is_admitted	-	the invariant of contexts holds of the default-constructed Context

@@ -25,6 +25,7 @@ Theorem nested_conversion : forall pick refuse a b c k F w s M n,
 Proof.
   intros pick refuse a b c k F w s M n B A1 A2 A3 K W. references. pose proof (prec_range F). numerals. enter_builder. inline_terms. inline_props.
   named_consts. unfold pure. run_nested.
+  all: try (cbn [spent]; run_nested).
   all: try (known_row; row_close).
   all: leave; rewrite float_row_pair_other by (intros ->; contradicted); split; [reflexivity | exact Logic.I].
 Qed.

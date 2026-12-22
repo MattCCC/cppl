@@ -21,6 +21,7 @@ Proof.
   intros refuse pick j. induction j as [|j IH]; intros a b b' t n c M m B A1 A2 A3 T N C Z; [lia|].
   enter_walk. known_bounds. repeat bind. destruct t as [i | w s v | d ts | o w s ts | D i u | D u x | Fl b0 | o U ts].
   all: known_bounds; walk_steps.
+  all: cbn [spent]; walk_steps.
   all: try solve [overflowed].
   all: try (assert (n = 0) as -> by lia; solve [leave; eexists; split; [apply checked_shift_none | split; [reflexivity | assumption]]]).
   all: try solve [leave_tree].

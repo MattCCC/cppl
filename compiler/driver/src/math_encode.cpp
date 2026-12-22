@@ -265,8 +265,15 @@ N Encode::definition(const Node& n) {
 // if it had been written.
 N Encode::implicit_witness(const N& collection, const N& key, const Node& n) const {
     if (construction(collection)) {
-        if (auto found = witnessed(bound_of(collection, key, n)))
+        const auto bound = bound_of(collection, key, n);
+        if (auto found = witnessed(bound))
             return std::move(*found);
+        // COLLECTION-002. A numeral below a numeral size needs no fact: the
+        // read is replaced by its case, so the witness never reaches the
+        // certificate.
+        if (bound.tag == "lt" && bound.parts.size() == 2 && bound.parts[0].tag == "nat_lit" &&
+            bound.parts[1].tag == "nat_lit" && bound.parts[0].slot < bound.parts[1].slot)
+            return N{"evident_witness"};
         detail::reject(n, "this read of a constructed collection needs a proof of its bound in scope: name a "
                           "premise, bind a branch case or guard it with '==>', '&&' or '?:' (SCHEMA-085)");
     }
@@ -504,6 +511,10 @@ N Encode::encoded(const Node& n) {
     }
     if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z"))
         return conversion(n);
+    if ((n.form == Form::List && n.text == "{") ||
+        (n.form == Form::Type && (n.text == "@Seq" || n.text == "@Set" || n.text == "@Map") && !n.parts.empty() &&
+         n.parts.back().form == Form::List && n.parts.back().text == "{"))
+        return literal_value(n);
     if (n.form == Form::Apply &&
         (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" ||
          detail::model_operation(n.text) || n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" ||
@@ -527,6 +538,9 @@ N Encode::encoded(const Node& n) {
             (collection.tag == "set" || collection.tag == "map" || (ordered && n.text == "contains")))
             node.parts[1] = boolean_term(std::move(node.parts[1]), collection.parts[0]);
         const bool constructed = !node.parts.empty() && construction(node.parts[0]);
+        if (n.text == "at" && node.parts.size() >= 2 && !constructed &&
+            (reads_construction(node.parts[0]) || reads_construction(node.parts[1])))
+            return dependent_read(std::move(node), n);
         if (n.text == "at" && node.parts.size() >= 2)
             check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,
                   "the collection and the index of a read read no constructed collection themselves (SCHEMA-085)");

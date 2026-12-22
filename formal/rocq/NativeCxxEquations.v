@@ -82,7 +82,7 @@ Lemma eval_binary : forall o a b, eval sc env (EBin o a b) = match o with
       if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth call (casts T) r ; ret (RVal (VBool y))
   | _ => let us := [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)]%list in
       if match o with BShl | BShr => false | _ => interfere us end
-      then operands refuse false us (fun rs => match rs with
+      then operands refuse false (map unsequenced us) (fun rs => match rs with
              | [r; q] => x <- read r ; y <- read q ; v <- binary refuse o x y ; ret (RVal v)
              | _ => undefined end%list)
       else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse o x y ; ret (RVal v) end.

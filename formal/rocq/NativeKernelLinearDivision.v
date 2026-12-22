@@ -114,7 +114,7 @@ Proof.
     assert (Fd := twrap_wide w s v Ok Fv); remember (twrap w s v) as d eqn:Ed.
     until_test.
     rewrite ?(wide_wrap d) by exact Fd.
-    apply (wp_tested _ ((-1 <=? d) && (d <=? 1))%Z).
+    eapply (wp_tested_at _ ((-1 <=? d) && (d <=? 1))%Z).
     { value_run. all: try solve [unfold fits_wide in Fd; numerals; lia]. all: try (split; [reflexivity|]). all: apply (f_equal (fun b => RVal (VBool b))); cbn [Z.opp] in *; destruct (Z.leb_spec (-1) d), (Z.leb_spec d 1); try reflexivity; try discriminate; lia. }
     destruct ((-1 <=? d) && (d <=? 1))%Z eqn:Td.
     { define_run. returned. split; [reflexivity|].

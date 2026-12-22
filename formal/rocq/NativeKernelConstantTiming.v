@@ -39,7 +39,7 @@ Definition constant_value F c :=
   | Precision => VInt (KU 16) (Z.of_nat (prec_nat F))
   end.
 
-Definition constant_steps c := match c with Precision => 1 | _ => 3 end.
+Definition constant_steps c := match c with Precision => 1 | PosZero => 3 | _ => 4 end.
 
 Lemma constant_clock : forall E a F c M n,
   below n M -> gives M a (V_fmt F) ->

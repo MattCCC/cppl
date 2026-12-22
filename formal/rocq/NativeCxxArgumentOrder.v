@@ -1,6 +1,7 @@
-(* The same operand contracts establish both the interpreter's trials
-   and every permutation of the argument evaluations. This covers
-   arguments without a move, including copies that can throw. *)
+(* The same operand contracts establish the group in whichever order the
+   platform takes, and every permutation of the argument evaluations
+   stated on its own. This covers arguments without a move, including
+   copies that can throw. *)
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations.
@@ -41,6 +42,38 @@ Proof.
     [reflexivity|]. cbn [length]. f_equal. now apply IHForall2.
 Qed.
 
+(* An operand's contract, as the operand is evaluated in a group whose order is open. *)
+Lemma operand_contract : forall M n X u P, argument_contract M n X u P ->
+  forall j, n <= j ->
+  wp (act u) (moved M j (fun _ _ r => P r)) (fun t e => memory t = M /\ n <= next t /\ X e) (State M j).
+Proof.
+  intros M n X u P H j L. specialize (H j L). unfold pure in H.
+  eapply wp_mono; [exact H | |].
+  - intros [N c] a (H1 & H2 & H3). cbn [memory next] in H1, H2. apply moved_later; [exact H1 | exact H2 | exact H3].
+  - intros t e (H1 & H2 & H3). repeat split; [exact H1 | lia | exact H3].
+Qed.
+Lemma contracts_safe : forall M n X us Ps (E : state -> exception_kind -> Prop),
+  contracts M n X us Ps -> all_spent us = [] ->
+  (forall j e, n <= j -> X e -> E (State M j) e) -> Forall (safe E M n) us.
+Proof.
+  intros M n X us Ps E H. induction H as [|u P us Ps H Tail IH]; intros Spent Fail; [constructor|].
+  cbn [all_spent] in Spent. destruct (spent u) eqn:Su; [cbn [joined] in Spent | discriminate Spent].
+  constructor; [|exact (IH Spent Fail)]. intros j L.
+  eapply wp_mono; [exact (operand_contract _ _ _ _ _ H j L) | |].
+  - intros t r (H1 & d & H2 & _). exact (conj H1 (ex_intro _ d (conj H2 I))).
+  - intros [M' c] e (H1 & H2 & H3). cbn [memory next] in H1, H2. subst M'. exact (Fail c e H2 H3).
+Qed.
+Lemma contracts_results : forall M n X us Ps gs,
+  contracts M n X us Ps -> all_spent us = [] -> Forall2 (gave M n) us gs -> results Ps (map fst gs).
+Proof.
+  intros M n X us Ps gs H. revert gs. induction H as [|u P us Ps H Tail IH]; intros gs Spent F.
+  - inversion F. constructor.
+  - cbn [all_spent] in Spent. destruct (spent u) eqn:Su; [cbn [joined] in Spent | discriminate Spent].
+    inversion F as [|u' g us' gs' (j & L & R) Fs]; subst. cbn [map]. constructor; [|exact (IH _ Spent Fs)].
+    destruct (operand_contract _ _ _ _ _ H j L) as (o & R' & Pf).
+    rewrite (ends_unique _ _ _ _ _ R' R) in Pf. destruct Pf as (_ & d & _ & Pf). exact Pf.
+Qed.
+
 Definition all_orders {A} us (k : list rv -> exec A) Q E s :=
   forall order, Permutation order us ->
     (exists run, arranged A us order run) /\
@@ -55,10 +88,11 @@ Proof.
   intros A platform us k M n X Ps Q E H Spent Done Fail.
   split.
   - unfold operands. destruct (interfere us).
-    + unfold among. rewrite Spent. apply wp_tried; [exact (trial_contracts _ _ _ _ _ H Spent E Fail false)|].
-      eapply ordered_arguments; [apply source_order|exact H|apply le_n| |exact Fail].
-      intros j rs Le R. rewrite (spread_applies _ _ _ _ (contract_length _ _ _ _ _ _ H R)).
-      now apply Done.
+    + apply wp_each_order.
+      * unfold free. rewrite Spent. reflexivity.
+      * exact (contracts_safe _ _ _ _ _ E H Spent Fail).
+      * intros gs Gs. pose proof (contracts_results _ _ _ _ _ _ H Spent Gs) as R.
+        rewrite (spread_applies _ _ _ _ (contract_length _ _ _ _ _ _ H R)). apply Done; [lia | exact R].
     + exact (ordered_arguments A _ _ _ (source_order A us) _ _ _ _ H n k Q E (le_n n) Done Fail).
   - intros order Perm. split; [now apply every_order|].
     intros run Plan. exact (ordered_arguments A _ _ _ Plan _ _ _ _ H n k Q E (le_n n) Done Fail).

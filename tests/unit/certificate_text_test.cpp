@@ -161,6 +161,7 @@ resource::Certificate every_former() {
         resource::Return{{var(0)}, {pointer(5)}},
         resource::Unwind{},
         resource::Terminate{},
+        resource::Require{resource::below(var(0), var(2))},
     };
     for (std::size_t index = 0; index < operations.size(); ++index) {
         const auto next = static_cast<std::uint32_t>(index + 1);

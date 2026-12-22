@@ -19,7 +19,9 @@ Local Open Scope list_scope.
 Definition division_route E sc k m :=
   m = recursive_source E sc (division_names k) long_division_id division_args \/
   exists order run, arranged rv (fact_args E sc (division_names k) division_args) order run /\
-    m = run (kernel E long_division_id).
+    m = (fun d s => run (kernel E long_division_id) d
+      (if free false (fact_args E sc (division_names k) division_args)
+       then NativeCxxOrderBridge.begun (fact_args E sc (division_names k) division_args) s else s)).
 
 Theorem division_routes : forall E sc M k x y,
   below k M -> fits_wide x -> fits_wide y -> y <> 0%Z ->
@@ -62,7 +64,8 @@ Theorem division_site_unwinds : forall id f i es E M k x y,
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
       forall run, arranged rv us order run ->
-        ends (scoped_division x y (run (kernel E i))) (State M k)
+        ends (scoped_division x y (fun d s => run (kernel E i) d
+          (if free false us then NativeCxxOrderBridge.begun us s else s))) (State M k)
           (Returned (State M j) (magnitude_values x y)).
 Proof.
   intros * Owner Site B X Y NZ.

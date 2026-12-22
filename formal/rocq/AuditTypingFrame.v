@@ -5,6 +5,7 @@ Print Assumptions NativeCxxOrderedReads.select_reads.
 Print Assumptions NativeCxxOrderedReads.fed_reads.
 Print Assumptions NativeCxxOrderedReads.read_orders.
 Print Assumptions NativeCxxOrderedReads.reads_reject_undefined.
+Print Assumptions NativeCxxOrderedReads.any_order_reads.
 Print Assumptions NativeKernelTypingFrame.dispatch_typing.
 Print Assumptions NativeKernelTypingFrame.typing_reads.
 Print Assumptions NativeKernelTypingFrame.captured_typing.

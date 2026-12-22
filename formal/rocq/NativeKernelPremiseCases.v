@@ -49,7 +49,7 @@ Example earlier_throw : forall a k d s,
 Proof.
   intros. split; [reflexivity|]. split; [reflexivity|].
   change (among plain_platform true us k d s = Some (Raised s AllocationFailure)).
-  unfold among, tried. destruct (turn plain_platform (next s)); reflexivity.
+  unfold among. cbn [free]. cbv beta. unfold tried. destruct (turn plain_platform (next s)); reflexivity.
 Qed.
 
 Example no_hidden_failure : forall M n X,

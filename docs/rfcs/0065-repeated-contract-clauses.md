@@ -72,8 +72,8 @@ of path proofs without adding a theorem; the conjunction is the contract.
 
 ## Limits
 
-The formal refinement snapshot names one exit probe and one premise probe per
-row, so a contract of several `ensures` clauses and a Law of several `expects`
-clauses have no row there, as a contract with an `invariant` has none.
+The formal refinement snapshot names one probe per written clause, the model
+splits the VIR conjunction in source order (CompilationClauseAgreement
+`conjuncts`), and a contract with an `invariant` has no row there.
 A failing postcondition is reported at the return path and at the function,
 with the whole conjunction in its `to prove` note.

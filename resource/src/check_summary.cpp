@@ -132,6 +132,12 @@ struct Instantiator {
                 }
             }
         }
+        // A stored leaf's holder; what a closed one owns names no variable.
+        for (auto& stored : state.stored) {
+            if (!chunk(stored.holder) || (stored.opened && !pointer(*stored.opened))) {
+                return false;
+            }
+        }
         return true;
     }
 };
@@ -156,6 +162,20 @@ template <typename Visit> void each_chunk(const ResourceState& state, const Visi
             visit(chunk);
         }
     }
+    for (const auto& stored : state.stored) {
+        visit(stored.holder);
+    }
+}
+
+// A summary's stored leaves are closed: no pointer of the caller holds what
+// they own across the call (MEM-071).
+Checked<void> stored_closed(const Summary& summary, const ResourceState& state) {
+    for (const auto& stored : state.stored) {
+        if (stored.opened) {
+            return refuse("MEM-071", "summary of " + summary.symbol + " holds a stored leaf open");
+        }
+    }
+    return {};
 }
 
 // No summary holds an automatic object's authority: only the scope that
@@ -254,6 +274,17 @@ Checked<void> summary_well_formed(const Summary& summary) {
     }
     if (auto good = tokens_well_formed(summary, summary.pre, false); !good) {
         return good;
+    }
+    if (auto good = stored_closed(summary, summary.pre); !good) {
+        return good;
+    }
+    if (auto good = stored_closed(summary, summary.normal.state); !good) {
+        return good;
+    }
+    if (summary.exceptional) {
+        if (auto good = stored_closed(summary, summary.exceptional->state); !good) {
+            return good;
+        }
     }
     if (auto good = tokens_well_formed(summary, summary.normal.state, true); !good) {
         return good;

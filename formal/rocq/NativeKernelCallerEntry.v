@@ -58,7 +58,25 @@ Proof.
   apply wp_ret. now repeat split.
 Qed.
 
+(* The comparison of the depth limit with the largest value of its type
+   is a group whose operands may interfere: the counter moves on once
+   before either operand is evaluated. *)
+Definition group_tick : exec unit := fun _ s => Some (Returned (State (memory s) (S (next s))) tt).
+
+Lemma wp_group_tick : forall (Q : state -> unit -> Prop) E M n,
+  Q (State M (S n)) tt -> wp group_tick Q E (State M n).
+Proof. intros Q E M n H. exact (wp_now _ group_tick _ tt Q E (State M n) (fun _ => eq_refl) H). Qed.
+
+Lemma pure_group_tick : forall A (m : exec A) M n P X,
+  pure m M (S n) P X -> pure (group_tick ;; m) M n P X.
+Proof.
+  intros A m M n P X H. unfold pure. apply wp_chain, wp_group_tick.
+  eapply wp_mono; [exact H| |]; intros t a (Mem & Time & Ok);
+    (split; [exact Mem|split; [lia|exact Ok]]).
+Qed.
+
 Definition bound_linear E ctx goal proof limits :=
+  group_tick ;;
   depth <- load (member limits F_max_term_depth) ;
   match depth with
   | VInt (KU 32) n =>
@@ -123,7 +141,9 @@ Theorem run_bound_linear : forall E, validate_at E -> check_under_at E ->
 Proof.
   intros E Validate Under Alone Zero System Refute ds rev L P fs k M l ctx goal proof lim
     B C D FP Fit Ctx Goal Ev Lim.
-  unfold pure, bound_linear. apply wp_chain. eapply wp_load;
+  unfold bound_linear. apply pure_group_tick.
+  apply (below_later _ (S l)) in B; [|lia]. revert B. generalize (S l). clear l. intros l B.
+  unfold pure. apply wp_chain. eapply wp_load;
     [exact (fetch_member _ _ F_max_term_depth _ (V_index (max_term_depth L)) Lim eq_refl)|reflexivity|].
   cbv beta iota. destruct (Z.ltb_spec (Z.of_nat (max_term_depth L)) 4294967295) as [Bound|Full].
   2: { apply wp_ret. split; [reflexivity|]. split; [reflexivity|intros Bad; discriminate]. }

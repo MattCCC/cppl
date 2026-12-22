@@ -13,7 +13,8 @@ summary: >
   operations of the resource program -- automatic objects acquired, begun,
   ended on every path leaving their scope and released; reads and writes at the
   version their contents hold; branches, loops and jumps with join versions
-  where routes meet -- from the program Clang resolved, as an allow-list that
+  where routes meet, named where every route's is, and a loop head's value
+  invariant the certificate producer infers and the kernel proves -- from the program Clang resolved, as an allow-list that
   refuses by name every form it does not admit. The program is source-to-model
   correspondence, a description and not evidence: a certificate checked against
   it decides memory safety (STATUS.md "Memory model status").
@@ -51,6 +52,16 @@ rules:
   - MEM-057
   - MEM-058
   - MEM-059
+  - MEM-060
+  - MEM-061
+  - MEM-062
+  - MEM-063
+  - MEM-064
+  - MEM-065
+  - MEM-066
+  - MEM-067
+  - MEM-068
+  - MEM-069
 
 depends_on:
   - resource-calculus
@@ -60,12 +71,24 @@ implementation:
     - clang/include/cppl/clang/resource_program.hpp
     - clang/src/resource_lowering.hpp
     - clang/src/resource_lowering.cpp
+    - clang/src/resource_loops.cpp
+    - clang/src/resource_advances.cpp
+    - clang/src/resource_meets.cpp
     - clang/src/resource_values.cpp
     - clang/src/resource_dynamic.cpp
     - clang/src/resource_null_tests.cpp
+    - clang/src/resource_dynamic_arrays.cpp
     - clang/src/resource_arrays.cpp
     - clang/src/resource_calls.cpp
+    - clang/src/resource_contents.cpp
+    - clang/src/resource_definedness.cpp
     - clang/src/resource_contract_params.cpp
+    - clang/src/resource_objects.cpp
+    - clang/src/resource_special_members.cpp
+    - clang/src/resource_member_functions.cpp
+    - clang/src/resource_member_summaries.hpp
+    - clang/src/resource_member_summaries.cpp
+    - clang/src/resource_references.cpp
     - clang/src/runtime_domain.cpp
     - clang/src/resource_statement.hpp
     - clang/src/resource_statement.cpp
@@ -73,7 +96,10 @@ implementation:
   obligations:
     - compiler/obligations/include/cppl/obligations/resource_certificate.hpp
     - compiler/obligations/src/resource_certificate.cpp
+    - compiler/obligations/src/resource_invariants.hpp
+    - compiler/obligations/src/resource_invariants.cpp
     - compiler/obligations/src/resource_layout.cpp
+    - compiler/obligations/src/resource_ranges.cpp
     - compiler/obligations/src/resource_call_steps.hpp
     - compiler/obligations/src/resource_call_steps.cpp
   driver:
@@ -83,25 +109,67 @@ implementation:
     - compiler/driver/src/resource_gate.cpp
     - compiler/driver/src/resource_isolation.hpp
     - compiler/driver/src/resource_isolation.cpp
+    - compiler/driver/src/resource_implicit.hpp
+    - compiler/driver/src/resource_implicit.cpp
+    - compiler/driver/src/resource_references.hpp
+    - compiler/driver/src/resource_references.cpp
+    - compiler/driver/src/resource_meet_facts.hpp
+    - compiler/driver/src/resource_meet_facts.cpp
+    - compiler/driver/src/termination_evidence.hpp
+    - compiler/driver/src/termination_evidence.cpp
 
 interactions:
   - the memory safety profile's activation, which asks for the lowering
-  - the function's ordinary value lowering, which owes each operation's definedness
+  - the kernel, which proves the definedness each require node owes (MEM-063)
   - exceptional control flow, whose edges later revisions add
   - the certificate producer and checker, which decide the program
+  - the ordinary verification's termination proofs, which admit a loop that may begin another iteration
 
 tests:
   positive:
     - tests/unit/resource_program_test.cpp
     - tests/unit/resource_certificate_test.cpp
     - tests/unit/resource_dynamic_test.cpp
+    - tests/unit/resource_dynamic_arrays_test.cpp
     - tests/unit/resource_arrays_test.cpp
     - tests/unit/resource_calls_test.cpp
     - tests/unit/resource_contract_calls_test.cpp
+    - tests/unit/resource_loops_test.cpp
+    - tests/unit/resource_advances_test.cpp
+    - tests/unit/resource_loop_heads_test.cpp
+    - tests/unit/resource_termination_test.cpp
+    - tests/unit/termination_evidence_test.cpp
+    - tests/unit/resource_contents_test.cpp
+    - tests/unit/resource_definedness_test.cpp
+    - tests/unit/resource_invariants_test.cpp
+    - tests/unit/resource_objects_test.cpp
+    - tests/unit/resource_destructors_test.cpp
+    - tests/unit/resource_member_functions_test.cpp
+    - tests/unit/resource_references_test.cpp
     - tests/e2e/memory_safety_profile.sh
     - tests/fixtures/memory_safety/pointer_contracts.cpp
     - tests/fixtures/memory_safety/pointer_program.cpp
+    - tests/fixtures/memory_safety/loop_counted.cpp
+    - tests/fixtures/memory_safety/loop_once.cpp
+    - tests/fixtures/memory_safety/loop_signed.cpp
+    - tests/fixtures/memory_safety/definedness.cpp
+    - tests/fixtures/memory_safety/dynamic_array.cpp
+    - tests/fixtures/memory_safety/object_lifetimes.cpp
+    - tests/fixtures/memory_safety/object_program.cpp
+    - tests/fixtures/memory_safety/reference_calls.cpp
+    - tests/fixtures/memory_safety/reference_program.cpp
   negative:
+    - tests/fixtures/memory_safety/loop_refused.cpp
+    - tests/fixtures/memory_safety/definedness_unbounded.cpp
+    - tests/fixtures/memory_safety/loop_unmeasured.cpp
+    - tests/fixtures/memory_safety/loop_precondition.cpp
+    - tests/fixtures/memory_safety/loop_assumed.cpp
+    - tests/fixtures/memory_safety/loop_nested.cpp
+    - tests/fixtures/memory_safety/loop_one_proven.cpp
+    - tests/fixtures/memory_safety/loop_overloads.cpp
+    - tests/fixtures/memory_safety/loop_internal.cpp
+    - tests/fixtures/memory_safety/loop_relation.cpp
+    - tests/unit/certificate_mutation_invariants.cpp
     - tests/unit/resource_program_test_refusals.cpp
     - tests/fixtures/memory_safety/pointer_callers.cpp
     - tests/fixtures/memory_safety/pointer_contracts_unmodeled.cpp
@@ -109,6 +177,15 @@ tests:
     - tests/fixtures/memory_safety/pointer_program_unsafe.cpp
     - tests/unit/resource_hardening_test.cpp
     - tests/fixtures/memory_safety/calls_isolated.cpp
+    - tests/fixtures/memory_safety/dynamic_array_mismatch.cpp
+    - tests/fixtures/memory_safety/dynamic_array_beyond.cpp
+    - tests/fixtures/memory_safety/object_destroyed.cpp
+    - tests/fixtures/memory_safety/object_isolated.cpp
+    - tests/fixtures/memory_safety/object_unmodeled.cpp
+    - tests/fixtures/memory_safety/object_program_unsafe.cpp
+    - tests/fixtures/memory_safety/reference_misuses.cpp
+    - tests/fixtures/memory_safety/reference_unmodeled.cpp
+    - tests/fixtures/memory_safety/reference_program_unsafe.cpp
     - tests/fixtures/negative/twins/memory_safety_pointer_contracts.cpp
   mutation:
     - scripts/test-mutations.sh

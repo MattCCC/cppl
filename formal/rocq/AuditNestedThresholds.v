@@ -1,9 +1,0 @@
-From CppL Require NativeKernelNestedThresholds.
-Print Assumptions NativeKernelNestedThresholds.nested_depth_check.
-Print Assumptions NativeKernelNestedThresholds.nested_scan.
-Print Assumptions NativeKernelNestedThresholds.nested_ready.
-Print Assumptions NativeKernelNestedThresholds.nested_ready_pair.
-Print Assumptions NativeKernelNestedThresholds.nested_missing.
-Print Assumptions NativeKernelNestedThresholds.nested_script.
-Print Assumptions NativeKernelNestedThresholds.nested_script_cutoff.
-Print Assumptions NativeKernelNestedThresholds.nested_scan_exact.

@@ -390,7 +390,7 @@ CPPL_TEST(typed_mixed_observations_require_the_opaque_path_and_the_scalar_guard)
     const auto opaque = scalar(N{"context", 0, {z, z}}, N{"given", 0, {top}}, N{"le", 0, {i, u}});
     CPPL_CHECK(old && opaque && old->goal == opaque->goal);
     CPPL_CHECK(old->identity != unrelated->identity);
-    CPPL_CHECK(!observe(2, top, order));
+    CPPL_CHECK(!observe(4, top, order));
     CPPL_CHECK(!observe(1, top, eq));
     CPPL_CHECK(!observe(1, N{"imp", 0, {N{"bottom"}, eq}}, order));
     for (const auto& bad :
@@ -730,8 +730,18 @@ CPPL_TEST(typed_collections_preserve_levels_and_require_the_actual_equality_deci
     CPPL_CHECK(value(N{"seq", 0, {u}}));
     CPPL_CHECK(value(N{"sized", 0, {u, one}}));
     CPPL_CHECK(!value(N{"map", 0, {u, N{"integer"}}}));
-    CPPL_CHECK(!value(N{"set", 0, {u}}));
+    CPPL_CHECK(value(N{"set", 0, {u}}));
     CPPL_CHECK(!value(N{"seq", 0, {N{"rigid", 2}}}));
+    // A set over a rigid type: membership is a proposition, and a guard
+    // testing it needs the reflected equality like a key of a map.
+    const N sets{"context", 0, {N{"sort", 1}, N{"sort", 1}, signature, t, t, N{"set", 0, {t}}}};
+    const auto in_set = [&](const N& premise, const N& goal) {
+        return well_formed({"law", 0, {sets, N{"given", 0, {premise}}, goal, N{"direct"}}});
+    };
+    CPPL_CHECK(in_set(N{"top"}, N{"imp", 0, {member, member}}));
+    const N guarded{"le", 0, {N{"nat_lit"}, N{"choice", 0, {member, one, N{"nat_lit"}}}}};
+    CPPL_CHECK(in_set(fact, guarded));
+    CPPL_CHECK(!in_set(N{"top"}, guarded));
 }
 
 CPPL_TEST(typed_selector_specialization_requires_an_unconditional_fact_at_the_same_domain) {

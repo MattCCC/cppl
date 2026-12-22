@@ -8,6 +8,7 @@
 #include "cppl/resource/state.hpp"
 #include "cppl/resource/terms.hpp"
 #include "resource_call_steps.hpp"
+#include "resource_invariants.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -27,6 +28,39 @@ namespace cppl::obligations {
 namespace {
 
 using resource::NodeState;
+
+// How many times a meet gives up the members of its context a route does not
+// bring before it keeps none (MEM-061).
+constexpr std::size_t kMaxNarrowings = 4;
+
+// The revisions that give each chunk of an object the plan holds as one chunk
+// the version planned for it, where its state is the one planned: after a
+// call, the contents a callee gave back at a version of its instantiation,
+// which the lowering cannot name (MEM-019, MEM-069).
+std::vector<resource::GhostStep> given_back(const resource::ResourceState& state,
+                                            std::span<const PlannedChunk> planned) {
+    std::vector<resource::GhostStep> steps;
+    std::vector<resource::Chunk> chunks = state.chunks;
+    for (std::size_t round = 0; round < state.chunks.size(); ++round) {
+        const auto stale = std::ranges::find_if(chunks, [&](const resource::Chunk& chunk) {
+            const auto plan = std::ranges::find_if(planned, [&](const PlannedChunk& entry) {
+                return entry.region == chunk.footprint.region && !entry.leaves.has_value();
+            });
+            return plan != planned.end() && plan->state == chunk.state && plan->version != chunk.version;
+        });
+        if (stale == chunks.end()) {
+            break;
+        }
+        const auto plan = std::ranges::find_if(
+            planned, [&](const PlannedChunk& entry) { return entry.region == stale->footprint.region; });
+        resource::Chunk revised = *stale;
+        revised.version = plan->version;
+        steps.emplace_back(resource::Revise{static_cast<std::uint32_t>(stale - chunks.begin()), plan->version});
+        chunks.erase(stale);
+        chunks.push_back(std::move(revised));
+    }
+    return steps;
+}
 
 bool takes_a_chunk(const resource::Operation& operation) {
     return std::holds_alternative<resource::Begin>(operation) || std::holds_alternative<resource::Read>(operation) ||
@@ -101,6 +135,15 @@ class Producer {
           first_(first),
           lapse_(lapse) {}
 
+    // The oracle a meet's facts are put to, and what the meets gave up
+    // (MEM-061).
+    void entail(const Entailment* entails) {
+        entails_ = entails;
+    }
+    const std::vector<Unkept>& unkept() const {
+        return unkept_;
+    }
+
     std::expected<ProducedCertificate, std::string> run() {
         const resource::Function& function = program();
         const std::size_t count = function.nodes.size();
@@ -137,27 +180,24 @@ class Producer {
                 dynamic_[acquire->region.value] = true;
             }
         }
-        known_.assign(count, std::nullopt);
-        known_[0] = NodeState{function.contract.preconditions, function.contract.pre};
-        nodes_.assign(count, resource::NodeProof{});
-        started_.assign(count, false);
-        edges_.assign(count, {});
-        std::vector<bool> done(count, false);
-        for (bool progress = true; progress;) {
-            progress = false;
-            for (std::uint32_t node = 0; node < count; ++node) {
-                if (done[node] || !known_[node]) {
-                    continue;
-                }
-                done[node] = true;
-                progress = true;
-                if (auto produced = produce_node(node); !produced) {
-                    return std::unexpected(std::move(produced.error()));
-                }
+        // A meet keeps the context every route brings; one an edge reaches
+        // only after it was produced, without all of it, keeps none, and the
+        // proof is made again (MEM-020). Each attempt but the last empties
+        // one more meet.
+        contextual_.assign(count, true);
+        unbrought_.assign(count, {}); // MEM-061
+        narrowed_.assign(count, 0);
+        bool settled = false;
+        for (std::size_t attempt = 0; attempt <= count * (kMaxNarrowings + 1) && !settled; ++attempt) {
+            auto produced = produce_all();
+            if (!produced) {
+                return std::unexpected(std::move(produced.error()));
             }
+            settled = *produced;
         }
-        if (!std::ranges::all_of(done, [](bool value) { return value; })) {
-            return std::unexpected("a node of function " + function.contract.symbol + " is reached by no edge");
+        if (!settled) {
+            return std::unexpected("the contexts where routes of function " + function.contract.symbol +
+                                   " meet could not be settled");
         }
         resource::FunctionCertificate& certificate = document_.functions[index_];
         certificate.nodes = std::move(nodes_);
@@ -175,6 +215,59 @@ class Producer {
         return document_.functions[index_].program;
     }
 
+    // One attempt at every node and edge: false where a meet must keep no
+    // context and the attempt is to be made again.
+    std::expected<bool, std::string> produce_all() {
+        const resource::Function& function = program();
+        const std::size_t count = function.nodes.size();
+        known_.assign(count, std::nullopt);
+        known_[0] = NodeState{function.contract.preconditions, function.contract.pre};
+        nodes_.assign(count, resource::NodeProof{});
+        started_.assign(count, false);
+        edges_.assign(count, {});
+        deferred_.clear();
+        produced_ = ProducedCertificate{};
+        restart_ = false;
+        std::vector<bool> done(count, false);
+        for (bool progress = true; progress && !restart_;) {
+            progress = false;
+            for (std::uint32_t node = 0; node < count && !restart_; ++node) {
+                if (done[node] || !known_[node]) {
+                    continue;
+                }
+                done[node] = true;
+                progress = true;
+                if (auto produced = produce_node(node); !produced) {
+                    return std::unexpected(std::move(produced.error()));
+                }
+            }
+        }
+        if (restart_) {
+            return false;
+        }
+        if (!std::ranges::all_of(done, [](bool value) { return value; })) {
+            return std::unexpected("a node of function " + function.contract.symbol + " is reached by no edge");
+        }
+        // An edge into a meet is discharged once the meet's context is
+        // settled, which is when the meet is produced.
+        for (Deferred& edge : deferred_) {
+            const std::uint32_t target = function.nodes[edge.node].edges[edge.index].target;
+            auto arrival = resource::arrive(edge.stepped.state, *known_[target]);
+            if (!arrival) {
+                return std::unexpected("edge " + std::to_string(edge.index) + " of " + where(edge.node) + ": " +
+                                       arrival.error());
+            }
+            std::vector<kernel::Proposition> owed = std::move(edge.stepped.owed);
+            owed.insert(owed.end(), arrival->begin(), arrival->end());
+            auto discharges = discharge(edge.stepped.state.context, owed, edge.node);
+            if (!discharges) {
+                return std::unexpected(std::move(discharges.error()));
+            }
+            edges_[edge.node][edge.slot].discharges = std::move(*discharges);
+        }
+        return true;
+    }
+
     std::string where(std::uint32_t node) const {
         return "node " + std::to_string(node) + " of " + program().contract.symbol;
     }
@@ -182,7 +275,8 @@ class Producer {
     // Each proposition owed, met by the context where it is a member and
     // otherwise cited as an evidence obligation stating its closure.
     std::expected<std::vector<resource::Discharge>, std::string> discharge(
-        const std::vector<kernel::Proposition>& context, const std::vector<kernel::Proposition>& owed) {
+        const std::vector<kernel::Proposition>& context, const std::vector<kernel::Proposition>& owed,
+        std::uint32_t node) {
         std::vector<resource::Discharge> discharges;
         for (const kernel::Proposition& proposition : owed) {
             const auto member = std::ranges::find(context, proposition);
@@ -199,6 +293,7 @@ class Producer {
             discharges.emplace_back(
                 resource::FromEvidence{first_ + static_cast<std::uint32_t>(produced_.obligations.size())});
             produced_.obligations.push_back(resource::closure(program(), context, proposition));
+            produced_.owing.push_back(node);
         }
         return discharges;
     }
@@ -242,7 +337,7 @@ class Producer {
         // region, and only the run holding an element bounds an access to it
         // (MEM-057). Otherwise the first chunk the rule accepts is taken.
         std::string refusal;
-        std::optional<std::pair<std::uint32_t, resource::NodeDerivation>> accepted;
+        std::vector<std::pair<std::uint32_t, resource::NodeDerivation>> accepted;
         for (const std::uint32_t chunk : order) {
             proof.chunk = chunk;
             auto derived = resource::derive_node(document_, definitions_, index_, node, proof);
@@ -255,13 +350,23 @@ class Producer {
                 })) {
                 return derived;
             }
-            if (!accepted) {
-                accepted.emplace(chunk, std::move(*derived));
+            accepted.emplace_back(chunk, std::move(*derived));
+        }
+        // With an oracle, of several the rule accepts, the first whose owed
+        // bounds the kernel proves: a run whose bound is a term (MEM-061).
+        if (entails_ != nullptr && accepted.size() > 1) {
+            for (auto& [chunk, derived] : accepted) {
+                if (std::ranges::all_of(derived.owed, [&](const kernel::Proposition& owed) {
+                        return (*entails_)(resource::closure(program(), proof.input.context, owed));
+                    })) {
+                    proof.chunk = chunk;
+                    return std::move(derived);
+                }
             }
         }
-        if (accepted) {
-            proof.chunk = accepted->first;
-            return std::move(accepted->second);
+        if (!accepted.empty()) {
+            proof.chunk = accepted.front().first;
+            return std::move(accepted.front().second);
         }
         proof.chunk.reset();
         return std::unexpected(std::move(refusal));
@@ -310,6 +415,7 @@ class Producer {
         keep(meeting.resources.provenance, arriving.resources.provenance);
         keep(meeting.resources.extents, arriving.resources.extents);
         keep(meeting.resources.null, arriving.resources.null);
+        keep(meeting.context, arriving.context);
     }
 
     bool ranged(std::uint32_t node) const {
@@ -322,7 +428,7 @@ class Producer {
         if (!ranged(node)) {
             return left;
         }
-        auto steps = layout_steps(left.resources, plan_[node]);
+        auto steps = layout_steps(program(), left, plan_[node], entails_); // MEM-061
         if (!steps) {
             return std::unexpected("at " + where(node) + ": " + steps.error());
         }
@@ -335,7 +441,8 @@ class Producer {
 
     // The input of a node where routes meet: the arriving chunks at the states
     // and versions the plan gives, the same release authority, the facts of
-    // the objects live there only, and no context.
+    // the objects live there only, and the arriving context, which each later
+    // route narrows (`narrow`), or none where the meet keeps none.
     std::expected<NodeState, std::string> meeting(std::uint32_t node, const NodeState& arrived) const {
         const std::vector<PlannedChunk>& planned = plan_[node];
         // An array planned as runs is held as them, at the generation and
@@ -352,6 +459,12 @@ class Producer {
             return std::unexpected("the objects live at " + where(node) + " are not the chunks that arrive there");
         }
         NodeState meets;
+        if (contextual_[node]) {
+            meets.context = arrived.context;
+            std::erase_if(meets.context, [&](const kernel::Proposition& member) { // MEM-061
+                return std::ranges::find(unbrought_[node], member) != unbrought_[node].end();
+            });
+        }
         const auto live = [&](resource::RegionVar region) {
             return std::ranges::any_of(planned, [&](const PlannedChunk& chunk) { return chunk.region == region; });
         };
@@ -363,10 +476,11 @@ class Producer {
             if (held == nullptr) {
                 return std::unexpected("the objects live at " + where(node) + " are not the chunks that arrive there");
             }
-            meets.resources.chunks.push_back(resource::Chunk{resource::Footprint{run.region, held->footprint.generation,
-                                                                                 resource::integer(run.leaves->lo),
-                                                                                 resource::integer(run.leaves->hi)},
-                                                             held->permission, run.state, run.version});
+            const kernel::Term lo = run.leaves->from.value_or(resource::integer(run.leaves->lo)); // MEM-061
+            const kernel::Term hi = run.leaves->to.value_or(resource::integer(run.leaves->hi));
+            meets.resources.chunks.push_back(
+                resource::Chunk{resource::Footprint{run.region, held->footprint.generation, lo, hi}, held->permission,
+                                run.state, run.version});
         }
         for (const resource::Chunk& chunk : arrived.resources.chunks) {
             if (runs(chunk.footprint.region)) {
@@ -404,7 +518,7 @@ class Producer {
                                                                           const NodeState& target,
                                                                           std::uint32_t node) const {
         // An array's chunks are brought to its planned runs first (MEM-057).
-        auto laid = layout_steps(left.resources, plan_[node]);
+        auto laid = layout_steps(program(), left, plan_[node], entails_); // MEM-061
         if (!laid) {
             return std::unexpected("at " + where(node) + ": " + laid.error());
         }
@@ -449,6 +563,7 @@ class Producer {
             return std::unexpected("no input is known for " + where(node));
         }
         started_[node] = true;
+        adopt_invariant(node); // MEM-061
         resource::NodeProof proof{*input, {}, std::nullopt, std::nullopt};
         auto derived = derive(node, proof);
         if (!derived) {
@@ -460,7 +575,7 @@ class Producer {
             }
             return std::unexpected(std::move(derived.error()));
         }
-        auto discharges = discharge(proof.input.context, derived->owed);
+        auto discharges = discharge(proof.input.context, derived->owed, node);
         if (!discharges) {
             return std::unexpected(std::move(discharges.error()));
         }
@@ -497,6 +612,14 @@ class Producer {
             if (std::holds_alternative<resource::Call>(function.nodes[node].operation)) {
                 if (auto joined = extend(detail::call_joins(function, kept, plan_[target])); !joined) {
                     return std::unexpected(std::move(joined.error()));
+                }
+                // What a callee gave back takes the version the lowering
+                // planned for it, where the checker's rule allows (MEM-069).
+                const std::vector<resource::GhostStep> revised = given_back(kept.resources, plan_[target]);
+                if (!revised.empty() && resource::derive_edge(function, kept, revised)) {
+                    if (auto given = extend(revised); !given) {
+                        return std::unexpected(std::move(given.error()));
+                    }
                 }
             }
             if (auto given = extend(detail::exit_drops(function, target, plan_[target], kept.resources)); !given) {
@@ -553,20 +676,71 @@ class Producer {
             if (!stepped) {
                 return std::unexpected(std::move(stepped.error()));
             }
+            // With an oracle, a route reaching a meet already produced owes
+            // the facts there it does not bring, and the meet gives up those
+            // it does not entail, and the proof is made again (MEM-061).
+            if (entails_ != nullptr && meets_[target] && started_[target] && target != 0) {
+                if (!keeps(node, target, stepped->state)) {
+                    restart_ = true;
+                    return {};
+                }
+                auto kept_arrival = resource::arrive(stepped->state, *reached);
+                if (!kept_arrival) {
+                    return std::unexpected("edge " + std::to_string(index) + " of " + where(node) + ": " +
+                                           kept_arrival.error());
+                }
+                std::vector<kernel::Proposition> owed = std::move(stepped->owed);
+                owed.insert(owed.end(), kept_arrival->begin(), kept_arrival->end());
+                auto kept_discharges = discharge(left.context, owed, node);
+                if (!kept_discharges) {
+                    return std::unexpected(std::move(kept_discharges.error()));
+                }
+                edge.discharges = std::move(*kept_discharges);
+                edges_[node].push_back(std::move(edge));
+                continue;
+            }
             // Where routes meet, a fact holds only if every route brings it:
             // each route arriving before the node is produced keeps of the
             // facts there only those it brings too, such as the place of an
             // element one route alone reached (MEM-057).
-            if (meets_[target] && !started_[target]) {
+            const bool settling = meets_[target] && !started_[target];
+            if (settling) {
                 narrow(*known_[target], stepped->state);
+            }
+            // A route reaching a meet already produced, such as a loop's
+            // back edge, that does not bring all of its context gives up what
+            // it does not bring, a bounded number of times, and then empties
+            // it, and the proof is made again (MEM-020, MEM-061): what a
+            // route brings as it is, such as a contract's precondition, stays.
+            if (meets_[target] && started_[target] && target != 0 && contextual_[target] &&
+                !std::ranges::all_of(reached->context, [&](const kernel::Proposition& member) {
+                    return std::ranges::find(stepped->state.context, member) != stepped->state.context.end();
+                })) {
+                if (narrowed_[target] < kMaxNarrowings) {
+                    ++narrowed_[target];
+                    for (const kernel::Proposition& member : reached->context) {
+                        if (std::ranges::find(stepped->state.context, member) == stepped->state.context.end()) {
+                            unbrought_[target].push_back(member);
+                        }
+                    }
+                } else {
+                    contextual_[target] = false;
+                }
+                restart_ = true;
+                return {};
             }
             auto arrival = resource::arrive(stepped->state, *reached);
             if (!arrival) {
                 return std::unexpected("edge " + std::to_string(index) + " of " + where(node) + ": " + arrival.error());
             }
+            if (settling) {
+                deferred_.push_back(Deferred{node, index, edges_[node].size(), std::move(*stepped)});
+                edges_[node].push_back(std::move(edge));
+                continue;
+            }
             std::vector<kernel::Proposition> owed = std::move(stepped->owed);
             owed.insert(owed.end(), arrival->begin(), arrival->end());
-            auto edge_discharges = discharge(left.context, owed);
+            auto edge_discharges = discharge(left.context, owed, node);
             if (!edge_discharges) {
                 return std::unexpected(std::move(edge_discharges.error()));
             }
@@ -574,6 +748,72 @@ class Producer {
             edges_[node].push_back(std::move(edge));
         }
         return {};
+    }
+
+    // MEM-061: the context of meet `node`, as it is produced, gives up what
+    // an earlier attempt found a route does not entail and, with an oracle,
+    // takes the candidates every route that reached it entails: its loop's
+    // value invariant where it is a loop's head.
+    void adopt_invariant(std::uint32_t node) {
+        if (!meets_[node] || node == 0 || !known_[node]) {
+            return;
+        }
+        std::vector<kernel::Proposition>& context = known_[node]->context;
+        if (node < excluded_.size()) {
+            std::erase_if(context, [&](const kernel::Proposition& fact) {
+                return std::ranges::find(excluded_[node], fact) != excluded_[node].end();
+            });
+        }
+        if (entails_ == nullptr) {
+            return;
+        }
+        const resource::Function& function = program();
+        std::vector<const std::vector<kernel::Proposition>*> arrivals;
+        for (const Deferred& edge : deferred_) {
+            if (function.nodes[edge.node].edges[edge.index].target == node) {
+                arrivals.push_back(&edge.stepped.state.context);
+            }
+        }
+        const std::vector<resource::LogicalVar> variables = detail::meet_variables(function, plan_[node]);
+        if (arrivals.empty() || variables.empty()) {
+            return;
+        }
+        for (kernel::Proposition& candidate : detail::invariant_candidates(function, node, variables, arrivals)) {
+            const bool given_up =
+                node < excluded_.size() && std::ranges::find(excluded_[node], candidate) != excluded_[node].end();
+            if (given_up || std::ranges::find(context, candidate) != context.end()) {
+                continue;
+            }
+            const bool held = std::ranges::all_of(arrivals, [&](const std::vector<kernel::Proposition>* arriving) {
+                return std::ranges::find(*arriving, candidate) != arriving->end() ||
+                       (*entails_)(resource::closure(function, *arriving, candidate));
+            });
+            if (held) {
+                context.push_back(std::move(candidate));
+            }
+        }
+    }
+
+    // Whether the route from `node` leaving `arriving` entails every fact of
+    // meet `target`'s context; each it does not is given up there and
+    // recorded, with the route, for a refusal to name (MEM-061).
+    bool keeps(std::uint32_t node, std::uint32_t target, const NodeState& arriving) {
+        std::vector<kernel::Proposition> lost;
+        for (const kernel::Proposition& member : known_[target]->context) {
+            if (std::ranges::find(arriving.context, member) == arriving.context.end() &&
+                !(*entails_)(resource::closure(program(), arriving.context, member))) {
+                lost.push_back(member);
+            }
+        }
+        if (lost.empty()) {
+            return true;
+        }
+        excluded_.resize(std::max(excluded_.size(), program().nodes.size()));
+        for (kernel::Proposition& fact : lost) {
+            unkept_.push_back(Unkept{target, fact, node});
+            excluded_[target].push_back(std::move(fact));
+        }
+        return false;
     }
 
     resource::Certificate& document_;
@@ -591,6 +831,29 @@ class Producer {
     std::vector<resource::NodeProof> nodes_;
     std::vector<std::vector<resource::EdgeProof>> edges_;
     ProducedCertificate produced_;
+    // Whether each meet keeps a context, and whether this attempt found one
+    // that must not (MEM-020).
+    std::vector<bool> contextual_;
+    // The members of each meet's context a route reaching it already
+    // produced did not bring, given up, and how many times (MEM-061).
+    std::vector<std::vector<kernel::Proposition>> unbrought_;
+    std::vector<std::size_t> narrowed_;
+    bool restart_ = false;
+    // An edge into a meet not yet produced, whose discharges wait for the
+    // meet's context: its node, its position among the node's edges and in
+    // `edges_[node]`, and what its steps leave and owe.
+    struct Deferred {
+        std::uint32_t node = 0;
+        std::uint32_t index = 0;
+        std::size_t slot = 0;
+        resource::EdgeDerivation stepped;
+    };
+    std::vector<Deferred> deferred_;
+    // The oracle a meet's facts are put to, the facts each meet gives up,
+    // and which route did not bring them (MEM-061).
+    const Entailment* entails_ = nullptr;
+    std::vector<std::vector<kernel::Proposition>> excluded_;
+    std::vector<Unkept> unkept_;
 };
 
 } // namespace
@@ -606,6 +869,22 @@ std::expected<ProducedCertificate, std::string> produce_certificate(resource::Ce
     }
     Producer producer(document, definitions, function, plan, first_obligation, lapse);
     return producer.run();
+}
+
+std::expected<ProducedCertificate, std::string> produce_certificate(
+    resource::Certificate& document, const kernel::Context& definitions, std::size_t function,
+    std::span<const std::vector<PlannedChunk>> plan, std::uint32_t first_obligation,
+    std::optional<resource::Lapse>* lapse, const Entailment& entails) {
+    if (function >= document.functions.size()) {
+        return std::unexpected("the certificate holds no function " + std::to_string(function));
+    }
+    Producer producer(document, definitions, function, plan, first_obligation, lapse);
+    producer.entail(&entails);
+    auto produced = producer.run();
+    if (produced) {
+        produced->unkept = producer.unkept();
+    }
+    return produced;
 }
 
 } // namespace cppl::obligations

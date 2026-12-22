@@ -1,8 +1,0 @@
-From CppL Require NativeKernelReplayLinks.
-Print Assumptions NativeKernelReplayLinks.exact_in_gate.
-Print Assumptions NativeKernelReplayLinks.edge_in_gate.
-Print Assumptions NativeKernelReplayLinks.edge_in_inventory.
-Print Assumptions NativeKernelReplayLinks.parent_contains_edge.
-Print Assumptions NativeKernelReplayLinks.parent_in_gate.
-Print Assumptions NativeKernelReplayLinks.replay_split.
-Print Assumptions NativeKernelReplayLinks.exact_inventory.

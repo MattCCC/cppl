@@ -35,6 +35,7 @@
 
 namespace cppl::obligations {
 
+using detail::generation::awaited_proof;
 using detail::generation::Body;
 using detail::generation::claimed_proposition;
 using detail::generation::discharge_path_claims;
@@ -376,11 +377,40 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
         }
     }
 
+    // Each proof left waits for another one left, so following what each waits
+    // for returns to one already met: that cycle is named at every proof on it
+    // and behind it (SPEC.md PROOFSRC-007).
+    const auto described = [&goals](const vir::Proof& proof) {
+        const bool body = proof.law.has_value() && goals.contains(proof.law->value) &&
+                          goals.at(proof.law->value)->range.begin == proof.range.begin;
+        return (body ? "law '" : "proof '") + proof.name + "'";
+    };
+    const auto waits_for = [&pending](const vir::Proof& proof) -> const vir::Proof* {
+        for (const NamedEvidence& evidence : evidence_named_in(proof.steps))
+            if (const vir::Proof* awaited = awaited_proof(proof, *evidence.reference, pending))
+                return awaited;
+        return nullptr;
+    };
     for (const vir::Proof* proof : pending) {
-        report(engine, diagnostics::Category::ProofFailure, proof->steps.front().location,
-               "proof '" + proof->name + "' depends on itself through the proofs it uses",
-               "circular evidence is not evidence: an induction hypothesis comes only from 'induction' and its "
-               "principle, never from a proof naming itself (SPEC.md 21.4)");
+        std::vector<const vir::Proof*> path{proof};
+        for (const vir::Proof* next = waits_for(*proof); next != nullptr && !std::ranges::contains(path, next);
+             next = waits_for(*next))
+            path.push_back(next);
+        const vir::Proof* closing = waits_for(*path.back());
+        const auto start = closing == nullptr ? path.end() : std::ranges::find(path, closing);
+        std::string cycle;
+        for (auto member = start; member != path.end(); ++member)
+            cycle += described(**member) + " uses ";
+        if (start != path.end())
+            cycle += described(**start);
+        const std::string message = start == path.begin() || start == path.end()
+                                        ? described(*proof) + " depends on itself through the proofs it uses"
+                                        : described(*proof) + " depends on " + described(**start) +
+                                              ", which depends on itself through the proofs it uses";
+        report(engine, diagnostics::Category::ProofFailure, proof->steps.front().location, message,
+               (cycle.empty() ? std::string() : "the cycle: " + cycle + "; ") +
+                   "circular evidence is not evidence: an induction hypothesis comes only from 'induction' and its "
+                   "principle, never from a proof naming itself (SPEC.md 21.4)");
         if (proof->law)
             program.refused_proofs.push_back(*proof->law);
     }

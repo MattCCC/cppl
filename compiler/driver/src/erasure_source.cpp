@@ -1,10 +1,14 @@
 // SPEC: ERASE-003, ERASE-004, ERASE-005, ERASE-016. Observe the input to
-// projection. This traversal has no access to the erasure plan, masks,
-// lowered strings, analysis probes or emitted file.
+// projection: the written unit, each mathematical declaration math mode
+// replaced in it with the fragment put in its place, and the syntax of the
+// resulting program. This traversal has no access to the erasure plan,
+// masks, lowered strings, analysis probes or emitted file.
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 #include "evidence_io.hpp"
+#include "math_mode.hpp"
+#include "pipeline.hpp"
 #include "refinement_snapshot.hpp"
 
 #include <algorithm>
@@ -31,15 +35,21 @@ struct TypeDeclaration {
 struct Validation {
     std::string name;
 };
+// The fragment math mode put in place of a mathematical declaration.
+struct Fragment {
+    std::string_view text;
+};
 struct SourceConstruct {
     source::ByteSpan span;
     // The tags of leaves with no fields are fixed by their syntax category.
-    std::variant<std::string_view, TypeDeclaration, Validation, SourceTokens> syntax;
+    std::variant<std::string_view, TypeDeclaration, Validation, SourceTokens, Fragment> syntax;
 };
 
 void Writer::write(const SourceConstruct& x) {
     if (const auto* tag = std::get_if<std::string_view>(&x.syntax))
         record(*tag, x.span);
+    else if (const auto* fragment = std::get_if<Fragment>(&x.syntax))
+        record("MathematicalDeclaration", x.span, fragment->text);
     else if (const auto* type = std::get_if<TypeDeclaration>(&x.syntax))
         record("TypeDeclaration", x.span, type->name, type->indices, type->base, type->predicate, type->validated);
     else if (const auto* call = std::get_if<Validation>(&x.syntax))
@@ -71,8 +81,13 @@ static std::string spelling(const frontend::TokenStream& stream, source::ByteSpa
     return text;
 }
 
-static bool write_source(Writer& writer, const std::string& path, const frontend::TokenStream& stream,
+static bool write_source(Writer& writer, const std::string& path, std::string_view written,
+                         const std::vector<math::Replacement>& replacements, const frontend::TokenStream& stream,
                          const frontend::Syntax& syntax) {
+    std::vector<SourceConstruct> replaced;
+    replaced.reserve(replacements.size());
+    for (const auto& replacement : replacements)
+        replaced.push_back({replacement.written, Fragment{replacement.fragment}});
     SourceTokens directives;
     directives.reserve(stream.directives().size());
     for (const auto& line : stream.directives())
@@ -116,7 +131,8 @@ static bool write_source(Writer& writer, const std::string& path, const frontend
     for (const auto span : frontend::dependent_type_spans(stream, syntax))
         nodes.push_back({span, source_tokens(stream, span)});
     std::ranges::sort(nodes, {}, [](const SourceConstruct& node) { return node.span.offset; });
-    writer.record("ErasureSource", 1U, path, stream.text(), directives, nodes);
+    // Version 2: the program is the written unit with each replacement made.
+    writer.record("ErasureSource", 2U, path, written, replaced, directives, nodes);
     return true;
 }
 
@@ -124,12 +140,15 @@ static bool write_source(Writer& writer, const std::string& path, const frontend
 
 namespace cppl::driver::detail {
 
-std::string capture_erasure_source(const std::string& path, const frontend::TokenStream& stream,
-                                   const frontend::Syntax& syntax) {
+std::string capture_erasure_source(const PipelineRequest& request, const PipelineOutcome& outcome,
+                                   const frontend::TokenStream& stream, const frontend::Syntax& syntax) {
     std::ostringstream wire;
     wire.imbue(std::locale::classic());
     refinement_snapshot::Writer writer(wire);
-    if (!refinement_snapshot::write_source(writer, path, stream, syntax))
+    static const std::vector<math::Replacement> none;
+    const auto& replacements = outcome.mathematical_text ? outcome.mathematical_text->replacements : none;
+    if (!refinement_snapshot::write_source(writer, request.original_path, request.preprocessed_text, replacements,
+                                           stream, syntax))
         return {};
     wire << '\n';
     return wire ? std::move(wire).str() : std::string{};

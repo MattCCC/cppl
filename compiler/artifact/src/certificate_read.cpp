@@ -5,6 +5,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/certificate.hpp"
 #include "cppl/resource/program.hpp"
+#include "cppl/resource/state.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -121,8 +122,36 @@ std::optional<resource::FunctionCertificate> CertificateReader::function() {
     const std::optional<std::uint32_t> pointers = count();
     const std::optional<std::uint32_t> regions = pointers ? count() : std::nullopt;
     const std::optional<std::uint32_t> versions = regions ? count() : std::nullopt;
-    if (!versions || !open("callees") || !rest(program.callees, [this] { return callee(); }) || !open("nodes") ||
-        !rest(program.nodes, [this] { return node(); }) || !open("proofs") ||
+    if (!versions || !open("callees") || !rest(program.callees, [this] { return callee(); })) {
+        return std::nullopt;
+    }
+    // The contents a variable names, where any is (MEM-062): an empty list
+    // is not the canonical spelling, and the round trip refuses it.
+    std::optional<std::string_view> next = open_any();
+    if (next == "contents") {
+        const auto named = [this]() -> std::optional<resource::Contents> {
+            if (!open("named")) {
+                return std::nullopt;
+            }
+            const std::optional<std::uint32_t> version = count();
+            const std::optional<std::uint32_t> value = version ? count() : std::nullopt;
+            if (!value) {
+                return std::nullopt;
+            }
+            return ended(resource::Contents{resource::Version{*version}, resource::LogicalVar{*value}});
+        };
+        if (!rest(program.contents, named)) {
+            return std::nullopt;
+        }
+        next = open_any();
+    }
+    if (next != "nodes") {
+        if (next) {
+            fail("form 'nodes' was expected, not '" + std::string(*next) + "'");
+        }
+        return std::nullopt;
+    }
+    if (!rest(program.nodes, [this] { return node(); }) || !open("proofs") ||
         !rest(read.nodes, [this] { return node_proof(); }) || !open("edges") ||
         !rest(read.edges, [this] { return edge_proof(); })) {
         return std::nullopt;

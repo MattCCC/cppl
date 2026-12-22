@@ -280,6 +280,44 @@ refuse_changed stated_propositions 'the Law a proof names' \
 refuse_changed stated_propositions 'a withheld association of a Law' \
     "s/(L (B x$(bytes_of following_adds_one)) (B x[0-9a-f]*) (B x[0-9a-f]*) (B x[0-9a-f]*))/(L)/"
 
+# CONTRACT-024. One probe per written clause: a function's row names its
+# postconditions, then its preconditions, and a Law's row its premises.
+cat > "$work/repeated_clauses.cpp" <<'SOURCE'
+verified int larger_of(int a, int b)
+    expects (a >= 0)
+    expects (b > 0)
+    ensures (result >= a)
+    ensures (result >= b)
+{
+    if (a > b) {
+        return a;
+    }
+    return b;
+}
+
+law ordered(int a, int b, int c)
+    expects (a < b)
+    expects (b < c)
+    proves (a < c);
+
+verified int single(int a)
+    expects (a > 0)
+    ensures (result == a)
+{
+    return a;
+}
+SOURCE
+certify repeated_clauses 5 2
+larger=$(bytes_of 'c:@F@larger_of#I#I#') ordered=$(bytes_of ordered)
+refuse_changed repeated_clauses 'the order of two postcondition probes' \
+    "s/(L (B x$larger) (B x\([0-9a-f]*\)) (B x\([0-9a-f]*\)) /(L (B x$larger) (B x\2) (B x\1) /"
+refuse_changed repeated_clauses 'a postcondition probe withheld' \
+    "s/(L (B x$larger) (B x[0-9a-f]*) /(L (B x$larger) /"
+refuse_changed repeated_clauses 'the order of two premise probes' \
+    "s/\((L (B x$ordered) (B x[0-9a-f]*) (B x[0-9a-f]*) \)(B x\([0-9a-f]*\)) (B x\([0-9a-f]*\)))/\1(B x\3) (B x\2))/"
+refuse_changed repeated_clauses 'a premise probe withheld' \
+    "s/\((L (B x$ordered) (B x[0-9a-f]*) (B x[0-9a-f]*) (B x[0-9a-f]*)\) (B x[0-9a-f]*))/\1)/"
+
 # Units that together write most kinds of record. Every claim is replayed.
 for unit in refined_evidence_consumers unsafe_exits_adversarial entry_values trust_closure disjunction \
     mathematical_collections indexed_collections integer_domains feature_interactions uninitialized_locals ghost_state \

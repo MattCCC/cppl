@@ -8,12 +8,17 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
   NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
-  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes.
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes
+  NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
+
+Lemma single_operands : forall A E u (k : list rv -> exec A),
+  operands E false [u] k = in_turn false [u] k.
+Proof. intros. unfold operands, interfere. cbn [concerned]. destruct (kind u); reflexivity. Qed.
 
 (* A move cast on a read does not itself relocate an object. The
    environment lookup is explicit because EId may name a local. *)
@@ -26,11 +31,11 @@ Proof.
   rewrite eval_call,Clear in Step.
   change (operands E false (fact_args E sc env [a])
     (library_function kernel_layout E "std::move" []) d s = Some (Returned t r)) in Step.
-  pose proof (raw_return _ E _ (passive_arguments _ _ _ _ _ _ _ _ _) _ _ _ _ _ Step) as Source.
-  unfold fact_args,call_roles in Source. cbn [roles_in] in Source.
+  unfold fact_args,call_roles in Step. cbn [roles_in] in Step.
   destruct (drops_self env a).
-  - discriminate Source.
-  - cbn [in_turn] in Source. apply chain_returned in Source as (u & b & First & End).
+  - discriminate Step.
+  - rewrite single_operands in Step.
+    cbn [in_turn] in Step. apply chain_returned in Step as (u & b & First & End).
     injection End as -> _. exact (guard_observation E sc env a Base d s _ b First).
 Qed.
 
@@ -64,7 +69,8 @@ Theorem move_return : forall f i es E env M n t v,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M n) (Returned t v).
+    forall run, arranged rv us order run ->
+      ends (run (kernel E i)) (if free false us then begun us (State M n) else State M n) (Returned t v).
 Proof.
   intros f i es E env M n t v Test Clear [d Start] us order Perm.
   split; [now apply every_order|].
@@ -73,6 +79,11 @@ Proof.
   specialize (Start j Le). rewrite eval_function in Start.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
     j (State M n) t v Start) as Source.
-  rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
-  exact Source.
+  revert Source. destruct (free false us); intros Source.
+  - destruct Source as (order' & run' & Plan' & Source).
+    pose proof (arranged_reads _ Reads _ _ _ Plan' _ _ _ _ _ Source) as Inspect.
+    rewrite (inspect_order _ _ _ _ Plan _ _ Inspect), <- (inspect_order _ _ _ _ Plan' _ _ Inspect).
+    exact Source.
+  - rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
+    exact Source.
 Qed.

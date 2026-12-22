@@ -83,11 +83,14 @@ Theorem limits_result : forall id f i es,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) (Returned t v).
+    forall run, arranged rv us order run -> ends (run (kernel E i))
+      (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
   intros * Owner E env M j t v B [X|[[Site (w & s & d & b & Types)]|[Site (w & s & r & Inputs)]]] Src.
   - exact (rne_sites_return id f i es Owner E env M j t v B X Src).
-  - exact (floor_site_returns id f i es Owner Site E env M j w s d b (Returned t v) B Types Src).
+  - pose proof (floor_site_returns id f i es Owner Site E env M j w s d b (Returned t v) B Types Src)
+      as Floor.
+    destruct (floor_shape id f i es Owner Site) as [-> [-> | ->]];exact Floor.
   - destruct (outside_args_exact id f i es Owner Site) as [-> ->].
     exact (above_replay E (scope_of f) env M j w s r B Inputs (Returned t v) Src).
 Qed.

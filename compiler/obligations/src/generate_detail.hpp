@@ -220,7 +220,7 @@ const kernel::Forall* next_quantifier(const kernel::Proposition& proposition);
 void specialize_evidence(kernel::Proposition& proposition, kernel::ProofTerm& evidence,
                          const kernel::Forall& quantified, const kernel::Term& argument);
 
-std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const std::string& evidence,
+std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const vir::Reference& evidence,
                                                   Instantiation state, const std::vector<vir::Expr>& arguments,
                                                   std::size_t depth, const DefinitionMap& definitions,
                                                   const Program& program, diagnostics::Engine& engine);
@@ -564,7 +564,7 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
     }
 
     std::optional<Instantiation> instantiated =
-        instantiate_evidence(body.proof, name, std::move(*evidence), contradiction.arguments, body.depth,
+        instantiate_evidence(body.proof, contradiction.evidence, std::move(*evidence), contradiction.arguments, body.depth,
                              body.definitions, body.program, engine);
     if (!instantiated.has_value() || !certify_instantiation(body, *instantiated, step.location, name, engine)) {
         return std::nullopt;

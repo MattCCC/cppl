@@ -43,6 +43,16 @@
     : @Prop = bounded_lattice(T, meet, join, bottom, top) && distributive(T, meet, join) && forall(T a) {
           meet(a, complement(a)) == bottom && join(a, complement(a)) == top
       };
+// A field: a commutative ring with distinct zero and one in which every
+// value other than zero has an inverse. The inverse is a total operation
+// whose value at zero no Law reads.
+@def nonzero_inverse(@Type T, @Fn<T, T, T> mul, @Fn<T, T> inv, T zero, T one)
+    : @Prop = forall(T a) {
+          !(a == zero) ==> mul(a, inv(a)) == one
+      };
+@def field(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one)
+    : @Prop = ring(T, add, mul, neg, zero, one) && commutative(T, mul) && !(zero == one) &&
+              nonzero_inverse(T, mul, inv, zero, one);
 
 @def reflexive(@Type T, @Fn<T, T, @Prop> r) : @Prop = forall(T a) { r(a, a) };
 @def symmetric(@Type T, @Fn<T, T, @Prop> r) : @Prop = forall(T a, T b) { r(a, b) ==> r(b, a) };
@@ -67,6 +77,19 @@
 @def meet_of(@Type T, @Fn<T, T, @Prop> r, @Fn<T, T, T> m) : @Prop = join_of(T, lambda(T a, T b){r(b, a)}, m);
 @def least(@Type T, @Fn<T, T, @Prop> r, T e) : @Prop = forall(T a) { r(e, a) };
 @def greatest(@Type T, @Fn<T, T, @Prop> r, T e) : @Prop = least(T, lambda(T a, T b){r(b, a)}, e);
+// An ordered ring: a ring with a total order that addition preserves and in
+// which a product of nonnegative values is nonnegative.
+@def monotone_addition(@Type T, @Fn<T, T, T> add, @Fn<T, T, @Prop> le)
+    : @Prop = forall(T a, T b, T c) {
+          le(a, b) ==> le(add(a, c), add(b, c))
+      };
+@def nonnegative_product(@Type T, @Fn<T, T, T> mul, T zero, @Fn<T, T, @Prop> le)
+    : @Prop = forall(T a, T b) {
+          le(zero, a) && le(zero, b) ==> le(zero, mul(a, b))
+      };
+@def ordered_ring(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, T zero, T one, @Fn<T, T, @Prop> le)
+    : @Prop = ring(T, add, mul, neg, zero, one) && total_order(T, le) && monotone_addition(T, add, le) &&
+              nonnegative_product(T, mul, zero, le);
 
 law semigroup_reassociate(@Type T, @Fn<T, T, T> f, T a, T b, T c, T d)
     expects (s : semigroup(T, f))
@@ -270,6 +293,239 @@ law ring_is_semiring(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg,
         let w : mul(a,zero)==zero && mul(zero,a)==zero = {
             exact ring_zero_absorbing(T,add,mul,neg,zero,a);
         }
+    }
+}
+
+// Fields: each Law owes only the parts of a field its proof uses.
+law field_ring(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one)
+    expects (f : field(T, add, mul, neg, inv, zero, one))
+    proves (ring(T, add, mul, neg, zero, one));
+law nonzero_inverse_at(@Type T, @Fn<T, T, T> mul, @Fn<T, T> inv, T zero, T one, T a)
+    expects (v : nonzero_inverse(T, mul, inv, zero, one), a0 : !(a == zero))
+    proves (mul(a, inv(a)) == one);
+law field_inverse_unique(@Type T, @Fn<T, T, T> mul, @Fn<T, T> inv, T zero, T one, T a, T b)
+    expects (m : monoid(T, mul, one), c : commutative(T, mul), v : nonzero_inverse(T, mul, inv, zero, one),
+            a0 : !(a == zero), h : mul(a, b) == one)
+    proves (b == inv(a))
+{
+    let s1 = nonzero_inverse_at(T, mul, inv, zero, one, a);
+    let s2 : mul(inv(a),a)==one = {
+    }
+    let s3 : mul(mul(inv(a),a),b)==mul(inv(a),mul(a,b)) = {
+    }
+    let s4 : mul(one,b)==b = {
+    }
+    let s5 : mul(inv(a),one)==inv(a) = {
+    }
+}
+law field_cancel(@Type T, @Fn<T, T, T> mul, @Fn<T, T> inv, T zero, T one, T a, T b, T c)
+    expects (m : monoid(T, mul, one), k : commutative(T, mul), v : nonzero_inverse(T, mul, inv, zero, one),
+            a0 : !(a == zero), h : mul(a, b) == mul(a, c))
+    proves (b == c)
+{
+    let s1 = nonzero_inverse_at(T, mul, inv, zero, one, a);
+    let s2 : mul(inv(a),a)==one = {
+    }
+    let s3 : mul(mul(inv(a),a),b)==mul(inv(a),mul(a,b)) = {
+    }
+    let s4 : mul(mul(inv(a),a),c)==mul(inv(a),mul(a,c)) = {
+    }
+    let s5 : mul(one,b)==b = {
+    }
+    let s6 : mul(one,c)==c = {
+    }
+}
+law field_zero_divisor(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one, T a,
+                       T b)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), m : monoid(T, mul, one),
+            k : commutative(T, mul), v : nonzero_inverse(T, mul, inv, zero, one), a0 : !(a == zero),
+            h : mul(a, b) == zero)
+    proves (b == zero)
+{
+    let s1 : mul(a,zero)==zero && mul(zero,a)==zero = {
+        exact ring_zero_absorbing(T,add,mul,neg,zero,a);
+    }
+    let s2 : mul(a,b)==mul(a,zero) = {
+    }
+    exact field_cancel(T, mul, inv, zero, one, a, b, zero);
+}
+law field_product_nonzero(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one, T a,
+                          T b)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), m : monoid(T, mul, one),
+            k : commutative(T, mul), v : nonzero_inverse(T, mul, inv, zero, one), a0 : !(a == zero), b0 : !(b == zero))
+    proves (!(mul(a, b) == zero))
+{
+    let s1 : mul(a,b)==zero ==> b==zero = {
+        assume h : mul(a,b)==zero;
+        exact field_zero_divisor(T,add,mul,neg,inv,zero,one,a,b);
+    }
+}
+law field_inverse_nonzero(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one, T a)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), v : nonzero_inverse(T, mul, inv, zero, one),
+            n : !(zero == one), a0 : !(a == zero))
+    proves (!(inv(a) == zero))
+{
+    let s1 : mul(a,zero)==zero && mul(zero,a)==zero = {
+        exact ring_zero_absorbing(T,add,mul,neg,zero,a);
+    }
+    let s2 = nonzero_inverse_at(T, mul, inv, zero, one, a);
+    let s3 : inv(a)==zero ==> zero==one = {
+        assume h : inv(a)==zero;
+        let u1 : mul(a,inv(a))==mul(a,zero) = {
+        }
+    }
+}
+law field_inverse_involutive(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one,
+                             T a)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), m : monoid(T, mul, one),
+            k : commutative(T, mul), v : nonzero_inverse(T, mul, inv, zero, one), n : !(zero == one), a0 : !(a == zero))
+    proves (inv(inv(a)) == a)
+{
+    let s1 = field_inverse_nonzero(T, add, mul, neg, inv, zero, one, a);
+    let s2 = nonzero_inverse_at(T, mul, inv, zero, one, a);
+    let s3 : mul(inv(a),a)==one = {
+    }
+    let s4 : a==inv(inv(a)) = {
+        exact field_inverse_unique(T,mul,inv,zero,one,inv(a),a);
+    }
+}
+law field_inverse_product(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, @Fn<T, T> inv, T zero, T one, T a,
+                          T b)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), m : monoid(T, mul, one),
+            k : commutative(T, mul), v : nonzero_inverse(T, mul, inv, zero, one), a0 : !(a == zero), b0 : !(b == zero))
+    proves (inv(mul(a, b)) == mul(inv(a), inv(b)))
+{
+    let p = field_product_nonzero(T, add, mul, neg, inv, zero, one, a, b);
+    let cm : commutative_monoid(T,mul,one) = {
+    }
+    let s1 : mul(mul(a,b),mul(inv(a),inv(b)))==mul(mul(a,inv(a)),mul(b,inv(b))) = {
+        exact commutative_monoid_swap(T,mul,one,a,b,inv(a),inv(b));
+    }
+    let s2 = nonzero_inverse_at(T, mul, inv, zero, one, a);
+    let s3 = nonzero_inverse_at(T, mul, inv, zero, one, b);
+    let s4 : mul(one,one)==one = {
+    }
+    let s5 : mul(mul(a,inv(a)),mul(b,inv(b)))==mul(one,one) = {
+    }
+    let s6 : mul(mul(a,b),mul(inv(a),inv(b)))==one = {
+    }
+    let s7 : mul(inv(a),inv(b))==inv(mul(a,b)) = {
+        exact field_inverse_unique(T,mul,inv,zero,one,mul(a,b),mul(inv(a),inv(b)));
+    }
+}
+
+// Ordered rings: a square is nonnegative, hence so is one; sums of
+// nonnegative values are nonnegative, negation reverses the order and a
+// nonnegative factor preserves it. Each Law owes only the parts of an ordered
+// ring its proof uses.
+law ordered_square_nonnegative(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, T zero, @Fn<T, T, @Prop> le,
+                               T a)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), c : connected(T, le),
+            o : monotone_addition(T, add, le), p : nonnegative_product(T, mul, zero, le))
+    proves (le(zero, mul(a, a)))
+{
+    let t : le(zero,a) || le(a,zero) = {
+    }
+    cases t {
+        alternative<0> => {
+            assume u : le(zero,a);
+        }
+
+        alternative<1> => {
+            assume q : le(a,zero);
+            let u1 : le(add(a,neg(a)),add(zero,neg(a))) = {
+            }
+            let u2 : add(a,neg(a))==zero = {
+            }
+            let u3 : add(zero,neg(a))==neg(a) = {
+            }
+            let u4 : le(zero,neg(a)) = {
+            }
+            let u5 : le(zero,mul(neg(a),neg(a))) = {
+            }
+            let u6 : mul(neg(a),neg(a))==mul(a,a) = {
+                exact ring_negate_both(T,add,mul,neg,zero,a,a);
+            }
+        }
+    }
+}
+law ordered_one_nonnegative(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, T zero, T one,
+                            @Fn<T, T, @Prop> le)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), m : monoid(T, mul, one), c : connected(T, le),
+            o : monotone_addition(T, add, le), p : nonnegative_product(T, mul, zero, le))
+    proves (le(zero, one))
+{
+    let s1 = ordered_square_nonnegative(T, add, mul, neg, zero, le, one);
+    let s2 : mul(one,one)==one = {
+    }
+}
+law ordered_add_nonnegative(@Type T, @Fn<T, T, T> add, T zero, @Fn<T, T, @Prop> le, T a, T b)
+    expects (i : identity(T, add, zero), t : transitive(T, le), o : monotone_addition(T, add, le), x : le(zero, a),
+            y : le(zero, b))
+    proves (le(zero, add(a, b)))
+{
+    let s1 : le(add(zero,b),add(a,b)) = {
+    }
+    let s2 : add(zero,b)==b = {
+    }
+    let s3 : le(b,add(a,b)) = {
+    }
+}
+law ordered_negate_reverses(@Type T, @Fn<T, T, T> add, T zero, @Fn<T, T> neg, @Fn<T, T, @Prop> le, T a, T b)
+    expects (g : abelian_group(T, add, zero, neg), o : monotone_addition(T, add, le), h : le(a, b))
+    proves (le(neg(b), neg(a)))
+{
+    let s1 : le(add(a,add(neg(a),neg(b))),add(b,add(neg(a),neg(b)))) = {
+    }
+    let s2 : add(a,add(neg(a),neg(b)))==add(add(a,neg(a)),neg(b)) = {
+    }
+    let s3 : add(a,neg(a))==zero = {
+    }
+    let s4 : add(zero,neg(b))==neg(b) = {
+    }
+    let s5 : add(b,add(neg(a),neg(b)))==add(neg(a),add(b,neg(b))) = {
+    }
+    let s6 : add(b,neg(b))==zero = {
+    }
+    let s7 : add(neg(a),zero)==neg(a) = {
+    }
+    let s8 : add(a,add(neg(a),neg(b)))==neg(b) = {
+    }
+    let s9 : add(b,add(neg(a),neg(b)))==neg(a) = {
+    }
+}
+law ordered_multiply_nonnegative(@Type T, @Fn<T, T, T> add, @Fn<T, T, T> mul, @Fn<T, T> neg, T zero,
+                                 @Fn<T, T, @Prop> le, T a, T b, T c)
+    expects (g : group(T, add, zero, neg), d : distributive(T, mul, add), o : monotone_addition(T, add, le),
+            p : nonnegative_product(T, mul, zero, le), h : le(a, b), k : le(zero, c))
+    proves (le(mul(a, c), mul(b, c)))
+{
+    let s1 : le(add(a,neg(a)),add(b,neg(a))) = {
+    }
+    let s2 : add(a,neg(a))==zero = {
+    }
+    let s3 : le(zero,add(b,neg(a))) = {
+    }
+    let s4 : le(zero,mul(add(b,neg(a)),c)) = {
+    }
+    let s5 : mul(add(b,neg(a)),c)==add(mul(b,c),mul(neg(a),c)) = {
+    }
+    let s6 : mul(neg(a),c)==neg(mul(a,c)) = {
+        exact ring_negate_left(T,add,mul,neg,zero,a,c);
+    }
+    let s7 : le(zero,add(mul(b,c),neg(mul(a,c)))) = {
+    }
+    let s8 : le(add(zero,mul(a,c)),add(add(mul(b,c),neg(mul(a,c))),mul(a,c))) = {
+    }
+    let s9 : add(zero,mul(a,c))==mul(a,c) = {
+    }
+    let s10 : add(add(mul(b,c),neg(mul(a,c))),mul(a,c))==add(mul(b,c),add(neg(mul(a,c)),mul(a,c))) = {
+    }
+    let s11 : add(neg(mul(a,c)),mul(a,c))==zero = {
+    }
+    let s12 : add(mul(b,c),zero)==mul(b,c) = {
+    }
+    let s13 : add(add(mul(b,c),neg(mul(a,c))),mul(a,c))==mul(b,c) = {
     }
 }
 law lattice_idempotent(@Type T, @Fn<T, T, T> meet, @Fn<T, T, T> join, T a)
@@ -638,3 +894,19 @@ law integer_total_order()
     proves (total_order(@Z, lambda(@Z a, @Z b){a <= b}));
 law natural_total_order()
     proves (total_order(@N, lambda(@N a, @N b){a <= b}));
+law integer_monotone_addition()
+    proves (monotone_addition(@Z, lambda(@Z a, @Z b){a + b}, lambda(@Z a, @Z b){a <= b}));
+law integer_nonnegative_product()
+    proves (nonnegative_product(@Z, lambda(@Z a, @Z b){a * b}, @Z(0), lambda(@Z a, @Z b){a <= b}));
+law integer_ordered_ring()
+    proves (ordered_ring(
+    @Z, lambda(@Z a, @Z b){a + b}, lambda(@Z a, @Z b){a * b}, lambda(@Z a) { @Z(0) - a }, @Z(0), @Z(1),
+    lambda(@Z a, @Z b){a <= b}))
+{
+    let g = integer_additive_group();
+    let m = integer_multiplicative_monoid();
+    let d = integer_distributive();
+    let t = integer_total_order();
+    let o = integer_monotone_addition();
+    let q = integer_nonnegative_product();
+}

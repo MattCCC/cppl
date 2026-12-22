@@ -260,7 +260,10 @@ walks the syntax in order. `ErasureLayout.syntax_layout` and
 accepted M6 record. `observable_erasure` proves that every observation of
 the complete ordered program is possible before erasure exactly when it
 is possible after erasure, for the same C++ interpretation. This includes
-observations of lifetime, exceptions and divergence.
+observations of lifetime, exceptions and divergence. For a unit with
+mathematical declarations, `ErasureSource.written_unit_erasure` starts
+from the unit as written: each declaration math mode replaced is one whole
+declaration, and the fragment in its place is erased.
 
 The [trusted correspondence](../TRUST.md) still includes preprocessing,
 contextual recognition, ghost and template admissibility, faithful capture,

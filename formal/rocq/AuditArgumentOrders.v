@@ -12,6 +12,27 @@ Print Assumptions NativeCxxArgumentOrder.spread_applies.
 Print Assumptions NativeCxxArgumentOrder.contract_length.
 Print Assumptions NativeCxxArgumentOrder.argument_orders.
 
+From CppL Require NativeCxxOrderBridge.
+Print Assumptions NativeCxxOrderBridge.chosen_step.
+Print Assumptions NativeCxxOrderBridge.taken_out_split.
+Print Assumptions NativeCxxOrderBridge.taken_out_map.
+Print Assumptions NativeCxxOrderBridge.put_result_length.
+Print Assumptions NativeCxxOrderBridge.combine_halves.
+Print Assumptions NativeCxxOrderBridge.combine_first.
+Print Assumptions NativeCxxOrderBridge.combine_seq_in.
+Print Assumptions NativeCxxOrderBridge.indexed_second.
+Print Assumptions NativeCxxOrderBridge.each_run.
+Print Assumptions NativeCxxOrderBridge.in_any_order_run.
+Print Assumptions NativeCxxOrderBridge.chosen_arranged_run.
+Print Assumptions NativeCxxOrderBridge.arranged_chosen_run.
+Print Assumptions NativeCxxOrderBridge.chosen_arranged.
+Print Assumptions NativeCxxOrderBridge.arranged_chosen.
+Print Assumptions NativeCxxOrderBridge.arranged_lengths.
+Print Assumptions NativeCxxOrderBridge.free_unspent.
+Print Assumptions NativeCxxOrderBridge.machine_arranged.
+Print Assumptions NativeCxxOrderBridge.arranged_machine.
+Print Assumptions NativeCxxOrderBridge.operands_arranged.
+
 From CppL Require NativeCxxReadOrder.
 Print Assumptions NativeCxxReadOrder.inspect_first.
 Print Assumptions NativeCxxReadOrder.inspect_order.

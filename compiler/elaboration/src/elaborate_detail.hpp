@@ -333,7 +333,7 @@ bool mentions_position(const vir::Expr& expression, std::uint32_t position);
 
 // What `cited` establishes at `arguments`, its binders standing at `base`.
 std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::uint32_t base,
-                                            const std::vector<vir::Expr>& arguments, const std::string& evidence,
+                                            const std::vector<vir::Expr>& arguments, const vir::Reference& evidence,
                                             const source::SourceLocation& location, diagnostics::Engine& engine);
 
 // Defined in elaborate_statements.cpp.
@@ -369,6 +369,9 @@ std::optional<std::vector<vir::Expr>> convert_dependent_parameters(
     const std::vector<clangbridge::TemplateArgument>* arguments = nullptr);
 
 bool valid_proof_names(const Request& request, diagnostics::Engine& engine);
+
+// A written proof as a diagnostic names it: the body of a Law is that Law's.
+std::string described(const frontend::ProofDeclaration& declaration);
 
 void elaborate_proofs(const Request& request, const std::map<std::string, vir::LawId>& admitted_laws,
                       const std::map<std::string, std::string>& law_names, std::uint32_t& next_expression_id,

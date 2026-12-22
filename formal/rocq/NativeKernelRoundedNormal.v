@@ -69,7 +69,7 @@ Ltac rounded_fold_call :=
       |cbv beta; intros]
   end.
 
-Ltac rounded_term_step := first [rounded_fold_call | rounded_primitive_call | literal_selection | term_step].
+Ltac rounded_term_step := first [rounded_fold_call | rounded_primitive_call | literal_selection | term_step | progress cbn [spent]].
 Ltac rounded_run := repeat (repeat rounded_term_step; try (split_if; try excluded)).
 Ltac rounded_parameters :=
   enter_rounded_normal; inline (here "fail" 0);

@@ -5,7 +5,7 @@ From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
   NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls
-  NativeCxxSingleAction NativeCxxSparseOrder NativeCxxMoveNames.
+  NativeCxxSingleAction NativeCxxSparseOrder NativeCxxMoveNames NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -47,10 +47,15 @@ Qed.
 Theorem raw_return : forall A platform us, Forall passive_names us ->
   forall (k : list rv -> exec A) d s t a,
     operands platform false us k d s = Some (Returned t a) ->
-    in_turn false us k d s = Some (Returned t a).
+    if free false us
+    then exists order run, arranged A us order run /\ run k d (begun us s) = Some (Returned t a)
+    else in_turn false us k d s = Some (Returned t a).
 Proof.
-  intros A platform us Names k d s t a H. unfold operands in H.
-  destruct (interfere us); [|exact H]. unfold among in H.
+  intros A platform us Names k d s t a H. destruct (free false us) eqn:F.
+  { destruct (operands_arranged A platform us k s (proj1 (free_unspent us) F)) as (order & run & Plan & Same).
+    exists order, run. split; [exact Plan|]. rewrite <- Same. exact H. }
+  unfold operands in H.
+  destruct (interfere us); [|exact H]. unfold among in H. rewrite F in H. cbv beta iota zeta in H.
   apply trial_return in H.
   assert (Sequence : in_turn false us (spread us k) d s = Some (Returned t a)).
   { destruct (all_spent us); [exact H|now apply unwatch_turn]. }
@@ -83,12 +88,17 @@ Theorem isolated_returns : forall A platform us,
   Forall passive_names us -> isolated us ->
   forall (k : list rv -> exec A) d s t a,
   operands platform false us k d s = Some (Returned t a) ->
-  forall order run, arranged A us order run -> run k d s = Some (Returned t a).
+  forall order run, arranged A us order run ->
+    run k d (if free false us then begun us s else s) = Some (Returned t a).
 Proof.
   intros A platform us Names One k d s t a Run order run Plan.
-  pose proof (raw_return _ _ _ Names _ _ _ _ _ Run) as Source.
-  pose proof (no_invalid _ _ _ _ (source_order A us) _ _ _ _ _ Source) as Good.
-  now rewrite (single_action_order _ _ _ _ Plan (isolated_action us One Good)).
+  pose proof (raw_return _ _ _ Names _ _ _ _ _ Run) as Source. destruct (free false us).
+  - destruct Source as (order' & run' & Plan' & Source).
+    pose proof (no_invalid _ _ _ _ Plan' _ _ _ _ _ Source) as Good.
+    rewrite (single_action_order _ _ _ _ Plan (isolated_action us One Good)).
+    now rewrite <- (single_action_order _ _ _ _ Plan' (isolated_action us One Good)).
+  - pose proof (no_invalid _ _ _ _ (source_order A us) _ _ _ _ _ Source) as Good.
+    now rewrite (single_action_order _ _ _ _ Plan (isolated_action us One Good)).
 Qed.
 
 (* The converse fails even when every observation is passive. The
@@ -109,6 +119,6 @@ Proof.
     + constructor; [leaf_observation|constructor].
     + constructor.
   - split; [reflexivity|]. unfold operands, among, tried.
-    cbv beta iota delta [interfere concerned changing us absent_source other_name kind spent].
+    cbv beta iota zeta delta [interfere concerned changing us absent_source other_name kind spent free all_spent joined].
     destruct (turn platform (next s)) as [|[|]]; reflexivity.
 Qed.

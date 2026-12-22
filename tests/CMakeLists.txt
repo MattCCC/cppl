@@ -297,7 +297,8 @@ target_link_libraries(unit_interface_safety_test PRIVATE cppl_artifact)
 cppl_add_unit_test(unit_evidence_test unit/evidence_test.cpp)
 target_sources(unit_evidence_test PRIVATE unit/evidence_test_typed.cpp unit/evidence_test_symbolic.cpp
                                            unit/evidence_test_proofs.cpp unit/evidence_test_laws.cpp
-                                           unit/evidence_test_terminal.cpp unit/evidence_test_witnesses.cpp)
+                                           unit/evidence_test_terminal.cpp unit/evidence_test_witnesses.cpp
+                                           unit/evidence_test_reads.cpp)
 target_link_libraries(unit_evidence_test PRIVATE cppl_artifact cppl_kernel_derived)
 
 # The resource certificate's text, and its check against the evidence it binds
@@ -331,6 +332,12 @@ cppl_add_unit_test(unit_resource_dynamic_test unit/resource_dynamic_test.cpp)
 target_link_libraries(unit_resource_dynamic_test PRIVATE cppl_analysis cppl_obligations cppl_resource
     cppl_diagnostics)
 
+# Arrays of dynamic storage duration: `new T[N]` and `delete[]`, certified and
+# refused (SPEC.md MEM-064).
+cppl_add_unit_test(unit_resource_dynamic_arrays_test unit/resource_dynamic_arrays_test.cpp)
+target_link_libraries(unit_resource_dynamic_arrays_test PRIVATE cppl_analysis cppl_automation cppl_obligations
+    cppl_resource cppl_kernel cppl_diagnostics)
+
 # Calls between functions of one unit, certified in one document, and the
 # compile's gate over them (SPEC.md MEM-019, MEM-058).
 cppl_add_unit_test(unit_resource_calls_test unit/resource_calls_test.cpp)
@@ -357,6 +364,99 @@ target_include_directories(unit_resource_contract_calls_test PRIVATE ${CMAKE_CUR
 target_link_libraries(unit_resource_contract_calls_test PRIVATE cppl_driver cppl_clang cppl_obligations cppl_automation
     cppl_resource LibClang::LibClang)
 
+# Loops: the head's state each back edge must reach, certified and refused
+# (SPEC.md MEM-060, MEM-061).
+cppl_add_unit_test(unit_resource_loops_test unit/resource_loops_test.cpp)
+target_link_libraries(unit_resource_loops_test PRIVATE cppl_analysis cppl_automation cppl_obligations cppl_resource
+    cppl_kernel cppl_diagnostics)
+
+# A loop that may begin another iteration, admitted only where the ordinary
+# verification proved that each loop statement of the definition ends, and
+# what that verification establishes (SPEC.md MEM-060).
+cppl_add_unit_test(unit_resource_termination_test unit/resource_termination_test.cpp)
+target_include_directories(unit_resource_termination_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_termination_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+cppl_add_unit_test(unit_termination_evidence_test unit/termination_evidence_test.cpp)
+target_include_directories(unit_termination_evidence_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_termination_evidence_test PRIVATE cppl_driver cppl_clang cppl_obligations cppl_kernel)
+
+# The contents of a version: reads of one unchanged object are equal and a
+# value written is the value read, certified and refused (SPEC.md MEM-062).
+cppl_add_unit_test(unit_resource_contents_test unit/resource_contents_test.cpp)
+target_link_libraries(unit_resource_contents_test PRIVATE cppl_analysis cppl_artifact cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# The definedness of the values a body computes: each condition C++ places on
+# an operation required by the program and proven by the kernel, covered by the
+# gate and refused by name (SPEC.md MEM-063).
+cppl_add_unit_test(unit_resource_definedness_test unit/resource_definedness_test.cpp)
+target_include_directories(unit_resource_definedness_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_definedness_test PRIVATE cppl_driver cppl_analysis cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# Loop value invariants: the contents where routes meet named, the facts every
+# route entails kept at a loop's head, counted loops over arrays checked and
+# their twins refused naming the loop (SPEC.md MEM-061, MEM-062).
+cppl_add_unit_test(unit_resource_invariants_test unit/resource_invariants_test.cpp)
+target_include_directories(unit_resource_invariants_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_invariants_test PRIVATE cppl_driver cppl_analysis cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# Arrays a counted loop initializes as its counter advances: the head's runs
+# bounded by the counter, every element below the bound initialized after the
+# loop, and the twins refused by the checker (SPEC.md MEM-057, MEM-061).
+cppl_add_unit_test(unit_resource_advances_test unit/resource_advances_test.cpp)
+target_include_directories(unit_resource_advances_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_advances_test PRIVATE cppl_driver cppl_analysis cppl_automation
+    cppl_obligations cppl_resource cppl_kernel cppl_diagnostics)
+
+# Loop heads keep the preconditions a contract grants, certified and refused
+# (SPEC.md MEM-020, MEM-059, MEM-061, MEM-065, MEM-069).
+cppl_add_unit_test(unit_resource_loop_heads_test unit/resource_loop_heads_test.cpp)
+target_include_directories(unit_resource_loop_heads_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_loop_heads_test PRIVATE cppl_driver cppl_clang cppl_obligations
+    cppl_automation cppl_resource cppl_kernel LibClang::LibClang)
+
+# Scoped object lifetimes: destruction at every scope exit in reverse order,
+# and what the lowering does not model refused by name (SPEC.md MEM-056,
+# MEM-066, MEM-067, MEM-068).
+cppl_add_unit_test(unit_resource_lifetimes_test unit/resource_lifetimes_test.cpp)
+target_include_directories(unit_resource_lifetimes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_lifetimes_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
+# Objects of trivial class type: one region of their scalar members, certified
+# and refused (SPEC.md MEM-066).
+cppl_add_unit_test(unit_resource_objects_test unit/resource_objects_test.cpp)
+target_include_directories(unit_resource_objects_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_objects_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
+# Constructors and destructors: functions of their own whose summaries the
+# lowering derives, certified and refused (SPEC.md MEM-067, MEM-068).
+cppl_add_unit_test(unit_resource_destructors_test unit/resource_destructors_test.cpp)
+target_include_directories(unit_resource_destructors_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_destructors_test PRIVATE cppl_clang cppl_obligations cppl_automation
+    cppl_resource cppl_kernel LibClang::LibClang)
+
+# Member functions, and the compile's gate over the summaries of a unit's
+# constructors, destructors and member functions (SPEC.md MEM-065, MEM-067).
+cppl_add_unit_test(unit_resource_member_functions_test unit/resource_member_functions_test.cpp)
+target_include_directories(unit_resource_member_functions_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_member_functions_test PRIVATE cppl_driver cppl_clang cppl_obligations
+    cppl_automation cppl_resource cppl_kernel LibClang::LibClang)
+
+# Reference parameters, their callers, and the compile's gate over their
+# summaries (SPEC.md MEM-069).
+cppl_add_unit_test(unit_resource_references_test unit/resource_references_test.cpp)
+target_include_directories(unit_resource_references_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
+target_link_libraries(unit_resource_references_test PRIVATE cppl_driver cppl_clang cppl_obligations
+    cppl_automation cppl_resource cppl_kernel LibClang::LibClang)
+
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)
 
@@ -365,14 +465,21 @@ cppl_add_unit_test(unit_resource_check_test unit/resource_check_test.cpp)
 target_link_libraries(unit_resource_check_test PRIVATE cppl_resource)
 cppl_add_unit_test(unit_resource_erasure_test unit/resource_erasure_test.cpp)
 target_link_libraries(unit_resource_erasure_test PRIVATE cppl_resource)
+cppl_add_unit_test(unit_resource_stored_test unit/resource_stored_test.cpp)
+target_link_libraries(unit_resource_stored_test PRIVATE cppl_resource)
 
 # Independent certificate mutation (RFC 0031 section 12, MSP-048): every
 # single change to an accepted certificate is rejected.
 cppl_add_unit_test(unit_certificate_mutation_test unit/certificate_mutation_test.cpp
     unit/certificate_mutation_cases.cpp unit/certificate_mutation_mutants.cpp unit/certificate_mutation_edges.cpp
-    unit/certificate_mutation_text.cpp unit/certificate_mutation_ghosts.cpp)
-target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_obligations
-    cppl_resource cppl_resource_models cppl_diagnostics)
+    unit/certificate_mutation_text.cpp unit/certificate_mutation_contents.cpp
+    unit/certificate_mutation_ghosts.cpp
+    unit/certificate_mutation_definedness.cpp
+    unit/certificate_mutation_invariants.cpp
+    unit/certificate_mutation_advances.cpp
+    unit/certificate_mutation_stored.cpp)
+target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_automation
+    cppl_obligations cppl_resource cppl_resource_models cppl_kernel cppl_diagnostics)
 
 # The standard-library models: the configuration each is bound to, and the
 # table of what each operation does to memory (SPEC.md STDOBL-044 to 055).
@@ -1071,6 +1178,8 @@ cppl_add_script_test(e2e_canonical_syntax e2e/canonical_syntax.sh $<TARGET_FILE:
 cppl_add_script_test(e2e_repeated_clause_readers e2e/repeated_clause_readers.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_member_calls e2e/collection_member_calls.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_pointer_clauses e2e/pointer_clauses.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_builtin_expect e2e/builtin_expect.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_clause_placement e2e/clause_placement.sh)
 cppl_add_script_test(negative_entry_values negative/entry_values.sh)
 cppl_add_script_test(e2e_bit_fields e2e/bit_fields.sh)
 cppl_add_script_test(e2e_bit_field_bindings e2e/bit_field_bindings.sh)
@@ -1353,7 +1462,8 @@ add_test(NAME e2e_math_library
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_library"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"
                  $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_library")
-set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT}
+                     PROCESSORS ${CPPL_TEST_JOBS} ENVIRONMENT "CPPL_MATH_JOBS=${CPPL_TEST_JOBS}")
 # Offline specialization is candidate discovery only. The driver accepts
 # source Laws without selecting an alternate verification mode.
 add_executable(cppl_math_test_expand e2e/math_expand.cpp)
@@ -1375,12 +1485,30 @@ cppl_add_script_test(e2e_math_proof_bool_cases e2e/math_proof_bool_cases.sh $<TA
 cppl_add_script_test(e2e_math_proof_grammar e2e/math_proof_grammar.sh $<TARGET_FILE:cppl-recheck>)
 # The abstract algebra and orders of <cppl/algebra.hpp>, proven once and
 # applied at concrete carriers (SPEC.md SCHEMA-067, SCHEMA-070).
-cppl_add_script_test(negative_connectives negative/connectives.sh)
 cppl_add_script_test(e2e_math_algebra e2e/math_algebra.sh $<TARGET_FILE:cppl-recheck>)
 # Set and sequence Laws of <cppl/collection_algebra.hpp> as instances of the
 # abstract order Laws (SPEC.md CXXTYPE-016, SCHEMA-067).
 cppl_add_script_test(e2e_math_collection_algebra e2e/math_collection_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Vectors of <cppl/vector_algebra.hpp> inherit the algebra of their elements
+# pointwise (SPEC.md SCHEMA-031, SCHEMA-070, CXXTYPE-016).
+cppl_add_script_test(e2e_math_vector_algebra e2e/math_vector_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Multisets of <cppl/multiset_algebra.hpp>: counts, the sub-multiset preorder
+# and sums specified by their counts (SPEC.md SCHEMA-028, SCHEMA-070).
+cppl_add_script_test(e2e_math_multiset_algebra e2e/math_multiset_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Sequence constructions of <cppl/sequence_algebra.hpp>: sizes, reads, the
+# involution of reverse and transform over the others (SPEC.md SCHEMA-085).
+cppl_add_script_test(e2e_math_sequence_algebra e2e/math_sequence_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Matrices of <cppl/matrix_algebra.hpp> as vectors of rows inherit the algebra
+# of their elements (SPEC.md SCHEMA-031, SCHEMA-070).
+cppl_add_script_test(e2e_math_matrix_algebra e2e/math_matrix_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Finite set constructions of <cppl/set_algebra.hpp>: membership, the lattice
+# equations of union and intersection, insert, erase and filter (SCHEMA-085).
+cppl_add_script_test(e2e_math_set_algebra e2e/math_set_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Finite map constructions of <cppl/map_algebra.hpp> over any key type with an
+# equality decision: put, erase and keys (SPEC.md SCHEMA-028, SCHEMA-085).
+cppl_add_script_test(e2e_math_map_algebra e2e/math_map_algebra.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
+cppl_add_script_test(negative_connectives negative/connectives.sh)
 cppl_add_script_test(negative_obsolete_connectives negative/obsolete_connectives.sh)
 cppl_add_script_test(negative_single_syntax_errors negative/single_syntax_errors.sh)
 cppl_add_script_test(negative_math_declaration_errors negative/math_declaration_errors.sh)

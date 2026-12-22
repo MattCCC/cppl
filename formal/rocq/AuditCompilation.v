@@ -98,12 +98,18 @@ Print Assumptions CompilationErasure.CompilationErasure.checked_snapshot_bytes.
 From CppL Require ErasureGrammar.
 Print Assumptions ErasureGrammar.ErasureGrammar.law_tail_premises.
 Print Assumptions ErasureGrammar.ErasureGrammar.repeated_premises_law.
+Print Assumptions ErasureGrammar.ErasureGrammar.mathematical_law.
+Print Assumptions ErasureGrammar.ErasureGrammar.mathematical_runtime_after_definition.
 From CppL Require ErasureCorrespondence ErasureReplay.
 From CppL Require ErasureSource ErasureLayout ErasureSemantics.
 Print Assumptions ErasureSource.ErasureSource.span_eq_exact.
 Print Assumptions ErasureSource.ErasureSource.included_at.
 Print Assumptions ErasureSource.ErasureSource.matching_source.
 Print Assumptions ErasureSource.ErasureSource.check_program_exact.
+Print Assumptions ErasureSource.ErasureSource.placed_lines.
+Print Assumptions ErasureSource.ErasureSource.substitute_collapse.
+Print Assumptions ErasureSource.ErasureSource.matching_mathematics.
+Print Assumptions ErasureSource.ErasureSource.written_unit_erasure.
 Print Assumptions ErasureLayout.ErasureLayout.silent_bound.
 Print Assumptions ErasureLayout.ErasureLayout.head_coverage.
 Print Assumptions ErasureLayout.ErasureLayout.preceding.

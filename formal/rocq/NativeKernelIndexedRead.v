@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
   NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
-  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface.
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeCxxOrderBridge.
 From CppL Require Import NativeKernelGuardOrder NativeKernelOrderScope.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -35,6 +35,33 @@ Proof.
   - exact (IH _ _ _ _ _ End).
 Qed.
 
+Lemma arranged_here : forall us s,
+  Forall (fun u => reads_here s (act u)) us ->
+  forall A order run, arranged A us order run -> forall (k : list rv -> exec A) d t v,
+  run k d s = Some (Returned t v) -> Forall (inspection d s) us.
+Proof.
+  intros us s Reads A order run Plan. revert Reads.
+  induction Plan as [|left u right rest run P IH]; intros Reads k d t v Run; [constructor|].
+  apply Forall_app in Reads as [L Tail]. inversion Tail as [|x xs Head R]; subst.
+  cbv beta in Run. apply chain_returned in Run as (w & a & Step & End).
+  pose proof (Head _ _ _ Step) as Eq. subst w.
+  pose proof (IH (proj2 (Forall_app _ _ _) (conj L R)) _ _ _ _ End) as Rest.
+  apply Forall_app in Rest as [RL RR]. apply Forall_app. split; [exact RL|].
+  constructor; [left; exists a; exact Step|exact RR].
+Qed.
+
+Lemma roles_read : forall E f env es x,
+  Forall (fun e => reads_here x (act (fact_arg E (scope_of f) env e))) es ->
+  Forall (fun u => reads_here x (act u)) (entry_roles E (kernel E) f env es).
+Proof.
+  intros E f env es x H. unfold entry_roles, call_roles.
+  induction H as [|e es Head Tail IH]; [constructor|].
+  cbn [roles_in]. destruct (drops_self env e); [exact IH|]. constructor; assumption.
+Qed.
+
+Lemma replay_memory : forall us s, memory (if free false us then begun us s else s) = memory s.
+Proof. intros. unfold begun. destruct (free false us), (interfere us); reflexivity. Qed.
+
 Definition call_replayed E f env es s :=
   forall i d t v,
     eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
@@ -42,22 +69,28 @@ Definition call_replayed E f env es s :=
     let us := entry_roles E (kernel E) f env es in
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
-      forall run, arranged rv us order run -> run (kernel E i) d s = Some (Returned t v).
+      forall run, arranged rv us order run ->
+        run (kernel E i) d (if free false us then begun us s else s) = Some (Returned t v).
 
 Lemma replay_readers : forall E f env es s,
-  Forall (fun e => reads_here s (act (fact_arg E (scope_of f) env e))) es ->
+  let us := entry_roles E (kernel E) f env es in
+  Forall (fun e => reads_here (if free false us then begun us s else s)
+    (act (fact_arg E (scope_of f) env e))) es ->
   call_replayed E f env es s.
 Proof.
-  intros E f env es s H i d t v Start us order Perm. split; [now apply every_order|].
-  assert (Reads : Forall (fun u => reads_here s (act u)) us).
-  { unfold us, entry_roles, call_roles. clear us order Perm Start.
-    induction H as [|e es Head Tail IH]; [constructor|].
-    cbn [roles_in]. destruct (drops_self env e); [exact IH|]. constructor; assumption. }
+  intros E f env es s us H i d t v Start us' order Perm. split; [now apply every_order|].
+  pose proof (roles_read _ _ _ _ _ H) as Reads. fold us in Reads.
   rewrite eval_function in Start.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
     d s t v Start) as Source.
-  intros run Plan. rewrite (inspect_order _ _ _ _ Plan _ _ (inspect_here _ _ Reads _ _ _ _ _ Source)).
-  exact Source.
+  intros run Plan. change us' with us in Plan |- *. revert Source Reads.
+  destruct (free false us); intros Source Reads.
+  - destruct Source as (order' & run' & Plan' & Source).
+    pose proof (arranged_here _ _ Reads _ _ _ Plan' _ _ _ _ Source) as Inspect.
+    rewrite (inspect_order _ _ _ _ Plan _ _ Inspect), <- (inspect_order _ _ _ _ Plan' _ _ Inspect).
+    exact Source.
+  - rewrite (inspect_order _ _ _ _ Plan _ _ (inspect_here _ _ Reads _ _ _ _ _ Source)).
+    exact Source.
 Qed.
 
 Section Indexing.

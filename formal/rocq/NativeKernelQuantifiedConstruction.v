@@ -24,22 +24,30 @@ Definition construct_after E sc env k q t :=
   chain (recursive_source E sc env (recursive_prop k) (under_args k q))
     (fun r => kernel E (quantify_id q) [RLoc t;r]).
 
-Theorem quantify_direct : forall E sc env M k q t T j, binder_type env M q t T ->
-  same_tail (State M j)
-    (recursive_source E sc env (quantify_id q) (quantify_args k q))
-    (construct_after E sc env k q t).
+(* Left to right, the operands read the binder, then construct after the
+   nested call, at any counter. *)
+Lemma quantify_in_turn : forall E sc env M k q t T j d, binder_type env M q t T ->
+  in_turn false (quantify_prefix E sc env q ++ [fact_arg E sc env (under_call k q)])
+    (kernel E (quantify_id q)) d (State M j) = construct_after E sc env k q t d (State M j).
 Proof.
   intros * [(a & obj & Name & Ptr & ->) _].
   pose proof (quant_binder_field E sc env M q a obj Name Ptr) as [_ Read].
-  destruct (quantify_last E sc env k q) as [Clean [Trials [U Prefix]]].
-  exists 0. intros d _.
-  assert (Harmless : Forall (harmless_at d (State M j)) (quantify_prefix E sc env q)).
-  { constructor; [|constructor]. split;[reflexivity|]. exists (RLoc (member obj F_binder)).
-    exact (Read d j). }
-  transitivity (in_turn false (quantify_prefix E sc env q ++ [fact_arg E sc env (under_call k q)])
-    (kernel E (quantify_id q)) d (State M j)).
-  - exact (final_trial_source rv E _ _ d (State M j) Clean Trials U Harmless (kernel E (quantify_id q))).
-  - unfold quantify_prefix. cbn [app in_turn]. unfold chain at 1. rewrite Read. reflexivity.
+  unfold quantify_prefix. cbn [app in_turn]. unfold chain at 1. rewrite Read. reflexivity.
+Qed.
+
+(* The call runs its operands in the order the platform takes, from the
+   state the group begins them in. *)
+Theorem quantify_direct : forall E sc env M k q j,
+  let us := quantify_prefix E sc env q ++ [fact_arg E sc env (under_call k q)] in
+  exists order run, arranged rv us order run /\
+  same_tail (State M j)
+    (recursive_source E sc env (quantify_id q) (quantify_args k q))
+    (fun d s => run (kernel E (quantify_id q)) d (NativeCxxOrderBridge.begun us s)).
+Proof.
+  intros E sc env M k q j us. destruct (quantify_last E sc env k q) as [Clean _].
+  destruct (NativeCxxOrderBridge.operands_arranged rv E us (kernel E (quantify_id q)) (State M j) Clean)
+    as (order' & run' & Plan' & Same).
+  exists order', run'. split; [exact Plan'|]. exists 0. intros d _. exact (Same d).
 Qed.
 
 Definition quantified_value q T f i P :=
@@ -63,8 +71,13 @@ Theorem quantify_checked : forall E sc env M k q p b i P f t T n,
     M n (quantified_value q T f i P) enc_of_prop prop_fits.
 Proof.
   intros * Ready Map Ty B.
-  apply (proj2 (same_tail_wp _ _ _ _ (quantify_direct E sc env M k q t T n Ty) _ _)).
-  exact (construct_checked E sc env M k q p b i P f t T n Ready Map Ty B).
+  destruct (quantify_orders E sc env M k q (nested_ready_frame _ _ _ _ _ _ _ _ Ready)) as [c Orders].
+  destruct (begun_state (fact_args E sc env (quantify_args k q)) M n) as [n' [Start Le]].
+  destruct (pure_later _ _ _ _ _ _ _ Le (construct_checked E sc env M k q p b i P f t T n' Ready Map Ty
+    (below_later _ _ _ B Le))) as [o [[m Run] Post]].
+  exists o. split; [|exact Post]. exists (c + m). intros d D.
+  rewrite (Orders d ltac:(lia) _ _ (source_order rv _) n B), Start, <- (Run d ltac:(lia)).
+  exact (quantify_in_turn E sc env M k q t T n' d Ty).
 Qed.
 
 Theorem quantify_permuted : forall E sc env M k q p b i P f t T n,
@@ -76,7 +89,10 @@ Theorem quantify_permuted : forall E sc env M k q p b i P f t T n,
 Proof.
   intros * Ready Map Ty B us order run Perm Plan.
   assert (Frame := nested_ready_frame _ _ _ _ _ _ _ _ Ready).
-  pose proof (quantify_orders E sc env M k q Frame) as H.
-  apply (proj1 (orders_wp E sc env M _ _ H n B order run Perm Plan _ _)).
-  exact (quantify_checked E sc env M k q p b i P f t T n Ready Map Ty B).
+  destruct (final_trial_turn rv (live_heap M) 2 (quantify_prefix E sc env q)
+    (fact_arg E sc env (under_call k q)) (binder_read E sc env M k q (quantified_setup _ _ _ _ Frame))
+    (under_preserves E sc env M k q Frame)) as [m Orders].
+  eapply checked_tail; [|exact (construct_checked E sc env M k q p b i P f t T n Ready Map Ty B)].
+  exists m. intros d D. rewrite (Orders d D order run Plan _ (State M n) (conj eq_refl B)).
+  symmetry. exact (quantify_in_turn E sc env M k q t T n d Ty).
 Qed.

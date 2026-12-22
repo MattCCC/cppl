@@ -385,13 +385,48 @@ covered	memory_safety/address_designated.cpp	memory_safety/address_past_end.cpp	
 refused	memory_safety/address_past_end.cpp	memory_safety/address_designated.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/dynamic_replaced.cpp	memory_safety/dynamic_value.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/dynamic_released.cpp	memory_safety/dynamic_value.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/dynamic_array.cpp	memory_safety/dynamic_array_mismatch.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/dynamic_array_mismatch.cpp	memory_safety/dynamic_array.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/dynamic_array_beyond.cpp	memory_safety/dynamic_array.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/reserved_names.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/reserved_library_names.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/noreturn_calls.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/refusal_classes.cpp	memory_safety/calls.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/dynamic_array_spellings.cpp	memory_safety/dynamic_array.cpp	e2e/memory_safety_profile.sh	-	-
 twin	memory_safety/pointer_contracts.cpp	negative/twins/memory_safety_pointer_contracts.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'local_passed' is not covered: resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires	-	--cppl-profile=memory-safe
 refused	memory_safety/pointer_callers.cpp	memory_safety/pointer_contracts.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/pointer_contracts_unmodeled.cpp	memory_safety/pointer_contracts.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/pointer_bodies.cpp	memory_safety/pointer_contracts.cpp	e2e/memory_safety_profile.sh	-	-
 covered	memory_safety/pointer_program.cpp	memory_safety/pointer_program_unsafe.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/pointer_program_unsafe.cpp	memory_safety/pointer_program.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/objects.cpp	memory_safety/objects_unwritten.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/objects_unwritten.cpp	memory_safety/objects.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/objects_dangling.cpp	memory_safety/objects.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/object_lifetimes.cpp	memory_safety/object_destroyed.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/object_destroyed.cpp	memory_safety/object_lifetimes.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/object_isolated.cpp	memory_safety/object_lifetimes.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/object_unmodeled.cpp	memory_safety/object_lifetimes.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/object_program.cpp	memory_safety/object_program_unsafe.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/object_program_unsafe.cpp	memory_safety/object_program.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/reference_calls.cpp	memory_safety/reference_misuses.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/reference_misuses.cpp	memory_safety/reference_calls.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/reference_unmodeled.cpp	memory_safety/reference_calls.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/reference_program.cpp	memory_safety/reference_program_unsafe.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/reference_program_unsafe.cpp	memory_safety/reference_program.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/loop_counted.cpp	memory_safety/loop_unmeasured.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_unmeasured.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_precondition.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_assumed.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_nested.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_one_proven.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_overloads.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_internal.cpp	memory_safety/loop_counted.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/loop_signed.cpp	memory_safety/loop_relation.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_relation.cpp	memory_safety/loop_signed.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/definedness.cpp	memory_safety/definedness_unbounded.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/definedness_unbounded.cpp	memory_safety/definedness.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/loop_once.cpp	memory_safety/loop_refused.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/loop_refused.cpp	memory_safety/loop_once.cpp	e2e/memory_safety_profile.sh	-	-
 twin	specification_chains.cpp	negative/twins/specification_chains.cpp	error \[proof-failure\]: verified function 'unreached_disjunct' does not satisfy its contract	-	-
 twin	objective_cpp/domain.cpp	negative/twins/objective_cpp_domain.cpp	error \[kernel-rejection\]: return path 'successor path [0-9]+' does not satisfy its contract	-	-
 twin	objective_cpp/interfaces/client.cpp	negative/twins/objective_cpp_interfaces_client.cpp	error \[kernel-rejection\]: return path 'quadruple path [0-9]+' does not satisfy its contract	objective_cpp/interfaces/twice.cpp	-

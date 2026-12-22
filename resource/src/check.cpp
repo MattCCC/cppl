@@ -67,7 +67,7 @@ bool is_closure(const kernel::Proposition& goal, const Function& function, std::
 }
 
 std::size_t linear_atoms(const ResourceState& state) {
-    return state.chunks.size() + state.releases.size() + state.guarded.size();
+    return state.chunks.size() + state.releases.size() + state.guarded.size() + state.stored.size();
 }
 
 std::size_t all_atoms(const NodeState& state) {

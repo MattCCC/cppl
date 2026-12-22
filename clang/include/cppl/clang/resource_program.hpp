@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace cppl::clangbridge {
@@ -46,6 +48,11 @@ struct LiveRun {
     std::uint32_t hi = 0;
     resource::ObjectState state = resource::ObjectState::Absent;
     resource::Version version;
+    // A bound that moves with a loop's counter, where one does: a term of
+    // `@Z` over the function's logical variables standing for `lo` or `hi`
+    // (MEM-061). Only a node's plan has one.
+    std::optional<kernel::Term> from = std::nullopt;
+    std::optional<kernel::Term> to = std::nullopt;
 
     friend bool operator==(const LiveRun&, const LiveRun&) = default;
 };
@@ -79,6 +86,25 @@ struct LiveObject {
     friend bool operator==(const LiveObject&, const LiveObject&) = default;
 };
 
+// The summary a program states of the object `this` designates where the
+// lowering derives it from the class and the body, never from a statement: a
+// constructor's or destructor's (MEM-067), a non-static member function's,
+// `const` or not (MEM-065); none for any other function. The compile's gate
+// admits such a summary only in the one form its rule gives it.
+enum class ImplicitSummary : std::uint8_t { None, Constructor, Destructor, Member, ConstMember };
+
+// The summary a program states of the object an lvalue reference parameter
+// designates, derived from its type alone (MEM-069): of a reference to const,
+// a share given back as it was taken, and otherwise the whole given back at a
+// version of its own; of a class object, all its leaves at offset 0, and of a
+// scalar, one element at a pointer whose offset and bounds are ghosts.
+struct ImplicitReference {
+    bool shared = false;
+    bool object = false;
+
+    friend bool operator==(const ImplicitReference&, const ImplicitReference&) = default;
+};
+
 struct ResourceProgram {
     resource::Function program;
     // For each node of `program`, in node order: where the operation stands,
@@ -87,6 +113,15 @@ struct ResourceProgram {
     // reads neither.
     std::vector<source::SourceLocation> locations;
     std::vector<std::vector<LiveObject>> live;
+    // For each `Require` node, by node: the C++ operation whose definedness
+    // it states (MEM-063), for a reason to name. Nothing reads it to decide.
+    std::vector<std::pair<std::uint32_t, std::string>> requirements = {};
+    // Which implicit summary the program states, set where the compile
+    // lowers a runtime definition (MEM-065, MEM-067).
+    ImplicitSummary implicit = ImplicitSummary::None;
+    // The implicit summary of each lvalue reference parameter, in parameter
+    // order, set where `implicit` is (MEM-069).
+    std::vector<ImplicitReference> references = {};
 };
 
 // One capability a verified function's `expects` states, as the bridge read

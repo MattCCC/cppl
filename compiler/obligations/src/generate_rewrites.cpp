@@ -184,7 +184,7 @@ std::optional<Instantiation> rewrite_evidence(const Body& body, const vir::Proof
     }
 
     std::optional<Instantiation> instantiated =
-        instantiate_evidence(body.proof, named.evidence.name, std::move(*evidence), named.arguments, body.depth,
+        instantiate_evidence(body.proof, named.evidence, std::move(*evidence), named.arguments, body.depth,
                              body.definitions, body.program, engine);
     if (!instantiated.has_value() ||
         !certify_instantiation(body, *instantiated, step.location, named.evidence.name, engine)) {

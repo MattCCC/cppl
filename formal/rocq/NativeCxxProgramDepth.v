@@ -359,12 +359,57 @@ Proof.
   intros A us us' k k' rs S. revert k k' rs. induction S as [|u u' us us' U S IH]; intros k k' [|r rs] K; cbn [spread];
     [apply K | apply follows_undefined | apply follows_undefined | apply IH; intros qs; apply K].
 Qed.
+Lemma same_free : forall o us us', same_operands us us' -> free o us = free o us'.
+Proof. intros o us us' S. unfold free. destruct (same_spent _ _ S); reflexivity. Qed.
+Lemma same_unsequenced : forall us us', same_operands us us' -> same_operands (map unsequenced us) (map unsequenced us').
+Proof.
+  intros us us' H. induction H as [|u u' us us' U H IH]; cbn [map]; constructor; [|exact IH].
+  pose proof U as (E & X & M). unfold unsequenced. rewrite <- E. destruct (kind u); try exact U.
+  split; [reflexivity | split; [exact (follows_watched _ _ U) | exact M]].
+Qed.
+Definition same_placed (a b : nat * operand) : Prop := fst a = fst b /\ same_operand (snd a) (snd b).
+Lemma follows_each : forall A p p' got (k k' : list (nat * rv) -> exec A), Forall2 same_placed p p' ->
+  (forall got, follows allowed near far (k got) (k' got)) -> follows allowed near far (each p got k) (each p' got k').
+Proof.
+  intros A p p' got k k' F K. revert got. induction F as [|[i u] [i' u'] p p' [E U] F IH]; intros got; cbn [each]; [apply K|].
+  cbn [fst snd] in E, U. subst i'. apply follows_chain; [exact (proj1 (proj2 U)) | intros r; apply IH].
+Qed.
+Lemma same_indexed : forall us us' i, same_operands us us' -> Forall2 same_placed (indexed i us) (indexed i us').
+Proof.
+  intros us us' i S. revert i. induction S as [|u u' us us' U S IH]; intros i; cbn [indexed]; constructor; [split; [reflexivity | exact U] | apply IH].
+Qed.
+Lemma same_taken_out : forall X (R : X -> X -> Prop) xs ys, Forall2 R xs ys -> forall i,
+  match taken_out i xs, taken_out i ys with
+  | Some (x, xs'), Some (y, ys') => R x y /\ Forall2 R xs' ys'
+  | None, None => True
+  | _, _ => False
+  end.
+Proof.
+  intros X R xs ys F. induction F as [|x y xs ys H F IH]; intros [|i]; cbn [taken_out]; try exact I; [split; assumption|].
+  specialize (IH i). destruct (taken_out i xs) as [[a l]|], (taken_out i ys) as [[b l']|]; try contradiction; [|exact I].
+  destruct IH as [Hab Hl]. split; [exact Hab | constructor; assumption].
+Qed.
+Lemma same_ordered : forall X (R : X -> X -> Prop) m code xs ys, Forall2 R xs ys -> Forall2 R (ordered m code xs) (ordered m code ys).
+Proof.
+  intros X R m. induction m as [|m IH]; intros code xs ys F; cbn [ordered]; [constructor|].
+  pose proof (same_taken_out X R xs ys F (code mod S m)) as Tk.
+  destruct (taken_out _ xs) as [[a l]|], (taken_out _ ys) as [[b l']|]; try contradiction; [|constructor].
+  destruct Tk as [Hab Hl]. constructor; [exact Hab | apply IH, Hl].
+Qed.
+Lemma follows_any_order : forall A code us us' (k k' : list rv -> exec A), same_operands us us' ->
+  (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (in_any_order code us k) (in_any_order code us' k').
+Proof.
+  intros A code us us' k k' S K. unfold in_any_order. rewrite <- (Forall2_length S).
+  apply follows_each; [apply same_ordered, same_indexed, S|].
+  intros got. destruct (gathered _ _ got); [apply K | apply follows_undefined].
+Qed.
 Lemma follows_among : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
   (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (among refuse o us k) (among refuse o us' k').
 Proof.
-  intros A o us us' k k' S K. unfold among. apply follows_tried;
-    [apply same_trials_after; [exact S | constructor] |].
-  destruct (same_spent _ _ S); apply follows_in_turn; assumption.
+  intros A o us us' k k' So K. unfold among. rewrite <- (same_free o _ _ So). destruct (free o us).
+  - intros s. exact (follows_any_order A (turn refuse (next s)) us us' k k' So K (State (memory s) (S (next s)))).
+  - apply follows_tried; [apply same_trials_after; [exact So | constructor] |].
+    destruct (same_spent _ _ So); apply follows_in_turn; assumption.
 Qed.
 Lemma follows_operands : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
   (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (operands refuse o us k) (operands refuse o us' k').
@@ -637,7 +682,7 @@ Proof.
     { constructor; [apply operand_follows; [exact SE | apply (proj1 Ha); assumption]|].
       constructor; [apply operand_follows; [exact SE | apply (proj1 Hb); assumption] | constructor]. }
     rewrite <- (same_interfere _ _ S).
-    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact S | intros [|r [|q [|r' rs]]]]|]); pieces.
+    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact (same_unsequenced _ _ S) | intros [|r [|q [|r' rs]]]]|]); pieces.
   - intros a b Ha Hb. simple_form. rewrite !eval_assign. pieces.
   - intros o a b Ha Hb. simple_form. rewrite !eval_compound. pieces.
   - intros c a b Hc Ha Hb. split; [exact (conditional_follows c a b Hc Ha Hb) | split; exact I].

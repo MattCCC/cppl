@@ -1,9 +1,0 @@
-From CppL Require NativeKernelNestedPeak.
-Print Assumptions NativeKernelNestedPeak.every_tree_iff.
-Print Assumptions NativeKernelNestedPeak.inherit_peak.
-Print Assumptions NativeKernelNestedPeak.tree_peak_recorded.
-Print Assumptions NativeKernelNestedPeak.tree_peak_predicted.
-Print Assumptions NativeKernelNestedPeak.tree_peak_unique.
-Print Assumptions NativeKernelNestedPeak.tree_peak_misses.
-Print Assumptions NativeKernelNestedPeak.tree_peak_completes.
-Print Assumptions NativeKernelNestedPeak.tree_peak_scan.

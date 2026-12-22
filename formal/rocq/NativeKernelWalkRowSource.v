@@ -41,7 +41,7 @@ Definition coefficient_source s e refuse M n a g terms k i :=
      (read_wide (mem s) (regs s 15)))
     (fun final r =>
       final = State (update a (Cell g (enc_expression
-        (set_coefficient i (read_wide (mem (row_cpu e)) (regs s 0)) terms) k)) M) (S n) /\
+        (set_coefficient i (read_wide (mem (row_cpu e)) (regs s 0)) terms) k)) M) (S (S n)) /\
       r = RVal (VBool (negb (ofl (row_cpu e)))))
     (fun _ _ => False) (State M n).
 

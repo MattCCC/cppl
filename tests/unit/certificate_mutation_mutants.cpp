@@ -42,7 +42,8 @@ bool takes_chunk(const resource::Operation& operation) {
            std::holds_alternative<resource::Write>(operation) || std::holds_alternative<resource::End>(operation) ||
            std::holds_alternative<resource::Release>(operation) ||
            std::holds_alternative<resource::Launder>(operation) ||
-           std::holds_alternative<resource::Offset>(operation) || std::holds_alternative<resource::Member>(operation);
+           std::holds_alternative<resource::Offset>(operation) || std::holds_alternative<resource::Member>(operation) ||
+           std::holds_alternative<resource::Store>(operation);
 }
 
 // Each change to one chunk's permission, state, version, generation, region
@@ -229,6 +230,10 @@ class NodeMutants {
     void taken(std::size_t function, std::size_t node) {
         const auto& certificate = base_.certificate.functions[function];
         const resource::NodeProof& original = certificate.nodes[node];
+        if (std::holds_alternative<resource::ReadStored>(certificate.program.nodes[node].operation)) {
+            stored_taken(function, node);
+            return;
+        }
         if (!takes_chunk(certificate.program.nodes[node].operation)) {
             Certificate mutant = base_.certificate;
             proof(mutant, function, node).chunk = 0;
@@ -251,6 +256,28 @@ class NodeMutants {
         Certificate mutant = base_.certificate;
         proof(mutant, function, node).chunk.reset();
         put(base_, tally_, at(function, node) + " takes no chunk", mutant);
+    }
+
+    // A stored read names the stored leaf it reads (MEM-070): each other one,
+    // and none.
+    void stored_taken(std::size_t function, std::size_t node) {
+        const resource::NodeProof& original = base_.certificate.functions[function].nodes[node];
+        const auto& stored = original.input.resources.stored;
+        for (std::uint32_t leaf = 0; leaf <= stored.size(); ++leaf) {
+            if (leaf == original.chunk) {
+                continue;
+            }
+            if (leaf < stored.size() && original.chunk < stored.size() && stored[leaf] == stored[*original.chunk]) {
+                tally_.skip("a stored leaf equal to the one read");
+                continue;
+            }
+            Certificate mutant = base_.certificate;
+            proof(mutant, function, node).chunk = leaf;
+            put(base_, tally_, at(function, node) + " reads stored leaf " + std::to_string(leaf), mutant);
+        }
+        Certificate mutant = base_.certificate;
+        proof(mutant, function, node).chunk.reset();
+        put(base_, tally_, at(function, node) + " reads no stored leaf", mutant);
     }
 
     template <typename Change>

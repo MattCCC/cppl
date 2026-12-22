@@ -635,6 +635,10 @@ set(math_headers
 )
 cppl_public_files("${PROJECT_SOURCE_DIR}/stdlib/include/cppl" "${CMAKE_INSTALL_INCLUDEDIR}/cppl"
     integer.hpp integer_operations.hpp wrapping.hpp checked.hpp saturating.hpp algebra.hpp collection_algebra.hpp
+    vector_algebra.hpp multiset_algebra.hpp
+    sequence_algebra.hpp
+    matrix_algebra.hpp
+    set_algebra.hpp map_algebra.hpp
     ${math_headers})
 
 # -----------------------------------------------------------------------------

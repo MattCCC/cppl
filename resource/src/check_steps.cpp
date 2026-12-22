@@ -69,9 +69,11 @@ class Steps {
 
     // A version a step may give contents: the function's, and none a write,
     // a beginning or an end establishes, so a read never takes another
-    // path's contents for its own.
+    // path's contents for its own, and none a variable names, so the joined
+    // contents are unknown (MEM-062).
     bool join_version(Version version) const {
-        return version.value < facts_.function->versions && !established(facts_, version);
+        return version.value < facts_.function->versions && !established(facts_, version) &&
+               !contents_of(facts_, version);
     }
 
     Checked<void> apply(const SplitRange& step) {
@@ -155,8 +157,18 @@ class Steps {
     }
 
     Checked<void> apply(const Forget& step) {
+        // An indeterminate chunk of no leaf holds no object to read, and is
+        // as well initialized: owed that its range is empty (MEM-018, MEM-061).
+        if (chunk(step.chunk) && state_.chunks[step.chunk].state == ObjectState::Indeterminate) {
+            Chunk empty = state_.chunks[step.chunk];
+            owe(owe_at_most(empty.footprint.hi, empty.footprint.lo));
+            empty.state = ObjectState::Initialized;
+            erase_at(state_.chunks, step.chunk);
+            state_.chunks.push_back(std::move(empty));
+            return {};
+        }
         if (!chunk(step.chunk) || state_.chunks[step.chunk].state != ObjectState::Initialized) {
-            return refuse(kSteps, "forgets no initialized chunk");
+            return refuse(kSteps, "forgets no initialized or indeterminate chunk");
         }
         Chunk forgotten = state_.chunks[step.chunk];
         forgotten.state = ObjectState::Indeterminate;
@@ -177,6 +189,10 @@ class Steps {
         if (step.token >= state_.releases.size()) {
             return refuse(kSteps, "drops no authority");
         }
+        // What a stored leaf owned is never leaked (MEM-071).
+        if (state_.releases[step.token].owned) {
+            return refuse("MEM-071", "drops the authority of storage a stored leaf owned");
+        }
         erase_at(state_.releases, step.token);
         return {};
     }
@@ -185,12 +201,22 @@ class Steps {
         if (step.guarded >= state_.guarded.size()) {
             return refuse(kSteps, "drops no guarded resource");
         }
+        if (holds_owned(state_.guarded[step.guarded])) {
+            return refuse("MEM-071", "drops guarded storage a stored leaf owned");
+        }
         erase_at(state_.guarded, step.guarded);
         return {};
     }
 
     Checked<void> apply(const Revise& step) {
-        if (!chunk(step.chunk) || !join_version(step.version)) {
+        // A join a variable names owes that it is what the chunk holds (MEM-062).
+        if (chunk(step.chunk) && contents_of(facts_, step.version)) {
+            auto owed = revised_contents(facts_, state_, state_.chunks[step.chunk], step.version);
+            if (!owed) {
+                return std::unexpected(std::move(owed.error()));
+            }
+            owe(std::move(*owed));
+        } else if (!chunk(step.chunk) || !join_version(step.version)) {
             return refuse(kSteps, "revises no chunk, or to a version a write, beginning or end establishes");
         }
         Chunk revised = state_.chunks[step.chunk];
@@ -198,6 +224,19 @@ class Steps {
         erase_at(state_.chunks, step.chunk);
         state_.chunks.push_back(std::move(revised));
         return {};
+    }
+
+    // Stored leaves (check_stored.cpp, MEM-071).
+    Checked<void> apply(const Close& step) {
+        return close_stored(state_, step, derivation_.owed);
+    }
+
+    Checked<void> apply(const Weaken& step) {
+        return weaken_stored(state_, step);
+    }
+
+    Checked<void> apply(const Unhold& step) {
+        return unhold_stored(state_, step);
     }
 };
 

@@ -437,13 +437,13 @@ const std::vector<Refused>& refused_calls() {
          "verified int through_dereference(int a)\n{\n    return (*twice)(a);\n}\n",
          "MEM-058", "a call through anything but the name of the function it calls"},
         {"static_member",
-         "struct Holder {\n    static int get(int v)\n    {\n        return v;\n    }\n};\n"
-         "verified int static_member(int a)\n{\n    return Holder::get(a);\n}\n",
-         "MEM-058", "a call of a member function"},
+         "struct Holder {\n    static int get(int v)\n    {\n        return v;\n    }\n    int k;\n};\n"
+         "Holder holder;\nverified int static_member(int a)\n{\n    return holder.get(a);\n}\n",
+         "MEM-058", "a call through anything but the name of the function it calls"},
         {"virtual_member",
          "struct Base {\n    virtual int get()\n    {\n        return 1;\n    }\n};\nBase base;\n"
          "verified int virtual_member()\n{\n    return base.get();\n}\n",
-         "MEM-058", "a call of a virtual member function"},
+         "MEM-065", "the virtual function 'get'"},
         {"operator_call",
          "enum class Tone { low, high };\nTone operator+(Tone l, Tone r)\n{\n    return l;\n}\n"
          "verified bool operator_call()\n{\n    Tone t = Tone::low + Tone::high;\n    return true;\n}\n",

@@ -17,6 +17,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/references.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "generate_detail.hpp"
@@ -180,9 +181,7 @@ std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, 
         const auto* quantified = std::get_if<kernel::Forall>(&instance.node);
         if (quantified == nullptr) {
             report(engine, diagnostics::Category::UnsupportedSemantics, argument.provenance.range.begin,
-                   "law '" + obligation.subject +
-                       "' is named at more arguments than it "
-                       "quantifies over");
+                   "law '" + obligation.subject + "' is instantiated at more arguments than it quantifies over");
             return std::nullopt;
         }
 
@@ -339,7 +338,7 @@ void specialize_evidence(kernel::Proposition& proposition, kernel::ProofTerm& ev
 // `depth` is how many binders enclose the goal this evidence is being offered
 // for. The proof's parameters are the outermost of them, so an argument naming
 // one is lowered against that depth rather than against the parameter list.
-std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const std::string& evidence,
+std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const vir::Reference& evidence,
                                                   Instantiation state, const std::vector<vir::Expr>& arguments,
                                                   std::size_t depth, const DefinitionMap& definitions,
                                                   const Program& program, diagnostics::Engine& engine) {
@@ -358,9 +357,7 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
         const auto* quantified = next_quantifier(state.proposition);
         if (quantified == nullptr) {
             report(engine, diagnostics::Category::ProofFailure, location,
-                   "proof '" + evidence +
-                       "' is instantiated at more arguments than it "
-                       "quantifies over",
+                   vir::describe(evidence) + " is instantiated at more arguments than it quantifies over",
                    "at this argument it establishes " + kernel::describe(state.proposition) +
                        ", which quantifies over nothing");
             return std::nullopt;
@@ -369,7 +366,7 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
         const std::optional<kernel::Type> type = lower_type(argument.type);
         if (!type.has_value() || !(*type == quantified->binder)) {
             report(engine, diagnostics::Category::ProofFailure, location,
-                   "proof '" + evidence + "' quantifies over '" + kernel::describe(quantified->binder) +
+                   vir::describe(evidence) + " quantifies over '" + kernel::describe(quantified->binder) +
                        "' and cannot be instantiated at a term of type '" + vir::describe(argument.type) + "'");
             return std::nullopt;
         }
@@ -377,14 +374,14 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
         std::expected<kernel::Term, Failure> term = lower(argument);
         if (!term) {
             report(engine, diagnostics::Category::UnsupportedSemantics, term.error().location,
-                   "proof '" + proof.name + "' instantiates '" + evidence +
+                   "proof '" + proof.name + "' instantiates '" + evidence.name +
                        "' at a term the formal core cannot state: " + term.error().reason);
             return std::nullopt;
         }
         auto required = detail::definedness_of(argument, lower, &program.guarded, &program);
         if (!required) {
             report(engine, diagnostics::Category::UnsupportedSemantics, required.error().location,
-                   "the arguments of '" + evidence + "' cannot be checked: " + required.error().reason);
+                   "the arguments of '" + evidence.name + "' cannot be checked: " + required.error().reason);
             return std::nullopt;
         }
         if (*required) {

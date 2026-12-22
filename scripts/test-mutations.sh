@@ -2859,6 +2859,8 @@ law-premise-defined-before-assumed	compiler/obligations/src/generate.cpp	program
 collection-member-index-is-at	clang/src/domains.cpp	observation->name == "operator[]" && observation->member ? "at" : observation->name;	observation->name;	^e2e_collection_member_calls$
 collection-member-only-observations	clang/src/domains.cpp	if (count != 2 || (name != "contains" && name != "at"))	if (count != 2)	^e2e_collection_member_calls$
 existential-defined-every-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*some);	^e2e_repeated_clauses$
+builtin-expect-constant-hint	clang/src/numeric_functions.cpp	!evaluated_integer(clang_Cursor_getArgument(cursor, 1)).has_value()) {	false) {	^e2e_builtin_expect$
+builtin-expect-value-is-operand	clang/src/numeric_functions.cpp	return clang_Cursor_getArgument(cursor, 0);	return clang_Cursor_getArgument(cursor, 1);	^e2e_builtin_expect$
 existential-defined-some-value	compiler/obligations/src/generate_propositions.cpp	required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));	required = named ? std::move(*some) : std::move(*every);	^e2e_repeated_clauses$
 clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;	false;	^e2e_pointer_clauses$
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
@@ -2972,7 +2974,14 @@ quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (state
 quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
 quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
 quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
+math-observed-choice-arms	compiler/artifact/src/evidence_scalar.cpp	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[1]), value(n.parts[2])}}	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[2]), value(n.parts[1])}}	^e2e_math_types$
+math-observed-premise-truth	compiler/artifact/src/evidence_scalar.cpp	return N{"top"};	return N{"bottom"};	^e2e_math_types$
+math-observed-premise-polarity	compiler/artifact/src/evidence_scalar.cpp	if (rewriting && sign < 0 && (n.tag == "all" || n.tag == "some")) {	if (rewriting && sign != 0 && (n.tag == "all" || n.tag == "some")) {	^e2e_math_types$
+math-rigid-set-guard	compiler/artifact/src/evidence_collections.cpp	(guard || infer_type(n.parts[0], context).tag == "map"))	(infer_type(n.parts[0], context).tag == "map"))	^e2e_math_types$
+math-rigid-set-level	compiler/artifact/src/evidence_telescopes.cpp	t.tag == "seq" || t.tag == "sized" || t.tag == "set" || t.tag == "map"	t.tag == "seq" || t.tag == "sized" || t.tag == "map"	^e2e_math_types$
 converted-booleans-opposite-sense	compiler/automation/src/converted_booleans.cpp	const bool equal = (comparison->op == k::PrimOp::Equal) == (stated->value == 1);	const bool equal = comparison->op == k::PrimOp::Equal;	^unit_arithmetic_test$
+friend-specifier-skipped	compiler/frontend/src/recognizer.cpp	tokens[index - 1].is_identifier("friend")) {	false) {	^e2e_clause_placement$
+friend-verified-refused	compiler/frontend/src/recognizer_state.hpp	if (refuse_unsupported && written_between(tokens, specifiers_start(tokens, index), *name, "friend")) {	if (false) {	^e2e_clause_placement$
 MUTATIONS
 )
 
@@ -3050,6 +3059,10 @@ replay-erasure-declaration	formal/rocq/ErasureGrammar.v	ghost_head xs &&	true &&
 replay-erasure-evidence	formal/rocq/ErasureGrammar.v	| [Word n] | [Word n;Parens] => if named n then Some Contradiction else None	| _ :: _ => Some Contradiction	^formal_coq_erasure$
 replay-erasure-split	formal/rocq/ErasureGrammar.v	(matches w "cases" || matches w "decompose") && match rev rest with	true && match rev rest with	^formal_coq_erasure$
 replay-erasure-premises	formal/rocq/ErasureGrammar.v	if matches w "expects" then final_proves rest else xs	if negb (matches w "proves") then final_proves rest else xs	^formal_coq_erasure$
+replay-erasure-math-quotient	formal/rocq/ErasureGrammar.v	| Parens :: Punct 61 :: tail => if single_end tail then Some Mathematical else None	| Parens :: Punct 61 :: tail => Some Mathematical	^formal_coq_erasure$
+replay-erasure-math-directive	formal/rocq/ErasureSource.v	negb (preceding_word w s) && negb (existsb (N.eqb 35%N) chunk).	negb (preceding_word w s) && true.	^formal_coq_erasure$
+replay-erasure-math-replaced	compiler/driver/src/erasure_source.cpp	replaced.push_back({replacement.written, Fragment{replacement.fragment}});	static_cast<void>(replacement);	^formal_coq_erasure$
+replay-erasure-math-site	compiler/driver/src/math_mode.cpp	replaced.push_back({span, fragment});	replaced.push_back({{span.offset, span.length - 1}, fragment});	^formal_coq_erasure$
 replay-erasure-alias	formal/rocq/ErasureUnit.v	&& alias_syntax xs ds s n is_ bs ps	&& true	^formal_coq_erasure$
 replay-erasure-program	tools/formal/refinement_driver.ml	if not (ErasureSource.check_program (characters Sys.argv.(3)) source data)	if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data)	^formal_coq_erasure$
 replay-erasure-ghost-source	compiler/driver/src/erasure_source.cpp	nodes.push_back({ghost.erased, "GhostDeclaration"});	if (ghost.erased.length == 0) nodes.push_back({ghost.erased, "GhostDeclaration"});	^formal_coq_erasure$

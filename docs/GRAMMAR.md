@@ -520,6 +520,9 @@ ordinary prefix specifiers and before the return type, in `verified pure` order.
 Examples: `static verified int`, `inline verified pure int`,
 `constexpr verified pure int`, `consteval verified pure int`,
 `virtual verified int`. C++ restrictions on combinations still apply.
+`friend` is such a prefix specifier, but a friend declaration does not take
+`verified`: the contract stands on the function's own declaration in its
+namespace (SPEC D.5).
 `ghost` prefixes a local declaration; `trusted` prefixes `law`; `unsafe`
 prefixes a function declaration. These are not interchangeable function flags.
 For functions with a return type, apply WORD-015 to the type and declarator.
@@ -802,10 +805,12 @@ success.
 | --- | --- |
 | `a ==> b ==> c` | `a ==> (b ==> c)` |
 | `a <==> b ==> c` | `a <==> (b ==> c)` |
+| `a <==> b <==> c` | Error: `<==>` does not associate (§33) |
 | `((x <= y) ==> flag)` | Implication with Boolean consequent |
 | `p != nullptr ==> p->ready` | Implication with C++ member access |
 | `(p->ready) ==> (q->ready)` | Two C++ member operands |
 | `p->ready ==> q->ready` | Two C++ member operands |
+| `(a == 0 ==> r == 0) && (a > 0 ==> r > 0)` | Conjunction of implications |
 
 Consume clause delimiters first. Then split at the outermost connective
 under §33; every operand without formal syntax is C++ and Clang alone

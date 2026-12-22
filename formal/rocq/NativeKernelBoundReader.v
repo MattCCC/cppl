@@ -38,8 +38,11 @@ Proof.
   intros * Sparse s i d t v Src us order Perm. split;[now apply every_order|].
   intros run Plan. rewrite (single_action_order _ _ _ _ Plan Sparse).
   rewrite eval_function in Src.
-  exact (raw_return _ E us (passive_arguments kernel_names kernel_global kernel_layout E
-    kernel_tables (kernel E) (scope_of f) env es) (kernel E i) d s t v Src).
+  pose proof (raw_return _ E us (passive_arguments kernel_names kernel_global kernel_layout E
+    kernel_tables (kernel E) (scope_of f) env es) (kernel E i) d s t v Src) as R.
+  revert R. destruct (free false us); intros R; [|exact R].
+  destruct R as (order' & run' & Plan' & Run).
+  rewrite <- (single_action_order _ _ _ _ Plan' Sparse). exact Run.
 Qed.
 
 Theorem bound_replay : forall E f env s p, cell_named env "top" p ->
@@ -54,7 +57,8 @@ Theorem replay_exits : forall E f env es s, call_replayed E f env es s ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) s (Returned t v).
+    forall run, arranged rv us order run ->
+      ends (run (kernel E i)) (if free false us then NativeCxxOrderBridge.begun us s else s) (Returned t v).
 Proof.
   intros * R i t v [m Start] us order Perm. split;[now apply every_order|].
   intros run Plan. exists m. intros j Large.

@@ -56,7 +56,74 @@ std::optional<resource::ReleaseToken> CertificateReader::token() {
     if (!deallocator) {
         return std::nullopt;
     }
-    return ended(resource::ReleaseToken{resource::RegionVar{*region}, *form, std::move(*deallocator)});
+    // An authority a stored leaf owned is marked so (MEM-071).
+    bool owned = false;
+    if (!at_close()) {
+        const std::optional<std::string_view> mark = symbol();
+        if (!mark || *mark != "owned") {
+            fail("'owned' or the end of a token was expected");
+            return std::nullopt;
+        }
+        owned = true;
+    }
+    return ended(resource::ReleaseToken{resource::RegionVar{*region}, *form, std::move(*deallocator), owned});
+}
+
+std::optional<resource::Ownership> CertificateReader::ownership() {
+    if (!open("owns")) {
+        return std::nullopt;
+    }
+    const std::optional<std::uint32_t> leaves = count();
+    const std::optional<std::uint32_t> stride = leaves ? count() : std::nullopt;
+    const std::optional<resource::ObjectState> state =
+        stride ? enumerator<resource::ObjectState>(kObjectStateNames, "an object state") : std::nullopt;
+    const std::optional<resource::ReleaseForm> form =
+        state ? enumerator<resource::ReleaseForm>(kReleaseFormNames, "a release form") : std::nullopt;
+    std::optional<std::string> deallocator = form ? text() : std::nullopt;
+    if (!deallocator) {
+        return std::nullopt;
+    }
+    return ended(resource::Ownership{*leaves, *stride, *state, *form, std::move(*deallocator)});
+}
+
+std::optional<resource::Stored> CertificateReader::stored() {
+    if (!open("stored-leaf")) {
+        return std::nullopt;
+    }
+    resource::Stored read;
+    std::optional<resource::Chunk> holder = chunk();
+    const std::optional<std::string_view> how = holder ? open_any() : std::nullopt;
+    if (!how) {
+        return std::nullopt;
+    }
+    read.holder = std::move(*holder);
+    if (*how == "open") {
+        const std::optional<std::uint32_t> pointer = count();
+        if (!pointer || !close()) {
+            return std::nullopt;
+        }
+        read.opened = resource::PointerVar{*pointer};
+    } else if (*how == "closed") {
+        const std::optional<resource::Nullness> nullness =
+            enumerator<resource::Nullness>(kNullnessNames, "a nullness");
+        if (!nullness) {
+            return std::nullopt;
+        }
+        read.nullness = *nullness;
+        if (!at_close()) {
+            read.owns = ownership();
+            if (!read.owns) {
+                return std::nullopt;
+            }
+        }
+        if (!close()) {
+            return std::nullopt;
+        }
+    } else {
+        fail("'open' or 'closed' was expected");
+        return std::nullopt;
+    }
+    return ended(std::move(read));
 }
 
 std::optional<resource::Provenance> CertificateReader::provenance() {
@@ -118,6 +185,10 @@ std::optional<resource::ResourceState> CertificateReader::state() {
     if (!open("state") || !linear(read.chunks, read.releases, read.extents) || !open("guarded") ||
         !rest(read.guarded, [this] { return guarded(); }) || !open("provenances") ||
         !rest(read.provenance, [this] { return provenance(); }) || !variables("null", read.null)) {
+        return std::nullopt;
+    }
+    // Stored leaves, where the state holds any (MEM-070).
+    if (!at_close() && (!open("stored") || !rest(read.stored, [this] { return stored(); }))) {
         return std::nullopt;
     }
     return ended(std::move(read));

@@ -29,12 +29,13 @@ Proof.
 Qed.
 
 Theorem late_replay : forall A E u v (m : exec rv) s x,
-  ends (act u) s (Returned s x) -> close_from s (act v) m ->
+  let s' := if free false [u;v] then NativeCxxOrderBridge.begun [u;v] s else s in
+  ends (act u) s' (Returned s' x) -> close_from s' (act v) m ->
   @same_depth_orders A E [u;v] s ->
   forall order run, arranged A [u;replay_operand v m] order run ->
-  forall k, close_from s (operands E false [u;v] k) (run k).
+  forall k, exists h, forall d, h <= d -> operands E false [u;v] k d s = run k d s'.
 Proof.
-  intros * [i Left] [j Equiv] [h Same] order run Plan k.
+  intros A E u v m s x s' [i Left] [j Equiv] [h Same] order run Plan k. unfold s' in *.
   exists (i+j+h). intros d D. specialize (Left d ltac:(lia)).
   specialize (Equiv d ltac:(lia)). specialize (Same d ltac:(lia)).
   destruct (two_runs A u (replay_operand v m) order run Plan k) as [L|R].

@@ -37,6 +37,10 @@ class Relations {
     std::optional<SchemaNode> predicate(const SchemaNode& target);
     std::optional<SchemaNode> decision(const SchemaNode& disjunction);
     std::optional<SchemaNode> reflection(const SchemaNode& guard);
+    // The universal premises in force, as collected.
+    const std::vector<const SchemaNode*>& universals() const {
+        return universals_;
+    }
 };
 
 bool identifier(const SchemaNode& n);
@@ -46,6 +50,7 @@ void check_nominals(const SchemaNode& law);
 void check_inductive(const SchemaNode& type);
 kernel::Proposition scalar_goal(const SchemaNode& law, const std::vector<SchemaClaim>& prefix);
 kernel::Proposition observed_goal(const std::vector<SchemaNode>& context, const std::vector<SchemaNode>& guards,
-                                  const std::vector<SchemaNode>& hypotheses, const SchemaNode& body, bool mixed);
+                                  const std::vector<SchemaNode>& hypotheses, const SchemaNode& body, bool mixed,
+                                  bool congruent);
 void complete_group(const std::vector<SchemaClaim>& prefix, const SchemaNode* next);
 } // namespace cppl::artifact::detail

@@ -118,6 +118,40 @@ class CertificateWriter {
         out.number(token.region.value);
         out.symbol(detail::name_of(detail::kReleaseFormNames, token.form));
         out.string(token.deallocator);
+        // An authority a stored leaf owned (MEM-071); absent otherwise, so
+        // every other certificate's text is unchanged.
+        if (token.owned) {
+            out.symbol("owned");
+        }
+        out.close();
+    }
+
+    void ownership(const resource::Ownership& owns) {
+        out.open("owns");
+        out.number(owns.leaves);
+        out.number(owns.stride);
+        out.symbol(detail::name_of(detail::kObjectStateNames, owns.state));
+        out.symbol(detail::name_of(detail::kReleaseFormNames, owns.form));
+        out.string(owns.deallocator);
+        out.close();
+    }
+
+    // A stored leaf (MEM-070): its holder, and the pointer it is open with or
+    // what it owns closed.
+    void stored(const resource::Stored& stored) {
+        out.open("stored-leaf");
+        chunk(stored.holder);
+        if (stored.opened.has_value()) {
+            out.open("open");
+            out.number(stored.opened->value);
+        } else {
+            out.open("closed");
+            out.symbol(detail::name_of(detail::kNullnessNames, stored.nullness));
+            if (stored.owns.has_value()) {
+                ownership(*stored.owns);
+            }
+        }
+        out.close();
         out.close();
     }
 
@@ -169,6 +203,9 @@ class CertificateWriter {
         });
         list("provenances", state.provenance, [this](const resource::Provenance& fact) { provenance(fact); });
         numbers("null", state.null);
+        if (!state.stored.empty()) {
+            list("stored", state.stored, [this](const resource::Stored& item) { stored(item); });
+        }
         out.close();
     }
 
@@ -300,6 +337,20 @@ class CertificateWriter {
                        },
                        [](const resource::Unwind&) {},
                        [](const resource::Terminate&) {},
+                       [&](const resource::Require& require) { out.proposition(require.proposition); },
+                       [&](const resource::Store& store) {
+                           out.number(store.pointer.value);
+                           out.number(store.leaf);
+                           out.number(store.source.value);
+                           out.number(store.version.value);
+                       },
+                       [&](const resource::ReadStored& read) {
+                           out.number(read.target.value);
+                           out.number(read.pointer.value);
+                           out.number(read.leaf);
+                           out.number(read.region.value);
+                           out.number(read.version.value);
+                       },
                    },
                    operation);
         out.close();
@@ -387,6 +438,22 @@ class CertificateWriter {
                            out.number(revise.chunk);
                            out.number(revise.version.value);
                        },
+                       [&](const resource::Close& close) {
+                           out.number(close.stored);
+                           out.open("over-chunk");
+                           if (close.chunk.has_value()) {
+                               out.number(*close.chunk);
+                           }
+                           out.close();
+                           out.open("over-token");
+                           if (close.token.has_value()) {
+                               out.number(*close.token);
+                           }
+                           out.close();
+                           ownership(close.owns);
+                       },
+                       [&](const resource::Weaken& weaken) { out.number(weaken.stored); },
+                       [&](const resource::Unhold& unhold) { out.number(unhold.stored); },
                    },
                    step);
         out.close();
@@ -420,6 +487,16 @@ class CertificateWriter {
             out.string(callee.implementation);
             out.close();
         });
+        // Written only where a version's contents are named (MEM-062), so a
+        // certificate that names none is spelled as before.
+        if (!program.contents.empty()) {
+            list("contents", program.contents, [this](const resource::Contents& named) {
+                out.open("named");
+                out.number(named.version.value);
+                out.number(named.value.value);
+                out.close();
+            });
+        }
         out.line();
         out.open("nodes");
         for (const resource::Node& item : program.nodes) {

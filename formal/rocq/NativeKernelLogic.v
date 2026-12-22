@@ -27,7 +27,7 @@ Declare Reduction residual := lazy -[
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat range_over for_each elements members_of
-  then_ anchor among run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
+  then_ anchor among watched run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].
 
@@ -513,14 +513,63 @@ Ltac readable_tac :=
 Ltac without_tac :=
   cbn [memory]; try unfold extend, at_cell; cbn [is_dynamic root version path List.app];
   repeat (eapply without_one; [assign_tac |]); cbn [without]; rewrite ?update_update; reflexivity.
-(* Operands in any order: each that may be the first, alone; then one after the
-   other. *)
+(* Operands in any order. Where none is moved from: each that may come before
+   the first that acts, on its own from any counter; then one after the other,
+   each from any counter. Otherwise: each that may be the first, alone; then
+   one after the other. *)
 Ltac beside :=
-  apply wp_among;
-  [ cbv beta iota zeta delta [trials trials_after all_spent joined kind spent all_alone];
-    repeat lazymatch goal with |- _ /\ _ => split | |- True => exact I end;
-    cbv beta iota zeta delta [alone watched act spent places_named]
-  | cbv beta iota zeta delta [in_turn spread watched act kind spent places_named] ].
+  first
+  [ apply wp_any_order;
+    [ reflexivity
+    | cbv beta iota zeta delta [safely safe kind];
+      repeat lazymatch goal with |- _ /\ _ => split | |- True => exact I end;
+      cbv beta iota zeta delta [watched act kind spent places_named]
+    | cbv beta iota zeta delta [staged raising spread watched act kind spent places_named] ]
+  | apply wp_among;
+    [ reflexivity
+    | cbv beta iota zeta delta [trials trials_after all_spent joined kind spent all_alone];
+      repeat lazymatch goal with |- _ /\ _ => split | |- True => exact I end;
+      cbv beta iota zeta delta [alone watched act spent places_named]
+    | cbv beta iota zeta delta [in_turn spread watched act kind spent places_named] ] ].
+(* How far the counter a is beyond b, where that is a number. *)
+Ltac distance a b :=
+  lazymatch a with
+  | b => constr:(O)
+  | S ?a' => let d := distance a' b in constr:(S d)
+  end.
+(* The counter a number further on. *)
+Ltac settle_clock :=
+  repeat match goal with
+  | |- context [further O ?c] => change (further O c) with c
+  | |- context [further (S ?k) ?c] => change (further (S k) c) with (further k (S c))
+  end.
+(* The counter some way further on: only that it is no earlier is kept. *)
+Ltac forget_clock a b :=
+  lazymatch goal with
+  | |- context [further (a - b) ?c] =>
+      let clock := fresh "clock" in let Lc := fresh "Later" in
+      assert (Lc : c <= further (a - b) c) by (rewrite further_add; lia);
+      revert Lc; generalize (further (a - b) c); intros clock Lc
+  | |- _ => idtac
+  end.
+(* The next operand of a group in any order starts at any later counter, and
+   the one before it left the store as it was. What follows the group starts
+   where its operands left the counter: a number further on where each of them
+   moved it by a number, and at some later counter otherwise. *)
+Ltac moved_by same :=
+  lazymatch goal with
+  | |- moved ?M ?j ?R (State ?N ?j') ?a =>
+      first
+      [ let d := distance j' j in
+        apply (moved_at _ M j R N d a j');
+        [first [reflexivity | assumption | congruence | solve [same]] | reflexivity | cbv beta; settle_clock]
+      | apply (moved_later _ M j R N a j');
+        [first [reflexivity | assumption | congruence | solve [same]] | lia | cbv beta; forget_clock j' j] ]
+  end.
+(* Two stores that are the same without being written the same, as where a flag
+   was decided in one of them: a development that meets them says how. *)
+Ltac store_same := fail.
+Ltac moved_tac := moved_by store_same.
 Ltac gives_here := match goal with H : gives _ ?r _ |- gives _ ?r _ => exact H end.
 (* A swap within one vector keeps both element places usable until the
    second write. This follows from the equal roots of the two places. *)
@@ -547,7 +596,7 @@ Ltac step :=
     | chain (elements _) _ => fail
     | among _ _ _ _ => beside
     | store_now => apply wp_store_now; cbn [memory]; cbv beta iota
-    | steady [] _ => apply wp_steady_here; [reflexivity | cbv beta iota]
+    | steady [] _ => apply wp_steady_here; [first [reflexivity | solve [cbn [memory]; store_same]] | cbv beta iota]
     | steady _ _ => eapply wp_steady; [without_tac | without_tac | cbv beta iota]
     | take_away _ => eapply wp_take_away; [without_tac | cbn [next]; cbv beta iota]
     | read_whole _ => apply wp_read_whole; [solve [readable_tac] | cbv beta iota]
@@ -659,6 +708,10 @@ Ltac step :=
     | _ _ => open m Q E s
     end
   | HK : forall t a, _ -> ?K t a |- ?K _ _ => apply HK; clear HK K; cbv beta iota
+  | |- anywhere ?m ?R ?X ?M ?n =>
+      let j := fresh "stage" in let L := fresh "After" in
+      change (forall j, n <= j -> wp m (moved M j R) X (State M j)); intros j L
+  | |- moved _ _ _ _ _ => moved_tac
   | |- pure _ _ _ _ _ => unfold pure
   | |- popping _ _ _ _ => cbn [popping memory next]; split; [reflexivity|]
   | |- ?a = ?a /\ _ => split; [reflexivity|]

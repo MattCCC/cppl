@@ -62,10 +62,51 @@ Ltac exchange_entry :=
   exchange_entry; inline (here "fail" 0);
   repeat first [take_annotation | term_step].
 
+(* Two operands that each give some text, from any later counter. *)
+Definition texts (r : rv) := exists x, r = RVal (VStr x).
+
+Lemma text_pair : forall M n pick u v k Q E,
+  NativeCxxPermutations.argument_contract M n only_allocation u texts ->
+  NativeCxxPermutations.argument_contract M n only_allocation v texts ->
+  all_spent [u; v] = [] ->
+  (forall j x y, n <= j -> wp (k [RVal (VStr x); RVal (VStr y)]) Q E (State M j)) ->
+  (forall j e, n <= j -> only_allocation e -> E (State M j) e) ->
+  wp (selected pick [u; v] k) Q E (State M n).
+Proof.
+  intros M n pick u v k Q E U V Spent Done Fail. apply wp_selected.
+  refine (proj2 (NativeCxxArgumentOrder.argument_orders _ plain_platform [u; v] k M n only_allocation
+    [texts; texts] Q E _ Spent _ Fail)).
+  - repeat constructor; assumption.
+  - intros j rs Le R.
+    inversion R as [|P r Ps rs' X R']; subst.
+    inversion R' as [|P' r' Ps' rs'' Y R'']; subst.
+    inversion R''; subst. destruct X as [x ->], Y as [y ->]. now apply Done.
+Qed.
+
 #[local] Opaque selected.
-Ltac exchange_step :=
+Ltac literal_group :=
+  lazymatch goal with
+  | |- wp (selected _ ?us _) _ _ _ =>
+      lazymatch us with context [acquire] =>
+        first [apply selected_single;
+                 [solve [at_most_one] | cbv beta iota zeta delta [in_turn spread act]]
+              | eapply text_pair;
+                [later_row; cbn [act]; unfold pure | later_row; cbn [act]; unfold pure | reflexivity
+                |let j := fresh "j" in let x := fresh "x" in let y := fresh "y" in let Le := fresh "Le" in
+                 intros j x y Le; cbv beta iota
+                |let m := fresh "m" in let ex := fresh "ex" in let Le := fresh "Le" in
+                 let H := fresh "Hfail" in intros m ex Le H; cbv beta iota]]
+      end
+  | |- returns _ _ texts _ _ => solve [leave; eexists; reflexivity]
+  end.
+Ltac exchange_group :=
   lazymatch goal with
   | |- wp (selected _ [Operand _ (chain _ _) _; Operand _ _ _] _) _ _ _ =>
+      lazymatch goal with
+      | |- wp (selected _ [Operand _ ?m _; _] _) _ _ _ =>
+          lazymatch m with context [MSize] => selected_row_step | _ => indexed_read_step end
+      end
+  | |- wp (selected _ [Operand _ (watched (Operand _ (chain _ _) _)) _; Operand _ _ _] _) _ _ _ =>
       lazymatch goal with
       | |- wp (selected _ [Operand _ ?m _; _] _) _ _ _ =>
           lazymatch m with context [MSize] => selected_row_step | _ => indexed_read_step end
@@ -77,9 +118,10 @@ Ltac exchange_step :=
   | |- _ = _ => reflexivity
   | _ => selected_row_step
   end.
+Ltac exchange_step := first [literal_group | exchange_group].
 
 #[local] Ltac term_run ::=
-  repeat (repeat (first [exchange_step | term_step]); try (split_if; try excluded)).
+  repeat (repeat (first [exchange_step | term_step | progress cbn [spent]]); try (split_if; try excluded)).
 
 Theorem selected_add_order : forall pick T t0 t1,
   float_normal_contract FAdd T [t0; t1] (exchange_dispatch pick).
