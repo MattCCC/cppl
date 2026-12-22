@@ -95,6 +95,11 @@ the only assurance for production code (`README.md`, "Status").
   Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
   and `decreases` stay single, and a clause out of order is refused with the
   order named.
+- A clause that reads a `const` pointer parameter, `p == nullptr` or
+  `p != nullptr ==> readable(p)` with `const T* const p`, is verified: the
+  read that drops the top-level `const` is no longer refused as an implicit
+  conversion (`e2e_pointer_clauses`). A member read through the pointer in a
+  clause, `p->ready`, stays refused by name.
 - `let h = e;` binds the proposition `e` establishes at its arguments,
   computed from the evidence and checked as a written one (PROOF-017,
   PROOF-018, RFC 0061); `let h = { ... }` is refused. Its obligations and

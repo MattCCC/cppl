@@ -14,6 +14,8 @@ bool carries_refinement(const Type& type, unsigned depth = 0);
 
 bool same_modeled_value(const Type& outer, const Type& inner);
 
+bool same_read_type(CXType outer, CXType inner);
+
 bool integral(const Type& type);
 
 Expr integral_conversion(Expr operand, Type type, CXCursor at, bool written);

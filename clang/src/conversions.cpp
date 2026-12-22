@@ -42,6 +42,15 @@ bool same_modeled_value(const Type& outer, const Type& inner) {
            outer.is_signed == inner.is_signed && outer.representation == inner.representation;
 }
 
+// Whether the node Clang wraps around an operand of type `inner` to give it
+// type `outer` leaves its value as it is: the same type, or the same type but
+// for the top-level cv-qualifiers a read drops, `const T* const` read as
+// `const T*` included (C++ [conv.lval], [expr.type]).
+bool same_read_type(CXType outer, CXType inner) {
+    return clang_equalTypes(outer, inner) != 0 ||
+           clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;
+}
+
 // Whether a type is a built-in integer type this implementation models, as
 // the operand or the result of an integral conversion. A scoped enum carries
 // its underlying type but is not one: converting it is a cast of its own, and
