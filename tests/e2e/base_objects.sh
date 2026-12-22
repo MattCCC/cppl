@@ -6,7 +6,7 @@
 # virtual base shared by two bases is written through either, and a copy of a
 # derived object into a base's class takes that base's members alone. In every
 # standard that has aggregates with bases each contract is proven with nothing
-# unresolved, the program runs as written, and the runtime program C++L hands to
+# unresolved, the program runs as written, and the runtime program CPPL hands to
 # Clang is the source with the contracts blanked. The refused half is in
 # `negative/base_objects.sh`.
 set -euo pipefail

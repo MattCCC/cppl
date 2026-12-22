@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # TRUST.md TCB-REPRO-001; docs/INSTALL.md
 #
-# A user installs C++L and uses it without the repository.
+# A user installs CPPL and uses it without the repository.
 #
 # The build is installed to a fresh prefix, the prefix is moved somewhere else,
 # and from there, in an environment that holds nothing but a minimal PATH and
@@ -297,4 +297,4 @@ clean "${unpacked[0]}/bin/cppl" --cppl-version > "$run/archived.version" ||
     fail "the cppl in the archive cannot print its release record"
 cmp -s "$run/version" "$run/archived.version" || fail "the archive's cppl and the installed one print different records"
 
-echo 'installed and archived C++L compile, verify, refuse, format and serve an editor from a clean environment'
+echo 'installed and archived CPPL compile, verify, refuse, format and serve an editor from a clean environment'

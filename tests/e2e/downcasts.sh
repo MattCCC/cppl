@@ -8,7 +8,7 @@
 # subobject of the class cast to; a dynamic_cast to a reference to a base is
 # the conversion to the base. In every standard that has aggregates with bases
 # each contract is proven with nothing unresolved, the program runs as
-# written, and the runtime program C++L hands to Clang is the source with the
+# written, and the runtime program CPPL hands to Clang is the source with the
 # contracts blanked: every cast keeps its spelling, and the program compiles as
 # ordinary C++ on its own. The refused halves are in `negative/downcasts.sh`.
 set -euo pipefail

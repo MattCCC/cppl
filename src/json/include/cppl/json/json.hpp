@@ -5,7 +5,7 @@
 //
 // This is deliberately not a general-purpose JSON library: it is a small,
 // self-contained transport-layer utility, entirely outside the proof kernel
-// and the C++L semantic pipeline (AGENTS.md 28). Reusing an external JSON
+// and the CPPL semantic pipeline (AGENTS.md 28). Reusing an external JSON
 // library was considered; this repository has no existing JSON dependency
 // and pulling one in via network fetch at configure time is avoided here so
 // the build stays reproducible without a network dependency. The grammar

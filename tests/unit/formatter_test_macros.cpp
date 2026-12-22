@@ -1,7 +1,7 @@
 // Formatter tests (formatter_test): declarations a macro leads, as
 // `EXPORT_API verified int f(...)`. The formatter reads source before the
 // preprocessor expands the macro, so it lays such a declaration out as C++L
-// where the file shows the macro is what C++L reads past, and otherwise leaves
+// where the file shows the macro is what CPPL reads past, and otherwise leaves
 // it exactly as written. formatter_test.cpp lists the canonical rules under
 // test.
 
@@ -196,7 +196,7 @@ CPPL_TEST(macro_unseen_before_pure_unsafe_a_member_or_a_template_leaves_it_as_wr
     CPPL_CHECK_EQ(format_text(input), input);
 }
 
-// A function-like macro, a definition that is not what C++L reads past, and a
+// A function-like macro, a definition that is not what CPPL reads past, and a
 // definition naming a macro the file does not define each hide what the
 // declaration is.
 CPPL_TEST(macro_whose_definition_is_not_read_past_leaves_its_declaration_as_written) {

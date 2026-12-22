@@ -1,4 +1,4 @@
-# Supplementary GPU tests for C++L development
+# Supplementary GPU tests for CPPL development
 
 The `gpu` preset builds a local test executable. No compiler, installed
 library, user program, proof checker or release gate consumes its output.

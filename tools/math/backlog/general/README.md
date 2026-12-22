@@ -185,7 +185,7 @@ and the total number of drafts. The output contains exact T1 records in
 `selected.t1` and their index rows in `selected.tsv`, both in the order
 of the input IDs. The selection reads only the requested body ranges.
 These files are input for subsequent
-proof reconstruction. Never pass them to the kernel as C++L evidence.
+proof reconstruction. Never pass them to the kernel as CPPL evidence.
 
 To refresh the scheduling metadata after a new scan, run
 `general-proofs.sh plan PAGES GENERAL_RUN NEW_PLAN` and compress
@@ -217,9 +217,9 @@ the existing exports and translates just those records. Duplicate decisions
 in a partial scan are local to the batch. Packaging requires a complete
 scan. Keep the older snapshot available for comparison.
 
-The importer reads compiled Lean declarations and uses the existing C++L
+The importer reads compiled Lean declarations and uses the existing CPPL
 parser. `Signatures.lean` exports formal levels and signatures of direct
 dependencies. `Products.lean` distinguishes functions, logical implications,
 quantification and dependent families under their original local binders.
-No upstream code or assumption is added to the C++L kernel. A translation
+No upstream code or assumption is added to the CPPL kernel. A translation
 does not transfer a Lean proof.

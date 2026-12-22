@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # `cppl-dev doctor` (tools/cppl-dev/README.md) finds the real compiler healthy in
 # every language mode, and finds one that proves everything, and one that refuses
-# everything, unhealthy. What is not a C++L compiler is an error.
+# everything, unhealthy. What is not a CPPL compiler is an error.
 set -euo pipefail
 
 CPPL="$1"

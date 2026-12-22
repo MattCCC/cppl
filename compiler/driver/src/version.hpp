@@ -30,7 +30,7 @@ namespace cppl::driver::detail {
 [[nodiscard]] int print_version(const std::string& clang, const std::vector<std::string>& arguments,
                                 const std::string& standard);
 
-// Adds C++L's version to what Clang answered `--version`, or `-v` without an
+// Adds CPPL's version to what Clang answered `--version`, or `-v` without an
 // input, on the stream Clang answers each on. It comes last: build systems
 // take the first version printed for Clang's.
 void name_version(const Options& options);

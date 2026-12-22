@@ -59,7 +59,7 @@ constexpr std::string_view kCheck =
     R"(Usage: cppl check [options] <file>...
 
 Verifies every translation unit given and writes nothing. Takes the options of
-the build: those that name an output are dropped, and those of C++L that write
+the build: those that name an output are dropped, and those of CPPL that write
 a file are refused. Exits 0 only when everything is verified.
 
 Options:

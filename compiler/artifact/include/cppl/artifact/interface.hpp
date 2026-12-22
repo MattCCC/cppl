@@ -83,7 +83,7 @@ inline constexpr std::size_t kMaxLawEvidenceBytes = std::size_t{2} << 20U;
 // of one compiler version from the same semantic sources use each other's
 // interfaces.
 struct Configuration {
-    std::string compiler;    // the C++L compiler version
+    std::string compiler;    // the CPPL compiler version
     source::Digest build;    // the SHA-256 of the compiler executable, for audit
     std::string semantics;   // the verification semantics version, declared by hand
     source::Digest verifier; // the verifier semantics digest, computed from its sources

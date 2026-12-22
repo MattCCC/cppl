@@ -12,7 +12,7 @@
 # value-initialized and copied; and the shared base of a diamond, written along
 # one path, is read along the other. In every standard that has aggregates
 # with bases each contract is proven with nothing unresolved, the program runs
-# as written, and the runtime program C++L hands to Clang is the source with
+# as written, and the runtime program CPPL hands to Clang is the source with
 # the contracts blanked: every class keeps its bases, and the program compiles
 # as ordinary C++ on its own. The refused halves are in
 # `negative/multiple_inheritance.sh`.

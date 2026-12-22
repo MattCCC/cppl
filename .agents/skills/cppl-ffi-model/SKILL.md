@@ -3,7 +3,7 @@ name: cppl-ffi-model
 description: Model or review a C++L foreign-function boundary. Use for C, Objective-C++, JNI, N-API, assembly, operating-system APIs, native libraries, device APIs, callbacks, or other external code interacting with verified C++L.
 ---
 
-# C++L FFI Model
+# CPPL FFI Model
 
 Foreign code is not automatically verified.
 

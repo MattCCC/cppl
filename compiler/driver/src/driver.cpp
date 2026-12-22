@@ -115,7 +115,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     const std::string stem = std::filesystem::path(input.path).filename().string();
     const std::filesystem::path preprocessed_path = scratch / (stem + ".i");
 
-    // C++L reads the translation unit after preprocessing, so macros are
+    // CPPL reads the translation unit after preprocessing, so macros are
     // already expanded and constructs written in headers are visible
     // (SPEC.md 3.2). It is preprocessed in the language Clang compiles it in,
     // named for it alone (RFC 0032 CLI-001).
@@ -178,7 +178,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.record_dependencies =
         options.trust_report || !options.emit_trust_report.empty() || options.command == Command::TrustReport;
     request.search_cache = cache.search();
-    // A header, or a unit compiled in a language C++L does not verify, cannot
+    // A header, or a unit compiled in a language CPPL does not verify, cannot
     // be told apart from one containing no C++L until recognition has run,
     // which the shared pipeline already does; this hook rejects those cases
     // from its result instead of recognizing the text a second time.
@@ -304,7 +304,7 @@ bool has_implicit_c_source(const Options& options) {
     return false;
 }
 
-// `-w` silences C++L's warnings as it silences Clang's (SPEC.md WORD-018). An
+// `-w` silences CPPL's warnings as it silences Clang's (SPEC.md WORD-018). An
 // error is never silenced.
 void print_diagnostics(const diagnostics::Engine& engine, const Options& options) {
     const bool silenced = std::ranges::contains(options.arguments, std::string("-w")) ||
@@ -335,7 +335,7 @@ int run_driver(int argc, const char* const* argv) {
     }
 
     // What this compiler's verification results are bound to (SPEC.md
-    // TUBOUND-005). `--version` is Clang's answer, and C++L's version after it.
+    // TUBOUND-005). `--version` is Clang's answer, and CPPL's version after it.
     if (options.version) {
         return detail::print_version(options.clang, base_arguments(options), options.standard);
     }
@@ -672,7 +672,7 @@ int run_driver(int argc, const char* const* argv) {
     }
     // Let an unsupported language diagnose any C++L constructs first.
     if (native_only && options.trust_report) {
-        std::cerr << "cppl: error: a native input alone cannot produce a C++L trust report\n";
+        std::cerr << "cppl: error: a native input alone cannot produce a CPPL trust report\n";
         return fail_with(1);
     }
 

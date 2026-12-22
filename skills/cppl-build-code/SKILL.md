@@ -29,7 +29,7 @@ cppl -std=c++20 -c example.cpp -o example.o --cppl-emit-trust-report=example.jso
 Use the project's original standard, include paths, target, preprocessor
 macros, optimization and semantic flags rather than blindly copying these.
 `check`, `prove` and `explain` are read-only verification commands; remove
-C++L file-emission options from them. Use the actual build for native objects,
+CPPL file-emission options from them. Use the actual build for native objects,
 interfaces and JSON reports. Do not substitute ordinary Clang compilation for
 verification. Check exit status without masking it in pipelines or scripts.
 

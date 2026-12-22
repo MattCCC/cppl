@@ -25,7 +25,7 @@ for (const root of document.querySelectorAll('[data-lab]')) {
     q('[data-label]').replaceChildren(`${ex.param} = `,strong,ex.id==='clamp'?'':' · fixed other input = 100');
     slider.disabled=false;slider.min=ex.min;slider.max=ex.max;slider.value=input;
     q('[data-explain-title]').textContent=fixed?'Why the repair works':'Counterexample';q('[data-explain]').textContent=fixed?ex.reason:ex.counter;
-    q('[data-note]').textContent='Educational simulation, not a C++L compiler or proof certificate.'+(erased?' Illustrative erasure of the corrected example.':'');
+    q('[data-note]').textContent='Educational simulation, not a CPPL compiler or proof certificate.'+(erased?' Illustrative erasure of the corrected example.':'');
     copy.textContent='Copy';copy.disabled=!navigator.clipboard;
   }
   root.addEventListener('click',async event=>{

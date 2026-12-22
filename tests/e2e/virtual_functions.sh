@@ -6,7 +6,7 @@
 # verified against its own contract, each override is checked substitutable
 # for the function it overrides, and a call through a base is verified from
 # the base's contract. In every supported standard each contract is proven with
-# nothing unresolved, the program runs as written, and the runtime program C++L
+# nothing unresolved, the program runs as written, and the runtime program CPPL
 # hands to Clang is the source with the contracts blanked: every class keeps its
 # virtual functions, `override`, `final` and pure-specifiers, and it compiles as
 # ordinary C++ on its own. The refused halves are in

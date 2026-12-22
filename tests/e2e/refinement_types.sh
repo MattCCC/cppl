@@ -71,7 +71,7 @@ for standard in c++17 c++20 c++23 c++26; do
     # the object code itself (SPEC.md 17.8, 18).
     #
     # The C++L source and the erased source are each compiled to an object, the
-    # first by the C++L driver and the second by Clang alone. Identical objects
+    # first by the CPPL driver and the second by Clang alone. Identical objects
     # mean the refinements contributed no instruction, symbol or datum -- no
     # predicate, no tag, no guard on any path, whether or not that path runs
     # here.

@@ -6,7 +6,7 @@ The mathematical foundations are described in detail in [FOUNDATIONS.md](docs/FO
 
 CPPL does not claim invention of propositions-as-types, dependent type theory, Hoare logic, refinement typing, SMT solving, or the other established ideas on which its proof system is built. There are many amazing people with amazing projects out there who have been serving as inspiration for this.
 
-C++L grows out of formal methods, dependent type theory, deductive verification, proof-carrying code, and program synthesis - applied specifically to a source-compatible C++ superset.
+CPPL grows out of formal methods, dependent type theory, deductive verification, proof-carrying code, and program synthesis - applied specifically to a source-compatible C++ superset.
 
 ---
 
@@ -69,7 +69,7 @@ CPPL is not intended to reproduce any one of them.
 
 ## C++ and LLVM ecosystem
 
-C++L depends heavily on the work of the C++ language and compiler communities.
+CPPL depends heavily on the work of the C++ language and compiler communities.
 
 Particular credit belongs broadly to:
 
@@ -79,7 +79,7 @@ Particular credit belongs broadly to:
 - libc++ contributors;
 - researchers working on C++ memory, object lifetime, undefined behavior, and formal semantics.
 
-C++L intends to reuse this ecosystem rather than replace it.
+CPPL intends to reuse this ecosystem rather than replace it.
 
 ---
 

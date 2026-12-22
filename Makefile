@@ -1,4 +1,4 @@
-# C++L developer entry point.
+# CPPL developer entry point.
 #
 # This Makefile intentionally contains no compiler flags, source lists,
 # dependency configuration, or platform-specific build logic.
@@ -130,7 +130,7 @@ endif
 ## help: Show available commands
 help:
 	@printf '%s\n' \
-		'C++L development commands' \
+		'CPPL development commands' \
 		'' \
 		'Usage:' \
 		'  make <target> [PRESET=name] [JOBS=n] [VERBOSE=1]' \

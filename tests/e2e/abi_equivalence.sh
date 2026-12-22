@@ -14,7 +14,7 @@
 #     `abi_library.reference.cpp`, and compiles to exactly its code: the same
 #     symbols under the same mangled names, the same layouts and the same
 #     calling conventions;
-#   - the client links against the C++L-compiled library, which it could not do
+#   - the client links against the CPPL-compiled library, which it could not do
 #     if a refinement had reached a mangled name, and calls it: records passed
 #     in registers and through memory, by value and by reference, returned by
 #     value, and a C-linkage function;

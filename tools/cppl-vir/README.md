@@ -118,7 +118,7 @@ mismatch or truncation as rejection. Never publish a failed artifact.
 | `semantics` | none | The entire required semantic profile |
 | `canonical` | [module](schema/module.json) | Normalized JSON after structural, type, scope and import checks |
 | `verify` | module | [Result](schema/result.json) with claims, premises, foreign inventory, diagnostics and obligations |
-| `evidence` | module | Existing canonical C++L evidence for independent `cppl-recheck` |
+| `evidence` | module | Existing canonical CPPL evidence for independent `cppl-recheck` |
 | `resources --evidence FILE` | canonical resource certificate | [Resource judgment](schema/resources.json) and its assumptions |
 | `resource-exports --evidence FILE` | canonical resource certificate | [Imported summaries and effect counts](schema/resource-exports.json) |
 | `link-resources --unit CERT EVIDENCE ...` | [Pinned graph](schema/resource-link.json) | [Replayed units and checked edges](schema/resource-graph.json) |

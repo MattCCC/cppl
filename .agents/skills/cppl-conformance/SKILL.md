@@ -3,7 +3,7 @@ name: cppl-conformance
 description: Test or review C++L source compatibility with C++. Use for C++ standard modes, syntax collisions, templates, concepts, constexpr, modules, macros, ABI, exceptions, RTTI, compiler extensions, or regressions where valid C++ may stop being valid C++L.
 ---
 
-# C++L C++ Conformance
+# CPPL C++ Conformance
 
 Primary invariant:
 
@@ -45,7 +45,7 @@ source accepted as C++
 from:
 
 ```text
-semantics fully verified by C++L
+semantics fully verified by CPPL
 ```
 
 A verification limitation should not silently become a parser incompatibility unless the specification explicitly requires rejection.

@@ -1,5 +1,5 @@
 # M5/M6 transport, not a second proof checker. Optional extraction needs Rocq,
-# OCaml and Zarith only for this reference tool, not for ordinary C++L builds.
+# OCaml and Zarith only for this reference tool, not for ordinary CPPL builds.
 add_library(cppl_replay_wire STATIC wire.cpp)
 target_link_libraries(cppl_replay_wire PUBLIC cppl_artifact PRIVATE cppl_project_options)
 target_include_directories(cppl_replay_wire PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

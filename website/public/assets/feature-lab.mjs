@@ -1,5 +1,5 @@
 // Progressive enhancement: all examples and explanations exist in static HTML.
-// This module never executes user code or claims to run the C++L verifier.
+// This module never executes user code or claims to run the CPPL verifier.
 for (const lesson of document.querySelectorAll('[data-lesson]')) {
   const q = s => lesson.querySelector(s);
   const copy = q('[data-copy-lesson]');

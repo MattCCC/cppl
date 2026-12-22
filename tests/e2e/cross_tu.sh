@@ -215,7 +215,7 @@ calls 'sensor', whose termination is not established" "client-$standard.err" ||
         same_code "client ($standard, $level)" "$base.client" "$base.client.reference"
     done
 
-    # Each C++L-compiled unit links with the other's ordinary C++.
+    # Each CPPL-compiled unit links with the other's ordinary C++.
     "$CLANG" "-std=$standard" -c library.reference.cpp -o "library-plain-$standard.o"
     "$CLANG" "-std=$standard" -c client.reference.cpp -o "client-plain-$standard.o"
     "$CLANG" "library-plain-$standard.o" "middle-$standard.o" "client-$standard.o" -o "mixed-client-$standard"

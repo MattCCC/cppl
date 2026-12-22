@@ -7,7 +7,7 @@
 # construction a verified body makes owes the constructor's precondition and
 # supposes its postcondition. In every supported standard each contract is
 # proven with nothing unresolved, the program runs as written, and the runtime
-# program C++L hands to Clang is the source with the contracts blanked: every
+# program CPPL hands to Clang is the source with the contracts blanked: every
 # constructor keeps its mem-initializers and its body, and the program compiles
 # as ordinary C++ on its own. The refused halves are in
 # `negative/constructors.sh`.

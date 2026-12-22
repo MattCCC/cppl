@@ -2,7 +2,7 @@
 
 This optional Linux tool screens the restricted C++L declarations emitted
 by discovery. It never writes a Law, an admission decision or proof
-evidence. Only the C++L proof driver and independent checker can validate
+evidence. Only the CPPL proof driver and independent checker can validate
 the original goal.
 
 Start with an existing discovery replay and a writable scratch directory.

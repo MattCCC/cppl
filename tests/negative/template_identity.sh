@@ -126,7 +126,7 @@ done
 
 # Property: erasure is unaffected by how many specializations were verified.
 # The runtime program a template produces is the one Clang produces for the
-# same C++, whatever C++L proved about it (SPEC.md 17.8, 18).
+# same C++, whatever CPPL proved about it (SPEC.md 17.8, 18).
 cat > "$run/erasure.cpp" <<'CPP'
 template <unsigned N>
 verified unsigned clamp_to(unsigned x) expects (x < N) ensures (result < N) {

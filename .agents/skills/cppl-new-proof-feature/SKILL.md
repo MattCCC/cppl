@@ -3,7 +3,7 @@ name: cppl-new-proof-feature
 description: Implement a new C++L proof-system capability after its semantics are specified. Use for new proof constructors, tactics with kernel evidence, induction support, quantified reasoning, rewriting, refinement discharge, theorem composition, or new proof syntax.
 ---
 
-# C++L New Proof Feature
+# CPPL New Proof Feature
 
 Implement proof ergonomics without weakening the kernel.
 

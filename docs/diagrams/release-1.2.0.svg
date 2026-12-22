@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="90" viewBox="0 0 680 90"
      role="img" aria-labelledby="title" font-family="Arial, sans-serif">
-  <title id="title">Estimated progress toward C++L 1.2.0 — 85%</title>
+  <title id="title">Estimated progress toward CPPL 1.2.0 — 85%</title>
   <defs>
     <linearGradient id="progress" x1="0" y1="0" x2="0" y2="1">
       <stop stop-color="#bcffff"/>
@@ -20,7 +20,7 @@
     <path d="M1 1h8l10 10-8 8L1 9Z"/>
     <circle cx="6" cy="6" r="1.2"/>
   </g>
-  <text x="52" y="33" font-size="18" font-weight="bold" fill="#fff">Estimated progress toward C++L 1.2.0</text>
+  <text x="52" y="33" font-size="18" font-weight="bold" fill="#fff">Estimated progress toward CPPL 1.2.0</text>
   <text x="658" y="35" text-anchor="end" font-size="24" font-weight="bold" fill="#7af3e3">85%</text>
 
   <text x="22" y="68" font-size="16" fill="#d2e0ff">0%</text>

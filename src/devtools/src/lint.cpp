@@ -261,7 +261,7 @@ std::optional<std::string> read_source(const std::filesystem::path& file) {
 
 Config parse_config(const json::Value& document) {
     if (!document.is_object() || document.find_string("format") != kConfigFormat) {
-        throw Failure("not a C++L lint configuration: its 'format' is not '" + std::string(kConfigFormat) + "'");
+        throw Failure("not a CPPL lint configuration: its 'format' is not '" + std::string(kConfigFormat) + "'");
     }
     const std::optional<double> version = document.find_number("version");
     if (version != static_cast<double>(kConfigVersion)) {

@@ -34,7 +34,7 @@ struct Mode {
     std::string_view name;                              // as a diagnostic names it
     std::string_view language;                          // as `-x` selects it for a header
     bool cxx = false;                                   // whether the command's C++ standard applies to it
-    frontend::Dialect dialect = frontend::Dialect::Cpp; // as C++L reads it (RFC 0032 CLI-007)
+    frontend::Dialect dialect = frontend::Dialect::Cpp; // as CPPL reads it (RFC 0032 CLI-007)
 };
 
 // C++ first: it is C++L's own language, and the one mode a header must be read
@@ -300,7 +300,7 @@ int emit_erased_header(const Options& options, diagnostics::Engine& engine) {
         }
         // What the erased header leaves is ordinary source in every mode that
         // reads it: Clang accepts it there. C++L left that no reading
-        // recognizes, which C++L would hand Clang in a unit too, is refused
+        // recognizes, which CPPL would hand Clang in a unit too, is refused
         // here (SPEC.md TU-007).
         const ProcessResult accepted = clang_reads(options, *modes[index], header, nullptr, &replacement);
         if (!accepted.started || accepted.signaled) {

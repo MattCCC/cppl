@@ -3,7 +3,7 @@
 The native check covers all **296,619** distinct keys in the pinned
 [declaration index](IMPORT.md#corpus-and-verification-results).
 The index includes theorem statements, definitions and signatures.
-Only the [published C++L laws](README.md) have independent C++L evidence.
+Only the [published C++L laws](README.md) have independent CPPL evidence.
 
 | Environment | Keys | Scope |
 | --- | ---: | --- |
@@ -15,7 +15,7 @@ Only the [published C++L laws](README.md) have independent C++L evidence.
 
 Prepare the compiled Mathlib checkout and pinned toolchain from the
 [extraction instructions](IMPORT.md#reproduce-the-environments). Use the
-pinned MathComp image with Podman. From the C++L repository root run
+pinned MathComp image with Podman. From the CPPL repository root run
 
 ```sh
 mkdir -p tmp/math-audits
@@ -66,6 +66,6 @@ for selected Rocq inputs.
 
 `check-upstream.sh DIR` repeats digest, key and diagnostic checks on
 stored output. It cannot certify a proof from a log. The native audit
-is reproducible independently of the offline C++L build. Every selected
+is reproducible independently of the offline CPPL build. Every selected
 translation still requires its premises, definedness obligations,
-C++L proof reconstruction and independent kernel replay.
+CPPL proof reconstruction and independent kernel replay.

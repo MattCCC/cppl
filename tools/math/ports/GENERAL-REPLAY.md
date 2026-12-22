@@ -111,7 +111,7 @@ a cached proof verdict.
    variables, altered quantifiers, type changes and rounding changes.
 
 The columns of `outcomes.tsv.gz` are upstream ID, declaration SHA-256,
-earlier comparison category, C++L evidence SHA-256, D1 record SHA-256,
+earlier comparison category, CPPL evidence SHA-256, D1 record SHA-256,
 Lean result and direct certificate dependencies. The text and record
 digests exclude the newline. Private Lean helper names refer to the
 reproducible pass above. The ledger records results. Regenerate the
@@ -181,7 +181,7 @@ bash tools/math/check.sh
 
 The first command regenerates the source join, scalar and propositional
 views, duplicate decisions and selection. The final command verifies the
-actual C++L library independently. The [historical trial](../backlog/general/admission/trial.tsv.gz)
+actual CPPL library independently. The [historical trial](../backlog/general/admission/trial.tsv.gz)
 is a record of attempts only.
 
 ## Archived evidence

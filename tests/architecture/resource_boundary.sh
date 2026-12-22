@@ -4,7 +4,7 @@
 # certificates it checks. Its sources, and the reviewed library models it
 # compares asserted summaries with, include only the kernel's headers, their
 # own and the standard library; the built libraries resolve no symbol of any
-# other C++L component: never the front end, the Clang bridge, elaboration,
+# other CPPL component: never the front end, the Clang bridge, elaboration,
 # obligations, automation or the formats that carry a certificate.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ shift
 #    checker, or a private header by its bare name that lives beside the file
 #    including it, in that file's own directory under resource/: check_support.hpp
 #    in src/, build.hpp in models/src/. A bare name found nowhere there, a path,
-#    and a link out of the tree are foreign, so no header of another C++L
+#    and a link out of the tree are foreign, so no header of another CPPL
 #    component is reached under a name of its own.
 foreign=""
 while IFS= read -r -d '' file; do
@@ -45,7 +45,7 @@ for library in "$@"; do
     }
     undefined=$(nm -u -C "$library" 2>/dev/null | grep -E 'cppl::' | grep -vE 'cppl::(kernel|resource)::' || true)
     if [ -n "$undefined" ]; then
-        echo "$library links against C++L components other than the kernel:" >&2
+        echo "$library links against CPPL components other than the kernel:" >&2
         echo "$undefined" | head -n 20 >&2
         exit 1
     fi

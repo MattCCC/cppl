@@ -523,7 +523,7 @@ CPPL_TEST(an_erased_header_that_keeps_a_cpp_l_construct_is_refused) {
     CPPL_CHECK(mentions(domain_engine, "a mathematical domain is left in the erased header as C++ reads it"));
 }
 
-// An erased header C++L cannot read where it reads the header is not ordinary
+// An erased header CPPL cannot read where it reads the header is not ordinary
 // source.
 // SPEC: TU-007
 CPPL_TEST(an_erased_header_with_malformed_cpp_l_is_refused) {

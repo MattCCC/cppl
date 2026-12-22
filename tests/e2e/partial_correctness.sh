@@ -10,7 +10,7 @@
 # contracts warned about are exactly those the trust report lists as partial,
 # and no total contract is warned about. The warning is a warning: the verdict,
 # the report and the exit status are what they are without it, `-Werror` does
-# not make it an error, as it makes none of C++L's warnings one, and `-w`
+# not make it an error, as it makes none of CPPL's warnings one, and `-w`
 # silences it, as it silences them (SPEC.md WORD-018). The editor shows the
 # same warning (unit/lsp_server_test.cpp).
 set -euo pipefail
@@ -88,7 +88,7 @@ if [ "$reported" != "$warned" ] || [ -z "$warned" ]; then
     fail "the contracts warned about ($(echo $warned)) are not those the report lists as partial ($(echo $reported))"
 fi
 
-# -Werror turns none of C++L's warnings into an error: the same unit, verdict
+# -Werror turns none of CPPL's warnings into an error: the same unit, verdict
 # and warnings, and the exit status of a build that succeeded.
 compiled werror -Werror
 [ "$(cat werror.err)" = "$expected" ] || { cat werror.err >&2; fail "-Werror changed what the unit warns"; }

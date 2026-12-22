@@ -54,7 +54,7 @@ The runtime language remains C++.
 🚨 The project is under active development. The first production ready, security verified version will be upcoming 1.2.0. 🚨
 </p>
 <p align="center">
-  <img src="docs/diagrams/release-1.2.0.svg" alt="Estimated progress toward C++L 1.2.0 — 85%" width="680">
+  <img src="docs/diagrams/release-1.2.0.svg" alt="Estimated progress toward CPPL 1.2.0 — 85%" width="680">
 </p>
 
 ## How it works
@@ -129,7 +129,7 @@ Use the verified laws in your proofs at zero runtime cost.
 >
 > The proof kernel review and broader testing are still underway. The translation from C++ to proof obligations [remains a trusted part of the compiler](docs/TRUST.md).
 
-**C++L 1.2.0, "Production-Ready Mathematical Foundation", is in development.** The [roadmap](docs/ROADMAP.md#120---production-ready-mathematical-foundation) lists the release criteria for the formal core of the supported C++ subset. The [specification](docs/SPEC.md) and [grammar](docs/GRAMMAR.md) remain open to changes until release. Kernel development continues. Complete memory safety is the goal of 1.3.0.
+**CPPL 1.2.0, "Production-Ready Mathematical Foundation", is in development.** The [roadmap](docs/ROADMAP.md#120---production-ready-mathematical-foundation) lists the release criteria for the formal core of the supported C++ subset. The [specification](docs/SPEC.md) and [grammar](docs/GRAMMAR.md) remain open to changes until release. Kernel development continues. Complete memory safety is the goal of 1.3.0.
 
 V1 verifies an explicit subset of C++ inside `verified` functions ([RFC 0022](docs/rfcs/0022-v1-verified-subset.md)): every construct is either verified, with a refused twin that shows it is modeled, or refused by name. Everything else stays ordinary C++ that Clang compiles unchanged, and it never counts as verified. The tested platform is Linux x86_64 with LLVM/Clang 22 ([INSTALL.md](docs/INSTALL.md)).
 
@@ -789,7 +789,7 @@ This creates a clean bridge between the static proof world and real external inp
 
 In code, the validation is an expression, `validate<Percentage>(raw)`, and only
 that expression is `RUNTIME-CHECKED`. A test such as `if (raw >= 0 && raw <= 100)`
-lets C++L prove the crossing statically on the path it selects, which is `PROVEN`
+lets CPPL prove the crossing statically on the path it selects, which is `PROVEN`
 and adds no runtime code (`docs/SPEC.md` 28).
 
 C++L keeps the distinction visible:

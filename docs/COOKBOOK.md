@@ -19,5 +19,5 @@ the guide of the release you use; [`STATUS.md`](STATUS.md) says what it implemen
 | check the proofs again, without the compiler | [19.10. Rechecking a compilation](DEVELOPER_GUIDE.md#1910-rechecking-a-compilation) |
 
 Complete programs to start from: the [examples](../ai/examples/), the
-[defects C++L refuses](../ai/showcase/README.md), and the starter projects for
+[defects CPPL refuses](../ai/showcase/README.md), and the starter projects for
 [Make](../ai/starter/README.md) and [CMake](../ai/starter-cmake/README.md).

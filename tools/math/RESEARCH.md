@@ -24,7 +24,7 @@ Three choices have immediate practical value here.
   structures and abstract typeclass operations are deferred.
 * Reconstruct in batches. Retain the exact source records and the
   surviving evidence separately. A failed translation cannot be repaired
-  by importing the original proof or its assumptions. The C++L kernel
+  by importing the original proof or its assumptions. The CPPL kernel
   only sees evidence for the C++L proposition.
 
 The largest remaining gap is semantic coverage. General filters, topology,

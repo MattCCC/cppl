@@ -189,7 +189,7 @@ int print_version(const std::string& clang, const std::vector<std::string>& argu
     // would notice (TRUST.md TCB-CLANG-001, TCB-RUNTIME-001).
     if (driver != analysing) {
         std::cerr << "cppl: warning: the Clang driver is '" << driver << "' and the Clang that analyses is '"
-                  << analysing << "'; C++L supports only one Clang release for both\n";
+                  << analysing << "'; CPPL supports only one Clang release for both\n";
     }
     return 0;
 }

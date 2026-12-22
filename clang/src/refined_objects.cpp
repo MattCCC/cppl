@@ -179,7 +179,7 @@ std::expected<std::vector<Expr>, std::string> receiver_premises(const Receiver& 
 
 // A local or a parameter of such a type, passed by value or by reference, is
 // tracked one place per scalar leaf, and its refinement relates the leaves: a
-// write to one of them is an update of the object, which C++L charges the
+// write to one of them is an update of the object, which CPPL charges the
 // object's refinement of the value the update leaves (SPEC.md Annex I.6,
 // REFINEOBL-002, REFINE-055).
 // Nothing is supposed of the object from it: a read of a leaf is the value its

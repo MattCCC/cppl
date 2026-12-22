@@ -17,7 +17,7 @@ namespace cppl::clangbridge {
 // Which declarations the bridge should describe in full.
 //
 // A preprocessed translation unit contains every declaration of every header it
-// included. C++L only needs the declarations its formal layer refers to, so the
+// included. CPPL only needs the declarations its formal layer refers to, so the
 // caller names them: by the generated specification-function prefix, and by the
 // physical analysis-buffer offset of declarations the frontend marked.
 struct Selection {

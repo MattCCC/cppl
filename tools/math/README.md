@@ -1,6 +1,6 @@
 # CPPL Math: mathematical laws
 
-The 45 headers contain 6,232 laws. The C++L driver reconstructs their proofs
+The 45 headers contain 6,232 laws. The CPPL driver reconstructs their proofs
 from the declarations, and `cppl-recheck` independently accepts all 6,232
 obligations without trusted premises. Proof evidence is generated locally.
 
@@ -57,7 +57,7 @@ supports both CPU and OpenCL GPU execution.
 | natural_identities.hpp | 122 | Natural arithmetic, inequalities and truncated subtraction |
 | propositional.hpp | 23 | Implication, congruence, equivalence and resolution |
 
-Use the C++L driver with `-Istdlib/include` in a checkout. Include the
+Use the CPPL driver with `-Istdlib/include` in a checkout. Include the
 headers you need. [use.cpp.in](use.cpp.in) applies a named law in a written
 proof. All declarations erase. Parameter types determine the domain.
 Sums and products use finite sequences of partial results with explicit

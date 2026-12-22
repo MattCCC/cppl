@@ -34,7 +34,7 @@ configure build "$CPPL" || fail "the starter does not configure"
 grep -q "100% tests passed.* out of 3" log || fail "the starter's three tests did not run"
 
 if configure other "$CLANG"; then
-    fail "a compiler that is not C++L's was accepted"
+    fail "a compiler that is not CPPL's was accepted"
 fi
 
 cp application/main.cpp main.cpp
@@ -51,4 +51,4 @@ if "$CPPL_CTEST" --test-dir build > log 2>&1; then
 fi
 grep -q "withdraw_is_proven (Failed)" log || fail "another test failed: the proof's is the one meant"
 
-echo "the CMake starter builds what C++L verifies and nothing else"
+echo "the CMake starter builds what CPPL verifies and nothing else"

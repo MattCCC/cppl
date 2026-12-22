@@ -500,7 +500,7 @@ struct PathCaseSplit {
 
 // unsafe { statements }   (GRAMMAR.md 22, SPEC.md 26)
 //
-// An explicit boundary around runtime code C++L does not verify. The statements
+// An explicit boundary around runtime code CPPL does not verify. The statements
 // run as ordinary C++; only the word `unsafe` leaves the program. In a verified
 // body the block is not lowered statement by statement: it is a region whose
 // effects are modeled conservatively and which establishes no fact (UNSAFE-003,

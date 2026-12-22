@@ -64,7 +64,7 @@ for which the claim is false. The fix is in the code: a weaker contract, or a
 - [`ai/starter/`](../ai/starter/) is a small application built by Make, and
   [`ai/starter-cmake/`](../ai/starter-cmake/README.md) the same one built by CMake.
   Both verify a core and check their input before they call it.
-- [`ai/showcase/`](../ai/showcase/README.md) shows four defects C++ compiles and C++L
+- [`ai/showcase/`](../ai/showcase/README.md) shows four defects C++ compiles and CPPL
   refuses.
 
 Only what you state and mark `verified` is proven; keep your tests for the rest.

@@ -9,7 +9,7 @@ feature: unsafe-boundary
 
 summary: >
   `unsafe { ... }` and an `unsafe` function declaration mark a runtime boundary
-  whose safety C++L does not establish. The code runs as written and erases to
+  whose safety CPPL does not establish. The code runs as written and erases to
   the C++ it marks. In a verified body a block establishes nothing: every place
   it could have written is unknown after it and keeps no refinement, no memory
   capability survives it, and control goes on after it or leaves it by a

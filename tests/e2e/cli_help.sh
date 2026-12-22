@@ -51,8 +51,8 @@ answers "Usage: cppl check *" "$CPPL" check -std=c++20 main.cpp --help
 answers "Usage: cppl \[command\]*" "$CPPL" main.cpp -o main --help
 [ ! -e main ] || fail "'--help' compiled the program"
 
-# `--version` names Clang first, which build systems read, and C++L last;
-# `--cppl-version` is C++L's whole record.
+# `--version` names Clang first, which build systems read, and CPPL last;
+# `--cppl-version` is CPPL's whole record.
 "$CPPL" --cppl-version > release || fail "'--cppl-version' failed"
 grep -qE "^C\+\+L compiler: +$VERSION\$" release || fail "'--cppl-version' does not name $VERSION"
 answers "*clang version *" "$CPPL" --version
@@ -83,7 +83,7 @@ done
 "$CPPL" --help-hidden > hidden 2> err || fail "'--help-hidden' failed: $(cat err)"
 grep -q -- "-fsyntax-only" hidden || fail "'--help-hidden' does not list Clang's options"
 
-# Every option of C++L's the driver reads is in its help.
+# Every option of CPPL's the driver reads is in its help.
 "$CPPL" --help > overview
 "$CPPL" explain --help >> overview
 for option in trust-report version clang profile import-interface proof-cache proof-cache-stats obligation \

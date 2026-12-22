@@ -104,7 +104,7 @@ row() {
             # Refused by what it claims, never because it could not be read.
             if grep -q 'fatal error' "$stem.twin.err"; then
                 cat "$stem.twin.err" >&2
-                fail "$counterpart is refused before C++L reads it"
+                fail "$counterpart is refused before CPPL reads it"
             fi
             if ! grep -Eq -- "$detail" "$stem.twin.err"; then
                 cat "$stem.twin.err" >&2

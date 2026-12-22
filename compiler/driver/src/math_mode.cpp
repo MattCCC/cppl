@@ -1,5 +1,5 @@
 // SPEC: LAW-001, SCHEMA-008, SCHEMA-015, SCHEMA-066. Select declarations
-// from the existing C++L recognizer, never from filenames or text searches.
+// from the existing CPPL recognizer, never from filenames or text searches.
 #include "math_mode.hpp"
 
 #include "cppl/diagnostics/diagnostic.hpp"

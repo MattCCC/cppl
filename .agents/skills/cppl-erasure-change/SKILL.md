@@ -3,7 +3,7 @@ name: cppl-erasure-change
 description: Modify C++L proof or ghost erasure. Use when changing removal of proofs, ghost state, compile-time indices, theorem-only constructs, lowering to ordinary C++, or anything that may affect runtime equivalence after verification.
 ---
 
-# C++L Erasure Change
+# CPPL Erasure Change
 
 Proof information must disappear without changing required runtime behavior.
 

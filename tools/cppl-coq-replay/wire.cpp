@@ -1,4 +1,4 @@
-// Native transport for the existing C++L evidence AST.
+// Native transport for the existing CPPL evidence AST.
 #include "wire.hpp"
 
 #include "cppl/artifact/evidence.hpp"

@@ -136,7 +136,7 @@ struct TrustSummary {
 // source, the toolchain and the arguments; none names a time, a user or a
 // host.
 struct BuildRecord {
-    std::string compiler;                  // the C++L compiler version
+    std::string compiler;                  // the CPPL compiler version
     std::string source_revision;           // the commit it was built from
     std::string source_tag;                // the tag at that commit, if any
     std::string source_tree;               // whether a tracked file differed from it

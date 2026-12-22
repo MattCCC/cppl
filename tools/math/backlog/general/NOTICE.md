@@ -1,6 +1,6 @@
 # Attribution for the Lean translation queue
 
-C++L contributors converted declarations from the environments below into
+CPPL contributors converted declarations from the environments below into
 ASCII C++L candidate text, assigned local names, translated supported
 operations and recorded remaining dependencies. The translations change
 the presentation of the original declarations. Their original authors

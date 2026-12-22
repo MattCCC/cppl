@@ -134,7 +134,7 @@ CPPL_TEST(another_language_for_a_cpp_name_is_unsupported_and_never_cpp) {
     CPPL_CHECK_EQ(only(objective_c).selected_by, std::string("-ObjC"));
     const Options preprocessed = read({"-x", "c++-cpp-output", "unit.cpp"});
     CPPL_CHECK(only(preprocessed).language == Language::Unsupported);
-    // A name C++L does not read, in a language it does not verify, is Clang's.
+    // A name CPPL does not read, in a language it does not verify, is Clang's.
     CPPL_CHECK(read({"-x", "c", "unit.txt"}).inputs.empty());
 }
 

@@ -46,7 +46,7 @@ justify either promotion.
 
 # Current milestone
 
-C++L 1.2.0 targets the [mathematical foundation](ROADMAP.md#120---production-ready-mathematical-foundation).
+CPPL 1.2.0 targets the [mathematical foundation](ROADMAP.md#120---production-ready-mathematical-foundation).
 The current compiler checks Laws and function contracts in the supported
 subset, erases proof constructs and uses Clang for native compilation.
 The [end-to-end tests](evidence/control-flow.md) include both accepted
@@ -73,7 +73,7 @@ identify the builds used for individual checks.
 
 # What C++L does not currently claim
 
-Until implementation reaches the appropriate status, C++L does **not** claim:
+Until implementation reaches the appropriate status, CPPL does **not** claim:
 
 - production readiness: not before the release criteria of 1.2.0 hold
   ([ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation)) and the
