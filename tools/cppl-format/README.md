@@ -45,7 +45,10 @@ keeps one line per clause, in source order.
 Inside a clause, `==>` and `<==>` stay whole and spaced, a long proposition
 is broken by the connectives' precedence (`&&` over `||` over `==>` over
 `<==>`), the parentheses as written are kept, and `->` is C++ member access
-laid out as C++.
+laid out as C++. A clause is an expression, so `&&`, `*` and `&` in it are
+spaced as operators, `a < b && b < c ==> a < c`, also where a declaration
+would put a declarator. The connectives in the body of a mathematical
+definition (`@def`) stay whole and spaced in the same way.
 
 In a proof body, every `let` gets the header `let h : P = ` or `let h = `,
 with the annotation `P` (a proposition or a mathematical type) kept as
