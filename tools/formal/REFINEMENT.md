@@ -252,8 +252,14 @@ section is the maintainers' reference for the mechanics.
 - **Interpretation.** `NativeKernelParsing.kernel_source_elaborates` proves
   that `NativeCxxParser.parse_files` consumes all of `kernel_sources` and
   `NativeCxxElaboration.elaborate` resolves the calls to give exactly
-  `NativeKernelProgram.kernel_program`. `NativeCxxSemantics.v` runs it from
-  `check` with the four arguments of a `call`.
+  `NativeKernelProgram.kernel_program`. An assignment to an object whose class
+  writes the assignment operator that overload resolution chooses is resolved
+  to a call of that operator (`NativeCxxElaboration.assigned`), so the copy
+  assignment of `Context` runs the move assignment `Context` writes. An
+  operator the class defaults, like one it does not declare, stays the
+  memberwise assignment of the model; that agreement is part of the
+  `special-members` row of `audit/residual_trust.tsv`. `NativeCxxSemantics.v`
+  runs the program from `check` with the four arguments of a `call`.
 - **Termination.** The interpreter is a function of its depth; a run that has
   not finished returns `None`, which `ends_well` accepts. Termination is the
   separate obligation `native_kernel_terminates`: some depth reaches an

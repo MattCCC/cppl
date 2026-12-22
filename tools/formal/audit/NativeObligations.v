@@ -276,14 +276,22 @@ Definition context_before (x : extension) : value := enc_context (context_defini
 Definition given_definition (x : extension) : value :=
   definition_object (given_id x) (given_name x) (given_parameters x) (given_result x) (given_body x).
 Definition hosted (x : extension) (v : value) : Prop := native (host x) (host_low_byte_first x) kernel_underlying [v].
-(* An object moved from is not part of the Context's own cell: the
-   definitions of a Context are reached as constants only. *)
+(* Two places are apart: they lie in different cells, or in one cell where
+   neither path begins with the other. Neither is then the other, an object
+   that holds it or a part of it. *)
+Definition apart (p q : place) : Prop :=
+  root p = root q ->
+  (forall rest, path p <> (path q ++ rest)%list) /\ (forall rest, path q <> (path p ++ rest)%list).
+(* An object moved from is apart from the Context: it is a Definition, which
+   holds no Context, and it is no part of the Context, whose definitions are
+   reached as constants only. It may lie beside the Context in one cell, as
+   another member of an object that holds both. *)
 Definition extendable (x : extension) : Prop :=
   below (next (store_before x)) (memory (store_before x)) /\
   fetch (memory (store_before x)) (context_place x) = Some (context_before x) /\
   admitted (rows_of (context_definitions x)) /\
   argument_is (store_before x) (given_definition x) (definition_argument x) /\
-  (forall p, definition_argument x = RMove p -> root p <> context_cell x) /\
+  (forall p, definition_argument x = RMove p -> apart p (context_place x)) /\
   hosted x (context_before x) /\ hosted x (given_definition x).
 Definition run_define (x : extension) : option (outcome state rv) :=
   kernel (host x) define_point [RLoc (context_place x); definition_argument x] (host_depth x) (store_before x).
@@ -305,21 +313,26 @@ Definition handed_over (x : extension) (M : heap) : Prop :=
 
 (* Every way a run of define can end. It appends the definition the object
    is, which is admitted under the definitions held, with a revision made from the
-   counter, and changes no cell but the Context's. Or it refuses, and then
-   the Context and every other cell are as they were. Only a failure to get
-   storage escapes as an exception, and then too the Context is as it was. No
-   run has undefined behaviour or terminates. *)
+   counter, and changes no cell but the Context's: that cell holds what it
+   held once the parameter was initialized, with the Context at its place
+   replaced by the extended one, so an object beside the Context is as the
+   call left it. Or it refuses, and then the Context and every other cell are
+   as they were. Only a failure to get storage escapes as an exception, and
+   then too the Context is as it was. No run has undefined behaviour or
+   terminates. *)
 Definition extends_well (x : extension) (o : option (outcome state rv)) : Prop :=
   match o with
   | None => True
   | Some (Returned after r) =>
       (next (store_before x) <= next after)%nat /\
       exists M, handed_over x M /\
-        ((exists d revision c,
+        ((exists d revision g v g' v',
             r = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ denoted x d /\
             admits (rows_of (context_definitions x))
               (ReplayDefinition (def_id d) (def_parameters d) (def_result d) (def_body d)) /\
-            memory after = update (context_cell x) c M /\
+            lookup (context_cell x) M = Some (Cell g v) /\
+            path_set (context_path x) (enc_context (context_definitions x ++ [d]) (Some revision)) v = Some v' /\
+            memory after = update (context_cell x) (Cell g' v') M /\
             fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)) /\
             (next (store_before x) <= revision)%nat) \/
          (exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e) /\ memory after = M /\
@@ -345,7 +358,7 @@ Definition native_definition_keeps_admitted : Prop := forall x after r,
 Theorem definition_refinement_suffices : native_definition_refinement -> native_definition_keeps_admitted.
 Proof.
   intros R x after r Hx Run. specialize (R x Hx). rewrite Run in R. cbn [extends_well] in R.
-  destruct R as [_ [M [_ [(d & revision & c & _ & _ & A & _ & F & _) | (e & _ & _ & F)]]]].
+  destruct R as [_ [M [_ [(d & revision & g & v & g' & v' & _ & _ & A & _ & _ & _ & F & _) | (e & _ & _ & F)]]]].
   - exists (context_definitions x ++ [d])%list, (Some revision). split; [exact F|].
     unfold rows_of. rewrite map_app. cbn [map]. apply admitted_more; [|exact A].
     destruct Hx as (_ & _ & H & _). exact H.
@@ -392,6 +405,13 @@ Definition arrangements_are_permutations : Prop := forall A us order,
 Definition definition_reachable : Prop := exists x after d revision,
   extendable x /\ run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) true VUnit))) /\
   fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)).
+(* define admits a Definition that is moved from beside the Context, out of
+   the cell the Context lies in, and leaves it moved from. *)
+Definition definition_moved_from_beside_reachable : Prop := exists x after p d revision,
+  extendable x /\ definition_argument x = RMove p /\ root p = context_cell x /\
+  run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) true VUnit))) /\
+  fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)) /\
+  fetch (memory after) p = Some VMoved.
 Definition definition_refusal_reachable : Prop := exists x after e,
   extendable x /\ run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) false e))).
 Definition definition_exhaustion_reachable : Prop := exists x after,

@@ -358,16 +358,20 @@ Section Core.
 Hypothesis float_literal_type_ok : float_literal_type_refines.
 Hypothesis float_primitive_type_ok : float_primitive_type_refines.
 
+(* The cell a holds v0 once the parameter is initialized: what it held
+   before, or, where the argument is moved from that cell, what the move
+   left there. *)
 Lemma define_core_at : forall refuse a q g v0 arg ds r id name Ps R t M n,
-  below n M -> lookup a M = Some (Cell g v0) -> path_get q v0 = Some (enc_context ds r) -> context_fits ds ->
-  passes M arg (raw_definition id name Ps R t) -> (forall p, arg = RMove p -> root p <> a) ->
+  below n M -> (forall M', passed M arg M' -> lookup a M' = Some (Cell g v0)) ->
+  path_get q v0 = Some (enc_context ds r) -> context_fits ds ->
+  passes M arg (raw_definition id name Ps R t) ->
   fits_index id -> fits_size (String.length name) -> fits_size (List.length Ps) -> every fits_type Ps -> fits_type R ->
   fits_term t ->
   wp (kernel refuse (context_function "Context::define" 0) [RLoc (Place a None q); arg])
     (fun s res => exists M', passed M arg M' /\ defines_at M' a q v0 ds id name Ps R t n s res)
     (fun s e => exists M', passed M arg M' /\ returns M' n only_allocation s e) (State M n).
 Proof.
-  intros refuse a q g v0 arg ds r id name Ps R t M n B La Fq Hds G Apart Fi Fn Fl Fp FR Ft.
+  intros refuse a q g v0 arg ds r id name Ps R t M n B La Fq Hds G Fi Fn Fl Fp FR Ft.
   enter. crun.
   (* The parameter: a copy, a move or the temporary itself. *)
   eapply wp_obtain_passed;
@@ -376,7 +380,7 @@ Proof.
   2: { intros x X Pm. exists M. split; [exact Pm|]. unfold returns; cbn [memory next]; split; [reflexivity | split; [lia | exact X]]. }
   intros M1 n1 Pd L1. repeat lazymatch goal with |- wp (with_cell _ _) _ _ _ => fail | |- _ => step end.
   assert (B1 : below n1 M1) by (eapply passed_below; [exact Pd | eapply below_later; [exact B | exact L1]]).
-  assert (La1 : lookup a M1 = Some (Cell g v0)) by (rewrite (passed_keeps M arg M1 a Pd Apart); exact La).
+  assert (La1 : lookup a M1 = Some (Cell g v0)) by exact (La M1 Pd).
   assert (F : fetch M1 (Place a None q) = Some (enc_context ds r)) by (rewrite (fetch_cell_path _ _ _ _ _ La1); exact Fq).
   pose proof (B1 _ _ La1) as Ha.
   eapply (wp_mono _ _ (defines_at M1 a q v0 ds id name Ps R t n) _ (returns M1 n only_allocation));
@@ -502,16 +506,20 @@ Proof. intros n M r k H (j & Er & L) E Hk. rewrite E in Er. injection Er as <-. 
    no version. A place through an element, an optional or an owning pointer
    carries one, and the model ends it once define writes the vector of
    definitions. And any Definition object a caller can pass: a temporary, an
-   lvalue (copied at the call), or an xvalue (moved from at the call) that is
-   not part of that cell. define either admits the definition the object
+   lvalue (copied at the call), or an xvalue (moved from at the call). v0 is
+   what the cell a holds once the parameter is initialized, with the Context
+   in it: so an xvalue is neither the Context nor a part of it nor an object
+   that holds it, but it may lie in the same cell, beside the Context, where
+   v0 has it moved from. define either admits the definition the object
    denotes and appends it under a fresh revision, or refuses it with a
    CoreError; an exception is only a refused allocation, and then the Context
    is as it was. Every other object of the caller is as it was, except that an
    xvalue is left moved from on every outcome. *)
 Theorem define_refines : forall refuse a q g v0 arg ds revision id name Ps R t M n,
   below n M ->
-  lookup a M = Some (Cell g v0) -> path_get q v0 = Some (enc_context ds revision) -> context_fits ds ->
-  passes M arg (raw_definition id name Ps R t) -> (forall p, arg = RMove p -> root p <> a) ->
+  (forall M', passed M arg M' -> lookup a M' = Some (Cell g v0)) ->
+  path_get q v0 = Some (enc_context ds revision) -> context_fits ds ->
+  passes M arg (raw_definition id name Ps R t) ->
   fits_index id -> fits_size (String.length name) -> fits_size (List.length Ps) -> every fits_type Ps -> fits_type R ->
   fits_term t ->
   admitted (NativeObligations.rows_of ds) ->
@@ -536,14 +544,14 @@ Theorem define_refines : forall refuse a q g v0 arg ds revision id name Ps R t M
          fetch (memory s) (Place a None q) = Some (enc_context ds revision) /\ n <= next s)
     (State M n).
 Proof.
-  intros refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Apart Fi Fn Fl Fp FR Ft _.
+  intros refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Fi Fn Fl Fp FR Ft _.
   assert (NP : forall x y, enc_context ds revision <> VPair x y) by (unfold enc_context, VPair; intros x y E; discriminate E).
   eapply wp_mono;
     [exact (define_core_at float_literal_type_refines_proof float_primitive_type_refines_proof
-              refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Apart Fi Fn Fl Fp FR Ft) | |].
+              refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Fi Fn Fl Fp FR Ft) | |].
   - intros s res (M' & Pd & Hn & [(-> & d & g' & k & v2 & Ei & En & Ep & Er & Eb & Ad & Fd & Lk & Pv & Em) | ((e & -> & Ce) & Em)]).
     + left. exists d, (Some k), g', v2, M'. subst id name.
-      assert (L' : lookup a M' = Some (Cell g v0)) by (rewrite (passed_keeps M arg M' a Pd Apart); exact La).
+      pose proof (La M' Pd) as L'.
       split; [reflexivity|]. split; [exact Pd|]. split; [exact Pv|]. split; [exact Em|].
       split; [rewrite Em, (fetch_cell_path a g' v2 q _ (update_same a (Cell g' v2) M' _ L'));
               exact (path_get_set _ _ _ _ _ Fq NP Pv)|].
@@ -551,18 +559,19 @@ Proof.
       split; [symmetry; apply encoded_term, Eb|]. split; [exact Eb|]. split; [exact Ad|]. split; [exact Fd|].
       split; [exists k; split; [reflexivity | exact Lk] | exact Hn].
     + right. exists e, M'. split; [reflexivity|]. split; [exact Ce|]. split; [exact Pd|]. split; [exact Em|].
-      assert (L' : lookup a (memory s) = Some (Cell g v0)) by (rewrite Em, (passed_keeps M arg M' a Pd Apart); exact La).
+      assert (L' : lookup a (memory s) = Some (Cell g v0)) by (rewrite Em; exact (La M' Pd)).
       split; [exact L'|]. split; [rewrite (fetch_cell_path _ _ _ _ _ L'); exact Fq | exact Hn].
   - intros s e (M' & Pd & Em & Hn & X). split; [exact X|]. exists M'. split; [exact Pd|]. split; [exact Em|].
-    assert (L' : lookup a (memory s) = Some (Cell g v0)) by (rewrite Em, (passed_keeps M arg M' a Pd Apart); exact La).
+    assert (L' : lookup a (memory s) = Some (Cell g v0)) by (rewrite Em; exact (La M' Pd)).
     split; [exact L'|]. split; [rewrite (fetch_cell_path _ _ _ _ _ L'); exact Fq | exact Hn].
 Qed.
 
 (* Hence define keeps the definitions of a Context admitted. *)
 Corollary define_keeps_admitted : forall refuse a q g v0 arg ds revision id name Ps R t M n,
   below n M ->
-  lookup a M = Some (Cell g v0) -> path_get q v0 = Some (enc_context ds revision) -> context_fits ds ->
-  passes M arg (raw_definition id name Ps R t) -> (forall p, arg = RMove p -> root p <> a) ->
+  (forall M', passed M arg M' -> lookup a M' = Some (Cell g v0)) ->
+  path_get q v0 = Some (enc_context ds revision) -> context_fits ds ->
+  passes M arg (raw_definition id name Ps R t) ->
   fits_index id -> fits_size (String.length name) -> fits_size (List.length Ps) -> every fits_type Ps -> fits_type R ->
   fits_term t ->
   admitted (NativeObligations.rows_of ds) ->
@@ -572,9 +581,9 @@ Corollary define_keeps_admitted : forall refuse a q g v0 arg ds revision id name
     (fun s e => fetch (memory s) (Place a None q) = Some (enc_context ds revision))
     (State M n).
 Proof.
-  intros refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Apart Fi Fn Fl Fp FR Ft Ad.
+  intros refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Fi Fn Fl Fp FR Ft Ad.
   eapply wp_mono;
-    [exact (define_refines refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Apart Fi Fn Fl Fp FR Ft Ad) | |].
+    [exact (define_refines refuse a q g v0 arg ds revision id name Ps R t M n B La Fq Hds G Fi Fn Fl Fp FR Ft Ad) | |].
   - intros s res [(d & r' & g' & v' & M' & _ & _ & _ & _ & F & _ & _ & _ & _ & _ & _ & A & Fd & _)
                  | (e & M' & _ & _ & _ & _ & _ & F & _)].
     + exists (ds ++ [d])%list, r'. split; [exact F|]. split; [exact Fd|].

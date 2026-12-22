@@ -41,6 +41,7 @@ rejection-reached	reachability	NativeWitnesses.refuses_somewhere	rejection_reach
 exhaustion-reached	reachability	NativeWitnesses.runs_out_of_memory_somewhere	exhaustion_reachable	-	a refused allocation escapes
 length-failure-reached	reachability	NativeWitnesses.text_length_exceeded	length_failure_reachable	-	formatting a rejection exceeds the text limit before any allocator refusal
 definition-reached	reachability	NativeKernelDefinitionWitnesses.definition_admitted_somewhere	definition_reachable	-	define admits, called from its source
+definition-beside-reached	reachability	NativeKernelDefinitionWitnesses.definition_moved_from_beside_somewhere	definition_moved_from_beside_reachable	-	define admits a Definition moved from beside the Context, out of the cell the Context lies in
 definition-refusal-reached	reachability	NativeKernelDefinitionWitnesses.definition_refused_somewhere	definition_refusal_reachable	-	define refuses
 definition-exhaustion-reached	reachability	NativeKernelDefinitionWitnesses.definition_exhausts_somewhere	definition_exhaustion_reachable	-	a refused allocation escapes define
 defined-context-reached	reachability	NativeKernelDefinitionWitnesses.defined_context_publishes	defined_context_reachable	-	check publishes under a Context that holds a definition
