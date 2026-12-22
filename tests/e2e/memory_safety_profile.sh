@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -443,6 +443,18 @@ check_standard() {
     fi
     [ ! -e "$out/replaced.o" ] || fail "a unit replacing an allocation function wrote an object ($standard)"
     expect_line "$out/replaced.err" "dynamic_replaced.cpp:15:10: error .*'dynamic_replaced' is not covered: .*declares an allocation or deallocation function of its own .*MEM-056"
+    # MEM-052. A function reserved to the implementation, defined or called,
+    # is refused by name; one of a namespace of the program's is not.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/reserved_names.cpp" \
+        -o "$out/reserved.o" 2> "$out/reserved.err"; then
+        fail "a function reserved to the implementation was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/reserved.o" ] || fail "a unit defining a reserved function wrote an object ($standard)"
+    expect_line "$out/reserved.err" "reserved_names.cpp:12:17: error .*'exit' is not covered: a function reserved to the implementation .*C language linkage"
+    expect_line "$out/reserved.err" "reserved_names.cpp:14:10: error .*'continues' is not covered: a call of 'exit', a function reserved to the implementation"
+    expect_line "$out/reserved.err" "reserved_names.cpp:21:10: error .*'std::clamp_one' is not covered: .*namespace 'std', which is reserved"
+    refuse_line "$out/reserved.err" "'own::exit' is not covered|'stays' is not covered|'kept' is not covered"
+    expect_line "$out/reserved.err" "3 of 6 runtime-bearing definitions refused"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
         -o "$out/objective.o" 2> "$out/objective.err"; then
         fail "an Objective-C++ definition was admitted under the profile ($standard)"

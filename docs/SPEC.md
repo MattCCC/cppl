@@ -6109,7 +6109,8 @@ inside another expression, or the value of an assignment used -- is refused, so 
 lowering admits depends on the order of unsequenced side effects (RFC 0031 MSP-050).
 
 [MEM-052] **What is admitted.** This revision of the lowering admits a function that is not a
-member, not variadic and not a template specialization, with no function-try-block, whose
+member, not variadic and not a template specialization, not reserved to the implementation,
+with no function-try-block, whose
 parameters are scalars -- integers, enumerations and `bool`, none of them volatile -- and whose
 result is a scalar or `void`. In its body it admits compound statements; declarations of
 automatic scalar locals with no initializer, one expression, or a braced list of at most one;
@@ -6119,7 +6120,12 @@ statements; `if` with no init-statement or condition variable that is not `if co
 statement. As values it admits literals, enumerators, named locals and parameters, parentheses,
 implicit conversions and `static_cast`, functional and C-style casts between those scalars,
 `+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`, `-` and `!`, and, as conditions only, `&&`,
-`||` and `!`. Everything else is refused by name, among it references and pointers other
+`||` and `!`. Everything else is refused by name, among it a function reserved to the
+implementation -- one with C language linkage, which may be a function of the C library, whose
+name is reserved ([extern.names]) and to which the compiler may give the library function's
+meaning whatever its body says (libclang reports no builtin, so every such function is
+refused), and one declared in the namespace `std`, `posix`, or `std` followed by digits
+([namespace.std], [namespace.posix], [namespace.future]) -- references and pointers other
 than the local ones MEM-055 and MEM-057 admit, arrays other than the local ones MEM-057 admits,
 objects of class type, calls other than the direct calls MEM-058 admits (implicit constructor
 and destructor calls among them), `new` and `delete` other than the forms MEM-056 admits, lambdas,
@@ -6287,7 +6293,8 @@ only where it and every function it calls, directly or not, are covered: a funct
 that is not covered is not covered, and says which. Refused by name: a call through anything but
 the function's name -- a pointer to a function, a reference to one, a function object or a
 pointer to a member -- a call of a member function, virtual or not, of an overloaded operator,
-of a builtin, or of a function the unit does not define or the compile does not cover; a call
+of a builtin, of a function reserved to the implementation (MEM-052), or of a function the
+unit does not define or the compile does not cover; a call
 that uses a default argument; a call anywhere else in an expression, as a condition, as an
 operand of an operator or as an argument; and recursion, a function calling itself directly or
 through others, since checking it would assume its own summary while establishing it and the

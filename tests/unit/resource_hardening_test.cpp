@@ -1,5 +1,5 @@
-// What the resource lowering must not step over (SPEC.md MEM-055, MEM-056,
-// MEM-057).
+// What the resource lowering must not step over (SPEC.md MEM-052, MEM-055 to
+// MEM-058).
 //
 // `&` of an lvalue designated through a pointer or a reference, and a
 // reference bound to one, owe that the pointer designates an object the
@@ -8,10 +8,12 @@
 // with an allocation function of its own, wherever it is declared or a system
 // header defines it, is refused by name, and the library's own headers, a
 // class's allocation functions and a header that only declares one are not.
+// A function reserved to the implementation -- with C language linkage, or in
+// a reserved namespace -- is not called, and one of the same name elsewhere is.
 // Each case runs in C++17, C++20, C++23 and C++26, and with libc++ as well as
 // libstdc++ where the library's headers matter.
 //
-// SPEC: MEM-013, MEM-020, MEM-055, MEM-056, MEM-057
+// SPEC: MEM-013, MEM-020, MEM-052, MEM-055, MEM-056, MEM-057, MEM-058
 
 #include "cppl/analysis/analyze.hpp"
 #include "cppl/clang/ast.hpp"
@@ -414,6 +416,76 @@ CPPL_TEST(an_allocation_function_a_header_or_a_friend_defines_is_refused) {
                                       standard);
         expect_refused_by_name(*befriended, "made", "MEM-056",
                                "declares an allocation or deallocation function of its own", standard, __LINE__);
+    }
+    settle(__LINE__);
+}
+
+// ---------------------------------------------------------------------------
+// Functions reserved to the implementation (MEM-052, MEM-058).
+
+namespace {
+
+const char* const kReserved = "extern \"C\" int abs(int v)\n"
+                              "{\n"
+                              "    return v;\n"
+                              "}\n"
+                              "extern \"C\" int own_c(int v)\n"
+                              "{\n"
+                              "    return v;\n"
+                              "}\n"
+                              "namespace std {\n"
+                              "int clamp_one(int v)\n"
+                              "{\n"
+                              "    return v;\n"
+                              "}\n"
+                              "} // namespace std\n"
+                              "namespace n {\n"
+                              "int abs(int v)\n"
+                              "{\n"
+                              "    return v;\n"
+                              "}\n"
+                              "} // namespace n\n"
+                              "int abs(int v, int w)\n"
+                              "{\n"
+                              "    return w;\n"
+                              "}\n"
+                              "verified int absolute(int a)\n"
+                              "{\n"
+                              "    return abs(a);\n"
+                              "}\n"
+                              "verified int own(int a)\n"
+                              "{\n"
+                              "    return own_c(a);\n"
+                              "}\n"
+                              "verified int standard(int a)\n"
+                              "{\n"
+                              "    return std::clamp_one(a);\n"
+                              "}\n"
+                              "verified int namespaced(int a)\n"
+                              "{\n"
+                              "    return n::abs(a);\n"
+                              "}\n"
+                              "verified int overloaded(int a)\n"
+                              "{\n"
+                              "    return abs(a, a);\n"
+                              "}\n";
+
+} // namespace
+
+// A call of a function with C language linkage, or of one in namespace
+// `std`, is refused by name; a function of the same name in a namespace of
+// the program's or with C++ linkage is called as any other.
+CPPL_TEST(a_call_of_a_function_reserved_to_the_implementation_is_refused) {
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower(kReserved, standard);
+        expect_refused_by_name(*lowered, "absolute", "MEM-058", "it has C language linkage", standard, __LINE__);
+        expect_refused_by_name(*lowered, "own", "MEM-058", "it has C language linkage", standard, __LINE__);
+        expect_refused_by_name(*lowered, "standard", "MEM-058", "the namespace 'std'", standard, __LINE__);
+        for (const std::string_view name : {"namespaced", "overloaded"}) {
+            if (!function_named(*lowered, name).resource_program.has_value()) {
+                fail_later(__LINE__, named(name, standard) + " was refused by the lowering");
+            }
+        }
     }
     settle(__LINE__);
 }

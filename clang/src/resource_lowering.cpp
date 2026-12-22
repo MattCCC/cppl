@@ -311,6 +311,12 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
                                                     " is not modeled by the resource program yet: only a function "
                                                     "that is not a member"));
     }
+    if (const std::optional<std::string> reserved = resource_reserved(definition)) {
+        return std::unexpected(resource_refusal(definition, std::string(kUnmodeled),
+                                                "a function reserved to the implementation is not modeled by the "
+                                                "resource program: " +
+                                                    *reserved));
+    }
     // A verified variadic function is ill-formed once projected, so Clang
     // refuses one before this; the refusal stands for any other route here.
     if (clang_Cursor_isVariadic(definition) != 0) {
