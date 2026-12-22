@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: SCHEMA-076 SCHEMA-085 SCHEMA-070 CXXTYPE-015 CXXTYPE-016
+# SPEC: SCHEMA-076 SCHEMA-085 SCHEMA-070 SCHEMA-094 CXXTYPE-015 CXXTYPE-016
 # The sequence Laws of <cppl/sequence_algebra.hpp>: sizes of concat, update,
 # reverse and transform, reads of update and transform under their bounds,
 # update twice and at its own read, reverse is an involution (a written body
@@ -116,6 +116,40 @@ cat > unbounded.cpp <<'CPP'
 law unbounded(@Type A, @Type B, @Seq<A> s, @Fn<A, B> f, @N i) proves (transform(s, f)[i] == f(s[i]));
 CPP
 refuse unbounded "SCHEMA-085"
+
+# SCHEMA-094. The identity and the inverse of transform under a pointwise
+# premise need the instance of that premise at a read, which only the
+# congruent scalar reading takes: each Law adds a certificate of that
+# reading. The premise of another function gives no instance.
+congruent() {
+    { grep -Eo '\(numeric [23] ' "$1" || true; } | wc -l
+}
+cat > pointwise.cpp <<'CPP'
+#include <cppl/sequence_algebra.hpp>
+law transform_identity(@Type A, @Seq<A> s, @Fn<A, A> f)
+    expects (e : forall(A x){f(x) == x})
+    proves (transform(s, f) == s);
+law transform_inverse(@Type A, @Type B, @Seq<A> s, @Fn<A, B> f, @Fn<B, A> g)
+    expects (e : forall(A x){g(f(x)) == x})
+    proves (transform(transform(s, f), g) == s);
+CPP
+"$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" pointwise.cpp --cppl-emit-evidence=pointwise.ev \
+    --cppl-trust-report > pointwise.report
+grep -Eq '^Laws trusted: +0$' pointwise.report
+"$recheck" pointwise.ev > pointwise.log
+grep -Fq ' 0 trusted, 0 rejected' pointwise.log
+for name in transform_identity transform_inverse; do
+    grep -Fq "law proposition $((${#name})):$name " pointwise.ev
+done
+[[ $(congruent header.ev) -ge 1 ]]
+[[ $(congruent pointwise.ev) -ge $(($(congruent header.ev) + 2)) ]]
+cat > other.cpp <<'CPP'
+#include <cppl/sequence_algebra.hpp>
+law transform_other(@Type A, @Seq<A> s, @Fn<A, A> f, @Fn<A, A> g)
+    expects (e : forall(A x){g(x) == x})
+    proves (transform(s, f) == s);
+CPP
+refuse other "mathematical declaration 'transform_other': typed Law is not proven"
 
 # Altered evidence: a lemma reference is redirected to another Law of the
 # same width, so only the dependency check can refuse it.

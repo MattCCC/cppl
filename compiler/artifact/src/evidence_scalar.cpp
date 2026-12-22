@@ -1,5 +1,5 @@
 // SPEC: EXISTS-001, EXISTS-004, SCHEMA-010, SCHEMA-012, SCHEMA-026, SCHEMA-031,
-// SCHEMA-036, SCHEMA-037, SCHEMA-038, SCHEMA-039, SCHEMA-040, SCHEMA-067, SCHEMA-068.
+// SCHEMA-036, SCHEMA-037, SCHEMA-038, SCHEMA-039, SCHEMA-040, SCHEMA-067, SCHEMA-068, SCHEMA-094.
 // Rebuild first-order goals without a producer-supplied list of side conditions.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -563,7 +563,7 @@ struct Observations {
     std::size_t budget{kNodes * 4};
     bool rewriting{true};
     bool rewritten{};
-    std::vector<std::pair<N, N>> read_points{};
+    CongruentReads read_points{};
 
     void charge(const N& n) {
         require(budget > 0, "observation expansion limit");
@@ -875,7 +875,8 @@ struct Observations {
             return {"top"};
         if ((n.tag == "eq" || n.tag == "heq") && !scalar(infer_type(n.parts.front(), context))) {
             if (congruent_reads && sign > 0)
-                return sufficient_equality(n.parts[0], n.parts[1], context, facts, [&](const N& x) { return value(x); });
+                return sufficient_equality(
+                    n.parts[0], n.parts[1], context, facts, [&](const N& x) { return value(x); }, read_points);
             require(facts.path(n.parts[0], n.parts[1]).has_value(), "unproved non-scalar observation equality");
             return {"top"};
         }

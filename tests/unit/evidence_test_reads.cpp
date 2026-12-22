@@ -136,3 +136,76 @@ CPPL_TEST(the_congruent_reading_splits_a_conjunction_only_to_reach_a_universal) 
     const auto plain = numeric(sequences, bounds, wide, 0);
     CPPL_CHECK(!plain && plain.error() == "quantified branch limit");
 }
+
+CPPL_TEST(an_instance_of_a_universal_equation_in_force_relates_its_two_sides) {
+    // `s : seq<T>`, `h, g : @Fn<T, T>`, `i : @N` below the size of `s`. No
+    // elimination reaches a read, so only the instance at `s[i]` of
+    // `forall x. h(x) == x` relates `h(s[i])` and `s[i]`.
+    const std::vector<N> context{sort, N{"seq", 0, {rigid}}, N{"fn", 0, {rigid, rigid}}, N{"fn", 0, {rigid, rigid}},
+                                 natural};
+    const N x = ref(5);
+    const N bound = named(lt(ref(4), size(ref(1))));
+    const N element = read(ref(1), ref(4), 0);
+    const N goal = eq(N{"call", 2, {element}}, element);
+    const N identity{"all", 0, {rigid, eq(N{"call", 2, {x}}, x)}};
+    const auto related = numeric(context, {bound, identity}, goal);
+    const auto truth = numeric(context, {bound, identity}, top);
+    CPPL_CHECK(related && truth && related->goal == truth->goal);
+    // The plain scalar reading has no instance at a read.
+    CPPL_CHECK(!numeric(context, {bound, identity}, goal, 0));
+    // The equation of another function relates nothing: falsity.
+    const N other{"all", 0, {rigid, eq(N{"call", 3, {x}}, x)}};
+    const auto unrelated = numeric(context, {bound, other}, goal);
+    const auto falsity = numeric(context, {bound, other}, bottom);
+    CPPL_CHECK(unrelated && falsity && unrelated->goal == falsity->goal);
+}
+
+CPPL_TEST(a_term_from_under_a_binder_gives_no_instance_of_a_universal_equation) {
+    // `G : @Fn<@Fn<@N, @N>, T>`, `H : @Fn<@N, T>`, `K : @Fn<@Fn<@N, @N>, @N>`
+    // and `forall x. G(a => x) == H(x)` in force: `x` is slot 4 and `a` is
+    // slot 5 there, and a binder of a term of the context is slot 4.
+    const N unary{"fn", 0, {natural, natural}};
+    const std::vector<N> context{sort, N{"fn", 0, {unary, rigid}}, N{"fn", 0, {natural, rigid}},
+                                 N{"fn", 0, {unary, natural}}};
+    const auto lambda = [](N body) { return N{"lambda", 0, {N{"params", 0, {natural}}, std::move(body)}}; };
+    const N constant{"all", 0, {natural, eq(N{"call", 1, {lambda(ref(4))}}, N{"call", 2, {ref(4)}})}};
+    const auto truth = numeric(context, {constant}, top);
+    const auto falsity = numeric(context, {constant}, bottom);
+    CPPL_CHECK(truth && falsity);
+    // `K(b => b)` in the context, and the same function under the binder
+    // `a`, where its own binder `b` is slot 5.
+    const N identity{"call", 3, {lambda(ref(4))}}, below{"call", 3, {lambda(ref(5))}};
+    const N right{"call", 2, {identity}};
+    // The instance at `K(b => b)` is `G(a => K(b => b)) == H(K(b => b))`.
+    const auto instance = numeric(context, {constant}, eq(N{"call", 1, {lambda(below)}}, right));
+    CPPL_CHECK(instance && instance->goal == truth->goal);
+    // `G(a => K(b => a))` holds, where the equation holds `x`, the nodes
+    // of `K(b => b)`. They read `a` there: it is no instance.
+    const auto capture = numeric(context, {constant}, eq(N{"call", 1, {lambda(identity)}}, right));
+    CPPL_CHECK(capture && capture->goal == falsity->goal);
+}
+
+CPPL_TEST(the_search_for_a_sufficient_condition_is_bounded_for_the_sequent) {
+    // `s, t : seq<T>`, `i : @N` below both sizes, and `count` functions
+    // `g : @Fn<T, T>` with `forall x. x == g(x)` in force: every term is
+    // one side of an instance of every equation.
+    const auto reads = [](std::size_t count) {
+        std::vector<N> context{sort, N{"seq", 0, {rigid}}, N{"seq", 0, {rigid}}, natural};
+        std::vector<N> given{named(lt(ref(3), size(ref(1)))), named(lt(ref(3), size(ref(2))))};
+        for (std::size_t g = 0; g < count; ++g)
+            context.push_back(N{"fn", 0, {rigid, rigid}});
+        const N x = ref(context.size());
+        for (std::size_t g = 0; g < count; ++g)
+            given.push_back(N{"all", 0, {rigid, eq(x, N{"call", 4 + g, {x}})}});
+        auto falsity = numeric(context, given, bottom);
+        auto claim = numeric(context, given, eq(read(ref(1), ref(3), 0), read(ref(2), ref(3), 1)));
+        return std::pair{std::move(claim), std::move(falsity)};
+    };
+    // One equation relates the reads of two sequences to nothing.
+    const auto [one, falsity] = reads(1);
+    CPPL_CHECK(one && falsity && one->goal == falsity->goal);
+    // Eight equations offer 17 instances at each of four depths.
+    const auto [eight, unused] = reads(8);
+    CPPL_CHECK(unused.has_value());
+    CPPL_CHECK(!eight);
+}

@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-029, SCHEMA-085, CXXTYPE-016.
+// SPEC: SCHEMA-029, SCHEMA-085, SCHEMA-094, CXXTYPE-016.
 // Equalities of reads and calls in the scalar observation reading. A read
 // is a total function of its collection and its index once its witness
 // exists, and its value does not depend on that witness; a function
@@ -12,6 +12,7 @@
 #include "evidence_schema_reader.hpp"
 #include "evidence_schema_types.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -25,6 +26,13 @@ using Pairs = std::vector<std::pair<N, N>>;
 bool scalar_type(const N& type) {
     return (type.tag == "integer" || type.tag == "boolean" || type.tag == "natural") && !type.slot &&
            type.parts.empty();
+}
+
+std::size_t nodes(const N& n) {
+    std::size_t count = 1;
+    for (const auto& part : n.parts)
+        count += nodes(part);
+    return count;
 }
 
 // The operand pairs whose equality makes `a` and `b` equal by congruence
@@ -59,97 +67,132 @@ N conjoin(N left, N right) {
 // Instances of a universal equation in force are tried at most this deep.
 constexpr std::size_t kRewrites = 4;
 
-// Binds the binder slots `first <= slot < first + count` of `pattern` so
-// that it is `term`. Every other node must be the same.
-bool match(const N& pattern, const N& term, std::size_t first, std::size_t count, std::vector<N>& bound) {
-    if (pattern.tag == "ref" && pattern.parts.empty() && pattern.slot >= first && pattern.slot < first + count) {
-        auto& slot = bound[pattern.slot - first];
-        if (slot.tag.empty())
-            slot = term;
-        return slot == term;
+// The search for one sufficient condition. Each term that it compares,
+// matches or builds is charged by its nodes to the bound of the sequent.
+struct Search {
+    const Telescope& context;
+    Relations& facts;
+    const ScalarValue& value;
+    CongruentReads& state;
+
+    void charge(std::size_t work) {
+        require(state.steps >= work, "congruent equality search limit");
+        state.steps -= work;
     }
-    if (pattern.tag != term.tag || pattern.slot != term.slot || pattern.parts.size() != term.parts.size())
-        return false;
-    for (std::size_t i = 0; i < pattern.parts.size(); ++i)
-        if (!match(pattern.parts[i], term.parts[i], first, count, bound))
+
+    // Binds the first `count` binder slots past the context in `pattern` so
+    // that it is `term`. Every other node must be the same.
+    bool match(const N& pattern, const N& term, std::size_t count, std::vector<N>& bound) {
+        charge(1);
+        const auto first = context.size();
+        if (pattern.tag == "ref" && pattern.parts.empty() && pattern.slot >= first && pattern.slot < first + count) {
+            charge(nodes(term));
+            auto& slot = bound[pattern.slot - first];
+            if (slot.tag.empty())
+                slot = term;
+            return slot == term;
+        }
+        if (pattern.tag != term.tag || pattern.slot != term.slot || pattern.parts.size() != term.parts.size())
             return false;
-    return true;
-}
+        for (std::size_t i = 0; i < pattern.parts.size(); ++i)
+            if (!match(pattern.parts[i], term.parts[i], count, bound))
+                return false;
+        return true;
+    }
 
-// SCHEMA-091. The other side of each universal equation in force whose one
-// side is `term` at terms of its binders' types, as the instance edge
-// computes an instance.
-std::vector<N> equal_instances(const N& term, const Telescope& context, Relations& facts) {
-    std::vector<N> found;
-    const auto c = context.size();
-    for (const auto* universal : facts.universals()) {
-        std::size_t count = 0;
-        const N* body = universal;
-        while (shape(*body, "all", 2)) {
-            ++count;
-            body = &body->parts[1];
+    // SCHEMA-091. The other side of the instance of `universal`, the
+    // equation `equation` under `count` binders, whose side `side` is
+    // `term`. The binders take the terms that the match binds, each of its
+    // binder's type, and the instance is computed as the `instance` edge
+    // computes it and compared with `term` again: a term that the match
+    // took from under a binder of `term` does not type in the context, or
+    // reads another variable there, and gives no instance.
+    std::optional<N> instance(const N& universal, const N& equation, std::size_t count, std::size_t side,
+                              const N& term) {
+        const auto c = context.size();
+        std::vector<N> bound(count);
+        if (!match(equation.parts[side], term, count, bound) ||
+            std::ranges::any_of(bound, [](const N& t) { return t.tag.empty(); }))
+            return std::nullopt;
+        charge(nodes(universal));
+        auto fact = universal;
+        for (const auto& actual : bound) {
+            N next;
+            try {
+                if (infer_type(actual, context) != fact.parts[0])
+                    return std::nullopt;
+                next = rebase(fact.parts[1], c, c, &actual);
+            } catch (const Invalid&) {
+                return std::nullopt;
+            }
+            charge(nodes(next));
+            fact = std::move(next);
         }
-        if (!count || (body->tag != "eq" && body->tag != "heq") || body->parts.size() != 2)
-            continue;
-        for (std::size_t side = 0; side < 2; ++side) {
-            std::vector<N> bound(count);
-            if (!match(body->parts[side], term, c, count, bound) ||
-                std::ranges::any_of(bound, [](const N& t) { return t.tag.empty(); }))
+        if (fact.parts[side] != term)
+            return std::nullopt;
+        return std::move(fact.parts[1 - side]);
+    }
+
+    // The other side of each universal equation in force whose one side is
+    // `term` at terms of its binders' types.
+    std::vector<N> equal_instances(const N& term) {
+        std::vector<N> found;
+        for (const auto* universal : facts.universals()) {
+            std::size_t count = 0;
+            const N* body = universal;
+            while (shape(*body, "all", 2)) {
+                ++count;
+                body = &body->parts[1];
+            }
+            if (!count || (body->tag != "eq" && body->tag != "heq") || body->parts.size() != 2)
                 continue;
-            auto fact = *universal;
-            bool typed = true;
-            for (const auto& actual : bound) {
-                if (infer_type(actual, context) != fact.parts[0]) {
-                    typed = false;
-                    break;
-                }
-                auto next = rebase(fact.parts[1], c, c, &actual);
-                fact = std::move(next);
-            }
-            if (typed)
-                found.push_back(fact.parts[1 - side]);
+            for (std::size_t side = 0; side < 2; ++side)
+                if (auto other = instance(*universal, *body, count, side, term))
+                    found.push_back(std::move(*other));
         }
+        return found;
     }
-    return found;
-}
 
-N sufficient(const N& a, const N& b, const Telescope& context, Relations& facts, const ScalarValue& value,
-             std::size_t rewrites) {
-    if (facts.path(a, b))
-        return N{"top"};
-    if (const auto pairs = congruent_operands(a, b, context, facts)) {
-        N condition{"top"};
-        for (const auto& [x, y] : *pairs) {
-            auto part = scalar_type(infer_type(x, context)) ? N{"eq", 0, {value(x), value(y)}}
-                                                            : sufficient(x, y, context, facts, value, rewrites);
-            condition = conjoin(std::move(condition), std::move(part));
-        }
-        if (condition.tag != "bottom")
-            return condition;
-    }
-    if (rewrites)
-        for (const auto& [from, to] : {std::pair{&a, &b}, std::pair{&b, &a}})
-            for (const auto& other : equal_instances(*from, context, facts)) {
-                auto condition = sufficient(other, *to, context, facts, value, rewrites - 1);
-                if (condition.tag != "bottom")
-                    return condition;
+    N sufficient(const N& a, const N& b, std::size_t rewrites) {
+        charge(nodes(a) + nodes(b));
+        if (facts.path(a, b))
+            return N{"top"};
+        if (const auto pairs = congruent_operands(a, b, context, facts)) {
+            N condition{"top"};
+            for (const auto& [x, y] : *pairs) {
+                auto part = scalar_type(infer_type(x, context)) ? N{"eq", 0, {value(x), value(y)}}
+                                                                : sufficient(x, y, rewrites);
+                condition = conjoin(std::move(condition), std::move(part));
             }
-    return N{"bottom"};
-}
+            if (condition.tag != "bottom")
+                return condition;
+        }
+        if (rewrites)
+            for (const auto& [from, to] : {std::pair{&a, &b}, std::pair{&b, &a}})
+                for (const auto& other : equal_instances(*from)) {
+                    auto condition = sufficient(other, *to, rewrites - 1);
+                    if (condition.tag != "bottom")
+                        return condition;
+                }
+        return N{"bottom"};
+    }
+};
 } // namespace
 
 SchemaNode sufficient_equality(const SchemaNode& a, const SchemaNode& b, const Telescope& context, Relations& facts,
-                               const ScalarValue& value) {
-    return sufficient(a, b, context, facts, value, kRewrites);
+                               const ScalarValue& value, CongruentReads& state) {
+    return Search{context, facts, value, state}.sufficient(a, b, kRewrites);
 }
 
-void read_congruences(const SchemaNode& read, const SchemaNode& result, Pairs& reads, const Telescope& context,
-                      Relations& facts, const ScalarValue& value, std::vector<SchemaNode>& given) {
+void read_congruences(const SchemaNode& read, const SchemaNode& result, CongruentReads& state,
+                      const Telescope& context, Relations& facts, const ScalarValue& value,
+                      std::vector<SchemaNode>& given) {
     if (!shape(read, "at", 3))
         return;
-    const auto earlier = reads.size();
+    const auto earlier = state.observed.size();
     for (std::size_t c = 0; c < earlier; ++c) {
-        const auto prior = reads[c];
+        // Observing an index may record further reads: compare by value.
+        const auto prior = state.observed[c];
         const auto pairs = congruent_operands(prior.first, read, context, facts);
         if (!pairs || (!pairs->empty() && !scalar_type(infer_type(pairs->front().first, context))))
             continue;
@@ -158,6 +201,6 @@ void read_congruences(const SchemaNode& read, const SchemaNode& result, Pairs& r
         require(given.size() < kSlots, "observation pair limit");
         given.push_back({"imp", 0, {std::move(equal), N{"eq", 0, {prior.second, result}}}});
     }
-    reads.emplace_back(read, result);
+    state.observed.emplace_back(read, result);
 }
 } // namespace cppl::artifact::detail

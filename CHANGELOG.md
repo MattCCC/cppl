@@ -1280,6 +1280,16 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   opaque scalar, an enumeration splits into its constructors and a chain
   into the arms of `induction`, also beside a `@Prop` parameter or a fact
   quantified over the successor (SCHEMA-007, `e2e_math_proof_induction`).
+- The scalar reading of a typed Law has a congruent variant. A required
+  equality of two reads of one collection, of two calls of one function
+  parameter, or of a term with the other side of an instance of a universal
+  equation in force becomes the equality of their operands, and falsity
+  where nothing relates the two sides. The compiler keeps that reading only
+  together with a proof that the kernel accepts, so a Law that does not hold
+  is refused as before, by the reason of the plain reading. The trusted
+  reader takes only exact instances, computed as the `instance` edge computes
+  them, and bounds the search for the whole sequent (RFC 0067, SCHEMA-094,
+  `e2e_math_sequence_algebra`, `unit_evidence_test`).
 
 ### Fixes
 
