@@ -62,13 +62,16 @@ std::optional<std::optional<kernel::ProofTerm>> exact_in_scope(Body& body, const
                 at_members(body, candidates_of(body, arguments), *instantiated, states)) {
             instantiated = std::move(member);
         }
+        std::optional<kernel::Proposition> unproven;
         if (!states(instantiated->proposition) &&
             !discharge_named_premises(body.context, instantiated->proposition, instantiated->term, body.binders,
-                                      standing_assumptions(body), body.automation, inner)) {
+                                      standing_assumptions(body), body.automation, inner, &unproven)) {
             report(engine, diagnostics::Category::ProofFailure, step.location,
                    "'" + reference.name + "' establishes the goal only under premises not proven here",
-                   "every premise before its conclusion must be proven where 'exact' stands (SPEC.md PROOF-016): " +
-                       kernel::describe(instantiated->proposition));
+                   with_owed(body, reference, arguments, unproven,
+                             "every premise before its conclusion must be proven where 'exact' stands (SPEC.md "
+                             "PROOF-016): " +
+                                 kernel::describe(instantiated->proposition)));
             return std::optional<kernel::ProofTerm>{};
         }
         term = instantiated->proposition == *inner

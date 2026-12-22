@@ -11,6 +11,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 
@@ -80,5 +81,11 @@ struct NamedEvidence {
 // Every evidence `steps` name, those of the bodies and arms inside them
 // included, in the order written.
 [[nodiscard]] std::vector<NamedEvidence> evidence_named_in(const std::vector<vir::ProofStep>& steps);
+
+// The `expects` clauses of `law` as its author wrote them, in source order. Its
+// premise is their conjunction, and each join carries the provenance of the
+// clause it adds (SPEC.md CONTRACT-024), so they are read back from the premise
+// itself and each keeps the place it was written at. None where it has none.
+[[nodiscard]] std::vector<const vir::Expr*> written_premises(const vir::Law& law);
 
 } // namespace cppl::obligations::detail::generation

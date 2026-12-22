@@ -233,7 +233,8 @@ std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::ui
         auto* quantified = std::get_if<vir::Universal>(&current->node);
         if (quantified == nullptr || quantified->binders.empty() || quantified->body.size() != 1) {
             report(engine, diagnostics::Category::ProofFailure, argument.provenance.range.begin,
-                   vir::describe(evidence) + " is instantiated at more arguments than it quantifies over");
+                   vir::describe(evidence, cited.law_body) +
+                       " is instantiated at more arguments than it quantifies over");
             return std::nullopt;
         }
         quantified->binders.erase(quantified->binders.begin());
@@ -291,6 +292,17 @@ std::optional<CitedStatement> cited_statement(const Request& request, const Name
         });
     if (target >= request.syntax.proofs.size() || projected == request.projection.proof_functions.end())
         return unread();
+    // The body written for a Law is evidence of that Law, so it states what the
+    // Law does: its conclusion under its premise, never the conclusion alone.
+    if (const auto& written = request.syntax.proofs[target].inline_law; written.has_value()) {
+        if (*written >= request.syntax.laws.size())
+            return unread();
+        const auto stated = std::ranges::find(laws.module.laws, request.syntax.laws[*written].range, &vir::Law::range);
+        std::optional<CitedStatement> cited = stated == laws.module.laws.end() ? unread() : law(stated->id);
+        if (cited.has_value())
+            cited->law_body = true;
+        return cited;
+    }
     const clangbridge::Function* function =
         proposition_function(request, projected->name, request.syntax.proofs[target].keyword_location);
     if (function == nullptr || !function->returned_value.has_value())
@@ -299,7 +311,7 @@ std::optional<CitedStatement> cited_statement(const Request& request, const Name
     std::optional<vir::Expr> stated = reader.convert(*function->returned_value);
     if (!stated) {
         report(engine, diagnostics::Category::UnsupportedSemantics, location,
-               "what proof '" + reference.name + "' states is not modeled by this implementation");
+               "what " + vir::describe(reference) + " states is not modeled by this implementation");
         return std::nullopt;
     }
     CitedStatement cited{std::move(*stated), {}, std::nullopt};

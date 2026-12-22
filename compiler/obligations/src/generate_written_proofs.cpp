@@ -38,6 +38,7 @@ namespace cppl::obligations {
 using detail::generation::awaited_proof;
 using detail::generation::Body;
 using detail::generation::claimed_proposition;
+using detail::generation::declared_as;
 using detail::generation::discharge_path_claims;
 using detail::generation::establish_law;
 using detail::generation::EstablishedLaw;
@@ -84,11 +85,13 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
             direct_goals.emplace(obligation.proof->value, &obligation);
     }
 
-    std::set<std::uint32_t> declared;
+    // The proofs that have a goal to prove. One without was refused where it
+    // is stated, so a proof naming it has no evidence and does not wait for it.
+    std::set<std::uint32_t> stated;
     std::vector<const vir::Proof*> pending;
     for (const vir::Proof& proof : module.proofs) {
-        declared.insert(proof.id.value);
         if (proof.law ? goals.contains(proof.law->value) : direct_goals.contains(proof.id.value)) {
+            stated.insert(proof.id.value);
             pending.push_back(&proof);
         }
     }
@@ -172,8 +175,8 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                     const auto law = goals.find(trusted->law.value);
                     if (law == goals.end() || !law->second->trusted) {
                         report(engine, diagnostics::Category::ProofFailure, step.location,
-                               "trusted law '" + reference->name + "' has no stated proposition, so proof '" +
-                                   proof.name + "' has no evidence",
+                               "trusted law '" + reference->name + "' has no stated proposition, so " +
+                                   declared_as(proof, program) + " has no evidence",
                                "the reason the law was not stated is reported above");
                         admitted = false;
                         break;
@@ -190,8 +193,8 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                     const auto law = goals.find(ordinary->law.value);
                     if (law == goals.end() || law->second->trusted) {
                         report(engine, diagnostics::Category::ProofFailure, step.location,
-                               "law '" + reference->name + "' has no stated proposition, so proof '" + proof.name +
-                                   "' has no evidence",
+                               "law '" + reference->name + "' has no stated proposition, so " +
+                                   declared_as(proof, program) + " has no evidence",
                                "the reason the law was not stated is reported above");
                         admitted = false;
                         break;
@@ -204,8 +207,8 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                     }
                     if (standing == LawStanding::Unproven) {
                         report(engine, diagnostics::Category::ProofFailure, step.location,
-                               "law '" + reference->name + "' is not proven, so proof '" + proof.name +
-                                   "' has no evidence",
+                               "law '" + reference->name + "' is not proven, so " + declared_as(proof, program) +
+                                   " has no evidence",
                                proof.law == ordinary->law
                                    ? "nothing but this proof is for the law, and a proof never obtains an induction "
                                      "hypothesis by naming what it proves; 'induction' supplies one from its "
@@ -226,10 +229,15 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                 if (named == nullptr) {
                     continue; // a premise, which needs nothing built
                 }
-                if (!declared.contains(named->proof.value) || refused.contains(named->proof.value)) {
+                // One refused here is named as it was declared. One with no goal
+                // was refused where it is stated, or where its law is.
+                if (const bool has_goal = stated.contains(named->proof.value);
+                    !has_goal || refused.contains(named->proof.value)) {
                     report(engine, diagnostics::Category::ProofFailure, step.location,
-                           "proof '" + reference->name + "' was not admitted, so proof '" + proof.name +
-                               "' has no evidence",
+                           (has_goal ? declared_as(*std::ranges::find(module.proofs, named->proof, &vir::Proof::id),
+                                                   program)
+                                     : "'" + reference->name + "'") +
+                               " was not admitted, so " + declared_as(proof, program) + " has no evidence",
                            "the reason it was not admitted is reported above");
                     admitted = false;
                     break;
@@ -275,6 +283,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
             body.automation = &automation;
             body.ranged = &ranged;
             body.partial = partial(proof);
+            body.module = &module;
             ProofTrace trace;
             if (traces != nullptr) {
                 trace.name = proof.name;
@@ -304,7 +313,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
 
             if (term.has_value() && body.cursor < proof.steps.size()) {
                 report(engine, diagnostics::Category::ProofFailure, proof.steps[body.cursor].location,
-                       "proof '" + proof.name + "' has already closed every goal it states",
+                       declared_as(proof, program) + " has already closed every goal it states",
                        "the statements before this one leave nothing to prove");
                 term.reset();
             }
@@ -380,11 +389,6 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
     // Each proof left waits for another one left, so following what each waits
     // for returns to one already met: that cycle is named at every proof on it
     // and behind it (SPEC.md PROOFSRC-007).
-    const auto described = [&goals](const vir::Proof& proof) {
-        const bool body = proof.law.has_value() && goals.contains(proof.law->value) &&
-                          goals.at(proof.law->value)->range.begin == proof.range.begin;
-        return (body ? "law '" : "proof '") + proof.name + "'";
-    };
     const auto waits_for = [&pending](const vir::Proof& proof) -> const vir::Proof* {
         for (const NamedEvidence& evidence : evidence_named_in(proof.steps))
             if (const vir::Proof* awaited = awaited_proof(proof, *evidence.reference, pending))
@@ -400,12 +404,13 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
         const auto start = closing == nullptr ? path.end() : std::ranges::find(path, closing);
         std::string cycle;
         for (auto member = start; member != path.end(); ++member)
-            cycle += described(**member) + " uses ";
+            cycle += declared_as(**member, program) + " uses ";
         if (start != path.end())
-            cycle += described(**start);
+            cycle += declared_as(**start, program);
+        const std::string waiting = declared_as(*proof, program);
         const std::string message = start == path.begin() || start == path.end()
-                                        ? described(*proof) + " depends on itself through the proofs it uses"
-                                        : described(*proof) + " depends on " + described(**start) +
+                                        ? waiting + " depends on itself through the proofs it uses"
+                                        : waiting + " depends on " + declared_as(**start, program) +
                                               ", which depends on itself through the proofs it uses";
         report(engine, diagnostics::Category::ProofFailure, proof->steps.front().location, message,
                (cycle.empty() ? std::string() : "the cycle: " + cycle + "; ") +

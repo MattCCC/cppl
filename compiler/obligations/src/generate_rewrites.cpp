@@ -109,6 +109,9 @@ struct Sought {
     const std::vector<detail::Standing>& standing;
     const std::vector<kernel::Term>& rewritten;
     bool collections = false;
+    // Set to the first premise of the evidence that could not be established,
+    // for the diagnostic of a rewrite that finds no equality.
+    std::optional<kernel::Proposition>* unproven = nullptr;
 };
 
 bool offers(const kernel::Proposition& named, const kernel::Proposition& goal, const Sought& sought,
@@ -160,6 +163,8 @@ std::optional<Instantiation> observation_equality(const Body& body, const kernel
             auto used = kernel::ProofTerm::implication_elimination(named, evidence, std::move(*premise));
             return observation_equality(body, *implication->conclusion, used, goal, sought, remaining, depth + 1);
         }
+        if (sought.unproven != nullptr && !sought.unproven->has_value())
+            *sought.unproven = *implication->premise;
     }
     return std::nullopt;
 }
@@ -246,11 +251,12 @@ std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& ste
                 candidates.push_back(std::move(variable));
         }
         std::vector<kernel::Term> rewritten;
+        std::optional<kernel::Proposition> unproven;
         const auto next = [&](bool collections) {
             std::size_t search_budget = 512;
             const auto observed =
                 observation_equality(body, instantiated->proposition, instantiated->term, remaining,
-                                     Sought{candidates, standing, rewritten, collections}, search_budget);
+                                     Sought{candidates, standing, rewritten, collections, &unproven}, search_budget);
             if (!observed || !through(*observed))
                 return false;
             rewritten.push_back(transported.back().equality.lhs);
@@ -265,8 +271,10 @@ std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& ste
             report(engine, diagnostics::Category::ProofFailure, step.location,
                    "'" + named.evidence.name +
                        "' does not establish an equality, so there is nothing for it to rewrite",
-                   "every application premise must be proven here, and an observation equality must match the goal: " +
-                       kernel::describe(instantiated->proposition));
+                   with_owed(body, named.evidence, named.arguments, unproven,
+                             "every application premise must be proven here, and an observation equality must match "
+                             "the goal: " +
+                                 kernel::describe(instantiated->proposition)));
             return std::nullopt;
         }
     } else if (!through(*instantiated)) {

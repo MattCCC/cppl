@@ -13,11 +13,9 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
-#include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
-#include "law_evidence.hpp"
 #include "lowering.hpp"
 
 #include <algorithm>
@@ -43,6 +41,7 @@ using detail::generation::candidates_of;
 using detail::generation::certify_instantiation;
 using detail::generation::converted;
 using detail::generation::convertible;
+using detail::generation::declared_as;
 using detail::generation::established_here;
 using detail::generation::inferred_arguments;
 using detail::generation::InferredArguments;
@@ -54,6 +53,7 @@ using detail::generation::kUnnamed;
 using detail::generation::lower_proposition;
 using detail::generation::lower_truth;
 using detail::generation::named_evidence;
+using detail::generation::open_premise;
 using detail::generation::open_ranges;
 using detail::generation::Opened;
 using detail::generation::outer_equality;
@@ -66,7 +66,9 @@ using detail::generation::transport;
 using detail::generation::under_quantifiers;
 using detail::generation::Underneath;
 using detail::generation::unspelled_membership;
+using detail::generation::unsupposed_preconditions;
 using detail::generation::Watched;
+using detail::generation::with_owed;
 
 namespace {
 
@@ -75,21 +77,6 @@ void call_premise(Watched& watched, std::uint32_t position, const std::string& n
     if (watched.trace != nullptr) {
         watched.premises[position] = name;
     }
-}
-
-// Where a trusted premise stands among the hypotheses in scope. The trusted
-// premises are introduced before anything the body assumes, so each counts back
-// past every standing premise.
-std::optional<kernel::HypothesisIndex> trusted_hypothesis(const Body& body, vir::LawId law) {
-    if (body.trusted == nullptr)
-        return std::nullopt;
-    const auto found =
-        std::ranges::find_if(*body.trusted, [law](const TrustedPremise& premise) { return premise.law == law; });
-    if (found == body.trusted->end())
-        return std::nullopt;
-    const auto position = static_cast<std::size_t>(std::distance(body.trusted->begin(), found));
-    return kernel::HypothesisIndex{
-        static_cast<std::uint32_t>(body.assumptions.size() + (body.trusted->size() - 1 - position))};
 }
 
 // Proves what stands behind the definedness a goal owes in front of it, with the
@@ -108,7 +95,8 @@ std::optional<kernel::ProofTerm> beyond_requirement(Body& body, const vir::Proof
         std::optional<kernel::ProofTerm> required = established_here(body, *owed.left);
         if (!required.has_value()) {
             report(engine, diagnostics::Category::ProofFailure, step.location,
-                   "an operation in the goal of proof '" + body.proof.name + "' is not shown to be defined here",
+                   "an operation in the goal of " + declared_as(body.proof, body.program) +
+                       " is not shown to be defined here",
                    "what the goal states requires " + kernel::describe(*owed.left));
             return std::nullopt;
         }
@@ -326,10 +314,11 @@ std::optional<kernel::ProofTerm> with_ranges(Body& body, const kernel::Propositi
 // states `target`. Each is a goal the statements that follow close, except a
 // membership no statement can spell, and one that stands here unnamed because
 // an `assume` named the premise behind it: those are established here.
-std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step, const std::string& name,
+std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step, const vir::Reference& reference,
                                          const std::vector<vir::Expr>& arguments, Instantiation state,
                                          std::size_t premises, const kernel::Proposition& target,
                                          const InferredArguments& inferred, diagnostics::Engine& engine) {
+    const std::string& name = reference.name;
     if (!certify_instantiation(body, state, step.location, name, engine)) {
         return std::nullopt;
     }
@@ -400,6 +389,10 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
             if (body.watched.trace != nullptr && count > 1) {
                 body.watched.branch = "premise " + std::to_string(ordinal) + " of '" + name + "'";
             }
+            // No statement follows to close it, so the goal left open is said to
+            // be this evidence's premise, and which written clause it owes.
+            if (body.cursor >= body.steps->size())
+                body.owed = open_premise(body, step, reference, arguments, premise);
             discharged = prove(body, premise, engine);
         }
         if (!discharged.has_value()) {
@@ -479,8 +472,7 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
         if (!reached.has_value() || !premises.has_value()) {
             return std::nullopt;
         }
-        term =
-            consume(body, step, reference.name, arguments, std::move(*reached), *premises, *target, inferred, engine);
+        term = consume(body, step, reference, arguments, std::move(*reached), *premises, *target, inferred, engine);
         if (term.has_value() && required.has_value()) {
             term = kernel::ProofTerm::conjunction_introduction(std::move(*required), std::move(*term));
         }
@@ -493,97 +485,6 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
     }
     return std::optional<kernel::ProofTerm>{quantify(opened.binders, std::move(*term))};
 }
-
-} // namespace
-
-namespace detail::generation {
-
-// The evidence a statement names, before it is instantiated: a proof this unit
-// has already built, what stands for a law, or a premise standing in scope.
-std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
-                                            const vir::Reference& reference, diagnostics::Engine& engine) {
-    if (const auto* assumed = std::get_if<vir::HypothesisRef>(&reference.node)) {
-        const auto found = std::ranges::find_if(
-            body.assumptions, [&assumed](const auto& entry) { return entry.first == assumed->assumption; });
-        if (found == body.assumptions.end()) {
-            const auto restated = std::ranges::find_if(
-                body.restated, [&assumed](const auto& entry) { return entry.first == assumed->assumption; });
-            report(engine, diagnostics::Category::ProofFailure, step.location,
-                   "the premise '" + reference.name + "' names is not in scope here",
-                   restated != body.restated.end()
-                       ? "induction over '" + restated->second +
-                             "' supposes it of the value each arm proves; name it " + "there with 'assume'"
-                       : "it was assumed for a goal that has already been closed");
-            return std::nullopt;
-        }
-
-        // A premise is named from the inside out, so its index counts back from
-        // the most recently assumed one.
-        const auto position = static_cast<std::uint32_t>(
-            body.assumptions.size() - 1 - static_cast<std::size_t>(std::distance(body.assumptions.begin(), found)));
-        return Instantiation{found->second, kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{position})};
-    }
-
-    // Every trusted law this proof rests on was collected from its statements
-    // before it was lowered, so a law missing here is a fault in that
-    // collection. It is refused rather than left out of what the kernel checks.
-    const auto unaccounted = [&](const std::string& law) {
-        report(engine, diagnostics::Category::Internal, step.location,
-               "trusted law '" + law + "' is used by proof '" + body.proof.name + "' but is not among its premises");
-        return std::nullopt;
-    };
-
-    if (const auto* trusted = std::get_if<vir::TrustedLawRef>(&reference.node)) {
-        const std::optional<kernel::HypothesisIndex> index = trusted_hypothesis(body, trusted->law);
-        if (!index.has_value()) {
-            return unaccounted(reference.name);
-        }
-        const auto& premise = *std::ranges::find_if(
-            *body.trusted, [&trusted](const TrustedPremise& candidate) { return candidate.law == trusted->law; });
-        return Instantiation{premise.proposition, kernel::ProofTerm::hypothesis(*index)};
-    }
-
-    // Evidence established relative to trusted laws is used relative to the
-    // same ones: each premise it supposes is discharged by this body's own
-    // supposition of that law, so the dependency carries over and is never
-    // dropped on the way (TRUST.md TCB-TRUST-003).
-    const auto carried = [&](kernel::ProofTerm term, const std::vector<TrustedPremise>& assumptions,
-                             const kernel::Proposition& goal) -> std::optional<Instantiation> {
-        kernel::Proposition current = relative_to(assumptions, goal);
-        for (const TrustedPremise& premise : assumptions) {
-            const std::optional<kernel::HypothesisIndex> index = trusted_hypothesis(body, premise.law);
-            if (!index.has_value()) {
-                return unaccounted(premise.name);
-            }
-            kernel::Proposition conclusion = *std::get<kernel::Implies>(current.node).conclusion;
-            term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term),
-                                                              kernel::ProofTerm::hypothesis(*index));
-            current = std::move(conclusion);
-        }
-        return Instantiation{goal, std::move(term)};
-    };
-
-    // A law is evidence only as what was found to establish it. One nothing was
-    // found for refused this proof before it was lowered, so one missing here
-    // is a fault in that, and is refused (SPEC.md LAW-002).
-    if (const auto* law = std::get_if<vir::LawRef>(&reference.node)) {
-        if (body.laws == nullptr || !body.laws->contains(law->law)) {
-            report(engine, diagnostics::Category::Internal, step.location,
-                   "law '" + reference.name + "' is used by proof '" + body.proof.name + "' without evidence");
-            return std::nullopt;
-        }
-        const EstablishedLaw& used = body.laws->at(law->law);
-        return carried(used.term, used.assumptions, used.goal);
-    }
-
-    const auto source = body.built_index.find(std::get<vir::ProofRef>(reference.node).proof.value);
-    const WrittenProof& used = body.built[source->second];
-    return carried(used.term, used.assumptions, used.goal);
-}
-
-} // namespace detail::generation
-
-namespace {
 
 // What `refl;` offers for the goal (GRAMMAR.md 5.1). Where what the body proves
 // owes the definedness of an operation it evaluates, the owed condition stands
@@ -677,12 +578,14 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
             if (!states(instantiated->proposition) &&
                 std::holds_alternative<kernel::Implies>(instantiated->proposition.node)) {
                 const auto* target = std::holds_alternative<kernel::Eq>(written->node) ? nullptr : &*written;
+                std::optional<kernel::Proposition> unproven;
                 if (!detail::generation::discharge_named_premises(
                         body.context, instantiated->proposition, instantiated->term, body.binders,
-                        standing_assumptions(body), body.automation, target)) {
+                        standing_assumptions(body), body.automation, target, &unproven)) {
                     report(engine, diagnostics::Category::ProofFailure, step.location,
                            "'" + let.evidence->name + "' does not prove what '" + let.name + "' states",
-                           "every application premise must be proven here");
+                           with_owed(body, *let.evidence, let.arguments, unproven,
+                                     "every application premise must be proven here"));
                     return std::nullopt;
                 }
             }
@@ -760,9 +663,10 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     const vir::Proof& proof = body.proof;
 
     if (body.cursor >= body.steps->size()) {
+        std::vector<std::string> notes = std::exchange(body.owed, {});
+        notes.insert(notes.begin(), "nothing in its body establishes " + kernel::describe(goal));
         report(engine, diagnostics::Category::ProofFailure, body.body_location,
-               "proof '" + proof.name + "' leaves a goal open",
-               "nothing in its body establishes " + kernel::describe(goal));
+               declared_as(proof, body.program) + " leaves a goal open", std::move(notes));
         return std::nullopt;
     }
 
@@ -949,11 +853,18 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
             note += ", which stays quantified over a variable no statement here can name";
         }
         note += ", and the goal is " + kernel::describe(target);
+        // Evidence that concludes what the goal does under premises the goal
+        // does not suppose owes them: each is named by its written clause.
+        std::vector<std::string> notes{std::move(note)};
+        if (exact != nullptr && !outer_statement)
+            std::ranges::move(unsupposed_preconditions(body, reference, arguments, binders.size(), stated, target),
+                              std::back_inserter(notes));
+        const std::string claimed = declared_as(proof, body.program);
         report(engine, diagnostics::Category::ProofFailure, step.location,
-               exact != nullptr ? "'" + reference.name + "' does not prove what proof '" + proof.name + "' claims"
-                                : "the conclusion of '" + reference.name + "' cannot be applied to what proof '" +
-                                      proof.name + "' claims: " + reason,
-               std::move(note));
+               exact != nullptr ? "'" + reference.name + "' does not prove what " + claimed + " claims"
+                                : "the conclusion of '" + reference.name + "' cannot be applied to what " + claimed +
+                                      " claims: " + reason,
+               std::move(notes));
         return std::nullopt;
     }
 
@@ -965,7 +876,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     {
         const kernel::Proposition& target = binders.empty() ? goal : *inner;
         const Underneath introduced(body, binders);
-        term = consume(body, step, reference.name, arguments, std::move(*instantiated), *discharge, target, {}, engine);
+        term = consume(body, step, reference, arguments, std::move(*instantiated), *discharge, target, {}, engine);
     }
     if (!term.has_value()) {
         return std::nullopt;

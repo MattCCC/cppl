@@ -319,6 +319,9 @@ struct CitedStatement {
     vir::Expr statement;
     std::vector<vir::Type> parameters;
     std::optional<vir::Expr> premise;
+    // Whether a proof reference names it through the body written for a Law,
+    // which states what that Law does and is called one (SPEC.md PROOFSRC-005).
+    bool law_body = false;
 };
 
 std::optional<CitedStatement> cited_statement(const Request& request, const NamedLaws& laws,

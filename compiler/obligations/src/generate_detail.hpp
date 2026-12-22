@@ -189,6 +189,21 @@ inline void report(diagnostics::Engine& engine, diagnostics::Category category, 
     engine.report(std::move(diagnostic));
 }
 
+// The same refusal with each of `notes` on a line of its own, so what a
+// statement owes is said in the one diagnostic that refuses it.
+inline void report(diagnostics::Engine& engine, diagnostics::Category category, const source::SourceLocation& location,
+                   std::string message, std::vector<std::string> notes) {
+    diagnostics::Diagnostic diagnostic;
+    diagnostic.severity = diagnostics::Severity::Error;
+    diagnostic.category = category;
+    diagnostic.message = std::move(message);
+    diagnostic.location = location;
+    for (std::string& note : notes) {
+        diagnostic.notes.push_back(diagnostics::Note{std::move(note), location});
+    }
+    engine.report(std::move(diagnostic));
+}
+
 // Defined in generate_evidence.cpp.
 std::optional<kernel::Proposition> claimed_proposition(const vir::Proof& proof, const Obligation& obligation,
                                                        const Program& program, const DefinitionMap& definitions,
@@ -331,6 +346,16 @@ struct Body {
     // each with that subject's name. None stands in the arms.
     std::vector<std::pair<std::uint32_t, std::string>> restated = {};
 
+    // The unit's declarations, where a diagnostic says where a Law's `expects`
+    // clause was written (SPEC.md CONTRACT-024). Nothing that builds evidence
+    // reads it.
+    const vir::Module* module = nullptr;
+
+    // What says whose premise the goal about to be proved is, where a statement
+    // left it to statements that do not follow (`open_premise`). The report of
+    // the goal left open takes it; nothing that builds evidence reads it.
+    std::vector<std::string> owed = {};
+
     Watched watched = {};
 };
 
@@ -448,7 +473,7 @@ std::optional<kernel::ProofTerm> established_here(const Body& body, const kernel
 std::optional<Instantiation> at_members(const Body& body, const std::vector<Candidate>& arguments, Instantiation state,
                                         const std::function<bool(const kernel::Proposition&)>& reached);
 
-// Defined in generate_proofs.cpp.
+// Defined in law_evidence.cpp.
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine);
 
@@ -486,10 +511,13 @@ std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context,
                                                  const CaseAutomation* automation,
                                                  const ScopedCheckObserver& observe = {});
 
+// Where a premise is the one that could not be established, `unproven` is set to
+// it, for the diagnostic that refuses the statement.
 bool discharge_named_premises(const kernel::Context& context, kernel::Proposition& proposition,
                               kernel::ProofTerm& evidence, const std::vector<kernel::Type>& binders,
                               const std::vector<Standing>& standing, const CaseAutomation* automation,
-                              const kernel::Proposition* target = nullptr);
+                              const kernel::Proposition* target = nullptr,
+                              std::optional<kernel::Proposition>* unproven = nullptr);
 
 inline std::vector<Standing> standing_assumptions(const Body& body) {
     std::vector<Standing> standing;
@@ -501,6 +529,38 @@ inline std::vector<Standing> standing_assumptions(const Body& body) {
     }
     return standing;
 }
+
+// Defined in law_evidence.cpp. How a diagnostic names a written proof and the
+// evidence a statement names: as its author declared it, so the body of a Law,
+// which stands where that Law is declared, is the Law's and a Law is never
+// called a proof (SPEC.md PROOFSRC-005).
+std::string declared_as(const vir::Proof& proof, const Program& program);
+std::string declared_as(const vir::Reference& evidence, const Program& program);
+
+// The three that follow say, for a diagnostic and never for evidence, where an
+// `expects` clause was written that a statement using the Law `evidence` names
+// at `arguments` owes (SPEC.md CONTRACT-024, PROOFSRC-005). Each names a clause
+// only where what the Law's clauses state of those arguments is, together, the
+// premise at issue; none does where the evidence is no Law's, the Law states no
+// premise or an argument is left out.
+//
+// `note`, then the clauses of `unproven`, the premise of the evidence that was
+// not established where `body` stands. One clause is that premise. Of several,
+// each is asked of what establishes premises there, on its own, and is named
+// where that finds nothing for it.
+std::vector<std::string> with_owed(const Body& body, const vir::Reference& evidence,
+                                   const std::vector<vir::Expr>& arguments,
+                                   const std::optional<kernel::Proposition>& unproven, std::string note);
+// What says whose premise `premise` is, a goal `step` leaves to statements that
+// do not follow it, and which of its clauses do not stand where `body` does.
+std::vector<std::string> open_premise(const Body& body, const vir::ProofStep& step, const vir::Reference& evidence,
+                                      const std::vector<vir::Expr>& arguments, const kernel::Proposition& premise);
+// The clauses `exact` owes where its evidence states `stated`, which concludes
+// what `goal` does under a premise `goal` does not suppose; `introduced` is how
+// many of the goal's binders both are stated beneath.
+std::vector<std::string> unsupposed_preconditions(const Body& body, const vir::Reference& evidence,
+                                                  const std::vector<vir::Expr>& arguments, std::size_t introduced,
+                                                  const kernel::Proposition& stated, const kernel::Proposition& goal);
 
 // Carry the checked definedness evidence inside the final kernel proof. A
 // conjunction followed by elimination has the original conclusion, but both
@@ -564,19 +624,22 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
     }
 
     std::optional<Instantiation> instantiated =
-        instantiate_evidence(body.proof, contradiction.evidence, std::move(*evidence), contradiction.arguments, body.depth,
-                             body.definitions, body.program, engine);
+        instantiate_evidence(body.proof, contradiction.evidence, std::move(*evidence), contradiction.arguments,
+                             body.depth, body.definitions, body.program, engine);
     if (!instantiated.has_value() || !certify_instantiation(body, *instantiated, step.location, name, engine)) {
         return std::nullopt;
     }
 
     const auto standing = standing_assumptions(body);
+    std::optional<kernel::Proposition> unproven;
     if (!discharge_named_premises(body.context, instantiated->proposition, instantiated->term, body.binders, standing,
-                                  body.automation)) {
+                                  body.automation, nullptr, &unproven)) {
         report(engine, diagnostics::Category::ProofFailure, step.location,
                "'" + name + "' does not establish an equality, so it cannot state a contradiction",
-               "it establishes " + kernel::describe(instantiated->proposition) +
-                   "; every application premise, including refinement membership, must be proven in this scope");
+               with_owed(body, contradiction.evidence, contradiction.arguments, unproven,
+                         "it establishes " + kernel::describe(instantiated->proposition) +
+                             "; every application premise, including refinement membership, must be proven in this "
+                             "scope"));
         return std::nullopt;
     }
     if (!arithmetic_fact(body.context, instantiated->proposition, body.binders)) {

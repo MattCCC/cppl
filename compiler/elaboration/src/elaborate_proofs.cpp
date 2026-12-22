@@ -213,6 +213,27 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
             continue; // a duplicate name, already reported
         }
 
+        // The body of a Law proves that Law, which was read before it. Where
+        // the Law was refused the reason was reported where the Law is declared,
+        // and the body restates the same proposition, so it is left unread: one
+        // refusal is reported once (SPEC.md LAW-002).
+        const clangbridge::Function* claimed = nullptr;
+        if (declaration.inline_law) {
+            const auto projected_law =
+                std::ranges::find_if(request.projection.specification_functions, [&](const auto& candidate) {
+                    return candidate.law_index == *declaration.inline_law;
+                });
+            if (projected_law == request.projection.specification_functions.end()) {
+                report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
+                       "the Law of this explicit proof body was not given formal meaning");
+                continue;
+            }
+            claimed = request.unit.find_at_offset(projected_law->analysis_offset);
+            if (claimed == nullptr || !admitted_laws.contains(claimed->usr)) {
+                continue;
+            }
+        }
+
         const clangbridge::Function* function =
             proposition_function(request, projected.name, declaration.keyword_location);
         if (function != nullptr && !function->capabilities.empty()) {
@@ -226,13 +247,13 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         // (SPEC.md DOMAIN-004): one that would is refused by the write.
         if (function != nullptr && function->written_effect.has_value()) {
             report(engine, diagnostics::Category::UnsupportedSemantics, declaration.range.begin,
-                   "the proposition of proof '" + declaration.name +
-                       "' is not modeled by this implementation: " + *function->written_effect);
+                   "the proposition of " + described(declaration) +
+                       " is not modeled by this implementation: " + *function->written_effect);
             continue;
         }
         if (function == nullptr || !function->returned_value.has_value()) {
             report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
-                   "the proposition of proof '" + declaration.name + "' was not resolved",
+                   "the proposition of " + described(declaration) + " was not resolved",
                    function == nullptr ? "Clang did not resolve the projected proposition"
                                        : function->body_rejection.value_or("the proposition produced no value"));
             continue;
@@ -267,21 +288,8 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         }
 
         std::optional<vir::LawId> law;
-        if (declaration.inline_law) {
-            const auto projected_law =
-                std::ranges::find_if(request.projection.specification_functions, [&](const auto& candidate) {
-                    return candidate.law_index == *declaration.inline_law;
-                });
-            const auto* resolved = projected_law == request.projection.specification_functions.end()
-                                       ? nullptr
-                                       : request.unit.find_at_offset(projected_law->analysis_offset);
-            const auto admitted = resolved ? admitted_laws.find(resolved->usr) : admitted_laws.end();
-            if (admitted == admitted_laws.end()) {
-                report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
-                       "the Law of this explicit proof body was not given formal meaning");
-                continue;
-            }
-            vir::Call claim{vir::SymbolId{resolved->usr}, resolved->qualified_name, {}};
+        if (claimed != nullptr) {
+            vir::Call claim{vir::SymbolId{claimed->usr}, claimed->qualified_name, {}};
             for (std::size_t index = 0; index < parameters->size(); ++index) {
                 vir::Expr argument;
                 argument.id = vir::ExprId{next_expression_id++};
