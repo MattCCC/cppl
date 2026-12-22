@@ -30,8 +30,8 @@
 
 From Stdlib Require Import ZArith List Bool Lia String.
 Import ListNotations.
-From CppL Require Import Syntax Semantics Resource ResourceTerms ResourceValid ResourceStep ResourceRename
-  ResourceJudgment ResourceCheck ResourceCheckState ResourceStored.
+From CppL Require Import Syntax Semantics Resource ResourceTerms ResourceModel ResourceValid ResourceStep
+  ResourceRename ResourceJudgment ResourceCheck ResourceCheckState ResourceStored.
 
 Local Open Scope nat_scope.
 
