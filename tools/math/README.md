@@ -87,6 +87,51 @@ Laws at the subset order. A client invokes `order_transitive` at sets and at
 sequences alike. `e2e_math_collection_algebra` checks the header, a client
 and the refusals.
 
+`<cppl/vector_algebra.hpp>` is also written by hand. A vector is a sized
+sequence `@Sized<T,n>`, and an operation on vectors is specified by its
+reads: `pointwise(T,n,f,p)`, `pointwise_unary(T,n,g,q)` and
+`constant_vector(T,n,e,z)`. Each structure of `<cppl/algebra.hpp>` then
+holds of vectors: `pointwise_monoid`, `pointwise_abelian_group`,
+`pointwise_ring` and `pointwise_distributive_lattice` take the element
+structure and return the vector structure, so integer vectors form a ring
+by one call and every abstract ring Law applies to them. A type argument
+with a comma inside is written in parentheses in a proof step, as in
+`group_cancel_left((@Sized<@Z,n>),p,z,q,a,b,c)`. All headers are formatted
+with `cppl-format`. `e2e_math_vector_algebra` checks the header, a client
+and the refusals.
+
+`<cppl/multiset_algebra.hpp>` is written by hand too. A multiset is a map
+`@Map<@Z,@N>` read through `count`, which is zero at an absent key, so its
+Laws hold up to `same_counts`. The sub-multiset order is a preorder of
+`<cppl/algebra.hpp>`, and a sum is any operation specified by
+`multiset_sum(s)`. `e2e_math_multiset_algebra` checks the header, a client
+and the refusals.
+
+`<cppl/sequence_algebra.hpp>` states Laws of the sequence constructions
+`concat`, `update`, `reverse` and `transform` for every element type: their
+sizes, the reads of `update` and `transform`, `update` twice and at its own
+read, `reverse_involutive`, and `transform` over the other three. The
+compiler expands each construction into its observations, so a Law is a
+statement about sizes, reads and equality. `e2e_math_sequence_algebra`
+checks the header, a client and the refusals.
+
+`<cppl/matrix_algebra.hpp>` reads a matrix as a vector of rows,
+`@Sized<@Sized<T,m>,n>`. `matrix_abelian_group`, `matrix_commutative_monoid`
+and `matrix_ring` invoke the vector Laws at the elements for the rows and
+again at the rows for the matrix. `e2e_math_matrix_algebra` checks the
+header, a client and the refusals.
+
+`<cppl/set_algebra.hpp>` states Laws of the set constructions `set_union`,
+`set_intersection`, `set_difference`, `insert`, `erase` and `filter` for
+every element type: membership of each, the lattice equations of union and
+intersection, differences of a union, and `insert`, `erase` and `filter` over
+the others. `<cppl/map_algebra.hpp>` states Laws of `put`, `erase` and `keys`
+for maps of counts over every key type. Such a map observes its keys only
+under an equality decision, so each map Law takes `d` with
+`equality_decision(K, d)`; integer keys pass
+`lambda(@Z p, @Z q){decide(p == q)}`. `e2e_math_set_algebra` and
+`e2e_math_map_algebra` check the headers, clients and the refusals.
+
 ## Offline verification
 
 [Retired names](retired.tsv) map duplicate declarations to their retained

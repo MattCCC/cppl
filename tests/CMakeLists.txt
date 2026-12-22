@@ -1356,7 +1356,8 @@ add_test(NAME e2e_math_library
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_library"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"
                  $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_library")
-set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT}
+                     PROCESSORS ${CPPL_TEST_JOBS} ENVIRONMENT "CPPL_MATH_JOBS=${CPPL_TEST_JOBS}")
 # Offline specialization is candidate discovery only. The driver accepts
 # source Laws without selecting an alternate verification mode.
 add_executable(cppl_math_test_expand e2e/math_expand.cpp)
@@ -1383,6 +1384,24 @@ cppl_add_script_test(e2e_math_algebra e2e/math_algebra.sh $<TARGET_FILE:cppl-rec
 # Set and sequence Laws of <cppl/collection_algebra.hpp> as instances of the
 # abstract order Laws (SPEC.md CXXTYPE-016, SCHEMA-067).
 cppl_add_script_test(e2e_math_collection_algebra e2e/math_collection_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Vectors of <cppl/vector_algebra.hpp> inherit the algebra of their elements
+# pointwise (SPEC.md SCHEMA-031, SCHEMA-070, CXXTYPE-016).
+cppl_add_script_test(e2e_math_vector_algebra e2e/math_vector_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Multisets of <cppl/multiset_algebra.hpp>: counts, the sub-multiset preorder
+# and sums specified by their counts (SPEC.md SCHEMA-028, SCHEMA-070).
+cppl_add_script_test(e2e_math_multiset_algebra e2e/math_multiset_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Sequence constructions of <cppl/sequence_algebra.hpp>: sizes, reads, the
+# involution of reverse and transform over the others (SPEC.md SCHEMA-085).
+cppl_add_script_test(e2e_math_sequence_algebra e2e/math_sequence_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Matrices of <cppl/matrix_algebra.hpp> as vectors of rows inherit the algebra
+# of their elements (SPEC.md SCHEMA-031, SCHEMA-070).
+cppl_add_script_test(e2e_math_matrix_algebra e2e/math_matrix_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Finite set constructions of <cppl/set_algebra.hpp>: membership, the lattice
+# equations of union and intersection, insert, erase and filter (SCHEMA-085).
+cppl_add_script_test(e2e_math_set_algebra e2e/math_set_algebra.sh $<TARGET_FILE:cppl-recheck>)
+# Finite map constructions of <cppl/map_algebra.hpp> over any key type with an
+# equality decision: put, erase and keys (SPEC.md SCHEMA-028, SCHEMA-085).
+cppl_add_script_test(e2e_math_map_algebra e2e/math_map_algebra.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
 cppl_add_script_test(negative_obsolete_connectives negative/obsolete_connectives.sh)
 cppl_add_script_test(negative_single_syntax_errors negative/single_syntax_errors.sh)

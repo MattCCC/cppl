@@ -1227,6 +1227,10 @@ state least upper and greatest lower bounds, a meet is a join of the converse
 order (`order_dual`), and `order_lattice`, `order_join_monoid` and
 `order_bounded_lattice` prove the lattice, monoid and bounded lattice of any
 partial order with those bounds once.
+Fields (`field`, `nonzero_inverse`) and ordered rings (`ordered_ring`,
+`monotone_addition`, `nonnegative_product`) follow the same pattern: the
+field and ordered ring Laws owe only the parts they use, and
+`integer_ordered_ring` is assembled from the integer instance Laws.
 
 `stdlib/include/cppl/collection_algebra.hpp` states collection Laws over the
 observations `size`, `at` and `contains` (CXXTYPE-006, CXXTYPE-016). Set
@@ -1237,6 +1241,37 @@ invoked at terms. The subset order is a partial order whose join and meet
 are union and intersection. The set lattice, union monoid and subset
 characterizations are the abstract order Laws invoked at that order, and
 distributivity and difference Laws are proven pointwise.
+
+`stdlib/include/cppl/vector_algebra.hpp` proves that sized vectors inherit the
+structures of `algebra.hpp` from their elements (SCHEMA-031, SCHEMA-070,
+CXXTYPE-016). Vector operations are `@def` specifications by reads
+(`pointwise`, `pointwise_unary`, `constant_vector`). Each property is shown at
+one index (`_at`), then for both cases of the bound (`_index`, a `cases`
+split), then as an equality through `vector_extensional`. `pointwise_ring`
+and `pointwise_distributive_lattice` assemble the structures.
+
+`stdlib/include/cppl/multiset_algebra.hpp` states multisets as `@Map<@Z,@N>`
+with `count` reading zero at an absent key (SCHEMA-028, SCHEMA-070).
+`submultiset_preorder` and `same_counts_equivalence` instantiate the abstract
+order and equivalence of `algebra.hpp`. The `multiset_sum_*` Laws hold of any
+operation specified by `multiset_sum` and reduce to small `count_*` Laws over
+naturals at one element.
+
+`stdlib/include/cppl/sequence_algebra.hpp` states Laws of the SCHEMA-085
+sequence constructions over a rigid element type; the encoder expands each
+construction into its observations, so the Laws need no reader rule of their
+own. `reverse_involutive` supplies its natural index arithmetic as a written
+`let` fact.
+
+`stdlib/include/cppl/matrix_algebra.hpp` reads a matrix as a sized vector of
+sized rows (SCHEMA-031) and proves each matrix structure by two invocations of
+the `pointwise_*` Laws of `vector_algebra.hpp`, at the elements and at the rows.
+
+`stdlib/include/cppl/set_algebra.hpp` and `stdlib/include/cppl/map_algebra.hpp`
+state Laws of the SCHEMA-085 set and map constructions over a rigid element or
+key type; a map Law takes the SCHEMA-028 equality decision of its key type as
+the premise `equality_decision(K, d)`. The encoder expands each construction
+into its observations, so the Laws need no reader rule of their own.
 
 `stdlib/include/cppl/checked.hpp` states the flag and residue using the
 pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).

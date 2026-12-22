@@ -13,7 +13,7 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/algebra.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 50 ]]
+[[ $laws -ge 67 ]]
 
 # The header alone: every Law and each claim of its written bodies.
 printf '#include <cppl/algebra.hpp>\n' > header.cpp
@@ -25,7 +25,9 @@ total=$(grep -Eo '^Laws proven: +[0-9]+' header.report | grep -Eo '[0-9]+$')
 grep -Fq "$total proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $total obligations," header.log
 for name in group_cancel_left group_inverse_product ring_negate_both lattice_order boolean_complement_unique \
             total_order_flip integer_additive_group natural_total_order order_lattice join_associative \
-            meet_greatest_identity order_bounded_lattice order_join_monoid; do
+            meet_greatest_identity order_bounded_lattice order_join_monoid field_ring field_cancel field_zero_divisor \
+            field_inverse_involutive field_inverse_product ordered_square_nonnegative ordered_one_nonnegative \
+            integer_ordered_ring ordered_add_nonnegative ordered_negate_reverses ordered_multiply_nonnegative; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@def|@Type|@Fn|@Prop|law |lambda' header.ii; then exit 1; fi
@@ -59,6 +61,48 @@ status=0
 ./native || status=$?
 test "$status" = 7
 
+# A typed client takes the ordered ring Laws at the integers from the proven
+# instance Laws, and a field Law at any field.
+cat > ordered.cpp <<'CPP'
+#include <cppl/algebra.hpp>
+law entry_square(@Seq<@Z> s, @N i) expects(h : i < size(s)) proves(@Z(0) <= s[i] * s[i])
+{
+    let g = integer_additive_group();
+    let d = integer_distributive();
+    let t = integer_total_order();
+    let o = integer_monotone_addition();
+    let p = integer_nonnegative_product();
+    exact ordered_square_nonnegative(@Z,lambda(@Z x,@Z y){x+y},lambda(@Z x,@Z y){x*y},lambda(@Z x){@Z(0)-x},@Z(0),
+                                     lambda(@Z x,@Z y){x<=y},s[i]);
+}
+law entry_scale(@Seq<@Z> s, @N i, @N j, @Z c)
+    expects(h : i < size(s), u : j < size(s), w : s[i] <= s[j], k : @Z(0) <= c)
+    proves(s[i] * c <= s[j] * c)
+{
+    let g = integer_additive_group();
+    let d = integer_distributive();
+    let o = integer_monotone_addition();
+    let p = integer_nonnegative_product();
+    exact ordered_multiply_nonnegative(@Z,lambda(@Z x,@Z y){x+y},lambda(@Z x,@Z y){x*y},lambda(@Z x){@Z(0)-x},@Z(0),
+                                       lambda(@Z x,@Z y){x<=y},s[i],s[j],c);
+}
+law field_square_inverse(@Type T,@Fn<T,T,T> add,@Fn<T,T,T> mul,@Fn<T,T> neg,@Fn<T,T> inv,T zero,T one,T a)
+    expects(g : group(T,add,zero,neg),d : distributive(T,mul,add),m : monoid(T,mul,one),k : commutative(T,mul),
+            v : nonzero_inverse(T,mul,inv,zero,one),a0 : !(a == zero))
+    proves(inv(mul(a,a)) == mul(inv(a),inv(a)))
+{ exact field_inverse_product(T,add,mul,neg,inv,zero,one,a,a); }
+CPP
+"$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" ordered.cpp --cppl-emit-evidence=ordered.ev \
+    --cppl-trust-report > ordered.report
+grep -Eq '^Laws trusted: +0$' ordered.report
+ordered=$(grep -Eo '^Laws proven: +[0-9]+' ordered.report | grep -Eo '[0-9]+$')
+[[ $ordered -gt $total ]]
+"$recheck" ordered.ev > ordered.log
+grep -Fq "$ordered proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $ordered obligations," ordered.log
+for name in entry_square entry_scale field_square_inverse; do
+    grep -Fq "law proposition $((${#name})):$name " ordered.ev
+done
+
 refuse() {
     local name=$1 reason=$2
     if "$cppl" -std=c++20 -fsyntax-only -I"$root/stdlib/include" "$name.cpp" --cppl-emit-evidence="$name.ev" \
@@ -88,6 +132,22 @@ law wrong(@Z a,@Z b,@Z c) expects(a*b==a*c) proves(b==c)
 { exact group_cancel_left(@Z,lambda(@Z x,@Z y){x*y},@Z(1),lambda(@Z x){x},a,b,c); }
 CPP
 refuse wrong "law 'wrong' is not proven"
+
+# The integers are no field: no inverse operation inverts every nonzero
+# integer, so the identity map is refused as one.
+cat > integers.cpp <<'CPP'
+#include <cppl/algebra.hpp>
+law integer_inverse() proves(nonzero_inverse(@Z,lambda(@Z x,@Z y){x*y},lambda(@Z x){x},@Z(0),@Z(1)));
+CPP
+refuse integers "law 'integer_inverse' is not proven"
+
+# Cancellation in a field needs a nonzero factor: without it the Law is
+# refused, never assumed.
+sed '/^law field_cancel(/,/^{$/ s/a0 : !(a == zero), h : mul(a, b) == mul(a, c))$/h : mul(a, b) == mul(a, c))/' \
+    "$header" > cancel.hpp
+if cmp -s "$header" cancel.hpp; then exit 1; fi
+printf '#include "cancel.hpp"\n' > cancel.cpp
+refuse cancel "mathematical declaration 'field_cancel': typed Law is not proven"
 
 # Altered evidence: one lemma reference of a written body is redirected.
 awk '!edited {edited=sub(/\(lemma 2 /,"(lemma 3 ")} {print}' header.ev > edited.ev
