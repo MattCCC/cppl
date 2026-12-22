@@ -1,7 +1,7 @@
 // SPEC: CASE-020
 // The refused half of a matched pair whose accepted half is `elements` in
 // `fixtures/case_split.cpp`. The write at `modes[i]` may be to `modes[0]`, which
-// is then unknown: not idle, not busy, not even one of the two. Omitting its
+// then holds `m`: not idle, not busy, not even one of the two. Omitting its
 // residual case is refused, though it held before the write.
 enum class Mode : unsigned { idle = 0u, busy = 1u };
 
@@ -11,12 +11,12 @@ proof same(unsigned x)
     refl;
 }
 
-verified unsigned elements(unsigned i)
+verified unsigned elements(unsigned i, Mode m)
     expects (i < 2u)
     ensures (result == 1u)
 {
     Mode modes[2] = {Mode::idle, Mode::idle};
-    modes[i] = Mode::busy;
+    modes[i] = m;
     cases modes[0] {
         Mode::idle => {
         }

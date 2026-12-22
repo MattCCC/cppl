@@ -83,12 +83,10 @@ reject narrowing_assignment 'does not satisfy its contract' \
 reject aggregate_element_is_not_unconstrained 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) ensures (result == 0u) { unsigned y[2] = {x, x}; return y[1]; }'
 # A variable index names a symbolic element place: which element it selects is
-# not decided, so the value read is not any one initializer. That every element
-# happens to hold `x` is not concluded here; relating a symbolic place to each
-# element is exactly the reasoning the conservative model withholds, and a
-# false rejection is preferable to a stale fact (RFC 0014 §4, §17 step 7).
+# not decided, so the value read is the element its index selects and not any
+# one initializer (RFC 0014 §4, §17 step 7, SPEC.md STORAGE-010).
 reject variable_index_names_no_decided_element 'does not satisfy its contract' \
-    'verified unsigned f(unsigned x, unsigned i) expects (i < 2u) ensures (result == x) { unsigned y[2] = {x, x}; return y[i]; }'
+    'verified unsigned f(unsigned x, unsigned i) expects (i < 2u) ensures (result == x) { unsigned y[2] = {x, x + 1u}; return y[i]; }'
 # An empty braced list is its type's zero, not any other value.
 reject empty_braces 'does not satisfy its contract' \
     'verified unsigned f(unsigned x) expects (x < 100u) ensures (result == x + 1u) { unsigned y{}; return y + x; }'

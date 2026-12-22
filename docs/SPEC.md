@@ -7831,6 +7831,12 @@ representation, solver, or TCB implementation.
   write through one need not invalidate a fact about the other.
 - An implementation that establishes neither equality nor inequality must transport no fact between
   the selections and must treat a write through either as invalidating the other.
+- An implementation may instead state a selection's value as the case split over its index values:
+  at each position, the value the element there holds where the index terms denote that position.
+  After a write through one selection it may state another's value as the value written where their
+  index terms denote one value and the value held before where they do not. Each case establishes
+  the equality or the inequality it stands under and transports nothing outside it, and every index
+  still owes its bound (STORAGE-005).
 
 - [STORAGE-011] A parameter passed by value owns a distinct parameter object in the callee. That
   object, and every ordinary non-reference subobject whose storage is contained within it, are
@@ -12989,7 +12995,11 @@ that no obligation states -- that it does not return, what it reads or writes, w
 its pointers are -- leaves the program undefined, or computing another value, where
 the fact does not hold. An implementation that does not prove the fact MUST refuse
 the attribute on a verified function, on any of its declarations, and one that runs
-code no statement shows, such as `cleanup`, in a verified body.
+code no statement shows, such as `cleanup`, in a verified body. A likelihood
+attribute, `[[likely]]` or `[[unlikely]]`, changes nothing a statement computes
+(C++ [dcl.attr.likelihood]): a statement or label it marks is verified as that
+statement or label. Any other statement attribute that an implementation does not
+model is refused, and the refusal names the attribute as written.
 
 - Ordinary C++ parsing, lookup, type rules, access and linkage remain authoritative.
 - Verification metadata must attach to the same semantic entity C++ identifies.

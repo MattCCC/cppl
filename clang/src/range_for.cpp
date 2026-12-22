@@ -282,12 +282,14 @@ std::optional<Expr> BodyLowering::lower_range_iteration(const RangeIteration& ra
                                                         const Locals& head, unsigned depth) {
     std::vector<Local> enclosing;
     enclosing.swap(formed_derefs);
+    const std::uint32_t enclosing_floor = std::exchange(formed_floor, next_version);
     std::optional<Expr> lowered = range.declared ? declare_range_variable(range, body, head, depth)
                                                  : initialize_range_variable(range, body, head, depth);
     if (lowered) {
         lowered = bind_formed_derefs(std::move(*lowered), range.statement);
     }
     formed_derefs = std::move(enclosing);
+    formed_floor = enclosing_floor;
     return lowered;
 }
 

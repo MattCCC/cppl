@@ -173,6 +173,12 @@ struct BodyLowering {
     // statement form lowers over its own copy of the locals, so an index would
     // not survive back to where the binding is emitted.
     std::vector<Local> formed_derefs;
+    // The first version established inside the scope whose binding the places
+    // formed now await: what stands before it is bound around that binding.
+    std::uint32_t formed_floor = 0;
+    // The value an element place formed at a term holds, by its version, where
+    // that is the tracked element its indices select (`selected_value`).
+    std::unordered_map<std::uint32_t, Expr> selected_values;
     std::vector<ChosenArm> chosen_arms; // the arm each route evaluates of a selection a statement computes
 
     // The value each leaf of a struct a call may have written takes afterwards,
@@ -398,11 +404,13 @@ struct BodyLowering {
     template <typename Lower> std::optional<Expr> forming(CXCursor at, Lower&& lower) {
         std::vector<Local> enclosing;
         enclosing.swap(formed_derefs);
+        const std::uint32_t enclosing_floor = std::exchange(formed_floor, next_version);
         std::optional<Expr> result = std::forward<Lower>(lower)();
         if (result) {
             result = bind_formed_derefs(std::move(*result), at);
         }
         formed_derefs = std::move(enclosing);
+        formed_floor = enclosing_floor;
         return result;
     }
     std::optional<Expr> evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated);

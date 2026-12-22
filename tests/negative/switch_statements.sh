@@ -435,7 +435,7 @@ CPP
 
 # SPEC: DECLCOVER-021
 # Only `[[fallthrough]]` is read as an empty statement: an assumption is not.
-refused assumption_is_not_fallthrough "found 'UnexposedStmt'" c++23 <<'CPP'
+refused assumption_is_not_fallthrough "found a statement with the attribute '\[\[assume\(x==1u\)\]\]'" c++23 <<'CPP'
 verified unsigned probe(unsigned x)
     ensures (result <= 2u)
 {

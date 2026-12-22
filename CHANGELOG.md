@@ -97,6 +97,17 @@ the only assurance for production code (`README.md`, "Status").
   and the refinement membership of an argument were accepted. A premise not
   established there is refused by name (`e2e_exact_premises`,
   `negative_exact_premises`). Proofs accepted before are unchanged.
+- An integer or `bool` element read at a term of a local array, a local
+  `std::array` or an array a reference designates now holds the element its
+  index selects, and a write at a term keeps every other element's value where
+  the indices differ (STORAGE-010). Such a read was an unconstrained value, so
+  contracts such as `result == a[i]` or `result == j + 1` after `a[i] = 7` went
+  unproven (`e2e_element_values`, `negative_element_values`). The index still
+  owes its bound. Verification results change: more contracts are proven.
+- Statements and labels marked `[[likely]]` or `[[unlikely]]` are verified as
+  the statements and labels they mark (DECLCOVER-021); they were refused. Any
+  other statement attribute is refused by the attribute it names
+  (`e2e_likelihood_attributes`, `negative_likelihood_attributes`).
 - Qualified proof references and unqualified evidence lookup respect
   namespace and class scope. An inaccessible proof or trusted Law can
   no longer supply evidence merely because its name is unique in the unit.

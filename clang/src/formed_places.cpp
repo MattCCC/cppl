@@ -577,6 +577,12 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
         hold_refinement(*element, std::move(whole), state, formed);
     } else {
         formed.push_back(placed(path));
+        // The element its indices select, where each element it may be is a
+        // place this body tracks (storage_reads.cpp).
+        if (std::optional<Expr> value =
+                selected_value(state, formed.back(), extents, formed_floor, current_statement)) {
+            selected_values.insert_or_assign(formed.back().version, std::move(*value));
+        }
     }
     std::size_t reached = state.size();
     for (Local& entry : formed) {

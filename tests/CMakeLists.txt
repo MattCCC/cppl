@@ -1223,6 +1223,8 @@ cppl_test_cases(e2e_arithmetic_properties "${CMAKE_CURRENT_SOURCE_DIR}/e2e/arith
 cppl_add_script_test(e2e_verified_loops e2e/verified_loops.sh)
 # `switch` statements and statement-level commas (C++ [stmt.switch], [expr.comma]).
 cppl_add_script_test(e2e_switch_statements e2e/switch_statements.sh)
+# Statements and labels marked `[[likely]]` or `[[unlikely]]` (SPEC.md DECLCOVER-021).
+cppl_add_script_test(e2e_likelihood_attributes e2e/likelihood_attributes.sh)
 cppl_add_script_test(e2e_head_initializers e2e/head_initializers.sh)
 # `if` with an init-statement, a condition variable or `if constexpr` (C++ [stmt.if]).
 cppl_add_script_test(e2e_if_statements e2e/if_statements.sh)
@@ -1251,6 +1253,8 @@ cppl_add_script_test(e2e_base_objects e2e/base_objects.sh)
 # Reference locals to objects (SPEC.md 12.9).
 cppl_add_script_test(e2e_object_references e2e/object_references.sh)
 cppl_add_script_test(e2e_selected_elements e2e/selected_elements.sh)
+# The values of elements selected at a term (SPEC.md STORAGE-010).
+cppl_add_script_test(e2e_element_values e2e/element_values.sh)
 cppl_add_script_test(e2e_selected_references e2e/selected_references.sh)
 cppl_add_script_test(e2e_range_elements e2e/range_elements.sh)
 cppl_add_script_test(e2e_refined_references e2e/refined_references.sh)
@@ -1434,6 +1438,7 @@ cppl_add_script_test(e2e_structured_bindings e2e/structured_bindings.sh)
 cppl_add_script_test(negative_structured_bindings negative/structured_bindings.sh)
 cppl_add_script_test(negative_verified_loops negative/verified_loops.sh)
 cppl_add_script_test(negative_switch_statements negative/switch_statements.sh)
+cppl_add_script_test(negative_likelihood_attributes negative/likelihood_attributes.sh)
 cppl_add_script_test(negative_head_initializers negative/head_initializers.sh)
 cppl_add_script_test(negative_if_statements negative/if_statements.sh)
 cppl_add_script_test(negative_conditions negative/conditions.sh)
@@ -1447,6 +1452,7 @@ cppl_add_script_test(negative_multiple_inheritance negative/multiple_inheritance
 cppl_add_script_test(negative_base_objects negative/base_objects.sh)
 cppl_add_script_test(negative_object_references negative/object_references.sh)
 cppl_add_script_test(negative_selected_elements negative/selected_elements.sh)
+cppl_add_script_test(negative_element_values negative/element_values.sh)
 cppl_add_script_test(negative_selected_references negative/selected_references.sh)
 cppl_add_script_test(negative_range_elements negative/range_elements.sh)
 cppl_add_script_test(negative_refined_references negative/refined_references.sh)
@@ -1584,7 +1590,7 @@ foreach(suite IN ITEMS
         bit_bounds bit_operations bit_operations_adversarial
         uninitialized_locals out_parameters verified_calls verified_storage
         memory_capabilities nullable_capabilities pointer_updates containers
-        member_storage object_references selected_elements selected_references reference_results
+        member_storage object_references selected_elements element_values selected_references reference_results
         refined_references destructors
         destructor_casts_adversarial downcasts enum_casts standard_library
         sequence_attacks sequence_generations sequence_boundaries

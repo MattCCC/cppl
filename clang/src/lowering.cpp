@@ -86,7 +86,14 @@ Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
     for (const Local& entry : std::ranges::reverse_view(formed_derefs)) {
         if (!entry.bound_only) {
             Locals one{entry};
-            body = unknown(one, 0, std::move(body), at, confined_element(entry));
+            // An element selected at a term among places this body tracks is
+            // the one its indices select (`selected_value`); any other is caller
+            // storage or undecided, and holds a value nothing states.
+            if (const auto selected = selected_values.find(entry.version); selected != selected_values.end()) {
+                body = bind(entry.version, place_of(one, 0), selected->second, std::move(body), at, entry.type);
+            } else {
+                body = unknown(one, 0, std::move(body), at, confined_element(entry));
+            }
             // The value an element's places hold the members of stands before
             // the first of them (refined_objects.cpp).
             if (const auto whole = held_elements.find(entry.version); whole != held_elements.end()) {
