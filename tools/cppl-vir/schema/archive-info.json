@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "C++L whole-module VIR archive inspection v1",
+  "title": "CPPL whole-module VIR archive inspection v1",
   "type": "object",
   "properties": {
     "format": { "const": "cppl-vir-archive-info-1" },
