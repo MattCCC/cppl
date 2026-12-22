@@ -13,5 +13,6 @@ namespace cppl::decomposition {
 
 const Provider& scoped_enum_provider();
 const Provider& structural_provider();
+const Provider& boolean_provider();
 
 } // namespace cppl::decomposition

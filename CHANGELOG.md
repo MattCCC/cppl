@@ -147,6 +147,11 @@ the only assurance for production code (`README.md`, "Status").
   floating-point comparison is not its complement
   (`e2e_complementary_orders`). Verification results change: proofs refused
   before are proven.
+- `cases b { true => { ... } false => { ... } }` splits a `bool`, or any
+  Boolean expression, into its two values: the `true` arm has the subject as
+  its fact and the `false` arm its negation; a label twice or a missing label
+  is refused (SPEC 20.1, GRAMMAR 5.9, `e2e_bool_cases`). It was refused as an
+  unqualified label before.
 - `<cppl/algebra.hpp>` states algebraic properties, structures from semigroups
   to rings, lattices and Boolean algebras, and preorders, partial, total and
   equivalence orders over explicit operations. Their Laws (cancellation,

@@ -2879,6 +2879,8 @@ value-binding-scope-ends-with-block	compiler/elaboration/src/elaborate_statement
 complementary-order-converts	compiler/obligations/src/generate_evidence.cpp	order_lemma(from, *to).has_value());	false);	^e2e_complementary_orders$
 complementary-order-is-the-same-order	compiler/obligations/src/generate_evidence.cpp	if (!stated || !wanted || stated->type != wanted->type || stated->op != wanted->op)	if (!stated || !wanted || stated->type != wanted->type)	^e2e_complementary_orders$
 complementary-order-of-the-same-operands	compiler/obligations/src/generate_evidence.cpp	if (!same && !(symmetric && stated->left == wanted->right && stated->right == wanted->left))	if (false)	^e2e_complementary_orders$
+bool-case-true-holds-the-subject	compiler/decomposition/src/boolean.cpp	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, subject.expression, {}});	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, negated, {}});	^e2e_bool_cases$
+bool-case-labels-reserved	compiler/decomposition/include/cppl/decomposition/labels.hpp	"components", "true", "false",	"components",	^e2e_bool_cases$
 math-binding-term-domain	compiler/driver/src/math_proofs.cpp	check(reading.types.at(i) == result.parts[0], law,	check(true || reading.types.at(i) == result.parts[0], law,	^e2e_math_proof_bindings$
 math-binding-named-witness	compiler/driver/src/math_proofs.cpp	if (!premises.at(i).name.empty() && facts.parts[i] == condition)	if (facts.parts[i] == condition)	^e2e_math_proof_bindings$
 math-binding-case-witness	compiler/driver/src/math_proofs.cpp	if (cases[i] == condition)	if (false && cases[i] == condition)	^e2e_math_proof_bindings$

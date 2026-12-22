@@ -242,6 +242,31 @@ CPPL_TEST(case_arms_are_nested_proof_statements_with_source_locations) {
     CPPL_CHECK_EQ(statement.arms[0].spelling, std::string("E::a"));
 }
 
+// `true` and `false` are the labels of a `bool` subject: reserved words read
+// by spelling, unqualified, in a `cases` arm and in an omission (GRAMMAR.md
+// 5.9, SPEC.md 20.1).
+CPPL_TEST(true_and_false_are_the_labels_of_a_bool_subject) {
+    Recognized result;
+    recognize("proof p(bool b) proves (true) {\n"
+              " cases b { false => { refl; }\n"
+              " true => { refl; } }\n"
+              " cases b { true => { refl; } omit false by contradiction e; } }",
+              result);
+    CPPL_CHECK(!result.engine.has_errors());
+    const auto& split = result.syntax.proofs[0].statements[0];
+    CPPL_CHECK_EQ(split.arms.size(), std::size_t{2});
+    CPPL_CHECK_EQ(split.arms[0].spelling, std::string("false"));
+    CPPL_CHECK_EQ(split.arms[1].spelling, std::string("true"));
+    CPPL_CHECK(split.arms[0].keyword_label);
+    CPPL_CHECK(split.arms[1].keyword_label);
+    CPPL_CHECK_EQ(split.arms[1].location.line, 3u);
+    const auto& omitting = result.syntax.proofs[0].statements[1];
+    CPPL_CHECK_EQ(omitting.arms.size(), std::size_t{2});
+    CPPL_CHECK(omitting.arms[1].omitted);
+    CPPL_CHECK_EQ(omitting.arms[1].spelling, std::string("false"));
+    CPPL_CHECK(omitting.arms[1].keyword_label);
+}
+
 // A label is an id-expression (GRAMMAR.md 5.9), so any part of it may carry
 // template arguments, including a `>>` that closes two lists at once. An
 // enumerator of a class template's member enumeration can be named no other way.

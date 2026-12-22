@@ -129,6 +129,7 @@ Documentation of a feature is not evidence that the feature has been implemented
 | complementary comparisons     | `IMPLEMENTED` |
 | proof case analysis `cases`   | `IMPLEMENTED` |
 | case splits in verified code  | `IMPLEMENTED` |
+| `bool` cases `true`/`false`   | `IMPLEMENTED` |
 | proposition types             | `IMPLEMENTED` |
 | explicit `Eq<T>` propositions | `IMPLEMENTED` |
 | direct proposition proofs     | `IMPLEMENTED` |

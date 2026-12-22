@@ -87,6 +87,7 @@ implementation:
     - compiler/decomposition/src/registry.cpp
     - compiler/decomposition/src/scoped_enum.cpp
     - compiler/decomposition/src/structural.cpp
+    - compiler/decomposition/src/boolean.cpp
   frontend:
     - compiler/frontend/src/recognizer_proofs.cpp
     - compiler/frontend/src/recognizer_settle.cpp
@@ -148,7 +149,9 @@ tests:
     - tests/fixtures/expected_cases.cpp
     - tests/fixtures/case_split.cpp
     - tests/fixtures/case_split_as_cpp_name.cpp
+    - tests/fixtures/bool_cases.cpp
   negative:
+    - tests/fixtures/negative/bool_cases.cpp
     - tests/negative/proof_cases.sh
     - tests/negative/structural_cases.sh
     - tests/negative/case_providers.sh
@@ -198,6 +201,7 @@ tests:
     - tests/e2e/enum_cases.sh
     - tests/e2e/structural_cases.sh
     - tests/e2e/case_split.sh
+    - tests/e2e/bool_cases.sh
     - tests/e2e/erasure_equivalence.sh
 
 required_test_categories:
