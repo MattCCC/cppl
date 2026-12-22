@@ -69,7 +69,7 @@ Theorem division_all_orders : forall E sc env M n q r g h x y u v,
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
-    ends (run (kernel E long_division_id)) s
+    ends (run (kernel E long_division_id)) (if free false us then NativeCxxOrderBridge.begun us s else s)
       (Returned (State (division_output M q r g h x y) j) (RVal VUnit)).
 Proof.
   intros * Pre s us. destruct (division_final E sc env M n q r g h x y u v Pre) as [j [Bound End]].

@@ -52,6 +52,7 @@ Proof.
   intros * One Two P T Addr Mask Trial Whole L R k Q X Post.
   destruct (mask_pair _ _ _ One Two P T) as [Inter Tests].
   unfold operands. rewrite Inter. apply wp_among.
+  - unfold free. cbn [all_spent joined]. rewrite P,T. reflexivity.
   - rewrite Tests. split;[|exact I]. eapply wp_now;[exact (masked_read _ _ _ _ _ _ P Addr Mask Trial Whole)|exact I].
   - cbn [in_turn]. rewrite Two.
     assert (Read : reads_now (match kind u with Action => watched u | _ => act u end) s r).

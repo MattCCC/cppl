@@ -60,25 +60,25 @@ Qed.
 
 Theorem scaled_execution : forall E sc env M j v f,
   scale_bindings env M v f ->
-  forall o, let st := State M j in
+  forall o, let st := State M j in let st' := State M (S j) in
     (ends (recursive_source E sc env scaled_id scale_args) st o <->
-      ends (kernel E scaled_id (scale_values v f)) st o) /\
+      ends (kernel E scaled_id (scale_values v f)) st' o) /\
     forall order run, arranged rv (fact_args E sc env scale_args) order run ->
-      (ends (run (kernel E scaled_id)) st o <->
-       ends (kernel E scaled_id (scale_values v f)) st o).
+      (ends (run (kernel E scaled_id)) st' o <->
+       ends (kernel E scaled_id (scale_values v f)) st' o).
 Proof.
-  intros * Bind o st.
+  intros * Bind o st st'.
   destruct (scale_reads E sc env M v f Bind) as [[_ Left] [_ Right]].
-  assert (U : ends (act (fact_arg E sc env varying_expr)) st (Returned st (RLoc v)))
+  assert (U : ends (act (fact_arg E sc env varying_expr)) st' (Returned st' (RLoc v)))
     by (exists 0;intros;apply Left).
-  assert (V : ends (act (fact_arg E sc env factor_expr)) st (Returned st (RLoc (member f F_constant))))
+  assert (V : ends (act (fact_arg E sc env factor_expr)) st' (Returned st' (RLoc (member f F_constant))))
     by (exists 0;intros;apply Right).
   split.
   - exact (clean_source rv E (fact_arg E sc env varying_expr) (fact_arg E sc env factor_expr)
       st (RLoc v) (RLoc (member f F_constant)) (conj eq_refl eq_refl) (conj eq_refl eq_refl)
       U V (kernel E scaled_id) o).
   - intros order run Plan. exact (read_then_act rv (fact_arg E sc env varying_expr)
-      (fact_arg E sc env factor_expr) order run Plan st st (RLoc v) (RLoc (member f F_constant))
+      (fact_arg E sc env factor_expr) order run Plan st' st' (RLoc v) (RLoc (member f F_constant))
       U V U (kernel E scaled_id) o).
 Qed.
 
@@ -87,7 +87,7 @@ Theorem scale_replay : forall E sc env M j v f, scale_bindings env M v f ->
   let us := fact_args E sc env scale_args in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E scaled_id)) (State M j) o.
+    forall run, arranged rv us order run -> ends (run (kernel E scaled_id)) (State M (S j)) o.
 Proof.
   intros * Bind o End us order Perm. split;[now apply every_order|].
   intros run Plan. destruct (scaled_execution E sc env M j v f Bind o) as [Source Orders].

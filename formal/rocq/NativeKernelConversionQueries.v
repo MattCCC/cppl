@@ -18,6 +18,15 @@ Local Open Scope exec_scope.
 #[local] Unset Lia Cache.
 #[local] Hint Resolve inlined_term_primitive : inlined_functions.
 #[local] Opaque min_int max_int.
+#[local] Ltac same_index := cbn [memory]; rewrite ?convert_index by assumption; reflexivity.
+#[local] Ltac store_same ::= same_index.
+#[local] Ltac index_group :=
+  lazymatch goal with |- returns _ _ _ _ _ =>
+    unfold returns; cbn [memory next]; rewrite ?convert_index by assumption;
+    split; [reflexivity | split; [lia | cbv beta]]
+  end.
+#[local] Ltac range_step :=
+  first [progress cbn [spent] | index_group | lazymatch goal with |- context [map_order _ _ (fst _)] => progress cbn [fst] end].
 
 (* Factor the type call out of the selected conversion body. The order
    at this recursive query can differ from the member's operand order. *)
@@ -98,11 +107,13 @@ Proof using Type.
   intros values.
   conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
   conversion_kinds Okf Ok Mode fw fs w s i Fi.
+  all: repeat (range_step; conversion_steps; rewrite ?(convert_index i Fi), ?(index_mod i Fi));
+    try solve [raised]; try solve [errs]; try solve [numerals; lia].
   all: conversion_ranges fw fs i Fi S1 ex rx kx Hx Rfx Kfx. Optimize Proof. Optimize Heap.
   all: conversion_modulus w Ww.
-  all: floored w (max_int w s - min_int fw fs)%Z; conversion_steps; try solve [raised]; try solve [numerals; lia].
+  all: floored w (max_int w s - min_int fw fs)%Z; conversion_steps; repeat (range_step; conversion_steps); try solve [raised]; try solve [numerals; lia].
   Optimize Proof.
-  all: floored w (max_int fw fs - min_int w s)%Z; conversion_steps; try solve [raised]; try solve [errs]; try solve [numerals; lia].
+  all: floored w (max_int fw fs - min_int w s)%Z; conversion_steps; repeat (range_step; conversion_steps); try solve [raised]; try solve [errs]; try solve [numerals; lia].
   all: try solve [raised]. all: try solve [errs].
   all: conversion_variable S1 w s x ex Fw. Optimize Proof. Optimize Heap.
   all: conversion_rows v0 vars1 S1 Nv Fk rx w Ir Bx Hx Rfx. Optimize Proof.
@@ -120,6 +131,8 @@ Proof using Type.
   { equated i Fi S1 ex rx kx Hx Rfx Kfx.
     all: called. all: try solve [raised]. 2: solve [value_run; first [errs | raised]].
     concluded. apply converted_exact; assumption. }
+  all: repeat (range_step; conversion_steps; rewrite ?(convert_index i Fi), ?(index_mod i Fi));
+    try solve [raised]; try solve [errs]; try solve [numerals; lia].
   all: conversion_ranges fw fs i Fi S1 ex rx kx Hx Rfx Kfx.
   conversion_modulus w Ww.
   all: conversion_variable S1 w s x ex Fw. Optimize Proof. Optimize Heap.

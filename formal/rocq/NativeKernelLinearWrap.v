@@ -8,6 +8,8 @@ Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
+Ltac same_wrap := cbn [memory]; unwrap; reflexivity.
+#[local] Ltac store_same ::= same_wrap.
 
 (* The bounds of every admitted type: those the kernel computes for @Z, of
    width 0, are 0 and -1, as the model's. *)

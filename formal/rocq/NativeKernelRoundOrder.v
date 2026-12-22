@@ -30,7 +30,7 @@ Proof. intros. apply as_captured. reflexivity. Qed.
 Ltac drive_selected :=
   repeat (repeat (first [walk_order
                     | lazymatch goal with |- wp _ _ _ _ /\ _ => split | |- True => exact Logic.I end
-                    | braced | aggregate | plain_test | other_match | places | sign_test | spaceship | step | own_part];
+                    | braced | aggregate | plain_test | other_match | places | sign_test | spaceship | step | own_part | progress cbn [spent]];
                   try converts;
                   try rounded_known; try numbers);
           try tidy; try known_results; try numbers; try powers; try settle_tests;

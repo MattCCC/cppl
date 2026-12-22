@@ -32,13 +32,13 @@ Section Terms.
 Hypothesis describe_ok : describe_type_refines.
 (* The overflow flag is part of the store observed during operand
    evaluation. Recompute the same flag from the bounds already proved. *)
-Ltac stable_flag :=
-  apply wp_steady_here;
-    [cbn [memory]; match goal with |- context [in_kind (KI 128) ?z] =>
-       destruct (in_kind (KI 128) z) eqn:Dflag;
-       first [reflexivity | apply in_kind_range in Dflag; cbn [lowest highest] in Dflag; numerals; exfalso; lia
-             | apply in_kind_outside in Dflag; cbn [lowest highest] in Dflag; numerals; exfalso; lia] end
-    | cbv beta iota].
+Ltac same_flag :=
+  cbn [memory]; match goal with |- context [in_kind (KI 128) ?z] =>
+    destruct (in_kind (KI 128) z) eqn:Dflag;
+    first [reflexivity | apply in_kind_range in Dflag; cbn [lowest highest] in Dflag; numerals; exfalso; lia
+          | apply in_kind_outside in Dflag; cbn [lowest highest] in Dflag; numerals; exfalso; lia] end.
+Ltac stable_flag := apply wp_steady_here; [same_flag | cbv beta iota].
+#[local] Ltac store_same ::= same_flag.
 Lemma representability_spec : forall refuse a b o w s x y M n,
   below n M -> gives M a (VEnum E_PrimOp (Z.of_nat (op_number o))) -> gives M b (V_int w s) ->
   int_ty_ok w s = true -> fits_width w -> term_fits x -> term_fits y -> In o [AddFits; SubFits; MulFits] ->

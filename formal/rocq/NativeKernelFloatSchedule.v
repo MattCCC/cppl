@@ -68,7 +68,7 @@ Ltac selected_literal_call :=
       |cbv beta; intros]
   end.
 
-Ltac scheduled_term_step := first [selected_literal_call | literal_selection | term_step].
+Ltac scheduled_term_step := first [selected_literal_call | literal_selection | term_step | progress cbn [spent]].
 Ltac scheduled_run := repeat (repeat scheduled_term_step; try (split_if; try excluded)).
 Ltac scheduled_parameters :=
   enter_normalizer; inline (here "fail" 0);

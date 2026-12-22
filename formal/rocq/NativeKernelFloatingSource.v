@@ -76,6 +76,9 @@ Proof.
   apply passive_arguments.
 Qed.
 
+Lemma floating_moves : forall E sc env two, free false (floating_roles E sc env two) = false.
+Proof. intros. destruct two; reflexivity. Qed.
+
 Lemma pull_format : forall env M p F ps N vs,
   fmt_read env M p F -> avoids_root p ps -> pulls M ps N vs -> fmt_read env N p F.
 Proof.
@@ -100,7 +103,7 @@ Proof.
         (fun v => k [RLoc o;RVal (enc_ty (TFloat F));v]) d (State M (S j)) = Some (Returned t y)).
   { intros d H.
     pose proof (raw_return A E _ (floating_operands_passive E sc env two o Name)
-      k d _ _ _ (Src d ltac:(lia))) as R.
+      k d _ _ _ (Src d ltac:(lia))) as R. rewrite floating_moves in R.
     unfold floating_roles,floating_name in R. cbn [in_turn] in R.
     unfold chain at 1 in R. rewrite (operator_name_inert E sc env o Name d (State M j)) in R.
     cbv beta iota zeta in R. unfold chain at 1 in R.

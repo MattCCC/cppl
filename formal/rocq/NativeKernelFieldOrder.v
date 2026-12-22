@@ -136,7 +136,7 @@ Theorem isolated_call_order : forall f i es, In (i, es) (isolated_calls f) ->
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run -> forall d s t v,
-      run (call i) d s = Some (Returned t v) <-> m d s = Some (Returned t v).
+      run (call i) d (NativeCxxOrderBridge.begun us s) = Some (Returned t v) <-> m d s = Some (Returned t v).
 Proof.
   intros f i es H platform call env us m.
   pose proof (isolated_operands _ _ _ H platform call env) as S.

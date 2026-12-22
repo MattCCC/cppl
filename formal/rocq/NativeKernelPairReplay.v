@@ -19,33 +19,53 @@ Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
-From CppL Require Import NativeKernelTwoEvaluations NativeKernelRecursiveExits.
+From CppL Require Import NativeKernelTwoEvaluations NativeKernelRecursiveExits NativeCxxOrderBridge.
+
+Lemma pair_at_depth : forall A u v s t a b,
+  ends (act u) s (Returned s a) -> ends (act v) s (Returned t b) -> ends (act u) t (Returned t a) ->
+  exists n, forall order run, arranged A [u;v] order run ->
+    forall (k : list rv -> exec A) d, n <= d -> run k d s = k [a;b] d t.
+Proof.
+  intros * [i First] [j Action] [h Last]. exists (i+j+h). intros order run Plan k d D.
+  destruct (two_runs _ _ _ _ _ Plan k) as [-> | ->]; unfold chain; cbv beta.
+  - rewrite (First d) by lia. cbv beta iota. rewrite (Action d) by lia. reflexivity.
+  - rewrite (Action d) by lia. cbv beta iota. rewrite (Last d) by lia. reflexivity.
+Qed.
 
 (* A normal source execution fixes the actual intermediate state. This
    removes the need to know a bound on the action's allocation count. *)
 Theorem pair_normal : forall E sc env i es u v,
   fact_args E sc env es = [u;v] ->
   forall s h x y t r,
-  ends (act u) s (Returned s x) -> ends (act v) s (Returned h y) ->
+  let s' := if free false [u;v] then begun [u;v] s else s in
+  ends (act u) s' (Returned s' x) -> ends (act v) s' (Returned h y) ->
   ends (act u) h (Returned h x) ->
   ends (recursive_source E sc env i es) s (Returned t r) ->
   let us := fact_args E sc env es in
   ends (kernel E i [x;y]) h (Returned t r) /\
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) s (Returned t r).
+    forall run, arranged rv us order run -> ends (run (kernel E i)) s' (Returned t r).
 Proof.
-  intros * Roles s h x y t r Before Action After [m Src] us.
-  assert (Source : ends (in_turn false us (kernel E i)) s (Returned t r)).
-  { exists m. intros j J.
-    exact (raw_return _ E _ (passive_arguments kernel_names kernel_global kernel_layout E
-      kernel_tables (kernel E) sc env es) (kernel E i) j s t r (Src j J)). }
-  unfold us in *. rewrite Roles in Source |- *.
-  pose proof (proj1 (read_then_act rv u v _ _ (source_order rv _) s h x y
-    Before Action After (kernel E i) (Returned t r)) Source) as R.
-  split;[exact R|]. intros order Perm. split;[now apply every_order|].
-  intros run Plan. exact (proj2 (read_then_act rv u v order run Plan s h x y
-    Before Action After (kernel E i) (Returned t r)) R).
+  intros * Roles s h x y t r s' Before Action After [m Src] us.
+  destruct (pair_at_depth rv u v s' h x y Before Action After) as [n Pair].
+  assert (Run : forall j, m <= j -> exists order run, arranged rv [u;v] order run /\
+    run (kernel E i) j s' = Some (Returned t r)).
+  { intros j J.
+    assert (R : if free false (fact_args E sc env es)
+      then exists order run, arranged rv (fact_args E sc env es) order run /\
+        run (kernel E i) j (begun (fact_args E sc env es) s) = Some (Returned t r)
+      else in_turn false (fact_args E sc env es) (kernel E i) j s = Some (Returned t r)).
+    { exact (raw_return _ E _ (passive_arguments kernel_names kernel_global kernel_layout E
+        kernel_tables (kernel E) sc env es) (kernel E i) j s t r (Src j J)). }
+    rewrite Roles in R. unfold s'. revert R. destruct (free false [u;v]); intros R; [exact R|].
+    exists [u;v], (in_turn false [u;v]). split; [apply source_order|exact R]. }
+  assert (Final : ends (kernel E i [x;y]) h (Returned t r)).
+  { exists (Nat.max m n). intros j J. destruct (Run j ltac:(lia)) as (order & run & Plan & R).
+    rewrite (Pair _ _ Plan (kernel E i) j ltac:(lia)) in R. exact R. }
+  split; [exact Final|]. unfold us. rewrite Roles. intros order Perm. split; [now apply every_order|].
+  intros run Plan. destruct Final as [f F]. exists (Nat.max n f). intros j J.
+  rewrite (Pair _ _ Plan (kernel E i) j ltac:(lia)). apply F. lia.
 Qed.
 
 Lemma pair_to_outcome : forall A u v s h a b,

@@ -71,7 +71,7 @@ Proof.
   destruct ts as [|[w s|i us|U x|F] [|[w' s'|i' us'|U' x'|F'] [|T'' ts]]]; cbn [every] in W;
     repeat match goal with H : _ /\ _ |- _ => destruct H end; widths;
     enter_nested_dispatch; named_consts; unfold pure;
-    repeat (repeat (first [call_nested_table | paired_step]); try (split_if; try excluded)).
+    repeat (repeat (first [call_nested_table | paired_step | progress cbn [spent]]); try (split_if; try excluded)).
   all: try solve [unfold fits_size in *; cbn [List.length] in *; lia].
   all: leave; first
     [ split; [reflexivity | assumption]

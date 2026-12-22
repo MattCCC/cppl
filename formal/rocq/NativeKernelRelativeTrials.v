@@ -22,14 +22,16 @@ Proof.
   cbn [option_map]. unfold attempt. rewrite Clean. unfold chain at 1. rewrite Good. reflexivity.
 Qed.
 
-Lemma operands_without_moves : forall A E us reads d s,
-  all_spent us = [] -> trials false us = map (fun u => ([],u)) reads ->
-  Forall (harmless_at d s) reads -> forall (k : list rv -> exec A),
-  operands E false us k d s = in_turn false us k d s.
+Lemma operands_without_moves : forall A E us s,
+  all_spent us = [] -> forall (k : list rv -> exec A),
+  if interfere us
+  then exists order run, arranged A us order run /\
+    forall d, operands E false us k d s = run k d (NativeCxxOrderBridge.begun us s)
+  else forall d, operands E false us k d s = in_turn false us k d s.
 Proof.
-  intros * Clean Tests Harmless k. unfold operands. destruct (interfere us);[|reflexivity].
-  unfold among. rewrite Clean,Tests, (trial_identity A E _ d s Harmless).
-  apply turn_agrees. intros rs t Len. now rewrite (spread_applies _ _ _ _ (eq_sym Len)).
+  intros * Clean k. destruct (interfere us) eqn:Mixed.
+  - exact (NativeCxxOrderBridge.operands_arranged A E us k s Clean).
+  - intros d. unfold operands. rewrite Mixed. reflexivity.
 Qed.
 
 Lemma harmless_stable : forall P d s us, P s -> Forall (fun u => spent u = []) us ->

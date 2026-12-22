@@ -23,7 +23,9 @@ Proof.
   assert (Plain : forall check, in_turn check [u;v] (spread [u;v] k) d s = k [r;y] d s).
   { intros [|];cbn [in_turn];rewrite ?Two;unfold chain;
       [rewrite (Read d),R|rewrite L,R];reflexivity. }
-  unfold operands,among. rewrite Inter,Tests. unfold tried.
+  assert (F : free false [u;v] = false).
+  { unfold free. cbn [all_spent joined]. rewrite P,T. reflexivity. }
+  unfold operands,among. rewrite Inter,F,Tests. cbv beta iota. unfold tried.
   destruct (turn E (next s)) as [|[|b]].
   - cbn [nth_error attempt]. rewrite (masked_read _ _ _ _ _ _ P Addr Mask Trial Whole d).
     apply Plain.

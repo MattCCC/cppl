@@ -146,7 +146,7 @@ Proof.
     s = State ((S (S n), Cell 0 (VInt (KU 64) (Z.of_nat i))) :: (S n, Cell 0 (V_wide c)) :: (n, Cell g' (coefficient_table rs')) :: N) m' /\
     m <= m' /\ checked_terms mu (firstn j (terms row)) acc = Some acc' /\ tabulates rs' acc') N);
     [eapply fetch_member; [eassumption | unfold enc_constraint; reflexivity] | cbn [memory]; extends_tac
-    | exists rs, acc, g, m; split; [reflexivity | split; [lia | split; [reflexivity | exact Ht]]]
+    | eexists rs, acc, g, _; split; [reflexivity | split; [lia | split; [reflexivity | exact Ht]]]
     | intros j v0 q3 s3 Hv Fq Rq (rs' & acc' & g' & m' & -> & Hm' & Hct & Ht');
       rewrite nth_error_map in Hv; destruct (nth_error (terms row) j) as [[v a]|] eqn:Et; [|discriminate]; injection Hv as <-;
       pose proof (every_nth _ _ _ _ _ Fr2 Et) as [Fv Fav]; cbn [fst snd] in Fv, Fav; unfold enc_row in Fq; cbn [fst snd] in Fq;

@@ -55,7 +55,8 @@ Theorem bit_result : forall id f i es,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M n) (Returned t v).
+    forall run, arranged rv us order run -> ends (run (kernel E i))
+      (if free false us then NativeCxxOrderBridge.begun us (State M n) else State M n) (Returned t v).
 Proof.
   intros * Owner E env M n t v B [X|[Site [Clear Plain]]] Src.
   - exact (cast_result id f i es Owner E env M n t v B X Src).

@@ -62,7 +62,11 @@ Proof.
   intros * Setup Map B.
   destruct (under_invocation E sc env M k q p b i P Setup) as [x [Fetch Same]].
   apply (proj2 (same_tail_wp _ _ _ _ (Same n B) _ _)).
-  exact (nested_checked E env M k q p b i P f x n Setup Map Fetch B).
+  destruct (begun_state (under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)]) M n)
+    as [n' [Start Le]].
+  destruct (pure_later _ _ _ _ _ _ _ Le (nested_checked E env M k q p b i P f x n' Setup Map Fetch
+    (below_later _ _ _ B Le))) as [o [[m Run] Post]].
+  exists o. split; [|exact Post]. exists m. intros d D. cbv beta. rewrite Start. exact (Run d D).
 Qed.
 
 Theorem under_permuted : forall E sc env M k q p b i P f n,
@@ -73,8 +77,13 @@ Theorem under_permuted : forall E sc env M k q p b i P f n,
 Proof.
   intros * Setup Map B us order run Perm Plan.
   assert (Ready := quantified_setup _ _ _ _ (nested_ready_frame _ _ _ _ _ _ _ _ Setup)).
-  assert (H : orders_agree E sc env M (recursive_prop k) (under_args k q))
-    by exact (under_orders E sc env M k q Ready).
-  apply (proj1 (orders_wp E sc env M _ _ H n B order run Perm Plan _ _)).
-  exact (under_checked E sc env M k q p b i P f n Setup Map B).
+  pose proof Setup as [_ [_ [_ [_ Cell]]]].
+  destruct (under_in_turn E sc env M k q p b i P Setup) as [x [Fetch Turn]].
+  destruct (final_trial_turn rv (live_heap M) 0 _ (fact_arg E sc env (increment_call k))
+    (under_reads E sc env M k q Ready)
+    (fun d _ j s t r G R => increment_preserves E sc env M k p i Cell d s t r G R)) as [m Orders].
+  unfold us in Plan. rewrite (under_roles E sc env M k q Ready) in Plan.
+  eapply checked_tail; [|exact (nested_checked E env M k q p b i P f x n Setup Map Fetch B)].
+  exists (2+m). intros d D. rewrite (Orders d ltac:(lia) order run Plan _ (State M n) (conj eq_refl B)).
+  symmetry. exact (Turn n d ltac:(lia)).
 Qed.

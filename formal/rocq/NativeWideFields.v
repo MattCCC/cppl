@@ -33,7 +33,7 @@ Definition byte_execution code pc b r carry overflow p q ok fail refuse M n loc 
     spells true (KI 128) (octets 16 (view (mem t)) (p + 16)) z /\
     (forall a, a < p + 16 \/ p + 32 <= a -> view (mem t) a = b a) /\
     wp (run_subtract refuse loc y)
-      (fun final ret => final = State (after z) (S n) /\ ret = RVal (VBool (negb (ofl t))))
+      (fun final ret => final = State (after z) (S (S n)) /\ ret = RVal (VBool (negb (ofl t))))
       (fun _ _ => False) (State M n).
 
 Lemma bytes_agree : forall code pc b r c o p q ok fail refuse M n loc y after,

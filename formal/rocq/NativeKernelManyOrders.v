@@ -25,14 +25,16 @@ Theorem changes_agreement : forall A E u v m ms s ps N x Q X,
   @same_depth_orders A E [u;v] s.
 Proof.
   intros * (U & V & Empty & Spent & Addr & Mask & Trial & Whole & Read)
-    [[t y|t e| |] [[h Done] Post]] Keep;try contradiction.
+    [[t y|t e| |] [[h Done] Post]] Keep;try contradiction;
+    assert (Start : (if free false [u;v] then NativeCxxOrderBridge.begun [u;v] s else s) = s)
+      by (unfold free;cbn [all_spent];rewrite Empty,Spent;reflexivity).
   - destruct (Keep _ _ Post) as [Name [After Last]].
-    exists h. intros d Ge order run Plan k. specialize (Done d Ge).
+    exists h. intros d Ge order run Plan k. specialize (Done d Ge). rewrite Start.
     rewrite (changes_return A E u v m ms s ps N x U V Empty Spent Addr Mask Trial Whole Read
       d t y Done Name After k).
     destruct (two_runs _ _ _ _ _ Plan k) as [->| ->];unfold chain;
       [rewrite Read,Done|rewrite Done,Last];reflexivity.
-  - exists h. intros d Ge order run Plan k. specialize (Done d Ge).
+  - exists h. intros d Ge order run Plan k. specialize (Done d Ge). rewrite Start.
     rewrite (changes_failure A E u v m ms s ps N x U V Empty Spent Addr Mask Trial Whole Read
       d t e Done k).
     destruct (two_runs _ _ _ _ _ Plan k) as [->| ->];unfold chain;

@@ -49,10 +49,11 @@ Proof.
   intros * Fresh Input.
   destruct (existential_box E sc env M a b T B P Input) as (q & Get & Root & Read).
   destruct Input as [_ [_ [Goal [Val [_ [_ Fit]]]]]].
-  pose proof (goal_shift_spec E sc env M j b P Fresh Goal Val Fit) as Shift.
+  pose proof (goal_shift_spec E sc env M (S j) b P (below_later j (S j) M Fresh ltac:(lia))
+    Goal Val Fit) as Shift.
   refine (clean_interleaved rv E (fact_arg E sc env premise_left) (fact_arg E sc env premise_right)
     (State M j) (RLoc q) _ _ (conj eq_refl eq_refl) (conj eq_refl eq_refl) _ Shift _).
-  - exists 2. intros d Ge. exact (Read d j Ge).
+  - exists 2. intros d Ge. exact (Read d (S j) Ge).
   - intros [N n] y [Heap _]. cbn in Heap. subst N.
     exists 2. intros d Ge. exact (Read d n Ge).
 Qed.
@@ -77,12 +78,18 @@ Theorem existential_orders : forall E sc env M j a b T B P,
   pure (recursive_source E sc env premise_imp existential_args) M j
     (implication_result B P) (goal_exception P) /\
   all_orders (fact_args E sc env existential_args) (kernel E premise_imp)
-    (returns M j (implication_result B P)) (returns M j (goal_exception P)) (State M j).
+    (returns M j (implication_result B P)) (returns M j (goal_exception P)) (State M (S j)).
 Proof.
   intros * Fresh Input.
   pose proof (existential_depth E sc env M j a b T B P Fresh Input) as Same.
-  pose proof (existential_plain E sc env M j a b T B P Fresh Input) as Plain.
+  pose proof (existential_plain E sc env M (S j) a b T B P (below_later j (S j) M Fresh ltac:(lia))
+    Input) as Plain.
   destruct (same_depth_posts rv _ _ _ Same (kernel E premise_imp) _ _ Plain) as [Source Orders].
-  split;[unfold recursive_source;rewrite eval_function;exact Source|].
-  intros order Perm. split;[now apply every_order|]. exact (Orders order).
+  assert (Weak : forall X (Q : X -> Prop) t x, returns M (S j) Q t x -> returns M j Q t x)
+    by (intros * (H & L & R);split;[exact H|split;[lia|exact R]]).
+  split.
+  - unfold recursive_source;rewrite eval_function.
+    eapply wp_mono;[exact Source|exact (Weak _ _)|exact (Weak _ _)].
+  - intros order Perm. split;[now apply every_order|].
+    intros run Plan. eapply wp_mono;[exact (Orders order run Plan)|exact (Weak _ _)|exact (Weak _ _)].
 Qed.

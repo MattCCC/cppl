@@ -97,13 +97,13 @@ Proof using type_of_ok describe_kind_ok.
   pose proof (fetch_root _ _ _ _ F0 B0) as R0. pose proof (fetch_root _ _ _ _ F1 B1) as R1.
   pose proof (fetch_root _ _ _ _ F2 B2) as R2. pose proof (fetch_root _ _ _ _ F3 B3) as R3.
   apply (wp_alike _ _ _ _ _ _ _ (validator_depth_literal refuse _ _ _ _)).
-  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) n3 (RLoc p1) (RLoc p3) 0 P);
+  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) (S n3) (RLoc p1) (RLoc p3) 0 P);
     [lia | public_state | gives_tac | exact FP | away_tac | lia | |].
   2: { intros gl vl m x Lm Ax. cbn [update]; rewrite ?Nat.eqb_refl. destruct x; try discriminate Ax; fgo. }
   intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[w ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   apply encoded_prop in EQ. subst P. fgo.
-  eapply (Cases ds L p0 n3 (S m) p1 p2 p3 Q);
+  eapply (Cases ds L p0 (S n3) (S m) p1 p2 p3 Q);
     [public_state | fetch_tac | apply prop_fits_iff; exact FP | away_tac | fetch_tac | exact Fe | away_tac | |].
   2: { intros gl' vl ga va m' x Lm' Hx. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
        destruct Hx as [Hx|Hx]; [destruct x; try discriminate Hx | subst x]; forget_unused; fgo.

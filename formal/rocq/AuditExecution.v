@@ -55,6 +55,11 @@ Print Assumptions NativeCxxOrder.wp_sequence.
 Print Assumptions NativeCxxOrder.wp_attempt.
 Print Assumptions NativeCxxOrder.wp_tried.
 Print Assumptions NativeCxxOrder.wp_among.
+Print Assumptions NativeCxxOrder.each_order_chosen.
+Print Assumptions NativeCxxOrder.wp_followed.
+Print Assumptions NativeCxxOrder.wp_each_order.
+Print Assumptions NativeCxxOrder.wp_any_order.
+Print Assumptions NativeCxxOrder.wp_still_order.
 
 From CppL Require NativeCxxPlatform.
 Print Assumptions NativeCxxPlatform.size_computation_exact.

@@ -67,14 +67,12 @@ Theorem typed_body : forall id f i es E env M,
     all_orders us (kernel E i) (returns M n Q) (returns M n X) (State M n).
 Proof.
   intros * Owner [[H|H]|H] us.
-  - destruct (typed_source id f i es E env M Owner H) as [o Checked].
-    pose proof (quantified_orders id f i es E env M Owner (typed_ready _ _ _ _ _ H)) as Orders.
+  - destruct (typed_runs id f i es E env M Owner H) as [o [Checked Runs]].
     exists (computes o enc_of_prop prop_fits),(overflows o).
     split; [intros e [Alloc|[Sub _]]; [now left|now right]|].
     intros n B. split;[exact (Checked n B)|]. intros order Perm.
-    destruct (orders_all _ _ _ _ _ _ Orders n B order Perm) as [Ex Same].
-    split;[exact Ex|]. intros run Plan.
-    exact (checked_tail _ _ _ _ _ _ _ _ (Same run Plan) (Checked n B)).
+    split;[now apply every_order|]. intros run Plan.
+    exact (Runs order run Perm Plan n B).
   - destruct (paired_site_result id f i es E env M H) as [o Orders].
     exists (computes o enc_of_prop prop_fits),(overflows o).
     split;[intros e [Alloc|[Sub _]]; [now left|now right]|exact Orders].

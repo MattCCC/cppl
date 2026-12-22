@@ -19,7 +19,9 @@ Local Open Scope list_scope.
 #[local] Opaque validation_target.
 #[local] Ltac enter_seven ::= enter_query_frame.
 #[local] Ltac validate_ih IH ds L H pl pa ::= query_ih IH ds L H pl pa.
-#[local] Ltac fgo ::= branch_go.
+#[local] Ltac fgo ::=
+  repeat (repeat (first [branch_step | fstep | lazymatch goal with |- wp (_ (spent _)) _ _ _ => progress cbn [spent] end]);
+    try (split_if; try (exfalso; congruence))).
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_queries IH VIH ds L H pl pa next_case.

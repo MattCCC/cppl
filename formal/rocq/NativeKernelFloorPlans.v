@@ -32,12 +32,11 @@ Definition floor_rv w s t u d :=
 
 Definition floor_operands E sc env m :=
   [Operand Action m []; fact_arg E sc env (limit_call mod_id "target")].
-
 Definition floor_plan E sc env x y p :=
   exists m, span_choice E sc env x y m /\
     (p = NativeCxxOperands.operands E false (floor_operands E sc env m) (kernel E floor_id) \/
      exists order run, arranged rv (floor_operands E sc env m) order run /\
-       p = run (kernel E floor_id)).
+       p = (fun d s => run (kernel E floor_id) d (State (memory s) (S (next s))))).
 
 Lemma original_floor : forall E sc env x y,
   floor_plan E sc env x y (recursive_source E sc env floor_id (floor_args x y)).
@@ -48,7 +47,7 @@ Qed.
 
 Lemma permuted_floor : forall E sc env x y order run,
   arranged rv (fact_args E sc env (floor_args x y)) order run ->
-  floor_plan E sc env x y (run (kernel E floor_id)).
+  floor_plan E sc env x y (fun d s => run (kernel E floor_id) d (State (memory s) (S (next s)))).
 Proof.
   intros * Plan. exists (act (fact_arg E sc env (span_expr x y))). split;[now left|].
   right. exists order,run. now split.
@@ -71,14 +70,23 @@ Theorem floor_exact : forall E sc env M j x y w s t u d b,
     ends p (State M j) (Returned (State M h) (floor_rv w s t u d)).
 Proof.
   intros * B X Y High Low Target.
-  destruct (floor_machine E M j w s t u d B (proj1 High) (proj1 Low) (proj1 Target))
-    as [h [Le Done]].
-  exists h. split;[exact Le|]. intros p (m & Choice & Plan).
-  pose proof (span_choice_exact E sc env M j x y w s t u B X Y High Low m Choice) as Span.
-  pose proof (target_normal E sc env M j d b B Target) as Modulus.
-  destruct (clean_orders rv E (Operand Action m []) (fact_arg E sc env (limit_call mod_id "target"))
-    (State M j) (RVal (V_wide (limit_span w s t u))) (RVal (V_wide (modulus d)))
-    (conj eq_refl eq_refl) (conj eq_refl eq_refl) Span Modulus (kernel E floor_id)
-    (Returned (State M h) (floor_rv w s t u d)) Done) as [Source Orders].
-  destruct Plan as [-> | (order & run & Run & ->)];[exact Source|exact (Orders _ _ Run)].
+  assert (B1 : below (S j) M) by (eapply below_later;[exact B|lia]).
+  assert (B2 : below (S (S j)) M) by (eapply below_later;[exact B|lia]).
+  destruct (floor_machine E M (S (S j)) w s t u d B2 (proj1 High) (proj1 Low) (proj1 Target))
+    as [h [Le [i3 Done]]].
+  exists h. split;[lia|]. intros p (m & Choice & Plan).
+  destruct (span_choice_exact E sc env M (S j) x y w s t u B1 X Y High Low m Choice) as [i Span].
+  destruct (target_normal E sc env M (S j) d b B1 Target) as [i1 Early].
+  destruct (target_normal E sc env M (S (S j)) d b B2 Target) as [i2 Late].
+  assert (Runs : forall order run, arranged rv (floor_operands E sc env m) order run ->
+    ends (run (kernel E floor_id)) (State M (S j)) (Returned (State M h) (floor_rv w s t u d))).
+  { intros order run Run. exists (i+i1+i2+i3). intros e D.
+    destruct (two_runs _ _ _ _ _ Run (kernel E floor_id)) as [-> | ->];unfold chain;cbn [act].
+    - rewrite (Span e ltac:(lia)),(Late e ltac:(lia)). exact (Done e ltac:(lia)).
+    - rewrite (Early e ltac:(lia)),(Span e ltac:(lia)). exact (Done e ltac:(lia)). }
+  destruct Plan as [-> | (order & run & Run & ->)].
+  - destruct (NativeCxxOrderBridge.operands_arranged rv E (floor_operands E sc env m) (kernel E floor_id)
+      (State M j) eq_refl) as (order & run & Run & Same).
+    destruct (Runs order run Run) as [n R]. exists n. intros e D. rewrite Same. exact (R e D).
+  - destruct (Runs order run Run) as [n R]. exists n. exact R.
 Qed.

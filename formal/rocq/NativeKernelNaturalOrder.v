@@ -58,7 +58,8 @@ Ltac guard_steps :=
     lazymatch goal with
     | |- wp (strip_order _ _ _ _) _ _ _ =>
       eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes | cbv beta; intros]
-    end | walk_step_once]; try (split_if; try (exfalso; congruence))).
+    end | lazymatch goal with |- wp (_ (spent _)) _ _ _ => progress cbn [spent] end
+    | walk_step_once]; try (split_if; try (exfalso; congruence))).
 
 Theorem selected_natural_guard : forall refuse pick j a b Q i M n,
   below n M -> gives M a (enc_of_prop Q) -> gives M b (V_index i) -> prop_fits Q -> fits_index i -> prop_size Q < j ->

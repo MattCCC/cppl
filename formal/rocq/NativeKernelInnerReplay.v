@@ -27,24 +27,26 @@ Proof.
 Qed.
 
 Theorem nested_replay : forall A E u v (m : exec rv) s x,
-  reads_now (act u) s x -> (forall d, m d s = act v d s) ->
+  let s' := if free false [u;v] then NativeCxxOrderBridge.begun [u;v] s else s in
+  reads_now (act u) s' x -> (forall d, m d s' = act v d s') ->
   @same_depth_orders A E [u;v] s ->
   exists h, forall d, h <= d -> forall order run,
     arranged A [u;replay_operand v m] order run ->
-    forall k, operands E false [u;v] k d s = run k d s.
+    forall k, operands E false [u;v] k d s = run k d s'.
 Proof.
-  intros * One Both [h Same]. exists h. intros d Le order run Plan k.
-  destruct (inner_replay A u v m s x One Both order run Plan k) as (xs & alt & Ready & Eq).
+  intros A E u v m s x s' One Both [h Same]. exists h. intros d Le order run Plan k.
+  destruct (inner_replay A u v m s' x One Both order run Plan k) as (xs & alt & Ready & Eq).
   rewrite (Eq d). exact (Same d Le xs alt Ready k).
 Qed.
 
 Lemma nested_post : forall A E u v (m : exec rv) s x,
-  reads_now (act u) s x -> (forall d, m d s = act v d s) ->
+  let s' := if free false [u;v] then NativeCxxOrderBridge.begun [u;v] s else s in
+  reads_now (act u) s' x -> (forall d, m d s' = act v d s') ->
   @same_depth_orders A E [u;v] s ->
   forall order run, arranged A [u;replay_operand v m] order run ->
-  forall k Q X, wp (operands E false [u;v] k) Q X s -> wp (run k) Q X s.
+  forall k Q X, wp (operands E false [u;v] k) Q X s -> wp (run k) Q X s'.
 Proof.
-  intros * One Both Depth order run Plan k Q X [o [[b End] Post]].
+  intros A E u v m s x s' One Both Depth order run Plan k Q X [o [[b End] Post]]. unfold s' in *.
   destruct (nested_replay A E u v m s x One Both Depth) as [h Same].
   exists o. split;[|exact Post]. exists (b+h). intros d Le.
   rewrite <- (Same d ltac:(lia) order run Plan k). apply End;lia.

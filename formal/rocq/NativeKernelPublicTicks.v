@@ -87,8 +87,8 @@ Definition projected c P :=
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim ->
-    validation_call (machine c) N l ctx q lim g m r -> passed r ->
-    validation_projection (machine c) P N l q g m.
+    validation_call (machine c) N (S l) ctx q lim g m r -> passed r ->
+    validation_projection (machine c) P N (S l) q g m.
 
 Lemma project_inputs : forall (under_ok : forall E, check_under_at E) c P,
   goal c = native_of_prop P -> supported_call c P -> projected c P.
@@ -96,7 +96,7 @@ Proof.
   intros under_ok c P Goal (C & D & Limit & Fit & _) N l ctx q k lim g m r
     (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & _ & H) Validate Good.
   rewrite Goal in G.
-  exact (validation_ticks under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G H Fit Validate Good).
+  exact (validation_ticks under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.le_succ_diag_r l)) C D Limit A G H Fit Validate Good).
 Qed.
 
 Definition guard_timing c P :=
@@ -105,11 +105,11 @@ Definition guard_timing c P :=
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    validation_call (machine c) N l ctx q lim g m r /\ passed r /\
-    validation_projection (machine c) P N l q g m /\
-    ends (kernel (machine c) (check_function "check_under" 0) (under_args ctx l (S m) q k lim))
-      (State (evidence_frame N l (S g) (S m) 0) (S (S m)))
-      (Returned (State (evidence_frame N l gl (S m) ga) last) a) /\ passed a.
+    validation_call (machine c) N (S l) ctx q lim g m r /\ passed r /\
+    validation_projection (machine c) P N (S l) q g m /\
+    ends (kernel (machine c) (check_function "check_under" 0) (under_args ctx (S l) (S m) q k lim))
+      (State (evidence_frame N (S l) (S g) (S m) 0) (S (S m)))
+      (Returned (State (evidence_frame N (S l) gl (S m) ga) last) a) /\ passed a.
 
 Lemma projection_issued : forall c P ts Q e, projected c P -> buffer_execution c ts Q e ->
   guard_timing c P.

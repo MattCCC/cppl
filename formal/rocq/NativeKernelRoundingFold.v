@@ -83,7 +83,7 @@ Ltac rounded_primitive_call :=
   end.
 
 Ltac rounded_terms :=
-  repeat (repeat (first [rounded_primitive_call | literal_selection | term_step]); try (split_if; try excluded)).
+  repeat (repeat (first [rounded_primitive_call | literal_selection | term_step | progress cbn [spent]]); try (split_if; try excluded)).
 
 Theorem fold_with_rounding : forall pick rounding refuse a b c d o T F vs xs M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M (RLoc b) (enc_ty T) -> ty_fits T ->

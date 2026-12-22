@@ -385,12 +385,59 @@ Proof.
   intros A us us' k k' rs S. revert k k' rs. induction S as [|u u' us us' U S IH]; intros k k' [|r rs] K; cbn [spread];
     [apply K | apply same_execution | apply same_execution | apply IH; intros qs; apply K].
 Qed.
+(* Operands in the order the platform takes, each kept with its position. *)
+Definition same_placed : list (nat * operand) -> list (nat * operand) -> Prop :=
+  Forall2 (fun p p' => fst p = fst p' /\ same_operand (snd p) (snd p')).
+Lemma same_indexed : forall us us' i, same_operands us us' -> same_placed (indexed i us) (indexed i us').
+Proof.
+  intros us us' i Same. revert i. induction Same as [|u u' us us' U Same IH]; intros i; cbn [indexed]; constructor;
+    [split; [reflexivity | exact U] | apply IH].
+Qed.
+Lemma same_taken_out : forall X (P : X -> X -> Prop) xs xs' i, Forall2 P xs xs' ->
+  match taken_out i xs, taken_out i xs' with
+  | Some (x, rest), Some (x', rest') => P x x' /\ Forall2 P rest rest'
+  | None, None => True
+  | _, _ => False
+  end.
+Proof.
+  intros X P xs xs' i F. revert i. induction F as [|x x' xs xs' H F IH]; intros [|i]; cbn [taken_out];
+    [exact I | exact I | split; assumption |].
+  specialize (IH i). destruct (taken_out i xs) as [[y ys]|], (taken_out i xs') as [[y' ys']|]; try contradiction; [|exact I].
+  destruct IH as [Y Ys]. split; [exact Y | constructor; assumption].
+Qed.
+Lemma same_ordered : forall X (P : X -> X -> Prop) m code xs xs', Forall2 P xs xs' ->
+  Forall2 P (ordered m code xs) (ordered m code xs').
+Proof.
+  intros X P m. induction m as [|m IH]; intros code xs xs' F; [constructor|]. cbn [ordered].
+  pose proof (same_taken_out X P xs xs' (code mod S m) F) as Taken.
+  destruct (taken_out (code mod S m) xs) as [[y ys]|], (taken_out (code mod S m) xs') as [[y' ys']|];
+    try contradiction; [|constructor].
+  destruct Taken as [Y Ys]. constructor; [exact Y | apply IH, Ys].
+Qed.
+Lemma agree_each : forall A ps ps' got (k k' : list (nat * rv) -> exec A), same_placed ps ps' ->
+  (forall got, agrees depth (k got) (k' got)) -> agrees depth (each ps got k) (each ps' got k').
+Proof.
+  intros A ps ps' got k k' F. revert got. induction F as [|[i u] [i' u'] ps ps' H F IH]; intros got K; cbn [each];
+    [apply K|].
+  destruct H as (Same & _ & X & _). cbn [fst snd] in Same, X. subst i'.
+  apply agree_chain; [exact X | intros r; apply IH, K].
+Qed.
+Lemma agree_in_any_order : forall A code us us' (k k' : list rv -> exec A), same_operands us us' ->
+  (forall rs, agrees depth (k rs) (k' rs)) -> agrees depth (in_any_order code us k) (in_any_order code us' k').
+Proof.
+  intros A code us us' k k' Same K. unfold in_any_order. rewrite <- (Forall2_length Same).
+  apply agree_each; [apply same_ordered, same_indexed, Same|].
+  intros got. cbv beta. destruct (gathered (length us) 0 got); [apply K | apply same_execution].
+Qed.
 Lemma agree_among : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
   (forall rs, agrees depth (k rs) (k' rs)) -> agrees depth (among left_alloc o us k) (among right_alloc o us' k').
 Proof.
-  intros A o us us' k k' S K. unfold among. apply agree_tried;
-    [apply same_trials_after; [exact S | constructor] |].
-  destruct (same_spent _ _ S); apply agree_in_turn; assumption.
+  intros A o us us' k k' Same K. unfold among.
+  assert (F : free o us = free o us') by (unfold free; destruct (same_spent _ _ Same); reflexivity).
+  rewrite <- F. destruct (free o us).
+  - intros s. cbv beta. rewrite turns. exact (agree_in_any_order _ _ _ _ _ _ Same K (State (memory s) (S (next s)))).
+  - apply agree_tried; [apply same_trials_after; [exact Same | constructor] |].
+    destruct (same_spent _ _ Same); apply agree_in_turn; assumption.
 Qed.
 Lemma agree_operands : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
   (forall rs, agrees depth (k rs) (k' rs)) -> agrees depth (operands left_alloc o us k) (operands right_alloc o us' k').
@@ -398,6 +445,12 @@ Proof.
   intros A o us us' k k' S K. unfold operands. rewrite <- (same_interfere _ _ S). destruct (interfere us); [|apply agree_in_turn; assumption].
   apply agree_among; [exact S|].
   intros rs. apply agree_spread; assumption.
+Qed.
+Lemma same_unsequenced : forall us us', same_operands us us' -> same_operands (map unsequenced us) (map unsequenced us').
+Proof.
+  intros us us' Same. induction Same as [|u u' us us' U Same IH]; cbn [map]; constructor; [|exact IH].
+  pose proof U as (E & _ & X). unfold unsequenced. rewrite <- E.
+  destruct (kind u); [exact U | exact U | split; [reflexivity | split; [apply agree_watched, U | exact X]]].
 Qed.
 
 (* Argument lists. *)
@@ -667,7 +720,7 @@ Proof.
     { constructor; [apply operand_agreement; [exact SE | apply (proj1 Ha); assumption]|].
       constructor; [apply operand_agreement; [exact SE | apply (proj1 Hb); assumption] | constructor]. }
     rewrite <- (same_interfere _ _ S).
-    destruct o; cbv iota; try (destruct (interfere _); [apply agree_operands; [exact S | intros [|r [|q [|r' rs]]]]|]); pieces.
+    destruct o; cbv iota; try (destruct (interfere _); [apply agree_operands; [apply same_unsequenced, S | intros [|r [|q [|r' rs]]]]|]); pieces.
   - intros a b Ha Hb. simple_form. rewrite !eval_assign. pieces.
   - intros o a b Ha Hb. simple_form. rewrite !eval_compound. pieces.
   - intros c a b Hc Ha Hb. split; [exact (conditional_agreement c a b Hc Ha Hb) | split; exact I].

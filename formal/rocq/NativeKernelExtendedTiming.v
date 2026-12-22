@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
   NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
-  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes.
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -60,15 +60,28 @@ Theorem extended_return : forall test f i es E env M n t v,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M n) (Returned t v).
+    forall run, arranged rv us order run ->
+      ends (run (kernel E i)) (if free false us then begun us (State M n) else State M n) (Returned t v).
 Proof.
   intros test f i es E env M n t v Cases NoFields Bound Args [d Start] us order Perm.
   split; [now apply every_order|].
-  assert (Source : ends (in_turn false us (kernel E i)) (State M n) (Returned t v)).
-  { exists d. intros j Le. apply (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _)).
-    specialize (Start j Le). rewrite eval_function in Start. exact Start. }
-  assert (Valid : Forall (fun u => ~invalid_operand u) us).
-  { destruct Source as [j H]. exact (no_invalid _ _ _ _ (source_order rv us) _ _ _ _ _ (H j (le_n j))). }
-  destruct (extended_timing test E (scope_of f) env es M n Cases NoFields Bound Args Valid) as [xs Times].
-  intros run Plan. exact (timed_reorder rv M n us xs Times _ _ Source _ _ Plan).
+  destruct (free false us) eqn:F.
+  - destruct (operands_arranged rv E us (kernel E i) (State M n) (proj1 (free_unspent us) F))
+      as (order0 & run0 & Plan0 & Same).
+    assert (Source : ends (run0 (kernel E i)) (begun us (State M n)) (Returned t v)).
+    { exists d. intros j Le. rewrite <- Same. specialize (Start j Le). rewrite eval_function in Start. exact Start. }
+    assert (Valid : Forall (fun u => ~invalid_operand u) us).
+    { destruct Source as [j H]. exact (no_invalid _ _ _ _ Plan0 _ _ _ _ _ (H j (le_n j))). }
+    destruct (extended_timing test E (scope_of f) env es M n Cases NoFields Bound Args Valid) as [xs Times].
+    intros run Plan. unfold begun in *. destruct (interfere us); cbn [memory next] in *.
+    + exact (timed_any M n us xs Times (S n) _ _ _ _ (le_S _ _ (le_n n)) Plan0 Source _ _ Plan).
+    + exact (timed_any M n us xs Times n _ _ _ _ (le_n n) Plan0 Source _ _ Plan).
+  - assert (Source : ends (in_turn false us (kernel E i)) (State M n) (Returned t v)).
+    { exists d. intros j Le. specialize (Start j Le). rewrite eval_function in Start.
+      pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) _ _ _ _ _ Start) as R.
+      rewrite F in R. exact R. }
+    assert (Valid : Forall (fun u => ~invalid_operand u) us).
+    { destruct Source as [j H]. exact (no_invalid _ _ _ _ (source_order rv us) _ _ _ _ _ (H j (le_n j))). }
+    destruct (extended_timing test E (scope_of f) env es M n Cases NoFields Bound Args Valid) as [xs Times].
+    intros run Plan. exact (timed_reorder rv M n us xs Times _ _ Source _ _ Plan).
 Qed.

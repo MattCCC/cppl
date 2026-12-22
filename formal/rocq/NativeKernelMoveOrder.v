@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
   NativeKernelSparseCalls Syntax NativeKernelObjects NativeKernelEncoding NativeKernelLogic
   NativeKernelFloatFactTerms NativeKernelIntFactTerms NativeKernelVariableOrder NativeKernelFactOrder NativeCxxSparseFailure
-  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder.
+  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -60,7 +60,8 @@ Theorem moved_call_returns : forall f i es,
   let us := entry_roles platform call f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> run (call i) d s = Some (Returned t v).
+    forall run, arranged rv us order run ->
+      run (call i) d (if free false us then begun us s else s) = Some (Returned t v).
 Proof.
   intros f i es Member platform call env d s t v Model us order Perm.
   split; [now apply every_order|].

@@ -31,7 +31,7 @@ Definition last_difference E x y : exec bool :=
 Lemma last_difference_exact : forall E x y M n,
   below n M -> fits_wide y ->
   ends (last_difference E x y) (State M n)
-    (Returned (State M (S (S (S n)))) (in_kind (KI 128) (x-y))).
+    (Returned (State M (S (S (S (S n))))) (in_kind (KI 128) (x-y))).
 Proof.
   intros E x y M n B Y.
   pose (H := (S n,Cell 0 (wide y)) :: (n,Cell 0 (wide x)) :: M).
@@ -67,7 +67,7 @@ Definition complete_terms E x y cleanup body :=
   discard_on_error cleanup (finish_terms E x y body).
 
 Definition after_clock how n :=
-  match how with Continue => S (S (S n)) | _ => n end.
+  match how with Continue => S (S (S (S n))) | _ => n end.
 
 Lemma final_field : forall E x y body initial M n how,
   below n M -> fits_wide y ->
@@ -131,7 +131,7 @@ Proof.
   pose proof (final_field E x y _ _ W k how BW Y Right) as RS.
   assert (Later : term_pair E p a c b d r h last u
     (State N (after_clock how j)) (State W (after_clock how k))).
-  { destruct how; [apply paired_advance, paired_advance, paired_advance| |]; exact Final. }
+  { destruct how; [apply paired_advance, paired_advance, paired_advance, paired_advance| |]; exact Final. }
   destruct (after_constant x y how) as [| |e] eqn:Decision.
   { destruct how; try discriminate. cbn [after_constant] in Decision.
     destruct (in_kind (KI 128) (x-y)) eqn:Ok; [|discriminate].
@@ -140,7 +140,7 @@ Proof.
     split; [now apply kept_result|]. split; [now apply kept_result|].
     destruct Post as (_ & _ & f' & g' & t' & P & Output & Fit').
     split; [now apply wide_in_kind|]. split; [exact Fit'|].
-    exists f',g',t'. split; [apply paired_advance, paired_advance, paired_advance; exact P|exact Output]. }
+    exists f',g',t'. split; [apply paired_advance, paired_advance, paired_advance, paired_advance; exact P|exact Output]. }
   all: destruct (release_pair _ _ _ _ _ _ _ _ _ _ _ _ _ _ Later) as (Clean & Free & Kept & Map & _).
   all: exists (State (drop a (dropped last N)) (after_clock how j)),(State (drop c W) (after_clock how k)).
   all: split; [exact Times|]; split; [exact Policy|]; split; [exact Src|]; split; [exact Post|].

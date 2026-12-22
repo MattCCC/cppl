@@ -53,5 +53,6 @@ Proof.
   all: try subst G; operand_ranges.
   all: unfold nfprim; cbn [map flit_bits fold1 fold2 order2].
   all: enter_helper; inline_terms; inline (here "beyond_bound" 0); inline (here "fail" 0); unfold pure; selected_terms.
+  all: cbn [spent]; selected_terms.
   all: folded_value.
 Qed.

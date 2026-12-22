@@ -32,6 +32,7 @@ Proof.
   intros pick refuse a b x y M n B A1 A2 X Y N R. rewrite signed_quotient in * by exact N. numerals. enter_helper. repeat bind. unfold pure. selected_magnitudes.
   eapply divide_magnitudes_spec; [ | | | | reflexivity | reflexivity | ]; [power_numeral; lia | power_numeral; lia | lia | lia | intros n' Hn].
   pose proof (quotient_bounds (Z.abs x) (Z.abs y) ltac:(lia) ltac:(lia)) as Q. selected_magnitudes.
+  all: cbn [spent]; selected_magnitudes.
   all: destruct (xorb (x <? 0) (y <? 0))%Z; try discriminate; set (q := (Z.abs x / Z.abs y)%Z) in *; clearbody q; leave; unfold yields; f_equal; f_equal; arithmetic.
 Qed.
 Theorem selected_remainder : forall pick refuse a b x y M n,
@@ -41,5 +42,6 @@ Proof.
   intros pick refuse a b x y M n B A1 A2 X Y N. rewrite signed_remainder by exact N. numerals. enter_helper. repeat bind. unfold pure. selected_magnitudes.
   eapply divide_magnitudes_spec; [ | | | | reflexivity | reflexivity | ]; [power_numeral; lia | power_numeral; lia | lia | lia | intros n' Hn].
   pose proof (Z.mod_pos_bound (Z.abs x) (Z.abs y) ltac:(lia)) as Q. selected_magnitudes.
+  all: cbn [spent]; selected_magnitudes.
   all: set (r := (Z.abs x mod Z.abs y)%Z) in *; clearbody r; leave; unfold yields; f_equal; f_equal; cbn [andb orb negb]; decided; first [reflexivity | arithmetic].
 Qed.

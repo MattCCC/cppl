@@ -65,5 +65,30 @@ Lemma read_orders : forall pick us k Q X s,
   feed_reads us k Q X s -> wp (selected pick us k) Q X s.
 Proof. intros. apply fed_reads in H as [Reads Next]. exact (select_reads _ _ _ _ _ _ Reads Next). Qed.
 
+
+Lemma fed_results : forall us k Q X s rs,
+  feed_reads us k Q X s -> Forall2 (fun u r => ends (act u) s (Returned s r)) us rs -> wp (k rs) Q X s.
+Proof.
+  induction us as [|u us IH]; intros k Q X s rs H F; inversion F as [|u' r us' rs' R Fs]; subst; [exact H|].
+  cbn [feed_reads] in H. destruct H as ([t a|t e| |] & Run & Post); try contradiction.
+  destruct Post as [-> Rest].
+  pose proof (ends_unique _ _ _ _ _ R Run) as Same. injection Same as ->.
+  exact (IH (fun rs => k (a :: rs)) Q X s rs' Rest Fs).
+Qed.
+(* The reads in whichever order the platform takes: from any later counter,
+   since the group asks the platform at a counter of its own. *)
+Theorem any_order_reads : forall E us k Q X M n,
+  free false us = true ->
+  (forall j, n <= j -> feed_reads us k Q X (State M j)) -> wp (among E false us k) Q X (State M n).
+Proof.
+  intros E us k Q X M n F H.
+  apply wp_still_order; [exact F | |].
+  - apply Forall_forall. intros u I j L.
+    destruct (fed_reads _ _ _ _ _ (H j L)) as [Reads _].
+    destruct (proj1 (Forall_forall _ _) Reads u I) as ([t r|t e| |] & Run & Post); try contradiction. subst t.
+    exists (Returned (State M j) r). split; [exact Run | reflexivity].
+  - intros rs Rs. exact (fed_results us k Q X _ rs (H (S n) ltac:(lia)) Rs).
+Qed.
+
 Example reads_reject_undefined : forall s, ~ reads_operand s (Operand Action undefined []).
 Proof. intros s (o & (d & Run) & Post). specialize (Run d (le_n d)). injection Run as <-. exact Post. Qed.

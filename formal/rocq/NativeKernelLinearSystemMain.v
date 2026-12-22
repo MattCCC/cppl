@@ -435,7 +435,7 @@ Declare Reduction residual_system := lazy -[
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
   then_ anchor run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
-  VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number declare range_over spanned NativeCxxOperands.among].
+  VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number declare range_over spanned NativeCxxOperands.among NativeCxxOperands.watched].
 
 Definition translation_program (E : NativeCxxPlatform.platform) :
     method -> method -> method -> rv -> rv -> rv -> rv -> rv -> exec rv :=

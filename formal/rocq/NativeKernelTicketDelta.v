@@ -96,7 +96,7 @@ Theorem paid_delta : forall E a c b d h u R v s w i z y f g t r heap lower reser
     ends (change_entry E (node_mapped r) (node_mapped z) (erase_entry E a z)) s (Returned s' done) /\
     ends (change_entry E (mapped_place c g (below_count v R)) (mapped_place d h i) (erase_index c v))
       w (Returned w' done) /\
-    next s < next s' /\ next w' = S (next w) /\
+    next s < next s' /\ next w' = S (S (next w)) /\
     exists g' last full actions,
       refund heap lower reserve tag f t u (below_count v R) r last full actions /\
       settled_entry E a c b d h u R v y s' w' done g' last f.
@@ -124,10 +124,10 @@ Proof.
   rewrite New, <- Size, nth_error_app2, Nat.sub_diag in J by lia.
   injection J as <- <-.
   destruct (in_kind (KI 128) (x-y)) eqn:Ok.
-  2: { exists (State M' (S n)), (State V' (S m)), false.
+  2: { exists (State M' (S (S n))), (State V' (S (S m))), false.
        split; [eapply changed; [exact Read|exact Source|exists 0; reflexivity]|].
        split; [eapply changed; [exact Val|exact Checker|exists 0; reflexivity]|].
-       split; [apply Nat.lt_succ_diag_r|]. split; [reflexivity|].
+       split; [cbn [next]; lia|]. split; [reflexivity|].
        exists g,t',heap,[]. split;[exact (keep_ticket _ _ _ _ _ _ _ _ _ _ Frame Cells)|].
        split;[exact BV|]. split;[exact NewPair|].
        exists x. split; [exact X|]. split; [exact Ok|]. rewrite New. apply Replace. }
@@ -146,17 +146,17 @@ Proof.
     exists s,w,true.
     split; [eapply changed; [exact Read|exact Source|eapply remove_delta; eassumption]|].
     split; [eapply changed; [exact Val|exact Checker|eapply remove_delta; eassumption]|].
-    split; [exact Later|]. split; [exact Time|].
+    split; [cbn [next] in *; lia|]. split; [exact Time|].
     rewrite Size,Cells in Erased.
     destruct (refund_ticket _ _ _ _ _ _ _ _ _ _ Frame At Erased) as [full Paid].
     exists (S g),last,full,[DropBlock (tag r) (base (f r))].
     split;[exact Paid|]. split;[exact Bw|]. split;[exact Final|].
     rewrite Sub. split; [|now apply every_remove].
     rewrite Last, <- remove_terms, <- Replace, <- Size. symmetry. apply remove_at_mid.
-  - exists (State M' (S n)), (State V' (S m)), true.
+  - exists (State M' (S (S n))), (State V' (S (S m))), true.
     split; [eapply changed; [exact Read|exact Source|eapply keep_delta; eassumption]|].
     split; [eapply changed; [exact Val|exact Checker|eapply keep_delta; eassumption]|].
-    split; [apply Nat.lt_succ_diag_r|]. split; [reflexivity|].
+    split; [cbn [next]; lia|]. split; [reflexivity|].
     exists g,t',heap,[]. split;[exact (keep_ticket _ _ _ _ _ _ _ _ _ _ Frame Cells)|].
     split;[exact BV|]. split;[exact NewPair|].
     rewrite Sub. split; [rewrite New; apply Replace|exact Updated].

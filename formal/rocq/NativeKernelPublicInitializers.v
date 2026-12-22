@@ -48,12 +48,12 @@ Theorem published_initializers : forall c after r v, callable c ->
     parameters (memory (before c)) (next (before c)) (context_argument c) (goal_argument c)
       (evidence_argument c) (limits_argument c) (definitions c) (revision c) (goal c)
       (evidence c) (limits c) N l ctx q k lim /\
-    combined_guards (machine c) N l ctx q k lim (revision c) (goal c).
+    combined_guards (machine c) N (S l) ctx q k lim (revision c) (goal c).
 Proof.
   intros c after r v Call Run Verdict.
   destruct (published_execution c after r v Call Run Verdict) as [Trace _].
   destruct Trace as (N & l & ctx & q & k & lim & Params & Guards).
   exists N, l, ctx, q, k, lim. split; [exact Params|].
   apply combined_replay; [|exact Guards].
-  destruct Params as (? & ? & ? & ? & ? & ? & _ & _ & _ & _ & B & _). exact B.
+  destruct Params as (? & ? & ? & ? & ? & ? & _ & _ & _ & _ & B & _). eapply below_later; [exact B|lia].
 Qed.

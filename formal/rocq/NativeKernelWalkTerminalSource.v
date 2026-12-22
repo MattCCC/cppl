@@ -30,7 +30,7 @@ Local Open Scope Z_scope.
 Definition last_source s refuse M n a g terms :=
   wp (run_subtract refuse (member (at_cell a) F_constant) (read_wide (mem s) (regs s 14)))
     (fun final r =>
-      final = State (update a (Cell g (enc_expression terms (convert (KI 128) (last_delta s)))) M) (S n) /\
+      final = State (update a (Cell g (enc_expression terms (convert (KI 128) (last_delta s)))) M) (S (S n)) /\
       r = RVal (VBool (in_kind (KI 128) (last_delta s))))
     (fun _ _ => False) (State M n).
 

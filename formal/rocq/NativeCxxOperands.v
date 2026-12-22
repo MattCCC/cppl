@@ -1,10 +1,20 @@
 (* Operands whose order of evaluation C++ leaves open ([intro.execution]/10,
    [expr.call]/8): the arguments of a call and the operands of most operators
    are evaluated one after the other, in an order the implementation chooses
-   anew every time. What a program computes must not depend on it, and what it
-   throws may: the operand that throws first is any of them.
+   anew every time. What a program computes may depend on it, and so may what
+   it throws: the operand that throws first is any of them.
 
-   The machine evaluates them from left to right, and the platform may have any
+   Where no operand is moved from, the machine evaluates them one after the
+   other in the order the platform chooses: any of them first, then any of
+   those left (in_any_order). Every order is the choice of some platform
+   (NativeCxxOrder.each_order_chosen), so a statement about all platforms is one
+   about all orders. What an argument does to the store stays, and the ones
+   evaluated after it find it ([expr.call]/8). The operands of a built-in
+   operator are unsequenced ([intro.execution]/10): one that acts must leave the
+   store as it found it, and the evaluation is undefined otherwise (unsequenced).
+
+   Where an operand is moved from, and in a braced list, whose order is fixed,
+   the machine evaluates from left to right, and the platform may have any
    other operand tried before: alone, from the store the expression starts in.
    If it throws, the expression throws what it threw. If it returns, the
    evaluation goes on as if it had not been tried.
@@ -14,8 +24,8 @@
    the objects spent by the other operands before evaluating this one.
    An exception interrupts the trial and carries its own state.
 
-   The rules in NativeCxxOrder prove properties of these trials. Coverage of
-   every C++ evaluation order remains a separate obligation. *)
+   The rules in NativeCxxOrder prove properties of both. Coverage of every
+   order of a group with a moved operand remains a separate obligation. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine.
 Import ListNotations.
@@ -271,8 +281,60 @@ Fixpoint spread {A X} (us : list X) (k : list rv -> exec A) (rs : list rv) : exe
   | _ :: us, r :: rs => spread us (fun rs => k (r :: rs)%list) rs
   | _, _ => undefined
   end.
+(* An operand of a built-in operator: one that acts is checked to leave the
+   store as it found it. *)
+Definition unsequenced (u : operand) : operand :=
+  match kind u with Action => Operand Action (watched u) (spent u) | _ => u end.
+(* The i-th of xs, and the others in their order. *)
+Fixpoint taken_out {X} (i : nat) (xs : list X) : option (X * list X) :=
+  match xs with
+  | [] => None
+  | x :: xs =>
+      match i with
+      | O => Some (x, xs)
+      | S i => match taken_out i xs with Some (y, ys) => Some (y, x :: ys) | None => None end
+      end
+  end%list.
+(* An order of the m elements of xs: the code names one of them, and what is
+   left of the code an order of the others. *)
+Fixpoint ordered {X} (m code : nat) (xs : list X) : list X :=
+  match m with
+  | O => []
+  | S m' =>
+      match taken_out (code mod m) xs with
+      | Some (x, rest) => x :: ordered m' (code / m) rest
+      | None => []
+      end
+  end%list.
+Fixpoint indexed {X} (i : nat) (xs : list X) : list (nat * X) :=
+  match xs with [] => [] | x :: xs => (i, x) :: indexed (S i) xs end%list.
+(* The operands in the order given, each result kept with its position. *)
+Fixpoint each {A} (us : list (nat * operand)) (got : list (nat * rv)) (k : list (nat * rv) -> exec A) : exec A :=
+  match us with
+  | [] => k got
+  | (i, u) :: us => r <- act u ; each us ((i, r) :: got) k
+  end%list.
+Fixpoint found (i : nat) (got : list (nat * rv)) : option rv :=
+  match got with [] => None | (j, r) :: got => if Nat.eqb i j then Some r else found i got end%list.
+(* The results at the m positions from i on. *)
+Fixpoint gathered (m i : nat) (got : list (nat * rv)) : option (list rv) :=
+  match m with
+  | O => Some []
+  | S m => match found i got, gathered m (S i) got with Some r, Some rs => Some (r :: rs) | _, _ => None end
+  end%list.
+Definition in_any_order {A} (code : nat) (us : list operand) (k : list rv -> exec A) : exec A :=
+  each (ordered (List.length us) code (indexed 0 us)) []
+    (fun got => match gathered (List.length us) 0 got with Some rs => k rs | None => undefined end).
+(* The order is open where the list is not braced and nothing is moved from. *)
+Definition free (fixed : bool) (us : list operand) : bool :=
+  match fixed, all_spent us with false, [] => true | _, _ => false end%list.
+(* Every group asks the platform at a counter of its own: a group inside its
+   first operand starts one later. *)
 Definition among {A} (E : platform) (fixed : bool) (us : list operand) (k : list rv -> exec A) : exec A :=
-  let moves := match all_spent us with [] => false | _ => true end in
-  tried E (trials fixed us) (in_turn moves us k).
+  if free fixed us
+  then fun d s => in_any_order (turn E (next s)) us k d (State (memory s) (S (next s)))
+  else
+    let moves := match all_spent us with [] => false | _ => true end in
+    tried E (trials fixed us) (in_turn moves us k).
 Definition operands {A} (E : platform) (fixed : bool) (us : list operand) (k : list rv -> exec A) : exec A :=
   if interfere us then among E fixed us (spread us k) else in_turn false us k.

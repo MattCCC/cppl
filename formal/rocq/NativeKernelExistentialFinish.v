@@ -66,10 +66,11 @@ Theorem existential_outer_depth : forall E sc env M j a b T B P,
 Proof.
   intros * Fresh Input.
   destruct (existential_binder E sc env M a b T B P Input) as [[_ Read] Get].
-  pose proof (proj1 (existential_orders E sc env M j a b T B P Fresh Input)) as Imp.
+  pose proof (proj1 (existential_orders E sc env M (S j) a b T B P
+    (below_later j (S j) M Fresh ltac:(lia)) Input)) as Imp.
   refine (member_orders rv E (fact_arg E sc env (existential_field "binder"))
     (fact_arg E sc env existential_call) (State M j) (RLoc (member a F_binder))
-    (returns M j (implication_result B P)) (returns M j (goal_exception P))
+    (returns M (S j) (implication_result B P)) (returns M (S j) (goal_exception P))
     eq_refl eq_refl eq_refl eq_refl _ Imp _).
   - exists 0. intros. apply Read.
   - intros [N n] y [Heap _]. cbn in Heap. subst N.
@@ -83,7 +84,11 @@ Theorem existential_return_spec : forall E sc env M j a b T B P,
 Proof.
   intros * Fresh Input.
   pose proof (existential_outer_depth E sc env M j a b T B P Fresh Input) as Same.
-  pose proof (existential_plain_outer E sc env M j a b T B P Fresh Input) as Plain.
+  pose proof (existential_plain_outer E sc env M (S j) a b T B P
+    (below_later j (S j) M Fresh ltac:(lia)) Input) as Plain.
+  assert (Weak : forall X (Q : X -> Prop) t x, returns M (S j) Q t x -> returns M j Q t x)
+    by (intros * (H & L & R);split;[exact H|split;[lia|exact R]]).
   unfold existential_return,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
-  exact (proj1 (same_depth_posts rv _ _ _ Same (kernel E universal_id) _ _ Plain)).
+  eapply wp_mono;[exact (proj1 (same_depth_posts rv _ _ _ Same (kernel E universal_id) _ _ Plain))|
+    exact (Weak _ _)|exact (Weak _ _)].
 Qed.

@@ -17,7 +17,9 @@ Local Open Scope list_scope.
 
 #[local] Opaque premise_target motive_target.
 #[local] Ltac enter_seven ::= enter_branch.
-#[local] Ltac fgo ::= branch_go.
+#[local] Ltac fgo ::=
+  repeat (repeat (first [branch_step | fstep | lazymatch goal with |- wp (_ (spent _)) _ _ _ => progress cbn [spent] end]);
+    try (split_if; try (exfalso; congruence))).
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_frame IH VIH ds L H pl pa next_case.

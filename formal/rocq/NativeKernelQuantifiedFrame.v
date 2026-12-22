@@ -51,10 +51,13 @@ Qed.
 
 Lemma under_turn : forall E sc env M k q d n t a, under_setup env M k q ->
   act (fact_arg E sc env (under_call k q)) d (State M n) = Some (Returned t a) ->
-  in_turn false (under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)])
-    (kernel E (recursive_prop k)) d (State M n) = Some (Returned t a).
+  let us := under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)] in
+  if free false us
+  then exists order run, arranged rv us order run /\
+    run (kernel E (recursive_prop k)) d (NativeCxxOrderBridge.begun us (State M n)) = Some (Returned t a)
+  else in_turn false us (kernel E (recursive_prop k)) d (State M n) = Some (Returned t a).
 Proof.
-  intros * Setup Run. rewrite <- (under_roles E sc env M k q Setup).
+  intros * Setup Run. cbv zeta. rewrite <- (under_roles E sc env M k q Setup).
   exact (raw_return _ E _ (passive_arguments kernel_names kernel_global kernel_layout E
     kernel_tables (kernel E) sc env (under_args k q))
     (kernel E (recursive_prop k)) d (State M n) t a Run).
@@ -67,14 +70,40 @@ Proof.
   pose proof (under_turn E sc env M k q d n t r (quantified_setup _ _ _ _ Frame) Run) as Turn.
   destruct Frame as (a & obj & P & b & p & i & Name & Ptr & Box & Fit & Arg & Input & Cell).
   destruct (boxed_place E sc env M _ _ (enc_of_prop P)
-    (quant_body_field E sc env M q a obj Name Ptr) Box) as [_ [x [Fetch [_ Read]]]].
-  destruct (quant_parameter E sc env M k b Arg) as [_ Param].
-  unfold under_prefix,body_expr in Turn. cbn [app in_turn] in Turn.
-  unfold chain at 1 in Turn. rewrite (Read d n D) in Turn.
-  cbv beta iota zeta in Turn. unfold chain at 1 in Turn. rewrite Param in Turn.
-  cbv beta iota zeta in Turn. apply chain_returned in Turn as [u [v [Add Call]]].
-  destruct (increment_return E sc env M k p i Cell d n u v B Add)
+    (quant_body_field E sc env M q a obj Name Ptr) Box) as [Keep [x [Fetch [_ Read]]]].
+  pose proof (quant_parameter E sc env M k b Arg) as Named. destruct Named as [Drop Param].
+  cbv zeta in Turn.
+  set (us := under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)]) in Turn.
+  assert (Ordered : exists m, below m M /\
+    in_turn false us (kernel E (recursive_prop k)) d (State M m) = Some (Returned t r)).
+  { destruct (free false us).
+    - destruct Turn as (order & run & Plan & Turn).
+      assert (Start : exists m, below m M /\ NativeCxxOrderBridge.begun us (State M n) = State M m).
+      { unfold NativeCxxOrderBridge.begun. destruct (interfere us).
+        - exists (S n). split; [exact (below_later _ _ _ B (Nat.le_succ_diag_r n))|reflexivity].
+        - exists n. split; [exact B|reflexivity]. }
+      destruct Start as [m [Low Same]]. rewrite Same in Turn.
+      assert (One : at_most_one (live_heap M) (map (at_depth d) us)).
+      { left. split.
+        - exists (RLoc x). intros h [N' n'] [Eq' _]. cbn in Eq'. subst N'. exact (Read d n' D).
+        - left. split; [|right; constructor].
+          exact (freeze_read _ d _ (named_constant E sc env M _ _ (conj Drop Param))). }
+      assert (Keeps : Forall (maintains (live_heap M)) us).
+      { constructor; [exact Keep|]. constructor.
+        - exact (constant_maintains _ _ (named_constant E sc env M _ _ (conj Drop Param))).
+        - constructor; [exact (increment_preserves E sc env M k p i Cell)|constructor]. }
+      exists m. split; [exact Low|].
+      rewrite <- (relative_at_depth _ _ d _ _ _ Plan One Keeps (kernel E (recursive_prop k))
+        (State M m) (conj eq_refl Low)).
+      exact Turn.
+    - exists n. split; [exact B|exact Turn]. }
+  destruct Ordered as [m [Low Turn']]. unfold us in Turn'. clear Turn.
+  unfold under_prefix,body_expr in Turn'. cbn [app in_turn] in Turn'.
+  unfold chain at 1 in Turn'. rewrite (Read d m D) in Turn'.
+  cbv beta iota zeta in Turn'. unfold chain at 1 in Turn'. rewrite Param in Turn'.
+  cbv beta iota zeta in Turn'. apply chain_returned in Turn' as [u [v [Add Call]]].
+  destruct (increment_return E sc env M k p i Cell d m u v Low Add)
     as [[Memory Bound] [h [_ [-> Ok]]]].
-  destruct u as [U m]. cbn in Memory. subst U.
-  exact (recursive_frame E M k x b P h Fetch Fit Input Ok d m t r Bound Call).
+  destruct u as [U m']. cbn in Memory. subst U.
+  exact (recursive_frame E M k x b P h Fetch Fit Input Ok d m' t r Bound Call).
 Qed.

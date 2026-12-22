@@ -19,7 +19,7 @@ Lemma subtract_reference : forall refuse M n p x y M',
   in_kind (KI 128) y = true -> below n M -> fetch M p = Some (V_wide x) ->
   assign false M p (V_wide (convert (KI 128) (x - y))) = Some M' ->
   wp (run_subtract refuse p y)
-     (fun s r => s = State M' (S n) /\ r = RVal (VBool (in_kind (KI 128) (x - y))))
+     (fun s r => s = State M' (S (S n)) /\ r = RVal (VBool (in_kind (KI 128) (x - y))))
      (fun _ _ => False) (State M n).
 Proof.
   intros refuse M n p x y M' Y B F A.
@@ -38,7 +38,7 @@ Lemma subtract_coefficient : forall refuse M n a g rows k i v x y,
   wp (run_subtract refuse (member (Place a (Some g) [PField F_terms; PRow i]) s_second) y)
     (fun s r =>
        s = State (update a (Cell g (enc_expression
-         (set_coefficient i (convert (KI 128) (x - y)) rows) k)) M) (S n) /\
+         (set_coefficient i (convert (KI 128) (x - y)) rows) k)) M) (S (S n)) /\
        r = RVal (VBool (in_kind (KI 128) (x - y))))
     (fun _ _ => False) (State M n).
 Proof.
@@ -62,7 +62,7 @@ Lemma subtract_constant : forall refuse M n a g rows x y,
   lookup a M = Some (Cell g (enc_expression rows x)) ->
   wp (run_subtract refuse (member (at_cell a) F_constant) y)
     (fun s r =>
-       s = State (update a (Cell g (enc_expression rows (convert (KI 128) (x - y)))) M) (S n) /\
+       s = State (update a (Cell g (enc_expression rows (convert (KI 128) (x - y)))) M) (S (S n)) /\
        r = RVal (VBool (in_kind (KI 128) (x - y))))
     (fun _ _ => False) (State M n).
 Proof.

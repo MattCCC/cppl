@@ -16,7 +16,7 @@ Definition agrees code pc s p q ok fail refuse M n loc (after : Z -> heap) :=
     (forall a, a <> offset p 16 -> a <> offset p 24 -> mem t a = mem s a) /\
     wp (run_subtract refuse loc (read_wide (mem s) q))
       (fun final r =>
-        final = State (after (read_wide (mem t) p)) (S n) /\
+        final = State (after (read_wide (mem t) p)) (S (S n)) /\
         r = RVal (VBool (negb (ofl t))))
       (fun _ _ => False) (State M n).
 

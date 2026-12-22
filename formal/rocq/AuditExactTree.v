@@ -1,9 +1,0 @@
-From CppL Require NativeKernelExactTree.
-Print Assumptions NativeKernelExactTree.attached_metadata.
-Print Assumptions NativeKernelExactTree.exact_level_agreement.
-Print Assumptions NativeKernelExactTree.successful_tree_exact.
-Print Assumptions NativeKernelExactTree.reachable_tree_exact.
-Print Assumptions NativeKernelExactTree.replay_every_exit.
-Print Assumptions NativeKernelExactTree.replayed_arguments.
-Print Assumptions NativeKernelExactTree.replay_orders.
-Print Assumptions NativeKernelExactTree.replay_order_witness.

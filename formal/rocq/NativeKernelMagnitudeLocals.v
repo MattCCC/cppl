@@ -66,9 +66,13 @@ Theorem local_division_orders : forall E sc M k x y,
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
-    ends (run (kernel E long_division_id)) (State (division_locals M k x y) (k+4))
+    ends (run (kernel E long_division_id)) (State (division_locals M k x y) (k+5))
       (Returned (State (division_written M k x y) j) (RVal VUnit)).
 Proof.
-  intros * B X Y NZ.
-  exact (division_all_orders E sc _ _ _ _ _ _ _ _ _ _ _ (division_frame M k x y B X Y NZ)).
+  intros * B X Y NZ us.
+  destruct (division_all_orders E sc _ _ _ _ _ _ _ _ _ _ _ (division_frame M k x y B X Y NZ))
+    as [j [Le [Signed All]]].
+  exists j. split; [exact Le|]. split; [exact Signed|]. intros order Perm.
+  destruct (All order Perm) as [Ex Run]. split; [exact Ex|]. intros run Plan.
+  replace (k+5) with (S (k+4)) by lia. exact (Run run Plan).
 Qed.

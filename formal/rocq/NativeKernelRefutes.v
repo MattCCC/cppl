@@ -189,7 +189,7 @@ Proof.
     kgo; try solve [kclose].
     counted ps pl act nodes.
     assert (X' : forall c, extends M0 (update a c N)) by (intros c; eapply extends_update; eauto).
-    eapply wp_mono; [eapply (descend_here refuse k1 IH1 s _ L ps pl a q3 act (S nodes) depth (at_cell n) g M0 _ n0 q2 m0); eauto | |].
+    eapply wp_mono; [eapply (descend_here refuse k1 IH1 s _ L ps pl a q3 act (S nodes) depth (at_cell n) g M0 _ _ q2 m0); eauto | |].
     + below_tac.
     + extends_tac.
     + lookup_tac.
@@ -200,7 +200,7 @@ Proof.
       rewrite ?update_cons by lia. rewrite ?update_update.
       destruct A as [(w & -> & A) | (text & ->)]; kgo; try solve [kclose].
       { 
-        eapply wp_mono; [eapply (descend_here refuse k2 IH2 s _ L ps pl a q5 act nodes1 depth (at_cell n) g1 M0 _ n1 q4 m1); eauto | |].
+        eapply wp_mono; [eapply (descend_here refuse k2 IH2 s _ L ps pl a q5 act nodes1 depth (at_cell n) g1 M0 _ _ q4 m1); eauto | |].
         + below_tac.
         + extends_tac.
         + lookup_tac.
@@ -254,7 +254,7 @@ Proof.
        eapply (wp_each_collected _ _ (fun vc => Some (fst vc, - snd vc)%Z) (enc_row (KI 128)) (enc_row (KI 128)) (fun m => (Z.of_nat (fst m) < 4294967296)%Z /\
              (- (9223372036854775808) <= snd m < 9223372036854775808)%Z)
            (fun m => (Z.of_nat (fst m) < 4294967296)%Z /\ (- (9223372036854775808) <= snd m <= 9223372036854775808)%Z)
-           (fun v => VObj C_LinearConstraint [(F_terms, v); (F_constant, V_wide 0)]) N1 m); [exact Fform | exact Ik | apply extends_refl | exact Bb | lia | | ].
+           (fun v => VObj C_LinearConstraint [(F_terms, v); (F_constant, V_wide 0)]) N1 _); [exact Fform | exact Ik | apply extends_refl | exact Bb | lia | | ].
        - intros j [y w] done q1 g1 n1 K' Ej Fq [Fy Fw] Rq Ln Rd X1 HK'. cbn [fst snd] in *. kgo.
          + apply (HK' (y, - w)%Z); [reflexivity | cbn [fst snd]; lia | lia].
          + split; [lia|]. split; [eexists; reflexivity | first [reflexivity | assumption]].
@@ -282,7 +282,7 @@ Proof.
              [eexists _, nodes2; split; [exact Hn2|reflexivity] | right; eexists; reflexivity]].
            clear Sh.
            match goal with |- wp _ _ _ {| memory := ?M; next := _ |} =>
-             eassert (Sh : shows_constraint refuse (RMove (at_cell m)) (negate_plus_one {| terms := ts; constant := c |}) M _)
+             eassert (Sh : shows_constraint refuse (RMove (at_cell (S m))) (negate_plus_one {| terms := ts; constant := c |}) M _)
                by (eapply shows_moved; [unfold negate_plus_one; cbn [enc_constraint terms constant]; fetch_tac
                                        | unfold negate_plus_one; moved_tac]) end.
            eapply wp_mono; [eapply (descend_spec refuse k2 IH2 s _ L ps pl a _ act nodes2 depth (at_cell n) g2 M0 _ _ _ _ _); [ | | | | | | | | | | | | | | | | exact Sh | exact Fg | ]; descend_sides | |].

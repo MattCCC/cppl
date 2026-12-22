@@ -13,8 +13,8 @@ Theorem index_order_clock : forall (reverse : bool) refuse call a b i n k l M m,
   below m M -> gives M a (VInt k (Z.of_nat i)) -> gives M b (VInt l (Z.of_nat n)) -> fits_index i -> fits_index n ->
   k = KU 32 -> l = KU 32 \/ l = KI 32 ->
   wp (index_ordered reverse refuse call a b)
-    (fun t r => t = State M (S (S m)) /\ r = RVal (V_index (i+n)) /\ i+n < index_bound)
-    (fun t e => t = State M (S (S m)) /\ e = SubstitutionFailure /\ index_bound <= i+n)
+    (fun t r => t = State M (S (S (S (S m)))) /\ r = RVal (V_index (i+n)) /\ i+n < index_bound)
+    (fun t e => t = State M (S (S (S (S m)))) /\ e = SubstitutionFailure /\ index_bound <= i+n)
     (State M m).
 Proof.
   intros reverse refuse call a b i n k l M m B A1 A2 I N -> L. pose proof index_bound_value as IB. numerals.

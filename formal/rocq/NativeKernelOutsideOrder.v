@@ -14,6 +14,9 @@ Local Open Scope exec_scope.
 #[local] Unset Lia Cache.
 From CppL Require Import NativeKernelMemberOrder.
 
+Ltac outside_step :=
+  first [lazymatch goal with |- context [spent (Operand _ _ _)] => cbn [spent] end | selected_member_step].
+
 Theorem selected_outside : forall pick ds L G N n c0 r St a e b w s refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e ->
   gives N b (enc_int w (sign_number s)) -> apart c0 b -> int_ty_ok w s = true ->
@@ -36,14 +39,14 @@ Proof.
     all: clear X.
     all: try pose proof (fetch_root_below _ _ _ _ B A).
     all: try pose proof (fetch_root_below _ _ _ _ B Bb).
-    all: repeat selected_member_step.
+    all: repeat outside_step.
     all: try unchanged.
     all: eapply (wp_member ds L G); [eapply (constrain_at ds L G _ _ c0 r St _ (enone 0) _ _ 1%Z) | | |].
     all: try (exists [], 0%Z; split; [reflexivity | split; [exact Logic.I | split; [exact En | split;
            [first [exact Logic.I | constructor | cbn; tauto] | unfold fits_wide; lia]]]]).
     all: try call_here.
     all: after_call.
-    all: repeat selected_member_step.
+    all: repeat outside_step.
     all: try unchanged.
     all: settled.
   - pose proof (type_machine (S w') s Ok ltac:(lia)) as W.
@@ -58,21 +61,21 @@ Proof.
     all: clear X.
     all: try pose proof (fetch_root_below _ _ _ _ B A).
     all: try pose proof (fetch_root_below _ _ _ _ B Bb).
-    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; selected_member_step).
+    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; outside_step).
     all: try unchanged.
     all: destruct Y as [(c1 & -> & (Ec1 & Fc1)) | (ee & -> & (kk & ss & Hk & ->))].
-    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; selected_member_step).
+    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; outside_step).
     all: try unchanged.
     all: try failed.
     all: destruct Y as [(d & -> & (Ed & Ek & RD & KD)) | (ee & -> & (kk & ss & Hk & ->))].
-    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; selected_member_step).
+    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; outside_step).
     all: try unchanged.
     all: try failed.
     all: destruct Y as [(c2 & -> & (Ec2 & Fc2)) | (ee & -> & (kk & ss & Hk & ->))].
-    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; selected_member_step).
+    all: repeat (rewrite ?T1, ?T2, ?(convert_in_kind _ _ T1), ?(convert_in_kind _ _ T2); flat_places; outside_step).
     all: try unchanged.
     all: try failed.
-    all: repeat first [selected_member_step | part_below].
+    all: repeat first [outside_step | part_below].
     all: try unchanged.
     all: rewrite (equiv_finish rows k e _ E) in Ec1; subst c1.
     all: assert (En : expr_equiv (fst d) (snd d) (eneg e)) by (rewrite Ed, Ek; apply equiv_negated; exact E).

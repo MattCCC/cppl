@@ -39,13 +39,17 @@ Proof.
       [rewrite Read,Done|rewrite Done];reflexivity.
 Qed.
 
+(* Every order agrees with the machine, from the state the group begins
+   its operands in. *)
 Definition same_depth_orders {A} E us s :=
   exists h, forall d, h <= d -> forall order run, arranged A us order run ->
-    forall k, operands E false us k d s = run k d s.
+    forall k, operands E false us k d s =
+      run k d (if free false us then NativeCxxOrderBridge.begun us s else s).
 
 Lemma same_depth_exits : forall A E us s, @same_depth_orders A E us s ->
   forall order run, arranged A us order run -> forall k o,
-    ends (operands E false us k) s o <-> ends (run k) s o.
+    ends (operands E false us k) s o <->
+    ends (run k) (if free false us then NativeCxxOrderBridge.begun us s else s) o.
 Proof.
   intros * [h All] order run Plan k o. split;intros [m Run];exists (h+m);intros d Ge.
   - rewrite <- (All d ltac:(lia) order run Plan k). apply Run;lia.
@@ -53,11 +57,12 @@ Proof.
 Qed.
 
 Theorem same_depth_posts : forall A E us s, @same_depth_orders A E us s ->
-  forall k Q X, wp (in_turn false us k) Q X s ->
+  let s' := if free false us then NativeCxxOrderBridge.begun us s else s in
+  forall k Q X, wp (in_turn false us k) Q X s' ->
   wp (operands E false us k) Q X s /\
-  forall order run, arranged A us order run -> wp (run k) Q X s.
+  forall order run, arranged A us order run -> wp (run k) Q X s'.
 Proof.
-  intros * Same k Q X [o [Run Post]].
+  intros * Same s' k Q X [o [Run Post]].
   pose proof (proj2 (same_depth_exits A E us s Same _ _ (source_order A us) k o) Run) as Src.
   split;[now exists o|]. intros order run Plan. exists o.
   split;[exact (proj1 (same_depth_exits _ _ _ _ Same _ _ Plan k o) Src)|exact Post].

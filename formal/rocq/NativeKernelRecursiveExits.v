@@ -46,14 +46,19 @@ Theorem recursive_orders : forall E sc env M n i k,
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run -> forall d, cutoff <= d ->
       recursive_source E sc env i (premise_args k) d (State M n) =
-      run (kernel E i) d (State M n).
+      run (kernel E i) d (NativeCxxOrderBridge.begun us (State M n)).
 Proof.
   intros * B Ready us. destruct (check_arguments E sc env M k Ready) as [Keep [m One]].
+  assert (Live : live_heap M (NativeCxxOrderBridge.begun us (State M n))).
+  { unfold NativeCxxOrderBridge.begun. destruct (interfere us).
+    - exact (conj eq_refl (below_later _ _ _ B (Nat.le_succ_diag_r n))).
+    - exact (conj eq_refl B). }
   exists (2+m). intros order Perm. split; [now apply every_order|].
   intros run Plan d D. unfold recursive_source.
-  rewrite (premise_source E sc env M n i k d Ready B ltac:(lia)).
+  pose proof (premise_source E sc env M n i k d Ready B ltac:(lia)) as Source.
+  cbv zeta in Source. rewrite Source.
   symmetry. exact (relative_at_depth _ _ d _ _ _ Plan (One d ltac:(lia)) Keep
-    (kernel E i) (State M n) (conj eq_refl B)).
+    (kernel E i) _ Live).
 Qed.
 
 Theorem premise_site_agreement : forall id f i es E env M n,
@@ -63,13 +68,17 @@ Theorem premise_site_agreement : forall id f i es E env M n,
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
-      same_tail (State M n) (recursive_source E (scope_of f) env i es) (run (kernel E i)).
+      same_tail (State M n) (recursive_source E (scope_of f) env i es)
+        (fun d s => run (kernel E i) d (if free false us then NativeCxxOrderBridge.begun us s else s)).
 Proof.
   intros * Owner Site Ready B.
   destruct (premise_shape id f i es Owner Site) as [_ [k Eq]]. subst es.
   destruct (recursive_orders E (scope_of f) env M n i k B (Ready k eq_refl)) as [d All].
   intros us order Perm. destruct (All order Perm) as [Plan Eq]. split;[exact Plan|].
-  intros run R. exists d. exact (Eq run R).
+  destruct (check_no_moves E (scope_of f) env M k (Ready k eq_refl)) as [Clean _].
+  intros run R. exists d. intros j J. cbv beta.
+  replace (free false us) with true by (symmetry; exact (proj2 (NativeCxxOrderBridge.free_unspent _) Clean)).
+  exact (Eq run R j J).
 Qed.
 
 Theorem premise_site_exits : forall id f i es E env M n,
@@ -78,9 +87,9 @@ Theorem premise_site_exits : forall id f i es E env M n,
   let us := entry_roles E (kernel E) f env es in
   forall order run, arranged rv us order run -> Permutation order us ->
   forall o, ends (recursive_source E (scope_of f) env i es) (State M n) o <->
-    ends (run (kernel E i)) (State M n) o.
+    ends (run (kernel E i)) (if free false us then NativeCxxOrderBridge.begun us (State M n) else State M n) o.
 Proof.
-  intros * Owner Site Ready B us order run Plan Perm.
-  apply same_tail_ends.
-  exact (proj2 (premise_site_agreement id f i es E env M n Owner Site Ready B order Perm) run Plan).
+  intros * Owner Site Ready B us order run Plan Perm o.
+  exact (same_tail_ends _ _ _ _
+    (proj2 (premise_site_agreement id f i es E env M n Owner Site Ready B order Perm) run Plan) o).
 Qed.

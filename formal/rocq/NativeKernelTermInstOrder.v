@@ -21,13 +21,16 @@ Proof.
   intros refuse pick j. induction j as [|j IH]; intros a b b' t u k M m B A1 A2 A3 T U K0 Z; [lia|].
   enter_walk. known_bounds. repeat bind. destruct t as [i | w s v | d ts | o w s ts | D i u' | D u' x | Fl b0 | o U' ts].
   all: known_bounds; walk_steps.
+  all: cbn [spent]; walk_steps.
   all: try solve [overflowed].
   all: try solve [leave_tree].
   (* A variable: the bound one, one of an outer binder, one of an inner one. *)
   all: try (rewrite checked_inst_var; destruct (Nat.eqb_spec i k); try (exfalso; lia)).
   all: try solve [subst; leave; first [eassumption | eexists; split; [eassumption | split; [reflexivity | assumption]]]].
   all: try (destruct (Nat.ltb_spec k i); try (exfalso; lia)).
-  all: try solve [leave; eexists; split; [reflexivity | split; [rewrite enc_term_var; repeat f_equal; lia | fits_tac]]].
+  all: try lazymatch goal with |- context [spent (Operand _ _ _)] => cbn [spent]; walk_steps end.
+  all: try solve [rewrite checked_inst_var; destruct (Nat.eqb_spec i k); try (exfalso; lia); destruct (Nat.ltb_spec k i); try (exfalso; lia);
+    first [overflowed | leave; eexists; split; [reflexivity | split; [rewrite enc_term_var; repeat f_equal; lia | fits_tac]]]].
   all: traverse_arguments (checked_inst index_bound u k).
   all: walk_collected.
 Qed.

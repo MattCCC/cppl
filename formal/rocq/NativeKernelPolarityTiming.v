@@ -34,31 +34,45 @@ Definition last_inputs E sc env :=
   [fact_arg E sc env bool_name;fact_arg E sc env positive_choice].
 
 Lemma conditional_source : forall E sc env,
-  assoc "kBoolean" env = None -> forall d st,
+  assoc "kBoolean" env = None -> forall st,
+  exists order run, arranged rv (last_inputs E sc env) order run /\ forall d,
   act (fact_arg E sc env (bool_lit positive_choice)) d st =
-  in_turn false (last_inputs E sc env) (kernel E literal_id) d st.
+  run (kernel E literal_id) d (NativeCxxOrderBridge.begun (last_inputs E sc env) st).
 Proof.
-  intros * Clear d st. unfold bool_lit,fact_arg,argument_role. cbn [operand_of act].
+  intros * Clear st.
+  destruct (NativeCxxOrderBridge.operands_arranged rv E (last_inputs E sc env) (kernel E literal_id) st
+    eq_refl) as (order & run & Plan & Same).
+  exists order, run. split; [exact Plan|]. intros d.
+  unfold bool_lit,fact_arg,argument_role. cbn [operand_of act].
   rewrite eval_function. unfold bool_name. cbn [roles_in drops_self]. rewrite Clear.
-  change (tried E [] (in_turn false (last_inputs E sc env)
-    (spread (last_inputs E sc env) (kernel E literal_id))) d st =
-    in_turn false (last_inputs E sc env) (kernel E literal_id) d st).
-  unfold tried. destruct (turn E (next st));reflexivity.
+  exact (Same d).
 Qed.
 
 Lemma positive_ticks : forall E sc env M j b, below j M ->
   predicate_scope sc -> assoc "kBoolean" env = None -> positive_local env M b ->
   timed_operand M j (fact_arg E sc env (bool_lit positive_choice))
-    (RVal (enc_of_term (Lit 1 false (bool_digit b))),2).
+    (RVal (enc_of_term (Lit 1 false (bool_digit b))),3).
 Proof.
   intros * B Scope Clear Flag m Le.
-  destruct (boolean_lookup E sc env M Scope Clear) as [_ Name].
-  destruct (positive_read E sc env M b Flag) as [_ Test].
-  destruct (boolean_literal_ticks E (bool_digit b) M m (below_later _ _ _ B Le)
+  pose proof (boolean_lookup E sc env M Scope Clear) as Bool.
+  pose proof (positive_read E sc env M b Flag) as Pos.
+  assert (Low : below (S m) M) by exact (below_later _ _ _ B (le_S _ _ Le)).
+  destruct (boolean_literal_ticks E (bool_digit b) M (S m) Low
     ltac:(destruct b;unfold fits_wide,bool_digit;lia)) as [d H].
-  exists d. intros h Large. rewrite conditional_source by assumption.
+  destruct (conditional_source E sc env Clear (State M m)) as (order & run & Plan & Same).
+  assert (C : Forall (NativeKernelRelativeOrder.constant_on (live_heap M)) (last_inputs E sc env)).
+  { constructor; [exact (named_constant E sc env M _ _ Bool)|].
+    constructor; [exact (named_constant E sc env M _ _ Pos)|constructor]. }
+  exists d. intros h Large. rewrite Same.
+  change (NativeCxxOrderBridge.begun (last_inputs E sc env) (State M m)) with (State M (S m)).
+  rewrite (NativeKernelRelativeOrder.relative_order (live_heap M) rv _ _ _ Plan
+    (NativeKernelRelativeOrder.constants_only _ _ C)
+    ltac:(eapply Forall_impl; [apply NativeKernelRelativeOrder.constant_maintains|exact C])
+    _ h (State M (S m)) (conj eq_refl Low)).
+  destruct Bool as [_ Name]. destruct Pos as [_ Test].
   unfold last_inputs. cbn [in_turn]. unfold chain at 1.
   rewrite Name. cbv beta iota zeta. unfold chain at 1. rewrite Test.
+  cbn [snd fst]. replace (m + 3) with (S m + 2) by lia.
   exact (H h Large).
 Qed.
 
@@ -72,7 +86,7 @@ Theorem condition_clocks : forall E sc env M j x b, below j M ->
   predicate_scope sc -> condition_frame env M x b ->
   exists p, fetch M p = Some (enc_of_term x) /\
     Forall2 (timed_operand M j) (fact_args E sc env pred_general)
-      [(RVal (enc_ty u1),0);(RLoc p,0);(RVal (enc_of_term (Lit 1 false (bool_digit b))),2)].
+      [(RVal (enc_ty u1),0);(RLoc p,0);(RVal (enc_of_term (Lit 1 false (bool_digit b))),3)].
 Proof.
   intros * B Scope [(a & p & Name & Ptr & Term) [_ [Pos Plain]]].
   exists p. split;[exact Term|]. constructor.

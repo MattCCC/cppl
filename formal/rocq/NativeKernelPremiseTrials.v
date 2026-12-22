@@ -48,11 +48,44 @@ Proof.
 Qed.
 
 Lemma premise_source : forall E sc env M n i k d, check_setup env M k -> below n M -> 2 <= d ->
+  let us := fact_args E sc env (premise_args k) in
   eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
     sc env (ECall (EFunction i) (premise_args k)) d (State M n) =
-  in_turn false (fact_args E sc env (premise_args k)) (kernel E i) d (State M n).
+  in_turn false us (kernel E i) d (NativeCxxOrderBridge.begun us (State M n)).
 Proof.
-  intros * Ready B D. destruct (check_no_moves E sc env M k Ready) as [Clean Trials].
-  exact (operands_without_moves rv E _ _ d (State M n) Clean Trials
-    (check_trial_read E sc env M k n d Ready B D) (kernel E i)).
+  intros * Ready B D us. destruct (check_no_moves E sc env M k Ready) as [Clean _].
+  destruct (check_arguments E sc env M k Ready) as [Keep _].
+  destruct (NativeCxxOrderBridge.operands_arranged rv E us (kernel E i) (State M n) Clean)
+    as (order & run & Plan & Same).
+  assert (Live : live_heap M (NativeCxxOrderBridge.begun us (State M n))).
+  { unfold NativeCxxOrderBridge.begun. destruct (interfere us).
+    - exact (conj eq_refl (below_later _ _ _ B (Nat.le_succ_diag_r n))).
+    - exact (conj eq_refl B). }
+  assert (One : at_most_one (live_heap M) (map (at_depth d) us)).
+  { destruct Ready as [_ [Box [[p [z [Name Get]]] Cells]]].
+    destruct (Cells _ (or_introl eq_refl)) as [c Cc].
+    destruct (Cells _ (or_intror (or_introl eq_refl))) as [l Cl].
+    destruct (Cells _ (or_intror (or_intror (or_introl eq_refl)))) as [a Ca].
+    destruct (Cells _ (or_intror (or_intror (or_intror (or_introl eq_refl))))) as [t Ct].
+    destruct (named_cell E sc env M "context" c ltac:(discriminate) Cc) as [C Rc].
+    destruct (named_cell E sc env M "locals" l ltac:(discriminate) Cl) as [L Rl].
+    destruct (named_cell E sc env M "assumptions" a ltac:(discriminate) Ca) as [S Ra].
+    destruct (named_cell E sc env M "limits" t ltac:(discriminate) Ct) as [T Rt].
+    pose proof (named_constant E sc env M _ _ (depth_read E sc env M p z Name Get)) as Dp.
+    destruct (evidence_read E sc env M k Box) as [_ Read].
+    unfold us,fact_args,call_roles,premise_args. cbn [roles_in]. rewrite C,L,S,T.
+    pose (arg := fact_arg E sc env).
+    change (at_most_one (live_heap M) (map (at_depth d)
+      [arg (EId "context" []);arg (EId "locals" []);arg (EId "assumptions" []);
+       arg (ECall (EFunction (premise_callee k)) (premise_inputs k));
+       arg (premise_evidence k);arg (EId "limits" []);arg check_depth])).
+    left. split; [exact (freeze_read _ d _ (named_constant E sc env M _ _ (conj C Rc)))|].
+    left. split; [exact (freeze_read _ d _ (named_constant E sc env M _ _ (conj L Rl)))|].
+    left. split; [exact (freeze_read _ d _ (named_constant E sc env M _ _ (conj S Ra)))|].
+    right. constructor; [exact (Read d D)|].
+    constructor; [exact (freeze_read _ d _ (named_constant E sc env M _ _ (conj T Rt)))|].
+    constructor; [exact (freeze_read _ d _ Dp)|constructor]. }
+  transitivity (run (kernel E i) d (NativeCxxOrderBridge.begun us (State M n))).
+  - exact (Same d).
+  - exact (relative_at_depth _ _ d _ _ _ Plan One Keep (kernel E i) _ Live).
 Qed.

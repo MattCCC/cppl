@@ -59,8 +59,13 @@ Proof.
   specialize (Start j Le). rewrite eval_function in Start.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
     j (State M n) t v Start) as Source.
-  rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
-  exact Source.
+  revert Source. destruct (free false us); intros Source.
+  - destruct Source as (order' & run' & Plan' & Source).
+    pose proof (arranged_reads _ Reads _ _ _ Plan' _ _ _ _ _ Source) as Inspect.
+    rewrite (inspect_order _ _ _ _ Plan _ _ Inspect), <- (inspect_order _ _ _ _ Plan' _ _ Inspect).
+    exact Source.
+  - rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
+    exact Source.
 Qed.
 
 Definition calling i (p : site) := Pos.eqb (fst p) i.

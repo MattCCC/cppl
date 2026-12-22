@@ -1,0 +1,6 @@
+From CppL Require NativeKernelAdmittedContexts.
+Print Assumptions NativeKernelAdmittedContexts.nothing_admitted.
+Print Assumptions NativeKernelAdmittedContexts.admitted_context_exists.
+Print Assumptions NativeKernelAdmittedContexts.admitted_context_has_model.
+Print Assumptions NativeKernelAdmittedContexts.source_sound_when_admitted.
+Print Assumptions NativeKernelAdmittedContexts.arrangements_permute.

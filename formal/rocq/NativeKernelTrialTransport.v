@@ -131,13 +131,62 @@ Proof.
   - apply IH. intros xs. apply Result.
 Qed.
 
+Definition matching_slots := Forall2 (fun (x y : nat * operand) => fst x = fst y /\ unchanged_metadata (snd x) (snd y)).
+
+Lemma aligned_indexed : forall us vs, aligned us vs -> forall i, matching_slots (indexed i us) (indexed i vs).
+Proof.
+  intros * Both. induction Both as [|u v us vs Step Tail IH];intros i;cbn [indexed];constructor;
+    [exact (conj eq_refl Step)|apply IH].
+Qed.
+
+Lemma matching_taken_out : forall xs ys, matching_slots xs ys -> forall i,
+  match taken_out i xs, taken_out i ys with
+  | Some (x, xs'), Some (y, ys') => (fst x = fst y /\ unchanged_metadata (snd x) (snd y)) /\ matching_slots xs' ys'
+  | None, None => True
+  | _, _ => False end.
+Proof.
+  intros * Both. induction Both as [|x y xs ys Step Tail IH];intros [|i];cbn [taken_out];try exact I.
+  - exact (conj Step Tail).
+  - specialize (IH i). destruct (taken_out i xs) as [[x' xs']|], (taken_out i ys) as [[y' ys']|];
+      try contradiction;try exact I.
+    destruct IH as [Same Rest]. split;[exact Same|constructor;assumption].
+Qed.
+
+Lemma matching_ordered : forall m code xs ys, matching_slots xs ys ->
+  matching_slots (ordered m code xs) (ordered m code ys).
+Proof.
+  induction m as [|m IH];intros code xs ys Both;cbn [ordered];[constructor|].
+  pose proof (matching_taken_out _ _ Both (code mod S m)) as Step.
+  destruct (taken_out _ xs) as [[x xs']|], (taken_out _ ys) as [[y ys']|];try contradiction;[|constructor].
+  destruct Step as [Same Rest]. constructor;[exact Same|now apply IH].
+Qed.
+
+Lemma matching_each : forall A xs ys, matching_slots xs ys -> forall got (k l : list (nat * rv) -> exec A),
+  (forall g, interchangeable (k g) (l g)) -> interchangeable (each xs got k) (each ys got l).
+Proof.
+  intros * Both. induction Both as [|[i u] [j v] xs ys [Same Step] Tail IH];intros got k l Result.
+  - apply Result.
+  - cbn [fst snd] in Same,Step. subst j. cbn [each].
+    apply interchangeable_chain;[exact (proj2 (proj2 Step))|]. intros r. now apply IH.
+Qed.
+
+Lemma aligned_any_order : forall A us vs, aligned us vs -> forall code (k l : list rv -> exec A),
+  (forall rs, interchangeable (k rs) (l rs)) ->
+  interchangeable (in_any_order code us k) (in_any_order code vs l).
+Proof.
+  intros * Both code k l Result. unfold in_any_order. rewrite (Forall2_length Both).
+  apply matching_each;[apply matching_ordered, aligned_indexed, Both|].
+  intros got d s. destruct (gathered _ _ got);[apply Result|reflexivity].
+Qed.
+
 Theorem aligned_operands : forall A E fixed us vs (k l : list rv -> exec A),
   aligned us vs -> (forall rs, interchangeable (k rs) (l rs)) ->
   interchangeable (operands E fixed us k) (operands E fixed vs l).
 Proof.
   intros * Both Result. unfold operands. rewrite (aligned_interference _ _ Both).
   destruct (interfere vs);[|now apply aligned_turn].
-  unfold among. rewrite (aligned_spent _ _ Both). apply tried_interchangeable.
-  - now apply align_trials.
-  - apply aligned_turn;[exact Both|]. now apply aligned_spread.
+  unfold among, free. rewrite (aligned_spent _ _ Both).
+  destruct fixed, (all_spent vs);try (intros d s;apply aligned_any_order;[exact Both|now apply aligned_spread]);
+    apply tried_interchangeable;try (now apply align_trials);
+    apply aligned_turn;try exact Both;now apply aligned_spread.
 Qed.

@@ -38,16 +38,16 @@ Definition aligned_call c after r ts Q :=
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    validation_call E N l ctx q lim g m result /\ passed result /\
-    validation_projection E P N l q g m /\
+    validation_call E N (S l) ctx q lim g m result /\ passed result /\
+    validation_projection E P N (S l) q g m /\
     let h := S m in
-    let V := evidence_frame N l (S g) h 0 in
-    ends (kernel E (check_function "check_under" 0) (under_args ctx l h q k lim))
+    let V := evidence_frame N (S l) (S g) h 0 in
+    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim))
       (State V (S h)) (Returned t a) /\ passed a /\
-    replay_passes E N l q g m ts Q
+    replay_passes E N (S l) q g m ts Q
       (fun f => replay_entry c after r f /\
-        rescheduled_validation E N l ctx q lim P g m result f /\
-        rescheduled_under E ctx l h q k lim V t a f).
+        rescheduled_validation E N (S l) ctx q lim P g m result f /\
+        rescheduled_under E ctx (S l) h q k lim V t a f).
 
 Lemma align_handoff : forall (under_ok : forall E, check_under_at E) c after r ts Q e,
   goal c = native_of_prop (quantified ts Q) -> evidence c = introductions ts e ->
@@ -59,14 +59,14 @@ Proof.
      Params & Time & Later & Validate & Good & Live & Check & Pass & Again & _) Public.
   pose proof (project_inputs under_ok _ _ Goal Supported _ _ _ _ _ _ _ _ _ Params Validate Good) as Timing.
   pose proof (proj1 Timing) as Gen. subst g.
-  exists N, l, ctx, q, k, lim, m, result, (State (evidence_frame N l gl (S m) ga) last), a.
+  exists N, l, ctx, q, k, lim, m, result, (State (evidence_frame N (S l) gl (S m) ga) last), a.
   split; [exact Params|]. split; [exact Validate|]. split; [exact Good|]. split; [exact Timing|].
   split; [exact Check|]. split; [exact Pass|].
   destruct Params as (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & _ & H).
   destruct Supported as [C [D [Limit [Fit Ready]]]]. rewrite Goal in G. rewrite Ev in Ready.
-  eapply schedule_passes; [exact B|exact G|exact Fit|exact Ready|exact Timing|exact Live|].
+  eapply schedule_passes; [exact (below_later _ _ _ B (Nat.le_succ_diag_r l))|exact G|exact Fit|exact Ready|exact Timing|exact Live|].
   intros f. split; [exact (Public f)|]. split; [|exact (Again f)].
-  exact (repeat_validator under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G H Fit Validate Good f).
+  exact (repeat_validator under_ok _ _ _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.le_succ_diag_r l)) C D Limit A G H Fit Validate Good f).
 Qed.
 
 Theorem published_alignment : forall c after r v,

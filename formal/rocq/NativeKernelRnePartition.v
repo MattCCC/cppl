@@ -66,7 +66,8 @@ Theorem rne_sites_return : forall id f i es,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) (Returned t v).
+    forall run, arranged rv us order run -> ends (run (kernel E i))
+      (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
   intros * Owner E env M j t v B [X|[Site (n & k & s & Locals)]] Src.
   - exact (vector_result id f i es Owner E env M j t v B X Src).

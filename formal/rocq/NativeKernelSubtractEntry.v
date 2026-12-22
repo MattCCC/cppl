@@ -151,7 +151,7 @@ Theorem subtract_entry : forall E a c b d h u R v s w p q i z y,
   exists s' w' done,
     ends (change_entry E p (node_mapped z) (erase_entry E a z)) s (Returned s' done) /\
     ends (change_entry E q (mapped_place d h i) (erase_index c v)) w (Returned w' done) /\
-    next s < next s' /\ next w' = S (next w) /\ after_entry E a c b d h u R v y s' w' done.
+    next s < next s' /\ next w' = S (S (next w)) /\ after_entry E a c b d h u R v y s' w' done.
 Proof.
   intros E a c b d h u R v [M n] [V m] p q i z y
     (f & g & t & r & P & Q & At & Rows & Bound & Pair) Inc Fit Iv Y C Donor.
@@ -177,10 +177,10 @@ Proof.
   rewrite New, <- Size, nth_error_app2, Nat.sub_diag in J by lia.
   injection J as <- <-.
   destruct (in_kind (KI 128) (x-y)) eqn:Ok.
-  2: { exists (State M' (S n)), (State V' (S m)), false.
+  2: { exists (State M' (S (S n))), (State V' (S (S m))), false.
        split; [eapply changed; [exact Read|exact Source|exists 0; reflexivity]|].
        split; [eapply changed; [exact Val|exact Checker|exists 0; reflexivity]|].
-       split; [apply Nat.lt_succ_diag_r|]. split; [reflexivity|].
+       split; [cbn [next]; lia|]. split; [reflexivity|].
        split; [exact BV|]. exists f,g,t'. split; [exact NewPair|].
        exists x. split; [exact X|]. split; [exact Ok|]. rewrite New. apply Replace. }
   rewrite (convert_in_kind _ _ Ok) in New, Stored, Written.
@@ -198,14 +198,14 @@ Proof.
     exists s,w,true.
     split; [eapply changed; [exact Read|exact Source|eapply remove_delta; eassumption]|].
     split; [eapply changed; [exact Val|exact Checker|eapply remove_delta; eassumption]|].
-    split; [exact Later|]. split; [exact Time|].
+    split; [cbn [next] in *; lia|]. split; [exact Time|].
     split; [exact Bw|]. exists f,(S g),last. split; [exact Final|].
     rewrite Sub. split; [|now apply every_remove].
     rewrite Last, <- remove_terms, <- Replace, <- Size. symmetry. apply remove_at_mid.
-  - exists (State M' (S n)), (State V' (S m)), true.
+  - exists (State M' (S (S n))), (State V' (S (S m))), true.
     split; [eapply changed; [exact Read|exact Source|eapply keep_delta; eassumption]|].
     split; [eapply changed; [exact Val|exact Checker|eapply keep_delta; eassumption]|].
-    split; [apply Nat.lt_succ_diag_r|]. split; [reflexivity|].
+    split; [cbn [next]; lia|]. split; [reflexivity|].
     split; [exact BV|]. exists f,g,t'. split; [exact NewPair|].
     rewrite Sub. split; [rewrite New; apply Replace|exact Updated].
 Qed.

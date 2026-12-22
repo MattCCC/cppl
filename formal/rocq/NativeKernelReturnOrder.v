@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
   NativeKernelSparseCalls Syntax NativeKernelObjects NativeKernelEncoding NativeKernelLogic
   NativeKernelFloatFactTerms NativeKernelIntFactTerms NativeKernelVariableOrder NativeKernelFactOrder NativeCxxSparseFailure
-  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder.
+  NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -53,7 +53,8 @@ Definition exact_return platform call f i es env d s t v :=
   let us := entry_roles platform call f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> run (call i) d s = Some (Returned t v).
+    forall run, arranged rv us order run ->
+      run (call i) d (if free false us then begun us s else s) = Some (Returned t v).
 
 Theorem stable_returns : forall f i es,
   In (i, es) (stable_sites f) ->
@@ -67,11 +68,18 @@ Proof.
   - apply filter_In in Read as [_ Simple]. intros order Perm.
     destruct (simple_call_order kernel_names kernel_global kernel_layout platform kernel_tables call
       (scope_of f) env i es Simple order Perm) as [Run Same].
-    split; [exact Run|]. intros run Plan. now rewrite (Same _ Plan).
+    split; [exact Run|]. intros run Plan.
+    replace (if free false (entry_roles platform call f env es) then begun (entry_roles platform call f env es) s else s) with s.
+    + now rewrite (Same _ Plan).
+    + unfold begun, interfere, entry_roles.
+      rewrite (proj1 (simple_arguments _ _ _ _ _ _ _ _ _ Simple)).
+      match goal with |- context [concerned ?u] => destruct (concerned u) as [|[|]], (free false u) end; reflexivity.
   - apply in_app_iff in Rest as [Single|Move].
     + intros order Perm. destruct (isolated_call_order _ _ _ Single platform call env) as [_ All].
       destruct (All order Perm) as [Exists Same]. split; [exact Exists|].
-      intros run Plan. now apply (proj2 (Same _ Plan d s t v)).
+      intros run Plan.
+      rewrite (proj2 (free_unspent _) (proj1 (sparse_control _ (isolated_operands _ _ _ Single platform call env)))).
+      now apply (proj2 (Same _ Plan d s t v)).
     + exact (moved_call_returns _ _ _ Move _ _ _ _ _ _ _ Model).
 Qed.
 

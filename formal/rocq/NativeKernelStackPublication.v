@@ -41,19 +41,19 @@ Definition physical_handoff c ts Q e :=
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    S l <= m /\ S (S m) <= last /\
+    S (S l) <= m /\ S (S m) <= last /\
     ends (kernel E (check_function "validate_proposition" 0)
-      [RLoc ctx; RLoc (at_cell l); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
-      (State (local_frame N l 0) (S l)) (Returned (State (local_frame N l g) m) r) /\
+      [RLoc ctx; RLoc (at_cell (S l)); RLoc q; RLoc lim; RVal (VInt (KI 32) 0)])
+      (State (local_frame N (S l) 0) (S (S l))) (Returned (State (local_frame N (S l) g) m) r) /\
     passed r /\
     let h := S m in
-    let V := evidence_frame N l (S g) h 0 in
-    let t := State (evidence_frame N l gl h ga) last in
-    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N l (S g) h /\
-    ends (kernel E (check_function "check_under" 0) (under_args ctx l h q k lim)) (State V (S h)) (Returned t a) /\
+    let V := evidence_frame N (S l) (S g) h 0 in
+    let t := State (evidence_frame N (S l) gl h ga) last in
+    inputs_live E (definitions c) (limits c) ctx q k lim P (introductions ts e) N (S l) (S g) h /\
+    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim)) (State V (S h)) (Returned t a) /\
     passed a /\
-    (forall f, rescheduled_under E ctx l h q k lim V t a f) /\
-    physical_reuse E (definitions c) (limits c) ctx l h q k lim V ts Q e.
+    (forall f, rescheduled_under E ctx (S l) h q k lim V t a f) /\
+    physical_reuse E (definitions c) (limits c) ctx (S l) h q k lim V ts Q e.
 
 
 Theorem handoff_storage : forall c ts Q e,

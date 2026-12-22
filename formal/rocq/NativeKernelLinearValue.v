@@ -310,9 +310,10 @@ Proof.
   all: try solve [raised].
   change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z. rewrite ?(convert_wide _ Fm2). rewrite ?(wide_wrap (- modulus w)) by exact Fm2.
   rewrite ?insert_terms, ?insert_last.
-  repeat (apply NativeCxxOrder.wp_steady_here;
-    [cbn [memory]; unfold currentN, CONT; rewrite ?(wide_wrap wl) by exact Fwl; rewrite ?(wide_wrap wh) by exact Fwh; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity |
-     cbv beta iota; rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota]).
+  repeat (first [apply NativeCxxOrder.wp_steady_here;
+      [cbn [memory]; unfold currentN, CONT; rewrite ?(wide_wrap wl) by exact Fwl; rewrite ?(wide_wrap wh) by exact Fwh; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity | idtac]
+    | moved_by ltac:(cbn [memory]; unfold currentN, CONT; rewrite ?(wide_wrap wl) by exact Fwl; rewrite ?(wide_wrap wh) by exact Fwh; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity)];
+     cbv beta iota; rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota).
   value_run. all: try solve [raised].
   all: do 2 (rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota).
   all: loop_run. all: try solve [raised].

@@ -54,8 +54,8 @@ Qed.
 
 Theorem index_call_then : forall A order refuse M m a b i n (k : rv -> exec A) Q (E : state -> exception_kind -> Prop),
   below m M -> index_arguments M a b i n ->
-  (i+n < index_bound -> wp (k (RVal (V_index (i+n)))) Q E (State M (S (S m)))) ->
-  (index_bound <= i+n -> E (State M (S (S m))) SubstitutionFailure) ->
+  (i+n < index_bound -> wp (k (RVal (V_index (i+n)))) Q E (State M (S (S (S (S m)))))) ->
+  (index_bound <= i+n -> E (State M (S (S (S (S m))))) SubstitutionFailure) ->
   wp (chain (ordered_add order refuse a b) k) Q E (State M m).
 Proof.
   intros * Below Args Ok Fail. apply wp_chain.

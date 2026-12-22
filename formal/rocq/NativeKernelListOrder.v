@@ -45,7 +45,7 @@ Ltac arithmetic_steps :=
       | |- wp (part _ (PIdx (Z.to_nat ?z))) _ _ _ =>
           closed_number z; let k := eval vm_compute in (Z.to_nat z) in change (Z.to_nat z) with k
       end
-    | hide_values | known_values | extra_step | step].
+    | hide_values | known_values | extra_step | step | progress cbn [spent]].
 
 Ltac arithmetic_cases :=
   repeat (arithmetic_steps; try (split_if; kinds;

@@ -3,7 +3,7 @@
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
-  NativeCxxSingleAction NativeCxxSparseOrder.
+  NativeCxxSingleAction NativeCxxSparseOrder NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -91,29 +91,29 @@ Proof.
       * left. unfold chain. now rewrite Invalid.
 Qed.
 
+(* The outcomes of m from a state s, where the arranged runs of the group
+   start from begun us s. *)
 Definition sparse_outcomes {A} us (k : list rv -> exec A) (m : exec A) :=
-  (forall order run, arranged A us order run -> forall d s, run k d s = m d s) \/
+  (forall order run, arranged A us order run -> forall d s, run k d (begun us s) = m d s) \/
   (blocked us /\ exists u, In u us /\
-    let possible := fun (o : exec A) => forall d s,
-      o d s = Some Undefined \/ o d s = interrupted u d s in
-    possible m /\ forall order run, arranged A us order run -> possible (run k)).
+    let possible := fun (o : exec A) (start : state -> state) => forall d s,
+      o d s = Some Undefined \/ o d s = interrupted u d (start s) in
+    possible m (begun us) /\ forall order run, arranged A us order run -> possible (run k) (fun s => s)).
 
-Lemma sparse_source : forall A platform us (k : list rv -> exec A), sparse us ->
-  forall d s, operands platform false us k d s = in_turn false us k d s.
+Lemma sparse_source : forall A platform us (k : list rv -> exec A) s, sparse us ->
+  exists order run, arranged A us order run /\
+    forall d, operands platform false us k d s = run k d (begun us s).
 Proof.
-  intros A platform us k H d s. destruct (sparse_control us H) as [Free Trials].
-  unfold operands. destruct (interfere us); [|reflexivity].
-  unfold among, tried. rewrite Free, Trials. destruct (turn platform (next s));
-    apply turn_agrees; intros rs t Len;
-    now rewrite (spread_applies _ _ _ _ (eq_sym Len)).
+  intros A platform us k s H. exact (operands_arranged A platform us k s (proj1 (sparse_control us H))).
 Qed.
 
 Theorem sparse_failures : forall A platform us (k : list rv -> exec A), sparse us ->
   sparse_outcomes us k (operands platform false us k).
 Proof.
   intros A platform us k H. destruct (sparse_cases _ H) as [One|[l [u [r [Eq [All Bad]]]]]].
-  - left. intros order run Plan d s. rewrite (sparse_source _ _ _ _ H).
-    now apply (single_action_order _ _ _ _ Plan).
+  - left. intros order run Plan d s.
+    destruct (sparse_source _ platform _ k s H) as (order' & run' & Plan' & Same). rewrite Same.
+    now rewrite (single_action_order _ _ _ _ Plan One), (single_action_order _ _ _ _ Plan' One).
   - right. assert (Move : Permutation us (u :: l ++ r)) by
       (rewrite Eq; symmetry; apply Permutation_middle).
     split.
@@ -121,8 +121,9 @@ Proof.
       eapply Permutation_in; [symmetry; exact Move|now right].
     + exists u. split; [eapply Permutation_in; [symmetry; exact Move|now left]|].
       split.
-      * intros d s. rewrite (sparse_source _ _ _ _ H).
-        exact (blocked_with_action _ _ _ _ (source_order _ us) u _ Move All Bad k d s).
+      * intros d s. destruct (sparse_source _ platform _ k s H) as (order' & run' & Plan' & Same). rewrite Same.
+        exact (blocked_with_action _ _ _ _ Plan' u _
+          (Permutation_trans (arrangement_permutation _ _ _ _ Plan') Move) All Bad k d (begun us s)).
       * intros order run Plan.
         exact (blocked_with_action _ _ _ _ Plan u _
           (Permutation_trans (arrangement_permutation _ _ _ _ Plan) Move) All Bad k).

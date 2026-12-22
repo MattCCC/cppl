@@ -77,7 +77,7 @@ Theorem single_call_returns : forall f i es, In (i, es) (single_calls f) ->
   forall platform call env order, Permutation order (entry_roles platform call f env es) ->
     (exists run, arranged rv (entry_roles platform call f env es) order run) /\
     forall run, arranged rv (entry_roles platform call f env es) order run -> forall d s t v,
-    run (call i) d s = Some (Returned t v) <->
+    run (call i) d (NativeCxxOrderBridge.begun (entry_roles platform call f env es) s) = Some (Returned t v) <->
     eval kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env
       (ECall (EFunction i) es) d s = Some (Returned t v).
 Proof.

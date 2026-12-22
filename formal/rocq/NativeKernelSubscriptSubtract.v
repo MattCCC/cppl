@@ -40,9 +40,9 @@ Theorem paired_subtract : forall E tk f dom ltb a c b d o g h t u M n V m i z k 
   in_kind (KI 128) y = true ->
   let delta := convert (KI 128) (x - y) in
   wp (run_subtract E (node_mapped z) y)
-    (fun s r => next s = S n /\ r = RVal (VBool (in_kind (KI 128) (x - y))) /\
+    (fun s r => next s = S (S n) /\ r = RVal (VBool (in_kind (KI 128) (x - y))) /\
       wp (run_subtract E (mapped_place c g i) y)
-        (fun v result => next v = S m /\ result = r /\ below (next v) (memory v) /\
+        (fun v result => next v = S (S m) /\ result = r /\ below (next v) (memory v) /\
           exists t' xs ys,
             cells t' = cells t /\ List.length xs = i /\
             rows t = xs ++ (k,wide x) :: ys /\ rows t' = xs ++ (k,wide delta) :: ys /\
@@ -66,7 +66,7 @@ Proof.
   intros v result [-> ->]. split; [reflexivity|]. split; [reflexivity|]. split.
   - eapply below_le; [exact (below_assign _ _ _ _ _ BV W)|cbn; lia].
   - exists t', xs, ys. split; [exact Same|]. split; [reflexivity|].
-    split; [exact Old|]. split; [exact New|]. now apply paired_advance.
+    split; [exact Old|]. split; [exact New|]. now do 2 apply paired_advance.
 Qed.
 
 Lemma locate_existing : forall dom less ltb k v xs ys,
