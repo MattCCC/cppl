@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/devtools/lint.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
@@ -72,6 +73,12 @@ class Linter {
     // in, with the header's own location as related information.
     [[nodiscard]] Diagnostic convert_diagnostic(const diagnostics::Diagnostic& diag, const PositionMapper& mapper,
                                                 const PublishedDocument& document) const;
+
+    // A `cppl-dev lint` finding (cppl/devtools/lint.hpp) in the same form, at
+    // its level and under its rule's code, placed as a compiler diagnostic is
+    // and with its related locations linked as notes are.
+    [[nodiscard]] Diagnostic convert_finding(const devtools::lint::Finding& finding, const PositionMapper& mapper,
+                                             const PublishedDocument& document) const;
 };
 
 } // namespace cppl::lsp

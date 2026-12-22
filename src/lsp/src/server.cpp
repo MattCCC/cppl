@@ -5,6 +5,7 @@
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/formatter/format.hpp"
 #include "cppl/frontend/syntax.hpp"
+#include "cppl/lsp/buffer_lint.hpp"
 #include "cppl/lsp/decomposition_view.hpp"
 #include "cppl/lsp/document.hpp"
 #include "cppl/lsp/editor_view.hpp"
@@ -129,6 +130,7 @@ Server::Server(std::string clang, std::vector<std::string> clang_arguments)
 
 void Server::initialize(ClientCapabilities capabilities, std::vector<std::string> roots) {
     client_ = capabilities;
+    roots_.assign(roots.begin(), roots.end());
     if (!roots.empty()) {
         WorkspaceIndex::Options options;
         options.driver = driver_;
@@ -850,6 +852,8 @@ CompileResult compile(const CompileJob& job) {
     diagnostics::Engine engine;
     result.outcome = driver::compile_buffer(job.request, engine);
     result.diagnostics = engine.diagnostics();
+    result.lint = lint_buffer(job.request.virtual_path, job.request.text, job.lint_root, result.outcome, engine);
+    configure_diagnostics(result.lint, result.diagnostics);
     return result;
 }
 
@@ -868,6 +872,7 @@ void Server::publish_diagnostics(const Document& doc, bool opened) {
     job.request.clang = clang_;
     job.request.clang_arguments = arguments_for(doc.path());
     job.request.import_interfaces = compile_commands_.interfaces_for(doc.path());
+    job.lint_root = lint_root(doc.path(), roots_);
     // A document its build compiles with what this compile is not given is
     // not verified here (SPEC.md ARITH-014).
     job.request.unverifiable =
@@ -954,6 +959,10 @@ bool Server::apply_compile(CompileResult result) {
             lsp_diagnostics.push_back(linter_.convert_diagnostic(diagnostic, mapper, published));
         }
     }
+
+    // What `cppl-dev lint` finds in the same compile, beside it.
+    const PublishedDocument linted{doc.path(), doc.uri(), outcome.tokens ? outcome.tokens.get() : doc.tokens()};
+    add_lint_diagnostics(result.lint, linter_, mapper, linted, lsp_diagnostics);
 
     if (diagnostic_publisher_) {
         diagnostic_publisher_(doc.uri(), std::move(lsp_diagnostics));

@@ -1,5 +1,6 @@
 #include "cppl/lsp/linter.hpp"
 
+#include "cppl/devtools/lint.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
@@ -76,6 +77,42 @@ Range construct_range(const source::SourceRange& range, const PositionMapper& ma
 // the best character there is.
 Position elsewhere(const source::SourceLocation& location) {
     return Position{location.line > 0 ? location.line - 1 : 0, location.column > 0 ? location.column - 1 : 0};
+}
+
+// Places a diagnostic about `location` where the document shows it, with its
+// notes as related information, each linking to its own location: one in a
+// header the document includes is shown on that `#include`.
+void place(Diagnostic& lsp_diag, const std::string& message, const source::SourceLocation& location,
+           const std::vector<diagnostics::Note>& notes, const PositionMapper& mapper,
+           const PublishedDocument& document) {
+    lsp_diag.message = message;
+
+    if (document.holds(location)) {
+        const Position pos = mapper.source_location_to_position(location);
+        lsp_diag.range = Range{pos, pos};
+    } else {
+        lsp_diag.range = include_range(location.file, mapper, document);
+        lsp_diag.message = "in included file: " + message;
+        DiagnosticRelatedInformation where;
+        where.message = message;
+        where.location.uri = path_to_uri(location.file);
+        where.location.range = Range{elsewhere(location), elsewhere(location)};
+        lsp_diag.relatedInformation.push_back(std::move(where));
+    }
+
+    for (const auto& note : notes) {
+        DiagnosticRelatedInformation related;
+        related.message = note.message;
+        if (document.holds(note.location)) {
+            const Position pos = mapper.source_location_to_position(note.location);
+            related.location.uri = document.uri;
+            related.location.range = Range{pos, pos};
+        } else {
+            related.location.uri = path_to_uri(note.location.file);
+            related.location.range = Range{elsewhere(note.location), elsewhere(note.location)};
+        }
+        lsp_diag.relatedInformation.push_back(std::move(related));
+    }
 }
 
 } // namespace
@@ -397,35 +434,48 @@ Diagnostic Linter::convert_diagnostic(const diagnostics::Diagnostic& diag, const
             break;
     }
 
-    lsp_diag.message = diag.message;
+    place(lsp_diag, diag.message, diag.location, diag.notes, mapper, document);
+    return lsp_diag;
+}
 
-    if (document.holds(diag.location)) {
-        const Position pos = mapper.source_location_to_position(diag.location);
-        lsp_diag.range = Range{pos, pos};
-    } else {
-        lsp_diag.range = include_range(diag.location.file, mapper, document);
-        lsp_diag.message = "in included file: " + diag.message;
-        DiagnosticRelatedInformation where;
-        where.message = diag.message;
-        where.location.uri = path_to_uri(diag.location.file);
-        where.location.range = Range{elsewhere(diag.location), elsewhere(diag.location)};
-        lsp_diag.relatedInformation.push_back(std::move(where));
+Diagnostic Linter::convert_finding(const devtools::lint::Finding& finding, const PositionMapper& mapper,
+                                   const PublishedDocument& document) const {
+    Diagnostic lsp_diag;
+    switch (finding.level) {
+        case devtools::lint::Level::Error:
+            lsp_diag.severity = DiagnosticSeverity::Error;
+            break;
+        case devtools::lint::Level::Warning:
+            lsp_diag.severity = DiagnosticSeverity::Warning;
+            break;
+        case devtools::lint::Level::Note:
+        case devtools::lint::Level::Off:
+            lsp_diag.severity = DiagnosticSeverity::Information;
+            break;
     }
-
-    for (const auto& note : diag.notes) {
-        DiagnosticRelatedInformation related;
-        related.message = note.message;
-        if (document.holds(note.location)) {
-            const Position pos = mapper.source_location_to_position(note.location);
-            related.location.uri = document.uri;
-            related.location.range = Range{pos, pos};
-        } else {
-            related.location.uri = path_to_uri(note.location.file);
-            related.location.range = Range{elsewhere(note.location), elsewhere(note.location)};
-        }
-        lsp_diag.relatedInformation.push_back(std::move(related));
+    // What the run did not judge is about the editor's run, not the code: shown
+    // where it is written, and kept out of the list of problems.
+    if (finding.rule == "cppl.lint.not-checked" && finding.level == devtools::lint::Level::Note) {
+        lsp_diag.severity = DiagnosticSeverity::Hint;
     }
-
+    // The rule's own code, which a suppression comment or `cppl-lint.json`
+    // names to configure it.
+    lsp_diag.code = finding.rule;
+    lsp_diag.source = "cppl-lint";
+    // A finding about the unit as a whole, or about no file, is shown at the
+    // document's start.
+    source::SourceLocation location{.file = finding.location.file,
+                                    .line = std::max(finding.location.line, std::uint32_t{1}),
+                                    .column = std::max(finding.location.column, std::uint32_t{1})};
+    std::vector<diagnostics::Note> notes;
+    notes.reserve(finding.related.size());
+    for (const devtools::lint::Related& related : finding.related) {
+        notes.push_back(diagnostics::Note{.message = related.message,
+                                          .location = source::SourceLocation{.file = related.location.file,
+                                                                             .line = related.location.line,
+                                                                             .column = related.location.column}});
+    }
+    place(lsp_diag, finding.message, location, notes, mapper, document);
     return lsp_diag;
 }
 

@@ -1,5 +1,6 @@
 #include "explain.hpp"
 
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
@@ -210,6 +211,12 @@ const std::string& report_identity(const ObligationRecord& record) {
 
 bool unproven(const ObligationRecord& record) {
     return record.status != obligations::Status::Proven && record.status != obligations::Status::Trusted;
+}
+
+bool complete_results(const diagnostics::Engine& engine) {
+    return std::ranges::none_of(engine.diagnostics(), [](const diagnostics::Diagnostic& diagnostic) {
+        return diagnostic.severity == diagnostics::Severity::Error && !diagnostic.proof.has_value();
+    });
 }
 
 void Results::add(const std::vector<ObligationRecord>& unit, const std::vector<ClaimRecord>& stated) {

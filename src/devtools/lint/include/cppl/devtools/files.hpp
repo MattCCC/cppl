@@ -31,23 +31,4 @@ void create_private_directory(const std::filesystem::path& path);
 // U+FFFD, so output of another program can stand in a JSON string.
 [[nodiscard]] std::string well_formed_utf8(std::string_view text);
 
-// A directory of this object's own under `parent`, owner-only, removed with it.
-class TemporaryDirectory {
-  public:
-    TemporaryDirectory();
-    explicit TemporaryDirectory(const std::filesystem::path& parent);
-
-    TemporaryDirectory(const TemporaryDirectory&) = delete;
-    TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-    ~TemporaryDirectory();
-
-    [[nodiscard]] const std::filesystem::path& path() const {
-        return path_;
-    }
-
-  private:
-    std::filesystem::path path_;
-};
-
 } // namespace cppl::devtools

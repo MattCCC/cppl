@@ -34,6 +34,11 @@ struct Results {
     void add(const std::vector<ObligationRecord>& unit, const std::vector<ClaimRecord>& stated);
 };
 
+// Whether the obligations a compile recorded are the whole of what was to be
+// verified, as `Results::complete` states it: no error was reported in
+// `engine` that is no obligation's refusal.
+[[nodiscard]] bool complete_results(const diagnostics::Engine& engine);
+
 // The claim each obligation belongs to, as an index into `Results::claims`.
 [[nodiscard]] std::vector<std::optional<std::size_t>> claim_of_each(const Results& results);
 

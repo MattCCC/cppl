@@ -11,10 +11,8 @@
 // The compiler's own errors stay errors: no configuration lowers one, and no
 // suppression hides one (AGENTS.md 4, 23).
 
-#include "cppl/devtools/compiler.hpp"
 #include "cppl/json/json.hpp"
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -62,6 +60,9 @@ struct Rule {
     // Judged only over the whole project: what such a finding says is missing,
     // a use or a match, may be in a source the run did not lint.
     bool project = false;
+    // Read from a unit's trust report, so judged only by a run given the
+    // reports (Options::trust_reports).
+    bool report = false;
 };
 
 // Every rule, in a fixed order. Codes are stable: a code is never reused for
@@ -168,23 +169,15 @@ struct Unit {
 // lacks a field the linter reads.
 void check_results(const json::Value& results);
 
-struct CheckRequest {
-    std::string standard = "c++20";
-    // Given to the compiler before the source, as a build would give them.
-    std::vector<std::string> options;
-    std::chrono::milliseconds timeout{std::chrono::minutes(5)};
-};
-
-// Runs `cppl check --cppl-json` on one source and, when it verifies,
-// `cppl trust-report --cppl-json` for its report: two compiles of a unit that
-// verifies, one of a unit that does not. A compile that writes no document
-// gives a unit with a `failure` or a `report_failure`, never an empty result.
-[[nodiscard]] Unit check_unit(const Compiler& compiler, const CheckRequest& request,
-                              const std::filesystem::path& source);
+// Whether a `cppl-diagnostics-1` document reports an error, as the document of
+// a unit that does not verify does. Failure for an entry it cannot read.
+[[nodiscard]] bool reports_error(const json::Value& results);
 
 // Reads a source file to look for suppression comments in it. Returns nothing
 // when the file cannot be read; its findings are then reported unsuppressed.
-using SourceReader = std::optional<std::string> (*)(const std::filesystem::path& file);
+// An editor answers with the text it holds for a file it has open, which may
+// not be saved yet.
+using SourceReader = std::function<std::optional<std::string>(const std::filesystem::path& file)>;
 [[nodiscard]] std::optional<std::string> read_source(const std::filesystem::path& file);
 
 struct Outcome {
@@ -202,6 +195,10 @@ struct Outcome {
     // Every unit's document was complete (`complete` in each), so nothing the
     // compiler would have reported can be missing from the findings.
     bool complete = true;
+    // The rules this run did not judge, in the order of rules(): none of their
+    // findings is reported, so their absence says nothing about the units. A
+    // rule that ran and found nothing is not listed.
+    std::vector<std::string> not_checked;
 
     [[nodiscard]] bool over_budget() const {
         return max_warnings.has_value() && warnings > *max_warnings;
@@ -222,10 +219,24 @@ enum class Scope : std::uint8_t {
     Sources,
 };
 
+// How a run lints.
+struct Options {
+    Scope scope = Scope::Project;
+    // Whether the units' trust reports were asked for, as `check_unit` asks
+    // for them. A run without them, such as over an editor's compile, which
+    // builds none, does not judge the rules that read one (`Rule::report`).
+    bool trust_reports = true;
+    // Also state Outcome::not_checked as a finding on each unit
+    // (`cppl.lint.not-checked`), for a client whose only output is findings,
+    // such as an editor.
+    bool state_not_checked = false;
+    SourceReader reader = read_source;
+};
+
 // The findings of every unit, levelled and suppressed as `config` says, in a
 // deterministic order. `root` is the directory relative paths are taken from.
 [[nodiscard]] Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root,
-                           SourceReader reader = read_source, Scope scope = Scope::Project);
+                           const Options& options = {});
 
 // A path as reports show it: relative to `root` when inside it, with every
 // byte a terminal could act on percent-encoded.

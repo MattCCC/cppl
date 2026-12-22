@@ -640,9 +640,7 @@ int run_driver(int argc, const char* const* argv) {
     // What `cppl prove` and `cppl explain` report, whether or not every unit
     // was verified: the verdicts are the kernel's, copied after it decided. An
     // error that is no obligation's refusal left something out of them.
-    results.complete = std::ranges::none_of(engine.diagnostics(), [](const diagnostics::Diagnostic& diagnostic) {
-        return diagnostic.severity == diagnostics::Severity::Error && !diagnostic.proof.has_value();
-    });
+    results.complete = detail::complete_results(engine);
     bool selected = true;
     if (options.json_diagnostics && !prints_document) {
         selected = detail::print_json(results, engine, options, std::cout);

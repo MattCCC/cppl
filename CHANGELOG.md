@@ -1123,6 +1123,12 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   agent check, prove, explain and lint the sources of one workspace
   (`tools/cppl-mcp/README.md`). `cppl_lint` answers with `cppl-dev lint`'s JSON for
   one source, under the workspace's `cppl-lint.json` (`e2e_mcp`).
+- `cppl-lsp` shows `cppl-dev lint`'s findings for the document an editor holds,
+  from the compile it runs anyway, under the same codes, levels and suppressions,
+  with suppression comments read from unsaved text. Rules that need the whole
+  project or a trust report are named in a `cppl.lint.not-checked` hint, not run
+  (`tools/cppl-lsp/README.md`, "Lint findings"; `lsp_lint_test`). The rules are a
+  library of their own, `cppl_lint`, built on every platform.
 - `cppl-bench`, built and not installed: a comparison of coding agents with and without
   the skills (`ai/benchmark/README.md`).
 - A showcase of four defects ordinary C++ compiles and C++L refuses (`ai/showcase/`),

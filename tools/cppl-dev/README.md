@@ -131,7 +131,10 @@ under a code that keeps its meaning. What follows `--` is given to every
 compile, as a build would give it.
 
 `cppl-mcp` offers the same to a coding agent as `cppl_lint`, one source at a time
-([README](../cppl-mcp/README.md)).
+([README](../cppl-mcp/README.md)), and `cppl-lsp` shows the findings of the
+document an editor holds ([README](../cppl-lsp/README.md#lint-findings)). The
+rules are one library, `cppl_lint`, that all three run; it is built on every
+platform, Windows included, though `cppl-dev` itself is not installed there.
 
 It exits 0 when no finding is an error and the warnings are within the budget,
 1 otherwise, and 2 when the command line, the configuration or a source is
@@ -159,6 +162,7 @@ inputs give the same output byte for byte.
 | `cppl.results.missing` | error | A compile wrote no results, or a unit that verifies has no trust report: it did not finish, wrote no document, or exited with a status its document contradicts. |
 | `cppl.lint.suppression-unused` | warning | A suppression that matched no finding. |
 | `cppl.lint.suppression-invalid` | error | A suppression comment that is malformed, names no rule, has no reason, or names a refusal. |
+| `cppl.lint.not-checked` | note | Rules a run did not judge, named on line 1 of each source, so their missing findings are not read as clean. Only a run over one editor's compile states it ([cppl-lsp](../cppl-lsp/README.md#lint-findings)); `cppl-dev lint` judges every rule. |
 
 A failed proof keeps its obligation, its goal and, when the compiler found one,
 its counterexample. Its `resolution` is `counterexample` when values that

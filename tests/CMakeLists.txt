@@ -564,6 +564,14 @@ target_compile_definitions(lsp_server_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
+# Lint findings, from the compile the server runs: on every platform, as the
+# shared lint library is.
+cppl_add_unit_test(lsp_lint_test unit/lsp_lint_test.cpp)
+target_link_libraries(lsp_lint_test PRIVATE cppl_lsp cppl_lint)
+target_compile_definitions(lsp_lint_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
 cppl_add_unit_test(lsp_uri_test unit/lsp_uri_test.cpp)
 target_link_libraries(lsp_uri_test PRIVATE cppl_lsp)
 
@@ -580,7 +588,9 @@ if(NOT WIN32)
     cppl_add_unit_test(devtools_files_test unit/devtools_files_test.cpp)
     target_link_libraries(devtools_files_test PRIVATE cppl_devtools)
     cppl_add_unit_test(devtools_lint_test unit/devtools_lint_test.cpp)
-    target_link_libraries(devtools_lint_test PRIVATE cppl_devtools)
+    target_link_libraries(devtools_lint_test PRIVATE cppl_lint)
+    cppl_add_unit_test(devtools_lint_runs_test unit/devtools_lint_runs_test.cpp)
+    target_link_libraries(devtools_lint_runs_test PRIVATE cppl_lint)
     cppl_add_unit_test(devtools_mcp_test unit/devtools_mcp_test.cpp)
     target_link_libraries(devtools_mcp_test PRIVATE cppl_devtools)
     cppl_add_unit_test(devtools_process_test unit/devtools_process_test.cpp)
@@ -588,7 +598,7 @@ if(NOT WIN32)
     cppl_add_unit_test(devtools_compiler_test unit/devtools_compiler_test.cpp)
     target_link_libraries(devtools_compiler_test PRIVATE cppl_devtools)
     cppl_add_unit_test(devtools_report_test unit/devtools_report_test.cpp)
-    target_link_libraries(devtools_report_test PRIVATE cppl_devtools)
+    target_link_libraries(devtools_report_test PRIVATE cppl_lint)
     cppl_add_unit_test(devtools_reproduce_test unit/devtools_reproduce_test.cpp)
     target_link_libraries(devtools_reproduce_test PRIVATE cppl_devtools)
     cppl_add_unit_test(devtools_skills_test unit/devtools_skills_test.cpp)
@@ -630,6 +640,14 @@ target_compile_definitions(formatter_test PRIVATE
 cppl_add_unit_test(lsp_fixtures_test unit/lsp_fixtures_test.cpp)
 target_link_libraries(lsp_fixtures_test PRIVATE cppl_lsp)
 target_compile_definitions(lsp_fixtures_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
+# An editor's compile written as `cppl check --cppl-json` writes it, compared
+# with the command run in the same process over the same fixtures.
+cppl_add_unit_test(unit_driver_check_json_test unit/driver_check_json_test.cpp)
+target_link_libraries(unit_driver_check_json_test PRIVATE cppl_driver cppl_json)
+target_compile_definitions(unit_driver_check_json_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
