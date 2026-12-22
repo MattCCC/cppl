@@ -35,6 +35,14 @@ bool domain_name(std::string_view name) {
     return std::ranges::contains(kDomains, name);
 }
 
+bool writes_mathematics(const TokenStream& stream) {
+    const auto& tokens = stream.tokens();
+    return std::ranges::adjacent_find(tokens, [](const Token& at, const Token& word) {
+               return at.is_punctuator("@") && at.span.end() == word.span.offset && word.is(TokenKind::Identifier) &&
+                      mathematical_declaration(word.text);
+           }) != tokens.end();
+}
+
 } // namespace cppl::frontend
 
 namespace cppl::frontend::detail::projector {
@@ -96,6 +104,19 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
         }
         if (is_domain(first, name)) {
             written = true;
+        } else if (mathematical_binder(name.text)) {
+            refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
+                   "'@" + std::string(name.text) + "' stands only in a mathematical declaration",
+                   "a mathematical type is written in the parameters, binders and types of a mathematical Law or "
+                   "declaration at namespace scope (GRAMMAR.md 3.1)");
+        } else if (mathematical_declaration(name.text)) {
+            refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
+                   "'@" + std::string(name.text) + "' begins a mathematical declaration only at namespace scope",
+                   "write the declaration on its own, after a ';' or '}' outside every bracket (GRAMMAR.md 3.1)");
+        } else if (name.text == "instantiate") {
+            refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
+                   "a C++L unit has no '@instantiate': a mathematical Law is proven generally",
+                   "use the Law in a proof with 'exact' at the arguments it needs (GRAMMAR.md 3.1, 5.2)");
         } else {
             refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
                    "'@" + std::string(name.text) +

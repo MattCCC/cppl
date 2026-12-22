@@ -165,6 +165,10 @@ class TokenStream {
     return name == "def" || name == "inductive" || name == "structure" || name == "quotient" || name == "lift";
 }
 
+// SCHEMA-008. Whether the unit writes a mathematical declaration, `@def` and
+// the rest, which is checked whether or not a Law of the unit uses it.
+[[nodiscard]] bool writes_mathematics(const TokenStream& stream);
+
 // A directive the lexer recorded in written source, after its # or %:
 // and with continued physical lines joined before scanning its tokens.
 [[nodiscard]] std::string directive_body(std::string_view directive);

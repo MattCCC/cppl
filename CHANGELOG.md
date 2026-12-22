@@ -1061,6 +1061,15 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   beside a legacy one, such as `proves((P ==> Q) -> (P ==> Q))`, was accepted;
   it is refused at the legacy token (FORALL-003,
   `conformance_grammar_productions`, `negative_math_schemas`).
+- Diagnostics name the C++L rule a spelling breaks instead of a C++ parse
+  error standing in for it. A verified function's clause written without its
+  parentheses, `expects x > 0`, is refused at its word (GRAMMAR.md section
+  50); `pure verified` is refused at `verified` with the `verified pure`
+  order (sections 7, 50), while a type named `verified` after `pure` stays
+  C++; a mathematical at-word outside a mathematical declaration, a `@def` at
+  block scope and `@instantiate` are refused by name; and a unit that writes
+  a mathematical declaration but no Law reaches the mathematical checker,
+  which refuses it under SCHEMA-018 (`conformance_grammar_productions`).
 
 ### Checks of each compile
 

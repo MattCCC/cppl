@@ -2813,6 +2813,9 @@ math-subtype-carrier	compiler/artifact/src/evidence_schema_types.cpp	require(ord
 format-connective-kept-whole	compiler/formatter/src/format_clauses.cpp	return edit.span.offset <= joint && joint <= edit.span.end(); });	return false && edit.span.offset <= joint && joint <= edit.span.end(); });	^format_check$
 math-legacy-arrow-mixed	compiler/driver/src/math_parser.cpp	if (canonical && legacy != end)	if (false && canonical && legacy != end)	^negative_math_schemas$
 math-legacy-equivalence	compiler/driver/src/math_parser.cpp	op.text == "<->" ? "<==>" : op.text	op.text	^conformance_grammar_productions$
+clause-word-without-parenthesis	compiler/frontend/src/recognizer_declarators.cpp	is_specification_clause(token)) {	is_specification_clause(token) && tokens[cursor + 1].is_punctuator("(")) {	^conformance_grammar_productions$
+pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	if (false && is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	^conformance_grammar_productions$
+math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$
 MUTATIONS
 )
 

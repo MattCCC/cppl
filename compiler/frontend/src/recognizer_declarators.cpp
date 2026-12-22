@@ -427,8 +427,11 @@ std::size_t skip_ordinary_declarator_suffix(const std::vector<Token>& tokens, st
                 continue;
             }
         }
+        // No ordinary declarator suffix holds a clause word outside a trailing
+        // return type, so one stops the suffix with or without its `(`; the
+        // clause reader refuses a clause written without one (GRAMMAR.md 50).
         if (nesting == 0 && !awaiting_return_type && !tokens[cursor - 1].is_punctuator("::") &&
-            is_specification_clause(token) && cursor + 1 < tokens.size() && tokens[cursor + 1].is_punctuator("(")) {
+            is_specification_clause(token)) {
             break;
         }
         if (token.is_punctuator("->")) {

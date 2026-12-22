@@ -97,7 +97,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return written_text(file);
     });
     frontend::Syntax syntax = frontend::recognize(stream, engine);
-    if (!objective_c && !engine.has_errors() && !syntax.laws.empty()) {
+    if (!objective_c && !engine.has_errors() && (!syntax.laws.empty() || frontend::writes_mathematics(stream))) {
         outcome.mathematical_text = math::lower_general(stream, syntax, engine, typed, request.imports);
         if (outcome.mathematical_text) {
             if (request.retain_written)
