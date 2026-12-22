@@ -13,6 +13,10 @@
    decided counts as viable and as good as it can be where it would compete
    with the function chosen, and as not viable where it would be used.
 
+   An assignment `a = b` to an object of a class that writes the assignment
+   operator overload resolution chooses is a call of that operator on a. One
+   the class defaults, like one it does not declare, stays an assignment.
+
    Templates are instantiated. A generic lambda is elaborated once for each
    alternative of the variant it visits, and of an `if constexpr` only the
    branch that its condition selects is elaborated and kept. The classes of
@@ -600,13 +604,22 @@ Definition explain (f : string) (cs : list entity) (found : list viable) : strin
   | _, [_] => "a conversion that is not decided in a call of " ++ f
   | _, _ => "an ambiguous call of " ++ f
   end.
-Definition resolve_call (sc : scope) (f : string) (bound : list (string * cty)) (object : option (cty * category))
-    (args : list argument) (cs : list entity) : checked entity :=
+(* What is viable among the candidates of a call, and the one best function,
+   whether it has a definition or not. *)
+Definition best_call (sc : scope) (bound : list (string * cty)) (object : option (cty * category))
+    (args : list argument) (cs : list entity) : list viable * option entity :=
   let found := List.concat (map (consider sc bound object args) cs) in
   let rvalues := map is_rvalue (match object with Some (t, c) => Typed t c false :: args | None => args end) in
-  match find (fun x => certain x && forallb (fun y => Pos.eqb (en_number (fst x)) (en_number (fst y)) || beats rvalues x y) found) found with
-  | Some (e, _) => _ <- require (en_defined e) ("a function without a definition in a call of " ++ f) ; Fine e
-  | None => Refused (explain f cs found)
+  (found,
+   match find (fun x => certain x && forallb (fun y => Pos.eqb (en_number (fst x)) (en_number (fst y)) || beats rvalues x y) found) found with
+   | Some (e, _) => Some e
+   | None => None
+   end).
+Definition resolve_call (sc : scope) (f : string) (bound : list (string * cty)) (object : option (cty * category))
+    (args : list argument) (cs : list entity) : checked entity :=
+  match best_call sc bound object args cs with
+  | (_, Some e) => _ <- require (en_defined e) ("a function without a definition in a call of " ++ f) ; Fine e
+  | (found, None) => Refused (explain f cs found)
   end.
 
 (* ------------------------------------------------------------------------ *)
@@ -1065,6 +1078,36 @@ Definition deduced_result (ts : list cty) : checked cty :=
   | t :: ts => _ <- require (forallb (same t) ts) "the results of a lambda" ; Fine t
   end.
 
+(* a = b ([expr.ass], [over.match.oper]). Where the class of a declares
+   assignment operators, overload resolution chooses one. One that the class
+   writes itself is called on a. The right operand of an assignment is
+   evaluated before the left one, and the arguments of a member call after
+   its object: so a has to be an object that is the same whenever it is
+   evaluated, a local name or *this. One that the class defaults assigns
+   member by member, as the assignment of an object of a class that declares
+   none does. *)
+Definition fixed_object (env : static_names) (a : expr) : bool :=
+  match a with
+  | EUn UDeref EThis => true
+  | EId x [] => match assoc x env with Some (NObject _) => true | _ => false end
+  | _ => false
+  end.
+Definition assigned (env : static_names) (r q : expr * argument) : checked (expr * argument) :=
+  u <- assignable (snd r) (snd q) ;
+  let built_in := Fine (as_object (EAssign (fst r) (fst q)) u) in
+  match (if own_members (fst u) then members_named (fst u) "operator=" else []) with
+  | [] => built_in
+  | cs =>
+      match snd (best_call sc (bound_by (fst u)) (Some u) [snd q] cs) with
+      | Some e =>
+          if en_defined e then
+            _ <- require (fixed_object env (fst r)) "an assignment operator on an object that is no local name" ;
+            member_call (fst r) false u "operator=" [fst q] [snd q]
+          else built_in
+      | None => Refused ("no assignment operator of " ++ class_name (fst u) ++ " for the operand")
+      end
+  end.
+
 Fixpoint elaborate_expr (env : static_names) (e : expr) {struct e} : checked (expr * argument) :=
   let all := fix all (es : list expr) : checked (list expr * list argument) := match es with
     | [] => Fine ([], [])
@@ -1116,9 +1159,7 @@ Fixpoint elaborate_expr (env : static_names) (e : expr) {struct e} : checked (ex
   | EBin o a b =>
       r <- elaborate_expr env a ; q <- elaborate_expr env b ; u <- binary_result o (snd r) (snd q) ;
       Fine (as_object (EBin o (fst r) (fst q)) u)
-  | EAssign a b =>
-      r <- elaborate_expr env a ; q <- elaborate_expr env b ; u <- assignable (snd r) (snd q) ;
-      Fine (as_object (EAssign (fst r) (fst q)) u)
+  | EAssign a b => r <- elaborate_expr env a ; q <- elaborate_expr env b ; assigned env r q
   | EOpAssign o a b =>
       r <- elaborate_expr env a ; q <- elaborate_expr env b ; _ <- binary_result o (snd r) (snd q) ; u <- assignable (snd r) (snd q) ;
       Fine (as_object (EOpAssign o (fst r) (fst q)) u)
