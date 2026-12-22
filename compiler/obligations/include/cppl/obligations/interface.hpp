@@ -198,7 +198,15 @@ namespace cppl::obligations {
 // Version 25 binds verification interfaces to Clang's C++ exception mode.
 // Version 26 refuses unmodeled assembly jumps and changes to untracked
 // parameters across unsafe boundaries (CONSTRUCT-104, UNSAFE-005).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-27";
+// Version 27 checks guarded pure calls in collection bounds at the arguments
+// they are selected at, and follows the class of a by-value parameter through
+// casts and local closures through their aliases (DEP-009, EXPR-029).
+// Version 28 reads `__builtin_expect(e, c)` as `e`, keeps the premises of a Law
+// with its own body in `let h = L;`, gives a case omitted in such a body an
+// identity of its own, and admits collection terms and the congruent reading in
+// the certificate of a typed Law (ARITH-019, PROOF-018, COLLTERM-001,
+// SCHEMA-094).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-28";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

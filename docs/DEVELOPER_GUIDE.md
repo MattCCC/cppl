@@ -2556,7 +2556,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-27",
+    "verification_semantics": "cppl-verification-28",
     "kernel": "cppl-kernel-0.18.0",
     "formal_core": "cppl-core-0.18.0",
     "target": "x86_64-unknown-linux-gnu",

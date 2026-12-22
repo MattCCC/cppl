@@ -12,7 +12,7 @@ It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.18.0`, the formal core `cppl-core-0.18.0` and the verification
-semantics `cppl-verification-26`. The compiler rejects older interfaces and
+semantics `cppl-verification-28`. The compiler rejects older interfaces and
 ignores older proof-cache entries. Interface format 5 records the originating
 function and physical call offset for each runtime validation. Distinct calls
 that share a location through `#line` remain distinct in imported contracts.

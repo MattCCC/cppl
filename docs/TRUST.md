@@ -90,6 +90,16 @@ model. The extracted checker decides the guards of a term again. It does
 not compute a term and leaves an edge or a quotient Law that mentions one to
 the native reader alone.
 
+Verification semantics `cppl-verification-28` admit these terms, and the
+congruent reading of [RFC 0067](rfcs/0067-congruent-reads-in-sequence-equations.md),
+in the certificate of a typed Law. In C++ they read `__builtin_expect(e, c)`
+as the value of `e`. In proofs `let h = L;` keeps the premises of a Law with
+its own body, and a case omitted in such a body has an identity of its own
+(ARITH-019, PROOF-018, COLLTERM-001, SCHEMA-094). A compiler of an earlier
+version decided none of this, so its interfaces are refused and its
+proof-cache entries are ignored (TUBOUND-005, TUBOUND-013). No kernel rule or
+axiom changes.
+
 The typed certificate checks the natural offset and exact level of each
 instantiated sort, ordered dictionary projections and capture-avoiding
 beta substitution. Numeric offsets and closed levels are bounded at 255.
