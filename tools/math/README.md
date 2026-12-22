@@ -65,6 +65,17 @@ initial values, lengths and recurrences. Permutations use inverse index
 maps, reversal or exchanges. Rank inequalities help establish decreases.
 A recursive function still owes its own termination proof.
 
+## Abstract algebra
+
+`<cppl/algebra.hpp>` is written by hand, not rendered. It defines
+properties, structures and orders over explicit operations and proves each
+of its Laws once for every carrier. Apply a Law at concrete operations by an
+ordinary call such as
+`group_cancel_left(@Z,lambda(@Z x,@Z y){x+y},@Z(0),lambda(@Z x){@Z(0)-x},a,b,c)`.
+The structure premises are then owed at those operations. Each Law requires
+only the parts of a structure that its proof uses. `e2e_math_algebra`
+checks the header, a client and the refusals.
+
 ## Offline verification
 
 [Retired names](retired.tsv) map duplicate declarations to their retained

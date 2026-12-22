@@ -1195,6 +1195,14 @@ conflicts using `Refuter::step` (EQ-009, EQ-010, EQ-011).
 `stdlib/include/cppl/saturating.hpp` selects the lower or upper limit
 using the sign of the exact result on an overflow path (ARITH-015).
 
+`stdlib/include/cppl/algebra.hpp` defines algebraic properties, structures
+(monoid through Boolean algebra) and orders as `@def` propositions over
+explicit operations and proves each structure Law once, by written bodies
+where the automation needs steps (SCHEMA-006, SCHEMA-067, SCHEMA-070). A Law
+owes only the structure parts it uses, so that its premises stay
+dischargeable at concrete carriers. Its instance Laws at `@Z` and `@N` are
+proven like any other Law; `e2e_math_algebra` applies the abstract Laws there.
+
 `stdlib/include/cppl/checked.hpp` states the flag and residue using the
 pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).
 `arithmetic_premises.cpp` uses `convert_equality` to transport the

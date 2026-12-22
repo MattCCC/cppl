@@ -87,6 +87,15 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- `<cppl/algebra.hpp>` states algebraic properties, structures from semigroups
+  to rings, lattices and Boolean algebras, and preorders, partial, total and
+  equivalence orders over explicit operations. Their Laws (cancellation,
+  unique inverses and units, ring sign rules, lattice idempotence and order,
+  complement uniqueness and more) are proven once, with no trusted premise,
+  and apply at any carrier by an ordinary call; integer and natural instances
+  are included.
+- The mathematical library renders implication as `==>`. Its Laws and their
+  evidence are otherwise unchanged.
 - Two finite indices with equal values give equal results of one function in
   a numeric Law, because each index is its natural value (SCHEMA-029). Such
   laws used to fail with no relation between the two calls. A subtype binder
