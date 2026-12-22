@@ -1,4 +1,4 @@
-# C++L Kernel Reference
+# CPPL Kernel Reference
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
