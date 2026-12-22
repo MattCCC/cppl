@@ -1,0 +1,17 @@
+From CppL Require NativeKernelMapSearch.
+Print Assumptions NativeKernelMapSearch.weak_order_of.
+Print Assumptions NativeKernelMapSearch.sorted_by.
+Print Assumptions NativeKernelMapSearch.factor_weak.
+Print Assumptions NativeKernelMapSearch.factor_search_order.
+Print Assumptions NativeKernelMapSearch.ordered_sorted.
+Print Assumptions NativeKernelMapSearch.factor_tree_search.
+Print Assumptions NativeKernelMapSearch.factor_bound_search.
+Print Assumptions NativeKernelMapSearch.typed_weak.
+Print Assumptions NativeKernelMapSearch.typed_search_order.
+Print Assumptions NativeKernelMapSearch.typed_tree_search.
+Print Assumptions NativeKernelMapSearch.integer_weak.
+Print Assumptions NativeKernelMapSearch.integer_search_order.
+Print Assumptions NativeKernelMapSearch.index_rows_keys.
+Print Assumptions NativeKernelMapSearch.index_keys_fit.
+Print Assumptions NativeKernelMapSearch.increasing_sorted.
+Print Assumptions NativeKernelMapSearch.index_tree_search.
