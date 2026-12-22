@@ -672,7 +672,11 @@ of a local's address, a non-throwing `new` used without its test and a read of
 `new int` before a write are refused by the checker (`unit_resource_dynamic_test`,
 in C++17, C++20, C++23 and C++26). `new[]` and `delete[]`, placement other than
 `std::nothrow`, class, cv-qualified and over-aligned types, a unit declaring its
-own allocation or deallocation function outside a system header, a computed
+own replaceable allocation or deallocation function -- at namespace scope, in a
+linkage specification or as a friend -- or including a header that defines one
+other than the library's non-allocating placement forms (checked against
+libstdc++ and libc++ with and without `<new>`, `unit_resource_hardening_test`;
+`dynamic_replaced.cpp` in `e2e_memory_safety_profile`), a computed
 exception specification around a throwing `new`, a test of a pointer whose
 object is guarded inside `&&` or `||` where the routes then differ, routes on
 which different dynamic objects exist, and `new` or `delete` anywhere else are
@@ -685,7 +689,9 @@ or uses `new (std::nothrow)` is refused before the profile: `dynamic_value.cpp`
 is covered, and its twin `dynamic_twice.cpp` is refused so
 (`e2e_memory_safety_profile`). In a function of the unit that is not
 `verified`, the resource checker decides at compile level what the admission
-lets through, as in the unit test; no e2e test pins that yet. A replacement of the library's allocation or deallocation
+lets through, as in the unit test; no e2e test pins that yet. A class's own allocation
+and deallocation functions play no part, since a scalar's are looked up in the
+global scope. A replacement of the library's allocation or deallocation
 functions that another translation unit defines is assumed to behave as C++
 requires (`TRUST.md` TCB-RES-002); no verdict names that assumption.
 

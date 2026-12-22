@@ -338,12 +338,14 @@ target_include_directories(unit_resource_calls_test PRIVATE ${CMAKE_CURRENT_SOUR
 target_link_libraries(unit_resource_calls_test PRIVATE cppl_driver cppl_analysis cppl_obligations cppl_resource
     cppl_diagnostics)
 
-# What the lowering must not step over: `&` of an indirection (SPEC.md
-# MEM-055, MEM-057).
+# What the lowering must not step over: `&` of an indirection and allocation
+# functions a header defines (SPEC.md MEM-055 to MEM-057).
 cppl_add_unit_test(unit_resource_hardening_test unit/resource_hardening_test.cpp)
 target_include_directories(unit_resource_hardening_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/driver/src)
 target_link_libraries(unit_resource_hardening_test PRIVATE cppl_driver cppl_analysis cppl_obligations cppl_resource
     cppl_diagnostics)
+target_compile_definitions(unit_resource_hardening_test PRIVATE
+    CPPL_TEST_SYSTEM_HEADERS="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/memory_safety/system")
 
 cppl_add_unit_test(unit_resource_terms_test unit/resource_terms_test.cpp)
 target_link_libraries(unit_resource_terms_test PRIVATE cppl_resource)

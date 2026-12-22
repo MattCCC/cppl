@@ -1,21 +1,34 @@
-// What the resource lowering must not step over (SPEC.md MEM-055, MEM-057).
+// What the resource lowering must not step over (SPEC.md MEM-055, MEM-056,
+// MEM-057).
 //
 // `&` of an lvalue designated through a pointer or a reference, and a
 // reference bound to one, owe that the pointer designates an object the
 // function holds: through a live one they are covered, through a null, a
-// deleted, an ended or a past-the-end pointer the checker refuses them. Each
-// case runs in C++17, C++20, C++23 and C++26.
+// deleted, an ended or a past-the-end pointer the checker refuses them. A unit
+// with an allocation function of its own, wherever it is declared or a system
+// header defines it, is refused by name, and the library's own headers, a
+// class's allocation functions and a header that only declares one are not.
+// Each case runs in C++17, C++20, C++23 and C++26, and with libc++ as well as
+// libstdc++ where the library's headers matter.
 //
-// SPEC: MEM-013, MEM-020, MEM-055, MEM-057
+// SPEC: MEM-013, MEM-020, MEM-055, MEM-056, MEM-057
 
+#include "cppl/analysis/analyze.hpp"
+#include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/clang/resource_program.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/resource/program.hpp"
+#include "cppl/source/profile.hpp"
 #include "cppl/testing/test.hpp"
 #include "resource_gate.hpp"
 #include "resource_program_test_support.hpp"
 
 #include <cstddef>
 #include <expected>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -54,6 +67,38 @@ void settle(int line) {
 
 std::string named(std::string_view name, std::string_view standard) {
     return "'" + std::string(name) + "' in " + std::string(standard);
+}
+
+// As `lower`, with further arguments to Clang: a system include directory, or
+// another standard library.
+std::unique_ptr<Lowered> lower_with(std::string_view source, std::string_view standard,
+                                    const std::vector<std::string>& extra) {
+    auto lowered = std::make_unique<Lowered>();
+    lowered->text = "# 1 \"main.cpp\"\n" + std::string(source);
+    lowered->stream = std::make_unique<frontend::TokenStream>(frontend::lex(lowered->text, "main.cpp"));
+    diagnostics::Engine engine;
+    lowered->syntax = frontend::recognize(*lowered->stream, engine);
+    if (engine.has_errors()) {
+        testing::fail(__FILE__, __LINE__, "the unit was not recognized: " + std::string(source));
+    }
+    clangbridge::ParseRequest request;
+    request.path = "main.cpp";
+    request.arguments = {"-std=" + std::string(standard), "-x", "c++"};
+    request.arguments.insert(request.arguments.end(), extra.begin(), extra.end());
+    request.profile = source::MemoryProfile::MemorySafe;
+    auto analyzed = analysis::analyze(*lowered->stream, lowered->syntax, {}, request);
+    if (!analyzed.has_value()) {
+        testing::fail(__FILE__, __LINE__, "the unit was not analyzed: " + analyzed.error());
+    }
+    if (analyzed->unit.has_errors) {
+        std::string reported;
+        for (const auto& diagnostic : analyzed->unit.diagnostics) {
+            reported += diagnostic.message + "\n";
+        }
+        testing::fail(__FILE__, __LINE__, "Clang rejected the unit in " + std::string(standard) + ":\n" + reported);
+    }
+    lowered->unit = std::move(analyzed->unit);
+    return lowered;
 }
 
 // The compile's gate over the functions named, in one document, as
@@ -300,6 +345,75 @@ CPPL_TEST(the_address_of_what_a_pointer_does_not_designate_is_refused) {
         expect_refused_by_name(*lowered, "cast_star", "MEM-055", "a pointer given by a", standard, __LINE__);
         expect_refused_by_name(*lowered, "deleted_bound", "MEM-055", "a reference must bind to a live scalar object",
                                standard, __LINE__);
+    }
+    settle(__LINE__);
+}
+
+// ---------------------------------------------------------------------------
+// Allocation functions of the unit's own (MEM-056).
+
+namespace {
+
+const char* const kMade = "verified int made(int a)\n"
+                          "{\n"
+                          "    int* p = new int(a);\n"
+                          "    int v = *p;\n"
+                          "    delete p;\n"
+                          "    return v;\n"
+                          "}\n";
+
+std::vector<std::string> system_headers() {
+    return {"-isystem", CPPL_TEST_SYSTEM_HEADERS};
+}
+
+} // namespace
+
+// The library's headers define only its non-allocating placement forms, in
+// libstdc++ and libc++ alike: a `new` is covered with them or without them,
+// and so it is beside a class's own allocation function, which no `new` of a
+// scalar calls, and a header that only declares an overload.
+CPPL_TEST(the_library_placement_forms_and_class_allocation_functions_are_not_refused) {
+    for (const std::string_view standard : kStandards) {
+        for (const std::string_view library : {"-stdlib=libstdc++", "-stdlib=libc++"}) {
+            for (const std::string_view include : {"", "#include <new>\n", "#include <memory>\n"}) {
+                const auto lowered = lower_with(std::string(include) + kMade, standard, {std::string(library)});
+                expect_covered(*lowered, "made", standard, __LINE__);
+            }
+        }
+        const auto pooled = lower(std::string("#include <cstddef>\n"
+                                              "struct Pooled {\n"
+                                              "    static void* operator new(std::size_t size);\n"
+                                              "    static void operator delete(void* p);\n"
+                                              "    int v;\n"
+                                              "};\n") +
+                                      kMade,
+                                  standard);
+        expect_covered(*pooled, "made", standard, __LINE__);
+        const auto declared = lower_with(std::string("#include <overload.hpp>\n") + kMade, standard, system_headers());
+        expect_covered(*declared, "made", standard, __LINE__);
+    }
+    settle(__LINE__);
+}
+
+// A replacement a system header defines inline, and an allocation function a
+// friend declaration defines, are the unit's own: refused by name.
+CPPL_TEST(an_allocation_function_a_header_or_a_friend_defines_is_refused) {
+    for (const std::string_view standard : kStandards) {
+        const auto replaced =
+            lower_with(std::string("#include <replacement.hpp>\n") + kMade, standard, system_headers());
+        expect_refused_by_name(*replaced, "made", "MEM-056",
+                               "declares an allocation or deallocation function of its own", standard, __LINE__);
+        const auto befriended = lower(std::string("#include <cstddef>\n"
+                                                  "struct Arena {\n"
+                                                  "    friend void* operator new(std::size_t size, Arena* arena)\n"
+                                                  "    {\n"
+                                                  "        return arena;\n"
+                                                  "    }\n"
+                                                  "};\n") +
+                                          kMade,
+                                      standard);
+        expect_refused_by_name(*befriended, "made", "MEM-056",
+                               "declares an allocation or deallocation function of its own", standard, __LINE__);
     }
     settle(__LINE__);
 }
