@@ -11,12 +11,12 @@ law cycle(int a, int b, int c, int d, int e, int f, int r)
     proves (r > 0);
 
 law guarded(int a, int b, int c, int d, int e, int f, int r)
-    expects ((a < b&& b < c&& c < d&& d < e&& e < f ==> r == 1) &&
+    expects ((a < b && b < c && c < d && d < e && e < f ==> r == 1) &&
             (a >= b || b >= c || c >= d || d >= e || e >= f ==> r == 2))
     proves (r > 0);
 
 verified Through<2> classify(int a, int b, int c, int d, int e, int f, int r)
-    expects ((a < b&& b < c&& c < d&& d < e&& e < f ==> r == 1) &&
+    expects ((a < b && b < c && c < d && d < e && e < f ==> r == 1) &&
             (a >= b || b >= c || c >= d || d >= e || e >= f ==> r == 2))
 {
     return r;

@@ -96,25 +96,6 @@ bool splits_operator(const FormatEdit& edit, const std::vector<std::size_t>& joi
 // (AGENTS.md 14) over syntax Clang does not have. Ordinary C++ predicates,
 // member access `->` included, still go through Clang.
 bool has_cppl_only_syntax(std::string_view predicate) {
-    // `x * y` opening a predicate is a multiplication, but clang-format sees
-    // the enclosing `law`/`proves` as a declaration context and repunctuates
-    // it as the pointer declaration `x* y`. A literal operand cannot begin a
-    // declaration, so only an identifier-times-identifier prefix is at risk.
-    const std::size_t first = predicate.find_first_not_of(" \t\r\n");
-    if (first != std::string_view::npos &&
-        (std::isalpha(static_cast<unsigned char>(predicate[first])) || predicate[first] == '_')) {
-        std::size_t after = first;
-        while (after < predicate.size() &&
-               (std::isalnum(static_cast<unsigned char>(predicate[after])) || predicate[after] == '_')) {
-            ++after;
-        }
-        const std::size_t operator_at = predicate.find_first_not_of(" \t\r\n", after);
-        if (operator_at != std::string_view::npos && (predicate[operator_at] == '*' || predicate[operator_at] == '&') &&
-            operator_at + 1 < predicate.size() && predicate[operator_at + 1] != '=' &&
-            predicate[operator_at + 1] != predicate[operator_at]) {
-            return true;
-        }
-    }
     for (std::string_view quantifier : {"forall", "exists"}) {
         for (std::size_t at = predicate.find(quantifier); at != std::string_view::npos;
              at = predicate.find(quantifier, at + 1)) {

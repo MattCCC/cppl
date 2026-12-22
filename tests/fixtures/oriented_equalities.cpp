@@ -51,7 +51,7 @@ verified unsigned through_calls(unsigned x, unsigned y, unsigned a, unsigned b, 
     return c % 71u;
 }
 law wide(unsigned long long x, unsigned long long y, unsigned long long a, unsigned long long b, unsigned long long c)
-    expects (x*y+1ull == a && a*y+1ull == b && b*y+1ull == c)
+    expects (x * y + 1ull == a && a * y + 1ull == b && b * y + 1ull == c)
     proves (c % 71ull == (((y * x + 1ull) * y + 1ull) * y + 1ull) % 71ull);
 int main() {
     return through_calls(1u, 2u, 3u, 7u, 15u) == 15u && through_calls(~0u, 2u, ~0u, ~0u, ~0u) == (~0u % 71u) ? 0 : 1;

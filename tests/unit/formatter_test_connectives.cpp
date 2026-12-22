@@ -45,11 +45,67 @@ CPPL_TEST(member_access_beside_an_implication_stays_cpp) {
     CPPL_CHECK_EQ(format_text(formatted), formatted);
 }
 
+// A predicate is an expression: `&&`, `*` and `&` in it are operators, spaced
+// on both sides wherever they stand, also in the antecedent of a connective
+// and at the start of a clause on a declaration's line, where clang-format
+// alone reads declarators (`a < b&& b < c`, `x* y`).
+CPPL_TEST(operators_before_a_connective_are_spaced_as_operators) {
+    const std::string input = "law order(int a,int b,int c) proves(a<b&&b<c==>a<c);\n"
+                              "law scaled(int x,int y) proves(x*y>0&&x&y==>x!=0);\n"
+                              "law swapped(int x,int y) proves(x*y==y*x);\n"
+                              "verified bool within(int v,int low,int high) "
+                              "ensures(v>=low&&v<=high<==>result) { return v>=low&&v<=high; }\n";
+    const std::string formatted = format_text(input);
+    CPPL_CHECK(formatted.find("    proves (a < b && b < c ==> a < c);\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    proves (x * y > 0 && x & y ==> x != 0);\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    proves (x * y == y * x);\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    ensures (v >= low && v <= high <==> result)\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    return v >= low && v <= high;\n") != std::string::npos);
+    CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
+    CPPL_CHECK_EQ(format_text(formatted), formatted);
+}
+
+// The same spacing comes back from a predicate written as clang-format alone
+// would lay it out, and a unary operator after a connective stays unary.
+CPPL_TEST(declarator_spacing_in_a_predicate_is_repaired) {
+    const std::string input = "struct Cell { int level; };\n"
+                              "verified bool full(const Cell* p,bool q,int x)\n"
+                              "    expects (q&& p != nullptr ==> p->level > 0)\n"
+                              "    ensures (x* 2 > 0 ==> *&q == !result);\n";
+    const std::string formatted = format_text(input);
+    CPPL_CHECK(formatted.find("verified bool full(const Cell* p, bool q, int x)\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    expects (q && p != nullptr ==> p->level > 0)\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    ensures (x * 2 > 0 ==> *&q == !result);\n") != std::string::npos);
+    CPPL_CHECK_EQ(format_text(formatted), formatted);
+}
+
 CPPL_TEST(equivalence_in_a_mathematical_law_is_spaced) {
     const std::string input = "law same(@Prop P,@Prop Q) expects(P<==>Q) proves(Q<==>P);\n";
     CPPL_CHECK_EQ(format_text(input), "law same(@Prop P, @Prop Q)\n"
                                       "    expects (P <==> Q)\n"
                                       "    proves (Q <==> P);\n");
+}
+
+// The body of a mathematical definition is laid out as C++ around its
+// connectives: no `>` of a connective closes a template list clang-format
+// guessed (`i<size(w) ==>`), and operators before one stay operators.
+CPPL_TEST(connectives_in_a_definition_body_are_kept_whole_and_spaced) {
+    const std::string input = "@def pw(@Type T,@N n) : @Prop = forall(@Sized<T, n> v, @Sized<T, n> w, @N i) "
+                              "{ i<size(v)&&i<size(w)==>v[i]==w[i] };\n"
+                              "@def ordered(@Z a,@Z b,@Z c) : @Prop = a<b&&b<c==>a<c;\n"
+                              "@def same(@Z a,@Z b) : @Prop = a*b==b*a<==>a<b||b<=a;\n"
+                              "// a comment keeps a<==>b and a==>b\n"
+                              "int main() { const char* s = \"x==>y\"; return s[0] == 0 ? 1 : 0; }\n";
+    const std::string formatted = format_text(input);
+    CPPL_CHECK(formatted.find("i < size(v) && i < size(w) ==> v[i] == w[i]") != std::string::npos);
+    CPPL_CHECK(formatted.find("@def ordered(@Z a, @Z b, @Z c) : @Prop = a < b && b < c ==> a < c;\n") !=
+               std::string::npos);
+    CPPL_CHECK(formatted.find("@def same(@Z a, @Z b) : @Prop = a * b == b * a <==> a < b || b <= a;\n") !=
+               std::string::npos);
+    CPPL_CHECK(formatted.find("// a comment keeps a<==>b and a==>b\n") != std::string::npos);
+    CPPL_CHECK(formatted.find("    const char* s = \"x==>y\";\n") != std::string::npos);
+    CPPL_CHECK_EQ(without_whitespace(formatted), without_whitespace(input));
+    CPPL_CHECK_EQ(format_text(formatted), formatted);
 }
 
 // A long proposition is broken after a connective or a conjunction, never

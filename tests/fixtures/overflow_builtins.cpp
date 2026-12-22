@@ -183,15 +183,15 @@ verified bool sum_unsigned(unsigned char a, unsigned char b, unsigned char& v)
 }
 
 verified bool prod_signed(signed char a, signed char b, signed char& v)
-    ensures ((-8 <= a&& a <= 7 && -8 <= b&& b <= 7 ==> result == false) && (b == 0 ==> result == false && v == 0))
+    ensures ((-8 <= a && a <= 7 && -8 <= b && b <= 7 ==> result == false) && (b == 0 ==> result == false && v == 0))
 {
     return __builtin_mul_overflow(a, b, &v);
 }
 
 verified bool twice(signed char a, signed char& v)
     ensures (result == (a < -64 || a > 63) && v == (a < -64  ? 2 * a + 256
-                                                                                                  : a > 63 ? 2 * a - 256
-                                                                                                           : 2 * a))
+                                                   : a > 63 ? 2 * a - 256
+                                                            : 2 * a))
 {
     return __builtin_mul_overflow(a, static_cast<signed char>(2), &v);
 }

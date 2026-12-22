@@ -67,6 +67,27 @@ std::optional<std::string> style_argument(const std::string& style_config, const
     return "-style=file:" + canonical.string();
 }
 
+// The `-style` argument predicates are laid out with in `scratch`: the same
+// style, written there as the `.clang-format` of the scratch copy, with
+// pointer and reference punctuation spaced on both sides. A predicate is an
+// expression, so its `*`, `&` and `&&` are operators. clang-format reads the
+// parentheses of a clause on a declaration's line as a parameter list, and
+// the left operand of an assignment (which is what a connective is handed to
+// it as, see `ConnectiveScratch`) as a declaration, and lays those operators
+// out as declarators (`x* y`, `a < b&& b < c`); spaced on both sides they
+// read as the operators they are. Nothing when that style cannot be written.
+std::optional<std::string> predicate_style_argument(const std::string& style_config,
+                                                    const std::filesystem::path& scratch) {
+    std::optional<std::string> style = std::string{kCanonicalStyle};
+    if (!style_config.empty()) {
+        style = read_file(style_config);
+    }
+    if (!style.has_value() || !driver::write_scratch_file(scratch / ".clang-format", *style)) {
+        return std::nullopt;
+    }
+    return "-style={BasedOnStyle: InheritParentConfig, PointerAlignment: Middle, ReferenceAlignment: Middle}";
+}
+
 // Decodes the handful of XML entities clang-format's own writer emits
 // (`clang::tooling::Replacements`' XML output escapes '&', '<', '>' as named
 // entities and every other special byte, notably newlines, as a numeric
@@ -162,16 +183,22 @@ std::vector<FormatEdit> parse_replacements_xml(std::string_view xml) {
     return edits;
 }
 
-// The scratch text clang-format lays out predicates in. clang-format reads
+// The scratch text clang-format lays out C++L text in. clang-format reads
 // `==>` and `<==>` as the C++ tokens `==` `>` and `<=` `=` `>`, which neither
-// binds as the connective does nor stays whole. Each is handed to it as `<<=`:
-// like both connectives it binds more loosely than `||`, and like `==>` it
-// associates to the right (GRAMMAR.md 33), so breaks and continuation indents
-// follow their precedence. A `<==>` is one byte longer than `<<=`; `shrunk`
-// records where, so that offsets map between the two texts.
+// binds as the connective does nor stays whole: the `>` may even close a
+// template argument list it thinks it has found (`i<size(w) == > ...`). Each
+// connective is handed to it as one C++ operator, `stand_in`, and mapped back.
+// A predicate gets `<<=`: like both connectives it binds more loosely than
+// `||`, and like `==>` it associates to the right (GRAMMAR.md 33), so breaks
+// and continuation indents follow their precedence. Ordinary text gets `||`,
+// which binds more loosely than `&&` as they do: an assignment there would make
+// clang-format read its left operand as a declaration, outside the style
+// predicates are laid out in (`predicate_style_argument`). `stand_ins_`
+// records where each one is, so that offsets map between the two texts.
 class ConnectiveScratch {
   public:
-    ConnectiveScratch(std::string_view text, const std::vector<source::ByteSpan>& spans) {
+    ConnectiveScratch(std::string_view text, const std::vector<source::ByteSpan>& spans, std::string_view stand_in)
+        : width_(stand_in.size()) {
         std::vector<std::pair<std::size_t, std::size_t>> found; // original offset, length
         for (source::ByteSpan span : spans) {
             for (std::size_t at = span.offset; at < span.end() && at < text.size(); ++at) {
@@ -191,10 +218,8 @@ class ConnectiveScratch {
             if (offset < cursor)
                 continue;
             text_.append(text.substr(cursor, offset - cursor));
-            if (length == 4)
-                shrunk_.push_back({offset, text_.size()});
-            tokens_.push_back(text_.size());
-            text_ += "<<=";
+            stand_ins_.push_back({offset, length, text_.size()});
+            text_ += stand_in;
             cursor = offset + length;
         }
         text_.append(text.substr(cursor));
@@ -204,39 +229,45 @@ class ConnectiveScratch {
         return text_;
     }
 
-    // Whether a scratch range touches a substituted token's own bytes: such an
-    // edit would rewrite the connective, so it is never applied.
+    // Whether a scratch range touches a stand-in's own bytes: such an edit
+    // would rewrite the connective, so it is never applied.
     bool touches_connective(std::size_t begin, std::size_t end) const {
-        return std::ranges::any_of(tokens_, [&](std::size_t token) { return begin < token + 3 && token < end; });
+        return std::ranges::any_of(stand_ins_, [&](const StandIn& stand_in) {
+            return begin < stand_in.scratch + width_ && stand_in.scratch < end;
+        });
     }
 
     std::size_t to_scratch(std::size_t original) const {
-        std::size_t removed = 0;
-        for (const Shrunk& shrunk : shrunk_)
-            removed += shrunk.original + 4 <= original ? 1 : 0;
-        return original - removed;
+        std::size_t scratch = original;
+        for (const StandIn& stand_in : stand_ins_) {
+            if (stand_in.original + stand_in.length <= original)
+                scratch = scratch + width_ - stand_in.length;
+        }
+        return scratch;
     }
 
-    // The original offset of a scratch offset, or nothing inside a `<<=` that
-    // stands for `<==>`, where no original offset corresponds.
+    // The original offset of a scratch offset, or nothing inside a stand-in,
+    // where no original offset corresponds.
     std::optional<std::size_t> to_original(std::size_t scratch) const {
-        std::size_t added = 0;
-        for (const Shrunk& shrunk : shrunk_) {
-            if (shrunk.scratch < scratch && scratch < shrunk.scratch + 3)
+        std::size_t original = scratch;
+        for (const StandIn& stand_in : stand_ins_) {
+            if (stand_in.scratch < scratch && scratch < stand_in.scratch + width_)
                 return std::nullopt;
-            added += shrunk.scratch + 3 <= scratch ? 1 : 0;
+            if (stand_in.scratch + width_ <= scratch)
+                original = original + stand_in.length - width_;
         }
-        return scratch + added;
+        return original;
     }
 
   private:
-    struct Shrunk {
+    struct StandIn {
         std::size_t original;
+        std::size_t length; // of the connective
         std::size_t scratch;
     };
+    std::size_t width_;
     std::string text_;
-    std::vector<Shrunk> shrunk_;
-    std::vector<std::size_t> tokens_; // scratch offset of every substituted `<<=`
+    std::vector<StandIn> stand_ins_;
 };
 
 } // namespace
@@ -294,8 +325,11 @@ std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
         return {};
     }
 
+    // A connective outside the masked spans (in the body of a mathematical
+    // definition) is handed to clang-format as `||` (`ConnectiveScratch`).
+    const ConnectiveScratch connectives(masked, {source::ByteSpan{0, masked.size()}}, "||");
     const std::filesystem::path source_path = scratch.path() / (stem.empty() ? "buffer.cpp" : stem);
-    if (!driver::write_scratch_file(source_path, masked)) {
+    if (!driver::write_scratch_file(source_path, connectives.text())) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not write a scratch copy of '" + stem + "'");
         return {};
@@ -336,7 +370,14 @@ std::vector<FormatEdit> format_ordinary_cpp_lines(std::string_view text,
     // clang-format has no tokens left there to reformat, but a boundary edit
     // (e.g. the whitespace run right after a blanked span) is checked by
     // exact byte overlap all the same, never by which line it touches.
-    std::vector<FormatEdit> edits = parse_replacements_xml(*xml);
+    std::vector<FormatEdit> edits;
+    for (FormatEdit& edit : parse_replacements_xml(*xml)) {
+        const std::optional<std::size_t> begin = connectives.to_original(edit.span.offset);
+        const std::optional<std::size_t> end = connectives.to_original(edit.span.end());
+        if (!begin || !end || connectives.touches_connective(edit.span.offset, edit.span.end()))
+            continue;
+        edits.push_back({{*begin, *end - *begin}, std::move(edit.replacement)});
+    }
     std::erase_if(edits, [&](const FormatEdit& edit) {
         const bool excluded =
             std::ranges::any_of(excluded_spans, [&](source::ByteSpan span) { return spans_overlap(edit.span, span); });
@@ -379,7 +420,7 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
         return {};
     }
 
-    const ConnectiveScratch connectives(text, spans);
+    const ConnectiveScratch connectives(text, spans, "<<=");
     const std::filesystem::path source_path = scratch.path() / (stem.empty() ? "buffer.cpp" : stem);
     if (!driver::write_scratch_file(source_path, connectives.text())) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
@@ -387,7 +428,7 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
         return {};
     }
 
-    const std::optional<std::string> style = style_argument(style_config, scratch.path());
+    const std::optional<std::string> style = predicate_style_argument(style_config, scratch.path());
     if (!style.has_value()) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not write the canonical style for '" + stem + "'");
