@@ -264,6 +264,13 @@ section is the maintainers' reference for the mechanics.
   not finished returns `None`, which `ends_well` accepts. Termination is the
   separate obligation `native_kernel_terminates`: some depth reaches an
   outcome and every larger depth keeps it.
+- **Revisions.** The revision of a `Context` is a shared token the machine
+  makes from its counter. `tokens_stay_below` is the obligation that every
+  function of the kernel sources leaves the tokens of the store below the
+  counter, and `tokens_start_below` that the first store holds none.
+  `revision_is_new` is the obligation that, on such a store, no object carries
+  the revision `define` issues. What the code of a caller does to its store
+  between calls is the `revision-tokens` row of `audit/residual_trust.tsv`.
 - **Composition.** `refinement_suffices` derives `native_kernel_soundness`
   from `native_kernel_refinement` through `kernel_check_at_normal_sound`.
   Statements are fixed in `audit/statements.lock`; obligations and trust are

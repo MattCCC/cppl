@@ -27,7 +27,6 @@ Print Assumptions NativeKernelDefine.path_get_set.
 Print Assumptions NativeKernelDefine.path_set_set.
 Print Assumptions NativeKernelDefine.assign_frame.
 Print Assumptions NativeKernelDefine.define_core_at.
-Print Assumptions NativeKernelDefine.fresh_not_held.
 Print Assumptions NativeKernelDefine.define_refines.
 Print Assumptions NativeKernelDefine.define_keeps_admitted.
 Print Assumptions NativeKernelDefine.empty_context_admitted.
