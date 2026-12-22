@@ -1,0 +1,88 @@
+(* Backward proof rule for the open M7 target. One invariant and
+   descent proof per entry state suffice. The local rule ranges over
+   the machine's successors, never the successors of a replay. *)
+From Stdlib Require Import List Wellfounded.
+From CppL Require Import ContextAdmission NativeExecution NativeCxxValue
+  NativeCxxMachine NativeCxxLogic NativeCxxRepresentation NativeKernelEncoding
+  NativeKernelRepresentation NativeKernelInterface NativeKernelChecker
+  NativeKernelImageStorage NativeKernelPublicStack NativeKernelArgumentOwners
+  NativeSourceOctets KernelEntry NativeObligations NativeUnrTarget
+  NativeUnrProgress NativeUnrCheck.
+Import ListNotations.
+
+(* A decoder can supply the definition history rather than a logical
+   admission proof. For define, check the two objects together, with
+   their places in that same image. *)
+Definition definition_image x owners im :=
+  read_image (host x) (host_low_byte_first x) kernel_underlying owners im = true /\
+  exposes (memory (store_before x)) owners (RLoc (context_place x)) (context_before x) /\
+  exposes (memory (store_before x)) owners (definition_argument x) (given_definition x).
+
+Definition inputs i :=
+  match i with
+  | Check c im => check_caller c im (before c) = true /\
+      define_builds (definitions c) /\ context_of (definitions c) (model_context c)
+  | Define x =>
+      below (next (store_before x)) (memory (store_before x)) /\
+      define_builds (context_definitions x) /\
+      (forall p, definition_argument x = RMove p -> apart p (context_place x)) /\
+      exists owners im, definition_image x owners im
+  end.
+
+Definition boundary i es o :=
+  match i with
+  | Check c _ => check_cut c es o
+  | Define x =>
+      run_define x = Some o /\
+      match o with Raised _ e => caused (host x) es e | _ => True end
+  end.
+
+(* H, including observation of the original physical arguments and of
+   the actual return object, is fixed before any invariant is chosen. *)
+Definition local_obligations H :=
+  forall f, f = entry_point \/ f = define_point ->
+    (exists s, start H source_octets f s) /\
+    forall s, start H source_octets f s ->
+      exists i, observe_arguments H s = Some i /\ symbol i = f /\ inputs i /\
+      exists inv W smaller rank, well_founded smaller /\ inv [] s /\
+        local_steps H (boundary i) inv W smaller rank.
+
+Section Components.
+Variable built : forall ds, define_builds ds -> admitted (rows_of ds).
+Variable definitions_ok : native_definition_refinement.
+Variable types : type_of_refines.
+Variable descriptions : describe_kind_refines.
+Variable evidence_ok : forall E, check_under_at E.
+
+Lemma represented_from_inputs : forall i, inputs i -> represented i.
+Proof.
+  intros [c im|x].
+  - intros [Image [History Tables]]. exact (conj Image (conj (built _ History) Tables)).
+  - intros (B & History & Apart & owners & im & Image & Context & Given).
+    pose proof (proj1 (image_exact _ _ _ _) (ex_intro _ im Image)) as Objects.
+    split;[exact B|]. split;[exact (borrow_fetch _ _ _ _ Context)|].
+    split;[exact (built _ History)|].
+    split;[exact (read_exposed _ _ _ _ _ _ _ Objects Given)|]. split;[exact Apart|].
+    split;[exact (borrow_native _ _ _ _ _ _ _ Objects Context)|
+           exact (exposed_native _ _ _ _ _ _ _ Objects Given)].
+Qed.
+
+Lemma boundary_sound : forall i es o, represented i -> boundary i es o -> post i es o.
+Proof.
+  intros [c im|x] es o Ready Done.
+  - exact (check_cut_sound types descriptions evidence_ok _ _ _ _ Ready Done).
+  - destruct Done as [Run Failure]. split;[exact Failure|].
+    pose proof (definitions_ok x Ready) as Result. now rewrite Run in Result.
+Qed.
+
+Theorem compose : forall H, local_obligations H -> universal_native_refinement H.
+Proof.
+  intros H Local f Public. destruct (Local f Public) as [Can Start].
+  split;[exact Can|]. intros s Begin.
+  destruct (Start s Begin) as (i & Observe & Name & Input & inv & W & lt & rank & WF & Init & Step).
+  pose proof (represented_from_inputs i Input) as Ready.
+  exists i. split;[exact Observe|]. split;[exact Name|]. split;[exact Ready|].
+  exact (run_to_boundary H (boundary i) inv W lt rank WF Step i s Init
+    (fun es o => boundary_sound i es o Ready)).
+Qed.
+End Components.
