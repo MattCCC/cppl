@@ -12,11 +12,14 @@
    The candidate adds one block to check.cpp and changes no line of it: the
    block stands between line 672 and line 673 of the pinned file, after the
    refusal of a depth limit without a successor and before the first
-   FrameBuffer. `check_guard` is that block, line for line (lines 673 to 868
+   FrameBuffer. `check_guard` is that block, line for line (lines 673 to 896
    of the candidate). It defines the five walks, `whole_type`, `whole_term`,
    `whole_proposition`, `whole_certificate` and `whole_proof`, as recursive
    generic lambdas, and refuses a proposition or a proof term in which a walk
-   finds a valueless variant or an empty Box.
+   finds a valueless variant or an empty Box. The loops over arguments and
+   types are written out in each alternative: a shared helper would take
+   `const auto&`, and the elaboration refuses a named lambda whose parameter
+   states no type (NativeCxxElaboration.parameter).
 
    `guarded_program_is_source` asks the parser and the elaboration for the
    whole guarded text. It is a computation; it has not been run.
@@ -63,32 +66,58 @@ Definition check_guard : list string := [
   "        return false;";
   "    };";
   "    const auto whole_term = [&](auto&& self, const Term& current) -> bool {";
-  "        const auto all = [&](const auto& arguments) -> bool {";
-  "            for (const Term& argument : arguments) {";
-  "                if (!self(self, argument)) {";
-  "                    return false;";
-  "                }";
-  "            }";
-  "            return true;";
-  "        };";
   "        if (std::holds_alternative<Var>(current.node) || std::holds_alternative<Literal>(current.node) ||";
   "            std::holds_alternative<FloatLiteral>(current.node)) {";
   "            return true;";
   "        }";
   "        if (const auto* call = std::get_if<Call>(&current.node)) {";
-  "            return all(call->arguments);";
+  "            for (const Term& argument : call->arguments) {";
+  "                if (!self(self, argument)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        if (const auto* primitive = std::get_if<Prim>(&current.node)) {";
-  "            return all(primitive->arguments);";
+  "            for (const Term& argument : primitive->arguments) {";
+  "                if (!self(self, argument)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        if (const auto* projection = std::get_if<Projection>(&current.node)) {";
-  "            return whole_type(whole_type, projection->domain) && all(projection->arguments);";
+  "            if (!whole_type(whole_type, projection->domain)) {";
+  "                return false;";
+  "            }";
+  "            for (const Term& argument : projection->arguments) {";
+  "                if (!self(self, argument)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        if (const auto* element = std::get_if<Element>(&current.node)) {";
-  "            return whole_type(whole_type, element->domain) && all(element->arguments);";
+  "            if (!whole_type(whole_type, element->domain)) {";
+  "                return false;";
+  "            }";
+  "            for (const Term& argument : element->arguments) {";
+  "                if (!self(self, argument)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        if (const auto* operation = std::get_if<FloatPrim>(&current.node)) {";
-  "            return whole_type(whole_type, operation->type) && all(operation->arguments);";
+  "            if (!whole_type(whole_type, operation->type)) {";
+  "                return false;";
+  "            }";
+  "            for (const Term& argument : operation->arguments) {";
+  "                if (!self(self, argument)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        return false;";
   "    };";
@@ -145,14 +174,6 @@ Definition check_guard : list string := [
   "        const auto boxed = [&](const Box<ProofTerm>& box) -> bool {";
   "            const ProofTerm* held = box.get_if();";
   "            return held != nullptr && self(self, *held);";
-  "        };";
-  "        const auto all = [&](const auto& types) -> bool {";
-  "            for (const Type& type : types) {";
-  "                if (!whole_type(whole_type, type)) {";
-  "                    return false;";
-  "                }";
-  "            }";
-  "            return true;";
   "        };";
   "        if (std::holds_alternative<Reflexivity>(current.node) || std::holds_alternative<Hypothesis>(current.node)) {";
   "            return true;";
@@ -214,10 +235,20 @@ Definition check_guard : list string := [
   "            return whole_certificate(whole_certificate, rule->certificate);";
   "        }";
   "        if (const auto* rule = std::get_if<FloatFact>(&current.node)) {";
-  "            return all(rule->types);";
+  "            for (const Type& type : rule->types) {";
+  "                if (!whole_type(whole_type, type)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        if (const auto* rule = std::get_if<IntFact>(&current.node)) {";
-  "            return all(rule->types);";
+  "            for (const Type& type : rule->types) {";
+  "                if (!whole_type(whole_type, type)) {";
+  "                    return false;";
+  "                }";
+  "            }";
+  "            return true;";
   "        }";
   "        return false;";
   "    };";

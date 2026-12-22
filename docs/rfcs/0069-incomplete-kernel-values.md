@@ -14,7 +14,8 @@ changes. No axiom, trusted Law or trusted step is added.
 
 Everything stated here about the candidate was established by reading the
 source and by a syntax-only compilation of the two candidate files and the
-test (`g++ -std=c++23 -fsyntax-only`). Nothing was built, run or proven.
+test (`-std=c++23 -fsyntax-only` with Clang and GCC). Nothing was built, run or
+proven.
 
 ## Motivation
 
@@ -220,7 +221,7 @@ before calling them.
 Soundness impact: None for acceptance. The set of accepted (context, goal,
   evidence) triples and of admitted definitions is unchanged; inputs that are
   not whole move from "exception or refusal" to "refusal".
-TCB impact: check.cpp +196 lines, context.cpp +76 lines of guard text inside
+TCB impact: check.cpp +224 lines, context.cpp +102 lines of guard text inside
   the trusted kernel. The guards are read-only and total. No new dependency.
 New assumptions: None.
 Runtime-model impact: None.
@@ -245,10 +246,10 @@ else under `kernel/`:
 
   | Fragment | Now | With A and B | With A only |
   | --- | --- | --- | --- |
-  | `public_check_source` (check.cpp) | 667 692 | 667 888 | 667 888 |
-  | `acceptance_tail` (check.cpp) | 686 692 | 882 888 | 882 888 |
-  | `captured_admission` (context.cpp) | 410 460 | 410 534 | 410 530 |
-  | `captured_normalization_entry` (context.cpp) | 460 468 | 534 544 | 530 538 |
+  | `public_check_source` (check.cpp) | 667 692 | 667 916 | 667 916 |
+  | `acceptance_tail` (check.cpp) | 686 692 | 910 916 | 910 916 |
+  | `captured_admission` (context.cpp) | 410 460 | 410 560 | 410 556 |
+  | `captured_normalization_entry` (context.cpp) | 460 468 | 560 570 | 556 564 |
 
   The text of `acceptance_tail` is unchanged. The other three contain new
   text.
@@ -297,7 +298,7 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 ```diff
 --- a/kernel/src/check.cpp
 +++ b/kernel/src/check.cpp
-@@ -670,6 +670,202 @@
+@@ -670,6 +670,230 @@
      if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {
          return reject(RejectionKind::CoreFailure, "depth limit leaves no room for a checked successor");
      }
@@ -332,32 +333,58 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 +        return false;
 +    };
 +    const auto whole_term = [&](auto&& self, const Term& current) -> bool {
-+        const auto all = [&](const auto& arguments) -> bool {
-+            for (const Term& argument : arguments) {
-+                if (!self(self, argument)) {
-+                    return false;
-+                }
-+            }
-+            return true;
-+        };
 +        if (std::holds_alternative<Var>(current.node) || std::holds_alternative<Literal>(current.node) ||
 +            std::holds_alternative<FloatLiteral>(current.node)) {
 +            return true;
 +        }
 +        if (const auto* call = std::get_if<Call>(&current.node)) {
-+            return all(call->arguments);
++            for (const Term& argument : call->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* primitive = std::get_if<Prim>(&current.node)) {
-+            return all(primitive->arguments);
++            for (const Term& argument : primitive->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* projection = std::get_if<Projection>(&current.node)) {
-+            return whole_type(whole_type, projection->domain) && all(projection->arguments);
++            if (!whole_type(whole_type, projection->domain)) {
++                return false;
++            }
++            for (const Term& argument : projection->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* element = std::get_if<Element>(&current.node)) {
-+            return whole_type(whole_type, element->domain) && all(element->arguments);
++            if (!whole_type(whole_type, element->domain)) {
++                return false;
++            }
++            for (const Term& argument : element->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* operation = std::get_if<FloatPrim>(&current.node)) {
-+            return whole_type(whole_type, operation->type) && all(operation->arguments);
++            if (!whole_type(whole_type, operation->type)) {
++                return false;
++            }
++            for (const Term& argument : operation->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        return false;
 +    };
@@ -414,14 +441,6 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 +        const auto boxed = [&](const Box<ProofTerm>& box) -> bool {
 +            const ProofTerm* held = box.get_if();
 +            return held != nullptr && self(self, *held);
-+        };
-+        const auto all = [&](const auto& types) -> bool {
-+            for (const Type& type : types) {
-+                if (!whole_type(whole_type, type)) {
-+                    return false;
-+                }
-+            }
-+            return true;
 +        };
 +        if (std::holds_alternative<Reflexivity>(current.node) || std::holds_alternative<Hypothesis>(current.node)) {
 +            return true;
@@ -483,10 +502,20 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 +            return whole_certificate(whole_certificate, rule->certificate);
 +        }
 +        if (const auto* rule = std::get_if<FloatFact>(&current.node)) {
-+            return all(rule->types);
++            for (const Type& type : rule->types) {
++                if (!whole_type(whole_type, type)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* rule = std::get_if<IntFact>(&current.node)) {
-+            return all(rule->types);
++            for (const Type& type : rule->types) {
++                if (!whole_type(whole_type, type)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        return false;
 +    };
@@ -502,7 +531,7 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
      if (auto well_formed = validate_proposition(context, locals, proposition, limits, 0); !well_formed) {
 --- a/kernel/src/context.cpp
 +++ b/kernel/src/context.cpp
-@@ -414,6 +414,76 @@
+@@ -414,6 +414,102 @@
                      "def#" + std::to_string(definition.id.value) + " is already defined");
      }
  
@@ -535,32 +564,58 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 +        return false;
 +    };
 +    const auto whole_term = [&](auto&& self, const Term& current) -> bool {
-+        const auto all = [&](const auto& arguments) -> bool {
-+            for (const Term& argument : arguments) {
-+                if (!self(self, argument)) {
-+                    return false;
-+                }
-+            }
-+            return true;
-+        };
 +        if (std::holds_alternative<Var>(current.node) || std::holds_alternative<Literal>(current.node) ||
 +            std::holds_alternative<FloatLiteral>(current.node)) {
 +            return true;
 +        }
 +        if (const auto* call = std::get_if<Call>(&current.node)) {
-+            return all(call->arguments);
++            for (const Term& argument : call->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* primitive = std::get_if<Prim>(&current.node)) {
-+            return all(primitive->arguments);
++            for (const Term& argument : primitive->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* projection = std::get_if<Projection>(&current.node)) {
-+            return whole_type(whole_type, projection->domain) && all(projection->arguments);
++            if (!whole_type(whole_type, projection->domain)) {
++                return false;
++            }
++            for (const Term& argument : projection->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* element = std::get_if<Element>(&current.node)) {
-+            return whole_type(whole_type, element->domain) && all(element->arguments);
++            if (!whole_type(whole_type, element->domain)) {
++                return false;
++            }
++            for (const Term& argument : element->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        if (const auto* operation = std::get_if<FloatPrim>(&current.node)) {
-+            return whole_type(whole_type, operation->type) && all(operation->arguments);
++            if (!whole_type(whole_type, operation->type)) {
++                return false;
++            }
++            for (const Term& argument : operation->arguments) {
++                if (!self(self, argument)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +        return false;
 +    };
@@ -579,7 +634,7 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
      for (const Type& parameter : definition.parameters) {
          if (auto valid = validate_type(parameter); !valid) {
              return valid;
-@@ -451,19 +521,25 @@
+@@ -451,19 +547,25 @@
  }
  
  std::expected<Type, CoreError> type_of(const Context& context, std::span<const Type> locals, const Term& term,
@@ -632,6 +687,14 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
   an internal header (a 33rd pinned source, and one more `#include` line in
   each file, which moves every captured fragment of both files down by a
   line). This is an open decision.
+- **One helper for the loops over arguments and over types**, in place of
+  the loop in each alternative. It has to take the vector. A named lambda
+  with a `const auto&` parameter is not elaborated by the source model,
+  which needs the type of such a parameter stated
+  (`formal/rocq/NativeCxxElaboration.v`, `parameter`), so no statement about
+  the candidate text would hold. A `const std::vector<Term>&` parameter needs
+  `#include <vector>` in `check.cpp`, which moves every captured fragment of
+  that file down by a line.
 - **A guard in `type_of` and `normalize`** in place of the handler. Uniform,
   and provable like A, but it walks the term and all local types on every
   call from inside `check`, and `type_of` would refuse a valueless binder
@@ -643,9 +706,9 @@ Against `kernel/src/check.cpp` (blob `851b9753`) and `kernel/src/context.cpp`
 
 ## Limits
 
-- The candidate was compiled for syntax only. It was not built, linked,
-  formatted by `clang-format`, run under the kernel tests, the sanitizers,
-  the mutation suite or the native replay.
+- The candidate was compiled for syntax only, and `clang-format` leaves it as
+  it is. It was not built, linked, linted, run under the kernel tests, the
+  sanitizers, the mutation suite or the native replay.
 - The Rocq modules for the candidate text are written without a checker.
 - `describe` and the kernel's other public functions that take these
   objects (`shift`, `instantiate`, `refutes`, `arithmetic_system`, the float
