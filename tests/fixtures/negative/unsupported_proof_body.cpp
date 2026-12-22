@@ -12,7 +12,7 @@ law identity_returns_input(int x)
     proves (identity(x) == x);
 
 proof identity_returns_input_holds(int x) proves (identity_returns_input(x)) {
-    let y = identity(x);
+    simplify identity(x);
 }
 
 int main() {

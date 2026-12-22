@@ -7,6 +7,7 @@ add_library(cppl_elaboration STATIC
     src/elaborate_expressions.cpp
     src/elaborate_proofs.cpp
     src/elaborate_statements.cpp
+    src/inferred_bindings.cpp
     src/throwing.cpp)
 
 target_include_directories(cppl_elaboration PUBLIC

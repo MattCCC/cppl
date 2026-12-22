@@ -92,7 +92,7 @@ CPPL_TEST(a_function_returning_a_type_named_proof_is_not_a_proof) {
 
 CPPL_TEST(an_unsupported_proof_statement_is_refused_rather_than_ignored) {
     Recognized result;
-    recognize("proof holds(int x)\n    proves (identity_law(x))\n{\n    let y = x;\n}\n", result);
+    recognize("proof holds(int x)\n    proves (identity_law(x))\n{\n    have y : x == x;\n}\n", result);
 
     CPPL_CHECK(result.engine.has_errors());
     CPPL_CHECK(result.syntax.proofs.empty());
@@ -385,4 +385,128 @@ CPPL_TEST(a_let_statement_without_its_evidence_is_refused) {
         recognize(text, result);
         CPPL_CHECK(result.engine.has_errors());
     }
+}
+
+// SPEC: PROOF-017, PROOF-018, PROOF-019. A `let` without an annotation has an empty
+// proposition at its `=`: the proposition is the one the evidence establishes.
+// Every right-hand side but a body is kept as written in `value`.
+CPPL_TEST(a_let_is_recognized_in_each_form) {
+    const std::string text = "proof b(unsigned x)\n    proves (second(x))\n{\n"
+                             "    let h = ns::lemma(x, 1u);\n"
+                             "    let k : f(x) == g(x, 1u) = lemma(x, 1u);\n"
+                             "    let m : x == x = { let j : x == x = { refl; } exact j; }\n"
+                             "    let s : @Z = @Z(x) + 1;\n"
+                             "    exact h;\n}\n";
+    Recognized result;
+    recognize(text, result);
+
+    CPPL_CHECK(!result.engine.has_errors());
+    const std::vector<cppl::frontend::ProofStatement>& statements = result.syntax.proofs[0].statements;
+    CPPL_CHECK_EQ(statements.size(), std::size_t{5});
+    const auto spelled = [&text](const cppl::source::ByteSpan& span) {
+        return text.substr(span.offset, span.length);
+    };
+
+    const cppl::frontend::ProofStatement& inferred = statements[0];
+    CPPL_CHECK(inferred.kind == cppl::frontend::ProofStatementKind::Let);
+    CPPL_CHECK_EQ(inferred.reference, std::string("h"));
+    CPPL_CHECK_EQ(spelled(inferred.reference_span), std::string("h"));
+    CPPL_CHECK_EQ(inferred.proposition.length, std::size_t{0});
+    CPPL_CHECK_EQ(text[inferred.proposition.offset], '=');
+    CPPL_CHECK_EQ(spelled(inferred.keyword), std::string("let"));
+    CPPL_CHECK_EQ(spelled(inferred.span), std::string("let h = ns::lemma(x, 1u);"));
+    CPPL_CHECK_EQ(inferred.location.column, std::uint32_t{5});
+    CPPL_CHECK_EQ(inferred.evidence, std::string("lemma"));
+    CPPL_CHECK_EQ(inferred.evidence_scope.size(), std::size_t{1});
+    CPPL_CHECK_EQ(inferred.evidence_scope.front(), std::string("ns"));
+    CPPL_CHECK_EQ(inferred.arguments.size(), std::size_t{2});
+    CPPL_CHECK_EQ(spelled(inferred.value), std::string("ns::lemma(x, 1u)"));
+    CPPL_CHECK_EQ(inferred.value_location.column, std::uint32_t{13});
+    CPPL_CHECK(inferred.body.empty());
+
+    const cppl::frontend::ProofStatement& stated = statements[1];
+    CPPL_CHECK_EQ(stated.reference, std::string("k"));
+    CPPL_CHECK_EQ(spelled(stated.proposition), std::string("f(x) == g(x, 1u)"));
+    CPPL_CHECK_EQ(stated.evidence, std::string("lemma"));
+    CPPL_CHECK_EQ(spelled(stated.value), std::string("lemma(x, 1u)"));
+
+    const cppl::frontend::ProofStatement& proven = statements[2];
+    CPPL_CHECK(proven.evidence.empty());
+    CPPL_CHECK_EQ(spelled(proven.proposition), std::string("x == x"));
+    CPPL_CHECK_EQ(proven.body.size(), std::size_t{2});
+    CPPL_CHECK(proven.body[0].kind == cppl::frontend::ProofStatementKind::Let);
+    CPPL_CHECK_EQ(spelled(proven.body_span), std::string("{ let j : x == x = { refl; } exact j; }"));
+    CPPL_CHECK_EQ(proven.value.length, std::size_t{0});
+
+    const cppl::frontend::ProofStatement& value = statements[3];
+    CPPL_CHECK_EQ(value.reference, std::string("s"));
+    CPPL_CHECK_EQ(spelled(value.proposition), std::string("@Z"));
+    CPPL_CHECK_EQ(spelled(value.value), std::string("@Z(x) + 1"));
+    CPPL_CHECK(value.evidence.empty());
+    CPPL_CHECK(value.arguments.empty());
+}
+
+// SPEC: PROOF-017. The first `=` outside brackets that is no part of `<==>`
+// ends the annotation, so an equivalence, a comparison and a lambda capture
+// stay inside it.
+CPPL_TEST(a_let_annotation_ends_at_its_equals_sign) {
+    const std::string text = "proof b(unsigned x)\n    proves (second(x))\n{\n"
+                             "    let e : (x > 1u) <==> (x >= 2u) = lemma(x);\n"
+                             "    let s : x == (x >> 0u) = lemma(x);\n"
+                             "    let l : [=] { return x == x; }() = lemma(x);\n"
+                             "    let d : @Fin<x + 1> = pick((x >= 2u) <==> (x != 0u), [=] { return x; });\n"
+                             "    exact e;\n}\n";
+    Recognized result;
+    recognize(text, result);
+    CPPL_CHECK(!result.engine.has_errors());
+    const auto& statements = result.syntax.proofs[0].statements;
+    CPPL_CHECK_EQ(statements.size(), std::size_t{5});
+    const auto spelled = [&text](const cppl::source::ByteSpan& span) {
+        return text.substr(span.offset, span.length);
+    };
+    CPPL_CHECK_EQ(spelled(statements[0].proposition), std::string("(x > 1u) <==> (x >= 2u)"));
+    CPPL_CHECK_EQ(statements[0].reference, std::string("e"));
+    CPPL_CHECK_EQ(spelled(statements[1].proposition), std::string("x == (x >> 0u)"));
+    CPPL_CHECK_EQ(spelled(statements[2].proposition), std::string("[=] { return x == x; }()"));
+    CPPL_CHECK_EQ(spelled(statements[3].proposition), std::string("@Fin<x + 1>"));
+    CPPL_CHECK_EQ(spelled(statements[3].value), std::string("pick((x >= 2u) <==> (x != 0u), [=] { return x; })"));
+}
+
+// SPEC: PROOF-017. A body proves a written proposition only; a `let` without
+// an annotation binds evidence; every `let` has a name, an `=` and a `;`.
+CPPL_TEST(a_malformed_let_is_refused_by_name) {
+    const auto refused = [](const std::string& statement, const std::string& reason) {
+        Recognized result;
+        recognize("proof b(unsigned x)\n    proves (second(x))\n{\n    " + statement + "\n    exact h;\n}\n", result);
+        bool named = false;
+        for (const auto& diagnostic : result.engine.diagnostics())
+            named = named || diagnostic.message.find(reason) != std::string::npos;
+        return result.engine.has_errors() && named;
+    };
+    CPPL_CHECK(refused("let h = { refl; }", "a binding proved by a body states the proposition it proves"));
+    CPPL_CHECK(refused("let h;", "'let' binds a name"));
+    CPPL_CHECK(refused("let h : = lemma(x);", "'let' binds a name"));
+    CPPL_CHECK(refused("let h x = lemma(x);", "'let' binds a name"));
+    CPPL_CHECK(refused("let h = x + 1u;", "without an annotation is followed by its evidence"));
+    CPPL_CHECK(refused("let h : x == x = ;", "is followed by its evidence, a body or a value"));
+    CPPL_CHECK(refused("let h : x == x = (x;", "is followed by its evidence, a body or a value"));
+}
+
+// SPEC: PROOF-017, WORD-002. `proof` after `const` is no proof statement: in a
+// proof body `const proof h = e;` begins no statement, and outside one `proof`
+// is an ordinary C++ name.
+CPPL_TEST(const_proof_is_no_binding) {
+    Recognized refused;
+    recognize("proof b(unsigned x)\n    proves (second(x))\n{\n    const proof h = lemma(x);\n    exact h;\n}\n",
+              refused);
+    CPPL_CHECK(refused.engine.has_errors());
+    for (const auto& diagnostic : refused.engine.diagnostics())
+        CPPL_CHECK(diagnostic.message.find("binding") == std::string::npos);
+
+    Recognized result;
+    recognize("struct proof { int v; };\nconst proof made{1};\n"
+              "int f(int proof) { const proof q = made; return proof + q.v; }\n",
+              result);
+    CPPL_CHECK(!result.engine.has_errors());
+    CPPL_CHECK(result.syntax.proofs.empty());
 }

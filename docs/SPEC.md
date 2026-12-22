@@ -3256,6 +3256,8 @@ available to `assume`; they do not become axioms.
 ```cpp
 let h : P = evidence;
 let h : P = { proof-statements }
+let h = evidence;
+let s : D = init;
 ```
 
 [PROOF-012] `let h : P = evidence;` requires `evidence` to elaborate, after valid
@@ -3270,12 +3272,53 @@ the proof's parameters.
 
 [PROOF-014] `let` MUST NOT manufacture `P`. It MUST elaborate to implication
 introduction and implication elimination: the evidence for `P` and the evidence
-for `P -> G` built from the statements that follow are both checked. It
+for `P ==> G` built from the statements that follow are both checked. It
 introduces no rule and no trust of its own; evidence for `P` that rests on a
 trusted law carries that dependency into the claim (TRUSTED-006).
 
 [PROOF-015] `h` is not in scope in its own evidence or body, and a premise bound
 inside the body is not in scope after it.
+
+[PROOF-017] `let` begins a binding at the start of a statement of a proof body,
+of an arm, of a binding's body or of a Law's body (WORD-002). The first `=`
+outside brackets that is no part of `<==>` ends the annotation written after
+`:`. Without an annotation the binding is a proof binding whose right-hand side
+is evidence; `let h = { ... }` is rejected, because a body proves a written
+proposition. An annotation that is a mathematical type makes a value binding
+(PROOF-019); any other annotation is the proposition of a proof binding, whose
+right-hand side is evidence or a body. A name already bound in the proof by
+`assume` or by a `let` in scope MUST NOT be bound again. `const` keeps its C++
+meaning: `const proof h = e;` is no proof statement.
+
+[PROOF-018] `let h = evidence;` binds the proposition `evidence` establishes,
+computed from the evidence alone and from nothing else: for a premise or a
+binding, its proposition instantiated at the arguments; for a proof declaration
+or a Law, its statement at the arguments, the premise of a Law that has one left
+out once every parameter has an argument. The arguments instantiate, in order,
+the parameters and then each quantifier the statement leads with, through
+implications, exactly as `exact` instantiates evidence (PROOF-016). The binding
+is then checked as `let h : P = evidence;` is for that `P`, so every premise
+left out is established in the scope of the binding, and the obligation and the
+evidence are the ones that binding yields. Evidence instantiated at more
+arguments than it quantifies over, a name that denotes no evidence in scope, and
+a premise about the subject of an induction used inside its arms (INDUCT-005)
+are rejected. The proposition is never adapted to the goal it is later used
+for.
+
+[PROOF-019] `let s : D = init;`, `D` a mathematical type, is a value binding.
+`init` MUST be a term of type `D` itself, with no conversion, and `s` is not in
+scope in it; a body is no term. `s` MUST NOT name a parameter, a binder or a
+binding in scope (PROOF-017). The statements after the binding, to the end of
+the enclosing block, read `s` as `init`, substituted without capturing a
+binder. A statement that reads `s` reads `init` where it stands: it owes the
+definedness of `init` there, as of every term it writes (PROOF-016), and
+`init` is out of scope wherever a name it reads is, as the subject of an
+induction is inside its arms (21.4). A value binding states no proposition, is
+no premise and no claim, adds no rule or trust, has no runtime storage, and is
+erased with the proof; nothing of it reaches the program, the VIR or the
+certificate except through the propositions that read `s`, so a proof has the
+evidence of the same proof written with `init` in place of `s`. There is no
+inference of a type: `let x = init;` is always a proof binding.
 
 ---
 

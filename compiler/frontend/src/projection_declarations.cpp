@@ -285,7 +285,7 @@ void Projector::project_proofs(const FormalScopes& formal) {
                                                               proof.end_line, projected.dependent_parameters));
 
         const auto emit_steps = [&](auto&& self, const std::vector<ProofStatement>& statements,
-                                    const Generated& parameters) -> void {
+                                    Generated parameters) -> void {
             for (const ProofStatement& statement : statements) {
                 const auto expression_probe = [&](const source::ByteSpan& span, const source::SourceLocation& at,
                                                   std::vector<std::string>& names, std::string_view kind) {
@@ -383,9 +383,46 @@ void Projector::project_proofs(const FormalScopes& formal) {
                     }
                     continue;
                 }
+                // `let s : @D = init;` binds a value and states no proposition;
+                // its place in the assumption list has no probe. `init` is
+                // probed like an argument, a function `<probe>_type` of one
+                // parameter of type `D` beside it gives elaboration the type to
+                // compare, and every later statement of the block declares `s`
+                // as a parameter of type `D`, which elaboration reads as `init`
+                // (SPEC.md PROOF-019).
+                if (statement.kind == ProofStatementKind::Let && statement.proposition.length != 0 &&
+                    stream.spelling(statement.proposition).starts_with('@')) {
+                    projected.assumption_names.emplace_back();
+                    if (statement.body_span.length != 0)
+                        continue;
+                    ensure_case_helpers();
+                    Generated declared;
+                    declared += "typename " + binding_helper + "<";
+                    declared += at_written_position(stream, statement.proposition);
+                    declared += ">::type & ";
+                    expression_probe(statement.value, statement.value_location, projected.argument_names, "argument_");
+                    Generated witness = declared;
+                    witness += options.generated_prefix + "value";
+                    Generated probe;
+                    probe += line_directive(statement.value_location.line, proof.keyword_location.file);
+                    probe += declaration_prefix() + "decltype(auto) " + projected.argument_names.back() + "_type(";
+                    probe += witness;
+                    probe += ")" + probe_qualifier() + " { return (" + options.generated_prefix + "value); }\n";
+                    probe += line_directive(proof.end_line, proof.keyword_location.file);
+                    replacement += naming_laws(probe);
+                    if (!parameters.empty())
+                        parameters += ", ";
+                    parameters += declared;
+                    parameters += at_written_position(stream, statement.reference_span);
+                    continue;
+                }
                 for (const ProofArgument& argument : statement.arguments)
                     expression_probe(argument.span, argument.location, projected.argument_names, "argument_");
                 if (statement.kind != ProofStatementKind::Assume && statement.kind != ProofStatementKind::Let)
+                    continue;
+                // `let h = e;` states no proposition: it is the one `e`
+                // establishes, computed from the evidence (SPEC.md PROOF-018).
+                if (statement.kind == ProofStatementKind::Let && statement.proposition.length == 0)
                     continue;
                 std::string name = options.generated_prefix + "assumption_" + suffix + "_" +
                                    std::to_string(projected.assumption_names.size());

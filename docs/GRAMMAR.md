@@ -436,20 +436,37 @@ enumeration.
 ### 5.10 `let`
 
 ```ebnf
-let-statement ::= "let" identifier ":" specification-expression "="
-                  (evidence-reference ";" | proof-body)
+let-statement ::= "let" identifier ":" let-annotation "="
+                  (evidence-reference ";" | proof-body | specification-expression ";")
+                | "let" identifier "=" evidence-reference ";"
+let-annotation ::= specification-expression | mathematical-domain
 ```
 
 `let h : P = e;` establishes `P` by evidence used as `exact` uses it, and
 `let h : P = { ... }` by a body that closes `P` as a goal of its own, ending
-with the statement that closes it. Either way `h` then names `P` for the
-statements after it, to the end of the enclosing block, and the goal is
-unchanged; the goal's leading quantifiers are introduced first, as `assume`
-introduces them. `h` is not in scope in its own evidence or body, and a premise
-bound in the body is not in scope after it. A specification expression holds no
-bare `=`, so the first `=` outside brackets ends `P`. The statement elaborates
-to implication introduction and elimination and adds no rule (SPEC
-`PROOF-012` to `PROOF-015`, RFC 0024).
+with the statement that closes it. `let h = e;` writes no proposition: `h`
+names the one `e` establishes at its arguments, computed from the evidence and
+checked as a written one is (SPEC `PROOF-018`). `let h = { ... }` is refused:
+a body proves a written proposition. Either way `h` then names its proposition
+for the statements after it, to the end of the enclosing block, and the goal
+is unchanged; the goal's leading quantifiers are introduced first, as `assume`
+introduces them. `h` is not in scope in its own evidence or body, a premise
+bound in the body is not in scope after it, and a name already bound in the
+proof is not bound again.
+
+`let s : D = init;`, `D` a mathematical type, binds a value: the statements
+after it, to the end of the enclosing block, read `s` as `init`, which has the
+type `D` itself and owes its definedness where it is read (SPEC `PROOF-019`).
+In a proof of a C++ proposition `D` is a domain written with `@` (`@N`, `@Z`,
+`@Seq<T>`, `@Set<K>`, `@Map<K, V>`); in the body of a mathematical Law it is
+any type of section 3. A specification expression after `:` is a
+proposition, and its binding is proven by evidence or a body, never by a value.
+
+The first `=` outside brackets that is no part of `<==>` ends the annotation,
+so it may hold comparisons, equivalences and lambda captures. `const` keeps its
+C++ meaning and begins no proof statement. The proof binding elaborates to
+implication introduction and elimination and adds no rule (SPEC `PROOF-012` to
+`PROOF-019`, RFCs 0024 and 0061).
 
 ## 6. Function specification clauses
 

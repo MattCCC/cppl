@@ -180,7 +180,7 @@ proof-instantiation-completed-virtual	clang/src/proof_instantiation_cursors.cpp	
 proof-instantiation-completed-assignment	clang/src/proof_instantiation_cursors.cpp	return clang_CXXMethod_isVirtual(member) == 0 && spelling(member) != "operator=";	return clang_CXXMethod_isVirtual(member) == 0;	^negative_proof_instantiation$
 proof-instantiation-completed-friend	clang/src/proof_instantiation_cursors.cpp	return kind_of(declaration) == CXCursor_FunctionDecl;	return !is_null(declaration);	^negative_proof_instantiation$
 proof-instantiation-completed-otherwise-inert	clang/src/proof_instantiation_cursors.cpp	return inert_member(member);	return true;	^negative_proof_instantiation$
-let-evidence-cannot-name-itself	compiler/elaboration/src/elaborate_statements.cpp	auto cited_evidence = resolve(cited);	assumed.push_back(statement.reference); assumed_types.push_back(quantified_types(let.proposition)); assumed_at.push_back(statement.reference_location); auto cited_evidence = resolve(cited); assumed.pop_back(); assumed_types.pop_back(); assumed_at.pop_back();	^negative_proof_let$
+let-evidence-cannot-name-itself	compiler/elaboration/src/elaborate_statements.cpp	cited_evidence = resolve(cited);	assumed.push_back(statement.reference); assumed_statements.emplace_back(); assumed_at.push_back(statement.reference_location); cited_evidence = resolve(cited); assumed.pop_back(); assumed_statements.pop_back(); assumed_at.pop_back();	^negative_proof_let$
 let-evidence-states-the-fact	compiler/obligations/src/generate_proofs.cpp	if (instantiated->proposition == *written) {	if (true) {	^negative_proof_let$
 let-body-ends-with-the-fact	compiler/obligations/src/generate_proofs.cpp	if (nested.cursor != let.body.size()) {	if (false) {	^negative_proof_let$
 let-names-the-fact	compiler/obligations/src/generate_proofs.cpp	body.assumptions.emplace_back(position, *written);	(void)position;	^(e2e|negative)_proof_let$
@@ -1676,7 +1676,7 @@ statement-conversion	compiler/obligations/src/generate_proofs.cpp	states(shifted
 statement-premise-once	compiler/obligations/src/generate_proofs.cpp	stated ? position : kConverted	stated ? position : kRange	^e2e_converted_propositions$
 statement-rewrite	compiler/obligations/src/generate_rewrites.cpp	rewrite_arguments(*node.body, terms, remaining, depth + 1, binders + 1);	return;	^e2e_converted_propositions$
 quantified-rewrite-scope	compiler/obligations/src/generate_proofs.cpp	goal, engine, std::move(equality));	goal, engine);	^unit_quantified_propositions_test$|^e2e_foundation_judgments$
-induction-consumes-the-predecessor	compiler/elaboration/src/elaborate_statements.cpp	if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	if (false && index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	^negative_induction$
+induction-consumes-the-predecessor	compiler/elaboration/src/elaborate_statements.cpp	if (index < frame.enclosing && mentions_position(aliases[index], frame.subject))	if (false && index < frame.enclosing && mentions_position(aliases[index], frame.subject))	^(negative_induction|negative_proof_bindings)$
 induction-predecessor-again	compiler/elaboration/src/elaborate_statements.cpp	return frame.subject == position && frame.enclosing >= bound;	return false && frame.subject == position && frame.enclosing >= bound;	^negative_induction$
 mathematical-observation-instantiates-nothing	clang/src/proof_instantiation.cpp	|| mathematical_namespace(declaration)) {	|| (false && mathematical_namespace(declaration))) {	^e2e_integer_domains$
 mathematical-observation-not-a-candidate	clang/src/proof_instantiation.cpp	&& !mathematical_namespace(cursor)) {	&& (true || !mathematical_namespace(cursor))) {	^e2e_integer_domains$
@@ -2837,6 +2837,17 @@ typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(
 typed-law-strict-order-numeric	compiler/driver/src/math_typed.cpp	n.tag == "le" || n.tag == "lt" ||	n.tag == "le" ||	^e2e_typed_laws$
 typed-law-boolean-cases	compiler/artifact/src/evidence_inductive.cpp	for (const auto* truth : {"top", "bottom"})	for (const auto* truth : {"top", "top"})	^(unit_evidence_test|e2e_typed_laws)$
 law-premise-list-not-comma	compiler/driver/src/math_mode.cpp	(booleans && position != 1)) && listed_premises(stream, decl)	(booleans && position != 1)) && false	^e2e_typed_laws$
+proof-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	if (std::ranges::find(assumed, statement.reference) != assumed.end() ||	if (false ||	^negative_proof_bindings$
+proof-binding-body-states-proposition	compiler/frontend/src/recognizer_proofs.cpp	if (!annotated) {	if (false) {	^(negative_proof_bindings|unit_recognizer_test)$
+proof-binding-proposition-needs-evidence	compiler/elaboration/src/elaborate_statements.cpp	if (statement.evidence.empty() && statement.body_span.length == 0) {	if (false) {	^negative_proof_bindings$
+proof-binding-equivalence-delimiter	compiler/frontend/src/recognizer_proofs.cpp	return at > 0 &&	return false && at > 0 &&	^(e2e_proof_bindings|unit_recognizer_test)$
+inferred-premise-left-to-scope	compiler/elaboration/src/inferred_bindings.cpp	arguments.size() >= cited.parameters.size()	arguments.size() > cited.parameters.size()	^(e2e_proof_bindings|negative_proof_bindings)$
+inferred-binder-moves-in	compiler/elaboration/src/inferred_bindings.cpp	at -= 1U;	at -= 0U;	^e2e_proof_bindings$
+inferred-parameters-moved	compiler/elaboration/src/inferred_bindings.cpp	at += by;	at += 0U;	^e2e_proof_bindings$
+inferred-restated-zero-arm	compiler/elaboration/src/inferred_bindings.cpp	return subject < original;	return subject + 1U < original;	^e2e_proof_bindings$
+value-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {	false) {	^negative_proof_bindings$
+value-binding-type-written	compiler/elaboration/src/elaborate_statements.cpp	if (!declared.has_value() || !(*declared == value->type)) {	if (!declared.has_value()) {	^negative_proof_bindings$
+value-binding-scope-ends-with-block	compiler/elaboration/src/elaborate_statements.cpp	aliases.resize(block_aliases);	static_cast<void>(block_aliases);	^e2e_proof_bindings$
 MUTATIONS
 )
 

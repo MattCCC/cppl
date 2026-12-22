@@ -83,6 +83,6 @@ refuse let_false "let_false.cpp:23:7: $kernel" \
 refuse let_unused "let_unused.cpp:23:7: $kernel"
 
 refuse let_missing_evidence \
-    "let_missing_evidence.cpp:27:5: error [cppl-syntax]: 'let' names a proposition and its evidence"
+    "let_missing_evidence.cpp:27:5: error [cppl-syntax]: 'let' binds a name"
 
 echo 'proof let refused at every boundary'

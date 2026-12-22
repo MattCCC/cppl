@@ -95,6 +95,19 @@ the only assurance for production code (`README.md`, "Status").
   Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
   and `decreases` stay single, and a clause out of order is refused with the
   order named.
+- `let h = e;` binds the proposition `e` establishes at its arguments,
+  computed from the evidence and checked as a written one (PROOF-017,
+  PROOF-018, RFC 0061); `let h = { ... }` is refused. Its obligations and
+  evidence are those of `let h : P = e;`. A `let` annotation now ends at the
+  first `=` that is no part of `<==>`, and a name already bound in the proof
+  is refused (`e2e_proof_bindings`, `negative_proof_bindings`).
+- `let s : D = init;` with a domain written with `@` names a term in the proof
+  of a C++ proposition: the statements after it in its block read `s` as
+  `init`, which must have the type `D` itself (PROOF-019). It emits no step,
+  so the evidence is that of the proof with `init` written in place of `s`,
+  and every statement that reads `s` owes the definedness of `init` where it
+  stands. It replaces the refusal "the value binding is not supported in this
+  proof yet".
 - `<cppl/algebra.hpp>` states algebraic properties, structures from semigroups
   to rings, lattices and Boolean algebras, and preorders, partial, total and
   equivalence orders over explicit operations. Their Laws (cancellation,

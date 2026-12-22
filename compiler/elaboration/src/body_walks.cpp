@@ -1,17 +1,21 @@
 #include "body_walks.hpp"
 
+#include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
+#include "elaborate_detail.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -235,5 +239,50 @@ std::optional<vir::Expr> unchanged_object_value(const vir::Expr& body) {
     }
     return value;
 }
+
+namespace elaborator {
+
+// The first call a resolved body makes, wherever it stands, to a function
+// `modeled` does not admit, for a diagnostic to name: the function, and the
+// default argument it stands in when it stands in one a call relies on, since
+// no call there shows it (SPEC.md R.16). A library summary and a validation's
+// probe are no function of this unit, as in `collect_callees`. A call
+// dispatched on the object's dynamic type is found when an override it may
+// run is not admitted, though its callee is.
+const clangbridge::Call* first_unmodeled_call(const clangbridge::Expr& expr,
+                                              const std::function<bool(const std::string&)>& modeled) {
+    if (const auto* call = std::get_if<clangbridge::Call>(&expr.node);
+        call != nullptr && !call->library.has_value() && !call->validation.has_value() &&
+        (!modeled(call->callee_usr) || !std::ranges::all_of(call->dispatch, modeled))) {
+        return call;
+    }
+    const clangbridge::Call* found = nullptr;
+    const auto search = [&](const std::vector<clangbridge::Expr>& children) {
+        for (const clangbridge::Expr& child : children) {
+            if (found == nullptr) {
+                found = first_unmodeled_call(child, modeled);
+            }
+        }
+    };
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.operands; }) {
+                search(node.operands);
+            }
+            if constexpr (requires { node.arguments; }) {
+                search(node.arguments);
+            }
+            if constexpr (requires { node.extent; }) {
+                search(node.extent);
+            }
+            if constexpr (requires { node.body; }) {
+                search(node.body);
+            }
+        },
+        expr.node);
+    return found;
+}
+
+} // namespace elaborator
 
 } // namespace cppl::elaboration::detail

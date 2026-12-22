@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -27,47 +26,6 @@
 namespace cppl::elaboration {
 
 namespace detail::elaborator {
-
-// The first call a resolved body makes, wherever it stands, to a function
-// `modeled` does not admit, for a diagnostic to name: the function, and the
-// default argument it stands in when it stands in one a call relies on, since
-// no call there shows it (SPEC.md R.16). A library summary and a validation's
-// probe are no function of this unit, as in `collect_callees`. A call
-// dispatched on the object's dynamic type is found when an override it may
-// run is not admitted, though its callee is.
-const clangbridge::Call* first_unmodeled_call(const clangbridge::Expr& expr,
-                                              const std::function<bool(const std::string&)>& modeled) {
-    if (const auto* call = std::get_if<clangbridge::Call>(&expr.node);
-        call != nullptr && !call->library.has_value() && !call->validation.has_value() &&
-        (!modeled(call->callee_usr) || !std::ranges::all_of(call->dispatch, modeled))) {
-        return call;
-    }
-    const clangbridge::Call* found = nullptr;
-    const auto search = [&](const std::vector<clangbridge::Expr>& children) {
-        for (const clangbridge::Expr& child : children) {
-            if (found == nullptr) {
-                found = first_unmodeled_call(child, modeled);
-            }
-        }
-    };
-    std::visit(
-        [&](const auto& node) {
-            if constexpr (requires { node.operands; }) {
-                search(node.operands);
-            }
-            if constexpr (requires { node.arguments; }) {
-                search(node.arguments);
-            }
-            if constexpr (requires { node.extent; }) {
-                search(node.extent);
-            }
-            if constexpr (requires { node.body; }) {
-                search(node.body);
-            }
-        },
-        expr.node);
-    return found;
-}
 
 // Resolves a proof body into typed steps.
 //
@@ -96,7 +54,16 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             names->push_back(ResolvedName{kind, statement.reference, statement.reference_location, declaration});
         }
     };
-    std::vector<std::vector<vir::Type>> assumed_types;
+    // What each name in `assumed` states, and where it was bound: the subjects
+    // of the zero arms of an induction enclosing it, which decide the binders
+    // its proposition is stated for, and how many inductions enclosed it
+    // (SPEC.md 21.4).
+    struct Assumed {
+        vir::Expr proposition;
+        std::vector<std::uint32_t> zero_subjects;
+        std::size_t inductions = 0;
+    };
+    std::vector<Assumed> assumed_statements;
     const auto quantified_types = [](const vir::Expr& proposition) {
         std::vector<vir::Type> types;
         const vir::Expr* inner = &proposition;
@@ -151,37 +118,23 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         }
     };
     std::vector<InductionFrame> inductions;
-    std::optional<std::string> out_of_scope;
-    const auto mentions = [](auto&& self, const vir::Expr& expression, std::uint32_t position) -> bool {
-        if (!visit_index_references(expression,
-                                    [position](std::uint32_t reference, std::size_t) { return reference != position; }))
-            return true;
-        if (const auto* parameter = std::get_if<vir::ParameterRef>(&expression.node))
-            return parameter->parameter == position;
-        return std::visit(
-            [&](const auto& node) {
-                if constexpr (requires { node.operands; }) {
-                    return std::ranges::any_of(node.operands,
-                                               [&](const vir::Expr& child) { return self(self, child, position); });
-                } else if constexpr (requires { node.arguments; }) {
-                    return std::ranges::any_of(node.arguments,
-                                               [&](const vir::Expr& child) { return self(self, child, position); });
-                } else if constexpr (requires { node.body; }) {
-                    return std::ranges::any_of(node.body,
-                                               [&](const vir::Expr& child) { return self(self, child, position); });
-                } else {
-                    return false;
-                }
-            },
-            expression.node);
+    // The subjects of the inductions from the `from`th on, or of the zero
+    // arms among them only.
+    const auto subjects = [&](std::size_t from, bool zero_only) {
+        std::vector<std::uint32_t> found;
+        for (std::size_t frame = from; frame < inductions.size(); ++frame)
+            if (inductions[frame].zero || !zero_only)
+                found.push_back(inductions[frame].subject);
+        return found;
     };
+    std::optional<std::string> out_of_scope;
     bool invalid_index = false;
     const auto alias_at = [&](std::uint32_t& position) -> const vir::Expr* {
         if (position >= parameter_count) {
             const auto index = position - parameter_count;
             if (index < aliases.size()) {
                 for (const InductionFrame& frame : inductions) {
-                    if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))
+                    if (index < frame.enclosing && mentions_position(aliases[index], frame.subject))
                         out_of_scope = frame.name;
                 }
                 return &aliases[index];
@@ -321,7 +274,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         std::vector<vir::Expr> object;
         for (std::size_t position = assumed.size(); position > 0; --position) {
             if (statement.evidence_scope.empty() && assumed[position - 1] == statement.reference) {
-                expected_arguments = assumed_types[position - 1];
+                expected_arguments = quantified_types(assumed_statements[position - 1].proposition);
                 evidence =
                     vir::Reference{vir::HypothesisRef{static_cast<std::uint32_t>(position - 1)}, statement.reference};
                 note_resolution(ResolvedName::Kind::Assumption, statement, assumed_at[position - 1]);
@@ -403,8 +356,11 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             if (proofs.empty() && !candidates.foreign_member) {
                 report(engine, diagnostics::Category::Elaboration, statement.location,
                        "no proof or assumed premise named '" + statement.reference + "' is in scope here",
-                       "'" + describe(statement.kind) +
-                           "' names a proof declaration, a law or a name bound by 'assume' or 'let'");
+                       (statement.kind == frontend::ProofStatementKind::Let
+                            ? std::string("the evidence of a proof binding")
+                            : "'" + describe(statement.kind) + "'") +
+                           " names a proof declaration, a law, a premise bound by 'assume' or an earlier proof "
+                           "binding");
                 return std::nullopt;
             }
             const auto target = proofs.empty() ? *candidates.foreign_member : proofs.front();
@@ -513,6 +469,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         [&](auto&& self,
             const std::vector<frontend::ProofStatement>& statements) -> std::optional<std::vector<vir::ProofStep>> {
         std::vector<vir::ProofStep> steps;
+        // A value binding's scope ends with its block (SPEC.md PROOF-019).
+        const std::size_t block_aliases = aliases.size();
 
         for (const frontend::ProofStatement& statement : statements) {
             vir::ProofStep step;
@@ -564,7 +522,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     aliases.resize(outer_aliases);
                     value_names.resize(parameter_count + outer_aliases);
                     assumed.resize(outer_assumed);
-                    assumed_types.resize(outer_assumed);
+                    assumed_statements.resize(outer_assumed);
                     assumed_at.resize(outer_assumed);
                     if (!nested)
                         return std::nullopt;
@@ -634,7 +592,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     aliases.resize(enclosing_aliases);
                     value_names.resize(parameter_count + enclosing_aliases);
                     assumed.resize(enclosing_assumed);
-                    assumed_types.resize(enclosing_assumed);
+                    assumed_statements.resize(enclosing_assumed);
                     assumed_at.resize(enclosing_assumed);
                     if (!nested)
                         return std::nullopt;
@@ -804,7 +762,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     aliases.resize(enclosing_aliases);
                     value_names.resize(parameter_count + enclosing_aliases);
                     assumed.resize(enclosing_assumed);
-                    assumed_types.resize(enclosing_assumed);
+                    assumed_statements.resize(enclosing_assumed);
                     assumed_at.resize(enclosing_assumed);
                     if (!nested)
                         return std::nullopt;
@@ -842,7 +800,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                 if (!proposition.has_value()) {
                     return std::nullopt;
                 }
-                assumed_types.push_back(quantified_types(*proposition));
+                assumed_statements.push_back(Assumed{*proposition, subjects(0, true), inductions.size()});
                 step.node = vir::AssumeStep{statement.reference, std::move(*proposition)};
                 assumed.push_back(statement.reference);
                 assumed_at.push_back(statement.reference_location);
@@ -850,13 +808,112 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                 continue;
             }
 
-            // `let h : P = e;` or `let h : P = { ... }` (RFC 0024). `P`
-            // is read like an assumed proposition. A body's own premises are
-            // out of scope after it, and `h` is bound only once `P` is
-            // established, so neither the body nor `e` can name `h`.
+            // `let h : P = e;` or `let h : P = { ... }` (SPEC.md PROOF-017): `P`
+            // reads like an assumed proposition, and neither the body nor `e`
+            // names `h` or outlives a body's premises. `let h = e;` binds what
+            // `e` establishes, computed from the evidence (PROOF-018).
             if (statement.kind == frontend::ProofStatementKind::Let) {
-                auto proposition =
-                    convert_probe(projected.assumption_names, next_assumption, statement.proposition_location);
+                const bool value_binding = statement.proposition.length != 0 &&
+                                           next_assumption < projected.assumption_names.size() &&
+                                           projected.assumption_names[next_assumption].empty();
+                // SPEC: PROOF-017. A name binds once wherever it is in scope; a
+                // value binding also takes no name a parameter has.
+                const auto values_from =
+                    value_names.begin() + static_cast<std::ptrdiff_t>(value_binding ? 0 : parameter_count);
+                if (std::ranges::find(assumed, statement.reference) != assumed.end() ||
+                    std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {
+                    report(engine, diagnostics::Category::Elaboration, statement.reference_location,
+                           "'" + statement.reference + "' is already bound in this proof",
+                           "a binding introduces a new name; choose another (SPEC.md PROOF-017)");
+                    return std::nullopt;
+                }
+                // SPEC: PROOF-019. `let s : @D = init;` leaves no step: every
+                // later statement of the block reads `s` as `init`, which is
+                // resolved once, here, and stands for the name as an alias does.
+                if (value_binding) {
+                    ++next_assumption;
+                    if (statement.body_span.length != 0 || next_argument >= projected.argument_names.size()) {
+                        report(engine, diagnostics::Category::Elaboration, statement.location,
+                               "the value binding '" + statement.reference + "' names a term, which no body writes",
+                               "write 'let " + statement.reference + " : D = init;' (SPEC.md PROOF-019)");
+                        return std::nullopt;
+                    }
+                    const clangbridge::Function* probe = proposition_function(
+                        request, projected.argument_names[next_argument] + "_type", statement.value_location);
+                    auto value =
+                        convert_probe(projected.argument_names, next_argument, statement.value_location, false);
+                    if (!value.has_value())
+                        return std::nullopt;
+                    restate(*value);
+                    if (out_of_scope.has_value()) {
+                        report(engine, diagnostics::Category::Elaboration, statement.value_location,
+                               "'" + *out_of_scope + "' is not in scope inside the arms of its own induction",
+                               "name the predecessor the successor arm binds (SPEC.md 21.4)");
+                        return std::nullopt;
+                    }
+                    const auto declared = probe != nullptr && !probe->parameters.empty()
+                                              ? convert_type(probe->parameters.back().type)
+                                              : std::nullopt;
+                    if (!declared.has_value() || !(*declared == value->type)) {
+                        report(engine, diagnostics::Category::Elaboration, statement.value_location,
+                               "the value bound to '" + statement.reference + "' has type '" + describe(value->type) +
+                                   "', and the binding declares '" +
+                                   (declared.has_value() ? describe(*declared) : std::string("a type")) + "'",
+                               "a value binding names a term of the type it writes (SPEC.md PROOF-019)");
+                        return std::nullopt;
+                    }
+                    aliases.push_back(std::move(*value));
+                    value_names.push_back(statement.reference);
+                    continue;
+                }
+                if (statement.evidence.empty() && statement.body_span.length == 0) {
+                    report(engine, diagnostics::Category::Elaboration, statement.value_location,
+                           "'" + statement.reference + "' states a proposition, which evidence or a body proves",
+                           "SPEC.md PROOF-017");
+                    return std::nullopt;
+                }
+                frontend::ProofStatement cited;
+                cited.kind = frontend::ProofStatementKind::Let;
+                cited.reference = statement.evidence;
+                cited.evidence_scope = statement.evidence_scope;
+                cited.reference_location = cited.location = statement.evidence_location;
+                cited.reference_span = statement.evidence_span;
+                cited.arguments = statement.arguments;
+                std::optional<std::pair<vir::Reference, std::vector<vir::Expr>>> cited_evidence;
+                std::optional<vir::Expr> proposition;
+                const bool inferred = statement.proposition.length == 0;
+                if (!inferred)
+                    proposition =
+                        convert_probe(projected.assumption_names, next_assumption, statement.proposition_location);
+                if (!statement.evidence.empty() && (inferred || proposition.has_value()))
+                    cited_evidence = resolve(cited);
+                if (inferred && cited_evidence.has_value()) {
+                    const auto& [reference, arguments] = *cited_evidence;
+                    std::optional<CitedStatement> stated;
+                    if (const auto* bound = std::get_if<vir::HypothesisRef>(&reference.node)) {
+                        const Assumed& premise = assumed_statements[bound->assumption];
+                        stated = CitedStatement{premise.proposition, {}, std::nullopt};
+                        if (premise.inductions != inductions.size() &&
+                            !restated_since(stated->statement, premise.zero_subjects, subjects(0, true),
+                                            subjects(premise.inductions, false))) {
+                            report(engine, diagnostics::Category::Elaboration, statement.evidence_location,
+                                   "what '" + reference.name +
+                                       "' states mentions the subject of an induction whose arms enclose this "
+                                       "binding, which is not in scope there",
+                                   "state the proposition for the arm, as in 'let " + statement.reference +
+                                       " : P = " + reference.name + "(...);' (SPEC.md PROOF-018, 21.4)");
+                            return std::nullopt;
+                        }
+                    } else {
+                        stated = cited_statement(request, laws, reference, next_expression_id,
+                                                 statement.evidence_location, engine);
+                    }
+                    if (stated.has_value()) {
+                        const auto base = parameter_count - subjects(0, true).size();
+                        proposition = evidence_statement(*stated, static_cast<std::uint32_t>(base), arguments,
+                                                         reference.name, statement.evidence_location, engine);
+                    }
+                }
                 if (!proposition.has_value()) {
                     return std::nullopt;
                 }
@@ -865,29 +922,20 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     const auto outer_assumed = assumed.size();
                     auto nested = self(self, statement.body);
                     assumed.resize(outer_assumed);
-                    assumed_types.resize(outer_assumed);
+                    assumed_statements.resize(outer_assumed);
                     assumed_at.resize(outer_assumed);
                     if (!nested.has_value()) {
                         return std::nullopt;
                     }
                     let.body = std::move(*nested);
                 } else {
-                    frontend::ProofStatement cited;
-                    cited.kind = frontend::ProofStatementKind::Let;
-                    cited.reference = statement.evidence;
-                    cited.evidence_scope = statement.evidence_scope;
-                    cited.reference_location = statement.evidence_location;
-                    cited.reference_span = statement.evidence_span;
-                    cited.location = statement.evidence_location;
-                    cited.arguments = statement.arguments;
-                    auto cited_evidence = resolve(cited);
                     if (!cited_evidence.has_value()) {
                         return std::nullopt;
                     }
                     let.evidence = std::move(cited_evidence->first);
                     let.arguments = std::move(cited_evidence->second);
                 }
-                assumed_types.push_back(quantified_types(let.proposition));
+                assumed_statements.push_back(Assumed{let.proposition, subjects(0, true), inductions.size()});
                 assumed.push_back(statement.reference);
                 assumed_at.push_back(statement.reference_location);
                 step.node = std::move(let);
@@ -917,7 +965,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             }
             steps.push_back(std::move(step));
         }
-
+        aliases.resize(block_aliases);
+        value_names.resize(parameter_count + block_aliases);
         return steps;
     };
     return convert_steps(convert_steps, declaration.statements);

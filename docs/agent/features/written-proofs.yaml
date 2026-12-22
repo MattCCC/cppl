@@ -41,6 +41,7 @@ implementation:
   elaboration:
     - compiler/elaboration/src/elaborate_proofs.cpp
     - compiler/elaboration/src/elaborate_statements.cpp
+    - compiler/elaboration/src/inferred_bindings.cpp
   obligations:
     - compiler/obligations/src/generate_written_proofs.cpp
     - compiler/obligations/src/generate_proofs.cpp
@@ -68,6 +69,9 @@ tests:
     - tests/fixtures/proposition_projections.cpp
     - tests/fixtures/quantified_propositions.cpp
     - tests/fixtures/exact_premises.cpp
+    - tests/fixtures/proof_bindings.cpp
+    - tests/fixtures/value_bindings.cpp
+    - tests/fixtures/value_bindings_written.cpp
   negative:
     - tests/fixtures/negative/foundation_transport.cpp
     - tests/fixtures/negative/foundation_contracts.cpp
@@ -75,6 +79,7 @@ tests:
     - tests/negative/written_proofs.sh
     - tests/negative/named_laws.sh
     - tests/negative/proof_let.sh
+    - tests/negative/proof_bindings.sh
     - tests/negative/exact_premises.sh
   end_to_end:
     - tests/e2e/foundation_judgments.sh
@@ -82,6 +87,7 @@ tests:
     - tests/e2e/converted_propositions.sh
     - tests/e2e/disjunction.sh
     - tests/e2e/exact_premises.sh
+    - tests/e2e/proof_bindings.sh
     - tests/e2e/named_laws.sh
     - tests/e2e/applied_laws.sh
   unit:
