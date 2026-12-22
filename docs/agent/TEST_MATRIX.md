@@ -297,6 +297,7 @@ See `features/written-proofs.yaml`.
 | Automatic equality substitution | positive, negative, adversarial, erasure, mutation | `unit_arithmetic_test` orders nested projections six ways and orients three equalities eight ways. `e2e_rewritten_proof` checks reversed premises inside a quantifier, a missing premise, changed residue, cyclic equations and native execution (`oriented_equalities.cpp`, EQ-002, EQ-007, PROOF-002). |
 | Apply compound evidence | positive, negative, adversarial, erasure, mutation | `e2e_disjunction` checks both conjuncts, both directions of equivalence, intervening binders and mandatory premises. Neither disjunct can be projected (PROOFSRC-003, PROOFSRC-004, PROOF-007). |
 | Evidence provenance | interaction, adversarial | `e2e_named_laws`, `negative_named_laws` and `negative_written_proofs` check cycles, failed proofs, hypothesis scope and transitive assumptions (LAW-002, PROOFSRC-005). |
+| Close a goal with evidence behind premises | positive, negative, interaction, adversarial, erasure, mutation | `e2e_exact_premises` checks premises named in scope, derived from it, in a `let` body, of an assumed implication and quantified premise, and after `apply`, in four standards with native execution. `negative_exact_premises` refuses a weaker premise, one side of a disjunction, a premise out of scope and a different conclusion. Both detect `exact-establishes-each-premise` and `exact-premises-from-scope` (PROOF-012, PROOF-016). |
 
 ### checked-contradiction
 

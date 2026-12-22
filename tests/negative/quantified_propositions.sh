@@ -500,7 +500,8 @@ CPP
 
 for name in refined_binder_instantiated_outside refined_binder_every_unsigned refined_parameter_proven_law_outside \
     refined_parameter_trusted_law_outside refined_binder_indexed; do
-    grep -q 'does not prove what proof' "$run/$name.log"
+    # The membership premise of the evidence is not proven where 'exact' stands.
+    grep -q 'establishes the goal only under premises not proven here' "$run/$name.log"
 done
 for name in refined_binder_contradiction refined_binder_contradiction_in_implication \
     refined_parameter_trusted_law_contradiction refined_parameter_path_claim; do

@@ -1039,6 +1039,8 @@ cppl_add_script_test(negative_enum_casts negative/enum_casts.sh)
 cppl_add_script_test(negative_bit_operations negative/bit_operations.sh)
 cppl_add_script_test(e2e_proof_let e2e/proof_let.sh)
 cppl_add_script_test(negative_proof_let negative/proof_let.sh)
+cppl_add_script_test(e2e_exact_premises e2e/exact_premises.sh)
+cppl_add_script_test(negative_exact_premises negative/exact_premises.sh)
 cppl_add_script_test(e2e_exceptions e2e/exceptions.sh)
 cppl_add_script_test(negative_exceptions negative/exceptions.sh)
 # Objective-C++ units (RFC 0032). The programs need an Objective-C runtime;

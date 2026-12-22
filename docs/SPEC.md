@@ -3081,6 +3081,10 @@ exact evidence;
 requires `evidence` to elaborate, after valid instantiation and definitional
 conversion, to `Proof<G>`. It closes the current goal. `exact` does not coerce an
 unproven Boolean value, runtime assertion or ordinary object into proof evidence.
+Where `evidence` concludes `G` behind premises, as a Law with an `expects` clause
+does, `exact` uses that conclusion and so establishes each premise in its own scope
+(PROOF-016), exactly as `let h : G = evidence;` would (PROOF-012). It leaves no
+subgoal; leaving the premises as goals is what `apply` does.
 
 ### 15.6.3 `apply`
 
@@ -3100,7 +3104,7 @@ Every generated subgoal requires evidence. If the evidence has no conclusion
 matching the current goal, `apply` is rejected.
 
 [PROOF-016] Evidence applied to arguments owes that each argument is defined. A statement that
-uses the conclusion of named evidence, such as `rewrite`, `contradiction`, `let` or
+uses the conclusion of named evidence, such as `exact`, `rewrite`, `contradiction`, `let` or
 the omission of an impossible case, MUST establish every premise that stands before
 that conclusion, the membership premise of a refined parameter included, in the
 scope of the use. The conclusion is not available while one of them is unproven.
@@ -8497,7 +8501,8 @@ proof-object encoding to `FOUNDATIONS.md`. The source semantics below are mandat
 ## H.3 `exact`
 
 - `exact e;` requires `e` to denote proof evidence for a proposition definitionally equal to
-  the current goal after valid instantiation/substitution.
+  the current goal after valid instantiation/substitution, or one concluding the goal
+  behind premises, each established in the scope of the statement (PROOF-016).
 - A runtime Boolean value is not proof evidence merely because it happens to be true.
 - `exact` closes the current goal and introduces no additional assumptions.
 

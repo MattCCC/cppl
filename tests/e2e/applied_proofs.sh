@@ -104,7 +104,7 @@ proof wrong(unsigned x) proves ((x == x -> forall (unsigned i) { x == i -> foral
     refl;
 }
 CPP
-reject exact_drops_premise "'h' does not prove what proof 'wrong' claims" <<'CPP'
+reject exact_drops_premise "'h' establishes the goal only under premises not proven here" <<'CPP'
 proof wrong(unsigned x) proves ((x == 0u -> forall (unsigned i) { x == i }) -> x == 3u) {
     assume h : x == 0u -> forall (unsigned i) { x == i };
     exact h(3u);

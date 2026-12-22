@@ -445,6 +445,16 @@ std::optional<Instantiation> at_members(const Body& body, const std::vector<Cand
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine);
 
+// Defined in generate_exact.cpp. `exact` with evidence stating the goal behind
+// premises, each established where the statement stands (SPEC.md PROOF-016).
+// Absent where no conclusion of the evidence is the goal; empty where one is
+// and the statement was refused, which has been reported.
+std::optional<std::optional<kernel::ProofTerm>> exact_in_scope(Body& body, const vir::ProofStep& step,
+                                                               const vir::Reference& reference,
+                                                               const std::vector<vir::Expr>& arguments,
+                                                               const kernel::Proposition& goal,
+                                                               diagnostics::Engine& engine);
+
 // Defined in generate_inference.cpp. The arguments `apply` leaves out (SPEC.md
 // 15.6.3): a term for each quantifier evidence for `available` states on the way
 // to the conclusion that is `goal` at them, the outermost first. Preserve

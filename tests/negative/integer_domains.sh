@@ -206,7 +206,7 @@ refuse domain_reserved_name \
 # premise whose operation is undefined, or rewrite an element at another index.
 refuse collection_proofs_claims \
     "error [proof-failure]: 'nonempty' does not name the premise this goal supposes" \
-    "error [proof-failure]: 'bounded' does not prove what proof 'every_unsigned_is_small' claims" \
+    "error [proof-failure]: 'bounded' establishes the goal only under premises not proven here" \
     "error [proof-failure]: an operation in the goal of proof 'unchecked_division' is not shown to be defined here" \
     "note: what the goal states requires Eq<u1>(eq:u32(#0, 0:u32), 0:u1)" \
     "error [kernel-rejection]: proof 'another_index' does not establish what it claims"
