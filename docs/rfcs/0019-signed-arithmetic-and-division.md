@@ -162,7 +162,7 @@ is `convert`. Each evaluation owes, as a `DefinedBehavior` obligation:
 signed a + b, a - b, a * b    add_fits / sub_fits / mul_fits(a, b)
 signed -a                     sub_fits(0, a)
 a / b, a % b                  b != 0
-signed a / b, a % b           a == MIN -> b != -1
+signed a / b, a % b           a == MIN ==> b != -1
 conversion of a to signed T   MIN_T <= a && a <= MAX_T, stated at the source type,
                               each side only where the source type exceeds it
 ```
@@ -293,7 +293,7 @@ note: C++ leaves a signed addition undefined unless its exact result is a value 
 ## Alternatives considered
 
 - *Representability as comparisons over wrapping terms*, such as
-  `(0 <= b -> a <= MAX - b) && (b < 0 -> MIN - b <= a)`. No kernel change,
+  `(0 <= b ==> a <= MAX - b) && (b < 0 ==> MIN - b <= a)`. No kernel change,
   but no such statement exists for a product of two unknowns, and every
   obligation would be a puzzle to read in a diagnostic.
 - *A mathematical integer domain with conversions to and from it.* The right

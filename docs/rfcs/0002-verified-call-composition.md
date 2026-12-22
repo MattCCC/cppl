@@ -18,7 +18,7 @@ arguments and body; erasure adds no checks or wrappers. See `SPEC.md` 12.6.
 
 ## Proof construction
 
-Preserve the caller's body-derived goal `forall params. P -> Q[R/result]`.
+Preserve the caller's body-derived goal `forall params. P ==> Q[R/result]`.
 For candidate reasoning, bind a fresh logical result for each verified call and
 suppose its instantiated postcondition. A call's precondition can depend only
 on the caller's precondition and preceding call summaries. Nested argument calls

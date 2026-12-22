@@ -50,7 +50,7 @@ states both premises of the rule itself:
 
 ```text
 P(0)
-forall n : @Z, 0 <= n -> P(n) -> P(n + 1)
+forall n : @Z, 0 <= n ==> P(n) ==> P(n + 1)
 ```
 
 The addition is exact, so no upper bound is stated. A missing guard, and a guard of

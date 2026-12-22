@@ -3,7 +3,7 @@
     "id": "clamp",
     "subject": "bounded",
     "prompt": "Implement the function body of bounded. Return x if x <= 10, otherwise return 10. Preserve the formal contract. Output only C++ statements, not braces around the body or Markdown.",
-    "prefix": "verified unsigned bounded(unsigned x)\n    ensures (result <= 10u && (x <= 10u -> result == x) && (x > 10u -> result == 10u))\n{\n",
+    "prefix": "verified unsigned bounded(unsigned x)\n    ensures (result <= 10u && (x <= 10u ==> result == x) && (x > 10u ==> result == 10u))\n{\n",
     "badBody": "return x;",
     "harness": "\n#include <climits>\nint main() { return bounded(0u) == 0u && bounded(9u) == 9u && bounded(10u) == 10u && bounded(11u) == 10u && bounded(UINT_MAX) == 10u ? 0 : 1; }\n",
     "referenceBody": "if (x > 10u) { return 10u; } return x;"

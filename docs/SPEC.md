@@ -651,7 +651,7 @@ where applicable.
 resolved C++ types. A consequence such as:
 
 ```text
-i < n -> i + 1 <= n
+i < n ==> i + 1 <= n
 ```
 
 requires evidence that includes every side condition needed for the C++ operation
@@ -891,7 +891,7 @@ to establish a false instance, which it cannot.
 
 [EXISTS-005] Existential elimination (`KERNEL.md` rule 17) concludes a goal `Q`
 from checked evidence for `exists (T x) { P(x) }` and evidence for
-`forall (T x) { P(x) -> Q }`. The checker states that premise itself, with `Q`
+`forall (T x) { P(x) ==> Q }`. The checker states that premise itself, with `Q`
 lifted past the binder so that `Q` cannot name the witness; evidence never
 states it. A premise holding an existential (an `expects` clause, a law premise
 or an assumed proof premise) is used only through this rule or, unopened, as
@@ -921,8 +921,9 @@ an implementation heuristic
 
 ## 10.1 Law syntax
 
-Functions ensure. Laws prove. A Law has at most one `expects (P)` premise and
-exactly one `proves (Q)` conclusion, in that order. A Law has no `result`.
+Functions ensure. Laws prove. A Law has any number of `expects (P)` premises,
+whose conjunction in source order is its premise (CONTRACT-024), and exactly
+one `proves (Q)` conclusion after them. A Law has no `result`.
 
 ```cpp
 law identity(unsigned x)
@@ -2442,11 +2443,11 @@ normal postcondition `Q_base`, and override normal postcondition `Q_over`, the
 override must establish:
 
 ```text
-P_base -> P_over
+P_base ==> P_over
 
 and, on normal return under P_base,
 
-Q_over -> Q_base
+Q_over ==> Q_base
 ```
 
 Thus an override may weaken a precondition and strengthen a postcondition, but
@@ -3238,7 +3239,7 @@ requires `evidence` to establish a proposition whose conclusion can be
 instantiated to the current goal. If its proposition is conceptually:
 
 ```text
-P1 -> P2 -> ... -> G
+P1 ==> P2 ==> ... ==> G
 ```
 
 then `apply` replaces the current goal with the ordered subgoals `P1`, `P2`, ... .
@@ -3263,7 +3264,7 @@ It is legal in either of two cases:
 
 1. `P` is already an available, as-yet-unnamed premise in `Γ`, such as a Law
    `expects` premise, a case discriminator premise, or an induction premise; or
-2. the current goal is definitionally an implication `P -> Q`, in which case the
+2. the current goal is definitionally an implication `P ==> Q`, in which case the
    statement performs implication introduction: it adds `P` to `Γ`, names that
    premise `h`, and changes the current goal to `Q`.
 
@@ -3704,7 +3705,7 @@ For refinements over the same ultimate base type:
 ```
 
 requires evidence that the actual crossing value satisfies `Q`. A general
-stronger-to-weaker conversion is justified by proof of `P -> Q`; a weaker-to-
+stronger-to-weaker conversion is justified by proof of `P ==> Q`; a weaker-to-
 stronger conversion requires the additional stronger fact at the crossing.
 
 No refinement conversion inserts a runtime test.
@@ -4458,7 +4459,7 @@ For `@N`, the principle is:
 
 ```text
 P(0)
-forall n : @N, P(n) -> P(n + 1)
+forall n : @N, P(n) ==> P(n + 1)
 --------------------------------
 forall n : @N, P(n)
 ```
@@ -4478,8 +4479,8 @@ successor(pred)
 
 ```text
 P(0)
-forall n : T, n < max(T) -> P(n) -> P(n + 1)
-------------------------------------------------
+forall n : T, n < max(T) ==> P(n) ==> P(n + 1)
+----------------------------------------------------
 forall n : T, P(n)
 ```
 
@@ -5035,7 +5036,7 @@ contract:
 
 ```cpp
 verified bool is_percentage(int value)
-    ensures (result <-> (value >= 0 && value <= 100))
+    ensures (result <==> (value >= 0 && value <= 100))
 {
     return value >= 0 && value <= 100;
 }
@@ -5426,7 +5427,7 @@ any other meaning, or assume the returned one either way.
 
 ```cpp
 verified bool checked_sum(long a, long b, long& sum)
-    ensures (result == false -> sum == a + b)
+    ensures (result == false ==> sum == a + b)
 {
     return __builtin_add_overflow(a, b, &sum);
 }
@@ -8845,7 +8846,7 @@ proof-object encoding to `FOUNDATIONS.md`. The source semantics below are mandat
 
 - `assume h : P;` binds the name `h` to an existing premise definitionally equal to `P`.
 - The statement fails if no such premise is available.
-- When the current goal is implication `P -> Q`, an `assume h : P;` may perform implication
+- When the current goal is implication `P ==> Q`, an `assume h : P;` may perform implication
   introduction by extending the local proof context with the premise and changing the goal
   to `Q`.
 - The bound evidence is scoped lexically and cannot escape its proof/arm scope.
@@ -8975,7 +8976,7 @@ proof-object encoding to `FOUNDATIONS.md`. The source semantics below are mandat
 
 ## I.4 Refinement-to-refinement crossing
 
-- Crossing from refinement `P` to refinement `Q` requires establishing `P(v) -> Q(v)` under
+- Crossing from refinement `P` to refinement `Q` requires establishing `P(v) ==> Q(v)` under
   the current facts for the actual value `v`.
 - No nominal subtyping relation is inferred merely from declaration order.
 

@@ -15,7 +15,7 @@ namespace-scope integer functions whose bodies consist of one pure return
 expression. The normative rule and supported boundary are in `SPEC.md` 12.5.
 
 Clang resolves the executable body. C++L elaborates its return term `R`, then
-generates `forall parameters. P -> Q[R/result]`, omitting the implication when
+generates `forall parameters. P ==> Q[R/result]`, omitting the implication when
 there is no precondition. The existing proof machinery produces evidence and
 the existing kernel checks every obligation. Kernel rules added: 0. Logical
 assumptions added: 0.

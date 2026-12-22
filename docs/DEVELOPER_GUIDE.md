@@ -88,7 +88,11 @@ runtime validation
 
 Put a contract after the complete C++ declarator. Each clause has parentheses,
 one space before `(` in canonical formatting, and its own continuation line.
-The order is `expects`, `invariant`, `ensures`, `decreases`, with at most one of each.
+The order is every `expects`, then `invariant`, then every `ensures`, then
+`decreases`. `expects` and `ensures` may each be written several times and
+mean the conjunction of their clauses in source order, each checked and
+reported at its own clause (SPEC.md CONTRACT-024); `invariant` and
+`decreases` are written at most once.
 
 Use `invariant (value <= 8u)` on a function when the caller must establish
 the bound and the function must preserve it on every normal return. A
@@ -752,7 +756,7 @@ this `assume` is rejected. Scope and matching are checked, including nested arms
 
 Use ordinary Boolean predicates for modeled C++ conditions, and `Eq<T>(a, b)`
 for formal equality. Definitional equality comes from specified computation;
-propositional equality requires evidence. `&&`, `||`, `->`, and `<->` compose
+propositional equality requires evidence. `&&`, `||`, `==>`, and `<==>` compose
 formal propositions in specification contexts.
 
 <!-- cppl-example: verify -->
@@ -772,9 +776,9 @@ law a_zero_exists()
 A proof of existence needs explicit checked witness evidence according to the
 proof grammar. Absence of a counterexample is insufficient.
 
-Quantifiers produce no runtime loops. C++ pointer member access inside a formal
-proposition is parenthesized where necessary so `->` is not confused with formal
-implication.
+Quantifiers produce no runtime loops. Implication is `==>` and equivalence is
+`<==>`; `->` in a proposition is always C++ pointer member access, as in
+`p != nullptr ==> p->ready`.
 
 The mathematical domain names are `@N`, `@Z`, `@Seq<T>`, `@Set<T>` and
 `@Map<K, V>`. They are proof-only. Write the `@` and the name together.
@@ -880,7 +884,7 @@ its remaining premises.
 goal: Q
 
 theorem:
-    P -> Q
+    P ==> Q
 
 apply theorem;
     -> remaining goal: P
@@ -1110,7 +1114,7 @@ law equality_is_symmetric()
     proves (
         forall (int x) {
             forall (int y) {
-                Eq<int>(x, y) -> Eq<int>(y, x)
+                Eq<int>(x, y) ==> Eq<int>(y, x)
             }
         }
     );
@@ -2056,7 +2060,7 @@ value:
 ```text
 successor(pred) => {
     assume below : pred < UINT_MAX;
-    assume ih : pred < 11u -> /* the claim for pred */;
+    assume ih : pred < 11u ==> /* the claim for pred */;
     assume small : pred + 1u < 11u;
     // ...
 }
@@ -2986,7 +2990,7 @@ or a helper function with a checked contract:
 
 ```cpp
 verified bool is_percentage(int value)
-    ensures (result <-> (value >= 0 && value <= 100))
+    ensures (result <==> (value >= 0 && value <= 100))
 {
     if (value >= 0 && value <= 100) {
         return true;
@@ -3368,7 +3372,8 @@ return first;           // refused: 'first' refers to an element of 'v', which m
 A `std::span` parameter retains its access requirements when passed as a
 span of const elements. Reading it needs
 `readable(s)`, writing it `writable(s)`, conjoined with ordinary predicates in
-the one `expects` clause. A caller passes a span it holds that capability for,
+an `expects` clause or written in an `expects` clause of its own. A caller
+passes a span it holds that capability for,
 a live span of its own, or its container converted to a span, and never a span
 of a container it also passes by mutable reference. This is what lets a parser
 read its input while it appends to an output vector (C++20):
@@ -4682,7 +4687,7 @@ Migration diagnostics must preserve meaning:
 | ---------------------------------------- | ----------------------------------- | ------------------------------------------------------- |
 | Missing clause parentheses               | Wrap the delimited expression       | Boundary is unambiguous                                 |
 | Wrong order/header-line clauses          | Reorder and format complete clauses | Preserve predicate text and comments                    |
-| Repeated `expects`/`ensures`/`invariant` | One ordered `&&` predicate          | Predicates have conjunction semantics                   |
+| Repeated `invariant` or `proves`         | One ordered `&&` predicate          | Predicates have conjunction semantics                   |
 | Law `ensures`                            | Replace keyword with `proves`       | No invalid Law `result` use                             |
 | `pure verified`                          | `verified pure`                     | Both are contextual modifiers                           |
 | Compact proof arms                       | Expanded `Label(bindings) => { }`   | Same labels, bindings and steps                         |
@@ -5786,6 +5791,10 @@ only when separately named reusable evidence is useful.
 | `exact evidence;`         | Finish the current goal with evidence that already matches it    |
 | `apply theorem;`          | Apply evidence/theorem and reduce the goal to remaining premises |
 | `assume h : P;`           | Name a premise already supplied by the proof context             |
+| `let h = evidence;`       | Name the proposition that checked evidence establishes           |
+| `let h : P = evidence;`   | Name `P`, which the evidence must establish                      |
+| `let h : P = { ... }`     | Name `P`, proved by the nested proof statements                  |
+| `let s : D = init;`       | Name a mathematical value of type `D` for the later statements   |
 | `rewrite h;`              | Rewrite the current goal using checked equality evidence         |
 | `contradiction h;`        | Close the goal because the context here cannot occur             |
 | `cases value { ... }`     | Split proof by possible states                                   |
@@ -5805,7 +5814,7 @@ goal is definitionally obvious
 already have exact evidence
     -> exact
 
-have theorem P -> Q and goal Q
+have theorem P ==> Q and goal Q
     -> apply
 
 have equality useful for transforming goal
@@ -6536,10 +6545,10 @@ Runtime C++:
     runtime validators
 
 Function contract:
-    expects -> ensures
+    expects ==> ensures
 
 Theorem:
-    expects -> proves
+    expects ==> proves
 
 Explicit evidence:
     proof

@@ -593,8 +593,8 @@ Eq<T>(t, u)
 False
 P && Q
 P || Q
-P -> Q
-P <-> Q
+P ==> Q
+P <==> Q
 forall (x : T), P
 exists (x : T), P
 memory propositions defined by SPEC.md
@@ -603,10 +603,10 @@ memory propositions defined by SPEC.md
 `False` has no surface spelling. It is the proposition a checked contradiction
 establishes (§26), and nothing introduces it.
 
-`P <-> Q` is derived:
+`P <==> Q` is derived:
 
 ```text
-(P -> Q) && (Q -> P)
+(P ==> Q) && (Q ==> P)
 ```
 
 The exact surface spelling and precedence belong to `GRAMMAR.md`.
@@ -857,7 +857,7 @@ The introduction rule is:
 ```text
 Γ, h : P ⊢ e : Proof<Q>
 -------------------------------- Imp-I
-Γ ⊢ λh.e : Proof<P -> Q>
+Γ ⊢ λh.e : Proof<P ==> Q>
 ```
 
 The premise is supposed within the subderivation.
@@ -867,7 +867,7 @@ It is not globally granted.
 Elimination is:
 
 ```text
-Γ ⊢ f : Proof<P -> Q>
+Γ ⊢ f : Proof<P ==> Q>
 Γ ⊢ p : Proof<P>
 ----------------------------- Imp-E
 Γ ⊢ f(p) : Proof<Q>
@@ -954,13 +954,13 @@ Neither side may be selected without evidence.
 Equivalence is derived:
 
 ```text
-P <-> Q
+P <==> Q
 ```
 
 means:
 
 ```text
-(P -> Q) && (Q -> P)
+(P ==> Q) && (Q ==> P)
 ```
 
 No additional proof rule is required.
@@ -1050,7 +1050,7 @@ concludes nothing unless evidence for `False` has already been checked.
 
 ```text
 a hypothesis supposing it           h : False  in Γ
-an elimination that yields it       e.g. Imp-E on  P -> False  and  P
+an elimination that yields it       e.g. Imp-E on  P ==> False  and  P
 linear arithmetic over facts alone  F1, ..., Fn  refuted with no goal
 ```
 
@@ -1136,7 +1136,7 @@ denotes conceptually:
 ```text
 forall x : T,
 forall y : U,
-    P(x,y) -> Q(x,y)
+    P(x,y) ==> Q(x,y)
 ```
 
 If `expects` is absent, the premise is logically `True`.
@@ -2046,9 +2046,9 @@ has a proof obligation corresponding conceptually to:
 
 ```text
 forall a : A,
-    Valid(A,a) ->
-    P ->
-    NormalExecution(C,a,result,state') ->
+    Valid(A,a) ==>
+    P ==>
+    NormalExecution(C,a,result,state') ==>
     Q
 ```
 
@@ -2353,7 +2353,7 @@ The induction principle is:
 P(0)
 
 forall n : @N,
-    P(n) -> P(n + 1)
+    P(n) ==> P(n + 1)
 
 --------------------------------
 forall n : @N,
@@ -2374,8 +2374,8 @@ For unsigned machine type `T` with maximum `max(T)`:
 P(0)
 
 forall n : T,
-    n < max(T) ->
-    P(n) ->
+    n < max(T) ==>
+    P(n) ==>
     P(n + 1)
 
 --------------------------------
@@ -2446,8 +2446,8 @@ For a discriminator `D`, the proof may be structured using the existing logical
 rules:
 
 ```text
-D -> goal
-!D -> goal
+D ==> goal
+!D ==> goal
 ----------------
 goal
 ```
@@ -2464,10 +2464,10 @@ goal replaced by the path's verification conditions. Each condition after the
 split is stated once per branch, under that branch's suppositions:
 
 ```text
-D1 -> vc
-!D1 & D2 -> vc
+D1 ==> vc
+!D1 & D2 ==> vc
 ...
-!D1 & ... & !Dn -> vc
+!D1 & ... & !Dn ==> vc
 ----------------------
 vc
 ```
@@ -2734,7 +2734,7 @@ the required `Q(v)`.
 A reusable theorem:
 
 ```text
-forall x : T, P(x) -> Q(x)
+forall x : T, P(x) ==> Q(x)
 ```
 
 is sufficient but not required if a stronger path-specific fact already proves
@@ -2957,7 +2957,7 @@ uses trusted Laws `L1 : P1, ..., Ln : Pn` is presented to the checker as
 evidence for
 
 ```text
-P1 -> ... -> Pn -> G
+P1 ==> ... ==> Pn ==> G
 ```
 
 built by implication introduction, and each use of `trust_Li` is the hypothesis
@@ -3120,8 +3120,8 @@ are the relevant contracts, the override must satisfy the direction required by
 behavioral subtyping:
 
 ```text
-P_base -> P_over
-Q_over -> Q_base
+P_base ==> P_over
+Q_over ==> Q_base
 ```
 
 under the corresponding state/result bindings and effects.
@@ -3901,7 +3901,7 @@ For an induction principle over well-founded domain `W`:
 
 ```text
 for every x,
-    (for every y < x, P(y)) -> P(x)
+    (for every y < x, P(y)) ==> P(x)
 -----------------------------------
 for every x, P(x)
 ```
@@ -4216,13 +4216,13 @@ where `P(-)` is a checked proposition context.
 ```text
 Γ, h:P ⊢ e:Q
 ----------------
-Γ ⊢ λh.e : P -> Q
+Γ ⊢ λh.e : P ==> Q
 ```
 
 ## B.4 Implication elimination
 
 ```text
-Γ ⊢ f : P -> Q
+Γ ⊢ f : P ==> Q
 Γ ⊢ p : P
 ---------------
 Γ ⊢ f(p) : Q

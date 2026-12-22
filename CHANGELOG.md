@@ -654,7 +654,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `bool` object, with a wider operand, and the typed variants
   (`e2e_overflow_builtins`, `negative_overflow_builtins`; `docs/TRUST.md`
   TCB-EFFECT-008). A disjunctive goal is also split on the comparisons its
-  sides state to hold, so `result == true -> ((r > 0 && a > M - r) ||
+  sides state to hold, so `result == true ==> ((r > 0 && a > M - r) ||
   (r < 0 && a < m - r))` is proven by taking `r > 0` as cases; a comparison a
   side states to fail is not split on, so `x == 0 || x != 0` stays refused.
 - Capabilities of a pointer that may be null (RFC 0035; `SPEC.md`
@@ -681,7 +681,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   a positive divisor grows. `formal/rocq/IntFacts.v` proves each row in every
   interpretation (`int_row_sound`), with no axiom. Automation instantiates the
   rows at the quotients a goal mentions, takes cases on a value a table of
-  implications is premised on, such as `(step == k -> power == 10^k)`, for a
+  implications is premised on, such as `(step == k ==> power == 10^k)`, for a
   goal that mentions what the table states, and gives back the splits a use of
   an implication whose premise it could not prove spent, so a selection in a
   premise is still taken apart for the goal. Before a table's cases each side
@@ -721,7 +721,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 - Contracts a callee's implications decide (`SPEC.md` CALL-001, CONTRACT-002,
   PROOF-002): a caller whose contract restates as nested `?:` choices the
   groups of arguments a callee's postcondition gives a value each, as
-  `a == 1 || a == 4 -> result == 50`, stayed unresolved where it returns a
+  `a == 1 || a == 4 ==> result == 50`, stayed unresolved where it returns a
   comparison with the callee's result. Every implication in scope was tried in
   each case of the choices, and the group the choices reach only by excluding
   the others is a disjunction C++ associates to the left, which no case
@@ -777,7 +777,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   for an unknown of coefficient 1, which is exact over the integers; each
   rounding is an `IntegerSplit` whose other case contradicts the row, and the
   search makes a bounded number of such passes. A loop invariant guarded by
-  where the loop stands, `(i == first -> v == 0) && (i > first -> 0 <= v <=
+  where the loop stands, `(i == first ==> v == 0) && (i > first ==> 0 <= v <=
   cap)`, was not used, because proving each guard alone spent the case
   analyses the split on that guard needed, so `v * 10 + d` was not shown to fit
   under a cap: automation now establishes an implication's premise without
@@ -789,7 +789,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   TCB-PRODUCER-001).
 - Cases stated under a guard (`SPEC.md` VERIFIED-008, LOOP-002): a loop
   invariant or a postcondition stating one case per step count under a guard,
-  `value != 0 -> (steps == k -> value == rest * 2^k)` for each `k`, was not
+  `value != 0 ==> (steps == k ==> value == rest * 2^k)` for each `k`, was not
   proven, because the search tried the implications in scope in their written
   order, proving each premise by a full search, and spent its bound on the
   cases that did not apply before reaching the one that did. Automation now
@@ -823,7 +823,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   table's case analysis began only for a goal mentioning what a case
   concludes, not for one bounding the count itself, and only for cases stated
   as premises, not for cases an invariant states under a premise,
-  `m != 0 -> (cases)`, which arithmetic concludes once `m != 0` is supposed
+  `m != 0 ==> (cases)`, which arithmetic concludes once `m != 0` is supposed
   but no analysis took apart. Automation now begins the analysis for a goal
   bounding what the cases are taken on, unless the goal equates a term with a
   literal as a case's premise does, and finds a table among the conclusions of
@@ -917,8 +917,8 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   member by member, as `(*o).count`. A contract clause, a loop invariant and a
   refinement predicate may now read a payload, where they were refused: the
   read is the payload's projection and owes the state that holds it where the
-  clause evaluates it, under the operands of `->`, `&&`, `||` and `?:` that
-  select it, so `result.has_value() -> (*result).count == u` is provable and
+  clause evaluates it, under the operands of `==>`, `&&`, `||` and `?:` that
+  select it, so `result.has_value() ==> (*result).count == u` is provable and
   the same read on a path that may return an empty value is not. A braced
   list's element is converted to its member's integer type as C++ does, so
   `Reading{0, s}` initializes an `std::int64_t` member where it was refused,
@@ -927,7 +927,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `std::optional<std::int64_t>`, store it converted as C++ converts it
   (C++ [optional.ctor]), a narrowing one owing that the value fits.
   The proof search also uses an implication it reaches by modus ponens whose
-  own premise it proves, as a callee's `o.has_value() -> (t >= v -> *o == v)`
+  own premise it proves, as a callee's `o.has_value() ==> (t >= v ==> *o == v)`
   called with `t` and `v` equal, and searches each side of a conjunction
   within the bounds the side alone would have; it stays untrusted and the
   kernel checks every step. Each claim reading or establishing a payload rests on its

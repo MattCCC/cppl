@@ -5,18 +5,20 @@
 ## Return paths and contracts
 
 A precondition is supposed, never granted: `expects (P) ensures (Q)` states
-`P -> Q`, and the premise reaches a proof only through implication
+`P ==> Q`, and the premise reaches a proof only through implication
 introduction. `assume` names that premise and is an error where the goal
 supposes none. `rewrite` then uses an equality to transform the goal, so a
 conditional Law whose conclusion needs its premise to be _used_ is provable.
 
 Verified functions support pure return expressions, `if`/`else`, nested blocks,
-integer parameters and results, one `ensures` comparison, and any number of
-`expects` comparisons, which conjoin (`SPEC.md` 11.5): the body supposes each in
-turn, and a verified caller proves each separately. Comparisons are `==`, `!=`,
+integer parameters and results, and any number of `expects` and of `ensures`
+comparisons, each kind conjoined in source order (`SPEC.md` 11.5,
+CONTRACT-024): the body supposes each `expects` in turn, a verified caller
+proves each separately, and the postcondition `Q` is the conjunction of the
+`ensures` clauses. Comparisons are `==`, `!=`,
 `<`, `<=`, `>`, `>=`, with logical negation. The generated single-return
-goal is `forall parameters. P1 -> ... -> Pn -> Q[R/result]`. A Law still
-accepts at most one `expects` clause. Automatic evidence first tries
+goal is `forall parameters. P1 ==> ... ==> Pn ==> Q[R/result]`. A Law's
+`expects` clauses likewise conjoin into its premise. Automatic evidence first tries
 definitional equality. If needed, it introduces binders, uses an identical
 hypothesis or rewrites once per available equality in either direction, newest first, then offers
 reflexivity; the kernel
@@ -95,7 +97,7 @@ each other, owes nothing that can fail, and one that stands where nothing
 assigned the local owes what cannot be proven. A loop that may assign the local
 carries the flag, so after the loop and at the head the invariant is what is
 known of it; an invariant states it by reading the local only where it was
-assigned, as in `found -> where < n`, because a read in a specification states
+assigned, as in `found ==> where < n`, because a read in a specification states
 its own definedness (`SPECEXPR-002`). Passing the local by reference and
 reading through a reference bound to it are reads; binding the reference is
 not. A write through a pointer or an unsafe block that may reach the local
@@ -109,7 +111,7 @@ through a variable index owes the flag of whichever element the index selects
 (`i == 0 ? f0 : i == 1 ? f1 : ...`), and a write through one sets each
 element's flag to whether it was the one selected or was already assigned, so a
 loop filling an array states its progress by reading the elements it filled
-(`k > 0u -> a[0] == a[0]`). Copying a struct reads every member, as its
+(`k > 0u ==> a[0] == a[0]`). Copying a struct reads every member, as its
 member-wise copy does, and so does a range-based `for` that copies each
 element; one that binds a reference does not. A local of a class whose
 constructor is verified starts with the flags its construction leaves: each
@@ -362,7 +364,7 @@ a premise states as a value, and restates the premise with the value each case
 gives it, by conditional elimination and equality elimination, both kernel
 rules, within a bounded budget (`boolean_case_split` in
 `compiler/automation/src/boolean_cases.cpp`). The same split closes a loop's
-exit from a postcondition stated as an equivalence, `result <-> (x < n)`. No
+exit from a postcondition stated as an equivalence, `result <==> (x < n)`. No
 fact is added: each case supposes only what the kernel derives for it
 (`e2e_bool_call_conditions`, `negative_bool_call_conditions`,
 `unit_arithmetic_test`).

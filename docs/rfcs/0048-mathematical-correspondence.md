@@ -30,19 +30,20 @@ of the second shape is
 
 ```text
 law demo(bool flag, @N x, @N y)
-    expects ((((x <= y) -> flag)) && ((flag == false)))
+    expects ((((x <= y) ==> flag)) && ((flag == false)))
     proves ((y + @N(1)) <= x);
 ```
 
-The mathematical premise implies that x ≤ y is impossible. The other
-reading tries to access a member named `flag` of the result of `x <= y`.
-That reading fails for these scalars. A C++ overload of a comparison
-can return an object with pointer semantics, so the same token shape
-can also be intentional C++. Spacing, name conventions and observing
-which proof succeeds cannot settle the author's intent.
+The mathematical premise implies that x ≤ y is impossible. The
+development syntax of the time spelled that implication with the C++
+member-access token, so the grouped form also read as access to a member
+named `flag` of the result of `x <= y`. Spacing, name conventions and
+observing which proof succeeds cannot settle such an ambiguity. The
+canonical connectives remove it: `==>` is implication, `<==>` is
+equivalence and `->` is always C++ member access.
 
 The current schema driver writes a concrete C++L file and goes through
-the ordinary driver. The latter sees the grouped member shape. Restoring
+the ordinary driver. The latter saw the grouped member shape. Restoring
 the correct interpretation requires keeping the input kind even across
 that boundary. The original rejection remains part of the record.
 
@@ -84,15 +85,15 @@ mathematical interpretation without requiring another driver invocation.
 
 | Input at a proposition boundary | Required interpretation |
 | --- | --- |
-| `proves (a -> b)` | Clause delimiters only. Implication in all three modes. |
-| `proves ((a -> b))` | Additional grouping. Member in mixed mode, implication in both math modes. |
-| `proves (((x <= y) -> flag))` | Same split, even if a type error follows. |
-| `proves ((a -> (b)))` | Implication in all three modes. |
+| `proves (a ==> b)` | Implication in all three modes. |
+| `proves ((a ==> b))` | Additional grouping. Implication in all three modes. |
+| `proves (((x <= y) ==> flag))` | Implication in all three modes, even if a type error follows. |
 | `proves ((p->get(i)[k]))` | Postfix expression in mixed mode. No mathematical subscript production. |
-| `proves ((p->ready) -> q)` | Member in the mixed antecedent, outer implication. |
-| `proves (a -> b -> c)` | a implies (b implies c). |
-| `proves (a <-> b -> c)` | a is equivalent to (b implies c). |
-| `a -> b ? x : y` in math mode | Choice with guard (a implies b). |
+| `proves (p->ready ==> q)` | Member access in the antecedent, implication. |
+| `proves (a ==> b ==> c)` | a implies (b implies c). |
+| `proves (a <==> b ==> c)` | a is equivalent to (b implies c). |
+| `proves (a <==> b <==> c)` | Reject: equivalence does not associate. |
+| `a ==> b ? x : y` in math mode | Choice with guard (a implies b). |
 | `expects (a == b, h : a < b)` in schema mode | An unnamed premise and a named premise. |
 | `@Fin<(p ? a : b)>` | Parenthesized index expression. |
 | `@Fin<p ? a : b>` | Reject at the question mark. |
@@ -101,10 +102,9 @@ mathematical interpretation without requiring another driver invocation.
 
 These are syntax decisions. For instance, a schema Boolean used as a
 proposition needs `holds`. The table does not grant typing or evidence.
-The two math modes share the connective hierarchy. In mixed mode apply
-the complete grouped token test before removing redundant parentheses.
-A nested arrow in a C++ argument or subscript cannot select a top-level
-split. Clang owns the entire selected C++ subexpression. An error is
+All three modes share the connective hierarchy, and grouping never
+changes how an arrow is read. Clang owns the entire selected C++
+subexpression. An error is
 final for that request.
 
 ### Static semantics and proof obligations
@@ -211,13 +211,13 @@ for the whole unit.
 - Guessing from names, whitespace, the type of the left operand, C++
   diagnostics or a successful proof makes parsing unstable. In particular
   a grouped comparison may have an overloaded result.
-- Giving all grouped arrows logical priority changes valid mixed member
-  expressions. Giving all grouped arrows C++ priority loses implications.
+- One token for member access and implication, told apart by grouping,
+  makes the meaning depend on parentheses. Giving all grouped arrows
+  logical priority changes valid member expressions, and giving them C++
+  priority loses implications. Distinct tokens remove the choice.
 - Rewriting imported conclusions, adding hypotheses or simplifying a
   Boolean comparison to influence recognition destroys the original
   regression and can change definedness.
-- A new implication token would require migration of existing mathematical
-  inputs. Explicit selection preserves their bytes.
 - Keeping only the schema selector leaves no entry for previously
   specialized, body-free Law batches.
 
@@ -247,16 +247,15 @@ the default.
    errors. Reject undefined symbols, unreachable intended forms and
    any conflict. This checks the grammar after lexical classification.
 2. Separately test token boundaries, comments, keywords versus longer
-   identifiers, `<->` versus separated punctuation, closing angles,
+   identifiers, `==>` and `<==>` versus separated punctuation, closing angles,
    nested calls, named and unnamed premises, and malformed grouping.
    Check the decision table under each applicable request. Compare
    operator trees, types and binding identities before and after projection.
 3. Exercise capture, reversed transport, wrong-branch witnesses, empty
    domains, mismatched levels, quotient lifts, negative dividends and
    zero divisors. Retain negative cases with unprovable side conditions.
-4. Replay the two verbatim MathComp declarations under both applicable
-   requests. The mixed request must retain its existing diagnostic. The
-   new concrete request must produce an implication with the original
+4. Replay the two MathComp declarations, written with `==>`, under both
+   applicable requests. Each must produce an implication with the original
    Boolean consequent and reach ordinary verification. Record the actual
    evidence outcome separately. A syntax pass cannot certify either Law.
 5. Check native member access, a comparison overload returning a pointer,

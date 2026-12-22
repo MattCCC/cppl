@@ -240,7 +240,7 @@ They do not certify coverage.
 | Rules | Component and responsibility |
 | --- | --- |
 | SCHEMA-001 through SCHEMA-014 and SCHEMA-018 through SCHEMA-040 | `compiler/driver/src/math_*.cpp` parses schema inputs, specializes arguments and emits guarded concrete Laws. Audit the entire formation and definedness contract at that boundary. |
-| FORALL-003 and SCHEMA-015 through SCHEMA-017 | `compiler/frontend/src/formal_projection.cpp` distinguishes ASCII formal arrows from C++ tokens in a clause. `compiler/driver/src/math_mode.cpp` lowers recognized Laws without a selector. |
+| FORALL-003 and SCHEMA-015 through SCHEMA-017 | `compiler/frontend/src/formal_projection.cpp` splits a clause at the formal connectives `==>` and `<==>` outside brackets; `->` stays a C++ token. `compiler/driver/src/math_mode.cpp` lowers recognized Laws without a selector. |
 | SCHEMA-066 through SCHEMA-069 | `compiler/driver/src/math_general.cpp` preserves rigid sorts and graph membership. See `tools/math/ports/ObservationBridges.lean` and the Observations module in `tools/math/ports/rocq-bridges.sh`. |
 | SCHEMA-001, SCHEMA-002, SCHEMA-066 through SCHEMA-068 | `math_encode.cpp` encodes source nodes as typed slots. `math_typed.cpp` emits structural proofs and explicit substitutions. `evidence_schema.cpp` reconstructs their required goals. `TypedLawReplay.v` relates uniform proofs to arbitrary atom interpretations. |
 | SCHEMA-070 through SCHEMA-075 | [RFC 0055](../rfcs/0055-written-proofs-of-mathematical-laws.md). `math_proofs.cpp` turns each proof statement into a claim over the sequent in force and records the steps. `evidence_schema.cpp` replays the steps (`take_steps`, `advance`) and closes the cut by `assumption`. `TypedLawReplay.v` proves `written_sound` and `pure_cut_sound`; `replay_driver.ml` runs the extracted `pure_cut`. |
@@ -939,8 +939,8 @@ TCB-DISPATCH-004); RFC 0025.
 ### Required behavior
 
 ```text
-an override                 owes P_base -> P_over and, under P_base,
-                            Q_over -> Q_base, whatever it says it is
+an override                 owes P_base ==> P_over and, under P_base,
+                            Q_over ==> Q_base, whatever it says it is
 an unverified override      of a verified function is refused where declared
 a pure virtual function     with no definition states a contract, no claim
 a dispatched call           owes P_static, supposes Q_static, relies on every
@@ -1461,7 +1461,7 @@ Normative sources: `RUNTIMECHECK-001`–`RUNTIMECHECK-021` (SPEC §28, §28.1,
 | recognizer | Find every `validate<R>(e)` over the unit; refuse one outside a verified body, in a loop clause or unsafe block, or naming anything but one refinement without indices; leave every one ordinary C++ where the unit uses `validate` otherwise. | `compiler/frontend/src/recognizer_settle.cpp`, `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Give the analysis text the refinement's probe in the validation's place, and the runtime text a call of the validator the declaration lowers to beside its alias; refuse a validator for a formal predicate. | `compiler/frontend/src/projection_refinements.cpp`, `compiler/frontend/include/cppl/frontend/projection.hpp` |
 | bridge, elaboration | Mark a call of a probe as a validation of that refinement; never a callee of the program. | `clang/src/expressions.cpp`, `compiler/elaboration/src/elaborate_statements.cpp` |
-| obligations | Suppose `result -> P(value)` of a validation's fresh result where the path makes it, and record the site; refuse a partially defined predicate; route a body with a validation, or a verified call in a condition, to the conditions walk. Every crossing owes its predicate under its whole path. | `compiler/obligations/src/contracts_conditions.cpp`, `compiler/obligations/src/contracts_evaluation.cpp`, `compiler/obligations/src/generate.cpp`, `compiler/obligations/include/cppl/obligations/contracts.hpp` |
+| obligations | Suppose `result ==> P(value)` of a validation's fresh result where the path makes it, and record the site; refuse a partially defined predicate; route a body with a validation, or a verified call in a condition, to the conditions walk. Every crossing owes its predicate under its whole path. | `compiler/obligations/src/contracts_conditions.cpp`, `compiler/obligations/src/contracts_evaluation.cpp`, `compiler/obligations/src/generate.cpp`, `compiler/obligations/include/cppl/obligations/contracts.hpp` |
 | automation | Chain an available implication whose premise is available, so a validation's or a helper's fact reaches the crossing. | `compiler/obligations/src/status.cpp`, `compiler/automation/src/arithmetic.cpp` |
 | erasure | Recompute the alias, the validator and each validation's lowering, and compare them with the text compiled. | `compiler/erasure/src/erase.cpp` |
 | trust closure | Attribute sites to their contract, to every caller to a fixed point, and to path and case claims of those bodies. | `compiler/obligations/src/trust.cpp`, `compiler/obligations/include/cppl/obligations/trust.hpp` |

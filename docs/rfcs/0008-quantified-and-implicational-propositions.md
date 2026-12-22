@@ -17,7 +17,7 @@ law identity_everywhere (unsigned x)
     proves (forall (unsigned y) { Eq<unsigned>(identity(y), y) });
 
 law zero_increments(unsigned x)
-    proves (Eq<unsigned>(x, 0u) -> Eq<unsigned>(add_one(x), 1u));
+    proves (Eq<unsigned>(x, 0u) ==> Eq<unsigned>(add_one(x), 1u));
 ```
 
 The first holds for every value of `y`, not only for the arguments a caller
@@ -28,7 +28,7 @@ always stated for a Law.
 Both may appear wherever a proposition may: a Law, a `proves` clause, an
 `expects` or `ensures` clause, an `assume` statement, and nested in each other.
 Implication is right associative and looser than every ordinary C++ operator, so
-`A && B -> C` is `(A && B) -> C` and `A -> B -> C` is `A -> (B -> C)`.
+`A && B ==> C` is `(A && B) ==> C` and `A ==> B ==> C` is `A ==> (B ==> C)`.
 
 ## Why this adds no kernel rule
 
@@ -47,12 +47,9 @@ alone, before Clang runs, and as narrowly as the grammar allows:
 - `forall` and `exists` begin a quantifier only in the complete form
   `word (parameters) { proposition }`. Spelled any other way they are ordinary
   C++ identifiers, so a program with its own function named `forall` keeps it.
-- `->` is implication only outside all brackets. Inside parentheses, an argument
-  list or a quantifier body the expression is C++, and an `->` there is member
-  access, which Clang resolves. Member access at the top level of a proposition
-  is therefore written parenthesized. This is a real ambiguity in the grammar and
-  is recorded as an open specification question; nothing modeled today depends on
-  it, because pointers are not modeled.
+- `==>` is implication. `->` is always C++ member access, which Clang resolves,
+  at the top level of a proposition as inside brackets, so the two never
+  compete for a spelling.
 
 A refusal is never a guess: a quantifier with no binder, a quantifier body that
 is not braced, an empty proposition, a formal form nested inside a C++
@@ -64,10 +61,10 @@ are each reported and produce no obligation.
 The projector records the shape of the formal form it emitted and emits C++ that
 makes Clang resolve everything inside it, as it already did for `Eq<T>`:
 `forall (T x) { P }` becomes a lambda taking those parameters and returning `P`,
-and `P -> Q` becomes a lambda whose body is `P;` then `Q;`. Clang declares the
+and `P ==> Q` becomes a lambda whose body is `P;` then `Q;`. Clang declares the
 binders, resolves their types and binds every use of them; the bridge walks the
 recorded shape against the resolved lambda and refuses anything that is not the
-shape it emitted. No declaration named `forall`, `exists` or `->` is introduced
+shape it emitted. No declaration named `forall`, `exists` or `==>` is introduced
 into any namespace, and the runtime text is untouched, so runtime `->` keeps its
 C++ meaning.
 

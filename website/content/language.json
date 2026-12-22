@@ -35,7 +35,7 @@
     "description": "State what a caller must establish before entering a verified function.",
     "fixture": "verified_functions.cpp",
     "code": "verified unsigned zero_if_zero(unsigned x)\n    expects (x == 0u)\n    ensures (result == 0u)\n{\n    return x;\n}",
-    "why": "A precondition is a caller obligation, not a universal assertion about inputs. The body may reason from it.",
+    "why": "A precondition is a caller obligation, not a universal assertion about inputs. The body may reason from it. A function may write several expects clauses: together they mean their conjunction in source order, and a caller owes each one at its own clause.",
     "steps": [
       "At entry the contract supposes x == 0u.",
       "The body returns x.",
@@ -59,7 +59,7 @@
     "description": "Describe the property a verified function must establish on return.",
     "fixture": "verified_paths.cpp",
     "code": "verified unsigned clamp(unsigned x)\n    ensures (result <= 10u)\n{\n    if (x <= 10u)\n        return x;\n    return 10u;\n}",
-    "why": "The postcondition is checked against every modeled return path. result denotes the returned value in the postcondition.",
+    "why": "The postcondition is checked against every modeled return path. result denotes the returned value in the postcondition. Several ensures clauses, written after every expects, mean their conjunction in source order.",
     "steps": [
       "If x <= 10u, returning x preserves the bound.",
       "Otherwise, the function returns 10u.",
@@ -469,7 +469,7 @@
     "description": "Prove an intermediate proposition, name its evidence, and reuse it in the rest of a proof.",
     "fixture": "proof_let.cpp",
     "code": "pure unsigned identity(unsigned x) {\n    return x;\n}\n\nlaw identity_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) == 0u);\n\nproof identity_at_zero_holds(unsigned x)\n    proves (identity_at_zero(x))\n{\n    assume h : x == 0u;\n    rewrite h;\n    refl;\n}\n\nlaw successor_at_zero(unsigned x)\n    expects (x == 0u)\n    proves (identity(x) + 1u == 1u && identity(x) + 2u == 2u);\n\nproof successor_at_zero_holds(unsigned x)\n    proves (successor_at_zero(x))\n{\n    assume h : x == 0u;\n    let z : identity(x) == 0u = {\n        apply identity_at_zero_holds(x);\n        exact h;\n    }\n    rewrite z;\n    refl;\n}",
-    "why": "Proof let is forward reasoning: establish a smaller fact with matching evidence, bind its name, then use it. RFC 0024 also defines the expression form let h : P = e;. It creates no runtime variable.",
+    "why": "Proof let is forward reasoning: establish a smaller fact with matching evidence, bind its name, then use it. RFC 0024 also defines the expression form let h : P = e;. C++L 1.2.0 adds let h = e;, which binds the proposition the checked evidence establishes, and let s : D = init;, which names a mathematical term for the statements after it (RFC 0061). None of them creates a runtime variable.",
     "steps": [
       "h is the implication premise x == 0u.",
       "The nested proof applies the lemma and discharges its premise with exact h.",
@@ -620,9 +620,9 @@
   },
   {
     "id": "connectives",
-    "title": "&&, || & -> — logical composition",
+    "title": "&&, ||, ==> & <==> — logical composition",
     "group": "Logic & propositions",
-    "description": "Compose formal propositions with conjunction, disjunction and implication.",
+    "description": "Compose formal propositions with conjunction, disjunction, implication and equivalence.",
     "fixture": "disjunction.cpp",
     "code": "law bounded_by_cases(unsigned x)\n    expects (x == 0u || x == 1u)\n    proves (x <= 1u);",
     "why": "Conjunction requires evidence of both components, disjunction allows evidence of one side, and implication establishes a conclusion under its premise.",
@@ -940,7 +940,7 @@
     "group": "Types & arithmetic",
     "description": "Use supported overflow-aware C++ compiler builtins and reason about their result flags.",
     "fixture": "overflow_builtins.cpp",
-    "code": "verified bool checked_sum(long a, long b, long& sum)\n    ensures (result == false -> sum == a + b)\n{\n    return __builtin_add_overflow(a, b, &sum);\n}",
+    "code": "verified bool checked_sum(long a, long b, long& sum)\n    ensures (result == false ==> sum == a + b)\n{\n    return __builtin_add_overflow(a, b, &sum);\n}",
     "why": "The builtin stores a converted result and reports whether the exact result was representable. The contract only claims exactness when no overflow occurred.",
     "steps": [
       "Compute the mathematical sum through the builtin.",
@@ -966,7 +966,7 @@
     "group": "Types & arithmetic",
     "description": "Reason about signed multiplication with quotient guards before computing the product.",
     "fixture": "quotient_bounds.cpp",
-    "code": "#include <cstdint>\n#include <limits>\n\nconstexpr std::int64_t INT64_MAX_VALUE = std::numeric_limits<std::int64_t>::max();\nconstexpr std::int64_t INT64_MIN_VALUE = std::numeric_limits<std::int64_t>::min();\n\nverified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t& product)\n    ensures ((result == true -> product == x * y) && (x == 0 || y == 0 -> result == true))\n{\n    if (x == 0 || y == 0) {\n        product = 0;\n        return true;\n    }\n    if (y > 0) {\n        if (x > 0) {\n            if (x > INT64_MAX_VALUE / y) {\n                return false;\n            }\n        } else if (x < INT64_MIN_VALUE / y) {\n            return false;\n        }\n    } else {\n        if (x > 0) {\n            if (y < INT64_MIN_VALUE / x) {\n                return false;\n            }\n        } else if (x < INT64_MAX_VALUE / y) {\n            return false;\n        }\n    }\n    product = x * y;\n    return true;\n}",
+    "code": "#include <cstdint>\n#include <limits>\n\nconstexpr std::int64_t INT64_MAX_VALUE = std::numeric_limits<std::int64_t>::max();\nconstexpr std::int64_t INT64_MIN_VALUE = std::numeric_limits<std::int64_t>::min();\n\nverified bool product_fits(std::int64_t x, std::int64_t y, std::int64_t& product)\n    ensures ((result == true ==> product == x * y) && (x == 0 || y == 0 ==> result == true))\n{\n    if (x == 0 || y == 0) {\n        product = 0;\n        return true;\n    }\n    if (y > 0) {\n        if (x > 0) {\n            if (x > INT64_MAX_VALUE / y) {\n                return false;\n            }\n        } else if (x < INT64_MIN_VALUE / y) {\n            return false;\n        }\n    } else {\n        if (x > 0) {\n            if (y < INT64_MIN_VALUE / x) {\n                return false;\n            }\n        } else if (x < INT64_MAX_VALUE / y) {\n            return false;\n        }\n    }\n    product = x * y;\n    return true;\n}",
     "why": "A quotient can establish a safe multiplication range without performing the risky multiplication first. The proof needs the sign cases and integer division semantics.",
     "steps": [
       "Handle zero before the nonzero-divisor guards.",

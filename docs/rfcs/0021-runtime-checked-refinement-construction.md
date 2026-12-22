@@ -119,7 +119,7 @@ refinement predicate, declaration or unverified function (RUNTIMECHECK-019).
 The identifier names one refinement type without indices that the unit
 declares; the argument has its base type; the validation is a `bool`
 (RUNTIMECHECK-018). The body walker models it as a call of a function whose
-postcondition is `result -> P(argument)`, with `P` the refinement's predicate,
+postcondition is `result ==> P(argument)`, with `P` the refinement's predicate,
 supposed of a fresh result exactly as a verified callee's postcondition is. On
 the path where the result is `true`, membership of the value tested follows by
 ordinary kernel reasoning, for the logical version the value had where it was

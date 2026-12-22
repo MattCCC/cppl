@@ -12,7 +12,7 @@ Every leaf must return a modeled integer expression. All statements are checked;
 unsupported constructs, missing returns, and unreachable trailing statements fail
 closed. No runtime source is rewritten.
 
-Each leaf generates `forall params. expects -> path conditions -> ensures[R/result]`.
+Each leaf generates `forall params. expects ==> path conditions ==> ensures[R/result]`.
 Call preconditions use only earlier conditions and earlier justified summaries.
 Calls in conditions are checked before the condition becomes available. Summaries
 from another arm never enter the path. The existing contract-only reasoning and
@@ -28,8 +28,8 @@ arithmetic reassociation, subtraction, or signed addition is introduced.
 One new proof rule, conditional elimination, is necessary to export a single
 contract for a branching callee. The previous seven rules cannot eliminate a
 conditional from two path proofs. Given a typed condition c, values a and b, and
-a checked proposition context Q, the kernel requires both `predicate(c,true) ->
-Q[a]` and `predicate(c,false) -> Q[b]`, and independently derives
+a checked proposition context Q, the kernel requires both `predicate(c,true) ==>
+Q[a]` and `predicate(c,false) ==> Q[b]`, and independently derives
 `Q[select(c,a,b)]`. It checks the condition, both values, the motive, both premises,
 and the exact resulting goal. This adds one kernel rule and zero axioms.
 

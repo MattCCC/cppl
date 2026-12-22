@@ -49,11 +49,11 @@ The offline import notation `@instantiate` can still describe a concrete
 candidate for independent checking. Success for that candidate provides
 no evidence for an unproved universal declaration.
 
-The ASCII tokens `==>` and `<==>` keep the established implication and
-equivalence semantics. In a clause using them, `p->field` remains a
-C++ member expression, including in a consequent. Keep `<=>` and
+The ASCII tokens `==>` and `<==>` are the only implication and
+equivalence. `p->field` is always a C++ member expression, including in
+a consequent. Keep `<=>` and
 `operator==` in templates with Clang. A match separator remains `=>`.
-Legacy sources are handled as specified in GRAMMAR §29. Original imports
+Original imports
 are immutable. Any rendering for new syntax is a separate artifact.
 
 ## Finite observations of a universally quantified function

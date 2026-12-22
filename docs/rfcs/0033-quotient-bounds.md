@@ -56,7 +56,7 @@ not act on.
   type's bound by one factor, in each sign case.
 - Prove a quotient by a divisor of at least 2 moved one further from zero
   within its type, where the dividend's sign is known.
-- Prove a value a loop invariant states case by case, `(step == k -> power ==
+- Prove a value a loop invariant states case by case, `(step == k ==> power ==
   10^k)`, bounded where the step's range is a run of the table's values.
 - Add nothing the kernel does not check, and no axiom.
 

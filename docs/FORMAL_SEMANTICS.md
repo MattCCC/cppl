@@ -140,7 +140,7 @@ describes the evidence the checker actually consumes.
   its domain and absence of observable effects. A `verified pure` call with a
   precondition owes that precondition where the application is selected.
   Unfolding cannot bypass it (PURE-001, PURE-008, ARITH-010, ARITH-011).
-- For `P && Q` or `P -> Q`, check the operations in `P` first and those in
+- For `P && Q` or `P ==> Q`, check the operations in `P` first and those in
   `Q` where `P` holds. For `P || Q`, check `Q` where `P` fails. Equivalence
   requires both sides to be defined. Every operand must be well-formed and
   side-effect-free (SPECEXPR-007, SPECEXPR-008).

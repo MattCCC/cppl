@@ -30,8 +30,9 @@ compatibility profiles.
 
 [RFC 0049](rfcs/0049-parametric-laws.md) uses the ordinary C++L
 command and preserves C++ operators outside formal expressions. The
-canonical logical arrows are ASCII `==>` and `<==>`. See the
-[existing source migration rule](GRAMMAR.md#29-implication).
+logical connectives are `==>` and `<==>`, the only spellings of
+implication and equivalence; `->` is C++ member access
+([GRAMMAR.md §29](GRAMMAR.md#29-implication)).
 The former experimental schema driver is retired. Offline candidate
 expansion has no role in selecting compilation semantics.
 

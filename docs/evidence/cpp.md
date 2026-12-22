@@ -14,7 +14,8 @@ so it cannot attach to the next declaration. See `conformance_words_as_cpp`,
 `conformance_target_standard_isolation` and `negative_linkage_specification`
 (CXX-001 to CXX-004, WORD-015, WORD-018, FFI-011).
 
-A Law states one `proves` conclusion after at most one `expects` premise.
+A Law states one `proves` conclusion after any number of `expects` premises,
+which conjoin in source order (CONTRACT-024).
 `ensures` is invalid here (LAW-001, `GRAMMAR.md` 3). Compilation discards a
 malformed declaration together with its proof body, including a malformed
 `trusted law`. The next valid declaration keeps its own proof

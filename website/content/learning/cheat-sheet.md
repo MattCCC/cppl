@@ -30,7 +30,7 @@ The body remains native C++. A contract is not an implicit runtime guard.
 | [`apply`](/docs/language/apply/) | Use a lemma and discharge its required premises |
 | [`assume`](/docs/language/assume/) | Name a premise already provided by the proof context |
 | [`rewrite`](/docs/language/rewrite/) | Transform the goal using equality evidence |
-| [`let`](/docs/language/let/) | Establish and name an intermediate proposition |
+| [`let`](/docs/language/let/) | Name an intermediate proposition, stated or inferred from evidence, or a mathematical value |
 | [`induction`](/docs/language/induction/) | Reason using a supported induction principle |
 | [`cases`](/docs/language/cases/), `omit` | Split proof cases; justify omitted cases |
 | [`decompose`](/docs/language/decompose/) | Expose supported product components |
@@ -43,7 +43,7 @@ The commands are proof-level forms, not ordinary C++ statements. `assume` is not
 | --- | --- |
 | [`Eq<T>(a,b)`](/docs/language/eq/) | Formal equality |
 | [`forall`](/docs/language/forall/), [`exists`](/docs/language/exists/) | Universal and existential quantification |
-| [`&&`, `\|\|`, `->`](/docs/language/connectives/) | Logical composition in supported propositions |
+| [`&&`, `\|\|`, `==>`, `<==>`](/docs/language/connectives/) | Logical composition in supported propositions |
 | [`ghost`](/docs/language/ghost/) | Record proof-only state inside a verified body |
 | [`invariant`](/docs/language/invariant/) | State a fact preserved by a loop |
 | [`decreases`](/docs/language/decreases/) | State a well-founded descending measure |
