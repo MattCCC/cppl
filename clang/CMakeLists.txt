@@ -104,6 +104,7 @@ add_library(cppl_clang STATIC
     src/refused_constructs.cpp
     src/resource_admission.cpp
     src/resource_arrays.cpp
+    src/resource_calls.cpp
     src/resource_dynamic.cpp
     src/resource_lowering.cpp
     src/resource_null_tests.cpp

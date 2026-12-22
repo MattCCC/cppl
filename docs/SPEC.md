@@ -5989,8 +5989,8 @@ implicit conversions and `static_cast`, functional and C-style casts between tho
 `+`, `-`, `*`, `/`, `%`, the comparisons, unary `+`, `-` and `!`, and, as conditions only, `&&`,
 `||` and `!`. Everything else is refused by name, among it references and pointers other
 than the local ones MEM-055 and MEM-057 admit, arrays other than the local ones MEM-057 admits,
-objects of class type, calls of every kind (implicit constructor and destructor calls
-included), `new` and `delete` other than the forms MEM-056 admits, lambdas,
+objects of class type, calls other than the direct calls MEM-058 admits (implicit constructor
+and destructor calls among them), `new` and `delete` other than the forms MEM-056 admits, lambdas,
 `switch`, `goto` and labels, `try` and `throw`,
 range-based `for`, objects of static or thread storage duration, a proof-only declaration in a
 body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
@@ -6112,6 +6112,39 @@ parameter, a reference or pointer to an array, a reference bound to an element o
 conversion to a pointer; the difference of two pointers, a comparison of pointers staying
 refused as MEM-055 states; and an offset of a null pointer constant. A pointer to a scalar
 object designates an array of one (C++ [expr.add]): it may be offset to one past it.
+
+[MEM-058] **Calls.** The lowering admits a direct call, by its name, of a function that is not a
+member, not variadic and not a template specialization, that the unit defines outside a system
+header, and whose parameters and result MEM-052 admits. The call stands as the
+whole of a local's initializer, of the right operand of an assignment `=` at the top of an
+expression statement, of the operand of `return`, or of an expression statement, parentheses
+around it and an implicit conversion between scalars of its result changing nothing; a call of
+a function returning `void` stands only as an expression statement. Its arguments are values
+MEM-049 admits, so no argument calls a function or modifies an
+object: they are evaluated first, their reads unordered among themselves, and all of them, with
+the naming of the callee, precede the callee's body (C++ [expr.call], [intro.execution]); the
+target of the assignment is only named before the call and written after its value is
+computed (C++ [expr.ass]), so every order C++ allows has the meaning of the one lowered. The
+call is one `Call` node naming its callee by its semantic identity (USR) and its implementation
+identity, with one fresh logical result where the callee returns a value. An argument passed
+by value initializes a parameter object of the callee (MEM-048) and binds no logical parameter,
+since a body checked against no resource clause states no proposition over its parameters'
+values. The call is checked against its callee's summary (MEM-019): where the callee's
+contract states no resource clause, the summary MEM-033 gives it, which for parameters and a
+result that are scalars requires nothing, leaves nothing and states no fact. A callee that can
+exit by an exception needs an `Exceptional` edge at the call, leading through the caller's
+cleanup to `Unwind`; until the lowering makes that edge, a call of such a callee is refused. A
+compile checks every function of a unit it lowered in one certificate document, so each callee's
+summary is checked by the callee's own certificate in the same run, and a function is covered
+only where it and every function it calls, directly or not, are covered: a function calling one
+that is not covered is not covered, and says which. Refused by name: a call through anything but
+the function's name -- a pointer to a function, a reference to one, a function object or a
+pointer to a member -- a call of a member function, virtual or not, of an overloaded operator,
+of a builtin, or of a function the unit does not define or the compile does not cover; a call
+that uses a default argument; a call anywhere else in an expression, as a condition, as an
+operand of an operator or as an argument; and recursion, a function calling itself directly or
+through others, since checking it would assume its own summary while establishing it and the
+calculus bounds no depth of calls.
 
 ## 32.11 Memory safety records of verification interfaces
 

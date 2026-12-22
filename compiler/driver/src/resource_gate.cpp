@@ -21,7 +21,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
+#include <map>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -38,8 +42,11 @@ constexpr std::size_t kMaxStandaloneNodes = 512;
 constexpr std::size_t kMaxStandaloneLogical = 96;
 constexpr std::size_t kMaxStandaloneObligations = 2048;
 constexpr std::size_t kMaxStandaloneLive = 128;
+// One unit's document: every function it certifies together (MEM-058).
+constexpr std::size_t kMaxUnitObligations = 8192;
 
 using Plan = std::vector<std::vector<obligations::PlannedChunk>>;
+using Result = std::expected<void, std::string>;
 
 bool digest_spelling(std::string_view digest) {
     return digest.size() == 64 && std::ranges::all_of(digest, [](char value) {
@@ -64,22 +71,29 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
         lowered.locations.size() != program.nodes.size()) {
         return std::unexpected("the standalone resource graph exceeds its bounds or has an incomplete node inventory");
     }
-    if (!program.callees.empty() || program.contract.origin != resource::SummaryOrigin::Checked ||
-        program.contract.pointer_parameters != 0 || program.contract.pointer_results != 0 ||
-        program.contract.fresh_regions != 0 || program.contract.regions != 0 ||
+    // A callee is named by its identity alone; the gate binds the
+    // implementation identity of every function of the document itself.
+    if (std::ranges::any_of(program.callees, [&](const resource::Callee& callee) {
+            return callee.symbol.empty() || !callee.implementation.empty() || callee.symbol == program.contract.symbol;
+        })) {
+        return std::unexpected("a callee of the standalone resource program is unnamed, bound already, or itself");
+    }
+    if (program.contract.origin != resource::SummaryOrigin::Checked || program.contract.pointer_parameters != 0 ||
+        program.contract.pointer_results != 0 || program.contract.fresh_regions != 0 || program.contract.regions != 0 ||
         !program.contract.logical_parameters.empty() || !program.contract.ghost_parameters.empty() ||
         !program.contract.preconditions.empty() || !program.contract.normal.facts.empty() ||
         !program.contract.live.empty() ||
         (program.contract.exceptional.has_value() && !(*program.contract.exceptional == resource::Outcome{})) ||
         !(program.contract.pre == resource::ResourceState{}) ||
         !(program.contract.normal.state == resource::ResourceState{})) {
-        return std::unexpected("a standalone resource certificate cannot rest on a callee or a contract assumption");
+        return std::unexpected("a standalone resource certificate cannot rest on a contract assumption");
     }
     // Do not admit additional resource operations merely because a future
     // lowering learns to produce them. This compile-local gate has no source
-    // contract or call correspondence yet. Dynamic storage is admitted as
-    // `new` and `delete` of one scalar, whose allocation alone may exit by an
-    // exception, which leaves holding nothing (MEM-056).
+    // contract correspondence yet; a call is admitted only with no exceptional
+    // edge, to a callee of the same document (MEM-058). Dynamic storage is
+    // admitted as `new` and `delete` of one scalar, whose allocation alone may
+    // exit by an exception, which leaves holding nothing (MEM-056).
     for (const resource::Node& node : program.nodes) {
         const auto& op = node.operation;
         const auto* acquire = std::get_if<resource::Acquire>(&op);
@@ -103,8 +117,8 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                    !std::holds_alternative<resource::TestNull>(op) && !std::holds_alternative<resource::Begin>(op) &&
                    !std::holds_alternative<resource::Read>(op) && !std::holds_alternative<resource::Write>(op) &&
                    !std::holds_alternative<resource::End>(op) && !std::holds_alternative<resource::Copy>(op) &&
-                   !std::holds_alternative<resource::Null>(op) && !std::holds_alternative<resource::Offset>(op) &&
-                   !std::holds_alternative<resource::Return>(op)) {
+                   !std::holds_alternative<resource::Null>(op) && !std::holds_alternative<resource::Call>(op) &&
+                   !std::holds_alternative<resource::Offset>(op) && !std::holds_alternative<resource::Return>(op)) {
             return std::unexpected(
                 "the resource program contains an operation outside the standalone certificate slice");
         }
@@ -155,18 +169,17 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
     return plan;
 }
 
-std::expected<artifact::EvidenceDocument, std::string> prove_owed(const kernel::Context& context,
-                                                                  const obligations::ProducedCertificate& produced,
-                                                                  std::string_view symbol,
-                                                                  const source::SourceLocation& location) {
-    if (produced.obligations.size() > kMaxStandaloneObligations) {
+// Proves each obligation the producer cited, appending it to `document` at
+// the position the certificate cites it by.
+Result prove_owed(const kernel::Context& context, const obligations::ProducedCertificate& produced,
+                  std::string_view symbol, const source::SourceLocation& location,
+                  artifact::EvidenceDocument& document) {
+    if (produced.obligations.size() > kMaxStandaloneObligations ||
+        document.obligations.size() + produced.obligations.size() > kMaxUnitObligations) {
         return std::unexpected("the standalone resource certificate exceeds its obligation bound");
     }
-    auto document = no_evidence();
-    document.definitions = context.definitions();
-    document.obligations.reserve(produced.obligations.size());
-    for (std::size_t index = 0; index < produced.obligations.size(); ++index) {
-        const auto& goal = produced.obligations[index];
+    for (const auto& goal : produced.obligations) {
+        const std::size_t index = document.obligations.size();
         const auto candidate = automation::propose(context, goal);
         if (!candidate) {
             return std::unexpected("no proof candidate for resource obligation " + std::to_string(index));
@@ -190,67 +203,280 @@ std::expected<artifact::EvidenceDocument, std::string> prove_owed(const kernel::
         entry.proof = candidate->proof;
         document.obligations.push_back(std::move(entry));
     }
-    return document;
+    return {};
 }
+
+// What the gate knows of one unit's functions: why each is refused, if it is,
+// and which of them each calls.
+class Unit {
+  public:
+    Unit(std::span<const RuntimeFunction> functions, std::string_view digest, std::string_view configuration)
+        : functions_(functions),
+          digest_(digest),
+          configuration_(configuration),
+          refused_(functions.size()),
+          plans_(functions.size()),
+          calls_(functions.size()) {}
+
+    std::vector<Result> run() {
+        if (!digest_spelling(digest_) || configuration_.empty()) {
+            for (auto& refusal : refused_) {
+                refusal = "the runtime resource program lacks its source or semantic identity";
+            }
+            return results();
+        }
+        index();
+        recursion();
+        propagate();
+        // A function whose certificate cannot be produced or proven is not
+        // covered, and neither is any function calling it; the document is
+        // made again without them, at most once per function.
+        for (std::size_t attempt = 0; attempt <= functions_.size(); ++attempt) {
+            if (certify()) {
+                break;
+            }
+            propagate();
+        }
+        return results();
+    }
+
+  private:
+    [[nodiscard]] const resource::Function& program(std::size_t index) const {
+        return functions_[index].program->program;
+    }
+
+    void index() {
+        std::map<std::string, std::size_t> symbols;
+        for (std::size_t index = 0; index < functions_.size(); ++index) {
+            const RuntimeFunction& function = functions_[index];
+            if (function.symbol.empty()) {
+                refused_[index] = "the runtime resource program lacks its source or semantic identity";
+                continue;
+            }
+            const auto [known, fresh] = symbols.try_emplace(function.symbol, index);
+            if (!fresh) {
+                refused_[index] = refused_[known->second] = "two runtime definitions of the unit have one identity";
+                continue;
+            }
+            if (function.program == nullptr) {
+                refused_[index] = function.refusal.empty() ? "it has no modeled program" : function.refusal;
+                continue;
+            }
+            if (function.program->program.contract.symbol != function.symbol) {
+                refused_[index] = "the resource program names another definition";
+                continue;
+            }
+            auto plan = plan_of(*function.program);
+            if (!plan) {
+                refused_[index] = std::move(plan.error());
+                continue;
+            }
+            plans_[index] = std::move(*plan);
+        }
+        for (std::size_t index = 0; index < functions_.size(); ++index) {
+            if (refused_[index] || functions_[index].program == nullptr) {
+                continue;
+            }
+            for (const resource::Callee& callee : program(index).callees) {
+                const auto found = symbols.find(callee.symbol);
+                if (found == symbols.end()) {
+                    refused_[index] = "it calls a function this unit does not define as a runtime definition the "
+                                      "profile checks (SPEC.md MEM-058)";
+                    break;
+                }
+                // A callee that can exit by an exception needs an exceptional
+                // edge at the call, which the lowering does not make yet.
+                const RuntimeFunction& called = functions_[found->second];
+                if (called.program != nullptr && called.program->program.contract.exceptional.has_value()) {
+                    refused_[index] = "it calls '" + called.name +
+                                      "', which can exit by an exception, and the resource program makes no "
+                                      "exceptional edge at a call yet (SPEC.md MEM-058)";
+                    break;
+                }
+                calls_[index].push_back(found->second);
+            }
+        }
+    }
+
+    // A function calling itself through others is recursive (MEM-058). Those
+    // that call no remaining function are removed until none is left but the
+    // ones on a cycle and those reaching one; of these, the ones that reach
+    // themselves are on a cycle.
+    void recursion() {
+        const std::size_t count = functions_.size();
+        std::vector<bool> remaining(count, false);
+        for (std::size_t index = 0; index < count; ++index) {
+            remaining[index] = !refused_[index];
+        }
+        for (bool removed = true; removed;) {
+            removed = false;
+            for (std::size_t index = 0; index < count; ++index) {
+                if (remaining[index] &&
+                    std::ranges::none_of(calls_[index], [&](std::size_t callee) { return remaining[callee]; })) {
+                    remaining[index] = false;
+                    removed = true;
+                }
+            }
+        }
+        for (std::size_t start = 0; start < count; ++start) {
+            if (!remaining[start]) {
+                continue;
+            }
+            std::vector<bool> seen(count, false);
+            std::vector<std::size_t> pending(calls_[start].begin(), calls_[start].end());
+            bool cycle = false;
+            while (!pending.empty() && !cycle) {
+                const std::size_t next = pending.back();
+                pending.pop_back();
+                if (next == start) {
+                    cycle = true;
+                } else if (remaining[next] && !seen[next]) {
+                    seen[next] = true;
+                    pending.insert(pending.end(), calls_[next].begin(), calls_[next].end());
+                }
+            }
+            if (cycle) {
+                refused_[start] = "it calls itself through the functions it calls, which is recursion the resource "
+                                  "program does not model (SPEC.md MEM-058)";
+            }
+        }
+    }
+
+    // A function calling one that is not covered is not covered, and says
+    // which (MEM-058).
+    void propagate() {
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (std::size_t index = 0; index < functions_.size(); ++index) {
+                if (refused_[index]) {
+                    continue;
+                }
+                for (const std::size_t callee : calls_[index]) {
+                    if (refused_[callee]) {
+                        refused_[index] =
+                            "it calls '" + functions_[callee].name + "', which is not covered: " + *refused_[callee];
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    // One document of every function not refused, produced, proven, written,
+    // read back and checked. False where a function was refused on the way.
+    bool certify() {
+        std::vector<std::size_t> members;
+        for (std::size_t index = 0; index < functions_.size(); ++index) {
+            if (!refused_[index]) {
+                members.push_back(index);
+            }
+        }
+        if (members.empty()) {
+            return true;
+        }
+        if (members.size() > resource::kMaxFunctions) {
+            for (const std::size_t member : members) {
+                refused_[member] = "the unit has more functions than a resource certificate may hold";
+            }
+            return true;
+        }
+        const kernel::Context context;
+        resource::Certificate certificate;
+        certificate.binding = {std::string(resource::kResourceCalculusVersion),
+                               std::string(kernel::kKernelVersion),
+                               std::string(kernel::kFormalCoreVersion),
+                               configuration_,
+                               {}};
+        for (const std::size_t member : members) {
+            resource::FunctionCertificate function;
+            function.program = program(member);
+            function.program.contract.implementation =
+                implementation_of(digest_, configuration_, function.program.contract.symbol);
+            for (resource::Callee& callee : function.program.callees) {
+                callee.implementation = implementation_of(digest_, configuration_, callee.symbol);
+            }
+            certificate.functions.push_back(std::move(function));
+        }
+        auto evidence = no_evidence();
+        evidence.definitions = context.definitions();
+        for (std::size_t position = 0; position < members.size(); ++position) {
+            const std::size_t member = members[position];
+            const auto first = static_cast<std::uint32_t>(evidence.obligations.size());
+            const auto produced =
+                obligations::produce_certificate(certificate, context, position, plans_[member], first);
+            if (!produced) {
+                refused_[member] = "resource certificate production refused: " + produced.error();
+                return false;
+            }
+            if (auto proven = prove_owed(context, *produced, program(member).contract.symbol,
+                                         functions_[member].location, evidence);
+                !proven) {
+                refused_[member] = std::move(proven.error());
+                return false;
+            }
+        }
+        const auto refuse_all = [&](const std::string& reason) {
+            for (const std::size_t member : members) {
+                refused_[member] = reason;
+            }
+            return true;
+        };
+        const std::string evidence_text = artifact::write_evidence(evidence);
+        if (evidence_text.size() > artifact::kMaxEvidenceBytes) {
+            return refuse_all("the resource proof evidence exceeds its serialization bound");
+        }
+        certificate.binding.evidence = artifact::evidence_digest(evidence_text);
+        const std::string certificate_text = artifact::write_certificate(certificate);
+        if (certificate_text.size() > artifact::kMaxCertificateBytes) {
+            return refuse_all("the resource certificate exceeds its serialization bound");
+        }
+        // Replay the canonical bytes, rather than treating the producer's node
+        // states or its logical proof search results as a memory-safety verdict.
+        const auto decoded = artifact::read_certificate(certificate_text);
+        if (!decoded) {
+            return refuse_all("resource certificate decoding refused: " + decoded.error());
+        }
+        bool preserved = decoded->functions.size() == certificate.functions.size() && decoded->imports.empty() &&
+                         decoded->binding == certificate.binding &&
+                         artifact::write_certificate(*decoded) == certificate_text;
+        for (std::size_t position = 0; preserved && position < certificate.functions.size(); ++position) {
+            preserved = decoded->functions[position].program == certificate.functions[position].program;
+        }
+        if (!preserved) {
+            return refuse_all("the decoded resource certificate does not preserve this runtime program and evidence");
+        }
+        const auto verdict = artifact::check_certificate(*decoded, evidence_text);
+        if (verdict.assurance != resource::Assurance::Checked || !verdict.assumptions.empty()) {
+            return refuse_all("independent resource checking refused unconditional coverage: " + verdict.refusal);
+        }
+        return true;
+    }
+
+    [[nodiscard]] std::vector<Result> results() const {
+        std::vector<Result> outcome;
+        outcome.reserve(refused_.size());
+        for (const auto& refusal : refused_) {
+            outcome.push_back(refusal ? Result(std::unexpected(*refusal)) : Result());
+        }
+        return outcome;
+    }
+
+    std::span<const RuntimeFunction> functions_;
+    std::string digest_;
+    std::string configuration_;
+    std::vector<std::optional<std::string>> refused_;
+    std::vector<Plan> plans_;
+    std::vector<std::vector<std::size_t>> calls_;
+};
 
 } // namespace
 
-std::expected<void, std::string> certify_runtime_function(const clangbridge::ResourceProgram& lowered,
-                                                          std::string_view runtime_digest,
-                                                          std::string_view configuration,
-                                                          const source::SourceLocation& location) {
-    if (!digest_spelling(runtime_digest) || configuration.empty() || lowered.program.contract.symbol.empty()) {
-        return std::unexpected("the runtime resource program lacks its source or semantic identity");
-    }
-    auto plan = plan_of(lowered);
-    if (!plan) {
-        return std::unexpected(std::move(plan.error()));
-    }
-    const kernel::Context context;
-    resource::Certificate certificate;
-    certificate.binding = {std::string(resource::kResourceCalculusVersion),
-                           std::string(kernel::kKernelVersion),
-                           std::string(kernel::kFormalCoreVersion),
-                           std::string(configuration),
-                           {}};
-    resource::FunctionCertificate function;
-    function.program = lowered.program;
-    function.program.contract.implementation =
-        implementation_of(runtime_digest, configuration, function.program.contract.symbol);
-    certificate.functions.push_back(std::move(function));
-    const auto produced = obligations::produce_certificate(certificate, context, 0, *plan, 0);
-    if (!produced) {
-        return std::unexpected("resource certificate production refused: " + produced.error());
-    }
-    const auto evidence = prove_owed(context, *produced, lowered.program.contract.symbol, location);
-    if (!evidence) {
-        return std::unexpected(evidence.error());
-    }
-    const std::string evidence_text = artifact::write_evidence(*evidence);
-    if (evidence_text.size() > artifact::kMaxEvidenceBytes) {
-        return std::unexpected("the resource proof evidence exceeds its serialization bound");
-    }
-    certificate.binding.evidence = artifact::evidence_digest(evidence_text);
-    const std::string certificate_text = artifact::write_certificate(certificate);
-    if (certificate_text.size() > artifact::kMaxCertificateBytes) {
-        return std::unexpected("the resource certificate exceeds its serialization bound");
-    }
-    // Replay the canonical bytes, rather than treating the producer's node
-    // states or its logical proof search results as a memory-safety verdict.
-    const auto decoded = artifact::read_certificate(certificate_text);
-    if (!decoded) {
-        return std::unexpected("resource certificate decoding refused: " + decoded.error());
-    }
-    if (decoded->functions.size() != 1 || !decoded->imports.empty() || decoded->binding != certificate.binding ||
-        !(decoded->functions.front().program == certificate.functions.front().program) ||
-        artifact::write_certificate(*decoded) != certificate_text) {
-        return std::unexpected("the decoded resource certificate does not preserve this runtime program and evidence");
-    }
-    const auto verdict = artifact::check_certificate(*decoded, evidence_text);
-    if (verdict.assurance != resource::Assurance::Checked || !verdict.assumptions.empty()) {
-        return std::unexpected("independent resource checking refused unconditional coverage: " + verdict.refusal);
-    }
-    return {};
+std::vector<std::expected<void, std::string>> certify_runtime_unit(std::span<const RuntimeFunction> functions,
+                                                                   std::string_view runtime_digest,
+                                                                   std::string_view configuration) {
+    Unit unit(functions, runtime_digest, configuration);
+    return unit.run();
 }
 
 } // namespace cppl::driver::detail

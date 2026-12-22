@@ -49,6 +49,7 @@ rules:
   - MEM-055
   - MEM-056
   - MEM-057
+  - MEM-058
 
 depends_on:
   - resource-calculus
@@ -62,11 +63,17 @@ implementation:
     - clang/src/resource_dynamic.cpp
     - clang/src/resource_null_tests.cpp
     - clang/src/resource_arrays.cpp
+    - clang/src/resource_calls.cpp
     - clang/src/bridge.cpp
   obligations:
     - compiler/obligations/include/cppl/obligations/resource_certificate.hpp
     - compiler/obligations/src/resource_certificate.cpp
     - compiler/obligations/src/resource_layout.cpp
+    - compiler/obligations/src/resource_call_steps.hpp
+    - compiler/obligations/src/resource_call_steps.cpp
+  driver:
+    - compiler/driver/src/resource_gate.hpp
+    - compiler/driver/src/resource_gate.cpp
 
 interactions:
   - the memory safety profile's activation, which asks for the lowering
@@ -80,6 +87,8 @@ tests:
     - tests/unit/resource_certificate_test.cpp
     - tests/unit/resource_dynamic_test.cpp
     - tests/unit/resource_arrays_test.cpp
+    - tests/unit/resource_calls_test.cpp
+    - tests/e2e/memory_safety_profile.sh
   negative:
     - tests/unit/resource_program_test_refusals.cpp
   mutation:

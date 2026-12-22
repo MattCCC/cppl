@@ -45,6 +45,7 @@ add_library(cppl_obligations STATIC
     src/numeric_library.cpp
     src/readable.cpp
     src/resource_call.cpp
+    src/resource_call_steps.cpp
     src/resource_certificate.cpp
     src/resource_contract.cpp
     src/resource_layout.cpp

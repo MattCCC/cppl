@@ -178,6 +178,13 @@ class ResourceLowering {
     Lowered<Value> literal_value(CXCursor expression);
     Lowered<Routes> condition(CXCursor expression, unsigned depth);
 
+    // Calls (resource_calls.cpp, MEM-058). `top_value` is the value of a
+    // local's initializer, an assignment's right operand or a `return`
+    // operand, which may be a call; `lower_call` lowers one, giving its
+    // value, or none for a callee returning `void`.
+    Lowered<Value> top_value(CXCursor expression);
+    Lowered<std::optional<Value>> lower_call(CXCursor call);
+
     // Places, references and pointers (resource_places.cpp).
     Lowered<Place> place_of(CXCursor expression, unsigned depth);
     [[nodiscard]] Place place_through(resource::PointerVar pointer, std::optional<resource::RegionVar> region,
@@ -272,5 +279,11 @@ class ResourceLowering {
 
 // The refusal of a `new` that stands where MEM-056 admits none.
 [[nodiscard]] ResourceRefusal resource_misplaced_new(CXCursor expression);
+
+// The refusal of a call that does not stand where MEM-058 admits one.
+[[nodiscard]] ResourceRefusal resource_call_inside(CXCursor call);
+
+// Whether `expression`, without parentheses, is a call.
+[[nodiscard]] bool resource_is_call(CXCursor expression);
 
 } // namespace cppl::clangbridge::detail

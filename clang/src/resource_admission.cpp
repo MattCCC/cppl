@@ -195,6 +195,12 @@ Done inspect(CXCursor cursor, unsigned depth, std::size_t& remaining) {
         case CXCursor_CXXForRangeStmt:
             return refuse(cursor, "a loop needs a checked resource/control-flow and progress model");
         case CXCursor_CallExpr:
+            // A call of a free function is the lowering's to admit or refuse
+            // by name, and its callee's own certificate's to check (MEM-058).
+            if (clang_getCursorKind(clang_getCursorReferenced(cursor)) != CXCursor_FunctionDecl) {
+                return refuse(cursor, "an operation with a call, exceptional, or external effect is not certified");
+            }
+            break;
         // `new` and `delete` are the lowering's to admit or refuse by name
         // (MEM-056).
         case CXCursor_CXXThrowExpr:

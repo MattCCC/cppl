@@ -590,7 +590,7 @@ ResourceLowering::Done ResourceLowering::lower_variable(CXCursor variable) {
     // a read of it there reads storage whose object has not begun.
     state_.live.push_back(live);
     if (!initializer.empty()) {
-        if (auto value = value_of(initializer.front(), 0); !value) {
+        if (auto value = top_value(initializer.front()); !value) {
             return std::unexpected(value.error());
         }
     }
@@ -855,7 +855,7 @@ ResourceLowering::Done ResourceLowering::lower_return(CXCursor statement) {
             return std::unexpected(resource_refusal(statement, std::string(kCorrespondence),
                                                     "the value this 'return' returns could not be resolved"));
         }
-        auto value = value_of(operands.front(), 0);
+        auto value = top_value(operands.front());
         if (!value) {
             return std::unexpected(value.error());
         }

@@ -102,7 +102,8 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
         // The right operand is sequenced before the left one and the
         // assignment (C++17 [expr.ass]); before C++17 nothing in the right
         // operand writes, so the order of its reads is immaterial.
-        if (auto value = value_of(operands[1], 0); !value) {
+        // A call stands only as the whole right operand of `=` (MEM-058).
+        if (auto value = assigns ? top_value(operands[1]) : value_of(operands[1], 0); !value) {
             return std::unexpected(value.error());
         }
         auto target = place_of(operands[0], 0);
@@ -133,6 +134,13 @@ ResourceLowering::Done ResourceLowering::lower_effect(CXCursor expression) {
             }
             return write_place(*target, top);
         }
+    }
+    // A call as an expression statement, its value discarded (MEM-058).
+    if (kind == CXCursor_CallExpr) {
+        if (auto called = lower_call(top); !called) {
+            return std::unexpected(called.error());
+        }
+        return {};
     }
     // A discarded value: its reads are made, which asks no less than C++ does
     // (C++ [expr.context]).
@@ -199,6 +207,8 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::value_of(CX
         }
         case CXCursor_BinaryOperator:
             return binary_value(expression, depth);
+        case CXCursor_CallExpr:
+            return std::unexpected(resource_call_inside(expression));
         case CXCursor_CompoundAssignOperator:
             return std::unexpected(modifies_inside(expression, "a compound assignment"));
         case CXCursor_UnaryOperator:
