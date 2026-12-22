@@ -27,6 +27,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/profile.hpp"
+#include "math_mode.hpp"
 #include "profile_inputs.hpp"
 
 #include <cstddef>
@@ -153,7 +154,7 @@ struct PipelineOutcome {
     // recognition the compiler itself performed. Owned by the outcome so it
     // outlives the pipeline call.
     // Own the substituted buffer for as long as any token borrows it.
-    std::unique_ptr<const std::string> mathematical_text;
+    std::unique_ptr<const math::LoweredUnit> mathematical_text;
     std::unique_ptr<frontend::TokenStream> tokens;
     std::unique_ptr<frontend::Syntax> syntax;
 

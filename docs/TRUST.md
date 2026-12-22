@@ -4550,6 +4550,21 @@ Rocq checks the outer syntax and boundaries of proposed proof spans,
 including the pairing of an inline proof with a Law. It checks the source
 spelling of a split and the gaps between recorded lowering tokens.
 
+A unit that writes mathematical declarations is observed as it was
+written. The source observation records the preprocessed unit before math
+mode and, for each declaration math mode replaced, its bytes and the
+fragment put in their place. The checker makes each replacement itself.
+Every replaced region must be one whole declaration of GRAMMAR 3.1 at a
+word boundary with no directive line. Every byte of a fragment that is not
+a space must lie in a proof span of the checked plan, no proof span may
+cross the fragment's boundary and no inline body may follow it.
+`ErasureSource.written_unit_erasure` states the result: outside the
+replaced declarations the checked program is the written unit, line for
+line, and the certified runtime unit is that program with every
+specification construct erased, the fragments among them. Which
+declarations math mode selects, and that they stand outside literals and
+comments, remains an observation of the frontend (TCB-SOURCE-002).
+
 The source of contextual roles is still the frontend (TCB-SOURCE-002).
 Both observations use its lexer and recognizer. An incorrect classification
 shared by both, such as treating an ordinary name as a ghost, remains a
