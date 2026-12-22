@@ -854,6 +854,9 @@ struct Function {
     // empty and nothing is lowered.
     std::optional<ResourceProgram> resource_program;
     std::optional<ResourceRefusal> resource_refusal;
+    // Under a memory safety profile only, for the same verified definition:
+    // the resource clauses its contract states (SPEC.md MEM-059).
+    std::optional<StatedResourceContract> resource_contract;
     // The canonical native function type for a possible contract
     // import or export, including types that have the same core model
     // but different C++ identities (SPEC: TUBOUND-004).

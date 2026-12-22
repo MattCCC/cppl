@@ -744,6 +744,23 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   designate the same object, or be null, on every route that meets. Pointer
   parameters, pointer arithmetic and every other use of a pointer stay
   refused by name.
+- Dynamic storage under the memory safety profile (`SPEC.md` MEM-056): `new T`
+  in its default, value and direct initializing forms, as the whole initializer
+  of a local pointer or assigned to one, and `delete p;` are lowered as a region
+  of dynamic storage released only by the scalar `delete`; a use after `delete`
+  and a second `delete` are refused by the checker (`e2e_memory_safety_profile`).
+- Local arrays of scalars and pointer arithmetic within them (MEM-057):
+  subscripts, the array converted to a pointer, `p + i`, `p - i`, steps of a
+  local pointer and one past the end formed but not accessed; an index the
+  kernel cannot bound, an access one past the end and an offset beyond it are
+  refused by the checker (`unit_resource_arrays_test`).
+- Direct calls between functions a unit defines (MEM-058), each checked against
+  the callee's summary (MEM-019), and pointer parameters whose resource
+  contract states `readable(p)` or `writable(p)`, guarded or not (MEM-059): an
+  executable whose every caller is checked makes a closed Checked claim.
+- A refused access through a pointer names where the access stands and the
+  `End` or `Release` that ended what it designates (`TRUST.md` TCB-RES-007);
+  the text is diagnostic and decides nothing.
 - Checked arithmetic builtins (RFC 0034; `SPEC.md` 29.8, ARITH-015 to
   ARITH-017): `__builtin_add_overflow(a, b, &x)`, `__builtin_sub_overflow` and
   `__builtin_mul_overflow` were refused, since `&` is not modeled, so a

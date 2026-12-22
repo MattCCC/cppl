@@ -284,10 +284,11 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         BoundaryScan* boundaries = nullptr;
         if (request.record_dependencies)
             boundaries = &summary.boundary_scans.emplace_back(BoundaryScan{input.path});
-        detail::scan_unit(
-            options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
-            result.counters.unsafe_boundaries, summary.memory_safety ? summary.memory_safety->domain : ordinary,
-            summary.memory_safety ? std::string_view(result.runtime_digest) : std::string_view{}, boundaries);
+        detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
+                          result.counters.unsafe_boundaries,
+                          summary.memory_safety ? summary.memory_safety->domain : ordinary,
+                          summary.memory_safety ? std::string_view(result.runtime_digest) : std::string_view{},
+                          boundaries, result.profile_inputs);
     }
 
     return outcome;

@@ -50,6 +50,7 @@ rules:
   - MEM-056
   - MEM-057
   - MEM-058
+  - MEM-059
 
 depends_on:
   - resource-calculus
@@ -64,6 +65,10 @@ implementation:
     - clang/src/resource_null_tests.cpp
     - clang/src/resource_arrays.cpp
     - clang/src/resource_calls.cpp
+    - clang/src/resource_contract_params.cpp
+    - clang/src/runtime_domain.cpp
+    - clang/src/resource_statement.hpp
+    - clang/src/resource_statement.cpp
     - clang/src/bridge.cpp
   obligations:
     - compiler/obligations/include/cppl/obligations/resource_certificate.hpp
@@ -72,6 +77,8 @@ implementation:
     - compiler/obligations/src/resource_call_steps.hpp
     - compiler/obligations/src/resource_call_steps.cpp
   driver:
+    - compiler/driver/src/resource_contracts.hpp
+    - compiler/driver/src/resource_contracts.cpp
     - compiler/driver/src/resource_gate.hpp
     - compiler/driver/src/resource_gate.cpp
 
@@ -88,8 +95,16 @@ tests:
     - tests/unit/resource_dynamic_test.cpp
     - tests/unit/resource_arrays_test.cpp
     - tests/unit/resource_calls_test.cpp
+    - tests/unit/resource_contract_calls_test.cpp
     - tests/e2e/memory_safety_profile.sh
+    - tests/fixtures/memory_safety/pointer_contracts.cpp
+    - tests/fixtures/memory_safety/pointer_program.cpp
   negative:
     - tests/unit/resource_program_test_refusals.cpp
+    - tests/fixtures/memory_safety/pointer_callers.cpp
+    - tests/fixtures/memory_safety/pointer_contracts_unmodeled.cpp
+    - tests/fixtures/memory_safety/pointer_bodies.cpp
+    - tests/fixtures/memory_safety/pointer_program_unsafe.cpp
+    - tests/fixtures/negative/twins/memory_safety_pointer_contracts.cpp
   mutation:
     - scripts/test-mutations.sh

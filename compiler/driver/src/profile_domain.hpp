@@ -6,10 +6,13 @@
 //
 // This header is a private implementation detail of cppl_driver.
 
+#include "cppl/clang/runtime_domain.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/memory_safety.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
+#include "profile_inputs.hpp"
+#include "resource_contracts.hpp"
 
 #include <string>
 #include <string_view>
@@ -23,9 +26,12 @@ namespace cppl::driver::detail {
 // exact erased file the driver will compile; only then can the standalone
 // resource gate establish coverage. A unit the scan cannot analyze is excluded.
 // The library model configuration is recorded independently (STDOBL-063).
+// `inputs.resource_contracts` are the summaries derived from what the unit's
+// verified definitions state of resources, which the gate ties to their
+// runtime definitions (SPEC.md MEM-059).
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
                const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest,
-               BoundaryScan* boundaries);
+               BoundaryScan* boundaries, const ProfileInputs& inputs = {});
 
 // Adds what the units declare or import that a claim may rest on (MSP-025,
 // MSP-043), and what the command adds that the domain cannot account for:

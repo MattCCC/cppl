@@ -512,6 +512,28 @@ std::expected<resource::Summary, ResourceRefusal> lower_resource_contract(const 
     if (auto refused = excess(stated, authority)) {
         return std::unexpected(*refused);
     }
+    // What a capability covers lies within the object or array its pointer
+    // designates: a pointer past it designates no object to read or write
+    // (C++ [basic.compound], [expr.add]; MEM-059). The caller meets this from
+    // its own provenance; the body reads it from its context. Of a guarded
+    // one it is stated of the ghosts the guard's provenance names, which mean
+    // something only where a null test opens the guard: a caller passing a
+    // null pointer binds them to one element at offset 0 (MEM-031).
+    for (const ResourceClause* each : ordered(lowering, contract.preconditions)) {
+        const ResourceClause& clause = *each;
+        if (clause.kind != Kind::Readable && clause.kind != Kind::Writable) {
+            continue;
+        }
+        const std::size_t first = lowering.slot(clause.pointers.front());
+        const Designation& designation = lowering.designation(first);
+        const Footprint covered = footprint_of(lowering, first, count_of(clause));
+        for (kernel::Proposition bound :
+             {resource::at_most(designation.lo, designation.offset), resource::at_most(covered.hi, designation.hi)}) {
+            if (std::ranges::find(summary.preconditions, bound) == summary.preconditions.end()) {
+                summary.preconditions.push_back(std::move(bound));
+            }
+        }
+    }
 
     // The normal outcome: exactly what the postcondition states. Nothing the
     // precondition took comes back unless it is stated again (MEM-032).

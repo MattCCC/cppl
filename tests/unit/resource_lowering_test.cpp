@@ -296,7 +296,7 @@ CPPL_TEST(the_guarded_capability_is_one_guarded_resource_of_its_pointer) {
     CPPL_CHECK(refused_by(contract({guarded(Kind::Writable, kP), guarded(Kind::Writable, kP)}), "MEM-029"));
 }
 
-// SPEC: MEM-019
+// SPEC: MEM-019, MEM-059
 CPPL_TEST(the_value_returned_is_numbered_after_the_ghost_parameters) {
     obligations::ResourceContract stated = contract({clause(Kind::Readable, {kP})});
     stated.logical_result = kZ;
@@ -304,7 +304,10 @@ CPPL_TEST(the_value_returned_is_numbered_after_the_ghost_parameters) {
     stated.guarantees = {kernel::Proposition::equality(kZ, var(1), var(0))};
     const resource::Summary summary = lowered(stated);
     CPPL_CHECK(summary.logical_results == std::vector{kZ});
-    CPPL_CHECK(summary.preconditions == stated.predicates);
+    // The predicates, then what the capability covers lying within p's
+    // object (MEM-059).
+    CPPL_CHECK(summary.preconditions == (std::vector{stated.predicates.front(), resource::at_most(var(2), var(1)),
+                                                     resource::at_most(resource::plus(var(1), z(1)), var(3))}));
     CPPL_CHECK(summary.normal.facts == std::vector{kernel::Proposition::equality(kZ, var(4), var(0))});
 }
 
