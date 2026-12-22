@@ -1,0 +1,33 @@
+From CppL Require NativeKernelFrames.
+From CppL Require NativeKernelFramesState.
+From CppL Require NativeKernelFramesRefusal.
+From CppL Require NativeKernelFramesEndpoint.
+Optimize Heap.
+Print Assumptions NativeKernelFrames.buffers_apart.
+Print Assumptions NativeKernelFrames.reframe.
+Print Assumptions NativeKernelFrames.reframe_content.
+Print Assumptions NativeKernelFrames.interleaving_same_content.
+Print Assumptions NativeKernelFrames.interleaving_then.
+Print Assumptions NativeKernelFrames.keeps_content_app.
+Print Assumptions NativeKernelFrames.frames_step.
+Print Assumptions NativeKernelFrames.frames_history.
+Print Assumptions NativeKernelFrames.frames_two_parts.
+Print Assumptions NativeKernelFramesState.proof_frames_buffers.
+Print Assumptions NativeKernelFramesState.proof_frames_reframe.
+Print Assumptions NativeKernelFramesState.validate_frames.
+Print Assumptions NativeKernelFramesState.validate_then_frames.
+Print Assumptions NativeKernelFramesState.check_under_frames.
+Print Assumptions NativeKernelFramesRefusal.refusal_unserved.
+Print Assumptions NativeKernelFramesRefusal.refusal_not_failure.
+Print Assumptions NativeKernelFramesRefusal.frame_reserve_refuses.
+Print Assumptions NativeKernelFramesRefusal.append_refused.
+Print Assumptions NativeKernelFramesRefusal.checker_reserve_differs.
+Print Assumptions NativeKernelFramesRefusal.explicit_refusal_differs.
+Print Assumptions NativeKernelFramesEndpoint.platform_failure_of.
+Print Assumptions NativeKernelFramesEndpoint.largest_frame_source.
+Print Assumptions NativeKernelFramesEndpoint.refusal_is_no_failure.
+Print Assumptions NativeKernelFramesEndpoint.refusal_is_not_served.
+Print Assumptions NativeKernelFramesEndpoint.refusal_excluded.
+Print Assumptions NativeKernelFramesEndpoint.exact_at_source_suffices.
+Print Assumptions NativeKernelFramesEndpoint.exact_at_source_registered.
+Print Assumptions NativeKernelFramesEndpoint.refinement_at_source_suffices.
