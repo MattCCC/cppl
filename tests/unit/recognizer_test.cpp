@@ -708,9 +708,10 @@ CPPL_TEST(an_earlier_error_does_not_discard_the_next_inline_law) {
 }
 
 // One defect, one error at its own token: a second `proves` is refused at that
-// clause, a refused proof statement at that statement, and neither also as a
-// defect of the whole Law. A body that states nothing is still refused.
-CPPL_TEST(a_malformed_law_part_has_one_error_at_its_own_token) {
+// clause, a refused proof statement at that statement, a token where the end
+// of the declaration belongs at that token, and none also as a defect of the
+// whole declaration. A body that states nothing is still refused.
+CPPL_TEST(a_malformed_part_has_one_error_at_its_own_token) {
     const auto single = [](const std::string& text, std::uint32_t line, std::uint32_t column, std::string_view reason) {
         Recognized result;
         recognize(text, result);
@@ -729,6 +730,18 @@ CPPL_TEST(a_malformed_law_part_has_one_error_at_its_own_token) {
     single("law global(unsigned y)\n    proves (y + 0u == y)\n{\n    exact ::algebra::zero_right(y);\n}\n", 4, 5,
            "WORD-014");
     single("law empty(unsigned y)\n    proves (y == y)\n{\n}\n", 3, 1, "a Law proof body must supply evidence");
+    single("law tail(int a)\n    proves (a == a) extra;\n", 2, 21, "a law declaration ends with ';'");
+    single("law tail(int a)\n    proves (a == a)", 2, 20, "a law declaration ends with ';'");
+    single("verified int f(int a)\n    expects (a > 0) extra\n    ensures (result == a)\n{\n    return a;\n}\n", 2, 21,
+           "'extra' cannot follow the clauses of verified function 'f'");
+    single("verified int f(int a)\n    expects (a > 0)\n    ensure (result == a)\n{\n    return a;\n}\n", 3, 5,
+           "'ensure' cannot follow the clauses of verified function 'f'");
+
+    // C++ declarations of a type named `verified` stay C++.
+    Recognized objects;
+    recognize("struct verified { verified(int); };\nverified v(1), w(2);\nverified make(int x);\n", objects);
+    CPPL_CHECK(!objects.engine.has_errors());
+    CPPL_CHECK(objects.syntax.verified_functions.empty());
 }
 
 CPPL_TEST(a_trusted_law_is_recognized_as_an_explicit_assumption) {

@@ -107,8 +107,9 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
     check_clause_sequence(law.clauses, engine);
     const bool has_body = cursor < tokens.size() && tokens[cursor].is_punctuator("{");
     if (cursor >= tokens.size() || (!tokens[cursor].is_punctuator(";") && !has_body)) {
-        report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
-               "a law declaration ends with ';' or an explicit proof body");
+        // At the token that stands where the end belongs, or the last one.
+        report(engine, stream, cursor < tokens.size() ? tokens[cursor] : tokens.back(),
+               diagnostics::Category::CpplSyntax, "a law declaration ends with ';' or an explicit proof body");
         if (draft) {
             law.range.span = tokens_span(tokens[index], tokens[cursor - 1]);
             law.completeness = Completeness::AwaitingBody;

@@ -1019,6 +1019,10 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   proof body, each give one error at their own token. The Law no longer
   gets a second error at its keyword ("has 2 proves clauses", "must supply
   evidence closing its goal") for the same defect.
+- A token where a Law's `;` or proof body belongs is refused at that token,
+  not at the keyword `law`. A word after the clauses of a verified function,
+  such as a misspelled `ensure (...)`, is refused at that word; it no longer
+  reports the function as "declared but not defined here".
 - Corrected unsigned negation inside `@Z(x)` and `@N(x)`. Affected
   1.2.0 development builds could accept false Laws and postconditions.
   Regenerate evidence involving these expressions. Direct mathematical
