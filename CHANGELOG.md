@@ -882,6 +882,19 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   for every other unmodeled use as before. No kernel change; the verification
   semantics stays `cppl-verification-13` (`e2e_clamped_values`,
   `negative_clamped_values`; `docs/TRUST.md` TCB-LIB-015).
+- A mathematical Law can be proven by a written body
+  ([RFC 0055](docs/rfcs/0055-written-proofs-of-mathematical-laws.md),
+  SCHEMA-070 to SCHEMA-075). Proof bindings, `assume`, `exact`, `apply` and
+  `refl` work over typed binders, so a proof can state an intermediate term
+  that no search would find, apply a quantified premise at written terms and
+  reuse earlier Laws as lemmas. Each statement is a claim checked on its own,
+  and the Law's claim is the cut over them; a body that ends without a
+  closing statement leaves its goal to the automation. The reader gains the
+  step rules `intro`, `lemma` and `assumption` and the kernel gains nothing.
+  `TypedLawReplay.written_sound` and `pure_cut_sound` prove the steps, and the
+  extracted checker checks propositional cuts again. Bodies of one `exact`
+  keep their certificates (`e2e_typed_laws`, `formal_coq_typed_laws`,
+  `unit_evidence_test`).
 
 ### Fixes
 

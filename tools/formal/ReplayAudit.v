@@ -55,6 +55,9 @@ Proof.
 Qed.
 Print Assumptions propositional_application_execution.
 
+(* SCHEMA-070 to SCHEMA-073. The extracted check of a written proof. *)
+Print Assumptions TypedLawReplay.pure_cut_sound.
+
 Theorem rigid_execution_sound : forall (C : Linear.context) (M : Linear.model C)
     ctx r p e, TypedLawReplay.rigid_check ctx r p = true ->
     TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->

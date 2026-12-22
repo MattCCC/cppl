@@ -149,6 +149,8 @@ struct Search {
     }
 };
 
+} // namespace
+
 bool structural(const Node& n) {
     if (n.form == Form::Binary && n.text != "==" && n.text != "!=" && n.text != "&&" && n.text != "||" &&
         n.text != "==>" && n.text != "->" && n.text != "<==>" && n.text != "<" && n.text != "<=" && n.text != ">" &&
@@ -164,6 +166,7 @@ bool structural(const Node& n) {
     return std::ranges::all_of(n.parts, structural);
 }
 
+namespace {
 bool numeric(const N& n) {
     return n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "le" ||
            (detail::model_operation(n.tag) && n.tag != "contains") || std::ranges::any_of(n.parts, numeric);
@@ -327,8 +330,17 @@ void TypedLaws::remember_definition(std::size_t index, const Node& definition) {
 bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof) const {
     if (law.form != Form::Schema)
         return false;
-    if (proof && proof->statements.size() == 1 && positions.contains(proof->statements.front().reference))
-        return true;
+    if (proof) {
+        const auto& steps = proof->statements;
+        if (steps.size() == 1 && positions.contains(steps.front().reference))
+            return true;
+        // One exact of a Law that is not a typed claim stays an ordinary application.
+        const bool application =
+            steps.size() == 1 && steps.front().kind == frontend::ProofStatementKind::Exact &&
+            std::ranges::none_of(law[1].parts, [&](const Node& p) { return p.text == steps.front().reference; });
+        if (!application)
+            return structural(law);
+    }
     const auto uses = [&](const auto& self, const Node& n) -> bool {
         if (n.form == Form::Type && n.text == "@Fin")
             return true;
@@ -349,45 +361,107 @@ bool TypedLaws::accepts(const Node& law, const frontend::ProofDeclaration* proof
             }));
 }
 
-void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
-                    const source::SourceLocation& location, source::ByteSpan& span,
-                    std::vector<obligations::Obligation>& obligations) {
-    check(structural(law), law, "unsupported expression in typed Law application");
-    Encode encoder;
-    EncodeHelpers helpers{*this};
-    encoder.helpers = &helpers;
-    encoder.structures = &structures;
-    N context{"context"}, given{"given"}, edge{"direct"};
-    for (const auto& binder : law[0].parts) {
-        check(binder.text != law.text, binder, "binder shadows Law name");
-        context.parts.push_back(encoder.bind(binder));
-    }
-    for (const auto& premise : law[1].parts) {
-        auto condition = encoder.expr(premise[0]);
-        if (!premise.text.empty()) {
-            detail::bind_name(encoder.names, premise, {});
-            encoder.witnesses.emplace(premise.text, given.parts.size());
+void encode_sequent(const Sequent& sequent, Encode& encoder, N& context, N& given, N& goal) {
+    for (const auto* binder : sequent.binders)
+        context.parts.push_back(encoder.bind(*binder));
+    for (const auto& premise : sequent.premises) {
+        auto condition = encoder.expr(*premise.proposition);
+        if (!premise.name.empty()) {
+            detail::bind_name(encoder.names, Node{Form::Name, premise.name, premise.proposition->line}, {});
+            encoder.witnesses.emplace(premise.name, given.parts.size());
             condition = N{"named", 0, {condition}};
         }
         given.parts.push_back(std::move(condition));
     }
-    auto goal = encoder.expr(law[2]);
+    goal = encoder.expr(*sequent.goal);
+}
+
+void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
+                    source::SourceLocation& location, source::ByteSpan& span,
+                    std::vector<obligations::Obligation>& obligations) {
+    check(structural(law), law, "unsupported expression in typed Law application");
+    Sequent sequent;
+    for (const auto& binder : law[0].parts) {
+        check(binder.text != law.text, binder, "binder shadows Law name");
+        sequent.binders.push_back(&binder);
+    }
+    sequent.parameters = sequent.binders.size();
+    for (const auto& premise : law[1].parts)
+        sequent.premises.push_back({premise.text, &premise[0]});
+    sequent.goal = &law[2];
     if (proof) {
-        const auto& steps = proof->statements;
-        check(steps.size() == 1 && steps[0].kind == frontend::ProofStatementKind::Exact &&
-                  steps[0].evidence_scope.empty(),
-              law, "expected exact with an earlier parametric Law");
-        const auto& step = steps[0];
-        const auto it = positions.find(step.reference);
+        check(proof->body.offset == span.end() && proof->body.end() <= stream.text().size(), law,
+              "parametric proof span mismatch");
+        span.length += proof->body.length;
+        check(!stream.spelling(span).contains('#'), law, "directive inside a parametric proof");
+    }
+    const source::SourceRange range{location, span};
+    const auto position = proof ? prove(stream, law, sequent, proof->statements, location, range, obligations)
+                                : emit(stream, law, sequent, nullptr, false, range, obligations).value();
+    check(positions.emplace(law.text, position).second, law, "ambiguous parametric Law name");
+}
+
+// SCHEMA-070. The proof of a written body is a cut over claims that were each
+// checked on their own. Its last lemma states the goal that remained.
+std::size_t TypedLaws::conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
+                                const source::SourceRange& range, std::vector<obligations::Obligation>& obligations) {
+    Encode encoder;
+    EncodeHelpers helpers{*this};
+    encoder.helpers = &helpers;
+    encoder.structures = &structures;
+    N context{"context"}, given{"given"}, goal, edge{"cut", 0, {N{"assumption"}}};
+    encode_sequent(sequent, encoder, context, given, goal);
+    obligations::Obligation result;
+    result.subject = law.text;
+    result.range = range;
+    result.local_schema = local(source_syntax, range.span.offset);
+    for (auto& step : steps) {
+        if (step.tag == "lemma")
+            result.local_schema |= obligations.at(step.slot).local_schema;
+        edge.parts.push_back(std::move(step));
+    }
+    N statement{"law", 0, {std::move(context), std::move(given), std::move(goal), std::move(edge)}};
+    if (!helpers.declarations.parts.empty())
+        statement.parts.push_back(std::move(helpers.declarations));
+    result.schema = artifact::encode_schema(statement);
+    check(!result.schema.empty() && result.schema.size() <= available, law, "typed Law reduction limit");
+    auto claim = artifact::reduce_schema(result.schema, claims);
+    if (!claim)
+        reject(law, claim.error());
+    result.goal = claim->goal;
+    source::Hasher identity;
+    identity.update_field(kernel::kKernelVersion);
+    identity.update_field(kernel::kFormalCoreVersion);
+    identity.update_field(result.schema);
+    result.id = {identity.finish()};
+    result.evidence = E::implication_introduction(P::falsity(), E::hypothesis({0}));
+    available -= result.schema.size();
+    claims.push_back(std::move(*claim));
+    obligations.push_back(std::move(result));
+    return claims.size() - 1;
+}
+
+std::optional<std::size_t> TypedLaws::emit(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
+                                           const Application* application, bool attempt,
+                                           const source::SourceRange& range,
+                                           std::vector<obligations::Obligation>& obligations) {
+    Encode encoder;
+    EncodeHelpers helpers{*this};
+    encoder.helpers = &helpers;
+    encoder.structures = &structures;
+    N context{"context"}, given{"given"}, goal, edge{"direct"};
+    encode_sequent(sequent, encoder, context, given, goal);
+    if (application) {
+        const auto it = positions.find(std::string(application->law));
         check(it != positions.end(), law, "incompatible parametric Law application");
         const auto& prior = claims.at(it->second);
         edge = N{"forall_elim", it->second, {N{"d" + prior.identity}}};
-        if (step.arguments.empty()) {
-            for (std::size_t i = 0; i < context.parts.size(); ++i)
+        if (application->arguments->empty()) {
+            for (std::size_t i = 0; i < sequent.parameters; ++i)
                 if (context.parts[i].tag != "sort")
                     edge.parts.push_back({"ref", i});
         } else {
-            for (const auto& arg : step.arguments) {
+            for (const auto& arg : *application->arguments) {
                 const auto actual = parse_argument(stream.spelling(arg.span));
                 if (actual.form == Form::Number)
                     edge.parts.push_back({"numeral", Encode::numeral(actual)});
@@ -402,14 +476,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                 }
             }
         }
-        check(proof->body.offset == span.end() && proof->body.end() <= stream.text().size(), law,
-              "parametric proof span mismatch");
-        span.length += proof->body.length;
-        check(!stream.spelling(span).contains('#'), law, "directive inside a parametric proof");
     }
     obligations::Obligation result;
     result.subject = law.text;
-    result.range = {location, span};
+    result.range = range;
     N statement{"law", 0, {context, given, goal, edge}};
     if (!helpers.declarations.parts.empty())
         statement.parts.push_back(std::move(helpers.declarations));
@@ -430,8 +500,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         statement.tag = "numeric";
         statement.slot = std::ranges::any_of(context.parts, mixed_signature) ? 1 : 0;
     }
-    result.local_schema =
-        local(source_syntax, span.offset) || (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
+    result.local_schema = local(source_syntax, range.span.offset) ||
+                          (edge.tag == "forall_elim" && obligations.at(edge.slot).local_schema);
     N required;
     auto prepare = [&](bool trial = false) -> std::expected<artifact::SchemaClaim, std::string> {
         auto schema = artifact::encode_schema(statement);
@@ -470,7 +540,9 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
         return claim;
     };
     const bool selectable = statement.tag == "law" && !product && quantified(statement);
-    auto claim = prepare(selectable);
+    auto claim = prepare(selectable || attempt);
+    if (!claim && attempt && claim.error() == "instantiated result differs from the requested goal")
+        return std::nullopt;
     // SCHEMA-006. Match against the checked expansion, including named
     // properties. An empty selection avoids enumerating the entire product
     // of instantiations just to recover the normalized statement.
@@ -576,8 +648,8 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
             reason += " (unsupported universal parameter decision)";
         throw ProofFailure(reason);
     }
-    check(positions.emplace(law.text, claims.size()).second, law, "ambiguous parametric Law name");
     claims.push_back(std::move(*claim));
     obligations.push_back(std::move(result));
+    return claims.size() - 1;
 }
 } // namespace cppl::driver::math

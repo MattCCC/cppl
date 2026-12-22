@@ -1,5 +1,5 @@
 // SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-025 to SCHEMA-031,
-// SCHEMA-066 through SCHEMA-068.
+// SCHEMA-066 through SCHEMA-068, SCHEMA-070 to SCHEMA-073.
 // This reduction consumes typed slots, never source names, solver results
 // or a producer's account of which arguments happened to be equal.
 #include "cppl/artifact/evidence.hpp"
@@ -13,10 +13,12 @@
 #include "evidence_schema_reader.hpp"
 #include "evidence_schema_types.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <map>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -391,6 +393,60 @@ N instantiate(const N& law, const N& edge, const std::vector<SchemaClaim>& prefi
     return result;
 }
 
+// SCHEMA-070. A written proof is a list of steps around the edge that closes
+// its last goal. Nothing of the body except these records reaches the reader.
+std::vector<N> take_steps(N& edge) {
+    if (edge.tag != "cut")
+        return {};
+    require(!edge.slot && edge.parts.size() >= 2 && edge.parts.size() <= 2 * kSlots, "malformed proof steps");
+    std::vector<N> steps;
+    for (std::size_t i = 1; i < edge.parts.size(); ++i)
+        steps.push_back(std::move(edge.parts[i]));
+    auto inner = std::move(edge.parts.front());
+    edge = std::move(inner);
+    return steps;
+}
+
+// SCHEMA-071, SCHEMA-072. One step moves the sequent. An introduction opens
+// the goal's leading binder or antecedent. A lemma adds the conclusion of an
+// earlier claim that was stated over exactly this context and these premises.
+// The claim that results is still the declared one.
+void advance(const N& step, const std::vector<SchemaClaim>& prefix, N& law, std::vector<N>& context,
+             Witnesses& witnesses, detail::TypedDefinitions& definitions) {
+    auto& ctx = law.parts[0].parts;
+    auto& given = law.parts[1].parts;
+    auto& goal = law.parts[2];
+    if (shape(step, "intro", 0)) {
+        if (shape(goal, "all", 2)) {
+            const auto scope = context.size();
+            require(scope < kSlots, "quantified context limit");
+            // The binder takes the next slot. Binders inside the premises move past it.
+            for (auto& premise : given)
+                premise = detail::rebase(premise, scope, scope + 1);
+            for (auto& entry : witnesses.known)
+                entry.second = detail::rebase(entry.second, scope, scope + 1);
+            ctx.push_back(goal.parts[0]);
+            context.push_back(std::move(goal.parts[0]));
+        } else {
+            require(shape(goal, "imp", 2) && given.size() < kDepth, "no binder or premise to introduce");
+            definitions.reflection(goal.parts[0], context);
+            given.push_back(std::move(goal.parts[0]));
+        }
+        auto rest = std::move(goal.parts[1]);
+        goal = std::move(rest);
+        return;
+    }
+    require(step.tag == "lemma" && step.slot < prefix.size() && step.parts.size() == 1 && given.size() < kDepth,
+            "malformed proof step");
+    const auto& earlier = prefix[step.slot];
+    require(shape(earlier.statement, "law", 4) && earlier.identity.size() == 64);
+    require(shape(step.parts[0], "d" + earlier.identity, 0), "typed Law dependency identity mismatch");
+    const auto& prior = earlier.statement.parts;
+    require(prior[0].parts == ctx && prior[1].parts == given, "lemma proven under a different context or premises");
+    definitions.reflection(prior[2], context);
+    given.push_back(prior[2]);
+}
+
 void domain(std::vector<N>& guards, const N& t, const N& v) {
     if (t.tag == "fin")
         guards.push_back({"lt", 0, {N{"value", 0, {v}}, t.parts.front()}});
@@ -628,14 +684,36 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
             if (named)
                 witnesses.known.emplace(i, premise);
         }
+        const auto steps = take_steps(law.parts[3]);
         const auto plan = detail::unwrap_projection(law.parts[3], !numeric && !decisions);
         witnesses.resolve(law.parts[2]);
-        witnesses.resolve(law.parts[3]);
         definitions.expand(law.parts[2], context);
+        check_proposition(law.parts[2], context);
+        const auto original = ctx.parts.size();
+        std::optional<N> declared;
+        if (!steps.empty()) {
+            declared = law;
+            for (const auto& step : steps)
+                advance(step, prefix, law, context, witnesses, definitions);
+        }
+        witnesses.resolve(law.parts[3]);
         for (auto& argument : law.parts[3].parts)
             definitions.expand(argument, context);
         definitions.finish();
-        check_proposition(law.parts[2], context);
+        if (shape(law.parts[3], "assumption", 0)) {
+            // SCHEMA-073. The goal that the steps left is one of the premises.
+            // Every lemma was checked as its own claim, so nothing remains.
+            require(std::ranges::find(given.parts, law.parts[2]) != given.parts.end(),
+                    "goal is not among the premises");
+            if (required)
+                *required = law.parts[2];
+            if (declared) {
+                declared->parts[3] = std::move(law.parts[3]);
+                law = std::move(*declared);
+            }
+            return SchemaClaim{std::move(law), identity.finish().to_hex(),
+                               P::implication(P::falsity(), P::falsity())};
+        }
         const auto& edge = law.parts[3];
         const bool split = detail::split_requested(edge, numeric);
         const bool product = !numeric && edge.tag == "factors";
@@ -646,11 +724,14 @@ std::expected<SchemaClaim, std::string> reduce_schema(std::string_view certifica
                             : (split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix));
         if (required)
             *required = body;
-        auto [goal, atoms] =
-            detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)}, ctx.parts.size(),
-                                {numeric, mixed, decisions, product || reuse, split}, plan);
+        auto [goal, atoms] = detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)},
+                                                 original, {numeric, mixed, decisions, product || reuse, split}, plan);
         for (std::size_t i = 0; atoms && i <= atoms; ++i)
             goal = P::for_all(Reduction::token(), std::move(goal));
+        if (declared) {
+            declared->parts[3] = std::move(law.parts[3]);
+            law = std::move(*declared);
+        }
         return SchemaClaim{std::move(law), identity.finish().to_hex(), std::move(goal)};
     } catch (const Invalid& error) {
         return std::unexpected(std::string(error.message));

@@ -20,6 +20,7 @@ Print Assumptions TypedLawReplay.pure_subst_sound.
 Print Assumptions TypedLawReplay.pure_statement_sound.
 Print Assumptions TypedLawReplay.pure_required_sound.
 Print Assumptions TypedLawReplay.pure_apply_sound.
+Print Assumptions TypedLawReplay.pure_cut_sound.
 Print Assumptions TypedLawReplay.binary_congruence.
 Print Assumptions TypedLawReplay.instantiate_checked.
 Print Assumptions TypedLawReplay.level_substitution.
@@ -176,3 +177,4 @@ Print Assumptions TypedLawReplay.eq_required_sound.
 Print Assumptions TypedLawReplay.eq_apply_sound.
 Print Assumptions TypedLawReplay.fact_body_sound.
 Print Assumptions TypedLawReplay.eq_fact_sound.
+Print Assumptions TypedLawReplay.written_sound.
