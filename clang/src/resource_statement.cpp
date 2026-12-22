@@ -23,6 +23,13 @@ namespace cppl::clangbridge::detail {
 
 void lower_stated_resources(Function& function, CXCursor definition, std::string_view prefix,
                             const std::vector<StatedCapability>* stated) {
+    // Every record carries where the definition its body was read from names
+    // the function: a forward declaration's record stands elsewhere, and the
+    // runtime definition is tied to the definition's place (SPEC.md Annex D.1,
+    // MEM-059, MEM-060). The clauses are recorded of a free function only.
+    function.resource_contract.emplace();
+    StatedResourceContract& contract = *function.resource_contract;
+    contract.definition = bridge::presumed_location(clang_getCursorLocation(definition));
     // A verified constructor, destructor or non-static member function has no
     // program of the verified slice: no contract form states a capability of
     // its implicit object, so its program could rest only on the summary the
@@ -58,8 +65,6 @@ void lower_stated_resources(Function& function, CXCursor definition, std::string
     if (clang_getCursorKind(definition) != CXCursor_FunctionDecl) {
         return;
     }
-    StatedResourceContract contract;
-    contract.definition = bridge::presumed_location(clang_getCursorLocation(definition));
     const int count = clang_Cursor_getNumArguments(definition);
     for (int index = 0; index < count; ++index) {
         const CXCursor parameter = clang_Cursor_getArgument(definition, static_cast<unsigned>(index));
@@ -87,7 +92,6 @@ void lower_stated_resources(Function& function, CXCursor definition, std::string
                                                             !capability.extent.empty(), capability.nullable});
         }
     }
-    function.resource_contract = std::move(contract);
 }
 
 } // namespace cppl::clangbridge::detail
