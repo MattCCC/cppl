@@ -1277,6 +1277,15 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   `cases`, `decompose` or `induction` statement that begins its line is
   indented to its depth; formatting keeps the evidence of every binding
   (`formatter_test`, `conformance_format_bindings`).
+- `cppl-format` laid out operators before a connective as declarators,
+  `a < b&& b < c ==> a < c` and `x* y > 0 ==> ...`, because clang-format reads
+  a clause on a declaration's line as a parameter list; in the body of a
+  mathematical definition it took the `>` of `==>` for a closing template
+  angle (`i<size(w) ==> ...`). Predicates are now laid out with `*`, `&` and
+  `&&` spaced as the operators they are, a predicate that begins `x * y` is
+  laid out instead of kept as written, and the connectives of a definition
+  body are handed to clang-format as one operator; nine fixtures are respaced
+  (`formatter_test`, `format_check`).
 - The refusals of the 1.2.0 syntax rules cite their rule: a clause out of
   order and a second `proves`, `invariant` or `decreases` name SPEC.md
   CONTRACT-003 and CONTRACT-024, and a `<==>` chain in a mathematical unit

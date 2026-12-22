@@ -64,7 +64,7 @@ verified int steps_taken(int value)
 // SPEC: CASE-015
 // Bounds that are unknown themselves: each part of the premises is decided.
 verified int share(int value, int low, int high)
-    ensures ((value >= low&& value < high ==> result == 10) && (value < low || value >= high ==> result == 2))
+    ensures ((value >= low && value < high ==> result == 10) && (value < low || value >= high ==> result == 2))
 {
     if (value >= low && value < high) {
         return 10;

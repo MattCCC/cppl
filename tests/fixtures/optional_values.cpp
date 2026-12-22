@@ -38,7 +38,7 @@ verified bool is_seven(std::optional<int> count)
 }
 
 verified bool alike(std::optional<int> a, std::optional<int> b)
-    ensures (result&& a.has_value() ==> b.has_value())
+    ensures (result && a.has_value() ==> b.has_value())
 {
     return a == b;
 }

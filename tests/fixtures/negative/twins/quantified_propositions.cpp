@@ -143,7 +143,7 @@ proof reuse_both(unsigned x)
 proof requiring_pair(unsigned x)
     proves (x == x && x + 1u == x + 1u ==> identity(x) == x && add_one(x) == x + 1u)
 {
-    assume h : x == x&& x + 1u == x + 1u;
+    assume h : x == x && x + 1u == x + 1u;
     refl;
 }
 proof apply_pair(unsigned x)
