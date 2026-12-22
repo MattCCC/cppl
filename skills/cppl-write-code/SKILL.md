@@ -16,7 +16,7 @@ The compiler and kernel, not the agent, decide which obligations are proven.
   build flags. Locate documentation for that exact release or source revision.
 - Use `docs/SPEC.md` for meaning, `docs/GRAMMAR.md` for syntax,
   `docs/DEVELOPER_GUIDE.md` for recipes, `docs/STATUS.md` for implemented coverage,
-  and `docs/TRUST.md` for assurance. These are in the matching C++L checkout
+  and `docs/TRUST.md` for assurance. These are in the matching CPPL checkout
   (upstream: https://github.com/MattCCC/cppl). Do not use a newer spec as proof
   of support in an older binary. If matching documentation is unavailable,
   restrict work to confirmed syntax and report the limitation.

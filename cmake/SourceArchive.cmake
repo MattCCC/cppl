@@ -6,7 +6,7 @@ execute_process(COMMAND "${git}" rev-parse --show-toplevel
     WORKING_DIRECTORY "${root}" OUTPUT_VARIABLE checkout
     OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 if(NOT checkout STREQUAL root)
-    message(FATAL_ERROR "Source packaging requires a C++L checkout")
+    message(FATAL_ERROR "Source packaging requires a CPPL checkout")
 endif()
 execute_process(COMMAND "${git}" rev-parse --verify "HEAD^{commit}"
     WORKING_DIRECTORY "${root}" OUTPUT_VARIABLE revision

@@ -9,7 +9,7 @@ Use the application's existing build system. Identify the compiler via
 `cppl --cppl-version` and inspect actual build flags (for example via
 `compile_commands.json` when the build provides it). Consult the corresponding
 `INSTALL.md`, `COMPATIBILITY.md`, `STATUS.md`, `DEVELOPER_GUIDE.md` sections 15,
-18 and 19, and `TRUST.md` in the matching C++L source revision (upstream:
+18 and 19, and `TRUST.md` in the matching CPPL source revision (upstream:
 https://github.com/MattCCC/cppl). Do not assume the documented latest CLI exists
 in every installed build.
 

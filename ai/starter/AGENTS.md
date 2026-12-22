@@ -1,7 +1,7 @@
 # Application development with C++L
 
 Use the application requirements and project-specific policies first. Locate
-C++L documentation and skills from the exact compiler revision in use. Consult
+CPPL documentation and skills from the exact compiler revision in use. Consult
 STATUS.md before relying on advanced verification features. Treat the language
 specification and grammar as authoritative; this file is not a specification.
 
@@ -15,4 +15,4 @@ specification and grammar as authoritative; this file is not a specification.
 - Report the exact proven claims and material trust dependencies. Do not claim
   that ordinary C++ or the whole program is proven from a successful build.
 - Keep tests for runtime behavior and invalid input; they complement proof.
-- Use the C++L compiler, not a fallback to plain Clang, for verified targets.
+- Use the CPPL compiler, not a fallback to plain Clang, for verified targets.

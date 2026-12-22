@@ -1,6 +1,6 @@
 # docker/ci/Dockerfile
 #
-# Linux CI environment for C++L.
+# Linux CI environment for CPPL.
 #
 # One image serves both Linux compilers. GCC and Clang differ only in which
 # compiler the preset selects, and the GitHub runner likewise installs LLVM on

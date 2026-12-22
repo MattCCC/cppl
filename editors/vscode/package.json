@@ -1,7 +1,7 @@
 {
   "name": "cppl",
   "displayName": "C++L",
-  "description": "C++L language support: diagnostics, navigation, canonical formatting, and syntax highlighting via cppl-lsp.",
+  "description": "C++L language support from CPPL: diagnostics, navigation, canonical formatting, and syntax highlighting via cppl-lsp.",
   "version": "1.2.0",
   "publisher": "cppl",
   "license": "Apache-2.0",

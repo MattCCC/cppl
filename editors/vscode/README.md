@@ -12,7 +12,7 @@ the `cppl` language ID. It attaches to ordinary `.cpp` files only when
 
 From the Marketplace (VS Code) or Open VSX (VSCodium): search for **C++L**.
 
-`cppl-lsp` must be available: build it with `make build` in a C++L checkout,
+`cppl-lsp` must be available: build it with `make build` in a CPPL checkout,
 or put it on your `PATH`.
 
 ## Develop against this repository

@@ -1,7 +1,7 @@
-# Evaluating the C++L Agent Skills
+# Evaluating the CPPL Agent Skills
 
 This is a manual, repeatable evaluation protocol, not a passing test result.
-Run it with the selected C++L toolchain before claiming that the skills improve
+Run it with the selected CPPL toolchain before claiming that the skills improve
 agent behavior. Use fresh scratch projects; do not mutate the compiler to pass.
 
 ## Setup

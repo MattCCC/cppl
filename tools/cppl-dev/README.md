@@ -1,6 +1,7 @@
 # cppl-dev
 
-Utilities for projects that use **C++L - C++ with Laws**. `cppl-dev` is a client
+[CPPL](../../README.md) utilities for projects that use **C++L - C++ with Laws**,
+the C++ language extension. `cppl-dev` is a client
 of the compiler: it runs `cppl`, reads the documents it writes, and decides nothing
 about a proof. It is installed beside the compiler, except on Windows.
 

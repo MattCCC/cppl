@@ -1,4 +1,4 @@
-# cppl-dev: utilities for projects that use C++L (tools/cppl-dev/README.md).
+# cppl-dev: CPPL utilities for projects that use C++L (tools/cppl-dev/README.md).
 add_executable(cppl-dev main.cpp)
 
 target_link_libraries(cppl-dev PRIVATE cppl_devtools cppl_project_options)

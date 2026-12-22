@@ -1,6 +1,6 @@
 # cmake/FindLibClang.cmake
 #
-# Locate one coherent LLVM/Clang installation for C++L.
+# Locate one coherent LLVM/Clang installation for CPPL.
 #
 # Exports:
 #
@@ -65,7 +65,7 @@ set(
     LibClang_ROOT
     ""
     CACHE PATH
-    "Root of the LLVM/Clang installation used by C++L"
+    "Root of the LLVM/Clang installation used by CPPL"
 )
 
 set(
@@ -1113,12 +1113,12 @@ if(LibClang_FOUND)
 
     message(
         STATUS
-        "C++L: LLVM root    ${LibClang_ROOT_DIR}"
+        "CPPL: LLVM root    ${LibClang_ROOT_DIR}"
     )
 
     message(
         STATUS
-        "C++L: LLVM version ${LibClang_VERSION}"
+        "CPPL: LLVM version ${LibClang_VERSION}"
     )
 endif()
 

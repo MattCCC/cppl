@@ -47,7 +47,7 @@ constexpr int kError = 2;
 constexpr std::string_view kHelp =
     R"(Usage: cppl-dev <command> [arguments]
 
-Utilities for projects that use C++L. Each writes JSON to standard output.
+CPPL utilities for projects that use C++L. Each writes JSON to standard output.
 
 Trust reports, as 'cppl --cppl-emit-trust-report=<file>' writes them:
   summary <report>                       Summarize one report.
@@ -81,7 +81,7 @@ Linting, from what 'cppl check' and 'cppl trust-report' record of each source:
     --max-warnings=<n>                   The most warnings that still pass.
     --timeout=<seconds>                  For each compile (default: 300).
 
-Agent skills (skills/README.md of a C++L source tree), for 'codex' or 'claude':
+Agent skills (skills/README.md of a CPPL source tree), for 'codex' or 'claude':
   skills install <project> <client>      Put the skills of --from into a project.
   skills update <project> <client>       Replace them, unless they were changed.
   skills uninstall <project> <client>    Remove them, unless they were changed.

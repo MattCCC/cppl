@@ -87,9 +87,9 @@ readonly REPO_ROOT="$(
 cd "${REPO_ROOT}"
 
 if [[ "${VERIFY_ONLY}" == true ]]; then
-    info "Verifying C++L ${TAG}"
+    info "Verifying CPPL ${TAG}"
 else
-    info "Preparing C++L ${TAG}"
+    info "Preparing CPPL ${TAG}"
 fi
 
 # Releases are prepared only from main.
@@ -189,7 +189,7 @@ fi
 
 if [[ "${VERIFY_ONLY}" == true ]]; then
     printf '\n'
-    printf 'C++L %s release verification succeeded.\n' "${TAG}"
+    printf 'CPPL %s release verification succeeded.\n' "${TAG}"
     printf 'No Git tag was created or pushed.\n'
     exit 0
 fi
@@ -198,7 +198,7 @@ info "Creating signed tag ${TAG}"
 
 git tag \
     --sign \
-    --message "C++L ${TAG}" \
+    --message "CPPL ${TAG}" \
     "${TAG}" \
     "${LOCAL_HEAD}"
 
@@ -214,5 +214,5 @@ if ! git push "${REMOTE}" "refs/tags/${TAG}"; then
 fi
 
 printf '\n'
-printf 'C++L %s released successfully.\n' "${TAG}"
+printf 'CPPL %s released successfully.\n' "${TAG}"
 printf 'GitHub Actions will build, test, package, attest, and publish the release.\n'

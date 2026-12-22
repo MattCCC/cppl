@@ -1,10 +1,10 @@
 # cmake/LLVMToolchain.cmake
 #
-# Central LLVM tool discovery for C++L.
+# Central LLVM tool discovery for CPPL.
 #
 # Invariants:
 #
-#   1. C++L selects one authoritative Clang driver.
+#   1. CPPL selects one authoritative Clang driver.
 #   2. Auxiliary LLVM tools should come from that same installation.
 #   3. If that is impossible, a fallback tool must match the selected
 #      Clang driver's LLVM major version.
@@ -50,7 +50,7 @@ if(
         FATAL_ERROR
         "CPPL_CLANG_DRIVER is not defined.\n"
         "\n"
-        "The C++L Clang driver must be resolved before "
+        "The CPPL Clang driver must be resolved before "
         "LLVMToolchain.cmake is included."
     )
 endif()
@@ -58,7 +58,7 @@ endif()
 if(NOT EXISTS "${CPPL_CLANG_DRIVER}")
     message(
         FATAL_ERROR
-        "The selected C++L Clang driver does not exist:\n"
+        "The selected CPPL Clang driver does not exist:\n"
         "  ${CPPL_CLANG_DRIVER}"
     )
 endif()
@@ -116,7 +116,7 @@ set(
     CPPL_LLVM_TOOLS_DIR
     "${CPPL_LLVM_TOOLS_DIR}"
     CACHE INTERNAL
-    "Directory containing LLVM tools selected by C++L"
+    "Directory containing LLVM tools selected by CPPL"
     FORCE
 )
 
@@ -174,18 +174,18 @@ set(
     CPPL_LLVM_MAJOR_VERSION
     "${CMAKE_MATCH_1}"
     CACHE INTERNAL
-    "LLVM major version selected by C++L"
+    "LLVM major version selected by CPPL"
     FORCE
 )
 
 message(
     STATUS
-    "C++L: LLVM tools   ${CPPL_LLVM_TOOLS_DIR}"
+    "CPPL: LLVM tools   ${CPPL_LLVM_TOOLS_DIR}"
 )
 
 message(
     STATUS
-    "C++L: LLVM major   ${CPPL_LLVM_MAJOR_VERSION}"
+    "CPPL: LLVM major   ${CPPL_LLVM_MAJOR_VERSION}"
 )
 
 # -----------------------------------------------------------------------------
@@ -294,7 +294,7 @@ function(
             FATAL_ERROR
             "LLVM tool version mismatch.\n"
             "\n"
-            "C++L Clang driver:\n"
+            "CPPL Clang driver:\n"
             "  ${CPPL_CLANG_DRIVER_REAL}\n"
             "  LLVM major: ${CPPL_LLVM_MAJOR_VERSION}\n"
             "\n"
@@ -302,7 +302,7 @@ function(
             "  ${TOOL_PATH}\n"
             "  LLVM major: ${_tool_major}\n"
             "\n"
-            "C++L does not mix LLVM major versions."
+            "CPPL does not mix LLVM major versions."
         )
     endif()
 endfunction()
@@ -431,7 +431,7 @@ function(
     # -------------------------------------------------------------------------
     #
     # This is allowed only if the discovered executable reports the same LLVM
-    # major version as the authoritative C++L Clang driver.
+    # major version as the authoritative CPPL Clang driver.
 
     if(NOT _tool)
         unset(_CPPL_FOUND_TOOL)
@@ -474,7 +474,7 @@ function(
             FATAL_ERROR
             "Required LLVM tool '${TOOL_NAME}' was not found.\n"
             "\n"
-            "C++L selected:\n"
+            "CPPL selected:\n"
             "  Clang driver: ${CPPL_CLANG_DRIVER_REAL}\n"
             "  LLVM bin:     ${CPPL_LLVM_TOOLS_DIR}\n"
             "  LLVM major:   ${CPPL_LLVM_MAJOR_VERSION}\n"
@@ -515,7 +515,7 @@ function(
         "${OUT_VAR}"
         "${_tool}"
         CACHE FILEPATH
-        "LLVM ${TOOL_NAME} executable used by C++L"
+        "LLVM ${TOOL_NAME} executable used by CPPL"
         FORCE
     )
 
@@ -527,6 +527,6 @@ function(
 
     message(
         STATUS
-        "C++L: ${TOOL_NAME} ${_tool}"
+        "CPPL: ${TOOL_NAME} ${_tool}"
     )
 endfunction()

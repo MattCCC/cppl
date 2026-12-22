@@ -1,5 +1,5 @@
 #!/bin/sh
-# Test harness mechanics, not the C++L compiler or its semantics.
+# Test harness mechanics, not the CPPL compiler or its semantics.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(mktemp -d)
