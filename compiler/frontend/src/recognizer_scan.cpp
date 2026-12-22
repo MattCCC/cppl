@@ -9,6 +9,7 @@
 #include "recognizer_state.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <ranges>
@@ -57,6 +58,46 @@ using detail::recognizer::try_proof;
 using detail::recognizer::try_refinement_type;
 using detail::recognizer::try_verified;
 using detail::recognizer::written_between;
+
+namespace {
+
+// Whether the tokens from a declaration's first token to its declarator name
+// can open a declaration: no statement keyword begins them, and outside
+// brackets and template arguments they hold no operator that only an
+// expression has. In `return f(1) + proves(0);` and `x = f(1) + ensures(0);`
+// the words are the C++ names they are (SPEC.md WORD-008, GRAMMAR.md 53).
+bool declaration_prefix(const std::vector<Token>& tokens, std::size_t first, std::size_t name) {
+    static constexpr auto kStatements = std::to_array<std::string_view>(
+        {"return", "co_return", "co_yield", "co_await", "throw", "goto",   "case",    "if",     "else",  "while",
+         "for",    "do",        "switch",   "delete",   "new",   "sizeof", "alignof", "typeid", "break", "continue"});
+    // `&&` and `||` also join the constraints of a requires-clause.
+    static constexpr auto kDeclarator = std::to_array<std::string_view>(
+        {"::", "*", "&", "&&", "||", ",", "...", "~", "(", ")", "[", "]", "<", ">", ">>"});
+    if (is_one_of(tokens[first], kStatements))
+        return false;
+    std::size_t brackets = 0;
+    std::size_t angles = 0;
+    for (std::size_t at = first; at < name; ++at) {
+        const Token& token = tokens[at];
+        if (token.kind != TokenKind::Punctuator)
+            continue;
+        if (!is_one_of(token, kDeclarator) && brackets == 0 && angles == 0)
+            return false;
+        if (token.is_punctuator("(") || token.is_punctuator("["))
+            ++brackets;
+        else if ((token.is_punctuator(")") || token.is_punctuator("]")) && brackets > 0)
+            --brackets;
+        else if (token.is_punctuator("<") && brackets == 0)
+            ++angles;
+        else if (token.is_punctuator(">") && brackets == 0 && angles > 0)
+            --angles;
+        else if (token.is_punctuator(">>") && brackets == 0)
+            angles = angles > 2 ? angles - 2 : 0;
+    }
+    return true;
+}
+
+} // namespace
 
 void Recognizer::open_scope(std::size_t brace) {
     const std::optional<std::vector<NamespaceStep>> opened =
@@ -674,7 +715,7 @@ void Recognizer::read_declarations() {
         std::size_t clause_index = 0;
         if (const std::optional<std::size_t> name = find_declarator_name(tokens, index);
             name.has_value() && specifiers_start(tokens, index) == index && !has_cppl_keyword(tokens, index, *name) &&
-            has_specification_clause(tokens, *name, clause_index)) {
+            declaration_prefix(tokens, index, *name) && has_specification_clause(tokens, *name, clause_index)) {
             record_unchecked_clauses(stream, index, *name, engine, syntax);
         }
 
