@@ -201,6 +201,30 @@ proof p(unsigned x)
 }
 CPP
 
+# Old arrows in two clauses of one unit are each Clang's error once, and the
+# pointer member access beside `==>` between them is none.
+reject "2:19|member reference type 'bool' is not a pointer" "16:22|expected expression" <<'CPP'
+verified bool implies(bool a, bool b)
+    ensures (a -> b)
+{
+    return !a || b;
+}
+struct Cell {
+    bool ready;
+};
+verified bool ready_of(const Cell* p)
+    expects (p != nullptr ==> p->ready)
+    ensures (p != nullptr ==> result == p->ready)
+{
+    return p != nullptr && p->ready;
+}
+verified bool same(bool a, bool b)
+    ensures (result <-> (a == b))
+{
+    return a == b;
+}
+CPP
+
 # Each chain in a C++ clause is reported once, at its own second `<==>`.
 reject "2:23|$chain (SPEC.md FORALL-003)" "7:28|$chain (SPEC.md FORALL-003)" <<'CPP'
 verified bool f(bool a, bool b)
