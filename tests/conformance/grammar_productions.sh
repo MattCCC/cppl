@@ -8,7 +8,8 @@
 # SPEC: SCHEMA-016, SCHEMA-018, SCHEMA-001, SCHEMA-002, SCHEMA-003, SCHEMA-004,
 # SPEC: SCHEMA-005, SCHEMA-006, SCHEMA-007, SCHEMA-010, SCHEMA-012, SCHEMA-021,
 # SPEC: SCHEMA-023, SCHEMA-024, SCHEMA-027, SCHEMA-028, SCHEMA-034, SCHEMA-035,
-# SPEC: CASE-011, LOOP-004, GHOST-001, UNSAFE-001, PROOF-017, PROOF-018, PROOF-019
+# SPEC: CASE-011, LOOP-004, GHOST-001, UNSAFE-001, PROOF-017, PROOF-018, PROOF-019,
+# SPEC: MEM-028, MEM-031, VERIFIED-038, VERIFIED-046
 set -euo pipefail
 
 CPPL="$1"
@@ -164,6 +165,78 @@ int main() {
 }
 CPP
 accept repeated_clauses 3
+
+# GRAMMAR 32, the resource contract of a precondition (MEM-028, MEM-031,
+# VERIFIED-038, VERIFIED-046): sized and unsized `readable`/`writable`
+# conjoined with predicates and inside parentheses, and the guarded capability
+# in each spelling of its null test, `p == nullptr ||`, `nullptr == p ||` and
+# `nullptr != p ==>`; callers pass their own capability and `nullptr`. A
+# capability under any other connective is refused by name.
+cat > resource_clauses.cpp <<'CPP'
+verified void put(unsigned* p)
+    expects (writable(p))
+{
+    *p = 7u;
+}
+verified unsigned copy_first(const unsigned* from, unsigned* to, unsigned n)
+    expects (n > 1u && readable(from, n) && (writable(to, n)))
+    ensures (result == result)
+{
+    const unsigned first = from[0u];
+    to[1u] = first;
+    put(to);
+    return first;
+}
+verified void clear_flag(bool* out)
+    expects (out == nullptr || writable(out))
+{
+    if (out != nullptr) {
+        *out = false;
+    }
+}
+verified int odd_into(int value, bool* odd)
+    expects (nullptr != odd ==> writable(odd))
+    ensures (result == value)
+{
+    if (odd == nullptr) {
+        return value;
+    }
+    *odd = value % 2 != 0;
+    return value;
+}
+verified int peek(const int* p)
+    expects (nullptr == p || readable(p))
+    ensures (result == result)
+{
+    if (p == nullptr) {
+        return 0;
+    }
+    return *p;
+}
+int main() {
+    unsigned in[2] = {3u, 4u};
+    unsigned out[2] = {0u, 0u};
+    bool flag = true;
+    bool odd = false;
+    int v = 5;
+    clear_flag(&flag);
+    clear_flag(nullptr);
+    const bool copied = copy_first(in, out, 2u) == 3u && out[0] == 7u && out[1] == 3u;
+    const bool guarded = !flag && odd_into(3, &odd) == 3 && odd && odd_into(2, nullptr) == 2;
+    return copied && guarded && peek(&v) == 5 && peek(nullptr) == 0 ? 0 : 1;
+}
+CPP
+accept resource_clauses 15
+cat > resource_nested.cpp <<'CPP'
+verified void put(unsigned* p, bool b)
+    expects (b ==> writable(p))
+{
+    if (b) {
+        *p = 7u;
+    }
+}
+CPP
+refuse resource_nested 2:5 "a memory capability combines only with '&&'"
 
 # GRAMMAR 3.1, every production of a mathematical unit in one program: each
 # kind of declaration, structure fields, enumeration and chain constructors,
