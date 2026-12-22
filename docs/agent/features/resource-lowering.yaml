@@ -142,6 +142,7 @@ tests:
     - tests/unit/resource_loop_heads_test.cpp
     - tests/unit/resource_termination_test.cpp
     - tests/unit/termination_evidence_test.cpp
+    - tests/unit/resource_contracts_derive_test.cpp
     - tests/unit/resource_contents_test.cpp
     - tests/unit/resource_definedness_test.cpp
     - tests/unit/resource_invariants_test.cpp
@@ -154,6 +155,7 @@ tests:
     - tests/fixtures/memory_safety/pointer_contracts.cpp
     - tests/fixtures/memory_safety/pointer_program.cpp
     - tests/fixtures/memory_safety/loop_counted.cpp
+    - tests/fixtures/memory_safety/declared_first.cpp
     - tests/fixtures/memory_safety/loop_once.cpp
     - tests/fixtures/memory_safety/loop_signed.cpp
     - tests/fixtures/memory_safety/definedness.cpp
@@ -176,6 +178,7 @@ tests:
     - tests/unit/certificate_mutation_invariants.cpp
     - tests/unit/resource_program_test_refusals.cpp
     - tests/fixtures/memory_safety/pointer_callers.cpp
+    - tests/fixtures/memory_safety/declared_otherwise.cpp
     - tests/fixtures/memory_safety/pointer_contracts_unmodeled.cpp
     - tests/fixtures/memory_safety/pointer_bodies.cpp
     - tests/fixtures/memory_safety/pointer_program_unsafe.cpp

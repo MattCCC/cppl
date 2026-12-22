@@ -6,8 +6,9 @@
 // vacuous or resting on an assumption, a contract it was proven through that
 // rests on one, a descent proven only relative to a premise, a descent no loop
 // owes, a loop that states no measure, and a verified body Clang does not
-// resolve as one definition. Overloads are kept apart by identity, and a loop
-// that stands once per route reaching it is named once. A loop is named by
+// resolve as one definition. Overloads are kept apart by identity, a function
+// declared before its definition is named where the definition stands, and a
+// loop that stands once per route reaching it is named once. A loop is named by
 // where its statement stands, so the last case pins that erasure keeps that
 // position in the runtime program and in the analysis alike.
 //
@@ -15,6 +16,7 @@
 // TRUST.md TCB-RES-009
 
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/resource_program.hpp"
 #include "cppl/clang/runtime_domain.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/erasure/erase.hpp"
@@ -392,6 +394,58 @@ CPPL_TEST(overloads_are_kept_apart_and_a_definition_is_resolved_once) {
     Builder repeated = counted();
     repeated.program.contracts.push_back(repeated.program.contracts.front());
     CPPL_CHECK(contains(refusal(repeated.collect(), "c:@F@f#i#"), "two verified definitions"));
+}
+
+// SPEC: MEM-060 (4), TU-003. Each verified declaration of a function has a
+// record, and each carries the body of the definition it resolves to. The
+// place named is the definition's, wherever the declaration stands, since the
+// runtime definition is compared with it; records whose bodies stand at two
+// places are not one definition.
+CPPL_TEST(a_declaration_before_its_definition_names_the_definition) {
+    const auto stating = [](SourceLocation definition) {
+        cppl::clangbridge::StatedResourceContract stated;
+        stated.definition = std::move(definition);
+        return stated;
+    };
+    // Only the forward declaration is verified: one record, standing where
+    // the declaration does, with the body of the definition at line 9.
+    Builder declared = counted();
+    declared.unit.functions.front().resource_contract = stating(at(9, 10));
+    const auto forward = declared.collect().at("c:@F@f#i#");
+    CPPL_CHECK(forward.refusal.empty());
+    CPPL_CHECK(forward.definition == at(9, 10));
+    CPPL_CHECK_EQ(forward.loops.size(), std::size_t{1});
+
+    // The declaration and the definition are both verified: two records of
+    // one definition, in either order.
+    Builder both = counted();
+    both.unit.functions.front().resource_contract = stating(at(9, 10));
+    both.unit.functions.push_back(both.unit.functions.front());
+    both.unit.functions.back().location = at(9, 10);
+    const auto restated = both.collect().at("c:@F@f#i#");
+    CPPL_CHECK(restated.refusal.empty());
+    CPPL_CHECK(restated.definition == at(9, 10));
+    CPPL_CHECK_EQ(restated.loops.size(), std::size_t{1});
+    std::ranges::reverse(both.unit.functions);
+    const auto reversed = both.collect().at("c:@F@f#i#");
+    CPPL_CHECK(reversed.refusal.empty());
+    CPPL_CHECK(reversed.definition == at(9, 10));
+
+    // Two records whose bodies are definitions at two places.
+    Builder apart = counted();
+    apart.unit.functions.front().resource_contract = stating(at(9, 10));
+    apart.unit.functions.push_back(apart.unit.functions.front());
+    apart.unit.functions.back().resource_contract = stating(at(30, 10));
+    const auto two = apart.collect().at("c:@F@f#i#");
+    CPPL_CHECK(contains(two.refusal, "not one definition of this unit"));
+    CPPL_CHECK(two.loops.empty());
+
+    // A record naming no definition's place stands for where it is, which is
+    // not where the other's definition is.
+    Builder unplaced = counted();
+    unplaced.unit.functions.push_back(unplaced.unit.functions.front());
+    unplaced.unit.functions.front().resource_contract = stating(at(9, 10));
+    CPPL_CHECK(contains(refusal(unplaced.collect(), "c:@F@f#i#"), "not one definition of this unit"));
 }
 
 // SPEC: ERASE-018, MEM-060 (4). Each loop statement keeps its byte offset in
