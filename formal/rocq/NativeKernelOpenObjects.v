@@ -9,8 +9,7 @@
    ([unique.ptr.single.ctor]). The empty Box is therefore every value a Box is
    left with by a move, and NativeKernelBoxes.empty_box is it. Neither state
    is the object of a tree, so the registered statements say nothing of a call
-   that is given one (the `empty-box` row of residual_trust.tsv, which does
-   not name the variant).
+   that is given one (the `empty-box` row of residual_trust.tsv).
 
    `any_term`, `any_prop`, `any_certificate` and `any_evid` are the trees with
    those two gaps: a constructor more for the variant without a value, and an
