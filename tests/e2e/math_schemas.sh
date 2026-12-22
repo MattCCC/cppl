@@ -38,10 +38,14 @@ test "$(grep -c '^law ' "$work/concrete.cpp")" = 4
 grep -Fq 'size(schemaV2) == schemaV1' "$work/concrete.cpp"
 awk '!/^#/ && NF {exit 1}' "$work/runtime.cpp"
 "$recheck" "$work/check.ev" > "$work/replay"
-grep -Fq '4 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 4 obligations,' "$work/replay"
+grep -Fq '5 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 5 obligations,' "$work/replay"
 for id in neutral_int read_n color_identity identity_int; do
     grep -Fq "law proposition '$id'" "$work/replay"
 done
+# CONTRACT-024: the read in the second premise of read_n owes its
+# bound from the first premise; that obligation is the fifth one.
+grep -Fq "PROVEN obligation" "$work/replay"
+grep -Eq "^PROVEN obligation [0-9a-f]+: operation has defined behavior 'read_n premise definedness'" "$work/replay"
 # Only the concrete identities are checked, even when an instance happens
 # to satisfy an otherwise false generalization. Reject duplicate identities.
 if grep -Eq "law proposition '(neutral|read|tag|apply)'" "$work/replay"; then exit 1; fi
@@ -106,7 +110,11 @@ law castLength(@N n, @N m,@Sized<@Z,n> s) expects(h : n == m)
 UNIT
 check_candidate "$work/dependent.math" --cppl-emit-evidence="$work/dependent.ev" > "$work/dependent.cpp"
 "$recheck" "$work/dependent.ev" > "$work/dependent.replay"
-grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations,' "$work/dependent.replay"
+grep -Fq '13 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 13 obligations,' "$work/dependent.replay"
+# Each premise that observes a collection owes its definedness.
+for id in branchBound paired sized; do
+    grep -Fq "operation has defined behavior '$id premise definedness'" "$work/dependent.replay"
+done
 sed 's/= x == y;/= x < y;/' "$work/dependent.math" > "$work/bad.math"
 reject nonreflexive kernel-rejection
 sed 's/= x == y;/= true;/' "$work/dependent.math" > "$work/bad.math"
@@ -140,7 +148,8 @@ law sign4(@Z z) proves(euclidDiv(-@Z(6),-@Z(3))==@Z(2) && euclidMod(-@Z(6),-@Z(3
 UNIT
 check_candidate "$work/models.math" --cppl-emit-evidence="$work/models.ev" > "$work/models.cpp"
 "$recheck" "$work/models.ev" > "$work/models.replay"
-grep -Fq '10 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 10 obligations,' "$work/models.replay"
+grep -Fq '11 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 11 obligations,' "$work/models.replay"
+grep -Fq "operation has defined behavior 'addAt premise definedness'" "$work/models.replay"
 sed 's/contains(m,a)/contains(m,@N(0))/' "$work/models.math" > "$work/bad.math"
 reject wrong-key 'missing or mismatched membership proof'
 sed 's/euclidDiv(-@Z(7),@Z(3))==-@Z(3)/euclidDiv(-@Z(7),@Z(3))==-@Z(2)/' "$work/models.math" > "$work/bad.math"
