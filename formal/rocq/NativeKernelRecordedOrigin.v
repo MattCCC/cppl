@@ -103,15 +103,16 @@ Theorem recorded_origin : forall id f i es E env M n d t r,
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
+  let s := NativeCxxOrderBridge.started us (State M n) in
   forall pick,
-  (exists u e, argument_failure pick us (kernel E i) (State M n) u e /\
+  (exists u e, argument_failure pick us (kernel E i) s u e /\
     memory u = memory t /\ only_allocation e /\ served E e) \/
-  (exists o, body_exit pick us (kernel E i) (State M n) o /\ concrete_exit E t r o).
+  (exists o, body_exit pick us (kernel E i) s o /\ concrete_exit E t r o).
 Proof.
-  intros * Owner Fresh Input Good Src us pick.
+  intros * Owner Fresh Input Good Src us s pick.
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
   pose proof (arguments_valid E (scope_of f) env es Good Clean) as Valid.
-  exact (located_exit E t r _ pick us (kernel E i) Valid (kernel_valid E i)
+  exact (located_exit E t r s pick us (kernel E i) Valid (kernel_valid E i)
     (recorded_adaptive _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick)).
 Qed.
 
@@ -119,16 +120,18 @@ Theorem recorded_return_origin : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
+  let us := entry_roles E (kernel E) f env es in
   forall pick j u y, adaptive_call E f env i es pick j (State M n) = Some (Returned u y) ->
     y = r /\ memory u = memory t /\
-    body_exit pick (entry_roles E (kernel E) f env es) (kernel E i) (State M n) (Returned u r).
+    body_exit pick us (kernel E i) (NativeCxxOrderBridge.started us (State M n)) (Returned u r).
 Proof.
-  intros * Owner Fresh Input Good Src pick j u y Return.
+  intros * Owner Fresh Input Good Src us pick j u y Return.
   destruct (adaptive_success _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick j u y Return) as [Heap ->].
   split;[reflexivity|]. split;[assumption|].
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
   pose proof (arguments_valid E (scope_of f) env es Good Clean) as Valid.
-  unfold adaptive_call in Return. apply probe_success in Return as (v & args & Run & Step).
+  unfold adaptive_call,policy_call,NativeCxxOrderBridge.begun_run in Return.
+  apply probe_success in Return as (v & args & Run & Step).
   exact (locate_body_exit _ _ _ _ _ _ (valid_steady E _ Valid) (kernel_valid E i) _ _ _ Run Step).
 Qed.
 
@@ -136,10 +139,11 @@ Theorem recorded_granted_body : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
-  always_allocates E -> forall pick, exists u, memory u = memory t /\
-    body_exit pick (entry_roles E (kernel E) f env es) (kernel E i) (State M n) (Returned u r).
+  always_allocates E -> let us := entry_roles E (kernel E) f env es in
+  forall pick, exists u, memory u = memory t /\
+    body_exit pick us (kernel E i) (NativeCxxOrderBridge.started us (State M n)) (Returned u r).
 Proof.
-  intros * Owner Fresh Input Good Src Granted pick.
+  intros * Owner Fresh Input Good Src Granted us pick.
   destruct (proj1 (finite_granted _ _ _ _ _ Granted
     (recorded_adaptive _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick))) as (j & u & Return & Same).
   exists u. exact (proj2 (recorded_return_origin _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick j u r Return)).

@@ -83,7 +83,8 @@ Proof.
   intros * B L W Fit Resolve Local k st Q X.
   pose proof (quant_agreement E sc env M j a i g w s P triple B L W Fit Resolve Local) as Same.
   pose proof (quant_unwatched E sc env M j a i g w s P triple B L W Fit Resolve Local) as Plain.
-  destruct (same_depth_posts rv _ _ _ Same k Q X Plain) as [Source Orders].
+  pose proof (same_depth_posts rv _ _ _ Same k Q X) as Posts. rewrite quant_moves in Posts.
+  destruct (Posts Plain) as [Source Orders].
   split;[unfold recursive_source;rewrite eval_function;exact Source|].
   intros order Perm. split;[now apply every_order|]. exact (Orders order).
 Qed.

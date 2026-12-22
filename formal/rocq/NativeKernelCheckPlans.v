@@ -21,7 +21,8 @@ Inductive call_plan E f env i es : option site_mode -> exec rv -> Prop :=
 | InNestedOrder : forall mode route,
     call_plan E f env i es (Some mode) (site_route f i es E env mode route)
 | InArgumentOrder : forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
-    call_plan E f env i es None (run (kernel E i)).
+    call_plan E f env i es None
+      (NativeCxxOrderBridge.begun_run (entry_roles E (kernel E) f env es) run (kernel E i)).
 
 Definition post_ready id f i es env M :=
   classified_ready id f (i,es) env M \/ typed_call id f i es env M.
@@ -40,7 +41,8 @@ Definition covers_plans E f env i es mode :=
       call_plan E f env i es mode (site_route f i es E env group route)
   | None => forall order, Permutation order (entry_roles E (kernel E) f env es) ->
       exists run, arranged rv (entry_roles E (kernel E) f env es) order run /\
-        call_plan E f env i es mode (run (kernel E i)) end.
+        call_plan E f env i es mode
+          (NativeCxxOrderBridge.begun_run (entry_roles E (kernel E) f env es) run (kernel E i)) end.
 
 Theorem covers_every_plan : forall E f env i es mode, covers_plans E f env i es mode.
 Proof.
@@ -79,9 +81,9 @@ Proof.
     split;[apply covers_every_plan|]. split;[intros;now left|exact All].
   - destruct (typed_body id f i es E env M Owner Typed) as (Q & X & Fail & All).
     exists None,Q,X. split;[exact Typed|]. split;[apply covers_every_plan|].
-    split;[exact Fail|]. intros m Plan j Le.
-    destruct (All j (below_later _ _ _ B Le)) as [Source Orders].
-    inversion Plan;subst.
-    + exact Source.
-    + apply (proj2 (Orders order (arrangement_permutation rv _ _ _ H))). exact H.
+    split;[exact Fail|]. intros m Plan j Le. inversion Plan;subst.
+    + exact (proj1 (All j (below_later _ _ _ B Le))).
+    + apply NativeCxxOrderBridge.pure_begun. intros h Ge.
+      destruct (All h (below_later _ _ _ B (Nat.le_trans _ _ _ Le Ge))) as [_ Orders].
+      apply (proj2 (Orders order (arrangement_permutation rv _ _ _ H))). exact H.
 Qed.

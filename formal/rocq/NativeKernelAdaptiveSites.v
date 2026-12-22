@@ -28,9 +28,10 @@ Theorem recorded_replays : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
-  replay_orders E t r (State M n) (entry_roles E (kernel E) f env es) (kernel E i).
+  let us := entry_roles E (kernel E) f env es in
+  replay_orders E t r (NativeCxxOrderBridge.started us (State M n)) us (kernel E i).
 Proof.
-  intros * Owner Fresh Input Good Src order run Arr.
+  intros * Owner Fresh Input Good Src us order run Arr.
   exact (proj2 (finite_permutation _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src
     order (arrangement_permutation _ _ _ _ Arr)) run Arr).
 Qed.
@@ -43,7 +44,8 @@ Theorem recorded_adaptive : forall id f i es E env M n d t r,
 Proof.
   intros * Owner Fresh Input Good Src.
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
-  exact (proj1 (replay_policies E t r (State M n) _ (kernel E i)
+  set (us := entry_roles E (kernel E) f env es).
+  exact (proj1 (replay_policies E t r (NativeCxxOrderBridge.started us (State M n)) us (kernel E i)
     (arguments_valid E (scope_of f) env es Good Clean) (kernel_valid E i))
     (recorded_replays _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src)).
 Qed.
@@ -57,7 +59,8 @@ Theorem recorded_uniform : forall id f i es E env M n d t r,
 Proof.
   intros * Owner Fresh Input Good Src.
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
-  exact (replay_bound E t r (State M n) _ (kernel E i)
+  set (us := entry_roles E (kernel E) f env es).
+  exact (replay_bound E t r (NativeCxxOrderBridge.started us (State M n)) us (kernel E i)
     (arguments_valid E (scope_of f) env es Good Clean) (kernel_valid E i)
     (recorded_replays _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src)).
 Qed.

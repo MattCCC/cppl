@@ -48,13 +48,15 @@ Proof.
 Qed.
 
 Lemma delivery_selected : forall E M n p pick us k,
-  (forall order run, arranged rv us order run -> delivers E M n p (run k)) ->
-  delivers E M n p (selected pick us k).
+  (forall order run, arranged rv us order run ->
+    delivers E M n p (NativeCxxOrderBridge.begun_run us run k)) ->
+  delivers E M n p (NativeCxxOrderBridge.begun_run us (selected pick us) k).
 Proof.
   intros * Every.
-  destruct (selected_run pick us k (State M n)) as (order & run & Plan & AtDepth).
-  destruct (Every order run Plan) as (h & o & Cut & Good). exists h,o.
-  split;[intros d;rewrite AtDepth;apply Cut|exact Good].
+  destruct (selected_run pick us k (NativeCxxOrderBridge.started us (State M n)))
+    as (order & run & Plan & AtDepth).
+  destruct (Every order run Plan) as (h & o & Cut & Good). exists h,o. split;[|exact Good].
+  intros d. unfold NativeCxxOrderBridge.begun_run. rewrite AtDepth. exact (Cut d).
 Qed.
 
 Theorem orders_deliver : forall id f i es E env M n,
@@ -72,10 +74,11 @@ Qed.
 Theorem selections_deliver : forall id f i es E env M n,
   In (id,f) kernel_functions -> In (i,es) (body_sites f) ->
   below n M -> comparison_ready id f i es env M -> valid_environment E env ->
+  let us := entry_roles E (kernel E) f env es in
   exists p, forall pick, delivers E M n p
-    (selected pick (entry_roles E (kernel E) f env es) (kernel E i)).
+    (NativeCxxOrderBridge.begun_run us (selected pick us) (kernel E i)).
 Proof.
-  intros * Owner Site Fresh Ready Good.
+  intros * Owner Site Fresh Ready Good us.
   destruct (orders_deliver id f i es E env M n Owner Site Fresh Ready Good) as [p Every].
   exists p. intros pick. apply delivery_selected. intros order run Plan.
   apply Every. right. now exists order,run.

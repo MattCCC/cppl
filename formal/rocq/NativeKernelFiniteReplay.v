@@ -39,7 +39,7 @@ Lemma choice_valid : forall E f env i es, valid_environment E env -> forallb cle
 Proof.
   intros * Good Size m [->|(order & run & Plan & ->)].
   - exact (source_valid E f env i es Good Size).
-  - exact (permutation_valid E f env i es Good Size order run Plan).
+  - apply begun_valid. exact (permutation_valid E f env i es Good Size order run Plan).
 Qed.
 
 Definition finite_replay E t r s (m : exec rv) :=
@@ -65,7 +65,8 @@ Theorem finite_permutation : forall id f i es E env M n d t r,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> finite_replay E t r (State M n) (run (kernel E i)).
+    forall run, arranged rv us order run ->
+      finite_replay E t r (State M n) (NativeCxxOrderBridge.begun_run us run (kernel E i)).
 Proof.
   intros * Owner Fresh Input Good Src us order Perm.
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
@@ -80,17 +81,19 @@ Theorem finite_selection : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
   row_source E f env i es d (State M n) = Some (Returned t r) ->
+  let us := entry_roles E (kernel E) f env es in
   forall pick, finite_replay E t r (State M n)
-    (selected pick (entry_roles E (kernel E) f env es) (kernel E i)).
+    (NativeCxxOrderBridge.begun_run us (selected pick us) (kernel E i)).
 Proof.
-  intros * Owner Fresh Input Good Src pick.
-  destruct (selected_run pick (entry_roles E (kernel E) f env es) (kernel E i) (State M n))
+  intros * Owner Fresh Input Good Src us pick.
+  destruct (selected_run pick us (kernel E i) (NativeCxxOrderBridge.started us (State M n)))
     as (order & run & Plan & AtDepth).
   destruct (finite_direct id f i es E env M n d t r Owner Fresh Input Good Src
-    (run (kernel E i)) (or_intror (ex_intro _ order (ex_intro _ run (conj Plan eq_refl)))))
+    (NativeCxxOrderBridge.begun_run us run (kernel E i))
+    (or_intror (ex_intro _ order (ex_intro _ run (conj Plan eq_refl)))))
     as [[h [o Done]] All]. split.
-  - exists h,o. now rewrite AtDepth.
-  - intros k v. rewrite AtDepth. exact (All k v).
+  - exists h,o. unfold NativeCxxOrderBridge.begun_run. rewrite AtDepth. exact Done.
+  - intros k v. unfold NativeCxxOrderBridge.begun_run. rewrite AtDepth. exact (All k v).
 Qed.
 
 Lemma finite_defined : forall E t r s m, finite_replay E t r s m ->

@@ -68,12 +68,15 @@ Proof.
   intros d. exact (proj2 (quant_type_read E sc env _ a i w s Resolve Names Get) d k).
 Qed.
 
+Lemma quant_moves : forall E sc env triple, free false (fact_args E sc env (quant_args triple)) = false.
+Proof. intros. destruct triple; reflexivity. Qed.
+
 Theorem quant_agreement : forall E sc env M j a i g w s P triple,
   below j M -> i < j -> fits_width w -> prop_fits P ->
   type_resolves sc -> quant_local env M a i w s ->
   @same_depth_orders rv E (fact_args E sc env (quant_args triple)) (State (quant_heap M i g P) j).
 Proof.
-  intros * B L W Fit Resolve Local.
+  intros * B L W Fit Resolve Local. unfold same_depth_orders. rewrite quant_moves.
   exact (spending_agreement rv E _ _ _ _ _ _ _ _ _
     (quant_trials E sc env M j a i g w s P triple Resolve Local)
     (quant_action_spec E sc env M j a i g w s P triple B L W Fit Resolve Local)

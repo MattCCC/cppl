@@ -109,6 +109,7 @@ Proof.
     apply wp_chain.
     eapply wp_pure with (P:=product_post rows k terms m) (X:=only_allocation).
     + destruct (Plan v eq_refl) as [Eq|(order & run & Arr & Eq)];rewrite Eq;[exact Source|].
+      apply NativeCxxOrderBridge.wp_begun.
       exact (proj2 (Orders order (arrangement_permutation _ _ _ _ Arr)) run Arr).
     + intros n x Ge Post. apply wp_ret. split;[reflexivity|]. split;[exact Ge|]. split.
       * destruct (varying_payload _ _ _ _ _ Ch) as [[L _]|[_ [R _]]];auto.

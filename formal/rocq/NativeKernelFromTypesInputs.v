@@ -70,19 +70,45 @@ Proof.
   exists q. exact (conj At Get).
 Qed.
 
+Lemma convert_stable : forall E sc env M r z p t k F w s, convert_input env M r z p t k F w s ->
+  Forall (stable_read (live_heap M)) (prefix_parameters E sc env).
+Proof.
+  intros * Input. destruct (convert_reads E sc _ _ _ _ _ _ _ _ _ _ Input) as (Row & Field & _).
+  constructor;[apply stable_constant;exact (named_constant _ _ _ _ _ _ Row)|].
+  constructor;[apply stable_constant;exact (named_constant _ _ _ _ _ _ Field)|constructor].
+Qed.
+
 Theorem convert_depth : forall E sc env M j r z p t k F w s,
   below j M -> convert_input env M r z p t k F w s ->
   @same_depth_orders rv E (fact_args E sc env convert_args) (State M j).
 Proof.
   intros * B Input.
   destruct (convert_reads E sc _ _ _ _ _ _ _ _ _ _ Input)
-    as (Row & Field & _ & q & Read & Get).
+    as (_ & _ & _ & q & Read & Get).
   rewrite (convert_roles E sc env r (proj1 Input)).
-  assert (Stable : Forall (stable_read (live_heap M)) (prefix_parameters E sc env)).
-  { constructor;[apply stable_constant;exact (named_constant _ _ _ _ _ _ Row)|].
-    constructor;[apply stable_constant;exact (named_constant _ _ _ _ _ _ Field)|constructor]. }
-  destruct (final_trial_orders rv E (live_heap M) _ _ (convert_trial E sc env) Stable
+  assert (Live : live_heap M (NativeCxxOrderBridge.begun
+    (prefix_parameters E sc env ++ [fact_arg E sc env convert_last]) (State M j))).
+  { destruct (begun_state (prefix_parameters E sc env ++ [fact_arg E sc env convert_last]) M j)
+      as (n & -> & Le). exact (conj eq_refl (below_later _ _ _ B Le)). }
+  destruct (final_trial_orders rv E (live_heap M) _ _ (convert_trial E sc env)
+    (convert_stable E sc env M r z p t k F w s Input)
     (integer_method_stable E sc env M second_type q w (sign_number s) Read Get)) as [h Same].
   exists h. intros d Ge order run Plan body.
-  exact (Same d Ge order run Plan body (State M j) (conj eq_refl B)).
+  exact (Same d Ge order run Plan body (State M j) Live).
+Qed.
+
+(* Every order agrees with left to right, at whichever counter it starts. *)
+Theorem convert_turn : forall E sc env M r z p t k F w s, convert_input env M r z p t k F w s ->
+  exists h, forall d, h <= d -> forall order run,
+    arranged rv (fact_args E sc env convert_args) order run ->
+    forall body x, live_heap M x ->
+      run body d x = in_turn false (fact_args E sc env convert_args) body d x.
+Proof.
+  intros * Input.
+  destruct (convert_reads E sc _ _ _ _ _ _ _ _ _ _ Input) as (_ & _ & _ & q & Read & Get).
+  rewrite (convert_roles E sc env r (proj1 Input)).
+  exact (final_trial_turn rv (live_heap M) 0 (prefix_parameters E sc env)
+    (fact_arg E sc env convert_last) (convert_stable E sc env M r z p t k F w s Input)
+    (fun d _ i a b v Good Run => integer_method_stable E sc env M second_type q w (sign_number s)
+      Read Get d a b v Good Run)).
 Qed.

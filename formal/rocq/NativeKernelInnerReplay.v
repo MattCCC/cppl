@@ -39,6 +39,19 @@ Proof.
   rewrite (Eq d). exact (Same d Le xs alt Ready k).
 Qed.
 
+(* Where an operand is moved from every order starts in the state of the call. *)
+Lemma nested_replay_moved : forall A E u v (m : exec rv) s x, free false [u;v] = false ->
+  reads_now (act u) s x -> (forall d, m d s = act v d s) ->
+  @same_depth_orders A E [u;v] s ->
+  exists h, forall d, h <= d -> forall order run,
+    arranged A [u;replay_operand v m] order run ->
+    forall k, operands E false [u;v] k d s = run k d s.
+Proof.
+  intros A E u v m s x Moved One Both Depth.
+  pose proof (nested_replay A E u v m s x) as Replay. cbv zeta in Replay. rewrite Moved in Replay.
+  exact (Replay One Both Depth).
+Qed.
+
 Lemma nested_post : forall A E u v (m : exec rv) s x,
   let s' := if free false [u;v] then NativeCxxOrderBridge.begun [u;v] s else s in
   reads_now (act u) s' x -> (forall d, m d s' = act v d s') ->

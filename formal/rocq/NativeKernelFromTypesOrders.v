@@ -71,9 +71,26 @@ Theorem convert_orders : forall E sc env M j r z p t k F w s,
     (returns M j (convert_post k F w s)) (returns M j only_allocation) (State M j).
 Proof.
   intros * Fresh Input.
-  pose proof (convert_depth E sc env M j r z p t k F w s Fresh Input) as Same.
-  pose proof (convert_plain E sc env M j r z p t k F w s Fresh Input) as Plain.
-  destruct (same_depth_posts rv _ _ _ Same (kernel E convert_row_id) _ _ Plain) as [Source Orders].
-  split;[unfold recursive_source;rewrite eval_function;exact Source|].
-  intros order Perm. split;[now apply every_order|]. exact (Orders order).
+  assert (Plain : forall n, j <= n ->
+    wp (in_turn false (fact_args E sc env convert_args) (kernel E convert_row_id))
+      (returns M j (convert_post k F w s)) (returns M j only_allocation) (State M n)).
+  { intros n Le.
+    eapply wp_pure;[exact (convert_plain E sc env M n r z p t k F w s
+      (below_later _ _ _ Fresh Le) Input)| |];intros m x Ge Good;
+      exact (conj eq_refl (conj (Nat.le_trans _ _ _ Le Ge) Good)). }
+  split.
+  - assert (Begun : wp (in_turn false (fact_args E sc env convert_args) (kernel E convert_row_id))
+      (returns M j (convert_post k F w s)) (returns M j only_allocation)
+      (NativeCxxOrderBridge.started (fact_args E sc env convert_args) (State M j))).
+    { destruct (NativeCxxOrderBridge.started_state (fact_args E sc env convert_args) M j)
+        as (n & -> & Le). exact (Plain n Le). }
+    pose proof (convert_depth E sc env M j r z p t k F w s Fresh Input) as Same.
+    destruct (same_depth_posts rv _ _ _ Same (kernel E convert_row_id) _ _ Begun) as [Source _].
+    unfold recursive_source. rewrite eval_function. exact Source.
+  - intros order Perm. split;[now apply every_order|]. intros run Plan.
+    destruct (convert_turn E sc env M r z p t k F w s Input) as [h Turn].
+    destruct (Plain j (le_n j)) as [o [[b End] Post]]. exists o. split;[|exact Post].
+    exists (h+b). intros d Ge.
+    rewrite (Turn d ltac:(lia) order run Plan (kernel E convert_row_id) (State M j) (conj eq_refl Fresh)).
+    apply End. lia.
 Qed.

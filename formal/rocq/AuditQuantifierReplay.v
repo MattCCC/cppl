@@ -2,4 +2,5 @@ From CppL Require NativeKernelQuantifierReplay.
 Print Assumptions NativeKernelQuantifierReplay.spent_mask.
 Print Assumptions NativeKernelQuantifierReplay.quant_trials.
 Print Assumptions NativeKernelQuantifierReplay.quant_after.
+Print Assumptions NativeKernelQuantifierReplay.quant_moves.
 Print Assumptions NativeKernelQuantifierReplay.quant_agreement.

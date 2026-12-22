@@ -34,11 +34,12 @@ Proof.
   intros * Owner B [Site (c & b & Args & Frame)].
   apply filter_In in Site as [Pred _].
   exists (states (pred c b)). intros m Plan j Le.
-  destruct (predicate_call_orders id f i es Owner Pred E env M j c b
-    (below_later _ _ _ B Le) Args Frame) as [Source Orders].
+  pose proof (fun h (Ge : j <= h) => predicate_call_orders id f i es Owner Pred E env M h c b
+    (below_later _ _ _ B (Nat.le_trans _ _ _ Le Ge)) Args Frame) as All.
   inversion Plan;subst.
-  - exact Source.
-  - apply (proj2 (Orders order (arrangement_permutation rv _ _ _ H))). exact H.
+  - exact (proj1 (All j (le_n j))).
+  - apply NativeCxxOrderBridge.pure_begun. intros h Ge. destruct (All h Ge) as [_ Orders].
+    apply (proj2 (Orders order (arrangement_permutation rv _ _ _ H))). exact H.
 Qed.
 
 Lemma parameter_plans : forall id f i es E env M n F,
