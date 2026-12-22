@@ -4281,6 +4281,7 @@ The core case partitions are:
 | `std::optional<T>`    | `some(value)`, `none`                                                 |
 | `std::expected<T,E>`  | `value(payload)`, `error(reason)`                                     |
 | pointer `T*`          | `null`, `non_null`                                                    |
+| `bool`                | `true`, `false`                                                       |
 
 [CASE-001] The standard-library cases apply when the selected C++ language/library mode
 provides the corresponding standard type as defined by `COMPATIBILITY.md`.
@@ -4297,6 +4298,11 @@ repeated types remain distinct. `valueless` represents
 Pointer `non_null` binds nothing. It proves only that the pointer is not null and
 provides no lifetime, provenance, bounds, initialization, ownership, readability
 or writability fact.
+
+`bool` subjects, any Boolean expression a comparison included, have the two
+cases `true`, whose fact is the subject, and `false`, whose fact is its
+negation; neither binds anything and there is no residual case. The labels are
+the literals, unqualified.
 
 [CASE-003] A type not listed above has no core sum decomposition unless another normative
 section explicitly defines one. Using `cases` on a type without a case partition

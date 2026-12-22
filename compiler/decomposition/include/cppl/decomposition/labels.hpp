@@ -87,10 +87,11 @@ enum class LabelKind : std::uint8_t {
 
 // The labels representations reserve. Every one belongs to a provider and is
 // documented with it; the parser only needs to know that they are not
-// expressions.
+// expressions. `true` and `false` are the two values of a `bool`, written as
+// the literals.
 inline constexpr std::string_view kReservedLabels[] = {
     // Scoped enumerations: the underlying values equal to no enumerator.
-    "unnamed", "valueless", "none", "some", "value", "error", "null", "non_null", "components",
+    "unnamed", "valueless", "none", "some", "value", "error", "null", "non_null", "components", "true", "false",
 };
 
 [[nodiscard]] constexpr LabelKind label_kind(std::string_view label) {

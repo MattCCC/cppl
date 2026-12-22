@@ -1,4 +1,4 @@
-// The scoped-enumeration provider's state model.
+// The scoped-enumeration provider's state model, and the `bool` provider's.
 //
 // Only what is representation-specific belongs here: which cases exist, what
 // their discriminators say, and which written label denotes which case. The
@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -106,7 +107,31 @@ CPPL_TEST(the_provider_selects_on_resolved_identity_not_on_a_spelling) {
     CPPL_CHECK(d::provider_for(enumeration({{"a", 1}})) != nullptr);
     // A plain machine integer is not an enumeration, whatever it is spelled.
     CPPL_CHECK(d::provider_for(v::Type::integer(32, true)) == nullptr);
-    CPPL_CHECK(d::provider_for(v::Type::boolean()) == nullptr);
+    // A `bool` has its own provider, never the enumeration's.
+    const auto* boolean = d::provider_for(v::Type::boolean());
+    CPPL_CHECK(boolean != nullptr);
+    CPPL_CHECK(boolean != d::provider_for(enumeration({{"a", 1}})));
+}
+
+// SPEC.md 20.1: `true` holds the subject, `false` its negation, and the two
+// cover every value with no residual case.
+CPPL_TEST(a_bool_is_true_or_false) {
+    const auto sum = decompose(v::Type::boolean());
+    CPPL_CHECK(sum.exhaustiveness == d::ExhaustivenessModel::Complete);
+    CPPL_CHECK_EQ(sum.cases.size(), std::size_t{2});
+    CPPL_CHECK_EQ(sum.cases[0].label.text, std::string("true"));
+    CPPL_CHECK_EQ(sum.cases[1].label.text, std::string("false"));
+    CPPL_CHECK(sum.cases[0].discriminator == subject(v::Type::boolean()));
+    const auto* negated = std::get_if<v::Negation>(&sum.cases[1].discriminator.node);
+    CPPL_CHECK(negated != nullptr);
+    if (negated != nullptr) {
+        CPPL_CHECK_EQ(negated->operands.size(), std::size_t{1});
+        CPPL_CHECK(negated->operands.front() == subject(v::Type::boolean()));
+    }
+    CPPL_CHECK(sum.cases[0].bindings.empty());
+    CPPL_CHECK(sum.cases[1].bindings.empty());
+    CPPL_CHECK(d::label_kind("true") == d::LabelKind::Keyword);
+    CPPL_CHECK(d::label_kind("false") == d::LabelKind::Keyword);
 }
 
 CPPL_TEST(the_residual_label_is_reserved_and_qualified_labels_are_expressions) {

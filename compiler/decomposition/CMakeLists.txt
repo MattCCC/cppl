@@ -17,7 +17,8 @@ add_library(cppl::case_labels ALIAS cppl_case_labels)
 add_library(cppl_decomposition STATIC
     src/structural.cpp
     src/registry.cpp
-    src/scoped_enum.cpp)
+    src/scoped_enum.cpp
+    src/boolean.cpp)
 
 target_include_directories(cppl_decomposition PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

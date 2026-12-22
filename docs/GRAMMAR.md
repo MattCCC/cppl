@@ -417,12 +417,13 @@ hypothesis; `assume` names them. A domain needs a well-founded principle.
 
 ```ebnf
 proof-arm ::= proof-arm-label ["(" proof-binder-list ")"] "=>" proof-body
-proof-arm-label ::= id-expression | "alternative" "<" integer-literal ">"
+proof-arm-label ::= id-expression | "alternative" "<" integer-literal ">" | "true" | "false"
 proof-binder-list ::= identifier {"," identifier}
 ```
 
 This grammar is shared by every representation and by induction. The provider
-controls binder arity and label meaning. Arm bodies may nest. Because a label is
+controls binder arity and label meaning. `true` and `false` are the labels of a
+`bool` subject (SPEC section 20.1). Arm bodies may nest. Because a label is
 an `id-expression`, any part of its qualification may carry template arguments,
 as `Machine<int>::Mode::on` does for an enumerator of a class template's member
 enumeration.
