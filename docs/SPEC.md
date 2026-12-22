@@ -6129,7 +6129,15 @@ its type, or initializing or assigning a pointer with `&` of such an object, wit
 local pointer or with `nullptr`, makes it designate that object, or nothing. A read or write
 through a reference, or through `*` of a pointer, is an access to the object it designates, at
 the version that object's contents hold; where it designates no live object the access is made
-all the same, and the certificate checker refuses it (MEM-013). Where routes meet, a pointer
+all the same, and the certificate checker refuses it (MEM-013). `&` of an lvalue designated
+through a pointer or a reference -- `*p`, `E1[E2]` (MEM-057) or a reference's name, through
+parentheses -- and the binding of a reference to one, make no access, but C++ gives `*p` a
+result only where `p` points to an object ([expr.unary.op]; through a null, invalid or
+past-the-end pointer it has none, CWG 232 being unresolved): the program owes it by a `Member`
+of the whole element at that pointer, which the checker accepts only where the function holds
+a chunk of the pointer's region at its generation and a whole element lies at its offset within
+its object (MEM-013, MEM-020). `&` of a named object of the function owes nothing, its scope
+keeping it alive. Where routes meet, a pointer
 designates the same object, or is null, on every route, or the body is refused. Refused by
 name: a reference or pointer with no initializer, a reference bound to anything but an object
 of its type, a pointer to anything but such an object, `*` of a null pointer constant, a null
@@ -6211,8 +6219,8 @@ evaluated left to right. `p + i`, `i + p` and `p - i` are an offset of `p` by th
 or by its negation, as a term of the mathematical integers: `convert` of the value Clang's
 conversions of `i` give, so an unsigned value is the one its wrapping arithmetic left and a
 signed one may be negative (C++ [expr.add]). An access through the result reads or writes one
-leaf. `&E1[E2]` is the offset without the access, so it may designate one past the end, as
-`p + i` may. `++`, `--`, `+=` and `-=` of a local pointer are such offsets of it, at the top of
+leaf. `&E1[E2]` is the offset without the access, and owes, as MEM-055 states of `&*p`, that
+an element is there, so it may not designate one past the end, which `p + i` may. `++`, `--`, `+=` and `-=` of a local pointer are such offsets of it, at the top of
 a full-expression as MEM-051 admits them, and an initialization or assignment of a local pointer
 with any of these values makes it designate the offset element. Each bound is the checker's to
 owe -- an offset within the array object, one past its end included, and an access within the

@@ -377,6 +377,8 @@ refused	memory_safety/arrays_past_end.cpp	memory_safety/arrays.cpp	e2e/memory_sa
 covered	memory_safety/calls.cpp	memory_safety/calls_uncovered.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/calls_uncovered.cpp	memory_safety/calls.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/released_access.cpp	memory_safety/dynamic_value.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/address_designated.cpp	memory_safety/address_past_end.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/address_past_end.cpp	memory_safety/address_designated.cpp	e2e/memory_safety_profile.sh	-	-
 twin	specification_chains.cpp	negative/twins/specification_chains.cpp	error \[proof-failure\]: verified function 'unreached_disjunct' does not satisfy its contract	-	-
 twin	objective_cpp/domain.cpp	negative/twins/objective_cpp_domain.cpp	error \[kernel-rejection\]: return path 'successor path [0-9]+' does not satisfy its contract	-	-
 twin	objective_cpp/interfaces/client.cpp	negative/twins/objective_cpp_interfaces_client.cpp	error \[kernel-rejection\]: return path 'quadruple path [0-9]+' does not satisfy its contract	objective_cpp/interfaces/twice.cpp	-

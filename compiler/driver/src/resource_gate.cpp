@@ -118,7 +118,9 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                    !std::holds_alternative<resource::Read>(op) && !std::holds_alternative<resource::Write>(op) &&
                    !std::holds_alternative<resource::End>(op) && !std::holds_alternative<resource::Copy>(op) &&
                    !std::holds_alternative<resource::Null>(op) && !std::holds_alternative<resource::Call>(op) &&
-                   !std::holds_alternative<resource::Offset>(op) && !std::holds_alternative<resource::Return>(op)) {
+                   !std::holds_alternative<resource::Offset>(op) &&
+                   !std::holds_alternative<resource::Member>(op) && // `&` of an indirection (MEM-055)
+                   !std::holds_alternative<resource::Return>(op)) {
             return std::unexpected(
                 "the resource program contains an operation outside the standalone certificate slice");
         }

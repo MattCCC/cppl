@@ -189,6 +189,7 @@ class ResourceLowering {
     Lowered<Place> place_of(CXCursor expression, unsigned depth);
     [[nodiscard]] Place place_through(resource::PointerVar pointer, std::optional<resource::RegionVar> region,
                                       const kernel::IntType& type, std::optional<kernel::Term> element = std::nullopt);
+    void owe_designated(const Place& place, CXCursor designated, CXCursor at);
     Lowered<Value> read_place(const Place& place, CXCursor at);
     Done write_place(const Place& place, CXCursor at);
     Lowered<PointerValue> pointer_value(CXCursor expression, unsigned depth);
