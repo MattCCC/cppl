@@ -6787,7 +6787,12 @@ form. A compile derives the summary of each verified free function a unit define
 parameter or a capability in its contract from the capabilities its `expects` states
 (VERIFIED-036, VERIFIED-046), and only where the reading the bridge records for the body's lowering
 and the verification's own reading of the contract state the same capabilities of the same
-parameters, with the same counts and the same null guards. Each is the precondition clause MEM-030
+parameters, with the same counts and the same null guards. Each `verified` declaration of a function
+is read with the body of the one definition it resolves to (Annex D.1), and the summary is of that
+definition: a function declared `verified` before it is defined, or more than once, has the one
+summary its definition alone would have where all of its declarations state the same capabilities, in
+any order, and none where two of them state different ones, which is ill-formed (TU-003), or where
+two definitions of the unit have its identity. Each capability is the precondition clause MEM-030
 or MEM-031 makes of it. A capability of C++L is stated for the call (VERIFIED-036, STDMODEL-016),
 and no `ensures` of the language states one, so each unguarded one is stated in the derived
 postcondition too and the caller retains it; a guarded one is not, so a call consumes it
@@ -6843,7 +6848,9 @@ validation, contract of another unit or the default floating-point environment, 
 contract of this unit it was proven through is proven outright likewise; (3) the loop states a
 measure (TERMINATION-004), and every descent obligation of it (LOOP-006) is PROVEN by the kernel
 relative to no premise; (4) the runtime definition is the verified one: the same identity (USR)
-and the same location of its name, and the loop statement, `while`, `do` or `for`, stands at
+and the same location of its name, taken from the definition whose body was verified, whichever
+declaration of the function is `verified`, and from none where two definitions have the identity;
+and the loop statement, `while`, `do` or `for`, stands at
 the position of a loop of the verified body, which erasure keeps (ERASE-018), and at a position
 no other loop statement of the definition has. A function of internal linkage, whose identity
 Clang forms from the file it reads, is not the same identity in the runtime unit as in the
