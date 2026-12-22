@@ -61,11 +61,23 @@ Theorem relative_return : forall E sc env M n i es t r, below n M ->
     sc env (ECall (EFunction i) es)) (State M n) (Returned t r) ->
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M n) (Returned t r).
+    forall run, arranged rv us order run ->
+      ends (run (kernel E i)) (if free false us then NativeCxxOrderBridge.begun us (State M n)
+        else State M n) (Returned t r).
 Proof.
   intros * B us Keep [cutoff One] [d Source] order Perm. split; [now apply every_order|].
   intros run Plan. exists (cutoff+d). intros j Le.
-  rewrite (relative_at_depth _ _ j _ _ _ Plan (One j ltac:(lia)) Keep (kernel E i) (State M n) (conj eq_refl B)).
-  apply (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _)).
-  specialize (Source j ltac:(lia)). rewrite eval_function in Source. exact Source.
+  specialize (Source j ltac:(lia)). rewrite eval_function in Source.
+  pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) _ _ _ _ _ Source) as Run.
+  destruct (free false us).
+  - destruct Run as (order' & run' & Plan' & Run).
+    assert (Start : live_heap M (NativeCxxOrderBridge.begun us (State M n))).
+    { unfold NativeCxxOrderBridge.begun. destruct (interfere us).
+      - exact (conj eq_refl (below_later _ _ _ B (Nat.le_succ_diag_r n))).
+      - exact (conj eq_refl B). }
+    rewrite (relative_at_depth _ _ j _ _ _ Plan (One j ltac:(lia)) Keep (kernel E i) _ Start).
+    rewrite <- (relative_at_depth _ _ j _ _ _ Plan' (One j ltac:(lia)) Keep (kernel E i) _ Start).
+    exact Run.
+  - rewrite (relative_at_depth _ _ j _ _ _ Plan (One j ltac:(lia)) Keep (kernel E i) (State M n) (conj eq_refl B)).
+    exact Run.
 Qed.

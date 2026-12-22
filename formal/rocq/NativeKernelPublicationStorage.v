@@ -20,20 +20,20 @@ Local Opaque kernel enc_of_prop enc_evid.
 Definition stored_publication c :=
   exists ts Q e N l ctx q k lim g m result gl ga last a,
     let E := machine c in let h := S m in
-    let V := evidence_frame N l (S g) h 0 in let W := evidence_frame N l gl h ga in
+    let V := evidence_frame N (S l) (S g) h 0 in let W := evidence_frame N (S l) gl h ga in
     goal c = native_of_prop (quantified ts Q) /\
     evidence c = introductions ts e /\
     peel (quantified ts Q) (evidence c) (S (max_term_depth (limits c))) = (ts,Q,e) /\
     parameters (memory (before c)) (next (before c))
       (context_argument c) (goal_argument c) (evidence_argument c) (limits_argument c)
       (definitions c) (revision c) (goal c) (evidence c) (limits c) N l ctx q k lim /\
-    validation_call E N l ctx q lim g m result /\ passed result /\
-    validation_projection E (quantified ts Q) N l q g m /\
-    physical_reuse E (definitions c) (limits c) ctx l h q k lim V ts Q e /\
-    ends (kernel E (check_function "check_under" 0) (under_args ctx l h q k lim))
+    validation_call E N (S l) ctx q lim g m result /\ passed result /\
+    validation_projection E (quantified ts Q) N (S l) q g m /\
+    physical_reuse E (definitions c) (limits c) ctx (S l) h q k lim V ts Q e /\
+    ends (kernel E (check_function "check_under" 0) (under_args ctx (S l) h q k lim))
       (State V (S h)) (Returned (State W last) a) /\ passed a /\
     construction c ctx q W last /\
-    forall bs, disjoint bs -> buffered E l h q V ts Q bs.
+    forall bs, disjoint bs -> buffered E (S l) h q V ts Q bs.
 
 Theorem stage_storage : forall c t r v,
   supplied c -> staged_publication c t r v -> stored_publication c.
@@ -62,7 +62,7 @@ Lemma reserve_call : forall c, stored_publication c ->
 Proof.
   intros c (ts & Q & e & N & l & ctx & q & k & lim & g & m & result & gl & ga & last & a &
     Goal & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Reserve) bs Good.
-  exists l,(S m),q,(evidence_frame N l (S g) (S m) 0),ts,Q. exact (conj Goal (Reserve bs Good)).
+  exists (S l),(S m),q,(evidence_frame N (S l) (S g) (S m) 0),ts,Q. exact (conj Goal (Reserve bs Good)).
 Qed.
 
 Theorem image_storage_execution : forall c im t r v,

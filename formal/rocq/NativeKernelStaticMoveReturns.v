@@ -53,13 +53,18 @@ Theorem cast_depth : forall es, cast_actions es <= 1 ->
   forall i d s t r,
   recursive_source E sc env i es d s = Some (Returned t r) ->
   forall order run, arranged rv (fact_args E sc env es) order run ->
-    run (kernel E i) d s = Some (Returned t r).
+    run (kernel E i) d (if free false (fact_args E sc env es)
+      then NativeCxxOrderBridge.begun (fact_args E sc env es) s else s) = Some (Returned t r).
 Proof.
   intros * Count i d s t r Src order run Plan.
-  assert (Seq : in_turn false (fact_args E sc env es) (kernel E i) d s = Some (Returned t r)).
-  { exact (raw_return _ E _ (passive_arguments kernel_names kernel_global kernel_layout E
-      kernel_tables (kernel E) sc env es) (kernel E i) d s t r Src). }
-  pose proof (no_invalid _ _ _ _ (source_order rv _) _ _ _ _ _ Seq) as Good.
-  now rewrite (single_action_order _ _ _ _ Plan (cast_single es Count Good)).
+  pose proof (raw_return _ E (fact_args E sc env es) (passive_arguments kernel_names kernel_global
+    kernel_layout E kernel_tables (kernel E) sc env es) (kernel E i) d s t r Src) as Source.
+  destruct (free false (fact_args E sc env es)).
+  - destruct Source as (order' & run' & Plan' & Seq).
+    pose proof (no_invalid _ _ _ _ Plan' _ _ _ _ _ Seq) as Good.
+    rewrite (single_action_order _ _ _ _ Plan (cast_single es Count Good)).
+    now rewrite <- (single_action_order _ _ _ _ Plan' (cast_single es Count Good)).
+  - pose proof (no_invalid _ _ _ _ (source_order rv _) _ _ _ _ _ Source) as Good.
+    now rewrite (single_action_order _ _ _ _ Plan (cast_single es Count Good)).
 Qed.
 End CastList.

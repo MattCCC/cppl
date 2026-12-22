@@ -67,6 +67,20 @@ Proof.
   - exact (IH _ _ _ _ _ _ End).
 Qed.
 
+Lemma arranged_reads : forall us, Forall (fun u => observes (act u)) us ->
+  forall A order run, arranged A us order run -> forall (k : list rv -> exec A) d s t v,
+  run k d s = Some (Returned t v) -> Forall (inspection d s) us.
+Proof.
+  intros us Obs A order run Plan. revert Obs.
+  induction Plan as [|left u right rest run P IH]; intros Obs k d s t v Run; [constructor|].
+  apply Forall_app in Obs as [L Tail]. inversion Tail as [|x xs One R]; subst.
+  cbv beta in Run. apply chain_returned in Run as (w & a & Step & End).
+  pose proof (One _ _ _ _ Step) as Eq. subst w.
+  pose proof (IH (proj2 (Forall_app _ _ _) (conj L R)) _ _ _ _ _ End) as Rest.
+  apply Forall_app in Rest as [RL RR]. apply Forall_app. split; [exact RL|].
+  constructor; [left; exists a; exact Step|exact RR].
+Qed.
+
 Theorem observed_returns : forall f i es, In (i, es) (observed_calls f) -> completed_order f i es.
 Proof.
   intros f i es Member E env M n t v _ [d Start] us order Perm.
@@ -77,6 +91,11 @@ Proof.
   specialize (Start j Le). rewrite eval_function in Start.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
     j (State M n) t v Start) as Source.
-  rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
-  exact Source.
+  revert Source. destruct (free false us); intros Source.
+  - destruct Source as (order' & run' & Plan' & Source).
+    pose proof (arranged_reads _ Reads _ _ _ Plan' _ _ _ _ _ Source) as Inspect.
+    rewrite (inspect_order _ _ _ _ Plan _ _ Inspect), <- (inspect_order _ _ _ _ Plan' _ _ Inspect).
+    exact Source.
+  - rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
+    exact Source.
 Qed.

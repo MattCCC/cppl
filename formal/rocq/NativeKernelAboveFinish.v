@@ -60,14 +60,18 @@ Theorem above_finish : forall E sc env M j rows k w s,
   rows_fit rows -> fits_wide k ->
   pure (recursive_source E sc env finish_id above_args) M j (above_post rows k w s) only_allocation /\
   all_orders (fact_args E sc env above_args) (kernel E finish_id)
-    (returns M j (above_post rows k w s)) (returns M j only_allocation) (State M j).
+    (returns M j (above_post rows k w s)) (returns M j only_allocation) (State M (S j)).
 Proof.
   intros * B Inputs Rows K.
   destruct (above_orders E sc env M j w s _ B Inputs) as [p [Get All]].
-  destruct (above_callee E M j p rows k w s B Get (proj1 (proj1 Inputs)) Rows K)
-    as [o [End Post]].
+  destruct (above_callee E M (S j) p rows k w s (below_later j (S j) M B ltac:(lia)) Get
+    (proj1 (proj1 Inputs)) Rows K) as [o [End Post]].
+  assert (Weak : match o with Returned t a => returns M j (above_post rows k w s) t a
+    | Raised t e => returns M j only_allocation t e | Undefined | Terminated => False end).
+  { destruct o as [t a|t e| |];try contradiction;destruct Post as (H & L & P);
+      (split;[exact H|split;[lia|exact P]]). }
   split.
-  - exists o. split;[exact (proj2 (proj1 (All o)) End)|exact Post].
+  - exists o. split;[exact (proj2 (proj1 (All o)) End)|exact Weak].
   - intros order Perm. split;[now apply every_order|].
-    intros run Plan. exists o. split;[exact (proj2 (proj2 (All o) order run Plan) End)|exact Post].
+    intros run Plan. exists o. split;[exact (proj2 (proj2 (All o) order run Plan) End)|exact Weak].
 Qed.

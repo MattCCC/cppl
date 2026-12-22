@@ -58,15 +58,28 @@ Definition fixed_bindings env M (p : site) :=
 Theorem general_result : forall E sc env M j x b i t v,
   below j M -> predicate_scope sc -> condition_frame env M x b ->
   ends (recursive_source E sc env i pred_general) (State M j) (Returned t v) ->
-  forall order run, arranged rv (fact_args E sc env pred_general) order run ->
-    ends (run (kernel E i)) (State M j) (Returned t v).
+  let us := fact_args E sc env pred_general in
+  forall order run, arranged rv us order run ->
+    ends (run (kernel E i)) (if free false us then NativeCxxOrderBridge.begun us (State M j)
+      else State M j) (Returned t v).
 Proof.
-  intros * B Scope Frame [d End] order run Plan.
+  intros * B Scope Frame [d End] us order run Plan.
   destruct (condition_clocks E sc env M j x b B Scope Frame) as [p [_ Times]].
-  refine (timed_reorder rv M j _ _ Times (kernel E i) (Returned t v) _ order run Plan).
-  exists d. intros h D.
-  exact (raw_return _ E _ (passive_arguments kernel_names kernel_global kernel_layout E
-    kernel_tables (kernel E) sc env pred_general) (kernel E i) h (State M j) t v (End h D)).
+  destruct (free false us) eqn:Free.
+  - destruct (NativeCxxOrderBridge.operands_arranged rv E us (kernel E i) (State M j)
+      (proj1 (NativeCxxOrderBridge.free_unspent us) Free)) as (order' & run' & Plan' & Same).
+    assert (Start : exists m, j <= m /\ NativeCxxOrderBridge.begun us (State M j) = State M m).
+    { unfold NativeCxxOrderBridge.begun. destruct (interfere us); [exists (S j)|exists j]; split; auto. }
+    destruct Start as [m [Le Eq]]. rewrite Eq in Same |- *.
+    destruct (timed_evaluation _ _ _ _ Plan M j _ Times m (kernel E i) Le) as [d1 One].
+    destruct (timed_evaluation _ _ _ _ Plan' M j _ Times m (kernel E i) Le) as [d2 Two].
+    exists (d + d1 + d2). intros h H. rewrite One by lia. rewrite <- Two by lia.
+    rewrite <- Same. exact (End h ltac:(lia)).
+  - refine (timed_reorder rv M j _ _ Times (kernel E i) (Returned t v) _ order run Plan).
+    exists d. intros h D.
+    pose proof (raw_return _ E us (passive_arguments kernel_names kernel_global kernel_layout E
+      kernel_tables (kernel E) sc env pred_general) (kernel E i) h (State M j) t v (End h D)) as Run.
+    rewrite Free in Run. exact Run.
 Qed.
 
 Theorem fixed_pred_return : forall id f i es,
@@ -76,7 +89,9 @@ Theorem fixed_pred_return : forall id f i es,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) (Returned t v).
+    forall run, arranged rv us order run ->
+      ends (run (kernel E i)) (if free false us then NativeCxxOrderBridge.begun us (State M j)
+        else State M j) (Returned t v).
 Proof.
   intros * Owner Site E env M j t v B Bind End.
   apply filter_In in Site as [Pred Test].

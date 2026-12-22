@@ -56,21 +56,22 @@ Qed.
 Theorem above_orders : forall E sc env M j w s v,
   below j M -> above_inputs env M w s v ->
   exists p, fetch M p = Some v /\
-  forall o, let st := State M j in
+  forall o, let st := State M j in let st' := State M (S j) in
     (ends (recursive_source E sc env finish_id above_args) st o <->
-      ends (kernel E finish_id (finish_args p w s)) st o) /\
+      ends (kernel E finish_id (finish_args p w s)) st' o) /\
     forall order run, arranged rv (fact_args E sc env above_args) order run ->
-      (ends (run (kernel E finish_id)) st o <->
-       ends (kernel E finish_id (finish_args p w s)) st o).
+      (ends (run (kernel E finish_id)) st' o <->
+       ends (kernel E finish_id (finish_args p w s)) st' o).
 Proof.
   intros * B Inputs.
-  destruct (above_operands E sc env M j w s v B Inputs) as (p & Fetch & U & V).
-  exists p. split;[exact Fetch|]. intros o st. split.
+  destruct (above_operands E sc env M (S j) w s v (below_later j (S j) M B ltac:(lia)) Inputs)
+    as (p & Fetch & U & V).
+  exists p. split;[exact Fetch|]. intros o st st'. split.
   - exact (clean_source rv E (fact_arg E sc env opposite_expr) (fact_arg E sc env above_expr)
       st (RLoc p) (RVal (V_wide (above_max w s))) (conj eq_refl eq_refl) (conj eq_refl eq_refl)
       U V (kernel E finish_id) o).
   - intros order run Plan. exact (read_then_act rv (fact_arg E sc env opposite_expr)
-      (fact_arg E sc env above_expr) order run Plan st st (RLoc p)
+      (fact_arg E sc env above_expr) order run Plan st' st' (RLoc p)
       (RVal (V_wide (above_max w s))) U V U (kernel E finish_id) o).
 Qed.
 
@@ -80,7 +81,7 @@ Theorem above_replay : forall E sc env M j w s v,
   let us := fact_args E sc env above_args in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E finish_id)) (State M j) o.
+    forall run, arranged rv us order run -> ends (run (kernel E finish_id)) (State M (S j)) o.
 Proof.
   intros * B Inputs o End us order Perm. split;[now apply every_order|].
   intros run Plan. destruct (above_orders E sc env M j w s v B Inputs) as [p [_ All]].

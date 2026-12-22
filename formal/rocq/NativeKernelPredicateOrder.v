@@ -52,6 +52,7 @@ Ltac predicate_steps :=
     | |- wp (selected _ [_] _) _ _ _ =>
         apply selected_single; [right; apply Forall_nil | cbv beta iota zeta delta [in_turn spread act]]
     end
+    | lazymatch goal with |- context [spent (Operand _ _ _)] => cbn [spent] end
     | copy_once | independent_arguments | step]; try (split_if; try (exfalso; congruence))).
 
 Theorem selected_predicate : forall pick refuse a b c pos M n,

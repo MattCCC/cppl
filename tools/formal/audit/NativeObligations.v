@@ -8,9 +8,10 @@
 
    This file states; formal/rocq proves. Nothing here may be changed to fit a
    proof (docs/TRUST.md 5.5). *)
-From Stdlib Require Import List ZArith Bool.
-From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay
+From Stdlib Require Import String List ZArith Bool Permutation.
+From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay ContextAdmission
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeCxxOperands NativeCxxPermutations
   NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelRepresentation NativeCxxLogic KernelEntry.
 Import ListNotations.
 
@@ -194,3 +195,206 @@ Definition a_model_exists : Prop := inhabited (model empty_context).
 Definition goals_are_told_apart : Prop := forall P Q, native_of_prop P = native_of_prop Q -> P = Q.
 Definition truth_is_not_trivial : Prop :=
   (exists P e, kernel_check empty_context P e = true) /\ (forall e, kernel_check empty_context PFalse e = false).
+
+Local Open Scope string_scope.
+
+(* ------------------------------------------------------------------------ *)
+(* The ending of a call of check, exactly.                                   *)
+
+(* The caller's memory after the call: every cell is as it was, no address
+   below the next fresh one is given out again, and the four arguments read
+   as the objects they were. *)
+Definition left_as_it_was (c : call) (after : state) : Prop :=
+  memory after = memory (before c) /\ (next (before c) <= next after)%nat /\
+  argument_is after (enc_context (definitions c) (revision c)) (context_argument c) /\
+  argument_is after (enc_prop (goal c)) (goal_argument c) /\
+  argument_is after (enc_evid (evidence c)) (evidence_argument c) /\
+  argument_is after (enc_limits (limits c)) (limits_argument c).
+
+(* An Acceptance is the object whose proposition is a goal the model accepts,
+   whose revision is that of the context given and which is valid; a
+   Rejection is any object of the error side. An exception is a failure to
+   get storage that the platform gave for some sequence of requests. Memory
+   is as it was on every ending. *)
+Definition ends_exactly (c : call) (o : option (outcome state rv)) : Prop :=
+  match o with
+  | None => True
+  | Some (Returned after r) =>
+      ((exists P,
+          r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true
+                 (VObj C_Acceptance
+                    [(F_proposition_, enc_of_prop P); (F_revision, VShared (revision c)); (F_valid, VBool true)])) /\
+          model_accepts c P)
+       \/ (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v)))
+      /\ left_as_it_was c after
+  | Some (Raised after e) =>
+      left_as_it_was c after /\ storage_failure e = true /\ served (machine c) e /\ failure_of (machine c) e
+  | Some Undefined => False
+  | Some Terminated => False
+  end.
+Definition native_kernel_exact : Prop := forall c, callable c -> ends_exactly c (run c).
+
+(* The exact ending is one of the endings of the refinement. *)
+Theorem exact_suffices : native_kernel_exact -> native_kernel_refinement.
+Proof.
+  intros X c Hc. specialize (X c Hc). destruct (run c) as [[t r|t x| |]|]; cbn [ends_exactly ends_well] in *; try exact X.
+  - destruct X as [V (_ & _ & _ & A2 & A3 & _)]. split; [|split; assumption].
+    destruct V as [(P & -> & HP) | (v & ->)]; [|exact I].
+    cbn [verdict_of]. split; [|exists P; exact HP]. destruct HP as [-> _]. reflexivity.
+  - destruct X as [(HM & _) (_ & _ & F)]. split; assumption.
+Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* Contexts.                                                                 *)
+
+(* Context::define of context.cpp, run from its source. *)
+Definition define_point : positive := Eval vm_compute in kernel_named "kernel/src/context.cpp" "Context::define" 0.
+
+(* A Definition object as a caller builds it: its types are whatever was
+   written, types of the model or not, and its body is any native term. *)
+Definition definition_object (id : nat) (name : string) (parameters : list raw_type) (result : raw_type)
+    (body : native_term) : value :=
+  VObj C_Definition
+    [(F_id, VObj C_DefId [(F_value, V_index id)]); (F_name, VStr name);
+     (F_parameters, VVec (RClass C_Type) (map enc_type parameters)); (F_result, enc_type result);
+     (F_body, enc_term body)].
+
+(* One call of Context::define, on any platform that keeps the contracts of
+   NativeCxxPlatform, with any of its requests refused. The Context is an
+   object of the caller or a member of one, and holds definitions it
+   admitted. The Definition is given as a temporary, as an object that is
+   copied, or as one that is moved from. *)
+Record extension := Extension {
+  host : platform; host_low_byte_first : bool; host_depth : nat; store_before : state;
+  context_cell : nat; context_path : list step;
+  context_definitions : list definition; context_revision : option nat;
+  given_id : nat; given_name : string; given_parameters : list raw_type; given_result : raw_type;
+  given_body : native_term;
+  definition_argument : rv }.
+Definition context_place (x : extension) : place := Place (context_cell x) None (context_path x).
+Definition context_before (x : extension) : value := enc_context (context_definitions x) (context_revision x).
+Definition given_definition (x : extension) : value :=
+  definition_object (given_id x) (given_name x) (given_parameters x) (given_result x) (given_body x).
+Definition hosted (x : extension) (v : value) : Prop := native (host x) (host_low_byte_first x) kernel_underlying [v].
+(* An object moved from is not part of the Context's own cell: the
+   definitions of a Context are reached as constants only. *)
+Definition extendable (x : extension) : Prop :=
+  below (next (store_before x)) (memory (store_before x)) /\
+  fetch (memory (store_before x)) (context_place x) = Some (context_before x) /\
+  admitted (rows_of (context_definitions x)) /\
+  argument_is (store_before x) (given_definition x) (definition_argument x) /\
+  (forall p, definition_argument x = RMove p -> root p <> context_cell x) /\
+  hosted x (context_before x) /\ hosted x (given_definition x).
+Definition run_define (x : extension) : option (outcome state rv) :=
+  kernel (host x) define_point [RLoc (context_place x); definition_argument x] (host_depth x) (store_before x).
+
+(* The definition of the model a Definition object is: its types are types
+   of the model and its body is a term of the model. *)
+Definition denoted (x : extension) (d : definition) : Prop :=
+  def_id d = given_id x /\ def_name d = given_name x /\
+  map admit_native_type (given_parameters x) = map Some (def_parameters d) /\
+  admit_native_type (given_result x) = Some (def_result d) /\
+  given_body x = native_of_term (def_body d).
+(* The caller's memory once the parameter is initialized: as it was, except
+   that an object moved from is left moved from. *)
+Definition handed_over (x : extension) (M : heap) : Prop :=
+  match definition_argument x with
+  | RVal _ | RLoc _ => M = memory (store_before x)
+  | RMove p => assign false (memory (store_before x)) p VMoved = Some M
+  end.
+
+(* Every way a run of define can end. It appends the definition the object
+   is, which is admitted under the definitions held, with a revision made from the
+   counter, and changes no cell but the Context's. Or it refuses, and then
+   the Context and every other cell are as they were. Only a failure to get
+   storage escapes as an exception, and then too the Context is as it was. No
+   run has undefined behaviour or terminates. *)
+Definition extends_well (x : extension) (o : option (outcome state rv)) : Prop :=
+  match o with
+  | None => True
+  | Some (Returned after r) =>
+      (next (store_before x) <= next after)%nat /\
+      exists M, handed_over x M /\
+        ((exists d revision c,
+            r = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ denoted x d /\
+            admits (rows_of (context_definitions x))
+              (ReplayDefinition (def_id d) (def_parameters d) (def_result d) (def_body d)) /\
+            memory after = update (context_cell x) c M /\
+            fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)) /\
+            (next (store_before x) <= revision)%nat) \/
+         (exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e) /\ memory after = M /\
+            fetch (memory after) (context_place x) = Some (context_before x)))
+  | Some (Raised after e) =>
+      storage_failure e = true /\ failure_of (host x) e /\
+      (next (store_before x) <= next after)%nat /\ handed_over x (memory after) /\
+      fetch (memory after) (context_place x) = Some (context_before x)
+  | Some Undefined => False
+  | Some Terminated => False
+  end.
+Definition native_definition_refinement : Prop := forall x, extendable x -> extends_well x (run_define x).
+Definition native_definition_terminates : Prop := forall x, extendable x ->
+  exists d, forall more,
+    kernel (host x) define_point [RLoc (context_place x); definition_argument x] (d + more)%nat (store_before x) <> None.
+
+(* What a Context holds to begin with is admitted, and define keeps it so:
+   whatever a Context holds after a run of define is admitted. *)
+Definition nothing_is_admitted : Prop := admitted (rows_of []).
+Definition native_definition_keeps_admitted : Prop := forall x after r,
+  extendable x -> run_define x = Some (Returned after r) ->
+  exists ds revision, fetch (memory after) (context_place x) = Some (enc_context ds revision) /\ admitted (rows_of ds).
+Theorem definition_refinement_suffices : native_definition_refinement -> native_definition_keeps_admitted.
+Proof.
+  intros R x after r Hx Run. specialize (R x Hx). rewrite Run in R. cbn [extends_well] in R.
+  destruct R as [_ [M [_ [(d & revision & c & _ & _ & A & _ & F & _) | (e & _ & _ & F)]]]].
+  - exists (context_definitions x ++ [d])%list, (Some revision). split; [exact F|].
+    unfold rows_of. rewrite map_app. cbn [map]. apply admitted_more; [|exact A].
+    destruct Hx as (_ & _ & H & _). exact H.
+  - exists (context_definitions x), (context_revision x). split; [exact F|]. destruct Hx as (_ & _ & H & _). exact H.
+Qed.
+
+(* Definitions that are admitted are a context of the model, and it has a model. So
+   the premise of the refinement of check can be met for every Context that
+   define builds, and soundness in every model says something there. *)
+Definition admitted_contexts_exist : Prop := forall ds, admitted (rows_of ds) -> exists C, context_of ds C.
+Definition admitted_contexts_have_models : Prop := forall ds (C : context),
+  admitted (rows_of ds) -> context_of ds C -> inhabited (model C).
+
+(* What the native kernel publishes under a Context that define built: the
+   context has a model, the published proposition holds in every model of
+   it, and it is never falsity. *)
+Definition native_kernel_sound_when_admitted : Prop := forall c after r published,
+  callable c -> admitted (rows_of (definitions c)) ->
+  run c = Some (Returned after r) -> verdict_of r = Publishes published ->
+  inhabited (model (model_context c)) /\ published <> enc_of_prop PFalse /\
+  exists P, published = enc_of_prop P /\
+    forall M : model (model_context c), Semantics.holds (m_carrier _ M) (m_interp _ M) [] P.
+
+(* ------------------------------------------------------------------------ *)
+(* The order of operands.                                                    *)
+
+(* The operands of a group that names nothing moved and is no braced list are
+   evaluated in an order the platform chooses, after the counter moves once.
+   Every such order is an arrangement of the operands, each evaluated once
+   with its effects, and every arrangement is the order of some platform. The
+   arrangements are the permutations. *)
+Definition orders_are_arrangements : Prop := forall A E us (k : list rv -> exec A) s, free false us = true ->
+  exists order run, arranged A us order run /\
+    forall d, among E false us k d s = run k d (State (memory s) (S (next s))).
+Definition arrangements_are_orders : Prop := forall A us order run, arranged A us order run -> free false us = true ->
+  forall n, exists E, forall (k : list rv -> exec A) d M, among E false us k d (State M n) = run k d (State M (S n)).
+Definition arrangements_are_permutations : Prop := forall A us order,
+  (exists run, arranged A us order run) <-> Permutation order us.
+
+(* ------------------------------------------------------------------------ *)
+(* Each ending of define is one some run has, and check publishes under a   *)
+(* Context that holds a definition.                                          *)
+
+Definition definition_reachable : Prop := exists x after d revision,
+  extendable x /\ run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) true VUnit))) /\
+  fetch (memory after) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some revision)).
+Definition definition_refusal_reachable : Prop := exists x after e,
+  extendable x /\ run_define x = Some (Returned after (RVal (VExp RUnit (RClass C_CoreError) false e))).
+Definition definition_exhaustion_reachable : Prop := exists x after,
+  extendable x /\ run_define x = Some (Raised after AllocationFailure).
+Definition defined_context_reachable : Prop := exists c published,
+  callable c /\ definitions c <> [] /\ admitted (rows_of (definitions c)) /\ source_says c = Publishes published.

@@ -79,16 +79,20 @@ Theorem product_orders : forall E sc env M j l r p q rows k terms m v,
   pure (recursive_source E sc env scaled_id scale_args) M j
     (product_post rows k terms m) only_allocation /\
   all_orders (fact_args E sc env scale_args) (kernel E scaled_id)
-    (returns M j (product_post rows k terms m)) (returns M j only_allocation) (State M j).
+    (returns M j (product_post rows k terms m)) (returns M j only_allocation) (State M (S j)).
 Proof.
   intros * B Context Local Select A C.
   assert (Bind : scale_bindings env M v (factor_place rows p q)).
   { split;[exact Local|]. exists l,r,p,q,rows,k,terms,m. now split;[|split]. }
-  destruct (scale_callee E M j l r p q rows k terms m v B (proj1 (proj2 Context))
-    (proj2 (proj2 Context)) A C Select) as [o [End Post]].
+  destruct (scale_callee E M (S j) l r p q rows k terms m v (below_later j (S j) M B ltac:(lia))
+    (proj1 (proj2 Context)) (proj2 (proj2 Context)) A C Select) as [o [End Post]].
   destruct (scaled_execution E sc env M j v _ Bind o) as [Source Orders].
+  assert (Weak : match o with Returned t a => returns M j (product_post rows k terms m) t a
+    | Raised t e => returns M j only_allocation t e | Undefined | Terminated => False end).
+  { destruct o as [t a|t e| |];try contradiction;destruct Post as (H & L & P);
+      (split;[exact H|split;[lia|exact P]]). }
   split.
-  - exists o. split;[exact (proj2 Source End)|exact Post].
+  - exists o. split;[exact (proj2 Source End)|exact Weak].
   - intros order Perm. split;[now apply every_order|].
-    intros run Plan. exists o. split;[exact (proj2 (Orders order run Plan) End)|exact Post].
+    intros run Plan. exists o. split;[exact (proj2 (Orders order run Plan) End)|exact Weak].
 Qed.

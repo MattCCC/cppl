@@ -36,30 +36,32 @@ Proof.
   cbn [trials_after all_spent concerned changing]. rewrite X,Y,A,B. auto.
 Qed.
 
+(* The group moves the counter on first, then runs both operands. *)
 Lemma clean_source : forall A E u v s a b,
   clean_action u -> clean_action v ->
-  ends (act u) s (Returned s a) -> ends (act v) s (Returned s b) ->
+  let s' := State (memory s) (S (next s)) in
+  ends (act u) s' (Returned s' a) -> ends (act v) s' (Returned s' b) ->
   forall (k : list rv -> exec A) o,
-    ends (NativeCxxOperands.operands E false [u;v] k) s o <-> ends (k [a;b]) s o.
+    ends (NativeCxxOperands.operands E false [u;v] k) s o <-> ends (k [a;b]) s' o.
 Proof.
-  intros * X Y [i U] [j V] k o.
-  destruct (try_second u v X Y) as [Trials [Spent Check]].
-  unfold NativeCxxOperands.operands, among. rewrite Check,Trials,Spent.
-  unfold tried.
-  cbn [in_turn spread]. split;intros [m H]; exists (m+i+j);intros d D;
-    specialize (H d ltac:(lia));unfold chain in H |- *;
-    destruct (turn E (next s)) as [|[|p]];cbn [nth_error] in H |- *;
-    try (unfold attempt in *;rewrite (proj2 Y) in *;unfold chain in H |- *);
-    repeat first [rewrite U in * by lia|rewrite V in * by lia];exact H.
+  intros * X Y s' U V k o.
+  destruct (try_second u v X Y) as [_ [Spent Check]].
+  destruct (NativeCxxOrderBridge.operands_arranged A E [u;v] k s Spent) as (order & run & Plan & Same).
+  assert (Start : NativeCxxOrderBridge.begun [u;v] s = s')
+    by (unfold NativeCxxOrderBridge.begun; rewrite Check; reflexivity).
+  rewrite <- (read_then_act _ u v _ _ Plan s' s' a b U V U k o).
+  split; intros [m H]; exists m; intros d D;
+    [rewrite <- Start, <- Same | rewrite Same, Start]; exact (H d D).
 Qed.
 
 Theorem clean_orders : forall A E u v s a b,
   clean_action u -> clean_action v ->
-  ends (act u) s (Returned s a) -> ends (act v) s (Returned s b) ->
-  forall (k : list rv -> exec A) o, ends (k [a;b]) s o ->
+  let s' := State (memory s) (S (next s)) in
+  ends (act u) s' (Returned s' a) -> ends (act v) s' (Returned s' b) ->
+  forall (k : list rv -> exec A) o, ends (k [a;b]) s' o ->
   ends (NativeCxxOperands.operands E false [u;v] k) s o /\
-  forall order run, arranged A [u;v] order run -> ends (run k) s o.
+  forall order run, arranged A [u;v] order run -> ends (run k) s' o.
 Proof.
-  intros * X Y U V k o R. split;[exact (proj2 (clean_source _ E _ _ _ _ _ X Y U V k o) R)|].
-  intros order run Plan. exact (proj2 (read_then_act _ u v _ _ Plan s s a b U V U k o) R).
+  intros * X Y s' U V k o R. split;[exact (proj2 (clean_source _ E _ _ _ _ _ X Y U V k o) R)|].
+  intros order run Plan. exact (proj2 (read_then_act _ u v _ _ Plan s' s' a b U V U k o) R).
 Qed.

@@ -4,7 +4,8 @@
    through a returned reference is a separate operation. *)
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
-  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder.
+  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder
+  NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -75,14 +76,12 @@ Proof.
 Qed.
 
 Theorem no_trials_order : forall A us order run,
-  arranged A us order run -> one_action us ->
-  all_spent us = [] -> trials false us = [] ->
+  arranged A us order run -> one_action us -> all_spent us = [] ->
   forall platform (k : list rv -> exec A) d s,
-  run k d s = operands platform false us k d s.
+  run k d (begun us s) = operands platform false us k d s.
 Proof.
-  intros A us order run Plan One Free Trials platform k d s.
-  rewrite (single_action_order _ _ _ _ Plan One). unfold operands.
-  destruct (interfere us); [|reflexivity]. unfold among, tried. rewrite Free, Trials.
-  destruct (turn platform (next s)); apply turn_agrees; intros rs t Len;
-    now rewrite (spread_applies _ _ _ _ (eq_sym Len)).
+  intros A us order run Plan One Free platform k d s.
+  destruct (operands_arranged A platform us k s Free) as (order' & run' & Plan' & Same).
+  rewrite Same, (single_action_order _ _ _ _ Plan One), (single_action_order _ _ _ _ Plan' One).
+  reflexivity.
 Qed.

@@ -32,6 +32,10 @@ Example indexed_counts :
    length (indexed_arguments (context_function "type_of_impl" 0))) = (4,1,5).
 Proof. vm_compute. reflexivity. Qed.
 
+Ltac base_here :=
+  match goal with B : forall x, memory x = memory _ -> vector_base _ _ _ x _ |- _ =>
+    apply B; apply replay_memory end.
+
 Ltac replay_indexed :=
   lazymatch goal with Site : In ?es (indexed_arguments ?id) |- _ =>
     let args := eval vm_compute in (indexed_arguments id) in
@@ -44,9 +48,9 @@ Ltac replay_indexed :=
     | |- Forall _ (_ :: _) => constructor
     end;
   first [lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (ECall _ _))) =>
-            unfold fact_arg, argument_role; cbn [operand_of act]; apply move_index_read; assumption end
+            unfold fact_arg, argument_role; cbn [operand_of act]; apply move_index_read; [assumption | base_here] end
         | lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (EIndex _ _))) =>
-            unfold fact_arg, argument_role; cbn [operand_of act]; apply vector_index_read; [assumption | reflexivity] end
+            unfold fact_arg, argument_role; cbn [operand_of act]; apply vector_index_read; [base_here | reflexivity] end
         | lazymatch goal with |- reads_here ?s (act (fact_arg ?E ?sc ?env ?e)) =>
             intros d t v H; exact (guard_observation E sc env e eq_refl d s t v H) end].
 
@@ -57,7 +61,8 @@ Theorem normalize_indices : forall E f env s ty p T vs es,
   assoc "std::move" env = None -> call_replayed E f env es s.
 Proof.
   intros E f env s ty p T vs es Site B F Move.
-  pose proof (operands_base E (scope_of f) env s _ _ _ _ B F) as Base.
+  assert (Base : forall x, memory x = memory s -> vector_base E (scope_of f) env x (EId "operands" []))
+    by (intros x Mx; apply (operands_base E _ env x ty p T vs B); rewrite Mx; exact F).
   replay_indexed.
 Qed.
 
@@ -67,7 +72,8 @@ Theorem float_indices : forall E f env s ty p T vs es,
   fetch (memory s) p = Some (VVec T vs) -> call_replayed E f env es s.
 Proof.
   intros E f env s ty p T vs es Site B F.
-  pose proof (operands_base E (scope_of f) env s _ _ _ _ B F) as Base.
+  assert (Base : forall x, memory x = memory s -> vector_base E (scope_of f) env x (EId "operands" []))
+    by (intros x Mx; apply (operands_base E _ env x ty p T vs B); rewrite Mx; exact F).
   replay_indexed.
 Qed.
 
@@ -77,7 +83,8 @@ Theorem type_indices : forall E f env s ty p T vs es,
   fetch (memory s) (member p F_arguments) = Some (VVec T vs) -> call_replayed E f env es s.
 Proof.
   intros E f env s ty p T vs es Site B F.
-  pose proof (arguments_base E (scope_of f) env s _ _ _ _ B F) as Base.
+  assert (Base : forall x, memory x = memory s -> vector_base E (scope_of f) env x (EMember (EId "node" []) "arguments"))
+    by (intros x Mx; apply (arguments_base E _ env x ty p T vs B); rewrite Mx; exact F).
   replay_indexed.
 Qed.
 

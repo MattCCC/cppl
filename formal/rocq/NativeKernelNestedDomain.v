@@ -35,7 +35,7 @@ Ltac nested_failures :=
       eapply wp_pure; [solve [eauto using nested_conversion_missing with kernel_specs]
                       | result_tac; shape | cbv beta; intros]
     | |- wp (nested_at _ _ _ _) _ _ _ => fail
-    | _ => paired_step
+    | _ => first [paired_step | progress cbn [spent]]
     end; try (split_if; try excluded)).
 
 Theorem nested_float_undecoded : forall pick, omitted (nested_dispatch pick).

@@ -29,14 +29,16 @@ Definition existential_pair E sc env right :=
 
 Definition existential_schedule E sc env (m : exec rv) :=
   exists right order run, implication_schedule E sc env right /\
-    arranged rv (existential_pair E sc env right) order run /\ m = run (kernel E universal_id).
+    arranged rv (existential_pair E sc env right) order run /\
+    m = (fun d s => run (kernel E universal_id) d (State (memory s) (S (next s)))).
 
 Theorem existential_choices : forall E sc env m,
   implication_schedule E sc env m ->
   forall order, Permutation order (existential_pair E sc env m) ->
     (exists run, arranged rv (existential_pair E sc env m) order run) /\
     forall run, arranged rv (existential_pair E sc env m) order run ->
-      existential_schedule E sc env (run (kernel E universal_id)).
+      existential_schedule E sc env
+        (fun d s => run (kernel E universal_id) d (State (memory s) (S (next s)))).
 Proof.
   intros * Plan order Perm. split;[now apply every_order|].
   intros run Step. exists m,order,run. now split;[|split].
@@ -48,14 +50,17 @@ Theorem existential_exact : forall E sc env M j a b T B P m,
   close_from (State M j) (act (fact_arg E sc env existential_return)) m.
 Proof.
   intros * Fresh Input (right & order & run & Nested & Outer & ->).
-  pose proof (implication_schedule_exact E sc env M j a b T B P right Fresh Input Nested) as Eq.
+  pose proof (implication_schedule_exact E sc env M (S j) a b T B P right
+    (below_later j (S j) M Fresh ltac:(lia)) Input Nested) as Eq.
   pose proof (existential_outer_depth E sc env M j a b T B P Fresh Input) as Depth.
   destruct (existential_binder E sc env M a b T B P Input) as [[_ Read] Get].
-  assert (Safe : ends (act (fact_arg E sc env (existential_field "binder"))) (State M j)
-    (Returned (State M j) (RLoc (member a F_binder)))) by (exists 0;intros;apply Read).
+  assert (Safe : ends (act (fact_arg E sc env (existential_field "binder"))) (State M (S j))
+    (Returned (State M (S j)) (RLoc (member a F_binder)))) by (exists 0;intros;apply Read).
   unfold existential_return,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
-  exact (late_replay rv E _ (fact_arg E sc env existential_call) _ _ _ Safe Eq Depth
-    order run Outer (kernel E universal_id)).
+  destruct (late_replay rv E (fact_arg E sc env (existential_field "binder"))
+    (fact_arg E sc env existential_call) right (State M j) (RLoc (member a F_binder)) Safe Eq Depth
+    order run Outer (kernel E universal_id)) as [h Same].
+  exists h. exact Same.
 Qed.
 
 Theorem existential_safe : forall E sc env M j a b T B P m,

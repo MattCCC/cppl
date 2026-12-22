@@ -104,7 +104,7 @@ Proof.
   intros * Run Ref Post k.
   destruct (moves_trials _ _ _ _ First Second Empty Spent) as [I [Tr All]].
   pose proof (watched_changes _ _ _ _ _ _ _ Run Ref Mask Post) as W.
-  unfold operands,among. rewrite I,Tr,All.
+  unfold operands,among,free. rewrite I,Tr,All. cbv beta iota zeta.
   rewrite (try_changes d _ t y W).
   cbn [in_turn]. rewrite First,Second. unfold chain at 1.
   rewrite (watched_read _ _ _ Empty Normal d). cbv beta iota zeta.
@@ -118,7 +118,7 @@ Proof.
   intros * Run k.
   destruct (moves_trials _ _ _ _ First Second Empty Spent) as [I [Tr All]].
   pose proof (watched_failure _ _ _ _ _ Run) as W.
-  unfold operands,among. rewrite I,Tr,All.
+  unfold operands,among,free. rewrite I,Tr,All. cbv beta iota zeta.
   refine (try_abrupt d _ t e W _).
   cbn [in_turn]. rewrite First,Second. unfold chain at 1.
   rewrite (watched_read _ _ _ Empty Normal d). cbv beta iota zeta.

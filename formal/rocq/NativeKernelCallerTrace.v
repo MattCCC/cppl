@@ -92,21 +92,23 @@ Definition guard_raise E N l ctx goal proof lim g m x :=
     (Raised V x) /\ linear_exception x.
 
 Lemma after_validation : forall E ds L P fs k N l ctx goal proof lim g m w,
-  fetch N lim = Some (enc_limits L) -> (Z.of_nat (max_term_depth L) < 4294967295)%Z -> S l <= m ->
+  fetch N lim = Some (enc_limits L) -> (Z.of_nat (max_term_depth L) < 4294967295)%Z -> S (S l) <= m ->
   ends (kernel E (check_function "validate_proposition" 0)
-     [RLoc ctx; RLoc (at_cell l); RLoc goal; RLoc lim; RVal (VInt (KI 32) 0)])
-    (State (local_frame N l 0) (S l))
-    (Returned (State (local_frame N l g) m) (RVal (VExp RUnit (RClass C_Rejection) true w))) ->
-  wp (from_guard E l ctx goal proof lim m)
-    (framed_post (evidence_frame N l (S g) (S m) 0) (S (S m)) l (S m)
+     [RLoc ctx; RLoc (at_cell (S l)); RLoc goal; RLoc lim; RVal (VInt (KI 32) 0)])
+    (State (local_frame N (S l) 0) (S (S l)))
+    (Returned (State (local_frame N (S l) g) m) (RVal (VExp RUnit (RClass C_Rejection) true w))) ->
+  wp (from_guard E (S l) ctx goal proof lim m)
+    (framed_post (evidence_frame N (S l) (S g) (S m) 0) (S (S m)) (S l) (S m)
       (locals_value []) (premises_value []) (confirmed ds L [] [] P fs k))
-    (disturbed_post (evidence_frame N l (S g) (S m) 0) (S (S m)) l (S m) linear_exception)
-    (guard_state N l g m) ->
+    (disturbed_post (evidence_frame N (S l) (S g) (S m) 0) (S (S m)) (S l) (S m) linear_exception)
+    (guard_state N (S l) g m) ->
   pure (bound_linear E ctx goal proof lim) N l
-    (guard_return E N l ctx goal proof lim g m) (guard_raise E N l ctx goal proof lim g m).
+    (guard_return E N (S l) ctx goal proof lim g m) (guard_raise E N (S l) ctx goal proof lim g m).
 Proof.
-  intros * Read Bound Le Valid [o [Run Answer]].
-  unfold bound_linear, pure. apply wp_chain. eapply wp_load;
+  intros * Read Bound Le Valid Tail.
+  unfold bound_linear. apply pure_group_tick.
+  revert Le Valid Tail. generalize (S l). clear l. intros l Le Valid [o [Run Answer]].
+  unfold pure. apply wp_chain. eapply wp_load;
     [exact (fetch_member _ _ F_max_term_depth _ (V_index (max_term_depth L)) Read eq_refl)|reflexivity|].
   cbv beta iota. rewrite (proj2 (Z.ltb_lt _ _) Bound). apply wp_cell. apply wp_chain.
   eexists. split; [exact Valid|]. cbv beta iota.

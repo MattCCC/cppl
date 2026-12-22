@@ -1,9 +1,0 @@
-From CppL Require NativeKernelAnyTreeExit.
-Print Assumptions NativeKernelAnyTreeExit.attach_exact.
-Print Assumptions NativeKernelAnyTreeExit.all_level_exits.
-Print Assumptions NativeKernelAnyTreeExit.all_tree_exits.
-Print Assumptions NativeKernelAnyTreeExit.simple_tree.
-Print Assumptions NativeKernelAnyTreeExit.probed_tree.
-Print Assumptions NativeKernelAnyTreeExit.switched_slots.
-Print Assumptions NativeKernelAnyTreeExit.switch_projection.
-Print Assumptions NativeKernelAnyTreeExit.switch_choice.

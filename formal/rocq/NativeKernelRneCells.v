@@ -51,7 +51,8 @@ Theorem qr_site_value : forall id fn i es,
     let us := entry_roles E (kernel E) fn env es in
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
-      forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) final.
+      forall run, arranged rv us order run ->
+        ends (fun d s => run (kernel E i) d (NativeCxxOrderBridge.begun us s)) (State M j) final.
 Proof.
   intros * Owner Site E env M j f n e s N D B F Num Den Cell.
   destruct (rounding_match id fn i es Owner Site) as [-> [-> Scope]].

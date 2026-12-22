@@ -17,6 +17,15 @@ Local Open Scope exec_scope.
 #[local] Hint Resolve inlined_term_primitive : inlined_functions.
 #[local] Opaque min_int max_int.
 
+Ltac same_index := cbn [memory]; rewrite ?convert_index by assumption; reflexivity.
+#[local] Ltac store_same ::= same_index.
+Ltac index_group :=
+  lazymatch goal with |- returns _ _ _ _ _ =>
+    unfold returns; cbn [memory next]; rewrite ?convert_index by assumption;
+    split; [reflexivity | split; [lia | cbv beta]]
+  end.
+Ltac range_step := first [progress cbn [spent] | index_group | progress cbn [fst]].
+
 Section ConversionOrder.
 Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform) (pick : selection).
 
@@ -25,6 +34,8 @@ Lemma infinite_range_conversion : type_of_refines ->
 Proof using Type.
   conversion_start ds L G refuse. Optimize Proof.
   conversion_kinds Okf Ok Mode fw fs w s i Fi.
+  all: repeat (range_step; conversion_steps; rewrite ?(convert_index i Fi), ?(index_mod i Fi));
+    try solve [raised]; try solve [errs]; try solve [numerals; lia].
   (* The operand's value itself. *)
   { equated i Fi S1 ex rx kx Hx Rfx Kfx.
     all: called. all: try solve [raised]. 2: solve [value_run; first [errs | raised]].

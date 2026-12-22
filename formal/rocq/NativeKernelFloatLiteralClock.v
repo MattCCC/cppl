@@ -27,14 +27,14 @@ Proof. run_constant. Qed.
 Lemma float_negative_zero_clock : forall refuse a F M n,
   below n M -> gives M a (V_fmt F) ->
   wp (kernel refuse (floats "negative_zero" 0) [a])
-    (fun s r => s = State M (3+n) /\ yields (enc_of_term (FLit F (nzero_bits F))) r)
+    (fun s r => s = State M (4+n) /\ yields (enc_of_term (FLit F (nzero_bits F))) r)
     (fun _ _ => False) (State M n).
 Proof. run_constant. Qed.
 
 Lemma float_one_clock : forall refuse a F M n,
   below n M -> gives M a (V_fmt F) ->
   wp (kernel refuse (floats "one" 0) [a])
-    (fun s r => s = State M (3+n) /\ yields (enc_of_term (FLit F (one_bits F))) r)
+    (fun s r => s = State M (4+n) /\ yields (enc_of_term (FLit F (one_bits F))) r)
     (fun _ _ => False) (State M n).
 Proof. run_constant. Qed.
 

@@ -108,7 +108,7 @@ Proof.
   all: assert (Bd : (0 <= d < 2)%Z) by (subst d; apply Z.mod_pos_bound; lia).
   all: go; rewrite land_low in *; rewrite <- Ed in *; rewrite lor_bit in * by lia.
   all: pose proof (long_division (x / 2 ^ k) y d ltac:(lia) Bd) as [S1 S2]; cbv zeta in S1, S2; rewrite <- Ex, <- Ea in S1, S2.
-  all: split_if; go; (exists (Z.to_nat (k - 1)); split; [lia|]; eexists (k - 1)%Z, _, _, n'); (split; [reflexivity|]); (split; [lia|]); (split; [|split; [|split; [lia | f_equal; repeat f_equal]]]).
+  all: split_if; go; (exists (Z.to_nat (k - 1)); split; [lia|]; eexists (k - 1)%Z, _, _, (S n')); (split; [reflexivity|]); (split; [lia|]); (split; [|split; [|split; [lia | f_equal; repeat f_equal]]]).
   all: destruct (Z.leb_spec y (a * 2 + d)); try lia; rewrite ?S1, ?S2; try reflexivity.
   all: try (rewrite Ec, P2; lia).
   all: rewrite Z.mul_1_l, Z.mod_small by (pose proof (Z.pow_le_mono_r 2 (k - 1) 127 ltac:(lia) ltac:(lia)); power_numeral; lia).

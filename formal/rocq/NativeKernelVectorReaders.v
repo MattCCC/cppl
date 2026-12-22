@@ -36,22 +36,36 @@ Proof.
   intros d. rewrite eval_member, eval_name. unfold variable_named. rewrite Ref. reflexivity.
 Qed.
 
+(* A group begins its operands on the store it was given. *)
+Lemma start_memory : forall us s,
+  memory (if free false us then NativeCxxOrderBridge.begun us s else s) = memory s.
+Proof.
+  intros. destruct (free false us); [unfold NativeCxxOrderBridge.begun; destruct (interfere us)|];
+    reflexivity.
+Qed.
+
 Lemma representability_reads : forall E f env s, vector_slot env s ->
   call_replayed E f env (snd compare_input) s.
 Proof.
   intros E f env s (a & ty & T & vs & Obj & Vec).
-  pose proof (operands_base E (scope_of f) env s _ _ _ _ Obj Vec) as Base.
-  apply replay_readers. cbn [compare_input snd]. constructor;[|constructor;[|constructor]];
+  apply replay_readers. cbn [compare_input snd].
+  rewrite <- start_memory with (us := entry_roles E (kernel E) f env (snd compare_input)) in Vec.
+  pose proof (operands_base E (scope_of f) env _ _ _ _ _ Obj Vec) as Base.
+  constructor;[|constructor;[|constructor]];
     unfold fact_arg,argument_role; cbn [operand_of act]; apply vector_index_read; [exact Base|reflexivity|exact Base|reflexivity].
 Qed.
 
 Theorem conversion_reads : forall E f env s, primitive_slot env s ->
   call_replayed E f env (snd type_input) s.
 Proof.
-  intros E f env s Slot. apply replay_readers. cbn [type_input snd].
+  intros E f env s (a & ty & T & vs & Ref & Field). apply replay_readers. cbn [type_input snd].
+  rewrite <- start_memory with (us := entry_roles E (kernel E) f env (snd type_input)) in Field.
+  assert (Slot : primitive_slot env (if free false (entry_roles E (kernel E) f env (snd type_input))
+    then NativeCxxOrderBridge.begun (entry_roles E (kernel E) f env (snd type_input)) s else s))
+    by (exists a, ty, T, vs; split; [exact Ref|exact Field]).
   constructor;[|constructor;[|constructor;[|constructor;[|constructor]]]].
   3: { unfold fact_arg,argument_role; cbn [operand_of act]. apply vector_index_read;
        [exact (conversion_base E _ _ _ Slot)|reflexivity]. }
   all: lazymatch goal with |- reads_here _ (act (fact_arg _ ?sc _ ?e)) =>
-    intros d t v H; exact (guard_observation E sc env e eq_refl d s t v H) end.
+    intros d t v H; exact (guard_observation E sc env e eq_refl d _ t v H) end.
 Qed.

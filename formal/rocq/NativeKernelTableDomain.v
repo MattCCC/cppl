@@ -37,7 +37,7 @@ Ltac failing_rows :=
       eapply wp_pure; [solve [eauto using unsupported_conversion with kernel_specs]
                       | result_tac; shape | cbv beta; intros]
     | |- wp (float_table _ _ _ _) _ _ _ => fail
-    | _ => paired_step
+    | _ => first [paired_step | progress cbn [spent]]
     end; try (split_if; try excluded)).
 
 Theorem float_order_undecoded : forall pick, omitted (dispatcher_selection pick).

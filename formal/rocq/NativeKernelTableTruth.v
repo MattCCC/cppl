@@ -55,5 +55,5 @@ Example initializer_order : forall d s,
   table_group pick plain_platform false [fail; invalid] k d s = Some Undefined.
 Proof.
   intros. split; [|reflexivity].
-  cbn [table_group]. unfold among, tried. destruct (turn plain_platform (next s)); reflexivity.
+  cbn [table_group]. unfold among. cbn [free]. cbv beta. unfold tried. destruct (turn plain_platform (next s)); reflexivity.
 Qed.

@@ -250,9 +250,10 @@ Proof using type_ok.
   all: do 2 (loop_run; rewrite ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota); loop_run; try solve [raised].
   all: change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z; rewrite ?(convert_wide _ Fm2), ?(wide_wrap (- modulus w)) by exact Fm2; rewrite ?insert_terms, ?insert_last.
   Optimize Proof.
-  all: repeat (apply NativeCxxOrder.wp_steady_here;
-    [cbn [memory]; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity |
-     cbv beta iota; loop_run; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota]).
+  all: repeat (first [apply NativeCxxOrder.wp_steady_here;
+      [cbn [memory]; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity | idtac]
+    | moved_by ltac:(cbn [memory]; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity)];
+     cbv beta iota; loop_run; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota).
   all: value_run. all: try solve [raised].
   all: do 2 (rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota).
   all: loop_run. all: try solve [raised].

@@ -37,21 +37,24 @@ Lemma rne_replay : forall E sc env M j n k s,
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run -> ends (run (kernel E rne_target))
-      (State M j) (Returned t r).
+      (State M (S j)) (Returned t r).
 Proof.
   intros * B Scope Locals t r Src.
-  destruct (sticky_return E sc env M j n k s B Locals) as [h [Le Sticky]].
+  destruct (sticky_return E sc env M (S j) n k s (below_later _ _ _ B (Nat.le_succ_diag_r j)) Locals)
+    as [h [Le Sticky]].
   exact (proj2 (pair_normal E sc env rne_target rne_args
     (fact_arg E sc env half_spacing) (fact_arg E sc env sticky_test) eq_refl
     (State M j) (State M h) (half_value n k) (exact_rv n k s) t r
-    (half_return E sc env M j n k s Scope Locals) Sticky
+    (half_return E sc env M (S j) n k s Scope Locals) Sticky
     (half_return E sc env M h n k s Scope Locals) Src)).
 Qed.
 
+(* The call, or its operands in an order the platform may take, from the
+   state the group begins them in. *)
 Definition rne_run E sc env m :=
   m = recursive_source E sc env rne_target rne_args \/
   exists order run, arranged rv (fact_args E sc env rne_args) order run /\
-    m = run (kernel E rne_target).
+    m = fun d s => run (kernel E rne_target) d (NativeCxxOrderBridge.begun (fact_args E sc env rne_args) s).
 
 Theorem rne_exact : forall E sc env M j n k s,
   below j M -> shift_resolves sc -> rounding_locals env M n k s ->

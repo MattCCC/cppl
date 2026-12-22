@@ -96,7 +96,8 @@ obligation_digests "$answers" > "$out/statements"
 obligation_roots "$registry" > "$out/roots"
 obligation_specified "$model" "$out/roots" > "$out/specified"
 for anchor in Semantics.holds Checker.chk Linear.kernel_check NativeKernelProgram.kernel NativeKernelProgram.kernel_program \
-    NativeKernelText.kernel_sources NativeObligations.ends_well; do
+    NativeKernelText.kernel_sources NativeObligations.ends_well NativeObligations.ends_exactly \
+    NativeObligations.extends_well ContextAdmission.admitted NativeCxxPermutations.arranged; do
     grep -qx "$anchor" "$out/specified" || fail "no registered statement is about $anchor"
 done
 obligation_printer "$out/specified" > "$model/AuditSpecification.v"

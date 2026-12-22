@@ -68,7 +68,7 @@ Lemma public_peak : forall (under_ok : forall E, check_under_at E) c P,
 Proof.
   intros under_ok c P (N & l & ctx & q & k & lim & Inputs & Run) Goal (C & D & Limit & Fit & _).
   destruct Inputs as (M0 & n0 & M1 & n1 & M2 & n2 & _ & _ & _ & _ & B & _ & A & G & _ & H).
-  exact (validation_peak under_ok _ _ _ _ _ _ _ _ _ _ _ B C D Limit A G H
+  exact (validation_peak under_ok _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ B (Nat.le_succ_diag_r l)) C D Limit A G H
     (eq_ind_r fits_prop (proj2 (prop_fits_iff P) Fit) Goal) Run).
 Qed.
 

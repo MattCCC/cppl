@@ -31,7 +31,8 @@ Definition shift_schedule E sc env (right : exec rv) :=
 
 Definition implication_schedule E sc env (m : exec rv) :=
   exists right order run, shift_schedule E sc env right /\
-    arranged rv (premise_pair E sc env right) order run /\ m = run (kernel E premise_imp).
+    arranged rv (premise_pair E sc env right) order run /\
+    m = (fun d s => run (kernel E premise_imp) d (State (memory s) (S (next s)))).
 
 Lemma shift_schedule_exact : forall E sc env M j b right,
   cell_named env "goal" b -> shift_schedule E sc env right ->
@@ -48,12 +49,14 @@ Theorem implication_schedule_exact : forall E sc env M j a b T B P m,
 Proof.
   intros * Fresh Input (right & order & run & Shift & Outer & ->).
   destruct (existential_box E sc env M a b T B P Input) as (q & Get & Root & Read).
-  assert (Safe : ends (act (fact_arg E sc env premise_left)) (State M j)
-    (Returned (State M j) (RLoc q))) by (exists 2;intros;now apply Read).
-  pose proof (shift_schedule_exact E sc env M j b right (proj1 (proj2 (proj2 Input))) Shift) as Eq.
+  assert (Safe : ends (act (fact_arg E sc env premise_left)) (State M (S j))
+    (Returned (State M (S j)) (RLoc q))) by (exists 2;intros;now apply Read).
+  pose proof (shift_schedule_exact E sc env M (S j) b right (proj1 (proj2 (proj2 Input))) Shift) as Eq.
   pose proof (existential_depth E sc env M j a b T B P Fresh Input) as Depth.
   unfold recursive_source. rewrite eval_function.
-  exact (late_replay rv E _ _ _ _ _ Safe Eq Depth order run Outer (kernel E premise_imp)).
+  destruct (late_replay rv E (fact_arg E sc env premise_left) (fact_arg E sc env premise_right) right
+    (State M j) (RLoc q) Safe Eq Depth order run Outer (kernel E premise_imp)) as [h Same].
+  exists h. exact Same.
 Qed.
 
 Theorem nested_implication : forall E sc env M j a b T B P m,
@@ -71,7 +74,8 @@ Lemma implication_choices : forall E sc env first,
   exists right, shift_schedule E sc env right /\
     forall second, Permutation second (premise_pair E sc env right) ->
       exists run, arranged rv (premise_pair E sc env right) second run /\
-        implication_schedule E sc env (run (kernel E premise_imp)).
+        implication_schedule E sc env
+          (fun d s => run (kernel E premise_imp) d (State (memory s) (S (next s)))).
 Proof.
   intros * Perm. destruct (every_order rv _ _ Perm) as [inner Left].
   exists (inner (kernel E premise_shift)).

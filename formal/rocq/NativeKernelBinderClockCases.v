@@ -46,7 +46,7 @@ Theorem guards_have_time : forall c P, guard_timing c P ->
 Proof.
   intros c P (N & l & ctx & q & k & lim & m & r & gl & ga & last & a &
     Params & Validate & Good & [_ [Requests _]] & _).
-  exists N, l, ctx, q, lim, m, r. split; [exact Validate|]. split; [exact Good|].
+  exists N, (S l), ctx, q, lim, m, r. split; [exact Validate|]. split; [exact Good|].
   split; [rewrite change_count; exact (issued_minimum _ _ _ _ _ Requests)|exact Requests].
 Qed.
 

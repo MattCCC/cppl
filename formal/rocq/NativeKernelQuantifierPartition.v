@@ -61,7 +61,8 @@ Theorem quant_exact : forall id f k es,
   forall E env N j, below j N -> quant_bindings env N ->
     forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
     forall o, ends (recursive_source E (scope_of f) env k es) (State N j) o <->
-    ends (run (kernel E k)) (State N j) o.
+    ends (run (kernel E k)) (if free false (entry_roles E (kernel E) f env es)
+      then NativeCxxOrderBridge.begun (entry_roles E (kernel E) f env es) (State N j) else State N j) o.
 Proof.
   intros * Owner Site E env N j B Local order run Plan o.
   unfold recursive_source. rewrite eval_function.
@@ -106,7 +107,8 @@ Theorem quant_result : forall id f i es,
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) (Returned t v).
+    forall run, arranged rv us order run -> ends (run (kernel E i))
+      (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
   intros * Owner E env M j t v B [X|[Site Bind]] Src.
   - exact (scale_result id f i es Owner E env M j t v B X Src).

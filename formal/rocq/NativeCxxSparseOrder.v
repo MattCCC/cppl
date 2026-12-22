@@ -3,7 +3,8 @@
    With all names resolved, the full outcome agrees in every order. *)
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
-  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxSingleAction.
+  NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxSingleAction
+  NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -70,18 +71,15 @@ Qed.
 Theorem sparse_returns : forall A us order run,
   arranged A us order run -> sparse us ->
   forall platform (k : list rv -> exec A) d s t a,
-    run k d s = Some (Returned t a) <->
+    run k d (begun us s) = Some (Returned t a) <->
     operands platform false us k d s = Some (Returned t a).
 Proof.
-  intros A us order run Plan S platform k d s t a.
-  destruct (sparse_control us S) as [Free Trials].
+  intros A us order run Plan Sparse platform k d s t a.
+  destruct (sparse_control us Sparse) as [Free _].
   split.
   - intros H. pose proof (no_invalid _ _ _ _ Plan _ _ _ _ _ H) as Good.
-    rewrite <- (no_trials_order _ _ _ _ Plan (sparse_action us S Good) Free Trials). exact H.
-  - intros H. assert (Good : Forall (fun u => ~invalid_operand u) us).
-    { unfold operands in H. destruct (interfere us).
-      - unfold among, tried in H. rewrite Free, Trials in H.
-        destruct (turn platform (next s)); exact (no_invalid _ _ _ _ (source_order _ us) _ _ _ _ _ H).
-      - exact (no_invalid _ _ _ _ (source_order _ us) _ _ _ _ _ H). }
-    rewrite (no_trials_order _ _ _ _ Plan (sparse_action us S Good) Free Trials platform). exact H.
+    rewrite <- (no_trials_order _ _ _ _ Plan (sparse_action us Sparse Good) Free). exact H.
+  - intros H. destruct (operands_arranged A platform us k s Free) as (order' & run' & Plan' & Same).
+    rewrite Same in H. pose proof (no_invalid _ _ _ _ Plan' _ _ _ _ _ H) as Good.
+    rewrite (no_trials_order _ _ _ _ Plan (sparse_action us Sparse Good) Free platform), Same. exact H.
 Qed.

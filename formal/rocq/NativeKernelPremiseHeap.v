@@ -42,6 +42,25 @@ Proof.
   split; [exact Heap|exact (below_later _ _ _ B Le)].
 Qed.
 
+Lemma constant_start : forall A E M us (k : list rv -> exec A) d j t r,
+  Forall passive_names us -> Forall (constant_on (live_heap M)) us -> below j M ->
+  operands E false us k d (State M j) = Some (Returned t r) ->
+  exists s, live_heap M s /\ in_turn false us k d s = Some (Returned t r).
+Proof.
+  intros * Names C B Step. pose proof (raw_return _ E us Names k d (State M j) t r Step) as Run.
+  destruct (free false us).
+  - destruct Run as (order & run & Plan & Run).
+    assert (Live : live_heap M (NativeCxxOrderBridge.begun us (State M j))).
+    { unfold NativeCxxOrderBridge.begun. destruct (interfere us).
+      - exact (conj eq_refl (below_later _ _ _ B (Nat.le_succ_diag_r j))).
+      - exact (conj eq_refl B). }
+    exists (NativeCxxOrderBridge.begun us (State M j)). split; [exact Live|].
+    rewrite <- (relative_order (live_heap M) A us order run Plan (constants_only _ _ C)
+      ltac:(eapply Forall_impl; [apply constant_maintains|exact C]) k d _ Live).
+    exact Run.
+  - exists (State M j). split; [exact (conj eq_refl B)|exact Run].
+Qed.
+
 Lemma two_reads_preserve : forall E sc env M i x y a b,
   named_argument E sc env M x a -> named_argument E sc env M y b ->
   keeps_frame E M i [a;b] ->
@@ -51,16 +70,21 @@ Proof.
   cbn in Same,Good. subst N.
   unfold fact_arg,argument_role in Step. cbn [operand_of act] in Step.
   rewrite eval_function in Step.
-  pose proof (raw_return _ E _ (passive_arguments _ _ _ _ _ _ _ _ _)
-    (kernel E i) d (State M j) t r Step) as Run.
-  unfold call_roles in Run. cbn [roles_in] in Run. rewrite One,Two in Run. cbn [in_turn] in Run.
+  assert (C : Forall (constant_on (live_heap M)) (fact_args E sc env [x;y])).
+  { unfold fact_args,call_roles. cbn [roles_in]. rewrite One,Two.
+    constructor; [exact (named_constant E sc env M x a (conj One A))|].
+    constructor; [exact (named_constant E sc env M y b (conj Two B))|constructor]. }
+  destruct (constant_start _ E M (fact_args E sc env [x;y]) (kernel E i) d j t r
+    (passive_arguments _ _ _ _ _ _ _ _ _) C Good Step) as [[N n] [[Eq Low] Run]].
+  cbn in Eq,Low. subst N.
+  unfold fact_args,call_roles in Run. cbn [roles_in] in Run. rewrite One,Two in Run. cbn [in_turn] in Run.
   apply chain_returned in Run as [s [v [Left More]]].
   apply chain_returned in More as [u [w [Right Last]]].
-  change (act (fact_arg E sc env x) d (State M j) = Some (Returned s v)) in Left.
+  change (act (fact_arg E sc env x) d (State M n) = Some (Returned s v)) in Left.
   rewrite A in Left. injection Left as <- <-.
-  change (act (fact_arg E sc env y) d (State M j) = Some (Returned u w)) in Right.
+  change (act (fact_arg E sc env y) d (State M n) = Some (Returned u w)) in Right.
   rewrite B in Right. injection Right as <- <-.
-  exact (Body d j t r Good Last).
+  exact (Body d n t r Low Last).
 Qed.
 
 Inductive premise_data M : premise_kind -> rv -> rv -> Prop :=

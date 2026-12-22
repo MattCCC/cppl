@@ -41,6 +41,9 @@ Ltac at_test := lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ r)
 Lemma wp_tested : forall (m : exec rv) b (Q : state -> rv -> Prop) E s,
   wp m (fun t a => t = s /\ a = RVal (VBool b)) E s -> Q s (RVal (VBool b)) -> wp m Q E s.
 Proof. intros m b Q E s H HQ. eapply wp_mono; [exact H | | auto]. intros t a [-> ->]. exact HQ. Qed.
+Lemma wp_tested_at : forall (m : exec rv) b (Q : state -> rv -> Prop) E s s',
+  wp m (fun t a => t = s' /\ a = RVal (VBool b)) E s -> Q s' (RVal (VBool b)) -> wp m Q E s.
+Proof. intros m b Q E s s' H HQ. eapply wp_mono; [exact H | | auto]. intros t a [-> ->]. exact HQ. Qed.
 (* A test whose outcome computes, and the ones only facts decide. *)
 Ltac decide_test := lazymatch goal with |- wp (if ?b then _ else _) _ _ _ =>
   let v := eval cbv [List.length map Z.of_nat Z.to_nat Pos.of_succ_nat Pos.succ Pos.to_nat Pos.iter_op Nat.add Z.eqb Pos.eqb Nat.eqb Nat.ltb Nat.leb snd enc_monomial] in b in

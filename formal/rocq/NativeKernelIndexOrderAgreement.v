@@ -15,8 +15,8 @@ Definition index_arguments M a b i n :=
   fits_index i /\ fits_index n.
 
 Definition index_outcome M m i n : outcome state rv :=
-  if Nat.ltb (i+n) index_bound then Returned (State M (S (S m))) (RVal (V_index (i+n)))
-  else Raised (State M (S (S m))) SubstitutionFailure.
+  if Nat.ltb (i+n) index_bound then Returned (State M (S (S (S (S m))))) (RVal (V_index (i+n)))
+  else Raised (State M (S (S (S (S m))))) SubstitutionFailure.
 
 Theorem indexed_body_ends : forall order refuse call M m a b i n,
   below m M -> index_arguments M a b i n ->
@@ -65,7 +65,7 @@ Qed.
 Theorem index_return_iff : forall order refuse M m a b i n t r,
   below m M -> index_arguments M a b i n ->
   (ends (ordered_add order refuse a b) (State M m) (Returned t r) <->
-    i+n < index_bound /\ t = State M (S (S m)) /\ r = RVal (V_index (i+n))).
+    i+n < index_bound /\ t = State M (S (S (S (S m)))) /\ r = RVal (V_index (i+n))).
 Proof.
   intros * Below Args. rewrite (index_only_result _ _ _ _ _ _ _ _ _ Below Args).
   unfold index_outcome. destruct (Nat.ltb_spec (i+n) index_bound); split.
@@ -78,7 +78,7 @@ Qed.
 Theorem index_exception_iff : forall order refuse M m a b i n t e,
   below m M -> index_arguments M a b i n ->
   (ends (ordered_add order refuse a b) (State M m) (Raised t e) <->
-    index_bound <= i+n /\ t = State M (S (S m)) /\ e = SubstitutionFailure).
+    index_bound <= i+n /\ t = State M (S (S (S (S m)))) /\ e = SubstitutionFailure).
 Proof.
   intros * Below Args. rewrite (index_only_result _ _ _ _ _ _ _ _ _ Below Args).
   unfold index_outcome. destruct (Nat.ltb_spec (i+n) index_bound); split.

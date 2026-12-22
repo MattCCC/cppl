@@ -1,8 +1,9 @@
 (* The payload in {std::move( *sum), std::move(term)} in render is a
    separate move source. Masking the whole optional would also hide a
    change to its discriminator. *)
-From Stdlib Require Import List String ZArith.
+From Stdlib Require Import List String ZArith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxMachine NativeCxxPlatform NativeCxxOperands NativeCxxSemantics.
+From CppL Require NativeCxxOrder.
 Import ListNotations.
 Local Open Scope string_scope.
 
@@ -89,17 +90,25 @@ Lemma ordered_log : forall E d,
     Some (Returned final [RVal VUnit; RVal (VBool true)]).
 Proof.
   intros E d. cbv beta iota zeta delta [operands interfere concerned changing kind spent actions
-    log_write log_read among tried].
+    log_write log_read among tried free all_spent joined].
   destruct (turn E (next initial)); reflexivity.
 Qed.
 
+(* Without a move the read and the write go in the order the platform takes,
+   after the counter of the group: the read finds the log written only when
+   the write goes first. *)
 Lemma trial_does_not_commit : forall E d,
   operands E false [log_read; log_write] (@ret (list rv)) d initial =
-    Some (Returned final [RVal (VBool false); RVal VUnit]).
+    Some (Returned (State (memory final) 2)
+      (if (turn E (next initial) mod 2 =? 0)%nat then [RVal (VBool false); RVal VUnit]
+       else [RVal (VBool true); RVal VUnit])).
 Proof.
-  intros E d. cbv beta iota zeta delta [operands interfere concerned changing kind spent actions
-    log_write log_read among tried].
-  destruct (turn E (next initial)) as [|[|n]]; reflexivity.
+  intros E d. unfold operands, among.
+  change (interfere [log_read; log_write]) with true. change (free false [log_read; log_write]) with true.
+  cbv beta iota. unfold in_any_order. cbn [List.length indexed]. rewrite NativeCxxOrder.ordered_step.
+  pose proof (Nat.mod_upper_bound (turn E (next initial)) 2 ltac:(discriminate)) as Bound.
+  destruct (turn E (next initial) mod 2) as [|[|n]] eqn:Choice; [| |lia];
+    cbn [taken_out]; rewrite NativeCxxOrder.ordered_step, Nat.mod_1_r; reflexivity.
 Qed.
 
 Lemma write_is_not_steady : forall d,
@@ -111,7 +120,7 @@ Lemma move_keeps_interference_check : forall E d,
   operands E true [log_write; move] (@ret (list rv)) d initial = Some Undefined.
 Proof.
   intros E d. cbv beta iota zeta delta [operands interfere concerned changing kind spent actions
-    log_write log_read among tried].
+    log_write log_read among tried free all_spent joined].
   destruct (turn E (next initial)); reflexivity.
 Qed.
 End Effects.

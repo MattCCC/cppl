@@ -625,14 +625,14 @@ Definition drops_self (env : environment) (e : expr) : bool :=
   match e with EId x _ => match assoc x env with Some (BFun _) => true | _ => false end | _ => false end.
 
 (* What an operand is to the others it is evaluated with (NativeCxxOperands).
-   A string literal is an array that is there already; what takes storage is the
-   std::string made of it, which the operation it is for would do. *)
+   A string literal takes the storage of the std::string made of it where it is
+   evaluated, and may fail to: it acts. *)
 Fixpoint names_object (e : expr) : bool :=
   match e with EId _ _ => true | EMember a _ => names_object a | _ => false end.
 Definition gives_up (f : string) : bool := String.eqb f "std::move" || String.eqb f "std::forward".
 Definition role_of (e : expr) : role :=
   match e with
-  | EInt _ _ | EBool _ | EChr _ | EStr _ | ENull | EThis => Constant
+  | EInt _ _ | EBool _ | EChr _ | ENull | EThis => Constant
   | ECall (EId f _) [a] => if gives_up f && names_object a then Name else Action
   | _ => if names_object e then Name else Action
   end.
@@ -1060,11 +1060,12 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
   | EBin BLogOr a b =>
       r <- eval sc env a ; x <- truth (casts T) r ;
       if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth (casts T) r ; ret (RVal (VBool y))
-  (* The operands of a shift are ordered ([expr.shift]/4). *)
+  (* The operands of a shift are ordered ([expr.shift]/4), those of the other
+     operators unsequenced. *)
   | EBin op a b =>
       let us := [operand_of sc env a (eval sc env a); operand_of sc env b (eval sc env b)]%list in
       if match op with BShl | BShr => false | _ => interfere us end
-      then operands refuse false us (fun rs => match rs with
+      then operands refuse false (map unsequenced us) (fun rs => match rs with
              | [r; q] => x <- read r ; y <- read q ; v <- binary refuse op x y ; ret (RVal v)
              | _ => undefined end%list)
       else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse op x y ; ret (RVal v)

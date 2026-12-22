@@ -12,7 +12,8 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts
   NativeKernelRecursiveFrame NativeKernelChildCases NativeKernelFrameCalls NativeKernelWalkEntry NativeKernelPremiseWalks NativeKernelFrameWalks
   NativeKernelOrderedMotive NativeKernelMotiveInput NativeKernelHelperSelection
-  NativeKernelCondition NativeKernelRangePredicate NativeKernelOrderedTyping NativeKernelTypeOf NativeKernelFloatTypes.
+  NativeKernelCondition NativeKernelRangePredicate NativeKernelOrderedTyping NativeKernelTypeOf NativeKernelFloatTypes
+  NativeCxxOrderBridge.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -43,9 +44,16 @@ Lemma branch_product : forall M n X order E us k Q F,
 Proof.
   intros M n X [pick|] E us k Q F Safe Spent Next Fail.
   - exact (choose_arguments M n X pick us k Q F Safe Spent Next Fail).
-  - unfold branch_evaluation, among. rewrite Spent. apply wp_tried.
-    + exact (trial_contracts _ _ _ _ _ (attainable_list _ _ _ _ Safe) Spent F Fail false).
-    + exact (choose_arguments M n X left_to_right us k Q F Safe Spent Next Fail).
+  - unfold branch_evaluation.
+    destruct (machine_arranged rv E us k (State M n) (proj2 (free_unspent us) Spent))
+      as (order & run & Plan & Same).
+    cbn [memory next] in Same.
+    destruct (ordered_arguments rv _ _ _ Plan M n X _ (attainable_list _ _ _ _ Safe) (S n) k Q F
+      (Nat.le_succ_diag_r n)
+      (fun j rs Le R => feed_values _ _ _ _ _ Next rs R j (Nat.le_trans _ _ _ (Nat.le_succ_diag_r n) Le))
+      (fun j e Le => Fail j e (Nat.le_trans _ _ _ (Nat.le_succ_diag_r n) Le)))
+      as [o [[d End] Ok]].
+    exists o. split; [|exact Ok]. exists d. intros j Le. rewrite Same. exact (End j Le).
 Qed.
 
 (* All three direct type_of calls in check_under take four arguments.

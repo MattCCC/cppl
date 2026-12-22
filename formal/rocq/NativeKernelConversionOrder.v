@@ -39,6 +39,7 @@ Proof.
   intros pick refuse a b c k F w s M n B A1 A2 A3 K W. references. pose proof (prec_range F). numerals. unfold conversion_table. cbv beta iota zeta delta [table_group]. inline_terms. inline_props.
   inline (floats "is1" 0). inline (floats "implies" 0).
   named_consts. unfold pure. selected_facts.
+  all: cbn [spent]; selected_facts.
   all: try (known_row; row_close).
   all: leave; rewrite float_row_pair_other by (intros ->; contradicted); split; [reflexivity | exact Logic.I].
 Qed.

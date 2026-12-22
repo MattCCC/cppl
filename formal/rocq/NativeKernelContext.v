@@ -138,7 +138,9 @@ Ltac type_group_step :=
   | |- wp (typing_group _ _ _ _ _) _ _ _ =>
       rewrite dispatch_typing; cbn [indexed_typing]; cbv beta iota
   | |- wp (typing_order _ _ _ _) _ _ _ =>
-      apply typing_reads; cbn [feed_reads act]; cbv beta iota
+      apply typing_reads;
+      (let j := fresh "stage" in let L := fresh "After" in intros j L);
+      cbn [feed_reads act]; cbv beta iota
   | |- read_then _ _ _ => split; [reflexivity | cbv beta iota]
   | |- wp (?child (RLoc (extend _ _ _) :: _)) _ _ _ =>
       is_var child; unfold extend; cbn [root version path at_cell is_dynamic List.app]

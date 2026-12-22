@@ -15,6 +15,10 @@ Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
+Ltac plain_here :=
+  match goal with B : forall x, memory x = memory _ -> plain_base _ _ _ x _ |- _ =>
+    apply B; apply replay_memory end.
+
 Ltac replay_plain :=
   lazymatch goal with Site : In ?es (indexed_arguments ?id) |- _ =>
     let args := eval vm_compute in (indexed_arguments id) in
@@ -27,9 +31,9 @@ Ltac replay_plain :=
     | |- Forall _ (_ :: _) => apply Forall_cons
     end;
   try first [lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (ECall _ _))) =>
-            unfold fact_arg, argument_role; cbn [operand_of act]; apply plain_move; assumption end
+            unfold fact_arg, argument_role; cbn [operand_of act]; apply plain_move; [assumption | plain_here] end
         | lazymatch goal with |- reads_here _ (act (fact_arg _ _ _ (EIndex _ _))) =>
-            unfold fact_arg, argument_role; cbn [operand_of act]; apply plain_index; [assumption | reflexivity] end
+            unfold fact_arg, argument_role; cbn [operand_of act]; apply plain_index; [plain_here | reflexivity] end
         | lazymatch goal with |- reads_here ?s (act (fact_arg ?E ?sc ?env ?e)) =>
             intros d t v H; exact (guard_observation E sc env e eq_refl d s t v H) end].
 
@@ -40,7 +44,8 @@ Theorem normalize_plain_order : forall E f env s ty p es,
   assoc "std::move" env = None -> call_replayed E f env es s.
 Proof.
   intros E f env s ty p es Site B F Move.
-  pose proof (local_plain E (scope_of f) env s "operands" _ _ eq_refl B F) as Base.
+  assert (Base : forall x, memory x = memory s -> plain_base E (scope_of f) env x (EId "operands" []))
+    by (intros x Mx; apply (local_plain E _ env x "operands" _ _ eq_refl B); unfold no_map; rewrite Mx; exact F).
   replay_plain.
 Qed.
 
@@ -50,7 +55,8 @@ Theorem float_plain_order : forall E f env s ty p es,
   no_map s p -> call_replayed E f env es s.
 Proof.
   intros E f env s ty p es Site B F.
-  pose proof (local_plain E (scope_of f) env s "operands" _ _ eq_refl B F) as Base.
+  assert (Base : forall x, memory x = memory s -> plain_base E (scope_of f) env x (EId "operands" []))
+    by (intros x Mx; apply (local_plain E _ env x "operands" _ _ eq_refl B); unfold no_map; rewrite Mx; exact F).
   replay_plain.
 Qed.
 
@@ -60,7 +66,9 @@ Theorem type_plain_order : forall E f env s ty p es,
   no_map s (member p F_arguments) -> call_replayed E f env es s.
 Proof.
   intros E f env s ty p es Site B F.
-  pose proof (field_plain E (scope_of f) env s _ _ B F) as Base.
+  assert (Base : forall x, memory x = memory s ->
+      plain_base E (scope_of f) env x (EMember (EId "node" []) "arguments"))
+    by (intros x Mx; apply (field_plain E _ env x _ _ B); unfold no_map; rewrite Mx; exact F).
   replay_plain.
 Qed.
 
@@ -71,8 +79,10 @@ Theorem list_plain_order : forall E f env s lty lp rty rp es,
   call_replayed E f env es s.
 Proof.
   intros * Site L SL R SR.
-  pose proof (ref_plain E (scope_of f) env s "lhs" _ _ eq_refl L SL) as Left.
-  pose proof (ref_plain E (scope_of f) env s "rhs" _ _ eq_refl R SR) as Right.
+  assert (Left : forall x, memory x = memory s -> plain_base E (scope_of f) env x (EId "lhs" []))
+    by (intros x Mx; apply (ref_plain E _ env x "lhs" _ _ eq_refl L); unfold no_map; rewrite Mx; exact SL).
+  assert (Right : forall x, memory x = memory s -> plain_base E (scope_of f) env x (EId "rhs" []))
+    by (intros x Mx; apply (ref_plain E _ env x "rhs" _ _ eq_refl R); unfold no_map; rewrite Mx; exact SR).
   replay_plain.
 Qed.
 
@@ -85,7 +95,8 @@ Theorem fold_plain_order : forall E f env s ty p es atype addr,
   call_replayed E f env es s.
 Proof.
   intros * Site B F Ann Get Name Value Trunc.
-  pose proof (ref_plain E (scope_of f) env s "bits" _ _ eq_refl B F) as Base.
+  assert (Base : forall x, memory x = memory s -> plain_base E (scope_of f) env x (EId "bits" []))
+    by (intros x Mx; apply (ref_plain E _ env x "bits" _ _ eq_refl B); unfold no_map; rewrite Mx; exact F).
   assert (V : guard_read (scope_of f) (EUn UDeref (EId "value" [])) = true).
   { unfold guard_read. rewrite read_shape. apply Bool.orb_true_iff. left.
     apply Bool.orb_true_iff. left. unfold observed_argument.
@@ -97,8 +108,8 @@ Proof.
   replay_plain.
   all: unfold fact_arg, argument_role; cbn [operand_of act].
   all: intros d t v Run.
-  all: first [exact (integer_method_read E (scope_of f) env _ _ _ Ann d s t v Run)
-    |exact (proj1 (format_location E (scope_of f) env _ _ Ann Get Name d s t v Run))
-    |exact (guard_observation E (scope_of f) env (EUn UDeref (EId "value" [])) V d s t v Run)
-    |exact (guard_observation E (scope_of f) env (EUn UDeref (EId "truncated" [])) T d s t v Run)].
+  all: first [exact (integer_method_read E (scope_of f) env _ _ _ Ann d _ t v Run)
+    |exact (proj1 (format_location E (scope_of f) env _ _ Ann Get Name d _ t v Run))
+    |exact (guard_observation E (scope_of f) env (EUn UDeref (EId "value" [])) V d _ t v Run)
+    |exact (guard_observation E (scope_of f) env (EUn UDeref (EId "truncated" [])) T d _ t v Run)].
 Qed.

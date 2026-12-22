@@ -37,25 +37,13 @@ Lemma dispatch_typing : forall order E fixed us k,
     if indexed_typing us then typing_order order E us k else among E false us k.
 Proof. intros [pick|] E [] us k; try reflexivity. destruct (indexed_typing us); reflexivity. Qed.
 
-Lemma typing_reads : forall order E a b c d e k Q X s,
+Lemma typing_reads : forall order E a b c d e k Q X M n,
   let us := [Operand Name a []; Operand Name b []; Operand Action c [];
              Operand Name d []; Operand Action e []] in
-  feed_reads us k Q X s -> wp (typing_order order E us k) Q X s.
+  (forall j, n <= j -> feed_reads us k Q X (State M j)) -> wp (typing_order order E us k) Q X (State M n).
 Proof.
-  intros [pick|] E a b c d e k Q X s us H; [apply read_orders; exact H|].
-  destruct (fed_reads _ _ _ _ _ H) as [Reads (o & (h & Run) & Post)].
-  apply Forall_forall with (x := Operand Action e []) in Reads;
-    [|unfold us; cbn [In]; tauto].
-  destruct Reads as ([t r|t err| |] & (j & Read) & Eq); try contradiction.
-  subst t. exists o. split; [|exact Post]. exists (Nat.max j h).
-  intros n L. specialize (Read n ltac:(lia)). specialize (Run n ltac:(lia)).
-  cbn [act] in Read. unfold typing_order, among, tried.
-  destruct (turn E (next s)) as [|[|i]]; [|exact Run|exact Run].
-  change (match chain e (fun _ => NativeCxxMachine.ret tt) n s with
-    | Some (Returned _ _) => in_turn false us k n s
-    | Some (Raised t x) => Some (Raised t x)
-    | Some Undefined => Some Undefined | Some Terminated => Some Terminated | None => None end = Some o).
-  unfold chain. rewrite Read. exact Run.
+  intros [pick|] E a b c d e k Q X M n us H; [apply read_orders; exact (H n (le_n n))|].
+  apply any_order_reads; [reflexivity | exact H].
 Qed.
 
 Definition typing_body (E : platform) :
