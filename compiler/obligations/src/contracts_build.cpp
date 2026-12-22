@@ -226,7 +226,8 @@ std::expected<void, Failure> append_calls(const vir::Expr& expression, const vir
             abstract_arguments.push_back(std::move(*abstract));
         }
         call.value = kernel::Term::call(definitions.at(call_expression.callee.usr), call.arguments);
-        for (const auto& precondition : callee.preconditions) {
+        for (std::size_t index = 0; index < callee.preconditions.size(); ++index) {
+            const kernel::Proposition& precondition = callee.preconditions[index];
             CallPrecondition required;
             required.reasoning_goal = close(plan, path, prefix, call.conditions, true,
                                             specialize(precondition, callee.parameters, abstract_arguments));
@@ -237,6 +238,7 @@ std::expected<void, Failure> append_calls(const vir::Expr& expression, const vir
                                                  close(plan, path, 0, call.conditions, false,
                                                        specialize(precondition, callee.parameters, call.arguments)),
                                                  required.reasoning_goal));
+            obligations.back().explanation = precondition_written(callee, index);
             call.preconditions.push_back(std::move(required));
         }
         for (auto& argument : abstract_arguments)
@@ -511,6 +513,7 @@ std::expected<void, Failure> state_contract(const vir::Function& function, const
         }
         plan.preconditions.push_back(std::move(pre->proposition));
         plan.precondition_applications.push_back(std::move(pre->applications));
+        plan.precondition_locations.push_back(precondition.provenance.range.begin);
     }
 
     // A refined parameter is known to satisfy its predicate inside the body: the

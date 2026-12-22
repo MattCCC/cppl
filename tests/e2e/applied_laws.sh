@@ -39,8 +39,9 @@ reject() {
 
 # SPEC: LAW-001, LAW-002, LAW-004. Invalid clauses may not turn a conditional
 # Law into an unconditional theorem or a trusted assumption.
-reject duplicate_requires "use one 'expects' clause" <<'CPP'
-law wrong(unsigned x) expects (x != 0u) expects (x == 0u) proves (x == 1u);
+reject duplicate_requires "'both' does not prove what proof 'later' claims" <<'CPP'
+law both(unsigned x) expects (x == 0u) expects (x <= 1u) proves (identity(x) == 0u);
+law later(unsigned x) expects (x <= 1u) proves (identity(x) == 0u) { exact both(x); }
 CPP
 reject after_conclusion "'expects' must precede the conclusion clause" <<'CPP'
 trusted law wrong(unsigned x) proves (x == 0u) expects (x == 0u);

@@ -2188,10 +2188,36 @@ It does not imply that a runtime copy must be created.
 ## 11.5 Clause cardinality, ordering and layout
 
 [CONTRACT-003] Specification predicates and measures MUST be parenthesized. A construct has at
-most one clause of each kind. Function clauses are `expects`, `invariant`, `ensures`,
+most one clause of each kind, except that `expects` and `ensures` may be written several
+times (CONTRACT-024). Function clauses are `expects`, `invariant`, `ensures`,
 `decreases`; Law clauses are `expects`, `proves`; loop clauses are `invariant`,
-`decreases`, in those orders. Conjoined predicates belong in a single `&&`
-expression. A measure list is lexicographic and MUST NOT be merged as conjunction.
+`decreases`, in those orders. A measure list is lexicographic and MUST NOT be merged as
+conjunction.
+
+[CONTRACT-024] **Repeated clauses.** A function, a member function, a constructor, a
+destructor, a template and a Law may write `expects` several times, and a function of
+each of these kinds `ensures` several times; `invariant`, `proves` and `decreases` are
+written at most once. Every `expects` precedes `invariant`, which precedes every
+`ensures` or the `proves`, which precede `decreases`; a clause out of this order is
+refused, and the diagnostic names the order. The clauses of one kind mean their
+conjunction in source order: `expects (A) expects (B)` means `expects (A && B)`,
+`ensures (P) ensures (Q)` means `ensures (P && Q)`, and the premise of a Law is the
+conjunction of its `expects` clauses. So clause k of a kind is well-defined under the
+earlier clauses of its kind, and every `ensures` under every `expects`, exactly as the
+right operand of `&&` is (SPECEXPR-007); `result` and `old(...)` are available in every
+`ensures` clause. A Law's premise is well defined before it is assumed: the Law owes, as
+an obligation of its own reported at its first `expects` clause, that every operation of
+its premise is defined under the parameters' domains and the clauses before it, so
+`expects (y != 0u) expects (x / y >= 1u)` is accepted and the same clauses in the other
+order are refused. Each clause keeps its own location: each `expects` clause of a callee is
+its own call obligation, whose diagnostic names the clause, and a clause that is refused is
+reported at that clause. Every reader of a contract reads every clause: callers, override
+substitutability (CONTRACT-014), interface text across translation units, entry values,
+explanations and reports. A caller supposes the precondition clauses one after another and
+the postcondition as their conjunction, so declarations of one function (CONTRACT-005) state
+the same `expects` clauses in the same order and the same conjunction of `ensures`
+clauses: `expects (A) expects (B)` and `expects (A && B)` are different contracts, and so
+are the same clauses in another order. The clauses erase completely, as one clause does.
 
 [CONTRACT-016] A verified function's optional `invariant (I)` states one
 specification proposition over the contract parameters and, where applicable,

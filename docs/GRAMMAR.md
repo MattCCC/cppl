@@ -44,14 +44,15 @@ cppl-declaration ::= law-declaration | proof-declaration
 
 ```ebnf
 law-declaration ::= "law" identifier "(" [parameter-declaration-list] ")"
-                    [expects-clause] proves-clause (";" | proof-body)
+                    {expects-clause} proves-clause (";" | proof-body)
                   | "trusted" "law" identifier "(" [parameter-declaration-list] ")"
-                    [expects-clause] proves-clause ";"
+                    {expects-clause} proves-clause ";"
 proves-clause ::= "proves" "(" specification-expression ")"
 ```
 
-A Law has one theorem conclusion, no runtime result and at most one
-`expects` clause. In §3.1 that clause can contain ordered premises.
+A Law has one theorem conclusion, no runtime result and any number of
+`expects` clauses, whose conjunction in source order is its premise
+(CONTRACT-024). In §3.1 a clause can contain ordered premises.
 `ensures` is invalid on a Law. A semicolon requests automatic proof; failure
 is a compilation error. A body supplies explicit proof steps. Neither introduces
 an axiom. Only the explicit `trusted law` form introduces an assumption.
@@ -455,13 +456,16 @@ to implication introduction and elimination and adds no rule (SPEC
 ```ebnf
 cppl-function-declaration ::= cpp-prefix-specifiers ["verified"] ["pure"]
                               cpp-function-declarator
-                              [expects-clause] [invariant-clause] [ensures-clause] [decreases-clause]
+                              {expects-clause} [invariant-clause] {ensures-clause} [decreases-clause]
                               cpp-function-body-or-semicolon
 expects-clause ::= "expects" "(" specification-expression ")"
 ensures-clause ::= "ensures" "(" specification-expression ")"
 ```
 
-Each kind occurs at most once and in the displayed order. The function
+The clauses stand in the displayed order: every `expects`, then `invariant`,
+then every `ensures`, then `decreases`. `expects` and `ensures` may be written
+several times, each kind meaning the conjunction of its clauses in source
+order; `invariant` and `decreases` occur at most once (CONTRACT-024). The function
 `invariant-clause` uses the same syntax as on a loop and requires a verified
 function (CONTRACT-016). A verified function returning a value requires
 `ensures` or a refined return type whose predicate it owes, including when
@@ -499,12 +503,16 @@ mutation nor unmodeled effects. Purity alone does not prove termination.
 ## 10. Preconditions
 
 `expects (P)` is a caller precondition on functions and a theorem premise on Laws.
-Use one predicate, for example `expects (amount >= 0 && amount <= balance)`.
+Conditions are conjoined with `&&` in one clause, for example
+`expects (amount >= 0 && amount <= balance)`, or written as several clauses,
+`expects (amount >= 0) expects (amount <= balance)`, which mean their
+conjunction in order and which a caller owes clause by clause (CONTRACT-024).
 
 ## 11. Postconditions
 
 `ensures (Q)` applies only to runtime functions and describes normal return.
-Use one predicate; combine independent conditions with `&&`.
+Several `ensures` clauses mean their conjunction in source order; each may use
+`result` and `old(...)` (CONTRACT-024).
 
 ## 12. `result`
 
@@ -952,8 +960,7 @@ The short induction statement ends with `;`.
 Use the shared `cppl-format` engine through CLI, LSP or CI. Layout changes only
 whitespace: `==>`, `<==>`, `<->` and a match arm's `=>` stay contiguous wherever
 they are written. Clauses require one
-space before `(`, occur on continuation lines, and use one clause of each kind
-in grammar order. A contracted body's `{` is on the next line at declaration
+space before `(`, occur on continuation lines, and stand in grammar order. A contracted body's `{` is on the next line at declaration
 indentation. Other braces follow `.clang-format`. Proof arms are expanded,
 with `label(bindings) => {` and one blank line between arms. A case omission is
 one line, `omit label by contradiction evidence;`, separated from its neighbours
@@ -970,7 +977,8 @@ the same indentation and line-width configuration as C++ expressions.
 
 ## 50. Rejected syntax
 
-Law `ensures`, parenthesis-free clauses, repeated clause kinds, function `proves`,
+Law `ensures`, parenthesis-free clauses, a repeated `invariant`, `proves` or
+`decreases`, clauses out of grammar order, function `proves`,
 proof `case`, wildcard `_`, call-style proof commands, untyped refinement indices,
 and `pure verified` are noncanonical/illegal forms. Migration tools may offer
 an explicit semantics-preserving fix; the compiler accepts no legacy dialect.

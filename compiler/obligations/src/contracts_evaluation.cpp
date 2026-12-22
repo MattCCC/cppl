@@ -428,11 +428,11 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
                 Scope applying = scope;
                 owed = open(std::move(owed), callee.precondition_applications[index], arguments, applying);
                 emit(applying, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
-                     site->provenance.range, std::move(owed));
+                     site->provenance.range, std::move(owed), precondition_written(callee, index));
                 continue;
             }
             emit(scope, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
-                 site->provenance.range, std::move(owed));
+                 site->provenance.range, std::move(owed), precondition_written(callee, index));
         }
         // A call within the recursion group supposes the callee's contract
         // as the induction hypothesis, which holds only at a smaller

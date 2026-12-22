@@ -158,20 +158,30 @@ grep -q "unsupported_statement_after_spaces.cpp:7:16: error" "$run/unsupported_s
 refuse cyclic_proofs
 grep -q "depends on itself" "$run/cyclic_proofs.log"
 
-# A construct has at most one clause of each kind (SPEC.md CONTRACT-003). A
-# repeated clause is refused where it was written rather than being silently
-# conjoined, overwritten or dropped, and the diagnostic says what replaces it.
+# A construct has at most one clause of each kind but 'expects' and 'ensures'
+# (SPEC.md CONTRACT-003, CONTRACT-024). A repeated clause of another kind is
+# refused where it was written rather than being silently conjoined,
+# overwritten or dropped, and the diagnostic says what replaces it.
 refuse repeated_clauses
-grep -q "use one 'expects' clause; combine conjoined predicates with '&&'" \
+if grep -q "use one 'expects' clause\|use one 'ensures' clause\|ensures clauses" "$run/repeated_clauses.log"; then
+    echo "a repeated 'expects' or 'ensures' was refused" >&2
+    exit 1
+fi
+grep -q "repeated_clauses.cpp:18:5: error.*use one 'proves' clause; combine conjoined predicates with '&&'" \
     "$run/repeated_clauses.log"
-grep -q "use one 'ensures' clause; combine conjoined predicates with '&&'" \
+grep -q "repeated_clauses.cpp:24:5: error.*use one 'invariant' clause; combine conjoined predicates with '&&'" \
+    "$run/repeated_clauses.log"
+grep -q "repeated_clauses.cpp:33:5: error.*use one 'decreases' clause; combine conjoined predicates with '&&'" \
     "$run/repeated_clauses.log"
 grep -q "use one 'invariant' clause; combine conjoined predicates with '&&'" \
     "$run/repeated_clauses.log"
-grep -q "verified function 'two_postconditions' has 2 ensures clauses" \
+
+# Every 'expects' precedes 'invariant', and the diagnostic names the order.
+grep -q "repeated_clauses.cpp:41:5: error.*'expects' must precede 'invariant' (the order is every 'expects', then 'invariant', then every 'ensures' or the 'proves', then 'decreases')" \
     "$run/repeated_clauses.log"
 
 # 'expects' states what the caller owes, so it precedes the conclusion clause.
+grep -q "repeated_clauses.cpp:52:5: error.*'expects' must precede the conclusion clause" "$run/repeated_clauses.log"
 grep -q "'expects' must precede the conclusion clause" "$run/repeated_clauses.log"
 
 # A measure list is lexicographic, so a second 'decreases' is refused too: the

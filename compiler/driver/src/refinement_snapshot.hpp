@@ -662,7 +662,9 @@ inline std::vector<std::vector<std::string>> contract_probe_rows(const frontend:
             !projected.measure_names.empty())
             continue;
         const auto* post = declaration.postcondition();
-        if (post == nullptr)
+        // This replay format names a single exit probe, so a contract of
+        // several `ensures` clauses has no row (SPEC.md CONTRACT-024).
+        if (post == nullptr || !projected.further_postcondition_names.empty())
             continue;
         const auto offset = projection.declaration_offset(declaration.function_offset);
         const auto* function = offset ? unit.find_at_offset(*offset) : nullptr;
@@ -714,7 +716,10 @@ inline std::vector<std::vector<std::string>> law_probe_rows(const frontend::Synt
                                                             const clangbridge::TranslationUnit& unit) {
     std::vector<std::vector<std::string>> rows;
     for (const auto& projected : projection.specification_functions) {
-        if (projected.law_index >= syntax.laws.size() || !projected.dependent_parameters.empty())
+        // A row names at most one premise probe, so a Law of several `expects`
+        // clauses has none (SPEC.md CONTRACT-024).
+        if (projected.law_index >= syntax.laws.size() || !projected.dependent_parameters.empty() ||
+            !projected.further_premise_names.empty())
             continue;
         const auto& declaration = syntax.laws[projected.law_index];
         const auto* named = unit.find_at_offset(projected.analysis_offset);

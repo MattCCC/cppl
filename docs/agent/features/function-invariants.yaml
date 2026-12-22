@@ -9,6 +9,7 @@ normative_sources:
     - "Function specification clauses"
   rfc:
     - "docs/rfcs/0037-function-invariants.md"
+    - "docs/rfcs/0065-repeated-contract-clauses.md"
 rule_families:
   - CONTRACT
 rules:
@@ -27,6 +28,7 @@ rules:
   - CONTRACT-021
   - CONTRACT-022
   - CONTRACT-023
+  - CONTRACT-024
   - VERIFIED-001
   - VERIFIED-007
   - VERIFIED-008
@@ -56,17 +58,21 @@ interactions:
 tests:
   positive:
     - tests/fixtures/contract_boundaries.cpp
+    - tests/fixtures/repeated_clauses.cpp
   negative:
     - tests/fixtures/negative/contract_boundaries.cpp
     - tests/fixtures/negative/function_invariant_bindings.cpp
     - tests/fixtures/negative/function_invariant_lifetime.cpp
     - tests/fixtures/negative/function_invariant_order.cpp
+    - tests/fixtures/negative/repeated_clauses.cpp
     - tests/negative/contract_boundaries.sh
   end_to_end:
     - tests/e2e/contract_boundaries.sh
+    - tests/e2e/repeated_clauses.sh
 required_test_categories:
   - entry, preservation, calls, refused unproved boundaries and erasure
 completion_requires:
   - each call owes the predicate on entry
   - every normal return owes the predicate on its final versions
   - failed obligations produce no native output
+  - repeated expects and ensures clauses mean their conjunction in source order, each located at its own clause

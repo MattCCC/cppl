@@ -409,8 +409,33 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         report(engine, diagnostics::Category::CpplSyntax, declaration.function_location,
                "verified function '" + function.qualified_name +
                    (states_nothing ? "' states no contract" : "' has no ensures clause"),
-               "a verified function has exactly one ensures clause, or returns a refinement "
+               "a verified function returning a value states an ensures clause, or returns a refinement "
                "type whose predicate it owes");
+        return;
+    }
+    // Every `ensures` clause is stated by a probe of its own, in source order,
+    // and the postcondition is their conjunction in that order (SPEC.md
+    // CONTRACT-024). Without one, the probe states `true` at the declaration.
+    std::vector<std::pair<std::string, source::SourceLocation>> stated_postconditions;
+    if (postcondition != nullptr) {
+        stated_postconditions.emplace_back(projected.postcondition_name, postcondition->location);
+        for (const frontend::Clause& clause : declaration.clauses) {
+            if (clause.kind == frontend::ClauseKind::Ensures && &clause != postcondition) {
+                const std::size_t further = stated_postconditions.size() - 1;
+                if (further >= projected.further_postcondition_names.size()) {
+                    break;
+                }
+                stated_postconditions.emplace_back(projected.further_postcondition_names[further], clause.location);
+            }
+        }
+    } else {
+        stated_postconditions.emplace_back(projected.postcondition_name, declaration.function_location);
+    }
+    if (std::ranges::count(declaration.clauses, frontend::ClauseKind::Ensures, &frontend::Clause::kind) !=
+            static_cast<std::ptrdiff_t>(postcondition != nullptr ? stated_postconditions.size() : 0) ||
+        projected.further_postcondition_names.size() + 1 != stated_postconditions.size()) {
+        report(engine, diagnostics::Category::Elaboration, declaration.function_location,
+               "the postconditions of verified function '" + function.qualified_name + "' were not all projected");
         return;
     }
     const auto invariant =
@@ -481,9 +506,11 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         }
         return agrees;
     };
-    if (!restates_parameters(projected.postcondition_name, postcondition_location, Restated::ParametersAndResult,
-                             "the postcondition of verified function '" + function.qualified_name + "'")) {
-        return;
+    for (const auto& [probe, written] : stated_postconditions) {
+        if (!restates_parameters(probe, written, Restated::ParametersAndResult,
+                                 "the postcondition of verified function '" + function.qualified_name + "'")) {
+            return;
+        }
     }
     const std::vector<const frontend::Clause*> written_preconditions = declaration.preconditions();
     for (std::size_t index = 0; index < projected.precondition_names.size() && index < written_preconditions.size();
@@ -495,18 +522,24 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         }
     }
 
-    std::optional<vir::Expr> ensured = convert_projected(
-        request, projected.postcondition_name, postcondition_location, next_expression_id,
-        "the postcondition of verified function '" + function.qualified_name + "'", engine, arguments);
-    if (!ensured.has_value()) {
-        return;
-    }
-    if (function.result.kind == clangbridge::TypeKind::Void &&
-        !leave_result_position(*ensured, static_cast<std::uint32_t>(function.parameters.size()), 0)) {
-        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
-               "the postcondition of verified function '" + function.qualified_name +
-                   "' nests more deeply than this implementation follows");
-        return;
+    // Each clause is read back and checked at its own location; the
+    // postcondition is their conjunction in source order (SPEC.md CONTRACT-024).
+    std::vector<std::pair<vir::Expr, source::SourceLocation>> parts;
+    for (const auto& [probe, written] : stated_postconditions) {
+        std::optional<vir::Expr> clause = convert_projected(
+            request, probe, written, next_expression_id,
+            "the postcondition of verified function '" + function.qualified_name + "'", engine, arguments);
+        if (!clause.has_value()) {
+            return;
+        }
+        if (function.result.kind == clangbridge::TypeKind::Void &&
+            !leave_result_position(*clause, static_cast<std::uint32_t>(function.parameters.size()), 0)) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, written,
+                   "the postcondition of verified function '" + function.qualified_name +
+                       "' nests more deeply than this implementation follows");
+            return;
+        }
+        parts.emplace_back(std::move(*clause), written);
     }
 
     // CONTRACT-016. Reuse the resolved entry probe so 'result' cannot
@@ -546,7 +579,10 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                    "the function invariant nests more deeply than this implementation follows");
             return;
         }
-        *ensured = postcondition ? conjoin(std::move(*ensured), std::move(*exit)) : std::move(*exit);
+        if (postcondition == nullptr) {
+            parts.clear();
+        }
+        parts.emplace_back(std::move(*exit), postcondition_location);
     }
 
     // A destructor's object is dead where it returns, so its postcondition
@@ -555,31 +591,11 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     const auto a_destroyed_member = [&](std::uint32_t parameter) {
         return parameter < function.destructed.value_or(0);
     };
-    if (const vir::ParameterRef* member = reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);
-        member != nullptr) {
-        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
-               "the postcondition of destructor '" + function.qualified_name + "' reads member '" + member->name +
-                   "', whose lifetime has ended where the destructor returns",
-               "a destructor's ensures clause reads a member of its object only as `old(...)`, the value it held "
-               "when the destructor was entered (SPEC.md CONTRACT-012, CLASS-005)");
-        return;
-    }
-
     // A constructor's members have no value on its entry, before it
     // initializes them, so `old(member)` names no value (SPEC.md CONTRACT-011).
     const auto a_constructed_member = [&](std::uint32_t parameter) {
         return parameter < converted.constructed.value_or(0);
     };
-    if (const vir::ParameterRef* member = reads_parameter(*ensured, a_constructed_member, Read::InEntryState);
-        member != nullptr) {
-        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
-               "the postcondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
-                   "' in its entry state, where it holds no value",
-               "`old(member)` is invalid in a constructor: no member of its object holds a value before the "
-               "constructor initializes it (SPEC.md CONTRACT-011)");
-        return;
-    }
-
     // A constructor's postcondition describes the object its construction
     // initialized, so it reads only the members that construction gives a
     // value: any other is indeterminate where the constructor returns (SPEC.md
@@ -588,22 +604,47 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     const auto left_indeterminate = [&](std::uint32_t parameter) {
         return parameter < initialized.size() && !initialized[parameter];
     };
-    if (const vir::ParameterRef* member =
-            converted.constructed.has_value() && initialized.size() == *converted.constructed
-                ? reads_parameter(*ensured, left_indeterminate)
-                : nullptr;
-        member != nullptr) {
-        report(engine, diagnostics::Category::UnsupportedSemantics, postcondition_location,
-               "the postcondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
-                   "', which its construction leaves without a value",
-               "a constructor's ensures clause describes the object it initialized: the members a mem-initializer "
-               "or a default member initializer gives a value and those its body writes; any other holds an "
-               "indeterminate value (SPEC.md CONTRACT-011, CLASS-004)");
-        return;
+    // Each clause is checked at its own location.
+    for (const auto& [part, stated_at] : parts) {
+        if (const vir::ParameterRef* member = reads_parameter(part, a_destroyed_member, Read::OutsideEntryState);
+            member != nullptr) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, stated_at,
+                   "the postcondition of destructor '" + function.qualified_name + "' reads member '" + member->name +
+                       "', whose lifetime has ended where the destructor returns",
+                   "a destructor's ensures clause reads a member of its object only as `old(...)`, the value it "
+                   "held when the destructor was entered (SPEC.md CONTRACT-012, CLASS-005)");
+            return;
+        }
+        if (const vir::ParameterRef* member = reads_parameter(part, a_constructed_member, Read::InEntryState);
+            member != nullptr) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, stated_at,
+                   "the postcondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
+                       "' in its entry state, where it holds no value",
+                   "`old(member)` is invalid in a constructor: no member of its object holds a value before the "
+                   "constructor initializes it (SPEC.md CONTRACT-011)");
+            return;
+        }
+        if (const vir::ParameterRef* member =
+                converted.constructed.has_value() && initialized.size() == *converted.constructed
+                    ? reads_parameter(part, left_indeterminate)
+                    : nullptr;
+            member != nullptr) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, stated_at,
+                   "the postcondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
+                       "', which its construction leaves without a value",
+                   "a constructor's ensures clause describes the object it initialized: the members a "
+                   "mem-initializer or a default member initializer gives a value and those its body writes; any "
+                   "other holds an indeterminate value (SPEC.md CONTRACT-011, CLASS-004)");
+            return;
+        }
+    }
+    vir::Expr ensured = std::move(parts.front().first);
+    for (std::size_t index = 1; index < parts.size(); ++index) {
+        ensured = conjoin(std::move(ensured), std::move(parts[index].first));
     }
 
     vir::Contract contract;
-    contract.postcondition = std::move(*ensured);
+    contract.postcondition = std::move(ensured);
     contract.range.begin =
         !postcondition && invariant != declaration.clauses.end() ? invariant->location : postcondition_location;
     if (!projected.dependent_result.name.empty()) {
@@ -829,15 +870,9 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
         return;
     assumption.dependent_parameters = std::move(*dependent);
     assumption.range = declaration.range;
-    if (const frontend::Clause* written = declaration.premise(); written != nullptr) {
-        std::optional<vir::Expr> premise =
-            convert_projected(request, specification.premise_name, written->location, next_expression_id,
-                              "the precondition of " + subject, engine);
-        if (!premise.has_value() ||
-            refuse_value_function(*premise, written->location, "the precondition of " + subject, engine)) {
-            return;
-        }
-        assumption.premise = std::move(*premise);
+    if (!convert_premises(request, specification, declaration, next_expression_id, subject, engine,
+                          assumption.premise)) {
+        return;
     }
     std::optional<std::vector<vir::Capability>> capabilities =
         convert_stated_capabilities(function, stated, vir::CapabilityOrigin::TrustedLaw, declaration.name,
@@ -847,6 +882,48 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
     }
     assumption.capabilities = std::move(*capabilities);
     result.module.memory_assumptions.push_back(std::move(assumption));
+}
+
+bool convert_premises(const Request& request, const frontend::SpecificationFunction& specification,
+                      const frontend::LawDeclaration& declaration, std::uint32_t& next_expression_id,
+                      const std::string& subject, diagnostics::Engine& engine, std::optional<vir::Expr>& premise) {
+    std::size_t further = 0;
+    for (const frontend::Clause& clause : declaration.clauses) {
+        if (clause.kind != frontend::ClauseKind::Expects) {
+            continue;
+        }
+        const std::string* probe = &specification.premise_name;
+        if (premise.has_value()) {
+            if (further == specification.further_premise_names.size()) {
+                report(engine, diagnostics::Category::Elaboration, clause.location,
+                       "the precondition of " + subject + " was not projected");
+                return false;
+            }
+            probe = &specification.further_premise_names[further++];
+        }
+        std::optional<vir::Expr> stated = convert_projected(request, *probe, clause.location, next_expression_id,
+                                                            "the precondition of " + subject, engine);
+        if (!stated.has_value() ||
+            refuse_value_function(*stated, clause.location, "the precondition of " + subject, engine)) {
+            return false;
+        }
+        if (!premise.has_value()) {
+            premise = std::move(*stated);
+            continue;
+        }
+        vir::Expr both;
+        both.id = vir::ExprId{next_expression_id++};
+        both.type = vir::Type::proposition();
+        both.provenance = stated->provenance;
+        both.node = vir::Connective{vir::Connective::Kind::Conjunction, {std::move(*premise), std::move(*stated)}};
+        premise = std::move(both);
+    }
+    if (further != specification.further_premise_names.size()) {
+        report(engine, diagnostics::Category::Elaboration, declaration.range.begin,
+               "the preconditions of " + subject + " were not all projected");
+        return false;
+    }
+    return true;
 }
 
 } // namespace detail::elaborator

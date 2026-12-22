@@ -1,6 +1,7 @@
-// At most one clause of each kind (SPEC.md CONTRACT-003).
+// At most one clause of each kind but 'expects' and 'ensures' (SPEC.md
+// CONTRACT-003, CONTRACT-024).
 //
-// Conjoined predicates belong in a single '&&' expression, so a repeated clause
+// A repeated 'invariant', 'proves' or 'decreases', and a clause out of order,
 // is refused rather than silently conjoined, overwritten or dropped. Each of
 // these is a syntax error, reported where the repeat was written. They share a
 // fixture because one such error stops the pipeline before proof checking, so
@@ -9,16 +10,47 @@
 
 pure unsigned identity(unsigned x) { return x; }
 
-// A Law states one precondition and one conclusion.
-law two_preconditions(unsigned x)
+// A Law states one conclusion, however many premises.
+law two_conclusions(unsigned x)
     expects (x > 0u)
     expects (x < 10u)
-    proves (identity(x) == x);
+    proves (identity(x) == x)
+    proves (x == x);
 
-// A verified function's clauses are 'expects', 'ensures', 'decreases'.
-verified unsigned two_postconditions(unsigned x)
+// A verified function states one invariant and one measure.
+verified unsigned two_function_invariants(unsigned x)
+    expects (x < 10u)
+    invariant (x < 20u)
+    invariant (x < 30u)
     ensures (result == x)
-    ensures (result >= x)
+{
+    return x;
+}
+
+verified unsigned two_function_measures(unsigned x)
+    ensures (result == x)
+    decreases (x)
+    decreases (x + 1u)
+{
+    return x;
+}
+
+// Every 'expects' precedes 'invariant'.
+verified unsigned precondition_after_invariant(unsigned x)
+    invariant (x < 20u)
+    expects (x < 10u)
+    ensures (result == x)
+{
+    return x;
+}
+
+// 'expects' states what the caller owes, so it precedes the conclusion clause,
+// also after an earlier 'expects' and between two 'ensures'.
+verified unsigned precondition_between_postconditions(unsigned x)
+    expects (x < 10u)
+    ensures (result == x)
+    expects (x < 5u)
+    ensures (result <= x)
 {
     return x;
 }

@@ -9,6 +9,7 @@
 #include "recognizer_test_support.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -26,6 +27,65 @@ CPPL_TEST(a_verified_function_retains_its_contract) {
     CPPL_CHECK(function.postcondition() != nullptr);
     CPPL_CHECK(function.preconditions().empty());
     CPPL_CHECK(result.syntax.pure_markers.empty());
+}
+
+// SPEC: CONTRACT-024
+// Repeated 'expects' and 'ensures' clauses are kept, each in source order at
+// its own location.
+CPPL_TEST(repeated_expects_and_ensures_clauses_are_each_retained) {
+    Recognized result;
+    recognize("verified int pick(int a, int b)\n    expects (a >= 0)\n    expects (b > 0)\n"
+              "    invariant (a < 100)\n    ensures (result >= a)\n    ensures (result >= b)\n"
+              "{\n    return a > b ? a : b;\n}\n",
+              result);
+
+    CPPL_CHECK(!result.engine.has_errors());
+    CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
+    const auto& function = result.syntax.verified_functions.front();
+    CPPL_CHECK_EQ(function.clauses.size(), std::size_t{5});
+    const std::vector<cppl::frontend::ClauseKind> kinds{
+        cppl::frontend::ClauseKind::Expects, cppl::frontend::ClauseKind::Expects, cppl::frontend::ClauseKind::Invariant,
+        cppl::frontend::ClauseKind::Ensures, cppl::frontend::ClauseKind::Ensures};
+    for (std::size_t index = 0; index < kinds.size() && index < function.clauses.size(); ++index) {
+        CPPL_CHECK(function.clauses[index].kind == kinds[index]);
+        CPPL_CHECK_EQ(function.clauses[index].location.line, static_cast<std::uint32_t>(index + 2));
+    }
+    CPPL_CHECK_EQ(function.preconditions().size(), std::size_t{3});
+    CPPL_CHECK(function.postcondition() == &function.clauses[3]);
+
+    // After the second 'ensures' only another 'ensures' and 'decreases' fit,
+    // and where the second 'expects' stands only an 'expects' does.
+    const std::size_t end = function.clauses.back().keyword.end();
+    const auto after_ensures =
+        cppl::frontend::clauses_admitted(cppl::frontend::ClauseOwner::VerifiedFunction, function.clauses, end);
+    CPPL_CHECK(after_ensures == std::vector<cppl::frontend::ClauseKind>(
+                                    {cppl::frontend::ClauseKind::Ensures, cppl::frontend::ClauseKind::Decreases}));
+    const auto after_expects = cppl::frontend::clauses_admitted(cppl::frontend::ClauseOwner::VerifiedFunction,
+                                                                function.clauses, function.clauses[1].keyword.offset);
+    CPPL_CHECK(after_expects == std::vector<cppl::frontend::ClauseKind>({cppl::frontend::ClauseKind::Expects}));
+}
+
+// SPEC: CONTRACT-003, CONTRACT-024
+// 'invariant' and 'decreases' stay single, and an 'expects' after 'invariant'
+// or after a postcondition is refused with the order named.
+CPPL_TEST(single_clause_kinds_and_clause_order_are_still_enforced) {
+    Recognized repeated;
+    recognize("verified int f(int a)\n    invariant (a < 1)\n    invariant (a < 2)\n    ensures (result == a)\n"
+              "{\n    return a;\n}\n",
+              repeated);
+    CPPL_CHECK(repeated.engine.has_errors());
+
+    Recognized late;
+    recognize("verified int f(int a)\n    expects (a < 9)\n    ensures (result == a)\n    expects (a < 5)\n"
+              "{\n    return a;\n}\n",
+              late);
+    CPPL_CHECK(late.engine.has_errors());
+
+    Recognized after_invariant;
+    recognize("verified int f(int a)\n    invariant (a < 9)\n    expects (a < 5)\n    ensures (result == a)\n"
+              "{\n    return a;\n}\n",
+              after_invariant);
+    CPPL_CHECK(after_invariant.engine.has_errors());
 }
 
 CPPL_TEST(a_contract_clause_on_a_pure_function_is_refused_rather_than_erased) {
