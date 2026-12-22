@@ -645,7 +645,7 @@ inline const clangbridge::Function* resolved_clause(const frontend::Projection& 
     return found;
 }
 
-// Each row is [source USR, postcondition probe USR, precondition probe USRs...]
+// Each row is [source USR, postcondition probe USRs..., precondition probe USRs...]
 // in the source order. The independent consumer checks the probe bodies and
 // their argument types against the VIR clauses. The source-to-probe mapping
 // itself remains an observation of the projector, not a proof of Clang.
@@ -662,9 +662,7 @@ inline std::vector<std::vector<std::string>> contract_probe_rows(const frontend:
             !projected.measure_names.empty())
             continue;
         const auto* post = declaration.postcondition();
-        // This replay format names a single exit probe, so a contract of
-        // several `ensures` clauses has no row (SPEC.md CONTRACT-024).
-        if (post == nullptr || !projected.further_postcondition_names.empty())
+        if (post == nullptr)
             continue;
         const auto offset = projection.declaration_offset(declaration.function_offset);
         const auto* function = offset ? unit.find_at_offset(*offset) : nullptr;
@@ -674,6 +672,26 @@ inline std::vector<std::vector<std::string>> contract_probe_rows(const frontend:
         if (post_probe == nullptr || post_probe->usr == function->usr)
             continue;
         std::vector<std::string> row{function->usr, post_probe->usr};
+        // One probe per further `ensures` clause, in source order: the replay
+        // splits the VIR's conjunction of them the same way (SPEC.md CONTRACT-024).
+        std::size_t further = 0;
+        bool stated = true;
+        for (const frontend::Clause& clause : declaration.clauses) {
+            if (clause.kind != frontend::ClauseKind::Ensures || &clause == post)
+                continue;
+            const auto* probe =
+                further < projected.further_postcondition_names.size()
+                    ? resolved_clause(projection, unit, projected.further_postcondition_names[further], clause.location)
+                    : nullptr;
+            ++further;
+            if (probe == nullptr || probe->usr == function->usr || std::ranges::find(row, probe->usr) != row.end()) {
+                stated = false;
+                break;
+            }
+            row.push_back(probe->usr);
+        }
+        if (!stated || further != projected.further_postcondition_names.size())
+            continue;
         const auto pre = declaration.preconditions();
         // This replay format names a single exit probe. An invariant also
         // contributes to the exit predicate and cannot be replayed as entry only.
@@ -709,17 +727,14 @@ inline const clangbridge::Function* resolved_proposition(const frontend::Project
 }
 
 // Each row is [Law name, USR of the function its name denotes, proposition
-// probe USR, premise probe USR?]. A Law with symbolic refinement indices has
+// probe USR, premise probe USRs...]. A Law with symbolic refinement indices has
 // no row, and the strict checker refuses a Law without exactly one.
 inline std::vector<std::vector<std::string>> law_probe_rows(const frontend::Syntax& syntax,
                                                             const frontend::Projection& projection,
                                                             const clangbridge::TranslationUnit& unit) {
     std::vector<std::vector<std::string>> rows;
     for (const auto& projected : projection.specification_functions) {
-        // A row names at most one premise probe, so a Law of several `expects`
-        // clauses has none (SPEC.md CONTRACT-024).
-        if (projected.law_index >= syntax.laws.size() || !projected.dependent_parameters.empty() ||
-            !projected.further_premise_names.empty())
+        if (projected.law_index >= syntax.laws.size() || !projected.dependent_parameters.empty())
             continue;
         const auto& declaration = syntax.laws[projected.law_index];
         const auto* named = unit.find_at_offset(projected.analysis_offset);
@@ -728,13 +743,29 @@ inline std::vector<std::vector<std::string>> law_probe_rows(const frontend::Synt
         if (named == nullptr || named->usr.empty() || proposition == nullptr)
             continue;
         std::vector<std::string> row{declaration.name, named->usr, proposition->usr};
-        if (const auto* premise = declaration.premise(); premise != nullptr) {
-            const auto* probe = resolved_clause(projection, unit, projected.premise_name, premise->location);
-            if (probe == nullptr)
+        // One probe per `expects` clause, in source order (SPEC.md CONTRACT-024).
+        std::size_t written = 0;
+        bool stated = true;
+        for (const frontend::Clause& clause : declaration.clauses) {
+            if (clause.kind != frontend::ClauseKind::Expects)
                 continue;
+            if (written > projected.further_premise_names.size()) {
+                stated = false;
+                break;
+            }
+            const std::string& name =
+                written == 0 ? projected.premise_name : projected.further_premise_names[written - 1];
+            ++written;
+            const auto* probe = resolved_clause(projection, unit, name, clause.location);
+            if (probe == nullptr) {
+                stated = false;
+                break;
+            }
             row.push_back(probe->usr);
         }
-        rows.push_back(std::move(row));
+        const std::size_t expected = declaration.premise() == nullptr ? 0 : projected.further_premise_names.size() + 1;
+        if (stated && written == expected)
+            rows.push_back(std::move(row));
     }
     return rows;
 }
