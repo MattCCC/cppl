@@ -114,7 +114,7 @@ std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context,
 bool discharge_named_premises(const kernel::Context& context, kernel::Proposition& proposition,
                               kernel::ProofTerm& evidence, const std::vector<kernel::Type>& binders,
                               const std::vector<Standing>& standing, const CaseAutomation* automation,
-                              const kernel::Proposition* target) {
+                              const kernel::Proposition* target, std::optional<kernel::Proposition>* unproven) {
     // A contradiction requires an equality. A let may name a compound
     // proposition, including an implication that must remain intact.
     const auto matches = [&](const kernel::Proposition& stated) {
@@ -144,8 +144,11 @@ bool discharge_named_premises(const kernel::Context& context, kernel::Propositio
         if (implication == nullptr)
             return false;
         auto premise = scoped_evidence(context, *implication->premise, binders, standing, automation);
-        if (!premise)
+        if (!premise) {
+            if (unproven != nullptr)
+                *unproven = *implication->premise;
             return false;
+        }
         kernel::Proposition conclusion = *implication->conclusion;
         term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term), std::move(*premise));
         current = std::move(conclusion);
