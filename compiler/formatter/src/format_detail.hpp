@@ -50,7 +50,7 @@ std::string_view keyword_spelling(frontend::ClauseKind kind);
 using PredicateText = std::unordered_map<std::size_t, std::string>;
 
 // The offsets inside a C++L connective written as adjacent C++ tokens (`==>`,
-// `<==>`, `=>`, `<->`), where clang-format would part the tokens and so change
+// `<==>`, `=>`), where clang-format would part the tokens and so change
 // the operator; and whether an edit touches one. Defined in format_clauses.cpp.
 std::vector<std::size_t> operator_joints(const frontend::TokenStream& stream);
 bool splits_operator(const FormatEdit& edit, const std::vector<std::size_t>& joints);
