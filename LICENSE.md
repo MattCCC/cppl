@@ -1,4 +1,4 @@
-C++L - C++ with Laws
+CPPL
 Copyright 2026 Mateusz Czapliński
 
 ---
