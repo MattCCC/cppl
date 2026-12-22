@@ -2,6 +2,7 @@
 
 #include "cppl/clang/resource_program.hpp"
 #include "cppl/source/location.hpp"
+#include "resource_contracts.hpp"
 
 #include <expected>
 #include <span>
@@ -34,7 +35,14 @@ struct RuntimeFunction {
 // evidence are reconstructed and independently checked before this returns.
 // This identity is not a native-object/link certificate and must not be used
 // for imports or calls in other translation units.
+//
+// A function with a summary in `contracts` is certified against that summary,
+// the one the compile derived from its verified definition's contract, and
+// only where its runtime definition is the one at the definition's place and
+// its program states exactly that summary; a caller is checked against it.
+// Any other function's program must state no contract (SPEC.md MEM-059).
 [[nodiscard]] std::vector<std::expected<void, std::string>> certify_runtime_unit(
-    std::span<const RuntimeFunction> functions, std::string_view runtime_digest, std::string_view configuration);
+    std::span<const RuntimeFunction> functions, std::string_view runtime_digest, std::string_view configuration,
+    const DerivedResourceContracts& contracts = {});
 
 } // namespace cppl::driver::detail

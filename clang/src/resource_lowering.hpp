@@ -11,6 +11,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,17 +36,35 @@ namespace cppl::clangbridge::detail {
                                                                                      std::string_view symbol,
                                                                                      std::string_view prefix);
 
+// The summaries a lowering is given, by the semantic identity (USR) of the
+// function whose resource contract each states (MEM-059).
+using ResourceSummaries = std::map<std::string, resource::Summary, std::less<>>;
+
 // For an exact erased runtime unit, independently refuse constructs whose
 // definedness/implicit effects are not covered by the standalone resource
-// slice, then use the same resource lowering. No contract is assumed here.
+// slice, then use the same resource lowering. No contract is assumed here:
+// the summaries, where given, are the ones the driver derived from what the
+// verified definitions state, and the gate checks each program's own against
+// them (MEM-059).
 [[nodiscard]] std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_program(
-    CXCursor definition, std::string_view symbol);
+    CXCursor definition, std::string_view symbol, const ResourceSummaries* summaries = nullptr);
+
+// As `lower_resource_program`, given the summaries of `definition` and of the
+// functions it calls, so that their pointer parameters are lowered (MEM-059;
+// resource_contract_params.cpp).
+[[nodiscard]] std::expected<ResourceProgram, ResourceRefusal> lower_contracted_resource_program(
+    CXCursor definition, std::string_view symbol, std::string_view prefix, const ResourceSummaries& summaries);
+
+// How many versions a summary's states name: those a function's own versions
+// begin past, and those a call of it reserves for its instantiation.
+[[nodiscard]] std::uint32_t resource_summary_versions(const resource::Summary& summary);
 
 class ResourceLowering {
   public:
     ResourceLowering(std::string_view symbol, std::string_view prefix);
 
     [[nodiscard]] std::expected<ResourceProgram, ResourceRefusal> lower(CXCursor definition);
+    void use_summaries(const ResourceSummaries* summaries);
 
     template <typename T> using Lowered = std::expected<T, ResourceRefusal>;
     using Done = std::expected<void, ResourceRefusal>;
@@ -185,6 +205,23 @@ class ResourceLowering {
     Lowered<Value> top_value(CXCursor expression);
     Lowered<std::optional<Value>> lower_call(CXCursor call);
 
+    // Pointer parameters and resource contracts (resource_contract_params.cpp,
+    // MEM-059). A function whose summary is given has its pointer parameters
+    // as the summary's, and what its precondition states held at entry;
+    // `settle_contract` brings what it holds to its normal outcome before a
+    // `Return`. A pointer argument is passed as a pointer variable, and after
+    // the call the objects passed hold what the callee's outcome gives back.
+    struct Passed {
+        resource::PointerVar pointer;
+        std::optional<resource::RegionVar> region;
+    };
+    [[nodiscard]] const resource::Summary* summary_of(std::string_view symbol) const;
+    Done lower_contract_parameters(CXCursor definition);
+    Done check_contract_exits(CXCursor definition) const;
+    void settle_contract();
+    Lowered<Passed> pointer_argument(CXCursor argument, CXCursor parameter);
+    void after_call(const resource::Summary& callee, const std::vector<Passed>& passed);
+
     // Places, references and pointers (resource_places.cpp).
     Lowered<Place> place_of(CXCursor expression, unsigned depth);
     [[nodiscard]] Place place_through(resource::PointerVar pointer, std::optional<resource::RegionVar> region,
@@ -245,6 +282,8 @@ class ResourceLowering {
     kernel::IntType result_type_{};
     bool returns_value_ = false;
     CXCursor definition_ = clang_getNullCursor();
+    const ResourceSummaries* summaries_ = nullptr;
+    const resource::Summary* own_ = nullptr;
 
     resource::Function program_;
     std::vector<source::SourceLocation> locations_;

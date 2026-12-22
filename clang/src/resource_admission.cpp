@@ -234,7 +234,8 @@ Done inspect(CXCursor cursor, unsigned depth, std::size_t& remaining) {
 } // namespace
 
 std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_program(CXCursor definition,
-                                                                                   std::string_view symbol) {
+                                                                                   std::string_view symbol,
+                                                                                   const ResourceSummaries* summaries) {
     if (clang_getCursorKind(definition) != CXCursor_FunctionDecl || clang_isCursorDefinition(definition) == 0 ||
         symbol.empty()) {
         return std::unexpected(
@@ -255,7 +256,8 @@ std::expected<ResourceProgram, ResourceRefusal> lower_certifiable_resource_progr
     }
     // The input is the erased runtime source, so no generated proof prefix
     // belongs to it. The same lowering and resource checker remain authoritative.
-    return lower_resource_program(definition, symbol, {});
+    return summaries == nullptr ? lower_resource_program(definition, symbol, {})
+                                : lower_contracted_resource_program(definition, symbol, {}, *summaries);
 }
 
 } // namespace cppl::clangbridge::detail

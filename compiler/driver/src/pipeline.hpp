@@ -27,6 +27,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/profile.hpp"
+#include "profile_inputs.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -182,6 +183,8 @@ struct PipelineOutcome {
     // Content identity of the checked erased bytes, not of the source path.
     // The runtime-domain scan compares its actual input against this digest.
     std::string runtime_digest;
+    // What the memory safety profile's scan of the unit takes from its verification.
+    ProfileInputs profile_inputs;
 
     // Every file the preprocessor read the unit from, as its line markers name
     // them, so a verification interface can record what the unit was verified

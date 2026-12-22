@@ -1,13 +1,21 @@
 #include "resource_call_steps.hpp"
 
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/resource_certificate.hpp"
 #include "cppl/obligations/resource_contract.hpp"
 #include "cppl/resource/certificate.hpp"
+#include "cppl/resource/check.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
+#include "cppl/resource/terms.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -168,10 +176,235 @@ std::expected<resource::Instantiation, std::string> call_instantiation(const res
     site.next_region = *region;
     site.next_version = *version;
     auto made = instantiate_call(*summary, state, site);
-    if (!made) {
+    if (made) {
+        return std::move(*made);
+    }
+    if (call.pointers.empty()) {
         return std::unexpected(made.error().rule + ": " + made.error().message);
     }
-    return std::move(*made);
+    // The caller does not hold what the callee takes: each region is the
+    // argument's where the caller knows it and a fresh one otherwise, so the
+    // checker's rule for the call says what is missing (MEM-059).
+    resource::Instantiation fallback;
+    fallback.regions.reserve(summary->regions);
+    for (std::uint32_t index = 0; index < summary->regions; ++index) {
+        fallback.regions.push_back(resource::RegionVar{*region + index});
+        fallback.generations.push_back(resource::Generation{0});
+    }
+    const auto bind = [&](const resource::Provenance& fact) {
+        if (fact.pointer.value >= call.pointers.size() || fact.region.value >= summary->regions) {
+            return;
+        }
+        for (const resource::Provenance& held : state.provenance) {
+            if (held.pointer == call.pointers[fact.pointer.value]) {
+                fallback.regions[fact.region.value] = held.region;
+                fallback.generations[fact.region.value] = held.generation;
+            }
+        }
+    };
+    std::ranges::for_each(summary->pre.provenance, bind);
+    for (const resource::Guarded& guarded : summary->pre.guarded) {
+        bind(guarded.provenance);
+    }
+    for (std::uint32_t index = 0; index < summary->fresh_regions; ++index) {
+        fallback.fresh.push_back(resource::RegionVar{*region + summary->regions + index});
+    }
+    for (std::uint32_t index = 0; index < summary_versions(*summary); ++index) {
+        fallback.versions.push_back(resource::Version{*version + index});
+    }
+    for (std::size_t index = 0; index < summary->ghost_parameters.size(); ++index) {
+        fallback.logical.push_back(resource::integer(0));
+    }
+    return fallback;
+}
+
+namespace {
+
+std::optional<resource::RegionVar> designated_region(const resource::Summary& summary, std::uint32_t parameter,
+                                                     bool& guarded) {
+    for (const resource::Provenance& fact : summary.pre.provenance) {
+        if (fact.pointer.value == parameter) {
+            guarded = false;
+            return fact.region;
+        }
+    }
+    for (const resource::Guarded& each : summary.pre.guarded) {
+        if (each.pointer.value == parameter) {
+            guarded = true;
+            return each.provenance.region;
+        }
+    }
+    return std::nullopt;
+}
+
+const resource::Chunk* taken_of(const resource::Summary& summary, resource::RegionVar region, bool guarded) {
+    if (guarded) {
+        for (const resource::Guarded& each : summary.pre.guarded) {
+            if (each.provenance.region == region && !each.chunks.empty()) {
+                return &each.chunks.front();
+            }
+        }
+        return nullptr;
+    }
+    for (const resource::Chunk& chunk : summary.pre.chunks) {
+        if (chunk.footprint.region == region) {
+            return &chunk;
+        }
+    }
+    return nullptr;
+}
+
+// One step applied to `current`, or false where the rules refuse it.
+bool apply(const resource::Function& function, resource::NodeState& current, const resource::GhostStep& step,
+           std::vector<resource::GhostStep>& steps) {
+    auto stepped = resource::derive_edge(function, current, std::span<const resource::GhostStep>(&step, 1));
+    if (!stepped) {
+        return false;
+    }
+    steps.push_back(step);
+    current = std::move(stepped->state);
+    return true;
+}
+
+} // namespace
+
+std::vector<resource::GhostStep> call_preparation(const resource::Certificate& document,
+                                                  const resource::Function& function, const resource::Call& call,
+                                                  const resource::NodeState& state) {
+    std::vector<resource::GhostStep> steps;
+    const resource::Summary* summary = callee_summary(document, function, call);
+    if (summary == nullptr || call.pointers.size() != summary->pointer_parameters || !call.logical.empty()) {
+        return steps;
+    }
+    const auto instantiation = call_instantiation(document, function, call, state.resources);
+    if (!instantiation) {
+        return steps;
+    }
+    resource::NodeState current = state;
+    for (std::uint32_t parameter = 0; parameter < call.pointers.size(); ++parameter) {
+        bool guarded = false;
+        const auto region = designated_region(*summary, parameter, guarded);
+        const resource::Chunk* taken = region.has_value() ? taken_of(*summary, *region, guarded) : nullptr;
+        const auto provenance =
+            std::ranges::find_if(current.resources.provenance, [&](const resource::Provenance& fact) {
+                return fact.pointer == call.pointers[parameter];
+            });
+        if (taken == nullptr || provenance == current.resources.provenance.end()) {
+            continue;
+        }
+        const kernel::Term lo = instantiate_term(taken->footprint.lo, instantiation->logical);
+        const kernel::Term hi = instantiate_term(taken->footprint.hi, instantiation->logical);
+        const bool share = !taken->permission.is_whole();
+        const bool forget = !share && taken->state == resource::ObjectState::Indeterminate;
+        const auto& chunks = current.resources.chunks;
+        const auto whole = std::ranges::find_if(chunks, [&](const resource::Chunk& chunk) {
+            return chunk.footprint.region == provenance->region && chunk.permission.is_whole() &&
+                   chunk.footprint.lo == lo && (share || forget || chunk.state == taken->state);
+        });
+        if (whole == chunks.end()) {
+            continue;
+        }
+        auto index = static_cast<std::uint32_t>(whole - chunks.begin());
+        // The caller's chunk ends where the callee's spelling of its end
+        // does not: it is split there, the rest an empty range kept aside and
+        // joined back after the call (MEM-018).
+        if (!(whole->footprint.hi == hi)) {
+            if (!apply(function, current, resource::SplitRange{index, hi}, steps)) {
+                continue;
+            }
+            index = static_cast<std::uint32_t>(current.resources.chunks.size() - 2);
+        }
+        const resource::Chunk& held = current.resources.chunks[index];
+        if (share && held.state == resource::ObjectState::Initialized) {
+            apply(function, current, resource::SplitPermission{index}, steps);
+        } else if (forget && held.state == resource::ObjectState::Initialized) {
+            apply(function, current, resource::Forget{index}, steps);
+        }
+    }
+    return steps;
+}
+
+std::vector<resource::GhostStep> call_joins(const resource::Function& function, const resource::NodeState& state,
+                                            std::span<const PlannedChunk> planned) {
+    std::vector<resource::GhostStep> steps;
+    resource::NodeState current = state;
+    const auto planned_version = [&](resource::RegionVar region, resource::Version otherwise) {
+        const auto plan =
+            std::ranges::find_if(planned, [&](const PlannedChunk& chunk) { return chunk.region == region; });
+        return plan == planned.end() ? otherwise : plan->version;
+    };
+    for (bool joined = true; joined;) {
+        joined = false;
+        const auto& chunks = current.resources.chunks;
+        for (std::uint32_t first = 0; first < chunks.size() && !joined; ++first) {
+            for (std::uint32_t second = 0; second < chunks.size() && !joined; ++second) {
+                const resource::Chunk left = chunks[first];
+                const resource::Chunk right = chunks[second];
+                if (first == second || left.footprint.region != right.footprint.region ||
+                    !(left.footprint.generation == right.footprint.generation)) {
+                    continue;
+                }
+                // Shares of one footprint, state and version.
+                if (first < second && left.footprint == right.footprint && left.state == right.state &&
+                    left.version == right.version && resource::sum(left.permission, right.permission)) {
+                    joined = apply(function, current, resource::JoinPermission{first, second}, steps);
+                    continue;
+                }
+                // Ranges that meet, at one permission: indeterminate where
+                // either is, the contents at the planned version where they
+                // differ.
+                // Only where a preparation split them: an array's runs meet
+                // at literal leaves, and are the plan's to lay out (MEM-057).
+                if (!(left.footprint.hi == right.footprint.lo) || !(left.permission == right.permission) ||
+                    resource::integer_value(left.footprint.hi).has_value()) {
+                    continue;
+                }
+                if (left.state != right.state) {
+                    const bool left_known = left.state == resource::ObjectState::Initialized;
+                    const std::uint32_t known = left_known ? first : second;
+                    const resource::ObjectState other = left_known ? right.state : left.state;
+                    joined = other == resource::ObjectState::Indeterminate &&
+                             apply(function, current, resource::Forget{known}, steps);
+                    continue;
+                }
+                const resource::Version version =
+                    left.version == right.version ? left.version : planned_version(left.footprint.region, left.version);
+                joined = apply(function, current, resource::JoinRange{first, second, version}, steps);
+            }
+        }
+    }
+    return steps;
+}
+
+bool settles_at(const resource::Function& function, std::uint32_t node) {
+    return function.contract.regions > 0 && node < function.nodes.size() &&
+           (std::holds_alternative<resource::Return>(function.nodes[node].operation) ||
+            std::holds_alternative<resource::Unwind>(function.nodes[node].operation));
+}
+
+std::vector<resource::GhostStep> exit_drops(const resource::Function& function, std::uint32_t target,
+                                            std::span<const PlannedChunk> planned,
+                                            const resource::ResourceState& state) {
+    std::vector<resource::GhostStep> steps;
+    if (!settles_at(function, target)) {
+        return steps;
+    }
+    const auto caller = [&](resource::RegionVar region) {
+        return region.value < function.contract.regions;
+    };
+    for (std::size_t index = state.guarded.size(); index-- > 0;) {
+        if (caller(state.guarded[index].provenance.region)) {
+            steps.emplace_back(resource::DropGuarded{static_cast<std::uint32_t>(index)});
+        }
+    }
+    for (std::size_t index = state.chunks.size(); index-- > 0;) {
+        const resource::RegionVar region = state.chunks[index].footprint.region;
+        if (caller(region) &&
+            std::ranges::none_of(planned, [&](const PlannedChunk& chunk) { return chunk.region == region; })) {
+            steps.emplace_back(resource::DropChunk{static_cast<std::uint32_t>(index)});
+        }
+    }
+    return steps;
 }
 
 } // namespace cppl::obligations::detail

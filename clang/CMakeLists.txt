@@ -106,10 +106,12 @@ add_library(cppl_clang STATIC
     src/resource_admission.cpp
     src/resource_arrays.cpp
     src/resource_calls.cpp
+    src/resource_contract_params.cpp
     src/resource_dynamic.cpp
     src/resource_lowering.cpp
     src/resource_null_tests.cpp
     src/resource_places.cpp
+    src/resource_statement.cpp
     src/resource_values.cpp
     src/runtime_domain.cpp
     src/selected_objects.cpp

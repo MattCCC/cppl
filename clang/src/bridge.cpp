@@ -27,6 +27,7 @@
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "resource_lowering.hpp"
+#include "resource_statement.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
@@ -973,17 +974,13 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 definitions.scope, executable, stated == stated_capabilities.end() ? nullptr : &stated->capabilities,
                 unsafe_effects, request.selection.invariant_forms);
             // Under the memory safety profile, a verified body this unit
-            // defines is lowered to its modeled program as well (SPEC.md
-            // MEM-047); outside it, nothing is.
+            // defines is lowered to its modeled program as well, and the
+            // resource clauses its contract states are recorded (SPEC.md
+            // MEM-047, MEM-059); outside it, nothing is.
             if (request.profile != source::MemoryProfile::Ordinary && executable &&
                 clang_isCursorDefinition(body_cursor) != 0) {
-                auto modeled =
-                    detail::lower_resource_program(body_cursor, function.usr, request.selection.specification_prefix);
-                if (modeled) {
-                    function.resource_program = std::move(*modeled);
-                } else {
-                    function.resource_refusal = std::move(modeled.error());
-                }
+                detail::lower_stated_resources(function, body_cursor, request.selection.specification_prefix,
+                                               stated == stated_capabilities.end() ? nullptr : &stated->capabilities);
             }
         }
         result.functions.push_back(std::move(function));

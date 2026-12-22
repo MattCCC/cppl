@@ -383,6 +383,12 @@ refused	memory_safety/address_past_end.cpp	memory_safety/address_designated.cpp	
 refused	memory_safety/dynamic_replaced.cpp	memory_safety/dynamic_value.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/dynamic_released.cpp	memory_safety/dynamic_value.cpp	e2e/memory_safety_profile.sh	-	-
 refused	memory_safety/reserved_names.cpp	memory_safety/covered_value.cpp	e2e/memory_safety_profile.sh	-	-
+twin	memory_safety/pointer_contracts.cpp	negative/twins/memory_safety_pointer_contracts.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'local_passed' is not covered: resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires	-	--cppl-profile=memory-safe
+refused	memory_safety/pointer_callers.cpp	memory_safety/pointer_contracts.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/pointer_contracts_unmodeled.cpp	memory_safety/pointer_contracts.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/pointer_bodies.cpp	memory_safety/pointer_contracts.cpp	e2e/memory_safety_profile.sh	-	-
+covered	memory_safety/pointer_program.cpp	memory_safety/pointer_program_unsafe.cpp	e2e/memory_safety_profile.sh	-	-
+refused	memory_safety/pointer_program_unsafe.cpp	memory_safety/pointer_program.cpp	e2e/memory_safety_profile.sh	-	-
 twin	specification_chains.cpp	negative/twins/specification_chains.cpp	error \[proof-failure\]: verified function 'unreached_disjunct' does not satisfy its contract	-	-
 twin	objective_cpp/domain.cpp	negative/twins/objective_cpp_domain.cpp	error \[kernel-rejection\]: return path 'successor path [0-9]+' does not satisfy its contract	-	-
 twin	objective_cpp/interfaces/client.cpp	negative/twins/objective_cpp_interfaces_client.cpp	error \[kernel-rejection\]: return path 'quadruple path [0-9]+' does not satisfy its contract	objective_cpp/interfaces/twice.cpp	-

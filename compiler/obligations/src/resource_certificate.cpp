@@ -126,7 +126,8 @@ class Producer {
         }
         meets_.resize(count);
         for (std::size_t node = 0; node < count; ++node) {
-            meets_[node] = node == 0 || arrivals[node] > 1;
+            meets_[node] = node == 0 || arrivals[node] > 1 ||
+                           detail::settles_at(function, static_cast<std::uint32_t>(node)); // MEM-059
         }
         dynamic_.assign(function.regions, false);
         for (const resource::Node& node : function.nodes) {
@@ -479,6 +480,28 @@ class Producer {
                 }
                 kept = std::move(dropped->state);
             }
+            // Shares a callee gave back are joined, and what an exit's
+            // contract does not give back is given up (MEM-059).
+            const auto extend = [&](const std::vector<resource::GhostStep>& more) -> std::expected<void, std::string> {
+                if (more.empty()) {
+                    return {};
+                }
+                auto moved = resource::derive_edge(function, kept, more);
+                if (!moved) {
+                    return std::unexpected(std::move(moved.error()));
+                }
+                kept = std::move(moved->state);
+                drops.insert(drops.end(), more.begin(), more.end());
+                return {};
+            };
+            if (std::holds_alternative<resource::Call>(function.nodes[node].operation)) {
+                if (auto joined = extend(detail::call_joins(function, kept, plan_[target])); !joined) {
+                    return std::unexpected(std::move(joined.error()));
+                }
+            }
+            if (auto given = extend(detail::exit_drops(function, target, plan_[target], kept.resources)); !given) {
+                return std::unexpected(std::move(given.error()));
+            }
             const NodeState& left = kept;
             if (!known_[target]) {
                 if (meets_[target]) {
@@ -494,6 +517,17 @@ class Producer {
                     }
                     known_[target] = std::move(*reaching);
                 }
+                // What a callee takes is split off or forgotten first (MEM-059).
+                if (const auto* call = std::get_if<resource::Call>(&function.nodes[target].operation)) {
+                    const auto prepared = detail::call_preparation(document_, function, *call, *known_[target]);
+                    if (!prepared.empty()) {
+                        auto stepped = resource::derive_edge(function, *known_[target], prepared);
+                        if (!stepped) {
+                            return std::unexpected(std::move(stepped.error()));
+                        }
+                        known_[target] = std::move(stepped->state);
+                    }
+                }
             }
             const std::optional<NodeState>& reached = known_[target];
             if (!reached) {
@@ -506,6 +540,14 @@ class Producer {
                     return std::unexpected(std::move(steps.error()));
                 }
                 edge.steps.insert(edge.steps.end(), steps->begin(), steps->end());
+            }
+            if (const auto* call = std::get_if<resource::Call>(&function.nodes[target].operation)) {
+                auto before = resource::derive_edge(function, derived->edges[index], edge.steps);
+                if (!before) {
+                    return std::unexpected(std::move(before.error()));
+                }
+                const auto prepared = detail::call_preparation(document_, function, *call, before->state);
+                edge.steps.insert(edge.steps.end(), prepared.begin(), prepared.end());
             }
             auto stepped = resource::derive_edge(function, derived->edges[index], edge.steps);
             if (!stepped) {

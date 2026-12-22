@@ -1,10 +1,12 @@
 #pragma once
 
+#include "cppl/kernel/types.hpp"
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
 #include "cppl/source/location.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -85,6 +87,45 @@ struct ResourceProgram {
     // reads neither.
     std::vector<source::SourceLocation> locations;
     std::vector<std::vector<LiveObject>> live;
+};
+
+// One capability a verified function's `expects` states, as the bridge read
+// it for the body it lowers (VERIFIED-036, VERIFIED-046): of the parameter at
+// `parameter` among all the function's parameters, `readable` or `writable`,
+// with a count or of one object, under a null test of it or not.
+struct StatedResourceClause {
+    std::uint32_t parameter = 0;
+    bool writable = false;
+    bool sized = false;
+    bool nullable = false;
+
+    friend bool operator==(const StatedResourceClause&, const StatedResourceClause&) = default;
+};
+
+// The resource contract a verified definition of the unit states, under the
+// memory safety profile only, as the driver derives its summary from it
+// (SPEC.md MEM-059). `definition` is where the definition names the function,
+// which ties it to the runtime definition at the same place with the same
+// identity. A statement, never evidence: whatever the summary says, the
+// resource checker decides whether the body meets it and each call does.
+struct StatedResourceContract {
+    source::SourceLocation definition;
+    // For each parameter, in order: whether it is a pointer, and, where it
+    // is, the scalar type its pointee is, if the resource program models it.
+    struct Parameter {
+        bool pointer = false;
+        std::optional<kernel::IntType> pointee;
+
+        friend bool operator==(const Parameter&, const Parameter&) = default;
+    };
+    std::vector<Parameter> parameters;
+    // The function returns a value, and it is a scalar the resource program
+    // models (`result`), or it returns one it does not model.
+    bool returns = false;
+    std::optional<kernel::IntType> result;
+    std::vector<StatedResourceClause> clauses;
+
+    friend bool operator==(const StatedResourceContract&, const StatedResourceContract&) = default;
 };
 
 } // namespace cppl::clangbridge

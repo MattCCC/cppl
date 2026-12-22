@@ -91,8 +91,10 @@ add_library(cppl_driver STATIC
     src/process.cpp
     src/profile_artifacts.cpp
     src/profile_domain.cpp
+    src/profile_inputs.cpp
     src/library_specification.cpp
     src/proof_cache_io.cpp
+    src/resource_contracts.cpp
     src/resource_gate.cpp
     src/scratch.cpp
     src/target.cpp

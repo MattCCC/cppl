@@ -14,6 +14,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -191,7 +192,18 @@ std::expected<resource::Instantiation, ResourceRefusal> instantiate_call(const r
     // to be null; elsewhere the caller's guarded resource of it, or what it
     // holds of it outright, binds it (MEM-031).
     for (const resource::Guarded& required : callee.pre.guarded) {
+        // A null argument designates nothing, so the ghosts its guard names
+        // designate one element at offset 0, whose bounds the contract's
+        // facts state of them; the guard is never opened (MEM-031, MEM-059).
         if (binding.null(required.pointer)) {
+            if (!binding.ghost(required.provenance.offset, resource::integer(0)) ||
+                !binding.ghost(required.provenance.object_lo, resource::integer(0)) ||
+                !binding.ghost(required.provenance.object_hi, resource::integer(required.provenance.stride))) {
+                return std::unexpected(refuse("MEM-031",
+                                              "the callee's contract states the place a null argument designates "
+                                              "by ghosts another argument binds",
+                                              call.location));
+            }
             continue;
         }
         const resource::Guarded* held = binding.guarded(required.pointer);
@@ -221,8 +233,13 @@ std::expected<resource::Instantiation, ResourceRefusal> instantiate_call(const r
         if (!wanted.has_value()) {
             return refuse("MEM-019", "a footprint of the callee's contract cannot be instantiated", call.location);
         }
-        const auto found = std::ranges::find_if(
-            held, [&](const Chunk& chunk) { return chunk.footprint == *wanted && meets(chunk, required); });
+        // As the checker spells it too, unfolded: a caller whose chunk ends at
+        // a literal splits off that spelling before the call (MEM-059).
+        const Footprint checked{wanted->region, wanted->generation, instantiate_term(required.footprint.lo, values),
+                                instantiate_term(required.footprint.hi, values)};
+        const auto found = std::ranges::find_if(held, [&](const Chunk& chunk) {
+            return (chunk.footprint == *wanted || chunk.footprint == checked) && meets(chunk, required);
+        });
         if (found == held.end()) {
             return refuse("MEM-032",
                           std::string("the caller holds no ") +
@@ -283,6 +300,25 @@ std::expected<resource::Instantiation, ResourceRefusal> instantiate_call(const r
         instantiation.fresh.push_back(RegionVar{call.next_region + region});
     }
     return instantiation;
+}
+
+kernel::Term instantiate_term(const kernel::Term& term, std::span<const kernel::Term> values) {
+    return std::visit(
+        [&](const auto& node) -> kernel::Term {
+            using Node = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<Node, kernel::Var>) {
+                return node.index.value < values.size() ? values[node.index.value] : kernel::Term{node};
+            } else if constexpr (requires { node.arguments; }) {
+                Node copy = node;
+                for (kernel::Term& argument : copy.arguments) {
+                    argument = instantiate_term(argument, values);
+                }
+                return kernel::Term{std::move(copy)};
+            } else {
+                return kernel::Term{node};
+            }
+        },
+        term.node);
 }
 
 } // namespace cppl::obligations

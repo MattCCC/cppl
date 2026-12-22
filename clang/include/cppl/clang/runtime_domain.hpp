@@ -19,10 +19,13 @@
 // listed definition takes on the definitions it brings in (MSP-002).
 
 #include "cppl/clang/resource_program.hpp"
+#include "cppl/resource/program.hpp"
 #include "cppl/source/location.hpp"
 
 #include <cstdint>
 #include <expected>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -106,6 +109,12 @@ struct RuntimeDomainRequest {
     std::vector<source::SourceLocation> unsafe_blocks;
     // Only the driver that will compile these exact erased bytes enables this.
     bool certify_runtime = false;
+    // The summaries the driver derived from the resource contracts the unit's
+    // verified definitions state, by semantic identity (USR), given to the
+    // lowering of each certified definition so that pointer parameters and
+    // calls passing pointers are lowered (SPEC.md MEM-059). The gate, not the
+    // lowering, decides whether a definition is the one a summary is stated of.
+    std::map<std::string, resource::Summary, std::less<>> resource_summaries;
     bool observe_boundaries = false;
 };
 

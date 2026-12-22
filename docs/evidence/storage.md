@@ -382,7 +382,10 @@ refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 
 The resource calculus of the memory safety profile (RFC 0031 workstream B;
 `SPEC.md` 32.7, MEM-008 to MEM-023) is `PROTOTYPE` in its checker and
-`SPECIFIED` in its formal soundness. Its evidence contract is in place: the
+`SPECIFIED` in its formal soundness as a whole: the Rocq development proves the
+soundness of each rule's statement and of their composition, but not that of
+the checking procedure (below; `TRUST.md` TCB-RES-005). Its evidence
+contract is in place: the
 resource state (regions of leaves, chunks with dyadic permissions, object
 states, lifetime generations and content versions, release authority,
 provenance, extents, guarded resources), the modeled program a certificate is
@@ -572,8 +575,8 @@ that an object is there: one `Member` node of one element at offset 0, which the
 checker refuses where the pointer designates nothing, storage deleted or ended, or
 the element one past an array's end; `&` of a named object owes nothing
 (`unit_resource_hardening_test`, in C++17, C++20, C++23 and C++26). Every other form
-is refused by name, among them pointer parameters, pointer arithmetic and arrays other than
-MEM-057 admits, classes, calls other than MEM-058 admits,
+is refused by name, among them pointer parameters other than MEM-059 admits, pointer
+arithmetic and arrays other than MEM-057 admits, classes, calls other than MEM-058 admits,
 `new` and `delete` other than MEM-056 admits, `switch`, `goto`, `try` and `throw`, a modification inside
 an expression and flowing off the end of a function returning a value. Each
 program is given a certificate by the producer in
@@ -589,7 +592,8 @@ objects' lifetime ended, or whose storage was released, names where the access
 stands and, where exactly one `End` or `Release` reaching it did that, where
 that was (`TRUST.md` TCB-RES-007, `e2e_memory_safety_profile`); this text is
 diagnostic and decides nothing. Not yet met, and so not
-claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage other than
+claimed: pointer parameters other than MEM-059 lowers from a verified contract, every pointer
+use MEM-055 refuses, dynamic storage other than
 MEM-056 admits, calls other than MEM-058 admits, classes, construction, destruction, RAII and
 moves, exceptional edges
 other than an allocation's, loops in the compile's
@@ -621,6 +625,45 @@ not read back as written, or the independent checker rejects it, no function
 of the unit is covered, those that call nothing included, each naming that one
 refusal. This fails closed, and is coarser than the certificate of one function
 each that came before.
+Given the summaries of their resource contracts by USR, the
+lowering also models pointer parameters to scalars under unsized `readable` and
+`writable`, guarded or not (MEM-059). Reads and writes through them, `&` of a
+local, a local pointer, a pointer parameter or `nullptr` passed to them, and a
+call on a route that meets another are `Checked`. The checker refuses a write
+through a share, an access through a parameter no clause names, an access of a
+guarded parameter no null test opened, a pointer passed after its object's
+lifetime ended, a share passed where the whole is taken, one local passed for
+two `writable` parameters, and a read of a local a `writable` call left
+indeterminate (`unit_resource_contract_calls_test`). A guarded clause states
+the in-object bound over its guard's ghosts, which a null argument binds to one
+element at offset 0, so an access of a guarded parameter under its null test
+is `Checked` too.
+
+A profile compile derives those summaries from the verified contracts
+(`compiler/driver/src/resource_contracts.cpp`): for each verified free function
+with a pointer parameter or a capability, from the `readable` and `writable`
+its `expects` states, only where the bridge's reading of the contract and the
+verification's own state the same capabilities of the same parameters, counts
+and null guards. Each unguarded capability is restated in the derived
+postcondition, so a caller retains it; a guarded one is consumed. The erased
+runtime definition of the same USR whose name stands at the verified
+definition's place is lowered with them, and the gate certifies its program
+only against the summary the driver derived, never the program's own claim
+(`compiler/driver/src/resource_gate.cpp`, MEM-059). The body and its callers
+are certified in one document, `Checked` with no assumption. A function with a
+resource precondition is an open entry, so a modular or shared unit's claim is
+`Conditional` naming it; in an executable whose every caller is checked it is
+covered, and where an unsafe function of the unit may call it, it rests on
+that function (`e2e_memory_safety_profile`, `unit_resource_contract_calls_test`,
+fixtures `tests/fixtures/memory_safety/pointer_*.cpp`, in C++17, C++20, C++23
+and C++26). Refused by name: a sized clause, `readable(p) && writable(p)` of
+one parameter (MEM-029), a pointer to a type MEM-052 does not admit, a returned
+pointer, a contract whose two readings differ, and a runtime definition of the
+identity at another place. Not yet met, and so not claimed: no contract form
+gives a `writable` object back initialized, a guarded parameter with no
+postcondition is consumed by its caller, a share is passed on only as the same
+half, a summary's literal offsets are not folded by the checker, and a guarded
+object opened on one route only does not meet its guarded state on another.
 
 A local array of scalars with a constant extent, uninitialized or initialized by
 a braced list, is one region of its elements (MEM-057). Subscripts, the array's

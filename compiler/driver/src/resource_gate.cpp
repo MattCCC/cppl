@@ -64,7 +64,19 @@ std::string implementation_of(std::string_view runtime_digest, std::string_view 
     return identity.finish().to_hex();
 }
 
-std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& lowered) {
+// A summary that requires nothing, leaves nothing and states no fact.
+bool states_nothing(const resource::Summary& contract) {
+    return contract.origin == resource::SummaryOrigin::Checked && contract.pointer_parameters == 0 &&
+           contract.pointer_results == 0 && contract.fresh_regions == 0 && contract.regions == 0 &&
+           contract.logical_parameters.empty() && contract.ghost_parameters.empty() && contract.preconditions.empty() &&
+           contract.normal.facts.empty() && contract.live.empty() &&
+           (!contract.exceptional.has_value() || *contract.exceptional == resource::Outcome{}) &&
+           contract.pre == resource::ResourceState{} && contract.normal.state == resource::ResourceState{};
+}
+
+// `stated` is the summary the compile derived from the function's verified
+// contract, or null where it states none (MEM-059).
+std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& lowered, const resource::Summary* stated) {
     const auto& program = lowered.program;
     if (program.nodes.empty() || program.nodes.size() > kMaxStandaloneNodes ||
         program.logical.size() > kMaxStandaloneLogical || lowered.live.size() != program.nodes.size() ||
@@ -78,22 +90,22 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
         })) {
         return std::unexpected("a callee of the standalone resource program is unnamed, bound already, or itself");
     }
-    if (program.contract.origin != resource::SummaryOrigin::Checked || program.contract.pointer_parameters != 0 ||
-        program.contract.pointer_results != 0 || program.contract.fresh_regions != 0 || program.contract.regions != 0 ||
-        !program.contract.logical_parameters.empty() || !program.contract.ghost_parameters.empty() ||
-        !program.contract.preconditions.empty() || !program.contract.normal.facts.empty() ||
-        !program.contract.live.empty() ||
-        (program.contract.exceptional.has_value() && !(*program.contract.exceptional == resource::Outcome{})) ||
-        !(program.contract.pre == resource::ResourceState{}) ||
-        !(program.contract.normal.state == resource::ResourceState{})) {
+    // A program states the summary the compile derived from its verified
+    // definition's contract, compared atom by atom, or none: never a contract
+    // of its own making (MEM-033, MEM-059).
+    if (stated != nullptr && !(program.contract == *stated)) {
+        return std::unexpected("the resource program does not state the summary its verified contract states");
+    }
+    if (stated == nullptr && !states_nothing(program.contract)) {
         return std::unexpected("a standalone resource certificate cannot rest on a contract assumption");
     }
     // Do not admit additional resource operations merely because a future
-    // lowering learns to produce them. This compile-local gate has no source
-    // contract correspondence yet; a call is admitted only with no exceptional
-    // edge, to a callee of the same document (MEM-058). Dynamic storage is
-    // admitted as `new` and `delete` of one scalar, whose allocation alone may
-    // exit by an exception, which leaves holding nothing (MEM-056).
+    // lowering learns to produce them. A source contract is admitted only as
+    // the summary the compile derived from it (MEM-059); a call is admitted
+    // only with no exceptional edge, to a callee of the same document
+    // (MEM-058). Dynamic storage is admitted as `new` and `delete` of one
+    // scalar, whose allocation alone may exit by an exception, which leaves
+    // holding nothing (MEM-056).
     for (const resource::Node& node : program.nodes) {
         const auto& op = node.operation;
         const auto* acquire = std::get_if<resource::Acquire>(&op);
@@ -224,10 +236,12 @@ std::string lapsed(const clangbridge::ResourceProgram& lowered, const std::optio
 // and which of them each calls.
 class Unit {
   public:
-    Unit(std::span<const RuntimeFunction> functions, std::string_view digest, std::string_view configuration)
+    Unit(std::span<const RuntimeFunction> functions, std::string_view digest, std::string_view configuration,
+         const DerivedResourceContracts& contracts)
         : functions_(functions),
           digest_(digest),
           configuration_(configuration),
+          contracts_(&contracts),
           refused_(functions.size()),
           plans_(functions.size()),
           calls_(functions.size()) {}
@@ -272,6 +286,22 @@ class Unit {
                 refused_[index] = refused_[known->second] = "two runtime definitions of the unit have one identity";
                 continue;
             }
+            // The summary of a verified contract is this definition's only
+            // where its definition is this one: the same identity, at the
+            // place the verified definition names the function (MEM-059).
+            const resource::Summary* stated = nullptr;
+            if (const auto derived = contracts_->find(function.symbol); derived != contracts_->end()) {
+                if (!derived->second.summary) {
+                    refused_[index] = "its resource contract is not modeled: " + derived->second.summary.error();
+                    continue;
+                }
+                if (!(derived->second.definition == function.location)) {
+                    refused_[index] = "the verified definition stating its resource contract, at " +
+                                      source::describe(derived->second.definition) + ", is not this runtime definition";
+                    continue;
+                }
+                stated = &*derived->second.summary;
+            }
             if (function.program == nullptr) {
                 refused_[index] = function.refusal.empty() ? "it has no modeled program" : function.refusal;
                 continue;
@@ -280,7 +310,7 @@ class Unit {
                 refused_[index] = "the resource program names another definition";
                 continue;
             }
-            auto plan = plan_of(*function.program);
+            auto plan = plan_of(*function.program, stated);
             if (!plan) {
                 refused_[index] = std::move(plan.error());
                 continue;
@@ -485,6 +515,7 @@ class Unit {
     std::span<const RuntimeFunction> functions_;
     std::string digest_;
     std::string configuration_;
+    const DerivedResourceContracts* contracts_;
     std::vector<std::optional<std::string>> refused_;
     std::vector<Plan> plans_;
     std::vector<std::vector<std::size_t>> calls_;
@@ -494,8 +525,9 @@ class Unit {
 
 std::vector<std::expected<void, std::string>> certify_runtime_unit(std::span<const RuntimeFunction> functions,
                                                                    std::string_view runtime_digest,
-                                                                   std::string_view configuration) {
-    Unit unit(functions, runtime_digest, configuration);
+                                                                   std::string_view configuration,
+                                                                   const DerivedResourceContracts& contracts) {
+    Unit unit(functions, runtime_digest, configuration, contracts);
     return unit.run();
 }
 

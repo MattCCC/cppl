@@ -202,7 +202,8 @@ LibraryModels library_models(const Options& options, const Input& input) {
 
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
                const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest,
-               BoundaryScan* boundaries) {
+               BoundaryScan* boundaries, const ProfileInputs& inputs) {
+    const DerivedResourceContracts& contracts = inputs.resource_contracts;
     // What the driver compiles with and libclang does not read is outside the
     // analysis, and an option it adds outside the closure: the environment
     // variable by which the driver edits its arguments, and its configuration
@@ -260,6 +261,14 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
     for (const UnsafeBoundary& boundary : unsafe) {
         (boundary.function.empty() ? request.unsafe_blocks : request.unsafe_functions).push_back(boundary.location);
     }
+    // The lowering of each certified definition is given the summaries the
+    // verified definitions state; the gate checks each program's own contract
+    // against them and ties each to its definition (SPEC.md MEM-059).
+    for (const auto& [symbol, derived] : contracts) {
+        if (request.certify_runtime && derived.summary) {
+            request.resource_summaries.emplace(symbol, *derived.summary);
+        }
+    }
     auto scanned = clangbridge::scan_runtime_domain(request);
     if (!scanned) {
         domain.exclusions.push_back(Exclusion{
@@ -314,11 +323,15 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         } else if (found.resource_program) {
             function.program = &*found.resource_program;
             certified_of[index] = certified.size();
+        } else if (contracts.contains(found.symbol)) {
+            // Why its contract is not modeled, or not its own, says more than
+            // why its lowering refused it (MEM-059).
+            certified_of[index] = certified.size();
         }
         certified.push_back(std::move(function));
     }
     const std::vector<std::expected<void, std::string>> judged =
-        certify_runtime_unit(certified, runtime_digest, configuration);
+        certify_runtime_unit(certified, runtime_digest, configuration, contracts);
     for (std::size_t index = 0; index < scanned->definitions.size(); ++index) {
         const clangbridge::RuntimeDefinition& found = scanned->definitions[index];
         Definition definition;
@@ -330,6 +343,12 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         definition.reason = found.reason;
         definition.external = found.external;
         definition.main = found.main;
+        if (const auto derived = contracts.find(found.symbol); derived != contracts.end() && derived->second.summary) {
+            const resource::Summary& stated = *derived->second.summary;
+            definition.entry_contract = !stated.pre.chunks.empty() || !stated.pre.guarded.empty() ||
+                                        !stated.pre.releases.empty() || !stated.preconditions.empty() ||
+                                        !stated.live.empty();
+        }
         if (certified_of[index] < judged.size()) {
             const auto& checked = judged[certified_of[index]];
             if (checked) {
@@ -371,6 +390,22 @@ void close_domain(const Options& options, const TrustSummary& summary, Domain& d
             return argument == "-shared" || argument == "-dynamiclib";
         });
         domain.scope = shared ? Scope::SharedLibrary : Scope::Executable;
+    }
+    // A function whose resource contract requires something of its caller is
+    // shown safe only for checked callers. An unsafe function of the domain
+    // may call it without meeting the contract, so its coverage rests on each
+    // (MSP-044, SPEC.md MEM-059); a caller outside the domain makes it an
+    // open entry, which the claim accounts for.
+    std::vector<Dependency> unchecked;
+    for (const Definition& definition : domain.definitions) {
+        if (definition.kind == DefinitionKind::Function && definition.coverage == Coverage::DeclaredUnsafe) {
+            unchecked.push_back(Dependency{DependencyKind::UnsafeCode, definition.name, definition.location});
+        }
+    }
+    for (Definition& definition : domain.definitions) {
+        if (definition.entry_contract && definition.coverage == Coverage::Checked) {
+            definition.dependencies.insert(definition.dependencies.end(), unchecked.begin(), unchecked.end());
+        }
     }
 
     std::vector<bool> compiled(options.arguments.size(), false);

@@ -2606,8 +2606,8 @@ resource-contract-guarded-capability-only	compiler/obligations/src/resource_cont
 resource-contract-borrows-region	compiler/obligations/src/resource_contract.cpp	const bool unites = postcondition ? clause.kind == Kind::Borrows	const bool unites = postcondition ? false	^unit_resource_lowering_test$
 resource-contract-share-version-kept	compiler/obligations/src/resource_contract.cpp	share.first->extents == clause.extents;	true;	^unit_resource_lowering_test$
 resource-contract-result-after-ghosts	compiler/obligations/src/resource_contract.cpp	summary.normal.facts.push_back(kernel::shift(guarantee, static_cast<std::uint32_t>(lowering.ghosts.size()),	summary.normal.facts.push_back(kernel::shift(guarantee, static_cast<std::uint32_t>(0),	^unit_resource_lowering_test$
-resource-call-chunk-meets	compiler/obligations/src/resource_call.cpp	&& meets(chunk, required); });	&& (meets(chunk, required) || true); });	^unit_resource_lowering_test$
-resource-call-footprint-exact	compiler/obligations/src/resource_call.cpp	{ return chunk.footprint == *wanted && meets(	{ return (chunk.footprint == *wanted || true) && meets(	^unit_resource_lowering_test$
+resource-call-chunk-meets	compiler/obligations/src/resource_call.cpp	|| chunk.footprint == checked) && meets(chunk, required);	|| chunk.footprint == checked) && (meets(chunk, required) || true);	^unit_resource_lowering_test$
+resource-call-footprint-exact	compiler/obligations/src/resource_call.cpp	return (chunk.footprint == *wanted || chunk.footprint == checked) && meets(	return (chunk.footprint == *wanted || chunk.footprint == checked || true) && meets(	^unit_resource_lowering_test$
 resource-call-one-allocation	compiler/obligations/src/resource_call.cpp	(instantiation.regions[region] != held->region || instantiation.generations[region] != held->generation)) {	(false)) {	^unit_resource_lowering_test$
 resource-call-live-held	compiler/obligations/src/resource_call.cpp	return chunk.footprint == *wanted && chunk.state != ObjectState::Absent;	return chunk.footprint == *wanted;	^unit_resource_lowering_test$
 certificate-text-canonical	compiler/artifact/src/certificate_read.cpp	if (write_certificate(*certificate) != text) {	if (false) {	^unit_certificate_text_test$|^e2e_resource_recheck$
@@ -2685,7 +2685,7 @@ ghost-prefix-refused	compiler/frontend/src/recognizer_settle.cpp	if (refused_pre
 linkage-attribute-as-declarator	compiler/frontend/src/recognizer_declarators.cpp	"__attribute__", "__declspec"});	"__declspec"});	^e2e_objective_cpp_c_linkage$
 objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	for (const auto& unit : summary.objective_cpp_units) {	if (summary.objective_cpp_units.empty()) for (const auto& unit : summary.objective_cpp_units) {	^e2e_objective_cpp$
 resource-certificate-plan-per-node	compiler/obligations/src/resource_certificate.cpp	        if (plan_.size() != count) {	        if (false) {	^unit_resource_certificate_test$
-resource-certificate-meetings	compiler/obligations/src/resource_certificate.cpp	            meets_[node] = node == 0 || arrivals[node] > 1;	            meets_[node] = node == 0;	^unit_resource_certificate_test$
+resource-certificate-meetings	compiler/obligations/src/resource_certificate.cpp	            meets_[node] = node == 0 || arrivals[node] > 1 ||	            meets_[node] = node == 0 ||	^unit_resource_certificate_test$
 resource-certificate-every-node	compiler/obligations/src/resource_certificate.cpp	        if (!std::ranges::all_of(done, [](bool value) { return value; })) {	        if (false) {	^unit_resource_certificate_test$
 resource-certificate-meeting-objects	compiler/obligations/src/resource_certificate.cpp	        if (whole_planned != whole_arriving) {	        if (false && whole_planned != whole_arriving) {	^unit_resource_certificate_test$
 resource-certificate-meeting-facts	compiler/obligations/src/resource_certificate.cpp	            if (live(fact.region)) {	            if (true) {	^unit_resource_certificate_test$

@@ -141,4 +141,9 @@ struct CallSite {
 // `values[i]`. A variable past `values` is refused.
 [[nodiscard]] std::optional<kernel::Term> substitute(const kernel::Term& term, std::span<const kernel::Term> values);
 
+// The term `term` of a summary as the checker instantiates it at a call:
+// variable i replaced by `values[i]`, one past `values` left as it is, and
+// nothing folded (MEM-019). A caller's chunk the call hands over is spelled so.
+[[nodiscard]] kernel::Term instantiate_term(const kernel::Term& term, std::span<const kernel::Term> values);
+
 } // namespace cppl::obligations

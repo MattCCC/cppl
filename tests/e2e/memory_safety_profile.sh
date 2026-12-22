@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-052, MEM-053, MEM-054, MEM-055, MEM-056, MEM-057, MEM-058, MEM-059
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -33,6 +33,13 @@
 #   - outside the profile nothing changes: the same units compile, the report
 #     is version 1 with no `memory_safety` member, and Clang's own `--profile`
 #     reaches Clang;
+#   - a function with a pointer parameter is covered against the summary its
+#     verified contract states, and each caller against its callee's: in a
+#     modular claim each is an open entry and the claim is Conditional, in an
+#     executable whose callers are all checked it is Checked, and one an
+#     unsafe function may call rests on it; callers holding nothing the
+#     contract requires are refused by the resource checker, and contracts
+#     the profile derives no summary of are refused by name (MEM-059);
 #   - the profile's words stay ordinary names.
 # Each in C++17, C++20, C++23 and C++26.
 set -euo pipefail
@@ -465,6 +472,70 @@ check_standard() {
     expect_line "$out/reserved.err" "reserved_names.cpp:21:10: error .*'std::clamp_one' is not covered: .*namespace 'std', which is reserved"
     refuse_line "$out/reserved.err" "'own::exit' is not covered|'stays' is not covered|'kept' is not covered"
     expect_line "$out/reserved.err" "3 of 6 runtime-bearing definitions refused"
+    # MEM-059. Pointer parameters are covered against the summary each
+    # verified contract states, and callers against their callees'; callers
+    # holding nothing a contract requires are refused by the checker, and a
+    # contract the profile derives no summary of is refused by name.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/pointer_contracts.cpp" -o "$out/pointers.o" \
+        --cppl-trust-report > "$out/pointers.report" 2> "$out/pointers.err" ||
+        fail "pointer parameters with resource contracts were refused under the profile ($standard)"
+    expect_line "$out/pointers.report" '^  claim: +Conditional memory safety$'
+    expect_line "$out/pointers.report" '^  runtime-bearing definitions: 7 \(7 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
+    for function in get put maybe forward local_passed pointer_passed none_passed; do
+        expect_line "$out/pointers.report" "^    checked: function $function "
+        expect_line "$out/pointers.report" "^    $function, whose memory safety holds only for callers that meet its entry contract\$"
+    done
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/pointer_callers.cpp" \
+        -o "$out/pointer_callers.o" 2> "$out/pointer_callers.err"; then
+        fail "callers holding nothing a contract requires were admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/pointer_callers.o" ] || fail "a unit with refused callers wrote an object ($standard)"
+    held="resource certificate production refused: MEM-019: the caller does not hold a chunk the callee requires"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:39:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'ended' is not covered: $held"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:49:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'released' is not covered: $held"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:56:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'twice' is not covered: $held"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:64:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'read_after' is not covered: resource certificate production refused: .*MEM-011: .*a read needs initialized objects at the version it reads"
+    expect_line "$out/pointer_callers.err" "pointer_callers.cpp:71:10: error \\[unsupported-semantics\\]: memory-safe profile: function 'consumed' is not covered: resource certificate production refused: MEM-019: a return does not leave exactly its contract's outcome"
+    expect_line "$out/pointer_callers.err" '5 of 9 runtime-bearing definitions refused'
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/pointer_contracts_unmodeled.cpp" \
+        -o "$out/unmodeled.o" 2> "$out/unmodeled.err"; then
+        fail "contracts the profile derives no summary of were admitted under the profile ($standard)"
+    fi
+    expect_line "$out/unmodeled.err" "pointer_contracts_unmodeled.cpp:8:19: error .*'swap_in' is not covered: its resource contract is not modeled: 'writable' states more than the whole of an object other clauses already state; .*\\(SPEC\\.md MEM-029\\)"
+    expect_line "$out/unmodeled.err" "pointer_contracts_unmodeled.cpp:17:19: error .*'first_of' is not covered: its resource contract is not modeled: its contract states a sized 'readable\\(p, n\\)' or 'writable\\(p, n\\)', which the resource program does not model yet \\(SPEC\\.md MEM-059\\)"
+    expect_line "$out/unmodeled.err" "pointer_contracts_unmodeled.cpp:24:10: error .*'plain' is not covered: parameter 'p' is a value of type 'unsigned int \\*', which the resource program does not model yet \\(SPEC\\.md MEM-052\\)"
+    # The verification refuses these bodies before the profile is consulted.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/pointer_bodies.cpp" \
+        -o "$out/bodies.o" 2> "$out/bodies.err"; then
+        fail "accesses no contract allows were admitted under the profile ($standard)"
+    fi
+    expect_line "$out/bodies.err" "pointer_bodies.cpp:15:15: error .*writing through 'p' requires 'writable\\(p\\)', which was not established"
+    expect_line "$out/bodies.err" "pointer_bodies.cpp:21:19: error .*reading 'q' requires 'readable\\(q\\)', which was not established"
+    expect_line "$out/bodies.err" "pointer_bodies.cpp:28:19: error .*reading 'p' requires 'readable\\(p\\)', which the contract states only where 'p' is not null"
+    expect_line "$out/bodies.err" "pointer_bodies.cpp:38:5: error .*calling 'put' requires 'writable\\(p\\)', which is not established"
+    # MSP-044. In an executable whose callers are all checked, a function
+    # with a resource contract is covered and the claim is closed and
+    # Checked; one an unsafe function may call rests on it.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/pointer_program.cpp" -o "$out/pointer_program" \
+        --cppl-trust-report > "$out/pointer_program.report" 2> "$out/pointer_program.err" ||
+        fail "an executable passing pointers to its checked callees was refused ($standard)"
+    expect_line "$out/pointer_program.report" '^  claim: +Checked memory safety$'
+    expect_line "$out/pointer_program.report" '^  closed: +yes$'
+    expect_line "$out/pointer_program.report" '^  open entry points: +0$'
+    expect_line "$out/pointer_program.report" '^    checked: function get '
+    expect_line "$out/pointer_program.report" '^    checked: function main '
+    "$out/pointer_program"
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe "$FIXTURES/pointer_program_unsafe.cpp" \
+        -o "$out/pointer_unsafe" --cppl-trust-report > "$out/pointer_unsafe.report" 2> "$out/pointer_unsafe.err" ||
+        fail "an executable with an unsafe caller was refused under memory-safe ($standard)"
+    expect_line "$out/pointer_unsafe.report" '^  claim: +Unchecked$'
+    expect_line "$out/pointer_unsafe.report" "^    conditional: function get \\(.*pointer_program_unsafe.cpp:7:19\\), it rests on the unsafe function 'outside'"
+    refuse_line "$out/pointer_unsafe.report" '^    checked: function get '
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe-strict "$FIXTURES/pointer_program_unsafe.cpp" \
+        -o "$out/pointer_strict" 2> "$out/pointer_strict.err"; then
+        fail "an executable with an unsafe caller was admitted under memory-safe-strict ($standard)"
+    fi
+    expect_line "$out/pointer_strict.err" "pointer_program_unsafe.cpp:7:19: error \\[policy\\]: memory-safe-strict profile: function 'get' is refused: it rests on the unsafe function 'outside'"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
         -o "$out/objective.o" 2> "$out/objective.err"; then
         fail "an Objective-C++ definition was admitted under the profile ($standard)"

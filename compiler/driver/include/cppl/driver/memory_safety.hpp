@@ -147,6 +147,10 @@ struct Definition {
     bool external = false;
     // `main`, where an executable starts.
     bool main = false;
+    // A function whose resource contract requires something of its caller
+    // (SPEC.md MEM-059): its coverage holds only where every caller meets it,
+    // which only a checked caller is shown to (MSP-044).
+    bool entry_contract = false;
     // What its coverage rests on beyond the baseline, its own unsafe blocks
     // among them.
     std::vector<Dependency> dependencies;

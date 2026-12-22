@@ -381,6 +381,7 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
             return std::unexpected(left.error());
         }
         leak_dynamic();
+        settle_contract();
         // C++ [basic.start.main]: reaching the end of main is return 0.
         std::vector<kernel::Term> returned;
         if (main) {
@@ -388,6 +389,9 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
         }
         emit(resource::Return{std::move(returned), {}}, *body);
         open_.clear();
+    }
+    if (Done exits = check_contract_exits(definition); !exits) {
+        return std::unexpected(exits.error());
     }
     if (program_.nodes.size() > resource::kMaxNodes || program_.logical.size() > resource::kMaxVariables) {
         return std::unexpected(
@@ -404,9 +408,16 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
 // function's: they are acquired and initialized before its body runs, and
 // ended and released at each of its exits, after the body's own (MEM-048).
 ResourceLowering::Done ResourceLowering::lower_parameters(CXCursor definition) {
+    if (Done contracted = lower_contract_parameters(definition); !contracted) {
+        return contracted;
+    }
     const int count = clang_Cursor_getNumArguments(definition);
     for (int index = 0; index < count; ++index) {
         const CXCursor parameter = clang_Cursor_getArgument(definition, static_cast<unsigned>(index));
+        // A pointer parameter of a given contract (MEM-059).
+        if (find_live(parameter) != nullptr) {
+            continue;
+        }
         const auto scalar = resource_scalar(clang_getCursorType(parameter));
         if (!scalar) {
             return std::unexpected(resource_refusal(parameter, std::string(kUnmodeled),
@@ -881,6 +892,7 @@ ResourceLowering::Done ResourceLowering::lower_return(CXCursor statement) {
         return left;
     }
     leak_dynamic();
+    settle_contract();
     emit(resource::Return{std::move(returned), {}}, statement);
     open_.clear();
     state_ = kept;

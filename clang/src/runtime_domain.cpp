@@ -489,7 +489,8 @@ class Scan {
         }
         if (request_.certify_runtime && !system && definition.unsafe_blocks.empty() &&
             !unsafe_symbols_.contains(definition.symbol)) {
-            auto modeled = detail::lower_certifiable_resource_program(cursor, definition.symbol);
+            auto modeled =
+                detail::lower_certifiable_resource_program(cursor, definition.symbol, &request_.resource_summaries);
             if (modeled) {
                 definition.resource_program = std::move(*modeled);
             } else {

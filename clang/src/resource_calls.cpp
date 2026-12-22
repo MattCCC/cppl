@@ -263,6 +263,10 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
             resource_refusal(call, std::string(kCorrespondence), "the arguments of this call could not be resolved"));
     }
     const CXSourceRange extent = clang_getCursorExtent(call);
+    // A callee with pointer parameters is called only where its summary is
+    // given, and is passed pointers its summary instantiates (MEM-059).
+    const resource::Summary* summary = summary_of(usr);
+    std::vector<Passed> passed;
     for (int index = 0; index < count; ++index) {
         const CXCursor argument = clang_Cursor_getArgument(call, static_cast<unsigned>(index));
         const CXCursor parameter = clang_Cursor_getArgument(definition, static_cast<unsigned>(index));
@@ -270,6 +274,21 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
             return std::unexpected(refuse(call, "a call of '" + name +
                                                     "' that uses a default argument is not modeled by the resource "
                                                     "program"));
+        }
+        if (summaries_ != nullptr && clang_getCanonicalType(clang_getCursorType(parameter)).kind == CXType_Pointer) {
+            if (summary == nullptr) {
+                return std::unexpected(resource_refusal(call, "MEM-059",
+                                                        "a call of '" + name +
+                                                            "' passing a pointer, whose resource contract the "
+                                                            "lowering is not given, is not modeled by the resource "
+                                                            "program"));
+            }
+            auto pointer = pointer_argument(argument, parameter);
+            if (!pointer) {
+                return std::unexpected(std::move(pointer.error()));
+            }
+            passed.push_back(*pointer);
+            continue;
         }
         const auto scalar = resource_scalar(clang_getCursorType(parameter));
         if (!scalar) {
@@ -306,6 +325,16 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
     }
     resource::Call node;
     node.callee = static_cast<std::uint32_t>(known - program_.callees.begin());
+    if (summary != nullptr && !passed.empty()) {
+        if (summary->pointer_parameters != passed.size() || !summary->logical_parameters.empty()) {
+            return std::unexpected(
+                resource_refusal(call, std::string(kCorrespondence),
+                                 "the resource contract given of '" + name + "' is not of the parameters it declares"));
+        }
+        for (const Passed& pointer : passed) {
+            node.pointers.push_back(pointer.pointer);
+        }
+    }
     std::optional<Value> value;
     if (result.has_value()) {
         const resource::LogicalVar target = fresh_logical(*result);
@@ -315,6 +344,15 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
         value = Value{kernel::Term::variable(kernel::VarIndex{target.value}), *result};
     }
     emit(std::move(node), call);
+    if (summary != nullptr && !passed.empty()) {
+        // The versions and regions the call's instantiation numbers its own
+        // from, which no operation and no object of the function has.
+        for (std::uint32_t version = 0; version < resource_summary_versions(*summary); ++version) {
+            fresh_version();
+        }
+        program_.regions += summary->regions + summary->fresh_regions;
+        after_call(*summary, passed);
+    }
     return value;
 }
 

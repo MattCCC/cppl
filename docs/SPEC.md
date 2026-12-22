@@ -5673,7 +5673,7 @@ state the storage model of §12.10 and Annex E tracks, the judgment by which eac
 operation is checked, and the certificate an independent checker decides. It adds no source
 syntax and changes nothing outside the profile. The identifiers of the implementation's
 representation are in `resource/include/cppl/resource`, and the plain Coq statement of the
-calculus is `formal/rocq/Resource.v`.
+calculus is the development `formal/rocq/Resource*.v`.
 
 [MEM-008] The resource state extends the storage model of §12.10 and Annex E; it is not a
 second model. A region of VERIFIED-035 is one allocation: the storage of one complete object
@@ -6150,9 +6150,9 @@ name is reserved ([extern.names]) and to which the compiler may give the library
 meaning whatever its body says (libclang reports no builtin, so every such function is
 refused), and one declared in the namespace `std`, `posix`, or `std` followed by digits
 ([namespace.std], [namespace.posix], [namespace.future]) -- references and pointers other
-than the local ones MEM-055 and MEM-057 admit, arrays other than the local ones MEM-057 admits,
-objects of class type, calls other than the direct calls MEM-058 admits (implicit constructor
-and destructor calls among them), `new` and `delete` other than the forms MEM-056 admits, lambdas,
+than the local ones MEM-055 and MEM-057 admit and the pointer parameters MEM-059 admits, arrays
+other than the local ones MEM-057 admits, objects of class type, calls other than the direct
+calls MEM-058 admits (implicit constructor and destructor calls among them), `new` and `delete` other than the forms MEM-056 admits, lambdas,
 `switch`, `goto` and labels, `try` and `throw`,
 range-based `for`, objects of static or thread storage duration, a proof-only declaration in a
 body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
@@ -6180,9 +6180,9 @@ designates the same object, or is null, on every route, or the body is refused. 
 name: a reference or pointer with no initializer, a reference bound to anything but an object
 of its type, a pointer to anything but such an object, `*` of a null pointer constant, a null
 pointer constant other than `nullptr`, an implicit conversion to a pointer from another type,
-pointer arithmetic, a pointer used other than by `*`, by `&` of what it designates or by being
-assigned a pointer, and every pointer that is not a local pointer of the function, its
-parameters among them.
+pointer arithmetic other than MEM-057's, a pointer used other than by `*`, by `&` of what it
+designates, by being assigned a pointer or as a later rule of this section admits, and every
+pointer that is not a local pointer of the function or a parameter MEM-059 admits.
 
 [MEM-056] **Dynamic storage.** The lowering admits a new-expression `new T`, `new T()`,
 `new T(e)`, `new T{}` or `new T{e}`, or the same written `::new`, of a type `T` MEM-052 admits
@@ -6292,12 +6292,12 @@ object designates an array of one (C++ [expr.add]): it may be offset to one past
 
 [MEM-058] **Calls.** The lowering admits a direct call, by its name, of a function that is not a
 member, not variadic and not a template specialization, that the unit defines outside a system
-header, and whose parameters and result MEM-052 admits. The call stands as the
+header, and whose parameters and result MEM-052 admits or MEM-059 adds. The call stands as the
 whole of a local's initializer, of the right operand of an assignment `=` at the top of an
 expression statement, of the operand of `return`, or of an expression statement, parentheses
 around it and an implicit conversion between scalars of its result changing nothing; a call of
 a function returning `void` stands only as an expression statement. Its arguments are values
-MEM-049 admits, so no argument calls a function or modifies an
+MEM-049 admits, or the pointers MEM-059 admits, so no argument calls a function or modifies an
 object: they are evaluated first, their reads unordered among themselves, and all of them, with
 the naming of the callee, precede the callee's body (C++ [expr.call], [intro.execution]); the
 target of the assignment is only named before the call and written after its value is
@@ -6323,6 +6323,56 @@ that uses a default argument; a call anywhere else in an expression, as a condit
 operand of an operator or as an argument; and recursion, a function calling itself directly or
 through others, since checking it would assume its own summary while establishing it and the
 calculus bounds no depth of calls.
+
+[MEM-059] **Pointer parameters and resource contracts.** Where the lowering is given the
+summary (MEM-019, MEM-030 to MEM-033) of a function by its semantic identity, the function may
+have parameters of type pointer to a scalar MEM-052 admits, and so may the callees whose
+summaries it is given. Each is the summary's pointer parameter of its position among them, at the
+provenance the precondition states. The object a `readable(p)` or `writable(p)` of one object
+states is held at entry as the summary's chunk: a share of initialized contents for `readable`,
+the whole of live contents for `writable`. Under a guarded clause (MEM-031) it is held under the
+guard of `p`, which a null test of `p` opens on its not-null edge (MEM-056). A parameter no clause
+names designates nothing the function holds. An unguarded `readable` or `writable` precondition
+states too that what it covers lies within the object or array its pointer designates (C++
+[basic.compound], [expr.add]): the summary's preconditions hold that the object's start is at most
+the offset and the clause's end at most the object's end. A guarded clause states the same bound
+over the ghosts of its guard, which the caller binds from its provenance, and a `nullptr` argument
+to one element at offset 0. A caller meets them from its own provenance. `*p` reads and writes are `Read` and `Write` through
+the parameter, and whether one is defined is the checker's decision alone: a write through a
+share, an access through a parameter no clause names, and an access of a guarded parameter on a
+route no null test opened are all refused by the checker. At each exit what the postcondition
+states is held at the state and the version it states, and the rest is given up. A call of such a
+callee passes for each pointer parameter `&` of an object, a local pointer, a pointer parameter or
+`nullptr`, the last as a `Null` pointer, and is checked against the callee's summary, instantiated
+from what the caller holds (MEM-019). The certificate splits a share off the whole of an
+initialized object for `readable` and joins it back after the call. For `writable` it forgets
+the contents, so they come back indeterminate, and no contract form returns them initialized.
+What the callee's outcome does not give back is gone for the caller, whose later accesses and the
+end of its object's lifetime are refused by the checker. Of the capabilities, only `readable`
+and `writable` of one object are admitted, guarded or not, in the precondition, and unguarded in
+the postcondition. What a contract states of its pointers' ghosts is owed at each call and read by
+the body from its context, as the checker decides. Refused by name: a sized clause, `owns`,
+`alive`, `aliases`, `borrows`, a summary stating a proposition over the function's by-value
+arguments, a returned pointer, a function with resource clauses that can exit by an exception, a
+call passing a pointer to a callee whose summary is not given, and a pointer argument of any other
+form. A compile derives the summary of each verified free function a unit defines with a pointer
+parameter or a capability in its contract from the capabilities its `expects` states
+(VERIFIED-036, VERIFIED-046), and only where the reading the bridge records for the body's lowering
+and the verification's own reading of the contract state the same capabilities of the same
+parameters, with the same counts and the same null guards. Each is the precondition clause MEM-030
+or MEM-031 makes of it. A capability of C++L is stated for the call (VERIFIED-036, STDMODEL-016),
+and no `ensures` of the language states one, so each unguarded one is stated in the derived
+postcondition too and the caller retains it; a guarded one is not, so a call consumes it
+(MEM-032). The contract's ordinary predicates and guarantees are the verification's: the summary
+states none of them, so it asks no caller for them and grants no body them. The erased runtime
+definition of the summary's semantic identity whose name stands where the verified definition's
+does is lowered with the summaries, and its program must state exactly the derived summary: a
+runtime definition of that identity anywhere else, and a program stating any contract the compile
+did not derive, are refused. A function whose contract the compile derives no summary of is
+refused, saying why. A runtime definition with a pointer parameter and no derived summary, as a
+function that is not verified has, is refused as MEM-052 states. A function with a resource
+precondition that code outside the unit may call is an open entry, so its claim is at most
+Conditional (MEM-041, MEM-043).
 
 ## 32.11 Memory safety records of verification interfaces
 

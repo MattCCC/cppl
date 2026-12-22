@@ -44,6 +44,7 @@
 #include "library_specification.hpp"
 #include "math_mode.hpp"
 #include "pipeline_diagnostics.hpp"
+#include "profile_inputs.hpp"
 #include "refinement_snapshot.hpp"
 #include "target.hpp"
 
@@ -898,6 +899,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
     outcome.runtime_path = runtime_path.string();
     outcome.runtime_digest = source::hash_bytes(erased.runtime).to_hex();
+    outcome.profile_inputs = profile_inputs_of(program, results, outcome.counters.closure, elaborated.module, unit);
     if (capture_refinement && replay_erasure_requested() &&
         !capture_erased_ast(std::move(parse_request), projection, syntax, outcome)) {
         report(engine, diagnostics::Category::Internal, "could not capture the erased program for semantic replay");
