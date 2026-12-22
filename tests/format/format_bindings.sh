@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # SPEC: PROOF-012 PROOF-018 PROOF-019 SCHEMA-077 SCHEMA-078
+# SPEC: SCHEMA-079 SCHEMA-080 SCHEMA-082 SCHEMA-083 SCHEMA-084
 # Formatting `let` keeps its meaning. The four forms (`let h : P = e;`,
 # `let h : P = { ... }`, `let h = e;`, `let s : D = init;`) in concrete
 # proofs and in bodies of mathematical Laws are written out of layout,
 # formatted, and must come back to the canonical bytes, recheck to the same
 # evidence in every standard (only source positions and the identities
 # derived from them may move), keep every comment, and stay fixed under a
-# second pass.
+# second pass. So must the other statements of a mathematical Law's body,
+# with bindings in their arms.
 set -euo pipefail
 
 CPPL="$1"
@@ -130,3 +132,49 @@ grep -Fq '    let s : T = op(a, b);' laws.cpp || fail "a value binding did not g
 grep -Fq '    let inner : t==s = idem(s); // stated' laws.cpp || fail "a stated binding lost its line" laws.cpp
 grep -Fq '    let outer = idem(t);' laws.cpp || fail "an inferred binding did not get its header" laws.cpp
 grep -Fq '    let flag : d==c = {' laws.cpp || fail "a binding proved by a body did not get its header" laws.cpp
+
+# The other statements of a mathematical Law's body: `cases` over an
+# inductive value with an omitted case and over a disjunction, `decompose`,
+# `rewrite` and `contradiction`, out of layout, with bindings in their arms.
+cat > statements.cpp <<'EOF'
+@inductive Count { Zero; Succ(Count); }
+law apart(Count x) expects(h0 : x != Zero) proves(x == Succ(match(x){Zero=>x,Succ(q)=>q}))
+{
+cases x {
+omit Count::Zero by contradiction h0;
+   Count::Succ(p) => { assume h : x == Succ(p);
+exact h; }
+}
+}
+law split(@Prop A,@Prop B,@Prop G) expects(d : A || B,l : A ==> G,r : B ==> G) proves(G)
+{
+  cases d {
+      alternative<1> => {
+ assume b : B;
+ let g : B ==> G=r;
+  exact g;
+      }
+   alternative<0> => { assume a : A;
+     exact l; }
+  }
+}
+law witness(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,@Prop G)
+    expects(h : exists(T x){P(x) && Q(x)},k : forall(T y){Q(y) ==> G}) proves(G)
+{
+decompose h { components(w,p,q) => {   let found=k(w);
+exact found; } }
+}
+law shifted(@Type T,@Fn<T,@Prop> P,@Fn<T,T> f,T a,T b) expects(e : a==b,h : P(f(b))) proves(P(f(a)))
+{
+rewrite e;
+      exact h;
+}
+law below(@N x,@Fn<@N,@Prop> P) expects(h : x < @N(0)) proves(P(x))
+{   contradiction h; }
+EOF
+roundtrip statements
+for line in '        omit Count::Zero by contradiction h0;' '        Count::Succ(p) => {' '            exact h;' \
+    '        alternative<1> => {' '            let g : B ==> G = r;' '    decompose h {' \
+    '        components(w, p, q) => {' '            let found = k(w);' '    rewrite e;' '    contradiction h;'; do
+    grep -Fxq -- "$line" statements.cpp || fail "a statement of a Law's body is not laid out: '$line'" statements.cpp
+done
