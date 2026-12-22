@@ -166,6 +166,25 @@ the only assurance for production code (`README.md`, "Status").
   one (SCHEMA-031); propositions, functions, sorts, pairs and nested subtypes
   are still refused (`unit_math_domain_test`, `e2e_math_domains`).
   Verification results change: more Laws are proven.
+- An existential over a natural or finite index may observe the index through
+  a call, such as `exists(@Fin<n> i){f(i) <= f(i)}`. The observation stands for
+  any value of its type, bound and congruent with other calls of the same
+  function, under the witness (SCHEMA-068). Such Laws used to stop at
+  "expected scalar finite index property" (`e2e_math_types`). Verification
+  results change: more Laws are proven.
+- A Law over a quotient may bind functions over `bool`, `@N` and `@Z`
+  (SCHEMA-031), such as `law l(Q a,Q b,@Fn<@Z,@Z> f) expects(a == b)
+  proves(f(lift(a)) == f(lift(b)));`. Each call is observed, related to the
+  other calls of the same function only by congruence. Such Laws used to stop
+  at "expected earlier quotient"; other binders beside a quotient are now
+  refused by name (`e2e_math_types`). Verification results change: more Laws
+  are proven.
+- Equality at a rigid type now follows congruence: equal arguments give equal
+  results of one function, below further applications and at either end of a
+  chain of premises (SCHEMA-029). `law twice(@Type T,@Fn<T,T> f,T x)
+  expects(f(x) == x) proves(f(f(x)) == x);` used to stay unproven. Injectivity,
+  another function and other arguments still prove nothing (`e2e_math_types`).
+  Verification results change: more Laws are proven.
 - Two finite indices with equal values are one index in every typed Law, not
   only in a numeric one: `value(i) == value(j)` proves `f(i) == f(j)` for any
   result type, `p(j)` from `p(i)`, and `value(g(i)) == value(g(j))` for a

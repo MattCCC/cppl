@@ -2834,8 +2834,17 @@ format-nested-binding-laid-out	compiler/formatter/src/format_arms.cpp	const bool
 clause-word-without-parenthesis	compiler/frontend/src/recognizer_declarators.cpp	is_specification_clause(token)) {	is_specification_clause(token) && tokens[cursor + 1].is_punctuator("(")) {	^conformance_grammar_productions$
 pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	if (false && is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	^conformance_grammar_productions$
 math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$
-connective-loose-operand	compiler/frontend/src/formal_projection.cpp	loose != last) {	loose == kUnbalanced) {	^unit_connective_test$
+math-dependent-observation-identity	compiler/artifact/src/evidence_scalar.cpp	if (const auto it = dependents.find(identity); it != dependents.end())	if (const auto it = dependents.begin(); it != dependents.end())	^e2e_math_types$
+math-quotient-call-same-function	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[0] != right.parts[0])	if (false && left.parts[0] != right.parts[0])	^e2e_math_types$
+math-quotient-call-same-argument	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[j] != right.parts[j])	if (false && left.parts[j] != right.parts[j])	^e2e_math_types$
+math-congruence-same-function	compiler/artifact/src/evidence_relations.cpp	x.tag != y.tag || x.slot != y.slot ||	x.tag != y.tag ||	^e2e_math_types$
+math-congruence-every-argument	compiler/artifact/src/evidence_relations.cpp	for (std::size_t i = projection ? 1 : 0; i < x.parts.size(); ++i) {	for (std::size_t i = x.parts.size(); i < x.parts.size(); ++i) {	^e2e_math_types$
+collection-witness-exact	compiler/driver/src/math_encode.cpp	(fact->second == bound || fact->second == member)	(true || fact->second == bound || fact->second == member)	^e2e_collection_notation$
+collection-witness-negated-arm	compiler/driver/src/math_encode.cpp	otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});	otherwise.facts.insert_or_assign(args[1].text, guard);	^e2e_collection_notation$
+collection-member-known	compiler/driver/src/math_encode.cpp	check(name == "size" || name == "contains" || name == "at", member,	check(true || name == "size" || name == "contains" || name == "at", member,	^e2e_collection_notation$
+collection-member-dictionary	compiler/driver/src/math_encode.cpp	(n.form == Form::Member && (n.text.empty() || !dictionaries.contains(n.text)))	(n.form == Form::Member)	^e2e_collection_notation$
 connective-equivalence-chain	compiler/frontend/src/formal_projection.cpp	other != left && other != kUnbalanced)	false && other != left && other != kUnbalanced)	^unit_connective_test$
+connective-loose-operand	compiler/frontend/src/formal_projection.cpp	loose != last) {	loose == kUnbalanced) {	^unit_connective_test$
 connective-malformed-category	compiler/frontend/src/projection.cpp	formula.malformed ? diagnostics::Category::CpplSyntax : diagnostics::Category::UnsupportedSemantics;	diagnostics::Category::UnsupportedSemantics;	^(unit_connective_test|negative_connectives)$
 math-equivalence-chain	compiler/driver/src/math_parser.cpp	if (equivalence && equivalent)	if (false && equivalence && equivalent)	^unit_math_parser_test$
 contract-repeated-ensures-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	ensured = conjoin(std::move(ensured), std::move(parts[index].first));	static_cast<void>(parts[index]);	^e2e_repeated_clauses$
@@ -2874,6 +2883,7 @@ math-binding-guard-negated	compiler/driver/src/math_proofs.cpp	const N guard = n
 collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
 typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
 typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
+typed-law-actual-equality-domain	compiler/artifact/src/evidence_quantifiers.cpp	if (infer_type(actual, context) == domain)	if (true)	^unit_evidence_test$
 MUTATIONS
 )
 

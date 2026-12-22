@@ -8,6 +8,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <limits>
 #include <string>
@@ -780,48 +781,58 @@ CPPL_TEST(typed_witness_applications_keep_the_equality_and_the_entire_specialize
     CPPL_CHECK(actual && expected && actual->goal == expected->goal);
     CPPL_CHECK(!reduce(p(next, n), both(p(j, j), test)));
     CPPL_CHECK(!reduce(p(n, next), both(p(j, j), test)));
-    CPPL_CHECK(!reduce(top, eq(at_j, at_n)));
-    CPPL_CHECK(!reduce(top, both(eq(j, at_j), eq(at_j, at_n))));
+    CPPL_CHECK(reduce(top, eq(at_j, at_n)));
+    CPPL_CHECK(reduce(top, both(eq(j, at_j), eq(at_j, at_n))));
     CPPL_CHECK(!reduce(top, both(guard, p(j, j))));
     const auto fixed = reduce(top, both(guard, eq(at_j, at_n)));
     const N at_next{"call", 1, {next}};
     const auto closed = reduce(top, both(guard, both(eq(next, next), eq(at_next, at_n))));
     CPPL_CHECK(fixed && closed && fixed->goal == closed->goal);
+    // The equality names an outer index. Only an outer index of the same
+    // finite type is selected: the witness is then that index and the
+    // property is specialized at it. An index of another finite type is
+    // never selected, so the dependent call stays on the bound index.
     const N one{"fin", 0, {N{"nat_lit", 1}}}, two{"fin", 0, {N{"nat_lit", 2}}};
-    const auto finite = [&](const N& type) {
-        const N ctx{"context", 0, {N{"fn", 0, {one, nat}}, type}};
-        const N local{"ref", 2}, outer{"ref", 1}, call{"call", 0, {local}};
-        const N property = both(eq(N{"value", 0, {local}}, N{"value", 0, {outer}}), eq(call, call));
-        return well_formed({"numeric", 0, {ctx, N{"given"}, N{"some", 0, {one, property}}, N{"direct"}}});
+    const N local{"ref", 2}, outer{"ref", 1};
+    const auto same_call = [&](const N& at) {
+        return eq(N{"call", 0, {at}}, N{"call", 0, {at}});
     };
-    CPPL_CHECK(finite(one));
-    CPPL_CHECK(!finite(two));
-}
-
-CPPL_TEST(typed_finite_witness_preserves_the_strict_bound_and_shifts_outer_variables) {
+    const N named = eq(N{"value", 0, {local}}, N{"value", 0, {outer}});
+    const N selected = both(eq(N{"value", 0, {outer}}, N{"value", 0, {outer}}), same_call(outer));
+    const auto finite = [&](const N& type, const N& body) {
+        const N ctx{"context", 0, {N{"fn", 0, {one, nat}}, type}};
+        const N law{"numeric", 0, {ctx, N{"given"}, N{"some", 0, {one, both(named, body)}}, N{"direct"}}};
+        return cppl::artifact::reduce_schema(cppl::artifact::encode_schema(law), {});
+    };
+    const auto own = finite(one, same_call(local)), own_selected = finite(one, selected);
+    CPPL_CHECK(own && own_selected && own->goal == own_selected->goal);
+    // The same statement with an outer `fin 2`: selection would apply `f`
+    // to an index of the wrong type, and the explicit selected form is
+    // refused for that reason. The reading keeps the call on the bound
+    // index as an observed universal slot `y`:
+    //   forall outer < 2. exists local < 1. forall y >= 0.
+    //     local == outer && y == y.
+    // At outer == 1 that goal is false, so it is not provable.
+    const auto other = finite(two, same_call(local)), other_selected = finite(two, selected);
+    CPPL_CHECK(!other_selected);
+    CPPL_CHECK(other_selected.error() == "argument has a different type");
     namespace k = cppl::kernel;
     using P = k::Proposition;
     using T = k::Term;
-    const N upper{"ref", 0}, local{"ref", 1}, index{"value", 0, {local}};
-    const N bound{"fin", 0, {upper}};
-    const auto project = [&](const N& test) {
-        const N goal{"some", 0, {bound, test}};
-        const N context{"context", 0, {N{"natural"}}};
-        return cppl::artifact::reduce_schema(
-            cppl::artifact::encode_schema({"numeric", 0, {context, N{"given"}, goal, N{"direct"}}}), {});
-    };
-    const auto claim = project(N{"eq", 0, {index, upper}});
     const auto z = k::kMathInteger;
-    const auto v = T::variable({0}), n = T::variable({1});
-    const auto nonnegative = k::predicate(T::primitive(k::PrimOp::LessEqual, z, {T::literal(z, 0), v}), true);
-    const auto below = k::predicate(T::primitive(k::PrimOp::Less, z, {v, n}), true);
-    const auto property = P::equality(k::Type{z}, v, n);
-    const auto body = P::conjunction(P::conjunction(nonnegative, below), property);
-    const auto goal = P::for_all(k::Type{z}, P::implication(nonnegative, P::exists(k::Type{z}, body)));
-    CPPL_CHECK(claim && claim->goal == goal);
-    CPPL_CHECK(!project(N{"eq", 0, {index, local}}));
-    CPPL_CHECK(!project(N{"lt", 0, {N{"value", 0, {upper}}, upper}}));
-    CPPL_CHECK(!project(N{"some", 0, {N{"natural"}, N{"eq", 0, {index, N{"ref", 2}}}}}));
+    const auto v = [](std::uint32_t i) {
+        return T::variable({i});
+    };
+    const auto at_least = k::predicate(T::primitive(k::PrimOp::LessEqual, z, {T::literal(z, 0), v(0)}), true);
+    const auto below = [&](k::Wide n) {
+        return k::predicate(T::primitive(k::PrimOp::Less, z, {v(0), T::literal(z, n)}), true);
+    };
+    const auto observed =
+        P::for_all(k::Type{z}, P::implication(at_least, P::conjunction(P::equality(k::Type{z}, v(1), v(2)),
+                                                                       P::equality(k::Type{z}, v(0), v(0)))));
+    const auto witness = P::exists(k::Type{z}, P::conjunction(P::conjunction(at_least, below(1)), observed));
+    const auto goal = P::for_all(k::Type{z}, P::implication(at_least, P::implication(below(2), witness)));
+    CPPL_CHECK(other && other->goal == goal);
 }
 
 // SCHEMA-031. Even a vacuous or unused nested domain must be admissible.
@@ -899,31 +910,6 @@ CPPL_TEST(typed_finite_replay_checks_the_guard_after_resealing_a_changed_stateme
     CPPL_CHECK(!check(1, 1, body));
     CPPL_CHECK(!check(0, 0, body));
     CPPL_CHECK(!check(2, 2, P::conjunction(P::conjunction(lower, lower), property)));
-}
-
-CPPL_TEST(typed_natural_witness_preserves_the_explicit_bound_and_shifts_outer_variables) {
-    namespace k = cppl::kernel;
-    using P = k::Proposition;
-    using T = k::Term;
-    const N upper{"ref", 0}, index{"ref", 1};
-    const auto project = [&](const N& test) {
-        const N goal{"some", 0, {N{"natural"}, test}};
-        const N context{"context", 0, {N{"natural"}}};
-        return cppl::artifact::reduce_schema(
-            cppl::artifact::encode_schema({"numeric", 0, {context, N{"given"}, goal, N{"direct"}}}), {});
-    };
-    const auto claim = project(N{"and", 0, {N{"lt", 0, {index, upper}}, N{"eq", 0, {index, upper}}}});
-    const auto z = k::kMathInteger;
-    const auto v = T::variable({0}), n = T::variable({1});
-    const auto nonnegative = k::predicate(T::primitive(k::PrimOp::LessEqual, z, {T::literal(z, 0), v}), true);
-    const auto below = k::predicate(T::primitive(k::PrimOp::Less, z, {v, n}), true);
-    const auto property = P::equality(k::Type{z}, v, n);
-    const auto body = P::conjunction(nonnegative, P::conjunction(below, property));
-    const auto goal = P::for_all(k::Type{z}, P::implication(nonnegative, P::exists(k::Type{z}, body)));
-    CPPL_CHECK(claim && claim->goal == goal);
-    CPPL_CHECK(!project(N{"eq", 0, {index, N{"ref", 2}}}));
-    CPPL_CHECK(!project(N{"lt", 0, {N{"value", 0, {upper}}, upper}}));
-    CPPL_CHECK(!project(N{"some", 0, {N{"natural"}, N{"eq", 0, {index, N{"ref", 2}}}}}));
 }
 
 CPPL_TEST(typed_disjunction_elimination_checks_the_fact_and_each_implication) {

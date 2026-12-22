@@ -190,8 +190,8 @@ case to its tests, mutations and proof obligations.
 | Functions and pairs | Typed lambdas, dependent calls, pair projections, explicit transport and type inference through collections and rigid family arguments | No implicit function extensionality or conversion between distinct indices. |
 | [Families and structures](rfcs/0051-family-and-structure-telescopes.md) | Ordered parameters, universe levels and dictionary operations | A unary `@Type` carrier requires level zero. Algebraic laws require evidence. |
 | [Finite domains](rfcs/0052-finite-index-domains.md) | Symbolic bounds, empty domains and guarded witnesses | Removing a binder requires an independent body or a proof that the domain is empty. |
-| [Collections](rfcs/0053-parametric-collections.md) | Typed sequences, sets, maps, reflected key equality and multiplicities | A lookup needs a bound or membership proof. Samples alone cannot establish collection equality. |
-| Definitions and arithmetic | Helper expansion, constructor cases, scalar quotients and Euclidean congruence | Constructor cases provide no induction hypothesis. Quotient operations need representative independence. |
+| [Collections](rfcs/0053-parametric-collections.md) | Typed sequences, sets, maps, reflected key equality and multiplicities; member and index notation (`s[i]`, `m[i, j]`, `s.size()`, `S.contains(x)`) with one certificate per observation | A lookup needs a bound or membership proof, written or taken from a branch case or named premise; the left operand of `==>` is none. Samples alone cannot establish collection equality. |
+| Definitions and arithmetic | Helper expansion, constructor cases, scalar quotients with function parameters over scalars and Euclidean congruence | Constructor cases provide no induction hypothesis. Quotient operations need representative independence. A Law over a quotient binds only scalars, earlier quotients and functions over scalars, and a quotient has one scalar carrier: other binders are refused by name. |
 
 Rocq proves properties of the modeled reductions. Full correspondence
 between the native decoder and those models remains open.
