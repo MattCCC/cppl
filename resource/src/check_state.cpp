@@ -62,9 +62,28 @@ bool guarded_in_scope(const Guarded& guarded, const Scope& scope) {
            all_of(guarded.extents, [&](const RegionExtent& extent) { return extent_in_scope(extent, scope); });
 }
 
+// A stored leaf (MEM-070): one leaf held whole and initialized; open with a
+// pointer variable and owning nothing, or closed with what it owns, of a
+// dynamic release form.
+bool stored_in_scope(const Stored& stored, const Scope& scope) {
+    const Chunk& holder = stored.holder;
+    if (!chunk_in_scope(holder, scope) || !holder.permission.is_whole() || holder.state != ObjectState::Initialized ||
+        stored.opened.has_value() == stored.owns.has_value() || stored.nullness > Nullness::MaybeNull) {
+        return false;
+    }
+    if (stored.opened) {
+        return stored.opened->value < scope.pointers && stored.nullness == Nullness::Null;
+    }
+    const Ownership& owns = *stored.owns;
+    return owns.leaves >= 1 && owns.stride >= 1 && owns.leaves % owns.stride == 0 &&
+           owns.state != ObjectState::Absent && owns.state <= ObjectState::Initialized &&
+           owns.form > ReleaseForm::ScopeEnd && owns.form <= ReleaseForm::Custom &&
+           (owns.form == ReleaseForm::Custom) == !owns.deallocator.empty();
+}
+
 std::size_t atoms(const ResourceState& state) {
     std::size_t count = state.chunks.size() + state.releases.size() + state.guarded.size() + state.provenance.size() +
-                        state.extents.size() + state.null.size();
+                        state.extents.size() + state.null.size() + state.stored.size();
     for (const auto& guarded : state.guarded) {
         count += guarded.chunks.size() + guarded.releases.size() + guarded.extents.size();
     }
@@ -136,7 +155,8 @@ Checked<void> state_in_scope(const ResourceState& state, const Scope& scope, std
         all_of(state.guarded, [&](const Guarded& guarded) { return guarded_in_scope(guarded, scope); }) &&
         all_of(state.provenance, [&](const Provenance& fact) { return provenance_in_scope(fact, scope); }) &&
         all_of(state.extents, [&](const RegionExtent& extent) { return extent_in_scope(extent, scope); }) &&
-        all_of(state.null, [&](const PointerVar& pointer) { return pointer.value < scope.pointers; });
+        all_of(state.null, [&](const PointerVar& pointer) { return pointer.value < scope.pointers; }) &&
+        all_of(state.stored, [&](const Stored& stored) { return stored_in_scope(stored, scope); });
     if (!fits) {
         return refuse(kValidity, std::string(where) +
                                      " names a variable, region or pointer the function does not have, nests past "
@@ -172,10 +192,12 @@ bool state_mentions(const ResourceState& state, LogicalVar variable) {
         return mentions(item.leaves, index);
     };
     return any_of(state.chunks, chunk) || any_of(state.provenance, fact) || any_of(state.extents, extent) ||
-           any_of(state.guarded, [&](const Guarded& guarded) {
-               return provenance_mentions(guarded.provenance, index) || any_of(guarded.chunks, chunk) ||
-                      any_of(guarded.extents, extent);
-           });
+           any_of(state.guarded,
+                  [&](const Guarded& guarded) {
+                      return provenance_mentions(guarded.provenance, index) || any_of(guarded.chunks, chunk) ||
+                             any_of(guarded.extents, extent);
+                  }) ||
+           any_of(state.stored, [&](const Stored& stored) { return chunk(stored.holder); });
 }
 
 bool holds_region(const ResourceState& state, RegionVar region) {
@@ -190,7 +212,8 @@ bool holds_region(const ResourceState& state, RegionVar region) {
                return guarded.provenance.region == region || any_of(guarded.chunks, chunk) ||
                       any_of(guarded.releases, token) ||
                       any_of(guarded.extents, [&](const RegionExtent& item) { return item.region == region; });
-           });
+           }) ||
+           any_of(state.stored, [&](const Stored& stored) { return chunk(stored.holder); });
 }
 
 bool state_mentions(const ResourceState& state, RegionVar region) {
@@ -204,7 +227,8 @@ bool holds_version(const ResourceState& state, Version version) {
         return item.version == version;
     };
     return any_of(state.chunks, chunk) ||
-           any_of(state.guarded, [&](const Guarded& guarded) { return any_of(guarded.chunks, chunk); });
+           any_of(state.guarded, [&](const Guarded& guarded) { return any_of(guarded.chunks, chunk); }) ||
+           any_of(state.stored, [&](const Stored& stored) { return chunk(stored.holder); });
 }
 
 void rename_state(ResourceState& state, const Renaming& renaming) {
@@ -228,6 +252,9 @@ void rename_state(ResourceState& state, const Renaming& renaming) {
         for (auto& extent : guarded.extents) {
             extent.leaves = rename(extent.leaves, renaming);
         }
+    }
+    for (auto& stored : state.stored) {
+        rename_footprint(stored.holder.footprint, renaming);
     }
 }
 
@@ -255,6 +282,12 @@ Checked<void> overwrite_pointer(ResourceState& state, PointerVar pointer) {
         return refuse("MEM-014", "pointer variable " + std::to_string(pointer.value) +
                                      " gets a new value while resources guarded by it are held; drop them first");
     }
+    // A stored leaf open with it holds its value (MEM-071).
+    if (any_of(state.stored, [&](const Stored& stored) { return stored.opened == pointer; })) {
+        return refuse("MEM-071", "pointer variable " + std::to_string(pointer.value) +
+                                     " gets a new value while a stored leaf open with it holds the old one; close "
+                                     "or give it up first");
+    }
     std::erase_if(state.provenance, [&](const Provenance& fact) { return fact.pointer == pointer; });
     std::erase(state.null, pointer);
     return {};
@@ -262,7 +295,7 @@ Checked<void> overwrite_pointer(ResourceState& state, PointerVar pointer) {
 
 bool same_linear(const ResourceState& left, const ResourceState& right) {
     return same_multiset(left.chunks, right.chunks) && same_multiset(left.releases, right.releases) &&
-           same_multiset(left.guarded, right.guarded);
+           same_multiset(left.guarded, right.guarded) && same_multiset(left.stored, right.stored);
 }
 
 bool facts_within(const ResourceState& facts, const ResourceState& state) {
@@ -277,6 +310,7 @@ void append(ResourceState& state, const ResourceState& added) {
     state.provenance.insert(state.provenance.end(), added.provenance.begin(), added.provenance.end());
     state.extents.insert(state.extents.end(), added.extents.begin(), added.extents.end());
     state.null.insert(state.null.end(), added.null.begin(), added.null.end());
+    state.stored.insert(state.stored.end(), added.stored.begin(), added.stored.end());
 }
 
 } // namespace cppl::resource::detail

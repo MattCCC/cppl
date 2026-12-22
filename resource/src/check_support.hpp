@@ -142,14 +142,40 @@ struct FunctionFacts {
     std::vector<bool> automatic;
     // The versions a `Write`, `Begin` or `End` establishes, sorted.
     std::vector<Version> established;
+    // The variable naming each version's contents, by version, and whether
+    // each logical variable names one (MEM-062).
+    std::vector<std::optional<LogicalVar>> contents;
+    std::vector<bool> naming;
 };
 
 [[nodiscard]] Checked<FunctionFacts> facts_of(const Function& function);
+
+// The contents of a version (check_contents.cpp, MEM-062). `name_contents`
+// fills the two tables of `facts` from the function's and refuses a function
+// whose contract or trusted boundary states contents a variable names.
+[[nodiscard]] Checked<void> name_contents(const Function& function, FunctionFacts& facts);
+[[nodiscard]] std::optional<LogicalVar> contents_of(const FunctionFacts& facts, Version version);
+[[nodiscard]] bool names_contents(const FunctionFacts& facts, LogicalVar variable);
+// Refused where `saved`, or a target other than an `Assign`'s, names a
+// version's contents, or an `Assign`'s does while `state` holds that version.
+[[nodiscard]] Checked<void> assigns_contents(const FunctionFacts& facts, const ResourceState& state, LogicalVar target,
+                                             LogicalVar saved, bool assign);
+// What a read of `leaves` leaves at `version` into `target` establishes:
+// `target` is the contents, where a variable of its type names them.
+[[nodiscard]] std::optional<kernel::Proposition> read_contents(const FunctionFacts& facts, LogicalVar target,
+                                                               Version version, std::uint32_t leaves);
 
 [[nodiscard]] Checked<kernel::Type> type_of(const kernel::Context& definitions, const FunctionFacts& facts,
                                             const kernel::Term& term);
 
 [[nodiscard]] bool established(const FunctionFacts& facts, Version version);
+
+// What a `Revise` of `chunk` to `version`, whose contents a variable names,
+// owes (check_joins.cpp, MEM-062): that variable equal to the one naming the
+// chunk's own contents. Refused where none names them, where the version is
+// established or where `state` holds it.
+[[nodiscard]] Checked<kernel::Proposition> revised_contents(const FunctionFacts& facts, const ResourceState& state,
+                                                            const Chunk& chunk, Version version);
 
 // Every summary of a certificate by identity: each function's contract,
 // which must be `Checked`, and each import, which must not be. Refused where
@@ -172,6 +198,19 @@ struct SummaryIndex {
                                                   const FunctionFacts& facts, const Node& node, const NodeProof& proof);
 [[nodiscard]] Checked<NodeDerivation> derive_exit(const kernel::Context& definitions, const FunctionFacts& facts,
                                                   const Node& node, const NodeProof& proof);
+
+// Stored pointers and what they own (check_stored.cpp, MEM-070, MEM-071):
+// the rules of `Store` and `ReadStored`, and the steps that close, weaken and
+// give up a stored leaf, each refused where it does not apply.
+[[nodiscard]] Checked<NodeDerivation> derive_stored(const FunctionFacts& facts, std::uint32_t index,
+                                                    const NodeProof& proof);
+[[nodiscard]] Checked<void> close_stored(ResourceState& state, const Close& step,
+                                         std::vector<kernel::Proposition>& owed);
+[[nodiscard]] Checked<void> weaken_stored(ResourceState& state, const Weaken& step);
+[[nodiscard]] Checked<void> unhold_stored(ResourceState& state, const Unhold& step);
+// Whether guarded resources hold an authority a stored leaf owned, which no
+// step drops (MEM-071).
+[[nodiscard]] bool holds_owned(const Guarded& guarded);
 
 // Ghost steps and arrival (check_steps.cpp).
 [[nodiscard]] Checked<EdgeDerivation> apply_steps(const FunctionFacts& facts, const NodeState& from,

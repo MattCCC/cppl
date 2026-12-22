@@ -392,7 +392,7 @@ provenance, extents, guarded resources), the modeled program a certificate is
 checked against, the judgment's shapes, the certificate and the verdicts, in
 `resource/include/cppl/resource`, with the same shapes stated in plain Coq in
 `formal/rocq/Resource.v` and held to them by `architecture_formal_model`
-(calculus `cppl-resource-0.2.0`). The independent checker
+(calculus `cppl-resource-0.3.0`). The independent checker
 (`resource/include/cppl/resource/check.hpp`, `resource/src/check*.cpp`;
 `TRUST.md` 15.1) implements every rule of MEM-017, the ghost steps of MEM-018,
 calls against checked, imported and asserted summaries with the reviewed
@@ -431,6 +431,26 @@ or an identity, and every truncation, respelling and oversized number of the
 text, is rejected; a change that leaves the same certificate to the checker
 is skipped and counted by name. That subset already relies
 on the resource checker. Ordinary verification makes no profile claim.
+
+A pointer stored in a leaf, and the storage it owns (MEM-070, MEM-071), are
+rules of the checker and forms of the certificate text: a stored leaf holds
+its leaf's chunk, is open with the pointer variable whose value it holds or
+closed over the `n` leaves of a dynamic block it owns with their release
+authority, and no step drops what it owns. `unit_resource_stored_test`
+checks hand-built certificates of a pointer stored, closed, read, deleted and
+given up, and of an owning box across its constructor's and destructor's
+calls, and refuses by the checker's rules their nearest twins: the leaf given
+up while it owns, the owned authority dropped, the stored pointer used once
+closed, the pointer a leaf is open with assigned, a close over released
+storage or by another form or stride, a destructor's requirement unmet, a box
+ended without its destructor, a destructor that does not delete or deletes
+twice, a summary holding a leaf open, a trusted boundary granting one, and
+owned storage handed to a callee that need not keep it.
+`unit_certificate_mutation_test` puts every mutant of both certificates to
+the checker, each stored leaf of each input forged as well, and reads their
+text back. Not met, and so not claimed: the Rocq statement and soundness of
+these rules (`TRUST.md` TCB-RES-011), and their production from lowered
+bodies -- a class with a pointer member is refused by name (MEM-068).
 
 The resource specification intrinsics and resource contracts of the profile
 (RFC 0031 MSP-045, MSP-046, MSP-047, MSP-056; `SPEC.md` 32.8, MEM-024 to

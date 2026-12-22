@@ -81,7 +81,8 @@ std::optional<Fraction> sum(Fraction left, Fraction right) noexcept {
 bool same_atoms(const ResourceState& left, const ResourceState& right) {
     return same_multiset(left.chunks, right.chunks) && same_multiset(left.releases, right.releases) &&
            same_multiset(left.guarded, right.guarded) && same_multiset(left.provenance, right.provenance) &&
-           same_multiset(left.extents, right.extents) && same_multiset(left.null, right.null);
+           same_multiset(left.extents, right.extents) && same_multiset(left.null, right.null) &&
+           same_multiset(left.stored, right.stored);
 }
 
 std::string describe(ObjectState state) {
@@ -139,6 +140,18 @@ std::string describe(Fraction fraction) {
         return "1";
     }
     return std::to_string(fraction.numerator) + "/2^" + std::to_string(fraction.exponent);
+}
+
+std::string describe(Nullness nullness) {
+    switch (nullness) {
+        case Nullness::NotNull:
+            return "not null";
+        case Nullness::Null:
+            return "null";
+        case Nullness::MaybeNull:
+            return "maybe null";
+    }
+    return "unknown nullness";
 }
 
 } // namespace cppl::resource

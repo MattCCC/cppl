@@ -66,8 +66,11 @@ bool consume_token(std::vector<ReleaseToken>& held, const ReleaseToken& token, F
     if (token.form != ReleaseForm::Unspecified) {
         return consume(held, token);
     }
-    const auto found = std::find_if(held.begin(), held.end(),
-                                    [&](const ReleaseToken& candidate) { return candidate.region == token.region; });
+    // An authority a stored leaf owned meets only a requirement that keeps it
+    // from being dropped, and only such a requirement is met by it (MEM-071).
+    const auto found = std::find_if(held.begin(), held.end(), [&](const ReleaseToken& candidate) {
+        return candidate.region == token.region && candidate.owned == token.owned;
+    });
     if (found == held.end()) {
         return false;
     }
@@ -115,6 +118,12 @@ Checked<void> hand_over(ResourceState& held, const ResourceState& required, Form
             if (!contains(held.extents, extent)) {
                 return refuse("MEM-014", "the caller does not know an extent a guarded requirement names");
             }
+        }
+    }
+    // A stored leaf the callee requires, closed, exactly (MEM-071).
+    for (const auto& stored : required.stored) {
+        if (!consume(held.stored, stored)) {
+            return refuse("MEM-071", "the caller does not hold a stored leaf the callee requires");
         }
     }
     if (!facts_within(required, held)) {
@@ -175,6 +184,9 @@ void add_chunk_versions(const ResourceState& state, std::vector<bool>& named) {
         for (const auto& chunk : guarded.chunks) {
             visit(chunk);
         }
+    }
+    for (const auto& stored : state.stored) {
+        visit(stored.holder);
     }
 }
 
@@ -378,6 +390,12 @@ class CallRule {
                  holds_version(proof_.input.resources, with.versions[index]))) {
                 return fail("the contents a callee leaves are given a version already held");
             }
+            // A call may change what it is given: its contents are unknown
+            // after it, so no version it names has named contents (MEM-062).
+            if ((left[index] || required[index]) && contents_of(facts_, with.versions[index])) {
+                return refuse("MEM-062", "a call of " + summary_.symbol +
+                                             " instantiates a version whose contents a variable names");
+            }
         }
         return {};
     }
@@ -392,6 +410,9 @@ class CallRule {
                 !(function_.logical[result.value] == summary_.logical_results[index])) {
                 return fail("a result lands in a parameter, a variable the function does not have, or one of "
                             "another type");
+            }
+            if (auto good = assigns_contents(facts_, proof_.input.resources, result, saved, false); !good) {
+                return good;
             }
             const auto used = [&](const kernel::Term& term) {
                 return mentions(term, saved.value);

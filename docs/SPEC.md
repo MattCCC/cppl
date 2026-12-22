@@ -5973,7 +5973,8 @@ object representation is an operation on that place. A class with a virtual base
 in an object depends on the most derived class, is given no leaves and is refused by name.
 
 [MEM-010] A **chunk** is a place at one lifetime generation, held with a permission, an
-object state and the logical version of its contents. A permission is a fraction in `(0, 1]`:
+object state and the logical version of its contents, which a logical variable may name
+(MEM-062). A permission is a fraction in `(0, 1]`:
 `1` is exclusive access and anything less is shared read. Across every frame of an execution,
 the permissions of the chunks that cover one leaf sum to at most `1`. A chunk is linear: no
 rule copies it, and splitting one divides it. Under this state, `readable(p, n)` of §12.10
@@ -5983,9 +5984,9 @@ them with permission `1` and live objects.
 
 [MEM-011] The objects of a chunk are **absent** (storage with no live object),
 **indeterminate** (live, with no value that may be read) or **initialized**. A read requires
-initialized objects. A write requires permission `1` and live objects, and leaves the written
-leaves initialized. Beginning a lifetime requires absent leaves held at permission `1`, and
-ending one requires live objects held at permission `1`, each over at least one leaf; ending a
+initialized objects and yields the contents of the version it reads (MEM-062). A write
+requires permission `1` and live objects, and leaves the written leaves initialized.
+Beginning a lifetime requires absent leaves held at permission `1`, and ending one requires live objects held at permission `1`, each over at least one leaf; ending a
 lifetime leaves the leaves absent at the next generation, so no pointer formed before
 designates what is later built
 there. Storage acquisition, lifetime start, initialization, lifetime end and storage release
@@ -6036,16 +6037,23 @@ state `S'` satisfies `Valid(S', R_e ⊎ F)` and `S' ⊨ Γ_e`.
 
 [MEM-017] Each operation is checked by the rule its kind selects, never one a certificate
 names. Each rule derives the propositions it owes, over logical variables, from the operation
-and the state, and an operation the calculus does not model is refused by name:
+and the state, and an operation the calculus does not model is refused by name. A `require`
+node has one normal edge and no runtime effect; its proposition is a condition the program
+needs where control reaches the node, such as what C++ requires of an operation for its
+behavior to be defined (MEM-063): an execution in which it is false there is outside the
+executions the program describes, so the node's rule owes it, met by the context or by
+evidence (MEM-020), and every node after it may rely on it. The rule of each kind:
 
 ```text
 acquire   a fresh region, all leaves absent at permission 1, its release authority,
           its extent, and a pointer to it; nothing on the exceptional edge of a
           throwing allocation; guarded by the pointer for a non-throwing one
 begin     absent leaves at permission 1 become indeterminate or initialized
-read      a covering chunk, any permission, initialized, at the version read
+read      a covering chunk, any permission, initialized, at the version read; the
+          value read equals the variable naming that version's contents (MEM-062)
 write     a covering chunk at permission 1, objects live; the written leaves
-          become initialized at a fresh version
+          become initialized at a fresh version, a named one holding the value
+          written in exactly one leaf (MEM-062)
 end       a chunk of exactly the leaves, permission 1, objects live; absent at the
           next generation
 release   MEM-012
@@ -6057,28 +6065,36 @@ call      MEM-019
 assume    a trusted boundary's resources, which make the verdict conditional
 return,   the state is the contract's normal, or exceptional, outcome, holding nothing of
 unwind    automatic storage acquired here; an unwind with no exceptional outcome owes false
+require   its proposition, owed; the state unchanged, the proposition added to the context
+store,    MEM-070 and MEM-071; a stored pointer's leaf held by the stored leaf alone
+read-stored
 ```
 
 [MEM-018] **Ghost steps** rearrange resources and have no runtime effect: a chunk split at a
 leaf `m` with `lo <= m <= hi`, two adjacent chunks of one generation, permission and state
 joined, a permission halved, two shares of one chunk joined to at most `1`, initialized
-objects forgotten to indeterminate, a chunk's contents given a join version where paths
-that wrote different versions meet, and any chunk, authority or guarded resource dropped.
-None creates authority; dropping is a leak, never recovered. The state an edge leads to holds
-exactly the linear resources its steps leave, compared as multisets, and only persistent
-facts the edge's origin holds.
+objects forgotten to indeterminate, an indeterminate chunk of no element taken as initialized,
+owing `hi <= lo` (it holds no object, so no state of it is observed), a chunk's contents given a join version, whose contents
+no variable names, where paths that wrote different versions meet, and any chunk, authority
+or guarded resource dropped. None creates authority; dropping is a leak, never recovered. The
+state an edge leads to holds exactly the linear resources its steps leave, compared as
+multisets, and only persistent facts the edge's origin holds.
 
 [MEM-019] A call is checked against the callee's **summary**, found by its semantic
 identity and implementation identity: what it requires, what it leaves on normal return, and
 what it leaves on an exceptional exit, if it can exit by one. The certificate instantiates the
-summary's regions, generations, versions and parameters; the checker applies the instantiation,
-requires the places the summary names as alive to be held alive without consuming them,
-consumes what the summary requires from the caller's state, keeps the rest as the frame, and
-adds what the outcome leaves, its fresh regions fresh in the caller. A callee that can exit
-by an exception requires the call to have an exceptional edge. That it cannot exit by one is
-established by its own certificate, never by `noexcept` alone. A summary is checked when the
-callee's certificate is checked in the same run, imported when another unit's checked
-certificate binds it to the implementation, and asserted otherwise, which is a trusted
+summary's regions, generations, versions and parameters, no version of what the summary requires
+or leaves being one whose contents a variable names (MEM-062); the checker applies the
+instantiation, requires the places the summary names as alive to be held alive without
+consuming them, consumes what the summary requires from the caller's state, keeps the rest as
+the frame, and adds what the outcome leaves, its fresh regions fresh in the caller. Contents the
+outcome leaves at a version the summary instantiates, which the caller's lowering cannot name,
+may be given on the call's edge the version the lowering plans there, by the revision MEM-018
+allows: one no write, lifetime start or end establishes and no variable names. A callee
+that can exit by an exception requires the call to have an exceptional edge. That it cannot
+exit by one is established by its own certificate, never by `noexcept` alone. A summary is
+checked when the callee's certificate is checked in the same run, imported when another unit's
+checked certificate binds it to the implementation, and asserted otherwise, which is a trusted
 assumption.
 
 [MEM-020] Each node's **context** `Γ` is a list of propositions over the function's logical
@@ -6114,6 +6130,49 @@ of the resource calculus and prove the soundness of every rule (MEM-016), their
 composition over every finite prefix of an execution and the checking procedure,
 with no axiom and no unfinished proof. Correspondence with the implementing
 checker MUST be established and classified separately (`TRUST.md`).
+
+[MEM-070] A **stored leaf** is one leaf that holds a pointer value: a linear atom that holds
+the leaf's chunk, whole and initialized, so that no other atom reaches the leaf. It is
+**open** with a pointer variable whose value the leaf holds, or **closed** over what it owns
+(MEM-071). A `store` of pointer variable `q` into leaf `k` of the element `p` designates takes
+a chunk of exactly that leaf, whole and live, owing it as a member's formation owes its
+element (MEM-013), and makes the leaf open with `q` at a fresh version whose contents no
+variable names (MEM-062). A `read-stored` of that leaf into a pointer variable `t` reads the
+value: of a leaf open with `u`, `t` gets every provenance and null fact of `u`; of a closed
+null leaf, `t` is null; of a closed leaf that may own storage, it opens it (MEM-071). While a
+leaf is open with `u`, no rule gives `u` another value. No trusted boundary grants a stored
+leaf. Validity (MEM-015) counts the holder's chunk, and holds where the holder is one leaf
+whose value is `u`'s for an open leaf, and as MEM-071 states for a closed one.
+
+[MEM-071] **Ownership** through a stored pointer. A closed leaf owns `n` leaves of stride
+`s` at least in object state `o`, releasable by one dynamic form: where it is **not null**
+its value designates the first leaf of a live dynamic block of exactly `n` leaves, every
+one of a single generation and in at least `o`, which the leaf holds at permission `1` with
+the block's release authority; where it is **null** its value is null and it owns nothing;
+**maybe null** is either. Validity counts what a closed leaf owns as its own chunk and
+authority, named by no region variable. The steps of a stored leaf, which MEM-018 admits
+beside its own:
+
+```text
+close    a leaf open with u: u null -> closed null; else u designates offset 0
+         of the array object [0, n) of stride s of its region, the chunk of all
+         its leaves at that generation held whole in at least o, its authority
+         by the form, its extent dynamic: both move into the leaf, and every
+         fact of the region goes, no atom then naming it -> closed not null;
+         refused while u's resources are guarded
+weaken   a closed leaf, not null or null -> maybe null
+unhold   a leaf open, or closed null -> its holder chunk; refused for a leaf
+         that may own storage
+```
+
+A `read-stored` of a closed leaf that may own storage opens it with `t`: a region mentioned
+nowhere, not the contract's, gets the chunk of the `n` leaves at generation `0` and a fresh
+version, the authority, marked **owned**, the extent and `t`'s provenance, guarded by `t`
+where the leaf may be null (MEM-014). No step drops an owned authority, or guarded resources
+holding one; a release consumes it as any; a call hands it over only where the summary
+requires an owned authority, and a summary's stored leaves are closed, matched exactly. So
+what a leaf owns is released, closed into a leaf, or handed over or given back: a leak of it
+is refused, on normal and exceptional exits alike.
 
 ## 32.8 Resource specification intrinsics and resource contracts
 

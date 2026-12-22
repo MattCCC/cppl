@@ -87,6 +87,8 @@ class CertificateReader final : public Reader {
     bool linear(std::vector<resource::Chunk>& chunks, std::vector<resource::ReleaseToken>& tokens,
                 std::vector<resource::RegionExtent>& extents);
     std::optional<resource::Guarded> guarded();
+    std::optional<resource::Ownership> ownership();
+    std::optional<resource::Stored> stored();
     std::optional<resource::ResourceState> state();
     std::optional<resource::Outcome> outcome_rest();
     std::optional<resource::Summary> summary();
@@ -96,11 +98,13 @@ class CertificateReader final : public Reader {
     [[gnu::noinline]] std::optional<resource::Operation> memory_operation(std::string_view tag);
     [[gnu::noinline]] std::optional<resource::Operation> pointer_operation(std::string_view tag);
     [[gnu::noinline]] std::optional<resource::Operation> control_operation(std::string_view tag);
+    [[gnu::noinline]] std::optional<resource::Operation> stored_operation(std::string_view tag);
     std::optional<resource::Node> node();
     bool discharges(std::vector<resource::Discharge>& read);
     std::optional<resource::NodeProof> node_proof();
     std::optional<resource::Instantiation> instantiation_rest();
     std::optional<resource::GhostStep> step();
+    std::optional<resource::GhostStep> stored_step(std::string_view tag, std::uint32_t stored);
     std::optional<resource::EdgeProof> edge_proof();
 };
 

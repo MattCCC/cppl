@@ -52,6 +52,9 @@ rules:
   - MEM-021
   - MEM-022
   - MEM-023
+  - MEM-062
+  - MEM-070
+  - MEM-071
   - VERIFIED-035
   - VERIFIED-036
   - VERIFIED-037
@@ -73,11 +76,13 @@ implementation:
     - resource/src/terms.cpp
     - resource/src/check.cpp
     - resource/src/check_call.cpp
+    - resource/src/check_contents.cpp
     - resource/src/check_erasure.cpp
     - resource/src/check_lapse.cpp
     - resource/src/check_rules.cpp
     - resource/src/check_state.cpp
     - resource/src/check_steps.cpp
+    - resource/src/check_stored.cpp
     - resource/src/check_summary.cpp
     - resource/src/check_terms.cpp
     - resource/src/check_support.hpp
@@ -109,7 +114,10 @@ tests:
     - tests/unit/resource_check_test.cpp
     - tests/unit/resource_erasure_test.cpp
     - tests/unit/certificate_mutation_test.cpp
+    - tests/unit/resource_contents_test.cpp
     - tests/unit/certificate_text_test.cpp
+    - tests/unit/resource_stored_test.cpp
+    - tests/unit/certificate_mutation_stored.cpp
   end_to_end:
     - tests/e2e/resource_recheck.sh
   fuzz:

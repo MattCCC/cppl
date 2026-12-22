@@ -734,7 +734,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   certificate binding operations, edges, states, rule applications, logical
   evidence, summaries, identities and configuration, and the verdicts are in
   `resource/include/cppl/resource`, and the same shapes in
-  `formal/rocq/Resource.v` (calculus `cppl-resource-0.2.0`).
+  `formal/rocq/Resource.v` (calculus `cppl-resource-0.3.0`).
 - Independent resource certificate checker of the memory safety profile (RFC
   0031 MSP-048; `SPEC.md` MEM-016 to MEM-022; `TRUST.md` 15.1): it chooses each
   node's rule by its operation, derives every proposition owed, replays every

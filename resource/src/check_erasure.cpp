@@ -3,9 +3,10 @@
 // certificate: a caller instantiates them, and a call passes only the logical
 // arguments at run time. So no term the execution evaluates -- an `Assign`'s
 // value, a `Branch`'s condition, an `Acquire`'s leaves, an `Offset`'s index,
-// a `Call`'s arguments, a `Return`'s results -- may mention one; what is
-// logical only (a state, a proposition owed, a contract, an instantiation)
-// may.
+// a `Call`'s arguments, a `Return`'s results, a `Require`'s proposition (a
+// condition the execution needs where control reaches it) -- may mention one;
+// what is logical only (a state, a proposition owed, a contract, an
+// instantiation) may.
 
 #include "check_support.hpp"
 #include "cppl/kernel/proposition.hpp"
