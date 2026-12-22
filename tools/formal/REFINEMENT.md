@@ -281,6 +281,12 @@ section is the maintainers' reference for the mechanics.
   that built its Context: `define_builds` holds of the definitions a Context
   has after runs of `define` from the default one, and the obligation asks
   nothing else about those definitions of the caller.
+  `NativeKernelReachedTokens` is evidence beside the registry, not a
+  registered statement: on the stores reached from the first one by declaring
+  an object, assigning to one and calling a function of the kernel, the store
+  premises of `extendable` and of `revision_is_new` are theorems
+  (`reached_cells_below`, `reached_below`), so `reached_extendable` leaves a
+  caller of `define` the Context, the Definition and the host to answer for.
   Statements are fixed in `audit/statements.lock`; obligations and trust are
   in `audit/obligations.tsv` and `audit/residual_trust.tsv`.
   `verify_native_obligations.sh` lists open rows; `--complete` fails while one
