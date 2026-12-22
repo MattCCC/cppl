@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -95,6 +96,153 @@ static void qualify(const std::vector<Token>& tokens, std::size_t begin, std::si
     for (; begin < name; begin += 2) {
         statement.evidence_scope.emplace_back(tokens[begin].text);
     }
+}
+
+// What follows the `=` of a proof binding (GRAMMAR.md 5.10): the evidence and
+// the arguments it is instantiated at, through the `;`, or a body that proves
+// the stated proposition. `form` names the statement in what is reported. The
+// index just past the statement, or nothing when it cannot be read.
+static std::optional<std::size_t> read_binding_evidence(const TokenStream& stream, std::size_t from,
+                                                        std::size_t body_close, diagnostics::Engine& engine,
+                                                        ProofStatement& statement, unsigned nesting, bool draft,
+                                                        const std::string& form) {
+    const std::vector<Token>& tokens = stream.tokens();
+    if (tokens[from].is_punctuator("{")) {
+        const std::size_t close = matching_brace(tokens, from);
+        if (close >= body_close) {
+            report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax, "unterminated " + form + " body");
+            return std::nullopt;
+        }
+        if (!read_block(stream, from, close, engine, statement.body, nesting + 1, draft))
+            return std::nullopt;
+        statement.body_span = tokens_span(tokens[from], tokens[close]);
+        return close + 1;
+    }
+
+    const auto name = evidence_identifier(tokens, from, body_close);
+    if (!name || *name + 1 >= body_close) {
+        report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax,
+               "the '=' of a " + form + " is followed by its evidence or by a body that proves its proposition");
+        return std::nullopt;
+    }
+    qualify(tokens, from, *name, statement);
+    statement.evidence = std::string(tokens[*name].text);
+    statement.evidence_location = stream.location_of(tokens[*name]);
+    statement.evidence_span = tokens[*name].span;
+    std::size_t terminator = *name + 1;
+    if (tokens[terminator].is_punctuator("(")) {
+        const std::size_t close = matching_parenthesis(tokens, terminator);
+        if (close >= body_close) {
+            report(engine, stream, tokens[terminator], diagnostics::Category::CpplSyntax,
+                   "unterminated instantiation argument list");
+            return std::nullopt;
+        }
+        if (!read_proof_arguments(stream, terminator, close, engine, statement.arguments))
+            return std::nullopt;
+        terminator = close + 1;
+    }
+    if (terminator >= body_close || !tokens[terminator].is_punctuator(";")) {
+        report(engine, stream, tokens[std::min(terminator, body_close - 1)], diagnostics::Category::CpplSyntax,
+               "a proof statement ends with ';'");
+        return std::nullopt;
+    }
+    return terminator + 1;
+}
+
+// Whether the `=` at `at` is the middle of `<==>`, which the C++ token stream
+// spells as `<=`, `=`, `>` written without a space.
+static bool inside_equivalence(const std::vector<Token>& tokens, std::size_t at) {
+    return at > 0 && at + 1 < tokens.size() && tokens[at - 1].is_punctuator("<=") &&
+           tokens[at - 1].span.end() == tokens[at].span.offset && tokens[at + 1].is_punctuator(">") &&
+           tokens[at].span.end() == tokens[at + 1].span.offset;
+}
+
+// The first `stop` outside brackets from `from`, `=` counting only where it is
+// no part of `<==>`; `body_close` when there is none or a bracket closes first.
+static std::size_t top_level(const std::vector<Token>& tokens, std::size_t from, std::size_t body_close,
+                             std::string_view stop) {
+    std::size_t depth = 0;
+    for (std::size_t at = from; at < body_close; ++at) {
+        const Token& candidate = tokens[at];
+        if (candidate.is_punctuator("(") || candidate.is_punctuator("[") || candidate.is_punctuator("{")) {
+            ++depth;
+        } else if (candidate.is_punctuator(")") || candidate.is_punctuator("]") || candidate.is_punctuator("}")) {
+            if (depth == 0)
+                return body_close;
+            --depth;
+        } else if (depth == 0 && (candidate.is_punctuator(";") || candidate.is_punctuator(stop)) &&
+                   !(candidate.is_punctuator("=") && inside_equivalence(tokens, at))) {
+            return candidate.is_punctuator(stop) ? at : body_close;
+        }
+    }
+    return body_close;
+}
+
+// `let h : P = e;`, `let h : P = { ... }`, `let h = e;` or `let s : D = init;`
+// (GRAMMAR.md 5.10, SPEC.md PROOF-017). The first `=` outside brackets that is
+// no part of `<==>` ends the annotation. Without one the proposition is the one
+// the evidence establishes and its span is empty, at the `=`. Whether an
+// annotation states a proposition or the type of a value is settled where it is
+// read. The index just past the statement, or nothing when it reports why the
+// statement cannot be read.
+static std::optional<std::size_t> read_let(const TokenStream& stream, std::size_t cursor, std::size_t body_close,
+                                           diagnostics::Engine& engine, std::vector<ProofStatement>& statements,
+                                           unsigned nesting, bool draft) {
+    const std::vector<Token>& tokens = stream.tokens();
+    const std::size_t name = cursor + 1;
+    const bool annotated = tokens[name + 1].is_punctuator(":");
+    const std::size_t equals = top_level(tokens, name + 1, body_close, "=");
+    if (equals + 1 >= body_close || (annotated ? equals < name + 3 : equals != name + 1)) {
+        report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
+               "'let' binds a name, as in 'let h : P = e;', 'let h : P = { ... }', 'let h = e;' or "
+               "'let s : D = init;'");
+        return std::nullopt;
+    }
+
+    ProofStatement statement;
+    statement.kind = ProofStatementKind::Let;
+    statement.reference = std::string(tokens[name].text);
+    statement.reference_location = stream.location_of(tokens[name]);
+    statement.reference_span = tokens[name].span;
+    statement.keyword = tokens[cursor].span;
+    statement.location = stream.location_of(tokens[cursor]);
+    const std::size_t from = annotated ? name + 2 : equals;
+    statement.proposition =
+        annotated ? tokens_span(tokens[from], tokens[equals - 1]) : source::ByteSpan{tokens[equals].span.offset, 0};
+    statement.proposition_location = stream.location_of(tokens[from]);
+
+    std::optional<std::size_t> next;
+    const std::size_t end = top_level(tokens, equals + 1, body_close, ";");
+    const auto evidence = evidence_identifier(tokens, equals + 1, end);
+    if (tokens[equals + 1].is_punctuator("{")) {
+        if (!annotated) {
+            report(engine, stream, tokens[equals + 1], diagnostics::Category::CpplSyntax,
+                   "a binding proved by a body states the proposition it proves",
+                   "write 'let " + statement.reference + " : P = { ... }' (SPEC.md PROOF-017)");
+            return std::nullopt;
+        }
+        next = read_binding_evidence(stream, equals + 1, body_close, engine, statement, nesting, draft, "'let'");
+    } else if (evidence && (*evidence + 1 == end || (tokens[*evidence + 1].is_punctuator("(") &&
+                                                     matching_parenthesis(tokens, *evidence + 1) + 1 == end))) {
+        next = read_binding_evidence(stream, equals + 1, body_close, engine, statement, nesting, draft, "'let'");
+    } else if (!annotated || end == body_close || end == equals + 1) {
+        report(engine, stream, tokens[equals], diagnostics::Category::CpplSyntax,
+               annotated ? "the '=' of a 'let' is followed by its evidence, a body or a value, and then ';'"
+                         : "the '=' of a 'let' without an annotation is followed by its evidence and ';'",
+               "a binding without an annotation binds what its evidence establishes (SPEC.md PROOF-018)");
+        return std::nullopt;
+    } else {
+        next = end + 1;
+    }
+    if (!next)
+        return std::nullopt;
+    if (statement.body_span.length == 0) {
+        statement.value = tokens_span(tokens[equals + 1], tokens[*next - 2]);
+        statement.value_location = stream.location_of(tokens[equals + 1]);
+    }
+    statement.span = tokens_span(tokens[cursor], tokens[*next - 1]);
+    statements.push_back(std::move(statement));
+    return next;
 }
 
 // Reads the primitive proof statements of GRAMMAR.md 5 out of a proof body.
@@ -447,93 +595,11 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
             continue;
         }
 
-        // `let h : P = e;` or `let h : P = { ... }` establishes `P` and names
-        // it (RFC 0024). A proposition never holds a bare `=`, so the
-        // first one outside brackets ends it.
-        if (token.is_identifier("let") && cursor + 3 < body_close && tokens[cursor + 1].kind == TokenKind::Identifier &&
-            tokens[cursor + 2].is_punctuator(":")) {
-            std::size_t depth = 0;
-            std::size_t equals = cursor + 3;
-            for (; equals < body_close; ++equals) {
-                const Token& candidate = tokens[equals];
-                if (candidate.is_punctuator("(") || candidate.is_punctuator("[") || candidate.is_punctuator("{")) {
-                    ++depth;
-                } else if (candidate.is_punctuator(")") || candidate.is_punctuator("]") ||
-                           candidate.is_punctuator("}")) {
-                    if (depth == 0)
-                        break;
-                    --depth;
-                } else if (depth == 0 && (candidate.is_punctuator("=") || candidate.is_punctuator(";"))) {
-                    break;
-                }
-            }
-            if (equals + 1 >= body_close || !tokens[equals].is_punctuator("=") || equals == cursor + 3) {
-                report(engine, stream, token, diagnostics::Category::CpplSyntax,
-                       "'let' names a proposition and its evidence, as in 'let h : a == b = lemma(a);' or "
-                       "'let h : a == b = { ... }'");
+        if (token.is_identifier("let") && cursor + 2 < body_close && tokens[cursor + 1].kind == TokenKind::Identifier) {
+            const auto next = read_let(stream, cursor, body_close, engine, statements, nesting, draft);
+            if (!next)
                 return false;
-            }
-
-            ProofStatement statement;
-            statement.kind = ProofStatementKind::Let;
-            statement.reference = std::string(tokens[cursor + 1].text);
-            statement.reference_location = stream.location_of(tokens[cursor + 1]);
-            statement.reference_span = tokens[cursor + 1].span;
-            statement.proposition = source::ByteSpan{tokens[cursor + 3].span.offset,
-                                                     tokens[equals - 1].span.end() - tokens[cursor + 3].span.offset};
-            statement.proposition_location = stream.location_of(tokens[cursor + 3]);
-            statement.keyword = token.span;
-            statement.location = stream.location_of(token);
-
-            const std::size_t from = equals + 1;
-            if (tokens[from].is_punctuator("{")) {
-                const std::size_t close = matching_brace(tokens, from);
-                if (close >= body_close ||
-                    !read_block(stream, from, close, engine, statement.body, nesting + 1, draft)) {
-                    if (close >= body_close) {
-                        report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax,
-                               "unterminated 'let' body");
-                    }
-                    return false;
-                }
-                statement.body_span = tokens_span(tokens[from], tokens[close]);
-                statement.span = tokens_span(token, tokens[close]);
-                statements.push_back(std::move(statement));
-                cursor = close + 1;
-                continue;
-            }
-
-            const auto name = evidence_identifier(tokens, from, body_close);
-            if (!name || *name + 1 >= body_close) {
-                report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax,
-                       "'let h : P =' is followed by the evidence for 'P' or by a body that proves it");
-                return false;
-            }
-            qualify(tokens, from, *name, statement);
-            statement.evidence = std::string(tokens[*name].text);
-            statement.evidence_location = stream.location_of(tokens[*name]);
-            statement.evidence_span = tokens[*name].span;
-            std::size_t terminator = *name + 1;
-            if (tokens[terminator].is_punctuator("(")) {
-                const std::size_t close = matching_parenthesis(tokens, terminator);
-                if (close >= body_close) {
-                    report(engine, stream, tokens[terminator], diagnostics::Category::CpplSyntax,
-                           "unterminated instantiation argument list");
-                    return false;
-                }
-                if (!read_proof_arguments(stream, terminator, close, engine, statement.arguments)) {
-                    return false;
-                }
-                terminator = close + 1;
-            }
-            if (terminator >= body_close || !tokens[terminator].is_punctuator(";")) {
-                report(engine, stream, tokens[std::min(terminator, body_close - 1)], diagnostics::Category::CpplSyntax,
-                       "a proof statement ends with ';'");
-                return false;
-            }
-            statement.span = tokens_span(token, tokens[terminator]);
-            statements.push_back(std::move(statement));
-            cursor = terminator + 1;
+            cursor = *next;
             continue;
         }
 
@@ -632,7 +698,8 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
                "the supported proof statements are 'refl;', 'exact <evidence>;', "
                "'apply <evidence>;', 'rewrite <evidence>;', 'contradiction <evidence>;', "
                "'assume <name> : <proposition>;', 'let <name> : <proposition> = <evidence>;', "
-               "'let <name> : <proposition> = { ... }', and 'cases <subject> { ... }' and "
+               "'let <name> : <proposition> = { ... }', 'let <name> = <evidence>;', "
+               "'let <name> : <type> = <value>;', and 'cases <subject> { ... }' and "
                "'decompose <subject> { ... }' with an arm for each state. Evidence may be "
                "instantiated at arguments, as in 'exact <proof>(<expression>);'");
         return false;

@@ -189,7 +189,7 @@ class ExpressionElaborator {
 bool selects_at_term(const clangbridge::Expr& expr);
 std::optional<clangbridge::Expr> element_at_term(const clangbridge::Expr& expr);
 
-// Defined in elaborate_statements.cpp.
+// Defined in body_walks.cpp.
 const clangbridge::Call* first_unmodeled_call(const clangbridge::Expr& expr,
                                               const std::function<bool(const std::string&)>& modeled);
 
@@ -311,6 +311,30 @@ struct NamedLaws {
     const vir::Module& module;
     const std::map<std::string, vir::LawId>& symbols;
 };
+
+// What evidence states of its own parameters before it is instantiated: a
+// statement, the types of the parameters it is stated of, and a premise stated
+// apart from it, as a Law's `expects` is. Defined in inferred_bindings.cpp.
+struct CitedStatement {
+    vir::Expr statement;
+    std::vector<vir::Type> parameters;
+    std::optional<vir::Expr> premise;
+};
+
+std::optional<CitedStatement> cited_statement(const Request& request, const NamedLaws& laws,
+                                              const vir::Reference& reference, std::uint32_t& next_expression_id,
+                                              const source::SourceLocation& location, diagnostics::Engine& engine);
+
+bool restated_since(vir::Expr& expression, const std::vector<std::uint32_t>& then,
+                    const std::vector<std::uint32_t>& now, const std::vector<std::uint32_t>& opened);
+
+// Whether `expression` reads the parameter at `position`, also in a type.
+bool mentions_position(const vir::Expr& expression, std::uint32_t position);
+
+// What `cited` establishes at `arguments`, its binders standing at `base`.
+std::optional<vir::Expr> evidence_statement(const CitedStatement& cited, std::uint32_t base,
+                                            const std::vector<vir::Expr>& arguments, const std::string& evidence,
+                                            const source::SourceLocation& location, diagnostics::Engine& engine);
 
 // Defined in elaborate_statements.cpp.
 std::optional<std::vector<vir::ProofStep>> convert_statements(

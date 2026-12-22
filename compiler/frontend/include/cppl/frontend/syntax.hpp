@@ -208,6 +208,12 @@ struct ProofStatement {
     // (empty span otherwise). Layout-only: the formatter is the one consumer,
     // to relocate/canonicalize arm blocks; no semantic reader needs it.
     source::ByteSpan arms_span;
+
+    // The right-hand side of a `let` that has no body, as written. In
+    // `let s : D = init;`, whose annotation `proposition` writes a type, it is
+    // the term that `s` names. Empty for every other statement.
+    source::ByteSpan value;
+    source::SourceLocation value_location;
 };
 
 // One arm of a `cases` statement (GRAMMAR.md 5.7).
