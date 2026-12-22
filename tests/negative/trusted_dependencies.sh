@@ -54,7 +54,7 @@ refuse trusted_premise_still_owed "proof 'beyond_the_bound' does not establish w
 
 # SPEC: PROOFSRC-005
 # A trusted law is evidence for what it states and for nothing stronger.
-refuse trusted_law_misapplied "'sensor_identity' does not prove what proof 'stronger_than_assumed' claims"
+refuse trusted_law_misapplied "'sensor_identity' does not prove what law 'stronger_than_assumed' claims"
 
 # SPEC: PROOFSRC-005, CASE-011
 # The refused half of a matched pair whose accepted half is `only_where_named`

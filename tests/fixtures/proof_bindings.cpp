@@ -71,6 +71,31 @@ proof stepped(unsigned x)
     exact s;
 }
 
+// From a Law whose proof is its own body, as from any Law: its conclusion at
+// an argument, and at none its whole statement, the premise still in front.
+law step_by_body(unsigned x)
+    expects (x < 10u)
+    proves (x + 1u <= 10u)
+{
+    exact step(x);
+}
+
+proof stepped_by_body(unsigned x)
+    proves (x < 5u ==> x + 1u <= 10u)
+{
+    assume small : x < 5u;
+    let s = step_by_body(x);
+    exact s;
+}
+
+proof stepped_everywhere(unsigned x)
+    proves (x < 5u ==> x + 1u <= 10u)
+{
+    assume small : x < 5u;
+    let every = step_by_body;
+    exact every(x);
+}
+
 // From a quantified premise at an argument, and from a binding of a premise.
 proof instantiated_premise(unsigned k)
     proves ((forall (unsigned y) { y < 4u ==> y * k <= 3u * k }) ==> 2u * k <= 3u * k)

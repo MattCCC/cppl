@@ -134,11 +134,11 @@ Trust-dependent claims:      21
     rests on sensor_identity (trust_closure.cpp:20), named directly
   proof counter_is_one (trust_closure.cpp:181)
     rests on broken_counter (trust_closure.cpp:30), named directly
-  omitted case 'State::running' of proof 'omission_relies_on_assumption' (trust_closure.cpp:143)
+  omitted case 'State::running' of law 'omission_relies_on_assumption' (trust_closure.cpp:143)
     rests on broken_counter (trust_closure.cpp:30), through the proof it is written in
-  omitted case 'unnamed' of proof 'omission_relies_on_assumption' (trust_closure.cpp:145)
+  omitted case 'unnamed' of law 'omission_relies_on_assumption' (trust_closure.cpp:145)
     rests on broken_counter (trust_closure.cpp:30), through the proof it is written in
-  omitted case 'unnamed' of proof 'only_where_named' (trust_closure.cpp:167)
+  omitted case 'unnamed' of law 'only_where_named' (trust_closure.cpp:167)
     rests on broken_counter (trust_closure.cpp:30), through the proof it is written in
   proof identity_at_three of a law instance (trust_closure.cpp:173)
     rests on sensor_identity (trust_closure.cpp:20), named directly

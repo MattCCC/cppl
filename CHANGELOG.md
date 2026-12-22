@@ -103,6 +103,17 @@ the only assurance for production code (`README.md`, "Status").
   Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
   and `decreases` stay single, and a clause out of order is refused with the
   order named.
+- A proof statement or an omitted case refused for the premise of a Law names
+  each `expects` clause of that Law it does not establish, by its place, and
+  `apply` with no statement after it says whose premise the open goal is
+  (CONTRACT-024, PROOF-016). A Law proven by its own body is called a law in
+  every diagnostic and report, never a proof, and is refused once; a circular
+  proof is told the cycle, and one that only waits for it is not called
+  circular (LAW-001, PROOFSRC-007). `let h = L;` of such a Law with a premise
+  states the premise too; it stated the conclusion alone, which `L` does not
+  prove, and was refused (PROOF-018). Verification results change: such
+  bindings are accepted, and a case omitted in the body of a Law has a new
+  obligation identity.
 - In contracts and concrete Laws the members of a mathematical collection,
   `s.size()`, `s[i]`, `s.at(i)`, `set.contains(x)`, `map.contains(k)`,
   `map[k]` and `map.at(k)`, are the intrinsics `size`, `at` and `contains`

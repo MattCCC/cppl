@@ -949,7 +949,10 @@ law given_zero(unsigned x)
 explicit body supplies proof steps through the same proof pipeline as `proof`.
 Failure of either form MUST fail compilation; neither creates an axiom. A
 `trusted law` is the separately explicit assumption form and MUST NOT have a
-proof body. The concrete grammar is [GRAMMAR.md](./GRAMMAR.md#3-law-declaration).
+proof body. A Law and its body are one declaration: a diagnostic or a report that
+names the body calls it that Law, never a proof, and a Law whose statement is refused is
+refused once, its body left unread. The concrete grammar is
+[GRAMMAR.md](./GRAMMAR.md#3-law-declaration).
 
 ---
 
@@ -2766,14 +2769,16 @@ an obligation of its own reported at its first `expects` clause, that every oper
 its premise is defined under the parameters' domains and the clauses before it, so
 `expects (y != 0u) expects (x / y >= 1u)` is accepted and the same clauses in the other
 order are refused. Each clause keeps its own location: each `expects` clause of a callee is
-its own call obligation, whose diagnostic names the clause, and a clause that is refused is
-reported at that clause. Every reader of a contract reads every clause: callers, override
-substitutability (CONTRACT-014), interface text across translation units, entry values,
-explanations and reports. A caller supposes the precondition clauses one after another and
-the postcondition as their conjunction, so declarations of one function (CONTRACT-005) state
-the same `expects` clauses in the same order and the same conjunction of `ensures`
-clauses: `expects (A) expects (B)` and `expects (A && B)` are different contracts, and so
-are the same clauses in another order. The clauses erase completely, as one clause does.
+its own call obligation, whose diagnostic names the clause; a proof statement refused for the
+premise of a Law names each clause of that premise it does not establish (PROOF-016); and a
+clause that is refused is reported at that clause. Every reader of a contract reads every
+clause: callers, override substitutability (CONTRACT-014), interface text across translation
+units, entry values, explanations and reports. A caller supposes the precondition clauses one
+after another and the postcondition as their conjunction, so declarations of one function
+(CONTRACT-005) state the same `expects` clauses in the same order and the same conjunction of
+`ensures` clauses: `expects (A) expects (B)` and `expects (A && B)` are different contracts,
+and so are the same clauses in another order. The clauses erase completely, as one clause
+does.
 
 [CONTRACT-016] A verified function's optional `invariant (I)` states one
 specification proposition over the contract parameters and, where applicable,
@@ -3766,6 +3771,10 @@ uses the conclusion of named evidence, such as `exact`, `rewrite`, `contradictio
 the omission of an impossible case, MUST establish every premise that stands before
 that conclusion, the membership premise of a refined parameter included, in the
 scope of the use. The conclusion is not available while one of them is unproven.
+Where the premise left unproven is the one a Law's `expects` clauses state, the refusal
+names, by the place it is written at, each clause that is not established there, and no
+other clause (CONTRACT-024). `apply` leaves that premise to the statements after it: where
+none follows, the refusal names the statement that supposes it and the clauses it owes.
 
 ### 15.6.4 `assume`
 
@@ -3848,17 +3857,17 @@ meaning: `const proof h = e;` is no proof statement.
 [PROOF-018] `let h = evidence;` binds the proposition `evidence` establishes,
 computed from the evidence alone and from nothing else: for a premise or a
 binding, its proposition instantiated at the arguments; for a proof declaration
-or a Law, its statement at the arguments, the premise of a Law that has one left
-out once every parameter has an argument. The arguments instantiate, in order,
-the parameters and then each quantifier the statement leads with, through
-implications, exactly as `exact` instantiates evidence (PROOF-016). The binding
-is then checked as `let h : P = evidence;` is for that `P`, so every premise
-left out is established in the scope of the binding, and the obligation and the
-evidence are the ones that binding yields. Evidence instantiated at more
-arguments than it quantifies over, a name that denotes no evidence in scope, and
-a premise about the subject of an induction used inside its arms (INDUCT-005)
-are rejected. The proposition is never adapted to the goal it is later used
-for.
+or a Law, one proven by its own body included, its statement at the arguments,
+the premise of a Law that has one left out once every parameter has an argument.
+The arguments instantiate, in order, the parameters and then each quantifier the
+statement leads with, through implications, exactly as `exact` instantiates
+evidence (PROOF-016). The binding is then checked as `let h : P = evidence;` is
+for that `P`, so every premise left out is established in the scope of the
+binding, and the obligation and the evidence are the ones that binding yields.
+Evidence instantiated at more arguments than it quantifies over, a name that
+denotes no evidence in scope, and a premise about the subject of an induction
+used inside its arms (INDUCT-005) are rejected. The proposition is never adapted
+to the goal it is later used for.
 
 [PROOF-019] `let s : D = init;`, `D` a mathematical type, is a value binding.
 `init` MUST be a term of type `D` itself, with no conversion, and `s` is not in
@@ -10140,7 +10149,8 @@ proof-object encoding to `FOUNDATIONS.md`. The source semantics below are mandat
 ## H.17 Proof termination
 
 - [PROOFSRC-007] Proof elaboration and proof-relevant computation must be well-founded.
-- Circular proof dependencies without a valid inductive/well-founded rule are rejected.
+- Circular proof dependencies without a valid inductive/well-founded rule are rejected. The
+  refusal names the cycle, and says of a proof that only waits for one which evidence is on it.
 - Divergence cannot be interpreted as evidence.
 
 ## H.18 Proof erasure

@@ -48,6 +48,8 @@ statement, closed over its parameters, its premise placed as an implication in
 front, and instantiated at the arguments in order through implications as
 `exact` instantiates (PROOF-016). A Law's premise is left out once every
 parameter has an argument, so it becomes an obligation in the binding's scope.
+A Law proven by its own body is read as any Law is: `let h = L;` states its
+premise in front of its conclusion, never the conclusion alone.
 The binding is then checked as `let h : P = e;` for that `P`. Nothing is
 adapted to a later goal; a proposition the elaborator cannot restate in the
 binding's scope is refused with a request to write it.
