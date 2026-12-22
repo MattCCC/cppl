@@ -229,6 +229,17 @@ void take_recorded_laws(const vir::Module& module, const Imports& imports, const
     }
 }
 
+const vir::Proof* awaited_proof(const vir::Proof& by, const vir::Reference& step,
+                                const std::vector<const vir::Proof*>& pending) {
+    const auto found = std::ranges::find_if(pending, [&by, &step](const vir::Proof* other) {
+        if (const auto* proof = std::get_if<vir::ProofRef>(&step.node))
+            return other->id == proof->proof;
+        const auto* law = std::get_if<vir::LawRef>(&step.node);
+        return law != nullptr && other != &by && other->law == law->law && !names_law(*other, law->law);
+    });
+    return found == pending.end() ? nullptr : *found;
+}
+
 LawStanding establish_law(const Obligation& stated, const vir::Proof& by, const vir::Module& module,
                           const std::vector<const vir::Proof*>& pending, const Program& program,
                           const CaseAutomation& automation, EstablishedLaws& laws) {
@@ -246,9 +257,7 @@ LawStanding establish_law(const Obligation& stated, const vir::Proof& by, const 
     }
     // One that names the law itself cannot be what closes it, so `by` does not
     // wait for it: were none other written, the two would wait for each other.
-    if (std::ranges::any_of(pending, [&by, law](const vir::Proof* other) {
-            return other != &by && other->law == law && !names_law(*other, law);
-        })) {
+    if (awaited_proof(by, vir::Reference{vir::LawRef{law}, stated.subject}, pending) != nullptr) {
         return LawStanding::Awaited;
     }
     if (program.proof_refused(law) || std::ranges::contains(module.proofs, stated.law, &vir::Proof::law)) {

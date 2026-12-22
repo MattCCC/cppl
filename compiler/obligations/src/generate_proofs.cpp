@@ -439,7 +439,7 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
             return std::nullopt;
         }
         std::optional<Instantiation> state =
-            instantiate_evidence(body.proof, reference.name, std::move(*evidence), arguments, body.depth,
+            instantiate_evidence(body.proof, reference, std::move(*evidence), arguments, body.depth,
                                  body.definitions, body.program, engine);
         if (!state.has_value()) {
             return std::nullopt;
@@ -658,7 +658,7 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
                 return std::nullopt;
             }
             std::optional<Instantiation> instantiated =
-                instantiate_evidence(body.proof, let.evidence->name, std::move(*evidence), let.arguments, depth,
+                instantiate_evidence(body.proof, *let.evidence, std::move(*evidence), let.arguments, depth,
                                      body.definitions, body.program, engine);
             if (!instantiated.has_value() ||
                 !certify_instantiation(body, *instantiated, step.location, let.evidence->name, engine)) {
@@ -857,7 +857,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     }
 
     std::optional<Instantiation> instantiated = instantiate_evidence(
-        proof, reference.name, std::move(inner_evidence), arguments, depth, body.definitions, body.program, engine);
+        proof, reference, std::move(inner_evidence), arguments, depth, body.definitions, body.program, engine);
     if (!instantiated.has_value()) {
         return std::nullopt;
     }
@@ -877,7 +877,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
         // Closed source arguments can be used without opening the goal's
         // quantifiers. Rebuild that reading from the original evidence at its
         // original depth; never reuse an already shifted open hypothesis.
-        auto outer = instantiate_evidence(proof, reference.name, std::move(*evidence), arguments, body.depth,
+        auto outer = instantiate_evidence(proof, reference, std::move(*evidence), arguments, body.depth,
                                           body.definitions, body.program, engine);
         if (!outer)
             return std::nullopt;
@@ -905,7 +905,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
             written = &*std::get<kernel::Forall>(written->node).body;
         }
         evidence->proposition = kernel::shift(evidence->proposition, static_cast<std::uint32_t>(named));
-        auto quantified = instantiate_evidence(proof, reference.name, std::move(*evidence), arguments,
+        auto quantified = instantiate_evidence(proof, reference, std::move(*evidence), arguments,
                                                body.depth + named, body.definitions, body.program, engine);
         if (!quantified.has_value()) {
             return std::nullopt;

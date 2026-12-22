@@ -419,7 +419,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             const auto target = proofs.empty() ? *candidates.foreign_member : proofs.front();
             if (target == projected.proof_index) {
                 report(engine, diagnostics::Category::ProofFailure, statement.location,
-                       "proof '" + declaration.name + "' uses itself as its own evidence",
+                       described(declaration) + " uses itself as its own evidence",
                        "a proof never obtains an induction hypothesis by naming itself; 'induction' supplies "
                        "one from its principle (SPEC.md 21.4)");
                 return std::nullopt;
@@ -934,7 +934,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     if (stated.has_value()) {
                         const auto base = parameter_count - subjects(0, true).size();
                         proposition = evidence_statement(*stated, static_cast<std::uint32_t>(base), arguments,
-                                                         reference.name, statement.evidence_location, engine);
+                                                         reference, statement.evidence_location, engine);
                     }
                 }
                 if (!proposition.has_value()) {

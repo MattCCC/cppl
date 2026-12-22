@@ -73,7 +73,7 @@ fi
 refuse proof_binding_itself \
     "proof_binding_itself.cpp:11:13: error [elaboration]: no proof or assumed premise named 'e' is in scope here"
 refuse proof_binding_extra_argument \
-    "proof_binding_extra_argument.cpp:14:31: error [proof-failure]: proof 'identity_fixed' is instantiated at more arguments than it quantifies over"
+    "proof_binding_extra_argument.cpp:14:31: error [proof-failure]: law 'identity_fixed' is instantiated at more arguments than it quantifies over"
 refuse proof_binding_induction_subject \
     "proof_binding_induction_subject.cpp:14:25: error [elaboration]: what 'small' states mentions the subject of an induction whose arms enclose this binding"
 
