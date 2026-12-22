@@ -333,7 +333,7 @@ verified bool below_one(double y)
 }
 
 law audit_float_order(double x, double y)
-    proves ((x < y) -> (y > x));
+    proves ((x < y) ==> (y > x));
 
 law audit_float_constants()
     proves ((6.0 / 2.0 == 3.0) && (1.0 + 2.0 == 3.0));

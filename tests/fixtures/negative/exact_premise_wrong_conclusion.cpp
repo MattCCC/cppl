@@ -6,7 +6,7 @@ law step(unsigned x)
     proves (x + 1u <= 10u);
 
 proof other_conclusion(unsigned x)
-    proves (x < 10u -> x + 2u <= 10u)
+    proves (x < 10u ==> x + 2u <= 10u)
 {
     assume small : x < 10u;
     exact step(x);

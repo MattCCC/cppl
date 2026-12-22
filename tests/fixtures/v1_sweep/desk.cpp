@@ -61,7 +61,7 @@ verified std::size_t slot_of(const Shelf& shelf, unsigned id)
     std::size_t slot = 0u;
     bool found = false;
     while (slot < shelf.size && !found)
-        invariant (slot <= shelf.size && (found -> slot < shelf.size))
+        invariant (slot <= shelf.size && (found ==> slot < shelf.size))
         decreases (shelf.size - slot, found ? 0u : 1u)
     {
         if (shelf.ids[slot] == id) {
@@ -77,7 +77,7 @@ verified std::size_t slot_of(const Shelf& shelf, unsigned id)
 // on the arm that selects it.
 verified unsigned units_in(const Shelf& shelf, std::size_t slot)
     expects (shelf.size <= 8u)
-    ensures (slot >= shelf.size -> result == 0u)
+    ensures (slot >= shelf.size ==> result == 0u)
 {
     return slot < shelf.size ? shelf.units[slot] : 0u;
 }
@@ -86,14 +86,14 @@ verified unsigned units_in(const Shelf& shelf, std::size_t slot)
 // the slot is on the shelf.
 verified bool covers(const Shelf& shelf, std::size_t slot, unsigned wanted)
     expects (shelf.size <= 8u)
-    ensures (result -> slot < shelf.size)
+    ensures (result ==> slot < shelf.size)
 {
     return slot < shelf.size && shelf.units[slot] >= wanted;
 }
 
 // Whether a shelf can neither be popped nor pushed onto, as a value.
 verified bool idle_or_full(const Shelf& shelf)
-    ensures (result <-> (shelf.size == 0u || shelf.size == 8u))
+    ensures (result <==> (shelf.size == 0u || shelf.size == 8u))
 {
     const bool idle = shelf.size == 0u || shelf.size == kSlots;
     return idle;
@@ -116,12 +116,12 @@ verified std::size_t room_left(const Shelf& shelf)
 // this claim rests on it.
 verified std::size_t book(Shelf& shelf, const std::vector<unsigned>& requested, unsigned first_id)
     expects (shelf.size <= 8u)
-    ensures (shelf.size <= 8u && result <= requested.size() && (result > 0u -> shelf.size > 0u))
+    ensures (shelf.size <= 8u && result <= requested.size() && (result > 0u ==> shelf.size > 0u))
 {
     const std::size_t limit = configured_slots();
     std::size_t booked = 0u;
     for (std::size_t i = 0u; i < requested.size(); ++i)
-        invariant (i <= requested.size() && booked <= i && shelf.size <= 8u && (booked > 0u -> shelf.size > 0u))
+        invariant (i <= requested.size() && booked <= i && shelf.size <= 8u && (booked > 0u ==> shelf.size > 0u))
         decreases (requested.size() - i)
     {
         const unsigned units = accepted_units(requested[i]);
@@ -185,7 +185,7 @@ verified unsigned larger_of_top_two(Shelf& shelf)
 // The units left of a stock once one is sold, through the default argument
 // another unit's declaration gives.
 verified unsigned after_one_sale(unsigned on_hand)
-    ensures (result <= on_hand && (on_hand > 0u -> result == on_hand - 1u))
+    ensures (result <= on_hand && (on_hand > 0u ==> result == on_hand - 1u))
 {
     return reserve(on_hand);
 }

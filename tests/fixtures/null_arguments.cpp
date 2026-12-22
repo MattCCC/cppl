@@ -1,7 +1,7 @@
 // SPEC: VERIFIED-046, VERIFIED-038, CONTRACTCOMP-004, DEFINEDBEHAVIOR-008.
 // The pointer value is passed to the callee even on the empty route.
 verified unsigned sample(const unsigned* p)
-    expects (nullptr != p -> readable(p))
+    expects (nullptr != p ==> readable(p))
     ensures ((p != nullptr || result == 0u) && result <= 7u)
 {
     if (p == nullptr)

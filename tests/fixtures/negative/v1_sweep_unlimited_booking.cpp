@@ -11,11 +11,11 @@
 
 verified std::size_t book(Shelf& shelf, const std::vector<unsigned>& requested, unsigned first_id)
     expects (shelf.size <= 8u)
-    ensures (shelf.size <= 8u && result <= requested.size() && (result > 0u -> shelf.size > 0u))
+    ensures (shelf.size <= 8u && result <= requested.size() && (result > 0u ==> shelf.size > 0u))
 {
     std::size_t booked = 0u;
     for (std::size_t i = 0u; i < requested.size(); ++i)
-        invariant (i <= requested.size() && booked <= i && shelf.size <= 8u && (booked > 0u -> shelf.size > 0u))
+        invariant (i <= requested.size() && booked <= i && shelf.size <= 8u && (booked > 0u ==> shelf.size > 0u))
         decreases (requested.size() - i)
     {
         const unsigned units = accepted_units(requested[i]);

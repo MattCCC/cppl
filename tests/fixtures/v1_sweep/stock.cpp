@@ -47,7 +47,7 @@ proof steady_total_by_induction(unsigned start, unsigned per, unsigned n)
 
         successor(pred) => {
             assume steps : forall (unsigned m) { delivered(start, per, m + 1u) == delivered(start, per, m) };
-            assume hypothesis : (forall (unsigned m) { delivered(start, per, m + 1u) == delivered(start, per, m) }) ->
+            assume hypothesis : (forall (unsigned m) { delivered(start, per, m + 1u) == delivered(start, per, m) }) ==>
             delivered(start, per, pred) == start;
             rewrite steps(pred);
             apply hypothesis;
@@ -89,7 +89,7 @@ void Shelf::pop() {
 // --- Orders ---------------------------------------------------------------------
 
 verified Order make_order(unsigned id, unsigned units)
-    ensures (result.id == id && result.units <= 1000u && (units <= 1000u -> result.units == units))
+    ensures (result.id == id && result.units <= 1000u && (units <= 1000u ==> result.units == units))
 {
     Order made{id, units};
     if (made.units > kMaxUnits) {
@@ -110,7 +110,7 @@ verified Order larger(const Order& a, const Order& b)
 }
 
 verified bool transfer(Shelf& from, Shelf& to)
-    ensures (result -> to.size > 0u && to.size <= 8u)
+    ensures (result ==> to.size > 0u && to.size <= 8u)
 {
     if (from.size == 0u || from.size > 8u) {
         return false;
@@ -144,7 +144,7 @@ verified std::size_t shelf_units(const Shelf& shelf)
 }
 
 verified unsigned reserve(unsigned have, unsigned want)
-    ensures (result <= have && (want <= have -> result == have - want))
+    ensures (result <= have && (want <= have ==> result == have - want))
 {
     if (const unsigned left = have - want; want <= have) {
         return left;
@@ -154,7 +154,7 @@ verified unsigned reserve(unsigned have, unsigned want)
 
 verified long long signed_units(Side side, unsigned units)
     expects (static_cast<unsigned>(side) <= 1u)
-    ensures ((side == Side::buy -> result == units) && (side == Side::sell -> result == -static_cast<long long>(units)))
+    ensures ((side == Side::buy ==> result == units) && (side == Side::sell ==> result == -static_cast<long long>(units)))
 {
     switch (side) {
         case Side::buy:

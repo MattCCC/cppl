@@ -13,7 +13,7 @@
 //
 // The proof is built by hand, so nothing here depends on Clang:
 //
-//     proof omitting(E s) proves (s == 1 -> s == s) {
+//     proof omitting(E s) proves (s == 1 ==> s == s) {
 //         assume is_a : s == 1;
 //         cases s {
 //             E::a => { refl; }

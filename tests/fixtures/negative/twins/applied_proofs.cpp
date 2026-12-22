@@ -44,7 +44,7 @@ proof at_seven_and(unsigned z)
 }
 
 proof zero_kept(unsigned x)
-    proves (x == 0u -> identity(x) == 0u)
+    proves (x == 0u ==> identity(x) == 0u)
 {
     assume h : x == 0u;
     rewrite h;
@@ -52,7 +52,7 @@ proof zero_kept(unsigned x)
 }
 
 proof zero_kept_of_a_sum(unsigned y)
-    proves (y + 1u == 0u -> identity(y + 1u) == 0u)
+    proves (y + 1u == 0u ==> identity(y + 1u) == 0u)
 {
     assume h : y + 1u == 0u;
     apply zero_kept;
@@ -61,15 +61,15 @@ proof zero_kept_of_a_sum(unsigned y)
 
 // No statement can name `i`, and the goal decides the argument all the same.
 proof zero_kept_everywhere(unsigned n)
-    proves (forall (unsigned i) { i == 0u -> identity(i) == 0u })
+    proves (forall (unsigned i) { i == 0u ==> identity(i) == 0u })
 {
     apply zero_kept;
 }
 
 proof quantified_premise(unsigned n)
-    proves ((forall (unsigned i) { i == 0u -> identity(i) == n }) -> identity(0u) == n)
+    proves ((forall (unsigned i) { i == 0u ==> identity(i) == n }) ==> identity(0u) == n)
 {
-    assume all : forall (unsigned i) { i == 0u -> identity(i) == n };
+    assume all : forall (unsigned i) { i == 0u ==> identity(i) == n };
     apply all;
     refl;
 }

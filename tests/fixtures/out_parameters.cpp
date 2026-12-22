@@ -203,7 +203,7 @@ verified unsigned last_set(unsigned n)
 {
     unsigned last;
     for (unsigned i = 0u; i < n; ++i)
-        invariant (i <= n && (i > 0u -> last == i))
+        invariant (i <= n && (i > 0u ==> last == i))
         decreases (n - i)
     {
         set_out(last, i);

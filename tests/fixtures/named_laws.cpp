@@ -44,7 +44,7 @@ proof kept_twice(unsigned y)
 
 // Applying a law leaves its premise to prove.
 proof after_three_applied(unsigned y)
-    proves (y == 3u -> padded(y) + 1u == 4u)
+    proves (y == 3u ==> padded(y) + 1u == 4u)
 {
     assume is_three : y == 3u;
     apply after_three(y);

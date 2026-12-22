@@ -16,7 +16,7 @@ law wrong_nested(@Map<Below<5u>, @Seq<Below<10u>>> m)
     expects (contains(m, 1u) && size(at(m, 1u)) > 0)
     proves (at(at(m, 1u), 0) < 5u);
 law wrong_quantified()
-    proves (forall (@Seq<Below<10u>> s) { size(s) > 0 -> at(s, 0) < 5u });
+    proves (forall (@Seq<Below<10u>> s) { size(s) > 0 ==> at(s, 0) < 5u });
 law wrong_exists(@Seq<Below<10u>> s)
     proves (exists (@Seq<Below<5u>> t) { Eq<@Seq<Below<10u>>>(s, t) });
 struct Item {
@@ -38,7 +38,7 @@ law wrong_bound_value(unsigned k, unsigned n, @Map<Below<k>, Below<n>> m, unsign
 law wrong_bound_eq(unsigned n, unsigned k, @Seq<Below<n>> s)
     proves (Eq<@Seq<Below<k>>>(s, s));
 law shadowed(unsigned n, @Seq<Below<n>> s)
-    proves (forall (unsigned n, @N i) { i < size(s) -> at(s, i) < n });
+    proves (forall (unsigned n, @N i) { i < size(s) ==> at(s, i) < n });
 law wrong_bound_exists(unsigned n, unsigned k, @Seq<Below<n>> s)
     proves (exists (@Seq<Below<k>> t) { Eq<@Seq<Below<n>>>(s, t) });
 int main() {

@@ -271,7 +271,7 @@ law wrapped_difference(unsigned n, @Seq<Below<n - 1u>> s)
     expects (size(s) > 0)
     proves (at(s, 0) < n);
 law captured(unsigned n, @Seq<Below<n + 2u>> s)
-    proves (forall (unsigned n, @N i) { i < size(s) -> at(s, i) < n + 2u });
+    proves (forall (unsigned n, @N i) { i < size(s) ==> at(s, i) < n + 2u });
 CPP
 
 # SPEC: DEP-009, ARITH-005, EXPR-010. A count must be in range when
@@ -319,9 +319,9 @@ type Bound(Small n) = unsigned where (self <= n);
 law missing(unsigned n, @Seq<Bound<n>> s) proves (size(s) == size(s));
 law too_large(@Seq<Bound<11u>> s) proves (size(s) == size(s));
 law hidden_some(unsigned n)
-    proves ((exists (@Seq<Bound<n>> s) { size(s) == size(s) }) -> n <= 10u);
+    proves ((exists (@Seq<Bound<n>> s) { size(s) == size(s) }) ==> n <= 10u);
 law hidden_every(unsigned n)
-    proves ((forall (@Seq<Bound<n>> s) { size(s) == size(s) }) -> n <= 10u);
+    proves ((forall (@Seq<Bound<n>> s) { size(s) == size(s) }) ==> n <= 10u);
 law empty_eq(unsigned n, @Seq<unsigned> s)
     expects (size(s) == 0)
     proves (Eq<@Seq<Bound<n>>>(s, s));
@@ -489,7 +489,7 @@ CPP
 refuse wrapped_coefficients \
     "law 'big' is not proven" <<'CPP'
 law big()
-    proves (forall (@Z a, @Z b) { a * 9223372036854775807 * 9223372036854775807 + b * 4 == 1 -> false });
+    proves (forall (@Z a, @Z b) { a * 9223372036854775807 * 9223372036854775807 + b * 4 == 1 ==> false });
 CPP
 
 # SPEC: CXXTYPE-012, CXXTYPE-011
@@ -506,7 +506,7 @@ CPP
 refuse natural_order \
     "law 'order' is not proven" <<'CPP'
 law order()
-    proves (forall (@N a, @N b) { a < b -> false });
+    proves (forall (@N a, @N b) { a < b ==> false });
 CPP
 
 # @N(z) owes 0 <= z.
@@ -594,7 +594,7 @@ CPP
 refuse implication_callee \
     "verified function 'f' does not satisfy its contract" <<'CPP'
 verified unsigned f(unsigned x, unsigned y)
-    expects (y <= x -> @N(x) - @N(y) >= 0)
+    expects (y <= x ==> @N(x) - @N(y) >= 0)
     ensures (result >= y)
 {
     return x;
@@ -749,7 +749,7 @@ verified unsigned difference(unsigned x, unsigned y)
 // An antecedent or an arm that puts the subtraction where it is negative is
 // false: these preconditions say `y <= x`, and the caller owes it.
 verified unsigned implied(unsigned x, unsigned y)
-    expects (x < y -> @N(x) - @N(y) >= 0)
+    expects (x < y ==> @N(x) - @N(y) >= 0)
     ensures (result >= y)
 {
     return x;

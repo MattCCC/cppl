@@ -68,7 +68,7 @@ proof nested_holds(unsigned x)
 // An implication states its conclusion under its premise and claims nothing
 // about the premise itself.
 law zero_increments(unsigned x)
-    proves (Eq<unsigned>(x, 0u) -> Eq<unsigned>(add_one(x), 1u));
+    proves (Eq<unsigned>(x, 0u) ==> Eq<unsigned>(add_one(x), 1u));
 proof zero_increments_holds(unsigned x)
     proves (zero_increments(x))
 {
@@ -78,20 +78,20 @@ proof zero_increments_holds(unsigned x)
 }
 
 // Implication is right associative and looser than every C++ operator, so this
-// is `x == 0u -> (x == 0u -> identity(x) == 0u)`.
+// is `x == 0u ==> (x == 0u ==> identity(x) == 0u)`.
 law chained(unsigned x)
-    proves (x == 0u -> x == 0u -> identity(x) == 0u);
+    proves (x == 0u ==> x == 0u ==> identity(x) == 0u);
 
 // Quantification over an implication: the premise is available only under the
 // binder it speaks about.
 law guarded(unsigned x)
-    proves (forall (unsigned y) { Eq<unsigned>(y, 0u) -> Eq<unsigned>(add_one(y), 1u) });
+    proves (forall (unsigned y) { Eq<unsigned>(y, 0u) ==> Eq<unsigned>(add_one(y), 1u) });
 
 // A premise supposed underneath a binder. `x` denotes the law's parameter here
 // as it does anywhere else: the binder the proposition introduces stands
 // between them without changing what the name means.
 law guarded_by_the_parameter(unsigned x)
-    proves (forall (unsigned y) { Eq<unsigned>(x, 0u) -> Eq<unsigned>(add_one(x), add_one(y - y)) });
+    proves (forall (unsigned y) { Eq<unsigned>(x, 0u) ==> Eq<unsigned>(add_one(x), add_one(y - y)) });
 proof guarded_by_the_parameter_holds(unsigned x)
     proves (guarded_by_the_parameter(x))
 {
@@ -141,7 +141,7 @@ proof reuse_both(unsigned x)
     exact both_reflexive(x);
 }
 proof requiring_pair(unsigned x)
-    proves (x == x && x + 1u == x + 1u -> identity(x) == x && add_one(x) == x + 1u)
+    proves (x == x && x + 1u == x + 1u ==> identity(x) == x && add_one(x) == x + 1u)
 {
     assume h : x == x&& x + 1u == x + 1u;
     refl;
@@ -173,7 +173,7 @@ proof named_conjunction_holds(unsigned x)
 // Conjunction is tighter than implication (GRAMMAR.md 33), so this supposes the
 // conjunction and concludes the equality.
 law tighter_than_implication(unsigned x)
-    proves (x == 0u && x != 1u -> add_one(x) == 1u);
+    proves (x == 0u && x != 1u ==> add_one(x) == 1u);
 
 // Under a binder, and of a quantified body.
 law everywhere_both(unsigned x)
@@ -188,7 +188,7 @@ law conjunctive_arithmetic(unsigned x)
 
 // Contracts carry the same propositions.
 verified unsigned keep(unsigned x)
-    expects (Eq<unsigned>(x, 2u) -> Eq<unsigned>(x, 2u))
+    expects (Eq<unsigned>(x, 2u) ==> Eq<unsigned>(x, 2u))
     ensures (forall (unsigned y) { Eq<unsigned>(identity(y), y) })
 {
     return x;

@@ -49,7 +49,7 @@ proof another_conclusion_under_the_same_premise_holds(unsigned x)
 // closed as a whole, not piece by piece.
 law compound_conclusion_under_a_false_premise(unsigned x)
     expects (zero() == 1u)
-    proves ((forall(unsigned y) { y == x }) && (x == 2u -> x == 3u));
+    proves ((forall(unsigned y) { y == x }) && (x == 2u ==> x == 3u));
 
 proof compound_conclusion_under_a_false_premise_holds(unsigned x)
     proves (compound_conclusion_under_a_false_premise(x))

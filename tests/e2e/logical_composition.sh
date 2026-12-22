@@ -40,10 +40,10 @@ proof wrong(unsigned x) proves (Eq<unsigned>(x, x) && Eq<unsigned>(0u, 1u)) { re
 CPP
 # SPEC: ADMISSIBLE-008
 reject one_way_equivalence <<'CPP'
-law wrong(unsigned x) proves (Eq<unsigned>(x, 0u) <-> Eq<unsigned>(x, x));
+law wrong(unsigned x) proves (Eq<unsigned>(x, 0u) <==> Eq<unsigned>(x, x));
 CPP
 reject reverse_one_way <<'CPP'
-law wrong(unsigned x) proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(x, 0u));
+law wrong(unsigned x) proves (Eq<unsigned>(x, x) <==> Eq<unsigned>(x, 0u));
 CPP
 reject captured_conjunct <<'CPP'
 law wrong(unsigned x) expects (Eq<unsigned>(x, 0u))
@@ -51,29 +51,29 @@ law wrong(unsigned x) expects (Eq<unsigned>(x, 0u))
 CPP
 reject wrong_evidence <<'CPP'
 proof first(unsigned x) proves (Eq<unsigned>(x, x)) { refl; }
-proof wrong(unsigned x) proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(x, x)) { exact first(x); }
+proof wrong(unsigned x) proves (Eq<unsigned>(x, x) <==> Eq<unsigned>(x, x)) { exact first(x); }
 CPP
 # SPEC: SPECFAIL-001, EDGECASE-031
 reject wrong_type <<'CPP'
 proof wrong(unsigned x) proves (Eq<unsigned>(x, x) && 7u) { refl; }
 CPP
 reject missing_side <<'CPP'
-law wrong(unsigned x) proves (Eq<unsigned>(x, x) <->);
+law wrong(unsigned x) proves (Eq<unsigned>(x, x) <==>);
 CPP
 reject formal_as_value <<'CPP'
 pure bool take(bool x) { return x; }
 law wrong(unsigned x) proves (take(Eq<unsigned>(x, x) && Eq<unsigned>(x, x)));
 CPP
 reject written_failure <<'CPP'
-law valid(unsigned x) proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(x, x));
+law valid(unsigned x) proves (Eq<unsigned>(x, x) <==> Eq<unsigned>(x, x));
 proof wrong(unsigned x) proves (valid(x)) { exact missing; }
 CPP
 
 # Equivalence is looser than implication, so this states
-# `(x == 0u -> x == x) <-> x == 0u`, which is false at every other value. The
-# tighter reading `x == 0u -> (x == x <-> x == 0u)` would hold.
+# `(x == 0u ==> x == x) <==> x == 0u`, which is false at every other value. The
+# tighter reading `x == 0u ==> (x == x <==> x == 0u)` would hold.
 reject equivalence_is_looser <<'CPP'
-law wrong(unsigned x) proves (x == 0u -> x == x <-> x == 0u);
+law wrong(unsigned x) proves (x == 0u ==> x == x <==> x == 0u);
 CPP
 
 # A boundary, not a soundness claim: no written spelling projects one side out
@@ -86,10 +86,13 @@ proof wrong(unsigned x) proves (valid(x)) {
 }
 CPP
 
-# A short chain must not expand exponentially before a resource refusal.
+# A short nesting must not expand exponentially before a resource refusal.
+# Equivalence does not associate, so every level is parenthesized.
 {
-    printf 'law large(unsigned x) proves (Eq<unsigned>(x, x)'
-    for _ in $(seq 1 25); do printf ' <-> Eq<unsigned>(x, x)'; done
+    printf 'law large(unsigned x) proves ('
+    for _ in $(seq 1 25); do printf '('; done
+    printf 'Eq<unsigned>(x, x)'
+    for _ in $(seq 1 25); do printf ' <==> Eq<unsigned>(x, x))'; done
     printf ');\n'
 } > "$run/large.in"
 reject bounded_expansion < "$run/large.in"

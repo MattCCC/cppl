@@ -51,11 +51,11 @@ reject() {
 # The caller bounds shelves 6 and 9 by 25, where `room` concludes 20.
 reject group_value_wrong <<'CPP'
 verified int room(int tier, int shelf)
-    ensures((shelf < 1 || shelf > 9 -> result == 0) && result >= 0 && result <= 50 &&
-            (shelf == 1 || shelf == 4 || shelf == 7 -> result == 50) &&
-            (shelf == 2 || shelf == 5 || shelf == 8 -> result == 40) &&
-            (shelf == 3 && tier % 3 == 0 -> result == 45) && (shelf == 3 && tier % 3 != 0 -> result == 35) &&
-            (shelf == 6 || shelf == 9 -> result == 20))
+    ensures((shelf < 1 || shelf > 9 ==> result == 0) && result >= 0 && result <= 50 &&
+            (shelf == 1 || shelf == 4 || shelf == 7 ==> result == 50) &&
+            (shelf == 2 || shelf == 5 || shelf == 8 ==> result == 40) &&
+            (shelf == 3 && tier % 3 == 0 ==> result == 45) && (shelf == 3 && tier % 3 != 0 ==> result == 35) &&
+            (shelf == 6 || shelf == 9 ==> result == 20))
 {
     switch (shelf) {
     case 1: case 4: case 7: return 50;
@@ -83,11 +83,11 @@ CPP
 # A count of zero passes every guard the body keeps, where the contract says false.
 reject guard_missing <<'CPP'
 verified int room(int tier, int shelf)
-    ensures((shelf < 1 || shelf > 9 -> result == 0) && result >= 0 && result <= 50 &&
-            (shelf == 1 || shelf == 4 || shelf == 7 -> result == 50) &&
-            (shelf == 2 || shelf == 5 || shelf == 8 -> result == 40) &&
-            (shelf == 3 && tier % 3 == 0 -> result == 45) && (shelf == 3 && tier % 3 != 0 -> result == 35) &&
-            (shelf == 6 || shelf == 9 -> result == 20))
+    ensures((shelf < 1 || shelf > 9 ==> result == 0) && result >= 0 && result <= 50 &&
+            (shelf == 1 || shelf == 4 || shelf == 7 ==> result == 50) &&
+            (shelf == 2 || shelf == 5 || shelf == 8 ==> result == 40) &&
+            (shelf == 3 && tier % 3 == 0 ==> result == 45) && (shelf == 3 && tier % 3 != 0 ==> result == 35) &&
+            (shelf == 6 || shelf == 9 ==> result == 20))
 {
     switch (shelf) {
     case 1: case 4: case 7: return 50;
@@ -114,10 +114,10 @@ CPP
 # `room` no longer states the value of shelves 2, 5 and 8, so nothing gives it.
 reject group_unstated <<'CPP'
 verified int room(int tier, int shelf)
-    ensures((shelf < 1 || shelf > 9 -> result == 0) && result >= 0 && result <= 50 &&
-            (shelf == 1 || shelf == 4 || shelf == 7 -> result == 50) &&
-            (shelf == 3 && tier % 3 == 0 -> result == 45) && (shelf == 3 && tier % 3 != 0 -> result == 35) &&
-            (shelf == 6 || shelf == 9 -> result == 20))
+    ensures((shelf < 1 || shelf > 9 ==> result == 0) && result >= 0 && result <= 50 &&
+            (shelf == 1 || shelf == 4 || shelf == 7 ==> result == 50) &&
+            (shelf == 3 && tier % 3 == 0 ==> result == 45) && (shelf == 3 && tier % 3 != 0 ==> result == 35) &&
+            (shelf == 6 || shelf == 9 ==> result == 20))
 {
     switch (shelf) {
     case 1: case 4: case 7: return 50;
@@ -146,11 +146,11 @@ CPP
 # for 50 are no longer the ones `room` gives 50.
 reject last_group_moved <<'CPP'
 verified int room(int tier, int shelf)
-    ensures((shelf < 1 || shelf > 9 -> result == 0) && result >= 0 && result <= 50 &&
-            (shelf == 1 || shelf == 4 -> result == 50) &&
-            (shelf == 2 || shelf == 5 || shelf == 7 || shelf == 8 -> result == 40) &&
-            (shelf == 3 && tier % 3 == 0 -> result == 45) && (shelf == 3 && tier % 3 != 0 -> result == 35) &&
-            (shelf == 6 || shelf == 9 -> result == 20))
+    ensures((shelf < 1 || shelf > 9 ==> result == 0) && result >= 0 && result <= 50 &&
+            (shelf == 1 || shelf == 4 ==> result == 50) &&
+            (shelf == 2 || shelf == 5 || shelf == 7 || shelf == 8 ==> result == 40) &&
+            (shelf == 3 && tier % 3 == 0 ==> result == 45) && (shelf == 3 && tier % 3 != 0 ==> result == 35) &&
+            (shelf == 6 || shelf == 9 ==> result == 20))
 {
     switch (shelf) {
     case 1: case 4: return 50;

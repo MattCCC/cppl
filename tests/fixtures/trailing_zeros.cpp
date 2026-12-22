@@ -8,18 +8,17 @@
 // fixtures/negative/trailing_zeros_false_claims.cpp.
 #include <cstdio>
 
-#define CPPL_TENS_CASES(whole, part, count) \
-    ((count) >= 0 && (count) <= 9 && \
-     ((count) == 0 -> (whole) == (part)) && \
-     ((count) == 1 -> ((whole) % 10 == 0 && (whole) / 10 == (part))) && \
-     ((count) == 2 -> ((whole) % 100 == 0 && (whole) / 100 == (part))) && \
-     ((count) == 3 -> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) && \
-     ((count) == 4 -> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) && \
-     ((count) == 5 -> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) && \
-     ((count) == 6 -> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) && \
-     ((count) == 7 -> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) && \
-     ((count) == 8 -> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))) && \
-     ((count) == 9 -> ((whole) % 1000000000 == 0 && (whole) / 1000000000 == (part))))
+#define CPPL_TENS_CASES(whole, part, count)                                                                            \
+    ((count) >= 0 && (count) <= 9 && ((count) == 0 ==> (whole) == (part)) &&                                          \
+     ((count) == 1 ==> ((whole) % 10 == 0 && (whole) / 10 == (part))) &&                                              \
+     ((count) == 2 ==> ((whole) % 100 == 0 && (whole) / 100 == (part))) &&                                            \
+     ((count) == 3 ==> ((whole) % 1000 == 0 && (whole) / 1000 == (part))) &&                                          \
+     ((count) == 4 ==> ((whole) % 10000 == 0 && (whole) / 10000 == (part))) &&                                        \
+     ((count) == 5 ==> ((whole) % 100000 == 0 && (whole) / 100000 == (part))) &&                                      \
+     ((count) == 6 ==> ((whole) % 1000000 == 0 && (whole) / 1000000 == (part))) &&                                    \
+     ((count) == 7 ==> ((whole) % 10000000 == 0 && (whole) / 10000000 == (part))) &&                                  \
+     ((count) == 8 ==> ((whole) % 100000000 == 0 && (whole) / 100000000 == (part))) &&                                \
+     ((count) == 9 ==> ((whole) % 1000000000 == 0 && (whole) / 1000000000 == (part))))
 
 // The trailing zeros of a nonzero value, counted in plain locals.
 verified int trailing_zeros(int value)
@@ -49,13 +48,13 @@ struct Scientific {
 // nonzero mantissa: they are concluded from that premise once it is supposed
 // rather than stated outright.
 verified Scientific lowered(Scientific number)
-    ensures (number.mantissa != 0 ->
-                CPPL_TENS_CASES(number.mantissa, result.mantissa, number.exponent - result.exponent))
+    ensures (number.mantissa != 0 ==>
+            CPPL_TENS_CASES(number.mantissa, result.mantissa, number.exponent - result.exponent))
 {
     Scientific lower = number;
     while (lower.exponent > 0 && lower.mantissa % 10 == 0)
-        invariant (number.mantissa != 0 ->
-                       CPPL_TENS_CASES(number.mantissa, lower.mantissa, number.exponent - lower.exponent))
+        invariant (number.mantissa != 0 ==>
+                  CPPL_TENS_CASES(number.mantissa, lower.mantissa, number.exponent - lower.exponent))
         decreases (static_cast<unsigned>(lower.exponent))
     {
         lower.mantissa /= 10;

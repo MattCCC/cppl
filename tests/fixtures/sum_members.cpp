@@ -78,8 +78,8 @@ verified int copied(int value)
 }
 
 verified Reading measured(int value)
-    ensures ((value >= 0 -> result.level.has_value()) && (value < 0 -> !result.level.has_value()) &&
-             (result.level.has_value() -> *result.level == value))
+    ensures ((value >= 0 ==> result.level.has_value()) && (value < 0 ==> !result.level.has_value()) &&
+            (result.level.has_value() ==> *result.level == value))
 {
     if (value < 0) {
         return {std::nullopt, 0};
@@ -88,8 +88,8 @@ verified Reading measured(int value)
 }
 
 verified int level_or(Reading reading, int other)
-    ensures ((reading.level.has_value() -> result == *reading.level) &&
-             (!reading.level.has_value() -> result == other))
+    ensures ((reading.level.has_value() ==> result == *reading.level) &&
+                                                          (!reading.level.has_value() ==> result == other))
 {
     return reading.level.value_or(other);
 }

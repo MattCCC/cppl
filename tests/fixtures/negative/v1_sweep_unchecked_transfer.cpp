@@ -6,7 +6,7 @@
 #include "stock.hpp"
 
 verified bool transfer(Shelf& from, Shelf& to)
-    ensures (result -> to.size > 0u && to.size <= 8u)
+    ensures (result ==> to.size > 0u && to.size <= 8u)
 {
     if (from.size == 0u || from.size > 8u) {
         return false;

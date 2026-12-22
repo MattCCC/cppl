@@ -20,7 +20,7 @@ struct Grid {
 };
 
 verified int or_given(std::optional<int> count, int otherwise)
-    ensures ((count.has_value() -> result == *count) && (!count.has_value() -> result == otherwise))
+    ensures ((count.has_value() ==> result == *count) && (!count.has_value() ==> result == otherwise))
 {
     return count.value_or(otherwise);
 }
@@ -32,20 +32,20 @@ verified bool empty(std::optional<int> count)
 }
 
 verified bool is_seven(std::optional<int> count)
-    ensures ((result == true -> count.has_value()) && (count.has_value() && *count == 7 -> result))
+    ensures ((result == true ==> count.has_value()) && (count.has_value() &&* count == 7 ==> result))
 {
     return count == 7;
 }
 
 verified bool alike(std::optional<int> a, std::optional<int> b)
-    ensures (result && a.has_value() -> b.has_value())
+    ensures (result&& a.has_value() ==> b.has_value())
 {
     return a == b;
 }
 
 // Stated by a contract, and met by what the body returns.
 verified std::optional<int> positive(int value)
-    ensures ((value > 0 -> result == value) && (value <= 0 -> result == std::nullopt))
+    ensures ((value > 0 ==> result == value) && (value <= 0 ==> result == std::nullopt))
 {
     if (value > 0) {
         return value;
@@ -107,7 +107,7 @@ verified bool nested(std::optional<std::optional<int>> outer)
 }
 
 verified bool same_shape(std::variant<int, bool> a, std::variant<int, bool> b)
-    ensures (result -> a.index() == b.index())
+    ensures (result ==> a.index() == b.index())
 {
     return a == b;
 }

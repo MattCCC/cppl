@@ -44,7 +44,7 @@ verified std::size_t find(const std::vector<int>& v, int key)
 
 // A returned `&&`, `?:` and `||` read the element on the arm that evaluates it.
 verified bool holds_at(const std::vector<int>& v, std::size_t i, int key)
-    ensures (result -> i < v.size())
+    ensures (result ==> i < v.size())
 {
     return i < v.size() && v[i] == key;
 }
@@ -56,7 +56,7 @@ verified int at_or(const std::vector<int>& v, std::size_t i, int fallback)
 }
 
 verified bool past_or_zero(const std::vector<int>& v, std::size_t i)
-    ensures (i >= v.size() -> result)
+    ensures (i >= v.size() ==> result)
 {
     return i >= v.size() || v[i] == 0;
 }
@@ -64,7 +64,7 @@ verified bool past_or_zero(const std::vector<int>& v, std::size_t i)
 // A declaration or an assignment computing such a value reads the element on
 // the route that evaluates it, as a return does.
 verified bool found_at(const std::vector<int>& v, std::size_t i, int key)
-    ensures (result -> i < v.size())
+    ensures (result ==> i < v.size())
 {
     const bool hit = i < v.size() && v[i] == key;
     return hit;
@@ -79,7 +79,7 @@ verified int value_or(const std::vector<int>& v, std::size_t i, int fallback)
 }
 
 verified bool beyond_or_zero(const std::vector<int>& v, std::size_t i)
-    ensures (i >= v.size() -> result)
+    ensures (i >= v.size() ==> result)
 {
     bool empty = i >= v.size() || v[i] == 0;
     return empty;
@@ -126,7 +126,7 @@ verified unsigned first_match(unsigned n, unsigned x)
     unsigned i = 0u;
     bool found = false;
     while (i < n && !found)
-        invariant (i <= n && (found -> i < n))
+        invariant (i <= n && (found ==> i < n))
         decreases (n - i + (found ? 0u : 1u))
     {
         if (x == i) {
@@ -139,7 +139,7 @@ verified unsigned first_match(unsigned n, unsigned x)
 }
 
 verified unsigned sign_of(unsigned x)
-    ensures ((x == 0u -> result == 0u) && (x > 0u -> result == 1u))
+    ensures ((x == 0u ==> result == 0u) && (x > 0u ==> result == 1u))
 {
     return x == 0u ? 0u : 1u;
 }
@@ -147,7 +147,7 @@ verified unsigned sign_of(unsigned x)
 // A local holding `&&`, read beneath `!`: the path splits on the local's
 // condition, and the proof is composed through the negation.
 verified bool not_both(bool p, bool q)
-    ensures (result <-> !(p && q))
+    ensures (result <==> !(p && q))
 {
     const bool both = p && q;
     return !both;
@@ -156,14 +156,14 @@ verified bool not_both(bool p, bool q)
 // `&&` and `||` as values are what C++ evaluates: the division happens only
 // where the divisor is nonzero.
 verified bool divides(unsigned a, unsigned b)
-    ensures (result -> b != 0u)
+    ensures (result ==> b != 0u)
 {
     const bool even = b != 0u && a % b == 0u;
     return even;
 }
 
 verified bool zero_or_divides(unsigned a, unsigned b)
-    ensures (b == 0u -> result)
+    ensures (b == 0u ==> result)
 {
     bool divided = false;
     divided = b == 0u || a % b == 0u;
@@ -171,7 +171,7 @@ verified bool zero_or_divides(unsigned a, unsigned b)
 }
 
 verified bool ordered(int a, int b, int c)
-    ensures (result <-> (a <= b && b <= c))
+    ensures (result <==> (a <= b && b <= c))
 {
     const bool low = a <= b;
     bool both = low && b <= c;
@@ -272,7 +272,7 @@ verified unsigned last_below(unsigned n, unsigned limit)
 // The snapshot relates the loop to its entry case by case: `b0 > 0u` holds or
 // fails, and where it fails the loop never ran.
 verified unsigned gcd(unsigned a, unsigned b)
-    ensures (b == 0u -> result == a)
+    ensures (b == 0u ==> result == a)
 {
     ghost unsigned a0 = a;
     ghost unsigned b0 = b;
@@ -321,7 +321,7 @@ verified int median(int a, int b, int c)
 enum class Event : unsigned char { button, sensor, timeout };
 
 verified unsigned next_state(unsigned s, Event e)
-    ensures ((s == 0u && e != Event::button) -> result == 0u)
+    ensures ((s == 0u && e != Event::button) ==> result == 0u)
 {
     if (s == 0u) {
         return e == Event::button ? 1u : 0u;

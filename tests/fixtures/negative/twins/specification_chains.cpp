@@ -42,24 +42,24 @@ verified bool leaves_range(long long base, int high, int low)
 verified long long scaled(long long base, int high, int low)
     expects (base >= -1000 && base <= 1000 && high >= 0 && high <= 3 && low >= 0 && low <= 3)
     ensures (
-            (high - low == 1 -> (result % 10LL == 0 && result / 10LL == base)) &&
-            (high - low == 2 -> (result % 100LL == 0 && result / 100LL == base)) &&
-            (high - low == 3 -> (result % 1000LL == 0 && result / 1000LL == base)) &&
-            (high - low == 4 -> (result % 10000LL == 0 && result / 10000LL == base)) &&
-            (high - low == 5 -> (result % 100000LL == 0 && result / 100000LL == base)) &&
-            (high - low == 6 -> (result % 1000000LL == 0 && result / 1000000LL == base)) &&
-            (high - low == 7 -> (result % 10000000LL == 0 && result / 10000000LL == base)) &&
-            (high - low == 8 -> (result % 100000000LL == 0 && result / 100000000LL == base)) &&
-            (high - low == 9 -> (result % 1000000000LL == 0 && result / 1000000000LL == base)) &&
-            (high - low == 10 -> (result % 10000000000LL == 0 && result / 10000000000LL == base)) &&
-            (high - low == 11 -> (result % 100000000000LL == 0 && result / 100000000000LL == base)) &&
-            (high - low == 12 -> (result % 1000000000000LL == 0 && result / 1000000000000LL == base)) &&
-            (high - low == 13 -> (result % 10000000000000LL == 0 && result / 10000000000000LL == base)) &&
-            (high - low == 14 -> (result % 100000000000000LL == 0 && result / 100000000000000LL == base)) &&
-            (high - low == 15 -> (result % 1000000000000000LL == 0 && result / 1000000000000000LL == base)) &&
-            (high - low == 16 -> (result % 10000000000000000LL == 0 && result / 10000000000000000LL == base)) &&
-            (high - low == 17 -> (result % 100000000000000000LL == 0 && result / 100000000000000000LL == base)) &&
-            (high - low == 18 -> (result % 1000000000000000000LL == 0 && result / 1000000000000000000LL == base)))
+            (high - low == 1 ==> (result % 10LL == 0 && result / 10LL == base)) &&
+            (high - low == 2 ==> (result % 100LL == 0 && result / 100LL == base)) &&
+            (high - low == 3 ==> (result % 1000LL == 0 && result / 1000LL == base)) &&
+            (high - low == 4 ==> (result % 10000LL == 0 && result / 10000LL == base)) &&
+            (high - low == 5 ==> (result % 100000LL == 0 && result / 100000LL == base)) &&
+            (high - low == 6 ==> (result % 1000000LL == 0 && result / 1000000LL == base)) &&
+            (high - low == 7 ==> (result % 10000000LL == 0 && result / 10000000LL == base)) &&
+            (high - low == 8 ==> (result % 100000000LL == 0 && result / 100000000LL == base)) &&
+            (high - low == 9 ==> (result % 1000000000LL == 0 && result / 1000000000LL == base)) &&
+            (high - low == 10 ==> (result % 10000000000LL == 0 && result / 10000000000LL == base)) &&
+            (high - low == 11 ==> (result % 100000000000LL == 0 && result / 100000000000LL == base)) &&
+            (high - low == 12 ==> (result % 1000000000000LL == 0 && result / 1000000000000LL == base)) &&
+            (high - low == 13 ==> (result % 10000000000000LL == 0 && result / 10000000000000LL == base)) &&
+            (high - low == 14 ==> (result % 100000000000000LL == 0 && result / 100000000000000LL == base)) &&
+            (high - low == 15 ==> (result % 1000000000000000LL == 0 && result / 1000000000000000LL == base)) &&
+            (high - low == 16 ==> (result % 10000000000000000LL == 0 && result / 10000000000000000LL == base)) &&
+            (high - low == 17 ==> (result % 100000000000000000LL == 0 && result / 100000000000000000LL == base)) &&
+            (high - low == 18 ==> (result % 1000000000000000000LL == 0 && result / 1000000000000000000LL == base)))
 {
     if (high - low == 1) {
         return base * 10;

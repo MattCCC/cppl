@@ -25,7 +25,7 @@ law step(unsigned x)
 
 // The premise is named in scope.
 proof named_premise(unsigned x)
-    proves (x < 10u -> x + 1u <= 10u)
+    proves (x < 10u ==> x + 1u <= 10u)
 {
     assume small : x < 10u;
     exact step(x);
@@ -33,7 +33,7 @@ proof named_premise(unsigned x)
 
 // The premise follows from the premises standing here.
 proof derived_premise(unsigned x)
-    proves (x < 5u -> x + 1u <= 10u)
+    proves (x < 5u ==> x + 1u <= 10u)
 {
     assume smaller : x < 5u;
     exact step(x);
@@ -51,7 +51,7 @@ law within(unsigned x, unsigned lo, unsigned hi)
 // `apply` leaves the premise of `between` as the goal, and `exact` closes it
 // with `within`, whose own premise stands in scope.
 proof clamp_settles(unsigned x, unsigned lo, unsigned hi)
-    proves (lo <= hi -> clamp(clamp(x, lo, hi), lo, hi) == clamp(x, lo, hi))
+    proves (lo <= hi ==> clamp(clamp(x, lo, hi), lo, hi) == clamp(x, lo, hi))
 {
     assume ordered : lo <= hi;
     apply between(clamp(x, lo, hi), lo, hi);
@@ -60,24 +60,24 @@ proof clamp_settles(unsigned x, unsigned lo, unsigned hi)
 
 // A premise assumed as a quantified implication, instantiated and discharged.
 proof instantiated_premise(unsigned k)
-    proves ((forall (unsigned y) { y < 4u -> y * k <= 3u * k }) -> 2u * k <= 3u * k)
+    proves ((forall (unsigned y) { y < 4u ==> y * k <= 3u * k }) ==> 2u * k <= 3u * k)
 {
-    assume scaled : forall (unsigned y) { y < 4u -> y * k <= 3u * k };
+    assume scaled : forall (unsigned y) { y < 4u ==> y * k <= 3u * k };
     exact scaled(2u);
 }
 
 // An assumed implication whose premise stands in scope.
 proof assumed_implication(unsigned x)
-    proves ((x < 10u -> x + 1u <= 10u) -> x < 10u -> x + 1u <= 10u)
+    proves ((x < 10u ==> x + 1u <= 10u) ==> x < 10u ==> x + 1u <= 10u)
 {
-    assume implied : x < 10u -> x + 1u <= 10u;
+    assume implied : x < 10u ==> x + 1u <= 10u;
     assume small : x < 10u;
     exact implied;
 }
 
 // A premise standing outside a `let` body is in scope inside it.
 proof inside_let(unsigned x)
-    proves (x < 10u -> x + 1u <= 10u)
+    proves (x < 10u ==> x + 1u <= 10u)
 {
     assume small : x < 10u;
     let bound : x + 1u <= 10u = {

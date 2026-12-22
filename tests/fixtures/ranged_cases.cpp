@@ -10,9 +10,9 @@
 
 // SPEC: VERIFIED-008
 verified unsigned band(unsigned amount)
-    ensures ((amount < 100u -> result == 1u) && (amount >= 100u && amount < 500u -> result == 2u) &&
-             (amount >= 500u && amount < 2000u -> result == 3u) && (amount >= 2000u && amount < 9000u -> result == 4u) &&
-             (amount >= 9000u -> result == 5u))
+    ensures ((amount < 100u ==> result == 1u) && (amount >= 100u && amount < 500u ==> result == 2u) &&
+            (amount >= 500u && amount < 2000u ==> result == 3u) &&
+            (amount >= 2000u && amount < 9000u ==> result == 4u) && (amount >= 9000u ==> result == 5u))
 {
     if (amount < 100u) {
         return 1u;
@@ -43,8 +43,8 @@ verified unsigned fee(unsigned amount)
 
 // A signed value about zero, with one value singled out between two ranges.
 verified int direction(int value)
-    ensures ((value < -1 -> result == -2) && (value == -1 -> result == -1) && (value >= 0 && value <= 1 -> result == 0) &&
-             (value > 1 -> result == 2))
+    ensures ((value < -1 ==> result == -2) && (value == -1 ==> result == -1) &&
+                                          (value >= 0 && value <= 1 ==> result == 0) && (value > 1 ==> result == 2))
 {
     if (value < -1) {
         return -2;
@@ -64,7 +64,7 @@ verified int steps_taken(int value)
 // SPEC: CASE-015
 // Bounds that are unknown themselves: each part of the premises is decided.
 verified int share(int value, int low, int high)
-    ensures ((value >= low && value < high -> result == 10) && (value < low || value >= high -> result == 2))
+    ensures ((value >= low&& value < high ==> result == 10) && (value < low || value >= high ==> result == 2))
 {
     if (value >= low && value < high) {
         return 10;

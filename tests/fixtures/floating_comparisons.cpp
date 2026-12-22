@@ -93,7 +93,7 @@ verified double disjunctive(double x, double lo)
 
 verified bool converse(double x, double y)
     expects (!std::isnan(x) && !std::isnan(y))
-    ensures (!(x <= y) -> result)
+    ensures (!(x <= y) ==> result)
 {
     return y < x;
 }

@@ -82,7 +82,7 @@ reports an_assumption_is_accepted 'Trusted external axioms: +1'
 accept local_evidence <<'CPP'
 trusted law access_range(unsigned* p) proves (readable(p));
 trusted law access_range(int* p) proves (writable(p));
-proof local(unsigned x) proves (x == 0u -> x == 0u) {
+proof local(unsigned x) proves (x == 0u ==> x == 0u) {
     assume access_range : x == 0u;
     exact access_range;
 }

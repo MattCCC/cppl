@@ -430,7 +430,7 @@ CPP
 # elements are storage no contract reads (RFC 0020 §2).
 refused b_contract_reads_element "a contract does not read an element of a vector, a string or a span" <<'CPP'
 verified std::size_t b_contract_reads_element(const std::vector<int>& v, int key)
-    ensures (result <= v.size() && (result < v.size() -> v[result] == key))
+    ensures (result <= v.size() && (result < v.size() ==> v[result] == key))
 {
     std::size_t i = 0;
     while (i < v.size() && v[i] != key)

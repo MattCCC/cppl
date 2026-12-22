@@ -308,7 +308,7 @@ CPPL_TEST(a_let_body_is_laid_out_as_a_block_and_its_proposition_kept) {
                               "    proves (x == x)\n"
                               "{\n"
                               "let   every : forall (unsigned y) { y == y } = {   refl;   }\n"
-                              "      let z : x == x -> x == x = {\n"
+                              "      let z : x == x ==> x == x = {\n"
                               "  assume k : x == x;\n"
                               "     let w : x == x = { refl; }\n"
                               "  exact w; }\n"
@@ -320,7 +320,7 @@ CPPL_TEST(a_let_body_is_laid_out_as_a_block_and_its_proposition_kept) {
                                  "    let every : forall (unsigned y) { y == y } = {\n"
                                  "        refl;\n"
                                  "    }\n"
-                                 "    let z : x == x -> x == x = {\n"
+                                 "    let z : x == x ==> x == x = {\n"
                                  "        assume k : x == x;\n"
                                  "        let w : x == x = {\n"
                                  "            refl;\n"
@@ -339,9 +339,9 @@ CPPL_TEST(a_let_body_is_laid_out_as_a_block_and_its_proposition_kept) {
 // states is never handed to it.
 CPPL_TEST(the_proposition_of_assume_and_let_is_not_respaced_as_cpp) {
     const std::string input = "proof p(unsigned x)\n"
-                              "    proves ((x == 0u -> x == 0u) -> x == x)\n"
+                              "    proves ((x == 0u ==> x == 0u) ==> x == x)\n"
                               "{\n"
-                              "    assume h : x == 0u -> x == 0u;\n"
+                              "    assume h : x == 0u ==> x == 0u;\n"
                               "    let k : forall (unsigned y) { y == y } = lemma(x);\n"
                               "    refl;\n"
                               "}\n";

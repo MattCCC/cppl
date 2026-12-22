@@ -24,7 +24,7 @@ proof twice_at_zero_holds(unsigned x)
     proves (twice_at_zero(x))
 {
     assume h : x == 0u;
-    let f : x == 0u -> identity(x) == 0u = { assume k : x == 0u; rewrite k; refl; }
+    let f : x == 0u ==> identity(x) == 0u = { assume k : x == 0u; rewrite k; refl; }
     rewrite k;
     refl;
 }

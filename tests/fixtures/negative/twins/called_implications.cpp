@@ -4,11 +4,11 @@
 // shelves 6 and 9 by 25, where `room` concludes 20, so the last return path
 // does not meet its contract.
 verified int room(int tier, int shelf)
-    ensures ((shelf < 1 || shelf > 9 -> result == 0) && result >= 0 && result <= 50 &&
-            (shelf == 1 || shelf == 4 || shelf == 7 -> result == 50) &&
-            (shelf == 2 || shelf == 5 || shelf == 8 -> result == 40) &&
-            (shelf == 3 && tier % 3 == 0 -> result == 45) && (shelf == 3 && tier % 3 != 0 -> result == 35) &&
-            (shelf == 6 || shelf == 9 -> result == 20))
+    ensures ((shelf < 1 || shelf > 9 ==> result == 0) && result >= 0 && result <= 50 &&
+            (shelf == 1 || shelf == 4 || shelf == 7 ==> result == 50) &&
+            (shelf == 2 || shelf == 5 || shelf == 8 ==> result == 40) &&
+            (shelf == 3 && tier % 3 == 0 ==> result == 45) && (shelf == 3 && tier % 3 != 0 ==> result == 35) &&
+            (shelf == 6 || shelf == 9 ==> result == 20))
 {
     switch (shelf) {
         case 1:

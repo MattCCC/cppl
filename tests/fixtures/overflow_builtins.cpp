@@ -14,13 +14,13 @@
 
 // SPEC: ARITH-015, ARITH-016
 verified bool checked_sum(long a, long b, long& sum)
-    ensures (result == false -> sum == a + b)
+    ensures (result == false ==> sum == a + b)
 {
     return __builtin_add_overflow(a, b, &sum);
 }
 
 verified bool add_checked(std::int64_t left, std::int64_t right, std::int64_t& sum)
-    ensures (result == true -> sum == left + right)
+    ensures (result == true ==> sum == left + right)
 {
     return !__builtin_add_overflow(left, right, &sum);
 }
@@ -37,7 +37,7 @@ verified int difference_or(int a, int b, int fallback)
 
 // SPEC: ARITH-017
 verified long product_or_zero(long a, long b)
-    ensures ((b == 0 -> result == 0) && (result == 0 || result == a * b))
+    ensures ((b == 0 ==> result == 0) && (result == 0 || result == a * b))
 {
     long product = 0;
     if (b == 0 || __builtin_mul_overflow(a, b, &product)) {
@@ -96,7 +96,7 @@ verified int promoted_sum(short a, short b)
 
 // The object written may be an operand: it is read before it is written.
 verified long accumulated(long total, long step)
-    ensures (step > 0 -> result >= total)
+    ensures (step > 0 ==> result >= total)
 {
     long running = total;
     if (__builtin_add_overflow(running, step, &running)) {
@@ -140,7 +140,7 @@ verified long flagged_sum(long a, long b, bool* flag)
 // Which way the sum left the type turns on the sign of `right`, so the
 // postcondition is proven by taking `right > 0` as cases.
 verified bool overflow_cause(std::int64_t left, std::int64_t right, std::int64_t& sum)
-    ensures (result == true -> ((right > 0 && left > INT64_MAX - right) || (right < 0 && left < INT64_MIN - right)))
+    ensures (result == true ==> ((right > 0 && left > INT64_MAX - right) || (right < 0 && left < INT64_MIN - right)))
 {
     return __builtin_add_overflow(left, right, &sum);
 }
@@ -163,7 +163,7 @@ verified bool diff_unsigned(unsigned char a, unsigned char b, unsigned char& v)
 }
 
 verified bool prod_unsigned(unsigned char a, unsigned char b, unsigned char& v)
-    ensures ((a <= 15 && b <= 15 -> result == false) && (a == 0 -> result == false && v == 0))
+    ensures ((a <= 15 && b <= 15 ==> result == false) && (a == 0 ==> result == false && v == 0))
 {
     return __builtin_mul_overflow(a, b, &v);
 }
@@ -183,8 +183,7 @@ verified bool sum_unsigned(unsigned char a, unsigned char b, unsigned char& v)
 }
 
 verified bool prod_signed(signed char a, signed char b, signed char& v)
-    ensures ((-8 <= a && a <= 7 && -8 <= b && b <= 7 -> result == false) &&
-             (b == 0 -> result == false && v == 0))
+    ensures ((-8 <= a&& a <= 7 && -8 <= b&& b <= 7 ==> result == false) && (b == 0 ==> result == false && v == 0))
 {
     return __builtin_mul_overflow(a, b, &v);
 }

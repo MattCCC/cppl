@@ -19,7 +19,7 @@ verified bool guarded_division(unsigned d)
 }
 
 verified bool short_circuit(bool skip, unsigned& x)
-    ensures (result && (skip -> x == old(x)) && (!skip -> x == 9u))
+    ensures (result && (skip ==> x == old(x)) && (!skip ==> x == 9u))
 {
     auto set = [&x]() {
         x = 9u;
@@ -29,7 +29,7 @@ verified bool short_circuit(bool skip, unsigned& x)
 }
 
 verified unsigned selected(bool flag, unsigned& x)
-    ensures (result == x && (flag -> x == 3u) && (!flag -> x == 7u))
+    ensures (result == x && (flag ==> x == 3u) && (!flag ==> x == 7u))
 {
     auto set = [&x](unsigned value) {
         x = value;
@@ -39,7 +39,7 @@ verified unsigned selected(bool flag, unsigned& x)
 }
 
 verified unsigned local(bool run)
-    ensures ((run -> result == 4u) && (!run -> result == 3u))
+    ensures ((run ==> result == 4u) && (!run ==> result == 3u))
 {
     auto next = [i = 2u]() mutable {
         return ++i;

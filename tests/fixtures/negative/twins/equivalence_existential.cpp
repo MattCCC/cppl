@@ -29,7 +29,7 @@ law doubled_zero(unsigned x)
 
 // A witness the body fixes by an equation: `x - 1u`, for `x == y + 1u`.
 law predecessor_exists(unsigned x)
-    proves (Eq<unsigned>(x, 5u) -> exists (unsigned y) { Eq<unsigned>(x, y + 1u) });
+    proves (Eq<unsigned>(x, 5u) ==> exists (unsigned y) { Eq<unsigned>(x, y + 1u) });
 
 // A witness in scope, under a universal and in a conjunction.
 law each_bounds_itself(unsigned x)
@@ -38,19 +38,19 @@ law each_bounds_itself(unsigned x)
 // An existential premise, used by opening it: whatever the hidden witness is,
 // the goal follows from its property alone.
 law reversed(unsigned x)
-    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned z) { Eq<unsigned>(z + 1u, x) });
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) ==> exists (unsigned z) { Eq<unsigned>(z + 1u, x) });
 
 // `exact` with evidence already establishing the existential: a premise, and a
 // proof declaration that states one.
 proof kept(unsigned x)
-    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) ==> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
 {
     assume h : exists(unsigned y){Eq<unsigned>(x, y + 1u)};
     exact h;
 }
 
 proof kept_again(unsigned x)
-    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) -> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
+    proves ((exists (unsigned y) { Eq<unsigned>(x, y + 1u) }) ==> exists (unsigned y) { Eq<unsigned>(x, y + 1u) })
 {
     exact kept(x);
 }

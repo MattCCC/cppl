@@ -138,7 +138,7 @@ proof false(unsigned x) proves (x == x) { refl; }
 proof take(unsigned x) proves (x == x) { exact false(x); }
 CPP
 reject keyword_binding "C++ keyword 'return' cannot be a formal identifier" <<'CPP'
-proof bad(unsigned x) proves ((x == x) -> (x == x)) { assume return : x == x; exact return; }
+proof bad(unsigned x) proves ((x == x) ==> (x == x)) { assume return : x == x; exact return; }
 CPP
 reject keyword_20 "C++ keyword 'concept' cannot be a formal identifier" <<'CPP'
 proof concept(unsigned x) proves (x == x) { refl; }
@@ -166,7 +166,7 @@ proof picks(int x) proves (x == x) { exact a::p(x); }
 }
 CPP
 reject shadowed_premise "no proof or assumed premise named 'h'" <<'CPP'
-proof picks(int x) proves ((x == x) -> (x == x)) { assume h : x == x; exact nope::h; }
+proof picks(int x) proves ((x == x) ==> (x == x)) { assume h : x == x; exact nope::h; }
 CPP
 reject hidden_path "no proof named 'p'" <<'CPP'
 namespace inner { proof p(int x) proves (x == x) { refl; } }

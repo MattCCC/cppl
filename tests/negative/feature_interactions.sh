@@ -119,9 +119,9 @@ done
 # shown, whether the body is a formal equality or a C++ condition.
 cat > "$run/witness_defined.cpp" <<'CPP'
 law fits(int x)
-    proves (Eq<int>(x, 2147483646) -> exists (int y) { Eq<int>(y + 1, 2147483647) });
+    proves (Eq<int>(x, 2147483646) ==> exists (int y) { Eq<int>(y + 1, 2147483647) });
 law fits_condition(int x)
-    proves (Eq<int>(x, 2147483646) -> exists (int y) { y + 1 == 2147483647 });
+    proves (Eq<int>(x, 2147483646) ==> exists (int y) { y + 1 == 2147483647 });
 
 int main() {
     return 0;

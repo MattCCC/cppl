@@ -3,10 +3,10 @@ law square_is_nonnegative(@Z x)
     proves (x * x > 0);
 
 law positive_scale(@N n, @Z a, @Z b)
-    proves (n > 0 && a < b -> @Z(n) * a < @Z(n) * b);
+    proves (n > 0 && a < b ==> @Z(n) * a < @Z(n) * b);
 
 law signed_parts(@Z x, @Z d)
-    proves (2 <= d && d <= 6 -> (x / d) * d + x % d == x);
+    proves (2 <= d && d <= 6 ==> (x / d) * d + x % d == x);
 
 verified unsigned share(unsigned x, unsigned d)
     expects (2u <= d && d <= 6u)

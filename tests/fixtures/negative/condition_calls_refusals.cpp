@@ -9,8 +9,8 @@
 
 verified bool take(int& budget, int amount)
     expects (amount >= 0 && budget >= 0)
-    ensures (result == (old(budget) >= amount) && (result -> budget == old(budget) - amount) &&
-             (!result -> budget == old(budget)))
+    ensures (result == (old(budget) >= amount) && (result ==> budget == old(budget) - amount) &&
+             (!result ==> budget == old(budget)))
 {
     if (budget < amount) {
         return false;

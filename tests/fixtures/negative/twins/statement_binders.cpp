@@ -24,14 +24,14 @@ proof split(One s)
 }
 
 proof steps(unsigned a)
-    proves (a == 0u -> forall (unsigned i) { id(i) == i })
+    proves (a == 0u ==> forall (unsigned i) { id(i) == i })
 {
     assume h : a == 0u;
     refl;
 }
 
 proof lifted(unsigned a)
-    proves (a == 0u -> forall (unsigned i) { a == i })
+    proves (a == 0u ==> forall (unsigned i) { a == i })
 {
     assume h : a == 0u;
     let fact : forall (unsigned i) { i == i } = steps(a);
@@ -52,7 +52,7 @@ proof rewrite_below(unsigned x)
 }
 
 proof by_assumption(unsigned a)
-    proves (forall (unsigned i) { (forall (unsigned j) { j == a }) -> a == a })
+    proves (forall (unsigned i) { (forall (unsigned j) { j == a }) ==> a == a })
 {
     assume h : forall (unsigned j) { j == a };
     refl;
@@ -66,7 +66,7 @@ proof rewrite_under_binders(unsigned x)
 }
 
 proof induction_scope(unsigned n)
-    proves (forall (unsigned x) { (forall(unsigned k) { k == k }) -> x == x })
+    proves (forall (unsigned x) { (forall(unsigned k) { k == k }) ==> x == x })
 {
     induction n {
         zero => {

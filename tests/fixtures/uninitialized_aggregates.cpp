@@ -96,7 +96,7 @@ verified unsigned filled(unsigned i)
 {
     unsigned a[3];
     for (unsigned k = 0u; k < 3u; ++k)
-        invariant (k <= 3u && (k > 0u -> a[0] == a[0]) && (k > 1u -> a[1] == a[1]) && (k > 2u -> a[2] == a[2]))
+        invariant (k <= 3u && (k > 0u ==> a[0] == a[0]) && (k > 1u ==> a[1] == a[1]) && (k > 2u ==> a[2] == a[2]))
         decreases (3u - k)
     {
         a[k] = k;

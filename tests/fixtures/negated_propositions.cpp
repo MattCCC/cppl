@@ -25,7 +25,7 @@ law not_both(unsigned x, unsigned y)
 
 law not_implied(unsigned x)
     expects (x == 2u)
-    proves (!(x > 1u -> x > 2u));
+    proves (!(x > 1u ==> x > 2u));
 
 law strictly_below(unsigned x, unsigned y)
     expects (!Eq<unsigned>(x, y) && x <= y)

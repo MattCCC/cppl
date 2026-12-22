@@ -180,8 +180,8 @@ CPPL_TEST(a_logical_directive_keeps_the_physical_source_positions) {
 // them, and what follows it is code on the line it is written at.
 CPPL_TEST(a_directive_runs_on_over_the_lines_a_backslash_continues_it_to) {
     const std::string text = "#define CASES(count) \\\n"
-                             "    ((count) == 0 -> spliced) && \\\r\n"
-                             "    ((count) == 1 -> spliced)\n"
+                             "    ((count) == 0 ==> spliced) && \\\r\n"
+                             "    ((count) == 1 ==> spliced)\n"
                              "int after;\n";
 
     const TokenStream stream = cppl::frontend::lex(text, "main.cpp");

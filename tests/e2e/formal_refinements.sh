@@ -26,9 +26,9 @@ cat > "$run/formal.cpp" <<'CPP'
 #include <cstdio>
 
 type Four = unsigned where (Eq<unsigned>(self, 4u));
-type OutsideGap = int where (self > 10 -> self > 20);
-type Iff = int where (self > 0 <-> self >= 1);
-type Below = unsigned where (forall (unsigned y) { y < self -> y < 100u });
+type OutsideGap = int where (self > 10 ==> self > 20);
+type Iff = int where (self > 0 <==> self >= 1);
+type Below = unsigned where (forall (unsigned y) { y < self ==> y < 100u });
 type Even = unsigned where (exists (unsigned h) { Eq<unsigned>(self, h + h) && h < 1000u });
 type SmallFour = Four where (self < 10u);
 

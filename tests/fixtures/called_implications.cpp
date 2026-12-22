@@ -6,11 +6,11 @@
 // that concludes the value that case names, and the last group, which the
 // choices reach only by excluding the others, from the shelves that remain.
 verified int room(int tier, int shelf)
-    ensures ((shelf < 1 || shelf > 9 -> result == 0) && result >= 0 && result <= 50 &&
-            (shelf == 1 || shelf == 4 || shelf == 7 -> result == 50) &&
-            (shelf == 2 || shelf == 5 || shelf == 8 -> result == 40) &&
-            (shelf == 3 && tier % 3 == 0 -> result == 45) && (shelf == 3 && tier % 3 != 0 -> result == 35) &&
-            (shelf == 6 || shelf == 9 -> result == 20))
+    ensures ((shelf < 1 || shelf > 9 ==> result == 0) && result >= 0 && result <= 50 &&
+            (shelf == 1 || shelf == 4 || shelf == 7 ==> result == 50) &&
+            (shelf == 2 || shelf == 5 || shelf == 8 ==> result == 40) &&
+            (shelf == 3 && tier % 3 == 0 ==> result == 45) && (shelf == 3 && tier % 3 != 0 ==> result == 35) &&
+            (shelf == 6 || shelf == 9 ==> result == 20))
 {
     switch (shelf) {
         case 1:
@@ -54,11 +54,11 @@ verified bool holds(int tier, int shelf, int count)
 // last, so that group is a disjunction of eight values, taken apart by cases
 // on each value in turn, each side tried by arithmetic alone.
 verified int track(int mode, int lane)
-    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 &&
-             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ->
-              result == 32) &&
-             (lane == 2 || lane == 5 || lane == 9 -> result == 28) && (lane == 6 && mode % 2 == 0 -> result == 25) &&
-             (lane == 6 && mode % 2 != 0 -> result == 24))
+    ensures ((lane < 1 || lane > 12 ==> result == 0) && result >= 0 && result <= 32 &&
+            (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 10 || lane == 11 || lane == 12 ==>
+             result == 32) &&
+            (lane == 2 || lane == 5 || lane == 9 ==> result == 28) && (lane == 6 && mode % 2 == 0 ==> result == 25) &&
+            (lane == 6 && mode % 2 != 0 ==> result == 24))
 {
     switch (lane) {
         case 2:
@@ -109,14 +109,14 @@ verified bool marked(int mode)
 }
 
 verified int width(int mode, int lane)
-    ensures ((lane < 1 || lane > 12 -> result == 0) && result >= 0 && result <= 32 && (result != 0 -> result >= 24) &&
-             (result == 32 -> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
-             (result == 28 -> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 -> lane == 6) &&
-             (result == 24 -> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
-             (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 -> result == 32) &&
-             (lane == 2 || lane == 5 || lane == 9 || lane == 10 -> result == 28) &&
-             (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 25) &&
-             (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) -> result == 24))
+    ensures ((lane < 1 || lane > 12 ==> result == 0) && result >= 0 && result <= 32 && (result != 0 ==> result >= 24) &&
+    (result == 32 ==> (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12)) &&
+    (result == 28 ==> (lane == 2 || lane == 5 || lane == 9 || lane == 10)) && (result == 25 ==> lane == 6) &&
+    (result == 24 ==> lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0)) &&
+    (lane == 1 || lane == 3 || lane == 4 || lane == 7 || lane == 8 || lane == 11 || lane == 12 ==> result == 32) &&
+    (lane == 2 || lane == 5 || lane == 9 || lane == 10 ==> result == 28) &&
+    (lane == 6 && ((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ==> result == 25) &&
+    (lane == 6 && !((mode % 3 == 0 && mode % 9 != 0) || mode % 27 == 0) ==> result == 24))
 {
     switch (lane) {
         case 1:

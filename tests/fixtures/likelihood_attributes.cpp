@@ -8,8 +8,8 @@
 #include <cstdio>
 
 verified unsigned likely_branch(unsigned x)
-expects (x < 100u)
-ensures (result == (x > 10u ? x - 10u : x + 1u))
+    expects (x < 100u)
+    ensures (result == (x > 10u ? x - 10u : x + 1u))
 {
     if (x > 10u) [[likely]] {
         return x - 10u;
@@ -19,25 +19,23 @@ ensures (result == (x > 10u ? x - 10u : x + 1u))
 }
 
 verified unsigned marked_statement(unsigned x)
-expects (x < 100u)
-ensures (result == x + 2u)
+    expects (x < 100u)
+    ensures (result == x + 2u)
 {
     unsigned y = x;
     [[likely]] y = y + 1u;
-    [[unlikely]] {
-        y = y + 1u;
-    }
+    [[unlikely]] { y = y + 1u; }
     return y;
 }
 
 verified unsigned marked_loop(unsigned n)
-expects (n < 100u)
-ensures (result == n)
+    expects (n < 100u)
+    ensures (result == n)
 {
     unsigned i = 0u;
     while (i < n)
-    invariant (i <= n)
-    decreases (n - i)
+        invariant (i <= n)
+        decreases (n - i)
     {
         [[likely]] i = i + 1u;
     }
@@ -45,18 +43,18 @@ ensures (result == n)
 }
 
 verified unsigned marked_labels(unsigned k)
-ensures (result == (k == 0u ? 3u : (k == 1u ? 2u : 7u)))
+    ensures (result == (k == 0u ? 3u : (k == 1u ? 2u : 7u)))
 {
     unsigned total = 0u;
     switch (k) {
-    [[likely]] case 0u:
-        total = total + 1u;
-        [[fallthrough]];
-    [[unlikely]] case 1u:
-        total = total + 2u;
-        break;
-    [[unlikely]] default:
-        total = 7u;
+        [[likely]] case 0u:
+            total = total + 1u;
+            [[fallthrough]];
+        [[unlikely]] case 1u:
+            total = total + 2u;
+            break;
+        [[unlikely]] default:
+            total = 7u;
     }
     return total;
 }

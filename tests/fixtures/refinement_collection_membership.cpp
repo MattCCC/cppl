@@ -9,7 +9,7 @@ law refined_eq_at_base(unsigned a)
     expects (a < 4u)
     proves (Eq<Tiny>(a, a));
 law refined_equality_guard(unsigned a)
-    proves (a < 10u -> Eq<Small>(a, a));
+    proves (a < 10u ==> Eq<Small>(a, a));
 law valid_key_query(@Set<Small> s, Small k)
     proves (contains(s, k) == contains(s, k));
 law valid_mapped_value(@Map<Small, Tiny> m, Small k)

@@ -32,7 +32,7 @@ verified unsigned use_gauge(Gauge g)
 }
 
 law tripled_bounded(Gauge g)
-    proves (g.level < 100u -> g.tripled() < 300u);
+    proves (g.level < 100u ==> g.tripled() < 300u);
 
 int main() {
     const Gauge gauge{5u};

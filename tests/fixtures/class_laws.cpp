@@ -66,7 +66,7 @@ class Meter {
 
     // One proof of the class names another of the same object.
     proof reading_is_again(unsigned x)
-        proves (reading_ == x -> kept(reading_) == x)
+        proves (reading_ == x ==> kept(reading_) == x)
     {
         exact reading_is(x);
     }

@@ -15,7 +15,7 @@ struct Reading {
 };
 
 verified std::optional<Reading> at_level(const Reading& value, int target)
-    ensures (result.has_value() -> ((*result).level == target && (*result).count == value.count))
+    ensures (result.has_value() ==> ((*result).level == target && (*result).count == value.count))
 {
     if (value.level != target) {
         return std::nullopt;
@@ -24,7 +24,7 @@ verified std::optional<Reading> at_level(const Reading& value, int target)
 }
 
 verified bool matched(const Reading& a, const Reading& b, Reading& outA, Reading& outB)
-    ensures (result -> (outA.count == a.count && outB.count == b.count))
+    ensures (result ==> (outA.count == a.count && outB.count == b.count))
 {
     const std::optional<Reading> levelledA = at_level(a, a.level);
     const std::optional<Reading> levelledB = at_level(b, a.level);

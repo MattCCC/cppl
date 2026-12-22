@@ -13,18 +13,18 @@ struct Cell {
 };
 
 law every_low_is_below(Limits one, unsigned int bound)
-    proves ((forall (Limits l) { l.low < 10u -> l.low < bound }) -> (one.low < 10u -> one.low < bound))
+    proves ((forall (Limits l) { l.low < 10u ==> l.low < bound }) ==> (one.low < 10u ==> one.low < bound))
 {
-    assume every : forall (Limits l) { l.low < 10u -> l.low < bound };
+    assume every : forall (Limits l) { l.low < 10u ==> l.low < bound };
     assume low : one.low < 10u;
     apply every(one);
     exact low;
 }
 
 law held_row_is_positive(@Set<Cell> cells, Cell cell)
-    proves ((forall (Cell each) { contains(cells, each) -> each.row >= 1 }) -> (contains(cells, cell) -> cell.row >= 1))
+    proves ((forall (Cell each) { contains(cells, each) ==> each.row >= 1 }) ==> (contains(cells, cell) ==> cell.row >= 1))
 {
-    assume every : forall (Cell each) { contains(cells, each) -> each.row >= 1 };
+    assume every : forall (Cell each) { contains(cells, each) ==> each.row >= 1 };
     assume held : contains(cells, cell);
     apply every(cell);
     exact held;

@@ -6,7 +6,7 @@ law step(unsigned x)
     proves (x + 1u <= 10u);
 
 proof weaker_premise(unsigned x)
-    proves (x < 20u -> x + 1u <= 10u)
+    proves (x < 20u ==> x + 1u <= 10u)
 {
     assume small : x < 20u;
     exact step(x);

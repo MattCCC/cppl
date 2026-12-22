@@ -4,8 +4,8 @@
 
 verified bool take(int& budget, int amount)
     expects (amount >= 0 && budget >= 0)
-    ensures (result == (old(budget) >= amount) && (result -> budget == old(budget) - amount) &&
-             (!result -> budget == old(budget)))
+    ensures (result == (old(budget) >= amount) && (result ==> budget == old(budget) - amount) &&
+             (!result ==> budget == old(budget)))
 {
     if (budget < amount) {
         return false;
@@ -20,7 +20,7 @@ struct Range {
 };
 
 verified bool align(int a, int b, Range& range)
-    ensures (result == (a <= b) && (result -> range.low == a && range.high == b))
+    ensures (result == (a <= b) && (result ==> range.low == a && range.high == b))
 {
     if (a > b) {
         return false;

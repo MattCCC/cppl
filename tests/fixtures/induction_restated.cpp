@@ -48,14 +48,14 @@ proof constant_from_steps_after_assume(unsigned k, unsigned n)
 // A premise that mentions the subject is named again in the arm, at the value the
 // arm proves, and the hypothesis supposes it of the predecessor.
 proof before_the_last(unsigned x)
-    proves (x < 4294967295u -> x + 1u < 11u -> x < 11u)
+    proves (x < 4294967295u ==> x + 1u < 11u ==> x < 11u)
 {
     induction x;
 }
 
 law constant_while_small(unsigned k, unsigned n)
     expects (forall (unsigned m) { scaled_square(k, m + 1u) == scaled_square(k, m) })
-    proves (n < 11u -> scaled_square(k, n) == scaled_square(k, 0u));
+    proves (n < 11u ==> scaled_square(k, n) == scaled_square(k, 0u));
 
 proof constant_while_small_after_assume(unsigned k, unsigned n)
     proves (constant_while_small(k, n))
@@ -69,7 +69,7 @@ proof constant_while_small_after_assume(unsigned k, unsigned n)
 
         successor(pred) => {
             assume below : pred < 4294967295u;
-            assume hypothesis : pred < 11u -> scaled_square(k, pred) == scaled_square(k, 0u);
+            assume hypothesis : pred < 11u ==> scaled_square(k, pred) == scaled_square(k, 0u);
             assume small : pred + 1u < 11u;
             rewrite steps(pred);
             apply hypothesis;
@@ -96,7 +96,7 @@ proof product_at_few_after_assume(unsigned n, unsigned k)
         }
 
         successor(pred) => {
-            assume hypothesis : forall (unsigned j) { j < 10u -> scaled_square(j, pred) == j * pred * pred };
+            assume hypothesis : forall (unsigned j) { j < 10u ==> scaled_square(j, pred) == j * pred * pred };
             assume few : k < 10u;
             refl;
         }

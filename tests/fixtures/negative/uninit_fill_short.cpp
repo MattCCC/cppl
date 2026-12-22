@@ -7,7 +7,7 @@ verified unsigned filled(unsigned i)
 {
     unsigned a[3];
     for (unsigned k = 0u; k < 2u; ++k)
-        invariant (k <= 2u && (k > 0u -> a[0] == a[0]) && (k > 1u -> a[1] == a[1]))
+        invariant (k <= 2u && (k > 0u ==> a[0] == a[0]) && (k > 1u ==> a[1] == a[1]))
         decreases (2u - k)
     {
         a[k] = k;

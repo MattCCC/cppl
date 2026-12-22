@@ -14,14 +14,14 @@ pure unsigned after(unsigned x) {
 }
 
 proof kept(unsigned x, unsigned y)
-    proves (x < y -> Eq<unsigned>(x, x) && x + 1u == x + 1u)
+    proves (x < y ==> Eq<unsigned>(x, x) && x + 1u == x + 1u)
 {
     assume h : x < y;
     refl;
 }
 
 proof kept_through_functions(unsigned x, unsigned y)
-    proves (identity(x) < y -> Eq<unsigned>(identity(x), x) && after(x) == x + 2u)
+    proves (identity(x) < y ==> Eq<unsigned>(identity(x), x) && after(x) == x + 2u)
 {
     exact kept(x, y);
 }
@@ -39,7 +39,7 @@ proof everywhere_through_functions(unsigned x)
 }
 
 proof chosen(unsigned x)
-    proves (x == 1u || x == 2u -> identity(x) == 1u || identity(x) == 2u)
+    proves (x == 1u || x == 2u ==> identity(x) == 1u || identity(x) == 2u)
 {
     assume h : identity(x) == 1u || x == 2u;
     exact h;
@@ -47,7 +47,7 @@ proof chosen(unsigned x)
 
 // The premise is named as the goal supposes it or as what it converts to.
 proof premise_unfolded(unsigned x)
-    proves (Eq<unsigned>(identity(x), 3u) -> Eq<unsigned>(after(x), 4u))
+    proves (Eq<unsigned>(identity(x), 3u) ==> Eq<unsigned>(after(x), 4u))
 {
     assume h : Eq<unsigned>(x, 3u);
     rewrite h;
@@ -55,9 +55,9 @@ proof premise_unfolded(unsigned x)
 }
 
 proof bound_by_let(unsigned x, unsigned y)
-    proves (x < y -> Eq<unsigned>(identity(x), x) && after(x) == x + 1u)
+    proves (x < y ==> Eq<unsigned>(identity(x), x) && after(x) == x + 1u)
 {
-    let all : identity(x) < y -> Eq<unsigned>(x, x) && after(x) == x + 1u = kept(x, y);
+    let all : identity(x) < y ==> Eq<unsigned>(x, x) && after(x) == x + 1u = kept(x, y);
     exact all;
 }
 

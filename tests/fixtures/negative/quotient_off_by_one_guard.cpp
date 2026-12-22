@@ -10,7 +10,7 @@ constexpr std::int64_t INT64_MIN_VALUE = std::numeric_limits<std::int64_t>::min(
 
 verified bool product_fits_off_by_one(std::int64_t x, std::int64_t y, std::int64_t &product)
     expects(x > 0 && y > 0)
-    ensures(result == true -> product == x * y)
+    ensures(result == true ==> product == x * y)
 {
     if (x - 1 > INT64_MAX_VALUE / y)
     {

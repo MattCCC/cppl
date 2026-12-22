@@ -26,7 +26,7 @@ verified int above_low(int value)
 
 // A value past the upper bound is the upper bound, not the lower one.
 verified int swapped(int value)
-    ensures (value > 9 -> result == 0)
+    ensures (value > 9 ==> result == 0)
 {
     return std::clamp(value, 0, 9);
 }

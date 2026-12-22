@@ -53,7 +53,7 @@ refuse() {
 }
 
 # One specialization, one obligation. The contract is stated over `N` and means
-# `x < 4 -> result < 4` here, because that is what Clang substituted.
+# `x < 4 ==> result < 4` here, because that is what Clang substituted.
 accept one_specialization 1 <<'CPP'
 template <unsigned N>
 verified unsigned clamp_to(unsigned x) expects (x < N) ensures (result < N) {

@@ -16,11 +16,11 @@ verified pure std::int64_t power_of_ten_misstated(int exponent)
     int done = 0;
     while (done < exponent)
         invariant(0 <= done && done <= exponent && exponent <= 4 &&
-                  (done == 0 -> power == 1) &&
-                  (done == 1 -> power == 10) &&
-                  (done == 2 -> power == 100) &&
-                  (done == 3 -> power == 1001) &&
-                  (done == 4 -> power == 10010))
+                  (done == 0 ==> power == 1) &&
+                  (done == 1 ==> power == 10) &&
+                  (done == 2 ==> power == 100) &&
+                  (done == 3 ==> power == 1001) &&
+                  (done == 4 ==> power == 10010))
         decreases(static_cast<unsigned>(exponent - done))
     {
         power = power * 10;

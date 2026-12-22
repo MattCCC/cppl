@@ -76,7 +76,7 @@ verified unsigned normalized(unsigned x)
 }
 
 verified unsigned quantified(unsigned x)
-    invariant (forall (unsigned k) { k == x -> k <= x })
+    invariant (forall (unsigned k) { k == x ==> k <= x })
     ensures (result == x)
 {
     return x;

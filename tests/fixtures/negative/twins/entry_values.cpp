@@ -95,7 +95,7 @@ verified int restored(int n)
 verified void raise_first(int (&cells)[2])
     expects (cells[0] >= 0 && cells[0] < 1000)
     ensures (cells[0] == old(cells[0]) + 1 && cells[1] == old(cells[1]) &&
-             forall (int k) { k == cells[0] -> k == old(cells[0]) + 1 } &&
+             forall (int k) { k == cells[0] ==> k == old(cells[0]) + 1 } &&
              exists (int j) { j == old(cells[1]) && cells[1] == j } &&
              @Z(cells[0]) == old(@Z(cells[0]) + 1))
 {
