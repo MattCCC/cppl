@@ -43,6 +43,15 @@
 @def partial_order(@Type T,@Fn<T,T,@Prop> r) : @Prop = preorder(T,r) && antisymmetric(T,r);
 @def total_order(@Type T,@Fn<T,T,@Prop> r) : @Prop = partial_order(T,r) && connected(T,r);
 @def equivalence(@Type T,@Fn<T,T,@Prop> r) : @Prop = reflexive(T,r) && symmetric(T,r) && transitive(T,r);
+// Bounds in an order: a join is a least upper bound, a meet is a join of the
+// converse order, and the greatest element is the least of the converse.
+@def upper_bound(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j) : @Prop = forall(T a,T b){r(a,j(a,b)) && r(b,j(a,b))};
+@def least_upper_bound(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j) : @Prop =
+    forall(T a,T b,T c){r(a,c) && r(b,c) ==> r(j(a,b),c)};
+@def join_of(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j) : @Prop = upper_bound(T,r,j) && least_upper_bound(T,r,j);
+@def meet_of(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m) : @Prop = join_of(T,lambda(T a,T b){r(b,a)},m);
+@def least(@Type T,@Fn<T,T,@Prop> r,T e) : @Prop = forall(T a){r(e,a)};
+@def greatest(@Type T,@Fn<T,T,@Prop> r,T e) : @Prop = least(T,lambda(T a,T b){r(b,a)},e);
 
 law semigroup_reassociate(@Type T,@Fn<T,T,T> f,T a,T b,T c,T d)
     expects(s : semigroup(T,f)) proves(f(f(f(a,b),c),d)==f(a,f(b,f(c,d))));
@@ -265,6 +274,145 @@ law lattice_order(@Type T,@Fn<T,T,T> meet,@Fn<T,T,T> join)
     let anti : forall(T a,T b){meet(a,b)==a && meet(b,a)==b ==> a==b} = {
         assume h : meet(a,b)==a && meet(b,a)==b;
         let v1 : meet(a,b)==meet(b,a) = { }
+    }
+}
+
+// The lattice of an order: its join and meet are proven associative,
+// commutative and absorptive once, from the order and the bound properties.
+law order_antisymmetric(@Type T,@Fn<T,T,@Prop> r,T a,T b)
+    expects(p : partial_order(T,r),x : r(a,b),y : r(b,a)) proves(a==b);
+law order_transitive(@Type T,@Fn<T,T,@Prop> r,T a,T b,T c)
+    expects(p : preorder(T,r),x : r(a,b),y : r(b,c)) proves(r(a,c));
+law order_dual(@Type T,@Fn<T,T,@Prop> r)
+    expects(p : partial_order(T,r)) proves(partial_order(T,lambda(T a,T b){r(b,a)}));
+law join_bound(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T a,T b,T c)
+    expects(h : join_of(T,r,j)) proves(r(a,j(a,b)) && r(b,j(a,b)) && (r(a,c) && r(b,c) ==> r(j(a,b),c)));
+law meet_bound(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,T a,T b,T c)
+    expects(h : meet_of(T,r,m)) proves(r(m(a,b),a) && r(m(a,b),b) && (r(c,a) && r(c,b) ==> r(c,m(a,b))));
+law join_order(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T a,T b)
+    expects(p : partial_order(T,r),h : join_of(T,r,j)) proves(r(a,b) <==> j(a,b)==b)
+{
+    let s1 = join_bound(T,r,j,a,b,b);
+    let s2 : r(a,b) ==> j(a,b)==b = {
+        assume x : r(a,b);
+        let u1 : r(b,b) = { }
+        let u2 : r(j(a,b),b) = { }
+        exact order_antisymmetric(T,r,j(a,b),b);
+    }
+    let s3 : j(a,b)==b ==> r(a,b) = {
+        assume y : j(a,b)==b;
+        let v1 : r(a,j(a,b)) = { }
+    }
+}
+law join_commutative(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T a,T b)
+    expects(p : partial_order(T,r),h : join_of(T,r,j)) proves(j(a,b)==j(b,a))
+{
+    let s1 = join_bound(T,r,j,a,b,j(b,a));
+    let s2 = join_bound(T,r,j,b,a,j(a,b));
+    let s3 : r(j(a,b),j(b,a)) = { }
+    let s4 : r(j(b,a),j(a,b)) = { }
+    exact order_antisymmetric(T,r,j(a,b),j(b,a));
+}
+law join_associative(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T a,T b,T c)
+    expects(p : partial_order(T,r),h : join_of(T,r,j)) proves(j(j(a,b),c)==j(a,j(b,c)))
+{
+    let ab = join_bound(T,r,j,a,b,j(a,j(b,c)));
+    let bc = join_bound(T,r,j,b,c,j(j(a,b),c));
+    let l = join_bound(T,r,j,j(a,b),c,j(a,j(b,c)));
+    let k = join_bound(T,r,j,a,j(b,c),j(j(a,b),c));
+    let s1 : r(b,j(a,j(b,c))) = { exact order_transitive(T,r,b,j(b,c),j(a,j(b,c))); }
+    let s2 : r(c,j(a,j(b,c))) = { exact order_transitive(T,r,c,j(b,c),j(a,j(b,c))); }
+    let s3 : r(j(a,b),j(a,j(b,c))) = { }
+    let s4 : r(j(j(a,b),c),j(a,j(b,c))) = { }
+    let t1 : r(a,j(j(a,b),c)) = { exact order_transitive(T,r,a,j(a,b),j(j(a,b),c)); }
+    let t2 : r(b,j(j(a,b),c)) = { exact order_transitive(T,r,b,j(a,b),j(j(a,b),c)); }
+    let t3 : r(j(b,c),j(j(a,b),c)) = { }
+    let t4 : r(j(a,j(b,c)),j(j(a,b),c)) = { }
+    exact order_antisymmetric(T,r,j(j(a,b),c),j(a,j(b,c)));
+}
+law join_least_identity(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T e,T a)
+    expects(p : partial_order(T,r),h : join_of(T,r,j),z : least(T,r,e)) proves(j(e,a)==a && j(a,e)==a)
+{
+    let s1 = join_bound(T,r,j,e,a,a);
+    let s2 : r(e,a) = { }
+    let s3 : r(a,a) = { }
+    let s4 : r(j(e,a),a) = { }
+    let s5 : j(e,a)==a = { exact order_antisymmetric(T,r,j(e,a),a); }
+    let s6 : j(a,e)==j(e,a) = { exact join_commutative(T,r,j,a,e); }
+}
+law meet_commutative(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,T a,T b)
+    expects(p : partial_order(T,r),h : meet_of(T,r,m)) proves(m(a,b)==m(b,a))
+{
+    let d = order_dual(T,r);
+    exact join_commutative(T,lambda(T x,T y){r(y,x)},m,a,b);
+}
+law meet_associative(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,T a,T b,T c)
+    expects(p : partial_order(T,r),h : meet_of(T,r,m)) proves(m(m(a,b),c)==m(a,m(b,c)))
+{
+    let d = order_dual(T,r);
+    exact join_associative(T,lambda(T x,T y){r(y,x)},m,a,b,c);
+}
+law meet_greatest_identity(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,T e,T a)
+    expects(p : partial_order(T,r),h : meet_of(T,r,m),z : greatest(T,r,e)) proves(m(e,a)==a && m(a,e)==a)
+{
+    let d = order_dual(T,r);
+    exact join_least_identity(T,lambda(T x,T y){r(y,x)},m,e,a);
+}
+law order_absorptive(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,@Fn<T,T,T> j,T a,T b)
+    expects(p : partial_order(T,r),h : join_of(T,r,j),g : meet_of(T,r,m)) proves(m(a,j(a,b))==a && j(a,m(a,b))==a)
+{
+    let s0 : r(a,a) = { }
+    let s1 = join_bound(T,r,j,a,b,a);
+    let s2 = meet_bound(T,r,m,a,j(a,b),a);
+    let s3 : r(a,m(a,j(a,b))) = { }
+    let s4 : m(a,j(a,b))==a = { exact order_antisymmetric(T,r,m(a,j(a,b)),a); }
+    let t1 = meet_bound(T,r,m,a,b,a);
+    let t2 = join_bound(T,r,j,a,m(a,b),a);
+    let t3 : r(j(a,m(a,b)),a) = { }
+    let t4 : j(a,m(a,b))==a = { exact order_antisymmetric(T,r,j(a,m(a,b)),a); }
+}
+law order_lattice(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,@Fn<T,T,T> j)
+    expects(p : partial_order(T,r),h : join_of(T,r,j),g : meet_of(T,r,m)) proves(lattice(T,m,j))
+{
+    let ma : forall(T a,T b,T c){m(m(a,b),c)==m(a,m(b,c))} = {
+        let w = meet_associative(T,r,m,a,b,c);
+    }
+    let mc : forall(T a,T b){m(a,b)==m(b,a)} = {
+        let w = meet_commutative(T,r,m,a,b);
+    }
+    let ja : forall(T a,T b,T c){j(j(a,b),c)==j(a,j(b,c))} = {
+        let w = join_associative(T,r,j,a,b,c);
+    }
+    let jc : forall(T a,T b){j(a,b)==j(b,a)} = {
+        let w = join_commutative(T,r,j,a,b);
+    }
+    let ab : forall(T a,T b){m(a,j(a,b))==a && j(a,m(a,b))==a} = {
+        let w = order_absorptive(T,r,m,j,a,b);
+    }
+}
+law order_join_monoid(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> j,T e)
+    expects(p : partial_order(T,r),h : join_of(T,r,j),z : least(T,r,e)) proves(commutative_monoid(T,j,e))
+{
+    let ja : forall(T a,T b,T c){j(j(a,b),c)==j(a,j(b,c))} = {
+        let w = join_associative(T,r,j,a,b,c);
+    }
+    let ji : forall(T a){j(e,a)==a && j(a,e)==a} = {
+        let w = join_least_identity(T,r,j,e,a);
+    }
+    let jc : forall(T a,T b){j(a,b)==j(b,a)} = {
+        let w = join_commutative(T,r,j,a,b);
+    }
+}
+law order_bounded_lattice(@Type T,@Fn<T,T,@Prop> r,@Fn<T,T,T> m,@Fn<T,T,T> j,T bottom,T top)
+    expects(p : partial_order(T,r),h : join_of(T,r,j),g : meet_of(T,r,m),lo : least(T,r,bottom),hi : greatest(T,r,top))
+    proves(bounded_lattice(T,m,j,bottom,top))
+{
+    let l = order_lattice(T,r,m,j);
+    let jb : forall(T a){j(bottom,a)==a && j(a,bottom)==a} = {
+        let w = join_least_identity(T,r,j,bottom,a);
+    }
+    let mt : forall(T a){m(top,a)==a && m(a,top)==a} = {
+        let w = meet_greatest_identity(T,r,m,top,a);
     }
 }
 

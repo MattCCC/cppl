@@ -13,7 +13,7 @@ mkdir -p "$3"
 cd "$(mktemp -d "$3/algebra.XXXXXXXX")"
 
 laws=$(grep -c '^law ' "$header")
-[[ $laws -ge 30 ]]
+[[ $laws -ge 50 ]]
 
 # The header alone: every Law and each claim of its written bodies.
 printf '#include <cppl/algebra.hpp>\n' > header.cpp
@@ -24,7 +24,8 @@ grep -Eq '^Laws trusted: +0$' header.report
 total=$(grep -Eo '^Laws proven: +[0-9]+' header.report | grep -Eo '[0-9]+$')
 grep -Fq "$total proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $total obligations," header.log
 for name in group_cancel_left group_inverse_product ring_negate_both lattice_order boolean_complement_unique \
-            total_order_flip integer_additive_group natural_total_order; do
+            total_order_flip integer_additive_group natural_total_order order_lattice join_associative \
+            meet_greatest_identity order_bounded_lattice order_join_monoid; do
     grep -Fq "law proposition $((${#name})):$name " header.ev
 done
 if grep -Eq '@def|@Type|@Fn|@Prop|law |lambda' header.ii; then exit 1; fi
