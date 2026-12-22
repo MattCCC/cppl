@@ -140,7 +140,7 @@ struct FunctionFacts {
     std::uint32_t parameters = 0;
     // The regions an `Acquire` of automatic or temporary storage names.
     std::vector<bool> automatic;
-    // The versions a `Write`, `Begin` or `End` establishes, sorted.
+    // The versions a `Write`, `Begin`, `End` or `Store` establishes, sorted.
     std::vector<Version> established;
     // The variable naming each version's contents, by version, and whether
     // each logical variable names one (MEM-062).
@@ -211,6 +211,10 @@ struct SummaryIndex {
 // Whether guarded resources hold an authority a stored leaf owned, which no
 // step drops (MEM-071).
 [[nodiscard]] bool holds_owned(const Guarded& guarded);
+// The shape of what a closed stored leaf owns: whole elements, live, of a
+// dynamic release form, a custom one naming its deallocator. A state's
+// closed leaves and a `Close` step's ownership are held to it alike.
+[[nodiscard]] bool ownership_well_formed(const Ownership& owns);
 
 // Ghost steps and arrival (check_steps.cpp).
 [[nodiscard]] Checked<EdgeDerivation> apply_steps(const FunctionFacts& facts, const NodeState& from,

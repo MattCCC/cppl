@@ -74,11 +74,7 @@ bool stored_in_scope(const Stored& stored, const Scope& scope) {
     if (stored.opened) {
         return stored.opened->value < scope.pointers && stored.nullness == Nullness::Null;
     }
-    const Ownership& owns = *stored.owns;
-    return owns.leaves >= 1 && owns.stride >= 1 && owns.leaves % owns.stride == 0 &&
-           owns.state != ObjectState::Absent && owns.state <= ObjectState::Initialized &&
-           owns.form > ReleaseForm::ScopeEnd && owns.form <= ReleaseForm::Custom &&
-           (owns.form == ReleaseForm::Custom) == !owns.deallocator.empty();
+    return ownership_well_formed(*stored.owns);
 }
 
 std::size_t atoms(const ResourceState& state) {
