@@ -56,10 +56,7 @@ struct Gauge {
         expects (start < 100u)
         expects (start > 0u)
         ensures (level == start)
-        ensures (level < 100u)
-        : level(start)
-    {
-    }
+        ensures (level < 100u) : level(start) {}
 
     verified unsigned headroom() const
         expects (level < 100u)
@@ -95,8 +92,8 @@ int main() {
     Account account{10};
     withdraw(account, 4);
     Gauge gauge(7u);
-    std::cout << pick(3, 2) + quotient(9u, 3u) + at_least(2) + account.balance + gauge.headroom() +
-                     bounded(3, 5) + halve(8u)
+    std::cout << pick(3, 2) + quotient(9u, 3u) + at_least(2) + account.balance + gauge.headroom() + bounded(3, 5) +
+                     halve(8u)
               << "\n";
     return 0;
 }

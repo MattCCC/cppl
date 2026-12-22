@@ -509,8 +509,12 @@ retain their own assumptions and execution correspondence remains
 | Destructor contracts and scope-exit destruction   | `IMPLEMENTED` |
 | Base classes: multiple, virtual, downcasts        | `IMPLEMENTED` |
 | Contract reuse across translation units           | `IMPLEMENTED` |
+| Repeated `expects` and `ensures` clauses          | `PARTIAL`     |
 
-These rows cover the verified subset. Calls require established
+These rows cover the verified subset. Repeated clauses (CONTRACT-024) are
+verified clause by clause, but a contract with several `ensures` clauses and
+a Law with several `expects` clauses have no row in the compilation
+clause-agreement replay yet, so they are outside its certified agreement. Calls require established
 preconditions. An unresolved object identity, lifetime or dispatch target
 can prevent verification (CLASS-015, CLASS-016).
 See [control flow and effects](evidence/control-flow.md) and
