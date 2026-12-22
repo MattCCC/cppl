@@ -311,7 +311,7 @@ Proof.
 Qed.
 Print Assumptions guarded_read_execution_sound.
 
-(* l5's reader rules: observations under an existential, function calls in
+(* Reader rules: observations under an existential, function calls in
    quotient Laws, congruence at rigid types, scalar conversions. *)
 Print Assumptions TypedLawReplay.observed_call_witness.
 Print Assumptions TypedLawReplay.quotient_call_slots.

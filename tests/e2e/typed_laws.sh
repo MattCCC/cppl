@@ -3278,7 +3278,7 @@ head -2 guarded.cpp > implied.cpp
 sed 's/(guard_witness 0)/(guard_witness 1)/' implied.ev > damaged-implied.ev
 reject_artifact implied.ev damaged-implied.ev damaged-implied.log
 
-# SCHEMA-068, SCHEMA-012, SCHEMA-029, SCHEMA-027 (l5's reader rules) in the
+# SCHEMA-068, SCHEMA-012, SCHEMA-029, SCHEMA-027 (reader rules) in the
 # differential corpus: a call observed under an existential, calls in a
 # quotient Law, congruence at a rigid type and scalar conversions.
 cat > observed.cpp <<'CPP'
