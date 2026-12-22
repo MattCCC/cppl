@@ -392,7 +392,7 @@ law-clause-has-tokens	compiler/frontend/src/recognizer_laws.cpp	clause_close == 
 proof-has-proposition	compiler/frontend/src/recognizer_proofs.cpp	proves_close == proves + 2	proves_close < proves + 2	^unit_recognizer_test$
 contract-measure-last	compiler/frontend/src/recognizer.cpp	if (std::ranges::contains(seen, ClauseKind::Decreases)) {	if (false) {	^unit_recognizer_test$
 function-invariant-entry	compiler/elaboration/src/elaborate_contracts.cpp	ordinary = conjoin(std::move(ordinary), std::move(*expected));	(void)ordinary;	^e2e_contract_boundaries$
-function-invariant-exit	compiler/elaboration/src/elaborate_contracts.cpp	*ensured = postcondition ? conjoin(std::move(*ensured), std::move(*exit)) : std::move(*exit);	(void)exit;	^negative_contract_boundaries$
+function-invariant-exit	compiler/elaboration/src/elaborate_contracts.cpp	parts.emplace_back(std::move(*exit), postcondition_location);	(void)exit;	^negative_contract_boundaries$
 wp-result-substitution	compiler/obligations/src/contracts_build.cpp	goal = kernel::instantiate(goal, assignment->value);	(void)assignment;	^e2e_contract_boundaries$
 override-capability-place	compiler/obligations/src/contracts_overrides.cpp	positions[index] != required.place.root.id || given.kind != required.kind ||	given.kind != required.kind ||	^negative_contract_boundaries$
 override-capability-extent	compiler/obligations/src/contracts_overrides.cpp	positions[count->parameter] == needed->parameter;	true;	^negative_contract_boundaries$
@@ -1058,7 +1058,7 @@ constant-enumerator-initializer	clang/src/domains.cpp	           (kind == CXCurs
 unread-thread-local-literal	clang/src/throwing_sites.cpp	    return clang_Cursor_isNull(initializer) != 0 ||	    return true || clang_Cursor_isNull(initializer) != 0 ||	^e2e_unsafe_exits_adversarial$
 unread-thread-local-member	clang/src/throwing_sites.cpp	    if (closed && (kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr) && initialized_on_use(cursor)) {	    if (closed && (kind == CXCursor_DeclRefExpr) && initialized_on_use(cursor)) {	^negative_unsafe_exits_adversarial$
 unread-thread-local-definition	clang/src/throwing_sites.cpp	    const CXCursor definition = clang_getCursorDefinition(variable);	    const CXCursor definition = variable;	^negative_unsafe_exits_adversarial$
-destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(*ensured, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
+destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(part, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(part, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
 destructor-override-checked	clang/src/bridge.cpp	        if ((clang_getCursorKind(cursor) == CXCursor_CXXMethod || clang_getCursorKind(cursor) == CXCursor_Destructor) &&	        if (clang_getCursorKind(cursor) == CXCursor_CXXMethod &&	^negative_virtual_functions$
 destructor-override-past-generated	clang/src/dispatch.cpp	        collect_overridden_destructors(base, depth + 1, found);	        (void)depth;	^negative_virtual_functions$
 destructor-generated-widens	clang/src/dispatch.cpp	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor)) {	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor) && false) {	^negative_virtual_functions$

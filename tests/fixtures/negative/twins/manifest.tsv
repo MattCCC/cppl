@@ -67,6 +67,7 @@ covered	dependent_signatures.cpp	negative/dependent_signatures_claims.cpp	negati
 twin	directives/erasure.cpp	negative/twins/directives_erasure.cpp	error \[proof-failure\]: verified function 'packed' does not satisfy its contract	-	-
 twin	disjunction.cpp	negative/twins/disjunction.cpp	error \[kernel-rejection\]: law 'bounded_by_cases' is not proven	-	-
 twin	entry_values.cpp	negative/twins/entry_values.cpp	error \[kernel-rejection\]: return path 'swap path [0-9]+' does not satisfy its contract	-	-
+twin	repeated_clauses.cpp	negative/twins/repeated_clauses.cpp	error \[proof-failure\]: return path 'pick path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	error \[kernel-rejection\]: law 'twice_is_a_sum' is not proven	-	-
 twin	equivalence/abi_targets.cpp	negative/twins/abi_targets.cpp	error \[kernel-rejection\]: return path 'identity path 1' does not satisfy its contract	-	-
 twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-
