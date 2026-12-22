@@ -47,7 +47,7 @@ reject after_conclusion "'expects' must precede the conclusion clause" <<'CPP'
 trusted law wrong(unsigned x) proves (x == 0u) expects (x == 0u);
 law later(unsigned x) proves (x == 0u) { exact wrong(x); }
 CPP
-reject repeated_conclusion "has 2 proves clauses" <<'CPP'
+reject repeated_conclusion "use one 'proves' clause" <<'CPP'
 law wrong(unsigned x) proves (x == x) proves (x == 0u) { refl; }
 CPP
 reject runtime_conclusion "a Law conclusion uses 'proves', never 'ensures'" <<'CPP'

@@ -69,11 +69,13 @@ reject 'kernel-rejection' <<'CPP'
 law grouped(@Z a,@Z b,@Z c) proves(a - b - c == a - (b - c));
 CPP
 # FORALL-003: `==>` and `<==>` are the only connectives; `->` is no token of
-# a mathematical unit, so `-` meets a `>` where an operand must start. The
-# parser's exact offsets are checked by unit_math_parser_test.
+# a mathematical unit, so `-` meets a `>` where an operand must start, and
+# the error stands at that `>`, inside the C++ token `->`.
 reject "mathematical declaration 'imp': expected name before '>'" <<'CPP'
 law imp(@Prop P, @Prop Q) proves((P ==> Q) -> (P ==> Q));
 CPP
+grep -Fq 'bad.cpp:1:45: error [cppl-syntax]' log
 reject "mathematical declaration 'same': expected name before '>'" <<'CPP'
 law same(@Prop P, @Prop Q) expects(P <==> Q, Q <-> P) proves(P ==> Q);
 CPP
+grep -Fq 'bad.cpp:1:50: error [cppl-syntax]' log

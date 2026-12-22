@@ -154,7 +154,11 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
             next_index = cursor + 1;
             return true;
         }
-        if (!read_block(stream, cursor, end, engine, body.statements, 0, draft) || body.statements.empty()) {
+        // A statement refused while reading has its own error; the body is
+        // reported only when nothing in it was.
+        const std::size_t errors = engine.error_count();
+        const bool read = read_block(stream, cursor, end, engine, body.statements, 0, draft);
+        if (engine.error_count() == errors && (!read || body.statements.empty())) {
             report(engine, stream, tokens[cursor], diagnostics::Category::ProofFailure,
                    "a Law proof body must supply evidence closing its goal");
         }
@@ -163,13 +167,10 @@ bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine&
 
     const auto proves_count =
         std::ranges::count_if(law.clauses, [](const Clause& clause) { return clause.kind == ClauseKind::Proves; });
+    // A second `proves` is refused at that clause by check_clause_sequence.
     if (proves_count == 0) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                "law '" + law.name + "' states no proposition", "a law requires exactly one proves clause");
-    } else if (proves_count > 1) {
-        report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
-               "law '" + law.name + "' has " + std::to_string(proves_count) + " proves clauses",
-               "a law has exactly one proves clause");
     }
 
     return true;

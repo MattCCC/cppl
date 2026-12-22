@@ -107,7 +107,9 @@ grep -q "replace 'ensures' with 'proves'; a Law has no runtime result" \
 grep -q "a Law has only 'expects' and 'proves' clauses" "$run/malformed_declarations.log"
 grep -q "law 'law_without_proposition' states no proposition" "$run/malformed_declarations.log"
 grep -q "a law requires exactly one proves clause" "$run/malformed_declarations.log"
-grep -q "law 'law_with_two_propositions' has 2 proves clauses" "$run/malformed_declarations.log"
+grep -q "malformed_declarations.cpp:27:5: error \[cppl-syntax\]: use one 'proves' clause" \
+    "$run/malformed_declarations.log"
+if grep -q "proves clauses" "$run/malformed_declarations.log"; then exit 1; fi
 grep -q "a runtime function postcondition uses 'ensures', never 'proves'" \
     "$run/malformed_declarations.log"
 
