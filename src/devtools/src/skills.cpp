@@ -174,7 +174,7 @@ Tree offered(const fs::path& from) {
         }
     }
     if (names.empty()) {
-        throw Failure("'" + from.string() + "' holds no C++L skill");
+        throw Failure("'" + from.string() + "' holds no CPPL skill");
     }
     return read_skills(from, names, false);
 }
