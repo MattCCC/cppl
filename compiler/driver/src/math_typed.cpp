@@ -415,6 +415,7 @@ void encode_sequent(const Sequent& sequent, Encode& encoder, N& context, N& give
         if (!premise.name.empty()) {
             detail::bind_name(encoder.names, named, {});
             encoder.witnesses.emplace(premise.name, given.parts.size());
+            encoder.facts.emplace(premise.name, condition);
             condition = N{"named", 0, {condition}};
         }
         given.parts.push_back(std::move(condition));

@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace cppl::artifact::detail {
 SchemaNode application_type(const SchemaNode& term, const SchemaNode& type, std::size_t offset,
@@ -26,6 +27,16 @@ using N = SchemaNode;
 
 bool scalar(const N& type) {
     return type.tag == "natural" || type.tag == "integer" || type.tag == "boolean";
+}
+
+// SCHEMA-076. A guard supplies each of its conjuncts, left to right, up to
+// kDepth guards in scope; the encoder keeps exactly the same ones.
+void conjuncts(const N& guard, std::vector<const N*>& out) {
+    if (guard.tag == "and" && !guard.slot && guard.parts.size() == 2) {
+        conjuncts(guard.parts[0], out);
+        conjuncts(guard.parts[1], out);
+    } else if (out.size() < kDepth)
+        out.push_back(&guard);
 }
 
 bool decidable(const N& n, const Telescope& context, bool membership) {
@@ -76,6 +87,31 @@ void Witnesses::resolve(SchemaNode& n, std::size_t depth) {
         n.tag = "choice";
         return;
     }
+    // SCHEMA-076. The second operand of an implication, a conjunction or a
+    // disjunction matters only where its guard holds, and so does each arm
+    // of a choice. The guard only widens where a read is well defined.
+    const bool guarding = !n.slot && ((n.parts.size() == 2 && (n.tag == "imp" || n.tag == "and" || n.tag == "or")) ||
+                                      (n.parts.size() == 3 && n.tag == "choice"));
+    if (guarding) {
+        resolve(n.parts[0], depth + 1);
+        const auto& first = n.parts[0];
+        const bool negation =
+            first.tag == "imp" && !first.slot && first.parts.size() == 2 && first.parts[1] == N{"bottom"};
+        const N negated = negation ? first.parts[0] : N{"imp", 0, {first, N{"bottom"}}};
+        const auto outer = guards.size();
+        const auto enter = [&](const N& guard) {
+            guards.resize(outer);
+            conjuncts(guard, guards);
+        };
+        enter(n.tag == "or" ? negated : first);
+        resolve(n.parts[1], depth + 1);
+        if (n.tag == "choice") {
+            enter(negated);
+            resolve(n.parts[2], depth + 1);
+        }
+        guards.resize(outer);
+        return;
+    }
     for (auto& child : n.parts)
         resolve(child, depth + 1);
     if (n.tag != "at" && n.tag != "transport")
@@ -89,6 +125,8 @@ void Witnesses::resolve(SchemaNode& n, std::size_t depth) {
             return path[index];
         if (witness.tag == "witness" && index < kDepth && known.contains(index))
             return known.at(index);
+        if (witness.tag == "guard_witness" && index < guards.size())
+            return *guards[index];
         throw Invalid{"missing lexical witness"};
     };
     const auto& condition = find();

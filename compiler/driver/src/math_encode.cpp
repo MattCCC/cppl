@@ -1,4 +1,4 @@
-// SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030
+// SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030, SCHEMA-076
 #include "math_encode.hpp"
 
 #include "cppl/artifact/evidence.hpp"
@@ -9,6 +9,7 @@
 #include <charconv>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <system_error>
@@ -19,7 +20,55 @@ namespace cppl::driver::math {
 namespace {
 using N = artifact::SchemaNode;
 using detail::check;
+
+// SCHEMA-076. The guard where a proposition fails, without a double negation.
+N negated(const N& p) {
+    if (p.tag == "imp" && !p.slot && p.parts.size() == 2 && p.parts[1] == N{"bottom"})
+        return p.parts[0];
+    return {"imp", 0, {p, N{"bottom"}}};
+}
+
+Node call(std::string name, std::vector<Node> arguments, const Node& at) {
+    Node list{Form::List, "", at.line};
+    list.offset = at.offset;
+    for (auto& argument : arguments)
+        list.add(std::move(argument));
+    Node result{Form::Apply, std::move(name), at.line};
+    result.offset = at.offset;
+    result.add(std::move(list));
+    return result;
+}
 } // namespace
+
+Node collection_notation(const Node& n) {
+    if (n.form == Form::Index) {
+        check(n.parts.size() >= 2, n, "expected an index");
+        Node result = n[0];
+        for (std::size_t i = 1; i < n.parts.size(); ++i)
+            result = call("at", {std::move(result), n[i]}, n);
+        return result;
+    }
+    check(n.form == Form::Member, n, "expected member notation");
+    const bool named = !n.text.empty();
+    Node receiver = named ? Node{Form::Name, n.text, n.line} : n[0];
+    if (named)
+        receiver.offset = n.offset;
+    const auto& member = n[named ? 0 : 1];
+    const std::size_t listed = named ? 1 : 2;
+    const auto& name = member.text;
+    check(name == "size" || name == "contains" || name == "at", member,
+          "unknown member '" + name +
+              "' of a mathematical collection; a collection has size(), contains(x), at(i) and [i] (SCHEMA-076)");
+    check(n.parts.size() > listed, member,
+          "the collection member '" + name + "' is a function; write '." + name + (name == "size" ? "()'" : "(x)'"));
+    const auto& arguments = n[listed].parts;
+    const std::size_t arity = name == "size" ? 0 : 1;
+    check(arguments.size() == arity, member,
+          "the collection member '" + name + (arity ? "' takes one argument" : "' takes no argument"));
+    std::vector<Node> actuals{std::move(receiver)};
+    actuals.insert(actuals.end(), arguments.begin(), arguments.end());
+    return call(name, std::move(actuals), n);
+}
 
 std::size_t Encode::index(const Node& n) const {
     const auto it = slots.find(n.text);
@@ -197,7 +246,8 @@ N Encode::bind(const Node& binder) {
         } else
             kinds.push_back(spec[0].text);
     }
-    slots.emplace(binder.text, slots.size());
+    if (const auto [slot, fresh] = slots.emplace(binder.text, slots.size()); fresh)
+        slot_types.insert_or_assign(slot->second, t);
     return t;
 }
 
@@ -231,7 +281,113 @@ N Encode::definition(const Node& n) {
     return use;
 }
 
+// SCHEMA-076. The innermost branch case, else the first premise, else the
+// innermost enclosing guard, whose proposition is exactly the read's bound
+// or key membership. The reader resolves and checks the chosen witness as
+// if it had been written.
+N Encode::implicit_witness(const N& collection, const N& key, const Node& n) const {
+    const N bound{"lt", 0, {key, N{"size", 0, {collection}}}};
+    const N member{"contains", 0, {collection, key}};
+    const auto proves = [&](const std::string& name) {
+        const auto fact = facts.find(name);
+        return fact != facts.end() && (fact->second == bound || fact->second == member);
+    };
+    std::optional<std::size_t> innermost;
+    for (const auto& [name, index] : cases)
+        if (proves(name) && (!innermost || index > *innermost))
+            innermost = index;
+    if (innermost)
+        return {"case_witness", *innermost};
+    std::optional<std::size_t> first;
+    for (const auto& [name, index] : witnesses)
+        if (proves(name) && (!first || index < *first))
+            first = index;
+    if (first)
+        return {"witness", *first};
+    for (std::size_t i = guards.size(); i-- > 0;)
+        if (guards[i] == bound || guards[i] == member)
+            return {"guard_witness", i};
+    detail::reject(n, "this read needs a proof of 'i < size(s)' (of 'contains(m, k)' for a map) in scope: name a "
+                      "premise, bind a branch case, guard it with '==>', '&&' or '?:' or write at(s, i, h) "
+                      "(SCHEMA-076)");
+}
+
+// The type of an encoded value where its outermost node shows it, else an
+// empty node: literals, typed binders, arithmetic, the scalar intrinsics,
+// reads, calls of a function binder, definitions and choices.
+N Encode::type_of(const N& value) const {
+    const auto& tag = value.tag;
+    if (tag == "nat_lit" || tag == "size" || tag == "natSub" || tag == "natDiv" || tag == "natMod")
+        return {"natural"};
+    if (tag == "int_lit" || tag == "toInt" || tag == "truncDiv" || tag == "truncMod" || tag == "euclidDiv" ||
+        tag == "euclidMod")
+        return {"integer"};
+    if ((tag == "add" || tag == "sub" || tag == "mul") && !value.parts.empty())
+        return type_of(value.parts[0]);
+    if (tag == "choice" && value.parts.size() == 3)
+        return type_of(value.parts[1]);
+    if (tag == "ref" || tag == "call") {
+        const auto found = slot_types.find(value.slot);
+        if (found == slot_types.end())
+            return {};
+        if (tag == "ref")
+            return found->second;
+        return found->second.tag == "fn" ? found->second.parts.back() : N{};
+    }
+    if (tag == "use" && helpers && value.slot < helpers->declarations.parts.size())
+        return helpers->declarations.parts[value.slot].parts[2];
+    if ((tag == "at" || tag == "value") && !value.parts.empty()) {
+        const auto subject = type_of(value.parts[0]);
+        if (tag == "value")
+            return subject.tag == "fin" ? N{"natural"} : subject.tag == "subtype" ? subject.parts[0] : N{};
+        if (subject.tag == "seq" || subject.tag == "sized")
+            return subject.parts[0];
+        return subject.tag == "map" ? subject.parts[1] : N{};
+    }
+    return {};
+}
+
+// D9, SCHEMA-027. `@Z(e)` and `@N(e)` of a natural or integer value: a
+// numeral is the literal, `@Z` of a natural is `toInt`, and a conversion to
+// the value's own domain is the value.
+N Encode::conversion(const Node& n) {
+    if (n[0].form == Form::Number)
+        return {n.text == "@N" ? "nat_lit" : "int_lit", number(n[0])};
+    auto value = expr(n[0]);
+    const auto domain = type_of(value).tag;
+    check(domain == "natural" || domain == "integer", n,
+          "'" + n.text + "(e)' converts a value of @N or @Z; the type of this operand is neither (SCHEMA-027)");
+    if (n.text == "@Z")
+        return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;
+    check(domain == "natural", n,
+          "'@N(e)' of an integer, which owes '@Z(0) <= e' (SCHEMA-032), has no typed node; it is refused in a typed "
+          "Law");
+    return value;
+}
+
+// SCHEMA-076. The operand that matters only where the guard holds sees
+// each of its conjuncts, left to right, up to the reader's 32 guards in
+// scope, exactly as the reader lists them.
+N Encode::guarded(const Node& n, N guard) {
+    const auto outer = guards.size();
+    std::vector<N> pending{std::move(guard)};
+    while (!pending.empty()) {
+        auto next = std::move(pending.back());
+        pending.pop_back();
+        if (next.tag == "and" && !next.slot && next.parts.size() == 2) {
+            pending.push_back(std::move(next.parts[1]));
+            pending.push_back(std::move(next.parts[0]));
+        } else if (guards.size() < 32)
+            guards.push_back(std::move(next));
+    }
+    auto result = expr(n);
+    guards.resize(outer);
+    return result;
+}
+
 N Encode::expr(const Node& n) {
+    if (n.form == Form::Index || (n.form == Form::Member && (n.text.empty() || !dictionaries.contains(n.text))))
+        return expr(collection_notation(n));
     if (n.form == Form::Apply && n.text == "branch") {
         const auto& args = n[0];
         check(!names.contains(n.text) && args.parts.size() == 4 && args[1].form == Form::Name, n,
@@ -240,7 +396,10 @@ N Encode::expr(const Node& n) {
         auto scoped = *this;
         detail::bind_name(scoped.names, args[1], {});
         scoped.cases.emplace(args[1].text, cases.size());
-        return {"branch", 0, {std::move(guard), scoped.expr(args[2]), scoped.expr(args[3])}};
+        auto otherwise = scoped;
+        scoped.facts.insert_or_assign(args[1].text, guard);
+        otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});
+        return {"branch", 0, {std::move(guard), scoped.expr(args[2]), otherwise.expr(args[3])}};
     }
     if ((n.form == Form::Name || n.form == Form::Apply) && helpers && helpers->unit.constructors.contains(n.text)) {
         const auto& [parent, ordinal] = helpers->unit.constructors.at(n.text);
@@ -275,8 +434,12 @@ N Encode::expr(const Node& n) {
     }
     if (n.form == Form::Apply && helpers && helpers->unit.definitions.contains(n.text))
         return definition(n);
-    if (n.form == Form::Conditional)
-        return {"choice", 0, {expr(n[0]), expr(n[1]), expr(n[2])}};
+    if (n.form == Form::Conditional) {
+        auto condition = expr(n[0]);
+        auto yes = guarded(n[1], condition);
+        auto no = guarded(n[2], negated(condition));
+        return {"choice", 0, {std::move(condition), std::move(yes), std::move(no)}};
+    }
     if (n.form == Form::Family) {
         if (n[0].parts.size() > 1 ||
             (n[0].parts.size() == 1 && (n[0][0][0].text != "@Type" && n[0][0][0].text != "@N"))) {
@@ -329,7 +492,7 @@ N Encode::expr(const Node& n) {
         return value;
     }
     if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z"))
-        return {n.text == "@N" ? "nat_lit" : "int_lit", number(n[0])};
+        return conversion(n);
     if (n.form == Form::Apply &&
         (n.text == "value" || n.text == "size" || n.text == "at" || n.text == "transport" ||
          detail::model_operation(n.text) || n.text == "heq" || n.text == "fst" || n.text == "snd" || n.text == "up" ||
@@ -347,6 +510,8 @@ N Encode::expr(const Node& n) {
             else
                 node.parts.push_back(expr(arg));
         }
+        if (n.text == "at" && node.parts.size() == 2)
+            node.parts.push_back(implicit_witness(node.parts[0], node.parts[1], n));
         return node;
     }
     if (n.form == Form::Apply && structures && structures->contains(n.text)) {
@@ -367,7 +532,8 @@ N Encode::expr(const Node& n) {
         return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
     check(n.form == Form::Binary, n, "unsupported typed expression");
     auto a = expr(n[0]);
-    auto b = expr(n[1]);
+    const bool guard = n.text == "==>" || n.text == "&&" || n.text == "||";
+    auto b = !guard ? expr(n[1]) : guarded(n[1], n.text == "||" ? negated(a) : a);
     if (n.text == "!=")
         return {"imp", 0, {N{"eq", 0, {a, b}}, N{"bottom"}}};
     if (n.text == "==")
@@ -388,7 +554,7 @@ N Encode::expr(const Node& n) {
         return {"and", 0, {a, b}};
     if (n.text == "||")
         return {"or", 0, {a, b}};
-    check(n.text == "==>" || n.text == "->", n, "expected logical implication");
+    check(n.text == "==>", n, "expected logical implication");
     return {"imp", 0, {a, b}};
 }
 } // namespace cppl::driver::math

@@ -1,7 +1,9 @@
-// SPEC: SCHEMA-002, SCHEMA-004, SCHEMA-005, SCHEMA-006
+// SPEC: SCHEMA-002, SCHEMA-004, SCHEMA-005, SCHEMA-006, SCHEMA-076
 #include "math_elaboration.hpp"
+#include "math_encode.hpp"
 #include "math_schema.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -27,6 +29,56 @@ bool number(const Type& type) {
 bool sequence(const Type& type) {
     return type.kind == Kind::Sequence || type.kind == Kind::Sized;
 }
+// SCHEMA-076. `d.f` projects a field only of a dictionary binder; every
+// other member is collection notation.
+bool dictionary_member(const Node& node, const Scope& scope) {
+    if (node.text.empty())
+        return false;
+    const auto item = scope.find(node.text);
+    return item != scope.end() && item->second->type.kind == Kind::Dictionary;
+}
+// SCHEMA-076. The operand evaluated only where `proposition` holds sees it
+// as evidence. The name is no identifier, so no source can refer to it.
+Scope guarded(const Scope& scope, const std::string& proposition) {
+    auto local = scope;
+    local.insert_or_assign(" guard " + std::to_string(scope.size()), term({Kind::Evidence}, proposition));
+    return local;
+}
+// The conjuncts a guard supplies, left to right: `binary` elaborates
+// `a && b` as "(a && b)", and only parentheses and braces nest.
+void conjuncts(const std::string& text, std::vector<std::string>& out) {
+    if (text.size() > 2 && text.front() == '(' && text.back() == ')') {
+        std::size_t depth = 0;
+        for (std::size_t i = 1; i + 1 < text.size(); ++i) {
+            if (text[i] == '(' || text[i] == '{')
+                ++depth;
+            else if ((text[i] == ')' || text[i] == '}') && depth > 0)
+                --depth;
+            else if (depth == 0 && text.compare(i, 4, " && ") == 0) {
+                conjuncts(text.substr(1, i - 1), out);
+                conjuncts(text.substr(i + 4, text.size() - i - 5), out);
+                return;
+            }
+        }
+    }
+    out.push_back(text);
+}
+bool supplies(const std::string& name, const Value& evidence, const std::string& proposition) {
+    if (evidence.type.kind != Kind::Evidence)
+        return false;
+    if (!name.starts_with(" guard "))
+        return evidence.text == proposition;
+    std::vector<std::string> parts;
+    conjuncts(evidence.text, parts);
+    return std::ranges::find(parts, proposition) != parts.end();
+}
+// The proposition where `value`, the elaboration of `operand`, fails,
+// without a double negation.
+std::string negated(const Node& operand, const Value& value) {
+    if (operand.form == Form::Unary && operand.text == "!")
+        return value.text.substr(2, value.text.size() - 3);
+    return "(!" + value.text + ")";
+}
 Ptr binary(const Node& node, const Value& left, const Value& right) {
     check(left.type == right.type, node, "operands have different types");
     const auto& op = node.text;
@@ -51,7 +103,25 @@ Ptr Elaborator::observation(const Node& node, const Scope& scope) {
     // SCHEMA-014. A lookup discharges only the membership of this
     // exact map and this exact key. The guard stays in the emitted Law.
     const bool membership = node.text == "contains";
-    check(args.parts.size() == (membership ? 2U : node.text == "size" ? 1U : 3U), node, "collection observation arity");
+    const auto count = args.parts.size();
+    check(membership || node.text == "size" ? count == (membership ? 2U : 1U) : count == 2U || count == 3U, node,
+          "collection observation arity");
+    // SCHEMA-030, SCHEMA-076. The witness is the one written or, when none
+    // is, a lexical one with exactly this proposition.
+    const auto witnessed = [&](const std::string& proposition, const std::string& missing) {
+        if (count == 3U) {
+            const auto proof = scope.find(args[2].text);
+            check(args[2].form == Form::Name && proof != scope.end() && proof->second->type.kind == Kind::Evidence &&
+                      proof->second->text == proposition,
+                  args[2], missing);
+            return;
+        }
+        check(std::ranges::any_of(scope,
+                                  [&](const auto& entry) { return supplies(entry.first, *entry.second, proposition); }),
+              node,
+              missing + ": name a premise, bind a branch case, guard it with '==>', '&&' or '?:' or write the "
+                        "witness (SCHEMA-076)");
+    };
     auto seq = evaluate(args[0], scope);
     if (membership || seq->type.kind == Kind::Map) {
         check((membership && (seq->type.kind == Kind::Set || seq->type.kind == Kind::Map)) ||
@@ -61,21 +131,15 @@ Ptr Elaborator::observation(const Node& node, const Scope& scope) {
         const auto pair = "(" + seq->text + ", " + key->text + ")";
         if (membership)
             return term({Kind::Proposition}, "contains" + pair);
-        const auto proof = scope.find(args[2].text);
-        check(args[2].form == Form::Name && proof != scope.end() && proof->second->type.kind == Kind::Evidence &&
-                  proof->second->text == "contains" + pair,
-              args[2], "missing or mismatched membership proof");
+        witnessed("contains" + pair, "missing or mismatched membership proof");
         return term(seq->type.parts[1], "at" + pair);
     }
-    check(sequence(seq->type), node, "expected sequence");
+    check(sequence(seq->type), node, "expected sequence: " + node.text + " observes a sequence here (SCHEMA-030)");
     const std::string length = "size(" + seq->text + ")";
     if (node.text == "size")
         return term({Kind::Natural}, length);
     auto index = require_type(evaluate(args[1], scope), {Kind::Natural}, args[1]);
-    const auto proof = scope.find(args[2].text);
-    check(args[2].form == Form::Name && proof != scope.end() && proof->second->type.kind == Kind::Evidence &&
-              proof->second->text == "(" + index->text + " < " + length + ")",
-          args[2], "missing or mismatched index proof");
+    witnessed("(" + index->text + " < " + length + ")", "missing or mismatched index proof");
     return term(seq->type.parts[0], "at(" + seq->text + ", " + index->text + ")");
 }
 Ptr Elaborator::quantified(const Node& node, const Scope& scope) {
@@ -86,7 +150,7 @@ Ptr Elaborator::quantified(const Node& node, const Scope& scope) {
         introduce(item, resolve(item[0], local), local, params, guards);
     auto body = require_type(evaluate(node[1], local), {Kind::Proposition}, node[1])->text;
     if (!guards.empty())
-        body = "((" + combine(guards, " && ") + ") " + (node.form == Form::Forall ? "->" : "&&") + " " + body + ")";
+        body = "((" + combine(guards, " && ") + ") " + (node.form == Form::Forall ? "==>" : "&&") + " " + body + ")";
     return term({Kind::Proposition}, "(" + node.text + " (" + combine(params, ", ") + ") { " + body + " })");
 }
 Ptr Elaborator::evaluate(const Node& node, const Scope& scope) {
@@ -112,7 +176,11 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Binary) {
         const auto left = evaluate(node[0], scope);
-        const auto right = evaluate(node[1], scope);
+        const bool guard = node.text == "==>" || node.text == "&&" || node.text == "||";
+        const auto right =
+            evaluate(node[1], guard && left->type.kind == Kind::Proposition
+                                  ? guarded(scope, node.text == "||" ? negated(node[0], *left) : left->text)
+                                  : scope);
         if (left->type.kind == Kind::Quotient) {
             check(left->type == right->type && (node.text == "==" || node.text == "!="), node,
                   "invalid quotient operation");
@@ -123,15 +191,26 @@ Ptr Elaborator::expression(const Node& node, const Scope& scope) {
     }
     if (node.form == Form::Conditional) {
         auto condition = require_type(evaluate(node[0], scope), {Kind::Proposition}, node);
-        auto yes = evaluate(node[1], scope);
-        auto no = require_type(evaluate(node[2], scope), yes->type, node);
+        auto yes = evaluate(node[1], guarded(scope, condition->text));
+        auto no = require_type(evaluate(node[2], guarded(scope, negated(node[0], *condition))), yes->type, node);
         check(yes->type.dynamic(), node, "conditional requires value arms");
         return term(yes->type, "(" + condition->text + " ? " + yes->text + " : " + no->text + ")");
     }
     if (node.form == Form::Apply && (node.text == "@N" || node.text == "@Z")) {
-        check(node[0].form == Form::Number && node[0].text.size() <= 18, node, "numeral limit");
-        return term({node.text == "@N" ? Kind::Natural : Kind::Integer}, node.text + "(" + node[0].text + ")");
+        const Type domain{node.text == "@N" ? Kind::Natural : Kind::Integer};
+        if (node[0].form == Form::Number) {
+            check(node[0].text.size() <= 18, node, "numeral limit");
+            return term(domain, node.text + "(" + node[0].text + ")");
+        }
+        // D9, SCHEMA-027. The projected clause states the conversion; `@N`
+        // of an integer owes its nonnegativity there (SCHEMA-032).
+        const auto operand = evaluate(node[0], scope);
+        check(number(operand->type), node,
+              "'" + node.text + "(e)' converts a value of @N or @Z; the type of this operand is neither (SCHEMA-027)");
+        return term(domain, node.text + "(" + operand->text + ")");
     }
+    if (node.form == Form::Index || (node.form == Form::Member && !dictionary_member(node, scope)))
+        return expression(collection_notation(node), scope);
     check(node.form == Form::Name || node.form == Form::Member || node.form == Form::Apply, node,
           "expected expression");
     if (const auto item = scope.find(node.text); item != scope.end()) {

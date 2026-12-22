@@ -1320,6 +1320,8 @@ cppl_add_script_test(e2e_math_schemas e2e/math_schemas.sh
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl_math_test_expand>)
 cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_collection_notation e2e/collection_notation.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_typed_conversions e2e/typed_conversions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_proof_bindings e2e/math_proof_bindings.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_value_bindings e2e/math_value_bindings.sh $<TARGET_FILE:cppl-recheck>)
 # The abstract algebra and orders of <cppl/algebra.hpp>, proven once and

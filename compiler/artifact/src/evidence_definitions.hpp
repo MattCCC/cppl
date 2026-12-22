@@ -40,6 +40,10 @@ SchemaNode apply_definition(const SchemaNode& definition, const SchemaNode& call
 struct Witnesses {
     std::map<std::size_t, SchemaNode> known;
     std::vector<SchemaNode> path;
+    // SCHEMA-076. The guards of the enclosing `imp`, `and`, `or` and
+    // `choice` operands, outermost first, each a node of the tree being
+    // resolved or of the negation the enclosing frame holds.
+    std::vector<const SchemaNode*> guards;
     std::size_t remaining{kNodes * 4};
 
     void charge(const SchemaNode& n, std::size_t depth);
