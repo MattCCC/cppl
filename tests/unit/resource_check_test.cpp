@@ -453,6 +453,83 @@ CPPL_TEST(EndOfNoLeafIsRefused) {
     CPPL_CHECK(producer.refused_by("ends no leaf"));
 }
 
+// The certificate of `destroy_local` with `operation` put after node `after`,
+// its input the state the good certificate gives the node that followed, and
+// the chunk it takes the first one held: a certificate made for the bad
+// program anyway, which `check` decides.
+void splice(Fixture& fixture, std::uint32_t after, const resource::Operation& operation) {
+    Producer producer{fixture};
+    resource::Function function = destroy_local();
+    function.logical = {kZ, kZ};
+    if (!producer.produce(function)) {
+        return;
+    }
+    auto& certificate = fixture.certificate.functions[0];
+    auto& program = certificate.program;
+    const auto added = static_cast<std::uint32_t>(program.nodes.size());
+    const std::uint32_t next = program.nodes[after].edges.front().target;
+    program.nodes.push_back(resource::Node{operation, {normal(next)}});
+    program.nodes[after].edges.front().target = added;
+    const resource::NodeState input = certificate.nodes[next].input;
+    certificate.nodes.push_back(resource::NodeProof{input, {}, std::uint32_t{0}, std::nullopt});
+    certificate.edges.push_back(resource::EdgeProof{added, 0, false, {}, {}});
+}
+
+resource::Verdict spliced(std::uint32_t after, const resource::Operation& operation) {
+    Fixture fixture;
+    splice(fixture, after, operation);
+    return fixture.check();
+}
+
+bool lapsed(const resource::Verdict& verdict, resource::Lapse::Event event, std::uint32_t node, std::uint32_t by) {
+    if (verdict.assurance == Assurance::Rejected && verdict.lapse == resource::Lapse{0, node, event, by}) {
+        return true;
+    }
+    std::cerr << "     no such lapse: " << verdict.refusal << '\n';
+    return false;
+}
+
+// A refused access names the event that ended what it needed: the end of the
+// objects' lifetime, or the release of their storage (RFC 0031 MSP-003). It
+// is diagnostic only, so the verdict is the same without it.
+// SPEC: MEM-011
+// SPEC: MEM-012
+// SPEC: MEM-013
+CPPL_TEST(ARefusedAccessNamesTheEventThatEndedIt) {
+    const resource::Read read{resource::LogicalVar{0}, resource::LogicalVar{1}, kObject, 1, resource::Version{2}};
+    const resource::Write write{kObject, 1, resource::Version{0}};
+    const resource::Release again{kStorage, resource::ReleaseForm::DeleteScalar, {}};
+    using Event = resource::Lapse::Event;
+    // After the end at node 2, and after the release at node 3.
+    CPPL_CHECK(lapsed(spliced(2, read), Event::End, 6, 2));
+    CPPL_CHECK(lapsed(spliced(2, write), Event::End, 6, 2));
+    CPPL_CHECK(lapsed(spliced(2, resource::End{kObject, 1, resource::Version{0}}), Event::End, 6, 2));
+    CPPL_CHECK(lapsed(spliced(2, resource::Offset{kObject, kObject, resource::integer(0)}), Event::End, 6, 2));
+    CPPL_CHECK(lapsed(spliced(3, read), Event::Release, 6, 3));
+    CPPL_CHECK(lapsed(spliced(3, again), Event::Release, 6, 3));
+
+    // The same, as a producer finds it with the proofs made so far: the end
+    // is known only once its node is proven.
+    Fixture late;
+    splice(late, 2, read);
+    const auto& certificate = late.certificate.functions[0];
+    const auto found = resource::lapse(certificate.program, certificate.nodes, 6, certificate.nodes[6].input);
+    CPPL_CHECK(found == (resource::Lapse{0, 6, Event::End, 2}));
+    std::vector<resource::NodeProof> partial = certificate.nodes;
+    partial[2] = resource::NodeProof{};
+    CPPL_CHECK(!resource::lapse(certificate.program, partial, 6, certificate.nodes[6].input).has_value());
+
+    // An access refused for another reason names none: a read of an object
+    // whose lifetime has not ended, at a version it does not hold.
+    CPPL_CHECK(refused_by(spliced(1, read), "MEM-011"));
+    CPPL_CHECK(!spliced(1, read).lapse.has_value());
+    // Nor does an accepted certificate.
+    Fixture good;
+    Producer producer{good};
+    CPPL_CHECK(producer.produce(destroy_local()));
+    CPPL_CHECK(!good.check().lapse.has_value());
+}
+
 // The allocation and lifetime without the deletion: the return follows the
 // end directly.
 resource::Function leak() {

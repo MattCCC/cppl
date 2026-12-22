@@ -206,6 +206,18 @@ Result prove_owed(const kernel::Context& context, const obligations::ProducedCer
     return {};
 }
 
+// Where a refused access stands and which End or Release ended what it
+// designates (RFC 0031 section 10): diagnostic text only, never a verdict.
+std::string lapsed(const clangbridge::ResourceProgram& lowered, const std::optional<resource::Lapse>& lapse) {
+    if (!lapse || lapse->node >= lowered.locations.size() || lapse->by >= lowered.locations.size()) {
+        return {};
+    }
+    const bool released = lapse->event == resource::Lapse::Event::Release;
+    return "; the access at " + source::describe(lowered.locations[lapse->node]) + " designates " +
+           (released ? "storage released at " : "an object whose lifetime ended at ") +
+           source::describe(lowered.locations[lapse->by]);
+}
+
 // What the gate knows of one unit's functions: why each is refused, if it is,
 // and which of them each calls.
 class Unit {
@@ -403,10 +415,12 @@ class Unit {
         for (std::size_t position = 0; position < members.size(); ++position) {
             const std::size_t member = members[position];
             const auto first = static_cast<std::uint32_t>(evidence.obligations.size());
+            std::optional<resource::Lapse> lapse;
             const auto produced =
-                obligations::produce_certificate(certificate, context, position, plans_[member], first);
+                obligations::produce_certificate(certificate, context, position, plans_[member], first, &lapse);
             if (!produced) {
-                refused_[member] = "resource certificate production refused: " + produced.error();
+                refused_[member] = "resource certificate production refused: " + produced.error() +
+                                   lapsed(*functions_[member].program, lapse);
                 return false;
             }
             if (auto proven = prove_owed(context, *produced, program(member).contract.symbol,
@@ -448,7 +462,11 @@ class Unit {
         }
         const auto verdict = artifact::check_certificate(*decoded, evidence_text);
         if (verdict.assurance != resource::Assurance::Checked || !verdict.assumptions.empty()) {
-            return refuse_all("independent resource checking refused unconditional coverage: " + verdict.refusal);
+            const std::string where = verdict.lapse && verdict.lapse->function < members.size()
+                                          ? lapsed(*functions_[members[verdict.lapse->function]].program, verdict.lapse)
+                                          : std::string();
+            return refuse_all("independent resource checking refused unconditional coverage: " + verdict.refusal +
+                              where);
         }
         return true;
     }

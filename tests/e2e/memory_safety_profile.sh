@@ -393,6 +393,15 @@ check_standard() {
     fi
     [ ! -e "$out/twice.o" ] || fail "a unit deleting an object twice wrote an object ($standard)"
     expect_line "$out/twice.err" "dynamic_twice.cpp:6:19: error \\[unsupported-semantics\\]: "
+    # RFC 0031 section 10. A read through a pointer to an object whose block
+    # has ended, or whose storage was deleted, names where the storage went.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/released_access.cpp" \
+        -o "$out/released.o" 2> "$out/released.err"; then
+        fail "a read of released storage was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/released.o" ] || fail "a unit reading released storage wrote an object ($standard)"
+    expect_line "$out/released.err" "released_access.cpp:11:5: error .*'scoped' is not covered: .*the access at [^ ]*released_access.cpp:17:12 designates storage released at [^ ]*released_access.cpp:13:5"
+    expect_line "$out/released.err" "released_access.cpp:20:5: error .*'deleted' is not covered: .*the access at [^ ]*released_access.cpp:23:12 designates storage released at [^ ]*released_access.cpp:22:5"
     # MEM-057. A local array read and written within its bounds is covered;
     # read past its end, the body is refused and no object is written.
     "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/arrays.cpp" -o "$out/arrays.o" \

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -261,12 +262,37 @@ struct Assumption {
     friend bool operator==(const Assumption&, const Assumption&) = default;
 };
 
+// What a rejection says of an access's cause, for diagnostics alone: no
+// verdict depends on it (MSP-003). Where a node's rule refused a read, a
+// write, an offset, a member, a launder, an end or a release through a
+// pointer whose objects an `End` ended, or whose storage a `Release` gave
+// back, and exactly one node with that operation on that region and
+// generation reaches the refused one, that node.
+struct Lapse {
+    enum class Event : std::uint8_t { End, Release };
+    std::uint32_t function = 0; // the function's position in the certificate
+    std::uint32_t node = 0;     // the access refused
+    Event event = Event::End;
+    std::uint32_t by = 0; // the node whose `End` or `Release` it was
+
+    friend bool operator==(const Lapse&, const Lapse&) = default;
+};
+
 struct Verdict {
+    Verdict() = default;
+    Verdict(Assurance decided, std::vector<Assumption> resting, std::string reason)
+        : assurance(decided),
+          assumptions(std::move(resting)),
+          refusal(std::move(reason)) {}
+
     Assurance assurance = Assurance::Rejected;
     std::vector<Assumption> assumptions;
     // For a rejection: the rule (a SPEC.md identifier), the function and node
     // or edge, and what was not established.
     std::string refusal;
+    // For a rejection of an access, where it is determinable: the event that
+    // ended what the access needed. Diagnostic only.
+    std::optional<Lapse> lapse;
 };
 
 } // namespace cppl::resource

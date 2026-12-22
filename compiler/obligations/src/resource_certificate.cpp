@@ -92,12 +92,14 @@ std::optional<resource::PointerVar> assigned_pointer(const resource::Operation& 
 class Producer {
   public:
     Producer(resource::Certificate& document, const kernel::Context& definitions, std::size_t function,
-             std::span<const std::vector<PlannedChunk>> plan, std::uint32_t first)
+             std::span<const std::vector<PlannedChunk>> plan, std::uint32_t first,
+             std::optional<resource::Lapse>* lapse)
         : document_(document),
           definitions_(definitions),
           index_(function),
           plan_(plan),
-          first_(first) {}
+          first_(first),
+          lapse_(lapse) {}
 
     std::expected<ProducedCertificate, std::string> run() {
         const resource::Function& function = program();
@@ -449,6 +451,12 @@ class Producer {
         resource::NodeProof proof{*input, {}, std::nullopt, std::nullopt};
         auto derived = derive(node, proof);
         if (!derived) {
+            if (lapse_ != nullptr) {
+                *lapse_ = resource::lapse(function, nodes_, node, proof.input);
+                if (*lapse_) {
+                    (*lapse_)->function = static_cast<std::uint32_t>(index_);
+                }
+            }
             return std::unexpected(std::move(derived.error()));
         }
         auto discharges = discharge(proof.input.context, derived->owed);
@@ -531,6 +539,7 @@ class Producer {
     std::size_t index_;
     std::span<const std::vector<PlannedChunk>> plan_;
     std::uint32_t first_;
+    std::optional<resource::Lapse>* lapse_;
 
     std::vector<bool> meets_;
     std::vector<bool> started_;
@@ -548,11 +557,12 @@ std::expected<ProducedCertificate, std::string> produce_certificate(resource::Ce
                                                                     const kernel::Context& definitions,
                                                                     std::size_t function,
                                                                     std::span<const std::vector<PlannedChunk>> plan,
-                                                                    std::uint32_t first_obligation) {
+                                                                    std::uint32_t first_obligation,
+                                                                    std::optional<resource::Lapse>* lapse) {
     if (function >= document.functions.size()) {
         return std::unexpected("the certificate holds no function " + std::to_string(function));
     }
-    Producer producer(document, definitions, function, plan, first_obligation);
+    Producer producer(document, definitions, function, plan, first_obligation, lapse);
     return producer.run();
 }
 

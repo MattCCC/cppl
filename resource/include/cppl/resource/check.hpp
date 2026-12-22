@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -106,5 +107,16 @@ struct EdgeDerivation {
 // their linear atoms differ or `target` holds a fact `arrived` does not.
 [[nodiscard]] std::expected<std::vector<kernel::Proposition>, std::string> arrive(const NodeState& arrived,
                                                                                   const NodeState& target);
+
+// Diagnostics alone (`Lapse`): where node `node` of `function`, from `input`,
+// accesses through a pointer whose region and generation `input` holds no
+// live chunk of, the one node among `proofs` -- the node proofs known so far,
+// by position, one for each node at most -- whose `End` ended that
+// generation, or whose `Release` released the region, and which can reach
+// `node`. `check` reports it with a rejection, and a producer may with its
+// refusal; nothing is accepted or refused by it. The `function` of the result
+// is 0, for the caller to set.
+[[nodiscard]] std::optional<Lapse> lapse(const Function& function, std::span<const NodeProof> proofs,
+                                         std::uint32_t node, const NodeState& input);
 
 } // namespace cppl::resource
