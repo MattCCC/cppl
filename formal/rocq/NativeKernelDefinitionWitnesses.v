@@ -1,6 +1,7 @@
 (* Concrete runs of Context::define and of check under a Context it built,
-   computed from the sources: define appends, refuses and runs out of storage,
-   and check publishes under a Context that holds an admitted definition. *)
+   computed from the sources: define appends, also a Definition moved from
+   beside the Context in one cell, refuses and runs out of storage, and check
+   publishes under a Context that holds an admitted definition. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay ContextAdmission
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine
@@ -45,6 +46,42 @@ Theorem definition_admitted_somewhere : definition_reachable.
 Proof.
   exists (offer_five plain_platform), appended, five, 20%nat. split; [apply five_offered|].
   split; vm_compute; reflexivity.
+Qed.
+
+(* A pair in cell 0 of the caller holds an empty Context and, beside it, the
+   Definition object of five, which define is given as an xvalue: the call
+   `both.first.define(std::move(both.second))`. *)
+Definition five_object : value :=
+  definition_object 0 "five" [] (encode_native_type byte) (native_of_term (Lit 8 false 5)).
+Definition beside_start : state := State [(0%nat, Cell 0 (VPair (enc_context [] None) five_object))] 1.
+Definition beside_place : place := Place 0 None [PField s_second].
+Definition offer_beside : extension :=
+  Extension plain_platform true (Z.to_nat 20000) beside_start 0 [PField s_first] [] None
+    0 "five" [] (encode_native_type byte) (native_of_term (Lit 8 false 5)) (RMove beside_place).
+Lemma beside_below : below (next beside_start) (memory beside_start).
+Proof. intros a c H. cbn in *. destruct a as [|a]; [lia | discriminate H]. Qed.
+(* The two members are apart: neither path begins with the other. *)
+Lemma beside_offered : extendable offer_beside.
+Proof.
+  split; [apply beside_below|]. split; [reflexivity|]. split; [constructor|].
+  split; [intro d; reflexivity|].
+  split; [intros p H; injection H as <-; intros _; split; intros rest E; discriminate E|].
+  unfold hosted; split; apply laid_out_native; vm_compute; reflexivity.
+Qed.
+(* define appends five to the Context in the pair and leaves the Definition
+   beside it moved from. The revision is the counter then, read from the run. *)
+Definition moved_beside : state :=
+  match run_define offer_beside with Some (Returned s _) => s | _ => beside_start end.
+Definition beside_revision : nat :=
+  match fetch (memory moved_beside) (context_place offer_beside) with
+  | Some (VObj _ [_; (_, VShared (Some k))]) => k
+  | _ => 0%nat
+  end.
+Theorem definition_moved_from_beside_somewhere : definition_moved_from_beside_reachable.
+Proof.
+  exists offer_beside, moved_beside, beside_place, five, beside_revision.
+  split; [exact beside_offered|]. split; [reflexivity|]. split; [reflexivity|].
+  split; [vm_compute; reflexivity|]. split; vm_compute; reflexivity.
 Qed.
 
 (* A body of type u8 declared to return u16 is refused. *)

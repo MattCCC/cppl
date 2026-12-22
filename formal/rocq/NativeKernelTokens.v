@@ -111,7 +111,7 @@ Proof.
   intros x Hx B after r d revision Run F Held.
   pose proof (NativeKernelDefinitionRefinement.source_definition_refinement x Hx) as W. rewrite Run in W.
   cbn [NativeObligations.extends_well] in W.
-  destruct W as [_ [M [_ [(d' & revision' & c & _ & _ & _ & _ & F' & L) | (e & _ & _ & F')]]]].
+  destruct W as [_ [M [_ [(d' & revision' & g & v & g' & v' & _ & _ & _ & _ & _ & _ & F' & L) | (e & _ & _ & F')]]]].
   - rewrite F in F'. assert (E : revision = revision') by (unfold enc_context in F'; congruence). subst revision'.
     specialize (B revision Held). lia.
   - rewrite F in F'.
