@@ -1134,6 +1134,24 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 ### Fixes
 
+- A proof of a class names a Law of that class of its own object:
+  `exact single(x);` supplies the members of the object before `x`, as for a
+  proof of the class (LAW-006, `e2e_class_law_evidence`). It was refused as
+  instantiated at the wrong arguments before.
+- `exact laws::base(y);` says "no proof named 'laws::base' is in scope here",
+  with the note that a qualified name names a proof declaration and never a
+  Law (LAW-008); the qualifier was dropped from the message before.
+- A word that begins no proof statement is a `[cppl-syntax]` error, not
+  `[unsupported-semantics]`, and the list of statements in its note includes
+  `induction` (GRAMMAR 5.9).
+- `let t : @Seq<int>= s;` and `let u : @Seq<@Seq<int>>= w;` end the
+  annotation at the closing angle bracket of `>=` and `>>=`, and a comma
+  inside the type arguments of a proof argument, as in
+  `pointwise_ring(@Sized<T, m>, n, ...)`, no longer separates arguments.
+- `proof f(...) expects (...)` and `trusted proof` are refused by name, as "a
+  proof declaration has no 'expects' clause" and "a proof is never trusted",
+  instead of reaching Clang; a `let` whose evidence the next statement follows
+  without `;` is "a proof statement ends with ';'" (`negative_written_proofs`).
 - A function named `proves`, `ensures` or `expects` called inside an
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration

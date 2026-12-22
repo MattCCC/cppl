@@ -1,6 +1,6 @@
 # A refused twin for every accepted fixture (tests/negative/refused_twins.sh).
 # kind	fixture	refused counterpart	diagnostic, script or reason	imports	flags
-twin	evidence_scopes.cpp	negative/twins/evidence_scopes.cpp	no proof or assumed premise named 'same' is in scope here	-	-
+twin	evidence_scopes.cpp	negative/twins/evidence_scopes.cpp	no proof named 'missing::same' is in scope here	-	-
 covered	contract_boundaries.cpp	negative/contract_boundaries.cpp	negative/contract_boundaries.sh	-	-
 covered	invariant_units/provider.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
 covered	invariant_units/client.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
@@ -74,6 +74,7 @@ covered	value_bindings.cpp	negative/value_binding_other_value.cpp	negative/proof
 covered	value_bindings_written.cpp	negative/value_binding_other_value.cpp	negative/proof_bindings.sh	-	-
 covered	complementary_orders.cpp	negative/complementary_orders.cpp	e2e/complementary_orders.sh	-	-
 covered	bool_cases.cpp	negative/bool_cases.cpp	e2e/bool_cases.sh	-	-
+covered	class_law_evidence.cpp	negative/class_law_evidence.cpp	e2e/class_law_evidence.sh	-	-
 twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	error \[kernel-rejection\]: law 'twice_is_a_sum' is not proven	-	-
 twin	equivalence/abi_targets.cpp	negative/twins/abi_targets.cpp	error \[kernel-rejection\]: return path 'identity path 1' does not satisfy its contract	-	-
 twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-

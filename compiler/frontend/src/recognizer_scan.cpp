@@ -536,6 +536,17 @@ void Recognizer::read_declarations() {
             }
         }
 
+        // A proof is never trusted: `try_proof` refuses `trusted proof` by name.
+        if (tokens[index].is_identifier("trusted") && index + 1 < tokens.size() &&
+            tokens[index + 1].is_identifier("proof")) {
+            ProofDeclaration refused;
+            std::size_t next = index + 2;
+            if (try_proof(stream, index + 1, engine, refused, next, mode)) {
+                index = next;
+                continue;
+            }
+        }
+
         // proof name(...) proves (...) { ... }  (GRAMMAR.md 4)
         if (tokens[index].is_identifier("proof")) {
             ProofDeclaration proof;

@@ -26,19 +26,29 @@ namespace {
 //
 // Only the separators are found here. Each argument is delimited, never read:
 // its bytes go to Clang through the projection, which is what keeps C++
-// expression meaning in one place (SPEC.md 7.3, ARCHITECTURE.md 7).
+// expression meaning in one place (SPEC.md 7.3, ARCHITECTURE.md 7). A `<`
+// directly after a mathematical type word, as in `@Sized<@Z, n>`, opens a type
+// argument list, so a comma before its closing `>` separates nothing.
 bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size_t close, diagnostics::Engine& engine,
                           std::vector<ProofArgument>& arguments) {
     const std::vector<Token>& tokens = stream.tokens();
 
     std::size_t depth = 0;
+    std::size_t angles = 0;
     std::size_t begin = open + 1;
     for (std::size_t index = open + 1; index <= close; ++index) {
         const Token& token = tokens[index];
-        const bool separator = depth == 0 && (index == close || token.is_punctuator(","));
+        const bool separator = depth == 0 && (index == close || (angles == 0 && token.is_punctuator(",")));
 
         if (!separator) {
-            if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+            if (token.is_punctuator("<") && index >= open + 3 && tokens[index - 1].kind == TokenKind::Identifier &&
+                tokens[index - 2].is_punctuator("@") && tokens[index - 2].span.end() == tokens[index - 1].span.offset) {
+                ++angles;
+            } else if (angles != 0 && token.is_punctuator(">")) {
+                --angles;
+            } else if (angles != 0 && token.is_punctuator(">>")) {
+                angles -= std::min<std::size_t>(angles, 2);
+            } else if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
                 ++depth;
             } else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) {
                 if (depth == 0) {
@@ -178,6 +188,45 @@ static std::size_t top_level(const std::vector<Token>& tokens, std::size_t from,
     return body_close;
 }
 
+// Where a `let` annotation ends: the first `=` outside brackets that is no part
+// of `<==>`, as `top_level` finds it, or a `>=` or `>>=` whose `>`s close the
+// type arguments of a mathematical type the annotation opened, as in
+// `let t : @Seq<int>= s;`, which C++ lexes as one token (GRAMMAR.md 3.1).
+// `closing` counts the bytes of that token that belong to the annotation.
+struct AnnotationEnd {
+    std::size_t equals = 0;
+    std::size_t closing = 0;
+};
+
+static AnnotationEnd annotation_end(const std::vector<Token>& tokens, std::size_t from, std::size_t body_close) {
+    const std::size_t equals = top_level(tokens, from, body_close, "=");
+    std::size_t angles = 0;
+    std::size_t depth = 0;
+    for (std::size_t at = from; at < equals; ++at) {
+        const Token& candidate = tokens[at];
+        if (candidate.is_punctuator("(") || candidate.is_punctuator("[") || candidate.is_punctuator("{")) {
+            ++depth;
+        } else if (candidate.is_punctuator(")") || candidate.is_punctuator("]") || candidate.is_punctuator("}")) {
+            if (depth == 0)
+                break;
+            --depth;
+        } else if (depth == 0 && candidate.is_punctuator(";")) {
+            break;
+        } else if (candidate.is_punctuator("<") && at >= from + 2 && tokens[at - 1].kind == TokenKind::Identifier &&
+                   tokens[at - 2].is_punctuator("@") && tokens[at - 2].span.end() == tokens[at - 1].span.offset) {
+            ++angles;
+        } else if (angles != 0 && candidate.is_punctuator(">")) {
+            --angles;
+        } else if (angles >= 2 && candidate.is_punctuator(">>")) {
+            angles -= 2;
+        } else if (depth == 0 && ((angles == 1 && candidate.is_punctuator(">=")) ||
+                                  (angles == 2 && candidate.is_punctuator(">>=")))) {
+            return {at, angles};
+        }
+    }
+    return {equals, 0};
+}
+
 // `let h : P = e;`, `let h : P = { ... }`, `let h = e;` or `let s : D = init;`
 // (GRAMMAR.md 5.10, SPEC.md PROOF-017). The first `=` outside brackets that is
 // no part of `<==>` ends the annotation. Without one the proposition is the one
@@ -191,7 +240,8 @@ static std::optional<std::size_t> read_let(const TokenStream& stream, std::size_
     const std::vector<Token>& tokens = stream.tokens();
     const std::size_t name = cursor + 1;
     const bool annotated = tokens[name + 1].is_punctuator(":");
-    const std::size_t equals = top_level(tokens, name + 1, body_close, "=");
+    const AnnotationEnd ending = annotation_end(tokens, name + 1, body_close);
+    const std::size_t equals = ending.equals;
     if (equals + 1 >= body_close || (annotated ? equals < name + 3 : equals != name + 1)) {
         report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                "'let' binds a name, as in 'let h : P = e;', 'let h : P = { ... }', 'let h = e;' or "
@@ -208,7 +258,10 @@ static std::optional<std::size_t> read_let(const TokenStream& stream, std::size_
     statement.location = stream.location_of(tokens[cursor]);
     const std::size_t from = annotated ? name + 2 : equals;
     statement.proposition =
-        annotated ? tokens_span(tokens[from], tokens[equals - 1]) : source::ByteSpan{tokens[equals].span.offset, 0};
+        !annotated            ? source::ByteSpan{tokens[equals].span.offset, 0}
+        : ending.closing != 0 ? source::ByteSpan{tokens[from].span.offset,
+                                                 tokens[equals].span.offset + ending.closing - tokens[from].span.offset}
+                              : tokens_span(tokens[from], tokens[equals - 1]);
     statement.proposition_location = stream.location_of(tokens[from]);
 
     std::optional<std::size_t> next;
@@ -225,6 +278,15 @@ static std::optional<std::size_t> read_let(const TokenStream& stream, std::size_
     } else if (evidence && (*evidence + 1 == end || (tokens[*evidence + 1].is_punctuator("(") &&
                                                      matching_parenthesis(tokens, *evidence + 1) + 1 == end))) {
         next = read_binding_evidence(stream, equals + 1, body_close, engine, statement, nesting, draft, "'let'");
+    } else if (const std::size_t after = !evidence ? end
+                                         : tokens[*evidence + 1].is_punctuator("(")
+                                             ? matching_parenthesis(tokens, *evidence + 1) + 1
+                                             : *evidence + 1;
+               after < end && tokens[after].kind == TokenKind::Identifier && statement_keyword(tokens[after].text)) {
+        // Evidence followed by the next statement is evidence missing its
+        // `;`, never a value running on into that statement.
+        report(engine, stream, tokens[after - 1], diagnostics::Category::CpplSyntax, "a proof statement ends with ';'");
+        return std::nullopt;
     } else if (!annotated || end == body_close || end == equals + 1) {
         report(engine, stream, tokens[equals], diagnostics::Category::CpplSyntax,
                annotated ? "the '=' of a 'let' is followed by its evidence, a body or a value, and then ';'"
@@ -691,7 +753,9 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
             }
         }
 
-        report(engine, stream, token, diagnostics::Category::UnsupportedSemantics,
+        // A statement the proof grammar does not have is a syntax error
+        // (GRAMMAR.md 5).
+        report(engine, stream, token, diagnostics::Category::CpplSyntax,
                "'" + std::string(token.text) +
                    "' does not begin a proof statement this "
                    "implementation supports",
@@ -699,8 +763,9 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
                "'apply <evidence>;', 'rewrite <evidence>;', 'contradiction <evidence>;', "
                "'assume <name> : <proposition>;', 'let <name> : <proposition> = <evidence>;', "
                "'let <name> : <proposition> = { ... }', 'let <name> = <evidence>;', "
-               "'let <name> : <type> = <value>;', and 'cases <subject> { ... }' and "
-               "'decompose <subject> { ... }' with an arm for each state. Evidence may be "
+               "'let <name> : <type> = <value>;', 'induction <subject>;', and "
+               "'cases <subject> { ... }', 'decompose <subject> { ... }' and "
+               "'induction <subject> { ... }' with an arm for each state. Evidence may be "
                "instantiated at arguments, as in 'exact <proof>(<expression>);'");
         return false;
     }
@@ -787,6 +852,32 @@ bool try_proof(const TokenStream& stream, std::size_t index, diagnostics::Engine
         proof.parameters =
             source::ByteSpan{tokens[index + 2].span.end(), tokens[close].span.offset - tokens[index + 2].span.end()};
     };
+    // A proof states its premises in its proposition and constructs its
+    // evidence, so a clause or a qualifier of a law is refused by name and
+    // never reaches Clang (GRAMMAR.md 4).
+    const bool trusted = index > 0 && tokens[index - 1].is_identifier("trusted");
+    if (close + 1 < tokens.size() && (trusted || tokens[close + 1].is_identifier("expects"))) {
+        if (trusted) {
+            report(engine, stream, tokens[index - 1], diagnostics::Category::CpplSyntax, "a proof is never trusted",
+                   "a proposition assumed without proof is a 'trusted law ... ;' (SPEC.md 27)");
+        } else {
+            report(engine, stream, tokens[close + 1], diagnostics::Category::CpplSyntax,
+                   "a proof declaration has no 'expects' clause",
+                   "state the premise in the proposition, as in 'proves (P ==> Q)', or declare a law, whose "
+                   "'expects' clauses are its premises");
+        }
+        std::size_t end = close + 1;
+        while (end + 1 < tokens.size() &&
+               (tokens[end].is_identifier("expects") || tokens[end].is_identifier("proves")) &&
+               tokens[end + 1].is_punctuator("(")) {
+            end = matching_parenthesis(tokens, end + 1) + 1;
+        }
+        if (end < tokens.size() && tokens[end].is_punctuator("{")) {
+            end = matching_brace(tokens, end);
+        }
+        next_index = std::min(end + 1, tokens.size());
+        return true;
+    }
     if (close >= tokens.size() || close + 1 >= tokens.size() || !tokens[close + 1].is_identifier("proves")) {
         // Still ordinary C++. A draft keeps where `proves` would make it a
         // proof.

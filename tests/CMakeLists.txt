@@ -1111,6 +1111,7 @@ cppl_add_script_test(e2e_exact_premises e2e/exact_premises.sh)
 cppl_add_script_test(negative_exact_premises negative/exact_premises.sh)
 cppl_add_script_test(e2e_complementary_orders e2e/complementary_orders.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_bool_cases e2e/bool_cases.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_class_law_evidence e2e/class_law_evidence.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_exceptions e2e/exceptions.sh)
 cppl_add_script_test(negative_exceptions negative/exceptions.sh)
 # Objective-C++ units (RFC 0032). The programs need an Objective-C runtime;
