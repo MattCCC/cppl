@@ -23,6 +23,8 @@ normative_sources:
     - "docs/rfcs/0053-parametric-collections.md"
     - "docs/rfcs/0054-identity-and-logical-equivalence.md"
     - "docs/rfcs/0055-written-proofs-of-mathematical-laws.md"
+    - "docs/rfcs/0067-congruent-reads-in-sequence-equations.md"
+    - "docs/rfcs/0070-boolean-term-cases.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -120,6 +122,8 @@ rules:
   - SCHEMA-092
   - SCHEMA-085
   - SCHEMA-093
+  - SCHEMA-094
+  - SCHEMA-095
 
 depends_on:
   - mathematical-integers
@@ -148,6 +152,7 @@ implementation:
   - compiler/artifact/src/evidence_inductive.cpp
   - compiler/artifact/src/evidence_quantifiers.cpp
   - compiler/artifact/src/evidence_relations.cpp
+  - compiler/artifact/src/evidence_reads.cpp
   - compiler/artifact/src/evidence_scalar.cpp
   - compiler/artifact/src/evidence_terminal.cpp
   - compiler/artifact/src/evidence_quotient.cpp
@@ -175,6 +180,7 @@ tests:
     - tests/unit/math_schema_test.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
+    - tests/unit/evidence_test_reads.cpp
     - tests/unit/evidence_test_witnesses.cpp
     - tests/unit/evidence_test_terminal.cpp
     - tests/unit/evidence_test_symbolic.cpp
