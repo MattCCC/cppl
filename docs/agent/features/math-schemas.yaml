@@ -197,6 +197,12 @@ tests:
     - tests/e2e/math_proof_grammar.sh
     - tests/e2e/math_algebra.sh
     - tests/e2e/math_collection_algebra.sh
+    - tests/e2e/math_vector_algebra.sh
+    - tests/e2e/math_multiset_algebra.sh
+    - tests/e2e/math_sequence_algebra.sh
+    - tests/e2e/math_matrix_algebra.sh
+    - tests/e2e/math_set_algebra.sh
+    - tests/e2e/math_map_algebra.sh
     - tests/e2e/collection_notation.sh
     - tests/e2e/collection_constructions.sh
     - tests/negative/math_schemas.sh

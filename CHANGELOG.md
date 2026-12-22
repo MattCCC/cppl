@@ -182,6 +182,13 @@ the only assurance for production code (`README.md`, "Status").
   the identity of the join, and meet Laws are the join Laws of the converse
   order. `order_lattice`, `order_join_monoid` and `order_bounded_lattice` are
   proven once for every carrier.
+- `<cppl/algebra.hpp>` adds fields and ordered rings. In a field the inverse
+  of a nonzero value is unique and involutive, the inverse of a product is
+  the product of the inverses, a nonzero factor cancels and a product of
+  nonzero values is nonzero. In an ordered ring every square and one are
+  nonnegative, a sum of nonnegative values is nonnegative, negation reverses
+  the order and a nonnegative factor preserves it. The integers are proven an
+  ordered ring.
 - `<cppl/collection_algebra.hpp>` adds collection Laws. Finite sets of
   integers are equal when they have the same members. The subset order is a
   partial order, and union, intersection and difference are specified by
@@ -190,6 +197,34 @@ the only assurance for production code (`README.md`, "Status").
   the abstract order Laws. The header also proves difference laws and subset
   characterizations. Sequences are equal by length and elements. A client
   reaches set and sequence statements through the same abstract Law.
+- `<cppl/vector_algebra.hpp>` lets vectors inherit the algebra of their
+  elements. For sized vectors under operations specified by their reads, a
+  semigroup, monoid, group, ring, lattice or distributive lattice of the
+  elements gives the same structure of the vectors, for every dimension.
+  Integer vectors form a ring by one call, and abstract Laws such as
+  `group_cancel_left` and `ring_zero_absorbing` then apply to them.
+- `<cppl/multiset_algebra.hpp>` states multisets as finite maps to their
+  counts. The sub-multiset order is a preorder, antisymmetric up to the same
+  counts, and the same counts form an equivalence. A sum specified by its
+  counts is commutative, associative, has the empty multiset as identity, is
+  monotone and cancels, all up to the same counts.
+- `<cppl/sequence_algebra.hpp>` states the Laws of the sequence
+  constructions for every element type: the sizes of `concat`, `update`,
+  `reverse` and `transform`, the reads of `update` and `transform`, `update`
+  twice and at its own read, `reverse` as an involution, and `transform`
+  over `concat`, `reverse` and `update`.
+- `<cppl/matrix_algebra.hpp>` lets matrices `@Sized<@Sized<T,m>,n>` inherit
+  the abelian group, commutative monoid and ring of their elements under
+  pointwise operations, by invoking the vector Laws at the elements and at
+  the rows.
+- `<cppl/set_algebra.hpp>` states the Laws of the finite set constructions
+  for every element type: membership of `set_union`, `set_intersection`,
+  `set_difference`, `insert`, `erase` and `filter`, union and intersection
+  commutative, associative, idempotent, absorptive and distributive, the
+  difference of a union, and `insert`, `erase` and `filter` over the others.
+- `<cppl/map_algebra.hpp>` states the Laws of `put`, `erase` and `keys` for
+  maps of counts over every key type with an equality decision; integer
+  keys take `lambda(@Z p, @Z q){decide(p == q)}`.
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
 - `<==>` no longer associates: `a <==> b <==> c` is refused at the second
