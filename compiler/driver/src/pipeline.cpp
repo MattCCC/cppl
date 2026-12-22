@@ -165,7 +165,6 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                 converted.category = convert(diagnostic.category);
                 converted.message = diagnostic.message;
                 converted.location = diagnostic.location;
-                explain_member_reference(converted);
                 // A location the bridge could not map back through #line
                 // reports the scratch path; that is useless to a caller
                 // matching diagnostics to the original document, so it is
@@ -366,7 +365,6 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         converted.category = convert(diagnostic.category);
         converted.message = diagnostic.message;
         converted.location = diagnostic.location;
-        explain_member_reference(converted);
         diagnostics::restore_projected_names(converted);
         engine.report(std::move(converted));
     }

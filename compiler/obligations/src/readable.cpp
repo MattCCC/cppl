@@ -399,7 +399,7 @@ class Writer {
                 } else if constexpr (std::is_same_v<Node, k::Exists>) {
                     return quantified("exists", node.binder, *node.body, depth);
                 } else if constexpr (std::is_same_v<Node, k::Implies>) {
-                    return Phrase{within(stated(*node.premise, depth + 1), Strength::Choice) + " -> " +
+                    return Phrase{within(stated(*node.premise, depth + 1), Strength::Choice) + " ==> " +
                                       within(stated(*node.conclusion, depth + 1), Strength::Implication),
                                   Strength::Implication};
                 } else if constexpr (std::is_same_v<Node, k::And>) {

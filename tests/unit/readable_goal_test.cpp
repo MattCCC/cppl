@@ -148,9 +148,9 @@ CPPL_TEST(quantifiers_and_connectives_keep_their_scope) {
     const auto never = k::Proposition::implication(k::predicate(prim(k::PrimOp::Equal, {var(0), lit(0)}), true),
                                                    k::Proposition::falsity());
     CPPL_CHECK_EQ(read(over(k::Proposition::conjunction(above, never)), {"x"}).claim,
-                  std::string("exists (i32 v1) { x < v1 } && (x == 0 -> false)"));
+                  std::string("exists (i32 v1) { x < v1 } && (x == 0 ==> false)"));
     CPPL_CHECK_EQ(read(over(k::Proposition::disjunction(never, above)), {"v1"}).claim,
-                  std::string("(v1 == 0 -> false) || exists (i32 v2) { v1 < v2 }"));
+                  std::string("(v1 == 0 ==> false) || exists (i32 v2) { v1 < v2 }"));
 }
 
 CPPL_TEST(a_part_of_a_value_is_written_as_the_source_writes_it) {

@@ -890,7 +890,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
             continue;
         }
         if (!conditions.empty()) {
-            statement.insert(0, "(" + conditions + ") -> (");
+            statement.insert(0, "(" + conditions + ") ==> (");
             statement += ")";
         }
         // Publish these obligations only once every capability in the law is

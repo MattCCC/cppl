@@ -68,20 +68,6 @@ diagnostics::Category convert(clangbridge::Category category) {
     return diagnostics::Category::Internal;
 }
 
-// A parenthesized `a -> b` with a name on each side is C++ member access in a
-// specification too (GRAMMAR.md 29, SPEC.md FORALL-002), which Clang refuses
-// where `a` is not a pointer. Where an implication was meant, the diagnostic
-// says how to write one there.
-void explain_member_reference(diagnostics::Diagnostic& converted) {
-    if (converted.category == diagnostics::Category::CppSemantic &&
-        converted.message.starts_with("member reference type '") && converted.message.ends_with("' is not a pointer")) {
-        converted.notes.push_back(
-            diagnostics::Note{"in a specification, a parenthesized 'a -> b' with a name on each side keeps its C++ "
-                              "meaning, member access (GRAMMAR.md 29). Write 'a ==> b' for implication",
-                              converted.location});
-    }
-}
-
 // Where a reason names a construct, as the author can find it.
 static std::string written_at(const source::SourceLocation& location) {
     return location.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column);
