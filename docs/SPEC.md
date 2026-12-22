@@ -6207,8 +6207,9 @@ it establishes that; where it does not hold, the program is undefined and the co
 function using `new` or `delete` establishes nothing. No verdict names this assumption
 (`TRUST.md` TCB-RES-002). A class's own allocation and deallocation functions play no part:
 those of a scalar are looked up in the global scope only ([expr.new], [expr.delete]). Refused
-by name: `new[]` and `delete[]`; placement new other than `std::nothrow`; a parenthesized
-type-id; a new-expression of any other type; a unit that declares an allocation or deallocation
+by name: `new[]` and `delete[]`, and a `new` of an array type however its type is spelled
+(an alias, a template specialization, a builtin type transformation); placement new other
+than `std::nothrow`; a parenthesized type-id; a new-expression of any other type; a unit that declares an allocation or deallocation
 function of its own outside a system header, at namespace scope, in a linkage specification or
 as a friend, or that includes a definition of one in a system header other than the library's
 non-allocating placement forms `operator new(std::size_t, void*)`, `operator delete(void*,
