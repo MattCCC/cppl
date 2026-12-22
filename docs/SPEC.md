@@ -1279,9 +1279,15 @@ occurrence in this grammar. A field name belongs to one structure.
 Declaration names, constructors, application names and generated
 auxiliary Law names must be distinct in the unit. A binder is visible
 after its own type, in later binders of that list and inside its body.
-No simultaneously visible binding may be shadowed. Local names may be
-reused in disjoint scopes. Each free occurrence must resolve to one
-earlier declaration, a binding in scope or a specified intrinsic.
+No simultaneously visible binding may be shadowed, whatever binds the
+name: a parameter, a premise name, a quantifier, a lambda, a match arm, a
+`let` or the arm of a proof statement. Local names may be reused in
+disjoint scopes. A concrete mathematical Law (GRAMMAR.md §3.1
+`concrete-law`: scalar or collection carriers, one formula per clause and
+no premise list) is a C++ specification expression instead, where a more
+local binder hides an outer name as section 8 states. Each free
+occurrence must resolve to one earlier declaration, a binding in scope or
+a specified intrinsic.
 Reject a reference to an undeclared name, a forward reference, an
 ambiguous intrinsic or an unused auxiliary declaration. An auxiliary
 declaration is used when reachable from a Law through its signature,
@@ -2234,7 +2240,9 @@ the evidence is stated at a variable that they bind.
 [SCHEMA-075] A body that ends without a closing statement leaves its
 last goal to the automation, with every fact of the body as a premise.
 A proof binding with an empty body does the same for its proposition.
-Failure to prove that claim refuses the Law (PROOFFAIL-001). A
+Failure to prove that claim refuses the Law (PROOFFAIL-001), at the
+Law, the binding or the arm whose body leaves the goal open, not at
+its last statement, which was accepted. A
 statement after the closing one is refused. A name bound in a body is
 distinct from every binder, premise name and the Law name in scope. A
 proof statement without an implementation for mathematical Laws is

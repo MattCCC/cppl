@@ -53,6 +53,8 @@ struct Body {
     artifact::SchemaReading read(const Sequent& frame, const std::vector<Node>& arguments, const Node* sort = nullptr);
     N stated(const artifact::SchemaReading& reading, std::size_t index, std::size_t scope);
     std::optional<std::size_t> fact(const Sequent& frame, const std::string& name) const;
+    // PROOF-012, LAW-008. Evidence names a fact or an earlier Law of the unit.
+    void unqualified(const std::vector<std::string>& scope) const;
     N inferred(const Sequent& frame, const std::string& evidence, const std::vector<std::string>& scope,
                const std::vector<frontend::ProofArgument>& arguments, const std::string& example);
     void fresh(const Sequent& frame, const std::string& name);

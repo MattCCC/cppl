@@ -127,6 +127,14 @@ for chain types as well.
 label has exactly one arm, and there are no omissions (an omitted case of an
 induction is a `contradiction` arm).
 
+The statement proves the goal of the place where it stands: the body of the
+Law, the body of a binding, or an arm of `induction`, `cases` or `decompose`.
+Its sequent is that place's sequent, so an induction inside the arm of
+another works over the arm's own binder or over another variable, with the
+outer hypothesis among the facts it generalises when that hypothesis is
+named and mentions the subject. The edge is the same: nesting needs no rule
+of its own, because each claim is checked against its own sequent.
+
 `exact s(t);`, `let h = s(t);` and `rewrite s(t);` with a fact `s` emit
 `instance` whenever the terms are written. Owed antecedents follow as an
 ordinary claim (PROOF-016). `rewrite` also takes an earlier Law at its

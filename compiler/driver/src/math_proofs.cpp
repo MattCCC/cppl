@@ -313,12 +313,16 @@ std::optional<std::size_t> Body::fact(const Sequent& frame, const std::string& n
     return static_cast<std::size_t>(frame.premises.rend() - found) - 1;
 }
 
+void Body::unqualified(const std::vector<std::string>& scope) const {
+    check(scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");
+}
+
 // SCHEMA-077. The proposition that evidence establishes where it is
 // written: a fact at its terms, or an earlier Law at its arguments. The
 // reader computes it. Nothing is taken from how the evidence is spelled.
 N Body::inferred(const Sequent& frame, const std::string& evidence, const std::vector<std::string>& scope,
                  const std::vector<frontend::ProofArgument>& arguments, const std::string& example) {
-    check(scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");
+    unqualified(scope);
     const auto index = fact(frame, evidence);
     if (!index)
         check(laws.positions.contains(evidence), law,
@@ -419,7 +423,7 @@ std::optional<std::pair<const Node*, const Node*>> Body::antecedent(const Node& 
 std::optional<std::size_t> Body::close(const Sequent& frame, const std::string& name,
                                        const std::vector<std::string>& scope, const std::vector<Node>& arguments,
                                        const source::SourceRange& range, bool attempt) {
-    check(scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");
+    unqualified(scope);
     if (const auto index = fact(frame, name)) {
         if (attempt)
             return {};
@@ -708,9 +712,17 @@ std::size_t Body::proceed(const Sequent& declared, Sequent frame, std::vector<N>
         }
     }
     // SCHEMA-075. What a body leaves open goes to the automation, as the
-    // whole statement of a Law without a body does.
-    const auto position = proven(frame, range);
-    return finish(declared, std::move(steps), position, range);
+    // whole statement of a Law without a body does. A failure is the body's,
+    // not its last statement's: every statement before was accepted.
+    location = range.begin;
+    try {
+        const auto position = proven(frame, range);
+        return finish(declared, std::move(steps), position, range);
+    } catch (const ProofFailure& failure) {
+        if (statements.empty())
+            throw;
+        throw ProofFailure(std::string(failure.what()) + " for the goal that the body leaves open");
+    }
 }
 } // namespace proof
 

@@ -7,7 +7,7 @@
 # mathematical declaration never shadows a binding in scope, whatever binds
 # it: a parameter, a premise name, a quantifier, a lambda, a match arm, a
 # `let` or the arm of a proof statement; names are reused only in disjoint
-# scopes.
+# scopes. A concrete mathematical Law keeps the C++ rule instead.
 set -euo pipefail
 cppl=$1
 mkdir -p "$3"
@@ -149,4 +149,25 @@ CPP
 # Disjoint scopes reuse a name.
 accept <<'CPP'
 law s(@Type T,T y) proves((forall(T x){ x == x }) && (exists(T x){ x == y }));
+CPP
+
+# SCHEMA-018, section 8. A concrete mathematical Law is a C++ specification
+# expression: a more local binder hides the parameter of its name, and the
+# inner name is that binder, so the first two are proven and the third is
+# not. The same Law with a type parameter or with a premise list is a
+# mathematical declaration and refuses the binder.
+accept <<'CPP'
+law s(@N x) proves(forall(@N x){ x == x });
+CPP
+accept <<'CPP'
+law u(@N x) expects(x == @N(3)) proves(exists(@N x){ x == @N(4) });
+CPP
+reject "1:5|law 't' is not proven" <<'CPP'
+law t(@N x) expects(x == @N(3)) proves(forall(@N x){ x == @N(3) });
+CPP
+reject "1:35|mathematical declaration 's': $(shadow x)" <<'CPP'
+law s(@Type T,@N x) proves(forall(@N x){ x == x });
+CPP
+reject "1:47|mathematical declaration 's': $(shadow x)" <<'CPP'
+law s(@N x) expects(h : x == x) proves(forall(@N x){ x == x });
 CPP

@@ -258,7 +258,7 @@ reject_source forward 'incompatible parametric Law application' <<'UNIT'
 law before(@Type T, T x) proves(x==x) { exact after; }
 law after(@Type T, T x) proves(x==x);
 UNIT
-reject_source logical_sort 'unsupported universal parameter' <<'UNIT'
+reject_source logical_sort 'the automatic case split decides no @Prop parameter' <<'UNIT'
 law undecided(@Prop P) proves (P || !P);
 UNIT
 reject_source reserved_sort 'non-trusted' <<'UNIT'
