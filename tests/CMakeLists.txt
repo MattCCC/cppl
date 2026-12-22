@@ -438,6 +438,8 @@ target_link_libraries(unit_driver_options_test PRIVATE cppl_driver)
 
 cppl_add_unit_test(unit_math_schema_test unit/math_schema_test.cpp)
 target_link_libraries(unit_math_schema_test PRIVATE cppl_driver)
+cppl_add_unit_test(unit_math_domain_test unit/math_domain_test.cpp)
+target_link_libraries(unit_math_domain_test PRIVATE cppl_artifact cppl_kernel_derived)
 # RFC 0031 workstream A: the memory safety profile's policy, domain and claim.
 cppl_add_unit_test(unit_memory_safety_test unit/memory_safety_test.cpp)
 target_link_libraries(unit_memory_safety_test PRIVATE cppl_driver)
@@ -1280,6 +1282,7 @@ target_link_libraries(cppl_math_test_expand PRIVATE cppl_driver)
 cppl_add_script_test(e2e_math_schemas e2e/math_schemas.sh
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl_math_test_expand>)
 cppl_add_script_test(e2e_typed_laws e2e/typed_laws.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(negative_math_schemas negative/math_schemas.sh)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)

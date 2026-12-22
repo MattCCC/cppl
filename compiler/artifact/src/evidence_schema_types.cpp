@@ -147,7 +147,7 @@ void type(const N& t, const std::vector<N>& context, bool binder) {
         auto inner = context;
         inner.push_back(t.parts.front());
         if (t.tag == "subtype") {
-            require(scalar(t.parts.front()), "expected scalar subtype");
+            require(ordinary(t.parts.front()), "expected an ordinary subtype carrier");
             proposition(body, inner);
         } else {
             type(body, inner, false);
