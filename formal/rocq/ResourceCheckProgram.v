@@ -44,7 +44,8 @@
    What the C++ checker refuses and this procedure does not decide: the
    scope and type conditions of check_state.cpp and check_rules.cpp
    (identifiers within the function's counts, canonical permissions, terms
-   in scope), which no theorem below needs. *)
+   in scope) and a second edge of one kind at a node, which no theorem below
+   needs. *)
 
 From Stdlib Require Import ZArith List Bool Lia Permutation String.
 Import ListNotations.
@@ -376,8 +377,10 @@ Definition summary_unstored (sm : summary) : bool :=
 Definition function_unstored (fc : function_certificate) : bool :=
   summary_unstored (contract_of fc) && forallb (fun np => unstored (ns_resources (np_input np))) (fc_nodes fc).
 
-(* The edges every node must have (check.cpp check_function: the kinds an
-   operation's transitions take, one edge of each). *)
+(* The kinds of edge every node must have: those its operation may leave by
+   (MEM-016; check_rules.cpp edges_are), a call's exceptional one where its
+   callee's summary has an exceptional outcome (MEM-019; check_call.cpp
+   edges). ResourceProgram.kind_required, as a list. *)
 Definition required_kinds (P : program) (f : function) (op : operation) : list edge_kind :=
   match op with
   | OBranch _ => [ETrue; EFalse]
@@ -576,9 +579,9 @@ Proof.
   intros oracle Ok H Imp. exact (program_read_fact I P imp_defined imp_step (check_program_wf I oracle Ok P H) Imp).
 Qed.
 
-(* MEM-018: every transition an execution takes from a node it reaches is
+(* MEM-016: every transition an execution takes from a node it reaches is
    along an edge of that node. The procedure tests that each node has an
-   edge of every kind its operation's transitions take (check_edges). *)
+   edge of every kind its operation may leave by (check_edges). *)
 Theorem checked_step_has_edge : forall oracle, oracle_sound I oracle -> check_program oracle P = true ->
   imports_meet I P imp_defined imp_step ->
   forall fc F n0 rho0 M0 n rho M nd e rho1 M1, In fc (pg_functions P) ->
