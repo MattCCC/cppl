@@ -3059,6 +3059,10 @@ replay-erasure-declaration	formal/rocq/ErasureGrammar.v	ghost_head xs &&	true &&
 replay-erasure-evidence	formal/rocq/ErasureGrammar.v	| [Word n] | [Word n;Parens] => if named n then Some Contradiction else None	| _ :: _ => Some Contradiction	^formal_coq_erasure$
 replay-erasure-split	formal/rocq/ErasureGrammar.v	(matches w "cases" || matches w "decompose") && match rev rest with	true && match rev rest with	^formal_coq_erasure$
 replay-erasure-premises	formal/rocq/ErasureGrammar.v	if matches w "expects" then final_proves rest else xs	if negb (matches w "proves") then final_proves rest else xs	^formal_coq_erasure$
+replay-erasure-math-quotient	formal/rocq/ErasureGrammar.v	| Parens :: Punct 61 :: tail => if single_end tail then Some Mathematical else None	| Parens :: Punct 61 :: tail => Some Mathematical	^formal_coq_erasure$
+replay-erasure-math-directive	formal/rocq/ErasureSource.v	negb (preceding_word w s) && negb (existsb (N.eqb 35%N) chunk).	negb (preceding_word w s) && true.	^formal_coq_erasure$
+replay-erasure-math-replaced	compiler/driver/src/erasure_source.cpp	replaced.push_back({replacement.written, Fragment{replacement.fragment}});	static_cast<void>(replacement);	^formal_coq_erasure$
+replay-erasure-math-site	compiler/driver/src/math_mode.cpp	replaced.push_back({span, fragment});	replaced.push_back({{span.offset, span.length - 1}, fragment});	^formal_coq_erasure$
 replay-erasure-alias	formal/rocq/ErasureUnit.v	&& alias_syntax xs ds s n is_ bs ps	&& true	^formal_coq_erasure$
 replay-erasure-program	tools/formal/refinement_driver.ml	if not (ErasureSource.check_program (characters Sys.argv.(3)) source data)	if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data)	^formal_coq_erasure$
 replay-erasure-ghost-source	compiler/driver/src/erasure_source.cpp	nodes.push_back({ghost.erased, "GhostDeclaration"});	if (ghost.erased.length == 0) nodes.push_back({ghost.erased, "GhostDeclaration"});	^formal_coq_erasure$

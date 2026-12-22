@@ -53,7 +53,11 @@ change_source() {
 }
 capture "$root/tests/fixtures/directives/erasure.cpp"
 refuse "$wire" "$file.other" 'substituted path'
-change_source 'syntax version' 's/ErasureSource (N 1)/ErasureSource (N 2)/'
+change_source 'syntax version' 's/ErasureSource (N 2)/ErasureSource (N 3)/'
+# The program alone, without the written unit it was made from, is no
+# longer an observation.
+change_source 'program without its written unit' \
+    's/ErasureSource (N 2) \((B x[0-9a-f]*) (B x[0-9a-f]*)\) (L)/ErasureSource (N 1) \1/'
 change_source 'omitted directive' 's/(R ByteSpan (N 0) (N [0-9]*))//'
 change version 's/ErasureUnit (N 1)/ErasureUnit (N 2)/'
 change bounds 's/ByteSpan (N [0-9]*)/ByteSpan (N 99999999)/'
@@ -167,6 +171,47 @@ SOURCE
 capture "$work/repeated.cpp"
 change 'second premise spelling' "s/$(hex 'expects (b < c)')/$(hex 'exhibit (b < c)')/"
 change 'second postcondition spelling' "s/$(hex 'ensures (result >= b)')/$(hex 'ensured (result >= b)')/"
+# Mathematical declarations reach the observation as the user wrote them:
+# an inductive type, a definition, a quotient and a lift, Laws over them and
+# a typed Law with two premises and a body of `let` forms are each replaced
+# whole, and the program is certified from the written unit.
+cat > "$work/mathematics.cpp" <<'SOURCE'
+@inductive Count {
+    Zero;
+    Succ(Count);
+}
+@def twice(@N n) : @N = n + n; int beside = 2;
+@quotient Same(@Z x, @Z y) = x == y;
+@lift successor(Same x) : @Z = x + @Z(1);
+law units() proves (twice(@N(2)) == @N(4));
+law same_count(Count c) proves (Succ(c) == Succ(c));
+law lift(Same x) proves (successor(x) == successor(x));
+law named(@Type T, @Fn<T, T, T> op, T a, T b)
+    expects (idem : forall(T x){op(x, x) == x})
+    expects (a == b ==> op(a, b) == a)
+    proves (op(op(a, b), op(a, b)) == op(a, b))
+{
+    let s : T = op(a, b);
+    let h = idem(s);
+    let k : op(s, s) == s = { }
+    exact k;
+}
+int main() {
+    return beside - 2;
+}
+SOURCE
+capture "$work/mathematics.cpp"
+[[ $(grep -o 'R MathematicalDeclaration ' "$work/unit.source" | wc -l) == 8 ]]
+change_source 'runtime beside a definition altered' "s/$(hex 'int beside = 2;')/$(hex 'int beside = 3;')/"
+definition=$(grep -o '(R MathematicalDeclaration (R ByteSpan (N [0-9]*) (N [0-9]*))' "$work/unit.source" | sed -n 2p)
+offset=${definition#*ByteSpan (N }
+offset=${offset%%)*}
+size=${definition##*(N }
+size=${size%%)*}
+change_source 'runtime beside a definition replaced' \
+    "s/ByteSpan (N $offset) (N $size))/ByteSpan (N $offset) (N $((size + 16))))/"
+change_source 'fragment of ordinary C++ in place of a definition' \
+    "s/(R ByteSpan (N $offset) (N $size)) (B x[0-9a-f]*)/(R ByteSpan (N $offset) (N $size)) (B x$(hex 'int z;'))/"
 printf 'int main() { return 0; }\n' > "$work/plain.cpp"
 capture "$work/plain.cpp"
 change ordinary "s/$(hex 'return 0;')/$(hex 'return 1;')/2"
@@ -182,7 +227,7 @@ reject_program "$work/substitute" "$work/unit.source" 'consistent substitution o
 file=a
 prefix='const char* s = "'
 suffix='";'
-printf '(R ErasureSource (N 1) (B x61) (B x%s) (L) (L))\n' \
+printf '(R ErasureSource (N 2) (B x61) (B x%s) (L) (L) (L))\n' \
     "$(hex "${prefix}pure${suffix}")" > "$work/string.source"
 printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L (R ByteSpan (N %s) (N 4))) (L) (L))\n' \
     "$(hex "${prefix}pure${suffix}")" "$(hex "${prefix}    ${suffix}")" "${#prefix}" > "$work/string.erasure"
@@ -192,13 +237,70 @@ reject_program "$work/string.erasure" "$work/string.source" 'contextual word ins
 # Conversely, dropping a marker from the plan and preserving its spelling
 # everywhere cannot bypass the source-side inventory.
 text='pure int value() { return 7; }'
-printf '(R ErasureSource (N 1) (B x61) (B x%s) (L) (L (R Pure (R ByteSpan (N 0) (N 4)))))\n' \
+printf '(R ErasureSource (N 2) (B x61) (B x%s) (L) (L) (L (R Pure (R ByteSpan (N 0) (N 4)))))\n' \
     "$(hex "$text")" > "$work/pure.source"
 printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) (L) (L) (L))\n' \
     "$(hex "$text")" "$(hex "$text")" > "$work/pure.erasure"
 check_erasure "$work/pure.erasure" "$file" > "$work/result"
 cmp "$work/expected" "$work/result"
 reject_program "$work/pure.erasure" "$work/pure.source" 'omitted source marker'
+# GRAMMAR 3.1. Math mode replaces a whole mathematical declaration of the
+# written unit by a fragment. Each observation below is consistent: the
+# program is the written unit with the replacement made, and its erasure
+# matches. Only the replaced region and the fragment decide.
+spliced() {
+    local name=$1 written=$2 size=$3 fragment=$4 program=$5 erased=$6 proofs=$7 tree=$8
+    printf '(R ErasureSource (N 2) (B x61) (B x%s) (L (R MathematicalDeclaration (R ByteSpan (N 0) (N %s)) (B x%s))) (L) %s)\n' \
+        "$(hex "$written")" "$size" "$(hex "$fragment")" "$tree" > "$work/$name.source"
+    printf '(R ErasureUnit (N 1) (B x61) (B x%s) (B x%s) %s (L) (L))\n' \
+        "$(hex "$program")" "$(hex "$erased")" "$proofs" > "$work/$name.erasure"
+    check_erasure "$work/$name.erasure" "$file" > "$work/result"
+    cmp "$work/expected" "$work/result"
+}
+certified_splice() {
+    check_erasure "$work/$1.erasure" "$file" "$work/$1.source" > "$work/result"
+    printf 'ERASURE-CERTIFIED\n' | cmp - "$work/result"
+}
+definition='@def one() : @N = 1;'
+spliced removed "$definition"$' int x = 2;\nint y;\n' "${#definition}" '' $'  int x = 2;\nint y;\n' \
+    $'  int x = 2;\nint y;\n' '(L)' '(L)'
+certified_splice removed
+spliced beside "$definition"$' int x = 2;\nint y;\n' "$((${#definition} + 11))" '' $' \nint y;\n' \
+    $' \nint y;\n' '(L)' '(L)'
+reject_program "$work/beside.erasure" "$work/beside.source" 'runtime declaration replaced beside a definition'
+quotient='@quotient Same(@Z a, @Z b) = a == b;'
+spliced quotient "$quotient"$' int x = 2;\nint y;\n' "$((${#quotient} + 11))" '' $' \nint y;\n' \
+    $' \nint y;\n' '(L)' '(L)'
+reject_program "$work/quotient.erasure" "$work/quotient.source" 'runtime declaration replaced beside a quotient'
+directive=$'@def one() : @N =\n#pragma pack(1)\n1;'
+spliced directive "$directive"$'\nint y;\n' "${#directive}" '' $' \n\n\nint y;\n' $' \n\n\nint y;\n' '(L)' '(L)'
+reject_program "$work/directive.erasure" "$work/directive.source" 'directive line inside a replaced definition'
+law='law one_holds() proves (true);'
+printf -v blank '%*s' "${#law}" ''
+spliced law "$definition"$'\nint y;\n' "${#definition}" "$law" "$law"$'\nint y;\n' "$blank"$'\nint y;\n' \
+    "(L (R ByteSpan (N 0) (N ${#law})))" "(L (R LawDeclaration (R ByteSpan (N 0) (N ${#law}))))"
+certified_splice law
+spliced runtime "$definition"$'\nint y;\n' "${#definition}" 'int z;' $'int z;\nint y;\n' $'int z;\nint y;\n' \
+    '(L)' '(L)'
+reject_program "$work/runtime.erasure" "$work/runtime.source" 'fragment of ordinary C++'
+# A proof-only construct begun by a fragment cannot reach into the ordinary
+# C++ after the declaration.
+ghost='ghost int'
+statement="$ghost g = 1;"
+printf -v blank '%*s' "${#statement}" ''
+spliced crossing "$definition g = 1;"$'\nint y;\n' "${#definition}" "$ghost" "$statement"$'\nint y;\n' \
+    "$blank"$'\nint y;\n' "(L (R ByteSpan (N 0) (N ${#statement})))" \
+    "(L (R GhostDeclaration (R ByteSpan (N 0) (N ${#statement}))))"
+reject_program "$work/crossing.erasure" "$work/crossing.source" 'fragment erasing the C++ after it'
+# A fragment ending in a Law header cannot take the block after the
+# declaration as its body.
+header='law p() proves (true)'
+body='{ effect(); }'
+printf -v blank '%*s' "$((${#header} + ${#body}))" ''
+spliced header "$definition$body"$'\n' "${#definition}" "$header" "$header$body"$'\n' "$blank"$'\n' \
+    "(L (R ByteSpan (N 0) (N ${#header})) (R ByteSpan (N ${#header}) (N ${#body})))" \
+    "(L (R LawDeclaration (R ByteSpan (N 0) (N ${#header}))) (R LawBody (R ByteSpan (N ${#header}) (N ${#body}))))"
+reject_program "$work/header.erasure" "$work/header.source" 'fragment taking the next block as its body'
 
 # SPEC: ERASE-003, ERASE-005, ERASE-006, ERASE-016. Exercise ordinary
 # exceptional exits, volatile access and destruction in the same unit as

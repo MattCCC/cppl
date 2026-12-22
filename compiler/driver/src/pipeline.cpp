@@ -103,7 +103,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         if (outcome.mathematical_text) {
             if (request.retain_written)
                 request.retain_written(std::move(stream), std::move(syntax));
-            stream = frontend::lex(*outcome.mathematical_text, request.original_path);
+            stream = frontend::lex(outcome.mathematical_text->text, request.original_path);
             syntax = frontend::recognize(stream, engine);
         }
     }
@@ -122,7 +122,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
 
     if (!request.emit.evidence.empty() && replay_erasure_requested()) {
-        outcome.erasure_source = capture_erasure_source(request.original_path, stream, syntax);
+        outcome.erasure_source = capture_erasure_source(request, outcome, stream, syntax);
     }
     if (syntax.empty() && typed.empty() && !frontend::writes_domain_tokens(stream)) {
         // Ordinary C++: nothing to verify (ARCHITECTURE.md 81).

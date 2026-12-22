@@ -56,7 +56,7 @@ Fixpoint scan (xs stack : list N) (quote : N) (escaped : bool) (word : list N) (
 Definition parts xs := scan xs [] 0 false [] [].
 
 Inductive role := EmptyRegion | Modifier | Ghost | Contradiction | Contract
-                | Law | InlineLaw | InlineBody | ProofBody.
+                | Law | InlineLaw | InlineBody | ProofBody | Mathematical.
 Definition named w := match w with x::_ => letter x | [] => false end.
 (* CONTRACT-024. A Law writes any number of `expects` clauses before its
    one `proves`. *)
@@ -165,6 +165,91 @@ Proof. vm_compute. reflexivity. Qed.
 Example let_forms_in_body :
   classify (encode_bytes "{ let s : @Z = a + b; let h = prior(); let k : s == a + b = { refl; } let j : a < c = h; exact j; }") =
   Some InlineBody.
+Proof. vm_compute. reflexivity. Qed.
+
+(* GRAMMAR 3.1 `declaration`. Math mode replaces one whole mathematical
+   declaration of the written unit at a time. Only the productions'
+   boundaries are read: types, binders, expressions and proof bodies stay
+   opaque, and the region starts at the declaration's first byte and ends
+   at its final `;` or `}`. *)
+Definition single_end xs :=
+  match rev xs with
+  | Punct 59 :: _ :: _ => Nat.eqb (List.length (filter terminated xs)) 1
+  | _ => false end.
+(* `type "=" expr ";"`: a type before the first `=` and one terminator. *)
+Fixpoint typed_value (seen : bool) xs :=
+  match xs with
+  | Punct 61 :: rest => seen && single_end rest
+  | x :: rest => negb (terminated x) && typed_value true rest
+  | [] => false end.
+Definition declaration_end x := (x =? 59) || (x =? 125).
+Definition mathematical (xs : list N) : option role :=
+  if negb (declaration_end (last xs 0)) then None else
+  match xs, parts xs with
+  | 64 :: x :: _, Some (Punct 64 :: Word k :: Word n :: rest) =>
+    if negb (letter x && named n) then None
+    else if matches k "def" || matches k "lift" then
+      match rest with
+      | Parens :: Punct 58 :: tail => if typed_value false tail then Some Mathematical else None
+      | _ => None end
+    else if matches k "quotient" then
+      match rest with
+      | Parens :: Punct 61 :: tail => if single_end tail then Some Mathematical else None
+      | _ => None end
+    else if matches k "structure" then
+      match rest with [Parens; Braces] => Some Mathematical | _ => None end
+    else if matches k "inductive" then
+      match rest with [Braces] => Some Mathematical | _ => None end
+    else None
+  | x :: _, Some (Word w :: Word n :: Parens :: tail) =>
+    if letter x && matches w "law" && named n then
+      match final_proves tail with
+      | [Word p; Parens; Punct 59] | [Word p; Parens; Braces] =>
+        if matches p "proves" then Some Mathematical else None
+      | _ => None end
+    else None
+  | _, _ => None end.
+
+(* Every production, a Law with several `expects` clauses and a body of
+   `let` forms among them. *)
+Example mathematical_inductive :
+  mathematical (encode_bytes "@inductive Count {
+    Zero;
+    Succ(Count);
+}") = Some Mathematical.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_definition :
+  mathematical (encode_bytes "@def twice(@N n) : @N = n + n;") = Some Mathematical.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_structure :
+  mathematical (encode_bytes "@structure Pair(@Type T) { T first; T second; }") = Some Mathematical.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_quotient :
+  mathematical (encode_bytes "@quotient Same(@Z a, @Z b) = a == b;") = Some Mathematical.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_lift :
+  mathematical (encode_bytes "@lift negate(Same x) : Same = -x;") = Some Mathematical.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_law :
+  mathematical (encode_bytes "law named(@Type T, T a, T b) expects (h : a == b) expects (b == a)
+    proves (a == b) { let s : T = a; let k : s == a = { } exact h; }") = Some Mathematical.
+Proof. vm_compute. reflexivity. Qed.
+(* A region that reaches into ordinary C++ beside the declaration, or
+   starts inside a word, is no declaration. *)
+Example mathematical_runtime_after_definition :
+  mathematical (encode_bytes "@def one() : @N = 1; int x = 2;") = None.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_runtime_after_inductive :
+  mathematical (encode_bytes "@inductive Unit { Only; } int x;") = None.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_runtime_after_law :
+  mathematical (encode_bytes "law p() proves (true); int x;") = None.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_runtime_before :
+  mathematical (encode_bytes "int x; @def one() : @N = 1;") = None.
+Proof. vm_compute. reflexivity. Qed.
+Example mathematical_leading_space :
+  mathematical (encode_bytes " @def one() : @N = 1;") = None.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition split xs :=

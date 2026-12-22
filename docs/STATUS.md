@@ -810,6 +810,8 @@ shared library. Runtime loading and caller preconditions remain unchecked.
 
 The [erasure theorem](evidence/boundaries.md#erasure-theorem-and-source-projection)
 assumes resolved contextual syntax and a fixed C++ observation relation.
+A unit with mathematical declarations is certified from the text as
+written, with each replaced declaration and its fragment checked.
 [Equivalence tests](evidence/boundaries.md#erasure-validator-and-equivalence-tests)
 cover native output on the tested profile. The frontend, Clang and
 machine code remain outside the theorem.

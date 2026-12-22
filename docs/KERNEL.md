@@ -1938,6 +1938,21 @@ bytes, ordered directives, coverage of nonempty proof regions in both
 directions and a one-to-one ordered correspondence of runtime declarations
 to recipes. Zero-length contract spans cover no byte.
 
+The observation starts from the unit as written. Version 2 records the
+preprocessed unit before math mode and each mathematical declaration it
+replaced, with the fragment put in its place, and `read_program` makes
+the replacements itself (`substitute`). `mathematics` requires each replaced
+region to be one whole declaration (`ErasureGrammar.mathematical`, the
+productions of GRAMMAR 3.1) at a word boundary with no directive line,
+and each fragment to be erased by the checked plan: its bytes that are
+not spaces lie in proof spans, no proof span crosses its boundary and no
+inline body follows it. `substitute_collapse` proves that the program and the
+written unit agree outside those regions once each region is reduced to
+its line breaks. `written_unit_erasure` combines this with the checked
+plan, so the certified runtime unit is the written unit with every
+specification construct and every mathematical declaration removed. A
+version 1 observation, of the program after math mode alone, is refused.
+
 `ErasureLayout.v` reads ordinary regions and syntax nodes in order without
 consulting the eraser's mask. `syntax_layout` proves by induction that this
 reading agrees with masking the full input when nodes are ordered and
