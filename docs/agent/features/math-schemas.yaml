@@ -148,9 +148,11 @@ tests:
     - tests/unit/evidence_test_typed.cpp
     - tests/unit/evidence_test_symbolic.cpp
     - tests/unit/projection_test.cpp
+    - tests/unit/math_domain_test.cpp
   end_to_end:
     - tests/e2e/math_schemas.sh
     - tests/e2e/typed_laws.sh
+    - tests/e2e/math_domains.sh
     - tests/negative/math_schemas.sh
     - tests/formal/wire-boundary.sh
     - tests/e2e/called_implications.sh

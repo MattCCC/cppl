@@ -1477,7 +1477,13 @@ Collections use CXXTYPE-016. The equality of quotient arguments is the
 declared equivalence relation of SCHEMA-012. A dependent pair can be
 observed through its projections, a finite index or subtype through
 `value`. Equality of their underlying components does not grant automatic
-transport, predicate equivalence or a cast. `heq(x,y)` requires identical
+transport, predicate equivalence or a cast. Two finite indices or two
+subtype values of one substituted type are equal exactly when their
+projected values are equal, because SCHEMA-010 makes each such value
+its carrier element. Equal projected values therefore make them
+interchangeable in every term, including as arguments of a function
+or predicate. A dependent pair has no observation besides its two
+projections. `heq(x,y)` requires identical
 substituted value types and denotes their equality. An inequality is
 negation of that equality. Proposition equivalence uses `<==>`.
 Evidence, universe expressions, lifted handles, functions, families
@@ -1517,12 +1523,13 @@ values are unrestricted scalars with one additional map form. A finite
 `@Map<T,@N>` over a rigid key type requires the explicit equality
 decision of SCHEMA-028 before any key observation. It retains the key
 level and SCHEMA-014 membership requirement. A sized sequence has an
-unrestricted sequence carrier and a fixed natural length index. The
-subtype binder is scalar. Call an unrestricted scalar, such a collection,
+unrestricted sequence carrier and a fixed natural length index. Call an
+unrestricted scalar, such a collection,
 a sized sequence, a finite index `@Fin<n>` or a declared inductive type an ordinary value type
 in this profile. These are the value types admitted in quantifiers,
 dictionary fields, type substitutions at level zero, family results,
-function signatures and pair components. The second component of a
+function signatures and pair components. A subtype binder has an
+ordinary value type or a rigid type. The second component of a
 pair may depend on the first. Finite indices retain their bounds in
 all ordinary value positions, including arguments and results of
 dependent callables. Observe them through `value` under SCHEMA-029.

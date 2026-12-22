@@ -464,8 +464,14 @@ struct Observations {
             charge(child);
     }
 
+    // SPEC: SCHEMA-029. Equal arguments give equal results. A finite
+    // index is its natural value, so equal values identify two indices.
+    // Observing a value may record further calls: compare only earlier ones.
     void congruence(const Point& point) {
-        for (const auto& prior : calls) {
+        const auto& signature = context[point.function].parts;
+        const auto earlier = calls.size();
+        for (std::size_t c = 0; c < earlier; ++c) {
+            const auto prior = calls[c];
             if (prior.function != point.function)
                 continue;
             N equal{"top"};
@@ -475,16 +481,22 @@ struct Observations {
                 const auto& right = point.arguments[j];
                 if (left == right)
                     continue;
-                if (!scalar(context[point.function].parts.at(j))) {
+                N pair;
+                if (!scalar(signature.at(j))) {
                     if (!facts.path(left, right)) {
-                        comparable = false;
-                        break;
+                        if (signature[j].tag != "fin") {
+                            comparable = false;
+                            break;
+                        }
+                        pair = {"eq", 0, {value(N{"value", 0, {left}}), value(N{"value", 0, {right}})}};
                     }
-                    continue;
+                } else {
+                    charge(left);
+                    charge(right);
+                    pair = {"eq", 0, {left, right}};
                 }
-                charge(left);
-                charge(right);
-                N pair{"eq", 0, {left, right}};
+                if (pair.tag.empty())
+                    continue;
                 equal = equal.tag == "top" ? std::move(pair) : N{"and", 0, {std::move(equal), std::move(pair)}};
             }
             if (comparable) {

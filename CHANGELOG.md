@@ -83,6 +83,13 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- Two finite indices with equal values give equal results of one function in
+  a numeric Law, because each index is its natural value (SCHEMA-029). Such
+  laws used to fail with no relation between the two calls. A subtype binder
+  may now have any ordinary value type or a rigid carrier, not only a scalar
+  one (SCHEMA-031); propositions, functions, sorts, pairs and nested subtypes
+  are still refused (`unit_math_domain_test`, `e2e_math_domains`).
+  Verification results change: more Laws are proven.
 - Qualified proof references and unqualified evidence lookup respect
   namespace and class scope. An inaccessible proof or trusted Law can
   no longer supply evidence merely because its name is unique in the unit.
