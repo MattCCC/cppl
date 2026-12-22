@@ -174,6 +174,10 @@ Proof.
         (fun rs => Body _) d h Ge).
 Qed.
 
+Lemma begun_valid : forall E us (run : evaluation rv) (k : list rv -> exec rv),
+  depths_valid E (run k) -> depths_valid E (NativeCxxOrderBridge.begun_run us run k).
+Proof. intros * Step d h Ge s. exact (Step d h Ge (NativeCxxOrderBridge.started us s)). Qed.
+
 Theorem permutation_valid : forall E f env i es, valid_environment E env ->
   forallb clean_expr es = true ->
   forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->

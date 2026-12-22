@@ -29,6 +29,11 @@ Print Assumptions NativeCxxOrderBridge.chosen_arranged.
 Print Assumptions NativeCxxOrderBridge.arranged_chosen.
 Print Assumptions NativeCxxOrderBridge.arranged_lengths.
 Print Assumptions NativeCxxOrderBridge.free_unspent.
+Print Assumptions NativeCxxOrderBridge.started_state.
+Print Assumptions NativeCxxOrderBridge.started_memory.
+Print Assumptions NativeCxxOrderBridge.begun_ends.
+Print Assumptions NativeCxxOrderBridge.wp_begun.
+Print Assumptions NativeCxxOrderBridge.pure_begun.
 Print Assumptions NativeCxxOrderBridge.machine_arranged.
 Print Assumptions NativeCxxOrderBridge.arranged_machine.
 Print Assumptions NativeCxxOrderBridge.operands_arranged.

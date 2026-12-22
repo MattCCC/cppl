@@ -20,5 +20,6 @@ Print Assumptions NativeKernelDirectDepths.body_site_clean.
 Print Assumptions NativeKernelDirectDepths.arguments_valid.
 Print Assumptions NativeKernelDirectDepths.source_valid.
 Print Assumptions NativeKernelDirectDepths.arranged_valid.
+Print Assumptions NativeKernelDirectDepths.begun_valid.
 Print Assumptions NativeKernelDirectDepths.permutation_valid.
 Print Assumptions NativeKernelDirectDepths.selected_valid.

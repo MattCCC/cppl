@@ -185,6 +185,49 @@ Proof. intros us. unfold free. destruct (all_spent us); split; congruence. Qed.
 Definition begun (us : list operand) (s : state) : state :=
   if interfere us then State (memory s) (S (next s)) else s.
 
+(* The state the operands of any call are evaluated in: where one of them is
+   moved from the machine starts in the state of the call. *)
+Definition started (us : list operand) (s : state) : state :=
+  if free false us then begun us s else s.
+
+(* A call that evaluates its operands in the order run and goes on with k. *)
+Definition begun_run {A} (us : list operand) (run : evaluation A) (k : list rv -> exec A) : exec A :=
+  fun d s => run k d (started us s).
+
+Lemma started_state : forall us M n, exists n', started us (State M n) = State M n' /\ n <= n'.
+Proof.
+  intros us M n. unfold started, begun. destruct (free false us); [destruct (interfere us)|].
+  - exists (S n). split; [reflexivity | apply Nat.le_succ_diag_r].
+  - exists n. split; [reflexivity | apply le_n].
+  - exists n. split; [reflexivity | apply le_n].
+Qed.
+
+Lemma started_memory : forall us s, memory (started us s) = memory s.
+Proof.
+  intros us s. unfold started, begun. destruct (free false us); [destruct (interfere us)|]; reflexivity.
+Qed.
+
+Lemma begun_ends : forall A us (run : evaluation A) k s o,
+  ends (begun_run us run k) s o <-> ends (run k) (started us s) o.
+Proof. intros A us run k s o. split; intros [n End]; exists n; exact End. Qed.
+
+Lemma wp_begun : forall A us (run : evaluation A) k Q E s,
+  wp (run k) Q E (started us s) -> wp (begun_run us run k) Q E s.
+Proof.
+  intros A us run k Q E s [o [End Post]]. exists o. split; [|exact Post].
+  exact (proj2 (begun_ends A us run k s o) End).
+Qed.
+
+(* A contract of the order at every later counter is one of the call. *)
+Lemma pure_begun : forall A us (run : evaluation A) k M n Q X,
+  (forall j, n <= j -> pure (run k) M j Q X) -> pure (begun_run us run k) M n Q X.
+Proof.
+  intros A us run k M n Q X All. unfold pure. apply wp_begun.
+  destruct (started_state us M n) as (j & -> & Le).
+  eapply wp_pure; [exact (All j Le) | |]; intros m x Ge Good;
+    exact (conj eq_refl (conj (Nat.le_trans _ _ _ Le Ge) Good)).
+Qed.
+
 Theorem machine_arranged : forall A E us (k : list rv -> exec A) s, free false us = true ->
   exists order run, arranged A us order run /\
     forall d, among E false us k d s = run k d (State (memory s) (S (next s))).
