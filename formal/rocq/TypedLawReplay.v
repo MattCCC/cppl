@@ -2107,6 +2107,55 @@ Proof.
   exact facts.
 Qed.
 
+(* SCHEMA-070 to SCHEMA-073. A written proof over propositions. An
+   introduction moves an antecedent behind the premises. A lemma is an
+   earlier claim over exactly the premises in force. The goal that the
+   steps leave is one of the premises. *)
+Inductive pure_step :=
+| PureIntro : pure_step
+| PureLemma : list logical -> logical -> pure_step.
+
+Fixpoint pure_cut (hs : list logical) (q : logical) (steps : list pure_step) : bool :=
+  match steps with
+  | [] => if in_dec logical_eq_dec q hs then true else false
+  | PureIntro :: rest =>
+      match q with
+      | LArrow a b => pure_cut (hs ++ [a]) b rest
+      | _ => false
+      end
+  | PureLemma given result :: rest =>
+      (if list_eq_dec logical_eq_dec given hs then true else false) &&
+      pure_cut (hs ++ [result]) q rest
+  end.
+
+Fixpoint pure_lemmas (steps : list pure_step) : Prop :=
+  match steps with
+  | [] => True
+  | PureIntro :: rest => pure_lemmas rest
+  | PureLemma given result :: rest =>
+      (forall v, meaning v (pure_statement given result)) /\ pure_lemmas rest
+  end.
+
+Theorem pure_cut_sound : forall steps hs q,
+    pure_cut hs q steps = true -> pure_lemmas steps ->
+    forall v, meaning v (pure_statement hs q).
+Proof.
+  induction steps as [|step rest IH]; intros hs q H L v;
+    apply pure_statement_sound; intro F.
+  - cbn [pure_cut] in H. destruct (in_dec logical_eq_dec q hs) as [I|]; [|discriminate].
+    exact (proj1 (Forall_forall _ _) F q I).
+  - destruct step as [|given result]; cbn [pure_cut pure_lemmas] in H, L.
+    + destruct q; try discriminate. cbn [meaning]. intro A.
+      apply (proj1 (pure_statement_sound _ _ v) (IH _ _ H L v)).
+      apply Forall_app. split; [exact F|]. constructor; [exact A|constructor].
+    + apply andb_true_iff in H as [E H].
+      destruct (list_eq_dec logical_eq_dec given hs) as [->|]; [|discriminate].
+      destruct L as [earlier L].
+      apply (proj1 (pure_statement_sound _ _ v) (IH _ _ H L v)).
+      apply Forall_app. split; [exact F|]. constructor; [|constructor].
+      exact (proj1 (pure_statement_sound hs result v) (earlier v) F).
+Qed.
+
 (* SCHEMA-029,067. One variable equality and two flat applications.
    No operation on the represented values is used to align the slots. *)
 Inductive rigid_entry :=
@@ -2690,4 +2739,34 @@ Proof.
   rewrite F. f_equal. apply (eq_tuple_sound A v _ _ L).
   eapply edge_implies_sound; [exact H| |exact E].
   eapply fact_body_sound; [exact Q|apply branch_body_exact, P].
+Qed.
+
+(* SCHEMA-070 to SCHEMA-073 over a dependent context. A sequent is read at
+   the values of its context. An opened binder extends those values by a
+   member of its domain, and the premises keep reading the values before
+   it. No step assumes that a domain is inhabited. *)
+Definition entails (G : Type) (hs : list (G -> Prop)) (P : G -> Prop) : Prop :=
+  forall g, Forall (fun h => h g) hs -> P g.
+
+Inductive written : forall G : Type, list (G -> Prop) -> (G -> Prop) -> Prop :=
+| written_assumption : forall G hs P, In P hs -> written G hs P
+| written_binder : forall G (T : G -> Type) hs (P : forall g, T g -> Prop),
+    written {g : G & T g} (map (fun h p => h (projT1 p)) hs)
+      (fun p => P (projT1 p) (projT2 p)) ->
+    written G hs (fun g => forall x : T g, P g x)
+| written_premise : forall G hs (A B : G -> Prop),
+    written G (hs ++ [A]) B -> written G hs (fun g => A g -> B g)
+| written_lemma : forall G hs (L P : G -> Prop),
+    entails G hs L -> written G (hs ++ [L]) P -> written G hs P.
+
+Theorem written_sound : forall G hs P, written G hs P -> entails G hs P.
+Proof.
+  intros G hs P W.
+  induction W as [G hs P I|G T hs P W IH|G hs A B W IH|G hs L P E W IH]; intros g F.
+  - exact (proj1 (Forall_forall _ _) F P I).
+  - intro x. apply (IH (existT _ g x)). apply (proj2 (Forall_map _ _ _)). exact F.
+  - intro a. apply IH. apply Forall_app. split; [exact F|].
+    constructor; [exact a|constructor].
+  - apply IH. apply Forall_app. split; [exact F|].
+    constructor; [exact (E g F)|constructor].
 Qed.

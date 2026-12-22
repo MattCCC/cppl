@@ -75,6 +75,7 @@ add_library(cppl_driver STATIC
     src/math_typed.cpp
     src/math_witness.cpp
     src/math_parser.cpp
+    src/math_proofs.cpp
     src/math_quotient.cpp
     src/memory_safety.cpp
     src/memory_safety_report.cpp

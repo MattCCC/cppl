@@ -252,7 +252,7 @@ let check_schema earlier id raw goal =
       congruence earlier ctx given conclusion edge goal
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: ctx);
           Form (Atom "given" :: Atom "0" :: given); conclusion;
-          (Form (Atom ("direct" | "forall_elim") :: _) as edge)]
+          (Form (Atom ("direct" | "forall_elim" | "assumption" | "cut") :: _) as edge)]
       when not scalar && Stdlib.List.for_all (fun t -> t = Form [Atom "prop"; Atom "0"]) ctx ->
       let premise = function
         | Form [Atom "named"; Atom "0"; p] -> logical p
@@ -269,10 +269,29 @@ let check_schema earlier id raw goal =
                     pure_apply arity facts result (Stdlib.List.map logical actuals) slots hs q goal
                 | Some (Congruence _) -> raise Misaligned
                 | None -> raise Nonlogical)
+           (* SCHEMA-070 to SCHEMA-073. The steps of a written proof are checked
+              again here. What remains for the kernel is one fixed goal. *)
+           | Form [Atom "assumption"; Atom "0"] -> goal = PImp (PFalse, PFalse) && pure_cut hs q []
+           | Form (Atom "cut" :: Atom "0" :: Form [Atom "assumption"; Atom "0"] :: (_ :: _ as written)) ->
+               let step = function
+                 | Form [Atom "intro"; Atom "0"] -> PureIntro
+                 | Form [Atom "lemma"; Atom index; Form [Atom digest; Atom "0"]] ->
+                     (match dependency earlier index digest with
+                      | Some (Propositions (arity, facts, result)) when Big_int_Z.eq_big_int arity slots ->
+                          PureLemma (facts, result)
+                      | Some _ -> raise Misaligned
+                      | None -> raise Nonlogical)
+                 | _ -> bad () in
+               goal = PImp (PFalse, PFalse) && pure_cut hs q (Stdlib.List.map step written)
+           | Form (Atom "cut" :: Atom "0" :: _ :: _ :: _) -> raise Nonlogical
            | _ -> bad () in
          if not valid then raise Misaligned;
          Some (Propositions (slots, hs, q))
        with Nonlogical -> None)
+  | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
+          Form (Atom "given" :: Atom "0" :: _); _;
+          (Form [Atom "assumption"; Atom "0"] | Form (Atom "cut" :: Atom "0" :: _ :: _ :: _))]
+      when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);
           Form (Atom "given" :: Atom "0" :: _); _; Form [Atom "direct"; Atom "0"]] when not scalar -> None
   | Form [Atom "law"; Atom ("0" | "1"); Form (Atom "context" :: Atom "0" :: _);

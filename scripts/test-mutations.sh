@@ -1155,6 +1155,14 @@ recheck-assumption-typed	compiler/artifact/src/evidence_recheck.cpp	kernel::Core
 recheck-assumption-stays-trusted	compiler/artifact/src/evidence_recheck.cpp	checked.status = RecheckStatus::Trusted;	checked.status = RecheckStatus::Proven;	^unit_evidence_test$
 recheck-bounded-list	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.size() >= kMaxEvidenceDepth) {	if (obligation.premises.size() > kMaxEvidenceDepth) {	^unit_evidence_test$
 typed-law-dependency	compiler/artifact/src/evidence_schema.cpp	shape(edge.parts[0], "d" + earlier.identity, 0)	!edge.parts.empty()	^unit_evidence_test$
+law-proof-lemma-identity	compiler/artifact/src/evidence_schema.cpp	shape(step.parts[0], "d" + earlier.identity, 0)	!step.parts.empty()	^unit_evidence_test$
+law-proof-lemma-context	compiler/artifact/src/evidence_schema.cpp	prior[0].parts == ctx && prior[1].parts == given	prior[1].parts == given	^unit_evidence_test$
+law-proof-lemma-premises	compiler/artifact/src/evidence_schema.cpp	== ctx && prior[1].parts == given	== ctx	^unit_evidence_test$
+law-proof-assumption	compiler/artifact/src/evidence_schema.cpp	std::ranges::find(given.parts, law.parts[2]) != given.parts.end()	!given.parts.empty()	^unit_evidence_test$
+law-proof-binder-rebase	compiler/artifact/src/evidence_schema.cpp	premise = detail::rebase(premise, scope, scope + 1);	premise = detail::rebase(premise, scope, scope);	^unit_evidence_test$
+law-proof-antecedent	compiler/artifact/src/evidence_schema.cpp	require(shape(goal, "imp", 2) && given.size() < kDepth	require(goal.parts.size() == 2 && given.size() < kDepth	^unit_evidence_test$
+law-proof-evidence-goal	compiler/driver/src/math_proofs.cpp	while (!same(frame, *stated, *frame.goal)) {	while (false) {	^e2e_typed_laws$
+law-proof-fresh-name	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law,	check(!name.empty(), law,	^e2e_typed_laws$
 typed-law-result	compiler/artifact/src/evidence_schema.cpp	apply(prior[2]) == law.parts[2]	apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
 typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal, index)) == level	universe(lookup(formal, index)).tag == level.tag	^unit_evidence_test$
 typed-law-base	compiler/artifact/src/evidence_schema_types.cpp	context[base.slot].tag == "level"	context[base.slot].tag != "level"	^unit_evidence_test$

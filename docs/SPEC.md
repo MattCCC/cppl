@@ -2007,6 +2007,63 @@ Reject function comparison, incomplete graphs, hidden quantification,
 sort confusion and undefined observations. This rule does not provide
 a representation of the whole function domain by finite maps.
 
+### 10.7.8 Written proofs of mathematical Laws
+
+[SCHEMA-070] The proof body of a mathematical Law follows the proof
+statement rules of §15.6. Each statement that establishes a proposition
+is a typed claim of its own. Its sequent holds the binders in scope,
+the premises in force and the proposition, exactly where the statement
+is written. That claim is checked as a Law without a body is checked.
+The claim of the Law is the declared statement. Its certificate
+records the steps of the body in order. The reader derives every
+sequent again from the declared statement and those steps. A body of
+one closing statement that introduces nothing is the claim of that
+statement. A body cannot add an assumption, a rule or a trusted step.
+The steps are part of the identity of the claim.
+
+[SCHEMA-071] An introduction opens the leading universal binder of
+the goal or its antecedent. The binder becomes the next binder of the
+context, with the domain of its type. Binders inside the premises move
+past it. No premise can refer to it. The antecedent becomes the last
+premise. A negation and an inequality are implications to falsity.
+Nothing else is introduced. The domain of an opened binder is never
+assumed inhabited.
+
+[SCHEMA-072] A lemma step names an earlier claim of the same unit by
+position and identity. The context and the premises of that claim must
+be identical to those in force, in the same order. Its conclusion
+becomes the last premise. No weakening, reordering or instantiation
+occurs at a lemma step. A claim over another sequent is refused.
+
+[SCHEMA-073] After the steps, the goal must be identical to one of the
+premises. Otherwise the claim is refused. The kernel then owes nothing
+for the claim itself, because each lemma is an obligation with its own
+checked proof. A unit is accepted only when every lemma is accepted.
+Each step is derivable in the proof calculus as implication
+introduction, universal introduction and implication elimination. No
+rule is added.
+
+[SCHEMA-074] Evidence in a body is a fact in scope or an earlier Law.
+A fact is a named premise or the name of an earlier proof binding. A
+universally quantified fact applied to written terms states its body
+at those terms. Substitution is simultaneous and avoids capture. A
+bound variable of a premise never carries the name of a binder in
+scope. Evidence closes a goal only when its conclusion is identical to
+that goal. Antecedents standing before the conclusion are owed in the
+scope of the use (PROOF-016). An earlier Law is applied under
+SCHEMA-067. A statement that closes the goal first tries the goal as
+written. It introduces the leading quantifiers of the goal only when
+the evidence is stated at a variable that they bind.
+
+[SCHEMA-075] A body that ends without a closing statement leaves its
+last goal to the automation, with every fact of the body as a premise.
+A proof binding with an empty body does the same for its proposition.
+Failure to prove that claim refuses the Law (PROOFFAIL-001). A
+statement after the closing one is refused. A name bound in a body is
+distinct from every binder, premise name and the Law name in scope. A
+proof statement without an implementation for mathematical Laws is
+refused by name.
+
 ---
 
 # 11. Function contracts

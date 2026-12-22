@@ -9,9 +9,11 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,6 +23,30 @@ artifact::SchemaNode branch_calls(const artifact::SchemaNode& context, const art
                                   const artifact::SchemaNode& edge);
 artifact::SchemaNode select_instances(const artifact::SchemaNode& statement, const artifact::SchemaNode& edge,
                                       const artifact::SchemaNode& required, bool split);
+
+// SCHEMA-070. One sequent of a written proof: binders, premises in order and a
+// goal, as source nodes. Every claim encodes them in a scope of its own.
+struct Premise {
+    std::string name;
+    const Node* proposition{};
+};
+struct Sequent {
+    std::vector<const Node*> binders;
+    // How many binders the Law itself declares. The rest were introduced.
+    std::size_t parameters{};
+    std::vector<Premise> premises;
+    const Node* goal{};
+};
+// An earlier Law used as evidence, with the arguments as written.
+struct Application {
+    std::string_view law;
+    const std::vector<frontend::ProofArgument>* arguments{};
+};
+struct Encode;
+// Whether the typed path can state this expression at all.
+bool structural(const Node& n);
+void encode_sequent(const Sequent& sequent, Encode& encoder, artifact::SchemaNode& context, artifact::SchemaNode& given,
+                    artifact::SchemaNode& goal);
 
 struct ProofFailure final : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -45,8 +71,18 @@ struct TypedLaws {
     std::vector<artifact::SchemaClaim> claims;
     std::size_t available{std::size_t{16} * 1024 * 1024};
     bool accepts(const Node& law, const frontend::ProofDeclaration* proof) const;
+    // Proves one sequent and returns the position of its claim. An attempt
+    // returns nothing when the named Law does not conclude the goal as written.
+    std::optional<std::size_t> emit(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
+                                    const Application* application, bool attempt, const source::SourceRange& range,
+                                    std::vector<obligations::Obligation>& obligations);
+    std::size_t conclude(const Node& law, const Sequent& sequent, std::vector<artifact::SchemaNode> steps,
+                         const source::SourceRange& range, std::vector<obligations::Obligation>& obligations);
+    std::size_t prove(const frontend::TokenStream& stream, const Node& law, const Sequent& sequent,
+                      const std::vector<frontend::ProofStatement>& statements, source::SourceLocation& location,
+                      const source::SourceRange& range, std::vector<obligations::Obligation>& obligations);
     void add(const frontend::TokenStream& stream, const Node& law, const frontend::ProofDeclaration* proof,
-             const source::SourceLocation& location, source::ByteSpan& span,
+             source::SourceLocation& location, source::ByteSpan& span,
              std::vector<obligations::Obligation>& obligations);
 };
 } // namespace cppl::driver::math

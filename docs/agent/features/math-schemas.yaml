@@ -22,6 +22,7 @@ normative_sources:
     - "docs/rfcs/0052-finite-index-domains.md"
     - "docs/rfcs/0053-parametric-collections.md"
     - "docs/rfcs/0054-identity-and-logical-equivalence.md"
+    - "docs/rfcs/0055-written-proofs-of-mathematical-laws.md"
   trust:
     - "Mathematical schema correspondence"
 
@@ -98,6 +99,12 @@ rules:
   - SCHEMA-067
   - SCHEMA-068
   - SCHEMA-069
+  - SCHEMA-070
+  - SCHEMA-071
+  - SCHEMA-072
+  - SCHEMA-073
+  - SCHEMA-074
+  - SCHEMA-075
 
 depends_on:
   - mathematical-integers
@@ -109,6 +116,7 @@ implementation:
   - compiler/driver/src/math_mode.cpp
   - compiler/driver/src/math_general.cpp
   - compiler/driver/src/math_typed.cpp
+  - compiler/driver/src/math_proofs.cpp
   - compiler/driver/src/math_encode.cpp
   - compiler/driver/src/math_instances.cpp
   - compiler/driver/src/math_witness.cpp
@@ -147,6 +155,7 @@ tests:
     - tests/unit/evidence_test.cpp
     - tests/unit/evidence_test_typed.cpp
     - tests/unit/evidence_test_symbolic.cpp
+    - tests/unit/evidence_test_proofs.cpp
     - tests/unit/projection_test.cpp
     - tests/unit/math_domain_test.cpp
   end_to_end:

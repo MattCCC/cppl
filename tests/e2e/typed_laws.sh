@@ -2967,3 +2967,177 @@ refuse 'typed Law is not proven' <<'CPP'
 @inductive Count { Zero; Succ(Count); }
 law bad(Count c) expects(c!=Zero) proves(c==Succ(Zero));
 CPP
+
+# SPEC: SCHEMA-070 SCHEMA-071 SCHEMA-072 SCHEMA-073 SCHEMA-074 SCHEMA-075
+# PROOF-008 PROOF-010 PROOF-012 PROOF-013 PROOF-015 PROOF-016.
+# A written proof is a cut over claims that are each checked on their own.
+cat > bodies.cpp <<'CPP'
+law first(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,T x) expects(forall(T a){P(a)==>Q(a)},P(x)) proves(Q(x));
+law second(@Type T,@Fn<T,@Prop> Q,@Fn<T,@Prop> R,T x) expects(forall(T a){Q(a)==>R(a)},Q(x)) proves(R(x));
+law both(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,@Fn<T,@Prop> R,T x)
+    expects(forall(T a){P(a)==>Q(a)},forall(T a){Q(a)==>R(a)},P(x)) proves(R(x))
+{
+    let h : Q(x) = first(P,Q,x);
+    exact second(Q,R,x);
+}
+law chain(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,@Fn<T,@Prop> R)
+    expects(pq : forall(T a){P(a)==>Q(a)},qr : forall(T a){Q(a)==>R(a)})
+    proves(forall(T a){P(a)==>R(a)})
+{
+    assume hp : P(a);
+    let step : P(a)==>Q(a) = pq(a);
+    let hq : Q(a) = { exact step; }
+    let last : Q(a)==>R(a) = qr(a);
+}
+law symm(@Type T,@Fn<T,T,@Prop> R)
+    expects(s : forall(T a,T b){R(a,b)==>R(b,a)})
+    proves(forall(T x,T y){R(x,y)==>R(y,x)})
+{
+    assume h : R(x,y);
+    exact s(x,y);
+}
+law nested(@Prop A,@Prop B,@Prop C) expects(ab : A==>B,bc : B==>C) proves(A==>C)
+{
+    assume a : A;
+    let c : C = {
+        let b : B = { exact ab; }
+        exact bc;
+    }
+    exact c;
+}
+law negation(@Prop A,@Prop B) expects(ab : A==>B,nb : !B) proves(!A)
+{
+    assume a : A;
+    let b : B = { exact ab; }
+    exact nb;
+}
+law cancel(@Type T,@Fn<T,T,T> op,@Fn<T,T> inv,T e,T a,T b,T c)
+    expects(assoc : forall(T x,T y,T z){op(op(x,y),z)==op(x,op(y,z))},
+            lid : forall(T x){op(e,x)==x},linv : forall(T x){op(inv(x),x)==e},h : op(a,b)==op(a,c))
+    proves(b==c)
+{
+    let s1 : op(inv(a),op(a,b))==op(inv(a),op(a,c)) = { }
+    let s2 : op(op(inv(a),a),b)==op(inv(a),op(a,b)) = assoc(inv(a),a,b);
+    let s3 : op(op(inv(a),a),c)==op(inv(a),op(a,c)) = assoc(inv(a),a,c);
+    let s4 : op(inv(a),a)==e = linv(a);
+    let s5 : op(e,b)==b = lid(b);
+    let s6 : op(e,c)==c = lid(c);
+    let s7 : op(op(inv(a),a),b)==op(e,b) = { }
+    let s8 : op(op(inv(a),a),c)==op(e,c) = { }
+}
+law partial(@Type T,@Fn<T,T,@Prop> R,T x) expects(h : forall(T a,T b){R(a,b)}) proves(forall(T b){R(x,b)})
+{ exact h(x); }
+law shadowed(@Type T,@Fn<T,@Prop> P) expects(all : forall(T a){P(a)}) proves(forall(T a){P(a)})
+{
+    let here : P(a) = all(a);
+    exact here;
+}
+law unnamed(@Prop A,@Prop B) expects(A,ab : A==>B) proves(B)
+{
+    assume a : A;
+    apply ab;
+}
+law same(@Type T,@Fn<T,T> f) proves(forall(T a){f(a)==f(a)}) { refl; }
+law apart(@Type T,T a,T b) expects(d : a==b ==> false) proves(a != b)
+{
+    assume e : a==b;
+    exact d;
+}
+CPP
+"$cppl" -std=c++20 -fsyntax-only bodies.cpp --cppl-emit-evidence=bodies.ev
+"$recheck" bodies.ev > bodies.log
+grep -Fq '39 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 39 obligations' bodies.log
+test "$(grep -c '(cut 0 (assumption 0)' bodies.ev)" = 10
+# A body of one closing statement is that statement's claim.
+grep -F ':partial ' bodies.ev | grep -Fvq '(cut 0'
+test "$(grep -c ':partial ' bodies.ev)" = 1
+# Tampered steps keep their length. Each is refused by the reader.
+damage() {
+    sed "$1" bodies.ev > damaged-body.ev
+    reject_artifact bodies.ev damaged-body.ev damaged-body.log
+    grep -Fq "$2" damaged-body.log
+}
+damage '/:both /s/(cut 0 (assumption 0) (lemma 2 /(cut 0 (assumption 0) (lemma 1 /' 'typed Law dependency identity mismatch'
+damage '/:symm /s/(cut 0 (assumption 0) (intro 0) (intro 0) (intro 0)/(cut 0 (assumption 0) (intro 0) (intro 0) (intro 1)/' 'malformed proof step'
+damage '/:same /s/(cut 0 (assumption 0) (intro 0)/(cut 0 (assumption 1) (intro 0)/' ''
+
+refuse 'instantiated result differs from the requested goal' <<'CPP'
+law first(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,T x) expects(forall(T a){P(a)==>Q(a)},P(x)) proves(Q(x));
+law bad(@Type T,@Fn<T,@Prop> P,@Fn<T,@Prop> Q,@Fn<T,@Prop> R,T x)
+    expects(forall(T a){P(a)==>Q(a)},P(x)) proves(R(x))
+{
+    let h : R(x) = first(P,Q,x);
+    exact h;
+}
+CPP
+# PROOF-014. A lemma is not manufactured: its own claim must be proven.
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A) proves(B)
+{
+    let b : B = { }
+    exact b;
+}
+CPP
+refuse 'the evidence states another proposition than the goal' <<'CPP'
+law bad(@Prop A,@Prop B,@Prop C) expects(a : A,ab : A==>B) proves(C) { exact ab; }
+CPP
+refuse "the evidence of 'b' states another proposition" <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A) proves(B)
+{
+    let b : B = a;
+    exact b;
+}
+CPP
+# PROOF-016. The conclusion of a fact is not available while its antecedent is unproven.
+refuse 'typed Law is not proven' <<'CPP'
+law bad(@Prop A,@Prop B) expects(ab : A==>B) proves(B) { exact ab; }
+CPP
+refuse 'a statement follows the one that closes the goal' <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A,ab : A==>B) proves(B)
+{
+    exact ab;
+    let x : A = a;
+}
+CPP
+# PROOF-010.
+refuse 'assume names neither an unnamed premise nor the antecedent of the goal' <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A) proves(A==>B) { assume h : B; }
+CPP
+refuse "the name 'a' is already bound in this proof" <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A,ab : A==>B) proves(B)
+{
+    let a : B = ab;
+    exact a;
+}
+CPP
+# PROOF-015. A fact of a nested body is not in scope after it.
+refuse "'inner' is neither a fact in scope nor an earlier Law" <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A,ab : A==>B) proves(B)
+{
+    let b : B = {
+        let inner : B = ab;
+        exact inner;
+    }
+    exact inner;
+}
+CPP
+# PROOF-015. A fact is not in scope in its own evidence.
+refuse "'b' is neither a fact in scope nor an earlier Law" <<'CPP'
+law bad(@Prop A,@Prop B) expects(a : A,ab : A==>B) proves(B)
+{
+    let b : B = b;
+    exact b;
+}
+CPP
+refuse 'more arguments than this fact quantifies' <<'CPP'
+law bad(@Type T,@Fn<T,@Prop> P,T x) expects(h : forall(T a){P(a)}) proves(P(x)) { exact h(x,x); }
+CPP
+refuse 'this fact is not universally quantified and takes no arguments' <<'CPP'
+law bad(@Type T,@Fn<T,@Prop> P,T x) expects(h : P(x)) proves(P(x)) { exact h(x); }
+CPP
+refuse "'rewrite' is not available in the proof of a mathematical Law" <<'CPP'
+law bad(@Type T,@Fn<T,T> f,T a,T b) expects(h : a==b) proves(f(a)==f(b)) { rewrite h; refl; }
+CPP
+refuse 'refl needs an equality whose sides are definitionally equal' <<'CPP'
+law bad(@Type T,T a,T b) expects(h : a==b) proves(a==b) { refl; }
+CPP
