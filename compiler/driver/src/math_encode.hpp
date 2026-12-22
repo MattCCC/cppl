@@ -38,6 +38,13 @@ struct EncodeHelpers {
 // A read of a construction occurs somewhere in `n`.
 [[nodiscard]] bool reads_construction(const artifact::SchemaNode& n);
 
+// SPEC: COLLECTION-002. `{}` where its context has the collection type
+// `type` is the empty literal of that type; every other value, and `{}`
+// under a type that is no collection type, is itself.
+[[nodiscard]] artifact::SchemaNode empty_of(artifact::SchemaNode value, const artifact::SchemaNode& type);
+// Refuses `{}` that no context gave a type.
+void typed_literal(const artifact::SchemaNode& n, const Node& at);
+
 // SPEC: SCHEMA-001 to SCHEMA-005, SCHEMA-009 to SCHEMA-011, SCHEMA-030.
 // Translates a checked source node into typed slots. Names never reach the
 // statement: a binder is its position in the telescope.
@@ -72,13 +79,20 @@ struct Encode {
     artifact::SchemaNode definition(const Node& n);
     artifact::SchemaNode implicit_witness(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
                                           const Node& n) const;
-    artifact::SchemaNode guarded(const Node& n, artifact::SchemaNode guard);
+    artifact::SchemaNode guarded(const Node& n, artifact::SchemaNode guard, const artifact::SchemaNode& expected = {});
     artifact::SchemaNode type_of(const artifact::SchemaNode& value) const;
     artifact::SchemaNode conversion(const Node& n);
     artifact::SchemaNode expr(const Node& n);
     // A term in a position that observes a construction (SCHEMA-085).
     artifact::SchemaNode operand(const Node& n);
     artifact::SchemaNode encoded(const Node& n);
+
+    // COLLECTION-002, RFC 0068 (math_collection_values.cpp). A value where
+    // the type `expected` is known, an empty node where it is not: `{}` is
+    // the empty collection of that type, and a construction that nothing
+    // observes there is the collection term it denotes.
+    artifact::SchemaNode expr(const Node& n, const artifact::SchemaNode& expected);
+    artifact::SchemaNode collection_value(const artifact::SchemaNode& value, const Node& n) const;
 
     // SCHEMA-085 (math_constructions.cpp).
     std::optional<artifact::SchemaNode> function(const artifact::SchemaNode& f) const;
@@ -95,8 +109,9 @@ struct Encode {
     artifact::SchemaNode lift(artifact::SchemaNode p, std::size_t base, const Node& n) const;
     // COLLECTION-001. Reads whose collection or index reads a construction.
     artifact::SchemaNode read_bound(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
-                                    const Node& n) const;
-    std::optional<artifact::SchemaNode> stated(const artifact::SchemaNode& bound, const Node* name,
+                                    std::size_t depth, const Node& n) const;
+    std::optional<artifact::SchemaNode> stated(const artifact::SchemaNode& collection,
+                                               const artifact::SchemaNode& key, const Node* name,
                                                const Node& n) const;
     artifact::SchemaNode dependent_read(artifact::SchemaNode value, const Node& n) const;
     void resolve_reads(artifact::SchemaNode& t, std::size_t next, std::size_t limit,

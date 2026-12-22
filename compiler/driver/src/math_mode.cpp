@@ -200,6 +200,8 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
     std::size_t position = 0;
     bool intrinsic = false;
     std::set<std::string_view> collection_parameters;
+    // Whether each open '<' of the body follows a collection type name.
+    std::vector<bool> angles;
     const auto end = application ? application->body.end() : decl.range.span.end();
     for (; it != tokens.end() && it->span.offset < end; ++it) {
         if (it + 1 == tokens.end())
@@ -230,6 +232,24 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         }
         if (it->is_punctuator("@") && it->span.end() == next.span.offset && next.is_identifier("Fin"))
             return true;
+        // COLLECTION-002. A collection literal with its type, `@Seq<T>{...}`,
+        // exists only in a typed Law, whatever the parameters are. One pass
+        // pairs each '<' of the body with its '>': the literal is the '<'
+        // after `@Seq`, `@Set` or `@Map` whose '>' stands before '{'.
+        if (it->is_punctuator("<")) {
+            const bool named = it - tokens.begin() >= 2 && (it - 2)->is_punctuator("@") &&
+                               (it - 2)->span.offset >= params.end() && (it - 2)->span.end() == (it - 1)->span.offset &&
+                               ((it - 1)->is_identifier("Seq") || (it - 1)->is_identifier("Set") ||
+                                (it - 1)->is_identifier("Map"));
+            angles.push_back(named);
+        } else if (it->is_punctuator(">") || it->is_punctuator(">>")) {
+            for (int closing = it->is_punctuator(">") ? 1 : 2; closing > 0 && !angles.empty(); --closing) {
+                const bool literal = angles.back() && closing == 1 && next.is_punctuator("{");
+                angles.pop_back();
+                if (literal)
+                    return true;
+            }
+        }
         if ((domain || next.is_punctuator("(")) && names.contains(it->text))
             return true;
         if (!domain && (!booleans || position == 1))
@@ -268,26 +288,12 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&
             !(it - 1)->is_punctuator("::") && !(it - 1)->is_punctuator(".") && !(it - 1)->is_punctuator("->"))
             return true;
-        // COLLECTION-002. So does a collection literal, `@Seq<T>{...}` or `{}`.
+        // COLLECTION-002. So does the empty literal `{}` where an operand
+        // stands: after '(', ',', '==', '!=', '?' or ':'.
         if (it->is_punctuator("{") && next.is_punctuator("}") &&
             ((it - 1)->is_punctuator("(") || (it - 1)->is_punctuator(",") || (it - 1)->is_punctuator("==") ||
-             (it - 1)->is_punctuator("!=")))
+             (it - 1)->is_punctuator("!=") || (it - 1)->is_punctuator("?") || (it - 1)->is_punctuator(":")))
             return true;
-        if (it->is_punctuator("@") && it->span.end() == next.span.offset &&
-            (next.is_identifier("Seq") || next.is_identifier("Set") || next.is_identifier("Map"))) {
-            int open = 0;
-            auto close = it + 2;
-            for (; close != tokens.end() && close->span.offset < end; ++close) {
-                if (close->is_punctuator("<"))
-                    ++open;
-                else if (close->is_punctuator(">") || close->is_punctuator(">>"))
-                    open -= close->is_punctuator(">") ? 1 : 2;
-                if (open <= 0)
-                    break;
-            }
-            if (close != tokens.end() && open == 0 && close + 1 != tokens.end() && (close + 1)->is_punctuator("{"))
-                return true;
-        }
     }
     return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
 }

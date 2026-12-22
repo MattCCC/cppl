@@ -7,4 +7,9 @@ namespace cppl::driver::math {
 // `e.at(i)`, as the functional observation it denotes. Both spellings then
 // take one path through checking and encoding.
 [[nodiscard]] Node collection_notation(const Node& n);
+
+// SPEC: COLLECTION-002. A collection literal as it is parsed: `{}`, or
+// `@Seq<T>`, `@Set<T>` or `@Map<K, V>` followed by its elements in braces.
+// It is a value wherever it stands, never a type argument.
+[[nodiscard]] bool collection_literal(const Node& n);
 } // namespace cppl::driver::math
