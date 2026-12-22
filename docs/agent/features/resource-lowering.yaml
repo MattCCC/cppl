@@ -71,6 +71,9 @@ implementation:
     - clang/include/cppl/clang/resource_program.hpp
     - clang/src/resource_lowering.hpp
     - clang/src/resource_lowering.cpp
+    - clang/src/resource_admission.cpp
+    - clang/src/resource_places.cpp
+    - clang/src/resource_reserved_names.cpp
     - clang/src/resource_loops.cpp
     - clang/src/resource_advances.cpp
     - clang/src/resource_meets.cpp
@@ -144,6 +147,7 @@ tests:
     - tests/unit/resource_invariants_test.cpp
     - tests/unit/resource_objects_test.cpp
     - tests/unit/resource_destructors_test.cpp
+    - tests/unit/resource_lifetimes_test.cpp
     - tests/unit/resource_member_functions_test.cpp
     - tests/unit/resource_references_test.cpp
     - tests/e2e/memory_safety_profile.sh
@@ -176,6 +180,12 @@ tests:
     - tests/fixtures/memory_safety/pointer_bodies.cpp
     - tests/fixtures/memory_safety/pointer_program_unsafe.cpp
     - tests/unit/resource_hardening_test.cpp
+    - tests/unit/resource_noreturn_test.cpp
+    - tests/fixtures/memory_safety/reserved_names.cpp
+    - tests/fixtures/memory_safety/reserved_library_names.cpp
+    - tests/fixtures/memory_safety/noreturn_calls.cpp
+    - tests/fixtures/memory_safety/noreturn_members.cpp
+    - tests/fixtures/memory_safety/system/attributes.hpp
     - tests/fixtures/memory_safety/calls_isolated.cpp
     - tests/fixtures/memory_safety/dynamic_array_mismatch.cpp
     - tests/fixtures/memory_safety/dynamic_array_beyond.cpp

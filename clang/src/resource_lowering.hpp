@@ -658,10 +658,22 @@ class ResourceLowering {
 // where it is not (MEM-052, MEM-058).
 [[nodiscard]] std::optional<std::string> resource_reserved_name(CXCursor declaration);
 
-// Why `function` may not be defined or, where `called`, called as the
-// resource program follows functions: it is declared `noreturn`, or it is
-// `main`, which a program may not use. None where it may (MEM-052, MEM-058).
-[[nodiscard]] std::optional<std::string> resource_unusable(CXCursor function, bool called);
+// Why `definition` is refused for what it is, before anything of its body is
+// read: it is reserved to the implementation, or it may not be defined as the
+// resource program follows functions, since it or its first declaration
+// declares it `noreturn`, or has an attribute the lowering could not read,
+// which may. None where it is neither (MEM-052).
+[[nodiscard]] std::optional<ResourceRefusal> resource_definition_refusal(CXCursor definition);
+
+// Why a call of the function `definition` defines is refused for what that
+// function is, in the words of a call of `what`: it is reserved to the
+// implementation; or it may not be called as the resource program follows
+// calls, since its definition, its first declaration or `named`, the
+// declaration of it the call found, declares it `noreturn` or has an
+// attribute the lowering could not read; or it is `main`, which a program may
+// not use. None where it is none of them (MEM-058).
+[[nodiscard]] std::optional<std::string> resource_callee_refusal(std::string_view what, CXCursor named,
+                                                                 CXCursor definition);
 
 // The new-expression `expression` is, through parentheses and implicit
 // conversions that only add qualifiers to what it points to (MEM-056).

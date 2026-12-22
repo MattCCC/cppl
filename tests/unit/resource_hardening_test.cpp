@@ -797,12 +797,15 @@ const char* const kUnusable = "[[noreturn]] void stop(int a) {}\n"
                               "__attribute__((noreturn)) void halt(int a) {}\n"
                               "[[noreturn]] void later(int a);\n"
                               "void later(int a) {}\n"
+                              "void ends(int a) {}\n"
+                              "__attribute__((noreturn)) void ends(int a);\n"
                               "void plain(int a) {}\n"
                               "int main() { return 0; }\n"
                               "namespace own { int main() { return 1; } }\n"
                               "verified int calls_stop(int a) { stop(a); return a; }\n"
                               "verified int calls_halt(int a) { halt(a); return a; }\n"
                               "verified int calls_later(int a) { later(a); return a; }\n"
+                              "verified int calls_ends(int a) { ends(a); return a; }\n"
                               "verified int calls_plain(int a) { plain(a); return a; }\n"
                               "verified int calls_main(int a) { int r = main(); return a; }\n"
                               "verified int calls_own_main(int a) { int r = own::main(); return a; }\n";
@@ -810,14 +813,15 @@ const char* const kUnusable = "[[noreturn]] void stop(int a) {}\n"
 } // namespace
 
 // A call of a function declared `noreturn`, by the attribute on its first
-// declaration or by GNU's, is refused, since returning from one is undefined
+// declaration or by GNU's, on its definition or on a declaration that follows
+// it and precedes the call, is refused, since returning from one is undefined
 // and the program follows every call as returning; so is a call of `main`,
 // which a program may not use. A function of another name, or `main` of a
 // namespace of the program's, is called as any other.
 CPPL_TEST(a_call_of_a_noreturn_function_or_of_main_is_refused) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(kUnusable, standard);
-        for (const std::string_view name : {"calls_stop", "calls_halt", "calls_later"}) {
+        for (const std::string_view name : {"calls_stop", "calls_halt", "calls_later", "calls_ends"}) {
             expect_refused_by_name(*lowered, name, "MEM-058", "declared 'noreturn'", standard, __LINE__);
         }
         expect_refused_by_name(*lowered, "calls_main", "MEM-058", "'main' shall not be used", standard, __LINE__);
@@ -826,6 +830,37 @@ CPPL_TEST(a_call_of_a_noreturn_function_or_of_main_is_refused) {
                 fail_later(__LINE__, named(name, standard) + " was refused by the lowering: " +
                                          function_named(*lowered, name).resource_refusal->message);
             }
+        }
+    }
+    settle(__LINE__);
+}
+
+namespace {
+
+const char* const kUnread = "#include <attributes.hpp>\n"
+                            "CPPL_FIXTURE_NORETURN void expanded(int a) {}\n"
+                            "CPPL_FIXTURE_NODISCARD int counted(int a) { return a; }\n"
+                            "int plain(int a) { return a; }\n"
+                            "verified int calls_expanded(int a) { expanded(a); return a; }\n"
+                            "verified int calls_counted(int a) { int r = counted(a); return r; }\n"
+                            "verified int calls_plain(int a) { int r = plain(a); return r; }\n";
+
+} // namespace
+
+// An attribute a macro of another file expands to is one libclang reads no
+// tokens of, so what it declares is not known, `noreturn` among what it may:
+// a call of a function with one is refused, whatever the attribute is, and a
+// call of a function with none is not.
+CPPL_TEST(a_call_of_a_function_with_an_attribute_that_cannot_be_read_is_refused) {
+    constexpr std::string_view kUnreadable = "which the lowering could not read and which may declare it 'noreturn'";
+    for (const std::string_view standard : kStandards) {
+        const auto lowered = lower_with(kUnread, standard, system_headers());
+        // `noreturn` in fact: refused, read or not.
+        expect_refused_by_name(*lowered, "calls_expanded", "MEM-058", "'noreturn'", standard, __LINE__);
+        expect_refused_by_name(*lowered, "calls_counted", "MEM-058", kUnreadable, standard, __LINE__);
+        if (!function_named(*lowered, "calls_plain").resource_program.has_value()) {
+            fail_later(__LINE__, named("calls_plain", standard) + " was refused by the lowering: " +
+                                     function_named(*lowered, "calls_plain").resource_refusal->message);
         }
     }
     settle(__LINE__);

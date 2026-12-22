@@ -356,6 +356,14 @@ target_link_libraries(unit_resource_hardening_test PRIVATE cppl_driver cppl_anal
 target_compile_definitions(unit_resource_hardening_test PRIVATE
     CPPL_TEST_SYSTEM_HEADERS="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/memory_safety/system")
 
+# Functions declared noreturn, defined or called: functions, member functions,
+# constructors and destructors, by the lowering and by the admission of the
+# erased runtime unit (SPEC.md MEM-052, MEM-058).
+cppl_add_unit_test(unit_resource_noreturn_test unit/resource_noreturn_test.cpp)
+target_include_directories(unit_resource_noreturn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../clang/src)
+target_link_libraries(unit_resource_noreturn_test PRIVATE cppl_clang cppl_obligations cppl_automation cppl_resource
+    cppl_kernel LibClang::LibClang)
+
 # Pointer parameters and resource contracts: the lowering given each
 # function's summary by USR, certified in one document (SPEC.md MEM-059).
 cppl_add_unit_test(unit_resource_contract_calls_test unit/resource_contract_calls_test.cpp)
