@@ -47,6 +47,7 @@ rules:
   - MEM-051
   - MEM-052
   - MEM-055
+  - MEM-056
 
 depends_on:
   - resource-calculus
@@ -57,6 +58,8 @@ implementation:
     - clang/src/resource_lowering.hpp
     - clang/src/resource_lowering.cpp
     - clang/src/resource_values.cpp
+    - clang/src/resource_dynamic.cpp
+    - clang/src/resource_null_tests.cpp
     - clang/src/bridge.cpp
   obligations:
     - compiler/obligations/include/cppl/obligations/resource_certificate.hpp
@@ -72,6 +75,7 @@ tests:
   positive:
     - tests/unit/resource_program_test.cpp
     - tests/unit/resource_certificate_test.cpp
+    - tests/unit/resource_dynamic_test.cpp
   negative:
     - tests/unit/resource_program_test_refusals.cpp
   mutation:

@@ -5942,7 +5942,8 @@ implicit conversions and `static_cast`, functional and C-style casts between tho
 `||` and `!`. Everything else is refused by name, among it references and pointers other
 than the local ones MEM-055 admits, arrays,
 objects of class type, calls of every kind (implicit constructor and destructor calls
-included), `new` and `delete`, lambdas, `switch`, `goto` and labels, `try` and `throw`,
+included), `new` and `delete` other than the forms MEM-056 admits, lambdas,
+`switch`, `goto` and labels, `try` and `throw`,
 range-based `for`, objects of static or thread storage duration, a proof-only declaration in a
 body, `?:`, the comma operator, bitwise and shift operators, `sizeof`, and `&&` or `||` used as
 a value. A later revision of this section widens the list rule by rule; until it admits a form,
@@ -5964,6 +5965,66 @@ pointer constant other than `nullptr`, an implicit conversion to a pointer from 
 pointer arithmetic, a pointer used other than by `*`, by `&` of what it designates or by being
 assigned a pointer, and every pointer that is not a local pointer of the function, its
 parameters among them.
+
+[MEM-056] **Dynamic storage.** The lowering admits a new-expression `new T`, `new T()`,
+`new T(e)`, `new T{}` or `new T{e}`, or the same written `::new`, of a type `T` MEM-052 admits
+that is neither cv-qualified nor over-aligned, as the whole initializer of a local pointer or the
+whole right operand of an assignment to one at the top of an expression statement (MEM-051,
+MEM-055), and `delete p;` or `::delete p;` as an expression statement. The allocated object is a
+region of the function of one leaf and of dynamic storage, released by the scalar `delete` form
+(MEM-012); no scope of the function ends it, and it is followed along every path as an automatic
+object is. In C++17 and every later language mode the invocation of the allocation function is
+sequenced before the evaluation of the initializer's expressions (C++ [expr.new]), so the program
+acquires the storage, then makes the initializer's reads, then begins the object: initialized
+by `e`, value-initialized by `()` and `{}`, and indeterminate with no initializer, a scalar's
+default-initialization (C++ [dcl.init]); the pointer then designates it. Before C++17 the two
+are indeterminately sequenced, and the program's order is as good as the other: the allocation
+changes no object the initializer can read, and nothing the initializer evaluates exits by an
+exception. The allocation function
+of an ordinary `new` may exit by the exception `std::bad_alloc` ([new.delete.single]): its
+acquisition has an exceptional edge, on which nothing is acquired, every automatic object live
+there is ended and its storage released, the last declared first (MEM-048), and the function
+exits by an exception; its contract then has an exceptional outcome holding nothing. In a
+function declared `noexcept` or `throw()` the exception ends execution there instead
+(C++ [except.spec], [except.terminate]). `new (std::nothrow) T...` is admitted where its pointer
+is a local pointer, which the acquisition sets itself, and only with no initializer, `()`, `{}`,
+or a literal or an enumerator, whose evaluation is no operation of the program, since whether
+the initializer's expressions are evaluated where the allocation returns null is not pinned down
+(C++ [expr.new]). It acquires the storage guarded by that pointer (MEM-014), and C++ begins the
+object only where the allocation succeeded; since the calculus holds no live object under a
+guard, the program begins it, before anything else, on the route where a test of that pointer
+finds it not null. A **null test** -- a condition, or an operand of `!`, `&&` or `||` in one
+(MEM-050), that is a pointer converted to `bool`, or `==` or `!=` between a pointer and
+`nullptr` in either order -- tests the pointer against the null pointer, with a route where it
+is not null and one where it is: the pointer's guarded resources open on the first route only,
+and on the second its guarded object does not exist and every pointer designating it is null.
+`delete p` of a null pointer does nothing (C++ [expr.delete]): where the lowering knows `p` is
+null, it is no operation; where `p`'s guarded resources are not opened, it tests `p` first, and
+the two routes meet after it; otherwise the lifetime of the object `p` designates ends and its
+storage is released through `p` by the scalar `delete` form. The deletion is made whatever `p`
+designates -- an object of `new`, a local, an object already deleted, nothing live -- and so is
+every access through a pointer to a dynamic object whose lifetime ended or whose resources are
+guarded: the certificate checker refuses what is not defined (MEM-011, MEM-012, MEM-013). Where
+routes meet, the same dynamic objects exist on every route, each guarded on all of them or on
+none, or the body is refused; their contents are joined as an automatic object's are
+(MEM-050). A pointer that, on every route, is null or designates nothing live there designates
+nothing live where the routes meet, and is not known to be null. A dynamic object still held
+where the function returns or exits by an exception is leaked, and so are the guarded resources
+of a pointer given another value: the certificate drops each such chunk, release authority and
+guarded resource explicitly on the edge into that node (MEM-018), and accounts for no leak
+otherwise. The program models the library's allocation and deallocation functions. A
+replacement of one that another translation unit defines, which the compile does not see, is
+assumed to behave as C++ requires of it ([new.delete.single], [res.on.functions]): whoever links
+it establishes that; where it does not hold, the program is undefined and the coverage of a
+function using `new` or `delete` establishes nothing. No verdict names this assumption
+(`TRUST.md` TCB-RES-002). Refused by name: `new[]` and `delete[]`; placement new other than
+`std::nothrow`; a parenthesized type-id; a new-expression of any other type; a unit that
+declares an allocation or deallocation function of its own outside a system header, since the
+program models the library's (C++ [new.delete]); a non-throwing `new` whose initializer makes a
+read, or whose pointer is not a local pointer; a throwing `new` in a function whose exception
+specification is computed or not yet known; `delete` of anything but a pointer MEM-055 admits;
+and `new` or `delete` anywhere else, so a pointer to dynamic storage is never returned, passed or
+stored but in a local pointer.
 
 ## 32.11 Memory safety records of verification interfaces
 

@@ -550,7 +550,7 @@ loop head; and values as terms of the core's primitives
 references and pointers to those objects are followed to the object each
 designates, and an access through one is made to it (MEM-055). Every other form
 is refused by name, among them pointer parameters, pointer arithmetic, arrays, classes, calls,
-`new` and `delete`, `switch`, `goto`, `try` and `throw`, a modification inside
+`new` and `delete` other than MEM-056 admits, `switch`, `goto`, `try` and `throw`, a modification inside
 an expression and flowing off the end of a function returning a value. Each
 program is given a certificate by the producer in
 `compiler/obligations/src/resource_certificate.cpp`, built through the
@@ -561,10 +561,49 @@ value, a local released as if deleted, released twice, read after its end or
 left unreleased (`unit_resource_certificate_test`, in C++17, C++20, C++23 and C++26).
 The compile covers the functions of the standalone slice above by such a
 certificate (MEM-037). Not yet met, and so not
-claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage, calls, classes,
-construction, destruction, RAII and moves, exceptional edges, loops in the compile's
+claimed: pointer parameters and every pointer use MEM-055 refuses, dynamic storage other than
+MEM-056 admits, calls, classes, construction, destruction, RAII and moves, exceptional edges
+other than an allocation's, loops in the compile's
 own certificates, and
 every verdict (MSP-055).
+
+`new` of a scalar into a local pointer, and `delete` of a local pointer, are
+dynamic storage (MEM-056). `new` acquires a region of one leaf released by the
+scalar `delete` form, makes the initializer's reads and begins the object; its
+exceptional edge ends and releases every automatic object live there, the last
+declared first, and unwinds, the contract gaining an exceptional outcome that
+holds nothing, or terminates in a `noexcept` or `throw()` function.
+`new (std::nothrow)` acquires its storage guarded by its pointer, and the object
+begins where a null test of that pointer finds it not null; a null test is
+`TestNull` with its two routes, in a condition or under `!`, `&&` or `||`.
+`delete` ends the object its pointer designates and releases it, after a test
+where the pointer may be null. A dynamic object the function still holds at its
+exit, or the guarded resources of a pointer given another value, are dropped
+explicitly by the certificate on the edge into that node. New, use and delete,
+every initializer form, a `new` assigned over a pointer, deletion through a copy,
+a loop that allocates and deletes, a non-throwing `new` under each spelling of
+its test, a leak, and the exceptional path are `Checked`; a read or write after
+`delete`, a `delete` twice or through a copy of a deleted pointer, the `delete`
+of a local's address, a non-throwing `new` used without its test and a read of
+`new int` before a write are refused by the checker (`unit_resource_dynamic_test`,
+in C++17, C++20, C++23 and C++26). `new[]` and `delete[]`, placement other than
+`std::nothrow`, class, cv-qualified and over-aligned types, a unit declaring its
+own allocation or deallocation function outside a system header, a computed
+exception specification around a throwing `new`, a test of a pointer whose
+object is guarded inside `&&` or `||` where the routes then differ, routes on
+which different dynamic objects exist, and `new` or `delete` anywhere else are
+refused by name. The compile covers a function so only through the admission of
+its erased runtime unit (MEM-037), which also refuses the value-initializing
+`new T()`. In a `verified` body the ordinary value lowering decides first and
+admits `new` only as a confined owner of a scalar with a matching `delete`, so
+a `verified` body that deletes twice, uses an object after `delete`, leaks it
+or uses `new (std::nothrow)` is refused before the profile: `dynamic_value.cpp`
+is covered, and its twin `dynamic_twice.cpp` is refused so
+(`e2e_memory_safety_profile`). In a function of the unit that is not
+`verified`, the resource checker decides at compile level what the admission
+lets through, as in the unit test; no e2e test pins that yet. A replacement of the library's allocation or deallocation
+functions that another translation unit defines is assumed to behave as C++
+requires (`TRUST.md` TCB-RES-002); no verdict names that assumption.
 
 The exact formal memory calculus is not yet frozen.
 

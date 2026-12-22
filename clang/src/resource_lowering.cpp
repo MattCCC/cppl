@@ -139,6 +139,7 @@ std::uint32_t ResourceLowering::emit(resource::Operation operation, CXCursor at)
             live.push_back(object.object);
         }
     }
+    plan_dynamic(live);
     live_.push_back(std::move(live));
     open_ = {OpenEnd{index, resource::EdgeKind::Normal}};
     at_entry_ = false;
@@ -187,6 +188,9 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
                                                     "the objects live where routes meet here could not be matched"));
         }
     }
+    if (Done met = meet_dynamic(routes, at); !met) {
+        return met;
+    }
     for (const Route& route : routes) {
         if (Done agreed = agree(route.state, first, at); !agreed) {
             return agreed;
@@ -223,6 +227,7 @@ void ResourceLowering::rejoin_versions() {
             live.object.version = fresh_version();
         }
     }
+    rejoin_dynamic();
 }
 
 ResourceLowering::Live* ResourceLowering::find_live(CXCursor declaration) {
@@ -288,6 +293,7 @@ ResourceLowering::Done ResourceLowering::end_object(std::size_t index, CXCursor 
 // The function.
 
 std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor definition) {
+    definition_ = definition;
     const std::string kind = resource_kind_name(definition);
     if (clang_getCursorKind(definition) != CXCursor_FunctionDecl) {
         return std::unexpected(resource_refusal(definition, std::string(kUnmodeled),
@@ -358,6 +364,7 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
         if (Done left = leave_scopes(0, *body); !left) {
             return std::unexpected(left.error());
         }
+        leak_dynamic();
         // C++ [basic.start.main]: reaching the end of main is return 0.
         std::vector<kernel::Term> returned;
         if (main) {
@@ -454,6 +461,8 @@ ResourceLowering::Done ResourceLowering::lower_statement(CXCursor statement, uns
             return lower_jump(statement, false);
         case CXCursor_ReturnStmt:
             return lower_return(statement);
+        case CXCursor_CXXDeleteExpr:
+            return lower_delete(statement);
         case CXCursor_NullStmt:
             return {};
         default:
@@ -619,7 +628,7 @@ ResourceLowering::Done ResourceLowering::lower_if(CXCursor statement, unsigned d
     const PathState before_arms = state_;
     std::vector<Route> arrived;
     for (std::size_t arm = 0; arm < 2; ++arm) {
-        state_ = before_arms;
+        state_ = route_state(*routes, arm == 0, before_arms);
         open_ = arm == 0 ? routes->when_true : routes->when_false;
         if (arm < branches) {
             // A substatement is a scope of its own (C++ [stmt.pre]).
@@ -670,6 +679,7 @@ ResourceLowering::Done ResourceLowering::lower_while(CXCursor statement, unsigne
     }
     loops_.push_back(Loop{state_.scopes.size(), {}, {}});
     open_ = routes->when_true;
+    state_ = route_state(*routes, true, head_state);
     if (Done lowered = lower_loop_body(parts[1], depth); !lowered) {
         return lowered;
     }
@@ -685,7 +695,7 @@ ResourceLowering::Done ResourceLowering::lower_while(CXCursor statement, unsigne
         }
         link(route.ends, head);
     }
-    loop.breaks.push_back(Route{routes->when_false, head_state});
+    loop.breaks.push_back(Route{routes->when_false, route_state(*routes, false, head_state)});
     if (Done joined = join(std::move(loop.breaks), statement); !joined) {
         return joined;
     }
@@ -718,11 +728,11 @@ ResourceLowering::Done ResourceLowering::lower_do(CXCursor statement, unsigned d
         if (!routes) {
             return std::unexpected(routes.error());
         }
-        if (Done agreed = agree(state_, head_state, statement); !agreed) {
+        if (Done agreed = agree(route_state(*routes, true, state_), head_state, statement); !agreed) {
             return agreed;
         }
         link(routes->when_true, head);
-        loop.breaks.push_back(Route{routes->when_false, state_});
+        loop.breaks.push_back(Route{routes->when_false, route_state(*routes, false, state_)});
     }
     if (Done joined = join(std::move(loop.breaks), statement); !joined) {
         return joined;
@@ -774,6 +784,7 @@ ResourceLowering::Done ResourceLowering::lower_for(CXCursor statement, unsigned 
         }
         loops_.push_back(Loop{state_.scopes.size(), {}, {}});
         open_ = routes.when_true;
+        state_ = route_state(routes, true, head_state);
         if (Done lowered = lower_loop_body(parts->body, depth); !lowered) {
             return lowered;
         }
@@ -792,7 +803,7 @@ ResourceLowering::Done ResourceLowering::lower_for(CXCursor statement, unsigned 
             return agreed;
         }
         link(open_, head);
-        loop.breaks.push_back(Route{routes.when_false, head_state});
+        loop.breaks.push_back(Route{routes.when_false, route_state(routes, false, head_state)});
         if (Done joined = join(std::move(loop.breaks), statement); !joined) {
             return joined;
         }
@@ -850,6 +861,7 @@ ResourceLowering::Done ResourceLowering::lower_return(CXCursor statement) {
     if (Done left = leave_scopes(0, statement); !left) {
         return left;
     }
+    leak_dynamic();
     emit(resource::Return{std::move(returned), {}}, statement);
     open_.clear();
     state_ = kept;

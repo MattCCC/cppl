@@ -69,26 +69,37 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
         program.contract.fresh_regions != 0 || program.contract.regions != 0 ||
         !program.contract.logical_parameters.empty() || !program.contract.ghost_parameters.empty() ||
         !program.contract.preconditions.empty() || !program.contract.normal.facts.empty() ||
-        !program.contract.live.empty() || program.contract.exceptional.has_value() ||
+        !program.contract.live.empty() ||
+        (program.contract.exceptional.has_value() && !(*program.contract.exceptional == resource::Outcome{})) ||
         !(program.contract.pre == resource::ResourceState{}) ||
         !(program.contract.normal.state == resource::ResourceState{})) {
         return std::unexpected("a standalone resource certificate cannot rest on a callee or a contract assumption");
     }
     // Do not admit additional resource operations merely because a future
     // lowering learns to produce them. This compile-local gate has no source
-    // contract, allocation model, or exception/call correspondence yet.
+    // contract or call correspondence yet. Dynamic storage is admitted as
+    // `new` and `delete` of one scalar, whose allocation alone may exit by an
+    // exception, which leaves holding nothing (MEM-056).
     for (const resource::Node& node : program.nodes) {
         const auto& op = node.operation;
-        if (const auto* acquire = std::get_if<resource::Acquire>(&op)) {
-            if (acquire->storage != resource::StorageKind::Automatic ||
-                acquire->form != resource::ReleaseForm::ScopeEnd || acquire->may_return_null) {
-                return std::unexpected("the standalone slice admits automatic storage only");
+        const auto* acquire = std::get_if<resource::Acquire>(&op);
+        const bool dynamic = acquire != nullptr && acquire->storage == resource::StorageKind::Dynamic &&
+                             acquire->form == resource::ReleaseForm::DeleteScalar && acquire->deallocator.empty();
+        if (acquire != nullptr) {
+            const bool automatic = acquire->storage == resource::StorageKind::Automatic &&
+                                   acquire->form == resource::ReleaseForm::ScopeEnd && !acquire->may_return_null;
+            if (!automatic && !dynamic) {
+                return std::unexpected("the standalone slice admits automatic storage and scalar 'new' only");
             }
         } else if (const auto* release = std::get_if<resource::Release>(&op)) {
-            if (release->form != resource::ReleaseForm::ScopeEnd) {
-                return std::unexpected("the standalone slice releases automatic storage at scope exit only");
+            if ((release->form != resource::ReleaseForm::ScopeEnd &&
+                 release->form != resource::ReleaseForm::DeleteScalar) ||
+                !release->deallocator.empty()) {
+                return std::unexpected("the standalone slice releases automatic storage at scope exit and scalar "
+                                       "'new' by 'delete' only");
             }
-        } else if (!std::holds_alternative<resource::Assign>(op) && !std::holds_alternative<resource::Branch>(op) &&
+        } else if (!std::holds_alternative<resource::Unwind>(op) && !std::holds_alternative<resource::Terminate>(op) &&
+                   !std::holds_alternative<resource::Assign>(op) && !std::holds_alternative<resource::Branch>(op) &&
                    !std::holds_alternative<resource::TestNull>(op) && !std::holds_alternative<resource::Begin>(op) &&
                    !std::holds_alternative<resource::Read>(op) && !std::holds_alternative<resource::Write>(op) &&
                    !std::holds_alternative<resource::End>(op) && !std::holds_alternative<resource::Copy>(op) &&
@@ -97,7 +108,8 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                 "the resource program contains an operation outside the standalone certificate slice");
         }
         if (node.edges.size() > 2 || std::ranges::any_of(node.edges, [&](const resource::Edge& edge) {
-                return edge.target >= program.nodes.size() || edge.kind == resource::EdgeKind::Exceptional;
+                return edge.target >= program.nodes.size() ||
+                       (edge.kind == resource::EdgeKind::Exceptional && !dynamic);
             })) {
             return std::unexpected("the standalone resource graph contains an invalid or exceptional edge");
         }
@@ -115,6 +127,11 @@ std::expected<Plan, std::string> plan_of(const clangbridge::ResourceProgram& low
                 std::ranges::any_of(
                     chunks, [&](const obligations::PlannedChunk& chunk) { return chunk.region == object.region; })) {
                 return std::unexpected("the standalone resource plan contains a duplicate or out-of-range identity");
+            }
+            // Guarded resources are held by no chunk until a test opens them
+            // (MEM-014, MEM-056).
+            if (object.guarded) {
+                continue;
             }
             chunks.push_back({object.region, object.state, object.version});
         }

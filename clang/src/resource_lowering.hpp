@@ -73,6 +73,15 @@ class ResourceLowering {
         LiveObject object;
         resource::PointerVar alias{};
         std::optional<resource::RegionVar> designates;
+        // How an object's storage was obtained: dynamic for one `new` made,
+        // which no scope ends (MEM-056).
+        resource::StorageKind storage = resource::StorageKind::Automatic;
+        // While an object's resources are guarded (MEM-014): the pointer
+        // whose not-null test opens them, and the state a non-throwing
+        // allocation's object begins in once they do; none where the object
+        // is begun already.
+        std::optional<resource::PointerVar> guard = std::nullopt;
+        std::optional<resource::ObjectState> begins = std::nullopt;
     };
     // Where an access goes: through `pointer`, to the object of `region`,
     // which is `object` while it is live and none once its lifetime ended;
@@ -95,6 +104,9 @@ class ResourceLowering {
     struct PathState {
         std::vector<Live> live;
         std::vector<std::size_t> scopes;
+        // The objects no scope of the function ends, in the order they came
+        // to exist: those `new` made (MEM-056).
+        std::vector<Live> unscoped;
     };
     // An edge whose target is the next node the lowering emits.
     struct OpenEnd {
@@ -113,10 +125,14 @@ class ResourceLowering {
         std::vector<Route> breaks;
         std::vector<Route> continues;
     };
-    // Where a condition sends control.
+    // Where a condition sends control, and the state each route is in where
+    // a null test made them differ (MEM-056); none where it is the state the
+    // condition was lowered in, which lowering a condition leaves as it was.
     struct Routes {
         std::vector<OpenEnd> when_true;
         std::vector<OpenEnd> when_false;
+        std::optional<PathState> true_state = std::nullopt;
+        std::optional<PathState> false_state = std::nullopt;
     };
 
     // The builder (resource_lowering.cpp).
@@ -166,10 +182,41 @@ class ResourceLowering {
     Done assign_pointer(CXCursor left, CXCursor right, CXCursor at);
     Done agree(const PathState& arriving, const PathState& target, CXCursor at) const;
 
+    // Dynamic storage, null tests and exits by an exception
+    // (resource_dynamic.cpp, MEM-056). `exit_by_exception` lowers the
+    // exceptional continuation of `ends`, edges by which an operation exits
+    // by an exception: every automatic object live on the path being lowered
+    // is ended and released, the last declared first, and the function
+    // unwinds, its contract gaining an exceptional outcome that holds
+    // nothing; in a function declared not to throw, execution terminates
+    // there instead. Neither the path being lowered nor its open ends change.
+    // `test_pointer` lowers a null test of `pointer`, giving its routes and
+    // the state each is in: its guarded objects begin or open on the one
+    // where it is not null, and do not exist on the other.
+    Done exit_by_exception(std::vector<OpenEnd> ends, CXCursor at);
+    Lowered<Routes> test_pointer(resource::PointerVar pointer, CXCursor at);
+    Lowered<std::optional<Routes>> null_test(CXCursor expression, unsigned depth);
+    Lowered<Routes> meet_routes(Routes first, Routes second, bool both, const PathState& entry, CXCursor at);
+    [[nodiscard]] static PathState route_state(const Routes& routes, bool when_true, const PathState& otherwise);
+    Lowered<resource::RegionVar> lower_new(CXCursor expression, resource::PointerVar into, const kernel::IntType& type,
+                                           CXCursor at);
+    Done assign_new(CXCursor declaration, CXCursor expression, CXCursor at);
+    Done lower_delete(CXCursor statement);
+    Done meet_dynamic(std::vector<Route>& routes, CXCursor at);
+    Done agree_dynamic(const PathState& arriving, const PathState& target, CXCursor at) const;
+    [[nodiscard]] static bool stale_alike(const PathState& arriving, const Live& here, const PathState& target,
+                                          const Live& there);
+    void rejoin_dynamic();
+    void plan_dynamic(std::vector<LiveObject>& live) const;
+    [[nodiscard]] Live* find_dynamic(resource::RegionVar region);
+    void forget_guarded(resource::PointerVar pointer);
+    void leak_dynamic();
+
     std::string symbol_;
     std::string prefix_;
     kernel::IntType result_type_{};
     bool returns_value_ = false;
+    CXCursor definition_ = clang_getNullCursor();
 
     resource::Function program_;
     std::vector<source::SourceLocation> locations_;
@@ -194,5 +241,12 @@ class ResourceLowering {
 
 // How libclang names a cursor's kind, for a refusal.
 [[nodiscard]] std::string resource_kind_name(CXCursor cursor);
+
+// The new-expression `expression` is, through parentheses and implicit
+// conversions that only add qualifiers to what it points to (MEM-056).
+[[nodiscard]] std::optional<CXCursor> resource_allocation(CXCursor expression);
+
+// The refusal of a `new` that stands where MEM-056 admits none.
+[[nodiscard]] ResourceRefusal resource_misplaced_new(CXCursor expression);
 
 } // namespace cppl::clangbridge::detail

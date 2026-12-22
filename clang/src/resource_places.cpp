@@ -150,6 +150,9 @@ ResourceLowering::Place ResourceLowering::place_through(resource::PointerVar poi
             place.object = &live;
         }
     }
+    if (Live* dynamic = find_dynamic(*region); dynamic != nullptr) {
+        place.object = dynamic;
+    }
     return place;
 }
 
@@ -190,6 +193,9 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
     }
     const CXCursor value = without_parentheses(expression);
     const CXCursorKind kind = clang_getCursorKind(value);
+    if (kind == CXCursor_CXXNewExpr) {
+        return std::unexpected(resource_misplaced_new(value));
+    }
     const std::vector<CXCursor> operands = operands_of(value);
     const auto pointee = pointee_scalar(clang_getCursorType(value));
     if (!pointee) {
@@ -338,6 +344,13 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
         }
         emit(resource::Copy{live.alias, place->pointer}, variable);
         live.designates = place->region;
+    } else if (const auto created = resource_allocation(initializer.front())) {
+        // `T* p = new T...` (MEM-056).
+        auto region = lower_new(*created, live.alias, live.type, variable);
+        if (!region) {
+            return std::unexpected(std::move(region.error()));
+        }
+        live.designates = *region;
     } else {
         auto value = pointer_value(initializer.front(), 0);
         if (!value) {
@@ -365,6 +378,10 @@ ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor 
                                                 "a pointer that is not a local pointer of this function is not "
                                                 "modeled by the resource program yet"));
     }
+    // `p = new T...` (MEM-056).
+    if (const auto created = resource_allocation(right)) {
+        return assign_new(clang_getCursorReferenced(named), *created, at);
+    }
     auto value = pointer_value(right, 0);
     if (!value) {
         return std::unexpected(value.error());
@@ -374,6 +391,7 @@ ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor 
             resource_refusal(at, std::string(kCorrespondence),
                              "the pointer assigned to '" + live->object.name + "' does not point to its type"));
     }
+    forget_guarded(live->alias);
     if (value->pointer.has_value()) {
         emit(resource::Copy{live->alias, *value->pointer}, at);
     } else {
@@ -400,7 +418,8 @@ ResourceLowering::Done ResourceLowering::agree(const PathState& arriving, const 
             return std::unexpected(resource_refusal(at, std::string(kCorrespondence),
                                                     "the objects live where routes meet here could not be matched"));
         }
-        if (there.naming != Naming::Object && here.designates != there.designates) {
+        if (there.naming != Naming::Object && here.designates != there.designates &&
+            !stale_alike(arriving, here, target, there)) {
             return std::unexpected(resource_refusal(at, std::string(kPointers),
                                                     "pointer '" + there.object.name +
                                                         "' designates different objects, or is null on some routes "
@@ -408,7 +427,7 @@ ResourceLowering::Done ResourceLowering::agree(const PathState& arriving, const 
                                                         "does not model yet"));
         }
     }
-    return {};
+    return agree_dynamic(arriving, target, at);
 }
 
 } // namespace cppl::clangbridge::detail

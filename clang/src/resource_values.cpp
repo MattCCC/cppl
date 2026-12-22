@@ -399,27 +399,23 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::condition(
     if (kind == CXCursor_BinaryOperator && operands.size() == 2) {
         const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(tested);
         if (op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr) {
+            const PathState entry = state_;
             auto first = condition(operands[0], depth + 1);
             if (!first) {
                 return first;
             }
             const bool both = op == CXBinaryOperator_LAnd;
             open_ = both ? first->when_true : first->when_false;
+            // The second operand is lowered on the route the first sends to
+            // it, in the state that route is in (MEM-056).
+            if (const auto& side = both ? first->true_state : first->false_state; side.has_value()) {
+                state_ = *side;
+            }
             auto second = condition(operands[1], depth + 1);
             if (!second) {
                 return second;
             }
-            Routes routes;
-            if (both) {
-                routes.when_true = std::move(second->when_true);
-                routes.when_false = std::move(first->when_false);
-                routes.when_false.insert(routes.when_false.end(), second->when_false.begin(), second->when_false.end());
-            } else {
-                routes.when_true = std::move(first->when_true);
-                routes.when_true.insert(routes.when_true.end(), second->when_true.begin(), second->when_true.end());
-                routes.when_false = std::move(second->when_false);
-            }
-            return routes;
+            return meet_routes(std::move(*first), std::move(*second), both, entry, tested);
         }
     }
     if (kind == CXCursor_UnaryOperator && operands.size() == 1 &&
@@ -428,7 +424,16 @@ ResourceLowering::Lowered<ResourceLowering::Routes> ResourceLowering::condition(
         if (!negated) {
             return negated;
         }
-        return Routes{std::move(negated->when_false), std::move(negated->when_true)};
+        return Routes{std::move(negated->when_false), std::move(negated->when_true), std::move(negated->false_state),
+                      std::move(negated->true_state)};
+    }
+    // A test of a pointer against the null pointer (MEM-056).
+    auto null = null_test(tested, depth + 1);
+    if (!null) {
+        return std::unexpected(std::move(null.error()));
+    }
+    if (null->has_value()) {
+        return std::move(**null);
     }
     auto value = value_of(tested, depth + 1);
     if (!value) {

@@ -372,6 +372,18 @@ check_standard() {
     # What the profile covers in a C++ unit it does not in an Objective-C++ one.
     "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/covered_value.cpp" -o "$out/covered.o" ||
         fail "a covered definition was refused under the profile ($standard)"
+    # MEM-056. An object `new` made, read and deleted is covered; deleted
+    # twice, the body is refused and no object is written.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_value.cpp" -o "$out/dynamic.o" \
+        --cppl-trust-report > "$out/dynamic.report" 2> "$out/dynamic.err" ||
+        fail "an object made by 'new' and deleted was refused under the profile ($standard)"
+    expect_line "$out/dynamic.report" "^    checked: function dynamic_value "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/dynamic_twice.cpp" \
+        -o "$out/twice.o" 2> "$out/twice.err"; then
+        fail "an object deleted twice was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/twice.o" ] || fail "a unit deleting an object twice wrote an object ($standard)"
+    expect_line "$out/twice.err" "dynamic_twice.cpp:6:19: error \\[unsupported-semantics\\]: "
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
         -o "$out/objective.o" 2> "$out/objective.err"; then
         fail "an Objective-C++ definition was admitted under the profile ($standard)"
