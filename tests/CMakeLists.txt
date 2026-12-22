@@ -794,6 +794,8 @@ cppl_add_script_test(conformance_contextual_identifiers conformance/contextual_i
 cppl_add_script_test(conformance_words_as_cpp conformance/words_as_cpp.sh)
 cppl_add_script_test(conformance_target_standard_isolation conformance/target_standard_isolation.sh)
 cppl_add_script_test(conformance_grammar_productions conformance/grammar_productions.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(conformance_format_roundtrip conformance/format_roundtrip.sh
+                     $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-format>)
 cppl_add_script_test(conformance_format_bindings format/format_bindings.sh
                      $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-format>)
 
