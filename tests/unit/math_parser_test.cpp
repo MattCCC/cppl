@@ -306,6 +306,77 @@ CPPL_TEST(math_conversions_take_any_expression) {
     CPPL_CHECK(!argument_failure("@Seq<@N>(x)").message.empty());
 }
 
+// SPEC: SCHEMA-002. Nested type arguments close at any depth, two adjacent `>`
+// close two lists, and a closing `>` separates from a following `=`.
+CPPL_TEST(math_types_close_nested_angles_at_any_depth) {
+    const auto unit = math::parse("law deep(@Map<@Seq<@N>, @Set<@Fn<@Z, @N>>> m) proves(m == m);");
+    CPPL_CHECK_EQ(unit.parts.size(), std::size_t{1});
+    const auto& map = unit[0][0][0][0];
+    CPPL_CHECK(is(map, Form::Type, "@Map"));
+    CPPL_CHECK_EQ(map.parts.size(), std::size_t{2});
+    CPPL_CHECK(is(map[0], Form::Type, "@Seq"));
+    CPPL_CHECK(is(map[0][0], Form::Type, "@N"));
+    CPPL_CHECK(is(map[1], Form::Type, "@Set"));
+    CPPL_CHECK(is(map[1][0], Form::Type, "@Fn"));
+    CPPL_CHECK_EQ(map[1][0].parts.size(), std::size_t{2});
+    CPPL_CHECK(is(map[1][0][1], Form::Type, "@N"));
+
+    for (const std::string_view text :
+         {"@def same(@Seq<@Seq<@N>> s) : @Seq<@Seq<@N>>= s;", "@def same(@N n, @Fin<n> i) : @Fin<n>= i;",
+          "@def same(@N n, @Fin<n + @N(1)> i) : @Fin<n + @N(1)> = i;"}) {
+        const auto definition = math::parse(text);
+        CPPL_CHECK(definition[0].form == Form::Definition);
+        CPPL_CHECK(name(definition[0][2], text.contains("Seq") ? "s" : "i"));
+    }
+    // A top-level index stops before a relational operator.
+    CPPL_CHECK(!unit_failure("@def bad(@N a, @N b, @Fin<a > b> i) : @N = a;").message.empty());
+
+    // Only the listed at-words are types; an unknown one is refused at itself.
+    for (const std::string_view type : {"@Q", "@R", "@Real", "@"}) {
+        const std::string text = "law l(" + std::string(type) + " x) proves(x == x);";
+        const auto failure = unit_failure(text);
+        CPPL_CHECK(failure.message.starts_with("unknown mathematical type " + std::string(type)));
+        CPPL_CHECK_EQ(failure.offset, text.find('@'));
+    }
+}
+
+// SPEC: SCHEMA-027. Numerals are decimal without leading zeros and at most
+// 256 digits; a sign is an operator, also inside a conversion.
+CPPL_TEST(math_numerals_and_signs) {
+    const auto negative = math::parse_argument("@Z(-3)");
+    CPPL_CHECK(is(negative, Form::Apply, "@Z"));
+    CPPL_CHECK(is(negative[0], Form::Unary, "-"));
+    CPPL_CHECK(is(negative[0][0], Form::Number, "3"));
+    const auto outside = math::parse_argument("-@Z(3)");
+    CPPL_CHECK(is(outside, Form::Unary, "-"));
+    CPPL_CHECK(is(outside[0], Form::Apply, "@Z"));
+    CPPL_CHECK(is(math::parse_argument("@N(0)")[0], Form::Number, "0"));
+    const std::string widest(256, '9');
+    CPPL_CHECK(is(math::parse_argument("@N(" + widest + ")")[0], Form::Number, widest));
+    const auto wide = argument_failure("@N(" + widest + "9)");
+    CPPL_CHECK(wide.message.starts_with("math token limit"));
+    CPPL_CHECK_EQ(wide.offset, std::size_t{3});
+    const auto zeros = argument_failure("@N(00)");
+    CPPL_CHECK(zeros.message.starts_with("use decimal notation without leading zeros"));
+    CPPL_CHECK_EQ(zeros.offset, std::size_t{3});
+    CPPL_CHECK(argument_failure("@N(0x1)").message.starts_with("expected ')' before 'x1'"));
+    CPPL_CHECK(argument_failure("@N(1u)").message.starts_with("expected ')' before 'u'"));
+    CPPL_CHECK(argument_failure("@N(1'0)").message.starts_with("invalid math token"));
+}
+
+// A two-argument call keeps one shape whatever its name: `pair(a, b)` is an
+// Apply named `pair` with one List of two parts (RFC 0064 asks for exactly it).
+CPPL_TEST(math_calls_keep_one_shape) {
+    const auto pair = math::parse_argument("pair(a, f(b))");
+    CPPL_CHECK(is(pair, Form::Apply, "pair"));
+    CPPL_CHECK_EQ(pair.parts.size(), std::size_t{1});
+    CPPL_CHECK(pair[0].form == Form::List);
+    CPPL_CHECK_EQ(pair[0].parts.size(), std::size_t{2});
+    CPPL_CHECK(name(pair[0][0], "a"));
+    CPPL_CHECK(is(pair[0][1], Form::Apply, "f"));
+    CPPL_CHECK(same(pair, math::parse_argument("pair((a), (f(b)))")));
+}
+
 // SPEC: FORALL-003
 CPPL_TEST(math_connectives_bind_in_the_specified_order) {
     const auto order = math::parse_argument("a && b || c ==> d <==> e");
