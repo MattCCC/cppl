@@ -24,6 +24,12 @@ std::optional<ValueCall> numeric_call(CXCursor cursor);
 // the declaration the call resolves to; nothing is assumed of it.
 std::optional<Expr> numeric_constant(CXCursor cursor);
 
+// The value a call of the compiler's `__builtin_expect(e, c)` returns: `e`,
+// converted to `long` as Clang converted it, when `c` is a constant Clang
+// computes, so that evaluating it has no effect. The expectation is a hint to
+// the optimizer and changes no value.
+std::optional<CXCursor> expected_value(CXCursor cursor);
+
 // Why `call` is not one a contract clause states, where no obligation is owed
 // and no value of the core is a selection between two floating ones, or nothing
 // where it is.

@@ -291,6 +291,9 @@ std::optional<Expr> library_value(CXCursor cursor, const Signature& signature, c
     if (std::optional<Expr> constant = numeric_constant(cursor)) {
         return constant;
     }
+    if (const std::optional<CXCursor> expected = expected_value(cursor)) {
+        return build_expression(*expected, signature, locals, depth + 1);
+    }
     const std::optional<ValueCall> call = value_call(cursor);
     return call ? std::optional{value_expression(*call, cursor, signature, locals, depth)} : std::nullopt;
 }

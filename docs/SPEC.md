@@ -5774,6 +5774,12 @@ wherever the full-expression is evaluated, and as an operand of an `if`
 condition's `&&` or `||`, on exactly the route on which C++ evaluates that
 operand (EXPR-015). In an arm of `?:` it MUST be rejected until that is modeled.
 
+[ARITH-019] A call `__builtin_expect(e, c)` of GCC and Clang denotes the value of
+`e` converted to `long`, as the call converts it; `c` is a hint to the optimizer
+and changes no value. It is admitted wherever `e` is, with the obligations `e`
+owes, where `c` is an integer constant expression, so that evaluating it has no
+effect; with any other `c` the call is rejected as a call of an unmodeled function.
+
 ---
 
 # 30. Floating-point semantics
