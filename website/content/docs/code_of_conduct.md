@@ -1,6 +1,6 @@
 # Community conduct
 
-C++L aims to be a welcoming place for developers, researchers and people learning formal verification, regardless of background or experience.
+CPPL aims to be a welcoming place for developers, researchers and people learning formal verification, regardless of background or experience.
 
 ## What we expect
 

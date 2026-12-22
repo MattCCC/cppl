@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { importSource } from './scripts/source.mjs';
 import { generate } from './lib/generate.mjs';
-if(Number(process.versions.node.split('.')[0])<26)throw Error('C++L website requires Node.js 26 or newer');
+if(Number(process.versions.node.split('.')[0])<26)throw Error('CPPL website requires Node.js 26 or newer');
 const args=process.argv.slice(2);
 if(args.some(a=>a!=='--preview')||args.length>1)throw Error('Usage: node build.mjs [--preview]');
 const preview=args.includes('--preview');

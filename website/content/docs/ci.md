@@ -1,6 +1,6 @@
 # Run checks locally
 
-If you are contributing to the C++L compiler, run the same build-system checks locally that the CI workflows use. You do not need to understand the full CI configuration to make a first contribution.
+If you are contributing to the CPPL compiler, run the same build-system checks locally that the CI workflows use. You do not need to understand the full CI configuration to make a first contribution.
 
 ## The everyday workflow
 

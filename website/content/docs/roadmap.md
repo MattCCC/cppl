@@ -1,4 +1,4 @@
-# Where C++L is heading
+# Where CPPL is heading
 
 The goal is to make more real C++ code provable while keeping the existing runtime and toolchain. Soundness comes before breadth.
 
@@ -15,6 +15,7 @@ The project has built its V1 workflow around Laws, proof obligations, mechanical
 | Memory safety | Reason about valid access, object lifetimes and ownership under explicitly defined profiles. |
 | Interoperability | Compose guarantees across translation units, libraries and native build systems with visible trust boundaries. |
 | Developer experience | Improve diagnostics, editor tools, examples and the experience of introducing proofs incrementally. |
+| Further languages (long term) | Keep CPPL VIR, the CPPL Kernel and CPPL Math independent of any one source language, so that a future language frontend could share them. Each frontend would need its own semantics and refinement obligations. C++L is the only frontend today. |
 
 These are directions, not release dates or guarantees of implementation. The official roadmap and status matrix distinguish completed work, partial implementations and proposals.
 

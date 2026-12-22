@@ -1,4 +1,4 @@
-# What's new in C++L
+# What's new in CPPL
 
 A developer-oriented summary of the documented V1 series. For exact changes, versioned artifacts and migration details, use the original changelog and published GitHub releases.
 

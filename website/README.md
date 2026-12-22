@@ -1,4 +1,10 @@
-# C++L official website
+# CPPL official website
+
+Formal verification through mathematics, proofs and laws.
+Starting with C++. Built for multiple programming languages.
+
+CPPL is the project and verification platform. C++L (C++ with Laws) is its
+C++ language extension and currently its only supported language.
 
 English-only, static-first website for https://cppl-lang.org, built with Node.js
 26+ and Git. No Next.js, React, framework, transpiler, bundler, backend, SSR,
@@ -38,7 +44,7 @@ The production generator follows the checked-out commit, not a hardcoded
 list or version.
 
 Production builds read the documents listed in `scripts/public-files.mjs`
-from **committed HEAD** of the parent C++L checkout. Add new documents,
+from **committed HEAD** of the parent CPPL checkout. Add new documents,
 including RFCs, to that list after review. Local page templates and public
 assets also require explicit entries. Build in a clean checkout and deploy
 only the fresh `dist/` produced by a successful build.

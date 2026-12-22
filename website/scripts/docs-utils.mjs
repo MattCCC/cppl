@@ -9,7 +9,7 @@ export function makeDoc(path, text) {
   const slug = slugFor(path);
   if (!slug.split('/').every(s=>s && s!=='.' && s!=='..')) throw Error(`Invalid slug: ${path}`);
   const title = text.match(/^#\s+(.+?)\s*#*\s*$/m)?.[1]?.replace(/`/g,'') || path.split('/').at(-1).replace(/\.\w+$/,'');
-  const description = text.split('\n').map(s=>s.trim()).find(s=>s.length>45 && !/^[#`|!<>\[\-*]/.test(s))?.replace(/[`*]/g,'').slice(0,180) || `C++L reference: ${title}`;
+  const description = text.split('\n').map(s=>s.trim()).find(s=>s.length>45 && !/^[#`|!<>\[\-*]/.test(s))?.replace(/[`*]/g,'').slice(0,180) || `CPPL reference: ${title}`;
   const rfc = /^docs\/rfcs\//i.test(path);
   const status = rfc ? text.match(/^\s*(?:[-*]\s*)?(?:\*\*)?Status(?:\*\*)?\s*:\s*(?:\*\*)?\s*([^\n]+)/im)?.[1]?.replace(/\*/g,'').trim() || null : null;
   return { path, slug, title, description, rfc, status, sha256:sha(text), text };

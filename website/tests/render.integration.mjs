@@ -13,7 +13,7 @@ test('handbook proof constructs receive syntax highlighting, without interpretin
 test('editorial Markdown renders semantic headings, code and local learning links',async()=>{
   const { readFile } = await import('node:fs/promises');
   const install=render(await readFile(new URL('../content/docs/install.md',import.meta.url),'utf8'));
-  assert.ok(install.includes('<h1 id="install-cl">Install C++L</h1>'));
+  assert.ok(install.includes('<h1 id="install-cppl">Install CPPL</h1>'));
   assert.ok(install.includes('href="/docs/developer_guide/"'));
   assert.ok(install.includes('<table>'));assert.ok(install.includes('class="hljs-keyword">verified</span>'));
   const guide=render(await readFile(new URL('../content/docs/developer_guide.md',import.meta.url),'utf8'));
