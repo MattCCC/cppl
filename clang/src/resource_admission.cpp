@@ -46,6 +46,12 @@ bool qualified_storage(CXType type) {
     return false;
 }
 
+// A pointer result or operand is an offset the lowering emits and the checker
+// bounds (MEM-057); only the integer arithmetic around it is refused here.
+bool pointer_typed(CXCursor cursor) {
+    return clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Pointer;
+}
+
 bool signed_result(CXCursor cursor) {
     const auto type = resource_scalar(clang_getCursorType(cursor));
     // Unknown arithmetic is refused as well, even before the lowerer sees it.
@@ -88,7 +94,12 @@ Done check_conversion(CXCursor cursor) {
 
 Done check_operator(CXCursor cursor, CXCursorKind kind) {
     if (kind == CXCursor_CompoundAssignOperator) {
-        return refuse(cursor, "a compound assignment needs its resolved computation and definedness proof");
+        const auto op = clang_getCursorBinaryOperatorKind(cursor);
+        const bool offset = op == CXBinaryOperator_AddAssign || op == CXBinaryOperator_SubAssign;
+        if (!offset || !pointer_typed(cursor)) {
+            return refuse(cursor, "a compound assignment needs its resolved computation and definedness proof");
+        }
+        return {};
     }
     if (kind == CXCursor_BinaryOperator) {
         const auto op = clang_getCursorBinaryOperatorKind(cursor);
@@ -99,6 +110,9 @@ Done check_operator(CXCursor cursor, CXCursorKind kind) {
             case CXBinaryOperator_Add:
             case CXBinaryOperator_Sub:
             case CXBinaryOperator_Mul:
+                if (op != CXBinaryOperator_Mul && pointer_typed(cursor)) {
+                    break;
+                }
                 if (signed_result(cursor)) {
                     return refuse(cursor, "signed arithmetic needs a definedness proof in the resource program");
                 }
@@ -117,6 +131,9 @@ Done check_operator(CXCursor cursor, CXCursorKind kind) {
             case CXUnaryOperator_PreDec:
             case CXUnaryOperator_PostInc:
             case CXUnaryOperator_PostDec:
+                if (pointer_typed(cursor)) {
+                    break;
+                }
                 return refuse(cursor, "an increment or decrement needs its definedness proof");
             case CXUnaryOperator_Minus:
                 if (signed_result(cursor)) {
@@ -141,7 +158,8 @@ Done check_operator(CXCursor cursor, CXCursorKind kind) {
                     }
                     operand = operands.front();
                 }
-                if (clang_getCursorKind(operand) != CXCursor_DeclRefExpr) {
+                if (clang_getCursorKind(operand) != CXCursor_DeclRefExpr &&
+                    clang_getCursorKind(operand) != CXCursor_ArraySubscriptExpr) {
                     return refuse(cursor, "only the address of a named scalar object is certified in this slice");
                 }
                 break;

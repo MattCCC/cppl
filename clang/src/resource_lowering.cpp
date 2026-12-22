@@ -205,6 +205,10 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
             continue;
         }
         LiveObject& joined = state_.live[index].object;
+        if (!joined.runs.empty()) {
+            join_runs(index, routes);
+            continue;
+        }
         bool agree = true;
         for (std::size_t other = 1; other < routes.size(); ++other) {
             const LiveObject& arriving = routes[other].state.live[index].object;
@@ -223,7 +227,9 @@ ResourceLowering::Done ResourceLowering::join(std::vector<Route> routes, CXCurso
 // from every iteration's end alike.
 void ResourceLowering::rejoin_versions() {
     for (Live& live : state_.live) {
-        if (live.naming == Naming::Object) {
+        if (live.naming == Naming::Object && !live.object.runs.empty()) {
+            collapse_runs(live.object, true);
+        } else if (live.naming == Naming::Object) {
             live.object.version = fresh_version();
         }
     }
@@ -281,10 +287,14 @@ ResourceLowering::Done ResourceLowering::end_object(std::size_t index, CXCursor 
         return {};
     }
     LiveObject& object = state_.live[index].object;
+    collapse_runs(object, false);
     const resource::Version ended = fresh_version();
     emit(resource::End{object.pointer, object.leaves, ended}, at);
     object.state = resource::ObjectState::Absent;
     object.version = ended;
+    if (!object.runs.empty()) {
+        object.runs = {LiveRun{0, object.leaves, resource::ObjectState::Absent, ended}};
+    }
     emit(resource::Release{object.storage, resource::ReleaseForm::ScopeEnd, {}}, at);
     return {};
 }
@@ -530,6 +540,9 @@ ResourceLowering::Done ResourceLowering::lower_variable(CXCursor variable) {
     }
     std::vector<CXCursor> initializer = expressions_among(children_of(variable));
     const CXTypeKind declared = clang_getCanonicalType(clang_getCursorType(variable)).kind;
+    if (resource_declares_array(variable)) {
+        return lower_array(variable, name, std::move(initializer));
+    }
     if (declared == CXType_LValueReference || declared == CXType_Pointer) {
         return lower_alias(variable, name, std::move(initializer));
     }

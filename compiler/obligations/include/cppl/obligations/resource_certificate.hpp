@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -36,14 +37,34 @@
 // obligations the kernel has not proven is not evidence of anything.
 namespace cppl::obligations {
 
+// The leaves [lo, hi) of a region one planned chunk covers (SPEC.md MEM-057).
+struct PlannedLeaves {
+    std::uint32_t lo = 0;
+    std::uint32_t hi = 0;
+
+    friend bool operator==(const PlannedLeaves&, const PlannedLeaves&) = default;
+};
+
 // What a node's input holds of one automatic object, as the lowering planned
 // it: the region of its storage, its objects' state and the version of their
-// contents (SPEC.md MEM-048, MEM-050).
+// contents (SPEC.md MEM-048, MEM-050). An array whose elements are followed
+// as runs is planned as one chunk per run, each with the `leaves` it covers,
+// in leaf order; a chunk of all its region's leaves has none (MEM-057).
 struct PlannedChunk {
     resource::RegionVar region;
     resource::ObjectState state = resource::ObjectState::Absent;
     resource::Version version;
+    std::optional<PlannedLeaves> leaves = std::nullopt;
 };
+
+// The ghost steps that bring the chunks `from` holds of each region planned
+// by `leaves` to the planned ones: split at every planned bound, initialized
+// objects forgotten where the plan has them indeterminate, contents revised
+// to the planned version, and the pieces of one planned chunk joined. The
+// regions planned without `leaves` are left as they are. A refusal says the
+// plan cannot be reached from `from` by the rules of MEM-018.
+[[nodiscard]] std::expected<std::vector<resource::GhostStep>, std::string> layout_steps(
+    const resource::ResourceState& from, std::span<const PlannedChunk> plan);
 
 // The propositions a produced certificate cites as evidence, in the order of
 // its `FromEvidence` positions from the first one given.

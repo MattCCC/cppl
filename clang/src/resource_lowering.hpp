@@ -73,6 +73,9 @@ class ResourceLowering {
         LiveObject object;
         resource::PointerVar alias{};
         std::optional<resource::RegionVar> designates;
+        // The element of the object it designates, as a term of `@Z` the
+        // checker spells alike; none for the object's first (MEM-057).
+        std::optional<kernel::Term> element = std::nullopt;
         // How an object's storage was obtained: dynamic for one `new` made,
         // which no scope ends (MEM-056).
         resource::StorageKind storage = resource::StorageKind::Automatic;
@@ -91,6 +94,8 @@ class ResourceLowering {
         std::optional<resource::RegionVar> region;
         Live* object = nullptr;
         kernel::IntType type;
+        // The element of an array accessed, none for the object's first.
+        std::optional<kernel::Term> element = std::nullopt;
     };
     // A pointer's value: a pointer variable's, and the object it designates,
     // or no variable for `nullptr`.
@@ -98,6 +103,8 @@ class ResourceLowering {
         std::optional<resource::PointerVar> pointer;
         std::optional<resource::RegionVar> region;
         kernel::IntType type;
+        // The element of the object it designates, none for its first.
+        std::optional<kernel::Term> element = std::nullopt;
     };
     // What the lowering tracks along a path: the live objects, the first
     // declared first, and where each open scope's objects begin among them.
@@ -174,13 +181,26 @@ class ResourceLowering {
     // Places, references and pointers (resource_places.cpp).
     Lowered<Place> place_of(CXCursor expression, unsigned depth);
     [[nodiscard]] Place place_through(resource::PointerVar pointer, std::optional<resource::RegionVar> region,
-                                      const kernel::IntType& type);
+                                      const kernel::IntType& type, std::optional<kernel::Term> element = std::nullopt);
     Lowered<Value> read_place(const Place& place, CXCursor at);
     Done write_place(const Place& place, CXCursor at);
     Lowered<PointerValue> pointer_value(CXCursor expression, unsigned depth);
     Done lower_alias(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
     Done assign_pointer(CXCursor left, CXCursor right, CXCursor at);
     Done agree(const PathState& arriving, const PathState& target, CXCursor at) const;
+
+    // Arrays and pointer arithmetic (resource_arrays.cpp, MEM-057).
+    Done lower_array(CXCursor variable, const std::string& name, std::vector<CXCursor> initializer);
+    Lowered<Place> subscript_place(CXCursor expression, unsigned depth);
+    Lowered<PointerValue> decayed_pointer(CXCursor array);
+    Lowered<PointerValue> offset_pointer(CXCursor expression, unsigned depth);
+    Lowered<PointerValue> offset_by(const PointerValue& base, const Value& index, bool negated, CXCursor at,
+                                    std::optional<resource::PointerVar> into = std::nullopt);
+    Done step_pointer(CXCursor statement, CXCursor pointer, std::optional<CXCursor> amount, bool negated);
+    Lowered<Value> read_element(const Place& place, CXCursor at);
+    Done write_element(const Place& place, CXCursor at);
+    void join_runs(std::size_t index, const std::vector<Route>& routes);
+    void collapse_runs(LiveObject& object, bool renamed);
 
     // Dynamic storage, null tests and exits by an exception
     // (resource_dynamic.cpp, MEM-056). `exit_by_exception` lowers the
@@ -241,6 +261,10 @@ class ResourceLowering {
 
 // How libclang names a cursor's kind, for a refusal.
 [[nodiscard]] std::string resource_kind_name(CXCursor cursor);
+
+// Whether a local `variable` declares an array, or a pointer `auto` deduces
+// from one, which MEM-057 lowers or refuses.
+[[nodiscard]] bool resource_declares_array(CXCursor variable);
 
 // The new-expression `expression` is, through parentheses and implicit
 // conversions that only add qualifiers to what it points to (MEM-056).

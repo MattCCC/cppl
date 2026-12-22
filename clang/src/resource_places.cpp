@@ -108,7 +108,10 @@ ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::place_of(CX
                                                     "'*' of a null pointer constant is not modeled by the resource "
                                                     "program"));
         }
-        return place_through(*pointer->pointer, pointer->region, pointer->type);
+        return place_through(*pointer->pointer, pointer->region, pointer->type, pointer->element);
+    }
+    if (kind == CXCursor_ArraySubscriptExpr) {
+        return subscript_place(designated, depth + 1);
     }
     if (kind != CXCursor_DeclRefExpr) {
         return std::unexpected(resource_refusal(designated, std::string(kUnmodeled),
@@ -124,9 +127,15 @@ ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::place_of(CX
     }
     switch (live->naming) {
         case Naming::Object:
+            if (!live->object.runs.empty()) {
+                return std::unexpected(resource_refusal(designated, "MEM-057",
+                                                        "array '" + live->object.name +
+                                                            "' is used other than by its conversion to a pointer, "
+                                                            "which the resource program does not model"));
+            }
             return Place{live->object.pointer, live->object.region, live, live->type};
         case Naming::Reference:
-            return place_through(live->alias, live->designates, live->type);
+            return place_through(live->alias, live->designates, live->type, live->element);
         case Naming::Pointer:
             break;
     }
@@ -140,8 +149,9 @@ ResourceLowering::Lowered<ResourceLowering::Place> ResourceLowering::place_of(CX
 // is live on this path.
 ResourceLowering::Place ResourceLowering::place_through(resource::PointerVar pointer,
                                                         std::optional<resource::RegionVar> region,
-                                                        const kernel::IntType& type) {
-    Place place{pointer, region, nullptr, type};
+                                                        const kernel::IntType& type,
+                                                        std::optional<kernel::Term> element) {
+    Place place{pointer, region, nullptr, type, std::move(element)};
     if (!region.has_value()) {
         return place;
     }
@@ -161,6 +171,9 @@ ResourceLowering::Place ResourceLowering::place_through(resource::PointerVar poi
 // live object the read is made at a version nothing holds, and the checker
 // refuses it (MEM-049, MEM-055; MEM-013).
 ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_place(const Place& place, CXCursor at) {
+    if (place.object != nullptr && !place.object->object.runs.empty()) {
+        return read_element(place, at);
+    }
     const kernel::IntType type = place.type;
     const resource::LogicalVar target = fresh_logical(type);
     const resource::LogicalVar saved = fresh_logical(type);
@@ -173,6 +186,9 @@ ResourceLowering::Lowered<ResourceLowering::Value> ResourceLowering::read_place(
 // A write of a place's whole value: its object's contents get a fresh
 // version, and its object is initialized (MEM-049, MEM-055).
 ResourceLowering::Done ResourceLowering::write_place(const Place& place, CXCursor at) {
+    if (place.object != nullptr && !place.object->object.runs.empty()) {
+        return write_element(place, at);
+    }
     const resource::Version written = fresh_version();
     const std::uint32_t leaves = place.object != nullptr ? place.object->object.leaves : 1;
     emit(resource::Write{place.pointer, leaves, written}, at);
@@ -213,7 +229,7 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
             return std::unexpected(resource_refusal(value, std::string(kCorrespondence),
                                                     "the object '&' designates here is not of the type it points to"));
         }
-        return PointerValue{place->pointer, place->region, *pointee};
+        return PointerValue{place->pointer, place->region, *pointee, place->element};
     }
     if (kind == CXCursor_DeclRefExpr) {
         const Live* live = find_live(clang_getCursorReferenced(value));
@@ -223,7 +239,7 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
                                                         "' is not a local pointer of this function, which the "
                                                         "resource program does not model yet"));
         }
-        return PointerValue{live->alias, live->designates, live->type};
+        return PointerValue{live->alias, live->designates, live->type, live->element};
     }
     // An implicit operation libclang does not name: the read of a local
     // pointer, a conversion adding qualifiers to what a pointer points to, or
@@ -235,6 +251,10 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
         }
         const CXType from = clang_getCanonicalType(clang_getCursorType(operand));
         const CXType to = clang_getCanonicalType(clang_getCursorType(value));
+        if (from.kind == CXType_ConstantArray || from.kind == CXType_IncompleteArray ||
+            from.kind == CXType_VariableArray) {
+            return decayed_pointer(operand);
+        }
         if (from.kind == CXType_Pointer) {
             const CXType from_pointee = clang_getPointeeType(from);
             const CXType to_pointee = clang_getPointeeType(to);
@@ -252,6 +272,10 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
                                                 "an implicit conversion to a pointer from a value of type '" +
                                                     take(clang_getTypeSpelling(from)) +
                                                     "' is not modeled by the resource program yet"));
+    }
+    if (kind == CXCursor_BinaryOperator && (clang_getCursorBinaryOperatorKind(value) == CXBinaryOperator_Add ||
+                                            clang_getCursorBinaryOperatorKind(value) == CXBinaryOperator_Sub)) {
+        return offset_pointer(value, depth + 1);
     }
     if (kind == CXCursor_BinaryOperator || kind == CXCursor_CompoundAssignOperator ||
         (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(value) != CXUnaryOperator_AddrOf)) {
@@ -337,6 +361,15 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
             return std::unexpected(
                 resource_refusal(bound, std::string(kPointers), "a reference must bind to a live scalar object"));
         }
+        // No operation owes that an element bound to exists, which C++
+        // requires of the binding itself ([dcl.ref]): such a binding is
+        // refused (MEM-057).
+        if (place->element.has_value() || !place->object->object.runs.empty()) {
+            return std::unexpected(resource_refusal(bound, "MEM-057",
+                                                    "reference '" + name +
+                                                        "' bound to an element of an array is not modeled by the "
+                                                        "resource program"));
+        }
         if (!(place->type == *designated)) {
             return std::unexpected(
                 resource_refusal(variable, std::string(kCorrespondence),
@@ -344,6 +377,7 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
         }
         emit(resource::Copy{live.alias, place->pointer}, variable);
         live.designates = place->region;
+        live.element = place->element;
     } else if (const auto created = resource_allocation(initializer.front())) {
         // `T* p = new T...` (MEM-056).
         auto region = lower_new(*created, live.alias, live.type, variable);
@@ -362,6 +396,7 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
             emit(resource::Null{live.alias}, variable);
         }
         live.designates = value->region;
+        live.element = value->element;
     }
     state_.live.push_back(std::move(live));
     return {};
@@ -399,6 +434,7 @@ ResourceLowering::Done ResourceLowering::assign_pointer(CXCursor left, CXCursor 
     }
     // `emit` does not move what is live, so `live` still names it.
     live->designates = value->region;
+    live->element = value->element;
     return {};
 }
 
@@ -425,6 +461,12 @@ ResourceLowering::Done ResourceLowering::agree(const PathState& arriving, const 
                                                         "' designates different objects, or is null on some routes "
                                                         "only, where routes meet here, which the resource program "
                                                         "does not model yet"));
+        }
+        if (there.naming != Naming::Object && here.element != there.element) {
+            return std::unexpected(resource_refusal(at, "MEM-057",
+                                                    "pointer '" + there.object.name +
+                                                        "' designates different elements on different routes where "
+                                                        "routes meet here, which the resource program does not model"));
         }
     }
     return agree_dynamic(arriving, target, at);

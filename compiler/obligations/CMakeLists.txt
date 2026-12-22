@@ -47,6 +47,7 @@ add_library(cppl_obligations STATIC
     src/resource_call.cpp
     src/resource_certificate.cpp
     src/resource_contract.cpp
+    src/resource_layout.cpp
     src/status.cpp
     src/trust.cpp
     src/value_names.cpp

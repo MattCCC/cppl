@@ -36,11 +36,28 @@ struct ResourceRefusal {
     friend bool operator==(const ResourceRefusal&, const ResourceRefusal&) = default;
 };
 
+// A run of an array's elements held as one chunk (MEM-057): the leaves
+// [lo, hi) of its region, the state of their objects and the version of their
+// contents.
+struct LiveRun {
+    std::uint32_t lo = 0;
+    std::uint32_t hi = 0;
+    resource::ObjectState state = resource::ObjectState::Absent;
+    resource::Version version;
+
+    friend bool operator==(const LiveRun&, const LiveRun&) = default;
+};
+
 // An automatic object the lowering holds live where a node starts: the
 // pointer variable its storage was acquired as and the one its object was
 // begun as, its region, its leaves, the state of its objects and the version
 // of its contents, as the lowering tracks them along the paths that reach the
 // node (MEM-048). Until the object is begun, `pointer` is `storage`.
+//
+// An array's elements are `runs`, in leaf order and covering all its leaves,
+// each a chunk of its own; `state` is then the least state of a run and
+// `version` the first run's. A scalar has no runs: it is one chunk at `state`
+// and `version` (MEM-057).
 //
 // An object `new` made is listed after every automatic one, as long as it
 // exists; while a non-throwing allocation's resources are guarded by its
@@ -54,6 +71,7 @@ struct LiveObject {
     std::uint32_t leaves = 1;
     resource::ObjectState state = resource::ObjectState::Absent;
     resource::Version version;
+    std::vector<LiveRun> runs = {};
     bool guarded = false;
 
     friend bool operator==(const LiveObject&, const LiveObject&) = default;
