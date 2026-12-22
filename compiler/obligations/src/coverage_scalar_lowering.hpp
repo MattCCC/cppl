@@ -815,19 +815,30 @@ class Lowering {
             auto body = proposition(q.body[0], next, depth + 1);
             if (!body)
                 return std::nullopt;
-            const auto bind = [&](Formula p) {
-                p = close_memberships(std::move(p), next, scope.size(), universal);
+            const auto bind_as = [&](Formula p, bool every) {
+                p = close_memberships(std::move(p), next, scope.size(), every);
                 if (!charge(p.nodes + q.binders.size()))
                     return Formula{P::falsity(), 1};
                 for (std::size_t i = next.size(); i > scope.size(); --i)
-                    p.tree = universal ? P::for_all(next[i - 1].type, std::move(p.tree))
-                                       : P::exists(next[i - 1].type, std::move(p.tree));
+                    p.tree = every ? P::for_all(next[i - 1].type, std::move(p.tree))
+                                   : P::exists(next[i - 1].type, std::move(p.tree));
                 p.nodes += q.binders.size();
                 return p;
             };
+            const auto bind = [&](Formula p) {
+                return bind_as(std::move(p), universal);
+            };
             body->stated = bind(std::move(body->stated));
+            // An existential requires its body defined at some value of its
+            // binders; where a binder is no integer, at every value or at some
+            // value (SPEC.md SPECEXPR-002, SPECEXPR-008).
+            bool named = true;
+            for (std::size_t i = scope.size(); i < next.size(); ++i)
+                named = named && next[i].type.is_integer();
             if (body->required)
-                body->required = bind(std::move(*body->required));
+                body->required = universal || named
+                                     ? bind(std::move(*body->required))
+                                     : joined(bind_as(*body->required, true), bind(*body->required), P::disjunction);
             body->truth = universal ? bind(std::move(body->truth)) : body->stated;
             if (exhausted_)
                 return std::nullopt;

@@ -564,7 +564,9 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
     // body defined: otherwise an existential whose body is undefined at every
     // value would state a falsehood, and a premise standing on it would hold
     // vacuously, so that undefined behavior established the implication
-    // (SPECEXPR-002).
+    // (SPECEXPR-002, SPECEXPR-008). No term names a value of a binder that is
+    // no integer, so there it is every value or some value: the same wherever
+    // the binders range over a value, and over none nothing is evaluated.
     if (const auto* existential = std::get_if<vir::Existential>(&expression.node)) {
         if (!expression.type.is_proposition() || existential->binders.empty() || existential->body.size() != 1)
             return fail("malformed existential proposition", location);
@@ -593,10 +595,20 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         if (needs_domain && !body->required)
             body->required = kernel::predicate(kernel::Term::literal(kernel::kBoolean, 1), true);
         if (body->required.has_value()) {
-            auto some = quantify(std::move(*body->required));
-            if (!some)
-                return std::unexpected(some.error());
-            required = std::move(*some);
+            auto some = quantify(*body->required);
+            auto every = suppose_membership(program, existential->binders, std::move(*body->required), location,
+                                            parameter_count, nullptr, &needs_domain, reach.indices);
+            if (!some || !every)
+                return std::unexpected(!some ? some.error() : every.error());
+            bool named = true;
+            for (const auto& binder : std::views::reverse(existential->binders)) {
+                const auto type = lower_type(binder);
+                if (!type)
+                    return fail("unsupported quantifier binder type", location);
+                named = named && type->is_integer();
+                *every = kernel::Proposition::for_all(*type, std::move(*every));
+            }
+            required = named ? std::move(*some) : kernel::Proposition::disjunction(std::move(*every), std::move(*some));
         }
         // Some value making the body defined need not be one making it true,
         // so its truth is what it states, witness and definedness together.

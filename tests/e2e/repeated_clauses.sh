@@ -276,3 +276,46 @@ law ordered(unsigned x, unsigned y)
 
 int main() { return 0; }
 CPP
+
+# SPEC: SPECEXPR-002, SPECEXPR-008. An existential premise is defined where its
+# body is defined at every value of its binders, which needs no witness (no
+# term names a sequence), or at some value; one whose body is defined at no
+# value is refused, and a guard of an earlier conjunct of its body counts.
+accept premise_existential_every_value <<'CPP'
+law zeros(@Seq<@Z> s)
+    expects (exists (@Seq<@N> p) { size(p) == size(s) && forall (@N i) { i < size(p) ==> at(p, i) == @N(0) } })
+    proves (size(s) == size(s));
+
+int main() { return 0; }
+CPP
+accept premise_existential_some_value <<'CPP'
+law some(unsigned y)
+    expects (exists (unsigned x) { 7u / x == y })
+    proves (y == y);
+
+int main() { return 0; }
+CPP
+accept premise_existential_witness_in_scope <<'CPP'
+law first(@Seq<@Z> s)
+    expects (@N(0) < size(s))
+    expects (exists (@Seq<@Z> p) { at(p, @N(0)) == at(s, @N(0)) })
+    proves (size(s) == size(s));
+
+int main() { return 0; }
+CPP
+reject premise_existential_no_value \
+    "premise_existential_no_value.cpp:2:5: error.*each 'expects' clause of law 'hidden' must be well defined under the clauses before it" \
+    "counterexample: .*y = 0" <<'CPP'
+law hidden(unsigned y)
+    expects (exists (unsigned x) { 7u / y == x })
+    proves (y != 0u);
+
+int main() { return 0; }
+CPP
+reject premise_existential_unguarded_read "each 'expects' clause of law 'first' must be well defined" <<'CPP'
+law first(@Seq<@Z> s)
+    expects (exists (@Seq<@Z> p) { at(p, @N(0)) == at(s, @N(0)) })
+    proves (size(s) == size(s));
+
+int main() { return 0; }
+CPP

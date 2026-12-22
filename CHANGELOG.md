@@ -101,6 +101,12 @@ the only assurance for production code (`README.md`, "Status").
   written on the collection: the same requirement, obligations and
   certificate as the functional spelling; any other member is refused by name
   (CXXTYPE-006, `e2e_collection_member_calls`).
+- A concrete Law owes its premise well defined before it is assumed, each
+  `expects` clause under the clauses before it (CONTRACT-024, SPECEXPR-007).
+  An existential whose binder is no integer, such as a sequence, is defined
+  where its body is defined at every value or at some value of the binder
+  (SPECEXPR-008): no term names a sequence, so the "some value" form alone
+  refused well-defined premises of the shipped library for want of a witness.
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".
