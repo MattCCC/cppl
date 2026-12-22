@@ -190,7 +190,7 @@ Inductive stored_ghost_rule (tbl : list (version * lvar)) (R : rstate)
    the target where the leaf may hold the null pointer (MEM-071). *)
 Inductive owned_rule (tbl : list (version * lvar)) (G : list prop) (R : rstate)
     : operation -> list (option prop) -> list (edge_kind * node_state) -> Prop :=
-| ORRead : forall t p lf r v f s o pre post maybe,
+| ORRead : forall t p lf r v f s o pre post (maybe : bool),
     prov_for R p f -> rs_stored R = pre ++ s :: post ->
     fp_region (ch_fp (sd_holder s)) = pv_region f -> fp_gen (ch_fp (sd_holder s)) = pv_gen f ->
     (lf < pv_stride f)%nat -> sd_opened s = None -> sd_owns s = Some o ->
@@ -663,7 +663,8 @@ Proof.
   intros tbl G R p lf src v k f c Hf Ht W St Lf iota rho M F Ok (cs & ts & So & V) Cn SG OW.
   destruct (owed_3 I rho _ _ _ OW) as [O1 [O2 O3]].
   apply owe_at_most_value in O1. apply owe_equal_value in O2, O3.
-  unfold member_base in O2, O3. rewrite !value_plus', !value_integer' in O1, O2, O3.
+  unfold member_base in O2, O3. rewrite value_plus', value_integer' in O1, O2.
+  rewrite value_plus', (value_plus' I rho (pv_off f)), !value_integer' in O3.
   destruct (access_view I iota rho M R _ p f k c true V Hf Ht) as (Ptr & Bd & a & Ha & L0 & L1 & L2 & Live & Lv).
   destruct Ht as (Hk & Reg & Gen). specialize (Gen eq_refl).
   split.
