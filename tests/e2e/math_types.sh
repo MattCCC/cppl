@@ -152,3 +152,42 @@ refuse mixedInference 'incompatible parametric Law application' <<'CPP'
 law twice(@Type T,@Fn<T,T> f,T x) expects(f(x) == x) proves(f(f(x)) == x);
 law mixed(@Fn<@Z,@Z> g,@N y) expects(g(toInt(y)) == toInt(y)) proves(g(g(toInt(y))) == toInt(y)) { exact twice(g,y); }
 CPP
+
+# SCHEMA-027 (D9). `@Z(e)` of a natural is the embedding `toInt(e)`, with
+# the same node and certificate; `@Z(e)` of an integer and `@N(e)` of a
+# natural are `e`. Conversions apply in Laws, quotient relations and lifts.
+accept conversions 9 <<'CPP'
+law embed(@N n) proves(@Z(n) == toInt(n));
+law sum(@N a,@N b) proves(@Z(a + b) == toInt(a) + toInt(b));
+law naturalIdentity(@N a,@N b) proves(@N(natDiv(a,b)) == natDiv(a,b));
+law integerIdentity(@Z a,@Z b) proves(@Z(euclidMod(a,b)) == euclidMod(a,b));
+@quotient Parity(@N x,@N y) = euclidMod(@Z(x),@Z(2)) == euclidMod(@Z(y),@Z(2));
+@lift widened(Parity x) : @Z = euclidMod(@Z(x),@Z(2));
+law parity(Parity a,Parity b) expects(a == b) proves(widened(a) == widened(b));
+CPP
+printf '%s\n' 'law embed(@N n) proves(toInt(n) == toInt(n));' > spelled.cpp
+printf '%s\n' 'law embed(@N n) proves(@Z(n) == toInt(n));' > converted.cpp
+"$cppl" -std=c++20 -fsyntax-only spelled.cpp --cppl-emit-evidence=spelled.ev
+"$cppl" -std=c++20 -fsyntax-only converted.cpp --cppl-emit-evidence=converted.ev
+grep -o -e '(scalar [^:]*' -e 'typed:scalar:[0-9a-f]*' converted.ev > converted.node
+grep -Fq '(eq 0 (toInt 0 (ref 0)) (toInt 0 (ref 0)))' converted.node
+grep -o -e '(scalar [^:]*' -e 'typed:scalar:[0-9a-f]*' spelled.ev | cmp - converted.node
+# A conversion needs a value of @N or @Z; a quotient value is no scalar, and
+# the partial `@N(e)` of an integer owes a bound a scalar certificate cannot
+# carry (SCHEMA-032).
+refuse convertBoolean "'@Z(e)' converts a value of @N or @Z" <<'CPP'
+law boolean(bool b,@N n) proves(@Z(b) == toInt(n));
+CPP
+refuse convertQuotient "'@Z(e)' converts a value of @N or @Z" <<CPP
+$quotient
+law raw(Same a) proves(@Z(a) == shifted(a));
+CPP
+refuse convertPartial "'@N(e)' of an integer owes '@Z(0) <= e' (SCHEMA-032)" <<'CPP'
+@quotient Same(@Z x,@Z y) = x == y;
+@lift lowered(Same x) : @N = @N(x);
+CPP
+# GRAMMAR 29 (D1). The legacy spelling of implication is no connective of a
+# mathematical unit; only `==>` is.
+refuse legacyArrow "expected name before '>'" <<'CPP'
+law legacy(@N a,@N b) proves(natDiv(a,b) == natDiv(a,b) -> true);
+CPP

@@ -2839,6 +2839,8 @@ math-quotient-call-same-function	compiler/artifact/src/evidence_scalar.cpp	if (l
 math-quotient-call-same-argument	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[j] != right.parts[j])	if (false && left.parts[j] != right.parts[j])	^e2e_math_types$
 math-congruence-same-function	compiler/artifact/src/evidence_relations.cpp	x.tag != y.tag || x.slot != y.slot ||	x.tag != y.tag ||	^e2e_math_types$
 math-congruence-every-argument	compiler/artifact/src/evidence_relations.cpp	for (std::size_t i = projection ? 1 : 0; i < x.parts.size(); ++i) {	for (std::size_t i = x.parts.size(); i < x.parts.size(); ++i) {	^e2e_math_types$
+math-conversion-partial-natural	compiler/driver/src/math_scalar.cpp	check(from == "natural", n,	check(true, n,	^e2e_math_types$
+math-conversion-integer-embedding	compiler/driver/src/math_scalar.cpp	? N{"toInt", 0, {std::move(inner)}} : inner;	? inner : inner;	^e2e_math_types$
 collection-witness-exact	compiler/driver/src/math_encode.cpp	(fact->second == bound || fact->second == member)	(true || fact->second == bound || fact->second == member)	^e2e_collection_notation$
 collection-witness-negated-arm	compiler/driver/src/math_encode.cpp	otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});	otherwise.facts.insert_or_assign(args[1].text, guard);	^e2e_collection_notation$
 collection-member-known	compiler/driver/src/math_encode.cpp	check(name == "size" || name == "contains" || name == "at", member,	check(true || name == "size" || name == "contains" || name == "at", member,	^e2e_collection_notation$

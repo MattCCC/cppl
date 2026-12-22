@@ -185,6 +185,12 @@ the only assurance for production code (`README.md`, "Status").
   expects(f(x) == x) proves(f(f(x)) == x);` used to stay unproven. Injectivity,
   another function and other arguments still prove nothing (`e2e_math_types`).
   Verification results change: more Laws are proven.
+- Scalar Laws, quotient relations and lifts convert any value with `@Z(e)` and
+  `@N(e)` (SCHEMA-027): `@Z(e)` of a natural is `toInt(e)` with the same
+  certificate, `@Z(e)` of an integer and `@N(e)` of a natural are `e`. The
+  partial `@N(e)` of an integer is refused there by name, as the scalar
+  certificate cannot carry its bound (`e2e_math_types`). The scalar encoder no
+  longer maps the withdrawn `->`.
 - Two finite indices with equal values are one index in every typed Law, not
   only in a numeric one: `value(i) == value(j)` proves `f(i) == f(j)` for any
   result type, `p(j)` from `p(i)`, and `value(g(i)) == value(g(j))` for a
