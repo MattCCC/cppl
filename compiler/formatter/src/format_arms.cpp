@@ -26,11 +26,15 @@ source::ByteSpan nested_block(const frontend::ProofStatement& statement) {
     return statement.arms_span.length != 0 ? statement.arms_span : statement.body_span;
 }
 
+// A binding's header up to its `=`: `let h : P = ` with the written annotation
+// kept byte for byte, or `let h = ` when none is written.
 std::string canonical_let_header(std::string_view text, const frontend::ProofStatement& statement) {
     std::string header = "let ";
     header += statement.reference;
-    header += " : ";
-    header += text.substr(statement.proposition.offset, statement.proposition.length);
+    if (statement.proposition.length != 0) {
+        header += " : ";
+        header += text.substr(statement.proposition.offset, statement.proposition.length);
+    }
     header += " = ";
     return header;
 }

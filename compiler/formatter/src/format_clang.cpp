@@ -162,6 +162,83 @@ std::vector<FormatEdit> parse_replacements_xml(std::string_view xml) {
     return edits;
 }
 
+// The scratch text clang-format lays out predicates in. clang-format reads
+// `==>` and `<==>` as the C++ tokens `==` `>` and `<=` `=` `>`, which neither
+// binds as the connective does nor stays whole. Each is handed to it as `<<=`:
+// like both connectives it binds more loosely than `||`, and like `==>` it
+// associates to the right (GRAMMAR.md 33), so breaks and continuation indents
+// follow their precedence. A `<==>` is one byte longer than `<<=`; `shrunk`
+// records where, so that offsets map between the two texts.
+class ConnectiveScratch {
+  public:
+    ConnectiveScratch(std::string_view text, const std::vector<source::ByteSpan>& spans) {
+        std::vector<std::pair<std::size_t, std::size_t>> found; // original offset, length
+        for (source::ByteSpan span : spans) {
+            for (std::size_t at = span.offset; at < span.end() && at < text.size(); ++at) {
+                const bool after_operator = at >= 8 && text.substr(at - 8, 8) == "operator";
+                if (text.substr(at, 4) == "<==>" && at + 4 <= span.end()) {
+                    found.emplace_back(at, 4);
+                    at += 3;
+                } else if (text.substr(at, 3) == "==>" && at + 3 <= span.end() && !after_operator) {
+                    found.emplace_back(at, 3);
+                    at += 2;
+                }
+            }
+        }
+        std::ranges::sort(found);
+        std::size_t cursor = 0;
+        for (const auto& [offset, length] : found) {
+            if (offset < cursor)
+                continue;
+            text_.append(text.substr(cursor, offset - cursor));
+            if (length == 4)
+                shrunk_.push_back({offset, text_.size()});
+            tokens_.push_back(text_.size());
+            text_ += "<<=";
+            cursor = offset + length;
+        }
+        text_.append(text.substr(cursor));
+    }
+
+    const std::string& text() const {
+        return text_;
+    }
+
+    // Whether a scratch range touches a substituted token's own bytes: such an
+    // edit would rewrite the connective, so it is never applied.
+    bool touches_connective(std::size_t begin, std::size_t end) const {
+        return std::ranges::any_of(tokens_, [&](std::size_t token) { return begin < token + 3 && token < end; });
+    }
+
+    std::size_t to_scratch(std::size_t original) const {
+        std::size_t removed = 0;
+        for (const Shrunk& shrunk : shrunk_)
+            removed += shrunk.original + 4 <= original ? 1 : 0;
+        return original - removed;
+    }
+
+    // The original offset of a scratch offset, or nothing inside a `<<=` that
+    // stands for `<==>`, where no original offset corresponds.
+    std::optional<std::size_t> to_original(std::size_t scratch) const {
+        std::size_t added = 0;
+        for (const Shrunk& shrunk : shrunk_) {
+            if (shrunk.scratch < scratch && scratch < shrunk.scratch + 3)
+                return std::nullopt;
+            added += shrunk.scratch + 3 <= scratch ? 1 : 0;
+        }
+        return scratch + added;
+    }
+
+  private:
+    struct Shrunk {
+        std::size_t original;
+        std::size_t scratch;
+    };
+    std::string text_;
+    std::vector<Shrunk> shrunk_;
+    std::vector<std::size_t> tokens_; // scratch offset of every substituted `<<=`
+};
+
 } // namespace
 
 namespace detail {
@@ -302,8 +379,9 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
         return {};
     }
 
+    const ConnectiveScratch connectives(text, spans);
     const std::filesystem::path source_path = scratch.path() / (stem.empty() ? "buffer.cpp" : stem);
-    if (!driver::write_scratch_file(source_path, text)) {
+    if (!driver::write_scratch_file(source_path, connectives.text())) {
         report(out, diagnostics::Severity::Error, diagnostics::Category::Internal,
                "could not write a scratch copy of '" + stem + "'");
         return {};
@@ -319,8 +397,9 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
 
     std::vector<std::string> arguments{*style, "--output-replacements-xml"};
     for (source::ByteSpan span : spans) {
-        arguments.push_back("--offset=" + std::to_string(span.offset));
-        arguments.push_back("--length=" + std::to_string(span.length));
+        const std::size_t begin = connectives.to_scratch(span.offset);
+        arguments.push_back("--offset=" + std::to_string(begin));
+        arguments.push_back("--length=" + std::to_string(connectives.to_scratch(span.end()) - begin));
     }
     arguments.push_back(source_path.string());
 
@@ -344,7 +423,14 @@ std::vector<FormatEdit> format_expression_spans(std::string_view text, const std
         return {};
     }
 
-    std::vector<FormatEdit> edits = parse_replacements_xml(*xml);
+    std::vector<FormatEdit> edits;
+    for (FormatEdit& edit : parse_replacements_xml(*xml)) {
+        const std::optional<std::size_t> begin = connectives.to_original(edit.span.offset);
+        const std::optional<std::size_t> end = connectives.to_original(edit.span.end());
+        if (!begin || !end || connectives.touches_connective(edit.span.offset, edit.span.end()))
+            continue;
+        edits.push_back({{*begin, *end - *begin}, std::move(edit.replacement)});
+    }
     std::ranges::sort(edits,
                       [](const FormatEdit& lhs, const FormatEdit& rhs) { return lhs.span.offset < rhs.span.offset; });
     return edits;
