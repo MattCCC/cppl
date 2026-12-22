@@ -1,4 +1,10 @@
 From CppL Require NativeKernelReachedTokens.
 Print Assumptions NativeKernelReachedTokens.reached_below.
+Print Assumptions NativeKernelReachedTokens.lookup_root.
+Print Assumptions NativeKernelReachedTokens.root_lookup.
+Print Assumptions NativeKernelReachedTokens.below_objects.
+Print Assumptions NativeKernelReachedTokens.assign_below.
+Print Assumptions NativeKernelReachedTokens.reached_cells_below.
+Print Assumptions NativeKernelReachedTokens.reached_extendable.
 Print Assumptions NativeKernelReachedTokens.reached_revision_is_new.
 Print Assumptions NativeKernelReachedTokens.offered_reached.
