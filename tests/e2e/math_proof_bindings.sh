@@ -128,6 +128,60 @@ law read(@Seq<@Z> s,@Z x,@N i,@Fn<@Z,@Prop> P) expects(k : i<size(s),e : at(s,i,
 CPP
 cmp stated/law.ev inferred/law.ev
 
+# SCHEMA-076. A read under the guard of an implication, a conjunction or a
+# disjunction names that guard, as the reader resolves it.
+cat > guards.cpp <<'CPP'
+law implied(@Seq<@Z> s,@N i,@Z x) expects(e : forall(@N j){j < size(s) ==> at(s,j) == x})
+    proves(i < size(s) ==> s[i] == x);
+law useImplied(@Seq<@Z> t,@N k,@Z y) expects(all : forall(@N j){j < size(t) ==> at(t,j) == y})
+    proves(k < size(t) ==> t[k] == y)
+{
+    let p = implied(t,k,y);
+    exact p;
+}
+law joined(@Seq<@Z> s,@N i,@Z x) expects(e : x == x) proves(i < size(s) && s[i] == x ==> x == s[i]);
+law useJoined(@Seq<@Z> t,@N k,@Z y) expects(e : y == y) proves(k < size(t) && t[k] == y ==> y == t[k])
+{
+    let p = joined(t,k,y);
+}
+law either(@Seq<@Z> s,@N i,@Z x) expects(e : forall(@N j){!(j < size(s)) || at(s,j) == x})
+    proves(!(i < size(s)) || s[i] == x);
+law useEither(@Seq<@Z> t,@N k,@Z y) expects(all : forall(@N j){!(j < size(t)) || at(t,j) == y})
+    proves(!(k < size(t)) || t[k] == y)
+{
+    let p = either(t,k,y);
+    exact p;
+}
+CPP
+for std in c++17 c++20 c++23; do
+    "$cppl" -std=$std -fsyntax-only guards.cpp --cppl-emit-evidence=guards.$std.ev
+    "$recheck" guards.$std.ev > guards.$std
+    grep -Fq '12 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 12 obligations,' \
+        guards.$std
+done
+cmp guards.c++17.ev guards.c++20.ev
+cmp guards.c++20.ev guards.c++23.ev
+written guardStated <<'CPP'
+law implied(@Seq<@Z> s,@N i,@Z x) expects(e : forall(@N j){j < size(s) ==> at(s,j) == x})
+    proves(i < size(s) ==> s[i] == x);
+law use(@Seq<@Z> t,@N k,@Z y) expects(all : forall(@N j){j < size(t) ==> at(t,j) == y}) proves(k < size(t) ==> t[k] == y)
+{
+    let p : k < size(t) ==> t[k] == y = implied(t,k,y);
+    exact p;
+}
+CPP
+written guardInferred <<'CPP'
+law implied(@Seq<@Z> s,@N i,@Z x) expects(e : forall(@N j){j < size(s) ==> at(s,j) == x})
+    proves(i < size(s) ==> s[i] == x);
+law use(@Seq<@Z> t,@N k,@Z y) expects(all : forall(@N j){j < size(t) ==> at(t,j) == y}) proves(k < size(t) ==> t[k] == y)
+{
+    let p = implied(t,k,y);
+    exact p;
+}
+CPP
+cmp guardStated/law.ev guardInferred/law.ev
+grep -Fq 'guard_witness' guardInferred/law.ev
+
 refuse() {
     local name=$1 message=$2
     cat > "$name.cpp"

@@ -1004,6 +1004,10 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   the proposition yields. A fact used as evidence now closes a goal that is
   identical to its conclusion as the reader reads both, definitions unfolded
   (SCHEMA-074). No reader rule and no kernel change (`e2e_math_proof_bindings`).
+- `let h = evidence;` in a mathematical Law body also accepts a proposition
+  that reads an element under the guard of an implication, a conjunction or a
+  disjunction: the read names that guard, as the reader resolves it
+  (SCHEMA-076, SCHEMA-077, `e2e_math_proof_bindings`).
 
 ### Fixes
 
