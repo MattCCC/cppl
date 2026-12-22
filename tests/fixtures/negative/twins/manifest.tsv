@@ -71,6 +71,7 @@ twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	erro
 twin	equivalence/abi_targets.cpp	negative/twins/abi_targets.cpp	error \[kernel-rejection\]: return path 'identity path 1' does not satisfy its contract	-	-
 twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-
 twin	exact_products.cpp	negative/twins/exact_products.cpp	law 'square_is_nonnegative' is not proven	-	-ffp-contract=off
+covered	exact_premises.cpp	negative/exact_premise_unproven.cpp	negative/exact_premises.sh	-	-
 covered	constructor_subobjects.cpp	negative/constructor_member_precondition.cpp	negative/constructors.sh	-	-
 covered	constructor_measure.cpp	negative/constructor_measure_delegated.cpp	negative/constructors.sh	-	-
 twin	equivalence/conditional_proof.cpp	negative/twins/equivalence_conditional_proof.cpp	error \[proof-failure\]: 'premise' has no matching premise to stand for	-	-

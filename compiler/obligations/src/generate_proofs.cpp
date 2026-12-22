@@ -933,6 +933,10 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
         if (auto ranged = use_in_range(body, step, reference, arguments, exact != nullptr, goal, reason, engine)) {
             return std::move(*ranged);
         }
+        if (exact != nullptr) {
+            if (auto scoped = detail::generation::exact_in_scope(body, step, reference, arguments, goal, engine))
+                return std::move(*scoped);
+        }
         // Compare both formulas at one depth. A shift across the target's
         // own binders can otherwise make two different indices look equal.
         const auto& stated = outer_statement ? *outer_statement : instantiated->proposition;

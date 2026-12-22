@@ -63,8 +63,9 @@ reject used_as_a_value \
     "law 'kept' is applied inside a C++ expression, and a Law application states a proposition and has no value" <<'CPP'
 law wrong(unsigned x) proves (kept(x) == true);
 CPP
-# The application states an implication, never its conclusion.
-reject conclusion_alone "'h' does not prove what proof 'wrong' claims" <<'CPP'
+# The application states an implication, never its conclusion, and its
+# premise is not proven where 'exact' stands (PROOF-016).
+reject conclusion_alone "'h' establishes the goal only under premises not proven here" <<'CPP'
 proof wrong(unsigned x) proves (kept(x) -> identity(x) == 0u) {
     assume h : kept(x);
     exact h;

@@ -185,6 +185,8 @@ let-evidence-states-the-fact	compiler/obligations/src/generate_proofs.cpp	if (in
 let-body-ends-with-the-fact	compiler/obligations/src/generate_proofs.cpp	if (nested.cursor != let.body.size()) {	if (false) {	^negative_proof_let$
 let-names-the-fact	compiler/obligations/src/generate_proofs.cpp	body.assumptions.emplace_back(position, *written);	(void)position;	^(e2e|negative)_proof_let$
 let-restates-the-goal	compiler/obligations/src/generate_proofs.cpp	kernel::Proposition used = kernel::Proposition::implication(*written, *inner);	kernel::Proposition used = kernel::Proposition::implication(*written, *written);	^e2e_proof_let$
+exact-establishes-each-premise	compiler/obligations/src/generate_exact.cpp	if (!states(instantiated->proposition) &&	if (false &&	^negative_exact_premises$
+exact-premises-from-scope	compiler/obligations/src/generate_exact.cpp	standing_assumptions(body), body.automation, inner)	std::vector<Standing>{}, body.automation, inner)	^e2e_exact_premises$
 cases-case-premise-stands	compiler/obligations/src/generate_cases.cpp	holds.assumptions.emplace_back(kUnnamed, positive);	(void)positive;	^(e2e_enum_cases|e2e_structural_cases|e2e_omitted_case)$
 cases-goal-shifted-past-the-hole	compiler/obligations/src/generate_cases.cpp	kernel::Term::literal(kernel::kBoolean, 1), kernel::shift(*inner, 1),	kernel::Term::literal(kernel::kBoolean, 1), *inner,	^(e2e_enum_cases|e2e_structural_cases|e2e_omitted_case)$
 contradiction-names-its-evidence	compiler/obligations/src/contradiction.cpp	facts.push_back(std::move(named));	(void)named;	^(e2e_contradiction|e2e_omitted_case|unit_contradiction_test)$

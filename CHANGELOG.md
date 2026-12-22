@@ -90,6 +90,13 @@ the only assurance for production code (`README.md`, "Status").
   one (SCHEMA-031); propositions, functions, sorts, pairs and nested subtypes
   are still refused (`unit_math_domain_test`, `e2e_math_domains`).
   Verification results change: more Laws are proven.
+- `exact` accepts evidence that concludes the goal behind premises, such as a
+  Law with an `expects` clause, and establishes each premise where it stands,
+  exactly as `let` does with the same evidence (PROOF-012, PROOF-016). It used
+  to refuse such evidence even with every premise named in scope, while `let`
+  and the refinement membership of an argument were accepted. A premise not
+  established there is refused by name (`e2e_exact_premises`,
+  `negative_exact_premises`). Proofs accepted before are unchanged.
 - Qualified proof references and unqualified evidence lookup respect
   namespace and class scope. An inaccessible proof or trusted Law can
   no longer supply evidence merely because its name is unique in the unit.
