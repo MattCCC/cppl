@@ -347,7 +347,7 @@ N Encode::type_of(const N& value) const {
     return {};
 }
 
-// D9, SCHEMA-027. `@Z(e)` and `@N(e)` of a natural or integer value: a
+// SCHEMA-027. `@Z(e)` and `@N(e)` of a natural or integer value: a
 // numeral is the literal, `@Z` of a natural is `toInt`, and a conversion to
 // the value's own domain is the value.
 N Encode::conversion(const Node& n) {

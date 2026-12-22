@@ -46,7 +46,7 @@ done
 cmp notation.c++17.ev notation.c++20.ev
 cmp notation.c++20.ev notation.c++23.ev
 
-# D5: the certificate of each notation is byte for byte that of the
+# The certificate of each notation is byte for byte that of the
 # functional observation, with the witness inferred or written.
 written() {
     mkdir -p "$1"

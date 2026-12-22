@@ -153,7 +153,7 @@ law twice(@Type T,@Fn<T,T> f,T x) expects(f(x) == x) proves(f(f(x)) == x);
 law mixed(@Fn<@Z,@Z> g,@N y) expects(g(toInt(y)) == toInt(y)) proves(g(g(toInt(y))) == toInt(y)) { exact twice(g,y); }
 CPP
 
-# SCHEMA-027 (D9). `@Z(e)` of a natural is the embedding `toInt(e)`, with
+# SCHEMA-027. `@Z(e)` of a natural is the embedding `toInt(e)`, with
 # the same node and certificate; `@Z(e)` of an integer and `@N(e)` of a
 # natural are `e`. Conversions apply in Laws, quotient relations and lifts.
 accept conversions 9 <<'CPP'
@@ -191,7 +191,7 @@ refuse unnamedConstruct 'expected scalar expression at the index expression' <<'
 @quotient Indexed(@Z x,@Z y) = x[@N(0)] == y;
 CPP
 if grep -Fq "at ''" unnamedConstruct.err; then exit 1; fi
-# GRAMMAR 29 (D1). The legacy spelling of implication is no connective of a
+# GRAMMAR 29. The legacy spelling of implication is no connective of a
 # mathematical unit; only `==>` is.
 refuse legacyArrow "expected name before '>'" <<'CPP'
 law legacy(@N a,@N b) proves(natDiv(a,b) == natDiv(a,b) -> true);
