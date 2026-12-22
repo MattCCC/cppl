@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-057, MEM-058
+# SPEC: MEM-034, MEM-035, MEM-036, MEM-037, MEM-038, MEM-039, MEM-041, MEM-042, MEM-043, MEM-044, MEM-045, MEM-046, MEM-053, MEM-054, MEM-055, MEM-057, MEM-058
 # RFC 0031 workstream A: MSP-001 to MSP-005, MSP-025 to MSP-027, MSP-038 to
 # MSP-044, MSP-052 to MSP-054; TRUST.md 37, TCB-POLICY-001 to TCB-POLICY-003.
 #
@@ -422,6 +422,20 @@ check_standard() {
     fi
     [ ! -e "$out/past_end.o" ] || fail "a unit reading past the end of an array wrote an object ($standard)"
     expect_line "$out/past_end.err" "arrays_past_end.cpp:12:10: error .*'arrays_past_end' is not covered: the logical kernel refused resource obligation"
+    # MEM-055, MEM-057. The address of an element and the address a
+    # reference binds to are covered; the address of the element one past
+    # the end owes an element that is not there, and is refused.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/address_designated.cpp" \
+        -o "$out/address.o" --cppl-trust-report > "$out/address.report" 2> "$out/address.err" ||
+        fail "the address of a designated object was refused under the profile ($standard)"
+    expect_line "$out/address.report" "^    checked: function address_designated "
+    expect_line "$out/address.report" "^    checked: function address_referenced "
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/address_past_end.cpp" \
+        -o "$out/address_past.o" 2> "$out/address_past.err"; then
+        fail "the address of the element one past the end was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/address_past.o" ] || fail "a unit taking the address one past the end wrote an object ($standard)"
+    expect_line "$out/address_past.err" "address_past_end.cpp:12:10: error .*'address_past_end' is not covered: the logical kernel refused resource obligation"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
         -o "$out/objective.o" 2> "$out/objective.err"; then
         fail "an Objective-C++ definition was admitted under the profile ($standard)"

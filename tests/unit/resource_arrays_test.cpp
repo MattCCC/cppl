@@ -322,7 +322,7 @@ CPPL_TEST(pointer_walks_within_the_array_are_checked) {
                                "{\n"
                                "    int a[2] = {5, 6};\n"
                                "    int* end = a + 2;\n"
-                               "    int* also = &a[2];\n"
+                               "    int* also = &a[1];\n"
                                "    end = end - 2;\n"
                                "    return *end;\n"
                                "}\n"
@@ -351,7 +351,8 @@ CPPL_TEST(pointer_walks_within_the_array_are_checked) {
 
 // The nearest twins, each refused by a rule of the checker: past the end, by
 // no bound, by an unsigned index that wrapped, an element never written, one
-// past the end accessed, an offset beyond one past the end, and accesses
+// past the end accessed, `&` of the element one past the end (an indirection,
+// not an offset: MEM-055), an offset beyond one past the end, and accesses
 // after the array's lifetime ended. An index bounded only by a branch on
 // another read of it is not covered either: the calculus does not relate two
 // reads of one version, so the read's value is not the tested one.
@@ -441,6 +442,12 @@ CPPL_TEST(element_accesses_whose_bounds_fail_are_refused_by_the_checker) {
                                "    }\n"
                                "    return *p;\n"
                                "}\n"
+                               "verified int address_past()\n"
+                               "{\n"
+                               "    int a[2] = {};\n"
+                               "    int* p = &a[2];\n"
+                               "    return 0;\n"
+                               "}\n"
                                "verified int ended_offset()\n"
                                "{\n"
                                "    int keep = 0;\n"
@@ -454,7 +461,7 @@ CPPL_TEST(element_accesses_whose_bounds_fail_are_refused_by_the_checker) {
     for (const std::string_view standard : kStandards) {
         const auto lowered = lower(source, standard);
         for (const std::string_view name : {"beyond", "written_beyond", "unbounded", "negative", "wrapped", "guarded",
-                                            "past_end", "past_one_past", "before", "past_scalar"}) {
+                                            "past_end", "past_one_past", "before", "past_scalar", "address_past"}) {
             expect_refused(*lowered, name, "MEM-020", standard, __LINE__);
         }
         for (const std::string_view name : {"unwritten", "some_routes", "itself"}) {

@@ -166,6 +166,25 @@ ResourceLowering::Place ResourceLowering::place_through(resource::PointerVar poi
     return place;
 }
 
+// `&` of, or a reference bound to, an lvalue designated through a pointer or
+// a reference -- `*p`, `E1[E2]`, a reference's name -- makes no access, yet
+// C++ gives it a result only where the pointer designates an object
+// ([expr.unary.op], [basic.compound]; CWG 232 is unresolved), not where it is
+// null, invalid or one past the end. A `Member` of the whole element owes
+// that: a chunk the function holds of the pointer's region and generation,
+// and a whole element at its offset within its object (MEM-055). A named
+// object of the function owes nothing more.
+void ResourceLowering::owe_designated(const Place& place, CXCursor designated, CXCursor at) {
+    const CXCursor named = without_parentheses(designated);
+    if (clang_getCursorKind(named) == CXCursor_DeclRefExpr) {
+        const Live* live = find_live(clang_getCursorReferenced(named));
+        if (live != nullptr && live->naming == Naming::Object) {
+            return;
+        }
+    }
+    emit(resource::Member{resource::PointerVar{program_.pointers++}, place.pointer, 0, 1, 1}, at);
+}
+
 // A read of a place's whole value: a fresh value, named nowhere else, of the
 // version its object's contents hold. Through a pointer that designates no
 // live object the read is made at a version nothing holds, and the checker
@@ -229,6 +248,7 @@ ResourceLowering::Lowered<ResourceLowering::PointerValue> ResourceLowering::poin
             return std::unexpected(resource_refusal(value, std::string(kCorrespondence),
                                                     "the object '&' designates here is not of the type it points to"));
         }
+        owe_designated(*place, operands.front(), value);
         return PointerValue{place->pointer, place->region, *pointee, place->element};
     }
     if (kind == CXCursor_DeclRefExpr) {
@@ -375,6 +395,7 @@ ResourceLowering::Done ResourceLowering::lower_alias(CXCursor variable, const st
                 resource_refusal(variable, std::string(kCorrespondence),
                                  "the object reference '" + name + "' is bound to is not of its type"));
         }
+        owe_designated(*place, bound, variable);
         emit(resource::Copy{live.alias, place->pointer}, variable);
         live.designates = place->region;
         live.element = place->element;

@@ -566,7 +566,12 @@ hold; `if`, `while`, `do` and `for`, `break`, `continue` and `return`, with
 loop head; and values as terms of the core's primitives
 (`unit_resource_program_test`, in C++17, C++20, C++23 and C++26). Local lvalue
 references and pointers to those objects are followed to the object each
-designates, and an access through one is made to it (MEM-055). Every other form
+designates, and an access through one is made to it (MEM-055). `&*p`, `&p[i]`,
+`&a[i]` and a reference bound to `*p` owe what an access owes,
+that an object is there: one `Member` node of one element at offset 0, which the
+checker refuses where the pointer designates nothing, storage deleted or ended, or
+the element one past an array's end; `&` of a named object owes nothing
+(`unit_resource_hardening_test`, in C++17, C++20, C++23 and C++26). Every other form
 is refused by name, among them pointer parameters, pointer arithmetic and arrays other than
 MEM-057 admits, classes, calls other than MEM-058 admits,
 `new` and `delete` other than MEM-056 admits, `switch`, `goto`, `try` and `throw`, a modification inside
@@ -624,8 +629,10 @@ every element is initialized. Every bound is owed by the checker and met by the
 node's context or by a proof the kernel checks: a constant index, an index whose
 type or arithmetic keeps it in range, and a walk of a local pointer within the
 array are `Checked`; an index at or past the extent, a negative or wrapped index,
-an index with no bound, an access one past the end, an offset beyond one past the
-end, a read of an element no route wrote and an access after the array's lifetime
+an index with no bound, an access one past the end, `&a[n]` of the element one
+past the end, also where only an offset back from it is used, as in `&a[4] - 1`
+(MEM-055; `address_past_end.cpp` in `e2e_memory_safety_profile`; `a + n` forms
+the pointer one past the end), an offset beyond one past the end, a read of an element no route wrote and an access after the array's lifetime
 are refused by the checker (`unit_resource_arrays_test`, in C++17, C++20, C++23
 and C++26). An index bounded only by a branch condition is not met: the calculus
 does not yet relate two reads of one version, so such a body is not covered.
