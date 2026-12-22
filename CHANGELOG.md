@@ -1044,6 +1044,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration
   of `f`, which reported a misplaced clause word (WORD-008).
+- The clauses written on a function that is not `verified` are read, for
+  layout and for the refusal of a shared header that would keep them, also
+  when its declaration is led by attributes (`[[nodiscard]]`,
+  `__attribute__((...))`), returns a qualified, pointer, reference or
+  template type, or follows a template header; the formatter and the
+  shared-header check skipped such clauses.
 - A second `proves` clause of a Law, and a refused statement in a Law's
   proof body, each give one error at their own token. The Law no longer
   gets a second error at its keyword ("has 2 proves clauses", "must supply

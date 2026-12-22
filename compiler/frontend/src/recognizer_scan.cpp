@@ -65,7 +65,9 @@ namespace {
 // can open a declaration: no statement keyword begins them, and outside
 // brackets and template arguments they hold no operator that only an
 // expression has. In `return f(1) + proves(0);` and `x = f(1) + ensures(0);`
-// the words are the C++ names they are (SPEC.md WORD-008, GRAMMAR.md 53).
+// the words are the C++ names they are (SPEC.md WORD-008, GRAMMAR.md 53). A
+// template header is no part of them: the declaration it heads begins after
+// it, so the clauses are read once, from there.
 bool declaration_prefix(const std::vector<Token>& tokens, std::size_t first, std::size_t name) {
     static constexpr auto kStatements = std::to_array<std::string_view>(
         {"return", "co_return", "co_yield", "co_await", "throw", "goto",   "case",    "if",     "else",  "while",
@@ -79,9 +81,12 @@ bool declaration_prefix(const std::vector<Token>& tokens, std::size_t first, std
     std::size_t angles = 0;
     for (std::size_t at = first; at < name; ++at) {
         const Token& token = tokens[at];
+        if (token.is_identifier("template") && brackets == 0 && angles == 0 && at + 1 < name &&
+            tokens[at + 1].is_punctuator("<") && (at == first || !tokens[at - 1].is_punctuator("::")))
+            return false;
         if (token.kind != TokenKind::Punctuator)
             continue;
-        if (!is_one_of(token, kDeclarator) && brackets == 0 && angles == 0)
+        if (std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)
             return false;
         if (token.is_punctuator("(") || token.is_punctuator("["))
             ++brackets;
@@ -95,6 +100,40 @@ bool declaration_prefix(const std::vector<Token>& tokens, std::size_t first, std
             angles = angles > 2 ? angles - 2 : 0;
     }
     return true;
+}
+
+// The first token after the attributes that lead the declaration at `first`:
+// `[[...]]`, `__attribute__((...))`, `__declspec(...)` and `alignas(...)`, in
+// any number and order. Attributes keep their C++ placement and meaning
+// (GRAMMAR.md 40), so neither their words nor their parentheses are read as
+// the declaration's.
+std::size_t past_attributes(const std::vector<Token>& tokens, std::size_t first) {
+    std::size_t at = first;
+    while (at + 1 < tokens.size()) {
+        if (tokens[at].is_punctuator("[") && tokens[at + 1].is_punctuator("[")) {
+            std::size_t depth = 0;
+            std::size_t close = at;
+            for (; close < tokens.size(); ++close) {
+                if (tokens[close].is_punctuator("["))
+                    ++depth;
+                else if (tokens[close].is_punctuator("]") && --depth == 0)
+                    break;
+            }
+            if (close >= tokens.size() || !tokens[close - 1].is_punctuator("]"))
+                return at;
+            at = close + 1;
+        } else if ((tokens[at].is_identifier("__attribute__") || tokens[at].is_identifier("__declspec") ||
+                    tokens[at].is_identifier("alignas")) &&
+                   tokens[at + 1].is_punctuator("(")) {
+            const std::size_t close = matching_parenthesis(tokens, at + 1);
+            if (close >= tokens.size())
+                return at;
+            at = close + 1;
+        } else {
+            return at;
+        }
+    }
+    return at;
 }
 
 } // namespace
@@ -713,9 +752,10 @@ void Recognizer::read_declarations() {
         // regions for one declaration. `has_cppl_keyword` then yields to the
         // branches above, which read the declaration properly.
         std::size_t clause_index = 0;
-        if (const std::optional<std::size_t> name = find_declarator_name(tokens, index);
-            name.has_value() && specifiers_start(tokens, index) == index && !has_cppl_keyword(tokens, index, *name) &&
-            declaration_prefix(tokens, index, *name) && has_specification_clause(tokens, *name, clause_index)) {
+        const std::size_t head = past_attributes(tokens, index);
+        if (const std::optional<std::size_t> name = find_declarator_name(tokens, head == index ? index : head - 1);
+            name.has_value() && specifiers_start(tokens, index) == index && !has_cppl_keyword(tokens, head, *name) &&
+            declaration_prefix(tokens, head, *name) && has_specification_clause(tokens, *name, clause_index)) {
             record_unchecked_clauses(stream, index, *name, engine, syntax);
         }
 

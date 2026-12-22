@@ -374,7 +374,9 @@ concept-decltype-auto	compiler/frontend/src/recognizer_scan.cpp	&& !decltype_aut
 concept-keep-contract	compiler/frontend/src/recognizer_scan.cpp	!detail::recognizer::is_specification_clause(tokens[next])	true	^unit_recognizer_test$
 concept-keep-trailing	compiler/frontend/src/recognizer_scan.cpp	!trailing_return_type(tokens, close + 1, next);	true;	^unit_recognizer_test$
 clause-word-statement-prefix	compiler/frontend/src/recognizer_scan.cpp	if (is_one_of(tokens[first], kStatements))	if (false && is_one_of(tokens[first], kStatements))	^unit_recognizer_test$
-clause-word-expression-prefix	compiler/frontend/src/recognizer_scan.cpp	if (!is_one_of(token, kDeclarator) && brackets == 0 && angles == 0)	if (false && brackets == 0 && angles == 0)	^unit_recognizer_test$
+clause-word-expression-prefix	compiler/frontend/src/recognizer_scan.cpp	if (std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)	if (false && brackets == 0 && angles == 0)	^unit_recognizer_test$
+clause-word-after-template-header	compiler/frontend/src/recognizer_scan.cpp	tokens[at + 1].is_punctuator("<") && (at == first || !tokens[at - 1].is_punctuator("::")))	false)	^unit_recognizer_test$
+clause-word-past-attributes	compiler/frontend/src/recognizer_scan.cpp	const std::size_t head = past_attributes(tokens, index);	const std::size_t head = past_attributes(tokens, index) * 0 + index;	^unit_recognizer_test$
 clause-word-template-header	compiler/frontend/src/recognizer_scan.cpp	else if (token.is_punctuator("<") && brackets == 0)	else if (false && brackets == 0)	^unit_recognizer_test$
 law-body-error-once	compiler/frontend/src/recognizer_laws.cpp	if (engine.error_count() == errors && (!read || body.statements.empty())) {	if (engine.error_count() >= errors && (!read || body.statements.empty())) {	^unit_recognizer_test$
 law-end-at-token	compiler/frontend/src/recognizer_laws.cpp	report(engine, stream, cursor < tokens.size() ? tokens[cursor] : tokens.back(),	report(engine, stream, tokens[index],	^unit_recognizer_test$
