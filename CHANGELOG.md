@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to C++L are recorded here. A release's guarantees are
+All notable changes to CPPL, including the C++L language, are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
@@ -16,6 +16,10 @@ semantics `cppl-verification-26`. The compiler rejects older interfaces and
 ignores older proof-cache entries. Interface format 5 records the originating
 function and physical call offset for each runtime validation. Distinct calls
 that share a location through `#line` remain distinct in imported contracts.
+
+The project is now presented as CPPL, the verification platform, while C++L
+remains the name of its C++ language extension. Executables, flags, file
+extensions, APIs and formats are unchanged.
 
 For negative variable divisors the kernel now bounds the signed remainder
 strictly between the divisor and its mathematical negation. Rebuild evidence

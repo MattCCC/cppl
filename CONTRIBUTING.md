@@ -1,8 +1,8 @@
-# Contributing to C++L
+# Contributing to CPPL
 
-C++L is a programming language and proof system.
+CPPL is a formal verification platform. Its first and currently only supported language is C++L (C++ with Laws), a programming language and proof system.
 
-Changes to C++L therefore have a higher correctness bar than ordinary application changes.
+Changes to CPPL therefore have a higher correctness bar than ordinary application changes.
 
 A compiler bug may be inconvenient.
 

@@ -1,7 +1,7 @@
 # Your first proof
 
 This page takes a few minutes: you verify one function, break it, and read why the
-compiler refuses it. Install C++L first ([`INSTALL.md`](INSTALL.md)), and use the
+compiler refuses it. Install CPPL first ([`INSTALL.md`](INSTALL.md)), and use the
 documents of the release you install.
 
 ## 1. Check the compiler

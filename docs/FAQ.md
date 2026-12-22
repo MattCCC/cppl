@@ -1,5 +1,12 @@
 # Frequently asked questions
 
+**What is the difference between CPPL and C++L?** CPPL is the project and its
+verification platform: the compiler tools, the proof kernel, the verification IR
+and the mathematical library. C++L (C++ with Laws) is the C++ language extension
+you write, and it is the only language CPPL supports today. Other languages are an
+architectural direction, not a feature
+([`ARCHITECTURE.md`](ARCHITECTURE.md#platform-and-language-frontends)).
+
 **Does C++L replace C++?** No. It adds laws, contracts and proofs to C++, checks them
 when it compiles, and removes them. What runs is ordinary C++ with an ordinary ABI.
 [`COMPATIBILITY.md`](COMPATIBILITY.md) lists what is supported.

@@ -1,6 +1,7 @@
 cff-version: 1.2.0
-message: "If you use C++L in academic work, please cite this software and record the exact revision used."
-title: "C++L - C++ with Laws"
+message: "If you use CPPL or C++L in academic work, please cite this software and record the exact revision used."
+title: "CPPL"
+abstract: "Formal verification through mathematics, proofs and laws. Starting with C++. Built for multiple programming languages. CPPL is a formal verification platform. Its first and currently only supported language is C++L (C++ with Laws), an extension of C++."
 type: software
 authors:
   - family-names: Czapliński

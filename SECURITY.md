@@ -1,6 +1,6 @@
-# C++L Security Policy
+# CPPL Security Policy
 
-C++L treats proof soundness bugs as security issues.
+CPPL treats proof soundness bugs as security issues.
 
 A bug that causes the compiler to accept a false theorem can invalidate every guarantee built on top of that theorem.
 
@@ -198,6 +198,6 @@ Release notes should explicitly call out:
 
 # Security principle
 
-C++L's security model follows one rule:
+CPPL's security model follows one rule:
 
 > A guarantee must never appear stronger than the evidence and assumptions that justify it.

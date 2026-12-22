@@ -1,10 +1,10 @@
 # Acknowledgements
 
-C++L builds on decades of work in mathematical logic, type theory, formal verification, programming-language design, automated reasoning, and C++ systems engineering.
+CPPL and its C++ language extension, C++L, build on decades of work in mathematical logic, type theory, formal verification, programming-language design, automated reasoning, and C++ systems engineering.
 
 The mathematical foundations are described in detail in [FOUNDATIONS.md](docs/FOUNDATIONS.md).
 
-C++L does not claim invention of propositions-as-types, dependent type theory, Hoare logic, refinement typing, SMT solving, or the other established ideas on which its proof system is built. There are many amazing people with amazing projects out there who have been serving as inspiration for this.
+CPPL does not claim invention of propositions-as-types, dependent type theory, Hoare logic, refinement typing, SMT solving, or the other established ideas on which its proof system is built. There are many amazing people with amazing projects out there who have been serving as inspiration for this.
 
 C++L grows out of formal methods, dependent type theory, deductive verification, proof-carrying code, and program synthesis - applied specifically to a source-compatible C++ superset.
 
@@ -31,7 +31,7 @@ Particular intellectual credit is due to:
 
 ## Modern proof systems
 
-C++L also benefits intellectually from the work embodied in modern proof and verification systems, including:
+CPPL also benefits intellectually from the work embodied in modern proof and verification systems, including:
 
 - **Rocq / Coq** - Thierry Coquand, Gérard Huet, Christine Paulin-Mohring, and the wider Rocq community.
 - **Lean** - Leonardo de Moura, Soonho Kong, Jeremy Avigad, Floris van Doorn, Jakob von Raumer, and the wider Lean community.
@@ -63,7 +63,7 @@ These systems demonstrate different approaches to:
 - proof automation
 - verified systems programming
 
-C++L is not intended to reproduce any one of them.
+CPPL is not intended to reproduce any one of them.
 
 ---
 
@@ -85,7 +85,7 @@ C++L intends to reuse this ecosystem rather than replace it.
 
 ## Automated reasoning
 
-C++L may use external automation such as:
+CPPL may use external automation such as:
 
 - cvc5
 - Z3
@@ -96,13 +96,13 @@ C++L may use external automation such as:
 
 These systems are tools for producing or discharging proof obligations.
 
-C++L's architectural goal is that external automation should not silently become the sole definition of truth.
+CPPL's architectural goal is that external automation should not silently become the sole definition of truth.
 
 ---
 
 ## Credit policy
 
-When C++L adopts a substantial idea, algorithm, implementation technique, proof rule, or source contribution from another project, the project should:
+When CPPL adopts a substantial idea, algorithm, implementation technique, proof rule, or source contribution from another project, the project should:
 
 1. preserve legally required attribution;
 2. document the source clearly;
@@ -110,7 +110,7 @@ When C++L adopts a substantial idea, algorithm, implementation technique, proof 
 4. cite relevant papers or projects where practical;
 5. comply with all applicable licenses.
 
-C++L should be generous and precise with intellectual credit.
+CPPL should be generous and precise with intellectual credit.
 
 Formal methods is a cumulative field.
 

@@ -1,6 +1,6 @@
-# C++L Architecture
+# CPPL Architecture
 
-**C++L - Production Compiler and Verification Architecture**
+**CPPL - Production Compiler and Verification Architecture for C++L**
 
 Status: Target implementation architecture
 
@@ -16,7 +16,8 @@ the ordinary checked evidence mechanism. Source to proof correspondence
 remains an elaboration obligation. Offline import candidate expansion
 is a separate operation and gives no declaration proof status.
 
-This document defines the implementation architecture of C++L.
+This document defines the implementation architecture of CPPL and of its
+C++L frontend.
 
 It describes the component boundaries, dependency direction, data flow,
 source-to-formal correspondence, verification pipeline, storage model,
@@ -63,6 +64,35 @@ used to redefine the target architecture in this document.
 
 Implementation details that do not create durable architectural constraints
 belong in source code, RFCs, ADRs, or `STATUS.md`, not here.
+
+## Platform and language frontends
+
+CPPL is the overall project, verification platform and shared
+infrastructure. C++L (C++ with Laws) is the C++ language extension and the
+original, and currently only, supported language. The platform names map
+to existing components as follows:
+
+| Name        | Role                                                      | Current components                                         |
+| ----------- | --------------------------------------------------------- | ---------------------------------------------------------- |
+| C++L        | C++ language extension and its frontend                   | `compiler/`, `clang/`, the `cppl` driver, `SPEC.md`        |
+| CPPL VIR    | Verification Intermediate Representation                  | `vir/`, `tools/cppl-vir/` (sections 16 and 17)             |
+| CPPL Kernel | Shared proof kernel that independently checks evidence    | `kernel/`, `cppl-recheck`, `KERNEL.md` (section 56)        |
+| CPPL Math   | Shared library of verified mathematical laws              | `stdlib/include/cppl/math/`, `tools/math/`                 |
+| CPPL Rust   | A possible future Rust verification frontend              | None. Not implemented and not scheduled for any release    |
+
+The long-term direction is shared verification infrastructure for several
+programming languages, each through its own frontend. This is a direction,
+not a delivered capability. Today VIR represents resolved C++ behavior
+produced by the C++L frontend, and CPPL Math laws are written as C++L
+headers. The kernel checks formal core terms and does not depend on C++
+syntax.
+
+A shared kernel or VIR does not make a new frontend sound. Each frontend
+must define its own language-specific semantics and must establish its own
+source-to-VIR correspondence, soundness argument and refinement to native
+execution, under the same fail-closed and trust rules (`TRUST.md`), before
+any program in that language can be reported `PROVEN`. Nothing in this
+section weakens the C++ requirements in the rest of this document.
 
 ---
 
@@ -244,11 +274,11 @@ makes a deliberate architecture decision.
 
 # 3. System context
 
-C++L sits between normal developer/build tooling and the native C++ toolchain.
+CPPL sits between normal developer/build tooling and the native C++ toolchain.
 
 ![Editors and build systems invoke compiler services, with native libraries linked into the binary](diagrams/context.svg)
 
-C++L integrates with existing build systems; it does not require a proprietary
+CPPL integrates with existing build systems; it does not require a proprietary
 project model.
 
 Ordinary C++ code remains first-class input. Verification is additive.
