@@ -162,3 +162,16 @@ Proof.
       inversion IH as [|? ? Ha Hr]; subst; inversion Hr as [|? ? Hb _]; subst end.
     destruct o; try (apply pprod_sorted_keys; assumption); apply psum_sorted_keys; assumption.
 Qed.
+
+(* Reader::product multiplies two polynomials the reader built. At every pair
+   of their monomials, the two ranges it gives std::ranges::merge are sorted. *)
+Theorem product_merges_sorted : forall w s a b lm rm,
+  In lm (each (read w s a)) -> In rm (each (read w s b)) ->
+  sorted_factors (fst lm) /\ sorted_factors (fst rm).
+Proof.
+  intros w s a b lm rm Il Ir.
+  pose proof (each_sorted_keys _ (read_sorted_keys w s a)) as L.
+  pose proof (each_sorted_keys _ (read_sorted_keys w s b)) as R.
+  unfold sorted_keys in L, R. rewrite Forall_forall in L, R.
+  split; [exact (L lm Il) | exact (R rm Ir)].
+Qed.
