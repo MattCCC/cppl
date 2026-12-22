@@ -472,6 +472,18 @@ check_standard() {
     expect_line "$out/reserved.err" "reserved_names.cpp:21:10: error .*'std::clamp_one' is not covered: .*namespace 'std', which is reserved"
     refuse_line "$out/reserved.err" "'own::exit' is not covered|'stays' is not covered|'kept' is not covered"
     expect_line "$out/reserved.err" "3 of 6 runtime-bearing definitions refused"
+    # MEM-058. A function the checker refuses is named with its own reason,
+    # its callers as depending on it, and nothing else in the unit is refused.
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/calls_isolated.cpp" \
+        -o "$out/isolated.o" 2> "$out/isolated.err"; then
+        fail "a unit with a function deleting twice was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/isolated.o" ] || fail "a unit with a refused function wrote an object ($standard)"
+    expect_line "$out/isolated.err" "calls_isolated.cpp:12:6: error .*'twice' is not covered: resource certificate production refused: .*MEM-013"
+    expect_line "$out/isolated.err" "calls_isolated.cpp:19:6: error .*'caller' is not covered: it calls 'twice', which is not covered: "
+    expect_line "$out/isolated.err" "calls_isolated.cpp:24:6: error .*'top' is not covered: it calls 'caller', which is not covered: "
+    refuse_line "$out/isolated.err" "'unrelated' is not covered|'alone' is not covered|'kept' is not covered"
+    expect_line "$out/isolated.err" "3 of 6 runtime-bearing definitions refused"
     # MEM-059. Pointer parameters are covered against the summary each
     # verified contract states, and callers against their callees'; callers
     # holding nothing a contract requires are refused by the checker, and a

@@ -6320,11 +6320,17 @@ cleanup to `Unwind`; until the lowering makes that edge, a call of such a callee
 compile checks every function of a unit it lowered in one certificate document, so each callee's
 summary is checked by the callee's own certificate in the same run, and a function is covered
 only where it and every function it calls, directly or not, are covered: a function calling one
-that is not covered is not covered, and says which. Refused by name: a call through anything but
-the function's name -- a pointer to a function, a reference to one, a function object or a
-pointer to a member -- a call of a member function, virtual or not, of an overloaded operator,
-of a builtin, of a function reserved to the implementation (MEM-052), or of a function the
-unit does not define or the compile does not cover; a call
+that is not covered is not covered, and says which. Where the document is not checked, the
+function the producer, a proof or the checker's refusal names is not covered, with that reason;
+where none is named, the document's functions are ordered each after its callees and the
+function whose addition to the longest prefix the checker accepts makes it refuse is not
+covered, with the checker's reason; its callers are not covered as calling it, and the rest is
+checked again, until a document is checked or none is left. A document the checker accepts at
+once is the only one checked. A bound on the document's size refuses all of it. Refused by name:
+a call through anything but the function's name -- a pointer to a function, a reference to one,
+a function object or a pointer to a member -- a call of a member function, virtual or not, of an
+overloaded operator, of a builtin, of a function reserved to the implementation (MEM-052), or of
+a function the unit does not define or the compile does not cover; a call
 that uses a default argument; a call anywhere else in an expression, as a condition, as an
 operand of an operator or as an argument; and recursion, a function calling itself directly or
 through others, since checking it would assume its own summary while establishing it and the

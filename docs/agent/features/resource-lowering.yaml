@@ -81,6 +81,8 @@ implementation:
     - compiler/driver/src/resource_contracts.cpp
     - compiler/driver/src/resource_gate.hpp
     - compiler/driver/src/resource_gate.cpp
+    - compiler/driver/src/resource_isolation.hpp
+    - compiler/driver/src/resource_isolation.cpp
 
 interactions:
   - the memory safety profile's activation, which asks for the lowering
@@ -105,6 +107,8 @@ tests:
     - tests/fixtures/memory_safety/pointer_contracts_unmodeled.cpp
     - tests/fixtures/memory_safety/pointer_bodies.cpp
     - tests/fixtures/memory_safety/pointer_program_unsafe.cpp
+    - tests/unit/resource_hardening_test.cpp
+    - tests/fixtures/memory_safety/calls_isolated.cpp
     - tests/fixtures/negative/twins/memory_safety_pointer_contracts.cpp
   mutation:
     - scripts/test-mutations.sh
