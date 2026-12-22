@@ -1,6 +1,6 @@
 ---
 name: review-changes
-description: Review a C++L diff against the affected rules and tests.
+description: Review a CPPL diff against the affected rules and tests.
 ---
 
 Follow [AGENTS.md](../../../AGENTS.md) and the applicable maintainer skills.

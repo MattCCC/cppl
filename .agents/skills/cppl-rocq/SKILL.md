@@ -1,6 +1,6 @@
 ---
 name: cppl-rocq
-description: Navigate, edit, profile and validate C++L Rocq proofs, module dependencies and assumption audits under formal/rocq.
+description: Navigate, edit, profile and validate CPPL Rocq proofs, module dependencies and assumption audits under formal/rocq.
 ---
 
 # Rocq development

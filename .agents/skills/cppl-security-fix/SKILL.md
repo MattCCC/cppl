@@ -1,9 +1,9 @@
 ---
 name: cppl-security-fix
-description: Handle a C++L soundness or security-sensitive defect. Use for false theorem acceptance, proof forgery, trust laundering, unsafe-to-proven escalation, malformed proof acceptance, cache poisoning, erasure unsoundness, or verifier vulnerabilities.
+description: Handle a CPPL soundness or security-sensitive defect. Use for false theorem acceptance, proof forgery, trust laundering, unsafe-to-proven escalation, malformed proof acceptance, cache poisoning, erasure unsoundness, or verifier vulnerabilities.
 ---
 
-# C++L Security and Soundness Fix
+# CPPL Security and Soundness Fix
 
 Soundness vulnerabilities have priority over feature work.
 

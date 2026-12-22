@@ -1,6 +1,6 @@
 ---
 name: explore-codebase
-description: Locate the C++L component and tests responsible for a feature.
+description: Locate the CPPL component and tests responsible for a feature.
 ---
 
 Follow [AGENTS.md](../../../AGENTS.md) and the applicable maintainer skills.

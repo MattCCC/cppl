@@ -1,9 +1,9 @@
 ---
 name: cppl-performance
-description: Optimize C++L compiler or verifier performance. Use for parser, elaborator, VIR, normalization, proof search, solvers, caching, diagnostics, memory use, startup time, incremental builds, or native compilation performance.
+description: Optimize CPPL compiler or verifier performance. Use for parser, elaborator, VIR, normalization, proof search, solvers, caching, diagnostics, memory use, startup time, incremental builds, or native compilation performance.
 ---
 
-# C++L Performance
+# CPPL Performance
 
 Performance work must preserve semantics, proof status, trust, and determinism.
 

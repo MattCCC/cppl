@@ -124,7 +124,7 @@ C++L extension layer
 +
 Clang semantic information
 +
-C++L verification pipeline
+CPPL verification pipeline
 ```
 
 Do not fork Clang merely because integration is inconvenient.

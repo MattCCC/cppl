@@ -1,9 +1,9 @@
 ---
 name: cppl-kernel-change
-description: Modify or review the C++L trusted proof kernel. Use whenever kernel inference rules, proof checking, conversion, primitive propositions, trusted constructors, or other kernel-authoritative behavior changes.
+description: Modify or review the CPPL trusted proof kernel. Use whenever kernel inference rules, proof checking, conversion, primitive propositions, trusted constructors, or other kernel-authoritative behavior changes.
 ---
 
-# C++L Kernel Change
+# CPPL Kernel Change
 
 Kernel changes receive the highest review standard.
 

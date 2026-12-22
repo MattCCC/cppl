@@ -1,9 +1,9 @@
 ---
 name: cppl-fuzz-verifier
-description: Fuzz C++L proof, parser, VIR, kernel, artifact, or verifier boundaries. Use for adversarial generation, malformed proof terms, differential checking, deserialization fuzzing, crash discovery, or searching for unsound proof acceptance.
+description: Fuzz CPPL proof, parser, VIR, kernel, artifact, or verifier boundaries. Use for adversarial generation, malformed proof terms, differential checking, deserialization fuzzing, crash discovery, or searching for unsound proof acceptance.
 ---
 
-# C++L Verifier Fuzzing
+# CPPL Verifier Fuzzing
 
 Fuzzing should search for both crashes and incorrect acceptance.
 

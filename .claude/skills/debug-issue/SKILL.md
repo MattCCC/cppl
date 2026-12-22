@@ -1,6 +1,6 @@
 ---
 name: debug-issue
-description: Trace a C++L failure from the reported obligation to its producer.
+description: Trace a CPPL verification failure from the reported obligation to its producer.
 ---
 
 Follow [AGENTS.md](../../../AGENTS.md) and the applicable maintainer skills.

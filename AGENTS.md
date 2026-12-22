@@ -1,4 +1,7 @@
-# C++L agent instructions
+# CPPL agent instructions
+
+CPPL is the formal verification platform; C++L (C++ with Laws) is its C++
+language extension.
 
 All original AGENTS.md rules remain mandatory, including numbered references
 in scripts. They continue in docs/agent/rules/ in the order below. Before

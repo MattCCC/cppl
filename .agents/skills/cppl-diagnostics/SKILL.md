@@ -1,9 +1,9 @@
 ---
 name: cppl-diagnostics
-description: Improve C++L compiler and proof diagnostics. Use for failed obligations, source mapping, proof contexts, counterexamples, trust provenance, error explanations, diagnostic formatting, or machine-readable verification errors.
+description: Improve CPPL compiler and proof diagnostics. Use for failed obligations, source mapping, proof contexts, counterexamples, trust provenance, error explanations, diagnostic formatting, or machine-readable verification errors.
 ---
 
-# C++L Diagnostics
+# CPPL Diagnostics
 
 Diagnostics explain proof state; they do not change proof semantics.
 
