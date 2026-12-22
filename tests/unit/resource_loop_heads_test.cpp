@@ -67,8 +67,8 @@ Document lower_in_order(const Unit& unit, const std::vector<std::string_view>& n
         stated.postconditions = contract.post;
         auto lowered = obligations::lower_resource_contract(stated);
         if (!lowered) {
-            document.refused = std::string(contract.function) + ": " + lowered.error().rule + ": " +
-                               lowered.error().message;
+            document.refused =
+                std::string(contract.function) + ": " + lowered.error().rule + ": " + lowered.error().message;
             return document;
         }
         summaries.emplace(stated.symbol, std::move(*lowered));
@@ -177,8 +177,8 @@ CPPL_TEST(loops_that_end_what_their_head_needs_are_refused) {
     const std::vector<Contract> contracts{Contract{"releases_in_loop", 1, {clause(Kind::Owns, 0)}, {}}};
     for (const std::string_view standard : kStandards) {
         const Unit unit(kSource, standard);
-        expect_refused(decide_document(lower_in_order(unit, {"Life::~Life", "ends_in_loop"})), "ends_in_loop",
-                       "MEM-0", standard, __LINE__);
+        expect_refused(decide_document(lower_in_order(unit, {"Life::~Life", "ends_in_loop"})), "ends_in_loop", "MEM-0",
+                       standard, __LINE__);
         expect_refused(decide_document(lower_in_order(unit, {"releases_in_loop"}, contracts)), "releases_in_loop",
                        "MEM-0", standard, __LINE__);
     }

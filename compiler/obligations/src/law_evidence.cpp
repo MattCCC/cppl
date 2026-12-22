@@ -555,7 +555,8 @@ std::vector<std::string> with_owed(const Body& body, const vir::Reference& evide
     // The search is asked for a diagnostic alone: what it answers is observed
     // by nothing and recorded nowhere.
     const std::vector<Standing> standing = standing_assumptions(body);
-    const ScopedCheckObserver unrecorded = [](const kernel::Proposition&, const kernel::ProofTerm&, bool) {};
+    const ScopedCheckObserver unrecorded = [](const kernel::Proposition&, const kernel::ProofTerm&, bool) {
+    };
     name_owed(
         premises,
         [&](const kernel::Proposition& clause) {

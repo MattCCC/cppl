@@ -234,9 +234,9 @@ void detail::generation::lower_proofs(const vir::Module& module, const Generatio
                 if (const bool has_goal = stated.contains(named->proof.value);
                     !has_goal || refused.contains(named->proof.value)) {
                     report(engine, diagnostics::Category::ProofFailure, step.location,
-                           (has_goal ? declared_as(*std::ranges::find(module.proofs, named->proof, &vir::Proof::id),
-                                                   program)
-                                     : "'" + reference->name + "'") +
+                           (has_goal
+                                ? declared_as(*std::ranges::find(module.proofs, named->proof, &vir::Proof::id), program)
+                                : "'" + reference->name + "'") +
                                " was not admitted, so " + declared_as(proof, program) + " has no evidence",
                            "the reason it was not admitted is reported above");
                     admitted = false;

@@ -237,10 +237,10 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
         // pairs each '<' of the body with its '>': the literal is the '<'
         // after `@Seq`, `@Set` or `@Map` whose '>' stands before '{'.
         if (it->is_punctuator("<")) {
-            const bool named = it - tokens.begin() >= 2 && (it - 2)->is_punctuator("@") &&
-                               (it - 2)->span.offset >= params.end() && (it - 2)->span.end() == (it - 1)->span.offset &&
-                               ((it - 1)->is_identifier("Seq") || (it - 1)->is_identifier("Set") ||
-                                (it - 1)->is_identifier("Map"));
+            const bool named =
+                it - tokens.begin() >= 2 && (it - 2)->is_punctuator("@") && (it - 2)->span.offset >= params.end() &&
+                (it - 2)->span.end() == (it - 1)->span.offset &&
+                ((it - 1)->is_identifier("Seq") || (it - 1)->is_identifier("Set") || (it - 1)->is_identifier("Map"));
             angles.push_back(named);
         } else if (it->is_punctuator(">") || it->is_punctuator(">>")) {
             for (int closing = it->is_punctuator(">") ? 1 : 2; closing > 0 && !angles.empty(); --closing) {

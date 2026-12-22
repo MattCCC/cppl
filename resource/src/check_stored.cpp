@@ -98,8 +98,8 @@ class StoredRule {
         }
         const Provenance* fact = provenance_of(state_, pointer);
         if (fact == nullptr) {
-            return fail("MEM-013", "pointer variable " + std::to_string(pointer.value) +
-                                       " designates nothing the state knows of");
+            return fail("MEM-013",
+                        "pointer variable " + std::to_string(pointer.value) + " designates nothing the state knows of");
         }
         return *fact;
     }
@@ -148,9 +148,9 @@ class StoredRule {
         owe(owe_equal(chunk.footprint.hi, plus(*base, integer(1))));
         left_ = state_;
         erase_at(left_.chunks, *proof_.chunk);
-        left_.stored.push_back(Stored{Chunk{chunk.footprint, Fraction::whole(), ObjectState::Initialized,
-                                            operation.version},
-                                      operation.source, Nullness::Null, std::nullopt});
+        left_.stored.push_back(
+            Stored{Chunk{chunk.footprint, Fraction::whole(), ObjectState::Initialized, operation.version},
+                   operation.source, Nullness::Null, std::nullopt});
         return {};
     }
 
@@ -230,8 +230,7 @@ class StoredRule {
             return fail(kOwned, "owned storage opens at a version already held, established or named");
         }
         const kernel::Term leaves = integer(owns.leaves);
-        const Provenance opened{operation.target, region, Generation{0}, integer(0),
-                                integer(0),       leaves, owns.stride};
+        const Provenance opened{operation.target, region, Generation{0}, integer(0), integer(0), leaves, owns.stride};
         const Chunk chunk{Footprint{region, Generation{0}, integer(0), leaves}, Fraction::whole(), owns.state,
                           operation.version};
         const ReleaseToken token{region, owns.form, owns.deallocator, true};

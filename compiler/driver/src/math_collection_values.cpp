@@ -48,8 +48,8 @@ bool scalar(const N& type) {
 
 N built(std::expected<N, std::string> term, const Node& n) {
     if (!term)
-        detail::reject(n, "this collection construction is a value here and denotes no collection term: " +
-                              term.error());
+        detail::reject(n,
+                       "this collection construction is a value here and denotes no collection term: " + term.error());
     return std::move(*term);
 }
 
@@ -89,8 +89,8 @@ N literal_term(const N& value, artifact::TermScope scope, const Node& n) {
         N predicate{"bottom"};
         for (std::size_t i = value.parts.size(); i-- > 1;) {
             N equal{"eq", 0, {N{"ref", scope.binders}, built(artifact::restated(value.parts[i], scope, i - 1), n)}};
-            predicate = i + 1 == value.parts.size() ? std::move(equal)
-                                                    : N{"or", 0, {std::move(equal), std::move(predicate)}};
+            predicate =
+                i + 1 == value.parts.size() ? std::move(equal) : N{"or", 0, {std::move(equal), std::move(predicate)}};
         }
         return artifact::set_term(element, std::move(predicate));
     }

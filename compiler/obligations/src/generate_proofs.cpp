@@ -431,9 +431,8 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
         if (!evidence.has_value()) {
             return std::nullopt;
         }
-        std::optional<Instantiation> state =
-            instantiate_evidence(body.proof, reference, std::move(*evidence), arguments, body.depth,
-                                 body.definitions, body.program, engine);
+        std::optional<Instantiation> state = instantiate_evidence(
+            body.proof, reference, std::move(*evidence), arguments, body.depth, body.definitions, body.program, engine);
         if (!state.has_value()) {
             return std::nullopt;
         }
@@ -809,8 +808,8 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
             written = &*std::get<kernel::Forall>(written->node).body;
         }
         evidence->proposition = kernel::shift(evidence->proposition, static_cast<std::uint32_t>(named));
-        auto quantified = instantiate_evidence(proof, reference, std::move(*evidence), arguments,
-                                               body.depth + named, body.definitions, body.program, engine);
+        auto quantified = instantiate_evidence(proof, reference, std::move(*evidence), arguments, body.depth + named,
+                                               body.definitions, body.program, engine);
         if (!quantified.has_value()) {
             return std::nullopt;
         }

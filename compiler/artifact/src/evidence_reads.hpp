@@ -40,7 +40,6 @@ SchemaNode sufficient_equality(const SchemaNode& a, const SchemaNode& b, const T
 // scalar index. Appends `index == index' ==> result == result'` to `given`
 // for each one and records the read. Model: TypedLawReplay.v,
 // `read_congruence`.
-void read_congruences(const SchemaNode& read, const SchemaNode& result, CongruentReads& state,
-                      const Telescope& context, Relations& facts, const ScalarValue& value,
-                      std::vector<SchemaNode>& given);
+void read_congruences(const SchemaNode& read, const SchemaNode& result, CongruentReads& state, const Telescope& context,
+                      Relations& facts, const ScalarValue& value, std::vector<SchemaNode>& given);
 } // namespace cppl::artifact::detail

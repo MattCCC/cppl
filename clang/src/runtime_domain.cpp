@@ -281,9 +281,9 @@ class Scan {
     Scan(CXTranslationUnit unit, const RuntimeDomainRequest& request)
         : unit_(unit),
           request_(request),
-          summaries_(request.certify_runtime ? detail::resource_unit_summaries(unit, request.resource_summaries,
-                                                                               request.terminating_loops)
-                                             : request.resource_summaries) {}
+          summaries_(request.certify_runtime
+                         ? detail::resource_unit_summaries(unit, request.resource_summaries, request.terminating_loops)
+                         : request.resource_summaries) {}
 
     void declarations_of(CXCursor scope) {
         for (const CXCursor child : children_of(scope)) {

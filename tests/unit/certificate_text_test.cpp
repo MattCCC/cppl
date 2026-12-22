@@ -202,8 +202,7 @@ resource::Certificate every_former() {
         {resource::SplitRange{0, var(1)}, resource::JoinRange{0, 1, resource::Version{10}},
          resource::SplitPermission{2}, resource::JoinPermission{2, 3}, resource::Forget{1}, resource::DropChunk{0},
          resource::DropRelease{0}, resource::DropGuarded{0}, resource::Revise{1, resource::Version{11}},
-         resource::Close{0, 1, 0,
-                         resource::Ownership{4, 2, ObjectState::Initialized, ReleaseForm::OperatorDelete, ""}},
+         resource::Close{0, 1, 0, resource::Ownership{4, 2, ObjectState::Initialized, ReleaseForm::OperatorDelete, ""}},
          resource::Weaken{0}, resource::Unhold{1}},
         {resource::FromEvidence{0}}});
     function.edges.push_back(resource::EdgeProof{19, 0, true, {}, {resource::FromContext{2}}});
@@ -273,8 +272,7 @@ CPPL_TEST(EveryFormerIsReadBackToTheSameBytes) {
                over_storage->token == std::optional<std::uint32_t>(0) && over_storage->owns == block);
     CPPL_CHECK(read->functions[0].edges.size() == 3 && read->functions[0].edges[2].steps.size() == 1);
     const auto* over_nothing = std::get_if<resource::Close>(&read->functions[0].edges[2].steps.front());
-    CPPL_CHECK(over_nothing != nullptr && over_nothing->stored == 1 && !over_nothing->chunk &&
-               !over_nothing->token);
+    CPPL_CHECK(over_nothing != nullptr && over_nothing->stored == 1 && !over_nothing->chunk && !over_nothing->token);
     // The operations of a stored pointer keep each operand in its place
     // (MEM-070).
     const resource::Store stored{resource::PointerVar{4}, 1, resource::PointerVar{5}, resource::Version{6}};
@@ -320,8 +318,8 @@ CPPL_TEST(WhatTheWriterWouldNotWriteIsRefused) {
     CPPL_CHECK(refused_with(replaced(text, " owned)", " owed)"), "'owned' or the end of a token"));
     CPPL_CHECK(refused_with(replaced(text, "(open 6)", "(ajar 6)"), "'open' or 'closed'"));
     CPPL_CHECK(refused_with(replaced(text, "(closed maybe-null", "(closed perhaps-null"), "a nullness"));
-    CPPL_CHECK(refused_with(replaced(text, "(over-chunk 1)", "(over-chunk 1 2)"),
-                            "at most one chunk and one authority"));
+    CPPL_CHECK(
+        refused_with(replaced(text, "(over-chunk 1)", "(over-chunk 1 2)"), "at most one chunk and one authority"));
     CPPL_CHECK(refused_with(replaced(text, "(null))", "(null) (stored))"), "canonical"));
     // Cut anywhere, it is not a certificate.
     for (std::size_t length = 0; length < text.size(); ++length) {
