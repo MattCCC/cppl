@@ -68,17 +68,12 @@ CPP
 reject 'kernel-rejection' <<'CPP'
 law grouped(@Z a,@Z b,@Z c) proves(a - b - c == a - (b - c));
 CPP
-# FORALL-003: one clause writes the canonical arrows or the legacy ones.
-reject "'->' in a clause that writes a canonical arrow; write '==>'" <<'CPP'
+# FORALL-003: `==>` and `<==>` are the only connectives; `->` is no token of
+# a mathematical unit, so `-` meets a `>` where an operand must start. The
+# parser's exact offsets are checked by unit_math_parser_test.
+reject "mathematical declaration 'imp': expected name before '>'" <<'CPP'
 law imp(@Prop P, @Prop Q) proves((P ==> Q) -> (P ==> Q));
 CPP
-grep -Fq 'bad.cpp:1:44: error [cppl-syntax]' log
-reject "'<->' in a clause that writes a canonical arrow; write '<==>'" <<'CPP'
+reject "mathematical declaration 'same': expected name before '>'" <<'CPP'
 law same(@Prop P, @Prop Q) expects(P <==> Q, Q <-> P) proves(P ==> Q);
 CPP
-grep -Fq 'bad.cpp:1:48: error [cppl-syntax]' log
-reject "'->' in a clause that writes a canonical arrow; write '==>'" <<'CPP'
-@def both(@Prop P) : @Prop = (P ==> P) && (P -> P);
-law used(@Prop P) proves(both(P) ==> both(P));
-CPP
-grep -Fq 'bad.cpp:1:46: error [cppl-syntax]' log

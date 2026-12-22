@@ -153,7 +153,7 @@ struct Search {
 
 bool structural(const Node& n) {
     if (n.form == Form::Binary && n.text != "==" && n.text != "!=" && n.text != "&&" && n.text != "||" &&
-        n.text != "==>" && n.text != "->" && n.text != "<==>" && n.text != "<" && n.text != "<=" && n.text != ">" &&
+        n.text != "==>" && n.text != "<==>" && n.text != "<" && n.text != "<=" && n.text != ">" &&
         n.text != ">=" && n.text != "+" && n.text != "-" && n.text != "*")
         return false;
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&

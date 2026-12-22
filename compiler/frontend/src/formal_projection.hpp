@@ -32,8 +32,6 @@ struct FormulaContext {
     const Syntax* syntax = nullptr;
     std::string_view generated_prefix = {};
     std::string_view unit_key = {};
-    // FORALL-003. Keep this decision when recursing into either operand.
-    bool canonical_arrows = false;
 };
 
 // Whether an indexed family's carrier has an index-independent type-id that

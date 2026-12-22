@@ -100,15 +100,9 @@ Separate a closing `>` from a following `=` when they must be different
 tokens. A missing delimiter, unrecognized token or trailing token is an
 error. Whitespace never selects the meaning of an arrow.
 
-In the declarations and schema expressions below, `<->` and `->` are the
-legacy spellings of `<==>` and `==>` under the migration rule of §29, with
-the same precedence and associativity. These productions have no member
-access, so the tokens always denote the connectives; a concrete Law keeps
-the §29 test of its C++ boundary. A clause that writes `==>` or `<==>`
-cannot also write either legacy token
-(SPEC.md FORALL-003): the parameters, the premises and the conclusion of a
-Law are three clauses, and any other declaration or an argument of `exact`
-is one. New declarations use the canonical spellings.
+Implication is `==>` and equivalence is `<==>`; the fragment has no other
+spelling of either. `->` is no token of it: it scans as `-` and `>`, so
+`a -> b` and `a <-> b` are errors at the `>`, where no operand may start.
 
 The lexical variables `id` and `numeral` stand for one identifier and
 one numeral respectively. Take the longest word before testing for a
@@ -760,18 +754,20 @@ A later binder may name an earlier one in a symbolic index:
 
 ## 29. Implication
 
-The canonical ASCII connective is `P ==> Q`. It associates to the
-right. A contiguous `<==>` denotes equivalence. Recognize the longer
+Implication is written `P ==> Q`, the only spelling. It associates to
+the right. A contiguous `<==>` denotes equivalence. Recognize the longer
 token first. No whitespace or comment can divide either spelling.
 `=>` occurs only as a match separator. There are no Unicode aliases.
 Recognize connectives only at formal proposition boundaries. An
 operator-function-id such as `operator==` followed by a closing template
 angle is C++. Ordinary translation units retain C++ tokenization.
 
-Within a clause using canonical logical arrows, `->` is C++ member
-access, including inside either operand. `<=>` remains a C++ comparison.
-Strip enclosing grouping only after determining the applicable syntax.
-The choice cannot depend on type resolution or proof success.
+In every clause `->` is C++ member access, including inside either
+operand, and `<=>` is the C++ three-way comparison; `a -> b` between two
+Boolean values is refused by Clang's rules for member access, never read
+as a connective. Strip enclosing grouping only after determining the
+applicable syntax. The choice cannot depend on type resolution or proof
+success.
 
 | Expression | Structure |
 | --- | --- |
@@ -780,46 +776,11 @@ The choice cannot depend on type resolution or proof success.
 | `((x <= y) ==> flag)` | Implication with Boolean consequent |
 | `p != nullptr ==> p->ready` | Implication with C++ member access |
 | `(p->ready) ==> (q->ready)` | Two C++ member operands |
+| `p->ready ==> q->ready` | Two C++ member operands |
 
-### Migration of old expressions
-
-Existing clauses without canonical logical arrows can still use the
-legacy formal tokens `->` and `<->` under the following compatibility
-rule. New declarations and renderers use the canonical spellings.
-Interpret older examples in this manual under the migration rule.
-
-In a mixed unit the following token test applies to a whole explicitly
-grouped operand of a proposition. Remove successive pairs of parentheses
-enclosing the entire operand for this test only. At least one such pair
-must exist. The remaining tokens must match `member-group` completely.
-At least one of its postfixes must start with `->`. Occurrences inside
-balanced delimiters do not satisfy that requirement.
-
-```text
-member-group = { prefix } primary { postfix }
-prefix       = "!" | "*" | "&" | "-" | "+" | "~" | "++" | "--"
-primary      = word { "::" word } | "(" balanced ")"
-postfix      = ( "->" | "." ) [ "template" | "~" ] member-word
-             | "(" balanced ")" | "[" balanced "]" | "++" | "--"
-```
-
-Here `word` is a C++ identifier preprocessing token, `member-word` is
-such a token other than `true` or `false`, and `balanced` consumes the
-contents up to the matching delimiter with nested `()`, `[]` and `{}`
-balanced. Consume `template` or `~` when present. This test only assigns
-tokens to Clang. It grants no C++ validity, purity or definedness.
-For example `(p->m)` and `(!p->ready)` meet the test. In other groups
-a top-level `->` is implication, so a conjunction of implications is
-written `(a == 0 -> r == 0) && (a > 0 -> r > 0)`
-(§33). In a mixed unit `(a -> b)` with a name on each side is member
-access. For an implication between names write `(a -> (b))`.
-This spelling avoids a C++ member designator after the arrow without
-introducing a Boolean comparison or changing the logical connective.
-
-Consume clause delimiters first. Treat contiguous `<->` as one
-equivalence. Within a proposition a complete grouped member expression
-stays C++. Otherwise split at the outermost connective under §33.
-A failure never selects another grammar.
+Consume clause delimiters first. Then split at the outermost connective
+under §33; every operand without formal syntax is C++ and Clang alone
+reads it. A failure never selects another grammar.
 
 ## 30. Equivalence
 
@@ -998,7 +959,9 @@ Law `ensures`, parenthesis-free clauses, a repeated `invariant`, `proves` or
 `decreases`, clauses out of grammar order, function `proves`,
 proof `case`, wildcard `_`, call-style proof commands, untyped refinement indices,
 and `pure verified` are noncanonical/illegal forms. Migration tools may offer
-an explicit semantics-preserving fix; the compiler accepts no legacy dialect.
+an explicit semantics-preserving fix for them; the compiler accepts no legacy
+dialect. `->` and `<->` are no connectives and have no fix: `->` is C++ member
+access (§29) and neither is a token of a mathematical unit (§3.1).
 
 ## 51. Canonical examples
 

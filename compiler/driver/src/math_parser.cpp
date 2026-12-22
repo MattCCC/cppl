@@ -1,7 +1,6 @@
 // SPEC: SCHEMA-001, SCHEMA-002, SCHEMA-008
 #include "math_schema.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -58,7 +57,7 @@ std::vector<Token> lex(std::string_view input) {
         } else {
             if (std::string_view("(){}[]<>,:;.?!+=*-&|").find(c) == std::string_view::npos)
                 throw Error(line, "invalid math token", offset);
-            for (std::string_view symbol : {"<==>", "==>", "<->", "->", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
+            for (std::string_view symbol : {"<==>", "==>", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
                 if (input.starts_with(symbol)) {
                     len = symbol.size();
                     break;
@@ -74,9 +73,9 @@ std::vector<Token> lex(std::string_view input) {
     return tokens;
 }
 int priority(std::string_view op) {
-    if (op == "<==>" || op == "<->")
+    if (op == "<==>")
         return 1;
-    if (op == "==>" || op == "->")
+    if (op == "==>")
         return 2;
     if (op == "||")
         return 3;
@@ -136,21 +135,6 @@ class Parser {
             return;
         }
         need(">");
-    }
-    // A clause writing `==>` or `<==>` reads `->` as C++ member access, which
-    // this fragment does not have; only a clause without them keeps the legacy
-    // connectives (SPEC.md FORALL-003, GRAMMAR.md 29).
-    void legacy_arrows(std::size_t first, std::size_t last) const {
-        const auto begin = tokens_.begin() + static_cast<std::ptrdiff_t>(first);
-        const auto end = tokens_.begin() + static_cast<std::ptrdiff_t>(last);
-        const bool canonical =
-            std::any_of(begin, end, [](const Token& t) { return t.text == "==>" || t.text == "<==>"; });
-        const auto legacy = std::find_if(begin, end, [](const Token& t) { return t.text == "->" || t.text == "<->"; });
-        if (canonical && legacy != end)
-            throw Error(legacy->line,
-                        "'" + legacy->text + "' in a clause that writes a canonical arrow; write '" +
-                            (legacy->text == "->" ? "==>" : "<==>") + "' (SPEC.md FORALL-003)",
-                        legacy->offset);
     }
     Token take() {
         if (at().text.empty())
@@ -371,15 +355,14 @@ class Parser {
         bool equivalence = false;
         while (priority(at().text) >= minimum) {
             // Equivalence does not associate (GRAMMAR.md 3.1, SPEC.md FORALL-003).
-            const bool equivalent = is("<==>") || is("<->");
+            const bool equivalent = is("<==>");
             if (equivalence && equivalent)
                 error("'<==>' does not associate: parenthesize one side of the chain");
             equivalence = equivalence || equivalent;
             const auto op = take();
-            // The legacy equivalence is the canonical one (GRAMMAR.md 3.1).
-            Node result = node(Form::Binary, op.text == "<->" ? "<==>" : op.text, left);
+            Node result = node(Form::Binary, op.text, left);
             result.add(std::move(left));
-            result.add(expression(priority(op.text) + (op.text == "==>" || op.text == "->" ? 0 : 1)));
+            result.add(expression(priority(op.text) + (op.text == "==>" ? 0 : 1)));
             left = std::move(result);
         }
         if (minimum == 0 && accept("?")) {
@@ -393,7 +376,6 @@ class Parser {
         return left;
     }
     Node declaration() {
-        const auto first = pos_;
         const auto t = take();
         auto result = name();
         result.line = t.line;
@@ -438,16 +420,12 @@ class Parser {
             need(";");
         } else if (t.text == "law") {
             result.form = Form::Schema;
-            const auto parameters = pos_;
             result.add(list(true));
-            legacy_arrows(parameters, pos_);
             // Each `expects` clause adds its premises after those of the
             // clauses before it; all of them precede the one `proves`
             // (GRAMMAR.md 3.1, SPEC.md SCHEMA-005).
             Node conditions = node(Form::List, "", at());
-            while (is("expects")) {
-                const auto premises = pos_;
-                take();
+            while (accept("expects")) {
                 need("(");
                 do {
                     Node proof = node(Form::Binder, "", at());
@@ -459,14 +437,11 @@ class Parser {
                     conditions.add(std::move(proof));
                 } while (accept(","));
                 need(")");
-                legacy_arrows(premises, pos_);
             }
             result.add(std::move(conditions));
             need("proves");
             need("(");
-            const auto conclusion = pos_;
             result.add(expression());
-            legacy_arrows(conclusion, pos_);
             need(")");
             if (is("proves"))
                 error("a Law states one 'proves' clause");
@@ -481,8 +456,6 @@ class Parser {
             need(";");
         } else
             throw Error(t.line, "unknown mathematical declaration", t.offset);
-        if (result.form != Form::Schema)
-            legacy_arrows(first, pos_);
         return result;
     }
 
@@ -492,7 +465,6 @@ class Parser {
         auto term = expression();
         if (!is(""))
             error("trailing tokens in mathematical argument");
-        legacy_arrows(0, pos_);
         return term;
     }
     Node unit() {
