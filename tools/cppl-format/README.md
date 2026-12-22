@@ -37,10 +37,41 @@ verified int fifty(int x)
 }
 ```
 
-This applies to `expects`, `ensures`, `invariant`, and `proves`. There is no
-whitespace between a clause keyword and its `(` — `expects` and friends are
-not C++ control statements, so the repository's `SpaceBeforeParens:
-ControlStatements` rule intentionally does not apply to them.
+This applies to `expects`, `ensures`, `invariant`, `proves` and `decreases`.
+A clause keyword and its `(` are separated by exactly one space,
+`expects (x > 0)`. A clause written several times (`expects` and `ensures`)
+keeps one line per clause, in source order.
+
+Inside a clause, `==>` and `<==>` stay whole and spaced, a long proposition
+is broken by the connectives' precedence (`&&` over `||` over `==>` over
+`<==>`), the parentheses as written are kept, and `->` is C++ member access
+laid out as C++.
+
+In a proof body, every `let` gets the header `let h : P = ` or `let h = `,
+with the annotation `P` (a proposition or a mathematical type) kept as
+written; a body `{ ... }` is laid out as a block, and the right-hand side of
+any other binding is laid out as C++:
+
+```cpp
+// before
+proof p(unsigned x) proves (x <= x) {
+  let a:x<=x=refl_le( x );
+    let b=refl_le(x);
+  exact a;
+}
+
+// after
+proof p(unsigned x)
+    proves (x <= x)
+{
+    let a : x<=x = refl_le(x);
+    let b = refl_le(x);
+    exact a;
+}
+```
+
+Formatting changes whitespace only; the evidence of a formatted program is
+that of the original.
 
 Refinement `where` clauses stay inline and are never relocated:
 
