@@ -270,6 +270,7 @@ From CppL Require AuditBufferBinder.
 From CppL Require AuditBufferLayers.
 From CppL Require AuditBufferNested.
 From CppL Require AuditBufferValidation.
+From CppL Require AuditFrames.
 From CppL Require AuditBufferPublication.
 From CppL Require AuditBufferPasses.
 From CppL Require AuditContainers.
