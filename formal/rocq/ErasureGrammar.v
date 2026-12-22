@@ -58,14 +58,34 @@ Definition parts xs := scan xs [] 0 false [] [].
 Inductive role := EmptyRegion | Modifier | Ghost | Contradiction | Contract
                 | Law | InlineLaw | InlineBody | ProofBody.
 Definition named w := match w with x::_ => letter x | [] => false end.
-Definition final_proves xs := match xs with
-  | Word w :: Parens :: rest => if matches w "expects" then rest else xs
+(* CONTRACT-024. A Law writes any number of `expects` clauses before its
+   one `proves`. *)
+Fixpoint final_proves xs := match xs with
+  | Word w :: Parens :: rest => if matches w "expects" then final_proves rest else xs
   | _ => xs end.
 Definition law_tail trusted xs :=
   match final_proves xs with
   | [Word w; Parens; Punct 59] => if matches w "proves" then Some Law else None
   | [Word w; Parens] => if negb trusted && matches w "proves" then Some InlineLaw else None
   | _ => None end.
+(* A further `expects` clause before `proves` leaves the role of a Law
+   unchanged, so a Law of several `expects` clauses erases as one of a single
+   clause does. *)
+Lemma law_tail_expects : forall trusted rest,
+  law_tail trusted (Word (encode_bytes "expects") :: Parens :: rest) = law_tail trusted rest.
+Proof. reflexivity. Qed.
+Lemma law_tail_repeated_expects : forall trusted rest,
+  law_tail trusted (Word (encode_bytes "expects") :: Parens :: Word (encode_bytes "expects") :: Parens :: rest) =
+  law_tail trusted (Word (encode_bytes "expects") :: Parens :: rest).
+Proof. intros. rewrite !law_tail_expects. reflexivity. Qed.
+(* The role of a Law is decided by its tail after every `expects` clause:
+   `expects` written n times before it leaves the role unchanged. *)
+Theorem law_tail_premises : forall trusted n rest,
+  law_tail trusted (List.concat (List.repeat [Word (encode_bytes "expects"); Parens] n) ++ rest) = law_tail trusted rest.
+Proof.
+  intros trusted n rest. induction n as [|n IH]; [reflexivity|].
+  cbn [List.repeat List.concat app]. rewrite law_tail_expects. exact IH.
+Qed.
 Fixpoint clauses xs :=
   match xs with
   | [] => true
@@ -114,6 +134,38 @@ Definition classify (xs : list N) : option role :=
         if named n && matches p "proves" then Some ProofBody else None | _ => None end
     else if clauses (Word w::rest) then Some Contract else None
   | _ => None end.
+
+(* CONTRACT-024 by computation: repeated `expects` clauses before the one
+   `proves`, in every Law form; none after it, and none without it. *)
+Example repeated_premises_law :
+  classify (encode_bytes "law l(int a) expects (a > 0) expects (a < 9) proves (a != 0);") = Some Law.
+Proof. vm_compute. reflexivity. Qed.
+Example repeated_premises_inline :
+  classify (encode_bytes "law l(int a) expects (a > 0) expects (a < 9) proves (a != 0)") = Some InlineLaw.
+Proof. vm_compute. reflexivity. Qed.
+Example repeated_premises_trusted :
+  classify (encode_bytes "trusted law l(int a) expects (a > 0) expects (a < 9) proves (a != 0);") = Some Law.
+Proof. vm_compute. reflexivity. Qed.
+Example premise_after_conclusion :
+  classify (encode_bytes "law l(int a) expects (a > 0) proves (a != 0) expects (a < 9);") = None.
+Proof. vm_compute. reflexivity. Qed.
+Example premises_without_conclusion :
+  classify (encode_bytes "law l(int a) expects (a > 0) expects (a < 9);") = None.
+Proof. vm_compute. reflexivity. Qed.
+(* A function contract was already free to repeat its clauses. *)
+Example repeated_contract_clauses :
+  classify (encode_bytes "expects (a >= 0) expects (b > 0) ensures (result >= a) ensures (result >= b)") = Some Contract.
+Proof. vm_compute. reflexivity. Qed.
+(* The canonical connectives, member access and a match arm stand inside a
+   clause's parentheses, and every `let` form inside a body's braces: both
+   are opaque groups, so the erased region keeps its role. *)
+Example connectives_in_clauses :
+  classify (encode_bytes "expects (p != nullptr ==> p->ready) ensures (result <==> (a ==> b))") = Some Contract.
+Proof. vm_compute. reflexivity. Qed.
+Example let_forms_in_body :
+  classify (encode_bytes "{ let s : @Z = a + b; let h = prior(); let k : s == a + b = { refl; } let j : a < c = h; exact j; }") =
+  Some InlineBody.
+Proof. vm_compute. reflexivity. Qed.
 
 Definition split xs :=
   match parts xs with

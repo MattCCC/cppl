@@ -97,14 +97,44 @@ Proof.
   - constructor.
   - apply andb_true_iff in E as [P R]. constructor; [exact P|now apply IH].
 Qed.
+(* CONTRACT-024. The VIR states the N clauses of one kind as their
+   left-nested conjunction in source order, ((c1 && c2) && ...) && cN, and
+   a single clause as itself. These are c1, ..., cN. *)
+Definition conjunction e := match field "VExpr" WireField.VExpr.node e with
+  | Some (DRecord "VConnective" [DNat N0;DList [l;r]]) => Some (l,r)
+  | _ => None end.
+Fixpoint conjuncts n e : option (list datum) := match n with
+  | 0 => None
+  | S k => match k with
+    | 0 => Some [e]
+    | S _ => match conjunction e with
+      | Some (l,r) => ls <- conjuncts k l ;; Some (ls ++ [r])
+      | None => None end end end.
+Lemma conjuncts_step : forall j e, conjuncts (S (S j)) e =
+  match conjunction e with Some (l,r) => ls <- conjuncts (S j) l ;; Some (ls ++ [r]) | None => None end.
+Proof. reflexivity. Qed.
+Theorem conjuncts_length : forall n e cs, conjuncts n e = Some cs -> List.length cs = n.
+Proof.
+  induction n as [|k IH]; intros e cs E; [discriminate|].
+  destruct k as [|j].
+  - inversion E. reflexivity.
+  - rewrite conjuncts_step in E. unfold RefinementWire.bind in E.
+    destruct (conjunction e) as [[l r]|]; [|discriminate].
+    destruct (conjuncts (S j) l) as [ls|] eqn:L; [|discriminate]. inversion E; subst cs.
+    rewrite length_app. simpl. rewrite (IH _ _ L). lia.
+Qed.
+Theorem conjuncts_single : forall e, conjuncts 1 e = Some [e].
+Proof. reflexivity. Qed.
 Definition row_names fuel owner row := match row with
   | DList (key::_) => WireEquality.equal fuel owner key | _ => false end.
 Definition distinct_key a b := match bytes a,bytes b with
   | Some x,Some y => negb (String.eqb x y) | _,_ => false end.
 Fixpoint distinct_keys keys := match keys with
   | [] => true | key::rest => forallb (distinct_key key) rest && distinct_keys rest end.
-(* A contract: the postcondition over the parameters and the result, then one
-   declaration per precondition over the parameters, in source order. *)
+(* A contract: one declaration per postcondition over the parameters and the
+   result, then one per precondition over the parameters, each in source
+   order. The row names the postconditions first; the preconditions the VIR
+   states fix how many keys follow them. *)
 Definition contract_agrees fuel fs rows v :=
   match field "VFunction" WireField.VFunction.contract v with
   | Some DNone => true
@@ -113,22 +143,29 @@ Definition contract_agrees fuel fs rows v :=
           field "VFunction" WireField.VFunction.result v with
     | Some owner,Some ps,Some result =>
       match CompilationReplay.select (row_names fuel owner) rows,parameter_slots "VParameter" (vir_type fuel) ps,result_slot fuel result with
-      | Some (DList (key::post_key::pre_keys)),Some scope,Some returned =>
-        distinct_keys (key::post_key::pre_keys) && clause_agrees fuel fs post_key (scope++[returned]) post &&
-        clauses_agree fuel fs scope pre_keys pre
+      | Some (DList (key::keys)),Some scope,Some returned =>
+        let n := List.length keys - List.length pre in
+        match conjuncts n post with
+        | Some posts => distinct_keys (key::keys) &&
+          clauses_agree fuel fs (scope++[returned]) (firstn n keys) posts &&
+          clauses_agree fuel fs scope (skipn n keys) pre
+        | None => false end
       | _,_,_ => false end
     | _,_,_ => false end
   | _ => false end.
-(* A Law: its proposition and its premise, each over the Law's parameters. *)
+(* A Law: its proposition, then one declaration per premise, each over the
+   Law's parameters, in source order. *)
 Definition law_agrees fuel fs rows law := match law with
   | DRecord "VLaw" [_;name;DList ps;proposition;premise;_;_;_;_;DList []] =>
     match CompilationReplay.select (row_names fuel name) rows,parameter_slots "VParameter" (vir_type fuel) ps with
     | Some (DList (_::_::key::rest)),Some scope =>
       clause_agrees fuel fs key scope proposition &&
-      match premise,rest with
-      | DNone,[] => true
-      | DSome p,[premise_key] => distinct_key key premise_key && clause_agrees fuel fs premise_key scope p
-      | _,_ => false end
+      match premise with
+      | DNone => match rest with [] => true | _ => false end
+      | DSome p => match conjuncts (List.length rest) p with
+        | Some premises => distinct_keys (key::rest) && clauses_agree fuel fs scope rest premises
+        | None => false end
+      | _ => false end
     | _,_ => false end
   | _ => false end.
 Definition law_usr fuel rows law := match field "VLaw" WireField.VLaw.name law with
@@ -227,12 +264,32 @@ Proof.
   destruct (parameter_slots "VParameter" (vir_type fuel) ps) as [scope|]; [|discriminate].
   apply andb_true_iff in E as [E _]. exists key,scope. auto.
 Qed.
-(* A postcondition's and every precondition's, likewise. *)
+(* Every premise of a Law, in source order: the conjuncts of the premise the
+   VIR states, each the one its own declaration resolved to. *)
+Theorem agreed_law_premises : forall fuel fs rows id name ps proposition p r1 r2 r3 trusted,
+  law_agrees fuel fs rows (DRecord "VLaw" [id;name;DList ps;proposition;DSome p;r1;r2;r3;trusted;DList []]) = true ->
+  exists keys premises scope, parameter_slots "VParameter" (vir_type fuel) ps = Some scope /\
+    conjuncts (List.length keys) p = Some premises /\
+    Forall2 (fun key clause => clause_agrees fuel fs key scope clause = true) keys premises.
+Proof.
+  intros fuel fs rows id name ps proposition p r1 r2 r3 trusted E. cbn [law_agrees] in E.
+  destruct (CompilationReplay.select (row_names fuel name) rows) as [row|]; [|discriminate].
+  destruct row as [|keys| | | | | |]; try discriminate.
+  destruct keys as [|a [|b [|key rest]]]; try discriminate.
+  destruct (parameter_slots "VParameter" (vir_type fuel) ps) as [scope|]; [|discriminate].
+  apply andb_true_iff in E as [_ E].
+  destruct (conjuncts (List.length rest) p) as [premises|] eqn:C; [|discriminate].
+  apply andb_true_iff in E as [_ E]. apply clauses_agree_exact in E.
+  exists rest,premises,scope. auto.
+Qed.
+(* Every postcondition's and every precondition's, likewise: the
+   postcondition the VIR states is the conjunction of the written ones. *)
 Theorem agreed_contract : forall fuel fs rows v pre post r1 r2,
   contract_agrees fuel fs rows v = true ->
   field "VFunction" WireField.VFunction.contract v = Some (DSome (DRecord "VContract" [DList pre;DList [];post;r1;DList [];r2])) ->
-  exists post_key pre_keys scope returned,
-    clause_agrees fuel fs post_key (scope++[returned]) post = true /\
+  exists post_keys posts pre_keys scope returned,
+    conjuncts (List.length post_keys) post = Some posts /\
+    Forall2 (fun key clause => clause_agrees fuel fs key (scope++[returned]) clause = true) post_keys posts /\
     Forall2 (fun key clause => clause_agrees fuel fs key scope clause = true) pre_keys pre.
 Proof.
   intros fuel fs rows v pre post r1 r2 E C. unfold contract_agrees in E. rewrite C in E.
@@ -240,10 +297,39 @@ Proof.
   destruct (get_list "VFunction" WireField.VFunction.parameters v) as [ps|]; [|discriminate].
   destruct (field "VFunction" WireField.VFunction.result v) as [result|]; [|discriminate].
   destruct (CompilationReplay.select (row_names fuel owner) rows) as [row|]; [|discriminate].
-  destruct row as [|keys| | | | | |]; try discriminate. destruct keys as [|key [|post_key pre_keys]]; try discriminate.
+  destruct row as [|keys| | | | | |]; try discriminate. destruct keys as [|key keys]; try discriminate.
   destruct (parameter_slots "VParameter" (vir_type fuel) ps) as [scope|]; [|discriminate].
-  destruct (result_slot fuel result) as [returned|]; [|discriminate].
-  apply andb_true_iff in E as [E Pre]. apply andb_true_iff in E as [_ Post]. apply clauses_agree_exact in Pre.
-  exists post_key,pre_keys,scope,returned. auto.
+  destruct (result_slot fuel result) as [returned|]; [|discriminate]. cbv zeta in E.
+  destruct (conjuncts (List.length keys - List.length pre) post) as [posts|] eqn:P; [|discriminate].
+  apply andb_true_iff in E as [E Pre]. apply andb_true_iff in E as [_ Post].
+  apply clauses_agree_exact in Pre. apply clauses_agree_exact in Post.
+  exists (firstn (List.length keys - List.length pre) keys),posts,
+    (skipn (List.length keys - List.length pre) keys),scope,returned.
+  rewrite length_firstn, Nat.min_l by apply Nat.le_sub_l. auto.
+Qed.
+(* A contract of one `ensures` clause: its row names one postcondition, and
+   that declaration states the whole postcondition, as before CONTRACT-024. *)
+Corollary agreed_single_postcondition : forall fuel fs rows v pre post r1 r2 owner key post_key pre_keys,
+  contract_agrees fuel fs rows v = true ->
+  field "VFunction" WireField.VFunction.contract v = Some (DSome (DRecord "VContract" [DList pre;DList [];post;r1;DList [];r2])) ->
+  field "VFunction" WireField.VFunction.symbol_usr v = Some owner ->
+  CompilationReplay.select (row_names fuel owner) rows = Some (DList (key::post_key::pre_keys)) ->
+  List.length pre_keys = List.length pre ->
+  exists scope returned,
+    clause_agrees fuel fs post_key (scope++[returned]) post = true /\
+    Forall2 (fun key clause => clause_agrees fuel fs key scope clause = true) pre_keys pre.
+Proof.
+  intros fuel fs rows v pre post r1 r2 owner key post_key pre_keys E C O R L.
+  unfold contract_agrees in E. rewrite C,O,R in E.
+  destruct (get_list "VFunction" WireField.VFunction.parameters v) as [ps|]; [|discriminate].
+  destruct (field "VFunction" WireField.VFunction.result v) as [result|]; [|discriminate].
+  destruct (parameter_slots "VParameter" (vir_type fuel) ps) as [scope|]; [|discriminate].
+  destruct (result_slot fuel result) as [returned|]; [|discriminate]. cbn beta iota zeta in E.
+  replace (List.length (post_key::pre_keys) - List.length pre) with 1 in E
+    by (cbn [List.length]; rewrite L; lia).
+  rewrite conjuncts_single in E. cbn [firstn skipn clauses_agree] in E.
+  apply andb_true_iff in E as [E Pre]. apply andb_true_iff in E as [_ Post].
+  rewrite andb_true_r in Post. apply clauses_agree_exact in Pre.
+  exists scope,returned. split; assumption.
 Qed.
 End CompilationClauseAgreement.
