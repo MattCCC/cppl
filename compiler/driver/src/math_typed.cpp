@@ -2,8 +2,10 @@
 #include "math_typed.hpp"
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/automation/evidence.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/version.hpp"
@@ -753,11 +755,25 @@ std::optional<std::size_t> TypedLaws::emit(const Node& law, const Sequent& seque
         auto scalar = prepare(true);
         // SCHEMA-094. Where an equality of reads or calls at a type without
         // a scalar reading stops the plain reading, the congruent reading
-        // requires the equality of their operands instead.
+        // requires the equality of their operands instead, and falsity where
+        // nothing relates the two sides. It is kept only with a proof that
+        // the kernel accepts: a Law it leaves unproven is refused as the
+        // plain reading refuses it, by the reason given below. The plain
+        // reading reports such an equality by its own reason, by the branch
+        // limit of the conjunctions that only it splits, or, beside an
+        // assumed quantifier, by the refusal of its reading without SCHEMA-068.
         if (!scalar && (scalar.error() == "unproved non-scalar observation equality" ||
-                        scalar.error() == "quantified branch limit")) {
+                        scalar.error() == "quantified branch limit" ||
+                        scalar.error() == "expected a scalar proposition under observation")) {
             statement.slot += 2;
-            scalar = prepare(true);
+            auto congruent = prepare(true);
+            if (congruent && !result.evidence)
+                if (auto found = automation::propose(kernel::Context{}, result.goal); found && found->acceptance)
+                    result.evidence = std::move(found->proof);
+            if (congruent && result.evidence)
+                scalar = std::move(congruent);
+            else
+                statement.slot -= 2;
         }
         if (!scalar && !offered)
             scalar = prepare();

@@ -2431,6 +2431,34 @@ claim unless it is exactly the conclusion of `L` at the arguments. The
 written form is used only to locate the rewrite. Every claim built
 from it is checked like any other.
 
+[SCHEMA-094] The representation of SCHEMA-068 has a congruent reading,
+which differs from the plain one in three points only. First, an
+equality at a type without a scalar representation that the sequent
+requires, and that no equation in force gives, is replaced by a
+condition that implies it: for two reads of collections that the
+equations in force equate, the equality of their indices or keys; for
+two calls of one function parameter, the equality of each pair of
+differing arguments; for a side that is one side of an instance of a
+universal equation in force, the condition for the other side of that
+instance; and falsity otherwise. A pair of operands of a scalar type is
+compared as scalars, another pair by this rule again. The witness of a
+read is not an operand (SCHEMA-076). An instance takes terms of its
+binders' types in the context of the sequent and is exactly the given
+side (SCHEMA-091); a term from under a binder of that side gives none.
+An equality that the sequent assumes or decides still needs an equation
+in force (SCHEMA-029). Second, each scalar read is related to every
+earlier scalar read of an equal collection: equal indices give equal
+values. Third, a conjunction is split into branches only where a branch
+brings a universal onto its positive prefix. Each replacement
+strengthens the sequent, so a proof of the congruent reading proves the
+stated proposition. The search for a condition is bounded for the
+sequent, and past the bound the certificate is refused. A certificate
+names its reading and the reader checks the reading named. A typed Law
+is read congruently only after the plain reading stops at such an
+equality, and only together with a proof of the congruent claim that
+the kernel accepts. Otherwise the Law is refused by the reason of the
+plain reading.
+
 ---
 
 # 11. Function contracts
