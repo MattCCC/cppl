@@ -1,0 +1,6 @@
+From CppL Require NativeKernelTableSearch.
+Print Assumptions NativeKernelTableSearch.table_order_weak.
+Print Assumptions NativeKernelTableSearch.table_order_compares.
+Print Assumptions NativeKernelTableSearch.locate_seat.
+Print Assumptions NativeKernelTableSearch.sorted_keys_of.
+Print Assumptions NativeKernelTableSearch.table_tree_search.
