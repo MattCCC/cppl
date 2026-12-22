@@ -21,6 +21,7 @@ add_library(cppl_clang STATIC
     src/calls.cpp
     src/closure_lowering.cpp
     src/closures.cpp
+    src/collection_types.cpp
     src/collect.cpp
     src/constant_values.cpp
     src/constants.cpp

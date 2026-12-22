@@ -95,6 +95,12 @@ the only assurance for production code (`README.md`, "Status").
   Law's premise conjoins all of its `expects` clauses. `invariant`, `proves`
   and `decreases` stay single, and a clause out of order is refused with the
   order named.
+- In contracts and concrete Laws the members of a mathematical collection,
+  `s.size()`, `s[i]`, `s.at(i)`, `set.contains(x)`, `map.contains(k)`,
+  `map[k]` and `map.at(k)`, are the intrinsics `size`, `at` and `contains`
+  written on the collection: the same requirement, obligations and
+  certificate as the functional spelling; any other member is refused by name
+  (CXXTYPE-006, `e2e_collection_member_calls`).
 - An override that requires more or guarantees less than the function it
   overrides is explained over its own parameter names, `result` and the
   values a written parameter holds after the call, not "binder 1".

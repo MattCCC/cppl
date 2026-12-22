@@ -1694,7 +1694,7 @@ collection-entry-values	compiler/obligations/src/entry_values.cpp	if (!elaborati
 collection-induction-index	compiler/elaboration/src/elaborate_statements.cpp	if (const auto* alias = alias_at(position)) {	if (const auto* alias = false ? alias_at(position) : nullptr) {	^negative_quantified_propositions$|^e2e_integer_domains$
 collection-zero-index	compiler/elaboration/src/elaborate_statements.cpp	if (!visit_index_references(expression, shift)) {	if (false && !visit_index_references(expression, shift)) {	^e2e_integer_domains$
 collection-index-equality	compiler/elaboration/include/cppl/elaboration/index_references.hpp	return type(type, equality->operand_type, 0, 0);	return equality != nullptr;	^negative_quantified_propositions$
-collection-index-cast	clang/src/domains.cpp	result.operation = conversion->written ? Op::Cast : Op::Convert;	result.operation = Op::Convert;	^e2e_integer_domains$
+collection-index-cast	clang/src/collection_types.cpp	result.operation = conversion->written ? Op::Cast : Op::Convert;	result.operation = Op::Convert;	^e2e_integer_domains$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
 apple-deployment-unique	compiler/driver/src/target.cpp	std::ranges::count(*job, "-triple") == 1) {	std::ranges::count(*job, "-triple") >= 1) {	^negative_objective_cpp_interfaces$
 apple-deployment-identity	compiler/driver/src/interface_io.cpp	configuration.target = std::move(*deployment);	configuration.target = std::move(triple);	^negative_objective_cpp_interfaces$
@@ -2138,22 +2138,22 @@ dependent-index-mutable-member	clang/src/formal.cpp	if (has_mutable_member(type)
 dependent-index-shadow	compiler/frontend/src/formal_projection.cpp	const auto self = bound_value_name(context);	const auto self = binder->name;	^e2e_dependent_signatures$
 indexed-record-identity	clang/src/refinements.cpp	CXCursor declaration = *resolved_declaration;	CXCursor declaration = clang_getTypeDeclaration(written);	^negative_dependent_signatures$
 indexed-collection-order	clang/src/refinements.cpp	occurrence = applications->front();	occurrence = applications->back();	^negative_integer_domains$
-collection-element-reference	clang/src/domains.cpp	if (argument_kind == CXType_LValueReference || argument_kind == CXType_RValueReference)	if (argument_kind == CXType_RValueReference)	^negative_integer_domains_adversarial$
+collection-element-reference	clang/src/collection_types.cpp	if (argument_kind == CXType_LValueReference || argument_kind == CXType_RValueReference)	if (argument_kind == CXType_RValueReference)	^negative_integer_domains_adversarial$
 collection-index-depth	compiler/obligations/src/contracts_membership.cpp	auto term = kernel::shift(*parameter, keys);	auto term = kernel::shift(*parameter, keys == 0 ? 0u : keys - 1);	^e2e_integer_domains$
 collection-index-domain	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(outer));	(void)outer;	^negative_integer_domains_adversarial$|^unit_collection_membership_test$
 collection-index-definedness	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(*required));	(void)required;	^negative_integer_domains_adversarial$
 collection-index-addition	compiler/obligations/src/contracts_membership.cpp	binary = vir::BinaryOp::Add;	binary = vir::BinaryOp::Sub;	^e2e_integer_domains$
 collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (kernel::shift(outer, keys) != domain)	if (false && kernel::shift(outer, keys) != domain)	^unit_collection_membership_test$
-collection-index-conversion	clang/src/domains.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
+collection-index-conversion	clang/src/collection_types.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
 collection-index-shift-mode	clang/src/bridge.cpp	scope.cxx20_or_later = year >= 2020;	scope.cxx20_or_later = year >= 2017;	^negative_integer_domains_adversarial$
-collection-index-shift-direction	clang/src/domains.cpp	Op::ShiftLeftCxx20 : Op::ShiftLeft;	Op::ShiftRightCxx20 : Op::ShiftRight;	^e2e_integer_domains$|^negative_integer_domains_adversarial$
+collection-index-shift-direction	clang/src/collection_types.cpp	Op::ShiftLeftCxx20 : Op::ShiftLeft;	Op::ShiftRightCxx20 : Op::ShiftRight;	^e2e_integer_domains$|^negative_integer_domains_adversarial$
 index-definition-admitted	compiler/obligations/src/generate.cpp	if (!definitions.contains(usr)) {	if (usr.empty()) {	^negative_integer_domains_adversarial$
 index-definition-required	clang/src/index_definitions.hpp	unit.required_index_definitions.try_emplace(function->usr, function->location);	(void)function;	^negative_integer_domains_adversarial$
 index-definition-forwarded	compiler/obligations/src/generate_cppl.cpp	&elaborated.required_index_definitions	nullptr	^negative_integer_domains_adversarial$
 index-call-eager	clang/src/index_definitions.hpp	actual.operation == Op::Parameter || actual.operation == Op::Literal	actual.width != 0	^negative_integer_domains_adversarial$
 index-call-parameter	clang/src/index_definitions.hpp	return arguments[position];	return arguments.front();	^e2e_integer_domains$
 index-call-requires-body	clang/src/index_definitions.hpp	const auto found = definitions.find(call.callee_usr);	const auto found = definitions.end();	^e2e_integer_domains$
-index-constant-scope	clang/src/domains.cpp	refinement_indices::Budget budget{.scope = &scope.refinements};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
+index-constant-scope	clang/src/collection_types.cpp	refinement_indices::Budget budget{.scope = &scope.refinements};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
 index-constant-alias	clang/src/refinements.cpp	refinement_indices::Budget budget{.scope = &scope};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
 index-constant-fold	clang/src/refinements.cpp	if (resolved && !needs_check(cursor))	if (resolved)	^negative_integer_domains_adversarial$
 index-constant-contract	clang/src/index_definitions.hpp	scope.guarded.insert(bridge::take(clang_getCursorUSR(cursor)));	scope.guarded.clear();	^negative_integer_domains_adversarial$
@@ -2856,6 +2856,8 @@ contract-repeated-ensures-conjoined	compiler/elaboration/src/elaborate_contracts
 contract-repeated-premises-conjoined	compiler/elaboration/src/elaborate_contracts.cpp	premise = std::move(both);	static_cast<void>(both);	^(e2e_repeated_clauses|e2e_applied_laws)$
 contract-single-invariant	compiler/frontend/src/recognizer.cpp	kind == ClauseKind::Expects || kind == ClauseKind::Ensures;	kind == ClauseKind::Expects || kind == ClauseKind::Ensures || kind == ClauseKind::Invariant;	^(e2e_repeated_clauses|negative_written_proofs|unit_recognizer_test)$
 law-premise-defined-before-assumed	compiler/obligations/src/generate.cpp	program.obligations.push_back(std::move(defined));	static_cast<void>(defined);	^e2e_repeated_clauses$
+collection-member-index-is-at	clang/src/domains.cpp	observation->name == "operator[]" && observation->member ? "at" : observation->name;	observation->name;	^e2e_collection_member_calls$
+collection-member-only-observations	clang/src/domains.cpp	if (count != 2 || (name != "contains" && name != "at"))	if (count != 2)	^e2e_collection_member_calls$
 clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0;	false;	^e2e_pointer_clauses$
 typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
 typed-law-strict-order-numeric	compiler/driver/src/math_typed.cpp	n.tag == "le" || n.tag == "lt" ||	n.tag == "le" ||	^e2e_typed_laws$
