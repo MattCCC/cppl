@@ -229,13 +229,8 @@ ResourceLowering::Lowered<std::optional<ResourceLowering::Value>> ResourceLoweri
                                                 "', which a system header defines, is not modeled by the resource "
                                                 "program"));
     }
-    if (const std::optional<std::string> reserved = resource_reserved(definition)) {
-        return std::unexpected(refuse(call, "a call of '" + name + "', a function reserved to the implementation (" +
-                                                *reserved + "), is not modeled by the resource program"));
-    }
-    if (const std::optional<std::string> unusable = resource_unusable(definition, true)) {
-        return std::unexpected(
-            refuse(call, "a call of '" + name + "' is not modeled by the resource program: " + *unusable));
+    if (std::optional<std::string> refused = resource_callee_refusal("'" + name + "'", referenced, definition)) {
+        return std::unexpected(refuse(call, std::move(*refused)));
     }
     if (clang_Cursor_isVariadic(definition) != 0) {
         return std::unexpected(
