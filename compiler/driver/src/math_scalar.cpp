@@ -33,6 +33,7 @@ struct Scalar {
     bool concrete_boolean{};
     detail::Scope names{};
     std::map<std::string, std::size_t> slots{};
+    std::vector<N> types{};
     std::set<std::string> functions{};
 
     N digest(std::size_t index) {
@@ -73,9 +74,56 @@ struct Scalar {
         auto domain = type(formal[0]);
         detail::bind_name(names, formal, {});
         slots.emplace(formal.text, slots.size());
+        types.push_back(domain);
         if (domain.tag == "fn")
             functions.insert(formal.text);
         return domain;
+    }
+
+    // The role of an earlier claim: a quotient's carrier or a lift's result.
+    const N& declared(std::size_t claim, std::size_t part, const Node& n) const {
+        const auto& statement = unit.claims.at(claim).statement;
+        check(statement.parts.size() == 2 && statement.parts[1].parts.size() > part, n,
+              "invalid earlier scalar declaration");
+        return statement.parts[1].parts[part];
+    }
+
+    // SCHEMA-027. The domain of an encoded value; empty for a proposition.
+    N domain(const N& t, const Node& n) const {
+        if (t.tag == "ref")
+            return types.at(t.slot);
+        if (t.tag == "nat_lit" || t.tag == "natSub" || t.tag == "natDiv" || t.tag == "natMod")
+            return {"natural"};
+        if (t.tag == "int_lit" || t.tag == "toInt" || t.tag == "truncDiv" || t.tag == "truncMod" ||
+            t.tag == "euclidDiv" || t.tag == "euclidMod")
+            return {"integer"};
+        if (t.tag == "decide")
+            return {"boolean"};
+        if (t.tag == "call")
+            return domain(t.parts.front(), n).parts.back();
+        if (t.tag == "project")
+            return declared(t.slot, 2, n);
+        if (t.tag == "choice")
+            return domain(t.parts[1], n);
+        if (t.tag == "add" || t.tag == "sub" || t.tag == "mul")
+            return domain(t.parts.front(), n);
+        return {};
+    }
+
+    // SCHEMA-027 (D9). `@Z(e)` of a natural is the embedding `toInt(e)`,
+    // `@Z(e)` of an integer and `@N(e)` of a natural are `e` itself. The
+    // partial `@N(e)` of an integer owes `@Z(0) <= e` (SCHEMA-032); the
+    // scalar certificate carries no definedness obligation, so it is refused.
+    N conversion(const Node& n) {
+        auto inner = expr(n[0]);
+        const auto from = domain(inner, n).tag;
+        check(from == "natural" || from == "integer", n, "'" + n.text + "(e)' converts a value of @N or @Z");
+        if (n.text == "@Z")
+            return from == "natural" ? N{"toInt", 0, {std::move(inner)}} : inner;
+        check(from == "natural", n,
+              "'@N(e)' of an integer owes '@Z(0) <= e' (SCHEMA-032), which a quotient declaration or scalar Law "
+              "cannot state");
+        return inner;
     }
 
     // SCHEMA-035. Make each conversion in a concrete Boolean Law explicit
@@ -101,6 +149,9 @@ struct Scalar {
             return {"ref", slots.at(n.text)};
         }
         if (n.form == Form::Apply && (n.text == "@N" || n.text == "@Z")) {
+            check(n.parts.size() == 1, n, "a conversion takes one argument");
+            if (n[0].form != Form::Number)
+                return conversion(n);
             std::size_t value{};
             const auto* end = n[0].text.data() + n[0].text.size();
             const auto parsed = std::from_chars(n[0].text.data(), end, value);
@@ -137,7 +188,7 @@ struct Scalar {
         if (n.form == Form::Unary && n.text == "-")
             return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
         check(n.form == Form::Binary, n, "expected scalar expression");
-        const bool logical = n.text == "&&" || n.text == "||" || n.text == "==>" || n.text == "->" || n.text == "<==>";
+        const bool logical = n.text == "&&" || n.text == "||" || n.text == "==>" || n.text == "<==>";
         auto a = expr(n[0], logical);
         auto b = expr(n[1], logical);
         if (n.text == "!=")
@@ -146,9 +197,9 @@ struct Scalar {
             return {"iff", 0, {a, b}};
         if (n.text == ">" || n.text == ">=")
             return {n.text == ">" ? "lt" : "le", 0, {b, a}};
-        static const std::map<std::string, std::string> ops{{"==", "eq"},  {"&&", "and"}, {"||", "or"}, {"==>", "imp"},
-                                                            {"->", "imp"}, {"<", "lt"},   {"<=", "le"}, {"+", "add"},
-                                                            {"-", "sub"},  {"*", "mul"}};
+        static const std::map<std::string, std::string> ops{{"==", "eq"},   {"&&", "and"}, {"||", "or"},
+                                                            {"==>", "imp"}, {"<", "lt"},   {"<=", "le"},
+                                                            {"+", "add"},   {"-", "sub"},  {"*", "mul"}};
         check(ops.contains(n.text), n, "unsupported scalar operation");
         return {ops.at(n.text), 0, {std::move(a), std::move(b)}};
     }
@@ -160,6 +211,26 @@ bool local(const frontend::Syntax& syntax, std::size_t offset) {
             std::ranges::any_of(scope.path, [](const auto& step) { return step.name.empty(); }))
             return true;
     return false;
+}
+
+// The source domain of an operand over scalar binders, as far as it is
+// known before encoding: "@N", "@Z", "bool" or empty.
+std::string source_domain(const Node& a, const std::map<std::string, std::string>& binders) {
+    if (a.form == Form::Name)
+        return binders.contains(a.text) ? binders.at(a.text) : std::string{};
+    if (a.form == Form::Apply && (a.text == "@N" || a.text == "@Z"))
+        return a.text;
+    if (a.form == Form::Apply)
+        return a.text == "toInt" || a.text.starts_with("trunc") || a.text.starts_with("euclid") ? "@Z"
+               : a.text.starts_with("nat")                                                      ? "@N"
+                                                                                                : "";
+    if (a.form == Form::Unary && a.text == "-")
+        return "@Z";
+    if (a.form == Form::Binary && (a.text == "+" || a.text == "-" || a.text == "*"))
+        return source_domain(a[0], binders);
+    if (a.form == Form::Conditional)
+        return source_domain(a[1], binders);
+    return {};
 }
 } // namespace
 
@@ -183,6 +254,15 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
     for (const auto& b : n[0].parts)
         binders.emplace(b.text, b[0].text);
     const auto supported = [&](const auto& self, const Node& a) -> bool {
+        // D9. `@Z(e)` of a natural takes the path of `toInt(e)`; the partial
+        // `@N(e)` of an integer takes the typed path, which owes its bound.
+        if (a.form == Form::Apply && (a.text == "@N" || a.text == "@Z") && a.parts.size() == 1 &&
+            a[0].form != Form::Number) {
+            const auto from = source_domain(a[0], binders);
+            if (a.text == "@N" && from != "@N")
+                return false;
+            model |= a.text == "@Z" && from == "@N";
+        }
         if (a.form == Form::Apply && a.text != "@N" && a.text != "@Z") {
             if (!(detail::model_operation(a.text) && a.text != "contains") && a.text != "holds" && a.text != "decide" &&
                 a.text != "toInt")
@@ -250,6 +330,7 @@ void TypedLaws::add_scalar(std::size_t index, const frontend::TokenStream& strea
         check(n[0].parts.size() == 1, n, "lift arity");
         auto domain = encoder.binder(n[0][0]);
         check(domain.tag == "quot", n, "expected earlier quotient");
+        encoder.types.back() = encoder.declared(domain.slot, 1, n);
         auto result = encoder.type(n[1]);
         check(result.tag != "fn", n[1], "lift requires a scalar result");
         auto body = encoder.expr(n[2]);

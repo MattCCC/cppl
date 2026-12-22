@@ -1445,6 +1445,8 @@ There is no implicit Boolean, integer, natural or proof coercion.
 | Expression | Preconditions | Result |
 | --- | --- | --- |
 | `@N(n)`, `@Z(n)` | n is an unsigned decimal numeral | The exact value of the indicated type |
+| `@Z(e)` | e of S, not a numeral | `toInt(e)` for e of `@N`, e itself for e of `@Z` |
+| `@N(e)` | e of S, not a numeral; for e of `@Z` the definedness obligation `@Z(0) <= e` of SCHEMA-032 | e as a natural |
 | `@Z(e)` | e of `@N` or `@Z` | The value of e as an integer; of an `@N` it is `toInt(e)`, one operation with one certificate |
 | `@N(e)` | e of `@N`; e of `@Z` owes `@Z(0) <= e` under SCHEMA-032 | The value of e as a natural; a typed Law refuses e of `@Z` by name, having no node for it |
 | `-x`, `x - y` | Integer operands | `@Z` |
@@ -1457,6 +1459,12 @@ There is no implicit Boolean, integer, natural or proof coercion.
 | `decide(P)` | Decidable quantifier-free scalar condition | `bool` true exactly when P |
 | `holds(b)` | b of `bool` | The proposition that b is true |
 | `forall`, `exists` | Nonempty list of value binders and a proposition body | `@Prop` under SCHEMA-025 |
+
+`@Z(e)` and `toInt(e)` of a natural are one operation with one node and
+one certificate. The scalar certificate of a quotient relation, a lift, a
+Law over a quotient and a Law proven by an earlier scalar Law carries no
+definedness obligation, so `@N(e)` of an integer is refused there by
+name; in every other Law it is checked as a partial operation.
 
 [SCHEMA-028] A condition is decidable here when its expanded form
 is built from truth constants, Boolean observations, equality of
