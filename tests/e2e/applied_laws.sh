@@ -67,7 +67,7 @@ CPP
 # The application states an implication, never its conclusion, and its
 # premise is not proven where 'exact' stands (PROOF-016).
 reject conclusion_alone "'h' establishes the goal only under premises not proven here" <<'CPP'
-proof wrong(unsigned x) proves (kept(x) -> identity(x) == 0u) {
+proof wrong(unsigned x) proves (kept(x) ==> identity(x) == 0u) {
     assume h : kept(x);
     exact h;
 }
@@ -83,7 +83,7 @@ CPP
 # A division by zero states nothing, so supposing it proves nothing.
 reject undefined_premise "law 'wrong' is not proven" <<'CPP'
 trusted law quotient(unsigned x, unsigned d) proves (x / d <= x);
-law wrong(unsigned x) proves (quotient(x, 0u) -> x == 1u);
+law wrong(unsigned x) proves (quotient(x, 0u) ==> x == 1u);
 CPP
 
 # A law is stated once every law it applies is, so none is ever stated by way of
@@ -93,7 +93,7 @@ law loop(unsigned x) proves (loop(x));
 CPP
 reject applies_itself_under_a_connective \
     "it applies law 'loop', which is not stated to the formal core before it" <<'CPP'
-law loop(unsigned x) proves (x == 0u -> loop(x));
+law loop(unsigned x) proves (x == 0u ==> loop(x));
 CPP
 reject supposes_itself "it applies law 'loop', which is not stated to the formal core before it" <<'CPP'
 law loop(unsigned x) expects (loop(x)) proves (identity(x) == 0u);
