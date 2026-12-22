@@ -2876,6 +2876,9 @@ inferred-restated-zero-arm	compiler/elaboration/src/inferred_bindings.cpp	return
 value-binding-name-is-new	compiler/elaboration/src/elaborate_statements.cpp	std::ranges::find(values_from, value_names.end(), statement.reference) != value_names.end()) {	false) {	^negative_proof_bindings$
 value-binding-type-written	compiler/elaboration/src/elaborate_statements.cpp	if (!declared.has_value() || !(*declared == value->type)) {	if (!declared.has_value()) {	^negative_proof_bindings$
 value-binding-scope-ends-with-block	compiler/elaboration/src/elaborate_statements.cpp	aliases.resize(block_aliases);	static_cast<void>(block_aliases);	^e2e_proof_bindings$
+complementary-order-converts	compiler/obligations/src/generate_evidence.cpp	order_lemma(from, *to).has_value());	false);	^e2e_complementary_orders$
+complementary-order-is-the-same-order	compiler/obligations/src/generate_evidence.cpp	if (!stated || !wanted || stated->type != wanted->type || stated->op != wanted->op)	if (!stated || !wanted || stated->type != wanted->type)	^e2e_complementary_orders$
+complementary-order-of-the-same-operands	compiler/obligations/src/generate_evidence.cpp	if (!same && !(symmetric && stated->left == wanted->right && stated->right == wanted->left))	if (false)	^e2e_complementary_orders$
 math-binding-term-domain	compiler/driver/src/math_proofs.cpp	check(reading.types.at(i) == result.parts[0], law,	check(true || reading.types.at(i) == result.parts[0], law,	^e2e_math_proof_bindings$
 math-binding-named-witness	compiler/driver/src/math_proofs.cpp	if (!premises.at(i).name.empty() && facts.parts[i] == condition)	if (facts.parts[i] == condition)	^e2e_math_proof_bindings$
 math-binding-case-witness	compiler/driver/src/math_proofs.cpp	if (cases[i] == condition)	if (false && cases[i] == condition)	^e2e_math_proof_bindings$

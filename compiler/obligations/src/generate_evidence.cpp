@@ -5,6 +5,7 @@
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -12,6 +13,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/refutation/refute.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
@@ -490,9 +492,150 @@ kernel::Term abstract_occurrences(const kernel::Term& term, const kernel::Term& 
     return term;
 }
 
+// The order a comparison of two integers states, as `Less`, `LessEqual`,
+// `Equal` or `NotEqual` of its operands in that order: a comparison that is
+// zero states the complementary order, and `a > b` and `a >= b` state
+// `b < a` and `b <= a` (SPEC.md EQ-004, PROOF-020).
+struct StatedOrder {
+    kernel::PrimOp op = kernel::PrimOp::Less;
+    kernel::IntType type;
+    kernel::Term left;
+    kernel::Term right;
+};
+
+std::optional<StatedOrder> stated_order(const kernel::Eq& equality) {
+    const auto* boolean = std::get_if<kernel::IntType>(&equality.type.node);
+    const auto* compared = std::get_if<kernel::Prim>(&equality.lhs.node);
+    const auto* truth = std::get_if<kernel::Literal>(&equality.rhs.node);
+    if (boolean == nullptr || *boolean != kernel::IntType{1, kernel::Signedness::Unsigned} || compared == nullptr ||
+        truth == nullptr || compared->arguments.size() != 2 || (truth->value != 0 && truth->value != 1))
+        return std::nullopt;
+    using Op = kernel::PrimOp;
+    Op op = compared->op;
+    if (truth->value == 0) {
+        switch (op) {
+            case Op::Less:
+                op = Op::GreaterEqual;
+                break;
+            case Op::LessEqual:
+                op = Op::Greater;
+                break;
+            case Op::Greater:
+                op = Op::LessEqual;
+                break;
+            case Op::GreaterEqual:
+                op = Op::Less;
+                break;
+            case Op::Equal:
+                op = Op::NotEqual;
+                break;
+            case Op::NotEqual:
+                op = Op::Equal;
+                break;
+            default:
+                return std::nullopt;
+        }
+    }
+    const kernel::Term& first = compared->arguments[0];
+    const kernel::Term& second = compared->arguments[1];
+    switch (op) {
+        case Op::Less:
+        case Op::LessEqual:
+        case Op::Equal:
+        case Op::NotEqual:
+            return StatedOrder{op, compared->type, first, second};
+        case Op::Greater:
+            return StatedOrder{Op::Less, compared->type, second, first};
+        case Op::GreaterEqual:
+            return StatedOrder{Op::LessEqual, compared->type, second, first};
+        default:
+            return std::nullopt;
+    }
+}
+
+// SPEC: EQ-004, PROOF-020. Closed evidence of `forall a b. from -> to` for two
+// comparisons of integers stating one order of the same operands, `a` standing
+// for the first operand of that order and `b` for the second, and the
+// propositions it states once instantiated at them: linear arithmetic over two
+// variables of the operands' type, which the kernel checks against the system
+// it states for itself. Nothing where the two state different orders.
+struct OrderLemma {
+    kernel::Proposition quantified;
+    kernel::ProofTerm evidence;
+    kernel::Term first;
+    kernel::Term second;
+};
+
+std::optional<OrderLemma> order_lemma(const kernel::Eq& from, const kernel::Eq& to) {
+    const auto stated = stated_order(from);
+    const auto wanted = stated_order(to);
+    if (!stated || !wanted || stated->type != wanted->type || stated->op != wanted->op)
+        return std::nullopt;
+    const bool symmetric = stated->op == kernel::PrimOp::Equal || stated->op == kernel::PrimOp::NotEqual;
+    const bool same = stated->left == wanted->left && stated->right == wanted->right;
+    if (!same && !(symmetric && stated->left == wanted->right && stated->right == wanted->left))
+        return std::nullopt;
+    const kernel::Term& first = stated->left;
+    const kernel::Term& second = stated->right;
+    // Each operand of either comparison is one of the two, read as the bound
+    // variable standing for it.
+    const auto abstracted = [&](const kernel::Eq& equality) {
+        const auto& compared = std::get<kernel::Prim>(equality.lhs.node);
+        std::vector<kernel::Term> operands;
+        operands.reserve(compared.arguments.size());
+        for (const kernel::Term& operand : compared.arguments)
+            operands.push_back(kernel::Term::variable(kernel::VarIndex{operand == first ? 1U : 0U}));
+        return kernel::Proposition::equality(
+            equality.type, kernel::Term::primitive(compared.op, compared.type, std::move(operands)), equality.rhs);
+    };
+    const kernel::Proposition premise = abstracted(from);
+    const kernel::Proposition conclusion = abstracted(to);
+    const kernel::Type operand{stated->type};
+    const kernel::Type locals[] = {operand, operand};
+    const kernel::Proposition facts[] = {premise};
+    const auto system = kernel::arithmetic_system(kernel::Context{}, facts, conclusion, kernel::CoreLimits{}, locals);
+    if (!system)
+        return std::nullopt;
+    auto certificate = refutation::refute(*system);
+    if (!certificate)
+        return std::nullopt;
+    std::vector<kernel::ArithmeticFact> used;
+    used.push_back(kernel::ArithmeticFact{
+        premise, kernel::Box<kernel::ProofTerm>{kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{0})}});
+    auto body = kernel::ProofTerm::implication_introduction(
+        premise, kernel::ProofTerm::linear_arithmetic(std::move(used), std::move(*certificate)));
+    return OrderLemma{
+        kernel::Proposition::for_all(
+            operand, kernel::Proposition::for_all(operand, kernel::Proposition::implication(premise, conclusion))),
+        kernel::ProofTerm::forall_introduction(operand,
+                                               kernel::ProofTerm::forall_introduction(operand, std::move(body))),
+        first, second};
+}
+
+// Evidence for `to` from `evidence` for `from` by the lemma above, instantiated
+// at the operands; nothing where it does not restate the two exactly.
+std::optional<kernel::ProofTerm> through_order(const kernel::Eq& from, const kernel::Eq& to,
+                                               const kernel::ProofTerm& evidence) {
+    auto lemma = order_lemma(from, to);
+    if (!lemma)
+        return std::nullopt;
+    const auto& outer = std::get<kernel::Forall>(lemma->quantified.node);
+    const kernel::Proposition inner = kernel::instantiate(*outer.body, lemma->first);
+    const auto& quantified = std::get<kernel::Forall>(inner.node);
+    const kernel::Proposition implication = kernel::instantiate(*quantified.body, lemma->second);
+    if (implication != kernel::Proposition::implication(kernel::Proposition{from}, kernel::Proposition{to}))
+        return std::nullopt;
+    // The two are one proposition read twice, so a proof of one is checked as
+    // a proof of the other only through the instantiated lemma.
+    auto at_first = kernel::ProofTerm::forall_elimination(lemma->quantified, std::move(lemma->evidence), lemma->first);
+    auto at_both = kernel::ProofTerm::forall_elimination(inner, std::move(at_first), lemma->second);
+    return kernel::ProofTerm::implication_elimination(implication, std::move(at_both), evidence);
+}
+
 // Whether `available` is `goal` once the terms each equality in them compares
-// are normalized, the two being alike in every other respect: definitional
-// conversion of a proposition (SPEC.md 7.1, 15.6.2).
+// are normalized, or once each comparison is read as the order it states, the
+// two being alike in every other respect: definitional conversion of a
+// proposition (SPEC.md 7.1, EQ-004, 15.6.2).
 bool alike(const kernel::Context& context, const kernel::Proposition& available, const kernel::Proposition& goal,
            std::size_t& remaining, unsigned depth) {
     if (available == goal)
@@ -515,7 +658,8 @@ bool alike(const kernel::Context& context, const kernel::Proposition& available,
                     const auto right = kernel::normalize(context, other, kernel::CoreLimits{});
                     return left && right && *left == *right;
                 };
-                return from.type == to->type && agree(from.lhs, to->lhs) && agree(from.rhs, to->rhs);
+                return from.type == to->type &&
+                       ((agree(from.lhs, to->lhs) && agree(from.rhs, to->rhs)) || order_lemma(from, *to).has_value());
             } else if constexpr (std::is_same_v<Node, kernel::Implies>) {
                 return beneath(*from.premise, *to->premise) && beneath(*from.conclusion, *to->conclusion);
             } else if constexpr (std::is_same_v<Node, kernel::And> || std::is_same_v<Node, kernel::Or>) {
@@ -557,8 +701,11 @@ kernel::ProofTerm through_conversion(const kernel::Proposition& from, const kern
         return evidence;
     const auto* stated = std::get_if<kernel::Eq>(&from.node);
     const auto* wanted = std::get_if<kernel::Eq>(&to.node);
-    if (stated != nullptr && wanted != nullptr)
+    if (stated != nullptr && wanted != nullptr) {
+        if (auto ordered = through_order(*stated, *wanted, evidence))
+            return std::move(*ordered);
         return convert_equality(*stated, *wanted, std::move(evidence));
+    }
     return kernel::ProofTerm::implication_elimination(kernel::Proposition::implication(from, to), conversion(from, to),
                                                       std::move(evidence));
 }

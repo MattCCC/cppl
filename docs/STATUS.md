@@ -126,6 +126,7 @@ Documentation of a feature is not evidence that the feature has been implemented
 | proof `let`                   | `IMPLEMENTED` |
 | inferred `let h = e;`         | `IMPLEMENTED` |
 | value `let s : D = init;`     | `IMPLEMENTED` |
+| complementary comparisons     | `IMPLEMENTED` |
 | proof case analysis `cases`   | `IMPLEMENTED` |
 | case splits in verified code  | `IMPLEMENTED` |
 | proposition types             | `IMPLEMENTED` |

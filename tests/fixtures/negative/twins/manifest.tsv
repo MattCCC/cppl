@@ -72,6 +72,7 @@ twin	canonical_syntax.cpp	negative/twins/canonical_syntax.cpp	error \[proof-fail
 covered	proof_bindings.cpp	negative/proof_binding_other_proposition.cpp	negative/proof_bindings.sh	-	-
 covered	value_bindings.cpp	negative/value_binding_other_value.cpp	negative/proof_bindings.sh	-	-
 covered	value_bindings_written.cpp	negative/value_binding_other_value.cpp	negative/proof_bindings.sh	-	-
+covered	complementary_orders.cpp	negative/complementary_orders.cpp	e2e/complementary_orders.sh	-	-
 twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	error \[kernel-rejection\]: law 'twice_is_a_sum' is not proven	-	-
 twin	equivalence/abi_targets.cpp	negative/twins/abi_targets.cpp	error \[kernel-rejection\]: return path 'identity path 1' does not satisfy its contract	-	-
 twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-

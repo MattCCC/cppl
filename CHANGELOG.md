@@ -140,6 +140,13 @@ the only assurance for production code (`README.md`, "Status").
   and every statement that reads `s` owes the definedness of `init` where it
   stands. It replaces the refusal "the value binding is not supported in this
   proof yet".
+- A comparison of two integers and its complement are one proposition when a
+  proof statement converts evidence: `assume h : !(x >= 5u);` closes the goal
+  `x < 5u`, and `a > b` reads as `b < a` (PROOF-020). The conversion is a
+  linear-arithmetic lemma the kernel checks, instantiated at the operands; a
+  floating-point comparison is not its complement
+  (`e2e_complementary_orders`). Verification results change: proofs refused
+  before are proven.
 - `<cppl/algebra.hpp>` states algebraic properties, structures from semigroups
   to rings, lattices and Boolean algebras, and preorders, partial, total and
   equivalence orders over explicit operations. Their Laws (cancellation,

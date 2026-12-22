@@ -3278,6 +3278,21 @@ does, `exact` uses that conclusion and so establishes each premise in its own sc
 (PROOF-016), exactly as `let h : G = evidence;` would (PROOF-012). It leaves no
 subgoal; leaving the premises as goals is what `apply` does.
 
+[PROOF-020] In the definitional conversion (§7.1) by which a proof statement
+reads evidence or a premise as the proposition it needs, as `exact`, `assume`
+and `let` do, a comparison of two integers of one type, machine or
+mathematical, is the order
+it states over its operands (EQ-004): a comparison that is false states the
+complementary order, so `!(a >= b)` is `a < b`, `!(a > b)` is `a <= b` and
+`!(a == b)` is `a != b`, and `a > b` and `a >= b` are `b < a` and `b <= a`.
+Two comparisons of the same operands that state one order are one proposition,
+wherever they stand in the two propositions converted. The conversion is
+checked evidence, never a trusted rewrite: linear arithmetic over two variables
+of the operands' type, instantiated at the operands. No other order is
+converted: `!(a >= b)` is not `a < b + 1` and not `a <= b`, and a comparison of
+floating-point values, which is false of NaN in both orders, is not its
+complement.
+
 ### 15.6.3 `apply`
 
 ```cpp
