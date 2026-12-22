@@ -357,7 +357,10 @@ class Parser {
             // Equivalence does not associate (GRAMMAR.md 3.1, SPEC.md FORALL-003).
             const bool equivalent = is("<==>");
             if (equivalence && equivalent)
-                error("'<==>' does not associate: parenthesize one side of the chain");
+                throw Error(at().line,
+                            "'<==>' does not associate: parenthesize one side of the chain before '<==>' (SPEC.md "
+                            "FORALL-003)",
+                            at().offset);
             equivalence = equivalence || equivalent;
             const auto op = take();
             Node result = node(Form::Binary, op.text, left);
