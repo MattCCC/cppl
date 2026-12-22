@@ -198,7 +198,7 @@ void record_omission(const Body& body, const vir::CaseArm& arm, const vir::Refer
         }
     }
     obligation.origin = Origin::OmittedCase;
-    obligation.subject = "case '" + arm.label + "' of proof '" + body.proof.name + "'";
+    obligation.subject = "case '" + arm.label + "' of " + declared_as(body.proof, body.program);
     obligation.written_in = body.proof.id;
     if (const auto* proof = std::get_if<vir::ProofRef>(&named.node)) {
         if (const auto built = body.built_index.find(proof->proof.value); built != body.built_index.end()) {
@@ -684,12 +684,13 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
 // the facts of a path rather than to the premises of a proof. A claim that
 // cannot be given evidence is reported once, here, and stands unproven; nothing
 // looks for other evidence for it (CASE-005, CASE-015).
-void discharge_path_claims(Program& program, diagnostics::Engine& engine, const CaseAutomation& automation) {
+void discharge_path_claims(const vir::Module& module, const DefinitionMap& definitions, Program& program,
+                           diagnostics::Engine& engine, const CaseAutomation& automation) {
     for (PathClaim& claim : program.path_claims) {
         Obligation& obligation = program.obligations[claim.obligation];
-        const auto refuse = [&](std::string message, std::string note) {
+        const auto refuse = [&](std::string message, std::vector<std::string> notes) {
             obligation.refusal = message;
-            report(engine, diagnostics::Category::ProofFailure, claim.location, std::move(message), std::move(note));
+            report(engine, diagnostics::Category::ProofFailure, claim.location, std::move(message), std::move(notes));
         };
 
         // A name no proof declares was reported where it was resolved.
@@ -702,12 +703,21 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
         const bool omission = obligation.origin == Origin::OmittedCase;
         const auto proof = std::ranges::find(program.proofs, *claim.proof, &WrittenProof::id);
         if (proof == program.proofs.end()) {
-            refuse("proof '" + claim.evidence + "' was not admitted, so the claim that " +
+            // One refused here is named as it was declared. One with no goal
+            // was refused where it is stated, or where its law is.
+            const auto written = std::ranges::find(module.proofs, *claim.proof, &vir::Proof::id);
+            const bool has_goal =
+                written != module.proofs.end() &&
+                (!written->law || std::ranges::contains(program.obligations, written->law, &Obligation::law));
+            refuse((has_goal ? declared_as(*written, program) : "'" + claim.evidence + "'") +
+                       " was not admitted, so the claim that " +
                        (omission ? obligation.subject : "runtime path '" + obligation.subject + "'") +
                        " cannot occur has no evidence",
-                   "the reason it was not admitted is reported above");
+                   {"the reason it was not admitted is reported above"});
             continue;
         }
+        const std::string evidence_name =
+            declared_as(vir::Reference{vir::ProofRef{*claim.proof}, claim.evidence}, program);
         obligation.uses.push_back(ProofUse{proof->name, proof->range.begin});
 
         // A proof established relative to trusted laws is used relative to the
@@ -740,15 +750,15 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
         for (std::size_t index = 0; index < claim.arguments.size() && instantiated; ++index) {
             const auto* quantified = next_quantifier(named);
             if (quantified == nullptr) {
-                refuse("proof '" + claim.evidence + "' is instantiated at more arguments than it quantifies over",
-                       "at this argument it establishes " + kernel::describe(named) +
-                           ", which quantifies over nothing");
+                refuse(
+                    evidence_name + " is instantiated at more arguments than it quantifies over",
+                    {"at this argument it establishes " + kernel::describe(named) + ", which quantifies over nothing"});
                 instantiated = false;
             } else if (!(quantified->binder == claim.argument_types[index])) {
-                refuse("proof '" + claim.evidence + "' quantifies over '" + kernel::describe(quantified->binder) +
+                refuse(evidence_name + " quantifies over '" + kernel::describe(quantified->binder) +
                            "' and cannot be instantiated at a term of type '" +
                            kernel::describe(claim.argument_types[index]) + "'",
-                       "argument " + std::to_string(index + 1) + " of '" + claim.evidence + "'");
+                       {"argument " + std::to_string(index + 1) + " of '" + claim.evidence + "'"});
                 instantiated = false;
             } else {
                 specialize_evidence(named, term, *quantified, claim.arguments[index]);
@@ -797,16 +807,20 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
         // own conclusion or with arbitrary trusted laws. Only path facts are
         // available. The final refutation still has its original independent
         // obligation and passes through normal evidence replay.
-        if (!discharge_named_premises(program.context, named, term, local_types, standing, &automation)) {
+        std::optional<kernel::Proposition> unproven;
+        if (!discharge_named_premises(program.context, named, term, local_types, standing, &automation, nullptr,
+                                      &unproven)) {
             refuse("'" + claim.evidence + "' does not establish an equality, so it cannot state a contradiction",
-                   "it establishes " + kernel::describe(named) +
-                       "; every application premise, including refinement membership, must be proven on this path");
+                   with_owed(module, program, definitions, claim, local_types, standing, automation, unproven,
+                             "it establishes " + kernel::describe(named) +
+                                 "; every application premise, including refinement membership, must be proven on "
+                                 "this path"));
             continue;
         }
         if (!arithmetic_fact(program.context, named, local_types)) {
             refuse("'" + claim.evidence +
                        "' establishes an equality linear arithmetic cannot state, so it cannot state a contradiction",
-                   "it establishes " + kernel::describe(named));
+                   {"it establishes " + kernel::describe(named)});
             continue;
         }
         std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
@@ -815,13 +829,13 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
         if (!absurd.has_value()) {
             refuse(omission ? "omitted " + obligation.subject + " is not shown to be impossible"
                             : "runtime path '" + obligation.subject + "' is not shown to be unreachable",
-                   absurd.error().kind == Unestablished::Kind::Unreadable
-                       ? "the facts established on that path cannot be stated as linear arithmetic: " +
-                             absurd.error().detail
-                       : "'" + claim.evidence + "' establishes " + kernel::describe(named) +
-                             (omission ? ", and no contradiction with the facts established on that path, including "
-                                         "the case's own discriminator, was found"
-                                       : ", and no contradiction with the facts established on that path was found"));
+                   {absurd.error().kind == Unestablished::Kind::Unreadable
+                        ? "the facts established on that path cannot be stated as linear arithmetic: " +
+                              absurd.error().detail
+                        : "'" + claim.evidence + "' establishes " + kernel::describe(named) +
+                              (omission ? ", and no contradiction with the facts established on that path, including "
+                                          "the case's own discriminator, was found"
+                                        : ", and no contradiction with the facts established on that path was found")});
             continue;
         }
 

@@ -409,6 +409,8 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 diagnostic.message = "omitted " + obligation.subject + " is not shown to be impossible";
             } else if (obligation.origin == obligations::Origin::ImpossiblePath) {
                 diagnostic.message = "runtime path '" + obligation.subject + "' is not shown to be unreachable";
+            } else if (written != nullptr && program.law_body(written->law, written->range.begin)) {
+                diagnostic.message = "the body of law '" + obligation.subject + "' does not establish it";
             } else if (written != nullptr) {
                 diagnostic.message =
                     obligation.proof

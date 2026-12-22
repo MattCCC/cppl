@@ -46,16 +46,20 @@ refuse() {
 premises="error [proof-failure]: 'step' establishes the goal only under premises not proven here"
 
 # SPEC: PROOF-016
-# The premise does not follow from what stands where `exact` is written.
+# The premise does not follow from what stands where `exact` is written. Each
+# refusal ends with where the Law's author wrote it.
 refuse exact_premise_unproven "exact_premise_unproven.cpp:12:5: $premises" \
-    "every premise before its conclusion must be proven where 'exact' stands (SPEC.md PROOF-016)"
+    "every premise before its conclusion must be proven where 'exact' stands (SPEC.md PROOF-016)" \
+    "exact_premise_unproven.cpp:5:5"
 
 # A disjunction establishes neither side alone (PROOFSRC-004).
-refuse exact_premise_one_side "exact_premise_one_side.cpp:13:5: $premises"
+refuse exact_premise_one_side "exact_premise_one_side.cpp:13:5: $premises" \
+    "exact_premise_one_side.cpp:6:5"
 
 # SPEC: PROOF-015
 # A premise assumed inside a `let` body is out of scope after it.
-refuse exact_premise_out_of_scope "exact_premise_out_of_scope.cpp:18:5: $premises"
+refuse exact_premise_out_of_scope "exact_premise_out_of_scope.cpp:18:5: $premises" \
+    "exact_premise_out_of_scope.cpp:7:5"
 
 # SPEC: PROOF-012
 # Establishing the premises never changes what the evidence concludes.

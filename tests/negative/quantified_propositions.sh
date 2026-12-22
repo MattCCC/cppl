@@ -508,9 +508,9 @@ for name in refined_binder_contradiction refined_binder_contradiction_in_implica
     grep -q 'does not establish an equality, so it cannot state a contradiction' "$run/$name.log"
 done
 grep -q "leaves a goal open" "$run/refined_binder_membership_left_open.log"
-grep -q "'near' does not prove what proof 'near' claims" "$run/refined_binder_membership_not_established.log"
+grep -q "'near' does not prove what law 'near' claims" "$run/refined_binder_membership_not_established.log"
 grep -q "kernel-rejection" "$run/refined_binder_membership_false_literal.log"
-grep -q "'small' does not prove what proof 'tiny_outside' claims" "$run/refined_binder_nested_refinement.log"
+grep -q "'small' does not prove what law 'tiny_outside' claims" "$run/refined_binder_nested_refinement.log"
 for name in refined_formal_equality refined_formal_equality_of_an_unrestricted_parameter refined_equality_in_false_disjunct; do
     grep -qE 'kernel-rejection|proof-failure' "$run/$name.log"
 done

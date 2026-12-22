@@ -228,6 +228,39 @@ CPPL_TEST(every_trusted_law_is_listed_in_declaration_order_and_none_is_a_claim) 
     CPPL_CHECK(laws(claim(closure, o::ClaimKind::Law, "uses_both")) == (std::vector<std::uint32_t>{0, 1}));
 }
 
+// SPEC: LAW-001. A Law and its body are one declaration, so the proof standing
+// where its Law is stated is that Law's body, and one written anywhere else is
+// a proof of its own. Neither a declaration whose place is unknown nor an
+// obligation that merely names the Law says where it is stated.
+CPPL_TEST(only_the_proof_standing_where_its_law_is_stated_is_that_laws_body) {
+    Builder unit;
+    unit.trusted(0);
+    unit.trusted(1);
+    const cppl::vir::LawId first{0};
+    const cppl::vir::LawId second{1};
+    const cppl::source::SourceLocation at_first{"unit.cpp", 1, 1};
+    const cppl::source::SourceLocation at_second{"unit.cpp", 2, 1};
+
+    CPPL_CHECK(unit.program.law_body(first, at_first));
+    CPPL_CHECK(unit.program.law_body(second, at_second));
+    CPPL_CHECK(!unit.program.law_body(first, at_second));
+    CPPL_CHECK(!unit.program.law_body(second, at_first));
+    CPPL_CHECK(!unit.program.law_body(cppl::vir::LawId{2}, at_first));
+    CPPL_CHECK(!unit.program.law_body(std::nullopt, at_first));
+
+    const cppl::source::SourceLocation elsewhere{"unit.cpp", 9, 1};
+    o::Obligation naming;
+    naming.origin = o::Origin::ProofProposition;
+    naming.law = first;
+    naming.range.begin = elsewhere;
+    unit.program.obligations.insert(unit.program.obligations.begin(), naming);
+    CPPL_CHECK(!unit.program.law_body(first, elsewhere));
+    CPPL_CHECK(unit.program.law_body(first, at_first));
+
+    unit.program.obligations.back().range.begin = {};
+    CPPL_CHECK(!unit.program.law_body(second, {}));
+}
+
 CPPL_TEST(an_unproven_claim_has_no_closure) {
     Builder unit;
     unit.trusted(0);

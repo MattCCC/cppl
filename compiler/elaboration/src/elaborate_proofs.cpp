@@ -197,10 +197,11 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
     std::map<std::string, std::size_t> declared;
     for (std::size_t index = 0; index < request.syntax.proofs.size(); ++index) {
         const frontend::ProofDeclaration& proof = request.syntax.proofs[index];
-        if (!declared.emplace(frontend::proof_identity(request.syntax, proof), index).second) {
+        const auto [earlier, added] = declared.emplace(frontend::proof_identity(request.syntax, proof), index);
+        if (!added) {
             report(engine, diagnostics::Category::CpplSyntax, proof.range.begin,
-                   "proof '" + proof.name + "' is declared more than once",
-                   "an earlier proof in this formal scope already has this name");
+                   described(proof) + " is declared more than once",
+                   described(request.syntax.proofs[earlier->second]) + " already has this name in this formal scope");
         }
     }
     const NamedLaws laws{result.module, admitted_laws};
@@ -216,7 +217,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         // The body of a Law proves that Law, which was read before it. Where
         // the Law was refused the reason was reported where the Law is declared,
         // and the body restates the same proposition, so it is left unread: one
-        // refusal is reported once (SPEC.md LAW-002).
+        // refusal is reported once (SPEC.md LAW-001).
         const clangbridge::Function* claimed = nullptr;
         if (declaration.inline_law) {
             const auto projected_law =

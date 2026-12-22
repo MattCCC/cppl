@@ -53,6 +53,19 @@ reject() {
     done
 }
 
+# unowed <name> <line:column>...: the refusal of <name> names no clause there.
+unowed() {
+    local name="$1" place
+    shift
+    for place in "$@"; do
+        if grep -Eq -- "the clause written at .*$name\.cpp:$place\$" "$run/$name.log"; then
+            echo "$name was told it owes the clause at $place" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
 # A Law's premise is the conjunction of its 'expects' clauses: it is proven
 # under both, and a proof citing it owes both.
 accept law_premises <<'CPP'
@@ -71,8 +84,8 @@ law at_one(unsigned x)
 
 int main() { return 0; }
 CPP
-reject law_second_premise_owed "'between' does not prove what proof 'later' claims" \
-    <<'CPP'
+reject law_second_premise_owed "'between' does not prove what law 'later' claims" \
+    "the precondition owed here is the clause written at .*law_second_premise_owed.cpp:3:5" <<'CPP'
 law between(unsigned x)
     expects (x >= 1u)
     expects (x <= 1u)
@@ -87,6 +100,308 @@ law later(unsigned x)
 
 int main() { return 0; }
 CPP
+unowed law_second_premise_owed 2:5
+
+# SPEC: CONTRACT-024, PROOF-016. Whichever statement uses the Law, its refusal
+# names each clause that is not established there and none that is: the first
+# or the second, or both where nothing stands.
+reject exact_second_clause "'between' establishes the goal only under premises not proven here" \
+    "the precondition owed here is the clause written at .*exact_second_clause.cpp:3:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x == 1u)
+{
+    assume low : x >= 1u;
+    exact between(x);
+}
+
+int main() { return 0; }
+CPP
+unowed exact_second_clause 2:5
+reject exact_every_clause "'between' establishes the goal only under premises not proven here" \
+    "the precondition owed here is the clause written at .*exact_every_clause.cpp:2:5" \
+    "the precondition owed here is the clause written at .*exact_every_clause.cpp:3:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x == 1u)
+{
+    exact between(x);
+}
+
+int main() { return 0; }
+CPP
+# The first clause follows from what stands there and is not written there.
+reject contradiction_second_clause \
+    "'between' does not establish an equality, so it cannot state a contradiction" \
+    "the precondition owed here is the clause written at .*contradiction_second_clause.cpp:3:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x >= 2u ==> x == 5u)
+{
+    assume high : x >= 2u;
+    contradiction between(x);
+}
+
+int main() { return 0; }
+CPP
+unowed contradiction_second_clause 2:5
+reject let_first_clause "'between' does not prove what 'one' states" \
+    "the precondition owed here is the clause written at .*let_first_clause.cpp:2:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x <= 1u ==> x == 1u)
+{
+    assume high : x <= 1u;
+    let one : x == 1u = between(x);
+    exact one;
+}
+
+int main() { return 0; }
+CPP
+unowed let_first_clause 3:5
+reject rewrite_second_clause \
+    "'between' does not establish an equality, so there is nothing for it to rewrite" \
+    "the precondition owed here is the clause written at .*rewrite_second_clause.cpp:3:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x + 1u == 2u)
+{
+    assume low : x >= 1u;
+    rewrite between(x);
+    refl;
+}
+
+int main() { return 0; }
+CPP
+unowed rewrite_second_clause 2:5
+# 'apply' leaves the premise to the statements after it, and here there is none.
+reject apply_second_clause "proof 'later' leaves a goal open" \
+    "the statement at .*apply_second_clause.cpp:10:5 applies law 'between', which supposes it" \
+    "the precondition owed here is the clause written at .*apply_second_clause.cpp:3:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x == 1u)
+{
+    assume low : x >= 1u;
+    apply between(x);
+}
+
+int main() { return 0; }
+CPP
+unowed apply_second_clause 2:5
+# The premise is a goal even where one standing there states it, so the one
+# clause of a Law is named.
+reject apply_only_clause "proof 'later' leaves a goal open" \
+    "the statement at .*apply_only_clause.cpp:9:5 applies law 'at_least', which supposes it" \
+    "the precondition owed here is the clause written at .*apply_only_clause.cpp:2:5" <<'CPP'
+law at_least(unsigned x)
+    expects (x == 1u)
+    proves (x >= 1u);
+
+proof later(unsigned x)
+    proves (x == 1u ==> x >= 1u)
+{
+    assume one : x == 1u;
+    apply at_least(x);
+}
+
+int main() { return 0; }
+CPP
+# A trusted Law is assumed under its clauses and owes them as any Law does.
+reject trusted_second_clause "'between' establishes the goal only under premises not proven here" \
+    "the precondition owed here is the clause written at .*trusted_second_clause.cpp:3:5" <<'CPP'
+trusted law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x == 1u)
+{
+    assume low : x >= 1u;
+    exact between(x);
+}
+
+int main() { return 0; }
+CPP
+unowed trusted_second_clause 2:5
+# A runtime path that cannot occur: its facts establish the first clause.
+reject path_second_clause "'settled' does not establish an equality, so it cannot state a contradiction" \
+    "every application premise, including refinement membership, must be proven on this path" \
+    "the precondition owed here is the clause written at .*path_second_clause.cpp:8:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+law settled(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u)
+{
+    exact between(x);
+}
+
+verified unsigned capped(unsigned x)
+    expects (x >= 1u)
+    ensures (result <= 9u)
+{
+    if (x > 9u) {
+        contradiction settled(x);
+    }
+    return x;
+}
+
+int main() { return capped(3u) == 3u ? 0 : 1; }
+CPP
+unowed path_second_clause 2:5 3:5 7:5
+
+# The clause is that of the Law the evidence establishes, whether the statement
+# names that Law, whose proof is its body, or the proof that discharges it.
+reject body_second_clause "'settled' establishes the goal only under premises not proven here" \
+    "the precondition owed here is the clause written at .*body_second_clause.cpp:8:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+law settled(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u)
+{
+    exact between(x);
+}
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x == 1u)
+{
+    assume low : x >= 1u;
+    exact settled(x);
+}
+
+int main() { return 0; }
+CPP
+unowed body_second_clause 2:5 3:5 7:5
+reject proof_second_clause "'settled_holds' establishes the goal only under premises not proven here" \
+    "the precondition owed here is the clause written at .*proof_second_clause.cpp:8:5" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+law settled(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof settled_holds(unsigned x)
+    proves (settled(x))
+{
+    exact between(x);
+}
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x == 1u)
+{
+    assume low : x >= 1u;
+    exact settled_holds(x);
+}
+
+int main() { return 0; }
+CPP
+unowed proof_second_clause 2:5 3:5 7:5
+
+# A premise is named as a clause only where it is one. The proof of an instance
+# owes what the clauses state of its own arguments, not of the statement's, and
+# the membership of a refined parameter is written in no clause.
+reject instance_owes_no_clause "'shifted' establishes the goal only under premises not proven here" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+law settled(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u)
+{
+    exact between(x);
+}
+
+proof shifted(unsigned x)
+    proves (settled(x + 1u))
+{
+    exact settled(x + 1u);
+}
+
+proof later(unsigned x)
+    proves (x + 1u == 1u)
+{
+    exact shifted(x);
+}
+
+int main() { return 0; }
+CPP
+unowed instance_owes_no_clause 2:5 3:5 7:5 8:5
+reject membership_is_no_clause "'kept' establishes the goal only under premises not proven here" <<'CPP'
+type Small = unsigned where (self < 10u);
+
+law kept(Small s)
+    expects (s >= 1u)
+    proves (s + 1u <= 10u);
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x + 1u <= 10u)
+{
+    assume low : x >= 1u;
+    exact kept(x);
+}
+
+int main() { return 0; }
+CPP
+unowed membership_is_no_clause 4:5
+# Evidence that concludes something else is refused for that: establishing its
+# clauses would not make it state the goal.
+reject other_conclusion_owes_no_clause "'between' does not prove what proof 'later' claims" <<'CPP'
+law between(unsigned x)
+    expects (x >= 1u)
+    expects (x <= 1u)
+    proves (x == 1u);
+
+proof later(unsigned x)
+    proves (x >= 1u ==> x == 2u)
+{
+    exact between(x);
+}
+
+int main() { return 0; }
+CPP
+unowed other_conclusion_owes_no_clause 2:5 3:5
 
 # Each precondition is its own call obligation, and its diagnostic names the
 # clause the caller does not establish.

@@ -287,7 +287,7 @@ See `features/written-proofs.yaml` for the rules and tests.
 | Proof bindings | Delimit a `let` annotation by the first `=` outside brackets and no part of `<==>` (PROOF-017). Compute the proposition of `let h = e;` from the evidence at its arguments, restated across induction arms, and check it as a written one (PROOF-018). Read `let s : @D = init;` as `init` in every later statement of its block: the projection declares `s` as a parameter of type `D` there and probes `init` with a `<probe>_type` function giving `D`, and elaboration compares the types and substitutes `init` as an alias (PROOF-019). | `compiler/frontend/src/recognizer_proofs.cpp`, `compiler/frontend/src/projection_declarations.cpp`, `compiler/elaboration/src/inferred_bindings.cpp`, `compiler/elaboration/src/elaborate_statements.cpp` |
 | Complementary comparisons | Read a comparison of two integers as the order it states (a false comparison its complement, `a > b` as `b < a`) when converting evidence; build the conversion as a closed linear-arithmetic lemma over two variables, instantiated at the operands (PROOF-020). | `compiler/obligations/src/generate_evidence.cpp` |
 | Applications | Instantiate a universal while preserving every preceding implication. Check argument definedness and any premises needed for a binding. | `compiler/obligations/src/generate_evidence.cpp`, `compiler/obligations/src/generate_cases.cpp` |
-| Proof statements | Lift free references past goal binders. Consume premises once in order. A rewrite argument from a nested goal must be independent of its local binders. `exact` establishes the premises before its evidence's conclusion in scope, as `let` does (PROOF-016). | `compiler/obligations/src/generate_proofs.cpp`, `compiler/obligations/src/generate_exact.cpp`, `compiler/obligations/src/generate_inference.cpp`, `compiler/obligations/src/generate_rewrites.cpp` |
+| Proof statements | Lift free references past goal binders. Consume premises once in order. A rewrite argument from a nested goal must be independent of its local binders. `exact` establishes the premises before its evidence's conclusion in scope, as `let` does (PROOF-016). A refusal names the clauses of the Law it does not establish and calls evidence what its author declared it, a Law's body included; neither reaches evidence (CONTRACT-024, LAW-001). | `compiler/obligations/src/generate_proofs.cpp`, `compiler/obligations/src/generate_exact.cpp`, `compiler/obligations/src/generate_inference.cpp`, `compiler/obligations/src/generate_rewrites.cpp`, `compiler/obligations/src/law_evidence.cpp` |
 | Quantified equality | Check the arguments and premises in scope before rewriting the entire quantified proposition. Preserve the inner reading when evidence needs a local binder. | `compiler/obligations/src/generate_rewrites.cpp`, `compiler/obligations/src/generate_cases.cpp` |
 | Formal judgments | Construct evidence indexed by its goal and local context. Use checked pure results in partial-correctness proofs. | `formal/rocq/ProofJudgments.v`, `formal/rocq/Hoare.v`, `formal/rocq/AuditFoundations.v` |
 
@@ -2059,7 +2059,10 @@ probe per clause (`further_postcondition_names`, `further_premise_names`);
 elaboration reads and checks each at its own location and conjoins them in
 source order (`elaborate_contract`, `convert_premises`); each precondition is
 its own call obligation whose explanation names its clause
-(`precondition_written`).
+(`precondition_written`). A Law's clauses are one premise to a proof that uses
+it: `premises_at` in `law_evidence.cpp` states each clause of the statement's
+arguments again, and a refusal names those not established there, only where
+together they are the premise at issue.
 
 ## Adding a feature to this map
 

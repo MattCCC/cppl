@@ -14,7 +14,9 @@
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
+#ifdef CPPL_CAPTURE_REPLAY
 #include "cppl/obligations/replay_observation.hpp"
+#endif
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
@@ -417,41 +419,26 @@ std::vector<const vir::Expr*> written_premises(const vir::Law& law) {
 
 namespace {
 
-// Whether a proof written at `written` for `law` is the body of that Law: the
-// two are one declaration, so the body stands where the Law is stated.
-bool law_body(const Program& program, const std::optional<vir::LawId>& law, const source::SourceLocation& written) {
-    if (!law.has_value() || !written.is_valid()) {
-        return false;
-    }
-    const auto stated = std::ranges::find_if(program.obligations, [&law](const Obligation& obligation) {
-        return obligation.origin == Origin::LawProposition && obligation.law == law;
-    });
-    return stated != program.obligations.end() && stated->range.begin == written;
-}
-
-// The Law a statement names as evidence: the one it names itself, or the one
-// whose body it names. A proof of one instance of a Law states that instance,
-// at arguments of its own, and is not the Law.
-const vir::Law* named_law(const Body& body, const vir::Reference& evidence) {
-    if (body.module == nullptr) {
-        return nullptr;
-    }
+// The Law whose statement `evidence` establishes: the one it names, or the one
+// the proof it names discharges, as the body of a Law does. A proof of one
+// instance states that instance, at arguments of its own, and never the Law.
+const vir::Law* named_law(const vir::Module& module, const Program& program, const vir::Reference& evidence) {
     std::optional<vir::LawId> law;
     if (const auto* ordinary = std::get_if<vir::LawRef>(&evidence.node)) {
         law = ordinary->law;
     } else if (const auto* trusted = std::get_if<vir::TrustedLawRef>(&evidence.node)) {
         law = trusted->law;
-    } else if (const auto* proof = std::get_if<vir::ProofRef>(&evidence.node)) {
-        const auto written = std::ranges::find(body.module->proofs, proof->proof, &vir::Proof::id);
-        if (written != body.module->proofs.end() && law_body(body.program, written->law, written->range.begin)) {
-            law = written->law;
+    } else if (const auto* named = std::get_if<vir::ProofRef>(&evidence.node)) {
+        const auto proof = std::ranges::find(program.proofs, named->proof, &WrittenProof::id);
+        if (proof != program.proofs.end() && proof->closes_law) {
+            law = proof->law;
         }
     }
     if (!law.has_value()) {
         return nullptr;
     }
-    const auto stated = std::ranges::find(body.module->laws, *law, &vir::Law::id);
-    return stated == body.module->laws.end() ? nullptr : &*stated;
+    const auto stated = std::ranges::find(module.laws, *law, &vir::Law::id);
+    return stated == module.laws.end() ? nullptr : &*stated;
 }
 
 // An `expects` clause as a statement owes it: what it states of the statement's
@@ -461,33 +448,27 @@ struct WrittenPremise {
     source::SourceLocation written;
 };
 
-// Each `expects` clause of the Law `evidence` names at `arguments`, in source
-// order. The clause is lowered as the Law's premise was and stated of the
-// arguments by the kernel's own substitution, the way the evidence itself is
-// instantiated, so each is the conjunct the instantiated evidence supposes.
-std::vector<WrittenPremise> premises_at(const Body& body, const vir::Reference& evidence,
-                                        const std::vector<vir::Expr>& arguments, std::size_t depth) {
-    const vir::Law* law = named_law(body, evidence);
-    if (law == nullptr || !law->premise.has_value() || arguments.size() < law->parameters.size()) {
+// Each `expects` clause of `law` at `values`, in source order. The clause is
+// lowered as the Law's premise was and stated of the values by the kernel's own
+// substitution, the way the evidence itself is instantiated, so each is the
+// conjunct the instantiated evidence supposes.
+std::vector<WrittenPremise> premises_at(const vir::Law& law, const std::vector<kernel::Term>& values,
+                                        const Program& program, const DefinitionMap& definitions) {
+    if (values.size() < law.parameters.size()) {
         return {};
     }
     std::vector<kernel::Type> binders;
-    std::vector<kernel::Term> values;
-    for (std::size_t position = 0; position < law->parameters.size(); ++position) {
-        const std::optional<kernel::Type> binder = lower_type(law->parameters[position].type);
-        TermLowering lowering(body.definitions, depth);
-        std::expected<kernel::Term, Failure> value =
-            lowering.specifying(body.program.guarded).lower(arguments[position]);
-        if (!binder.has_value() || !value) {
+    for (const vir::Parameter& parameter : law.parameters) {
+        const std::optional<kernel::Type> binder = lower_type(parameter.type);
+        if (!binder.has_value()) {
             return {};
         }
         binders.push_back(*binder);
-        values.push_back(std::move(*value));
     }
     std::vector<WrittenPremise> premises;
-    for (const vir::Expr* clause : written_premises(*law)) {
+    for (const vir::Expr* clause : written_premises(law)) {
         std::expected<kernel::Proposition, Failure> stated =
-            lower_proposition(*clause, body.program, body.definitions, law->parameters.size());
+            lower_proposition(*clause, program, definitions, law.parameters.size());
         if (!stated) {
             return {};
         }
@@ -495,13 +476,33 @@ std::vector<WrittenPremise> premises_at(const Body& body, const vir::Reference& 
         for (const kernel::Type& binder : std::views::reverse(binders)) {
             instance = kernel::Proposition::for_all(binder, std::move(instance));
         }
-        for (const kernel::Term& value : values) {
+        for (const kernel::Term& value : values | std::views::take(law.parameters.size())) {
             kernel::Proposition at = kernel::instantiate(*std::get<kernel::Forall>(instance.node).body, value);
             instance = std::move(at);
         }
         premises.push_back(WrittenPremise{std::move(instance), clause->provenance.range.begin});
     }
     return premises;
+}
+
+// The same for the Law a statement of a proof body names, at the arguments it
+// writes, which stand beneath `depth` binders.
+std::vector<WrittenPremise> premises_at(const Body& body, const vir::Reference& evidence,
+                                        const std::vector<vir::Expr>& arguments, std::size_t depth) {
+    const vir::Law* law = body.module == nullptr ? nullptr : named_law(*body.module, body.program, evidence);
+    if (law == nullptr) {
+        return {};
+    }
+    std::vector<kernel::Term> values;
+    for (const vir::Expr& argument : arguments) {
+        TermLowering lowering(body.definitions, depth);
+        std::expected<kernel::Term, Failure> value = lowering.specifying(body.program.guarded).lower(argument);
+        if (!value) {
+            return {};
+        }
+        values.push_back(std::move(*value));
+    }
+    return premises_at(*law, values, body.program, body.definitions);
 }
 
 // What `premises` state together, as the Law they were written for supposes it:
@@ -525,10 +526,32 @@ void name_owed(const std::vector<WrittenPremise>& premises, const Owed& owed, st
     }
 }
 
+// Names the clauses of `premises` that were not established where `standing`
+// stands beneath `binders`, where they are together `unproven`. The search is
+// asked for a diagnostic alone: what it answers is observed by nothing and
+// recorded nowhere.
+void name_unproven(const std::vector<WrittenPremise>& premises, const kernel::Proposition& unproven,
+                   const kernel::Context& context, const std::vector<kernel::Type>& binders,
+                   const std::vector<Standing>& standing, const CaseAutomation* automation,
+                   std::vector<std::string>& notes) {
+    if (premises.empty() || !(whole_premise(premises) == unproven)) {
+        return;
+    }
+    const ScopedCheckObserver unrecorded = [](const kernel::Proposition&, const kernel::ProofTerm&, bool) {
+    };
+    name_owed(
+        premises,
+        [&](const kernel::Proposition& clause) {
+            return premises.size() == 1 ||
+                   !scoped_evidence(context, clause, binders, standing, automation, unrecorded).has_value();
+        },
+        notes);
+}
+
 } // namespace
 
 std::string declared_as(const vir::Proof& proof, const Program& program) {
-    return (law_body(program, proof.law, proof.range.begin) ? "law '" : "proof '") + proof.name + "'";
+    return (program.law_body(proof.law, proof.range.begin) ? "law '" : "proof '") + proof.name + "'";
 }
 
 std::string declared_as(const vir::Reference& evidence, const Program& program) {
@@ -538,33 +561,32 @@ std::string declared_as(const vir::Reference& evidence, const Program& program) 
     }
     const auto written = std::ranges::find(program.proofs, named->proof, &WrittenProof::id);
     return vir::describe(evidence,
-                         written != program.proofs.end() && law_body(program, written->law, written->range.begin));
+                         written != program.proofs.end() && program.law_body(written->law, written->range.begin));
 }
 
 std::vector<std::string> with_owed(const Body& body, const vir::Reference& evidence,
                                    const std::vector<vir::Expr>& arguments,
                                    const std::optional<kernel::Proposition>& unproven, std::string note) {
     std::vector<std::string> notes{std::move(note)};
-    if (!unproven.has_value()) {
-        return notes;
+    if (unproven.has_value()) {
+        name_unproven(premises_at(body, evidence, arguments, body.depth), *unproven, body.context, body.binders,
+                      standing_assumptions(body), body.automation, notes);
     }
-    const std::vector<WrittenPremise> premises = premises_at(body, evidence, arguments, body.depth);
-    if (premises.empty() || !(whole_premise(premises) == *unproven)) {
-        return notes;
+    return notes;
+}
+
+std::vector<std::string> with_owed(const vir::Module& module, const Program& program, const DefinitionMap& definitions,
+                                   const PathClaim& claim, const std::vector<kernel::Type>& binders,
+                                   const std::vector<Standing>& standing, const CaseAutomation& automation,
+                                   const std::optional<kernel::Proposition>& unproven, std::string note) {
+    std::vector<std::string> notes{std::move(note)};
+    if (claim.proof.has_value() && unproven.has_value()) {
+        if (const vir::Law* law =
+                named_law(module, program, vir::Reference{vir::ProofRef{*claim.proof}, claim.evidence})) {
+            name_unproven(premises_at(*law, claim.arguments, program, definitions), *unproven, program.context, binders,
+                          standing, &automation, notes);
+        }
     }
-    // The search is asked for a diagnostic alone: what it answers is observed
-    // by nothing and recorded nowhere.
-    const std::vector<Standing> standing = standing_assumptions(body);
-    const ScopedCheckObserver unrecorded = [](const kernel::Proposition&, const kernel::ProofTerm&, bool) {
-    };
-    name_owed(
-        premises,
-        [&](const kernel::Proposition& clause) {
-            return premises.size() == 1 ||
-                   !scoped_evidence(body.context, clause, body.binders, standing, body.automation, unrecorded)
-                        .has_value();
-        },
-        notes);
     return notes;
 }
 
@@ -607,6 +629,7 @@ std::vector<std::string> unsupposed_preconditions(const Body& body, const vir::R
     // `exact` takes evidence that states the goal, so a clause is owed where
     // neither a premise standing here nor one the goal supposes states it.
     std::vector<kernel::Proposition> supposed;
+    supposed.reserve(body.assumptions.size());
     for (const auto& standing : body.assumptions) {
         supposed.push_back(kernel::shift(standing.second, static_cast<std::uint32_t>(introduced)));
     }

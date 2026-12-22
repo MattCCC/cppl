@@ -537,10 +537,11 @@ inline std::vector<Standing> standing_assumptions(const Body& body) {
 std::string declared_as(const vir::Proof& proof, const Program& program);
 std::string declared_as(const vir::Reference& evidence, const Program& program);
 
-// The three that follow say, for a diagnostic and never for evidence, where an
-// `expects` clause was written that a statement using the Law `evidence` names
-// at `arguments` owes (SPEC.md CONTRACT-024, PROOFSRC-005). Each names a clause
-// only where what the Law's clauses state of those arguments is, together, the
+// The four that follow say, for a diagnostic and never for evidence, where an
+// `expects` clause was written that a statement using `evidence` at `arguments`
+// owes (SPEC.md CONTRACT-024, PROOF-016): a clause of the Law the evidence
+// names, or of the Law the proof it names discharges. Each names a clause only
+// where what the Law's clauses state of those arguments is, together, the
 // premise at issue; none does where the evidence is no Law's, the Law states no
 // premise or an argument is left out.
 //
@@ -550,6 +551,12 @@ std::string declared_as(const vir::Reference& evidence, const Program& program);
 // where that finds nothing for it.
 std::vector<std::string> with_owed(const Body& body, const vir::Reference& evidence,
                                    const std::vector<vir::Expr>& arguments,
+                                   const std::optional<kernel::Proposition>& unproven, std::string note);
+// The same for the evidence of a claim that a runtime path cannot occur, where
+// the facts of that path, `standing`, stand beneath `binders`.
+std::vector<std::string> with_owed(const vir::Module& module, const Program& program, const DefinitionMap& definitions,
+                                   const PathClaim& claim, const std::vector<kernel::Type>& binders,
+                                   const std::vector<Standing>& standing, const CaseAutomation& automation,
                                    const std::optional<kernel::Proposition>& unproven, std::string note);
 // What says whose premise `premise` is, a goal `step` leaves to statements that
 // do not follow it, and which of its clauses do not stand where `body` does.
@@ -695,6 +702,7 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
                                                  const vir::InductionStep& induction, const kernel::Proposition& goal,
                                                  diagnostics::Engine& engine);
 
-void discharge_path_claims(Program& program, diagnostics::Engine& engine, const CaseAutomation& automation);
+void discharge_path_claims(const vir::Module& module, const DefinitionMap& definitions, Program& program,
+                           diagnostics::Engine& engine, const CaseAutomation& automation);
 
 } // namespace cppl::obligations::detail::generation
