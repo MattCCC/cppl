@@ -25,7 +25,11 @@ using detail::kSlots;
 
 // The declaration and the eliminator include one header or scrutinee
 // and one entry for each constructor. Telescope limits stay unchanged.
+// RFC 0068, COLLTERM-001. A sequence term holds its element type and up
+// to kSlots segments.
 std::size_t width(std::string_view tag) {
+    if (tag == "sequence_of")
+        return kSlots + 1;
     return tag == "data" || tag == "match" ? 129 : kSlots;
 }
 
