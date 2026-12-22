@@ -148,8 +148,12 @@ bool TypedLaws::scalar_declaration(const Node& n, const frontend::ProofDeclarati
             return b[0].text != "@N" && b[0].text != "@Z" && b[0].text != "bool";
         }))
         return false;
-    bool model = std::ranges::all_of(n[0].parts, [](const auto& b) { return b[0].text == "bool"; }) &&
-                 std::ranges::any_of(n[1].parts, [](const auto& p) { return !p.text.empty(); });
+    bool model =
+        std::ranges::all_of(n[0].parts, [](const auto& b) { return b[0].text == "bool"; }) &&
+        (n[1].parts.size() > 1 || std::ranges::any_of(n[1].parts, [](const auto& p) { return !p.text.empty(); }));
+    std::map<std::string, std::string> binders;
+    for (const auto& b : n[0].parts)
+        binders.emplace(b.text, b[0].text);
     const auto supported = [&](const auto& self, const Node& a) -> bool {
         if (a.form == Form::Apply && a.text != "@N" && a.text != "@Z") {
             if (!(detail::model_operation(a.text) && a.text != "contains") && a.text != "holds" && a.text != "decide" &&

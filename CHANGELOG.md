@@ -121,6 +121,29 @@ the only assurance for production code (`README.md`, "Status").
   one (SCHEMA-031); propositions, functions, sorts, pairs and nested subtypes
   are still refused (`unit_math_domain_test`, `e2e_math_domains`).
   Verification results change: more Laws are proven.
+- Two finite indices with equal values are one index in every typed Law, not
+  only in a numeric one: `value(i) == value(j)` proves `f(i) == f(j)` for any
+  result type, `p(j)` from `p(i)`, and `value(g(i)) == value(g(j))` for a
+  dependent `g`, also when the chain of value equations passes through an
+  index of another bound (SCHEMA-029). Such Laws used to stop at "typed Law
+  is not proven" (`unit_evidence_test`, `e2e_typed_laws`). Verification
+  results change: more Laws are proven.
+- Typed Laws with strict order, literals or `toInt`, such as transitivity of
+  `<`, `i < n ==> i != n` or `value(i) != n` for a finite index, are proven
+  through the first-order reading when the structural one does not prove
+  them (SCHEMA-068, `e2e_typed_laws`). Verification results change: more
+  Laws are proven.
+- A Law over `@N`, `@Z` or `bool` parameters reads `expects(a < b, b < c)`
+  as two premises even when neither is named. It used to be read as the C++
+  comma operator, which kept only `b < c`, so such a Law was refused or
+  stated less than written (SCHEMA-015, `e2e_typed_laws`). Verification
+  results change: such Laws are proven.
+- A typed Law over a `bool` parameter is proven by its two cases, the
+  decisions of true and of false, when no other reading proves it: `P(b)`
+  follows from `P(decide(true))` and `P(decide(false))`, and every Law over
+  several `bool` parameters from all their combinations (SCHEMA-007,
+  `unit_evidence_test`, `e2e_typed_laws`). Verification results change: more
+  Laws are proven.
 - `exact` accepts evidence that concludes the goal behind premises, such as a
   Law with an `expects` clause, and establishes each premise where it stands,
   exactly as `let` does with the same evidence (PROOF-012, PROOF-016). It used

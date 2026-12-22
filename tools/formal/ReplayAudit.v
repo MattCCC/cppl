@@ -230,6 +230,55 @@ Proof.
 Qed.
 Print Assumptions witness_block_execution_sound.
 
+(* SCHEMA-029. A replayed structural proof that reads the identity of two
+   finite indices and the equation of their values as one atom proves the
+   claim under either of them. *)
+Theorem finite_index_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e n (i j : TypedLawReplay.finite_fiber n) (Q : Prop),
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    (TypedLawReplay.body atom p -> proj1_sig i = proj1_sig j -> Q) ->
+    (i = j -> Q) /\ (proj1_sig i = proj1_sig j -> Q).
+Proof.
+  intros C M atom p e n i j Q U E F.
+  pose proof (F (proj2 (typed_execution_sound C M atom p e U E))) as G.
+  split.
+  - intro H. apply G. exact (proj1 (TypedLawReplay.finite_index_by_value n i j) H).
+  - exact G.
+Qed.
+Print Assumptions finite_index_execution_sound.
+
+(* SCHEMA-010. A subtype of finite indices is still identified by the
+   natural value, as long as its restriction has unique proofs. *)
+Theorem restricted_index_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e n (D : TypedLawReplay.finite_fiber n -> Prop)
+    (x y : {i : TypedLawReplay.finite_fiber n | D i}) (Q : Prop),
+    (forall i (a b : D i), a = b) ->
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    (TypedLawReplay.body atom p -> proj1_sig (proj1_sig x) = proj1_sig (proj1_sig y) -> Q) ->
+    x = y -> Q.
+Proof.
+  intros C M atom p e n D x y Q P U E F H.
+  apply (F (proj2 (typed_execution_sound C M atom p e U E))).
+  exact (proj1 (TypedLawReplay.restricted_finite_by_value n D P x y) H).
+Qed.
+Print Assumptions restricted_index_execution_sound.
+
+(* SCHEMA-007. A replayed proof of both cases of a Boolean parameter
+   proves the claim at every Boolean value. *)
+Theorem boolean_cases_execution_sound : forall (C : Linear.context) (M : Linear.model C)
+    atom p e (P : bool -> Prop),
+    TypedLawReplay.uniform p e = true -> replay_execution_check C p e = true ->
+    (TypedLawReplay.body atom p -> P true /\ P false) -> forall b, P b.
+Proof.
+  intros C M atom p e P U E F.
+  apply (proj2 (TypedLawReplay.boolean_cases P)).
+  exact (F (proj2 (typed_execution_sound C M atom p e U E))).
+Qed.
+Print Assumptions boolean_cases_execution_sound.
+Print Assumptions TypedLawReplay.finite_index_congruence.
+Print Assumptions TypedLawReplay.finite_index_transport.
+Print Assumptions TypedLawReplay.restricted_carrier.
+
 Print Assumptions replay_check_checked.
 Print Assumptions replay_normalization_refines.
 Print Assumptions replay_normalization_refines_at.

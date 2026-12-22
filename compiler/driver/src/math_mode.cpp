@@ -135,6 +135,30 @@ struct BooleanCalls {
     }
 };
 
+// GRAMMAR 3.1. A comma at the top level of an `expects` clause separates
+// ordered premises. Read as C++, it would be the comma operator, which keeps
+// only its right operand and so drops a premise without a diagnostic.
+bool listed_premises(const frontend::TokenStream& stream, const frontend::LawDeclaration& decl) {
+    const auto& tokens = stream.tokens();
+    for (const auto& clause : decl.clauses) {
+        if (clause.kind != frontend::ClauseKind::Expects)
+            continue;
+        const auto span = clause.expression;
+        auto it = std::ranges::lower_bound(tokens, span.offset, std::less<>{},
+                                           [](const frontend::Token& t) { return t.span.offset; });
+        std::size_t depth = 0;
+        for (; it != tokens.end() && it->span.offset < span.end(); ++it) {
+            if (it->is_punctuator("(") || it->is_punctuator("[") || it->is_punctuator("{"))
+                ++depth;
+            else if (depth && (it->is_punctuator(")") || it->is_punctuator("]") || it->is_punctuator("}")))
+                --depth;
+            else if (!depth && it->is_punctuator(","))
+                return true;
+        }
+    }
+    return false;
+}
+
 bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
                   const frontend::LawDeclaration& decl, const std::set<std::string, std::less<>>& names,
                   BooleanCalls& calls, const frontend::ProofDeclaration* application) {
@@ -212,7 +236,7 @@ bool mathematical(const frontend::TokenStream& stream, const frontend::Syntax& s
              (it->text != "contains" && detail::model_operation(std::string(it->text)))))
             return true;
     }
-    return intrinsic || application;
+    return intrinsic || application || ((domain || (booleans && position != 1)) && listed_premises(stream, decl));
 }
 
 // SCHEMA-067. Infer a uniform substitution for each rigid sort in an
