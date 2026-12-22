@@ -259,7 +259,47 @@ struct NewForm {
     resource::ObjectState established = resource::ObjectState::Indeterminate;
 };
 
+// Whether a new-expression allocates an array, however its type is spelled
+// ([expr.new]): a type it names, or the initializer Clang gives it, is of an
+// array type, or its type is spelled in a way the lowering does not see
+// through -- a template specialization, which may name an array type, or a
+// builtin type transformation, a keyword beginning `__`. Clang gives such an
+// array `new` the pointer type of a scalar one.
+bool allocates_array(CXCursor expression) {
+    for (const CXCursor child : children_of(expression)) {
+        const CXCursorKind kind = clang_getCursorKind(child);
+        if (kind == CXCursor_TemplateRef) {
+            return true;
+        }
+        if (kind == CXCursor_TypeRef || clang_isExpression(kind) != 0) {
+            const CXTypeKind type = clang_getCanonicalType(clang_getCursorType(child)).kind;
+            if (type == CXType_ConstantArray || type == CXType_IncompleteArray || type == CXType_VariableArray ||
+                type == CXType_DependentSizedArray) {
+                return true;
+            }
+        }
+    }
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(expression);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(expression), &tokens, &count);
+    bool transformed = false;
+    for (unsigned index = 0; index < count && !transformed; ++index) {
+        transformed = clang_getTokenKind(tokens[index]) == CXToken_Keyword &&
+                      take(clang_getTokenSpelling(unit, tokens[index])).starts_with("__");
+    }
+    if (tokens != nullptr) {
+        clang_disposeTokens(unit, tokens, count);
+    }
+    return transformed;
+}
+
 std::expected<NewForm, ResourceRefusal> new_form(CXCursor expression) {
+    if (allocates_array(expression)) {
+        return std::unexpected(refuse(expression, "a 'new' of an array type named with no '[' -- an alias, a "
+                                                  "template specialization or a builtin type transformation -- is "
+                                                  "not modeled by the resource program"));
+    }
     auto syntax = new_syntax(expression);
     if (!syntax) {
         return std::unexpected(std::move(syntax.error()));

@@ -568,7 +568,9 @@ CPPL_TEST(a_certificate_whose_program_was_changed_is_rejected) {
     }
 }
 
-// What MEM-056 does not admit is refused by name, where it stands.
+// What MEM-056 does not admit is refused by name, where it stands: among it a
+// `new` of an array type however its type is spelled, which Clang gives the
+// pointer type of a scalar `new`.
 CPPL_TEST(every_form_outside_dynamic_storage_is_refused_by_name) {
     struct Refused {
         std::string_view function;
@@ -581,6 +583,43 @@ CPPL_TEST(every_form_outside_dynamic_storage_is_refused_by_name) {
          "an array 'new[]'"},
         {"mismatched", "verified void mismatched()\n{\n    int* p = new int(1);\n    delete[] p;\n}\n", "MEM-056",
          "an array 'delete[]'"},
+        {"aliased", "using Three = int[3];\nverified void aliased()\n{\n    int* p = new Three();\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"aliased_bare",
+         "using Three = int[3];\nverified void aliased_bare()\n{\n    int* p = new Three;\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"aliased_braced",
+         "using Three = int[3];\nverified void aliased_braced()\n{\n    int* p = new Three{};\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"aliased_nothrow",
+         "using Three = int[3];\nverified void aliased_nothrow()\n{\n    int* p = new (std::nothrow) Three();\n"
+         "    if (p != nullptr)\n        delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"typedefed", "typedef int Two[2];\nverified void typedefed()\n{\n    int* p = new Two();\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"member_alias",
+         "struct Holder {\n    using type = int[4];\n};\nverified void member_alias()\n{\n"
+         "    int* p = new Holder::type();\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"templated",
+         "template <class T> using Pair = T[2];\nverified void templated()\n{\n    int* p = new Pair<int>();\n"
+         "    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"templated_bare",
+         "template <class T> using Pair = T[2];\nverified void templated_bare()\n{\n    int* p = new Pair<int>;\n"
+         "    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"library_alias",
+         "#include <type_traits>\nverified void library_alias()\n{\n"
+         "    int* p = new std::remove_reference_t<int (&)[5]>();\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        {"transformed",
+         "verified void transformed()\n{\n    int* p = new __remove_reference_t(int (&)[3])();\n    delete p;\n}\n",
+         "MEM-056", "a 'new' of an array type named with no '['"},
+        // With no initializer Clang gives the new-expression no extent to read.
+        {"transformed_bare",
+         "verified void transformed_bare()\n{\n    int* p = new __remove_reference_t(int (&)[3]);\n    delete p;\n}\n",
+         "MEM-047", "the tokens of this 'new' could not be read"},
         {"places", "verified void places()\n{\n    int x = 0;\n    int* p = new (&x) int(1);\n}\n", "MEM-056",
          "a placement 'new' other than 'new (std::nothrow)'"},
         {"wraps", "verified void wraps()\n{\n    int* p = new (int)(1);\n    delete p;\n}\n", "MEM-056",

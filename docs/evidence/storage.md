@@ -670,7 +670,9 @@ its test, a leak, and the exceptional path are `Checked`; a read or write after
 `delete`, a `delete` twice or through a copy of a deleted pointer, the `delete`
 of a local's address, a non-throwing `new` used without its test and a read of
 `new int` before a write are refused by the checker (`unit_resource_dynamic_test`,
-in C++17, C++20, C++23 and C++26). `new[]` and `delete[]`, placement other than
+in C++17, C++20, C++23 and C++26). `new[]` and `delete[]`, a `new` of an array
+type spelled with no `[` (an alias, a template specialization or a builtin type
+transformation, which Clang gives the pointer type of a scalar `new`), placement other than
 `std::nothrow`, class, cv-qualified and over-aligned types, a unit declaring its
 own replaceable allocation or deallocation function -- at namespace scope, in a
 linkage specification or as a friend -- or including a header that defines one
