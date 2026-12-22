@@ -79,12 +79,19 @@ refuse proof_binding_induction_subject \
 
 # SPEC: PROOF-016, PROOF-018
 # The inferred proposition is the conclusion of a Law only where its premise is
-# established, and it is never adapted to the goal it is then used for.
+# established, and it is never adapted to the goal it is then used for. The
+# refusal names the clause that is owed, whichever way the Law was proven.
 refuse proof_binding_open_premise \
     "proof_binding_open_premise.cpp:11:5: error [proof-failure]: 'step' does not prove what 's' states" \
-    "every application premise must be proven here"
+    "every application premise must be proven here" \
+    "proof_binding_open_premise.cpp:5:5"
+refuse proof_binding_law_body \
+    "proof_binding_law_body.cpp:20:5: error [proof-failure]: 'step' does not prove what 's' states" \
+    "proof_binding_law_body.cpp:11:5" \
+    "proof_binding_law_body.cpp:28:5: error [proof-failure]: 'every' establishes the goal only under premises not proven here" \
+    "proof_binding_law_body.cpp:35:21: error [proof-failure]: law 'step' is instantiated at more arguments than it quantifies over"
 refuse proof_binding_other_proposition \
-    "proof_binding_other_proposition.cpp:16:5: error [proof-failure]: 'e' does not prove what proof 'shifted' claims"
+    "proof_binding_other_proposition.cpp:16:5: error [proof-failure]: 'e' does not prove what law 'shifted' claims"
 
 # SPEC: PROOF-019, PROOF-017, PROOF-015
 # A value binding names a term of the type it writes, under a name nothing in

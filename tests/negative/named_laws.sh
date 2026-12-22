@@ -14,10 +14,11 @@ source "$(dirname "$0")/../support/parallel.sh"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/named-laws.XXXXXX")
 
-# refused <name> <message>: the unit <name>.cpp is refused with <message>, leaves
-# no object and describes nothing as proven.
+# refused <name> <message>...: the unit <name>.cpp is refused with each
+# <message>, leaves no object and describes nothing as proven.
 refused() {
-    local name="$1" expected="$2"
+    local name="$1" expected
+    shift
     if "$CPPL" -std=c++20 -c "$run/$name.cpp" -o "$run/$name.o" --cppl-trust-report > "$run/$name.log" 2>&1; then
         echo "$name was accepted" >&2
         exit 1
@@ -26,21 +27,23 @@ refused() {
         echo "$name left an object" >&2
         exit 1
     fi
-    if ! grep -Fq -- "$expected" "$run/$name.log"; then
-        echo "$name was not refused for the reason it fails" >&2
-        cat "$run/$name.log" >&2
-        exit 1
-    fi
+    for expected in "$@"; do
+        if ! grep -Fq -- "$expected" "$run/$name.log"; then
+            echo "$name was not refused for the reason it fails: $expected" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
 }
 
-# reject <name> <message>: the unit on standard input, after the function every
-# one of them is about.
+# reject <name> <message>...: the unit on standard input, after the function
+# every one of them is about.
 reject() {
     {
         echo 'pure unsigned reading(unsigned x) { return x; }'
         cat
     } > "$run/$1.cpp"
-    case_run refused "$1" "$2"
+    case_run refused "$@"
 }
 
 cases_begin "$run/cases"
@@ -97,6 +100,63 @@ law seven(unsigned x) proves (reading(x) == 7u);
 law again(unsigned x) proves (reading(x) == 7u);
 proof one(unsigned x) proves (seven(x)) { exact again(x); }
 proof two(unsigned x) proves (again(x)) { exact seven(x); }
+CPP
+
+# SPEC: LAW-001, LAW-002, PROOFSRC-006, PROOFSRC-007
+# Evidence that was refused establishes nothing. What names it says which it
+# was, as its author declared it, so a law proved by its own body is called a
+# law and never a proof.
+reject refused_law_named "law 'first' was not admitted, so law 'second' has no evidence" <<'CPP'
+law first(unsigned x) proves (reading(x) == 7u) { assume h : x == 7u; refl; }
+law second(unsigned y) proves (reading(y) == 7u) { exact first(y); }
+CPP
+reject refused_proof_named "proof 'first' was not admitted, so proof 'second' has no evidence" <<'CPP'
+proof first(unsigned x) proves (reading(x) == 7u) { assume h : x == 7u; refl; }
+proof second(unsigned y) proves (reading(y) == 7u) { exact first(y); }
+CPP
+reject laws_in_a_cycle "law 'first' depends on itself through the proofs it uses" \
+    "the cycle: law 'first' uses law 'second' uses law 'first'; circular evidence is not evidence" <<'CPP'
+law first(unsigned x) proves (reading(x) == 7u) { exact second(x); }
+law second(unsigned x) proves (reading(x) == 7u) { exact first(x); }
+CPP
+# What waits for a cycle is not on it, and is told which evidence is.
+reject behind_a_cycle "law 'first' depends on itself through the proofs it uses" \
+    "proof 'waits' depends on law 'first', which depends on itself through the proofs it uses" <<'CPP'
+law first(unsigned x) proves (reading(x) == 7u) { exact second(x); }
+law second(unsigned x) proves (reading(x) == 7u) { exact first(x); }
+proof waits(unsigned x) proves (reading(x) == 7u) { exact first(x); }
+CPP
+reject law_over_applied "law 'kept' is instantiated at more arguments than it quantifies over" <<'CPP'
+law kept(unsigned x) proves (reading(x) == x) { refl; }
+proof uses(unsigned y) proves (reading(y) == y) { exact kept(y, y); }
+CPP
+reject proof_over_applied "proof 'kept' is instantiated at more arguments than it quantifies over" <<'CPP'
+proof kept(unsigned x) proves (reading(x) == x) { refl; }
+proof uses(unsigned y) proves (reading(y) == y) { exact kept(y, y); }
+CPP
+reject law_closed_twice "law 'closed' has already closed every goal it states" <<'CPP'
+law closed(unsigned x) proves (reading(x) == x) { refl; refl; }
+CPP
+# The law here is not stated, so its proof has no goal. What names that proof
+# has no evidence and does not wait for it, which would call it circular.
+reject proof_without_a_goal "law 'unstated' cannot be stated to the formal core" \
+    "'unstated_holds' was not admitted, so proof 'uses' has no evidence" <<'CPP'
+unsigned seen(unsigned x) { return x; }
+law unstated(unsigned x) proves (seen(x) == seen(x));
+proof unstated_holds(unsigned x) proves (unstated(x)) { refl; }
+proof uses(unsigned y) proves (reading(y) == y) { exact unstated_holds(y); }
+CPP
+# A law and the body that proves it are one declaration: refused, it is
+# reported once, where it is declared, and its body is left unread.
+reject refused_once "the proposition of law 'written' is not modeled by this implementation" \
+    "law 'written' was not given formal meaning" <<'CPP'
+law written(unsigned x) proves ((x = 1u) == 1u) { refl; }
+proof uses(unsigned y) proves (reading(y) == y) { exact written(y); }
+CPP
+reject law_body_and_proof "proof 'shared' is declared more than once" \
+    "law 'shared' already has this name in this formal scope" <<'CPP'
+law shared(unsigned x) proves (reading(x) == x) { refl; }
+proof shared(unsigned x, unsigned y) proves (x + y == y + x) { refl; }
 CPP
 
 # A proven law is evidence for what it states and for nothing stronger, and its
@@ -197,5 +257,16 @@ proof picks(int x) proves (x == x) { exact p(x); }
 CPP
 
 cases_end
+
+if [ "$(grep -c 'is not modeled by this implementation' "$run/refused_once.log")" != 1 ]; then
+    echo 'a refused law was reported again for the body that proves it' >&2
+    cat "$run/refused_once.log" >&2
+    exit 1
+fi
+if grep -q 'depends on itself' "$run/proof_without_a_goal.log"; then
+    echo 'a proof naming one without a goal was called circular' >&2
+    cat "$run/proof_without_a_goal.log" >&2
+    exit 1
+fi
 
 echo 'a law is evidence only where it is proven, for what it states, under one name'

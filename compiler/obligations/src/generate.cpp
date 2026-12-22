@@ -968,7 +968,7 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
     }
 
     detail::generation::lower_proofs(module, inputs, definitions, imports, program, engine, automation, traces);
-    discharge_path_claims(program, engine, automation);
+    discharge_path_claims(module, definitions, program, engine, automation);
     detail::report_obligation_coverage(module, program, definitions, engine);
     return program;
 }

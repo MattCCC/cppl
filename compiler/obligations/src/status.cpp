@@ -12,6 +12,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/readable.hpp"
 #include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
 
 #include <algorithm>
@@ -182,6 +183,16 @@ bool Program::proof_refused(const Obligation& obligation) const {
     if (obligation.proof)
         return proof_for(obligation) == nullptr;
     return obligation.law.has_value() && proof_refused(*obligation.law);
+}
+
+bool Program::law_body(const std::optional<vir::LawId>& law, const source::SourceLocation& written) const {
+    if (!law.has_value() || !written.is_valid()) {
+        return false;
+    }
+    const auto stated = std::ranges::find_if(obligations, [&law](const Obligation& obligation) {
+        return obligation.origin == Origin::LawProposition && obligation.law == law;
+    });
+    return stated != obligations.end() && stated->range.begin == written;
 }
 
 namespace {

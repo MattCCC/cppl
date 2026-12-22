@@ -51,6 +51,7 @@ implementation:
     - compiler/obligations/src/generate_inference.cpp
     - compiler/obligations/src/generate_rewrites.cpp
     - compiler/obligations/src/generate_propositions.cpp
+    - compiler/obligations/src/law_evidence.cpp
   kernel:
     - kernel/src/check.cpp
   formal:
@@ -78,6 +79,7 @@ tests:
     - tests/fixtures/negative/complementary_floating_orders.cpp
     - tests/fixtures/negative/foundation_transport.cpp
     - tests/fixtures/negative/foundation_contracts.cpp
+    - tests/fixtures/negative/proof_binding_law_body.cpp
     - tests/negative/quantified_propositions.sh
     - tests/negative/written_proofs.sh
     - tests/negative/named_laws.sh
@@ -94,9 +96,11 @@ tests:
     - tests/e2e/complementary_orders.sh
     - tests/e2e/named_laws.sh
     - tests/e2e/applied_laws.sh
+    - tests/e2e/repeated_clauses.sh
   unit:
     - tests/unit/quantified_propositions_test.cpp
     - tests/unit/recognizer_test_proofs.cpp
+    - tests/unit/trust_closure_test.cpp
 
 completion_requires:
   - Each specialization preserves all prior premises and checks argument type and definedness.
@@ -105,4 +109,6 @@ completion_requires:
   - Application may use either conjunct and retains all premises leading to it. A disjunction requires both cases.
   - Every statement contributes checked evidence including unused local bindings.
   - Every omitted or refused premise leaves its claim unproven.
+  - A refusal over the premise of a Law names each clause of it not established there and no other.
+  - The body of a Law is called that Law wherever a diagnostic or a report names it.
   - Proof declarations and their bodies erase without runtime symbols.

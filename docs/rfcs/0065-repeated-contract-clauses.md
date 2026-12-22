@@ -55,6 +55,18 @@ postcondition is one proposition, the conjunction, proven at every normal
 return and supposed after every call, so obligation identities of a contract
 written as one clause do not change.
 
+**Laws used as evidence.** The premise of a Law is one proposition, the
+conjunction, so `exact`, `apply`, `let`, `rewrite`, `contradiction` and an
+omitted case owe one premise and not one per clause. A refusal splits it back:
+each clause is lowered as the premise was, stated of the statement's arguments
+and looked for where the statement stands, and the ones not found are named by
+the place they are written at (`premises_at`, `with_owed`, `open_premise` and
+`unsupposed_preconditions` in `law_evidence.cpp`). A clause is named only where
+the clauses are together the very premise at issue, so the membership of a
+refined parameter names none, and neither does evidence that concludes something
+other than the goal or a proof of one instance of the Law. This is said for the
+diagnostic alone: no claim rests on what is looked for and nothing records it.
+
 **Readers.** Declaration matching compares what a caller relies on: the
 precondition clauses one after another and the postcondition conjunction, so
 `expects (A) expects (B)` and `expects (A && B)` are different contracts, as

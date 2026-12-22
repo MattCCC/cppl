@@ -420,6 +420,10 @@ struct Program {
     // The same, for an obligation that may state no Law at all.
     [[nodiscard]] const WrittenProof* proof_for(const Obligation& obligation) const;
     [[nodiscard]] bool proof_refused(const Obligation& obligation) const;
+
+    // Whether a proof written at `written` for `law` is the body of that Law:
+    // the two are one declaration, so the body stands where the Law is stated.
+    [[nodiscard]] bool law_body(const std::optional<vir::LawId>& law, const source::SourceLocation& written) const;
 };
 
 // Written refl introduces binders but never uses the hypotheses it introduces.
