@@ -415,7 +415,18 @@ N Encode::guarded(const Node& n, N guard) {
     return result;
 }
 
+// SCHEMA-085. A term in a position that does not observe it, such as an
+// argument of a Law, a lambda body or a definition argument, is never a
+// construction: the reader has no term for it.
 N Encode::expr(const Node& n) {
+    auto value = operand(n);
+    check(!construction(value), n,
+          "a collection construction is observed only through size, at, contains and '=='; it is no value of its own "
+          "here, such as an argument of a Law or a function, or a lambda body (SCHEMA-085)");
+    return value;
+}
+
+N Encode::operand(const Node& n) {
     return settled(encoded(n), n);
 }
 
@@ -548,13 +559,13 @@ N Encode::encoded(const Node& n) {
             } else if (!node.parts.empty() && (n.text == "up" || n.text == "down"))
                 node.parts.push_back({"numeral", numeral(arg)});
             else
-                node.parts.push_back(expr(arg));
+                node.parts.push_back(operand(arg));
         }
-        if ((n.text == "at" || n.text == "contains") && node.parts.size() >= 2) {
-            const auto collection = type_of(node.parts[0]);
-            if ((collection.tag == "set" || collection.tag == "map") && !collection.parts.empty())
-                node.parts[1] = boolean_term(std::move(node.parts[1]), collection.parts[0]);
-        }
+        const auto collection = node.parts.empty() ? N{} : type_of(node.parts[0]);
+        const bool ordered = collection.tag == "seq" || collection.tag == "sized";
+        if ((n.text == "at" || n.text == "contains") && node.parts.size() >= 2 && !collection.parts.empty() &&
+            (collection.tag == "set" || collection.tag == "map" || (ordered && n.text == "contains")))
+            node.parts[1] = boolean_term(std::move(node.parts[1]), collection.parts[0]);
         const bool constructed = !node.parts.empty() && construction(node.parts[0]);
         if (n.text == "at" && node.parts.size() >= 2)
             check(!reads_construction(node.parts[0]) && !reads_construction(node.parts[1]), n,
@@ -568,7 +579,7 @@ N Encode::encoded(const Node& n) {
         }
         if (n.text == "size" && constructed && node.parts.size() == 1)
             return size_of(node.parts[0], n);
-        if (n.text == "contains" && constructed && node.parts.size() == 2)
+        if (n.text == "contains" && (constructed || ordered) && node.parts.size() == 2)
             return membership(node.parts[0], node.parts[1], guards.size(), 0, n);
         return node;
     }
@@ -598,9 +609,9 @@ N Encode::encoded(const Node& n) {
     if (n.form == Form::Unary && n.text == "-")
         return {"sub", 0, {N{"int_lit"}, expr(n[0])}};
     check(n.form == Form::Binary, n, "unsupported typed expression");
-    auto a = expr(n[0]);
+    auto a = operand(n[0]);
     const bool guard = n.text == "==>" || n.text == "&&" || n.text == "||";
-    auto b = !guard ? expr(n[1]) : guarded(n[1], n.text == "||" ? negated(a) : a);
+    auto b = !guard ? operand(n[1]) : guarded(n[1], n.text == "||" ? negated(a) : a);
     if (n.text == "!=")
         return {"imp", 0, {equality(std::move(a), std::move(b), n), N{"bottom"}}};
     if (n.text == "==")

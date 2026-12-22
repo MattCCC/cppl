@@ -221,6 +221,13 @@ a level-pair position takes two numerals and the second argument of
 expressions. A unary self constructor has exactly one field, written as
 the parent type's name.
 
+In a typed Law the call production also includes the collection
+constructions `concat`, `update`, `reverse`, `transform`, `slice`,
+`insert`, `erase`, `filter`, `keys`, `put`, `set_union`,
+`set_intersection` and `set_difference` (SPEC.md SCHEMA-085,
+SCHEMA-093). They are names, not keywords: a parameter, binder or
+definition of the same name is itself.
+
 Postfix operators bind tighter than every prefix and binary operator and
 apply left to right. `e[i]` indexes `e`, `m[i][j]` indexes `m[i]`, and
 `m[i, j]` is one index operation with two indices. `e.m` selects the

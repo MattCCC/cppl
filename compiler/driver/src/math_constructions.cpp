@@ -24,9 +24,9 @@ using detail::check;
 // The reader keeps at most this many guards in scope (SCHEMA-076).
 constexpr std::size_t kGuards = 32;
 
-constexpr std::array<std::string_view, 12> kConstructions{"concat", "update",    "reverse",          "transform",
-                                                          "insert", "erase",     "filter",           "keys",
-                                                          "put",    "set_union", "set_intersection", "set_difference"};
+constexpr std::array<std::string_view, 13> kConstructions{
+    "concat", "update", "reverse",   "transform",        "slice",         "insert", "erase", "filter",
+    "keys",   "put",    "set_union", "set_intersection", "set_difference"};
 
 bool sequence(const N& t) {
     return t.tag == "seq" || t.tag == "sized";
@@ -87,8 +87,12 @@ N read(N collection, N key, N witness) {
 }
 } // namespace
 
+bool construction_name(std::string_view name) {
+    return std::ranges::find(kConstructions, name) != kConstructions.end();
+}
+
 bool construction(const N& n) {
-    return !n.slot && std::ranges::find(kConstructions, n.tag) != kConstructions.end();
+    return !n.slot && construction_name(n.tag);
 }
 
 bool reads_construction(const N& n) {
@@ -109,14 +113,16 @@ std::optional<N> Encode::function(const N& f) const {
 N Encode::construct(const Node& n) {
     const auto& name = n.text;
     const auto& written = n[0].parts;
-    const std::size_t arity = name == "reverse" || name == "keys" ? 1 : name == "update" || name == "put" ? 3 : 2;
+    const std::size_t arity = name == "reverse" || name == "keys"                    ? 1
+                              : name == "update" || name == "put" || name == "slice" ? 3
+                                                                                     : 2;
     check(written.size() == arity, n,
           "'" + name + "' takes " + std::to_string(arity) + (arity == 1 ? " argument" : " arguments") +
               " (SCHEMA-085)");
     std::vector<N> args;
     args.reserve(written.size());
     for (const auto& arg : written)
-        args.push_back(expr(arg));
+        args.push_back(operand(arg));
     const auto subject = type_of(args[0]);
     // A Boolean literal stored, inserted or looked up is a `bool` value.
     if (sequence(subject) && name == "update")
@@ -127,9 +133,21 @@ N Encode::construct(const Node& n) {
     const auto type = [&](std::size_t i) {
         return type_of(args[i]);
     };
-    if (name == "concat" || name == "update" || name == "reverse" || name == "transform") {
+    if (name == "concat" || name == "update" || name == "reverse" || name == "transform" || name == "slice") {
         check(sequence(subject), written[0], "'" + name + "' builds a sequence from a sequence (SCHEMA-085)");
         const auto& element = subject.parts[0];
+        if (name == "slice") {
+            check(type(1).tag == "natural" && type(2).tag == "natural", n,
+                  "'slice(s, b, e)' takes natural bounds (SCHEMA-085)");
+            // Defined where `b <= e <= size(s)`: each bound evident or a fact
+            // in scope, so no read or size of the slice is ever undefined.
+            const auto defined = [&](const N& low, const N& high) {
+                return low == high || low == N{"nat_lit"} || witnessed(binary("le", low, high)).has_value();
+            };
+            check(defined(args[1], args[2]) && defined(args[2], size_of(args[0], n)), n,
+                  "'slice(s, b, e)' is defined where 'b <= e' and 'e <= size(s)'; state each as a premise, a "
+                  "branch case or a guard in scope (SCHEMA-085)");
+        }
         if (name == "concat")
             check(sequence(type(1)) && type(1).parts[0] == element, written[1],
                   "'concat(s, t)' joins two sequences of one element type (SCHEMA-085)");
@@ -173,7 +191,7 @@ N Encode::construct(const Node& n) {
 N Encode::construction_type(const N& value) const {
     auto subject = type_of(value.parts[0]);
     const auto& tag = value.tag;
-    if (tag == "concat" || tag == "update" || tag == "reverse")
+    if (tag == "concat" || tag == "update" || tag == "reverse" || tag == "slice")
         return sequence(subject) ? N{"seq", 0, {subject.parts[0]}} : N{};
     if (tag == "transform") {
         const auto f = function(value.parts[1]);
@@ -189,6 +207,9 @@ N Encode::size_of(const N& collection, const Node& n) const {
         return {"size", 0, {collection}};
     if (collection.tag == "concat")
         return binary("add", size_of(collection.parts[0], n), size_of(collection.parts[1], n));
+    if (collection.tag == "slice")
+        return collection.parts[1] == N{"nat_lit"} ? collection.parts[2]
+                                                   : binary("natSub", collection.parts[2], collection.parts[1]);
     check(collection.tag == "update" || collection.tag == "reverse" || collection.tag == "transform", n,
           "a set or map has no size in a typed Law: it denotes its membership, not a count (SCHEMA-085)");
     return size_of(collection.parts[0], n);
@@ -201,13 +222,24 @@ N Encode::membership(const N& collection, const N& key, std::size_t from, std::s
         return shifted(term, from, depth, n);
     };
     const auto base = from + depth;
+    if (sequence(type_of(collection))) {
+        // `exists (@N j) { j < size(s) && s[j] == x }`, the read witnessed
+        // by the conjunct before it.
+        check(!reads_construction(collection), n,
+              "the collection and the index of a read read no constructed collection themselves (SCHEMA-085)");
+        check(base + 1 <= kGuards, n, "more than 32 guards are in scope of one read (SCHEMA-076)");
+        const auto below = [&](const N& term) {
+            return shifted(term, from, depth + 1, n);
+        };
+        const N j{"ref", slots.size()};
+        auto bound = binary("lt", j, size_of(here(collection), n));
+        auto found = lift(binary("eq", read(below(collection), j, guard_witness(base)), below(key)), base + 1, n);
+        return {"some", 0, {N{"natural"}, binary("and", std::move(bound), std::move(found))}};
+    }
     if (!construction(collection))
         return lift(binary("contains", here(collection), here(key)), base, n);
     const auto& args = collection.parts;
     const auto& tag = collection.tag;
-    check(!sequence(construction_type(collection)), n,
-          "a sequence has no membership in a typed Law; state 'exists (@N j) { j < size(s) && s[j] == x }' "
-          "(SCHEMA-085)");
     if (tag == "keys")
         return membership(args[0], key, from, depth, n);
     if (tag == "insert" || tag == "put") {
@@ -349,6 +381,14 @@ N Encode::lift(N p, std::size_t base, const Node& n) const {
         };
         arm(binary("lt", mirrored(0), size_of(move(args[0], 0), n)),
             [&](std::size_t d) { return read(move(args[0], d), mirrored(d), guard_witness(base)); });
+    } else if (tag == "slice") {
+        // Where the slice is defined, `b + j < e <= size(s)` holds below
+        // its size, so the condition only names the operand's bound.
+        const auto offset = [&](std::size_t by) {
+            return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));
+        };
+        arm(binary("lt", offset(0), size_of(move(args[0], 0), n)),
+            [&](std::size_t d) { return read(move(args[0], d), offset(d), guard_witness(base)); });
     } else if (tag == "transform") {
         arm(std::nullopt,
             [&](std::size_t d) { return N{"call", args[1].slot, {read(move(args[0], d), index(d), witness)}}; });

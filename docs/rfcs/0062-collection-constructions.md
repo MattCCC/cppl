@@ -92,6 +92,39 @@ operands of the wrong domain or number; more than 32 guards in scope of one
 read. A parameter, binder or definition named like a construction is
 itself.
 
+## Sequence membership and slices (SCHEMA-093)
+
+`contains(s, x)` of a sequence is written as `exists (@N j) { j < size(s)
+&& s[j] == x }`, the read witnessed by the conjunct before it and lifted
+under the binder when `s` is a construction. The certificate is the one of
+the written existential, byte for byte.
+
+`slice(s, b, e)` is partial: it is defined where `b <= e <= size(s)`. The
+compiler requires both facts where the slice is written, evident (`b` is
+`@N(0)`, or both sides are one term) or stated exactly by a premise, a case
+or an enclosing guard, because no read or size of an undefined slice may
+enter a proposition. Its size is `natSub(e, b)` and its read at `j` is the
+read of `s` at `b + j` under the condition `b + j < size(s)`; with `b` the
+literal zero both are written without the arithmetic. Soundness: where the
+slice is defined and `j < e - b`, `b + j < e <= size(s)`, so the condition
+holds and the single case is equivalent to the read.
+
+## Positions that do not observe
+
+A lambda body, an argument of a Law, of a function or of a definition is a
+term the reader receives as such: it instantiates a statement with it. The
+reader has no term for a construction, so the compiler refuses a
+construction there by name. Admitting it needs reader terms for the
+constructions (typing rules and observation reductions with their Rocq
+lemmas: `app_length`, `nth_error_app1/2`, `map_length`, `nth_error_map`,
+`rev_length`, `nth_error_rev`, `firstn`/`skipn`, predicate combinators for
+sets, `K -> option V` updates for maps), with the encoder emitting the term
+only in such positions so that every existing certificate stays the same.
+
+A Law whose parameters have a mathematical domain and which calls a
+construction by its unqualified name is a typed Law; no type parameter is
+needed to reach the typed reading.
+
 ## Limits
 
 The reader's numeric mode treats `size`, `at` and choices as opaque atoms

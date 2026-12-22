@@ -1145,6 +1145,14 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   stated exactly in scope around the comparison that holds it; constructions
   in any other position are refused by name. No reader, kernel or
   certificate change (`e2e_collection_constructions`, RFC 0062).
+- A typed mathematical Law reads the membership of a sequence,
+  `contains(s, x)` or `s.contains(x)`, as the existential over its indices
+  with the same certificate, and takes the slice `slice(s, b, e)` where
+  `b <= e <= size(s)` is evident or stated in scope (SCHEMA-093). A Law over
+  collection parameters that calls a construction is a typed Law without a
+  type parameter. A construction as an argument of a Law or a function, or as
+  a lambda body, is refused by name instead of failing in the reader
+  (`e2e_collection_constructions`, RFC 0062).
 - In a typed mathematical Law, `true` and `false` written where a `bool` value
   is expected (an argument of a `bool` parameter, an operand of `==` with a
   `bool`, an arm, a `bool` definition body, a `bool` element or key) are the
