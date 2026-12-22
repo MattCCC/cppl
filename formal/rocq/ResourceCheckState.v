@@ -63,13 +63,15 @@ Proof.
 Qed.
 
 Definition release_eqb (a b : release) : bool :=
-  Nat.eqb (rl_region a) (rl_region b) && rform_eqb (rl_form a) (rl_form b) && String.eqb (rl_dealloc a) (rl_dealloc b).
+  Nat.eqb (rl_region a) (rl_region b) && rform_eqb (rl_form a) (rl_form b) && String.eqb (rl_dealloc a) (rl_dealloc b) &&
+  Bool.eqb (rl_owned a) (rl_owned b).
 
 Lemma release_eqb_eq : forall a b, release_eqb a b = true -> a = b.
 Proof.
-  intros [r f d] [r' f' d'] H. unfold release_eqb in H. cbn [rl_region rl_form rl_dealloc] in H.
-  rewrite !andb_true_iff in H. destruct H as [[H1 H2] H3].
-  apply Nat.eqb_eq in H1. apply rform_eqb_ok in H2. apply String.eqb_eq in H3. subst. reflexivity.
+  intros [r f d o] [r' f' d' o'] H. unfold release_eqb in H. cbn [rl_region rl_form rl_dealloc rl_owned] in H.
+  rewrite !andb_true_iff in H. destruct H as [[[H1 H2] H3] H4].
+  apply Nat.eqb_eq in H1. apply rform_eqb_ok in H2. apply String.eqb_eq in H3. apply Bool.eqb_prop in H4.
+  subst. reflexivity.
 Qed.
 
 Definition prov_eqb (a b : provenance) : bool :=

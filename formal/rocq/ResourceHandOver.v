@@ -74,7 +74,8 @@ Fixpoint recorded (given reqs : list release) : list release :=
 Definition give_token (forms : list release) (t : release) : release :=
   if rform_eqb (rl_form t) Unspecified then
     match find (fun e => Nat.eqb (rl_region e) (rl_region t)) forms with
-    | Some e => {| rl_region := rl_region t; rl_form := rl_form e; rl_dealloc := rl_dealloc e |}
+    | Some e => {| rl_region := rl_region t; rl_form := rl_form e; rl_dealloc := rl_dealloc e;
+                   rl_owned := rl_owned t |}
     | None => t
     end
   else t.
@@ -86,13 +87,13 @@ Definition give_guarded (forms : list release) (g : guarded) : guarded :=
 Definition give_back (forms : list release) (S : rstate) : rstate :=
   {| rs_chunks := rs_chunks S; rs_releases := map (give_token forms) (rs_releases S);
      rs_guarded := map (give_guarded forms) (rs_guarded S); rs_provs := rs_provs S;
-     rs_extents := rs_extents S; rs_null := rs_null S |}.
+     rs_extents := rs_extents S; rs_null := rs_null S; rs_stored := rs_stored S |}.
 
 (* The caller's state after the hand-over, before the frame is split off. *)
 Definition handed (R S : rstate) (given : list release) (cs : list chunk) (ts : list release) (hs : list guarded)
     : rstate :=
   {| rs_chunks := rs_chunks S ++ cs; rs_releases := given ++ ts; rs_guarded := hs;
-     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored S |}.
 
 Lemma recorded_in : forall given reqs e, In e (recorded given reqs) -> In e given.
 Proof.
@@ -128,7 +129,8 @@ Proof. induction l as [|t l IH]; [reflexivity|]. cbn [map]. rewrite give_token_n
 
 Lemma give_back_nil : forall S, give_back [] S = S.
 Proof.
-  intros [cs ts gs ps xs ns]. unfold give_back. cbn [rs_chunks rs_releases rs_guarded rs_provs rs_extents rs_null].
+  intros [cs ts gs ps xs ns ss]. unfold give_back.
+  cbn [rs_chunks rs_releases rs_guarded rs_provs rs_extents rs_null rs_stored].
   rewrite map_give_nil. f_equal. induction gs as [|[p v c t x] gs IH]; [reflexivity|].
   cbn [map]. rewrite IH. unfold give_guarded. cbn [gd_ptr gd_prov gd_chunks gd_releases gd_extents].
   rewrite map_give_nil. reflexivity.

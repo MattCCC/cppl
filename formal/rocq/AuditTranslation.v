@@ -117,6 +117,33 @@ Print Assumptions ResourceCertificateCoverage.complete_certificate_never_adds_an
 Print Assumptions ResourceCertificateCoverage.no_missing_node_proof.
 Print Assumptions ResourceCertificateCoverage.no_extra_node_proof.
 
+(* The resource calculus with stored pointers (SPEC.md MEM-018, MEM-023,
+   MEM-061, MEM-062, MEM-070, MEM-071): the rules of the ghost steps and of
+   the stored-pointer operations with their executable checks, and the
+   checking procedure of a program with what its acceptance gives. *)
+From CppL Require ResourceModel ResourceGhostSound ResourceContents ResourceStored.
+From CppL Require ResourceCheck ResourceCheckGhost ResourceCheckStored ResourceProgram ResourceCheckProgram.
+Print Assumptions ResourceModel.penc_inj.
+Print Assumptions ResourceGhostSound.ghost_sound.
+Print Assumptions ResourceContents.ghost_contents.
+Print Assumptions ResourceStored.stored_leaf_exclusive.
+Print Assumptions ResourceStored.stored_authority_once.
+Print Assumptions ResourceStored.stored_owned_live.
+Print Assumptions ResourceStored.stored_arrive.
+Print Assumptions ResourceStored.stored_rule_sound.
+Print Assumptions ResourceStored.stored_ghost_sound.
+Print Assumptions ResourceStored.stored_ghost_contents.
+Print Assumptions ResourceCheck.check_rule_sound.
+Print Assumptions ResourceCheckGhost.check_ghost_sound.
+Print Assumptions ResourceCheckStored.check_stored_rule_sound.
+Print Assumptions ResourceCheckStored.check_stored_ghost_sound.
+Print Assumptions ResourceProgram.program_prefix_sound.
+Print Assumptions ResourceProgram.program_read_fact.
+Print Assumptions ResourceCheckProgram.check_program_wf.
+Print Assumptions ResourceCheckProgram.checked_prefix_sound.
+Print Assumptions ResourceCheckProgram.checked_entry_defined.
+Print Assumptions ResourceCheckProgram.checked_read_fact.
+
 (* Audit the extended models with the translation theorems. *)
 From CppL Require CoreFiniteDomains CoreMachineOperations CoreRecursion.
 From CppL Require CoreDependentRefinements CoreContracts CoreErasureABI.

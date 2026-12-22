@@ -415,3 +415,59 @@ Proof. intros mem c (a & H & _). now exists a. Qed.
 
 Lemma token_block_some : forall mem t, token_ok mem t -> exists a, mem (ct_block t) = Some a.
 Proof. intros mem t (a & H & _). now exists a. Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* A pointer value as the integer a leaf holds (MEM-070).                    *)
+
+(* Memory holds integers (lf_value). A leaf that holds a pointer holds the
+   integer penc gives the pointer's value: its block, generation, offset,
+   array object and stride, so two pointers a leaf cannot tell apart are the
+   same pointer (penc_inj). Nothing reads the integer back as a number of
+   leaves or a block: a read of a stored pointer finds the pointer whose code
+   the leaf holds (ResourceStep.read_stored). *)
+
+(* Two positives as one: the bits of a, each marked, then b. *)
+Fixpoint pcode (a b : positive) : positive :=
+  match a with
+  | xH => xI b
+  | xO a' => xO (xO (pcode a' b))
+  | xI a' => xO (xI (pcode a' b))
+  end.
+
+Lemma pcode_inj : forall a b a' b', pcode a b = pcode a' b' -> a = a' /\ b = b'.
+Proof.
+  induction a as [a IH|a IH|]; intros b [a'|a'|] b' H; cbn [pcode] in H; try discriminate H.
+  - injection H as H. destruct (IH b a' b' H) as [-> ->]. split; reflexivity.
+  - injection H as H. destruct (IH b a' b' H) as [-> ->]. split; reflexivity.
+  - injection H as H. subst. split; reflexivity.
+Qed.
+
+Definition zcode (z : Z) : positive :=
+  match z with
+  | Z0 => xH
+  | Zpos p => xO p
+  | Zneg p => xI p
+  end.
+
+Lemma zcode_inj : forall x y, zcode x = zcode y -> x = y.
+Proof.
+  intros [|p|p] [|q|q] H; cbn [zcode] in H; try discriminate H; try reflexivity;
+    injection H as ->; reflexivity.
+Qed.
+
+Definition penc (v : pval) : Z :=
+  match v with
+  | PNull => 0
+  | PAddr b g off lo hi s =>
+      Zpos (pcode (zcode (Z.of_nat b)) (pcode (zcode (Z.of_nat g)) (pcode (zcode off)
+             (pcode (zcode lo) (pcode (zcode hi) (zcode (Z.of_nat s)))))))
+  end.
+
+Theorem penc_inj : forall v w, penc v = penc w -> v = w.
+Proof.
+  intros [|b g off lo hi s] [|b' g' off' lo' hi' s'] H; cbn [penc] in H; try discriminate H; [reflexivity|].
+  injection H as H.
+  apply pcode_inj in H as [Hb H]. apply pcode_inj in H as [Hg H]. apply pcode_inj in H as [Ho H].
+  apply pcode_inj in H as [Hl H]. apply pcode_inj in H as [Hh Hs].
+  apply zcode_inj in Hb, Hg, Ho, Hl, Hh, Hs. apply Nat2Z.inj in Hb, Hg, Hs. subst. reflexivity.
+Qed.

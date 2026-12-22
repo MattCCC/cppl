@@ -14,17 +14,17 @@ Definition region_of (c : chunk) : region := fp_region (ch_fp c).
 Definition with_chunks (s : rstate) (xs : list chunk) : rstate :=
   {| rs_chunks := xs; rs_releases := rs_releases s;
      rs_guarded := rs_guarded s; rs_provs := rs_provs s;
-     rs_extents := rs_extents s; rs_null := rs_null s |}.
+     rs_extents := rs_extents s; rs_null := rs_null s; rs_stored := rs_stored s |}.
 
 Definition with_releases (s : rstate) (xs : list release) : rstate :=
   {| rs_chunks := rs_chunks s; rs_releases := xs;
      rs_guarded := rs_guarded s; rs_provs := rs_provs s;
-     rs_extents := rs_extents s; rs_null := rs_null s |}.
+     rs_extents := rs_extents s; rs_null := rs_null s; rs_stored := rs_stored s |}.
 
 Definition with_guarded (s : rstate) (xs : list guarded) : rstate :=
   {| rs_chunks := rs_chunks s; rs_releases := rs_releases s;
      rs_guarded := xs; rs_provs := rs_provs s;
-     rs_extents := rs_extents s; rs_null := rs_null s |}.
+     rs_extents := rs_extents s; rs_null := rs_null s; rs_stored := rs_stored s |}.
 
 Definition set_hi (c : chunk) (hi : term) : chunk :=
   {| ch_fp := {| fp_region := fp_region (ch_fp c);

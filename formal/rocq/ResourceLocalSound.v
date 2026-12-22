@@ -162,7 +162,16 @@ Proof. intros. eapply rule_sound_k_sound. apply terminate_sound_k. Qed.
 (* The trust assumption of a boundary inside a checked function: what it
    grants is held, with the frame, and the regions `keep` selects keep their
    interpretation (a boundary grants storage of its own regions, not the
-   contract's). *)
+   contract's).
+
+   This is a hypothesis of the rule, not a property any checker establishes,
+   and it ranges over every machine and frame in which R is valid. No grant
+   of storage meets it: where R is empty, the machine with no allocation and
+   the empty frame are valid for R, and no interpretation of regions makes a
+   granted chunk valid there (ResourceModel.chunk_ok needs its block). The
+   checking procedure therefore refuses every Assume
+   (ResourceCheckProgram.check_node); what follows states what a boundary
+   would have to guarantee for the rule to be sound. *)
 Definition boundary_keeps (keep : region -> Prop) (R granted : rstate) : Prop :=
   forall iota rho M F, machine_ok M -> valid_in I iota rho M R F ->
     exists iota', (forall r, keep r -> iota' r = iota r) /\ valid_in I iota' rho M (rs_union R granted) F.

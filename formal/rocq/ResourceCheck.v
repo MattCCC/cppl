@@ -329,6 +329,9 @@ Definition check_rule (tbl : list (version * lvar)) (tys : list ty) (G : list pr
       then Some ([], [(ENormal, nstate G (rs_union R granted))])
       else None
   | OCall _ _ _ _ _ _ | OReturn _ _ | OUnwind => None
+  (* Store and ReadStored are not rules of this judgment: they are checked by
+     ResourceCheckStored.check_stored_rule against ResourceStored.stored_rule. *)
+  | OStore _ _ _ _ | OReadStored _ _ _ _ _ => None
   end.
 
 (* MEM-021/MEM-022: what the procedure accepts is a derivation of the rule. *)
@@ -337,7 +340,8 @@ Theorem check_rule_sound : forall tbl tys G R kc op ow outs, check_rule tbl tys 
 Proof.
   intros tbl tys G R kc op ow outs H.
   destruct op as [t v s|c|p|res r st fm d n s mn|res p n s est v|t sv p n v|t p v|p n v|p n v|p fm d|res p n s
-                 |res p i|res p o n s|res src|res|k args ptrs rs svs prs|granted boundary|ts qs| | |P];
+                 |res p i|res p o n s|res src|res|k args ptrs rs svs prs|granted boundary|ts qs| | |P
+                 |p lf src v|t p lf r v];
     cbn [check_rule] in H; try discriminate H.
   - (* Assign *)
     destruct (nth_error tys t) as [T|]; [|discriminate H]. cbv beta iota in H.

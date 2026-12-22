@@ -2,8 +2,9 @@
    (docs/SPEC.md MEM-016 to MEM-022; resource/src/check.cpp check_function,
    check_edge, discharge), and THE THEOREM: a program the procedure accepts
    is well formed (ResourceProgram.program_wf), so every finite prefix of
-   its execution is memory-defined (program_prefix_sound) and its reads
-   meet their facts (program_read_fact).
+   its execution is memory-defined (program_prefix_sound) and a read of one
+   leaf at a named version returns the value of the variable naming it
+   (program_read_fact).
 
    The procedure computes each node's derivation from the certificate
    (check_rule, check_call, check_exit), checks that the node's discharges
@@ -22,11 +23,25 @@
    oracle, as check.cpp `discharge` puts it to the kernel's evidence
    status. The theorem holds for any oracle that answers true only for
    propositions true at every valuation satisfying the context
-   (oracle_sound). Two trust assumptions remain, the ones the C++ records as
-   assumptions and the gate refuses: an Assume's boundary
-   (assumes_trusted; TrustedBoundary in check_rules.cpp) and imported or
-   asserted summaries (ResourceProgram.imports_meet). A program without
-   Assume needs no boundary assumption (no_assume_trusted). *)
+   (oracle_sound). One trust assumption remains besides it: imported or
+   asserted summaries (ResourceProgram.imports_meet; ImportedSummary and
+   AssertedSummary in the C++ verdict).
+
+   Two things the C++ checker accepts are refused here, so that no theorem
+   below rests on what cannot be established:
+   - an Assume (check_node). The C++ accepts one with the assumption
+     TrustedBoundary and a conditional verdict. Its rule is sound only for a
+     boundary that keeps (ResourceLocalSound.boundary_keeps), which no
+     boundary granting storage does; a hypothesis that every boundary keeps
+     was false for those programs and is gone from every statement.
+   - the stored-pointer extension (MEM-070, MEM-071): Store, ReadStored,
+     Close, Weaken, Unhold, and any state that holds a stored leaf
+     (check_program). Their rules are checked one at a time in
+     ResourceCheckStored; no program theorem covers them yet.
+   What the C++ checker refuses and this procedure does not decide: the
+   scope and type conditions of check_state.cpp and check_rules.cpp
+   (identifiers within the function's counts, canonical permissions, terms
+   in scope), which no theorem below needs. *)
 
 From Stdlib Require Import ZArith List Bool Lia Permutation String.
 Import ListNotations.
@@ -63,6 +78,14 @@ Definition check_node (P : program) (fc : function_certificate) (op : operation)
   | OAcquire _ r _ _ _ _ _ _ =>
       if sm_regions (contract_of fc) <=? r then check_rule (fn_contents f) (fn_logical f) G R (np_chunk np) op
       else None
+  (* A trusted boundary is never evidence (MEM-022). The rule of an Assume
+     is sound only for a boundary that keeps (ResourceLocalSound.boundary_keeps),
+     and no boundary keeps a grant of storage: where the state before it is
+     empty, the machine with no allocation and the empty frame are valid and
+     no interpretation of regions makes a granted chunk valid in them. So the
+     procedure refuses every Assume, as the strict policy refuses the
+     conditional verdict the C++ gives one (TrustedBoundary). *)
+  | OAssume _ _ => None
   | _ => check_rule (fn_contents f) (fn_logical f) G R (np_chunk np) op
   end.
 
@@ -70,15 +93,12 @@ Section Node.
 Context {Abs : Type} (I : interp Abs).
 
 Theorem check_node_sound : forall P fc op np ow outs, check_node P fc op np = Some (ow, outs) ->
-  (forall granted boundary, op = OAssume granted boundary ->
-     boundary_keeps I (fun r => r < sm_regions (contract_of fc) \/ region_held (ns_resources (np_input np)) r)
-       (ns_resources (np_input np)) granted) ->
   node_rule I P fc (ns_context (np_input np)) (ns_resources (np_input np)) op ow outs.
 Proof.
-  intros P fc op np ow outs H Tr. unfold check_node in H.
-  destruct op; cbv beta iota zeta in H;
-    try solve [left; split; [exact (check_rule_sound _ _ _ _ _ _ _ _ H)|split; [exact Tr|intros; discriminate]]].
-  - split_if H B. left. split; [exact (check_rule_sound _ _ _ _ _ _ _ _ H)|]. split; [exact Tr|].
+  intros P fc op np ow outs H. unfold check_node in H.
+  destruct op; cbv beta iota zeta in H; try discriminate H;
+    try solve [left; split; [exact (check_rule_sound _ _ _ _ _ _ _ _ H)|split; intros; discriminate]].
+  - split_if H B. left. split; [exact (check_rule_sound _ _ _ _ _ _ _ _ H)|]. split; [intros; discriminate|].
     intros res' r' st' f' d' n' s' mn' E. injection E as <- <- <- <- <- <- <- <-. apply Nat.leb_le. exact B.
   - lazymatch type of H with context [resolve ?P' ?f' ?k] =>
       destruct (resolve P' f' k) as [t|] eqn:Rs; [|discriminate H];
@@ -335,41 +355,35 @@ Definition check_function (oracle : nat -> list prop -> prop -> bool) (P : progr
   forallb (check_node_full oracle P fc) (seq 0 (List.length (fn_nodes (fc_program fc)))) &&
   forallb (check_edge_proof oracle P fc) (fc_edges fc).
 
+(* The stored-pointer extension (MEM-070, MEM-071) is outside this procedure.
+   check_rule and check_ghost refuse its five constructors, and nothing here
+   compares stored leaves: arrival, the entry, the exits and a call's
+   hand-over compare the resources of ResourceValid.same_linear alone. So a
+   certificate that states a stored leaf in a contract, in an imported
+   summary or in a node's input is refused, where the C++ checker compares
+   the leaves exactly (check_state.cpp same_linear, stored_in_scope). A call
+   resolves to a function or an import of the program (resolve_in), so these
+   are all the states a certificate has. *)
+Definition unstored (R : rstate) : bool := match rs_stored R with [] => true | _ :: _ => false end.
+
+Definition summary_unstored (sm : summary) : bool :=
+  unstored (sm_pre sm) && unstored (oc_state (sm_normal sm)) &&
+  match sm_exceptional sm with Some oc => unstored (oc_state oc) | None => true end.
+
+Definition function_unstored (fc : function_certificate) : bool :=
+  summary_unstored (contract_of fc) && forallb (fun np => unstored (ns_resources (np_input np))) (fc_nodes fc).
+
 Definition check_program (oracle : nat -> list prop -> prop -> bool) (P : program) : bool :=
+  forallb function_unstored (pg_functions P) && forallb summary_unstored (pg_imports P) &&
   forallb (check_function oracle P) (pg_functions P).
-
-(* The trust assumption of an Assume (check_rules.cpp: TrustedBoundary): its
-   boundary keeps the regions of the contract and of the chunks held. *)
-Definition fc_assumes_trusted {Abs : Type} (I : interp Abs) (fc : function_certificate) : Prop :=
-  forall n nd np granted boundary, nth_error (fn_nodes (fc_program fc)) n = Some nd ->
-    nth_error (fc_nodes fc) n = Some np -> n_op nd = OAssume granted boundary ->
-    boundary_keeps I (fun r => r < sm_regions (contract_of fc) \/ region_held (ns_resources (np_input np)) r)
-      (ns_resources (np_input np)) granted.
-
-Definition assumes_trusted {Abs : Type} (I : interp Abs) (P : program) : Prop :=
-  forall fc, In fc (pg_functions P) -> fc_assumes_trusted I fc.
-
-(* No Assume: what the C++ verdict Checked without assumptions requires. *)
-Definition no_assume (P : program) : bool :=
-  forallb (fun fc => forallb (fun nd => match n_op nd with OAssume _ _ => false | _ => true end)
-                             (fn_nodes (fc_program fc)))
-          (pg_functions P).
-
-Lemma no_assume_trusted : forall {Abs : Type} (I : interp Abs) P, no_assume P = true -> assumes_trusted I P.
-Proof.
-  intros Abs I P H fc Hfc n nd np granted boundary Hn _ Op. unfold no_assume in H. rewrite forallb_forall in H.
-  specialize (H fc Hfc). rewrite forallb_forall in H. specialize (H nd (nth_error_In _ _ Hn)).
-  rewrite Op in H. discriminate H.
-Qed.
 
 Section Function.
 Context {Abs : Type} (I : interp Abs) (oracle : nat -> list prop -> prop -> bool).
 Hypothesis oracle_ok : oracle_sound I oracle.
 
-Theorem check_function_wf : forall P fc, check_function oracle P fc = true -> fc_assumes_trusted I fc ->
-  function_wf I P fc.
+Theorem check_function_wf : forall P fc, check_function oracle P fc = true -> function_wf I P fc.
 Proof.
-  intros P fc H Tr. unfold check_function in H. rewrite !andb_true_iff in H.
+  intros P fc H. unfold check_function in H. rewrite !andb_true_iff in H.
   destruct H as [[[[[[[[C1 C2] C3] C4] C5] C6] C7] C8] C9].
   unfold function_wf. split; [exact C1|]. split; [exact (guarded_wf_b_ok _ C2)|].
   split; [exact (ptrs_in_lt _ _ C3)|]. split.
@@ -400,8 +414,7 @@ Proof.
   destruct (check_node P fc (n_op nd) np) as [[ow outs]|] eqn:Ec; [|discriminate K]. cbv beta iota in K.
   apply andb_true_iff in K as [D Ks]. rewrite forallb_forall in Ks.
   exists ow, outs. split.
-  { apply (check_node_sound I P fc (n_op nd) np ow outs Ec). intros granted boundary E.
-    exact (Tr n nd np granted boundary Hn Hnp E). }
+  { exact (check_node_sound I P fc (n_op nd) np ow outs Ec). }
   split.
   { intros rho SG. apply owed_props_all. exact (discharges_sound I oracle oracle_ok _ _ _ D rho SG). }
   intros j ed Hj. destruct (is_some_ok _ _ (Ks ed (nth_error_In _ _ Hj))) as [s Es].
@@ -412,12 +425,12 @@ Proof.
 Qed.
 
 (* THE THEOREM (MEM-023 from the checking procedure): a program the
-   procedure accepts, its discharges by evidence answered by a sound oracle
-   and its Assume boundaries trusted, is well formed. *)
-Theorem check_program_wf : forall P, check_program oracle P = true -> assumes_trusted I P -> program_wf I P.
+   procedure accepts, its discharges by evidence answered by a sound oracle,
+   is well formed. No boundary is trusted: the procedure accepts no Assume. *)
+Theorem check_program_wf : forall P, check_program oracle P = true -> program_wf I P.
 Proof.
-  intros P H Tr fc Hfc. unfold check_program in H. rewrite forallb_forall in H.
-  exact (check_function_wf P fc (H fc Hfc) (Tr fc Hfc)).
+  intros P H fc Hfc. unfold check_program in H. apply andb_true_iff in H as [_ H].
+  rewrite forallb_forall in H. exact (check_function_wf P fc (H fc Hfc)).
 Qed.
 
 End Function.
@@ -431,23 +444,29 @@ Context (imp_defined : summary -> list (val Abs) -> list pval -> (nat -> option 
 Context (imp_step : summary -> list (val Abs) -> list pval -> (nat -> option allocation) -> nat ->
                     edge_kind -> list (val Abs) -> list pval -> (nat -> option allocation) -> nat -> Prop).
 
-(* MEM-023: every finite prefix of an execution of a function of a program
+(* What each conclusion rests on, all of it in its statement: the program P
+   the procedure accepted, the oracle's soundness for the discharges by
+   evidence (oracle_sound), and the imported and asserted summaries
+   (imports_meet). Nothing else: the procedure accepts no Assume, so no
+   boundary is trusted.
+
+   MEM-023: every finite prefix of an execution of a function of a program
    the procedure accepts is memory-defined and keeps the invariant, for any
-   sound oracle, the Assume boundaries and the imported summaries trusted. *)
+   sound oracle, the imported summaries trusted. *)
 Theorem checked_prefix_sound : forall oracle, oracle_sound I oracle -> check_program oracle P = true ->
-  assumes_trusted I P -> imports_meet I P imp_defined imp_step ->
+  imports_meet I P imp_defined imp_step ->
   forall fc F n0 rho0 M0 n rho M, In fc (pg_functions P) -> invariant_c I fc F n0 rho0 M0 ->
   exec I (pstep I P imp_step (fc_program fc)) (fc_program fc) n0 rho0 M0 n rho M ->
   invariant_c I fc F n rho M /\ frame_keeps F (mc_mem M0) (mc_mem M) /\
   forall nd, nth_error (fn_nodes (fc_program fc)) n = Some nd ->
     defined I (pdef I P imp_defined imp_step (fc_program fc)) rho M (n_op nd).
 Proof.
-  intros oracle Ok H Tr Imp. exact (program_prefix_sound I P imp_defined imp_step (check_program_wf I oracle Ok P H Tr) Imp).
+  intros oracle Ok H Imp. exact (program_prefix_sound I P imp_defined imp_step (check_program_wf I oracle Ok P H) Imp).
 Qed.
 
 (* From an entry state: every operation the body reaches is memory-defined. *)
 Theorem checked_entry_defined : forall oracle, oracle_sound I oracle -> check_program oracle P = true ->
-  assumes_trusted I P -> imports_meet I P imp_defined imp_step ->
+  imports_meet I P imp_defined imp_step ->
   forall fc (vals gh : list (val Abs)) ps mem next iota F, In fc (pg_functions P) ->
   List.length vals = List.length (sm_logical (contract_of fc)) ->
   List.length gh = List.length (sm_ghosts (contract_of fc)) ->
@@ -457,33 +476,24 @@ Theorem checked_entry_defined : forall oracle, oracle_sound I oracle -> check_pr
   forall m rho M nd, exec I (pstep I P imp_step (fc_program fc)) (fc_program fc) 0 vals (cmach ps mem next) m rho M ->
   nth_error (fn_nodes (fc_program fc)) m = Some nd -> defined I (pdef I P imp_defined imp_step (fc_program fc)) rho M (n_op nd).
 Proof.
-  intros oracle Ok H Tr Imp. exact (entry_prefix_defined I P imp_defined imp_step (check_program_wf I oracle Ok P H Tr) Imp).
+  intros oracle Ok H Imp. exact (entry_prefix_defined I P imp_defined imp_step (check_program_wf I oracle Ok P H) Imp).
 Qed.
 
-(* MEM-062: a Read's equality holds in the execution. *)
+(* MEM-062: the value identity a Read establishes. After a Read of one leaf
+   at a node an execution reaches, through the chunk c the node's input holds
+   for the pointer, the variable read equals every variable that names the
+   version of c, whatever type the equality is stated at. *)
 Theorem checked_read_fact : forall oracle, oracle_sound I oracle -> check_program oracle P = true ->
-  assumes_trusted I P -> imports_meet I P imp_defined imp_step ->
+  imports_meet I P imp_defined imp_step ->
   forall fc F n0 rho0 M0 n rho M nd np t sv p nl v rho1 M1, In fc (pg_functions P) ->
   invariant_c I fc F n0 rho0 M0 -> exec I (pstep I P imp_step (fc_program fc)) (fc_program fc) n0 rho0 M0 n rho M ->
   nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (fc_nodes fc) n = Some np ->
   n_op nd = ORead t sv p nl v -> step I (pstep I P imp_step (fc_program fc)) rho M (n_op nd) ENormal rho1 M1 ->
-  exists kc f c ot, prov_for (ns_resources (np_input np)) p f /\ through (ns_resources (np_input np)) kc f true c /\
-    sat I rho1 (read_fact (fn_contents (fc_program fc)) ot t (ch_version c) nl).
+  exists kc f c, prov_for (ns_resources (np_input np)) p f /\ through (ns_resources (np_input np)) kc f true c /\
+    forall x0 T, contents_of (fn_contents (fc_program fc)) (ch_version c) = Some x0 -> nl = 1 ->
+      holds Abs I rho1 (PEq T (Var t) (Var x0)).
 Proof.
-  intros oracle Ok H Tr Imp. exact (program_read_fact I P imp_defined imp_step (check_program_wf I oracle Ok P H Tr) Imp).
-Qed.
-
-(* Without Assume (the C++ verdict Checked, no assumption recorded): only
-   the oracle and the imported summaries are trusted. *)
-Corollary checked_prefix_sound_no_assume : forall oracle, oracle_sound I oracle -> check_program oracle P = true ->
-  no_assume P = true -> imports_meet I P imp_defined imp_step ->
-  forall fc F n0 rho0 M0 n rho M, In fc (pg_functions P) -> invariant_c I fc F n0 rho0 M0 ->
-  exec I (pstep I P imp_step (fc_program fc)) (fc_program fc) n0 rho0 M0 n rho M ->
-  invariant_c I fc F n rho M /\ frame_keeps F (mc_mem M0) (mc_mem M) /\
-  forall nd, nth_error (fn_nodes (fc_program fc)) n = Some nd ->
-    defined I (pdef I P imp_defined imp_step (fc_program fc)) rho M (n_op nd).
-Proof.
-  intros oracle Ok H Na Imp. exact (checked_prefix_sound oracle Ok H (no_assume_trusted I P Na) Imp).
+  intros oracle Ok H Imp. exact (program_read_fact I P imp_defined imp_step (check_program_wf I oracle Ok P H) Imp).
 Qed.
 
 End Conclusions.

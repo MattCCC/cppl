@@ -520,43 +520,50 @@ Proof.
   apply wf_certificate_sound; [exact Wfc|]. intros k t Rs. exact (program_callees_meet Wf Imp _ k t Rs).
 Qed.
 
+(* What the rule of a Read rests on: the provenance and the chunk the read
+   goes through, the chunk initialized, the result and the saved variable
+   naming no version, and the access owed. *)
 Lemma rule_read_inv : forall tbl G R t sv p nl v ow outs, rule tbl G R (ORead t sv p nl v) ow outs ->
-  exists kc f c ot, prov_for R p f /\ through R kc f true c /\
-    outs = [(ENormal, nstate (rename_context [(t, sv)] G ++ read_fact tbl ot t (ch_version c) nl)
-                             (rename_state [(t, sv)] R))].
+  exists kc f c, prov_for R p f /\ through R kc f true c /\ ch_state c = Initialized /\
+    unnamed tbl t /\ unnamed tbl sv /\ ow = owe_access c f nl.
 Proof.
   intros tbl G R t sv p nl v ow outs H. inversion H; subst.
-  do 4 eexists. split; [eassumption|]. split; [eassumption|reflexivity].
+  do 3 eexists. split; [eassumption|]. split; [eassumption|]. split; [eassumption|].
+  split; [eassumption|]. split; [eassumption|reflexivity].
 Qed.
 
-(* MEM-062: the equality a Read adds to the context is true in the
-   execution. After a Read at a node an execution of a checked function
-   reaches, the value read is the value of the variable naming the version
-   read (read_fact: when one names it, one leaf is read and the type is
-   known). *)
+(* MEM-062: the value identity a Read establishes. After a Read of one leaf
+   at a node an execution of a checked function reaches, through the chunk c
+   the node's input holds for the pointer, the variable read equals every
+   variable x0 that names the version of c: the two have one value in the
+   valuation after the Read, at whatever type T the equality is stated
+   (Semantics.holds of PEq compares the two values).
+
+   The statement this replaces concluded `sat I rho1 (read_fact tbl ot t
+   (ch_version c) nl)` for some `ot`. That is no value property: `ot := None`
+   makes `read_fact` the empty list, which every valuation satisfies. *)
 Theorem program_read_fact : program_wf -> imports_meet ->
   forall fc F n0 rho0 M0 n rho M nd np t sv p nl v rho1 M1, In fc (pg_functions P) ->
   invariant_c I fc F n0 rho0 M0 -> exec I (pstep (fc_program fc)) (fc_program fc) n0 rho0 M0 n rho M ->
   nth_error (fn_nodes (fc_program fc)) n = Some nd -> nth_error (fc_nodes fc) n = Some np ->
   n_op nd = ORead t sv p nl v -> step I (pstep (fc_program fc)) rho M (n_op nd) ENormal rho1 M1 ->
-  exists kc f c ot, prov_for (ns_resources (np_input np)) p f /\ through (ns_resources (np_input np)) kc f true c /\
-    sat I rho1 (read_fact (fn_contents (fc_program fc)) ot t (ch_version c) nl).
+  exists kc f c, prov_for (ns_resources (np_input np)) p f /\ through (ns_resources (np_input np)) kc f true c /\
+    forall x0 T, contents_of (fn_contents (fc_program fc)) (ch_version c) = Some x0 -> nl = 1 ->
+      holds Abs I rho1 (PEq T (Var t) (Var x0)).
 Proof.
   intros Wf Imp fc F n0 rho0 M0 n rho M nd np t sv p nl v rho1 M1 Hin Inv X Hn Hnp Op St.
   destruct (program_prefix_sound Wf Imp fc F n0 rho0 M0 n rho M Hin Inv X) as [(np' & Hnp' & Ok & (iota & V & Cn) & SG) _].
   rewrite Hnp in Hnp'. injection Hnp' as <-.
   pose proof (Wf fc Hin) as (_ & _ & _ & _ & _ & _ & _ & _ & Nodes).
   destruct (Nodes n nd np Hn Hnp) as (ow & outs & Nr & D & _).
-  assert (Mt : callees_meet (pdef (fc_program fc)) (pstep (fc_program fc)) fc)
-    by (intros k t' Rs; exact (program_callees_meet Wf Imp _ k t' Rs)).
-  pose proof (node_rule_sound_c _ _ fc _ _ _ ow outs Mt Nr iota rho M F Ok V Cn SG (D rho SG)) as [_ Next].
-  assert (Sn : stores_named (fn_contents (fc_program fc)) rho M (n_op nd) M1) by (rewrite Op; exact Logic.I).
-  destruct (Next ENormal rho1 M1 St Sn) as (_ & _ & s & Hs & S1 & _).
-  rewrite Op in Nr. destruct Nr as [(H & _)|[(k' & t' & fresh & _ & Hc & _)|(Xr & _)]].
-  - destruct (rule_read_inv _ _ _ _ _ _ _ _ _ _ H) as (kc & f & c & ot & Pf & Th & ->).
-    exists kc, f, c, ot. split; [exact Pf|]. split; [exact Th|].
-    cbn [out_for edge_kind_eqb] in Hs. injection Hs as <-. cbn [ns_context nstate] in S1.
-    exact (proj2 (proj1 (sat_app I _ _ _) S1)).
+  rewrite Op in Nr, St. destruct Nr as [(H & _)|[(k' & t' & fresh & _ & Hc & _)|(Xr & _)]].
+  - destruct (rule_read_inv _ _ _ _ _ _ _ _ _ _ H) as (kc & f & c & Pf & Th & Si & Ut & Us & Eo).
+    exists kc, f, c. split; [exact Pf|]. split; [exact Th|].
+    intros x0 T Nm N. pose proof (D rho SG) as OW. cbv beta in OW. rewrite Eo in OW.
+    apply (read_contents_at I (pstep (fc_program fc)) (fn_contents (fc_program fc)) (ns_resources (np_input np))
+             t sv p nl v kc f c x0 T iota rho M F rho1 M1 V Cn Pf Th Si N Nm); [| |exact OW|exact St].
+    + intros E. subst x0. exact (Ut _ Nm).
+    + intros E. subst x0. exact (Us _ Nm).
   - inversion Hc.
   - cbn [exit_rule] in Xr. contradiction.
 Qed.

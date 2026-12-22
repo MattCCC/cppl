@@ -1,5 +1,6 @@
 (* The resource calculus of the memory safety profile, cppl-resource-0.3.0
-   (docs/SPEC.md 32.7, MEM-008 to MEM-022; docs/rfcs/0031 section 5).
+   (docs/SPEC.md 32.7, MEM-008 to MEM-022, MEM-070, MEM-071; docs/rfcs/0031
+   section 5).
 
    Each definition here restates one in resource/include/cppl/resource; the
    comment on it names which. This file states the shapes: the resource state,
@@ -110,10 +111,13 @@ Record chunk : Type := {
   ch_version : version
 }.
 
+(* rl_owned: an authority a stored pointer owned, opened by a read of it
+   (MEM-071); a ghost step never drops it (ResourceCheckGhost.v). *)
 Record release : Type := {
   rl_region : region;
   rl_form : rform;
-  rl_dealloc : string
+  rl_dealloc : string;
+  rl_owned : bool
 }.
 
 (* A pointer variable's value designates leaf pv_off of a region at a
@@ -143,17 +147,44 @@ Record guarded : Type := {
   gd_extents : list extent
 }.
 
+(* Whether the pointer a leaf holds is null (state.hpp: Nullness; MEM-070). *)
+Inductive nullness : Type := SNotNull | SNull | SMaybeNull.
+
+(* The storage a closed stored pointer owns: ow_leaves leaves of ow_stride-leaf
+   elements in one object state, released by one form (state.hpp: Ownership;
+   MEM-071). *)
+Record ownership : Type := {
+  ow_leaves : nat;
+  ow_stride : nat;
+  ow_state : ostate;
+  ow_form : rform;
+  ow_dealloc : string
+}.
+
+(* A leaf that holds a pointer (state.hpp: Stored; MEM-070, MEM-071): the
+   chunk of the leaf, held whole and initialized; while a pointer variable
+   holds what the leaf holds, that variable (opened); otherwise whether the
+   pointer is null and the storage it owns (closed). *)
+Record stored : Type := {
+  sd_holder : chunk;
+  sd_opened : option pvar;
+  sd_nullness : nullness;
+  sd_owns : option ownership
+}.
+
 Record rstate : Type := {
   rs_chunks : list chunk;
   rs_releases : list release;
   rs_guarded : list guarded;
   rs_provs : list provenance;
   rs_extents : list extent;
-  rs_null : list pvar
+  rs_null : list pvar;
+  rs_stored : list stored
 }.
 
 Definition empty_state : rstate :=
-  {| rs_chunks := []; rs_releases := []; rs_guarded := []; rs_provs := []; rs_extents := []; rs_null := [] |}.
+  {| rs_chunks := []; rs_releases := []; rs_guarded := []; rs_provs := []; rs_extents := []; rs_null := [];
+     rs_stored := [] |}.
 
 (* ------------------------------------------------------------------------ *)
 (* The modeled program (program.hpp; MEM-016, MEM-017, MEM-019).            *)
@@ -209,7 +240,10 @@ Inductive operation : Type :=
 | OReturn : list term -> list pvar -> operation
 | OUnwind : operation
 | OTerminate : operation
-| ORequire : prop -> operation.                                (* a proposition the program needs here *)
+| ORequire : prop -> operation                                 (* a proposition the program needs here *)
+| OStore : pvar -> nat -> pvar -> version -> operation         (* pointer, leaf, source, version *)
+| OReadStored : pvar -> pvar -> nat -> region -> version -> operation.
+    (* target, pointer, leaf, the region owned storage opens in, its version *)
 
 Record node : Type := { n_op : operation; n_edges : list edge }.
 
@@ -246,7 +280,10 @@ Inductive ghost : Type :=
 | GDropChunk : nat -> ghost
 | GDropRelease : nat -> ghost
 | GDropGuarded : nat -> ghost
-| GRevise : nat -> version -> ghost.
+| GRevise : nat -> version -> ghost
+| GClose : nat -> option nat -> option nat -> ownership -> ghost   (* stored leaf, chunk, authority, what it owns *)
+| GWeaken : nat -> ghost
+| GUnhold : nat -> ghost.
 
 Record instantiation : Type := {
   in_regions : list region;

@@ -116,10 +116,10 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition take_pre : rstate :=
   {| rs_chunks := [leaf_chunk 0 0]; rs_releases := [tk_any]; rs_guarded := []; rs_provs := [leaf_prov 0 0];
-     rs_extents := []; rs_null := [] |}.
+     rs_extents := []; rs_null := []; rs_stored := [] |}.
 Definition take_post : rstate :=
   {| rs_chunks := [leaf_chunk 0 0]; rs_releases := [tk_any]; rs_guarded := []; rs_provs := [];
-     rs_extents := []; rs_null := [] |}.
+     rs_extents := []; rs_null := []; rs_stored := [] |}.
 
 Definition take_contract : summary := {|
   sm_symbol := "take"%string; sm_implementation := "take"%string; sm_origin := SChecked;
@@ -140,10 +140,10 @@ Definition take_cert : function_certificate := {|
    authority back in the DeleteScalar form. *)
 Definition own_pre : rstate :=
   {| rs_chunks := [leaf_chunk 0 0]; rs_releases := [tk_del]; rs_guarded := []; rs_provs := [leaf_prov 0 0];
-     rs_extents := []; rs_null := [] |}.
+     rs_extents := []; rs_null := []; rs_stored := [] |}.
 Definition own_post (v : version) : rstate :=
   {| rs_chunks := [leaf_chunk 0 v]; rs_releases := [tk_del]; rs_guarded := []; rs_provs := [];
-     rs_extents := []; rs_null := [] |}.
+     rs_extents := []; rs_null := []; rs_stored := [] |}.
 
 Definition own_contract : summary := {|
   sm_symbol := "own"%string; sm_implementation := "own"%string; sm_origin := SChecked;
@@ -191,12 +191,10 @@ Proof. vm_compute. reflexivity. Qed.
 
 Theorem keep_checked_wf : forall {Abs : Type} (I : interp Abs), program_wf I keep_checked_program.
 Proof.
-  intros Abs I. apply (check_program_wf I test_oracle (test_oracle_sound I) _ keep_program_checked).
-  apply no_assume_trusted. vm_compute. reflexivity.
+  intros Abs I. exact (check_program_wf I test_oracle (test_oracle_sound I) _ keep_program_checked).
 Qed.
 
 Theorem hand_checked_wf : forall {Abs : Type} (I : interp Abs), program_wf I hand_program.
 Proof.
-  intros Abs I. apply (check_program_wf I test_oracle (test_oracle_sound I) _ hand_program_checked).
-  apply no_assume_trusted. vm_compute. reflexivity.
+  intros Abs I. exact (check_program_wf I test_oracle (test_oracle_sound I) _ hand_program_checked).
 Qed.

@@ -438,10 +438,14 @@ Definition vmap_guarded (vm : list version) (g : guarded) : guarded :=
   {| gd_ptr := gd_ptr g; gd_prov := gd_prov g; gd_chunks := map (vmap_chunk vm) (gd_chunks g);
      gd_releases := gd_releases g; gd_extents := gd_extents g |}.
 
+Definition vmap_stored (vm : list version) (s : stored) : stored :=
+  {| sd_holder := vmap_chunk vm (sd_holder s); sd_opened := sd_opened s; sd_nullness := sd_nullness s;
+     sd_owns := sd_owns s |}.
+
 Definition vmap_state (vm : list version) (S : rstate) : rstate :=
   {| rs_chunks := map (vmap_chunk vm) (rs_chunks S); rs_releases := rs_releases S;
      rs_guarded := map (vmap_guarded vm) (rs_guarded S); rs_provs := rs_provs S;
-     rs_extents := rs_extents S; rs_null := rs_null S |}.
+     rs_extents := rs_extents S; rs_null := rs_null S; rs_stored := map (vmap_stored vm) (rs_stored S) |}.
 
 Lemma open_chunks_vmap : forall M vm gs, open_chunks M (map (vmap_guarded vm) gs) = map (vmap_chunk vm) (open_chunks M gs).
 Proof.

@@ -36,7 +36,7 @@ Definition op_writes (op : operation) : list lvar :=
 Definition op_pwrites (op : operation) : list pvar :=
   match op with
   | OAcquire res _ _ _ _ _ _ _ | OBegin res _ _ _ _ _ | OReadPointer res _ _ | OLaunder res _ _ _
-  | OOffset res _ _ | OMember res _ _ _ _ | OCopy res _ | ONull res => [res]
+  | OOffset res _ _ | OMember res _ _ _ _ | OCopy res _ | ONull res | OReadStored res _ _ _ _ => [res]
   | OCall _ _ _ _ _ prs => prs
   | _ => []
   end.
@@ -152,7 +152,8 @@ Proof.
                  | r0 M0 p f d b g off l h sp a Hq Ha | r0 M0 res p n s b g off l h sp a Hq Ha
                  | r0 M0 res p k b g off l h sp Hq | r0 M0 res p lofs n s b g off l h sp Hq
                  | r0 M0 res src | r0 M0 res | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc Hl1 Hl2
-                 | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc | r0 M0 R b | r0 M0 P];
+                 | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc | r0 M0 R b | r0 M0 P
+                 | r0 M0 p lf src v b g off l h sp a Hq Ha | r0 M0 t p lf r v x Hx];
     intros i Hi; cbn [op_writes In] in Hi; try reflexivity.
   - unfold rebind. rewrite !nth_update.
     destruct (Nat.eqb_spec i t) as [E1|N1]; [exfalso; apply Hi; left; symmetry; exact E1|].
@@ -176,7 +177,8 @@ Proof.
                  | r0 M0 p f d b g off l h sp a Hp Ha | r0 M0 res p n s b g off l h sp a Hp Ha
                  | r0 M0 res p k b g off l h sp Hp | r0 M0 res p lofs n s b g off l h sp Hp
                  | r0 M0 res src | r0 M0 res | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc Hl1 Hl2
-                 | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc | r0 M0 R b | r0 M0 P];
+                 | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc | r0 M0 R b | r0 M0 P
+                 | r0 M0 p lf src v b g off l h sp a Hp Ha | r0 M0 t p lf r v x Hx];
     intros q Hq; cbn [op_pwrites In] in Hq;
     first [ reflexivity
           | (rewrite set_ptr_other; [reflexivity|intros E; apply Hq; left; symmetry; exact E])
@@ -199,7 +201,8 @@ Proof.
                  | r0 M0 p f d b g off l h sp a Hp Ha | r0 M0 res p n s b g off l h sp a Hp Ha
                  | r0 M0 res p k b g off l h sp Hp | r0 M0 res p lofs n s b g off l h sp Hp
                  | r0 M0 res src | r0 M0 res | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc Hl1 Hl2
-                 | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc | r0 M0 R b | r0 M0 P];
+                 | r0 M0 k args ptrs rs svs prs vs ps mem' next' Hc | r0 M0 R b | r0 M0 P
+                 | r0 M0 p lf src v b g off l h sp a Hp Ha | r0 M0 t p lf r v x Hx];
     intros O Gf Wr; cbn [op_ghost_free op_writes] in Gf, Wr.
   - exists (rebind rho2 t s (eval Abs I rho2 v)). split; [apply StepAssign|].
     unfold rebind. rewrite (eval_outside lo hi r0 rho2 v O Gf).
@@ -232,6 +235,8 @@ Proof.
     + apply outside_save_all; [exact O|]. intros x Hx. apply Wr. apply in_or_app. left. exact Hx.
   - exists rho2. split; [apply StepAssume|exact O].
   - exists rho2. split; [apply StepRequire|exact O].
+  - exists rho2. split; [eapply StepStore; eassumption|exact O].
+  - exists rho2. split; [apply StepReadStored; exact Hx|exact O].
 Qed.
 
 Lemma defined_outside : forall lo hi rho1 rho2 M op, outside lo hi rho1 rho2 -> op_ghost_free lo hi op ->

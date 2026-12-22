@@ -124,7 +124,8 @@ Definition inst_chunk ml rm (c : chunk) : chunk :=
   {| ch_fp := inst_fp ml rm (ch_fp c); ch_perm := ch_perm c; ch_state := ch_state c; ch_version := ch_version c |}.
 
 Definition inst_release (rm : list (region * generation)) (t : release) : release :=
-  {| rl_region := fst (rbase rm (rl_region t)); rl_form := rl_form t; rl_dealloc := rl_dealloc t |}.
+  {| rl_region := fst (rbase rm (rl_region t)); rl_form := rl_form t; rl_dealloc := rl_dealloc t;
+     rl_owned := rl_owned t |}.
 
 Definition inst_prov ml rm (pm : list pvar) (p : provenance) : provenance :=
   {| pv_ptr := nth (pv_ptr p) pm 0%nat; pv_region := fst (rbase rm (pv_region p));
@@ -141,12 +142,21 @@ Definition inst_guarded ml rm pm (g : guarded) : guarded :=
      gd_chunks := map (inst_chunk ml rm) (gd_chunks g); gd_releases := map (inst_release rm) (gd_releases g);
      gd_extents := map (inst_extent ml rm) (gd_extents g) |}.
 
+(* A stored leaf of a summary, its holder in the caller's region and its
+   opener the caller's pointer (check_call.cpp instantiate; a summary's
+   stored leaves are closed, check_summary.cpp stored_closed). *)
+Definition inst_stored ml rm (pm : list pvar) (s : stored) : stored :=
+  {| sd_holder := inst_chunk ml rm (sd_holder s);
+     sd_opened := option_map (fun i => nth i pm 0%nat) (sd_opened s);
+     sd_nullness := sd_nullness s; sd_owns := sd_owns s |}.
+
 Definition inst_state ml rm pm (S : rstate) : rstate :=
   {| rs_chunks := map (inst_chunk ml rm) (rs_chunks S); rs_releases := map (inst_release rm) (rs_releases S);
      rs_guarded := map (inst_guarded ml rm pm) (rs_guarded S);
      rs_provs := map (inst_prov ml rm pm) (rs_provs S);
      rs_extents := map (inst_extent ml rm) (rs_extents S);
-     rs_null := map (fun i => nth i pm 0%nat) (rs_null S) |}.
+     rs_null := map (fun i => nth i pm 0%nat) (rs_null S);
+     rs_stored := map (inst_stored ml rm pm) (rs_stored S) |}.
 
 (* The callee's view of the caller's region interpretation and machine. *)
 Definition rcompose (iota : rinterp) (rm : list (region * generation)) : rinterp :=

@@ -106,11 +106,18 @@ Definition rename_guarded (sg : renaming) (g : guarded) : guarded :=
      gd_chunks := map (rename_chunk sg) (gd_chunks g); gd_releases := gd_releases g;
      gd_extents := map (rename_extent sg) (gd_extents g) |}.
 
+(* A stored leaf's holder renamed with the chunks (check_state.cpp
+   rename_state). *)
+Definition rename_stored (sg : renaming) (s : stored) : stored :=
+  {| sd_holder := rename_chunk sg (sd_holder s); sd_opened := sd_opened s; sd_nullness := sd_nullness s;
+     sd_owns := sd_owns s |}.
+
 Definition rename_state (sg : renaming) (R : rstate) : rstate :=
   {| rs_chunks := map (rename_chunk sg) (rs_chunks R); rs_releases := rs_releases R;
      rs_guarded := map (rename_guarded sg) (rs_guarded R);
      rs_provs := map (rename_prov sg) (rs_provs R);
-     rs_extents := map (rename_extent sg) (rs_extents R); rs_null := rs_null R |}.
+     rs_extents := map (rename_extent sg) (rs_extents R); rs_null := rs_null R;
+     rs_stored := map (rename_stored sg) (rs_stored R) |}.
 
 Definition rename_context (sg : renaming) (G : list prop) : list prop := map (rename_prop sg) G.
 
