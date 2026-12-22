@@ -445,6 +445,8 @@ target_link_libraries(unit_driver_options_test PRIVATE cppl_driver)
 
 cppl_add_unit_test(unit_math_schema_test unit/math_schema_test.cpp)
 target_link_libraries(unit_math_schema_test PRIVATE cppl_driver)
+cppl_add_unit_test(unit_math_parser_test unit/math_parser_test.cpp)
+target_link_libraries(unit_math_parser_test PRIVATE cppl_driver)
 cppl_add_unit_test(unit_math_domain_test unit/math_domain_test.cpp)
 target_link_libraries(unit_math_domain_test PRIVATE cppl_artifact cppl_kernel_derived)
 # RFC 0031 workstream A: the memory safety profile's policy, domain and claim.

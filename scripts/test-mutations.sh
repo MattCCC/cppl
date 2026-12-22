@@ -2827,6 +2827,7 @@ math-legacy-equivalence	compiler/driver/src/math_parser.cpp	op.text == "<->" ? "
 clause-word-without-parenthesis	compiler/frontend/src/recognizer_declarators.cpp	is_specification_clause(token)) {	is_specification_clause(token) && tokens[cursor + 1].is_punctuator("(")) {	^conformance_grammar_productions$
 pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	if (false && is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	^conformance_grammar_productions$
 math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$
+math-equivalence-chain	compiler/driver/src/math_parser.cpp	if (equivalence && equivalent)	if (false && equivalence && equivalent)	^unit_math_parser_test$
 MUTATIONS
 )
 

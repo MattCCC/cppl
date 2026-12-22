@@ -56,7 +56,7 @@ std::vector<Token> lex(std::string_view input) {
             if (len > 1 && c == '0')
                 throw Error(line, "use decimal notation without leading zeros", offset);
         } else {
-            if (std::string_view("(){}<>,:;.?!+=*-&|").find(c) == std::string_view::npos)
+            if (std::string_view("(){}[]<>,:;.?!+=*-&|").find(c) == std::string_view::npos)
                 throw Error(line, "invalid math token", offset);
             for (std::string_view symbol : {"<==>", "==>", "<->", "->", "=>", "<=", ">=", "==", "!=", "&&", "||"}) {
                 if (input.starts_with(symbol)) {
@@ -157,24 +157,36 @@ class Parser {
             error("unexpected end");
         return tokens_[pos_++];
     }
+    // A node whose first token is `first`.
+    static Node node(Form form, std::string text, const Token& first) {
+        Node result{form, std::move(text), first.line};
+        result.offset = first.offset;
+        return result;
+    }
+    // A node that begins where `first`, an already parsed node, begins.
+    static Node node(Form form, std::string text, const Node& first) {
+        Node result{form, std::move(text), first.line};
+        result.offset = first.offset;
+        return result;
+    }
     Node name() {
         if (at().text.empty() || !letter(at().text.front()))
             error("expected name");
         if (keyword(at().text))
             error("expected an identifier");
         auto token = take();
-        return {Form::Name, token.text, token.line};
+        return node(Form::Name, token.text, token);
     }
     Node number() {
         if (at().text.empty() || !digit(at().text.front()))
             error("expected numeral");
         auto t = take();
-        return {Form::Number, t.text, t.line};
+        return node(Form::Number, t.text, t);
     }
     Node type() {
         Depth limit(*this);
         if (is("bool"))
-            return {Form::Name, "bool", take().line};
+            return node(Form::Name, "bool", take());
         if (!at().text.starts_with('@')) {
             auto id = name();
             if (is("(")) {
@@ -186,7 +198,7 @@ class Parser {
             return id;
         }
         auto t = take();
-        Node ty{Form::Type, t.text, t.line};
+        Node ty = node(Form::Type, t.text, t);
         if (t.text == "@Type") {
             if (accept("<")) {
                 ty.add(!at().text.empty() && digit(at().text.front()) ? number() : name());
@@ -236,11 +248,12 @@ class Parser {
         auto ty = type();
         auto id = name();
         id.form = Form::Binder;
+        id.offset = ty.offset;
         id.add(std::move(ty));
         return id;
     }
     Node list(bool params) {
-        Node args{Form::List, "", at().line};
+        Node args = node(Form::List, "", at());
         need("(");
         if (!is(")")) {
             do {
@@ -250,15 +263,50 @@ class Parser {
         need(")");
         return args;
     }
+    // The postfix operators after a receiver, left to right (GRAMMAR.md 3.1):
+    // `[i]` or `[i, j]` indexes, `.m` and `.m(args)` select a member. A member
+    // of a name keeps the shape `id.m[(args)]` (see Node in math_schema.hpp).
+    Node postfix(Node receiver) {
+        while (is("[") || is(".")) {
+            if (accept("[")) {
+                if (is("]"))
+                    error("expected an index");
+                Node index = node(Form::Index, "", receiver);
+                index.add(std::move(receiver));
+                do {
+                    index.add(expression());
+                } while (accept(","));
+                need("]");
+                receiver = std::move(index);
+                continue;
+            }
+            need(".");
+            auto member = name();
+            if (receiver.form == Form::Name) {
+                receiver.form = Form::Member;
+                receiver.add(std::move(member));
+                if (is("("))
+                    receiver.add(list(false));
+                continue;
+            }
+            Node selected = node(Form::Member, "", receiver);
+            selected.add(std::move(receiver));
+            selected.add(std::move(member));
+            if (is("("))
+                selected.add(list(false));
+            receiver = std::move(selected);
+        }
+        return receiver;
+    }
     Node atom() {
         const auto t = at();
         if (accept("(")) {
             auto inner = expression();
             need(")");
-            return inner;
+            return postfix(std::move(inner));
         }
         if (accept("-") || accept("!")) {
-            Node unary{Form::Unary, t.text, t.line};
+            Node unary = node(Form::Unary, t.text, t);
             unary.add(expression(9));
             return unary;
         }
@@ -267,17 +315,17 @@ class Parser {
                               : t.text == "family" ? Form::Family
                               : t.text == "forall" ? Form::Forall
                                                    : Form::Exists;
-            Node node{form, t.text, t.line};
-            node.add(list(true));
+            Node bound = node(form, t.text, t);
+            bound.add(list(true));
             need("{");
-            node.add(form == Form::Family ? type() : expression());
+            bound.add(form == Form::Family ? type() : expression());
             need("}");
-            return node;
+            return bound;
         }
         if (accept("match")) {
-            Node node{Form::Match, t.text, t.line};
+            Node choice = node(Form::Match, t.text, t);
             need("(");
-            node.add(expression());
+            choice.add(expression());
             need(")");
             need("{");
             do {
@@ -289,48 +337,53 @@ class Parser {
                 }
                 need("=>");
                 arm.add(expression());
-                node.add(std::move(arm));
+                choice.add(std::move(arm));
             } while (accept(","));
             need("}");
-            return node;
+            return choice;
         }
         if (!t.text.empty() && digit(t.text.front()))
             return number();
         if (accept("true") || accept("false") || accept("bool"))
-            return {Form::Name, t.text, t.line};
+            return node(Form::Name, t.text, t);
         Node root = t.text.starts_with('@') ? type() : name();
         if (root.form == Form::Type) {
+            // `@N(e)` and `@Z(e)` convert the value of any expression; a
+            // numeral stays a Number part (GRAMMAR.md 3.1, SPEC.md SCHEMA-027).
             if ((t.text == "@N" || t.text == "@Z") && accept("(")) {
+                if (is(")"))
+                    error("expected an expression");
                 root.form = Form::Apply;
-                root.add(number());
+                root.add(expression());
                 need(")");
             }
             return root;
         }
-        if (accept(".")) {
-            root.form = Form::Member;
-            root.add(name());
-            if (is("("))
-                root.add(list(false));
-        } else if (is("(")) {
+        if (is("(")) {
             root.form = Form::Apply;
             root.add(list(false));
         }
-        return root;
+        return postfix(std::move(root));
     }
     Node expression(int minimum = 0) {
         Depth limit(*this);
         auto left = atom();
+        bool equivalence = false;
         while (priority(at().text) >= minimum) {
+            // Equivalence does not associate (GRAMMAR.md 3.1, SPEC.md FORALL-003).
+            const bool equivalent = is("<==>") || is("<->");
+            if (equivalence && equivalent)
+                error("'<==>' does not associate: parenthesize one side of the chain");
+            equivalence = equivalence || equivalent;
             const auto op = take();
             // The legacy equivalence is the canonical one (GRAMMAR.md 3.1).
-            Node result{Form::Binary, op.text == "<->" ? "<==>" : op.text, op.line};
+            Node result = node(Form::Binary, op.text == "<->" ? "<==>" : op.text, left);
             result.add(std::move(left));
             result.add(expression(priority(op.text) + (op.text == "==>" || op.text == "->" ? 0 : 1)));
             left = std::move(result);
         }
         if (minimum == 0 && accept("?")) {
-            Node choice{Form::Conditional, "?", left.line};
+            Node choice = node(Form::Conditional, "?", left);
             choice.add(std::move(left));
             choice.add(expression());
             need(":");
@@ -343,6 +396,8 @@ class Parser {
         const auto first = pos_;
         const auto t = take();
         auto result = name();
+        result.line = t.line;
+        result.offset = t.offset;
         if (t.text == "@inductive") {
             result.form = Form::Inductive;
             need("{");
@@ -362,7 +417,7 @@ class Parser {
             if (parameters.parts.empty())
                 error("expected structure parameters");
             if (parameters.parts.size() == 1 && parameters[0][0].text == "@Type" && parameters[0][0].parts.empty())
-                result.add({Form::Name, parameters[0].text, parameters[0].line});
+                result.add(node(Form::Name, parameters[0].text, parameters[0]));
             else
                 result.add(std::move(parameters));
             need("{");
@@ -386,12 +441,16 @@ class Parser {
             const auto parameters = pos_;
             result.add(list(true));
             legacy_arrows(parameters, pos_);
-            const auto premises = pos_;
-            Node conditions{Form::List, "", at().line};
-            if (accept("expects")) {
+            // Each `expects` clause adds its premises after those of the
+            // clauses before it; all of them precede the one `proves`
+            // (GRAMMAR.md 3.1, SPEC.md SCHEMA-005).
+            Node conditions = node(Form::List, "", at());
+            while (is("expects")) {
+                const auto premises = pos_;
+                take();
                 need("(");
                 do {
-                    Node proof{Form::Binder, "", at().line};
+                    Node proof = node(Form::Binder, "", at());
                     if (!at().text.empty() && tokens_[pos_ + 1].text == ":") {
                         proof.text = name().text;
                         need(":");
@@ -400,8 +459,8 @@ class Parser {
                     conditions.add(std::move(proof));
                 } while (accept(","));
                 need(")");
+                legacy_arrows(premises, pos_);
             }
-            legacy_arrows(premises, pos_);
             result.add(std::move(conditions));
             need("proves");
             need("(");
@@ -409,6 +468,10 @@ class Parser {
             result.add(expression());
             legacy_arrows(conclusion, pos_);
             need(")");
+            if (is("proves"))
+                error("a Law states one 'proves' clause");
+            if (is("expects"))
+                error("an 'expects' clause of a Law precedes its 'proves' clause");
             need(";");
         } else if (t.text == "@instantiate") {
             result.form = Form::Instantiate;

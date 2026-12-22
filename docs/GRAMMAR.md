@@ -123,7 +123,7 @@ call two interpretations. C++ expressions outside this fragment keep their ordin
 
 ```ebnf
 unit ::= declaration { declaration }
-declaration ::= "law" id params [ "expects" "(" premises ")" ] "proves" "(" expr ")" (";" | proof-body)
+declaration ::= "law" id params { "expects" "(" premises ")" } "proves" "(" expr ")" (";" | proof-body)
              | "@def" id params ":" type "=" expr ";"
              | "@structure" id "(" binders ")" "{" field { field } "}"
              | "@inductive" id "{" constructor { constructor } "}"
@@ -159,7 +159,11 @@ At the start of each premise the two tokens `id` and `:` introduce a
 name. Otherwise the expression starts at the first token. A colon inside
 a conditional, binder or nested argument cannot introduce a premise.
 For example `expects ((p ? a : b) == c, h : f(x))` has one unnamed
-premise and then a premise named h.
+premise and then a premise named h. A Law may write several `expects`
+clauses; their premises form one list in source order, so
+`expects (a : P) expects (Q)` and `expects (a : P, Q)` are the same Law.
+One `proves` clause follows the last of them: a second `proves`, or an
+`expects` after `proves`, is an error that names the clause.
 
 A top-level index stops before a relational operator. Parentheses admit
 a full expression inside an index. `@Fin<n + @N(1)>` closes after the
@@ -181,7 +185,7 @@ name fails resolution without affecting the parse of later arguments.
 
 ```ebnf
 expr ::= equivalence [ "?" expr ":" expr ]
-equivalence ::= implication { "<==>" implication }
+equivalence ::= implication [ "<==>" implication ]
 implication ::= disjunction [ "==>" implication ]
 disjunction ::= conjunction { "||" conjunction }
 conjunction ::= equality { "&&" equality }
@@ -189,10 +193,11 @@ equality ::= comparison { ( "==" | "!=" ) comparison }
 comparison ::= sum { ( "<" | ">" | "<=" | ">=" ) sum }
 sum ::= product { ( "+" | "-" ) product }
 product ::= unary { "*" unary }
-unary ::= ( "!" | "-" ) unary | atom
-atom ::= "true" | "false" | "(" expr ")"
-             | ( "@N" | "@Z" ) "(" numeral ")"
-             | id [ "." id ] [ arguments ]
+unary ::= ( "!" | "-" ) unary | postfix | atom
+postfix ::= receiver { "[" expr { "," expr } "]" | "." id [ arguments ] }
+receiver ::= id [ arguments ] | "(" expr ")"
+atom ::= "true" | "false"
+             | ( "@N" | "@Z" ) "(" ( numeral | expr ) ")"
              | "lambda" "(" binders ")" "{" expr "}"
              | "family" "(" binders ")" "{" type "}"
              | ( "forall" | "exists" ) "(" binders ")" "{" expr "}"
@@ -201,8 +206,11 @@ arm ::= id [ "(" id ")" ] "=>" expr
 ```
 
 The repetitions above fold left. Unary operators nest to the right.
-Implication and choice associate to the right. Choice binds more loosely
-than equivalence. There is no implicit chaining of mathematical relations.
+Implication and choice associate to the right. Equivalence does not
+associate: `a <==> b <==> c` is an error at the second `<==>` that asks
+for parentheses, wherever the chain stands, as in a quantifier body, a
+choice operand, an argument, an index or a match arm. Choice binds more
+loosely than equivalence. There is no implicit chaining of mathematical relations.
 For example `a < b < c` tries to compare the proposition `a < b` to `c`
 and fails typing. `=>` occurs only after a match pattern. In particular
 `P ==> Q ==> R` has the tree `P ==> (Q ==> R)`, and `P ==> Q ? x : y`
@@ -215,8 +223,22 @@ The call production includes `size`, `at`, `contains`, `fst`, `snd`,
 SPEC.md SCHEMA-005 through SCHEMA-040. A witness position takes a name,
 a level-pair position takes two numerals and the second argument of
 `branch` introduces a name. These positions cannot consume general
-expressions. `id.field` is a dictionary projection. A unary self
-constructor has exactly one field, written as the parent type's name.
+expressions. A unary self constructor has exactly one field, written as
+the parent type's name.
+
+Postfix operators bind tighter than every prefix and binary operator and
+apply left to right. `e[i]` indexes `e`, `m[i][j]` indexes `m[i]`, and
+`m[i, j]` is one index operation with two indices. `e.m` selects the
+member `m` of `e` and `e.m(args)` calls it. Any receiver above takes them:
+a name, a call, a parenthesized expression or another postfix operation,
+as in `f(x).field`, `s[i].size()` and `x.f.g`. Literals, numerals, types,
+binders and match expressions take none. `id.field` of a structure
+instance is a dictionary projection.
+
+`@N(e)` and `@Z(e)` convert the value of the expression `e`, as in
+`@Z(n) == toInt(n)`; with a numeral they are the literals. They are
+atoms and take no postfix operator. No other type keyword takes an
+argument list in an expression.
 
 ### Concrete mathematical Laws
 

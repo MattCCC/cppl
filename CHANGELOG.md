@@ -96,6 +96,9 @@ the only assurance for production code (`README.md`, "Status").
   are included.
 - The mathematical library renders implication as `==>`. Its Laws and their
   evidence are otherwise unchanged.
+- Mathematical units read `e[i]`, `m[i][j]`, `m[i, j]`, `e.m` and `e.m(args)`
+  on any postfix receiver, and a mathematical Law may write several `expects`
+  clauses, whose premises form one list in source order (GRAMMAR 3.1).
 - Two finite indices with equal values give equal results of one function in
   a numeric Law, because each index is its natural value (SCHEMA-029). Such
   laws used to fail with no relation between the two calls. A subtype binder

@@ -40,17 +40,27 @@ enum class Form : std::uint8_t {
     Structure,
     Inductive,
     Schema,
-    Instantiate
+    Instantiate,
+    // `e[i]`, `e[i][j]` and `e[i, j]` (GRAMMAR.md 3.1): the receiver, then
+    // one or more index expressions; `m[i][j]` nests.
+    Index
 };
+// A Member whose receiver is a name keeps the shape `id.m[(args)]` always had:
+// text is the receiver's name, parts are the member's Name and its optional
+// argument List. Any other postfix receiver, as in `f(x).m` or `s[i].m()`, has
+// an empty text and the parts receiver, member Name, optional argument List.
 struct Node {
     Form form;
     std::string text;
     std::size_t line;
     std::vector<Node> parts{};
     std::size_t height{1};
+    // The byte offset of the node's first token in the text given to parse()
+    // or parse_argument(), as Error::offset; npos for a node no token wrote.
+    std::size_t offset{std::string_view::npos};
     void add(Node child) {
         if (child.height >= 64)
-            throw Error(line, "math syntax nesting limit");
+            throw Error(line, "math syntax nesting limit", offset);
         if (child.height >= height)
             height = child.height + 1;
         parts.push_back(std::move(child));
