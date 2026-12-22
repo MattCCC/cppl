@@ -2,6 +2,7 @@ From CppL Require NativeKernelFrames.
 From CppL Require NativeKernelFramesState.
 From CppL Require NativeKernelFramesRefusal.
 From CppL Require NativeKernelFramesEndpoint.
+From CppL Require NativeKernelFramesPush.
 Optimize Heap.
 Print Assumptions NativeKernelFrames.buffers_apart.
 Print Assumptions NativeKernelFrames.reframe.
@@ -31,3 +32,6 @@ Print Assumptions NativeKernelFramesEndpoint.refusal_excluded.
 Print Assumptions NativeKernelFramesEndpoint.exact_at_source_suffices.
 Print Assumptions NativeKernelFramesEndpoint.exact_at_source_registered.
 Print Assumptions NativeKernelFramesEndpoint.refinement_at_source_suffices.
+Print Assumptions NativeKernelFramesPush.frames_push.
+Print Assumptions NativeKernelFramesPush.proof_frames_push.
+Print Assumptions NativeKernelFramesPush.proof_frames_pop.
