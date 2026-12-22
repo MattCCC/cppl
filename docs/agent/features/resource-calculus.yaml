@@ -73,6 +73,7 @@ implementation:
     - resource/src/terms.cpp
     - resource/src/check.cpp
     - resource/src/check_call.cpp
+    - resource/src/check_erasure.cpp
     - resource/src/check_lapse.cpp
     - resource/src/check_rules.cpp
     - resource/src/check_state.cpp
@@ -106,6 +107,7 @@ tests:
     - tests/unit/resource_contract_test.cpp
     - tests/unit/resource_terms_test.cpp
     - tests/unit/resource_check_test.cpp
+    - tests/unit/resource_erasure_test.cpp
     - tests/unit/certificate_mutation_test.cpp
     - tests/unit/certificate_text_test.cpp
   end_to_end:

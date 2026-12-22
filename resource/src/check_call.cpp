@@ -316,6 +316,10 @@ class CallRule {
             if (auto good = typed(call_.logical[index], summary.logical_parameters[index]); !good) {
                 return good;
             }
+            if (auto good = runtime_term(function_.contract, call_.logical[index], "an argument of " + summary.symbol);
+                !good) {
+                return good;
+            }
         }
         for (std::size_t index = 0; index < with.logical.size(); ++index) {
             if (auto good = typed(with.logical[index], summary.ghost_parameters[index]); !good) {
@@ -586,6 +590,9 @@ Checked<NodeDerivation> derive_exit(const kernel::Context& definitions, const Fu
                             : Checked<kernel::Type>(refuse(kSummaries, "out of scope"));
             if (!type || !(*type == contract.logical_results[index])) {
                 return refuse(kSummaries, "a return's result is not of its contract's type");
+            }
+            if (auto good = runtime_term(contract, term, "a return's result"); !good) {
+                return std::unexpected(std::move(good.error()));
             }
             mapping.logical.push_back(term);
         }
