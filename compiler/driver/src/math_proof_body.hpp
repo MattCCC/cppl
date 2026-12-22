@@ -52,6 +52,7 @@ struct Body {
     bool same(const Sequent& frame, const Node& a, const Node& b);
     artifact::SchemaReading read(const Sequent& frame, const std::vector<Node>& arguments, const Node* sort = nullptr);
     N stated(const artifact::SchemaReading& reading, std::size_t index, std::size_t scope);
+    std::optional<N> computed(const Sequent& frame, const artifact::SchemaReading& reading, N instance);
     std::optional<std::size_t> fact(const Sequent& frame, const std::string& name) const;
     // PROOF-012, LAW-008. Evidence names a fact or an earlier Law of the unit.
     void unqualified(const std::vector<std::string>& scope) const;
@@ -104,6 +105,10 @@ struct Body {
     // generalization may itself take the cases of `nested` further terms.
     bool truth_value(const Sequent& frame, const Node& term);
     std::size_t generalize(const Sequent& declared, const source::SourceRange& range, std::size_t nested);
+    // Proves each claim from the obligation `from` on that the scalar reading
+    // leaves to the kernel, or throws ProofFailure: what a statement tries
+    // next depends on whether the claim holds.
+    void settle(std::size_t from);
 
     // RFC 0066. SCHEMA-091: the claim of a fact at written terms through the
     // reader's `instance` edge, then of the goal it gives, when the

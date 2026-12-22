@@ -2917,8 +2917,12 @@ math-induction-arm-twice	compiler/driver/src/math_proof_induction.cpp	check(take
 math-induction-arm-missing	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k) != nullptr, law,	check(true, law,	^e2e_math_proof_induction$
 math-induction-arity	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k)->binders.size() == k, law,	check(true, law,	^e2e_math_proof_induction$
 math-induction-generalised	compiler/driver/src/math_proof_induction.cpp	if (!about)	if (true)	^e2e_math_proof_induction$
-math-instance-fallback	compiler/driver/src/math_proofs.cpp	return instantiated(frame, *index, arguments, std::move(whole), exact, range);	return std::nullopt;	^e2e_math_proof_induction$
+math-instance-fallback	compiler/driver/src/math_proofs.cpp	return instantiated(frame, *index, arguments, std::move(whole), *antecedents == 0, range);	return std::nullopt;	^e2e_math_proof_induction$
 math-instance-restated	compiler/driver/src/math_proofs.cpp	restated.apply(whole);	(void)restated;	^e2e_math_proof_induction$
+math-instance-within	compiler/driver/src/math_proofs.cpp	(n.tag == "imp" || n.tag == "within" || n.tag == "and" || n.tag == "or")) {	(n.tag == "imp" || n.tag == "and" || n.tag == "or")) {	^e2e_collection_terms$
+math-instance-computed	compiler/driver/src/math_proofs.cpp	if (!antecedents && !arguments.empty())	if (false && !antecedents && !arguments.empty())	^e2e_collection_terms$
+math-instance-settled	compiler/driver/src/math_proofs.cpp	settle(owed);	(void)owed;	^e2e_collection_terms$
+math-instance-accepted	compiler/driver/src/math_proof_statements.cpp	if (!proposed || !proposed->acceptance)	if (!proposed)	^e2e_collection_terms$
 math-rewrite-law-typed	compiler/driver/src/math_proofs.cpp	if (uses(earlier[2], binder.text))	if (false && uses(earlier[2], binder.text))	^e2e_math_proof_induction$
 math-case-subject-read	compiler/driver/src/math_typed.cpp	const bool inductive = subject("data");	const bool inductive = !inductives.empty();	^e2e_math_proof_induction$
 math-case-subject-leading	compiler/driver/src/math_typed.cpp	if (leading->parts[0].tag == tag)	if (false)	^(e2e_math_proof_statements|e2e_math_proof_induction)$
@@ -3019,6 +3023,7 @@ terminal-induction-step	compiler/artifact/src/evidence_terminal.cpp	require(pres
 terminal-instance-premise	compiler/artifact/src/evidence_terminal.cpp	require(edge.slot < given.size(), "premise instance names no premise in force");	require(edge.slot <= given.size(), "premise instance names no premise in force");	^unit_evidence_test$
 terminal-instance-binders	compiler/artifact/src/evidence_terminal.cpp	require(shape(fact, "all", 2), "premise instance has more terms than its premise has binders");	require(fact.parts.size() == 2, "premise instance has more terms than its premise has binders");	^unit_evidence_test$
 terminal-instance-type	compiler/artifact/src/evidence_terminal.cpp	require(infer_type(term, context) == fact.parts[0], "premise instance term has another type than its binder");	require(true, "premise instance term has another type than its binder");	^unit_evidence_test$
+terminal-instance-expanded	compiler/artifact/src/evidence_terminal.cpp	definitions.expand(fact, context);	(void)definitions;	^(unit_evidence_test|unit_collection_terms_test)$
 terminal-instance-goal	compiler/artifact/src/evidence_terminal.cpp	require(fact == goal, "premise instance differs from the goal");	require(true, "premise instance differs from the goal");	^unit_evidence_test$
 instance-unread-binder	compiler/driver/src/math_instances.cpp	(match.complete() || (inputs.empty() && fill(match)))	(match.complete())	^e2e_typed_laws$
 instance-unread-type	compiler/driver/src/math_instances.cpp	N{"ref", static_cast<std::size_t>(found - context->begin())}	N{"ref", 0}	^e2e_typed_laws$

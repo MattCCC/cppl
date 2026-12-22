@@ -1238,6 +1238,15 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   and computes (COLLTERM-001 to COLLTERM-012, RFC 0068); a certificate without
   one does not change (`e2e_collection_literals`,
   `e2e_collection_constructions`).
+- In the body of a mathematical Law, a fact in scope is applied at a
+  construction, `exact h(concat(s, t));`, like an earlier Law, and closes the
+  goal that it computes to there: `forall(@Seq<T> x){ f(x) == size(x) }` gives
+  `f(concat(s, t)) == size(s) + size(t)`, and a fact with a `match` on its
+  variable, applied at a constructor, gives the arm of that constructor
+  (SCHEMA-074, SCHEMA-091). An equation of numbers at a written term, such as
+  `f(a + b) == g(a + b)` from `forall(@N x){ f(x) == g(x) }`, no longer stays
+  unproven (`e2e_collection_terms`, `e2e_math_proof_induction`, RFC 0066,
+  RFC 0068).
 - A read of a collection that was itself read from a construction, such as
   `concat(m, n)[i][j]` or `s[concat(a, b)[i]]`, takes its bound as written
   from a premise, a branch case or a guard (COLLECTION-001,

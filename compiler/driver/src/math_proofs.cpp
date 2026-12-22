@@ -170,8 +170,11 @@ struct Restated {
             guards.push_back(guard);
     }
 
+    // The body of a collection term is guarded by the condition of its
+    // `within` as a consequent is by its antecedent (COLLTERM-001).
     bool apply(N& n) {
-        if (!n.slot && n.parts.size() == 2 && (n.tag == "imp" || n.tag == "and" || n.tag == "or")) {
+        if (!n.slot && n.parts.size() == 2 &&
+            (n.tag == "imp" || n.tag == "within" || n.tag == "and" || n.tag == "or")) {
             const auto& first = n.parts[0];
             const bool negation =
                 first.tag == "imp" && !first.slot && first.parts.size() == 2 && first.parts[1] == N{"bottom"};
@@ -305,6 +308,21 @@ N Body::stated(const artifact::SchemaReading& reading, std::size_t index, std::s
     return result;
 }
 
+// SCHEMA-074. An instance of a fact as the reader reads it where it stands:
+// what observes a variable of the fact computes at the term that takes its
+// place. Nothing when no fact or guard in scope states the condition of a
+// read in it.
+std::optional<N> Body::computed(const Sequent& frame, const artifact::SchemaReading& reading, N instance) {
+    Restated restated{reading.statement.parts.at(1), frame.premises};
+    restated.apply(instance);
+    if (!restated.complete)
+        return {};
+    auto claim = frame;
+    claim.goal = nullptr;
+    claim.established = &instance;
+    return std::move(read(claim, {}).statement.parts.at(2));
+}
+
 std::optional<std::size_t> Body::fact(const Sequent& frame, const std::string& name) const {
     const auto found = std::ranges::find_if(frame.premises.rbegin(), frame.premises.rend(),
                                             [&](const Premise& premise) { return premise.name == name; });
@@ -428,31 +446,51 @@ std::optional<std::size_t> Body::close(const Sequent& frame, const std::string& 
         if (attempt)
             return {};
         const auto reading = read(frame, arguments);
-        auto conclusion = stated(reading, *index, frame.binders.size());
-        auto whole = conclusion;
-        // PROOF-016. A conclusion behind antecedents is used only where
+        // PROOF-016. The number of antecedents before the goal in what the
+        // fact states. A conclusion behind antecedents is used only where
         // the claim that follows establishes each of them.
-        while (conclusion != reading.statement.parts.at(2)) {
-            if (conclusion.tag != "imp" || conclusion.parts.size() != 2)
-                return {};
-            auto rest = std::move(conclusion.parts[1]);
-            conclusion = std::move(rest);
-        }
+        const auto before = [&](N conclusion) -> std::optional<std::size_t> {
+            std::size_t count = 0;
+            while (conclusion != reading.statement.parts.at(2)) {
+                if (conclusion.tag != "imp" || conclusion.parts.size() != 2)
+                    return {};
+                auto rest = std::move(conclusion.parts[1]);
+                conclusion = std::move(rest);
+                ++count;
+            }
+            return count;
+        };
+        auto whole = stated(reading, *index, frame.binders.size());
+        auto antecedents = before(whole);
+        if (!antecedents && !arguments.empty())
+            if (auto instance = computed(frame, reading, whole))
+                antecedents = before(std::move(*instance));
+        if (!antecedents)
+            return {};
         if (arguments.empty())
             return laws.emit(law, frame, nullptr, false, range, obligations);
         // SCHEMA-091. The automation instantiates a fact only at the terms
-        // it collects; otherwise the reader's `instance` edge states it.
+        // it collects; otherwise the reader's `instance` edge states it. A
+        // claim that the scalar reading leaves to the kernel is proven here,
+        // so that the edge is taken where that proof is not found either.
+        const auto claimed = laws.claims.size();
+        const auto owed = obligations.size();
+        const auto budget = laws.available;
         try {
-            return laws.emit(law, frame, nullptr, false, range, obligations);
+            const auto position = laws.emit(law, frame, nullptr, false, range, obligations);
+            settle(owed);
+            return position;
         } catch (const ProofFailure&) {
-            const bool exact = whole == reading.statement.parts.at(2);
+            laws.claims.erase(laws.claims.begin() + static_cast<std::ptrdiff_t>(claimed), laws.claims.end());
+            obligations.erase(obligations.begin() + static_cast<std::ptrdiff_t>(owed), obligations.end());
+            laws.available = budget;
             // SCHEMA-077. The claim reads the instance again: each read
             // names its witness, as the reader resolves it.
             Restated restated{reading.statement.parts.at(1), frame.premises};
             restated.apply(whole);
             if (!restated.complete)
                 throw ProofFailure("typed Law is not proven");
-            return instantiated(frame, *index, arguments, std::move(whole), exact, range);
+            return instantiated(frame, *index, arguments, std::move(whole), *antecedents == 0, range);
         }
     }
     check(laws.positions.contains(name), law,

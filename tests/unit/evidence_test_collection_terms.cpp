@@ -539,3 +539,38 @@ CPPL_TEST(a_law_about_a_sequence_is_applied_at_a_term) {
         a::reduce_schema(law(actuals, {}, imp(accepts(4, turned(0)), accepts(4, turned(1))), edge), {*general});
     CPPL_CHECK(!swapped && swapped.error() == "instantiated result differs from the requested goal");
 }
+
+// SCHEMA-074, SCHEMA-091. A premise about every sequence is instantiated at
+// a term. What it observes of the sequence computes there, so the instance
+// is the goal that a writer states without the term.
+CPPL_TEST(a_premise_about_a_sequence_is_instantiated_at_a_term) {
+    // T, two sequences of T, a natural, a function from a sequence of T to
+    // the naturals and one from T to them. The premise binds slot 6.
+    const std::vector<N> context{sort, elements, elements, natural, N{"fn", 0, {elements, natural}}, measure};
+    const N s = ref(1), t = ref(2), i = ref(3), x = ref(6);
+    const auto joined = [](const N& one, const N& other) {
+        return built("concat", {{one, elements}, {other, elements}}, {6, 0});
+    };
+    const auto claimed = [&](const N& premise, const N& goal, const N& term) {
+        const auto claim = a::reduce_schema(law(context, {premise}, goal, N{"instance", 0, {term}}), {});
+        return claim ? std::string{"closed"} : claim.error();
+    };
+    const auto whole = joined(s, t);
+    // Every value of `f` is the size of its sequence.
+    const auto sizes = all(elements, eq(call(4, x), size(x)));
+    CPPL_CHECK(claimed(sizes, eq(call(4, whole), add(size(s), size(t))), whole) == "closed");
+    CPPL_CHECK(claimed(sizes, eq(call(4, whole), size(whole)), whole) == "closed");
+    CPPL_CHECK(claimed(sizes, eq(call(4, whole), add(size(t), size(s))), whole) ==
+               "premise instance differs from the goal");
+    CPPL_CHECK(claimed(sizes, eq(call(4, whole), add(size(s), size(t))), joined(t, s)) ==
+               "premise instance differs from the goal");
+    // Every element at `i` measures `i`: the read is lifted into its cases.
+    const auto reads = all(elements, imp(lt(i, size(x)), eq(call(5, read(x, i, 0)), i)));
+    const auto first = lt(i, size(s));
+    const auto rest = less(i, size(s));
+    const auto beyond = conj(negated(first), lt(rest, size(t)));
+    const auto cases = imp(lt(i, add(size(s), size(t))), conj(imp(first, eq(call(5, read(s, i, 1)), i)),
+                                                              imp(beyond, eq(call(5, read(t, rest, 3)), i))));
+    CPPL_CHECK(claimed(reads, cases, whole) == "closed");
+    CPPL_CHECK(claimed(reads, cases, joined(t, s)) == "premise instance differs from the goal");
+}

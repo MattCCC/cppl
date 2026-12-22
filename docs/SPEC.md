@@ -1691,9 +1691,9 @@ size is a numeral `n` needs no witness at a numeral below `n`, nor at
 `value(i)` for `i : @Fin<n>`.
 
 A construction or a literal that nothing observes is a value: an argument
-of a function, a definition or an earlier Law, an operand that a
-construction stores, inserts or looks up, an element of a literal, an arm
-of a choice or `branch`, and the body of a definition or of a function
+of a function, a definition, a fact in scope or an earlier Law, an operand
+that a construction stores, inserts or looks up, an element of a literal,
+an arm of a choice or `branch`, and the body of a definition or of a function
 literal. The certificate holds the collection term that it denotes
 (COLLTERM-001 to COLLTERM-003); the reader checks that term again and
 computes its observations. Refused by name as a value: `slice`; `filter`
@@ -2372,11 +2372,13 @@ at those terms. Substitution is simultaneous and avoids capture. A
 bound variable of a premise never carries the name of a binder in
 scope. Evidence closes a goal only when its conclusion is identical to
 that goal, both as the reader reads them: witnesses resolved and
-definitions unfolded. Antecedents standing before the conclusion are
-owed in the scope of the use (PROOF-016). An earlier Law is applied under
-SCHEMA-067. A statement that closes the goal first tries the goal as
-written. It introduces the leading quantifiers of the goal only when
-the evidence is stated at a variable that they bind.
+definitions unfolded, with each `match` on a variable of the fact and
+each observation of it computed at the term that takes its place.
+Antecedents standing before the conclusion are owed in the scope of the
+use (PROOF-016). An earlier Law is applied under SCHEMA-067. A statement
+that closes the goal first tries the goal as written. It introduces the
+leading quantifiers of the goal only when the evidence is stated at a
+variable that they bind.
 
 [SCHEMA-075] A body that ends without a closing statement leaves its
 last goal to the automation, with every fact of the body as a premise.
@@ -2510,7 +2512,8 @@ reader computes the base `Q` at `Z` and the step: for every `x : T`,
 Both MUST be among the premises, compared as the reader reads them with
 definitions unfolded; otherwise the claim is refused. `(instance i t...)`
 closes a goal that is identical to the premise at position `i`
-instantiated at the written terms. The premise is universally
+instantiated at the written terms, either as substituted or as the
+reader reads it there (SCHEMA-074). The premise is universally
 quantified over at least as many binders as there are terms, and each
 term has the type of its binder, read in the sequent. Terms of every
 form are admitted, under the checks that `forall_elim` arguments pass.
@@ -2547,7 +2550,8 @@ at written terms. When the automation does not prove that instance
 from the facts, an `instance` claim (SCHEMA-089) states it, and the
 goal follows from it in a further claim. An antecedent of the instance
 is owed there (PROOF-016). The terms may be of any form, a `match`, a
-constructor, a choice, `at`, a transport or a lambda included.
+constructor, a choice, `at`, a transport, a lambda or a construction of a
+collection (COLLECTION-002) included.
 
 [SCHEMA-092] A binding without a written proposition (SCHEMA-077)
 has a written form when its evidence has one: a fact with a written

@@ -21,8 +21,9 @@ linked by the equations of their values.
 It decides an `induction` or `instance` edge again, after the
 `intro` and Law steps before it, when the context, the premises and
 the terms are in its first-order fragment (`terminal_check`). Outside
-that fragment, such as a term that reads through a witness, the
-native reader alone decides the edge.
+that fragment, such as a term that reads through a witness or an
+instance that the reader compares after computing at its terms
+(SCHEMA-074), the native reader alone decides the edge.
 It decides a Law over the quotients of its definitions block again
 (`quotient_check`): the earlier claims of the same kind must state the
 relation an equivalence and each lift used independent of the

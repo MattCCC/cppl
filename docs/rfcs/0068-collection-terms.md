@@ -145,6 +145,13 @@ stays as it was. `Encode::expr` takes the construction that `Encode::operand`
 left as a value to `Encode::collection_value`, which builds the term with the
 one untrusted builder of `cppl/artifact/collection_terms.hpp`.
 
+A fact in scope or an earlier Law is applied at a construction, as in
+`exact h(concat(s, t));`. Its proposition is read at the term, by
+`forall_elim` for a Law and by the `instance` edge of RFC 0066 for a fact.
+In both the reader expands the instance before it compares it with the goal.
+The fact `forall(@Seq<T> x){ f(x) == size(x) }` at `concat(s, t)` thus closes
+`f(concat(s, t)) == size(s) + size(t)`.
+
 An operand that is itself a term contributes its segments, so nested
 constructions keep one flat term. For an operand `s` that is no term:
 
@@ -173,16 +180,21 @@ Refused as a term, by name:
 
 ## Limits
 
-- `forall_elim` compares the instantiated statement structurally with the
-  encoder's expansion. This matches for `transform` and right-nested
-  `concat`. It does not match for left-nested `concat`, or for
-  `update`/`reverse` reads, where the reader keeps a `choice` and the encoder
-  uses arms.
+- `forall_elim` and `instance` compare the instantiated statement structurally
+  with the encoder's expansion. This matches for `transform` and right-nested
+  `concat`. It does not match for:
+  - left-nested `concat`, whose cases the encoder nests to the left and the
+    reader to the right;
+  - reads of `update`, `reverse`, `put` and the `erase` of a map, where the
+    reader keeps a `choice` or the body and the encoder uses arms;
+  - reads of a sequence literal, which the encoder writes with one case for
+    each position and the reader by its segments;
+  - `u == {}`, where the encoder writes that no read of `{}` is defined.
 - `==` with a construction is written extensionally even where both sides are
-  the same construction, while an equality of two identical terms stays an
-  equality (COLLTERM-009). A Law that concludes `s == s`, applied at
-  `transform(s, f)`, therefore does not prove the written
-  `transform(s, f) == transform(s, f)`, which needs no Law.
+  the same construction or have one normal form (COLLTERM-007), while an
+  equality of two identical terms stays an equality (COLLTERM-009). A Law
+  that concludes `s == s`, applied at `transform(s, f)`, therefore does not
+  prove the written `transform(s, f) == transform(s, f)`, which needs no Law.
 - A read whose index reads a segmented term inside a read witness is refused.
 
 ## Alternatives

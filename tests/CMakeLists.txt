@@ -1501,6 +1501,7 @@ cppl_add_script_test(e2e_math_domains e2e/math_domains.sh $<TARGET_FILE:cppl-rec
 cppl_add_script_test(e2e_collection_notation e2e/collection_notation.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_constructions e2e/collection_constructions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_collection_literals e2e/collection_literals.sh $<TARGET_FILE:cppl-recheck>)
+cppl_add_script_test(e2e_collection_terms e2e/collection_terms.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_conversions e2e/typed_conversions.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_math_types e2e/math_types.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_typed_quotients e2e/typed_quotients.sh $<TARGET_FILE:cppl-recheck>)
