@@ -1053,6 +1053,14 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   then failed to parse and a formatted contract changed meaning. An edit that
   would part a C++L connective is withheld, so layout changes only whitespace
   (GRAMMAR.md section 49, `format_check`).
+- Mathematical declarations follow GRAMMAR.md section 3.1 on three tokens. A
+  closing `>` before a defining `=`, as in `@def pick(@N n, @Fin<n> i) :
+  @Fin<n>= i;`, was lexed as `>=` and refused. The legacy equivalence `<->`
+  was lexed but every general Law using it was refused with "unsupported
+  universal parameter"; it now means `<==>`. A clause writing a canonical arrow
+  beside a legacy one, such as `proves((P ==> Q) -> (P ==> Q))`, was accepted;
+  it is refused at the legacy token (FORALL-003,
+  `conformance_grammar_productions`, `negative_math_schemas`).
 
 ### Checks of each compile
 
