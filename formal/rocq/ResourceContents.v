@@ -640,7 +640,7 @@ Theorem ghost_contents : forall tbl R s ow R', ghost_rule tbl R s ow R' ->
 Proof.
   intros tbl R s ow R' H iota rho M Cn OW.
   destruct H as [k m c Hk|i0 j0 v c1 c2 v' Ne Hi Hj Hr Hg Hm Hp Hs Hv|k c h Hk Hh|i0 j0 c1 c2 t Ne Hi Hj Hf Hs Ht
-                |k c Hk Hst|k c Hk|j t Hj|j g Hj|k c v ow0 Hk Rv].
+                |k c Hk Hst|k c Hk|j t Hj|j g Hj|k c v ow0 Hk Rv|k c Hk Hst].
   - (* SplitRange *)
     destruct (owed_2 I rho _ _ OW) as [O1 O2]. apply owe_at_most_value in O1, O2.
     apply (contents_same tbl iota rho M R _ Cn). intros ch x Hin St Nm i Ii.
@@ -714,6 +714,14 @@ Proof.
       exists c, xa. split; [exact (in_held_chunks M R c (nth_error_In _ _ Hk))|].
       split; [exact St|]. split; [exact Ea|]. split; [|split; [reflexivity|exact Ii]].
       unfold owed_all in OW. inversion OW as [|? ? Hq _]. cbn [owed_holds holds eval] in Hq. symmetry. exact Hq.
+    + exists ch, x. split; [apply in_or_app; right; exact Hin|]. exact (conj St (conj Nm (conj eq_refl (conj eq_refl Ii)))).
+  - (* Forget, of an indeterminate chunk owed empty: it covers no leaf *)
+    pose proof (owed_1 I rho _ OW) as O1. apply owe_at_most_value in O1.
+    apply (contents_same tbl iota rho M R _ Cn). intros ch x Hin St Nm i Ii.
+    cbn [with_chunks rs_chunks rs_guarded] in Hin. rewrite <- app_assoc in Hin.
+    apply in_app_or in Hin as [Hin|Hin]; [|apply in_app_or in Hin as [[<-|[]]|Hin]].
+    + exists ch, x. split; [exact (in_held_chunks M R ch (in_remove_at _ _ _ _ Hin))|]. exact (conj St (conj Nm (conj eq_refl (conj eq_refl Ii)))).
+    + exfalso. cbn [with_state ch_fp] in Ii. lia.
     + exists ch, x. split; [apply in_or_app; right; exact Hin|]. exact (conj St (conj Nm (conj eq_refl (conj eq_refl Ii)))).
 Qed.
 

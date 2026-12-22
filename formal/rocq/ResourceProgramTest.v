@@ -298,7 +298,7 @@ Definition leaf_prov (p : pvar) (r : region) : provenance :=
      pv_hi := integer 1%Z; pv_stride := 1 |}.
 
 Definition held (cs : list chunk) (fs : list provenance) : rstate :=
-  {| rs_chunks := cs; rs_releases := []; rs_guarded := []; rs_provs := fs; rs_extents := []; rs_null := [] |}.
+  {| rs_chunks := cs; rs_releases := []; rs_guarded := []; rs_provs := fs; rs_extents := []; rs_null := []; rs_stored := [] |}.
 
 Definition goto (n : nat) : list edge := [{| e_kind := ENormal; e_target := n |}].
 
@@ -627,8 +627,8 @@ Proof. do 2 eexists. reflexivity. Qed.
    DeleteScalar one, a guarded requirement by a null fact for its pointer and
    another by its provenance with its chunk held unguarded; the outcome's
    unspecified authority comes back in the DeleteScalar form. *)
-Definition tk_del : release := {| rl_region := 0; rl_form := DeleteScalar; rl_dealloc := "delete"%string |}.
-Definition tk_any : release := {| rl_region := 0; rl_form := Unspecified; rl_dealloc := ""%string |}.
+Definition tk_del : release := {| rl_region := 0; rl_form := DeleteScalar; rl_dealloc := "delete"%string; rl_owned := false |}.
+Definition tk_any : release := {| rl_region := 0; rl_form := Unspecified; rl_dealloc := ""%string; rl_owned := false |}.
 
 Definition g_null : guarded :=
   {| gd_ptr := 2; gd_prov := leaf_prov 2 1; gd_chunks := [leaf_chunk 1 0]; gd_releases := []; gd_extents := [] |}.
@@ -637,10 +637,10 @@ Definition g_prov : guarded :=
 
 Definition hand_caller : rstate :=
   {| rs_chunks := [leaf_chunk 0 0]; rs_releases := [tk_del]; rs_guarded := []; rs_provs := [leaf_prov 1 0];
-     rs_extents := []; rs_null := [2] |}.
+     rs_extents := []; rs_null := [2]; rs_stored := [] |}.
 Definition hand_required : rstate :=
   {| rs_chunks := []; rs_releases := [tk_any]; rs_guarded := [g_null; g_prov]; rs_provs := []; rs_extents := [];
-     rs_null := [] |}.
+     rs_null := []; rs_stored := [] |}.
 
 Lemma hand_alternatives : hands_over hand_caller hand_required [tk_del] empty_state.
 Proof.
@@ -660,6 +660,6 @@ Qed.
 
 Lemma give_back_recorded :
   give_back (recorded [tk_del] (rs_releases hand_required))
-    {| rs_chunks := []; rs_releases := [tk_any]; rs_guarded := []; rs_provs := []; rs_extents := []; rs_null := [] |} =
-  {| rs_chunks := []; rs_releases := [tk_del]; rs_guarded := []; rs_provs := []; rs_extents := []; rs_null := [] |}.
+    {| rs_chunks := []; rs_releases := [tk_any]; rs_guarded := []; rs_provs := []; rs_extents := []; rs_null := []; rs_stored := [] |} =
+  {| rs_chunks := []; rs_releases := [tk_del]; rs_guarded := []; rs_provs := []; rs_extents := []; rs_null := []; rs_stored := [] |}.
 Proof. reflexivity. Qed.

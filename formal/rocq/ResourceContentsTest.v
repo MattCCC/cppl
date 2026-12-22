@@ -30,7 +30,7 @@ Definition f0 : provenance :=
 
 Definition R0 (v : version) : rstate :=
   {| rs_chunks := [ch0 v]; rs_releases := []; rs_guarded := []; rs_provs := [f0]; rs_extents := [];
-     rs_null := [] |}.
+     rs_null := []; rs_stored := [] |}.
 
 Definition iota0 : rinterp := fun _ => (0%nat, 0%nat).
 

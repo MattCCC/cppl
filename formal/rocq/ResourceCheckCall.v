@@ -39,14 +39,18 @@ Ltac split_if H B := lazymatch type of H with (if ?b then _ else _) = _ => destr
 (* The hand-over.                                                            *)
 
 (* consume_token: an authority required exactly, or, unspecified, any of
-   the caller's for its region. *)
+   the caller's for its region that a stored pointer owned exactly where the
+   requirement says so (MEM-071). *)
 Definition token_matches (req t : release) : bool :=
-  if rform_eqb (rl_form req) Unspecified then Nat.eqb (rl_region t) (rl_region req) else release_eqb t req.
+  if rform_eqb (rl_form req) Unspecified
+  then Nat.eqb (rl_region t) (rl_region req) && Bool.eqb (rl_owned t) (rl_owned req)
+  else release_eqb t req.
 
 Lemma token_matches_ok : forall req t, token_matches req t = true -> token_meets t req.
 Proof.
   intros req t H. unfold token_matches in H. destruct (rform_eqb (rl_form req) Unspecified) eqn:U.
-  - split; [apply Nat.eqb_eq; exact H|left; exact (rform_eqb_ok _ _ U)].
+  - apply andb_true_iff in H as [H _].
+    split; [apply Nat.eqb_eq; exact H|left; exact (rform_eqb_ok _ _ U)].
   - apply release_eqb_eq in H. subst t. split; [reflexivity|right; reflexivity].
 Qed.
 
@@ -166,7 +170,7 @@ Definition hand_over_b (R S : rstate) : option (list release * rstate) :=
       | Some (_, _, _, (c', t', h')) =>
           if facts_within_b S R
           then Some (given, {| rs_chunks := c'; rs_releases := t'; rs_guarded := h'; rs_provs := rs_provs R;
-                               rs_extents := rs_extents R; rs_null := rs_null R |})
+                               rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |})
           else None
       | None => None
       end

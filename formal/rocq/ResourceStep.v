@@ -1,5 +1,5 @@
-(* The operational semantics of the 21 operations of the modeled program
-   (docs/SPEC.md MEM-011 to MEM-017, MEM-019; RFC 0031 section 5): when an
+(* The operational semantics of the 23 operations of the modeled program
+   (docs/SPEC.md MEM-011 to MEM-017, MEM-019, MEM-070; RFC 0031 section 5): when an
    operation is memory-defined in a runtime state, and its transitions along
    each edge kind.
 
@@ -152,6 +152,15 @@ Definition member_ok (M : machine) (p : pvar) (lofs n : nat) : Prop :=
   exists b g off lo hi s a, mc_ptr M p = PAddr b g off lo hi s /\ mc_mem M b = Some a /\
     al_live a = true /\ lo <= off /\ off + Z.of_nat s <= hi /\ (lofs + n <= s)%nat.
 
+(* One leaf of the element p designates, where a pointer is stored (MEM-070):
+   p at a whole element of a live block, the leaf within that element and
+   within the block, of p's generation and in a state `need` accepts. *)
+Definition member_leaf_ok (M : machine) (p : pvar) (lf : nat) (need : ostate -> Prop) : Prop :=
+  exists b g off lo hi s a, mc_ptr M p = PAddr b g off lo hi s /\ mc_mem M b = Some a /\
+    al_live a = true /\ lo <= off /\ off + Z.of_nat s <= hi /\ (lf < s)%nat /\
+    0 <= off + Z.of_nat lf /\ off + Z.of_nat lf < al_size a /\
+    lf_gen (al_leaf a (off + Z.of_nat lf)) = g /\ need (lf_state (al_leaf a (off + Z.of_nat lf))).
+
 Definition defined (rho : list (val Abs)) (M : machine) (op : operation) : Prop :=
   match op with
   | OAcquire _ _ _ _ _ n _ _ => 0 <= value Abs I rho n
@@ -167,6 +176,8 @@ Definition defined (rho : list (val Abs)) (M : machine) (op : operation) : Prop 
   | OCall k args ptrs _ _ _ =>
       call_defined k (map (eval Abs I rho) args) (map (mc_ptr M) ptrs) (mc_mem M) (mc_next M)
   | ORequire P => holds Abs I rho P
+  | OStore p lf _ _ => member_leaf_ok M p lf (fun s => s <> Absent)
+  | OReadStored _ p lf _ _ => member_leaf_ok M p lf (fun s => s = Initialized)
   | OAssign _ _ _ | OBranch _ | OTestNull _ | OCopy _ _ | ONull _
   | OAssume _ _ | OReturn _ _ | OUnwind | OTerminate => True
   end.
@@ -177,6 +188,14 @@ Definition defined (rho : list (val Abs)) (M : machine) (op : operation) : Prop 
 Definition read_value (M : machine) (p : pvar) (n : nat) (x : val Abs) : Prop :=
   n = 1%nat -> forall b g off lo hi s a, mc_ptr M p = PAddr b g off lo hi s -> mc_mem M b = Some a ->
   x = VZ (lf_value (al_leaf a off)).
+
+(* What a read of a stored pointer gives (MEM-070): the pointer whose code
+   (ResourceModel.penc) the leaf holds. A leaf that holds the code of no
+   pointer, or a read through a pointer into no block, gives any value; penc
+   is injective, so a leaf that holds a pointer's code gives that pointer. *)
+Definition read_stored (M : machine) (p : pvar) (lf : nat) (x : pval) : Prop :=
+  forall b g off lo hi s a y, mc_ptr M p = PAddr b g off lo hi s -> mc_mem M b = Some a ->
+    lf_value (al_leaf a (off + Z.of_nat lf)) = penc y -> x = y.
 
 (* The value a step stores at the leaf p designates. *)
 Definition stored_at (M : machine) (p : pvar) (M' : machine) (x : val Abs) : Prop :=
@@ -265,7 +284,18 @@ Inductive step : list (val Abs) -> machine -> operation -> edge_kind -> list (va
 | StepAssume : forall rho M R b, step rho M (OAssume R b) ENormal rho M
 (* Require tests nothing at run time and changes nothing; where its
    proposition does not hold the program is not defined (`defined`). *)
-| StepRequire : forall rho M P, step rho M (ORequire P) ENormal rho M.
+| StepRequire : forall rho M P, step rho M (ORequire P) ENormal rho M
+(* A pointer stored at one leaf of the element p designates (MEM-070): the
+   leaf initialized, holding the code of the source's value, its generation
+   kept. *)
+| StepStore : forall rho M p lf src v b g off lo hi sp a,
+    mc_ptr M p = PAddr b g off lo hi sp -> mc_mem M b = Some a ->
+    step rho M (OStore p lf src v) ENormal rho
+      (update_mem M b (write_leaves a (off + Z.of_nat lf) (off + Z.of_nat lf + 1) Initialized
+                                    (fun _ => penc (mc_ptr M src))))
+(* The pointer the leaf holds read into the target; nothing else changes. *)
+| StepReadStored : forall rho M t p lf r v x, read_stored M p lf x ->
+    step rho M (OReadStored t p lf r v) ENormal rho (set_ptr M t x).
 
 (* ------------------------------------------------------------------------ *)
 (* The undefined cases, named (RFC 0031 section 5: an invalid execution is  *)
@@ -398,6 +428,27 @@ Proof.
   rewrite Q in Q1. injection Q1 as Eb Eg El Eh Es. subst.
   rewrite set_block_same in A1. injection A1 as Ea. subst. cbn in L1. discriminate.
 Qed.
+
+(* A stored pointer is not written or read through the null pointer, and
+   is not read from a leaf that is not initialized. *)
+Lemma member_leaf_null_undefined : forall M p lf need, mc_ptr M p = PNull -> ~ member_leaf_ok M p lf need.
+Proof. intros M p lf need H (b & g & off & lo & hi & s & a & P & _). congruence. Qed.
+
+Lemma read_stored_uninitialized_undefined : forall rho M t p lf r v b g off lo hi s a,
+  mc_ptr M p = PAddr b g off lo hi s -> mc_mem M b = Some a ->
+  lf_state (al_leaf a (off + Z.of_nat lf)) <> Initialized -> ~ defined rho M (OReadStored t p lf r v).
+Proof.
+  intros rho M t p lf r v b g off lo hi s a P A St
+    (b' & g' & off' & lo' & hi' & s' & a' & P' & A' & _ & _ & _ & _ & _ & _ & _ & Init).
+  rewrite P in P'. injection P' as Eb Eg Eo El Eh Es. subst.
+  rewrite A in A'. injection A' as Ea. subst. cbv beta in Init. exact (St Init).
+Qed.
+
+(* A read of a stored pointer finds the pointer the leaf holds the code of. *)
+Lemma read_stored_code : forall M p lf x b g off lo hi s a y,
+  read_stored M p lf x -> mc_ptr M p = PAddr b g off lo hi s -> mc_mem M b = Some a ->
+  lf_value (al_leaf a (off + Z.of_nat lf)) = penc y -> x = y.
+Proof. intros M p lf x b g off lo hi s a y H P A V. exact (H b g off lo hi s a y P A V). Qed.
 
 Lemma offset_out_of_object_undefined : forall rho M r p k b g off lo hi s,
   mc_ptr M p = PAddr b g off lo hi s ->

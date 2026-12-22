@@ -48,7 +48,7 @@ Fixpoint out_for (outs : list (edge_kind * node_state)) (e : edge_kind) : option
 
 Definition with_chunks (R : rstate) (cs : list chunk) : rstate :=
   {| rs_chunks := cs; rs_releases := rs_releases R; rs_guarded := rs_guarded R;
-     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 (* without_taken, then the replacement pushed. *)
 Definition replace_taken (R : rstate) (k : nat) (c : chunk) : rstate :=
@@ -56,11 +56,12 @@ Definition replace_taken (R : rstate) (k : nat) (c : chunk) : rstate :=
 
 Definition add_prov (R : rstate) (f : provenance) : rstate :=
   {| rs_chunks := rs_chunks R; rs_releases := rs_releases R; rs_guarded := rs_guarded R;
-     rs_provs := rs_provs R ++ [f]; rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_provs := rs_provs R ++ [f]; rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 Definition add_null (R : rstate) (p : pvar) : rstate :=
   {| rs_chunks := rs_chunks R; rs_releases := rs_releases R; rs_guarded := rs_guarded R;
-     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R ++ [p] |}.
+     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R ++ [p];
+     rs_stored := rs_stored R |}.
 
 (* The provenance fact of a pointer (designated). *)
 Definition prov_for (R : rstate) (p : pvar) (f : provenance) : Prop := In f (rs_provs R) /\ pv_ptr f = p.
@@ -125,12 +126,13 @@ Definition copied (R : rstate) (res src : pvar) : rstate :=
      rs_provs := rs_provs (overwrite R res) ++
                  map (retarget res) (filter (fun f => Nat.eqb (pv_ptr f) src) (rs_provs R));
      rs_extents := rs_extents R;
-     rs_null := rs_null (overwrite R res) ++ (if existsb (Nat.eqb src) (rs_null R) then [res] else []) |}.
+     rs_null := rs_null (overwrite R res) ++ (if existsb (Nat.eqb src) (rs_null R) then [res] else []);
+     rs_stored := rs_stored R |}.
 
 (* Release: the chunk and the authority consumed. *)
 Definition released (R : rstate) (k j : nat) : rstate :=
   {| rs_chunks := remove_at k (rs_chunks R); rs_releases := remove_at j (rs_releases R);
-     rs_guarded := rs_guarded R; rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_guarded := rs_guarded R; rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 (* Acquire: a fresh region of n leaves at generation 0, held whole and absent,
    with its authority, extent and the result's provenance; guarded by the
@@ -144,7 +146,7 @@ Definition acq_chunk (r : region) (n : term) : chunk :=
      ch_perm := whole; ch_state := Absent; ch_version := 0%nat |}.
 
 Definition acq_token (r : region) (f : rform) (d : string) : release :=
-  {| rl_region := r; rl_form := f; rl_dealloc := d |}.
+  {| rl_region := r; rl_form := f; rl_dealloc := d; rl_owned := false |}.
 
 Definition acq_extent (r : region) (n : term) (st : storage) : extent :=
   {| ex_region := r; ex_leaves := n; ex_storage := st |}.
@@ -157,11 +159,13 @@ Definition acquired (R : rstate) (res : pvar) (r : region) (st : storage) (f : r
        rs_guarded := rs_guarded R0 ++
          [{| gd_ptr := res; gd_prov := acq_prov res r n s; gd_chunks := [acq_chunk r n];
              gd_releases := [acq_token r f d]; gd_extents := [acq_extent r n st] |}];
-       rs_provs := rs_provs R0; rs_extents := rs_extents R0; rs_null := rs_null R0 |}
+       rs_provs := rs_provs R0; rs_extents := rs_extents R0; rs_null := rs_null R0;
+       rs_stored := rs_stored R0 |}
   else
     {| rs_chunks := rs_chunks R0 ++ [acq_chunk r n]; rs_releases := rs_releases R0 ++ [acq_token r f d];
        rs_guarded := rs_guarded R0; rs_provs := rs_provs R0 ++ [acq_prov res r n s];
-       rs_extents := rs_extents R0 ++ [acq_extent r n st]; rs_null := rs_null R0 |}.
+       rs_extents := rs_extents R0 ++ [acq_extent r n st]; rs_null := rs_null R0;
+       rs_stored := rs_stored R0 |}.
 
 (* TestNull: the guarded resources of p, opened where p is not null and
    dropped with a null fact where it is. *)
@@ -174,13 +178,14 @@ Definition open_guarded (R : rstate) (p : pvar) : rstate :=
      rs_guarded := filter (fun g => negb (of_ptr p g)) (rs_guarded R);
      rs_provs := rs_provs R ++ map gd_prov mine;
      rs_extents := rs_extents R ++ flat_map gd_extents mine;
-     rs_null := rs_null R |}.
+     rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 Definition close_guarded (R : rstate) (p : pvar) : rstate :=
   {| rs_chunks := rs_chunks R; rs_releases := rs_releases R;
      rs_guarded := filter (fun g => negb (of_ptr p g)) (rs_guarded R);
      rs_provs := rs_provs R; rs_extents := rs_extents R;
-     rs_null := if existsb (Nat.eqb p) (rs_null R) then rs_null R else rs_null R ++ [p] |}.
+     rs_null := if existsb (Nat.eqb p) (rs_null R) then rs_null R else rs_null R ++ [p];
+     rs_stored := rs_stored R |}.
 
 (* ------------------------------------------------------------------------ *)
 (* The contents of a version (MEM-062): what the rules check and derive of   *)
@@ -323,11 +328,11 @@ Definition erase_two {A : Type} (i j : nat) (xs : list A) : list A :=
 
 Definition with_releases (R : rstate) (ts : list release) : rstate :=
   {| rs_chunks := rs_chunks R; rs_releases := ts; rs_guarded := rs_guarded R;
-     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 Definition with_guarded (R : rstate) (gs : list guarded) : rstate :=
   {| rs_chunks := rs_chunks R; rs_releases := rs_releases R; rs_guarded := gs;
-     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R |}.
+     rs_provs := rs_provs R; rs_extents := rs_extents R; rs_null := rs_null R; rs_stored := rs_stored R |}.
 
 (* What a revision to version v owes (check_steps.cpp apply(Revise),
    check_joins.cpp revised_contents): nothing where no variable names v; where
@@ -373,7 +378,14 @@ Inductive ghost_rule (tbl : list (version * lvar)) (R : rstate) : ghost -> list 
     ghost_rule tbl R (GDropGuarded j) [] (with_guarded R (remove_at j (rs_guarded R)))
 | GRRevise : forall k c v ow,
     nth_error (rs_chunks R) k = Some c -> revise_ok tbl c v ow ->
-    ghost_rule tbl R (GRevise k v) ow (with_chunks R (remove_at k (rs_chunks R) ++ [with_version c v])).
+    ghost_rule tbl R (GRevise k v) ow (with_chunks R (remove_at k (rs_chunks R) ++ [with_version c v]))
+(* An indeterminate chunk of no leaf holds no object to read and is as well
+   initialized: it owes that its range is empty (check_steps.cpp
+   apply(Forget); MEM-018, MEM-061). *)
+| GRForgetEmpty : forall k c,
+    nth_error (rs_chunks R) k = Some c -> ch_state c = Indeterminate ->
+    ghost_rule tbl R (GForget k) [owe_at_most (fp_hi (ch_fp c)) (fp_lo (ch_fp c))]
+      (with_chunks R (remove_at k (rs_chunks R) ++ [with_state c Initialized])).
 
 (* A sequence of ghost steps, what they owe together. *)
 Inductive ghost_rules (tbl : list (version * lvar)) : rstate -> list ghost -> list (option prop) -> rstate -> Prop :=
