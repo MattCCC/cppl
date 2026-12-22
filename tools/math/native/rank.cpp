@@ -40,7 +40,7 @@ Expr normalize(Expr t) {
     auto& b = t.args.at(1);
     if (t.is(">") || t.is(">="))
         return {t.is(">") ? "<" : "<=", {b, a}};
-    if (t.is("&&") && a.is("->") && b.is("->") && a[0] == b[1] && a[1] == b[0])
+    if (t.is("&&") && a.is("==>") && b.is("==>") && a[0] == b[1] && a[1] == b[0])
         return normalize({"==", a.args});
     if (t.is("==") || t.is("!=")) {
         if (boolean(a))
@@ -58,11 +58,11 @@ Expr normalize(Expr t) {
         if (b == t[2])
             return b;
     }
-    if (t.is("->") && a.is("true"))
+    if (t.is("==>") && a.is("true"))
         return b;
-    if (t.is("->") && (a.is("false") || b.is("true")))
+    if (t.is("==>") && (a.is("false") || b.is("true")))
         return {"true"};
-    if (a == b && (t.is("==") || t.is("<=") || t.is("->")))
+    if (a == b && (t.is("==") || t.is("<=") || t.is("==>")))
         return {"true"};
     if (t.is("!=") && a == b)
         return {"false"};
@@ -121,9 +121,9 @@ string inspect(Table& seen, const string& id, const string& law, bool published)
         if (seen.contains(signature))
             return "similar\t" + seen.at(signature);
         auto plain = key(g);
-        if (g.leaf() || s.is("true") || (s.is("->") && s[0] == g))
+        if (g.leaf() || s.is("true") || (s.is("==>") && s[0] == g))
             return "projection";
-        if ((g.is("==") || g.is("<=") || g.is("->")) && key(g[0]) == key(g[1]))
+        if ((g.is("==") || g.is("<=") || g.is("==>")) && key(g[0]) == key(g[1]))
             return "projection";
         bool simple = !has(plain, "min(") && !has(plain, "max(") && plain.find_first_of("?%*/") == string::npos;
         if (vars.size() < 2 && simple)

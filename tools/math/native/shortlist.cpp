@@ -80,7 +80,7 @@ bool value(const Expr& t, Env& env, size_t depth = 0) {
         return a > b;
     if (t.is(">="))
         return a >= b;
-    if (t.is("<=") || t.is("->"))
+    if (t.is("<=") || t.is("==>"))
         return a <= b;
     if (t.is("?"))
         return a ? b : value(t[2], env, depth);
@@ -121,12 +121,12 @@ bool constant_count(const Expr& t) {
     auto empty = [&](const Expr& e) {
         return e.is("<") && zero(e[0]) && zero(e[1]);
     };
-    return (t.is("<=") && zero(t[0])) || (t.is("->") && (empty(t[0]) || (t[1].is("!") && empty(t[1][0]))));
+    return (t.is("<=") && zero(t[0])) || (t.is("==>") && (empty(t[0]) || (t[1].is("!") && empty(t[1][0]))));
 }
 bool eligible(const Parsed& p, const string& id, const string& law, const string& v) {
     if (p.goal.uses(v))
         return true;
-    if (!p.statement.is("->"))
+    if (!p.statement.is("==>"))
         return false;
     auto& h = p.statement[0];
     auto count = h.uses(v);
@@ -162,7 +162,7 @@ struct Review {
                     premise = premise.op.empty() ? hypotheses[i] : Expr{"&&", {premise, hypotheses[i]}};
             }
             copy.conditional = mask != 0;
-            copy.statement = mask ? Expr{"->", {premise, p.goal}} : p.goal;
+            copy.statement = mask ? Expr{"==>", {premise, p.goal}} : p.goal;
             // A dropped guard can be the only occurrence of a variable.
             // Compare just the free parameters of this diagnostic view.
             // Never mutate the original statement or its binders.
@@ -257,10 +257,10 @@ struct Review {
         // Compute all derived keys before registering any of them. A
         // bounded comparison can fail even when the full key was cheap.
         Strings consequences;
-        if (p.goal.is("&&") && p.goal[0].is("->") && p.goal[1].is("->")) {
+        if (p.goal.is("&&") && p.goal[0].is("==>") && p.goal[1].is("==>")) {
             for (const auto& part : p.goal.args) {
                 auto copy = p;
-                copy.statement = p.conditional ? Expr{"->", {p.statement[0], part}} : part;
+                copy.statement = p.conditional ? Expr{"==>", {p.statement[0], part}} : part;
                 copy.conditional = true;
                 consequences.push_back(signature(copy).key);
             }

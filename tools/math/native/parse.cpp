@@ -47,9 +47,9 @@ namespace {
 bool word(char c) {
     return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
-const std::map<string, int> precedence{{"<->", 1}, {"->", 2}, {"||", 3}, {"&&", 4}, {"|", 5},  {"^", 6},  {"&", 7},
-                                       {"==", 8},  {"!=", 8}, {"<", 9},  {">", 9},  {"<=", 9}, {">=", 9}, {"<<", 10},
-                                       {">>", 10}, {"+", 11}, {"-", 11}, {"*", 12}, {"/", 12}, {"%", 12}};
+const std::map<string, int> precedence{{"<==>", 1}, {"==>", 2}, {"||", 3}, {"&&", 4}, {"|", 5},  {"^", 6},  {"&", 7},
+                                       {"==", 8},   {"!=", 8},  {"<", 9},  {">", 9},  {"<=", 9}, {">=", 9}, {"<<", 10},
+                                       {">>", 10},  {"+", 11},  {"-", 11}, {"*", 12}, {"/", 12}, {"%", 12}};
 Strings tokenize(string_view input) {
     Strings result;
     while (!input.empty()) {
@@ -57,12 +57,11 @@ Strings tokenize(string_view input) {
             input.remove_prefix(1);
             continue;
         }
-        // Match formal arrows as whole tokens. The key is used only to
-        // reject duplicates across archived and current mathematical units.
-        if (input.starts_with("<==>") || input.starts_with("<->") || input.starts_with("==>")) {
-            bool iff = input.front() == '<';
-            result.emplace_back(iff ? "<->" : "->");
-            input.remove_prefix(input.starts_with("<==>") ? 4 : 3);
+        // The connectives are whole tokens; `->` and `<->` are none.
+        if (input.starts_with("<==>") || input.starts_with("==>")) {
+            const size_t len = input.front() == '<' ? 4 : 3;
+            result.emplace_back(input.substr(0, len));
+            input.remove_prefix(len);
             continue;
         }
         size_t len = 1;
@@ -155,7 +154,7 @@ class Parser {
                 break;
             check(++chain < 128, "depth");
             const auto op = next();
-            auto right = expr(depth + 1, p->second + (op != "->"));
+            auto right = expr(depth + 1, p->second + (op != "==>"));
             left = Expr{op, {std::move(left), std::move(right)}};
         }
         if (min == 0 && accept("?")) {
@@ -217,7 +216,7 @@ Parsed parse(const string& line) {
     if (parsed.conditional) {
         check(line.compare(start, 8, "expects ") == 0 && proves > start + 8, "syntax");
         auto premise = Parser(parsed, string_view(line).substr(start + 8, proves - start - 9)).parse();
-        parsed.statement = {"->", {std::move(premise), parsed.goal}};
+        parsed.statement = {"==>", {std::move(premise), parsed.goal}};
     } else
         parsed.statement = parsed.goal;
     return parsed;

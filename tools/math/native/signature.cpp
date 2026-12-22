@@ -57,7 +57,7 @@ struct Scalar {
         if (t.args.size() < 2)
             return t;
         auto& b = t[1];
-        if (t.is("&&") && a.is("->") && b.is("->") && a[0] == b[1] && a[1] == b[0])
+        if (t.is("&&") && a.is("==>") && b.is("==>") && a[0] == b[1] && a[1] == b[0])
             return {"==", a.args};
         if (natural) {
             if (t.is("<=") && a.is("+") && a[1].is("1"))
@@ -110,13 +110,13 @@ struct Canonical {
                     if (a[i] == (op == "*" ? "1" : "0"))
                         return a[1 - i];
             }
-            if (op == "<->") {
+            if (op == "<==>") {
                 if (a[0] == a[1])
                     trivial = true;
                 if (a[1] < a[0])
                     std::swap(a[0], a[1]);
             }
-            if (op == "->") {
+            if (op == "==>") {
                 trivial |= a[0] == a[1];
                 a[0] = a[0].starts_with("!( ") ? a[0].substr(3, a[0].size() - 4) : "!( " + a[0] + ")";
                 op = "||";
@@ -208,14 +208,14 @@ Signature signature(const Parsed& p, bool strict) {
         if ((ty == "@N" || ty == "@Z") &&
             std::all_of(p.types.begin(), p.types.end(), [&](auto& b) { return b.second == ty; })) {
             Scalar s{ty};
-            if (p.conditional && p.statement.is("->"))
+            if (p.conditional && p.statement.is("==>"))
                 s.collect(p.statement[0]);
             c.tree = s.visit(c.tree, false);
             if (c.tree.is("true"))
                 return {"true", true};
             if (ty == "@N") {
                 s.bounds.clear();
-                if (p.conditional && c.tree.is("->"))
+                if (p.conditional && c.tree.is("==>"))
                     s.collect(c.tree[0]);
                 c.tree = s.visit(c.tree, true);
             }

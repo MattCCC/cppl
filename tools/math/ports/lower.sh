@@ -3,6 +3,7 @@
 # are compared with the entire earlier queue before scheduling any proof.
 set -euo pipefail
 export LC_ALL=C
+test $# -le 3
 here=$(cd "$(dirname "$0")" && pwd)
 prior=/dev/null
 if [[ -n ${3:-} ]]; then prior=$(realpath -e "$3/all-candidates"); fi
@@ -10,19 +11,6 @@ run=$(realpath -e "${2:-$(cat "${1:?directory from the native scan}/originals")}
 cd "$1"
 test ! -e candidates
 test -s counts.tsv
-# Compare P5 against the renderer's historical mathematical tokens. These
-# TSVs contain only closed, generated expressions, never C++ member syntax.
-# Preserve the old input separately. This projection conveys no proof status.
-if [[ ${4:-} == --ascii ]]; then
-    cp "$prior" previous.tsv
-    awk -F '\t' 'BEGIN{OFS=FS}
-        NF!=3 || $3!~/^law math_schema_/ {exit 2}
-        {gsub(/ <-> /," <==> ",$3);gsub(/ -> /," ==> ",$3);print}
-    ' previous.tsv > ascii-prior.tsv
-    prior=ascii-prior.tsv
-elif [[ -n ${4:-} ]]; then
-    exit 2
-fi
 bash "$here/../native.sh" lower elaboration.tsv < units.tsv > lowered.tsv
 touch aliases.tsv unchanged.tsv
 # Previous winners come first, even when a new alias sorts earlier.

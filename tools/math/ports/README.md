@@ -337,17 +337,15 @@ metadata. Names emitted in C++L are ASCII.
 ```sh
 bash tools/math/ports/check-models.sh "$run" tmp
 bash tools/math/native.sh scan "$run" tmp/P5 5 tmp/math-input
-bash tools/math/ports/lower.sh tmp/P5 "$run" tmp/P4 --ascii
+bash tools/math/ports/lower.sh tmp/P5 "$run" tmp/P4
 CPPL_MATH_TRACE=1 CPPL_MATH_BATCH_SIZE=20 CPPL_MATH_SECONDS=25 \
     bash tools/math/parallel.sh tmp/P5 6 > tmp/P5/replay-path
 ```
 
-Use the P4 cumulative candidates for this transition. The discovery
-comparison maps historical implication and equivalence tokens to `==>`
-and `<==>` in a temporary copy. It requires the complete remaining text
-to match. It never transfers proof status. Reproduce earlier failures
-against the original bytes before testing the current spelling. Later
-passes can compare against the cumulative P5 directory directly.
+Compare against the P4 cumulative candidates, rendered by the same
+tools. The comparison requires the complete text to match and never
+transfers proof status. Later passes compare against the cumulative P5
+directory.
 
 ### Publishing a reviewed selection
 

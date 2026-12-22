@@ -96,7 +96,7 @@ struct Simplifier {
             if (t.is("!="))
                 return truth(a != b);
         }
-        if (t.is("->")) {
+        if (t.is("==>")) {
             if (a == b || a.is("false") || b.is("true"))
                 return truth(true);
             if (a.is("true"))
@@ -154,7 +154,7 @@ std::optional<Parsed> collection(const Parsed& p) {
     }
     if (!cond.op.empty()) {
         view.conditional = true;
-        view.statement = {"->", {cond, view.goal}};
+        view.statement = {"==>", {cond, view.goal}};
     }
     for (auto& param : p.types)
         if (view.statement.uses(param.first))
@@ -171,7 +171,7 @@ void review_tests(const Strings& args) {
         p.types = {{"s", "@Seq<@Z>"}, {"n", "@N"}, {"i", "@N"}, {"x", "@Z"}};
         p.conditional = true;
         p.goal = g;
-        p.statement = {"->", {h, g}};
+        p.statement = {"==>", {h, g}};
         return review::collection(p).has_value();
     };
     Expr n{"n"}, i{"i"}, a{"#bound0"}, b{"#bound1"}, size{"size", {{"s"}}}, length{"==", {size, n}};
