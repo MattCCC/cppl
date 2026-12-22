@@ -66,8 +66,12 @@ inline resource::Chunk chunk(std::uint32_t region, ObjectState state, std::uint3
 }
 
 inline resource::Provenance designates(std::uint32_t pointer, std::uint32_t region) {
-    return resource::Provenance{resource::PointerVar{pointer}, resource::RegionVar{region}, resource::Generation{0},
-                                resource::integer(0),           resource::integer(0),       resource::integer(1),
+    return resource::Provenance{resource::PointerVar{pointer},
+                                resource::RegionVar{region},
+                                resource::Generation{0},
+                                resource::integer(0),
+                                resource::integer(0),
+                                resource::integer(1),
                                 1};
 }
 
@@ -306,7 +310,9 @@ inline resource::Function owned_local() {
     box.storage = resource::StorageKind::Automatic;
     box.form = resource::ReleaseForm::ScopeEnd;
     box.leaves = resource::integer(1);
-    const auto p = [](std::uint32_t value) { return resource::PointerVar{value}; };
+    const auto p = [](std::uint32_t value) {
+        return resource::PointerVar{value};
+    };
     function.nodes = {
         resource::Node{heap, {normal(1), edge(EdgeKind::Exceptional, 12)}},
         resource::Node{resource::Begin{p(2), p(1), 1, 1, ObjectState::Initialized, resource::Version{1}}, {normal(2)}},
@@ -314,8 +320,7 @@ inline resource::Function owned_local() {
         resource::Node{resource::Begin{p(4), p(0), 1, 1, ObjectState::Indeterminate, resource::Version{2}},
                        {normal(4)}},
         resource::Node{resource::Store{p(4), 0, p(2), resource::Version{3}}, {normal(5)}},
-        resource::Node{resource::ReadStored{p(3), p(4), 0, resource::RegionVar{2}, resource::Version{4}},
-                       {normal(6)}},
+        resource::Node{resource::ReadStored{p(3), p(4), 0, resource::RegionVar{2}, resource::Version{4}}, {normal(6)}},
         resource::Node{resource::Read{resource::LogicalVar{0}, resource::LogicalVar{1}, p(3), 1, resource::Version{4}},
                        {normal(7)}},
         resource::Node{resource::End{p(3), 1, resource::Version{5}}, {normal(8)}},
@@ -372,7 +377,9 @@ inline resource::Function make_box() {
     heap.storage = resource::StorageKind::Dynamic;
     heap.form = resource::ReleaseForm::DeleteScalar;
     heap.leaves = resource::integer(1);
-    const auto p = [](std::uint32_t value) { return resource::PointerVar{value}; };
+    const auto p = [](std::uint32_t value) {
+        return resource::PointerVar{value};
+    };
     function.nodes = {
         resource::Node{heap, {normal(1), edge(EdgeKind::Exceptional, 4)}},
         resource::Node{resource::Begin{p(2), p(1), 1, 1, ObjectState::Initialized, resource::Version{2}}, {normal(2)}},
@@ -415,10 +422,11 @@ inline resource::Function drop_box() {
     function.pointers = 2;
     function.regions = 2;
     function.versions = 3;
-    const auto p = [](std::uint32_t value) { return resource::PointerVar{value}; };
+    const auto p = [](std::uint32_t value) {
+        return resource::PointerVar{value};
+    };
     function.nodes = {
-        resource::Node{resource::ReadStored{p(1), p(0), 0, resource::RegionVar{1}, resource::Version{1}},
-                       {normal(1)}},
+        resource::Node{resource::ReadStored{p(1), p(0), 0, resource::RegionVar{1}, resource::Version{1}}, {normal(1)}},
         resource::Node{resource::TestNull{p(1)}, {edge(EdgeKind::NotNull, 2), edge(EdgeKind::Null, 4)}},
         resource::Node{resource::End{p(1), 1, resource::Version{2}}, {normal(3)}},
         resource::Node{resource::Release{p(1), resource::ReleaseForm::DeleteScalar, {}}, {normal(4)}},
@@ -469,7 +477,9 @@ inline resource::Function scope() {
     box.storage = resource::StorageKind::Automatic;
     box.form = resource::ReleaseForm::ScopeEnd;
     box.leaves = resource::integer(1);
-    const auto p = [](std::uint32_t value) { return resource::PointerVar{value}; };
+    const auto p = [](std::uint32_t value) {
+        return resource::PointerVar{value};
+    };
     resource::Call construct;
     construct.callee = 0;
     construct.pointers = {p(1)};

@@ -102,12 +102,11 @@ constexpr std::size_t kSubjects = 4;
 // or a constant and is not listed: the reader splits a `bool` binder itself.
 void enclosed(const Node& n, std::vector<const Node*>& out) {
     const bool branch = n.form == Form::Apply && n.text == "branch" && !n.parts.empty() && n[0].parts.size() == 4;
-    const bool binds = branch || (n.form == Form::Arm && n.parts.size() == 2) ||
-                       std::ranges::any_of(n.parts, [](const Node& part) {
-                           return part.form == Form::List && std::ranges::any_of(part.parts, [](const Node& binder) {
-                                      return binder.form == Form::Binder;
-                                  });
-                       });
+    const bool binds =
+        branch || (n.form == Form::Arm && n.parts.size() == 2) || std::ranges::any_of(n.parts, [](const Node& part) {
+            return part.form == Form::List &&
+                   std::ranges::any_of(part.parts, [](const Node& binder) { return binder.form == Form::Binder; });
+        });
     if (binds)
         return;
     for (std::size_t i = 0; i < n.parts.size(); ++i)
@@ -508,7 +507,8 @@ std::size_t Body::generalize(const Sequent& declared, const source::SourceRange&
             enclosed(*premise.proposition, found);
     std::vector<Node> terms;
     for (const auto* term : found)
-        if (terms.size() < kExamined && std::ranges::none_of(terms, [&](const Node& seen) { return alike(seen, *term); }))
+        if (terms.size() < kExamined &&
+            std::ranges::none_of(terms, [&](const Node& seen) { return alike(seen, *term); }))
             terms.push_back(*term);
     if (terms.empty())
         throw ProofFailure("typed Law is not proven");

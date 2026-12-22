@@ -610,9 +610,9 @@ CPPL_TEST(the_function_at_fault_is_named_or_bisected) {
         CPPL_CHECK(fault.rule == (culprit == 999 ? "MEM-022" : "MEM-013"));
     }
     decisions = 0;
-    const auto single =
-        driver::detail::function_at_fault(std::span<const std::size_t>(order).first(1),
-                                          driver::detail::DocumentDecision{false, std::nullopt, "one", {}}, refusing(0));
+    const auto single = driver::detail::function_at_fault(
+        std::span<const std::size_t>(order).first(1), driver::detail::DocumentDecision{false, std::nullopt, "one", {}},
+        refusing(0));
     CPPL_CHECK(single.function == 0 && single.reason == "one" && single.rule.empty() && decisions == 0);
 }
 
@@ -669,8 +669,8 @@ CPPL_TEST(a_name_reserved_to_the_implementation_is_refused_defined_or_called) {
         expect_refused_by_name(*lowered, "fabs", "MEM-052", kLibrary, standard, __LINE__);
         expect_refused_by_name(*lowered, "__twice", "MEM-052", kAnywhere, standard, __LINE__);
         expect_refused_by_name(*lowered, "_Upper", "MEM-052", kAnywhere, standard, __LINE__);
-        expect_refused_by_name(*lowered, "_lower", "MEM-052", "begins with an underscore, which C++ reserves",
-                               standard, __LINE__);
+        expect_refused_by_name(*lowered, "_lower", "MEM-052", "begins with an underscore, which C++ reserves", standard,
+                               __LINE__);
         for (const std::string_view name : {"absolute", "divided", "linked", "inlined", "unnamed"}) {
             expect_refused_by_name(*lowered, name, "MEM-058", kLibrary, standard, __LINE__);
         }
@@ -694,13 +694,14 @@ CPPL_TEST(a_name_reserved_to_the_implementation_is_refused_defined_or_called) {
 
 namespace {
 
-const char* const kClasses = "#include <new>\n"
-                             "verified void twice(int a) noexcept { int* p = new int(a); delete p; delete p; }\n"
-                             "verified void caller(int a) noexcept { twice(a); }\n"
-                             "verified void past_element() { int a[2] = {1, 2}; int* q = &a[2]; }\n"
-                             "verified int unmodeled(int a) { int x = a; int* p = &x; int* q = &*static_cast<int*>(p); return *q; }\n"
-                             "verified int calls_unmodeled(int a) { return unmodeled(a); }\n"
-                             "verified int unrelated(int a) { int x = a; return x; }\n";
+const char* const kClasses =
+    "#include <new>\n"
+    "verified void twice(int a) noexcept { int* p = new int(a); delete p; delete p; }\n"
+    "verified void caller(int a) noexcept { twice(a); }\n"
+    "verified void past_element() { int a[2] = {1, 2}; int* q = &a[2]; }\n"
+    "verified int unmodeled(int a) { int x = a; int* p = &x; int* q = &*static_cast<int*>(p); return *q; }\n"
+    "verified int calls_unmodeled(int a) { return unmodeled(a); }\n"
+    "verified int unrelated(int a) { int x = a; return x; }\n";
 
 } // namespace
 
@@ -749,21 +750,22 @@ CPPL_TEST(a_refusal_of_the_calculus_names_its_rule_and_one_not_modeled_none) {
 
 namespace {
 
-const char* const kSpellings = "#include <new>\n"
-                               "#include <type_traits>\n"
-                               "#define FOUR int[4]\n"
-                               "#define ARRAY(n) int[n]\n"
-                               "#define COUNT 3\n"
-                               "#define SCALAR int\n"
-                               "verified void library_alias() { int* p = new std::remove_reference_t<int (&)[5]>(); delete[] p; }\n"
-                               "verified void transformed() { int* p = new __remove_reference_t(int (&)[3])(); delete[] p; }\n"
-                               "verified void transformed_bare() { int* p = new __remove_reference_t(int (&)[3]); delete[] p; }\n"
-                               "verified void macro_bare() { int* p = new FOUR; delete[] p; }\n"
-                               "verified void macro_valued() { int* p = new FOUR(); delete[] p; }\n"
-                               "verified void macro_function() { int* p = new ARRAY(2); delete[] p; }\n"
-                               "verified void macro_nothrow() { int* p = new (std::nothrow) FOUR; delete[] p; }\n"
-                               "verified int macro_bound() { int* p = new int[COUNT]{}; int v = p[1]; delete[] p; return v; }\n"
-                               "verified int macro_scalar(int a) { int* p = new SCALAR(a); int v = *p; delete p; return v; }\n";
+const char* const kSpellings =
+    "#include <new>\n"
+    "#include <type_traits>\n"
+    "#define FOUR int[4]\n"
+    "#define ARRAY(n) int[n]\n"
+    "#define COUNT 3\n"
+    "#define SCALAR int\n"
+    "verified void library_alias() { int* p = new std::remove_reference_t<int (&)[5]>(); delete[] p; }\n"
+    "verified void transformed() { int* p = new __remove_reference_t(int (&)[3])(); delete[] p; }\n"
+    "verified void transformed_bare() { int* p = new __remove_reference_t(int (&)[3]); delete[] p; }\n"
+    "verified void macro_bare() { int* p = new FOUR; delete[] p; }\n"
+    "verified void macro_valued() { int* p = new FOUR(); delete[] p; }\n"
+    "verified void macro_function() { int* p = new ARRAY(2); delete[] p; }\n"
+    "verified void macro_nothrow() { int* p = new (std::nothrow) FOUR; delete[] p; }\n"
+    "verified int macro_bound() { int* p = new int[COUNT]{}; int v = p[1]; delete[] p; return v; }\n"
+    "verified int macro_scalar(int a) { int* p = new SCALAR(a); int v = *p; delete p; return v; }\n";
 
 } // namespace
 

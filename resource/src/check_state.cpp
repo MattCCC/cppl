@@ -204,11 +204,12 @@ bool holds_region(const ResourceState& state, RegionVar region) {
         return item.region == region;
     };
     return any_of(state.chunks, chunk) || any_of(state.releases, token) ||
-           any_of(state.guarded, [&](const Guarded& guarded) {
-               return guarded.provenance.region == region || any_of(guarded.chunks, chunk) ||
-                      any_of(guarded.releases, token) ||
-                      any_of(guarded.extents, [&](const RegionExtent& item) { return item.region == region; });
-           }) ||
+           any_of(state.guarded,
+                  [&](const Guarded& guarded) {
+                      return guarded.provenance.region == region || any_of(guarded.chunks, chunk) ||
+                             any_of(guarded.releases, token) ||
+                             any_of(guarded.extents, [&](const RegionExtent& item) { return item.region == region; });
+                  }) ||
            any_of(state.stored, [&](const Stored& stored) { return chunk(stored.holder); });
 }
 

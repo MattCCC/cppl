@@ -68,7 +68,7 @@ void stored_retargets(const Step& ghost, const resource::ResourceState& state, c
         bump("owning indeterminate objects", [](auto& step) {
             auto& owns = std::get<Step>(step).owns;
             owns.state = owns.state == resource::ObjectState::Initialized ? resource::ObjectState::Indeterminate
-                                                                           : resource::ObjectState::Initialized;
+                                                                          : resource::ObjectState::Initialized;
         });
     }
 }

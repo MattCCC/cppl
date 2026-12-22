@@ -104,8 +104,7 @@ std::optional<resource::Stored> CertificateReader::stored() {
         }
         read.opened = resource::PointerVar{*pointer};
     } else if (*how == "closed") {
-        const std::optional<resource::Nullness> nullness =
-            enumerator<resource::Nullness>(kNullnessNames, "a nullness");
+        const std::optional<resource::Nullness> nullness = enumerator<resource::Nullness>(kNullnessNames, "a nullness");
         if (!nullness) {
             return std::nullopt;
         }

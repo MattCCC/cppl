@@ -5,9 +5,8 @@
 // it expanded, so the work of every rule is bounded by that budget. No rule
 // names an operation: a concatenation, an update and a transformation are
 // terms, and only the three forms compute.
-#include "evidence_collection_terms.hpp"
-
 #include "cppl/artifact/evidence.hpp"
+#include "evidence_collection_terms.hpp"
 #include "evidence_definitions.hpp"
 #include "evidence_quantifiers.hpp"
 #include "evidence_schema_reader.hpp"
@@ -75,9 +74,9 @@ Span evaluated(const N& n) {
         return {0, 2};
     if (size == 3 && (n.tag == "up" || n.tag == "down"))
         return {0, 1};
-    if (size == 2 && (n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le" || n.tag == "contains" ||
-                      n.tag == "add" || n.tag == "sub" || n.tag == "mul" || n.tag == "pair" ||
-                      !model_domain(n.tag).empty()))
+    if (size == 2 &&
+        (n.tag == "eq" || n.tag == "heq" || n.tag == "lt" || n.tag == "le" || n.tag == "contains" || n.tag == "add" ||
+         n.tag == "sub" || n.tag == "mul" || n.tag == "pair" || !model_domain(n.tag).empty()))
         return {0, 2};
     if (size == 1 && (n.tag == "holds" || n.tag == "size" || n.tag == "toInt" || n.tag == "fst" || n.tag == "snd" ||
                       n.tag == "value"))
@@ -157,8 +156,8 @@ class Rules {
         std::vector<N> out;
         for (const auto& part : term_segments(whole)) {
             const auto piece = rebase(*part.body, slot_ + 1, slot_ + 1, &index);
-            out.push_back(make_segment(remove_unused_binder(*part.length, slot_),
-                                       replaced(*segment.body, *read, piece), slot_));
+            out.push_back(
+                make_segment(remove_unused_binder(*part.length, slot_), replaced(*segment.body, *read, piece), slot_));
         }
         return out;
     }
@@ -314,9 +313,8 @@ class Rules {
         rest.parts.insert(rest.parts.end(), whole.parts.begin() + 2, whole.parts.end());
         const auto shifted = binary("natSub", index, length);
         const auto head = rebase(*segments[0].body, slot_, slot_, &index);
-        const auto tail = segments.size() == 2
-                              ? rebase(*segments[1].body, slot_, slot_, &shifted)
-                              : N{"at", 0, {rest, shifted, binary("lt", shifted, size_of(rest))}};
+        const auto tail = segments.size() == 2 ? rebase(*segments[1].body, slot_, slot_, &shifted)
+                                               : N{"at", 0, {rest, shifted, binary("lt", shifted, size_of(rest))}};
         const auto first = binary("lt", index, length);
         const auto second =
             binary("and", binary("imp", first, N{"bottom"}), binary("lt", shifted, sequence_total(rest)));

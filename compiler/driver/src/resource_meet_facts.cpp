@@ -5,13 +5,12 @@
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
-#include "cppl/obligations/resource_certificate.hpp"
-#include "cppl/resource/program.hpp"
-#include "cppl/source/location.hpp"
-
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/resource_certificate.hpp"
+#include "cppl/resource/program.hpp"
 #include "cppl/resource/state.hpp"
+#include "cppl/source/location.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -94,30 +93,30 @@ std::string spelled(const kernel::Term& term, const std::map<std::uint32_t, std:
         return "(" + spelled(arguments[0], names) + " " + std::string(op) + " " + spelled(arguments[1], names) + ")";
     };
     switch (arguments.size() == 2 ? primitive->op : kernel::PrimOp::Convert) {
-    case kernel::PrimOp::AddWrap:
-        return binary("+");
-    case kernel::PrimOp::SubWrap:
-        return binary("-");
-    case kernel::PrimOp::MulWrap:
-        return binary("*");
-    case kernel::PrimOp::Quotient:
-        return binary("/");
-    case kernel::PrimOp::Remainder:
-        return binary("%");
-    case kernel::PrimOp::Equal:
-        return binary("==");
-    case kernel::PrimOp::NotEqual:
-        return binary("!=");
-    case kernel::PrimOp::Less:
-        return binary("<");
-    case kernel::PrimOp::LessEqual:
-        return binary("<=");
-    case kernel::PrimOp::Greater:
-        return binary(">");
-    case kernel::PrimOp::GreaterEqual:
-        return binary(">=");
-    default:
-        break;
+        case kernel::PrimOp::AddWrap:
+            return binary("+");
+        case kernel::PrimOp::SubWrap:
+            return binary("-");
+        case kernel::PrimOp::MulWrap:
+            return binary("*");
+        case kernel::PrimOp::Quotient:
+            return binary("/");
+        case kernel::PrimOp::Remainder:
+            return binary("%");
+        case kernel::PrimOp::Equal:
+            return binary("==");
+        case kernel::PrimOp::NotEqual:
+            return binary("!=");
+        case kernel::PrimOp::Less:
+            return binary("<");
+        case kernel::PrimOp::LessEqual:
+            return binary("<=");
+        case kernel::PrimOp::Greater:
+            return binary(">");
+        case kernel::PrimOp::GreaterEqual:
+            return binary(">=");
+        default:
+            break;
     }
     if (primitive->op == kernel::PrimOp::Convert && arguments.size() == 1) {
         return spelled(arguments[0], names);

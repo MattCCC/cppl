@@ -228,37 +228,37 @@ CPPL_TEST(an_empty_box_in_the_goal_is_refused_as_a_malformed_proposition) {
 
     // The gap is found wherever it is, not only where a rule would read first.
     // The object is moved, since copying an empty Box throws at the caller.
-    CPPL_CHECK(refuses_goal(
-        k::Proposition::conjunction(identity(), k::Proposition::for_all(u32, std::move(quantified)))));
+    CPPL_CHECK(
+        refuses_goal(k::Proposition::conjunction(identity(), k::Proposition::for_all(u32, std::move(quantified)))));
 }
 
 CPPL_TEST(a_valueless_variant_in_the_evidence_is_refused_by_value) {
     const k::Proposition goal = identity();
     CPPL_CHECK(refuses_proof(goal, valueless_proof()));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::forall_introduction(u32, valueless_proof())));
-    CPPL_CHECK(refuses_proof(
-        goal, k::ProofTerm::conjunction_introduction(k::ProofTerm::reflexivity(), valueless_proof())));
+    CPPL_CHECK(
+        refuses_proof(goal, k::ProofTerm::conjunction_introduction(k::ProofTerm::reflexivity(), valueless_proof())));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::disjunction_introduction(valueless_proof(), false)));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::falsity_elimination(valueless_proof())));
-    CPPL_CHECK(refuses_proof(
-        goal, k::ProofTerm::unsigned_induction(u32, k::ProofTerm::reflexivity(), valueless_proof())));
+    CPPL_CHECK(
+        refuses_proof(goal, k::ProofTerm::unsigned_induction(u32, k::ProofTerm::reflexivity(), valueless_proof())));
 
     // A proposition, a term or a type a rule states.
-    CPPL_CHECK(refuses_proof(goal, k::ProofTerm::implication_introduction(valueless_proposition(),
-                                                                         k::ProofTerm::reflexivity())));
-    CPPL_CHECK(refuses_proof(goal, k::ProofTerm::conjunction_elimination(valueless_proposition(),
-                                                                        k::ProofTerm::reflexivity(), false)));
+    CPPL_CHECK(refuses_proof(
+        goal, k::ProofTerm::implication_introduction(valueless_proposition(), k::ProofTerm::reflexivity())));
+    CPPL_CHECK(refuses_proof(
+        goal, k::ProofTerm::conjunction_elimination(valueless_proposition(), k::ProofTerm::reflexivity(), false)));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::forall_elimination(k::Proposition::for_all(u32, identity()),
-                                                                   k::ProofTerm::reflexivity(), valueless_term())));
+                                                                    k::ProofTerm::reflexivity(), valueless_term())));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::forall_introduction(valueless_type(), k::ProofTerm::reflexivity())));
-    CPPL_CHECK(refuses_proof(goal, k::ProofTerm::existential_introduction(u32, valueless_term(), identity(),
-                                                                         k::ProofTerm::reflexivity())));
+    CPPL_CHECK(refuses_proof(
+        goal, k::ProofTerm::existential_introduction(u32, valueless_term(), identity(), k::ProofTerm::reflexivity())));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::equality_elimination(u32, zero(), valueless_term(), identity(),
-                                                                     k::ProofTerm::reflexivity(),
-                                                                     k::ProofTerm::reflexivity())));
+                                                                      k::ProofTerm::reflexivity(),
+                                                                      k::ProofTerm::reflexivity())));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::conditional_elimination(valueless_type(), zero(), zero(), zero(),
-                                                                        identity(), k::ProofTerm::reflexivity(),
-                                                                        k::ProofTerm::reflexivity())));
+                                                                         identity(), k::ProofTerm::reflexivity(),
+                                                                         k::ProofTerm::reflexivity())));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::float_fact(0, {u32, valueless_type()})));
     CPPL_CHECK(refuses_proof(goal, k::ProofTerm::int_fact(0, {valueless_type()})));
 }
@@ -269,23 +269,20 @@ CPPL_TEST(a_valueless_certificate_no_longer_escapes_as_bad_variant_access) {
 
     // Below a split and below a case distinction.
     const k::ArithmeticCertificate leaf{k::FarkasSum{}};
-    CPPL_CHECK(refuses_proof(
-        identity(),
-        k::ProofTerm::linear_arithmetic({}, k::ArithmeticCertificate{k::IntegerSplit{
-                                                {{0, 1}},
-                                                0,
-                                                k::Box<k::ArithmeticCertificate>{leaf},
-                                                k::Box<k::ArithmeticCertificate>{valueless_certificate()}}})));
-    CPPL_CHECK(refuses_proof(
-        identity(),
-        k::ProofTerm::linear_arithmetic({}, k::ArithmeticCertificate{k::DisjunctionCases{
-                                                0,
-                                                k::Box<k::ArithmeticCertificate>{valueless_certificate()},
-                                                k::Box<k::ArithmeticCertificate>{leaf}}})));
+    CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic(
+                                             {}, k::ArithmeticCertificate{k::IntegerSplit{
+                                                     {{0, 1}},
+                                                     0,
+                                                     k::Box<k::ArithmeticCertificate>{leaf},
+                                                     k::Box<k::ArithmeticCertificate>{valueless_certificate()}}})));
+    CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic(
+                                             {}, k::ArithmeticCertificate{k::DisjunctionCases{
+                                                     0, k::Box<k::ArithmeticCertificate>{valueless_certificate()},
+                                                     k::Box<k::ArithmeticCertificate>{leaf}}})));
 
     // An empty Box in a certificate was a shape mismatch; it is the same refusal now.
-    k::ArithmeticCertificate split{k::IntegerSplit{
-        {{0, 1}}, 0, k::Box<k::ArithmeticCertificate>{leaf}, k::Box<k::ArithmeticCertificate>{leaf}}};
+    k::ArithmeticCertificate split{
+        k::IntegerSplit{{{0, 1}}, 0, k::Box<k::ArithmeticCertificate>{leaf}, k::Box<k::ArithmeticCertificate>{leaf}}};
     take(std::get<k::IntegerSplit>(split.node).at_least_one);
     CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::linear_arithmetic({}, std::move(split))));
 
@@ -311,14 +308,14 @@ CPPL_TEST(an_empty_box_in_the_evidence_is_refused_as_a_malformed_proof_term) {
     CPPL_CHECK(refuses_proof(k::Proposition::implication(identity(), identity()), stated));
 
     k::ProofTerm cases = k::ProofTerm::disjunction_elimination(k::Proposition::disjunction(identity(), identity()),
-                                                              k::ProofTerm::reflexivity(), k::ProofTerm::reflexivity(),
-                                                              k::ProofTerm::reflexivity());
+                                                               k::ProofTerm::reflexivity(), k::ProofTerm::reflexivity(),
+                                                               k::ProofTerm::reflexivity());
     take(std::get<k::DisjunctionElimination>(cases.node).right_case);
     CPPL_CHECK(refuses_proof(identity(), cases));
 
     // Below a rule that the goal does not even ask for.
-    CPPL_CHECK(refuses_proof(identity(), k::ProofTerm::conjunction_introduction(k::ProofTerm::reflexivity(),
-                                                                               std::move(introduction))));
+    CPPL_CHECK(refuses_proof(
+        identity(), k::ProofTerm::conjunction_introduction(k::ProofTerm::reflexivity(), std::move(introduction))));
 }
 
 CPPL_TEST(a_gap_in_the_goal_is_named_before_one_in_the_evidence) {
@@ -329,7 +326,9 @@ CPPL_TEST(a_gap_in_the_goal_is_named_before_one_in_the_evidence) {
 }
 
 CPPL_TEST(define_refuses_a_valueless_type_or_body_and_keeps_the_context) {
-    const auto body = [] { return k::Term::literal(u32.integer_type(), 0); };
+    const auto body = [] {
+        return k::Term::literal(u32.integer_type(), 0);
+    };
     const auto refused = [](k::Context& context, k::Definition definition, k::CoreErrorKind kind) {
         try {
             const auto defined = context.define(std::move(definition));

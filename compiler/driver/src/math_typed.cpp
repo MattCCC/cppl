@@ -156,8 +156,8 @@ struct Search {
 
 bool structural(const Node& n) {
     if (n.form == Form::Binary && n.text != "==" && n.text != "!=" && n.text != "&&" && n.text != "||" &&
-        n.text != "==>" && n.text != "<==>" && n.text != "<" && n.text != "<=" && n.text != ">" &&
-        n.text != ">=" && n.text != "+" && n.text != "-" && n.text != "*")
+        n.text != "==>" && n.text != "<==>" && n.text != "<" && n.text != "<=" && n.text != ">" && n.text != ">=" &&
+        n.text != "+" && n.text != "-" && n.text != "*")
         return false;
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&
         n.text != "@Z" && n.text != "@Level" && n.text != "@Instance" && n.text != "@Seq" && n.text != "@Map" &&
@@ -207,8 +207,7 @@ bool unresolved(const std::string& reason) {
            reason == "quantified branch limit" || reason == "expected a scalar observation" ||
            reason == "expected scalar finite index property" || reason == "expected scalar natural witness property" ||
            reason == "unproved non-scalar observation equality" ||
-           reason == "expected a scalar proposition under observation" ||
-           reason == "constructor case expansion limit";
+           reason == "expected a scalar proposition under observation" || reason == "constructor case expansion limit";
 }
 
 // SPEC: SCHEMA-023, SCHEMA-063. Propose only a dictionary, field
@@ -444,7 +443,9 @@ N applied(const Node& law, const TypedLaws& laws, const Sequent& sequent, const 
     const auto& prior = laws.claims.at(it->second);
     N edge{"forall_elim", it->second, {N{"d" + prior.identity}}};
     if (application.arguments->empty()) {
-        const auto value = [](const N& formal) { return formal.tag != "sort"; };
+        const auto value = [](const N& formal) {
+            return formal.tag != "sort";
+        };
         if (std::ranges::any_of(prior.statement.parts.at(0).parts, value))
             for (std::size_t i = 0; i < sequent.parameters; ++i)
                 if (value(context.parts[i]))

@@ -114,8 +114,7 @@ resource::Function null_local() {
                        {normal(2)}},
         resource::Node{resource::Null{p(2)}, {normal(3)}},
         resource::Node{resource::Store{p(1), 0, p(2), resource::Version{2}}, {normal(4)}},
-        resource::Node{resource::ReadStored{p(3), p(1), 0, resource::RegionVar{1}, resource::Version{4}},
-                       {normal(5)}},
+        resource::Node{resource::ReadStored{p(3), p(1), 0, resource::RegionVar{1}, resource::Version{4}}, {normal(5)}},
         resource::Node{resource::End{p(1), 1, resource::Version{3}}, {normal(6)}},
         resource::Node{resource::Release{p(0), resource::ReleaseForm::ScopeEnd, {}}, {normal(7)}},
         resource::Node{resource::Return{}, {}},
@@ -175,8 +174,7 @@ resource::Function shared_local() {
                        {normal(4)}},
         resource::Node{resource::Store{p(4), 0, p(2), resource::Version{3}}, {normal(5)}},
         resource::Node{resource::Store{p(4), 1, p(2), resource::Version{4}}, {normal(6)}},
-        resource::Node{resource::ReadStored{p(3), p(4), 0, resource::RegionVar{2}, resource::Version{5}},
-                       {normal(7)}},
+        resource::Node{resource::ReadStored{p(3), p(4), 0, resource::RegionVar{2}, resource::Version{5}}, {normal(7)}},
         resource::Node{resource::End{p(3), 1, resource::Version{6}}, {normal(8)}},
         resource::Node{resource::Release{p(3), resource::ReleaseForm::DeleteScalar, {}}, {normal(9)}},
         resource::Node{resource::End{p(4), 2, resource::Version{8}}, {normal(10)}},
@@ -362,8 +360,7 @@ CPPL_TEST(TheValueReadDesignatesWhatTheValueStoredDoesAndNoMore) {
     resource::Function stale = aliased_local();
     stale.nodes[5].operation = resource::End{p(2), 1, resource::Version{5}};
     stale.nodes[6].operation = resource::Release{p(2), resource::ReleaseForm::DeleteScalar, {}};
-    stale.nodes[7].operation =
-        resource::ReadStored{p(3), p(4), 0, resource::RegionVar{2}, resource::Version{4}};
+    stale.nodes[7].operation = resource::ReadStored{p(3), p(4), 0, resource::RegionVar{2}, resource::Version{4}};
     stale.nodes[8].operation =
         resource::Read{resource::LogicalVar{0}, resource::LogicalVar{1}, p(3), 1, resource::Version{1}};
     Document dangling;
@@ -430,8 +427,7 @@ CPPL_TEST(OwnershipMovesWithTheLeafThroughASummary) {
 
     // The leaf read after the destructor took it.
     resource::Function after = resource_stored::scope();
-    after.nodes[4].operation =
-        resource::ReadStored{p(0), p(1), 0, resource::RegionVar{0}, resource::Version{4}};
+    after.nodes[4].operation = resource::ReadStored{p(0), p(1), 0, resource::RegionVar{0}, resource::Version{4}};
     Document twin;
     CPPL_CHECK(!boxes(twin, after, resource_stored::scope_plan()));
     CPPL_CHECK(twin.refused_by("MEM-070") && says(twin, "names no stored leaf it holds"));
@@ -541,8 +537,7 @@ CPPL_TEST(OwnedStorageOpensInARegionMentionedNowhere) {
     }
     // Nor, in the destructor, in the region of its contract.
     resource::Function destructor = drop_box();
-    destructor.nodes[0].operation =
-        resource::ReadStored{p(1), p(0), 0, resource::RegionVar{0}, resource::Version{1}};
+    destructor.nodes[0].operation = resource::ReadStored{p(1), p(0), 0, resource::RegionVar{0}, resource::Version{1}};
     Document contract;
     CPPL_CHECK(!contract.produce(destructor, drop_box_plan()));
     CPPL_CHECK(contract.refused_by("MEM-008"));
@@ -550,8 +545,8 @@ CPPL_TEST(OwnedStorageOpensInARegionMentionedNowhere) {
     // Forged: the region named by a fact before the storage opens in it.
     const auto named = [](resource::Certificate& certificate) {
         input(certificate, 0, kOwnedRead)
-            .extents.push_back(resource::RegionExtent{resource::RegionVar{2}, resource::integer(1),
-                                                      resource::StorageKind::Dynamic});
+            .extents.push_back(
+                resource::RegionExtent{resource::RegionVar{2}, resource::integer(1), resource::StorageKind::Dynamic});
     };
     CPPL_CHECK(forged(document, named, "MEM-018"));
 }
