@@ -9,8 +9,8 @@ cppl=$1
 mkdir -p "$3"
 work=$(mktemp -d "$3/connectives.XXXXXXXX")
 
-# reject POSITION REASON: every standard refuses the unit on stdin with REASON
-# at line:column POSITION and writes no object.
+# reject POSITION REASON: every standard refuses the unit on stdin with one
+# error, REASON at line:column POSITION, and writes no object.
 reject() {
     local position=$1 reason=$2
     local dir
@@ -23,7 +23,8 @@ reject() {
             echo "accepted under $standard" >&2
             exit 1
         fi
-        grep -F "unit.cpp:$position: error [" "$dir/log" | grep -Fq -- "$reason" || {
+        grep -F "unit.cpp:$position: error [" "$dir/log" | grep -Fq -- "$reason" &&
+            test "$(grep -c ': error \[' "$dir/log")" = 1 || {
             cat "$dir/log" >&2
             exit 1
         }
@@ -123,31 +124,13 @@ law mixed(bool a, bool b)
 CPP
 
 # A mathematical unit has neither token: `-` meets a `>` where an operand
-# must start (unit_math_parser_test checks the offsets).
-reject_math() {
-    local reason=$1
-    local dir
-    dir=$(mktemp -d "$work/case.XXXXXXXX")
-    cat > "$dir/unit.cpp"
-    for standard in c++17 c++20 c++23; do
-        if "$cppl" "-std=$standard" -c "$dir/unit.cpp" -o "$dir/$standard.o" > "$dir/log" 2>&1; then
-            cat "$dir/unit.cpp" >&2
-            echo "accepted under $standard" >&2
-            exit 1
-        fi
-        grep -F "error [cppl-syntax]" "$dir/log" | grep -Fq -- "$reason" || {
-            cat "$dir/log" >&2
-            exit 1
-        }
-        test ! -e "$dir/$standard.o"
-    done
-}
-reject_math "mathematical declaration 'imp': expected name before '>'" <<'CPP'
+# must start, and the error stands at that `>`, inside the C++ token `->`.
+reject 3:16 "mathematical declaration 'imp': expected name before '>'" <<'CPP'
 law imp(@Prop P, @Prop Q)
     expects (P)
     proves (P -> Q);
 CPP
-reject_math "mathematical declaration 'iff': expected name before '>'" <<'CPP'
+reject 2:18 "mathematical declaration 'iff': expected name before '>'" <<'CPP'
 law iff(@Prop P, @Prop Q)
     expects (P <-> Q)
     proves (P ==> Q);

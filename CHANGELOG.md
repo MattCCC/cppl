@@ -1015,6 +1015,10 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   expression, as in `return f(1) + proves(0);` or `x = f(1) + ensures(0);`,
   is an ordinary C++ call. It is no longer read as a clause of a declaration
   of `f`, which reported a misplaced clause word (WORD-008).
+- A second `proves` clause of a Law, and a refused statement in a Law's
+  proof body, each give one error at their own token. The Law no longer
+  gets a second error at its keyword ("has 2 proves clauses", "must supply
+  evidence closing its goal") for the same defect.
 - Corrected unsigned negation inside `@Z(x)` and `@N(x)`. Affected
   1.2.0 development builds could accept false Laws and postconditions.
   Regenerate evidence involving these expressions. Direct mathematical

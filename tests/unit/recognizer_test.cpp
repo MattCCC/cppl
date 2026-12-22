@@ -9,7 +9,9 @@
 #include "recognizer_test_support.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -703,6 +705,30 @@ CPPL_TEST(an_earlier_error_does_not_discard_the_next_inline_law) {
     CPPL_CHECK(result.syntax.laws.front().name == "kept");
     CPPL_CHECK(!result.syntax.laws.front().trusted);
     CPPL_CHECK(result.syntax.proofs.front().inline_law == 0);
+}
+
+// One defect, one error at its own token: a second `proves` is refused at that
+// clause, a refused proof statement at that statement, and neither also as a
+// defect of the whole Law. A body that states nothing is still refused.
+CPPL_TEST(a_malformed_law_part_has_one_error_at_its_own_token) {
+    const auto single = [](const std::string& text, std::uint32_t line, std::uint32_t column, std::string_view reason) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK_EQ(result.engine.error_count(), std::size_t{1});
+        CPPL_CHECK(result.syntax.laws.empty());
+        CPPL_CHECK(result.syntax.proofs.empty());
+        if (result.engine.diagnostics().empty())
+            return;
+        const auto& error = result.engine.diagnostics().front();
+        CPPL_CHECK_EQ(error.location.line, line);
+        CPPL_CHECK_EQ(error.location.column, column);
+        CPPL_CHECK(error.message.find(reason) != std::string::npos);
+    };
+    single("law twice(int x)\n    proves (x == x) proves (x > 0);\n", 2, 21, "use one 'proves' clause");
+    single("law twice(int x)\n    proves (x == x) proves (x > 0) { refl; }\n", 2, 21, "use one 'proves' clause");
+    single("law global(unsigned y)\n    proves (y + 0u == y)\n{\n    exact ::algebra::zero_right(y);\n}\n", 4, 5,
+           "WORD-014");
+    single("law empty(unsigned y)\n    proves (y == y)\n{\n}\n", 3, 1, "a Law proof body must supply evidence");
 }
 
 CPPL_TEST(a_trusted_law_is_recognized_as_an_explicit_assumption) {
