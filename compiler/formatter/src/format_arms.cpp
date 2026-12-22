@@ -6,6 +6,7 @@
 #include "cppl/source/location.hpp"
 #include "format_detail.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -104,9 +105,12 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
     // Nested Cases/Decompose/Induction statements, in source order, so their
     // own already-canonical `arms_span` can be substituted into the copied
     // body text below instead of copied verbatim.
+    // A binding without a body is among them too: its header is laid out as
+    // one with a body is, and its right-hand side is copied as written.
     std::vector<const frontend::ProofStatement*> nested;
     for (const frontend::ProofStatement& statement : statements) {
-        if (nested_block(statement).length != 0) {
+        const bool binding = statement.kind == frontend::ProofStatementKind::Let && statement.value.length != 0;
+        if (nested_block(statement).length != 0 || binding) {
             nested.push_back(&statement);
         }
     }
@@ -148,7 +152,8 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
 
     std::size_t cursor = block.offset + 1;   // past the block's own '{'
     const std::size_t end = block.end() - 1; // before the block's own '}'
-    for (const frontend::ProofStatement* statement : nested) {
+    for (std::size_t i = 0; i < nested.size(); ++i) {
+        const frontend::ProofStatement* statement = nested[i];
         // The nested statement's own `cases <subject> ` header is the tail of
         // the copied run, and `reindent` ends every line it emits with a
         // newline. The substituted block opens with its '{', which belongs on
@@ -166,6 +171,20 @@ std::string canonical_arm_body(std::string_view text, source::ByteSpan block,
             body += canonical_let_header(text, *statement);
         } else {
             body += ' ';
+        }
+        if (nested_block(*statement).length == 0) {
+            // The right-hand side through the end of its line, or up to the
+            // next laid-out statement on that line.
+            const std::size_t next = i + 1 < nested.size() ? nested[i + 1]->span.offset : end;
+            const std::size_t newline = text.find('\n', statement->span.end());
+            const std::size_t stop = std::min(newline == std::string_view::npos ? end : newline, std::min(next, end));
+            body += text.substr(statement->value.offset, stop - statement->value.offset);
+            while (!body.empty() && is_horizontal_or_newline(body.back())) {
+                body.pop_back();
+            }
+            body += '\n';
+            cursor = stop;
+            continue;
         }
         body += canonical_arm_block(text, *statement, body_column);
         body += '\n';

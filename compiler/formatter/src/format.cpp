@@ -207,6 +207,21 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         }
         cppl_spans.push_back(widen_over_whitespace(request.text, region.span));
     }
+    // The start of the line a statement of a proof body begins, when its
+    // keyword begins the line and no edit already owns that indentation (one
+    // ending a block just before it lays it out itself): the layout of the
+    // statement then indents the line.
+    const auto indented_line = [&](std::size_t keyword) -> std::optional<std::size_t> {
+        const std::size_t newline = request.text.rfind('\n', keyword);
+        const std::size_t start = newline == std::string::npos ? 0 : newline + 1;
+        const std::string_view leading = std::string_view(request.text).substr(start, keyword - start);
+        const bool owned = std::ranges::any_of(
+            edits, [&](const FormatEdit& edit) { return edit.span.offset < keyword && start < edit.span.end(); });
+        if (leading.find_first_not_of(" \t") != std::string_view::npos || owned) {
+            return std::nullopt;
+        }
+        return start;
+    };
     for (const ArmRegion& region : all_arm_regions) {
         if (!overlaps_request(nested_block(*region.statement))) {
             continue;
@@ -219,20 +234,13 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
         // header as a statement it may join to the enclosing body's own '{'
         // ("{cases s {"). The mask therefore starts at the keyword's line, so
         // the whole C++L statement is withheld, as the clause path above does.
-        // A `let` header is laid out here, up to its body's '{', and its line
-        // indented when the keyword begins it and no edit already owns that
-        // indentation (one ending a block just before it lays it out itself).
+        // A `let` header is laid out here, up to its body's '{', with its
+        // line's indentation (`indented_line`).
         if (region.statement->kind == frontend::ProofStatementKind::Let) {
-            const std::size_t keyword = region.statement->keyword.offset;
-            const std::size_t newline = request.text.rfind('\n', keyword);
-            const std::size_t start = newline == std::string::npos ? 0 : newline + 1;
-            const std::string_view leading = std::string_view(request.text).substr(start, keyword - start);
-            const bool owned = std::ranges::any_of(
-                edits, [&](const FormatEdit& edit) { return edit.span.offset < keyword && start < edit.span.end(); });
-            const bool indented = leading.find_first_not_of(" \t") == std::string_view::npos && !owned;
-            const std::size_t from = indented ? start : keyword;
+            const std::optional<std::size_t> line = indented_line(region.statement->keyword.offset);
+            const std::size_t from = line.value_or(region.statement->keyword.offset);
             const source::ByteSpan header{from, region.statement->body_span.offset - from};
-            std::string replacement = indented ? std::string(region.declaration_column, ' ') : std::string();
+            std::string replacement = line ? std::string(region.declaration_column, ' ') : std::string();
             replacement += canonical_let_header(request.text, *region.statement);
             if (stream.spelling(header) != replacement) {
                 edits.push_back({header, std::move(replacement)});
@@ -262,6 +270,36 @@ FormatResult format_ranges_once(const FormatRequest& request, const std::vector<
     };
     for (const frontend::ProofDeclaration& proof : syntax.proofs) {
         withhold_propositions(withhold_propositions, proof.statements);
+    }
+    // The header of a binding without a body (`let h : P = e;`, `let h = e;`,
+    // `let s : D = init;`) is laid out up to its right-hand side as one with a
+    // body is; the right-hand side is C++ to clang-format. A `cases`,
+    // `decompose` or `induction` statement, withheld from clang-format with
+    // its keyword's line, gets its line's indentation here. A statement inside
+    // a nested block is laid out with that block (`canonical_arm_body`).
+    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
+        for (const frontend::ProofStatement& statement : proof.statements) {
+            const bool binding = statement.kind == frontend::ProofStatementKind::Let && statement.value.length != 0;
+            const bool arms = statement.kind != frontend::ProofStatementKind::Let && statement.arms_span.length != 0;
+            if (!binding && !arms) {
+                continue;
+            }
+            const std::size_t keyword = statement.keyword.offset;
+            const std::optional<std::size_t> line = indented_line(keyword);
+            const std::size_t from = line.value_or(keyword);
+            const source::ByteSpan header{from, (binding ? statement.value.offset : keyword) - from};
+            if (header.length != 0) {
+                cppl_spans.push_back(header);
+            }
+            std::string replacement =
+                line ? std::string(layout_depth_at(stream, keyword) * kIndentWidth, ' ') : std::string();
+            if (binding) {
+                replacement += canonical_let_header(request.text, statement);
+            }
+            if (overlaps_request(header) && stream.spelling(header) != replacement) {
+                edits.push_back({header, std::move(replacement)});
+            }
+        }
     }
     // A split on a runtime path is a statement of the body, withheld from
     // clang-format with its keyword's line above, so its keyword is indented
