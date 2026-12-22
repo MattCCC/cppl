@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# SPEC: FORALL-003 CONTRACT-003 CONTRACT-024 PROOF-019 SCHEMA-077
+# A refused syntax rule is one error at its exact token, with no follow-up
+# error, under every supported standard, and no object or evidence is
+# written: a chain of `<==>` without parentheses, a clause out of order, a
+# second `proves` or `invariant`, and a binding proved by a body without the
+# proposition it proves. Independent defects of one unit are each reported
+# once, at their own position.
+set -euo pipefail
+cppl=$1
+mkdir -p "$3"
+work=$(mktemp -d "$3/single-syntax-errors.XXXXXXXX")
+
+# reject POSITION|REASON...: every standard refuses the unit on stdin with
+# exactly the listed errors, each once, REASON at line:column POSITION, and
+# writes no object or evidence.
+reject() {
+    local dir expected position reason
+    dir=$(mktemp -d "$work/case.XXXXXXXX")
+    cat > "$dir/unit.cpp"
+    for standard in c++17 c++20 c++23; do
+        if "$cppl" "-std=$standard" -c "$dir/unit.cpp" -o "$dir/$standard.o" \
+            --cppl-emit-evidence="$dir/$standard.ev" > "$dir/log" 2>&1; then
+            cat "$dir/unit.cpp" >&2
+            echo "accepted under $standard" >&2
+            exit 1
+        fi
+        for expected in "$@"; do
+            position=${expected%%|*}
+            reason=${expected#*|}
+            if [ "$(grep -F "unit.cpp:$position: error [" "$dir/log" | grep -cF -- "$reason")" -ne 1 ]; then
+                echo "expected '$reason' once at $position under $standard" >&2
+                cat "$dir/log" >&2
+                exit 1
+            fi
+        done
+        if [ "$(grep -c ': error \[' "$dir/log")" -ne "$#" ]; then
+            echo "expected exactly $# error(s) under $standard" >&2
+            cat "$dir/log" >&2
+            exit 1
+        fi
+        test ! -e "$dir/$standard.o"
+        test ! -s "$dir/$standard.ev"
+    done
+}
+
+chain="'<==>' does not associate: parenthesize one side of the chain"
+
+# FORALL-003: a chain of equivalences in a C++ clause and in a mathematical
+# Law, refused at its second `<==>`.
+reject "2:23|$chain" <<'CPP'
+verified bool same(bool a, bool b)
+    ensures (a <==> b <==> result)
+{
+    return a == b;
+}
+CPP
+reject "3:22|mathematical declaration 'same': $chain" <<'CPP'
+law same(@Prop P, @Prop Q, @Prop R)
+    expects (P)
+    proves (P <==> Q <==> R);
+CPP
+
+# CONTRACT-003, CONTRACT-024: every `expects`, then `invariant`, then every
+# `ensures` or the one `proves`; the clause out of place is the error.
+reject "3:5|'expects' must precede the conclusion clause" <<'CPP'
+verified int f(int a)
+    ensures (result == a)
+    expects (a > 0)
+{
+    return a;
+}
+CPP
+reject "3:5|use one 'proves' clause; combine conjoined predicates with '&&'" <<'CPP'
+law twice(unsigned x)
+    proves (x == x)
+    proves (x <= x);
+CPP
+reject "4:5|use one 'invariant' clause; combine conjoined predicates with '&&'" <<'CPP'
+verified int f(int a)
+    expects (a > 0)
+    invariant (a > 1)
+    invariant (a > 2)
+    ensures (result == a)
+{
+    return a;
+}
+CPP
+
+# A binding proved by a body states its proposition, in a concrete proof and
+# in the body of a mathematical Law; the body is not refused a second time.
+reject "5:13|a binding proved by a body states the proposition it proves" <<'CPP'
+law refl_eq(unsigned x) proves (x == x);
+proof p(unsigned x)
+    proves (x == x)
+{
+    let h = {
+        exact refl_eq(x);
+    }
+    exact h;
+}
+CPP
+reject "6:13|a binding proved by a body states the proposition it proves" <<'CPP'
+law refl_eq(@Z x)
+    proves (x == x);
+law twice(@Z a)
+    proves (a == a)
+{
+    let h = {
+        exact refl_eq(a);
+    }
+}
+CPP
+
+# Independent defects of declarations are each reported once.
+reject "3:5|'expects' must precede the conclusion clause" \
+    "9:5|use one 'proves' clause" \
+    "15:13|a binding proved by a body states the proposition it proves" <<'CPP'
+verified int f(int a)
+    ensures (result == a)
+    expects (a > 0)
+{
+    return a;
+}
+law twice(unsigned x)
+    proves (x == x)
+    proves (x <= x);
+law refl_eq(unsigned x) proves (x == x);
+proof p(unsigned x)
+    proves (x == x)
+{
+    let k = refl_eq(x);
+    let h = {
+        exact k;
+    }
+    exact h;
+}
+CPP
+
+# Each chain in a C++ clause is reported once, at its own second `<==>`.
+reject "2:23|$chain" "7:28|$chain" <<'CPP'
+verified bool f(bool a, bool b)
+    ensures (a <==> b <==> result)
+{
+    return a == b;
+}
+verified bool g(bool a, bool b)
+    ensures (result <==> a <==> b)
+{
+    return a == b;
+}
+CPP
