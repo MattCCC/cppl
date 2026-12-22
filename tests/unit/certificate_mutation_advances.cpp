@@ -101,8 +101,9 @@ Plan plan_of(const cppl::clangbridge::ResourceProgram& lowered) {
                 continue;
             }
             for (const auto& run : object.runs) {
-                entry.push_back(obligations::PlannedChunk{object.region, run.state, run.version,
-                                                          obligations::PlannedLeaves{run.lo, run.hi, run.from, run.to}});
+                entry.push_back(
+                    obligations::PlannedChunk{object.region, run.state, run.version,
+                                              obligations::PlannedLeaves{run.lo, run.hi, run.from, run.to}});
             }
         }
     }
@@ -201,10 +202,9 @@ void force_forgets(const Case& base, Tally& tally) {
                 }
                 resource::Certificate mutant = base.certificate;
                 std::get<resource::Forget>(mutant.functions.front().edges[position].steps[step]).chunk = chunk;
-                certificate_mutation::put(base, tally,
-                                          "edge proof " + std::to_string(position) + " forgets chunk " +
-                                              std::to_string(chunk),
-                                          mutant);
+                certificate_mutation::put(
+                    base, tally, "edge proof " + std::to_string(position) + " forgets chunk " + std::to_string(chunk),
+                    mutant);
             }
         }
     }
@@ -233,8 +233,7 @@ void forge_head_states(const Fill& fill, Tally& tally) {
             // Only a claim that an indeterminate element is initialized: a
             // version alone names contents, and a join version may be given.
             if (!low.leaves || !high.leaves || low.region != high.region || !low.leaves->to ||
-                low.state != resource::ObjectState::Initialized ||
-                high.state != resource::ObjectState::Indeterminate) {
+                low.state != resource::ObjectState::Initialized || high.state != resource::ObjectState::Indeterminate) {
                 continue;
             }
             const std::string where = "the plan at node " + std::to_string(node) + " ";

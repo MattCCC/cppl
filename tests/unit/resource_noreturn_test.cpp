@@ -92,8 +92,8 @@ Program admit(const Unit& unit, std::string_view name) {
 void expect_lowered(const Program& lowered, std::string_view name, std::string_view standard, int line) {
     if (!lowered) {
         testing::fail(__FILE__, line,
-                      named(name, standard) + " was refused under " + lowered.error().rule + " as: " +
-                          lowered.error().message);
+                      named(name, standard) + " was refused under " + lowered.error().rule +
+                          " as: " + lowered.error().message);
     }
 }
 

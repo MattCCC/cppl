@@ -112,9 +112,8 @@ std::vector<std::pair<std::string, Change>> stored_changes(const resource::Resou
                                  });
         }
         if (stored.owns) {
-            changes.emplace_back(leaf + "owning two leaves", [at](resource::ResourceState& changed) {
-                changed.stored[at].owns->leaves = 2;
-            });
+            changes.emplace_back(leaf + "owning two leaves",
+                                 [at](resource::ResourceState& changed) { changed.stored[at].owns->leaves = 2; });
             changes.emplace_back(leaf + "owning by delete[]", [at](resource::ResourceState& changed) {
                 changed.stored[at].owns->form = resource::ReleaseForm::DeleteArray;
             });

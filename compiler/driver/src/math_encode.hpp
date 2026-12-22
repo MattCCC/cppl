@@ -110,9 +110,8 @@ struct Encode {
     // COLLECTION-001. Reads whose collection or index reads a construction.
     artifact::SchemaNode read_bound(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
                                     std::size_t depth, const Node& n) const;
-    std::optional<artifact::SchemaNode> stated(const artifact::SchemaNode& collection,
-                                               const artifact::SchemaNode& key, const Node* name,
-                                               const Node& n) const;
+    std::optional<artifact::SchemaNode> stated(const artifact::SchemaNode& collection, const artifact::SchemaNode& key,
+                                               const Node* name, const Node& n) const;
     artifact::SchemaNode dependent_read(artifact::SchemaNode value, const Node& n) const;
     void resolve_reads(artifact::SchemaNode& t, std::size_t next, std::size_t limit,
                        std::vector<artifact::SchemaNode>& bounds, const Node& n) const;

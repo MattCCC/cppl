@@ -70,7 +70,8 @@ class Ranges {
             previous = bound;
         }
         for (std::size_t index = chunks_.size(); index-- > 0;) {
-            if (chunks_[index].footprint.region == region && chunks_[index].footprint.lo == chunks_[index].footprint.hi) {
+            if (chunks_[index].footprint.region == region &&
+                chunks_[index].footprint.lo == chunks_[index].footprint.hi) {
                 drop(index);
             }
         }
@@ -162,7 +163,9 @@ class Ranges {
     std::expected<void, std::string> place(resource::RegionVar region, const kernel::Term& bound,
                                            const std::vector<kernel::Term>& planned,
                                            const std::optional<kernel::Term>& previous) {
-        const auto of_region = [&](const resource::Chunk& chunk) { return chunk.footprint.region == region; };
+        const auto of_region = [&](const resource::Chunk& chunk) {
+            return chunk.footprint.region == region;
+        };
         if (std::ranges::any_of(chunks_, [&](const resource::Chunk& chunk) {
                 return of_region(chunk) && (chunk.footprint.lo == bound || chunk.footprint.hi == bound);
             })) {
@@ -173,8 +176,7 @@ class Ranges {
                 continue;
             }
             for (const kernel::Term& held : {chunk.footprint.lo, chunk.footprint.hi}) {
-                if (std::ranges::find(planned, held) == planned.end() && at_most(held, bound) &&
-                    at_most(bound, held)) {
+                if (std::ranges::find(planned, held) == planned.end() && at_most(held, bound) && at_most(bound, held)) {
                     move_bound(region, held, bound);
                     return {};
                 }
@@ -271,8 +273,8 @@ class Ranges {
             if (!low || !high) {
                 return std::unexpected("a chunk of an array was lost while it was laid out");
             }
-            steps_.emplace_back(resource::JoinRange{static_cast<std::uint32_t>(*low), static_cast<std::uint32_t>(*high),
-                                                    run.version});
+            steps_.emplace_back(
+                resource::JoinRange{static_cast<std::uint32_t>(*low), static_cast<std::uint32_t>(*high), run.version});
             chunks_.erase(chunks_.begin() + static_cast<std::ptrdiff_t>(std::max(*low, *high)));
             chunks_.erase(chunks_.begin() + static_cast<std::ptrdiff_t>(std::min(*low, *high)));
             whole.footprint.hi = pieces[next].footprint.hi;

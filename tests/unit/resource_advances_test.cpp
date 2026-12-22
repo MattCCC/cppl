@@ -69,8 +69,9 @@ Plan plan_of(const clangbridge::ResourceProgram& lowered) {
                 continue;
             }
             for (const auto& run : object.runs) {
-                entry.push_back(obligations::PlannedChunk{
-                    object.region, run.state, run.version, obligations::PlannedLeaves{run.lo, run.hi, run.from, run.to}});
+                entry.push_back(
+                    obligations::PlannedChunk{object.region, run.state, run.version,
+                                              obligations::PlannedLeaves{run.lo, run.hi, run.from, run.to}});
             }
         }
     }

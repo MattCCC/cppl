@@ -36,9 +36,9 @@ static_assert(std::to_underlying(resource::Nullness::MaybeNull) + 1 == kNullness
 
 // The tag of each operation and ghost step, in the order of its variant.
 inline constexpr std::array<std::string_view, 23> kOperationTags = {
-    "assign",  "branch", "test-null", "acquire", "begin", "read",   "read-pointer", "write",
-    "end",     "release", "launder",  "offset",  "member", "copy", "null",         "call",
-    "assume",  "return", "unwind",   "terminate", "require", "store", "read-stored"};
+    "assign", "branch",  "test-null", "acquire",   "begin",   "read",  "read-pointer", "write",
+    "end",    "release", "launder",   "offset",    "member",  "copy",  "null",         "call",
+    "assume", "return",  "unwind",    "terminate", "require", "store", "read-stored"};
 inline constexpr std::array<std::string_view, 12> kStepTags = {
     "split-range", "join-range",   "split-permission", "join-permission", "forget", "drop-chunk",
     "drop-token",  "drop-guarded", "revise",           "close",           "weaken", "unhold"};

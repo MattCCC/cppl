@@ -261,8 +261,8 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
 
         const std::optional<std::vector<vir::Parameter>> parameters =
             convert_parameters(*function, engine, described(declaration));
-        if (!parameters.has_value() || refuse_refined_object(*function, declaration.proposition_location,
-                                                             described(declaration), engine)) {
+        if (!parameters.has_value() ||
+            refuse_refined_object(*function, declaration.proposition_location, described(declaration), engine)) {
             continue;
         }
 
@@ -282,8 +282,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
                    described(declaration) + " cannot be given formal meaning: " + reason);
             continue;
         }
-        if (refuse_value_function(*proposition, declaration.proposition_location, described(declaration),
-                                  engine)) {
+        if (refuse_value_function(*proposition, declaration.proposition_location, described(declaration), engine)) {
             continue;
         }
 

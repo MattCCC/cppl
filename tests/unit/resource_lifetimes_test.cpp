@@ -137,19 +137,19 @@ CPPL_TEST(scope_exits_and_objects_the_lowering_does_not_model_are_refused_by_nam
         std::string_view rule;
         std::string_view what;
     };
-    const std::string source = with_classes(
-        "int jumped(bool c) { { Counter a(1); if (c) { goto out; } } out: return 0; }\n"
-        "int thrown(bool c) { Counter a(1); if (c) { throw 1; } return a.value; }\n"
-        "int tried() { try { Counter a(1); return a.value; } catch (...) { return 0; } }\n"
-        "int temporary() { return Counter(1).value; }\n"
-        "int arrayed() { Counter both[2] = {Counter(1), Counter(2)}; return both[0].value; }\n"
-        "struct Box { Box() : p(new int(1)) {} ~Box() { delete p; } int* p; };\n"
-        "int boxed() { Box b; return 0; }\n"
-        "struct Holder { Holder() : c(1) {} Counter c; };\n"
-        "int held() { Holder h; return 0; }\n");
+    const std::string source =
+        with_classes("int jumped(bool c) { { Counter a(1); if (c) { goto out; } } out: return 0; }\n"
+                     "int thrown(bool c) { Counter a(1); if (c) { throw 1; } return a.value; }\n"
+                     "int tried() { try { Counter a(1); return a.value; } catch (...) { return 0; } }\n"
+                     "int temporary() { return Counter(1).value; }\n"
+                     "int arrayed() { Counter both[2] = {Counter(1), Counter(2)}; return both[0].value; }\n"
+                     "struct Box { Box() : p(new int(1)) {} ~Box() { delete p; } int* p; };\n"
+                     "int boxed() { Box b; return 0; }\n"
+                     "struct Holder { Holder() : c(1) {} Counter c; };\n"
+                     "int held() { Holder h; return 0; }\n");
     const std::vector<Refused> cases{
-        {"jumped", "MEM-052", "Goto"},          {"thrown", "MEM-052", "Throw"},  {"tried", "MEM-052", "Try"},
-        {"temporary", "MEM-066", "temporary"},  {"arrayed", "MEM-057", "'Counter'"}, {"boxed", "MEM-068", "'p'"},
+        {"jumped", "MEM-052", "Goto"},         {"thrown", "MEM-052", "Throw"},      {"tried", "MEM-052", "Try"},
+        {"temporary", "MEM-066", "temporary"}, {"arrayed", "MEM-057", "'Counter'"}, {"boxed", "MEM-068", "'p'"},
         {"held", "MEM-06", "Counter"},
     };
     std::string failures;

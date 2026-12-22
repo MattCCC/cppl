@@ -160,8 +160,8 @@ struct Search {
         if (const auto pairs = congruent_operands(a, b, context, facts)) {
             N condition{"top"};
             for (const auto& [x, y] : *pairs) {
-                auto part = scalar_type(infer_type(x, context)) ? N{"eq", 0, {value(x), value(y)}}
-                                                                : sufficient(x, y, rewrites);
+                auto part =
+                    scalar_type(infer_type(x, context)) ? N{"eq", 0, {value(x), value(y)}} : sufficient(x, y, rewrites);
                 condition = conjoin(std::move(condition), std::move(part));
             }
             if (condition.tag != "bottom")
@@ -184,9 +184,8 @@ SchemaNode sufficient_equality(const SchemaNode& a, const SchemaNode& b, const T
     return Search{context, facts, value, state}.sufficient(a, b, kRewrites);
 }
 
-void read_congruences(const SchemaNode& read, const SchemaNode& result, CongruentReads& state,
-                      const Telescope& context, Relations& facts, const ScalarValue& value,
-                      std::vector<SchemaNode>& given) {
+void read_congruences(const SchemaNode& read, const SchemaNode& result, CongruentReads& state, const Telescope& context,
+                      Relations& facts, const ScalarValue& value, std::vector<SchemaNode>& given) {
     if (!shape(read, "at", 3))
         return;
     const auto earlier = state.observed.size();
@@ -196,8 +195,7 @@ void read_congruences(const SchemaNode& read, const SchemaNode& result, Congruen
         const auto pairs = congruent_operands(prior.first, read, context, facts);
         if (!pairs || (!pairs->empty() && !scalar_type(infer_type(pairs->front().first, context))))
             continue;
-        N equal = pairs->empty() ? N{"top"}
-                                 : N{"eq", 0, {value(pairs->front().first), value(pairs->front().second)}};
+        N equal = pairs->empty() ? N{"top"} : N{"eq", 0, {value(pairs->front().first), value(pairs->front().second)}};
         require(given.size() < kSlots, "observation pair limit");
         given.push_back({"imp", 0, {std::move(equal), N{"eq", 0, {prior.second, result}}}});
     }

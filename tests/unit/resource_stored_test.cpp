@@ -172,8 +172,8 @@ CPPL_TEST(ADestructorThatDoesNotReleaseIsRefused) {
 CPPL_TEST(ADestructorThatReleasesTwiceIsRefused) {
     resource::Function function = resource_stored::drop_box();
     function.nodes[3].edges = {resource_stored::normal(5)};
-    function.nodes.push_back(resource::Node{resource::Release{p(1), resource::ReleaseForm::DeleteScalar, {}},
-                                            {resource_stored::normal(4)}});
+    function.nodes.push_back(
+        resource::Node{resource::Release{p(1), resource::ReleaseForm::DeleteScalar, {}}, {resource_stored::normal(4)}});
     Plan plan = resource_stored::drop_box_plan();
     plan.steps.erase({3, 0});
     plan.steps[{5, 0}] = {resource::Unhold{0}};
@@ -222,8 +222,8 @@ CPPL_TEST(OwnedStorageMeetsOnlyARequirementThatKeepsIt) {
         sink.regions = 1;
         sink.pre.chunks = {resource::Chunk{resource_stored::leaves(0, 1, 1), resource::Fraction::whole(),
                                            ObjectState::Absent, resource::Version{0}}};
-        sink.pre.releases = {resource::ReleaseToken{resource::RegionVar{0}, resource::ReleaseForm::DeleteScalar,
-                                                    {}, owned}};
+        sink.pre.releases = {
+            resource::ReleaseToken{resource::RegionVar{0}, resource::ReleaseForm::DeleteScalar, {}, owned}};
         resource::Function function = resource_stored::owned_local();
         function.callees = {resource::Callee{sink.symbol, sink.implementation}};
         resource::Call call;

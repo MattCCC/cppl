@@ -784,8 +784,7 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
                 declared->parts[3] = std::move(law.parts[3]);
                 law = std::move(*declared);
             }
-            return SchemaClaim{std::move(law), identity.finish().to_hex(),
-                               P::implication(P::falsity(), P::falsity())};
+            return SchemaClaim{std::move(law), identity.finish().to_hex(), P::implication(P::falsity(), P::falsity())};
         }
         if (shape(law.parts[3], "assumption", 0)) {
             // SCHEMA-073. The goal that the steps left is one of the premises.
@@ -798,8 +797,7 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
                 declared->parts[3] = std::move(law.parts[3]);
                 law = std::move(*declared);
             }
-            return SchemaClaim{std::move(law), identity.finish().to_hex(),
-                               P::implication(P::falsity(), P::falsity())};
+            return SchemaClaim{std::move(law), identity.finish().to_hex(), P::implication(P::falsity(), P::falsity())};
         }
         const auto& edge = law.parts[3];
         const bool split = detail::split_requested(edge, numeric);
@@ -811,9 +809,9 @@ std::expected<SchemaClaim, std::string> reduce(std::string_view certificate, con
                             : (split || shape(edge, "direct", 0) ? law.parts[2] : instantiate(law, edge, prefix));
         if (required)
             *required = body;
-        auto [goal, atoms] = detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)},
-                                                 original, {numeric, mixed, decisions, product || reuse, split, congruent},
-                                                 plan);
+        auto [goal, atoms] =
+            detail::reconstruct({std::move(context), std::move(guards), given.parts, std::move(body)}, original,
+                                {numeric, mixed, decisions, product || reuse, split, congruent}, plan);
         for (std::size_t i = 0; atoms && i <= atoms; ++i)
             goal = P::for_all(Reduction::token(), std::move(goal));
         if (declared) {

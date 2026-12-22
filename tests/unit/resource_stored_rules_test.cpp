@@ -63,27 +63,27 @@ resource::Version v(std::uint32_t value) {
 }
 
 resource::Chunk leaf(std::uint32_t index, ObjectState state, std::uint32_t version) {
-    return resource::Chunk{resource::Footprint{r(kPair), resource::Generation{0}, resource::integer(index),
-                                               resource::integer(index + 1)},
-                           resource::Fraction::whole(), state, v(version)};
+    return resource::Chunk{
+        resource::Footprint{r(kPair), resource::Generation{0}, resource::integer(index), resource::integer(index + 1)},
+        resource::Fraction::whole(), state, v(version)};
 }
 
 resource::Provenance pair_of(std::uint32_t pointer) {
-    return resource::Provenance{p(pointer),           r(kPair),             resource::Generation{0},
-                                resource::integer(0), resource::integer(0), resource::integer(2),
-                                2};
+    return resource::Provenance{
+        p(pointer),           r(kPair), resource::Generation{0}, resource::integer(0), resource::integer(0),
+        resource::integer(2), 2};
 }
 
 resource::Chunk block(ObjectState state, std::uint32_t version) {
-    return resource::Chunk{resource::Footprint{r(kBlock), resource::Generation{0}, resource::integer(0),
-                                               resource::integer(1)},
-                           resource::Fraction::whole(), state, v(version)};
+    return resource::Chunk{
+        resource::Footprint{r(kBlock), resource::Generation{0}, resource::integer(0), resource::integer(1)},
+        resource::Fraction::whole(), state, v(version)};
 }
 
 resource::Provenance block_of(std::uint32_t pointer) {
-    return resource::Provenance{p(pointer),           r(kBlock),            resource::Generation{0},
-                                resource::integer(0), resource::integer(0), resource::integer(1),
-                                1};
+    return resource::Provenance{
+        p(pointer),           r(kBlock), resource::Generation{0}, resource::integer(0), resource::integer(0),
+        resource::integer(1), 1};
 }
 
 resource::ReleaseToken authority(bool owned) {
@@ -104,9 +104,9 @@ resource::Stored closed_leaf(std::uint32_t index, std::uint32_t version, Nullnes
 
 // What a leaf owning one int opens to, in region kFresh at version 5.
 resource::Chunk opened_chunk() {
-    return resource::Chunk{resource::Footprint{r(kFresh), resource::Generation{0}, resource::integer(0),
-                                               resource::integer(1)},
-                           resource::Fraction::whole(), ObjectState::Initialized, v(5)};
+    return resource::Chunk{
+        resource::Footprint{r(kFresh), resource::Generation{0}, resource::integer(0), resource::integer(1)},
+        resource::Fraction::whole(), ObjectState::Initialized, v(5)};
 }
 
 resource::ReleaseToken opened_authority() {
@@ -114,9 +114,9 @@ resource::ReleaseToken opened_authority() {
 }
 
 resource::Provenance opened_fact(std::uint32_t target) {
-    return resource::Provenance{p(target),            r(kFresh),            resource::Generation{0},
-                                resource::integer(0), resource::integer(0), resource::integer(1),
-                                1};
+    return resource::Provenance{
+        p(target), r(kFresh), resource::Generation{0}, resource::integer(0), resource::integer(0), resource::integer(1),
+        1};
 }
 
 resource::RegionExtent opened_extent() {
@@ -280,12 +280,12 @@ CPPL_TEST(AStoreIsRefusedWhereItsPointerChunkSourceOrVersionIsNotItsOwn) {
     CPPL_CHECK(refused(node(rules(store_second()), absent, 1), "MEM-011", "held whole"));
     // The pointer stored, and the version the leaf gets: one of the
     // function's, held by nothing, whose contents no variable names.
-    CPPL_CHECK(refused(node(rules(resource::Store{p(4), 1, p(5), v(3)}), held, 1), "MEM-017",
-                       "at a version already held"));
-    CPPL_CHECK(refused(node(rules(resource::Store{p(4), 1, p(2), v(8)}), held, 1), "MEM-017",
-                       "at a version already held"));
-    CPPL_CHECK(refused(node(rules(resource::Store{p(4), 1, p(2), v(1)}), held, 1), "MEM-017",
-                       "at a version already held"));
+    CPPL_CHECK(
+        refused(node(rules(resource::Store{p(4), 1, p(5), v(3)}), held, 1), "MEM-017", "at a version already held"));
+    CPPL_CHECK(
+        refused(node(rules(resource::Store{p(4), 1, p(2), v(8)}), held, 1), "MEM-017", "at a version already held"));
+    CPPL_CHECK(
+        refused(node(rules(resource::Store{p(4), 1, p(2), v(1)}), held, 1), "MEM-017", "at a version already held"));
     resource::Function named = rules(store_second());
     named.logical = {resource_stored::kZ};
     named.contents = {resource::Contents{v(3), resource::LogicalVar{0}}};
@@ -294,8 +294,8 @@ CPPL_TEST(AStoreIsRefusedWhereItsPointerChunkSourceOrVersionIsNotItsOwn) {
     CPPL_CHECK(refused(node(rules(store_second(), {}), held, 1), "MEM-017", "the one normal edge"));
     CPPL_CHECK(refused(node(rules(store_second(), {resource_stored::edge(EdgeKind::Exceptional, 1)}), held, 1),
                        "MEM-017", "the one normal edge"));
-    CPPL_CHECK(refused(node(rules(resource::Store{p(4), 2, p(2), v(3)}), held, 1), "MEM-017",
-                       "a leaf outside the element"));
+    CPPL_CHECK(
+        refused(node(rules(resource::Store{p(4), 2, p(2), v(3)}), held, 1), "MEM-017", "a leaf outside the element"));
 }
 
 // A stored read gives its target the value the leaf holds: every fact of the
@@ -365,8 +365,8 @@ CPPL_TEST(AStoredReadIsRefusedWhereItsLeafTargetRegionOrVersionIsNotItsOwn) {
     CPPL_CHECK(refused(node(rules(read_second()), held, 1), "MEM-070", "names no stored leaf it holds"));
     resource::ResourceState elsewhere = held;
     elsewhere.stored.front().holder = block(ObjectState::Initialized, 3);
-    CPPL_CHECK(refused(node(rules(read_second()), elsewhere, 0), "MEM-013",
-                       "the stored leaf named is not of the region"));
+    CPPL_CHECK(
+        refused(node(rules(read_second()), elsewhere, 0), "MEM-013", "the stored leaf named is not of the region"));
     // The target, the edges and the leaf within the element.
     CPPL_CHECK(refused(node(rules(read_second(0)), held, 0), "MEM-017", "reads a pointer into a parameter"));
     CPPL_CHECK(refused(node(rules(read_second(5)), held, 0), "MEM-017", "reads a pointer into a parameter"));
@@ -392,8 +392,8 @@ CPPL_TEST(AStoredReadIsRefusedWhereItsLeafTargetRegionOrVersionIsNotItsOwn) {
     // Its version: not one held, not one the function does not have, not one
     // an operation establishes, not one whose contents a variable names.
     for (const std::uint32_t version : {3U, 8U}) {
-        CPPL_CHECK(refused(node(rules(resource::ReadStored{p(3), p(4), 1, r(kFresh), v(version)}), held, 0),
-                           "MEM-071", "already held, established or named"));
+        CPPL_CHECK(refused(node(rules(resource::ReadStored{p(3), p(4), 1, r(kFresh), v(version)}), held, 0), "MEM-071",
+                           "already held, established or named"));
     }
     resource::Function established = rules(read_second());
     established.nodes.push_back(resource::Node{resource::Write{p(4), 1, v(5)}, {normal(1)}});
@@ -475,8 +475,8 @@ CPPL_TEST(ACloseIsRefusedWhereTheLeafDoesNotHoldWhatItWouldOwn) {
     }
     // The pointer it is open with: tested for null, and null or known.
     resource::ResourceState untested = holding(open_leaf(1, 3, 2));
-    untested.guarded = {resource::Guarded{p(2), block_of(2), {block(ObjectState::Initialized, 2)},
-                                          {authority(false)}, {extent()}}};
+    untested.guarded = {
+        resource::Guarded{p(2), block_of(2), {block(ObjectState::Initialized, 2)}, {authority(false)}, {extent()}}};
     CPPL_CHECK(refused(steps(untested, {close(std::nullopt, std::nullopt)}), "MEM-071", "tested for null"));
     resource::ResourceState null = held;
     null.null = {p(2)};
@@ -549,8 +549,8 @@ CPPL_TEST(ALeafIsWeakenedOnlyClosedAndOnce) {
     }
     CPPL_CHECK(refused(steps(holding(closed_leaf(1, 3, Nullness::MaybeNull)), {resource::Weaken{0}}), "MEM-071",
                        "weakens no closed stored leaf"));
-    CPPL_CHECK(refused(steps(holding(open_leaf(1, 3, 2)), {resource::Weaken{0}}), "MEM-071",
-                       "weakens no closed stored leaf"));
+    CPPL_CHECK(
+        refused(steps(holding(open_leaf(1, 3, 2)), {resource::Weaken{0}}), "MEM-071", "weakens no closed stored leaf"));
     CPPL_CHECK(refused(steps(holding(closed_leaf(1, 3, Nullness::NotNull)), {resource::Weaken{1}}), "MEM-071",
                        "weakens no closed stored leaf"));
 }
@@ -570,11 +570,11 @@ CPPL_TEST(ALeafIsGivenUpOnlyWhereItOwnsNothing) {
     CPPL_CHECK(accepted(null));
     CPPL_CHECK(null->state.resources == back);
     for (const Nullness owning : {Nullness::NotNull, Nullness::MaybeNull}) {
-        CPPL_CHECK(refused(steps(holding(closed_leaf(1, 3, owning)), {resource::Unhold{0}}), "MEM-071",
-                           "may own storage"));
+        CPPL_CHECK(
+            refused(steps(holding(closed_leaf(1, 3, owning)), {resource::Unhold{0}}), "MEM-071", "may own storage"));
     }
-    CPPL_CHECK(refused(steps(holding(open_leaf(1, 3, 2)), {resource::Unhold{1}}), "MEM-071",
-                       "gives up no stored leaf"));
+    CPPL_CHECK(
+        refused(steps(holding(open_leaf(1, 3, 2)), {resource::Unhold{1}}), "MEM-071", "gives up no stored leaf"));
 }
 
 // A leaf is given up only at a version whose contents no variable names: its
@@ -660,10 +660,10 @@ CPPL_TEST(AnIndeterminateChunkIsTakenForInitializedOnlyOwedEmpty) {
 
     resource::ResourceState absent;
     absent.chunks = {leaf(1, ObjectState::Absent, 3)};
-    CPPL_CHECK(refused(steps(absent, {resource::Forget{0}}), "MEM-018",
-                       "forgets no initialized or indeterminate chunk"));
-    CPPL_CHECK(refused(steps(known, {resource::Forget{1}}), "MEM-018",
-                       "forgets no initialized or indeterminate chunk"));
+    CPPL_CHECK(
+        refused(steps(absent, {resource::Forget{0}}), "MEM-018", "forgets no initialized or indeterminate chunk"));
+    CPPL_CHECK(
+        refused(steps(known, {resource::Forget{1}}), "MEM-018", "forgets no initialized or indeterminate chunk"));
 }
 
 // The authority of storage a leaf owned is dropped by no step, held or
@@ -681,10 +681,10 @@ CPPL_TEST(NoStepDropsTheAuthorityALeafOwned) {
     CPPL_CHECK(dropped->state.resources.releases.empty());
 
     resource::ResourceState guarded;
-    guarded.guarded = {resource::Guarded{p(3), block_of(3), {block(ObjectState::Initialized, 2)},
-                                         {authority(true)}, {extent()}}};
-    CPPL_CHECK(refused(steps(guarded, {resource::DropGuarded{0}}), "MEM-071",
-                       "drops guarded storage a stored leaf owned"));
+    guarded.guarded = {
+        resource::Guarded{p(3), block_of(3), {block(ObjectState::Initialized, 2)}, {authority(true)}, {extent()}}};
+    CPPL_CHECK(
+        refused(steps(guarded, {resource::DropGuarded{0}}), "MEM-071", "drops guarded storage a stored leaf owned"));
     guarded.guarded.front().releases = {authority(false)};
     const auto unguarded = steps(guarded, {resource::DropGuarded{0}});
     CPPL_CHECK(accepted(unguarded));

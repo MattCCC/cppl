@@ -154,9 +154,8 @@ bool subscripts(CXCursor statement, CXCursor array, CXCursor counter, unsigned d
             }
         }
     }
-    return std::ranges::any_of(bridge::children_of(statement), [&](CXCursor child) {
-        return subscripts(child, array, counter, depth + 1);
-    });
+    return std::ranges::any_of(bridge::children_of(statement),
+                               [&](CXCursor child) { return subscripts(child, array, counter, depth + 1); });
 }
 
 bool is_one(const kernel::Term& term) {
@@ -287,8 +286,7 @@ void ResourceLowering::advance_head(const PathState& entry) {
         });
         if (array.naming != Naming::Object || array.object.runs.size() != 1 || array.layout.has_value() ||
             array.storage != resource::StorageKind::Automatic || before.state == resource::ObjectState::Initialized ||
-            shape->bound > array.object.leaves || excluded ||
-            !subscripts(loop, array.declaration, shape->counter, 0)) {
+            shape->bound > array.object.leaves || excluded || !subscripts(loop, array.declaration, shape->counter, 0)) {
             continue;
         }
         if (!join->variable.has_value()) {
@@ -439,8 +437,8 @@ void ResourceLowering::collapse_advance(const LiveObject& object) {
 std::vector<LiveObject> ResourceLowering::advancing_arrivals(std::size_t index, const std::vector<Route>& routes,
                                                              std::vector<LiveObject> arrivals) {
     const resource::RegionVar region = state_.live[index].object.region;
-    const auto advance = std::ranges::find_if(
-        advances_, [&](const Advance& each) { return each.active && each.region == region; });
+    const auto advance =
+        std::ranges::find_if(advances_, [&](const Advance& each) { return each.active && each.region == region; });
     if (advance == advances_.end() || heads_.empty() || !advance->branch.has_value() ||
         clang_equalCursors(advance->loop, heads_.back().statement) == 0) {
         return arrivals;
@@ -501,8 +499,10 @@ void ResourceLowering::advance_back_edge(const PathState& arriving, const std::v
                        std::ranges::find(advance.written, array->object.runs.front().version) != advance.written.end();
         if (brought) {
             const resource::Version version = counter->object.version;
-            const auto value = std::ranges::find_if(
-                values_, [&](const std::pair<resource::Version, kernel::Term>& known) { return known.first == version; });
+            const auto value =
+                std::ranges::find_if(values_, [&](const std::pair<resource::Version, kernel::Term>& known) {
+                    return known.first == version;
+                });
             const auto* added = value == values_.end() ? nullptr : std::get_if<kernel::Prim>(&value->second.node);
             brought = added != nullptr && added->op == kernel::PrimOp::AddWrap && added->arguments.size() == 2 &&
                       is_one(added->arguments[1]) &&

@@ -411,9 +411,9 @@ struct ReadStored {
     friend bool operator==(const ReadStored&, const ReadStored&) = default;
 };
 
-using Operation = std::variant<Assign, Branch, TestNull, Acquire, Begin, Read, ReadPointer, Write, End, Release,
-                               Launder, Offset, Member, Copy, Null, Call, Assume, Return, Unwind, Terminate, Require,
-                               Store, ReadStored>;
+using Operation =
+    std::variant<Assign, Branch, TestNull, Acquire, Begin, Read, ReadPointer, Write, End, Release, Launder, Offset,
+                 Member, Copy, Null, Call, Assume, Return, Unwind, Terminate, Require, Store, ReadStored>;
 
 // formal/rocq/Resource.v states one constructor of `operation` per alternative,
 // and tests/architecture/formal_model.sh holds the two counts equal.

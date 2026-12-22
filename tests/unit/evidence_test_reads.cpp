@@ -85,8 +85,8 @@ CPPL_TEST(an_equality_of_reads_of_two_sequences_requires_falsity) {
 
 CPPL_TEST(an_equality_of_calls_of_one_function_requires_equal_arguments) {
     // `f : @Fn<@N, T>`, `g : @Fn<@N, T>`, `h : @Fn<T, T>`, `i, j : @N`.
-    const std::vector<N> context{sort, N{"fn", 0, {natural, rigid}}, N{"fn", 0, {natural, rigid}},
-                                 N{"fn", 0, {rigid, rigid}}, natural, natural};
+    const std::vector<N> context{
+        sort, N{"fn", 0, {natural, rigid}}, N{"fn", 0, {natural, rigid}}, N{"fn", 0, {rigid, rigid}}, natural, natural};
     const N fi{"call", 1, {ref(4)}}, fj{"call", 1, {ref(5)}}, gi{"call", 2, {ref(4)}};
     const auto calls = numeric(context, {}, eq(fi, fj));
     const auto arguments = numeric(context, {}, eq(ref(4), ref(5)));
@@ -167,7 +167,9 @@ CPPL_TEST(a_term_from_under_a_binder_gives_no_instance_of_a_universal_equation) 
     const N unary{"fn", 0, {natural, natural}};
     const std::vector<N> context{sort, N{"fn", 0, {unary, rigid}}, N{"fn", 0, {natural, rigid}},
                                  N{"fn", 0, {unary, natural}}};
-    const auto lambda = [](N body) { return N{"lambda", 0, {N{"params", 0, {natural}}, std::move(body)}}; };
+    const auto lambda = [](N body) {
+        return N{"lambda", 0, {N{"params", 0, {natural}}, std::move(body)}};
+    };
     const N constant{"all", 0, {natural, eq(N{"call", 1, {lambda(ref(4))}}, N{"call", 2, {ref(4)}})}};
     const auto truth = numeric(context, {constant}, top);
     const auto falsity = numeric(context, {constant}, bottom);

@@ -4,7 +4,6 @@
 // never a rule of its own: it is written as a term and the reader computes
 // it with the rules of the three forms. Nothing built here is trusted.
 #include "cppl/artifact/collection_terms.hpp"
-
 #include "cppl/artifact/evidence.hpp"
 #include "evidence_collection_terms.hpp"
 #include "evidence_quantifiers.hpp"
@@ -35,8 +34,7 @@ N negated(const N& p) {
 }
 
 bool scalar(const N& type) {
-    return detail::shape(type, "natural", 0) || detail::shape(type, "integer", 0) ||
-           detail::shape(type, "boolean", 0);
+    return detail::shape(type, "natural", 0) || detail::shape(type, "integer", 0) || detail::shape(type, "boolean", 0);
 }
 
 bool sequence(const N& type) {
@@ -152,8 +150,7 @@ class Builder {
         std::ranges::reverse(all);
         for (auto& segment : all) {
             const auto mirror = [&](std::size_t guards) {
-                return binary("natSub", inside(segment.parts[0], guards),
-                              binary("add", parameter(), N{"nat_lit", 1}));
+                return binary("natSub", inside(segment.parts[0], guards), binary("add", parameter(), N{"nat_lit", 1}));
             };
             const auto index = mirror(2);
             auto& body = body_of(segment);
@@ -260,9 +257,8 @@ class Builder {
                           "(RFC 0068)"};
         const bool one = name == "reverse" || name == "keys";
         const bool three = name == "update" || name == "put";
-        const bool two = name == "concat" || name == "transform" || name == "set_union" ||
-                         name == "set_intersection" || name == "set_difference" || name == "insert" ||
-                         name == "erase" || name == "filter";
+        const bool two = name == "concat" || name == "transform" || name == "set_union" || name == "set_intersection" ||
+                         name == "set_difference" || name == "insert" || name == "erase" || name == "filter";
         require(one || two || three, "unknown collection construction");
         require(o.size() == (one ? 1U : two ? 2U : 3U), "wrong number of operands for a collection construction");
         if (name == "concat")
@@ -287,8 +283,7 @@ class Builder {
     }
 };
 
-template <typename Build>
-std::expected<SchemaNode, std::string> built(Build&& build) {
+template <typename Build> std::expected<SchemaNode, std::string> built(Build&& build) {
     try {
         return build();
     } catch (const Invalid& error) {
@@ -318,8 +313,7 @@ SchemaNode map_term(SchemaNode key, SchemaNode value, SchemaNode domain, SchemaN
 }
 
 std::expected<SchemaNode, std::string> construction_term(std::string_view name,
-                                                         const std::vector<TermOperand>& operands,
-                                                         TermScope scope) {
+                                                         const std::vector<TermOperand>& operands, TermScope scope) {
     return built([&] { return Builder{scope}.build(name, operands); });
 }
 } // namespace cppl::artifact

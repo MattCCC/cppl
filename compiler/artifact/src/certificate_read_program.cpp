@@ -143,8 +143,8 @@ std::optional<resource::Operation> CertificateReader::stored_operation(std::stri
         if (!version) {
             return std::nullopt;
         }
-        return resource::Operation(resource::Store{resource::PointerVar{*pointer}, *leaf,
-                                                   resource::PointerVar{*source}, resource::Version{*version}});
+        return resource::Operation(resource::Store{resource::PointerVar{*pointer}, *leaf, resource::PointerVar{*source},
+                                                   resource::Version{*version}});
     }
     const std::optional<std::uint32_t> target = count();
     const std::optional<std::uint32_t> pointer = target ? count() : std::nullopt;
@@ -155,8 +155,7 @@ std::optional<resource::Operation> CertificateReader::stored_operation(std::stri
         return std::nullopt;
     }
     return resource::Operation(resource::ReadStored{resource::PointerVar{*target}, resource::PointerVar{*pointer},
-                                                    *leaf, resource::RegionVar{*region},
-                                                    resource::Version{*version}});
+                                                    *leaf, resource::RegionVar{*region}, resource::Version{*version}});
 }
 
 std::optional<resource::Operation> CertificateReader::pointer_operation(std::string_view tag) {
