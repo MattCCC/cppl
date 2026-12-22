@@ -19,9 +19,12 @@ Local Open Scope list_scope.
 
 
 
+(* The call as it is written, or with its operands in another order from the
+   state the machine begins them in. *)
 Definition outer_choice E f env i es (m : exec rv) :=
   m = row_source E f env i es \/
-  exists order run, arranged rv (entry_roles E (kernel E) f env es) order run /\ m = run (kernel E i).
+  exists order run, arranged rv (entry_roles E (kernel E) f env es) order run /\
+    m = NativeCxxOrderBridge.begun_run (entry_roles E (kernel E) f env es) run (kernel E i).
 
 Lemma outer_plans : forall E f env i es m, call_plan E f env i es None m <-> outer_choice E f env i es m.
 Proof.
@@ -32,12 +35,13 @@ Qed.
 
 Lemma outer_pure : forall E f env i es M n Q X,
   pure (row_source E f env i es) M n Q X ->
-  all_orders (entry_roles E (kernel E) f env es) (kernel E i)
-    (returns M n Q) (returns M n X) (State M n) ->
+  (forall j, n <= j -> all_orders (entry_roles E (kernel E) f env es) (kernel E i)
+    (returns M j Q) (returns M j X) (State M j)) ->
   forall m, outer_choice E f env i es m -> pure m M n Q X.
 Proof.
   intros * Source Orders m [->|(order & run & Plan & ->)];[exact Source|].
-  exact (proj2 (Orders order (arrangement_permutation _ _ _ _ Plan)) run Plan).
+  apply NativeCxxOrderBridge.pure_begun. intros j Le.
+  exact (proj2 (Orders j Le order (arrangement_permutation _ _ _ _ Plan)) run Plan).
 Qed.
 
 Theorem motive_plan_exact : forall E f env M n w s P,

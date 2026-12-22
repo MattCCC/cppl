@@ -146,7 +146,8 @@ Theorem returning_order : forall id f i es, In (id,f) kernel_functions ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
-    forall run, arranged rv us order run -> ends (run (kernel E i)) (State M j) (Returned t v).
+    forall run, arranged rv us order run -> ends (run (kernel E i))
+      (if free false us then NativeCxxOrderBridge.begun us (State M j) else State M j) (Returned t v).
 Proof.
   intros * Owner E env M j t v B [X|[Site Bind]] Src.
   - exact (step_result id f i es Owner E env M j t v B X Src).
@@ -154,6 +155,10 @@ Proof.
     destruct Bind as (two & o & p & F & ps & -> & Input).
     intros us order Perm. split;[now apply every_order|].
     unfold recursive_source in Src. rewrite eval_function in Src.
-    intros run Plan. exact (floating_return rv E (scope_of f) env M j two o p F ps B Input
+    assert (Moved : free false us = false).
+    { exact (eq_trans (f_equal (free false) (floating_roles_exact E (scope_of f) env two o (proj1 Input)))
+        (floating_moves E (scope_of f) env two)). }
+    rewrite Moved. intros run Plan.
+    exact (floating_return rv E (scope_of f) env M j two o p F ps B Input
       (kernel E floating_term_id) t v Src order run Plan).
 Qed.

@@ -31,6 +31,22 @@ Definition pred_inputs E sc env M j es T x y :=
     gives M c (enc_of_term y) /\ ty_fits T /\ term_fits x /\ term_fits y /\
     supplies E sc env M j es [a;b;c].
 
+Theorem comparison_later : forall E sc env M j es T x y,
+  below j M -> pred_inputs E sc env M j es T x y ->
+  let us := fact_args E sc env es in
+  let Q := eq (comparison_value T x y) in
+  forall n, j <= n ->
+  pure (recursive_source E sc env comparison_id es) M n Q only_allocation /\
+  all_orders us (kernel E comparison_id) (returns M n Q)
+    (returns M n only_allocation) (State M n).
+Proof.
+  intros * B (a & b & c & A & X & Y & Fit & Left & Right & Args) us Q n Le.
+  assert (Body : factory E M j comparison_id [a;b;c] (comparison_value T x y)).
+  { apply yields_factory;[exact B|]. intros m Fresh.
+    exact (proposition_equality_spec E a b c T x y M m Fresh A X Y Fit Left Right). }
+  exact (factory_orders E sc env M j es [a;b;c] comparison_id _ Args Body n Le).
+Qed.
+
 Theorem comparison_orders : forall E sc env M j es T x y,
   below j M -> pred_inputs E sc env M j es T x y ->
   let us := fact_args E sc env es in
@@ -39,11 +55,7 @@ Theorem comparison_orders : forall E sc env M j es T x y,
   all_orders us (kernel E comparison_id) (returns M j Q)
     (returns M j only_allocation) (State M j).
 Proof.
-  intros * B (a & b & c & A & X & Y & Fit & Left & Right & Args) us Q.
-  assert (Body : factory E M j comparison_id [a;b;c] (comparison_value T x y)).
-  { apply yields_factory;[exact B|]. intros m Le.
-    exact (proposition_equality_spec E a b c T x y M m Le A X Y Fit Left Right). }
-  exact (factory_orders E sc env M j es [a;b;c] comparison_id _ Args Body j (le_n j)).
+  intros * B Args us Q. exact (comparison_later E sc env M j es T x y B Args j (le_n j)).
 Qed.
 
 Definition comparison_frame env M p op w s x y :=

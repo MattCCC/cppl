@@ -25,9 +25,11 @@ Local Open Scope list_scope.
 
 
 Definition call_ready E f env i es s :=
-  all_at rv (entry_roles E (kernel E) f env es) (kernel E i) s.
+  all_at rv (entry_roles E (kernel E) f env es) (kernel E i)
+    (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) s).
 Definition call_scan E f env i es s :=
-  scan_depth rv (entry_roles E (kernel E) f env es) (kernel E i) s.
+  scan_depth rv (entry_roles E (kernel E) f env es) (kernel E i)
+    (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) s).
 
 Theorem recorded_ready : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
@@ -47,7 +49,7 @@ Theorem call_scan_exact : forall E f env i es s,
   forall j, call_ready E f env i es s j <-> call_scan E f env i es s limit <= j.
 Proof.
   intros * Good Clean limit Ready.
-  exact (scan_optimal rv _ (kernel E i) s
+  exact (scan_optimal rv _ (kernel E i) (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) s)
     (policy_stability E _ _ (arguments_valid E (scope_of f) env es Good Clean) (kernel_valid E i))
     limit Ready).
 Qed.
@@ -57,7 +59,8 @@ Theorem call_scan_independent : forall E f env i es s,
   forall a b, call_ready E f env i es s a -> call_ready E f env i es s b ->
   call_scan E f env i es s a = call_scan E f env i es s b.
 Proof.
-  intros * Good Clean. exact (scan_unique rv _ (kernel E i) s
+  intros * Good Clean.
+  exact (scan_unique rv _ (kernel E i) (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) s)
     (policy_stability E _ _ (arguments_valid E (scope_of f) env es Good Clean) (kernel_valid E i))).
 Qed.
 
@@ -73,11 +76,13 @@ Proof.
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
   pose proof (arguments_valid E (scope_of f) env es Good Clean) as Valid.
   destruct (recorded_ready _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src) as [limit Ready].
-  destruct (scan_script E _ (kernel E i) (State M n) Valid (kernel_valid E i) limit Ready)
-    as (p & o & Plan & Cut).
+  destruct (scan_script E _ (kernel E i)
+    (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) (State M n))
+    Valid (kernel_valid E i) limit Ready) as (p & o & Plan & Cut).
   set (b := call_scan E f env i es (State M n) limit).
   assert (Chosen : cutoff (adaptive_call E f env i es (scripted p)) (State M n) b o).
-  { intros j. unfold adaptive_call. rewrite (compiled_replay rv p _ Plan). exact (Cut j). }
+  { intros j. unfold adaptive_call,policy_call,NativeCxxOrderBridge.begun_run.
+    rewrite (compiled_replay rv p _ Plan). exact (Cut j). }
   exists b,p,o. split;[exact Plan|]. split.
   - exact (proj2 (recorded_adaptive _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src (scripted p)) b o
       (cutoff_start _ _ _ _ Chosen)).
@@ -112,7 +117,8 @@ Proof.
   pose proof (body_site_clean id f i es Owner (recorded_member _ _ _ _ _ _ Input)) as Clean.
   pose proof (arguments_valid E (scope_of f) env es Good Clean) as Valid.
   destruct (proj1 (recorded_adaptive _ _ _ _ _ _ _ _ _ _ _ Owner Fresh Input Good Src pick)) as (h & o & Step).
-  destruct (profile_script E _ (kernel E i) (State M n) Valid pick h o Step)
+  destruct (profile_script E _ (kernel E i)
+    (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) (State M n)) Valid pick h o Step)
     as (plan & Hit & Same).
   exists plan. split;[now apply ballot_membership|]. intros j. exact (Same j (kernel E i)).
 Qed.

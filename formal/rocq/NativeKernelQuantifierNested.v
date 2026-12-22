@@ -49,8 +49,9 @@ Proof.
   pose proof (proj1 (local_reads env M a i w s g P Local)) as Get.
   assert (Read : reads_now (act (fact_arg E sc env quant_type)) st (RVal (enc_ty (TInt w s)))).
   { intros d. exact (proj2 (quant_type_read E sc env _ a i w s Resolve (proj1 Local) Get) d j). }
-  destruct (nested_replay rv E (fact_arg E sc env quant_type) (fact_arg E sc env (quant_action triple))
-    (inner (kernel E (quant_inner triple))) st _ Read Eq Depth) as [h Same].
+  destruct (nested_replay_moved rv E (fact_arg E sc env quant_type)
+    (fact_arg E sc env (quant_action triple)) (inner (kernel E (quant_inner triple))) st _
+    (quant_moves E sc env triple) Read Eq Depth) as [h Same].
   assert (Agrees : forall d, h <= d -> src d st = outer (kernel E universal_id) d st).
   { intros d Ge. unfold src,recursive_source. rewrite eval_function.
     exact (Same d Ge second outer Right (kernel E universal_id)). }

@@ -27,12 +27,15 @@ Theorem last_prediction : forall id f i es env M n E, In (id,f) kernel_functions
   below n M -> last_ready id f i es env M -> outer_prediction E f env M n i es.
 Proof.
   intros * Owner B [Site (Q & X & Data)].
-  destruct (check_site_orders _ _ _ _ _ _ _ _ Owner Site Data E n B) as [Source Orders].
+  pose proof (fun j (Le : n <= j) => check_site_orders _ _ _ _ _ _ _ _ Owner Site Data E j
+    (below_later _ _ _ B Le)) as All.
+  pose proof (outer_pure E f env i es M n Q X (proj1 (All n (le_n n)))
+    (fun j Le => proj2 (All j Le))) as Runs.
   destruct Data as [w s c t g Input|pos obj c u P Input|w s P Input].
   - exists (Some (RVal (result_select w s c t g))). intros m Plan.
-    exact (predict_encoded M n _ m (outer_pure E f env select_id select_args M n _ _ Source Orders m Plan)).
+    exact (predict_encoded M n _ m (Runs m Plan)).
   - exists (encoded_prediction enc_of_prop (condition_value c pos u P)). intros m Plan.
-    exact (predict_computed _ _ _ _ M n m (outer_pure E f env (connect_id ImplicationCall) (condition_goal pos) M n _ _ Source Orders m Plan)).
+    exact (predict_computed _ _ _ _ M n m (Runs m Plan)).
   - exact (motive_prediction E f env M n w s P Input B).
 Qed.
 
@@ -42,20 +45,19 @@ Theorem substitution_prediction : forall id f i es E env M,
     forall m, outer_choice E f env i es m -> predicted_call M n p m.
 Proof.
   intros * Owner [H|H].
-  - destruct (typed_source id f i es E env M Owner H) as [o Checked].
-    pose proof (quantified_orders id f i es E env M Owner (typed_ready _ _ _ _ _ H)) as Orders.
+  - destruct (NativeKernelQuantifiedSafety.typed_runs id f i es E env M Owner H) as [o [Checked Runs]].
     exists (encoded_prediction enc_of_prop o).
     intros n B m [->|(order & run & Plan & ->)].
     + exact (predict_computed _ _ _ _ _ _ _ (Checked n B)).
-    + destruct (orders_all _ _ _ _ _ _ Orders n B order (arrangement_permutation _ _ _ _ Plan))
-        as [_ Same].
-      exact (predict_computed _ _ _ _ _ _ _ (checked_tail _ _ _ _ _ _ _ _ (Same run Plan) (Checked n B))).
+    + apply (predict_computed _ enc_of_prop prop_fits o M n), NativeCxxOrderBridge.pure_begun. intros j Le.
+      exact (Runs order run (arrangement_permutation _ _ _ _ Plan) Plan j (below_later _ _ _ B Le)).
   - destruct (paired_site_result id f i es E env M H) as [o Orders].
     exists (encoded_prediction enc_of_prop o).
     intros n B m [->|(order & run & Plan & ->)].
     + exact (predict_computed _ _ _ _ _ _ _ (proj1 (Orders n B))).
-    + exact (predict_computed _ _ _ _ _ _ _
-        (proj2 (proj2 (Orders n B) order (arrangement_permutation _ _ _ _ Plan)) run Plan)).
+    + apply (predict_computed _ enc_of_prop prop_fits o M n), NativeCxxOrderBridge.pure_begun. intros j Le.
+      exact (proj2 (proj2 (Orders j (below_later _ _ _ B Le)) order
+        (arrangement_permutation _ _ _ _ Plan)) run Plan).
 Qed.
 
 Theorem typed_prediction : forall id f i es E env M n,
@@ -74,9 +76,11 @@ Lemma copied_prediction : forall id f i es E env M n,
 Proof.
   intros * Owner B [Site (c & b & Args & Frame)].
   apply filter_In in Site as [Pred _].
-  destruct (predicate_call_orders id f i es Owner Pred E env M n c b B Args Frame) as [Source Orders].
+  pose proof (fun j (Le : n <= j) => predicate_call_orders id f i es Owner Pred E env M j c b
+    (below_later _ _ _ B Le) Args Frame) as All.
   exists (Some (RVal (enc_of_prop (pred c b)))). intros m Plan.
-  exact (predict_prop M n _ m (outer_pure E f env i es M n _ _ Source Orders m Plan)).
+  exact (predict_prop M n _ m (outer_pure E f env i es M n _ _ (proj1 (All n (le_n n)))
+    (fun j Le => proj2 (All j Le)) m Plan)).
 Qed.
 
 Theorem outer_returns : forall E f env M n i es, outer_prediction E f env M n i es ->

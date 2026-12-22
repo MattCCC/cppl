@@ -135,7 +135,9 @@ Theorem ordered_replay : forall E f env M j i es,
 Proof.
   intros * Orders t r Source m [->|(order & run & Plan & ->)];apply replay_source.
   - exact Source.
-  - exact (proj2 (Orders t r Source order (arrangement_permutation _ _ _ _ Plan)) run Plan).
+  - exact (proj2 (NativeCxxOrderBridge.begun_ends rv (entry_roles E (kernel E) f env es) run
+        (kernel E i) (State M j) (Returned t r))
+      (proj2 (Orders t r Source order (arrangement_permutation _ _ _ _ Plan)) run Plan)).
 Qed.
 
 Theorem predicted_plan_replay : forall E f env M j i es mode,
@@ -238,7 +240,7 @@ Theorem every_permutation : forall id f i es E env M n t r,
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
-      replayed t r (State M n) (run (kernel E i)).
+      replayed t r (State M n) (NativeCxxOrderBridge.begun_run us run (kernel E i)).
 Proof.
   intros * Owner Fresh Ready Done us order Perm. split;[now apply every_order|].
   intros run Plan.
@@ -249,11 +251,12 @@ Qed.
 Theorem site_value : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   ends (row_source E f env i es) (State M n) (Returned t r) ->
-  forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
-  forall u y, ends (run (kernel E i)) (State M n) (Returned u y) ->
+  let us := entry_roles E (kernel E) f env es in
+  forall order run, arranged rv us order run ->
+  forall u y, ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) (Returned u y) ->
     memory u = memory t /\ y = r.
 Proof.
-  intros * Owner Fresh Input End order run Plan u y Result.
+  intros * Owner Fresh Input End us order run Plan u y Result.
   pose proof (every_permutation id f i es E env M n t r Owner Fresh Input End order
     (arrangement_permutation _ _ _ _ Plan)) as All.
   exact (replay_memory _ _ _ _ (proj2 All run Plan) u y Result).
@@ -262,11 +265,12 @@ Qed.
 Theorem site_exception : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   ends (row_source E f env i es) (State M n) (Returned t r) ->
-  forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
-  forall u e, ends (run (kernel E i)) (State M n) (Raised u e) ->
+  let us := entry_roles E (kernel E) f env es in
+  forall order run, arranged rv us order run ->
+  forall u e, ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) (Raised u e) ->
     memory u = memory t /\ only_allocation e.
 Proof.
-  intros * Owner Fresh Input End order run Plan u e Result.
+  intros * Owner Fresh Input End us order run Plan u e Result.
   pose proof (every_permutation id f i es E env M n t r Owner Fresh Input End order
     (arrangement_permutation _ _ _ _ Plan)) as All.
   exact (replay_allocation _ _ _ _ (proj2 All run Plan) u e Result).
@@ -275,11 +279,12 @@ Qed.
 Theorem site_defined : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   ends (row_source E f env i es) (State M n) (Returned t r) ->
-  forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
-    ~ ends (run (kernel E i)) (State M n) Undefined /\
-    ~ ends (run (kernel E i)) (State M n) Terminated.
+  let us := entry_roles E (kernel E) f env es in
+  forall order run, arranged rv us order run ->
+    ~ ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) Undefined /\
+    ~ ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) Terminated.
 Proof.
-  intros * Owner Fresh Input End order run Plan.
+  intros * Owner Fresh Input End us order run Plan.
   pose proof (every_permutation id f i es E env M n t r Owner Fresh Input End order
     (arrangement_permutation _ _ _ _ Plan)) as All.
   exact (replay_defined _ _ _ _ (proj2 All run Plan)).
@@ -291,8 +296,8 @@ Theorem site_two_orders : forall id f i es E env M n,
   let us := entry_roles E (kernel E) f env es in
   forall l a h b, arranged rv us l a -> arranged rv us h b ->
   forall u x v y,
-    ends (a (kernel E i)) (State M n) (Returned u x) ->
-    ends (b (kernel E i)) (State M n) (Returned v y) ->
+    ends (NativeCxxOrderBridge.begun_run us a (kernel E i)) (State M n) (Returned u x) ->
+    ends (NativeCxxOrderBridge.begun_run us b (kernel E i)) (State M n) (Returned v y) ->
     x = y /\ memory u = memory v.
 Proof.
   intros * Owner B Ready [t [r End]] us l a h b Left Right u x v y First Second.

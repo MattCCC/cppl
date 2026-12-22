@@ -39,9 +39,13 @@ Proof.
   pose proof (proj2 (primitive_names_read E (scope_of f) env M p op w s x y Pair)) as Name.
   destruct (pair_place E _ env M _ _ _ _ _ Name Vec false) as [a [_ [_ Left]]].
   destruct (pair_place E _ env M _ _ _ _ _ Name Vec true) as [b [_ [_ Right]]].
-  apply replay_readers.
-  constructor;[|constructor;[|constructor;[|constructor]]].
-  - exact (named_observes _ _ _ _ _ _ (primitive_type_read E (scope_of f) env M p op w s x y Scope Pair) j).
-  - exact (named_observes _ _ _ _ _ _ Left j).
-  - exact (named_observes _ _ _ _ _ _ Right j).
+  assert (Reads : forall st, memory st = M ->
+    Forall (fun e => reads_here st (act (fact_arg E (scope_of f) env e))) pred_direct).
+  { intros [N m] Heap. cbn [memory] in Heap. subst N.
+    constructor;[|constructor;[|constructor;[|constructor]]].
+    - exact (named_observes _ _ _ _ _ _ (primitive_type_read E (scope_of f) env M p op w s x y Scope Pair) m).
+    - exact (named_observes _ _ _ _ _ _ Left m).
+    - exact (named_observes _ _ _ _ _ _ Right m). }
+  apply replay_readers. apply Reads.
+  exact (replay_memory (entry_roles E (kernel E) f env pred_direct) (State M j)).
 Qed.

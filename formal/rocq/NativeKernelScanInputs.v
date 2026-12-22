@@ -33,9 +33,11 @@ Lemma factory_all_outer : forall E f env M n i es r,
   forall j, n <= j -> pure m M j (eq r) only_allocation.
 Proof.
   intros * [rs [Inputs Body]] m Plan j Le.
-  destruct (factory_orders _ _ _ _ _ _ _ _ _ Inputs Body j Le) as [Source Orders].
-  refine (outer_pure E f env i es M j (eq r) only_allocation _ Orders m Plan).
-  unfold row_source. rewrite eval_function. exact Source.
+  refine (outer_pure E f env i es M j (eq r) only_allocation _
+    (fun h Ge => proj2 (factory_orders _ _ _ _ _ _ _ _ _ Inputs Body h (Nat.le_trans _ _ _ Le Ge)))
+    m Plan).
+  unfold row_source. rewrite eval_function.
+  exact (proj1 (factory_orders _ _ _ _ _ _ _ _ _ Inputs Body j Le)).
 Qed.
 
 Lemma factory_prediction : forall E f env M n i es r,

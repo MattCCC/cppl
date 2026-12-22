@@ -50,6 +50,7 @@ Proof.
     (below_later _ _ _ B (Nat.le_succ_diag_r n)) (Nat.lt_succ_diag_r n) W Fit Resolve Local)
     as [Source Orders].
   unfold env in Plan. destruct Plan as [Eq|(order & run & Arr & Eq)];rewrite Eq;[exact Source|].
+  apply NativeCxxOrderBridge.wp_begun. unfold NativeCxxOrderBridge.started. rewrite quant_moves.
   exact (proj2 (Orders order (arrangement_permutation _ _ _ _ Arr)) run Arr).
 Qed.
 

@@ -93,13 +93,16 @@ Definition returned_in_order E f env M n i es :=
     let us := entry_roles E (kernel E) f env es in
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
-      forall run, arranged rv us order run -> ends (run (kernel E i)) (State M n) (Returned t y).
+      forall run, arranged rv us order run ->
+        ends (run (kernel E i)) (NativeCxxOrderBridge.started us (State M n)) (Returned t y).
 
 Theorem ordered_result_unique : forall E f env M n i es,
   returned_in_order E f env M n i es ->
   forall t y, ends (recursive_source E (scope_of f) env i es) (State M n) (Returned t y) ->
   forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
-    forall o, ends (run (kernel E i)) (State M n) o <-> o = Returned t y.
+    forall o, ends (run (kernel E i))
+      (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) (State M n)) o <->
+    o = Returned t y.
 Proof.
   intros * All t y Source order run Plan o.
   pose proof (proj2 (All t y Source order (arrangement_permutation _ _ _ _ Plan)) run Plan) as End.

@@ -44,8 +44,13 @@ Proof.
   exact Larger.
 Qed.
 
+(* The operands in the order pick chooses while they are evaluated, from the
+   state the machine begins the group in, and then the body. *)
+Definition policy_call pick us (k : list rv -> exec rv) : exec rv :=
+  NativeCxxOrderBridge.begun_run us (adaptive_order rv pick us) k.
+
 Definition adaptive_call E f env i es pick :=
-  adaptive_order rv pick (entry_roles E (kernel E) f env es) (kernel E i).
+  policy_call pick (entry_roles E (kernel E) f env es) (kernel E i).
 
 Theorem roles_steady : forall E f env es,
   valid_environment E env -> forallb clean_expr es = true ->
@@ -59,7 +64,7 @@ Theorem adaptive_call_valid : forall E f env i es pick,
   valid_environment E env -> forallb clean_expr es = true ->
   depths_valid E (adaptive_call E f env i es pick).
 Proof.
-  intros * Good Clean.
+  intros * Good Clean. unfold adaptive_call,policy_call. apply begun_valid.
   exact (adaptive_valid E pick _ (kernel E i)
     (arguments_valid E (scope_of f) env es Good Clean) (kernel_valid E i)).
 Qed.
@@ -72,6 +77,7 @@ Theorem call_stable_plan : forall E f env i es pick,
       adaptive_call E f env i es (scripted plan) j s.
 Proof.
   intros * Good Clean s d o Done.
+  unfold adaptive_call,policy_call,NativeCxxOrderBridge.begun_run in *.
   destruct (adaptive_stable_plan _ _ _ _ _ _ _ (roles_steady E f env es Good Clean) Done)
     as (plan & Member & Same).
   exists plan. split;[now apply ballot_membership|]. intros. now apply Same.
@@ -81,9 +87,11 @@ Theorem call_policy_exit : forall E f env i es,
   valid_environment E env -> forallb clean_expr es = true ->
   forall s o, (exists pick, ends (adaptive_call E f env i es pick) s o) <->
     exists order run, arranged rv (entry_roles E (kernel E) f env es) order run /\
-      ends (run (kernel E i)) s o.
+      ends (NativeCxxOrderBridge.begun_run (entry_roles E (kernel E) f env es) run (kernel E i)) s o.
 Proof.
-  intros * Good Clean s o. exact (adaptive_exit_iff rv _ (kernel E i) s o (roles_steady E f env es Good Clean)).
+  intros * Good Clean s o. set (us := entry_roles E (kernel E) f env es).
+  exact (adaptive_exit_iff rv us (kernel E i) (NativeCxxOrderBridge.started us s) o
+    (roles_steady E f env es Good Clean)).
 Qed.
 
 Theorem call_policy_denial : forall E f env i es pick,

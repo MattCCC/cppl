@@ -31,7 +31,20 @@ Local Open Scope list_scope.
 
 Definition predicate_run E sc env i es m :=
   m = recursive_source E sc env i es \/
-  exists order run, arranged rv (fact_args E sc env es) order run /\ m = run (kernel E i).
+  exists order run, arranged rv (fact_args E sc env es) order run /\
+    m = NativeCxxOrderBridge.begun_run (fact_args E sc env es) run (kernel E i).
+
+(* The value a comparison returns states the proposition. *)
+Lemma comparison_post : forall E sc env M j es T x y, pred_inputs E sc env M j es T x y ->
+  forall (m : exec rv) n s,
+  wp m (returns M n (eq (comparison_value T x y))) (returns M n only_allocation) s ->
+  wp m (returns M n (states (PEq T x y))) (returns M n only_allocation) s.
+Proof.
+  intros * (a & b & c & _ & _ & _ & Fit & X & Y & _) m n s [o [End Post]].
+  exists o. split;[exact End|].
+  destruct o as [t r| | |];try assumption. destruct Post as [Heap [Le <-]].
+  exact (conj Heap (conj Le (conj eq_refl (conj Fit (conj X Y))))).
+Qed.
 
 Lemma comparison_run : forall E sc env M j es T x y,
   below j M -> pred_inputs E sc env M j es T x y ->
@@ -39,14 +52,12 @@ Lemma comparison_run : forall E sc env M j es T x y,
     pure m M j (states (PEq T x y)) only_allocation.
 Proof.
   intros * B Args m Route.
-  destruct (comparison_orders E sc env M j es T x y B Args) as [Source Orders].
-  assert (Post : pure m M j (eq (comparison_value T x y)) only_allocation).
-  { destruct Route as [-> | (order & run & Plan & ->)];[exact Source|].
-    exact (proj2 (Orders order (arrangement_permutation _ _ _ _ Plan)) run Plan). }
-  destruct Args as (a & b & c & _ & _ & _ & Fit & X & Y & _).
-  destruct Post as [o [End Post]]. exists o. split;[exact End|].
-  destruct o as [t r| | |];try assumption. destruct Post as [Heap [Le <-]].
-  exact (conj Heap (conj Le (conj eq_refl (conj Fit (conj X Y))))).
+  pose proof (comparison_later E sc env M j es T x y B Args) as All. cbv zeta in All.
+  destruct Route as [-> | (order & run & Plan & ->)].
+  - exact (comparison_post E sc env M j es T x y Args _ j _ (proj1 (All j (le_n j)))).
+  - apply NativeCxxOrderBridge.pure_begun. intros n Le.
+    exact (comparison_post E sc env M j es T x y Args _ n _
+      (proj2 (proj2 (All n Le) order (arrangement_permutation _ _ _ _ Plan)) run Plan)).
 Qed.
 
 Theorem predicate_runs : forall E sc env M j c b, below j M -> predicate_scope sc ->
@@ -72,7 +83,11 @@ Proof.
   intros * Owner Site E env M j c b B Args Frame.
   pose proof (predicate_names id f _ Owner Site) as Scope.
   destruct (predicate_form id f i es Owner Site) as [-> _]. subst es.
-  pose proof (predicate_runs E (scope_of f) env M j c b B Scope Frame) as Run.
-  split;[apply Run;now left|]. intros order Perm. split;[now apply every_order|].
-  intros run Plan. apply Run. right. exists order,run. now split.
+  split;[apply (predicate_runs E (scope_of f) env M j c b B Scope Frame);now left|].
+  destruct (predicate_inputs E (scope_of f) env M j (stripped_branch c b) B Scope Frame)
+    as (T & x & y & P & Args).
+  rewrite <- predicate_branch_fact,P.
+  intros order Perm. split;[now apply every_order|]. intros run Plan.
+  exact (comparison_post E (scope_of f) env M j _ T x y Args _ j _
+    (proj2 (proj2 (comparison_orders E (scope_of f) env M j _ T x y B Args) order Perm) run Plan)).
 Qed.

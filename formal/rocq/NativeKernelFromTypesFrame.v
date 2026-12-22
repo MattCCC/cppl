@@ -53,9 +53,11 @@ Proof.
   intros * B Get Obj K W h Plan.
   pose proof (convert_local_inputs M n k base before after p F w s B Get Obj K W) as Input.
   pose proof (proj2 (convert_extend M n k base before p B)) as Fresh.
-  destruct (conversion_verified E sc _ _ _ _ _ _ _ _ _ _ _ Fresh Input) as [Source Orders].
-  apply convert_close. destruct Plan as [Eq|(order & run & Arr & Eq)];rewrite Eq;
-    [exact Source|exact (Orders order run Arr)].
+  apply convert_close. destruct Plan as [Eq|(order & run & Arr & Eq)];rewrite Eq.
+  - exact (proj1 (conversion_verified E sc _ _ _ _ _ _ _ _ _ _ _ Fresh Input)).
+  - apply NativeCxxOrderBridge.pure_begun. intros j Le.
+    exact (proj2 (conversion_verified E sc _ _ _ _ _ _ _ _ _ _ _ (below_later _ _ _ Fresh Le) Input)
+      order run Arr).
 Qed.
 
 Theorem live_conversion : forall E sc M n k base before after F w s,

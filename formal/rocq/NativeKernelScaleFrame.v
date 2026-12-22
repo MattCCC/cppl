@@ -89,5 +89,6 @@ Proof.
   destruct (product_orders E sc _ _ _ _ _ _ _ _ _ _ _ v B' C'
     (ex_intro _ _ (conj Name Read)) Select A D) as [Source Orders].
   destruct Plan as [Eq|(order & run & Arr & Eq)];rewrite Eq;[exact Source|].
+  apply NativeCxxOrderBridge.wp_begun.
   exact (proj2 (Orders order (arrangement_permutation _ _ _ _ Arr)) run Arr).
 Qed.
