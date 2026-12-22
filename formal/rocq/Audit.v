@@ -260,6 +260,7 @@ From CppL Require AuditContextDefine.
 From CppL Require AuditKernelVerdict.
 From CppL Require AuditAdmittedContexts.
 From CppL Require AuditDefinitionRefinement.
+From CppL Require AuditCapabilityMembers.
 From CppL Require AuditReachableOrder.
 From CppL Require AuditBufferHistories.
 From CppL Require AuditBufferCheck.

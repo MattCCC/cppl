@@ -50,8 +50,16 @@ Ltac merge_writes a b := repeat first [rewrite update_update | rewrite (update_c
 (* ------------------------------------------------------------------------ *)
 (* Context.                                                                   *)
 
+(* A cell below the counter is not the cell that a declaration made after it. *)
+Ltac fresh_place :=
+  exfalso; match goal with D : same_place _ _ = true |- _ =>
+    unfold same_place in D; cbn [root path at_cell] in D; apply andb_prop in D as [D _]; apply Nat.eqb_eq in D; lia end.
+
 (* Copy assignment from another context: the copy goes to a temporary first,
-   so a failure to get storage leaves the whole store as it was. *)
+   so a failure to get storage leaves the whole store as it was. The
+   temporary is then moved from by the move assignment the class writes,
+   which is run from its source: `*this = std::move(replacement)` is a call
+   of it, and it leaves the temporary empty until the block ends. *)
 Lemma copy_assign_other : forall refuse a b ga gb ds r ds' r' M n,
   lookup a M = Some (Cell ga (enc_context ds r)) -> lookup b M = Some (Cell gb (enc_context ds' r')) -> a <> b ->
   below n M -> context_fits ds' ->
@@ -63,7 +71,9 @@ Proof.
   enter. crun.
   all: try distinct_places.
   all: try (enter; crun).
-  all: try (split; [cbn [next]; lia | eexists; reflexivity]).
+  all: try (enter; crun).
+  all: try fresh_place.
+  all: try (split; [cbn [next]; lia | cbn [memory]; rewrite ?update_update; eexists; reflexivity]).
   all: split; [assumption | split; [reflexivity | cbn [next]; lia]].
 Qed.
 
