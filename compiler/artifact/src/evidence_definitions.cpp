@@ -90,8 +90,10 @@ void Witnesses::resolve(SchemaNode& n, std::size_t depth) {
     // SCHEMA-076. The second operand of an implication, a conjunction or a
     // disjunction matters only where its guard holds, and so does each arm
     // of a choice. The guard only widens where a read is well defined.
-    const bool guarding = !n.slot && ((n.parts.size() == 2 && (n.tag == "imp" || n.tag == "and" || n.tag == "or")) ||
-                                      (n.parts.size() == 3 && n.tag == "choice"));
+    // RFC 0068. The guard of `within` guards the body of a collection term
+    // exactly as the antecedent of an implication guards its consequent.
+    const bool binary = n.tag == "imp" || n.tag == "and" || n.tag == "or" || n.tag == "within";
+    const bool guarding = !n.slot && ((n.parts.size() == 2 && binary) || (n.parts.size() == 3 && n.tag == "choice"));
     if (guarding) {
         resolve(n.parts[0], depth + 1);
         const auto& first = n.parts[0];
@@ -279,6 +281,9 @@ void TypedDefinitions::expand(SchemaNode& n, const Telescope& context) {
             n = std::move(result);
         }
     }
+    // RFC 0068. A collection term and each observation of one compute here,
+    // after the node's parts: the one hook of COLLTERM-004 to COLLTERM-012.
+    collection_terms(n, context);
 }
 
 void TypedDefinitions::finish() const {
