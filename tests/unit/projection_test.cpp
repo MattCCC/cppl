@@ -405,17 +405,17 @@ CPPL_TEST(canonical_arrows_preserve_cpp_operands_and_associativity) {
 
 CPPL_TEST(formal_connectives_are_recorded_with_specification_precedence) {
     // Equivalence is looser than implication, which is looser than `&&`, and a
-    // chain of equivalences groups to the left (GRAMMAR.md 30, 33). Classical
-    // logic cannot tell the two groupings of a chain apart, so the recorded
-    // shape is what pins which one the projector built.
+    // chain of equivalences states its grouping with parentheses (GRAMMAR.md
+    // 30, 33). Classical logic cannot tell the two groupings of a chain apart,
+    // so the recorded shape is what pins that the projector kept the written one.
     const std::string source =
         "# 1 \"main.cpp\"\n"
         "law loosest(unsigned x)\n"
-        "    proves (Eq<unsigned>(x, x) && Eq<unsigned>(x, x) -> Eq<unsigned>(x, x) <-> Eq<unsigned>(x, x));\n"
+        "    proves (Eq<unsigned>(x, x) && Eq<unsigned>(x, x) ==> Eq<unsigned>(x, x) <==> Eq<unsigned>(x, x));\n"
         "law chained(unsigned x)\n"
-        "    proves (Eq<unsigned>(x, x) <-> Eq<unsigned>(x, x) <-> Eq<unsigned>(x, x));\n"
+        "    proves ((Eq<unsigned>(x, x) <==> Eq<unsigned>(x, x)) <==> Eq<unsigned>(x, x));\n"
         "law between(unsigned x)\n"
-        "    proves (Eq<unsigned>(x, x) && Eq<unsigned>(x, x) || Eq<unsigned>(x, x) -> Eq<unsigned>(x, x));\n"
+        "    proves (Eq<unsigned>(x, x) && Eq<unsigned>(x, x) || Eq<unsigned>(x, x) ==> Eq<unsigned>(x, x));\n"
         "int main() { return 0; }\n";
 
     cppl::diagnostics::Engine engine;

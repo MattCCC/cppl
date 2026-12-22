@@ -402,7 +402,9 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
         diagnostics::Diagnostic diagnostic;
         diagnostic.severity = diagnostics::Severity::Error;
         diagnostic.category = diagnostics::Category::UnsupportedSemantics;
-        diagnostic.location = begin;
+        diagnostic.location = formula.failure_token && *formula.failure_token < stream.tokens().size()
+                                  ? stream.location_of(stream.tokens()[*formula.failure_token])
+                                  : begin;
         diagnostic.message = *formula.failure;
         projection.diagnostics.push_back(std::move(diagnostic));
     }
